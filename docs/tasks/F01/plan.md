@@ -174,6 +174,22 @@ F01a builds no design frame (`touches_ui: false`). The screenshot pipeline is pr
 | `README.md`, `CLAUDE.md` (Commands, if a command changes) | how to run |
 | `docs/tasks/F01a/spec.md`, `docs/tasks/F01b/spec.md`, `docs/tasks/README.md`, `docs/tasks/F01/{spec,plan,report}.md` | split and status |
 
+**Changed while implementing** (each with its reason):
+
+- `turbo` **2.11.12** (not 2.11.13) and `@testing-library/jest-dom` **7.0.1** (not 8.0.0): pnpm 12 refuses versions
+  published less than a day ago; `pnpm-workspace.yaml` now sets `minimumReleaseAge: 1440` explicitly (strict) instead of
+  the silent exemptions pnpm added. jest-dom 7 supports Vitest ≥ 0.32.
+- `pnpm-workspace.yaml` also approves one dependency build script, `esbuild` (`allowBuilds`); pnpm 12 blocks the rest.
+- Added `packages/config/vitest-env.d.ts` (matcher types reach every package; pnpm's strict layout hides jest-dom
+  elsewhere), `packages/config/vitest.config.ts` and `packages/i18n/vitest.config.ts`.
+- Added `eslint-import-resolver-typescript` to `@drop/config` (the boundaries rule resolves `@drop/*` and `@/` imports).
+- Added `e2e/routes.ts` (shared route/message helpers for the specs) and `apps/admin/app/login/SignInPlaceholder.tsx`
+  (client component for the translated heading).
+- `.size-limit.js` instead of `.mjs` (the root is `"type": "module"`); no `scripts/__fixtures__/`: the guard's tests
+  build each case in a temp folder.
+- `docs/` and `.claude/` added to `.prettierignore`: hand-authored sources and the design copy aren't reformatted.
+- `playwright.config.ts`: the dev web server stops with SIGINT; a hard kill left both `next dev` processes running.
+
 ## Acceptance criteria → tests (F01a)
 
 | AC | Test | How it proves it |

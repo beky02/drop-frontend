@@ -1,7 +1,7 @@
 ---
 id: F01a
 title: "Split from F01: workspace, apps and gates"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: []
 frames: []
 touches_money: false # true → money-reviewer
