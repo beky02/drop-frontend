@@ -1,0 +1,13 @@
+/* Tailwind entry for both apps and Storybook. Apps import this from their globals.css. */
+@import "tailwindcss";
+
+/* Class names used inside the shared packages (each app's own files are detected automatically). */
+@source "./src";
+
+/*
+ * Design tokens from design-spec §2 become theme variables here in F03 (ADR-F06).
+ * F01a only sets the font stacks; the variables come from next/font in each app.
+ */
+@theme {
+  --font-sans: var(--font-inter), var(--font-noto-ethiopic), ui-sans-serif, system-ui, sans-serif;
+}

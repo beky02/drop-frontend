@@ -1,0 +1,21 @@
+{
+  "placeholder": {
+    "home": "ጨረታዎች",
+    "welcome": "እንኳን ደህና መጡ",
+    "drop": "ይህ ጨረታ እንዴት ይሰራል",
+    "waiting": "መጠባበቂያ ክፍል",
+    "live": "ቀጥታ ጨረታ",
+    "result": "ውጤቶች",
+    "practice": "የልምምድ ጨረታ",
+    "claim": "እንደውልልዎታለን",
+    "wallet": "ዋሌት",
+    "settings": "ቅንብሮች",
+    "how": "እንዴት ይሰራል",
+    "fairness": "ፍትሃዊነት",
+    "limits": "ገደቦቼ",
+    "help": "እገዛ"
+  },
+  "admin": {
+    "signInTitle": "TODO(am): Sign in to DROP admin"
+  }
+}
