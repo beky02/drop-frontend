@@ -57,10 +57,18 @@ own report when it runs.
 | Fresh clone | PASS | clone → `pnpm install --frozen-lockfile` → `pnpm verify`, exit 0, every Turbo task a cache miss (see below) |
 | Storybook | PASS | `pnpm --filter @drop/ui build-storybook`; the story's Tailwind classes and font stack are in its CSS |
 
-Final `pnpm verify` (fresh clone, after the review fixes):
+Final `pnpm verify` (fresh clone of `27ecb0e`, after the review fixes; nothing from cache):
 
 ```
-FRESH_CLONE_SUMMARY
+Tasks:    30 successful, 30 total   Cached: 0      (typecheck, lint, test: i18n 6, config 18)
+Tests     35 passed (35)                           (scripts)
+static export (source) OK: apps/miniapp, no server-only features.
+Tasks:    2 successful, 2 total     Cached: 0      (build; the miniapp build re-runs the guard)
+static export (out) OK: apps/miniapp, 14 routes exported.
+size-limit: 14 routes, 211.77–212.01 kB of 300 kB (HTML + JS + CSS + preloaded fonts)
+58 passed (4.2s)                                   (static: smoke, HTML heading, axe am + en, 404, en)
+1 passed (7.3s)                                    (dev: both apps, axe on admin /login)
+exit 0 — ports 3000 and 3001 free afterwards
 ```
 
 **Size baseline** (for the next task's perf review), `/wallet/`, what a module-capable WebView downloads cold:

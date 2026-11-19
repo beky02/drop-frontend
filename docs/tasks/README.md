@@ -16,7 +16,7 @@ F11 → F12 (KICKOFF §6).
 | ID | Title | Frames | Depends on | Status |
 | --- | --- | --- | --- | --- |
 | [F01](F01/spec.md) | Monorepo skeleton, apps, tooling, CI, contract sync | — | — | in_progress |
-| [F01a](F01a/spec.md) | Split from F01: workspace, apps and gates | — | — | verifying |
+| [F01a](F01a/spec.md) | Split from F01: workspace, apps and gates | — | — | done |
 | [F01b](F01b/spec.md) | Split from F01: contract sync, API client and MSW | — | F01a | todo |
 | [F02](F02/spec.md) | core-ts, i18n, telebirr bridge, session | A1 | F01 | todo |
 | [F03](F03/spec.md) | UI kit from the design system | DesignSystem, DesignSystem2 | F01 | todo |
