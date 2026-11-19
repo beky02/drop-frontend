@@ -97,6 +97,8 @@ veto any of them at the gate.
   mocks them by name; F07/F10 confirm.
 - `DropDetail` = `DropSummary` ∩ `{ product: Product }`, so a detail's `product` must carry both
   `image` (summary) and `images` (Product). → F01c fixtures carry both; probably unintended upstream.
+- `ws-events.schema.json`'s `base` requires `type` without declaring it (each message declares it); ajv's strict
+  mode flags it. Harmless; worth tidying upstream.
 
 **Settled, not raised:** TDD §7's `{code, message, details}` error body is superseded by the contract's
 problem+json; TDD §9's Vite/`/drop/:id` by ADR-F01.
@@ -202,10 +204,8 @@ providers change.
 | --- | --- |
 | `scripts/sync-contracts.mjs` | contract sync, `--check`, `--check-generated` (AC 1) |
 | `scripts/sync-contracts.test.mjs` | AC 1 and AC 2 tests (temp folders and a modified copy only) |
-| `vitest.config.ts` | longer timeout for the script tests (AC 2 builds a TypeScript program) |
 | `package.json` | `contract:sync` script; `check` runs `--check-generated`; root devDeps |
 | `pnpm-lock.yaml` | new dependencies |
-| `pnpm-workspace.yaml` | only if pnpm rejects openapi-typescript's TS peer (decision 12) |
 | `turbo.json` | `contracts/**` in `globalDependencies` |
 | `contracts/*` | written only by `pnpm contract:sync`; identical bytes to drop-backend 0.1.0 (no drift today) |
 | `packages/api/src/schema.d.ts` | generated |
@@ -220,33 +220,54 @@ providers change.
 | `.claude/skills/frontend-patterns/SKILL.md` | the API layer's real names and paths (the skill asks the task that builds each layer to update it) |
 | `docs/tasks/F01b/{spec,plan,report}.md`, `docs/tasks/F01c/spec.md`, `docs/tasks/F01/spec.md`, `docs/tasks/README.md` | split and status |
 
+**Changed while implementing** (each with its reason):
+
+- No change to the root `vitest.config.ts`: the slow script tests set their own timeout (Vitest 5 takes test
+  options as the second argument).
+- No change to `pnpm-workspace.yaml`: pnpm 12 only *warns* about openapi-typescript's `typescript ^5.x` peer
+  (like the existing ESLint 9 peers of eslint-config-next's plugins); generation on TS 6.0.3 is proven by the
+  tests and `--check-generated`.
+- `packages/api` and `packages/live` got a `vitest.config.ts` each (node environment).
+- `ajv` + `ajv-formats` only in `@drop/live` for now (the WS sample test); `@drop/api` gets them with F01c's
+  fixture validation. `yaml` is an `@drop/api` devDependency (the `ERROR_CODES` test reads the contract).
+- `ws-types.test.ts` runs ajv with `strictRequired: false`: the schema's `base` lists `type` as required without
+  declaring it (each message declares it) — valid JSON Schema, flagged by ajv's strict mode; added to the
+  contract observations.
+- `ERROR_CODES` is built from a `satisfies Record<ErrorCode, true>` object (a missing or extra code fails
+  typecheck) rather than an array plus a helper type.
+- The real `pnpm contract:sync` from drop-backend 0.1.0 wrote only the two generated files: `contracts/` was
+  already byte-identical, so it has no diff.
+
 ## Acceptance criteria → tests
+
+Test names as in the code (`describe` › `it`).
 
 | AC | Test | How it proves it |
 | --- | --- | --- |
-| 1 sync copies, VERSION, regenerates, fails on lower; `--check` | `scripts/sync-contracts.test.mjs` › "copies the contract from CONTRACTS_SRC, writes VERSION from info.version and regenerates both type files" | temp workspace + temp source (bumped version); files byte-equal the source, VERSION written, both type files regenerated with their banners |
+| 1 sync copies, VERSION, regenerates, fails on lower; `--check` | `scripts/sync-contracts.test.mjs` › pnpm contract:sync › "copies the contract from CONTRACTS_SRC, writes VERSION from info.version and regenerates both type files" | temp workspace + temp source (version bumped to 0.2.0): files byte-equal the source, VERSION written, both type files regenerated with their banners; WS arrays and no index signatures |
 | | › "deletes a golden CSV the backend removed" | mirror behaviour |
 | | › "fails and writes nothing when the new VERSION is lower" | exit 1, every file unchanged |
-| | › "fails on a version that is not semver" | exit 1 |
-| | › "--check reports each drifted file, exits 1 and writes nothing" / "--check passes when in sync" / "--check fails when CONTRACTS_SRC is missing" | exit codes, output names the files, mtimes/bytes unchanged |
-| | › "--check-generated fails when a generated file is stale" / "this repo's generated files are current" | stale temp copy → exit 1; the real repo → exit 0 (read-only) |
-| 2 a contract change breaks typecheck where used | › "a renamed field in a modified copy passed as CONTRACTS_SRC breaks typecheck where packages/api uses it" | copy of the contract with `Problem.lateByMs` → `lateMs`; the real script, `CONTRACTS_SRC=<copy> --root <temp>`; a TypeScript program over the real `packages/api` with the temp `schema.d.ts` swapped in: errors in `problem.ts` naming `lateByMs`; the unmodified contract: zero errors |
-| | › "…where packages/live uses it" | `bid.deadlineAt` → `deadline` in the WS schema: errors in `ws-types.test.ts` |
+| | › "fails on a version that is not semver"; versions › "reads info.version…", "orders versions by semver precedence" | exit 1; numeric and pre-release ordering |
+| | › "warns when the contract changed but its version did not" | decision 5 |
+| | pnpm contract:sync --check › "passes when contracts/ and the generated files match CONTRACTS_SRC", "reports each drifted file, exits 1 and writes nothing", "fails when CONTRACTS_SRC is missing" | exit codes 0 / 1 / 2, the drifted files named, every byte unchanged |
+| | --check-generated › "fails when a generated file is stale or VERSION disagrees with info.version", "passes on this repo (needs no drop-backend checkout)" | stale temp copy → exit 1; the real repo → exit 0 (read-only); `pnpm check` runs it |
+| 2 a contract change breaks typecheck where used | a contract change breaks typecheck… › "a renamed field in a modified copy passed as CONTRACTS_SRC breaks packages/api" | copy of the contract with `Problem.lateByMs` → `lateMs`; the real script, `CONTRACTS_SRC=<copy> --root <temp>`; a TypeScript program over the real `packages/api` with the temp `schema.d.ts` swapped in: errors in `problem.ts` naming `lateByMs`; the unmodified contract: zero errors |
+| | › "…breaks packages/live" | `bid.deadlineAt` → `deadline` in the WS schema: errors in `ws-types.test.ts` |
 | | Manual, recorded in report.md | fresh clone in the scratchpad: `CONTRACTS_SRC=<modified copy> pnpm contract:sync && pnpm typecheck` fails at the usage; the clone is discarded |
-| 3 bearer, caller's key reused on retry, typed problems | `packages/api/src/client.test.ts` › "sends the bearer token getToken returns, read on every request" | MSW records `Authorization` across a token change |
+| 3 bearer, caller's key reused on retry, typed problems | `packages/api/src/client.test.ts` › createApiClient › "sends the bearer token getToken returns, read on every request", "accepts an async getToken" | MSW records `Authorization` across a token change; the client is created before MSW starts (late-bound fetch) |
 | | › "sends no Authorization header without a token (spectator)" | |
 | | › "sends the caller's Idempotency-Key unchanged" | |
-| | › "a retried action re-sends its key; the next action gets a new one" | TanStack `MutationObserver` + `shouldRetryMutation`: network failure then 201 → MSW saw `[k, k]`; a second action → `k2 ≠ k` |
-| | › "does not retry a rejected action (409)" | MSW saw one request |
-| | `packages/api/src/problem.test.ts` › "maps every contract error code" (one row per `ErrorCode`) | problem+json 4xx → `code`, `status`, `title` |
-| | › "INSUFFICIENT_FUNDS carries shortfallSantim", "TOO_LATE carries lateByMs", "ON_BREAK carries breakUntil" | the fields where the contract defines them, and not on other codes (runtime + `expectTypeOf`) |
-| | › "drops a malformed amount" | `12.5`, `-1`, `"400"` → `undefined` (santim integers) |
-| | › "network failure → NETWORK", "non-problem body → UNKNOWN with the status", "unknown code → UNKNOWN with rawCode" | |
-| | › "ERROR_CODES matches the contract's ErrorCode enum" | read from `contracts/openapi.yaml` |
-| | › "unwrap returns data on 2xx and throws ApiError otherwise" | |
-| | `packages/api/src/idempotency.test.ts` › "a new UUID v4 per call", "falls back to getRandomValues without randomUUID", "isIdempotencyKey rejects anything else" | |
-| | `packages/api/src/retry.test.ts` › "queries retry NETWORK and 5xx at most twice, never a coded 4xx", "mutations retry once, only on NETWORK" | |
-| — generated WS types match the schema | `packages/live/src/ws-types.test.ts` › "every sample message is valid against ws-events.schema.json" | ajv 2020-12 |
+| | › "unwrap gives the typed body, or an ApiError with the contract code" | |
+| | one key per action… › "a retried action re-sends its key; the next action gets a new one" | TanStack `MutationObserver` + `shouldRetryMutation`: network failure then 201 → MSW saw `[k, k]`; the next action → `k2 ≠ k` |
+| | › "does not retry an action the server rejected (409)" | MSW saw one request |
+| | `packages/api/src/problem.test.ts` › toProblem › "maps the contract error code %s" (25 rows), "ERROR_CODES matches the contract's ErrorCode enum" | problem+json → `code`, `status`, `title`, `detail`; the list read from `contracts/openapi.yaml` |
+| | › "INSUFFICIENT_FUNDS carries shortfallSantim", "TOO_LATE carries lateByMs", "ON_BREAK carries breakUntil", "keeps each extra field only on the code the contract defines it for" | runtime + `expectTypeOf` |
+| | › "drops a malformed amount (santim and ms are non-negative integers)", "takes the status from the HTTP response, not from the body" | |
+| | › "network failure (fetch threw) → NETWORK", "a body that isn't a problem → UNKNOWN with the status", "a code the contract doesn't have → UNKNOWN with rawCode", "returns the problem an ApiError already carries" | |
+| | unwrap › "returns data on 2xx", "throws an ApiError with the problem otherwise", "turns a rejected request into a NETWORK ApiError" | |
+| | `packages/api/src/idempotency.test.ts` › "a new UUID v4 per call", "falls back to getRandomValues where randomUUID is missing (plain-http LAN testing)", "isIdempotencyKey accepts a UUID v4 and rejects anything else", "idempotencyHeader builds the header param the contract requires", "only a made or checked key fits, and the contract makes the header required on writes" | |
+| | `packages/api/src/retry.test.ts` › shouldRetryQuery › "retries a network failure or a 5xx at most twice", "never retries a coded 4xx: it is the server's answer", "never retries an error that didn't come from the API (a bug, not a glitch)"; shouldRetryMutation › "retries once, only on a network failure" | |
+| — generated WS types match the schema | `packages/live/src/ws-types.test.ts` › "the %s sample is valid against ws-events.schema.json" (14 messages), "the schema rejects what the types reject" | ajv 2020-12 + formats |
 | 6 `pnpm verify` green on a fresh clone | fresh clone → `pnpm install --frozen-lockfile` → `pnpm verify` | output in report.md |
 
 ## Risks

@@ -1,7 +1,7 @@
 ---
 id: F01b
 title: "Split from F01: contract sync and API client"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F01a]
 frames: []
 touches_money: false # true → money-reviewer
