@@ -1,7 +1,7 @@
 ---
 id: F01
 title: "Monorepo skeleton, apps, tooling, CI, contract sync"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # todo → in_progress → planned → verifying → done | blocked
 depends_on: []
 frames: []
 touches_money: false # true → money-reviewer
@@ -36,3 +36,7 @@ touches_security: true # true → security-reviewer
 3. `pnpm contract:sync` regenerates `schema.d.ts`; changing a field in the contract breaks typecheck where used (prove with a temp usage).
 4. Importing `packages/api` from `packages/practice` fails lint.
 5. `pnpm verify` green on a fresh clone.
+
+## Notes
+- 19 Nov 2026: split into [F01a](../F01a/spec.md) (workspace, apps and gates) and [F01b](../F01b/spec.md)
+  (contract sync, API client and MSW) — see `plan.md`, Sub-tasks. F01 is done when both are.
