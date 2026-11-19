@@ -1,0 +1,174 @@
+import { ESLint } from "eslint";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// Lints snippets as if they lived at real paths in the repo, with the real root config, and checks
+// which rule fires. Proves the CLAUDE.md boundaries are enforced, not just written down.
+const ROOT = resolve(import.meta.dirname, "../..");
+const eslint = new ESLint({ cwd: ROOT });
+
+async function ruleIds(file: string, code: string): Promise<string[]> {
+  const [result] = await eslint.lintText(code, { filePath: resolve(ROOT, file) });
+  return (result?.messages ?? []).filter((m) => m.severity === 2).map((m) => m.ruleId ?? "fatal");
+}
+
+const use = (name: string) => `\nexport const used = ${name};\n`;
+
+describe("package boundaries (CLAUDE.md)", () => {
+  it("fails when packages/practice imports @drop/api (F01 AC-4, rule 6)", async () => {
+    const ids = await ruleIds(
+      "packages/practice/src/engine.ts",
+      `import * as api from "@drop/api";${use("api")}`,
+    );
+    expect(ids).toContain("boundaries/dependencies");
+    expect(ids).toContain("no-restricted-imports");
+  });
+
+  it("fails when packages/practice imports @drop/live (rule 6)", async () => {
+    const ids = await ruleIds(
+      "packages/practice/src/engine.ts",
+      `import * as live from "@drop/live";${use("live")}`,
+    );
+    expect(ids).toContain("boundaries/dependencies");
+  });
+
+  it("lets packages/practice import core-ts, ui and i18n", async () => {
+    const code = `import * as core from "@drop/core-ts";\nimport * as ui from "@drop/ui";\nimport * as i18n from "@drop/i18n";\nexport const used = [core, ui, i18n];\n`;
+    expect(await ruleIds("packages/practice/src/engine.ts", code)).toEqual([]);
+  });
+
+  it("fails when one app imports the other", async () => {
+    const ids = await ruleIds(
+      "apps/miniapp/src/x.ts",
+      `import * as admin from "../../admin/app/login/SignInPlaceholder";${use("admin")}`,
+    );
+    expect(ids).toContain("boundaries/dependencies");
+  });
+
+  it("fails when a package imports an app", async () => {
+    const ids = await ruleIds(
+      "packages/ui/src/x.ts",
+      `import { ROUTES } from "../../../apps/miniapp/src/routes";${use("ROUTES")}`,
+    );
+    expect(ids).toContain("boundaries/dependencies");
+  });
+
+  it("fails when the admin imports the practice bots", async () => {
+    const ids = await ruleIds(
+      "apps/admin/app/x.ts",
+      `import * as practice from "@drop/practice";${use("practice")}`,
+    );
+    expect(ids).toContain("boundaries/dependencies");
+  });
+
+  it("lets the mini-app import the packages", async () => {
+    const code = `import * as api from "@drop/api";\nimport * as ui from "@drop/ui";\nimport { ROUTES } from "@/routes";\nexport const used = [api, ui, ROUTES];\n`;
+    expect(await ruleIds("apps/miniapp/src/x.ts", code)).toEqual([]);
+  });
+});
+
+describe("packages/core-ts is pure", () => {
+  it("fails on a React import", async () => {
+    expect(
+      await ruleIds(
+        "packages/core-ts/src/x.ts",
+        `import { useState } from "react";${use("useState")}`,
+      ),
+    ).toContain("no-restricted-imports");
+  });
+
+  it("fails on Date.now() and new Date()", async () => {
+    const ids = await ruleIds(
+      "packages/core-ts/src/x.ts",
+      "export const a = Date.now();\nexport const b = new Date();\n",
+    );
+    expect(ids).toEqual(
+      expect.arrayContaining(["no-restricted-properties", "no-restricted-syntax"]),
+    );
+  });
+
+  it("fails on fetch", async () => {
+    expect(
+      await ruleIds("packages/core-ts/src/x.ts", `export const get = () => fetch("/x");\n`),
+    ).toContain("no-restricted-globals");
+  });
+
+  it("allows a date passed in", async () => {
+    expect(
+      await ruleIds(
+        "packages/core-ts/src/x.ts",
+        "export const at = (now: number) => new Date(now);\n",
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("no I/O where it doesn't belong", () => {
+  it("fails on localStorage in an app or package (tokens never go there, F02)", async () => {
+    expect(
+      await ruleIds("packages/api/src/token.ts", `localStorage.setItem("token", "x");\n`),
+    ).toContain("no-restricted-globals");
+    expect(
+      await ruleIds("apps/miniapp/src/lib/x.ts", `window.localStorage.setItem("token", "x");\n`),
+    ).toContain("no-restricted-properties");
+  });
+
+  it("lets the i18n provider read the cached locale", async () => {
+    const code = `export const read = () => window.localStorage.getItem("drop.locale");\n`;
+    expect(await ruleIds("packages/i18n/src/provider.tsx", code)).toEqual([]);
+  });
+
+  it("fails when packages/ui fetches or imports a data library", async () => {
+    expect(
+      await ruleIds("packages/ui/src/Card.tsx", `export const load = () => fetch("/drops");\n`),
+    ).toContain("no-restricted-globals");
+    expect(
+      await ruleIds(
+        "packages/ui/src/Card.tsx",
+        `import { useQuery } from "@tanstack/react-query";${use("useQuery")}`,
+      ),
+    ).toContain("no-restricted-imports");
+  });
+
+  it("fails when packages/practice opens a socket, and still names rule 6 for @drop/api", async () => {
+    expect(
+      await ruleIds(
+        "packages/practice/src/bots.ts",
+        `export const s = new WebSocket("wss://x");\n`,
+      ),
+    ).toContain("no-restricted-globals");
+    const [result] = await eslint.lintText(`import * as api from "@drop/api";${use("api")}`, {
+      filePath: resolve(ROOT, "packages/practice/src/bots.ts"),
+    });
+    const messages = (result?.messages ?? []).map((m) => m.message).join("\n");
+    expect(messages).toContain("CLAUDE.md rule 6");
+  });
+});
+
+describe("static export and exports", () => {
+  it("fails when the mini-app imports next/headers (rule 1)", async () => {
+    const ids = await ruleIds(
+      "apps/miniapp/app/x.tsx",
+      `import { cookies } from "next/headers";${use("cookies")}`,
+    );
+    expect(ids).toContain("no-restricted-imports");
+  });
+
+  it("fails on a default export outside pages, layouts and config", async () => {
+    expect(
+      await ruleIds(
+        "packages/ui/src/Button.tsx",
+        "export default function Button() { return null; }\n",
+      ),
+    ).toContain("import/no-default-export");
+  });
+
+  it("allows a default export in a Next page", async () => {
+    expect(
+      await ruleIds(
+        "apps/miniapp/app/wallet/page.tsx",
+        "export default function Page() { return null; }\n",
+      ),
+    ).toEqual([]);
+  });
+});

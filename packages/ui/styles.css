@@ -1,0 +1,17 @@
+/* Tailwind entry for both apps and Storybook. Apps import this from their globals.css. */
+@import "tailwindcss";
+
+/* Class names used inside the shared packages (each app's own files are detected automatically).
+   Stories are Storybook-only, so their classes stay out of the apps' CSS. */
+@source "./src";
+@source not "./src/**/*.stories.tsx";
+
+/*
+ * Design tokens from design-spec §2 become theme variables here in F03 (ADR-F06).
+ * Fonts (ADR-F07): Inter comes from next/font in each app (`--font-inter`). Amharic has no web font:
+ * Inter has no Ethiopic glyphs, so they fall through to the phone's Ethiopic font — Noto Sans Ethiopic
+ * on Android, named here so it's picked wherever it's installed.
+ */
+@theme {
+  --font-sans: var(--font-inter), "Noto Sans Ethiopic", ui-sans-serif, system-ui, sans-serif;
+}

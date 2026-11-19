@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Supply-chain guard: never install a version published less than a day ago. Setting it explicitly
+# makes pnpm strict about it (no silent exemptions); a too-new version is a reason to pin an older one.
+minimumReleaseAge: 1440
+
+# Dependency install scripts are blocked unless approved here. Approve only what the build needs.
+allowBuilds:
+  esbuild: true # Vite, Vitest and Storybook bundle with it; the script checks its platform binary

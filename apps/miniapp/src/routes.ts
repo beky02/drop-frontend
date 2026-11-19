@@ -1,0 +1,46 @@
+/**
+ * Every mini-app route (KICKOFF §3, design-spec §4). Static export: one HTML file per route, and drops
+ * are picked with `?id=` instead of a dynamic segment. e2e, axe and screenshots loop over this list;
+ * the static-export guard and the size budget read the page files, and a test keeps the two in step.
+ */
+export type MiniappRoute = {
+  path: string;
+  /** Key under `placeholder` in @drop/i18n until the real screen replaces the placeholder. */
+  titleKey: string;
+  frames: readonly string[];
+  /** The task that builds the real screen. */
+  task: string;
+  /** Reads `?id=` with useSearchParams (inside <Suspense>). */
+  needsId: boolean;
+};
+
+export const ROUTES = [
+  { path: "/", titleKey: "home", frames: ["A2", "G1", "G2", "G3"], task: "F04", needsId: false },
+  { path: "/welcome", titleKey: "welcome", frames: ["A1"], task: "F02", needsId: false },
+  {
+    path: "/drop",
+    titleKey: "drop",
+    frames: ["A3", "A4", "A4b", "G5"],
+    task: "F04",
+    needsId: true,
+  },
+  { path: "/drop/wait", titleKey: "waiting", frames: ["B1"], task: "F07", needsId: true },
+  { path: "/drop/live", titleKey: "live", frames: ["C1–C11", "F7"], task: "F06", needsId: true },
+  { path: "/drop/result", titleKey: "result", frames: ["D1–D4"], task: "F08", needsId: true },
+  { path: "/practice", titleKey: "practice", frames: ["A5a–c"], task: "F08", needsId: false },
+  { path: "/claim", titleKey: "claim", frames: ["E1–E3", "G7"], task: "F09", needsId: true },
+  { path: "/wallet", titleKey: "wallet", frames: ["F1"], task: "F10", needsId: false },
+  { path: "/settings", titleKey: "settings", frames: ["F2"], task: "F10", needsId: false },
+  { path: "/settings/how", titleKey: "how", frames: ["F3"], task: "F10", needsId: false },
+  { path: "/settings/fairness", titleKey: "fairness", frames: ["F4"], task: "F10", needsId: false },
+  {
+    path: "/settings/limits",
+    titleKey: "limits",
+    frames: ["F5", "G6"],
+    task: "F10",
+    needsId: false,
+  },
+  { path: "/settings/help", titleKey: "help", frames: ["F6"], task: "F10", needsId: false },
+] as const satisfies readonly MiniappRoute[];
+
+export type RoutePath = (typeof ROUTES)[number]["path"];
