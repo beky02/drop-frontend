@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, ERROR_CODES, type ApiProblem } from "./problem";
-import { shouldRetryMutation, shouldRetryQuery } from "./retry";
+import { isOutcomeUnknown, shouldRetryMutation, shouldRetryQuery } from "./retry";
 
 const error = (problem: ApiProblem) => new ApiError(problem);
 const network = error({ code: "NETWORK" });
@@ -23,6 +23,8 @@ describe("shouldRetryQuery", () => {
 
   it("never retries an error that didn't come from the API (a bug, not a glitch)", () => {
     expect(shouldRetryQuery(0, new TypeError("x is undefined"))).toBe(false);
+    // A failure inside the client (getToken threw, an unreadable body) has no status: not retried.
+    expect(shouldRetryQuery(0, error({ code: "UNKNOWN" }))).toBe(false);
   });
 });
 
@@ -33,5 +35,20 @@ describe("shouldRetryMutation", () => {
     expect(shouldRetryMutation(0, error({ code: "UNKNOWN", status: 503 }))).toBe(false);
     expect(shouldRetryMutation(0, error({ code: "TOO_LATE", status: 409 }))).toBe(false);
     expect(shouldRetryMutation(0, new Error("bug"))).toBe(false);
+  });
+});
+
+describe("isOutcomeUnknown", () => {
+  it("is true without a definitive answer: keep the key, Try again re-sends the same action", () => {
+    expect(isOutcomeUnknown(network)).toBe(true);
+    expect(isOutcomeUnknown(error({ code: "UNKNOWN", status: 504 }))).toBe(true);
+    expect(isOutcomeUnknown(error({ code: "UNKNOWN" }))).toBe(true);
+    expect(isOutcomeUnknown(new Error("not from the API"))).toBe(true);
+  });
+
+  it("is false for a coded answer: the action ended, the next tap is a new action", () => {
+    for (const code of ERROR_CODES) {
+      expect(isOutcomeUnknown(error({ code, status: 409 } as ApiProblem)), code).toBe(false);
+    }
   });
 });

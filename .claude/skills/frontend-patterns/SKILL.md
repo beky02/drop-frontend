@@ -37,14 +37,25 @@ Worked example of the API layer: `packages/api/README.md` and `packages/api/src/
 - Create the key (`newIdempotencyKey()`) **when the user taps**, keep it with the action (in the mutation
   variables), send it with `params: { header: idempotencyHeader(key) }`, and send the **same** key on every
   retry of that action: `useMutation({ retry: shouldRetryMutation })` retries once on `NETWORK` with the same
-  variables. A new tap is a new action and a new key.
+  variables.
+- **An action ends only on a definitive answer**: a 2xx or a coded problem. After `NETWORK` or `UNKNOWN`
+  (`isOutcomeUnknown(error)`: no usable answer, a gateway 504, an unreadable 2xx body) the server may have
+  done it. Keep the key; "Try again" on G3 or the generic error re-sends the same variables
+  (`mutate(mutation.variables)`), never a new tap — a new key there can return money twice. Only after a
+  definitive answer is the next tap a new action with a new key. Never word G3 as "you weren't charged".
 - Join after a low-balance top-up (A4b → telebirr → back) reuses the original join key. The page may reload
-  on return from telebirr, so keep the pending key in `sessionStorage`, keyed by drop id, restore it with
-  `isIdempotencyKey()`, and clear it once the server answers.
+  on return from telebirr, so keep the pending key in `sessionStorage`, keyed by drop id, restored with
+  `isIdempotencyKey()`. Keep it through `INSUFFICIENT_FUNDS` and the top-up; clear it on 200/201 or any other
+  coded answer (`JOIN_CLOSED` → G5). F04 confirms whether telebirr reloads or relaunches the WebView.
+- Auto-retry (`shouldRetryMutation`) is safe only where the contract documents a replay for a repeated key:
+  today that is join ("200 … idempotent replay"). Bids, top-ups and returns opt in once drop-backend
+  documents it (F01b report, Contract requests).
 - The button shows the price (`Bid · ETB 2`, `Pay ETB 10 & join`) and goes to `sending` with
-  `aria-busy="true"` until the server answers. It can't fire twice.
-- No optimistic update. On `201`, invalidate the affected queries (me/wallet, the drop, registrations); in
-  the live room the `you` event is the truth.
+  `aria-busy="true"` until the server answers. It can't fire twice. The `QueryClient` runs with
+  `networkMode: "always"` (`queryClientConfig()`), so an offline tap fails fast instead of firing later.
+- No optimistic update. On `201`, invalidate the affected queries (me/wallet, the drop, registrations) —
+  and on an unknown outcome too (`onSettled`), since the server may have charged; in the live room the `you`
+  event is the truth.
 - First bid in a drop shows the max-spend sheet (C1) once per drop; max spend comes from the API, never
   computed from constants.
 
@@ -67,7 +78,7 @@ switch (problem.code) {
   case "TOO_LATE":           return toastTooLate(problem.lateByMs);           // C8
   case "JOIN_CLOSED":        return showState("G5");
   case "NETWORK":            return showState("G3");                          // C10 in the live room
-  case "UNKNOWN":            return showGenericError();                       // keeps status, rawCode
+  case "UNKNOWN":            return showGenericError();                       // status/rawCode if the server answered
   // …every row of design-spec §6
 }
 ```

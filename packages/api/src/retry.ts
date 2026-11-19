@@ -6,22 +6,34 @@ import { ApiError } from "./problem";
 function isGlitch(error: unknown, { serverErrors }: { serverErrors: boolean }) {
   if (!(error instanceof ApiError)) return false; // not from the API: a bug, not a glitch
   const { problem } = error;
-  return (
-    problem.code === "NETWORK" ||
-    (serverErrors && problem.code === "UNKNOWN" && problem.status >= 500)
-  );
+  if (problem.code === "NETWORK") return true;
+  return serverErrors && problem.code === "UNKNOWN" && (problem.status ?? 0) >= 500;
 }
 
-/** Queries: up to 2 retries on a network failure or a 5xx; never on a coded answer. */
+/** Queries: up to 2 retries on a network failure or a 5xx; never on a coded answer or a client failure. */
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
   return failureCount < 2 && isGlitch(error, { serverErrors: true });
 }
 
 /**
- * Chargeable mutations opt in with `retry: shouldRetryMutation`: one retry, only when the request got no
- * answer. TanStack re-sends the same variables, so the Idempotency-Key in them is reused and the server
- * replays the first result if the first attempt did arrive.
+ * Chargeable mutations opt in with `retry: shouldRetryMutation`: one automatic retry, only when fetch got no
+ * answer. TanStack re-sends the same variables, so the Idempotency-Key in them is reused. A 5xx is left to
+ * the user's "Try again" (isOutcomeUnknown), which must also re-send the same variables.
+ *
+ * The contract documents a replay for a repeated key only on join ("200 … idempotent replay"); top-up and
+ * return opt in once drop-backend documents the same for them (F01b report, Contract requests).
  */
 export function shouldRetryMutation(failureCount: number, error: unknown): boolean {
   return failureCount < 1 && isGlitch(error, { serverErrors: false });
+}
+
+/**
+ * True when a chargeable action may or may not have happened on the server: no usable answer (NETWORK), an
+ * answer without a contract code (UNKNOWN, e.g. a gateway 504), or not an API error at all. Keep the action's
+ * key: "Try again" re-sends the same variables (`mutate(result.variables)`), it is not a new tap. Only a 2xx
+ * or a coded problem ends the action; then the next tap is a new action with a new key.
+ */
+export function isOutcomeUnknown(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return true;
+  return error.problem.code === "NETWORK" || error.problem.code === "UNKNOWN";
 }

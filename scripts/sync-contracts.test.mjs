@@ -4,11 +4,13 @@ import { spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -223,6 +225,71 @@ describe("pnpm contract:sync --check", () => {
     const run = sync(root, { src: join(root, "no-such-folder"), args: ["--check"] });
     expect(run.status).toBe(2);
     expect(run.out).toMatch(/not found/);
+  });
+});
+
+describe("where the contract comes from", () => {
+  it(
+    "defaults to ../drop-backend/contracts next to the root when CONTRACTS_SRC is unset",
+    SLOW,
+    () => {
+      const parent = tempDir("contract-parent-");
+      const root = join(parent, "drop-frontend");
+      cpSync(join(REPO, "contracts"), join(root, "contracts"), { recursive: true });
+      cpSync(source({ version: "0.3.0" }), join(parent, "drop-backend", "contracts"), {
+        recursive: true,
+      });
+
+      const run = sync(root); // CONTRACTS_SRC unset
+
+      expect(run.status, run.out).toBe(0);
+      expect(readFileSync(join(root, "contracts", "VERSION"), "utf8")).toBe("0.3.0\n");
+    },
+  );
+
+  it("refuses a symlink in the source or in contracts/, and writes nothing", SLOW, () => {
+    const outside = join(tempDir("outside-"), "secret.csv");
+    writeFileSync(outside, "private,data\n");
+
+    const linkedSource = source();
+    symlinkSync(outside, join(linkedSource, "golden", "linked_cases.csv"));
+    const root = workspace();
+    const before = snapshot(root);
+    const fromLink = sync(root, { src: linkedSource });
+    expect(fromLink.status).toBe(1);
+    expect(fromLink.out).toMatch(/golden\/linked_cases\.csv is not a regular file/);
+    expect(snapshot(root)).toEqual(before);
+
+    const linkedRoot = workspace();
+    rmSync(join(linkedRoot, "contracts", "golden", "clock_cases.csv"));
+    symlinkSync(outside, join(linkedRoot, "contracts", "golden", "clock_cases.csv"));
+    const intoLink = sync(linkedRoot, { src: source() });
+    expect(intoLink.status).toBe(1);
+    expect(intoLink.out).toMatch(/contracts\/golden\/clock_cases\.csv is not a regular file/);
+
+    const linkedGenerated = workspace();
+    mkdirSync(dirname(join(linkedGenerated, GENERATED.ws)), { recursive: true });
+    symlinkSync(outside, join(linkedGenerated, GENERATED.ws));
+    const intoGenerated = sync(linkedGenerated, { src: source() });
+    expect(intoGenerated.status).toBe(1);
+    expect(intoGenerated.out).toContain(`${GENERATED.ws} is not a regular file`);
+    expect(readFileSync(outside, "utf8")).toBe("private,data\n");
+  });
+
+  it("regenerates from our own copy, no backend needed: CONTRACTS_SRC=contracts", SLOW, () => {
+    const root = workspace();
+    expect(sync(root, { src: source() }).status).toBe(0);
+    rewrite(root, GENERATED.ws, (t) => `${t}// a generator upgrade changed this\n`);
+    const contracts = snapshot(join(root, "contracts"));
+
+    const stale = sync(root, { args: ["--check-generated"] });
+    expect(stale.status).toBe(1);
+    expect(stale.out).toContain("CONTRACTS_SRC=contracts pnpm contract:sync");
+
+    const run = sync(root, { src: "contracts" });
+    expect(run.status, run.out).toBe(0);
+    expect(sync(root, { args: ["--check-generated"] }).status).toBe(0);
+    expect(snapshot(join(root, "contracts"))).toEqual(contracts);
   });
 });
 

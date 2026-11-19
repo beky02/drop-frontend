@@ -23,5 +23,8 @@
   },
   "dependencies": {
     "openapi-fetch": "^0.17.0"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.108.0"
   }
 }

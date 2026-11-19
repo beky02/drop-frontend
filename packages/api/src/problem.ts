@@ -55,39 +55,55 @@ export type CodedProblem = {
   } & (C extends keyof Extras ? Extras[C] : unknown);
 }[ErrorCode];
 
+/**
+ * NETWORK and UNKNOWN mean the outcome is unknown: the server may have done the work (isOutcomeUnknown).
+ * Only a coded problem is a definitive "no".
+ */
 export type ApiProblem =
   | CodedProblem
-  /** The request never got an answer: offline, DNS, timeout (G3, or C10 in the live room). */
+  /** fetch got no usable answer: offline, DNS, timeout, a dropped connection (G3, or C10 in the live room). */
   | { code: "NETWORK" }
-  /** An answer without a contract code: a proxy's HTML page, a 5xx, a code newer than our contract. */
-  | { code: "UNKNOWN"; status: number; rawCode?: string };
+  /**
+   * No contract code: an answer without one (a proxy's HTML page, a 5xx, a code newer than our contract;
+   * `status` and `rawCode` say which), or a failure inside the client itself (no `status`): getToken threw,
+   * a 2xx body couldn't be read, a path param was refused.
+   */
+  | { code: "UNKNOWN"; status?: number; rawCode?: string };
 
-/** What a query or mutation throws: TanStack Query sees this, screens read `.problem`. */
+/** What a query or mutation throws: TanStack Query sees this, screens read `.problem`; `cause` keeps the original. */
 export class ApiError extends Error {
   readonly problem: ApiProblem;
 
-  constructor(problem: ApiProblem) {
-    super("status" in problem ? `${problem.code} (${problem.status})` : problem.code);
+  constructor(problem: ApiProblem, options?: { cause?: unknown }) {
+    super("status" in problem ? `${problem.code} (${problem.status})` : problem.code, options);
     this.name = "ApiError";
     this.problem = problem;
   }
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);
-/** Santim and milliseconds are non-negative integers (CLAUDE.md rule 3); anything else is dropped. */
+/**
+ * Santim and milliseconds are integers (CLAUDE.md rule 3), and a shortfall or a lateness is never negative;
+ * anything else is dropped (the screen then shows its line without the number).
+ */
 const count = (value: unknown) =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+/** RFC 3339 date-time (the contract's `format: date-time`); other strings parse differently per WebView engine. */
+const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/i;
 const dateTime = (value: unknown) =>
-  typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : undefined;
+  typeof value === "string" && RFC3339.test(value) && !Number.isNaN(Date.parse(value))
+    ? value
+    : undefined;
 
 /**
  * Maps a failure to an ApiProblem.
  * - `toProblem(error, response)`: openapi-fetch's parsed error body and the non-2xx response.
- * - `toProblem(thrown)`: anything a request threw (→ NETWORK), or an ApiError (→ its problem).
+ * - `toProblem(thrown)`: an ApiError → its problem (the client's fetch throws NETWORK ones); anything else
+ *   was thrown inside the client, not by the network → UNKNOWN.
  */
 export function toProblem(error: unknown, response?: Response): ApiProblem {
   if (error instanceof ApiError) return error.problem;
-  if (!response) return { code: "NETWORK" };
+  if (!response) return { code: "UNKNOWN" };
 
   const status = response.status;
   const body: Partial<Record<keyof Problem, unknown>> =
@@ -122,7 +138,8 @@ export async function unwrap<R extends Result>(request: Promise<R>): Promise<Dat
   try {
     result = await request;
   } catch (error) {
-    throw new ApiError(toProblem(error));
+    if (error instanceof ApiError) throw error; // NETWORK from the client's fetch
+    throw new ApiError({ code: "UNKNOWN" }, { cause: error }); // getToken, an unreadable 2xx body…
   }
   if (result.response.ok) return result.data as Data<R>;
   throw new ApiError(toProblem(result.error, result.response));

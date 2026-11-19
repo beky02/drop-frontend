@@ -101,15 +101,19 @@ describe("toProblem", () => {
         responseWith(409),
       );
       expect(funds, String(bad)).toMatchObject({ code: "INSUFFICIENT_FUNDS" });
-      expect(funds, String(bad)).not.toHaveProperty("shortfallSantim", bad);
+      expect((funds as { shortfallSantim?: unknown }).shortfallSantim, String(bad)).toBeUndefined();
       const late = toProblem(problemBody("TOO_LATE", { lateByMs: bad }), responseWith(409));
       expect((late as { lateByMs?: unknown }).lateByMs, String(bad)).toBeUndefined();
     }
-    const unparseable = toProblem(
-      problemBody("ON_BREAK", { breakUntil: "next week" }),
-      responseWith(409),
-    );
-    expect((unparseable as { breakUntil?: unknown }).breakUntil).toBeUndefined();
+    // Only RFC 3339 date-times (the contract's format): other strings parse differently per WebView engine.
+    for (const bad of ["next week", "2026-11-20 09:00:00", "2026-11-20", "1763628000000"]) {
+      const onBreak = toProblem(problemBody("ON_BREAK", { breakUntil: bad }), responseWith(409));
+      expect((onBreak as { breakUntil?: unknown }).breakUntil, bad).toBeUndefined();
+    }
+    for (const good of ["2026-11-20T09:00:00Z", "2026-11-20T12:00:00.000+03:00"]) {
+      const onBreak = toProblem(problemBody("ON_BREAK", { breakUntil: good }), responseWith(409));
+      expect((onBreak as { breakUntil?: unknown }).breakUntil, good).toBe(good);
+    }
   });
 
   it("takes the status from the HTTP response, not from the body", () => {
@@ -119,11 +123,12 @@ describe("toProblem", () => {
     });
   });
 
-  it("network failure (fetch threw) → NETWORK", () => {
-    expect(toProblem(new TypeError("Failed to fetch"))).toEqual({ code: "NETWORK" });
-    expect(toProblem(new DOMException("The operation timed out.", "TimeoutError"))).toEqual({
-      code: "NETWORK",
-    });
+  it("NETWORK comes only from the client's fetch; any other thrown value → UNKNOWN", () => {
+    // The client's fetch wraps its own failures (client.test.ts › "a fetch failure is NETWORK").
+    expect(toProblem(new ApiError({ code: "NETWORK" }))).toEqual({ code: "NETWORK" });
+    // Thrown inside the client (getToken, a body parse, our own code): not the network, not a glitch.
+    expect(toProblem(new TypeError("x is undefined"))).toEqual({ code: "UNKNOWN" });
+    expect(toProblem(new SyntaxError("Unexpected token <"))).toEqual({ code: "UNKNOWN" });
   });
 
   it("a body that isn't a problem → UNKNOWN with the status", () => {
@@ -170,10 +175,16 @@ describe("unwrap", () => {
     expect((thrown as ApiError).message).toBe("JOIN_CLOSED (409)");
   });
 
-  it("turns a rejected request into a NETWORK ApiError", async () => {
-    const thrown = await unwrap(Promise.reject(new TypeError("Failed to fetch"))).catch(
-      (e: unknown) => e,
-    );
-    expect((thrown as ApiError).problem).toEqual({ code: "NETWORK" });
+  it("passes on the client's NETWORK ApiError unchanged", async () => {
+    const network = new ApiError({ code: "NETWORK" });
+    await expect(unwrap(Promise.reject(network))).rejects.toBe(network);
+  });
+
+  it("turns any other rejection into an UNKNOWN ApiError that keeps the cause", async () => {
+    const cause = new SyntaxError("Unexpected token <");
+    const thrown = (await unwrap(Promise.reject(cause)).catch((e: unknown) => e)) as ApiError;
+    expect(thrown).toBeInstanceOf(ApiError);
+    expect(thrown.problem).toEqual({ code: "UNKNOWN" });
+    expect(thrown.cause).toBe(cause);
   });
 });

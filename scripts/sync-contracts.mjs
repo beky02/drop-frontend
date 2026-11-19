@@ -9,7 +9,15 @@
 //
 // CONTRACTS_SRC defaults to ../drop-backend/contracts, resolved from the root. Exit codes: 0 ok, 1 drift or
 // refused, 2 source not found.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compile } from "json-schema-to-typescript";
@@ -79,23 +87,42 @@ export async function generateWsTypes(schemaText, version) {
     additionalProperties: false,
     ignoreMinAndMaxItems: true,
     format: true,
+    // The contract's $refs are all internal; never fetch one over the network (this runs in CI).
+    $refOptions: { resolve: { http: false } },
   });
   return banner(WS, version) + types;
 }
 
+/**
+ * Refuses anything but a plain file: a symlink would copy a file from outside the contract into contracts/
+ * (and a commit), or write through to wherever it points. A missing file is fine (it is about to be written).
+ */
+function assertRegular(file, label) {
+  let stat = null;
+  try {
+    stat = lstatSync(file);
+  } catch {
+    return;
+  }
+  if (!stat.isFile()) throw new Error(`${label} is not a regular file; refusing to follow it.`);
+}
+
 /** The files a contract folder is made of: the two schemas and the golden CSVs, as paths inside it. */
-function contractFiles(dir) {
+function contractFiles(dir, label) {
   const golden = existsSync(join(dir, "golden"))
     ? readdirSync(join(dir, "golden"))
         .filter((name) => name.endsWith(".csv"))
         .sort()
         .map((name) => `golden/${name}`)
     : [];
-  return [OPENAPI, WS, ...golden];
+  const files = [OPENAPI, WS, ...golden];
+  for (const name of files) assertRegular(join(dir, name), `${label}/${name}`);
+  return files;
 }
 
 /** The generated files and VERSION that a contract folder implies, keyed by path from the root. */
 async function generatedFrom(dir) {
+  for (const name of [OPENAPI, WS]) assertRegular(join(dir, name), `${dir}/${name}`);
   const openapi = readFileSync(join(dir, OPENAPI), "utf8");
   const version = readVersion(openapi);
   return {
@@ -130,7 +157,8 @@ async function main(argv) {
     if (stale.length) {
       console.error(
         `contract types are stale against contracts/: ${stale.join(", ")}.\n` +
-          "Generated files are never edited by hand; run `pnpm contract:sync` to regenerate them.",
+          "Generated files are never edited by hand. Regenerate them from our own copy (no backend checkout\n" +
+          "needed): `CONTRACTS_SRC=contracts pnpm contract:sync`.",
       );
       return 1;
     }
@@ -166,12 +194,16 @@ async function main(argv) {
   }
 
   const copies = Object.fromEntries(
-    contractFiles(src).map((name) => [`contracts/${name}`, readFileSync(join(src, name))]),
+    contractFiles(src, "CONTRACTS_SRC").map((name) => [
+      `contracts/${name}`,
+      readFileSync(join(src, name)),
+    ]),
   );
   const files = { ...copies, ...generated };
-  const removed = contractFiles(contracts)
+  const removed = contractFiles(contracts, "contracts")
     .filter((name) => name.startsWith("golden/") && !(`contracts/${name}` in copies))
     .map((name) => `contracts/${name}`);
+  for (const path of [...Object.keys(files), ...removed]) assertRegular(join(root, path), path);
   const changed = drift(root, files);
 
   if (flag("--check")) {

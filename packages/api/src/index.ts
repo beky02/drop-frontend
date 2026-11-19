@@ -16,7 +16,8 @@ export {
   type CodedProblem,
   type ErrorCode,
 } from "./problem";
-export { shouldRetryMutation, shouldRetryQuery } from "./retry";
+export { queryClientConfig } from "./query-client";
+export { isOutcomeUnknown, shouldRetryMutation, shouldRetryQuery } from "./retry";
 export type { components, operations, paths } from "./schema";
 
 import type { components } from "./schema";

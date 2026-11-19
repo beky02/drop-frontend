@@ -1,6 +1,7 @@
 // The one typed client for the DROP API (ADR-F02): paths, params, bodies and responses come from the
 // generated contract types. Every request goes through it; no hand-written fetch or DTOs.
-import createClient, { type Client } from "openapi-fetch";
+import createClient, { defaultPathSerializer, type Client } from "openapi-fetch";
+import { ApiError } from "./problem";
 import type { paths } from "./schema";
 
 export type ApiClient = Client<paths>;
@@ -16,13 +17,40 @@ export interface ApiClientOptions {
   fetch?: (request: Request) => Promise<Response>;
 }
 
+/** A path param must stay one segment: `..`, `.` or empty would send the request to another endpoint. */
+function safePathSerializer(pathname: string, pathParams: Record<string, unknown>) {
+  for (const [name, value] of Object.entries(pathParams ?? {})) {
+    if (value === "" || value === "." || value === "..") {
+      throw new Error(
+        `Refused path param ${name}=${JSON.stringify(value)}: it would leave ${pathname}.`,
+      );
+    }
+  }
+  return defaultPathSerializer(pathname, pathParams);
+}
+
 export function createApiClient({ baseUrl, getToken, fetch }: ApiClientOptions): ApiClient {
+  const send = fetch ?? ((request: Request) => globalThis.fetch(request));
+  const api = baseUrl.replace(/\/+$/, "");
+  const isApi = (url: string) =>
+    url === api || url.startsWith(`${api}/`) || url.startsWith(`${api}?`);
+
   const client = createClient<paths>({
     baseUrl,
-    fetch: fetch ?? ((request) => globalThis.fetch(request)),
+    pathSerializer: safePathSerializer,
+    // Only fetch itself failing is NETWORK: no usable answer, so the outcome is unknown.
+    fetch: async (request) => {
+      try {
+        return await send(request);
+      } catch (cause) {
+        throw new ApiError({ code: "NETWORK" }, { cause });
+      }
+    },
   });
   client.use({
     async onRequest({ request }) {
+      // The session token goes to the DROP API only, never to a per-request baseUrl.
+      if (!isApi(request.url)) return request;
       const token = await getToken();
       if (token) request.headers.set("Authorization", `Bearer ${token}`);
       return request;
