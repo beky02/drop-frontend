@@ -1,7 +1,8 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "ui": "stream",
-  "globalDependencies": ["eslint.config.mjs", ".prettierrc.json"],
+  // contracts/ is read by package tests (fixtures, schemas) but lives outside the packages.
+  "globalDependencies": ["eslint.config.mjs", ".prettierrc.json", "contracts/**"],
   "tasks": {
     // Packages ship TypeScript source with no build step, so `transit` is how a task's hash includes
     // the workspace packages it depends on: a change in @drop/i18n or @drop/ui re-runs the apps'
