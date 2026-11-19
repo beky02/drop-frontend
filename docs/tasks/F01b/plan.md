@@ -99,6 +99,12 @@ veto any of them at the gate.
   `image` (summary) and `images` (Product). → F01c fixtures carry both; probably unintended upstream.
 - `ws-events.schema.json`'s `base` requires `type` without declaring it (each message declares it); ajv's strict
   mode flags it. Harmless; worth tidying upstream.
+- Added in review round 1 (report.md, Contract requests): the contract documents a replay for a repeated key
+  only on join, not on bids, top-ups or returns (money M4); `Problem.shortfallSantim`/`lateByMs` have no
+  `minimum: 0`; live-protocol gaps for F05 — the snapshot carries no `you` (TDD §6.2 says it does), `paused` and a
+  PAUSED snapshot carry no `pausedAt`, merged bid events under load (TDD §6.2) collide with "seq jumps by more than
+  1 → sub again", a 3 s stale rule vs a 5 s ping with no server heartbeat, and no millisecond precision pinned on
+  `serverTime`/`deadlineAt`.
 
 **Settled, not raised:** TDD §7's `{code, message, details}` error body is superseded by the contract's
 problem+json; TDD §9's Vite/`/drop/:id` by ADR-F01.
@@ -210,6 +216,7 @@ providers change.
 | `contracts/*` | written only by `pnpm contract:sync`; identical bytes to drop-backend 0.1.0 (no drift today) |
 | `packages/api/src/schema.d.ts` | generated |
 | `packages/api/src/{client,problem,idempotency,retry,index}.ts` | the client (AC 3) |
+| `packages/api/src/query-client.ts` | the mini-app's `QueryClient` defaults (review round 1, Q2) |
 | `packages/api/src/{client,problem,idempotency,retry}.test.ts` | AC 3 tests (msw/node) |
 | `packages/api/{package.json,vitest.config.ts,README.md}` | deps, `sideEffects: false`, node test env, usage |
 | `packages/live/src/ws-types.ts` | generated |
@@ -237,6 +244,13 @@ providers change.
   typecheck) rather than an array plus a helper type.
 - The real `pnpm contract:sync` from drop-backend 0.1.0 wrote only the two generated files: `contracts/` was
   already byte-identical, so it has no diff.
+
+**Review round 1 changes** (report.md, Review findings): `NETWORK` only from the client's fetch, anything else
+`UNKNOWN` with its cause (Q1, amends decision 7); `query-client.ts` with `networkMode: "always"` (Q2, amends
+decision 8); `isOutcomeUnknown()` and the "Try again keeps the key" rule (M1); token only to the API base, safe
+path params (SEC1, SEC2, amends decision 9); symlink refusal and no remote `$ref`s in the sync (SEC3); regenerate
+with `CONTRACTS_SRC=contracts` (Q5); RFC 3339 dates (Q4); `@tanstack/react-query` as a peer of `@drop/api`;
+`Base`/`DropMessage` exported from `@drop/live`.
 
 ## Acceptance criteria → tests
 
