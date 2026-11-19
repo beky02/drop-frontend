@@ -14,25 +14,33 @@ with the real paths and points at its code as the worked example** (F04 Home is 
 
 ```
 contracts/openapi.yaml ──pnpm contract:sync──▶ packages/api/src/schema.d.ts   (generated, never edited)
-packages/api      createApiClient({ baseUrl, getToken }) · toProblem() · Idempotency-Key helper · query hooks
+contracts/ws-events.schema.json ──────────────▶ packages/live/src/ws-types.ts  (generated, never edited)
+packages/api      createApiClient({ baseUrl, getToken }) · unwrap() · toProblem()/ApiError ·
+                  newIdempotencyKey()/idempotencyHeader() · shouldRetryQuery/shouldRetryMutation · query hooks
 apps/miniapp/src/features/<area>/   hooks that compose packages/api + packages/live; no fetch here
 packages/ui       presentational components; props in, no data fetching
 apps/miniapp/app/<route>/page.tsx   "use client"; reads ?id= with useSearchParams inside <Suspense>
 ```
 
-- Every request goes through the generated client. No hand-written `fetch`, no hand-written DTOs.
+Worked example of the API layer: `packages/api/README.md` and `packages/api/src/client.test.ts` (F01b).
+
+- Every request goes through the generated client. No hand-written `fetch`, no hand-written DTOs: types
+  come from `Schemas["DropDetail"]` etc. Wrap every call in `unwrap()` so queries and mutations throw an
+  `ApiError` (its `.problem` is what screens read). The `QueryClient` default (`apps/miniapp/app/providers.tsx`)
+  retries queries only on `NETWORK` or a 5xx.
 - TanStack Query keys include every input (drop id, status tab, locale). Server data stays in the query
   cache or the live snapshot; never copy it into component state or a context.
 - Routes are static: link with `{ pathname: "/drop/live", query: { id } }`; never a dynamic segment.
 
 ## Writes that charge (join, bid, top-up, return)
 
-- Create the key (`crypto.randomUUID()`) **when the user taps**, keep it with the action (mutation
-  variables / a ref), and send the **same** key on every retry of that action. A new tap is a new action
-  and a new key.
+- Create the key (`newIdempotencyKey()`) **when the user taps**, keep it with the action (in the mutation
+  variables), send it with `params: { header: idempotencyHeader(key) }`, and send the **same** key on every
+  retry of that action: `useMutation({ retry: shouldRetryMutation })` retries once on `NETWORK` with the same
+  variables. A new tap is a new action and a new key.
 - Join after a low-balance top-up (A4b → telebirr → back) reuses the original join key. The page may reload
-  on return from telebirr, so keep the pending key in `sessionStorage`, keyed by drop id, and clear it once
-  the server answers.
+  on return from telebirr, so keep the pending key in `sessionStorage`, keyed by drop id, restore it with
+  `isIdempotencyKey()`, and clear it once the server answers.
 - The button shows the price (`Bid · ETB 2`, `Pay ETB 10 & join`) and goes to `sending` with
   `aria-busy="true"` until the server answers. It can't fire twice.
 - No optimistic update. On `201`, invalidate the affected queries (me/wallet, the drop, registrations); in
@@ -53,17 +61,20 @@ apps/miniapp/app/<route>/page.tsx   "use client"; reads ?id= with useSearchParam
 ## Errors
 
 ```ts
-const problem = toProblem(error); // typed `code` from the contract
+const problem = toProblem(error); // typed `code` from the contract (packages/api/src/problem.ts)
 switch (problem.code) {
-  case "INSUFFICIENT_FUNDS": return showLowBalance(problem.shortfallSantim); // A4b / C9a
+  case "INSUFFICIENT_FUNDS": return showLowBalance(problem.shortfallSantim); // A4b / C9a (may be undefined)
   case "TOO_LATE":           return toastTooLate(problem.lateByMs);           // C8
   case "JOIN_CLOSED":        return showState("G5");
+  case "NETWORK":            return showState("G3");                          // C10 in the live room
+  case "UNKNOWN":            return showGenericError();                       // keeps status, rawCode
   // …every row of design-spec §6
 }
 ```
 
 Network and stale socket → G3 (C10 in the live room). Unknown codes show the generic error with a retry.
-Switch on `code`, never on the message.
+Switch on `code`, never on the message. The extra fields exist only on their own code, and are optional:
+handle `undefined`.
 
 ## Money, numbers, privacy
 

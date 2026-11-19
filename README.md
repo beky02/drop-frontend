@@ -18,6 +18,8 @@ pnpm check        # typecheck, lint (boundaries), unit tests, Prettier, static-e
 pnpm verify       # check + build + static export check + size budget + e2e + axe
 pnpm screens      # every route at 360×800 in am and en → e2e/screenshots/
 pnpm storybook    # packages/ui on http://localhost:6006
+pnpm contract:sync           # copy ../drop-backend/contracts (or CONTRACTS_SRC) and regenerate the API + live types
+pnpm contract:sync --check   # report drift against drop-backend; writes nothing
 ```
 
 | Folder | What |
@@ -25,5 +27,5 @@ pnpm storybook    # packages/ui on http://localhost:6006
 | `apps/miniapp` | telebirr mini-app — Next.js static export (`out/`), query-param routes |
 | `apps/admin` | back office — Next.js server build, behind VPN |
 | `packages/*` | `api` · `core-ts` · `live` · `ui` · `practice` · `i18n` · `telebirr` · `config` (each README says what it is and which task builds it) |
-| `scripts/` | static-export guard, nginx-like static server for e2e |
+| `scripts/` | contract sync, static-export guard, nginx-like static server for e2e |
 | `e2e/` | Playwright: smoke, axe, dev servers, screenshots |
