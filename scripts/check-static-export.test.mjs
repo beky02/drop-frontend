@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { ROUTES } from "../apps/miniapp/src/routes.ts";
 import { checkConfig, checkOut, checkSource, pageRoutes } from "./check-static-export.mjs";
 
 const GOOD_CONFIG = `export default { output: "export", trailingSlash: true, images: { unoptimized: true } };\n`;
@@ -126,9 +127,18 @@ describe("checkConfig", () => {
 });
 
 describe("checkOut", () => {
-  it("maps pages to routes, dropping route groups", () => {
-    const dir = app({ "app/drop/live/page.tsx": "", "app/(tabs)/wallet/page.tsx": "" });
-    expect(pageRoutes(dir)).toEqual(["/", "/drop/live", "/wallet"]);
+  it("maps pages to routes, dropping route groups and parallel-route slots", () => {
+    const dir = app({
+      "app/drop/live/page.tsx": "",
+      "app/(tabs)/wallet/page.tsx": "",
+      "app/@modal/claim/page.tsx": "",
+    });
+    expect(pageRoutes(dir)).toEqual(["/", "/claim", "/drop/live", "/wallet"]);
+  });
+
+  it("ignores pages in private folders, which are not routes", () => {
+    const dir = app({ "app/_parts/page.tsx": "", "app/wallet/_draft/page.tsx": "" });
+    expect(pageRoutes(dir)).toEqual(["/"]);
   });
 
   it("passes when every route has its index.html", () => {
@@ -153,8 +163,15 @@ describe("checkOut", () => {
 });
 
 describe("the real mini-app", () => {
+  const dir = join(import.meta.dirname, "..", "apps", "miniapp");
+
   it("has no server-only features", async () => {
-    const dir = join(import.meta.dirname, "..", "apps", "miniapp");
     expect([...checkSource(dir), ...(await checkConfig(dir))]).toEqual([]);
+  });
+
+  // e2e, axe and screenshots loop over ROUTES; the guard and the size budget read the page files.
+  // A page missing from ROUTES would silently get no smoke, axe or screenshot coverage.
+  it("lists every page in src/routes.ts, and nothing else", () => {
+    expect(pageRoutes(dir)).toEqual(ROUTES.map((route) => route.path).sort());
   });
 });

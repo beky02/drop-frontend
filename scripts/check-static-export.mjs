@@ -125,12 +125,12 @@ export async function checkConfig(appDir) {
 export function pageRoutes(appDir) {
   return walk(join(appDir, "app"))
     .filter((f) => /(^|\/)page\.(tsx?|jsx?)$/.test(f))
-    .map((f) => {
-      const parts = f
-        .split("/")
-        .slice(0, -1)
-        .filter((p) => !/^\(.*\)$/.test(p)); // drop route groups
-      return `/${parts.join("/")}`;
+    .map((f) => f.split("/").slice(0, -1))
+    .filter((parts) => !parts.some((p) => p.startsWith("_"))) // private folders are not routes
+    .map((parts) => {
+      // Route groups `(name)` and parallel-route slots `@name` don't appear in the URL.
+      const url = parts.filter((p) => !/^\(.*\)$/.test(p) && !p.startsWith("@"));
+      return `/${url.join("/")}`;
     })
     .sort();
 }

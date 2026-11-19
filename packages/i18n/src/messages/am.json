@@ -17,5 +17,8 @@
   },
   "admin": {
     "signInTitle": "TODO(am): Sign in to DROP admin"
+  },
+  "notFound": {
+    "title": "ይህ ገጽ አልተገኘም"
   }
 }

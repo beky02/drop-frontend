@@ -33,6 +33,20 @@ const rule6 =
 const rule1 =
   "apps/miniapp is a static export (CLAUDE.md rule 1): no cookies(), headers(), proxy or route handlers.";
 
+// Shared lists: a later, narrower block replaces a rule's options for its files (flat config doesn't
+// merge them), so every block that sets one of these rules spreads the lists it must keep.
+const noLocalStorage =
+  "No localStorage: session tokens live in memory + sessionStorage only (F02, CLAUDE.md). The one exception is the locale cache in packages/i18n/src/provider.tsx.";
+const STORAGE_GLOBALS = [{ name: "localStorage", message: noLocalStorage }];
+const STORAGE_PROPERTIES = ["window", "globalThis", "self"].map((object) => ({
+  object,
+  property: "localStorage",
+  message: noLocalStorage,
+}));
+const NETWORK = ["fetch", "XMLHttpRequest", "WebSocket", "EventSource"];
+const noNetwork = (pkg, why) => NETWORK.map((name) => ({ name, message: `${pkg} ${why}` }));
+const DATA_LIBRARIES = ["@tanstack/*", "openapi-fetch"];
+
 export default defineConfig([
   globalIgnores([
     "**/node_modules/**",
@@ -40,7 +54,7 @@ export default defineConfig([
     "**/out/**",
     "**/.turbo/**",
     "**/next-env.d.ts",
-    "storybook-static/**",
+    "**/storybook-static/**",
     "playwright-report/**",
     "test-results/**",
     "e2e/screenshots/**",
@@ -93,15 +107,60 @@ export default defineConfig([
     },
   },
 
-  // Rule 6, spelled out so the message names the rule.
+  // No localStorage anywhere in the apps and packages (tokens never go there), except the locale cache.
+  {
+    files: ["apps/**/*.{ts,tsx,mts,js,mjs}", "packages/**/*.{ts,tsx,mts,js,mjs}"],
+    rules: {
+      "no-restricted-globals": ["error", ...STORAGE_GLOBALS],
+      "no-restricted-properties": ["error", ...STORAGE_PROPERTIES],
+    },
+  },
+  {
+    files: ["packages/i18n/src/provider.tsx", "packages/i18n/src/provider.test.tsx"],
+    rules: { "no-restricted-globals": "off", "no-restricted-properties": "off" },
+  },
+
+  // packages/ui is presentational: props in, no network and no data libraries.
+  {
+    files: ["packages/ui/**"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        ...STORAGE_GLOBALS,
+        ...noNetwork("packages/ui", "components never fetch: data comes in as props."),
+      ],
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: DATA_LIBRARIES,
+              message: "packages/ui components never fetch: data comes in as props.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  // Rule 6, spelled out so the message names the rule; practice is client-only, with no network.
   {
     files: ["packages/practice/**"],
     rules: {
+      "no-restricted-globals": [
+        "error",
+        ...STORAGE_GLOBALS,
+        ...noNetwork("packages/practice", "is client-only: no network (CLAUDE.md rule 6)."),
+      ],
       "no-restricted-imports": [
         "error",
         {
           patterns: [
             { group: ["@drop/api", "@drop/api/*", "@drop/live", "@drop/live/*"], message: rule6 },
+            {
+              group: DATA_LIBRARIES,
+              message: "packages/practice is client-only: no network (CLAUDE.md rule 6).",
+            },
           ],
         },
       ],
@@ -136,15 +195,14 @@ export default defineConfig([
       ],
       "no-restricted-globals": [
         "error",
-        ...["fetch", "XMLHttpRequest", "WebSocket", "localStorage", "sessionStorage"].map(
-          (name) => ({
-            name,
-            message: "packages/core-ts does no I/O (CLAUDE.md).",
-          }),
-        ),
+        ...[...NETWORK, "localStorage", "sessionStorage"].map((name) => ({
+          name,
+          message: "packages/core-ts does no I/O (CLAUDE.md).",
+        })),
       ],
       "no-restricted-properties": [
         "error",
+        ...STORAGE_PROPERTIES,
         {
           object: "Date",
           property: "now",

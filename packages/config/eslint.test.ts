@@ -103,6 +103,48 @@ describe("packages/core-ts is pure", () => {
   });
 });
 
+describe("no I/O where it doesn't belong", () => {
+  it("fails on localStorage in an app or package (tokens never go there, F02)", async () => {
+    expect(
+      await ruleIds("packages/api/src/token.ts", `localStorage.setItem("token", "x");\n`),
+    ).toContain("no-restricted-globals");
+    expect(
+      await ruleIds("apps/miniapp/src/lib/x.ts", `window.localStorage.setItem("token", "x");\n`),
+    ).toContain("no-restricted-properties");
+  });
+
+  it("lets the i18n provider read the cached locale", async () => {
+    const code = `export const read = () => window.localStorage.getItem("drop.locale");\n`;
+    expect(await ruleIds("packages/i18n/src/provider.tsx", code)).toEqual([]);
+  });
+
+  it("fails when packages/ui fetches or imports a data library", async () => {
+    expect(
+      await ruleIds("packages/ui/src/Card.tsx", `export const load = () => fetch("/drops");\n`),
+    ).toContain("no-restricted-globals");
+    expect(
+      await ruleIds(
+        "packages/ui/src/Card.tsx",
+        `import { useQuery } from "@tanstack/react-query";${use("useQuery")}`,
+      ),
+    ).toContain("no-restricted-imports");
+  });
+
+  it("fails when packages/practice opens a socket, and still names rule 6 for @drop/api", async () => {
+    expect(
+      await ruleIds(
+        "packages/practice/src/bots.ts",
+        `export const s = new WebSocket("wss://x");\n`,
+      ),
+    ).toContain("no-restricted-globals");
+    const [result] = await eslint.lintText(`import * as api from "@drop/api";${use("api")}`, {
+      filePath: resolve(ROOT, "packages/practice/src/bots.ts"),
+    });
+    const messages = (result?.messages ?? []).map((m) => m.message).join("\n");
+    expect(messages).toContain("CLAUDE.md rule 6");
+  });
+});
+
 describe("static export and exports", () => {
   it("fails when the mini-app imports next/headers (rule 1)", async () => {
     const ids = await ruleIds(

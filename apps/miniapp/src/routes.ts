@@ -1,7 +1,7 @@
 /**
  * Every mini-app route (KICKOFF §3, design-spec §4). Static export: one HTML file per route, and drops
- * are picked with `?id=` instead of a dynamic segment. e2e, screenshots and the static-export guard
- * read this list.
+ * are picked with `?id=` instead of a dynamic segment. e2e, axe and screenshots loop over this list;
+ * the static-export guard and the size budget read the page files, and a test keeps the two in step.
  */
 export type MiniappRoute = {
   path: string;

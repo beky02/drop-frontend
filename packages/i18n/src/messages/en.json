@@ -17,5 +17,8 @@
   },
   "admin": {
     "signInTitle": "Sign in to DROP admin"
+  },
+  "notFound": {
+    "title": "This screen doesn’t exist"
   }
 }

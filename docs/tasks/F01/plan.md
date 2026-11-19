@@ -16,10 +16,14 @@ generated types), the `packages/api` client and the MSW mocks. Nothing a user se
 
 **Plan gate (19 Nov 2026): approved.** Your answers:
 
-1. **Node version: 22, as specced.** `.nvmrc` 22 and CI on 22; `engines: { node: ">=22" }` so the Node 26
-   on this Mac runs it locally. (Node 26 was offered as Active LTS; declined.)
+1. **Node version: 22, as specced.** `.nvmrc` 22 and CI on 22; `engines: { node: ">=22.18" }` (the real
+   floor: type stripping for `next.config.ts`, ESLint 10, Vitest 5) with `engine-strict`, so the Node 26 on
+   this Mac runs it locally. (Node 26 was offered as Active LTS; declined.)
 2. **Split F01 into F01a + F01b: yes** (Sub-tasks below).
 3. **TypeScript: 6.0.3** (decision 3 below).
+
+**Review round 1 (19 Nov 2026), your answer:** 4. **Fonts: the phone's Ethiopic font** (ADR-F07). No
+Ethiopic web font; Inter stays; the size budget counts preloaded fonts. Replaces decision 11 for Amharic.
 
 **Decisions (no conflict with a source; listed so you can veto):**
 
@@ -67,8 +71,9 @@ generated types), the `packages/api` client and the MSW mocks. Nothing a user se
    preferences (ADR-F05: "locale from /me preferences, cached locally").
 10. **Admin copy.** The admin renders `en` (internal tool) through `@drop/i18n` under an `admin.*`
     namespace; the `am` values are `TODO(am)` until F11 decides whether the back office is bilingual.
-11. **Fonts.** `next/font/google` (Inter + Noto Sans Ethiopic, subset) self-hosts the fonts at build time,
-    so the build needs network access to Google Fonts. Fine for CI; F03 may vendor them.
+11. **Fonts.** `next/font/google` self-hosts Inter at build time, so the build needs network access to
+    Google Fonts. Fine for CI; F03 may vendor it. ~~Noto Sans Ethiopic via next/font~~ — replaced in review
+    round 1 by the phone's own Ethiopic font (ADR-F07).
 12. **Storybook** in `packages/ui` with one setup story that proves Tailwind works there. F03 adds the
     components and their stories.
 
@@ -151,7 +156,7 @@ F01a builds no design frame (`touches_ui: false`). The screenshot pipeline is pr
 | `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `.npmrc`, `.nvmrc` | workspace, pinned pnpm and Node, tasks |
 | `pnpm-lock.yaml` | exact versions |
 | `.prettierrc.json`, `.prettierignore` | formatting (the format-on-write hook uses it) |
-| `eslint.config.mjs`, `vitest.config.ts`, `tsconfig.json` | root entry points |
+| `eslint.config.mjs`, `vitest.config.ts` | root entry points (no root `tsconfig.json`: each package has its own) |
 | `.gitignore` | add `.turbo`, `apps/*/out`, `apps/*/next-env.d.ts` as needed |
 | `packages/config/{package.json,eslint.mjs,tsconfig/*.json,vitest.ts,README.md}` | shared config |
 | `packages/config/eslint.test.ts` | boundaries proven (AC-3) |
@@ -189,16 +194,30 @@ F01a builds no design frame (`touches_ui: false`). The screenshot pipeline is pr
   build each case in a temp folder.
 - `docs/` and `.claude/` added to `.prettierignore`: hand-authored sources and the design copy aren't reformatted.
 - `playwright.config.ts`: the dev web server stops with SIGINT; a hard kill left both `next dev` processes running.
+- **Package allow-lists in `packages/config/eslint.mjs` go beyond CLAUDE.md** (which only fixes apps → packages,
+  no app → app, no package → app, core-ts pure, practice → core-ts/ui/i18n). Chosen from KICKOFF §3 and the specs so
+  each package depends only on what its job needs: admin → api, core-ts, i18n, live, ui (no practice — ADR-F04 — and
+  no telebirr bridge); api → core-ts; live → api, core-ts (ticket via the client, clock maths); ui → core-ts, i18n;
+  i18n → core-ts; telebirr → nothing. A task that needs another edge adds it here with its reason.
+
+**Review round 1 fixes** (report.md, Review findings): `turbo.json` transit dependencies (Q1); Amharic on the
+phone's font and fonts counted in `.size-limit.js`, `noModule` skipped (P1, P2 — ADR-F07); `app/not-found.tsx` and
+`notFound.title` (A1); `src/components/IdRoute.tsx` for the five `?id=` pages (Q3); lint bans on localStorage and on
+network I/O in ui/practice (SEC4, Q6); the mini-app `build` runs the guard first (S1); `pageRoutes` skips `@slot` and
+`_private` folders (Q8); a ROUTES ↔ pages test (S5); axe in both languages and on admin `/login` (A7); CI checkout
+without persisted credentials and `pnpm/action-setup` pinned to a commit (SEC1); admin `poweredByHeader: false` (SEC2);
+`engines >=22.18` with `engine-strict` (Q2); `@source not` for stories (P7); `lang="en"` on placeholder identifiers (A6);
+`docs/decisions/ADR-F07-system-ethiopic-font.md`.
 
 ## Acceptance criteria → tests (F01a)
 
 | AC | Test | How it proves it |
 | --- | --- | --- |
-| 1 `pnpm dev` serves both apps | `e2e/dev.spec.ts` › "miniapp answers on :3000 and admin on :3001" | Playwright `dev` project starts `pnpm dev` (reusing a running one); `GET :3000/` renders `<html lang="am">` with the Home placeholder, `GET :3001/login` renders the admin placeholder |
-| 2 static export, no server features | `scripts/check-static-export.test.mjs` › one test per banned feature (Server Action, `cookies()`, `next/headers`, proxy/middleware, route handler, dynamic segment, rewrites/redirects/headers, missing `output: 'export'`) + "passes the real app" | each fixture fails the guard with the rule named; the real app passes |
-| | `e2e/smoke.spec.ts` › "every route is a static HTML file" | after `turbo build`, each `src/routes.ts` route has `out/<route>/index.html` and loads from the static server |
+| 1 `pnpm dev` serves both apps | `e2e/dev.spec.ts` › "pnpm dev serves the mini-app on :3000 and the admin on :3001" | Playwright `dev` project starts `pnpm dev` (reusing a running one); `GET :3000/` renders `<html lang="am">` with the Home placeholder, `GET :3001/login` renders the admin placeholder |
+| 2 static export, no server features | `scripts/check-static-export.test.mjs` › one test per banned feature (Server Action, `cookies()`, `next/headers`, proxy/middleware, route handler, dynamic segment, rewrites/redirects/headers, missing `output: 'export'`) + "the real mini-app › has no server-only features" | each fixture fails the guard with the rule named; the real app passes |
+| | `e2e/smoke.spec.ts` › "<route> is a static HTML page that renders in Amharic" and "<route> shows its heading in the HTML, before any JavaScript runs"; `scripts/check-static-export.test.mjs` › "lists every page in src/routes.ts, and nothing else" | after `turbo build`, each `src/routes.ts` route has `out/<route>/index.html` and loads from the static server |
 | | Manual proof, recorded in report.md | add a temporary Server Action → `pnpm --filter miniapp build` fails (Next's error and the guard's), then remove it |
-| 3 practice can't import api | `packages/config/eslint.test.ts` › "practice importing @drop/api fails", "…@drop/live fails", "practice importing core-ts passes", "app importing the other app fails", "core-ts importing react fails", "Date.now in core-ts fails", "miniapp importing next/headers fails" | ESLint Node API lints fixture text at the real paths; asserts the rule id |
+| 3 practice can't import api | `packages/config/eslint.test.ts` › "fails when packages/practice imports @drop/api (F01 AC-4, rule 6)", "…imports @drop/live", "lets packages/practice import core-ts, ui and i18n", "fails when one app imports the other", "fails when a package imports an app", "fails on a React import", "fails on Date.now() and new Date()", "fails when the mini-app imports next/headers (rule 1)" (18 tests in all) | ESLint Node API lints fixture text at the real paths; asserts the rule id |
 | 4 `pnpm verify` green on a fresh clone | fresh `git clone` of the branch into the scratchpad → `pnpm install --frozen-lockfile` → `pnpm exec playwright install chromium` → `pnpm verify` | output recorded in report.md |
 | 5 screenshots per route | `e2e/screens.spec.ts` | 28 PNGs exist after `pnpm screens`; opened and checked |
 | — budget | `pnpm size` | every route < 300 KB gzipped; figures recorded |

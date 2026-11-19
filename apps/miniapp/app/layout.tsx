@@ -1,16 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Noto_Sans_Ethiopic } from "next/font/google";
+import { Inter } from "next/font/google";
 import type { ReactNode } from "react";
 import { Providers } from "./providers";
 import "./globals.css";
 
-// Self-hosted at build time and subset: Latin for numbers, Ethiopic for Amharic (design-spec §2).
+// Inter (Latin and numbers) is self-hosted at build time. Amharic deliberately has no web font: the
+// phone's own Ethiopic font renders it — Noto Sans Ethiopic on Android, the design's font — which keeps
+// ~200 kB of font off every first load (ADR-F07, CLAUDE.md rule 10).
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const ethiopic = Noto_Sans_Ethiopic({
-  subsets: ["ethiopic"],
-  variable: "--font-noto-ethiopic",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "DROP",
@@ -23,7 +20,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="am" className={`${inter.variable} ${ethiopic.variable}`}>
+    <html lang="am" className={inter.variable}>
       <body className="font-sans antialiased">
         <Providers>{children}</Providers>
       </body>

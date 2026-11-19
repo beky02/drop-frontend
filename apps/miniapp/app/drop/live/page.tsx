@@ -1,10 +1,5 @@
-import { Suspense } from "react";
-import { IdPlaceholder } from "@/components/IdPlaceholder";
+import { IdRoute } from "@/components/IdRoute";
 
 export default function Page() {
-  return (
-    <Suspense>
-      <IdPlaceholder path="/drop/live" />
-    </Suspense>
-  );
+  return <IdRoute path="/drop/live" />;
 }

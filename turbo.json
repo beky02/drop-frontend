@@ -1,8 +1,16 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "ui": "stream",
+  "globalDependencies": ["eslint.config.mjs", ".prettierrc.json"],
   "tasks": {
+    // Packages ship TypeScript source with no build step, so `transit` is how a task's hash includes
+    // the workspace packages it depends on: a change in @drop/i18n or @drop/ui re-runs the apps'
+    // build, typecheck, lint and test instead of replaying a stale cache.
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
     "build": {
+      "dependsOn": ["transit"],
       "outputs": [".next/**", "!.next/cache/**", "out/**"],
       "env": ["NEXT_PUBLIC_*"]
     },
@@ -10,8 +18,14 @@
       "cache": false,
       "persistent": true
     },
-    "typecheck": {},
-    "lint": {},
-    "test": {}
+    "typecheck": {
+      "dependsOn": ["transit"]
+    },
+    "lint": {
+      "dependsOn": ["transit"]
+    },
+    "test": {
+      "dependsOn": ["transit"]
+    }
   }
 }
