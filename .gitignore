@@ -1,0 +1,21 @@
+# dependencies and builds
+node_modules/
+.next/
+out/
+.turbo/
+storybook-static/
+*.tsbuildinfo
+
+# env (only the example is committed)
+.env*
+!.env.example
+
+# test output
+test-results/
+playwright-report/
+e2e/screenshots/
+coverage/
+
+# local
+.DS_Store
+.claude/settings.local.json

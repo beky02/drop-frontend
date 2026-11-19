@@ -1,0 +1,29 @@
+# Tasks
+
+Each folder here is one unit of work for the `/task` workflow (`.claude/skills/task/SKILL.md`):
+**plan → implement → verify → finish**, on its own branch `task/<ID>-<slug>`, ending in one reviewable PR.
+
+- `<ID>/spec.md` — the task: frontmatter (status, dependencies, frames, which reviewers it needs) + scope
+  and acceptance criteria. New or split tasks (`F04a`, `F04b`) start from [`_template.md`](_template.md).
+- `<ID>/plan.md` — written in Phase 1: decisions, conflicts, screens and states, files, AC → tests.
+- `<ID>/report.md` — written in Phase 3–4: review brief, gate results, AC evidence, tests proven,
+  screenshots, review findings, deviations, contract requests, follow-ups.
+
+Status: `todo` → `in_progress` → `planned` → `verifying` → `done`, or `blocked`. `/task` keeps the spec's
+frontmatter and this table in step. Order: F01 → F02 → F03 → (F04 ∥ F05) → F06 → F07 → F08 → F09 → F10 →
+F11 → F12 (KICKOFF §6).
+
+| ID | Title | Frames | Depends on | Status |
+| --- | --- | --- | --- | --- |
+| [F01](F01/spec.md) | Monorepo skeleton, apps, tooling, CI, contract sync | — | — | todo |
+| [F02](F02/spec.md) | core-ts, i18n, telebirr bridge, session | A1 | F01 | todo |
+| [F03](F03/spec.md) | UI kit from the design system | DesignSystem, DesignSystem2 | F01 | todo |
+| [F04](F04/spec.md) | Home, Detail, Join, edge states | A2–A4b, G1–G3, G5 | F02, F03 | todo |
+| [F05](F05/spec.md) | packages/live | — | F02 | todo |
+| [F06](F06/spec.md) | Live room — every state | C1–C11, F7 | F03, F05 | todo |
+| [F07](F07/spec.md) | Waiting room, top-up, telebirr hand-off | B1–B4, G4 | F04 | todo |
+| [F08](F08/spec.md) | Results + Practice drop | D1–D4, A5a–c | F06 | todo |
+| [F09](F09/spec.md) | Claim flow | E1–E3, G7 | F08 | todo |
+| [F10](F10/spec.md) | Wallet, Settings, limits, help | F1–F6, G6 | F04 | todo |
+| [F11](F11/spec.md) | Admin app | — | F01, F03 | todo |
+| [F12](F12/spec.md) | Hardening | all | all | todo |

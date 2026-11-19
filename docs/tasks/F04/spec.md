@@ -1,0 +1,29 @@
+---
+id: F04
+title: "Home, Detail, Join, edge states"
+status: todo # todo → in_progress → planned → verifying → done | blocked
+depends_on: [F02, F03]
+frames: ["A2", "A3", "A4", "A4b", "G1", "G2", "G3", "G5"]
+touches_money: true # true → money-reviewer
+touches_live: false # true → live-clock-reviewer
+touches_ui: true # true → design-match + a11y-i18n
+touches_api: true # true → contract-keeper
+touches_security: false # true → security-reviewer
+---
+# F04 — Home, Detail, Join, edge states
+
+**Design frames:** A2, A3, A4, A4b, G1, G2, G3, G5  
+**Depends on:** F02 F03  
+**Read first:** CLAUDE.md, docs/design/design-spec.md, docs/tdd.md §0/§6/§9, contracts/
+
+## Scope
+- `/` Home: chips, tabs (`GET /drops?status=`), DropCard, recent winners, BottomNav, G1 skeleton, G2 empty (+ `PATCH /me/preferences {newDropAlerts:true}`), G3 offline.
+- `/drop?id=` Detail: per design-spec §4 (countdown to start, share via `GET /drops/{id}/share` + Web Share API fallback to copy), fee table from API (`ladderSantim`, `entryFeeSantim`, `maxSpendSantim`), phases, rules, sticky CTA; G5 when `registrationClosesAt` passed → "Watch live".
+- Join sheets: A4 pay (`POST /drops/{id}/registrations` with a stored idempotency key), A4b low balance using `shortfallSantim` (round up to next preset) → top-up flow (stub until F07) → re-join with the same key; Joined sheet with reminder + SMS switch (`smsReminders`).
+- Entry fee 0 → "Join drop · Free" and no entry rows (design-spec §8.5).
+
+## Acceptance criteria
+1. Each frame matches in am/en (screenshots).
+2. Double-tapping "Pay ETB 10 & join" sends one request (button locks) and replays safely.
+3. A4b → top-up mock → returns and joins with the same Idempotency-Key (assert in MSW).
+4. Free-entry drop renders without entry rows.

@@ -1,0 +1,59 @@
+# CLAUDE.md — drop-frontend
+
+DROP is a live product-auction **telebirr mini-app** for Ethiopia. This repo has two Next.js apps:
+- `apps/miniapp` — the player app, built as a **static export** and served inside the telebirr WebView.
+- `apps/admin` — the back office (normal Next.js server build, behind VPN).
+
+The backend (`drop-backend`, FastAPI) owns the API. Our copy of its contract lives in `contracts/` (synced, never hand-edited).
+
+Read before any task: `docs/design/design-spec.md` (the UI source of truth), `docs/design/frames/` (exported Claude Design screens, if present), `docs/tdd.md` §0, §6, §9 (v1.2), `docs/prd.md`, `contracts/`, and the task's `docs/tasks/<ID>/spec.md`.
+
+## Non-negotiable rules
+1. **Mini-app is `output: 'export'`.** No Server Actions, no middleware/proxy, no cookies(), no rewrites/redirects/headers in next.config, no ISR, no dynamic route segments. Routes use **query params** (`/drop/live?id=…`) read with `useSearchParams` inside a `<Suspense>`. All data is fetched on the client. `images.unoptimized: true` (or a custom loader).
+2. **The server is always right.** Never show an optimistic "You're leading" or deduct balance locally. The bid button locks (spinner) until `201`/`409` arrives. Live state comes from `packages/live` snapshot + events.
+3. **Money is integer santim** from the API. Format only at the edge with `formatEtb()` → `ETB 1,250`. No floats.
+4. **Clock maths only via `packages/core-ts`**, which must pass `contracts/golden/clock_cases.csv`, `phase_cases.csv` and `fee_ladder_cases.csv`. The countdown uses server time offset from `pong` (TDD §6.3).
+5. **One idempotency key per user action** (UUID v4). Retries reuse it. Join after a low-balance top-up reuses the original key.
+6. **Practice drop is client-only** (`packages/practice`) and clearly labelled. `packages/practice` must never import `packages/api` or `packages/live`, and apps must never mix practice bots into real drops.
+7. **Price on the button, worst case first.** Every chargeable action shows its ETB amount on the button; the first bid in a drop shows the max-spend sheet (C1).
+8. **Amharic first.** Default locale `am`; all strings in `packages/i18n` messages (no hard-coded copy). Amharic body text ≥ 13 px, line-height ≥ 1.5.
+9. **Privacy.** Never display a full phone number of anyone but the user themself (only on E1/E2). Show `phoneMask` only when the API provides it; otherwise "Verified telebirr user · number hidden".
+10. **Budget.** Mini-app first load < 300 KB gzipped (size-limit in CI). Touch targets ≥ 48 px. Works at 360 × 800 with 3G latency.
+
+## Boundaries (ESLint `boundaries` / `no-restricted-imports`, enforced in `pnpm check`)
+- Apps import packages; apps never import each other; packages never import apps.
+- `packages/core-ts` is pure TS (no React, no fetch, no Date.now()).
+- `packages/practice` → may import `core-ts`, `ui`, `i18n` only.
+- `packages/api` is generated from `contracts/openapi.yaml` — never hand-edit `src/schema.d.ts`.
+
+## How to work
+- All feature work goes through **`/task <ID> [auto]`** (`.claude/skills/task/SKILL.md`): plan → (approval) → implement → verify → finish. One task = one branch (`task/<ID>-<slug>`) = one PR. Don't start feature code outside it; a small fix (typo, one-line bug) can be done directly but still ends with `pnpm check`.
+- Each task's status lives in its `spec.md` frontmatter and the table in `docs/tasks/README.md`; its working files are `plan.md` and `report.md` next to the spec. New or split tasks start from `docs/tasks/_template.md`.
+- Verification ends in a panel of read-only reviewers (`.claude/agents/`), launched in parallel and chosen from the spec's `touches_*` flags and the diff: `spec-verifier` and `quality-reviewer` always; `money-reviewer`, `live-clock-reviewer`, `security-reviewer`, `design-match`, `a11y-i18n`, `perf-budget`, `contract-keeper` when their area is touched.
+- UI tasks: match the design frame named in the spec (layout, spacing, colours, copy, every state). Attach Playwright screenshots at 360×800 for each state, in am and en, in `report.md`.
+- If the design, design-spec, TDD or contract disagree, **list the conflict in `plan.md`** and ask. Known design gaps are listed in `docs/design/design-spec.md §8` — implement the corrected behaviour. Don't invent product rules (fees, limits, refunds, telebirr behaviour, copy about money).
+- Need an API change? Don't fake it: `/contract-request` writes it up in `docs/contract-requests/` and links it from `report.md` under "Contract requests" for drop-backend.
+
+## Commands
+- `pnpm dev` — miniapp (:3000) + admin (:3001), MSW mocks by default (`NEXT_PUBLIC_API_MODE=mock`), or real backend with `=live`
+- `pnpm check` — typecheck, lint (boundaries), unit tests (Vitest), golden tests, i18n key check
+- `pnpm verify` — check + build (static export must succeed) + size-limit + Playwright e2e + axe a11y
+- `pnpm screens [--grep <frame>]` — every frame/state at 360×800 in am and en → `e2e/screenshots/`
+- `pnpm contract:sync` — copy `../drop-backend/contracts` (or `CONTRACTS_SRC`) into `contracts/` and regenerate `packages/api`; `--check` only reports drift
+- `pnpm check-changed` — lint + typecheck on changed files (quick check while iterating)
+- `pnpm vitest run path/to/file.test.ts -t name` — one test (prefer while iterating)
+
+## Guards (`.claude/settings.json` hooks)
+- **SessionStart** reports the branch, tasks in flight, whether F01 has built the workspace, contract drift against drop-backend, missing frames and dev servers.
+- **Before an edit**: `contracts/`, `schema.d.ts`, `ws-types.ts` and `.env*` are blocked; `.claude/`, this file, the PRD, TDD, design-spec, frames and ADRs ask first.
+- **After an edit**: Prettier formats the file (once F01 installs it).
+- **On stop**: `pnpm check` runs if code changed and blocks the stop once on failure. `CLAUDE_STOP_GATE=off` disables it.
+
+## Git
+- Small commits: `F04: join sheet with one idempotency key per tap`. Never push, force-push or open a PR without asking. Never commit `.env*` (except `.env.example`), `test-results/` or `e2e/screenshots/`.
+
+## When compacting
+Keep: the current task ID and phase, the plan file path, acceptance-criteria status, failing checks and open review findings, and the list of files changed.
+
+## Conventions
+TypeScript strict · React 19.3 · Next.js 16.4 App Router · Tailwind CSS 4.3 with tokens from `packages/ui` (latest stable of each; exact versions in KICKOFF §2 and `pnpm-lock.yaml`; Tailwind v4 is CSS-first: `@import "tailwindcss"` + `@theme`, no `tailwind.config.js`) · TanStack Query · openapi-fetch · use-intl · Vitest + Testing Library · MSW · Playwright · Storybook for `packages/ui`. Function components, no default exports except Next pages/layouts. Co-locate tests.

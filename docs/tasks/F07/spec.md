@@ -1,0 +1,27 @@
+---
+id: F07
+title: "Waiting room, top-up, telebirr hand-off"
+status: todo # todo → in_progress → planned → verifying → done | blocked
+depends_on: [F04]
+frames: ["B1–B4", "G4"]
+touches_money: true # true → money-reviewer
+touches_live: true # true → live-clock-reviewer
+touches_ui: true # true → design-match + a11y-i18n
+touches_api: true # true → contract-keeper
+touches_security: true # true → security-reviewer
+---
+# F07 — Waiting room, top-up, telebirr hand-off
+
+**Design frames:** B1–B4, G4  
+**Depends on:** F04  
+**Read first:** CLAUDE.md, docs/design/design-spec.md, docs/tdd.md §0/§6/§9, contracts/
+
+## Scope
+- `/drop/wait?id=`: countdown to start, joined count (`registered` events), readiness card (balance vs remaining ladder), SMS toggle; auto-route to live on `started`.
+- Top-up sheet: chips 50/100/200/500 + custom; `POST /wallet/topups` → `telebirr.pay(payload)` → poll `GET /wallet/topups/{id}` (1 s, max 60 s) → B4 success or G4 failure; `BALANCE_CAP` message.
+- Return path: top-up launched from A4b/C9a returns to the originating screen and resumes the action.
+
+## Acceptance criteria
+1. Mock bridge success → balance updates only after the server says PAID.
+2. Bridge cancel/failure → G4; "Change amount" returns to B2.
+3. Readiness card numbers match `core-ts` (`maxSpend − spent`).

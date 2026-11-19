@@ -1,0 +1,98 @@
+---
+name: frontend-patterns
+description: House patterns for the DROP mini-app and admin — contract-typed API calls and query hooks, chargeable actions with one idempotency key, live state from useLiveDrop, the server-offset clock, error codes to screens, money in santim, routing under static export, i18n, privacy and tests. Use when writing or reviewing feature code.
+user-invocable: false
+---
+
+# Frontend patterns
+
+Follow these unless the task's plan records a reason not to. They are written from CLAUDE.md, KICKOFF §3,
+TDD §6/§9 and the F01–F05 specs. **When F01–F05 land, the task that builds each layer updates this file
+with the real paths and points at its code as the worked example** (F04 Home is the first full slice).
+
+## Layers (read path)
+
+```
+contracts/openapi.yaml ──pnpm contract:sync──▶ packages/api/src/schema.d.ts   (generated, never edited)
+packages/api      createApiClient({ baseUrl, getToken }) · toProblem() · Idempotency-Key helper · query hooks
+apps/miniapp/src/features/<area>/   hooks that compose packages/api + packages/live; no fetch here
+packages/ui       presentational components; props in, no data fetching
+apps/miniapp/app/<route>/page.tsx   "use client"; reads ?id= with useSearchParams inside <Suspense>
+```
+
+- Every request goes through the generated client. No hand-written `fetch`, no hand-written DTOs.
+- TanStack Query keys include every input (drop id, status tab, locale). Server data stays in the query
+  cache or the live snapshot; never copy it into component state or a context.
+- Routes are static: link with `{ pathname: "/drop/live", query: { id } }`; never a dynamic segment.
+
+## Writes that charge (join, bid, top-up, return)
+
+- Create the key (`crypto.randomUUID()`) **when the user taps**, keep it with the action (mutation
+  variables / a ref), and send the **same** key on every retry of that action. A new tap is a new action
+  and a new key.
+- Join after a low-balance top-up (A4b → telebirr → back) reuses the original join key. The page may reload
+  on return from telebirr, so keep the pending key in `sessionStorage`, keyed by drop id, and clear it once
+  the server answers.
+- The button shows the price (`Bid · ETB 2`, `Pay ETB 10 & join`) and goes to `sending` with
+  `aria-busy="true"` until the server answers. It can't fire twice.
+- No optimistic update. On `201`, invalidate the affected queries (me/wallet, the drop, registrations); in
+  the live room the `you` event is the truth.
+- First bid in a drop shows the max-spend sheet (C1) once per drop; max spend comes from the API, never
+  computed from constants.
+
+## Live room
+
+- Components read `useLiveDrop(dropId)` (`packages/live`); nothing else opens a socket.
+- The clock renders `remainingMs` from `core-ts` with `serverOffsetMs`, driven by the one shared
+  `useNow(250)` ticker. Only the clock capsule and bottom bar re-render on a tick.
+- `connection === "stale"` (no message/pong for 3 s) → C10, bid button `off`. `0:00` greys the button, but
+  the server's `TOO_LATE` (with `lateByMs`) is still shown when it comes.
+- `bidsUsed`, `spent`, `nextFee`, `balance`, `isLeader`, `todaySpent`/`dailyLimit` come from `snapshot.you`
+  and `you` events only.
+
+## Errors
+
+```ts
+const problem = toProblem(error); // typed `code` from the contract
+switch (problem.code) {
+  case "INSUFFICIENT_FUNDS": return showLowBalance(problem.shortfallSantim); // A4b / C9a
+  case "TOO_LATE":           return toastTooLate(problem.lateByMs);           // C8
+  case "JOIN_CLOSED":        return showState("G5");
+  // …every row of design-spec §6
+}
+```
+
+Network and stale socket → G3 (C10 in the live room). Unknown codes show the generic error with a retry.
+Switch on `code`, never on the message.
+
+## Money, numbers, privacy
+
+- Santim integers end to end; `formatEtb(santim, locale)` only at render (`ETB 1,250`). No `/ 100`, no
+  floats, no literals for fees or max spend.
+- Phone numbers: `phoneMask ?? t("…numberHidden")` ("Verified telebirr user · number hidden"). Only the
+  user's own number, on E1/E2, is ever shown in full. `maskMsisdn` keeps the last 2 digits.
+
+## Strings, tokens, layout
+
+- Every string through `useT()` with keys in `packages/i18n` for `am` and `en`; ICU `{placeholders}`, never
+  concatenation. `TODO(am)` is allowed while a native copywriter reviews, and the check reports it.
+- Never use: bet, chance, luck, jackpot, win big (design-spec §7).
+- Tailwind utilities from the `packages/ui` tokens, never a raw hex. Amharic ≥ 13 px, line-height ≥ 1.5.
+  Touch targets ≥ 48 px; check 360 × 800.
+
+## Practice drop
+
+`packages/practice` imports only `core-ts`, `ui`, `i18n`. Bots are labelled ("Practice bot", `Bot_1`…), the
+purple "Practice drop · no money, no prize" banner is always shown, and it never touches `api` or `live`.
+
+## Tests
+
+- `core-ts`: Vitest parametrised over the golden CSVs, every row, 0 skipped, exact integers.
+- Components: Testing Library; assert visible text and exact amounts (`"ETB 1,250"`), states and
+  `aria-busy`.
+- API behaviour: MSW handlers that conform to the contract; per-test `server.use(...)` overrides return
+  each error code; assert the `Idempotency-Key` the handler received.
+- Live: the fake WS server's scripted sequences (gap, duplicate, disconnect); fake timers and a fixed
+  server offset, no sleeps.
+- Screens: `e2e/screens.spec.ts` → `pnpm screens` → look at the PNGs in am and en at 360 × 800; axe runs
+  in `pnpm verify`.
