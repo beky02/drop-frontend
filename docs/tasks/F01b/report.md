@@ -58,20 +58,20 @@ fails without the fix; 16 MINOR fixed; the rest are follow-ups for the task that
 | Size budget | PASS | `pnpm size` — 211.96–212.19 kB of 300 kB per route after review round 1 (211.93–212.17 before; F01a: 211.77–212.01) |
 | e2e static | PASS | 58 passed, 0 flaky (smoke, HTML heading, axe am + en, 404, en) |
 | e2e dev | PASS | 1 passed (both apps); ports 3000/3001/4173 free afterwards |
-| Fresh clone | PASS | clone of `ac830dc` → `pnpm install --frozen-lockfile` → `pnpm verify`, exit 0, 0 of 30 + 2 Turbo tasks from cache |
+| Fresh clone | PASS | clone of `ac830dc` (before review) and again of `8b30c7c` (after review round 1) → `pnpm install --frozen-lockfile` → `pnpm verify`, exit 0 both times, 0 of 30 + 2 Turbo tasks from cache |
 
-Final `pnpm verify` (fresh clone, nothing cached):
+Final `pnpm verify` (fresh clone of `8b30c7c`, nothing cached):
 
 ```
-Tasks:    30 successful, 30 total   Cached: 0      (typecheck, lint, test: api 55, live 15, config 18, i18n 6)
-Tests     50 passed (50)                           (scripts)
+Tasks:    30 successful, 30 total   Cached: 0      (typecheck, lint, test: api 67, live 16, config 18, i18n 6)
+Tests     53 passed (53)                           (scripts)
 contract types OK: generated files match contracts/.
 static export (source) OK: apps/miniapp, no server-only features.
 Tasks:    2 successful, 2 total     Cached: 0      (build)
 static export (out) OK: apps/miniapp, 14 routes exported.
-size-limit: 14 routes, 211.93–212.17 kB of 300 kB
-58 passed (4.0s)                                   (static)
-1 passed (7.6s)                                    (dev)
+size-limit: 14 routes, 211.96–212.20 kB of 300 kB
+58 passed (3.9s)                                   (static)
+1 passed (7.3s)                                    (dev)
 exit 0
 ```
 
