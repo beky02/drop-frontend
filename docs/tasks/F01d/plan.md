@@ -124,6 +124,8 @@ None: `touches_ui: false`, no frame, nothing visible changes. The smoke and axe 
 | `package.json` | `build:live`, `build:mock`; `verify` and `screens` use them |
 | `playwright.config.ts` | the static project also runs `mocks.spec.ts` |
 | `e2e/mocks.spec.ts` | AC 1 in the browser |
+| `e2e/live.spec.ts` | (review round 1) the live build boots every route with no mocks, no worker, no console error |
+| `.size-limit.js`, `turbo.json` | (review round 1) size refuses a mock `out/`; the build hash takes `.env*` and the build scripts |
 | `e2e/dev.spec.ts` | `next dev` with the mode unset serves the worker and starts the mocks |
 | `.gitignore` | `apps/miniapp/public/mockServiceWorker.js` |
 | `README.md` | the API mode, the two builds |
