@@ -254,22 +254,17 @@ contract observations, F10 follow-up).
 
 ## Contract requests
 
-None written yet — F01b needs no contract change. Gaps for drop-backend, with the task that needs each (write them
-with `/contract-request` when you choose; contract-keeper recommends the first three before F01c):
+Written 20 Nov 2026 (status `proposed`; each needs a drop-backend task, then `pnpm contract:sync` here):
 
-1. 401 `UNAUTHENTICATED` on every bearer-secured operation, and which operations return `CONSENT_REQUIRED` (which
-   status) — F01c mocks, F02 session/A1.
-2. Name the codes on the bare 409s: leave `CANNOT_LEAVE_PAID`, top-up `BALANCE_CAP`, return `INSUFFICIENT_REFUNDABLE`
-   — F01c scenarios, F07, F10.
-3. `DropDetail.product` requires both `image` (summary) and `images` (Product) via `allOf` — F01c fixtures, F04 A3.
-4. Idempotent replay (same key → same status and body) on bids, top-ups and returns, and the answer to a concurrent
-   duplicate — F06, F07, F10 (money M4).
-5. Live: a `you` right after every snapshot; `pausedAt` (or remaining time) on `paused` and PAUSED snapshots; a
-   marker or `fromSeq` when bid events are merged under load; a heartbeat or stale timing that fits the 5 s ping;
-   millisecond precision on `serverTime`/`deadlineAt` — F05.
-6. `EXCLUDED` → G6 needs an end time (`breakUntil` exists only on `ON_BREAK`) — F10.
-7. Tidy: `minimum: 0` on `Problem.shortfallSantim` and `lateByMs`; `ws-events` `$defs/base` requires `type` without
-   declaring it.
+- [001 — 401 UNAUTHENTICATED and 403 CONSENT_REQUIRED on user operations](../../contract-requests/001-auth-and-consent-errors.md) — F01c, F02
+- [002 — name the codes on leave, top-up and return 409s](../../contract-requests/002-name-the-409-codes.md) — F01c, F04, F07, F10
+- [003 — DropDetail.product carries `image` and `images`](../../contract-requests/003-drop-detail-product-image.md) — F01c, F04
+- [004 — idempotent replay for bids, top-ups and returns](../../contract-requests/004-idempotent-replay.md) — F06, F07, F10 (money M4)
+- [005 — live socket: `you` after snapshot, pause time, merged bids, heartbeat, ms precision](../../contract-requests/005-live-protocol-gaps.md) — F05, F06
+- [006 — tidy: non-negative problem amounts; `base.type` in the WS schema](../../contract-requests/006-tidy-problem-and-ws-base.md)
+
+Not requested: `EXCLUDED` → G6's end time is derivable from `GET /me` `excludedUntil` (F10 reads it after the
+`EXCLUDED` answer); design-spec §6's "with `breakUntil`" applies to `ON_BREAK` only.
 
 ## Follow-ups
 
@@ -284,4 +279,4 @@ with `/contract-request` when you choose; contract-keeper recommends the first t
 - **F05**: the live-protocol gaps (L1, contract request 5); only `bid` events dedupe by `seq` (L2).
 - **F06**: `retryDelay` for a bid's automatic retry; the C8 toast without `lateByMs` (it's optional).
 - **F07/F10**: opt top-up and return into `shouldRetryMutation` only once replay is documented (M4); G6 for
-  `EXCLUDED`.
+  `EXCLUDED` from `GET /me` `excludedUntil`.
