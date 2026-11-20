@@ -71,9 +71,9 @@ are decisions and contract observations.
     `mock.use("bid:TOO_LATE")` (until `reset()`) or `mock.use("join:NETWORK", { once: true })`; extras can be
     passed (`{ shortfallSantim }`). Default extras come from the design: join shortfall ETB 4 (A4b), bid
     shortfall ETB 6 (C9a: balance 4, next bid 10), `lateByMs` 400 (C8 "0.4 s"), `breakUntil` now + 24 h. Codes
-    on bare-Problem statuses are the ones their names imply (contract request 002): leave `CANNOT_LEAVE_PAID`,
-    top-up `BALANCE_CAP`, return `INSUFFICIENT_REFUNDABLE`, award `FORBIDDEN`, bid 429 `RATE_LIMITED`, auth 401
-    `UNAUTHENTICATED`, detail 404 `NOT_FOUND`. Override problems carry an English `title` (the UI switches on
+    on bare-Problem statuses are the ones their names imply: leave `CANNOT_LEAVE_PAID`, top-up `BALANCE_CAP`,
+    return `INSUFFICIENT_REFUNDABLE` (contract request 002), and, named by the status alone, award 403 `FORBIDDEN`,
+    bid 429 `RATE_LIMITED`, auth 401 `UNAUTHENTICATED`, detail 404 `NOT_FOUND` (review round 1, C9). Override problems carry an English `title` (the UI switches on
     `code`, never shows it).
 11. **Contract validation (AC 1)**: ajv 2020-12 + ajv-formats (new devDependencies of `@drop/api`, the versions
     `@drop/live` already uses) loads `openapi.yaml` once; each check compiles the JSON pointer of the schema the
@@ -194,7 +194,8 @@ None: `touches_ui: false`, no frame, nothing visible changes.
 | `packages/api/README.md` | the mocks: entries, sample data, scenarios, log, replay |
 | `.claude/skills/frontend-patterns/SKILL.md` | Tests section names the real mock API (the skill asks each layer's task to update it) |
 | `docs/contract-requests/004-idempotent-replay.md` | add: missing key and key reuse with another body |
-| `docs/contract-requests/007-not-found-and-forbidden.md` | new (while implementing): 404 for unknown ids and 403 on claim/callback aren't declared |
+| `docs/contract-requests/007-not-found-and-forbidden.md` | new (while implementing): 404 for unknown ids and 403 on claim/callback aren't declared; 400 for a malformed request (review round 1) |
+| `docs/contract-requests/008-free-tokens-and-pending-returns.md` | new (review round 1): the free-token and pending-return readings the mock had to pick |
 | `docs/tasks/F01c/{spec,plan,report}.md`, `docs/tasks/F01d/spec.md`, `docs/tasks/README.md`, `docs/tasks/F01/spec.md` | split and status |
 
 **Changed while implementing** (each with its reason):
@@ -214,6 +215,31 @@ None: `touches_ui: false`, no frame, nothing visible changes.
 - `GET /drops/{dropId}/bids` pages over the bids the mock keeps (the last 12 of the Galaxy A17, seq 301–312), not
   the drop's whole history.
 
+**Review round 1 changes** (report.md, Review findings; each amends a decision above):
+
+- Decision 5: the sample data is built at the mock's clock on **first use** after creation or `reset()`, not at
+  creation (Q1: fake timers set in `beforeEach` apply).
+- Decision 7: a duplicate still in flight waits for the first answer (Q3); the same key with a different body is
+  refused **422 `VALIDATION`** (C5, as contract request 004 proposes); an override on a write still refuses a
+  missing key (C4); an unreadable JSON body is 400 `VALIDATION` (Q5).
+- Decision 6: money inputs (top-up and return `amountSantim`, limits) must be integer santim at the contract's
+  minimum, else 400 `VALIDATION` (M2 — an exception to "no body validation", for money only); `GET /drops` needs
+  a known tab (Q5); an accepted return holds its amount out of `refundableSantim` (M1); the balance cap counts
+  pending top-ups (M5); leaving is refused once anything was spent, not only the entry fee (M10); claims need a
+  session (SEC3); `PATCH /me/preferences` keeps only the contract's fields (C2). The free-token and pending-return
+  readings go to contract request 008 (S1, M9).
+- Decision 10: `<alias>:LOST` for every write — the server acts and stores its answer, the answer is dropped (Q2);
+  the shortfall default comes from the state when the balance is short (M7); an extra field on another code's
+  scenario throws (C3).
+- Decision 9: the log redacts `authCode`/`refreshToken` and masks `contactPhone` (SEC1); `setupMockServer()`
+  records unhandled requests and `reset()` fails on any (Q4).
+- Decision 12: product images are `https://cdn.drop.test/products/*.svg` (SEC4; F01d serves them);
+  `deliveryTerms` and D3's `cancelReason` are placeholders (`[DELIVERY TERMS]`, `[CANCEL REASON]`) like the
+  design's `[STORE]`; the claim deadline is the TDD's closed + 14 days (was 7).
+- Decision 11: AC 1's check also refuses any field the contract doesn't declare (C1: its schemas don't set
+  `additionalProperties: false`), and the answers outside the contract are checked on every operation they apply
+  to (C8).
+
 ## Acceptance criteria → tests
 
 Test names as in the code (`describe` › `it`); files under `packages/api/src/`.
@@ -223,13 +249,16 @@ Test names as in the code (`describe` › `it`); files under `packages/api/src/`
 | 1 every user-facing op has a handler | `mocks/contract.test.ts` › coverage › "every user-facing operation in openapi.yaml has a handler, and no other" | the 28 ops read from the YAML (minus `/admin`, `/webhooks`) = `USER_OPERATIONS` = the method + path of every MSW handler; typecheck also fails on a missing op or handler (`satisfies` / `Record<UserOperation, …>`) |
 | | › "the error statuses and codes the mocks override are exactly the ones the contract declares" | each op's 4xx statuses from the YAML = `OPERATIONS[op].errors`; codes listed in a 409 description = ours; a bare Problem → one code; `ErrorCode` enum = `ERROR_CODES` |
 | | › "the writes that need an Idempotency-Key are exactly the operations whose contract requires one" | `WRITES` = ops with the `IdempotencyKey` parameter |
-| | › "there is a scenario for every declared code and a NETWORK one per operation" | 27 coded + 28 NETWORK names |
+| | › "there is a scenario for every declared code, a NETWORK one per operation and a LOST one per write" | 27 coded + 28 NETWORK + 12 LOST names |
+| | › "any non-2xx status the contract adds counts as an error status (typecheck)" | `expectTypeOf` on `ErrorStatusOf` |
 | 1 every fixture validates | › fixtures › "%s validates against components.schemas.%s" (56 rows) | Me, Preferences, Limits, 6 DropDetails, 4 DropResults, the claim, 12 PublicBids, 24 LedgerEntries (am + en), 6 MyDropStates |
 | 1 every handler's answer validates | › default answers › "%s answers a status it declares, with a body that validates" (28 rows) | typed request through `createApiClient` against `setupMockServer()`; the raw response: status declared, content type, body vs the declared schema (204 empty, CSV text) |
 | | › state-driven answers › "%s" (30 cases: join short/closed/already joined/replay, leave paid/free, every natural bid refusal, free-token bid, top-up cap/paid/failed, return over refundable, award 403, detail 404/anonymous, Home tabs, results D1–D4 and live, limits raised, 6-month break, ledger in English, an empty daily hash) | each answer validated the same way; the expected status and code |
-| | › "answers outside the contract are problems with a contract code: only a missing key, an unknown id, or a claim by someone else" | the deliberate undeclared answers (400/404/403) are valid problem+json with a contract code (contract requests 004, 007) |
+| | › "answers outside the contract are problem+json with a contract code: 400 for a missing key or a malformed request, 404 for an unknown id, 403 for a claim that isn't yours, 422 for a reused key (contract requests 004, 007)" | every write without a key, every drop or order operation with an unknown id (12), claim/callback by another user and without a session, `GET /drops` without a tab, an unreadable body, birr sent as santim, a reused key — each valid problem+json with a contract code |
 | 1 every error override validates | › overrides › "%s answers %d with code %s and validates" (27 rows) | status and code declared for that op; body vs `Problem`; `shortfallSantim`/`lateByMs`/`breakUntil` present on their code only |
 | | › "%s makes fetch reject (NETWORK)" (28 rows) | `toProblem()` → `NETWORK` |
+| | › "%s carries out the write, then loses the answer (NETWORK)" (12 rows) | `NETWORK` for the client, a 2xx in the log |
+| 1 no field outside the contract | every `checkSchema`/`checkAnswer` above also runs `unknownFields()` | the contract's objects are open (`additionalProperties` unset), so this closes them, following `allOf` |
 | 1 (scope) state, replay, log, overrides | `mocks/store.test.ts` › join › "takes the entry fee once: the same key replays 200 with the same body, a new key answers 200 already joined", "a refused join (INSUFFICIENT_FUNDS) isn't stored: after a top-up the same key joins (A4b)", "JOIN_CLOSED once joining has closed, and nothing is charged" | balance, ledger, joined count, my state and `replayed`/keys in the log |
 | | › bid › "charges the ladder fee for the bid number and makes Selam_42 the leader", "the same key replays the accepted bid without charging again", "FEE_CHANGED when expectedBidNumber isn't the next one; nothing is charged", "ALREADY_LEADING after her own bid", "NO_BIDS_LEFT after 10 bids", "a free token pays instead of the balance", "INSUFFICIENT_FUNDS with the shortfall when the balance is short (C9a: balance ETB 4, next bid ETB 10)", "NOT_LIVE before the start, NOT_REGISTERED in a drop she didn't join" | exact santim, deadline, seq, public log, `GET /drops/{id}/me` |
 | | › top-up › "is PENDING until polled, then PAID credits the balance once, with a ledger row in the user's locale", "a FAILED payment never credits", "BALANCE_CAP when the top-up would pass the cap" | |
@@ -238,7 +267,8 @@ Test names as in the code (`describe` › `it`); files under `packages/api/src/`
 | | › overrides › "an override answers until reset, changes nothing and is logged with its name", "once: true answers once, then the mock server answers again", "extras replace the default amounts" | |
 | | › state › "two mock APIs never share state, and reset() restores the sample data", "lowering a limit applies now; raising one waits 24 h (pending)", "consent: a first-time user gets consentRequired until POST /me/consent", "a break starts now and lasts the chosen duration", "the locale preference picks the language of the ledger labels" | |
 | | › lists and claims › "Home tabs: live, upcoming and results (newest first); isRegistered only when signed in", "the winner confirms her details and asks for a call back; anyone else gets 403 FORBIDDEN" | |
-| 1 (scope) design sample data | `mocks/fixtures.test.ts` › design sample data › "Selam_42: ETB 85, 2 free bids, limits ETB 300 / 2,000, number hidden (design-spec §8.3, §8.4)", "Galaxy A17: the golden fee ladder and phases, max spend ETB 168, 1,284 joined, live in the Hot phase", "Selam_42 placed bids 1–4 in the Galaxy A17 (ETB 28 with the entry) and Meron_19 leads (C5)", "LG 55\" TV: upcoming, starts in 5:14:30, 2,140 joined, ETB 10 entry, not joined by Selam_42 (A3, A4)", "results: D1 won by Selam_42, D2 won by Abel_77, D3 cancelled, D4 no winner", "the ledger starts from zero and adds up to the ETB 85 balance, row by row", "every time in the sample data follows the injected now" | ladder and phases read from `contracts/golden/fee_ladder_cases.csv` and `clock_cases.csv` |
+| 1 (scope) review round 1 | `mocks/store.test.ts` › clock › "test %i: the live Galaxy A17 has 0:47 left at the test's clock"; lost answers › "join:LOST joins on the server but loses the answer; the retry with the same key gets the replay"; returns › "an accepted return holds what it returns: returning the same ETB 85 again is refused"; money inputs › "amounts must be integer santim at the contract's minimum (400 VALIDATION), and nothing moves", "an unreadable JSON body is 400 VALIDATION, and GET /drops needs a known tab", "the balance cap counts top-ups that are still pending"; idempotency › "two in-flight requests with one key make one order; the second gets the first one's answer", "the same key with a different body is refused (422 VALIDATION) and changes nothing", "an override on a write still refuses a missing key", "leaving after a paid bid is refused (CANNOT_LEAVE_PAID), even in a free-entry drop"; overrides on state › "join:INSUFFICIENT_FUNDS takes its shortfall from the balance when it is short, else the design's ETB 4", "an extra that belongs to another code is refused"; privacy › "the log keeps no credentials and no full phone number", "a claim needs a session: anonymous callers get 403 FORBIDDEN", "PATCH /me/preferences keeps only the contract's fields"; unhandled requests › "a request no handler answers is recorded, and reset() fails the test" | each failed before its fix (report.md, Fix proofs) |
+| 1 (scope) design sample data | `mocks/fixtures.test.ts` › design sample data › "Selam_42: ETB 85, 2 free bids, limits ETB 300 / 2,000, number hidden (design-spec §8.3, §8.4)", "Galaxy A17: the golden fee ladder and phases, max spend ETB 168, 1,284 joined, live in the Hot phase", "Selam_42 placed bids 1–4 in the Galaxy A17 (ETB 28 with the entry) and Meron_19 leads (C5)", "LG 55\" TV: upcoming, starts in 5:14:30, 2,140 joined, ETB 10 entry, not joined by Selam_42 (A3, A4)", "results: D1 won by Selam_42, D2 won by Abel_77, D3 cancelled, D4 no winner", "the ledger starts from zero and adds up to the ETB 85 balance, row by row", "every time in the sample data follows the injected now", "the claim deadline is 14 days after the close (TDD: claim_deadline = closed_at + 14 days)", "product images are https URLs on the mock's .test host, never data: URIs" | ladder and phases read from `contracts/golden/fee_ladder_cases.csv` and `clock_cases.csv` |
 | — main entry stays mock-free | `entry.test.ts` › @drop/api entry › "the main entry imports neither the mocks nor msw", "the mock entries are separate exports" | static and dynamic import graph from `src/index.ts`; `package.json` exports |
 | 3 `pnpm verify` green on a fresh clone | fresh clone → `pnpm install --frozen-lockfile` → `pnpm verify` | output in report.md |
 

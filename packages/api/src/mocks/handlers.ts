@@ -34,6 +34,26 @@ const TABS: Record<"live" | "upcoming" | "results", readonly S["DropStatus"][]> 
 /** The contract declares no 404 here; an unknown id still isn't a drop (plan.md, contract observations). */
 const unknownDrop = () => problemResponse(404, "NOT_FOUND");
 
+/**
+ * Money in a request must be what the contract says: integer santim, at least `minimum`. Anything else (ETB sent
+ * as santim, a float from `19.99 * 100`) is refused before it moves money — outside the contract (400), as the
+ * backend would (FastAPI 422; contract request 004 asks which).
+ */
+const badAmount = (value: unknown, minimum: number) =>
+  value !== undefined && !(Number.isSafeInteger(value) && (value as number) >= minimum)
+    ? problemResponse(400, "VALIDATION", {
+        detail: `Amounts are integer santim, at least ${minimum}.`,
+      })
+    : null;
+
+const PREFERENCE_FIELDS = [
+  "locale",
+  "showMaskedPhone",
+  "remindersEnabled",
+  "smsReminders",
+  "newDropAlerts",
+] as const;
+
 function summary(db: MockDb, drop: S["DropDetail"], signedIn: boolean): S["DropSummary"] {
   return {
     id: drop.id,
@@ -80,9 +100,23 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
       freeTokens: me.freeTokens,
       todaySpentSantim: me.limits.todaySpentSantim,
       dailyLimitSantim: me.limits.dailyLimitSantim,
-      refundableSantim: Math.min(wallet.refundableSantim, wallet.balanceSantim),
+      // An accepted return holds what it returns until it is processed (no debit timing is invented).
+      refundableSantim: Math.max(
+        0,
+        Math.min(wallet.refundableSantim, wallet.balanceSantim) - pendingReturns(),
+      ),
     };
   };
+
+  const pendingReturns = () =>
+    Object.values(db().returns)
+      .filter((ret) => ret.status === "PENDING")
+      .reduce((total, ret) => total + ret.amountSantim, 0);
+
+  const pendingTopups = () =>
+    Object.values(db().topups)
+      .filter(({ order }) => order.status === "PENDING")
+      .reduce((total, { order }) => total + order.amountSantim, 0);
 
   const joinResult = (dropId: string): S["JoinResult"] => {
     const mine = db().myDrops[dropId]!;
@@ -117,7 +151,12 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
 
     "PATCH /me/preferences": http.patch("/me/preferences", (info) =>
       serve(ctx, "PATCH /me/preferences", info, async () => {
-        Object.assign(db().me.preferences, await info.request.json());
+        const body = await info.request.json();
+        // Only the contract's fields: an extra key in the body is not a preference.
+        for (const field of PREFERENCE_FIELDS) {
+          if (body[field] !== undefined)
+            Object.assign(db().me.preferences, { [field]: body[field] });
+        }
         return info.response(200).json(db().me.preferences);
       }),
     ),
@@ -126,6 +165,9 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
     "PUT /me/limits": http.put("/me/limits", (info) =>
       serve(ctx, "PUT /me/limits", info, async () => {
         const body = await info.request.json();
+        const invalid =
+          badAmount(body.dailyLimitSantim, 0) ?? badAmount(body.monthlyLimitSantim, 0);
+        if (invalid) return invalid;
         const limits = db().me.limits;
         const change = (
           value: number | undefined,
@@ -172,7 +214,12 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
     "GET /drops": http.get("/drops", (info) =>
       serve(ctx, "GET /drops", info, () => {
         const tab = info.query.get("status");
-        const statuses: readonly string[] = tab ? TABS[tab] : [];
+        if (!tab || !Object.hasOwn(TABS, tab)) {
+          return problemResponse(400, "VALIDATION", {
+            detail: "status must be live, upcoming or results.",
+          });
+        }
+        const statuses: readonly string[] = TABS[tab];
         const drops = Object.values(db().drops).filter((drop) => statuses.includes(drop.status));
         drops.sort((a, b) =>
           tab === "results"
@@ -204,7 +251,8 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
         const { dropId } = info.params;
         const drop = db().drops[dropId];
         if (!drop) return unknownDrop();
-        // Already joined with another key: "200 Already joined" with the original registration.
+        // Already joined with another key: "200 Already joined" (ALREADY_JOINED) with the original registration
+        // and today's balance — a screen refetches the wallet rather than trusting either balanceAfterSantim.
         if (db().myDrops[dropId]) return info.response(200).json(joinResult(dropId));
         const reject = (code: "JOIN_CLOSED" | "INSUFFICIENT_FUNDS", shortfallSantim?: number) =>
           info
@@ -241,7 +289,9 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
         const drop = db().drops[dropId];
         if (!drop) return unknownDrop();
         const mine = db().myDrops[dropId];
-        if (mine && mine.entryPaidSantim > 0) {
+        // "Only if no entry fee was paid": any money spent in the drop (a paid bid in a free-entry drop too) keeps
+        // the registration — leaving would reset bidsUsed while the ledger keeps the debits.
+        if (mine && mine.spentSantim > 0) {
           return info.response(409).json(problemBody(409, "CANNOT_LEAVE_PAID"), PROBLEM_INIT);
         }
         if (mine) {
@@ -387,8 +437,14 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
     "POST /wallet/topups": http.post("/wallet/topups", (info) =>
       serve(ctx, "POST /wallet/topups", info, async () => {
         const { amountSantim } = await info.request.json();
+        const invalid = badAmount(amountSantim, 100);
+        if (invalid) return invalid;
         const state = db();
-        if (state.wallet.balanceSantim + amountSantim > state.wallet.balanceCapSantim) {
+        // Pending orders count: two ETB 500 orders from ETB 85 would pass the ETB 1,000 cap once both are paid.
+        if (
+          state.wallet.balanceSantim + pendingTopups() + amountSantim >
+          state.wallet.balanceCapSantim
+        ) {
           return info.response(409).json(problemBody(409, "BALANCE_CAP"), PROBLEM_INIT);
         }
         const id = mockUuid("f", ++state.counters.order);
@@ -429,6 +485,8 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
     "POST /wallet/returns": http.post("/wallet/returns", (info) =>
       serve(ctx, "POST /wallet/returns", info, async () => {
         const { amountSantim } = await info.request.json();
+        const invalid = badAmount(amountSantim, 100);
+        if (invalid) return invalid;
         const state = db();
         if (amountSantim > wallet().refundableSantim!) {
           return info.response(409).json(problemBody(409, "INSUFFICIENT_REFUNDABLE"), PROBLEM_INIT);
@@ -443,8 +501,8 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
       serve(ctx, "GET /awards/{dropId}", info, () => {
         const { dropId } = info.params;
         if (!db().drops[dropId]) return unknownDrop();
-        // Only the winner has a claim: anyone else is FORBIDDEN.
-        const claim = db().claims[dropId];
+        // Only the winner, signed in, has a claim: anyone else — an anonymous caller too — is FORBIDDEN.
+        const claim = isSignedIn(info.request) ? db().claims[dropId] : undefined;
         if (!claim) return info.response(403).json(problemBody(403, "FORBIDDEN"), PROBLEM_INIT);
         return info.response(200).json(claim);
       }),
@@ -454,7 +512,7 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
       serve(ctx, "POST /awards/{dropId}/claim", info, async () => {
         const { dropId } = info.params;
         if (!db().drops[dropId]) return unknownDrop();
-        const claim = db().claims[dropId];
+        const claim = isSignedIn(info.request) ? db().claims[dropId] : undefined;
         if (!claim) return problemResponse(403, "FORBIDDEN");
         const { contactPhone } = await info.request.json();
         claim.contactPhone = contactPhone;
@@ -467,7 +525,7 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
       serve(ctx, "POST /awards/{dropId}/callback", info, () => {
         const { dropId } = info.params;
         if (!db().drops[dropId]) return unknownDrop();
-        const claim = db().claims[dropId];
+        const claim = isSignedIn(info.request) ? db().claims[dropId] : undefined;
         if (!claim) return problemResponse(403, "FORBIDDEN");
         claim.status = "CALLBACK_REQUESTED";
         return info.response(200).json(claim);

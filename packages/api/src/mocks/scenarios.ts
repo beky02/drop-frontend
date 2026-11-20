@@ -1,10 +1,26 @@
 // Per-test overrides: one for every (operation, declared error status, code) — `bid:TOO_LATE`, `join:ON_BREAK`
-// — plus `<alias>:NETWORK` (fetch rejects) for every operation. An override answers before the mock server and
-// changes no state; its request is logged with the scenario's name.
+// — plus `<alias>:NETWORK` (the request never arrives) for every operation and `<alias>:LOST` (the server acts,
+// the answer never arrives) for every write. A coded or NETWORK override answers before the mock server and
+// changes no state; LOST lets the mock server answer, then drops the answer. Each request is logged once, with
+// the scenario's name.
 import { HttpResponse, http, type HttpHandler } from "msw";
 import type { ErrorCode } from "../problem";
-import { OPERATIONS, USER_OPERATIONS, splitOperation, type UserOperation } from "./operations";
-import { logRequest, problemResponse, type MockContext, type ProblemExtras } from "./respond";
+import {
+  OPERATIONS,
+  USER_OPERATIONS,
+  splitOperation,
+  type UserOperation,
+  type WriteOperation,
+} from "./operations";
+import {
+  WRITES,
+  keyProblem,
+  logRequest,
+  problemResponse,
+  type MockContext,
+  type ProblemExtras,
+} from "./respond";
+import { myDropState } from "./store";
 
 type Ops = typeof OPERATIONS;
 type CodesOf<Op extends UserOperation> = Ops[Op]["errors"][keyof Ops[Op]["errors"]] extends infer L
@@ -19,12 +35,14 @@ export type CodedScenario = {
 }[UserOperation];
 /** `wallet:NETWORK`, … — fetch rejects (offline, DNS, timeout) for any operation. */
 export type NetworkScenario = `${Ops[UserOperation]["alias"]}:NETWORK`;
-export type ScenarioName = CodedScenario | NetworkScenario;
+/** `join:LOST`, … — a write the server carried out whose answer never reached the client (CLAUDE.md rule 5). */
+export type LostScenario = `${Ops[WriteOperation]["alias"]}:LOST`;
+export type ScenarioName = CodedScenario | NetworkScenario | LostScenario;
 
 export interface Scenario {
   op: UserOperation;
-  /** The declared HTTP status, or NETWORK. */
-  status: number | "NETWORK";
+  /** The declared HTTP status, NETWORK or LOST. */
+  status: number | "NETWORK" | "LOST";
   code: ErrorCode | null;
 }
 
@@ -41,6 +59,7 @@ function buildScenarios(): Record<ScenarioName, Scenario> {
       for (const code of codes) all[`${alias}:${code}`] = { op, status: Number(status), code };
     }
     all[`${alias}:NETWORK`] = { op, status: "NETWORK", code: null };
+    if (WRITES.has(op)) all[`${alias}:LOST`] = { op, status: "LOST", code: null };
   }
   return all as Record<ScenarioName, Scenario>;
 }
@@ -55,18 +74,38 @@ export function isScenarioName(value: unknown): value is ScenarioName {
 const SEC = 1000;
 const ETB = (birr: number) => birr * 100;
 
+/** The extra field each code may carry (contract: "Only for …"). */
+const EXTRA_OWNER = {
+  shortfallSantim: "INSUFFICIENT_FUNDS",
+  lateByMs: "TOO_LATE",
+  breakUntil: "ON_BREAK",
+} as const satisfies Partial<Record<keyof ProblemExtras, ErrorCode>>;
+
 /**
- * The extras a code carries by default, from the design: join's shortfall ETB 4 (A4b: entry 10, balance 6),
- * a bid's ETB 6 (C9a: balance 4, next bid 10), 0.4 s late (C8), a break that ends in 24 h.
+ * The extras a code carries by default. The shortfall comes from the state when the balance is short (entry
+ * fee or next fee − balance), else from the design: join ETB 4 (A4b: entry 10, balance 6), bid ETB 6 (C9a:
+ * balance 4, next bid 10). 0.4 s late (C8); a break that ends in 24 h.
  */
-function defaultExtras(op: UserOperation, code: ErrorCode, now: Date): ProblemExtras {
+function defaultExtras(
+  ctx: MockContext,
+  op: UserOperation,
+  code: ErrorCode,
+  dropId: string,
+): ProblemExtras {
+  const db = ctx.db();
   switch (code) {
-    case "INSUFFICIENT_FUNDS":
-      return { shortfallSantim: op === "POST /drops/{dropId}/bids" ? ETB(6) : ETB(4) };
+    case "INSUFFICIENT_FUNDS": {
+      const isBid = op === "POST /drops/{dropId}/bids";
+      const fee = isBid
+        ? (myDropState(db, dropId).nextFeeSantim ?? 0)
+        : (db.drops[dropId]?.entryFeeSantim ?? 0);
+      const short = fee - db.wallet.balanceSantim;
+      return { shortfallSantim: short > 0 ? short : isBid ? ETB(6) : ETB(4) };
+    }
     case "TOO_LATE":
       return { lateByMs: 400 };
     case "ON_BREAK":
-      return { breakUntil: new Date(now.getTime() + 24 * 3600 * SEC).toISOString() };
+      return { breakUntil: new Date(ctx.now().getTime() + 24 * 3600 * SEC).toISOString() };
     default:
       return {};
   }
@@ -82,19 +121,40 @@ export function scenarioHandler(
     throw new Error(`Unknown mock scenario "${String(name)}". Known: ${SCENARIO_NAMES.join(", ")}`);
   }
   const { op, status, code } = SCENARIOS[name];
+  for (const field of Object.keys(extras) as (keyof typeof EXTRA_OWNER)[]) {
+    const owner = EXTRA_OWNER[field];
+    if (owner && owner !== code) {
+      throw new Error(`Scenario "${name}": ${field} belongs to ${owner} only (contract, Problem).`);
+    }
+  }
   const [method, path] = splitOperation(op);
   const url = `${ctx.baseUrl}${path.replace(/\{(\w+)\}/g, ":$1")}`;
   const route = http[method.toLowerCase() as Lowercase<typeof method>];
   return route(
     url,
-    async ({ request }) => {
-      const entry = await logRequest(ctx, op, request, name);
+    async ({ request, params }) => {
+      if (status === "LOST") {
+        // Fall through to the mock server, which acts, logs and stores the answer, then drops it (serve()).
+        const queue = ctx.lost.get(op) ?? [];
+        queue.push(name);
+        ctx.lost.set(op, queue);
+        return undefined;
+      }
+      const { entry } = await logRequest(ctx, op, request, name);
       if (status === "NETWORK" || code === null) {
         entry.status = "NETWORK";
         return HttpResponse.error();
       }
-      entry.status = status;
-      return problemResponse(status, code, { ...defaultExtras(op, code, ctx.now()), ...extras });
+      // An override on a write still refuses a missing key: a test of an error path must notice a lost key.
+      const refused = keyProblem(op, entry);
+      const response =
+        refused ??
+        problemResponse(status, code, {
+          ...defaultExtras(ctx, op, code, String(params.dropId ?? "")),
+          ...extras,
+        });
+      entry.status = response.status;
+      return response;
     },
     { once },
   );

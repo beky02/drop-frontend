@@ -4,7 +4,7 @@ requested_by: F01c
 contract_version: 0.1.0
 ---
 
-# Declare 404 for unknown ids, and 403 on claim and callback
+# Declare 404 for unknown ids, 403 on claim and callback, and 400 for a malformed request
 
 ## Why the frontend needs it
 Only `GET /drops/{dropId}` declares `404`, and only `GET /awards/{dropId}` declares `403`. Every other operation
@@ -15,25 +15,33 @@ E1–E3 claim. Without it the UI can only show the generic error, and F01c's moc
 anything the contract declares.
 
 ## Proposed change
-`openapi.yaml`, in the style of `GET /drops/{dropId}`:
+`openapi.yaml`, in the style of `GET /drops/{dropId}`, with the codes in each response's `description` (the style
+contract request 002 asks for):
 
 ```yaml
-  /drops/{dropId}/registrations:   # post and delete
-      responses:
-        "404": { $ref: "#/components/responses/Problem" }   # NOT_FOUND
-  /drops/{dropId}/me:              # get
-  /drops/{dropId}/bids:            # post and get
-  /drops/{dropId}/result:          # get
-  /drops/{dropId}/share:           # get
-  /wallet/topups/{orderId}:        # get
-  /awards/{dropId}:                # get
-  /public/drops/{dropId}/log.csv:  # get
-        "404": { $ref: "#/components/responses/Problem" }   # NOT_FOUND
-  /awards/{dropId}/claim:          # post
-  /awards/{dropId}/callback:       # post
-        "403": { $ref: "#/components/responses/Problem" }   # FORBIDDEN: not this drop's winner
-        "404": { $ref: "#/components/responses/Problem" }   # NOT_FOUND
+        "404":
+          description: NOT_FOUND
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
 ```
+
+on `POST`/`DELETE /drops/{dropId}/registrations`, `GET /drops/{dropId}/me`, `POST`/`GET /drops/{dropId}/bids`,
+`GET /drops/{dropId}/result`, `GET /drops/{dropId}/share`, `GET /wallet/topups/{orderId}`, `GET /awards/{dropId}`,
+`POST /awards/{dropId}/claim`, `POST /awards/{dropId}/callback` and `GET /public/drops/{dropId}/log.csv`; and
+
+```yaml
+        "403":
+          description: FORBIDDEN (not this drop's winner, or no session) | CONSENT_REQUIRED
+          content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+```
+
+on `POST /awards/{dropId}/claim` and `POST /awards/{dropId}/callback`, and the same description on the existing
+`403` of `GET /awards/{dropId}`. This must agree with contract request 001, which proposes `403 CONSENT_REQUIRED` on
+every operation consent gates: one `403` per operation carrying both codes, not two definitions.
+
+A malformed request has no declared answer either: `GET /drops` without its required `status` (or an unknown tab),
+a body that isn't JSON, and an amount that isn't integer santim at the contract's `minimum` (`amountSantim ≥ 100`
+on top-ups and returns, limits ≥ 0). Please declare the status the backend uses (400 or FastAPI's 422) with
+`description: VALIDATION` on those operations.
 
 ## Golden cases
 None.
@@ -42,6 +50,6 @@ None.
 Mini-app (F04, F06, F07, F08, F09, F10).
 
 ## Until it lands
-F01c's mocks answer an unknown drop or order with `404 NOT_FOUND` and a claim or callback by someone other than
-the winner with `403 FORBIDDEN` (problem+json); `contract.test.ts` lists these as the only answers outside the
-contract. Screens treat any undeclared answer as the generic error with a retry.
+F01c's mocks answer an unknown drop or order with `404 NOT_FOUND`, a claim or callback by someone other than the
+winner (or without a session) with `403 FORBIDDEN`, and a malformed request with `400 VALIDATION` (problem+json);
+`contract.test.ts` checks every one of them on every operation they apply to. Screens treat any undeclared answer as the generic error with a retry.

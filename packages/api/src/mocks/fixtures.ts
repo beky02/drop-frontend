@@ -47,10 +47,26 @@ const PHASES: S["Phase"][] = [
 const MAX_DURATION_S = 10800;
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
-/** A plain grey image well (the design's surface colour), inline so it renders offline and in screenshots. */
+/**
+ * Product images are https URLs on a `.test` host, like the API's (an image allow-list never has to admit
+ * `data:`). Nothing answers them in Node; F01d's browser worker serves placeholderImageSvg() for them.
+ */
+export const PLACEHOLDER_IMAGE_BASE = "https://cdn.drop.test/products/";
+
+const slug = (label: string) =>
+  label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
 function placeholderImage(label: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#EEF1F6"/><text x="200" y="160" font-family="sans-serif" font-size="28" fill="#55557A" text-anchor="middle">${label}</text></svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  return `${PLACEHOLDER_IMAGE_BASE}${slug(label)}.svg`;
+}
+
+/** A plain grey image well (the design's surface colour) with the product's name. */
+export function placeholderImageSvg(label: string): string {
+  const text = label.replace(/[<>&"]/g, "");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#EEF1F6"/><text x="200" y="160" font-family="sans-serif" font-size="28" fill="#55557A" text-anchor="middle">${text}</text></svg>`;
 }
 
 function product(
@@ -58,7 +74,7 @@ function product(
   name: string,
   extra: Pick<S["Product"], "specs" | "referencePriceSantim" | "warranty">,
 ) {
-  const images = [placeholderImage(name), placeholderImage(`${name} · 2`)];
+  const images = [placeholderImage(name), placeholderImage(`${name} 2`)];
   return {
     id,
     name,
@@ -68,7 +84,8 @@ function product(
     condition: "NEW" as const,
     referenceSource: "Avg of 3 Addis retailers, 12 Nov",
     retailerReference: "[STORE]",
-    deliveryTerms: "Free delivery in Addis Ababa within 7 days of claiming",
+    // Placeholders like the design's [STORE]: delivery terms are a product decision, not the mock's.
+    deliveryTerms: "[DELIVERY TERMS]",
     ...extra,
   } satisfies S["Product"] & S["DropSummary"]["product"];
 }
@@ -222,7 +239,7 @@ export function createFixtures(nowDate: Date) {
       closedAt: at(-1 * DAY + 20 * MIN),
       totalBids: 41,
       finalHash: null,
-      cancelReason: "The product could not be supplied in time.",
+      cancelReason: "[CANCEL REASON]", // entered by ops when cancelling (PRD §8)
       refundedSantim: null,
       mine: null,
     },
@@ -361,7 +378,7 @@ export function createFixtures(nowDate: Date) {
       lastAttemptAt: null,
       agreedSlot: null,
       deliveredAt: null,
-      claimDeadline: at(-3 * DAY + 52 * MIN + 7 * DAY),
+      claimDeadline: at(-3 * DAY + 52 * MIN + 14 * DAY), // closed_at + 14 days (TDD, award)
       supportNumber: "[SUPPORT NUMBER]",
     },
   };

@@ -22,7 +22,10 @@ export interface MockApiOptions {
 }
 
 export interface MockApi {
-  /** The current state (replaced by reset()). Change it to set up a test: `db.wallet.balanceSantim = 600`. */
+  /**
+   * The current state, built at the mock's clock on first use after creation or reset(). Change it to set up a
+   * test (`db.wallet.balanceSantim = 600`); read it through the mock each time, since reset() replaces it.
+   */
   readonly db: MockDb;
   /** Every request, in arrival order (cleared by reset()). */
   readonly log: readonly LoggedRequest[];
@@ -39,27 +42,40 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
   const now = options.now ?? (() => new Date());
   const baseUrl = (options.baseUrl ?? MOCK_BASE_URL).replace(/\/+$/, "");
   const liveUrl = options.liveUrl ?? MOCK_LIVE_URL;
-  const state = { db: createMockDb(now()) };
+  // Built on first use after creation or reset(), so the sample data follows the clock of the test that reads
+  // it (fake timers set in beforeEach), not the moment the mock was created at import time.
+  let db: MockDb | null = null;
+  const current = () => (db ??= createMockDb(now()));
   const log: LoggedRequest[] = [];
-  const ctx: MockContext = { db: () => state.db, log, now, baseUrl, liveUrl };
+  const ctx: MockContext = {
+    db: current,
+    log,
+    now,
+    baseUrl,
+    liveUrl,
+    inFlight: new Map(),
+    lost: new Map(),
+  };
   const handlers = Object.values(createHandlers(ctx));
 
   return {
     get db() {
-      return state.db;
+      return current();
     },
     log,
     handlers,
     scenario: (name, scenarioOptions) => scenarioHandler(ctx, name, scenarioOptions),
     reset() {
-      state.db = createMockDb(now());
+      db = null;
       log.length = 0;
+      ctx.inFlight.clear();
+      ctx.lost.clear();
     },
     baseUrl,
   };
 }
 
-export { FIXTURE_IDS, OWN_PHONE } from "./fixtures";
+export { FIXTURE_IDS, OWN_PHONE, PLACEHOLDER_IMAGE_BASE, placeholderImageSvg } from "./fixtures";
 export { OPERATIONS, USER_OPERATIONS, type UserOperation } from "./operations";
 export {
   SCENARIOS,

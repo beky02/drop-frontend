@@ -3,8 +3,8 @@ import { HttpResponse } from "msw";
 import { isIdempotencyKey } from "../idempotency";
 import type { ErrorCode } from "../problem";
 import type { components } from "../schema";
-import type { UserOperation } from "./operations";
-import type { LoggedRequest, MockDb } from "./store";
+import type { UserOperation, WriteOperation } from "./operations";
+import type { LoggedRequest, MockDb, StoredAnswer } from "./store";
 
 type Problem = components["schemas"]["Problem"];
 
@@ -15,6 +15,10 @@ export interface MockContext {
   now(): Date;
   readonly baseUrl: string;
   readonly liveUrl: string;
+  /** Answers still being computed, by idempotency scope: a duplicate in flight waits for the first one. */
+  readonly inFlight: Map<string, Promise<StoredAnswer | null>>;
+  /** `<alias>:LOST` scenarios waiting for their request: the server acts, then the answer is dropped. */
+  readonly lost: Map<UserOperation, string[]>;
 }
 
 /** The fields the contract lets a problem carry besides its code (each only on its own code). */
@@ -42,7 +46,7 @@ export function problemResponse(status: number, code: ErrorCode, extras?: Proble
 }
 
 /** Operations whose contract requires an Idempotency-Key (checked against openapi.yaml in contract.test.ts). */
-export const WRITES: ReadonlySet<UserOperation> = new Set<UserOperation>([
+export const WRITES: ReadonlySet<UserOperation> = new Set<WriteOperation>([
   "POST /me/consent",
   "PATCH /me/preferences",
   "PUT /me/limits",
@@ -71,15 +75,40 @@ async function readJson(request: Request): Promise<unknown> {
   }
 }
 
-/** Logs the request (in arrival order) before it is answered. */
+/** `+251911000042` → `+251 9•• ••• •42` (design-spec §8.4); anything else is hidden. */
+function maskPhone(value: string): string {
+  const match = /^\+251([79])\d{6}(\d\d)$/.exec(value);
+  return match ? `+251 ${match[1]}•• ••• •${match[2]}` : "[redacted]";
+}
+
+/** What the log keeps of a body: no credentials, no full phone number (the log is read by tests and Playwright). */
+function redact(body: unknown): unknown {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return body;
+  const copy: Record<string, unknown> = { ...(body as Record<string, unknown>) };
+  for (const field of ["authCode", "refreshToken"]) if (field in copy) copy[field] = "[redacted]";
+  if (typeof copy.contactPhone === "string") copy.contactPhone = maskPhone(copy.contactPhone);
+  return copy;
+}
+
+/** A short fingerprint of a request body: a reused key with another body is refused, without storing the body. */
+function fingerprint(body: unknown): string {
+  let hash = 0x811c9dc5;
+  for (const char of JSON.stringify(body ?? null)) {
+    hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0;
+  }
+  return hash.toString(16);
+}
+
+/** Logs the request (in arrival order) before it is answered; returns the entry and the body as sent. */
 export async function logRequest(
   ctx: MockContext,
   op: UserOperation,
   request: Request,
   scenario: string | null = null,
-): Promise<LoggedRequest> {
+): Promise<{ entry: LoggedRequest; body: unknown }> {
   const url = new URL(request.url);
   const basePath = new URL(ctx.baseUrl).pathname.replace(/\/+$/, "");
+  const body = await readJson(request);
   const entry: LoggedRequest = {
     op,
     method: request.method,
@@ -87,19 +116,24 @@ export async function logRequest(
     query: Object.fromEntries(url.searchParams),
     idempotencyKey: request.headers.get("Idempotency-Key"),
     authenticated: isSignedIn(request),
-    body: await readJson(request),
+    body: redact(body),
     status: 0,
     replayed: false,
     scenario,
   };
   ctx.log.push(entry);
-  return entry;
+  return { entry, body };
 }
 
-function replay(
-  op: UserOperation,
-  stored: { status: number; body: string; contentType: string | null },
-) {
+/** For a write: 400 VALIDATION when the Idempotency-Key is missing or isn't a UUID v4, else null. */
+export function keyProblem(op: UserOperation, entry: LoggedRequest): Response | null {
+  if (!WRITES.has(op) || isIdempotencyKey(entry.idempotencyKey)) return null;
+  return problemResponse(400, "VALIDATION", {
+    detail: "Idempotency-Key must be a UUID v4 (one per user action).",
+  });
+}
+
+function replay(op: UserOperation, stored: StoredAnswer) {
   // The contract documents join's replay as "200 Already joined (idempotent replay …)"; for the other writes
   // it documents none, so the original answer comes back as it was (contract request 004).
   const status = op === "POST /drops/{dropId}/registrations" ? 200 : stored.status;
@@ -107,10 +141,75 @@ function replay(
   return new HttpResponse(stored.status === 204 ? null : stored.body, { status, headers });
 }
 
+/** Runs the handler; a body that isn't JSON is the client's mistake (400), anything else is a mock bug (thrown). */
+async function attempt(entry: LoggedRequest, run: () => Response | Promise<Response>) {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return problemResponse(400, "VALIDATION", { detail: "The request body isn't valid JSON." });
+    }
+    entry.status = 500;
+    throw error;
+  }
+}
+
+async function answer(
+  ctx: MockContext,
+  op: UserOperation,
+  entry: LoggedRequest,
+  body: unknown,
+  run: () => Response | Promise<Response>,
+): Promise<Response> {
+  if (!WRITES.has(op)) return attempt(entry, run);
+  const refused = keyProblem(op, entry);
+  if (refused) return refused;
+
+  const scope = `${entry.method} ${entry.path} ${entry.idempotencyKey}`;
+  const pending = ctx.inFlight.get(scope);
+  if (pending) await pending; // same key, first request still running: wait for its answer
+  const stored = ctx.db().idempotency[scope];
+  if (stored) {
+    // One key is one action: the same key with another body is a client bug (contract request 004: 422).
+    if (stored.request !== fingerprint(body)) {
+      return problemResponse(422, "VALIDATION", {
+        detail: "This Idempotency-Key was already used for a different request.",
+      });
+    }
+    entry.replayed = true;
+    return replay(op, stored);
+  }
+
+  let settle!: (value: StoredAnswer | null) => void;
+  ctx.inFlight.set(scope, new Promise((resolve) => (settle = resolve)));
+  try {
+    const response = await attempt(entry, run);
+    let result: StoredAnswer | null = null;
+    // Only a 2xx is stored: a refused action (409 INSUFFICIENT_FUNDS…) stays retryable with the same key.
+    if (response.status >= 200 && response.status < 300) {
+      result = {
+        status: response.status,
+        body: await response.clone().text(),
+        contentType: response.headers.get("Content-Type"),
+        request: fingerprint(body),
+      };
+      ctx.db().idempotency[scope] = result;
+    }
+    settle(result);
+    return response;
+  } catch (error) {
+    settle(null);
+    throw error;
+  } finally {
+    ctx.inFlight.delete(scope);
+  }
+}
+
 /**
- * Runs a handler: logs the request; for a write, refuses a missing or malformed key (400 VALIDATION) and
- * replays the stored answer for a repeated key on the same method and path. Only a 2xx is stored: a refused
- * action (409 INSUFFICIENT_FUNDS…) must stay retryable with the same key (the A4b re-join after a top-up).
+ * Runs a handler: logs the request; for a write, refuses a missing or malformed key (400 VALIDATION), replays
+ * the stored answer for a repeated key on the same method and path (a duplicate still in flight waits for the
+ * first), and refuses the same key with another body (422). A pending `<alias>:LOST` scenario lets the server
+ * act and store the answer, then drops it, as when the connection fails on the way back.
  */
 export async function serve<T>(
   ctx: MockContext,
@@ -118,31 +217,10 @@ export async function serve<T>(
   info: { request: Request; response: { untyped(response: Response): T } },
   run: () => Response | Promise<Response>,
 ): Promise<T> {
-  const entry = await logRequest(ctx, op, info.request);
-  let response: Response;
-  if (!WRITES.has(op)) {
-    response = await run();
-  } else if (!isIdempotencyKey(entry.idempotencyKey)) {
-    response = problemResponse(400, "VALIDATION", {
-      detail: "Idempotency-Key must be a UUID v4 (one per user action).",
-    });
-  } else {
-    const scope = `${entry.method} ${entry.path} ${entry.idempotencyKey}`;
-    const stored = ctx.db().idempotency[scope];
-    if (stored) {
-      entry.replayed = true;
-      response = replay(op, stored);
-    } else {
-      response = await run();
-      if (response.status >= 200 && response.status < 300) {
-        ctx.db().idempotency[scope] = {
-          status: response.status,
-          body: await response.clone().text(),
-          contentType: response.headers.get("Content-Type"),
-        };
-      }
-    }
-  }
+  const { entry, body } = await logRequest(ctx, op, info.request);
+  const lostScenario = ctx.lost.get(op)?.shift();
+  if (lostScenario) entry.scenario = lostScenario;
+  const response = await answer(ctx, op, entry, body, run);
   entry.status = response.status;
-  return info.response.untyped(response);
+  return info.response.untyped(lostScenario ? HttpResponse.error() : response);
 }

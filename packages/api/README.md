@@ -63,21 +63,38 @@ const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
 mock.db.wallet.balanceSantim = 600;              // any state (A4b: balance ETB 6)
 mock.use("join:INSUFFICIENT_FUNDS", { shortfallSantim: 400 }); // any declared code, until reset()
 mock.use("bid:NETWORK", { once: true });         // fetch rejects, once
+mock.use("join:LOST", { once: true });          // joined on the server, answer lost
 expect(mock.log.map((r) => r.idempotencyKey)).toEqual([key, key]);
 ```
 
-- **What the mock decides**: balance (join, bid, top-up cap, return), registration, the bid number
-  (`FEE_CHANGED`), the leader (`ALREADY_LEADING`), the 10-bid cap, free tokens, unknown ids (404), the winner's
-  claim (403). **What it never decides**: limits, breaks, exclusion, `TOO_LATE`, `RATE_LIMITED`, `FLAG_OFF`, auth —
-  use a scenario. It is not the engine (the bid deadline is a stand-in).
-- **Scenarios**: `SCENARIO_NAMES` — `<alias>:<CODE>` for the 27 codes the contract declares (`join:JOIN_CLOSED`,
-  `bid:TOO_LATE`…) and `<alias>:NETWORK` for every operation. Aliases are in `OPERATIONS`.
-- **Idempotency**: a write without a UUID key gets 400 `VALIDATION`; a repeated key on the same method and path
-  gets the stored 2xx back (join as 200, per the contract; marked `replayed` in the log); a refused answer is never
-  stored, so the A4b re-join is re-evaluated (contract request 004).
+- **Clock**: the sample data is built at the mock's `now` on first use after creation or `reset()`, so fake
+  timers set in `beforeEach` apply (`vi.useFakeTimers({ toFake: ["Date"] })`). Always read `mock.db` through the
+  mock: `reset()` replaces it.
+- **What the mock decides**: balance (join, bid, top-up cap counting pending orders, returns held while pending),
+  registration, leaving (refused once anything was spent), the bid number (`FEE_CHANGED`), the leader
+  (`ALREADY_LEADING`), the 10-bid cap, free tokens, the winner's claim. **What it never decides**: limits, breaks,
+  exclusion, `TOO_LATE`, `RATE_LIMITED`, `FLAG_OFF`, auth — use a scenario. It is not the engine (the bid deadline
+  is a stand-in). Where the contract is silent the mock's reading is recorded in a contract request: a free-token
+  bid with no token left is paid from the balance, so read the charge from `paidWith` and `balanceAfterSantim`,
+  never from `feeSantim` (008).
+- **Scenarios** (`SCENARIO_NAMES`): `<alias>:<CODE>` for the 27 codes the contract declares (`join:JOIN_CLOSED`,
+  `bid:TOO_LATE`…); `<alias>:NETWORK` for every operation (the request never arrives); `<alias>:LOST` for every
+  write (the server acts and stores its answer, the answer never arrives — test "Try again" with the same key
+  against it, CLAUDE.md rule 5). A shortfall defaults to the real one when the balance is short; an extra field on
+  the wrong code throws. Aliases are in `OPERATIONS`.
+- **Idempotency**: a repeated key on the same method and path gets the stored 2xx back (join as 200, per the
+  contract; marked `replayed` in the log), and a duplicate still in flight waits for the first; a refused answer is
+  never stored, so the A4b re-join is re-evaluated.
+- **Answers outside the contract** (problem+json, contract requests 004 and 007): 400 `VALIDATION` for a write
+  without a UUID v4 key (overrides too), an unreadable body, an amount that isn't integer santim at the
+  contract's minimum, or `GET /drops` without a known tab; 422 `VALIDATION` for a key reused with another body;
+  404 `NOT_FOUND` for an unknown drop or order; 403 `FORBIDDEN` for a claim that isn't yours or has no session.
+  Don't build UI on them as if the contract declared them.
 - **Request log** (`mock.log`): op, method, path, query, Idempotency-Key, `authenticated`, JSON body, status,
-  `replayed`, `scenario` — never the token.
+  `replayed`, `scenario` — never the token; `authCode`/`refreshToken` are `[redacted]` and a `contactPhone` is
+  masked. `mock.unhandled` lists requests no handler answered, and `reset()` fails the test on any.
 - `MOCK_BASE_URL` is `https://api.drop.test/v1`: `.test` never resolves, so an unmocked request fails as `NETWORK`.
+  Product images are `https://cdn.drop.test/products/*.svg` (`placeholderImageSvg()`; F01d's worker serves them).
 
 **Built in:** F01b (client, generated types), F01c (mocks). F01d adds `@drop/api/mocks/browser` and the mini-app's
 API mode; feature query hooks arrive with their tasks.

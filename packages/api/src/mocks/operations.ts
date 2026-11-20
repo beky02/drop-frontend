@@ -27,11 +27,20 @@ export type PathOf<Op> = Op extends `${string} ${infer P}` ? P & keyof paths : n
 /** The contract's definition of an operation: parameters, request body and responses. */
 export type OperationDef<Op extends Operation> = NonNullable<paths[PathOf<Op>][MethodOf<Op>]>;
 
+/** The statuses in a responses map that aren't a success (anything but 2xx). */
+export type ErrorStatusOf<Responses> = Exclude<keyof Responses, 200 | 201 | 202 | 203 | 204 | 206>;
+
 /** The HTTP statuses an operation declares for a failure (4xx/5xx). */
-export type ErrorStatus<Op extends Operation> = Extract<
-  keyof OperationDef<Op>["responses"],
-  400 | 401 | 403 | 404 | 409 | 422 | 429 | 500 | 502 | 503
->;
+export type ErrorStatus<Op extends Operation> = ErrorStatusOf<OperationDef<Op>["responses"]>;
+
+/** The operations whose contract requires an Idempotency-Key (every state-changing user action). */
+export type WriteOperation = {
+  [Op in UserOperation]: OperationDef<Op>["parameters"] extends {
+    header: { "Idempotency-Key": string };
+  }
+    ? Op
+    : never;
+}[UserOperation];
 
 type OperationTable = {
   [Op in UserOperation]: {

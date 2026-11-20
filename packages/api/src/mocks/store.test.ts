@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../client";
 import { idempotencyHeader, newIdempotencyKey, type IdempotencyKey } from "../idempotency";
 import { toProblem, unwrap } from "../problem";
@@ -435,5 +435,208 @@ describe("lists and claims", () => {
     const other = await api.GET("/awards/{dropId}", { params: { path: { dropId: lost } } });
     expect(other.response.status).toBe(403);
     expect(codeOf(other)).toBe("FORBIDDEN");
+  });
+});
+
+/** A request the typed client wouldn't send: no key, a malformed body, an extra field. */
+async function raw(method: string, path: string, init: { key?: string; body?: string } = {}) {
+  const headers: Record<string, string> = {};
+  if (init.key) headers["Idempotency-Key"] = init.key;
+  if (init.body !== undefined) headers["Content-Type"] = "application/json";
+  const response = await fetch(`${MOCK_BASE_URL}${path}`, { method, headers, body: init.body });
+  return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+}
+const returnMoney = (amountSantim: number, k = key()) =>
+  api.POST("/wallet/returns", { params: { header: idempotencyHeader(k) }, body: { amountSantim } });
+
+describe("clock", () => {
+  // The default clock, created at import time like the README's setup: the sample data must still be built at
+  // the clock of the test that reads it (fake timers), not when the mock was created or reset.
+  const live = createMockApi();
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-20T12:00:00.000Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    live.reset();
+  });
+
+  it.each([1, 2])("test %i: the live Galaxy A17 has 0:47 left at the test's clock", () => {
+    expect(Date.parse(live.db.drops[galaxy]?.deadlineAt ?? "") - Date.now()).toBe(47_000);
+  });
+});
+
+describe("lost answers", () => {
+  it("join:LOST joins on the server but loses the answer; the retry with the same key gets the replay", async () => {
+    mock.use("join:LOST", { once: true });
+    const k = key();
+    const lostAnswer = await join(lgTv, k).catch((error: unknown) => error);
+    expect(toProblem(lostAnswer).code).toBe("NETWORK");
+    expect((await wallet()).balanceSantim).toBe(7500); // the server did take the fee
+
+    const retry = await join(lgTv, k);
+    expect(retry.response.status).toBe(200);
+    expect(retry.data?.balanceAfterSantim).toBe(7500);
+    expect((await wallet()).balanceSantim).toBe(7500);
+    expect(mock.db.ledger.filter((row) => row.dropId === lgTv)).toHaveLength(1);
+    expect(
+      logOf("POST /drops/{dropId}/registrations").map((e) => [e.status, e.replayed, e.scenario]),
+    ).toEqual([
+      [201, false, "join:LOST"],
+      [200, true, null],
+    ]);
+  });
+});
+
+describe("returns", () => {
+  it("an accepted return holds what it returns: returning the same ETB 85 again is refused", async () => {
+    expect((await returnMoney(8500)).response.status).toBe(202);
+    expect((await wallet()).refundableSantim).toBe(0);
+    const again = await returnMoney(8500);
+    expect(again.response.status).toBe(409);
+    expect(codeOf(again)).toBe("INSUFFICIENT_REFUNDABLE");
+  });
+});
+
+describe("money inputs", () => {
+  it("amounts must be integer santim at the contract's minimum (400 VALIDATION), and nothing moves", async () => {
+    const cases: [string, string, unknown][] = [
+      ["POST", "/wallet/topups", { amountSantim: 1998.9999999999998 }],
+      ["POST", "/wallet/topups", { amountSantim: 50 }],
+      ["POST", "/wallet/returns", { amountSantim: 99 }],
+      ["PUT", "/me/limits", { dailyLimitSantim: -1 }],
+      ["PUT", "/me/limits", { monthlyLimitSantim: 100.5 }],
+    ];
+    for (const [method, path, body] of cases) {
+      const result = await raw(method, path, { key: key(), body: JSON.stringify(body) });
+      expect([path, result.status, result.body.code]).toEqual([path, 400, "VALIDATION"]);
+    }
+    expect(mock.db.topups).toEqual({});
+    expect(mock.db.wallet.balanceSantim).toBe(8500);
+    expect(mock.db.me.limits).toMatchObject({
+      dailyLimitSantim: 30000,
+      monthlyLimitSantim: 200000,
+    });
+  });
+
+  it("an unreadable JSON body is 400 VALIDATION, and GET /drops needs a known tab", async () => {
+    expect((await raw("POST", "/wallet/topups", { key: key(), body: "{" })).status).toBe(400);
+    expect((await raw("GET", "/drops")).body.code).toBe("VALIDATION");
+    expect((await raw("GET", "/drops?status=Live")).body.code).toBe("VALIDATION");
+    expect(mock.log.map((entry) => entry.status)).toEqual([400, 400, 400]);
+  });
+
+  it("the balance cap counts top-ups that are still pending", async () => {
+    expect((await topUp(50000)).response.status).toBe(201);
+    const second = await topUp(50000); // 8500 + 50000 + 50000 > 100000
+    expect(second.response.status).toBe(409);
+    expect(codeOf(second)).toBe("BALANCE_CAP");
+  });
+});
+
+describe("idempotency", () => {
+  it("two in-flight requests with one key make one order; the second gets the first one's answer", async () => {
+    const k = key();
+    const [a, b] = await Promise.all([topUp(10000, k), topUp(10000, k)]);
+    expect(b.data?.id).toBe(a.data?.id);
+    expect(Object.keys(mock.db.topups)).toHaveLength(1);
+    expect(logOf("POST /wallet/topups").map((entry) => entry.replayed)).toEqual([false, true]);
+  });
+
+  it("the same key with a different body is refused (422 VALIDATION) and changes nothing", async () => {
+    const k = key();
+    expect((await bid(galaxy, k, 5)).response.status).toBe(201);
+    const reused = await bid(galaxy, k, 6, true);
+    expect(reused.response.status).toBe(422);
+    expect(codeOf(reused)).toBe("VALIDATION");
+    expect(mock.db.me.freeTokens).toBe(2);
+    expect((await myState(galaxy)).bidsUsed).toBe(5);
+  });
+
+  it("an override on a write still refuses a missing key", async () => {
+    mock.use("join:INSUFFICIENT_FUNDS");
+    const result = await raw("POST", `/drops/${lgTv}/registrations`);
+    expect([result.status, result.body.code]).toEqual([400, "VALIDATION"]);
+  });
+
+  it("leaving after a paid bid is refused (CANNOT_LEAVE_PAID), even in a free-entry drop", async () => {
+    mock.db.myDrops[galaxy]!.entryPaidSantim = 0;
+    const left = await api.DELETE("/drops/{dropId}/registrations", {
+      params: { path: { dropId: galaxy }, header: idempotencyHeader(key()) },
+    });
+    expect(codeOf(left)).toBe("CANNOT_LEAVE_PAID");
+    expect(mock.db.myDrops[galaxy]?.bidsUsed).toBe(4);
+  });
+});
+
+describe("overrides on state", () => {
+  it("join:INSUFFICIENT_FUNDS takes its shortfall from the balance when it is short, else the design's ETB 4", async () => {
+    mock.use("join:INSUFFICIENT_FUNDS");
+    const problemOf = async () => {
+      const result = await join(lgTv, key());
+      return toProblem(result.error, result.response);
+    };
+    expect(await problemOf()).toMatchObject({ code: "INSUFFICIENT_FUNDS", shortfallSantim: 400 });
+    mock.db.wallet.balanceSantim = 700;
+    expect(await problemOf()).toMatchObject({ code: "INSUFFICIENT_FUNDS", shortfallSantim: 300 });
+  });
+
+  it("an extra that belongs to another code is refused", () => {
+    expect(() => mock.use("bid:TOO_LATE", { shortfallSantim: 100 })).toThrow(/shortfallSantim/);
+    expect(() => mock.use("join:INSUFFICIENT_FUNDS", { lateByMs: 1 })).toThrow(/lateByMs/);
+  });
+});
+
+describe("privacy", () => {
+  it("the log keeps no credentials and no full phone number", async () => {
+    await api.POST("/auth/telebirr", { body: { authCode: "secret-auth-code" } });
+    await api.POST("/auth/refresh", { body: { refreshToken: "secret-refresh-token" } });
+    await api.POST("/awards/{dropId}/claim", {
+      params: { path: { dropId: won }, header: idempotencyHeader(key()) },
+      body: { contactPhone: "+251911000042" },
+    });
+    const logged = JSON.stringify(mock.log);
+    for (const secret of ["secret-auth-code", "secret-refresh-token", "+251911000042"]) {
+      expect(logged).not.toContain(secret);
+    }
+    expect(mock.log.map((entry) => entry.body)).toEqual([
+      { authCode: "[redacted]" },
+      { refreshToken: "[redacted]" },
+      { contactPhone: "+251 9•• ••• •42" },
+    ]);
+  });
+
+  it("a claim needs a session: anonymous callers get 403 FORBIDDEN", async () => {
+    expect(
+      codeOf(await anonymous.GET("/awards/{dropId}", { params: { path: { dropId: won } } })),
+    ).toBe("FORBIDDEN");
+    const claim = await anonymous.POST("/awards/{dropId}/claim", {
+      params: { path: { dropId: won }, header: idempotencyHeader(key()) },
+      body: { contactPhone: "+251911000042" },
+    });
+    expect(claim.response.status).toBe(403);
+    expect(mock.db.claims[won]?.status).toBe("UNCLAIMED");
+  });
+
+  it("PATCH /me/preferences keeps only the contract's fields", async () => {
+    const result = await raw("PATCH", "/me/preferences", {
+      key: key(),
+      body: JSON.stringify({ smsReminders: true, bogus: 1 }),
+    });
+    expect(result.status).toBe(200);
+    expect(result.body).not.toHaveProperty("bogus");
+    expect(mock.db.me.preferences).not.toHaveProperty("bogus");
+    expect(mock.db.me.preferences.smsReminders).toBe(true);
+  });
+});
+
+describe("unhandled requests", () => {
+  it("a request no handler answers is recorded, and reset() fails the test", async () => {
+    const outcome = await fetch("https://api.drop.test/v2/me").catch((error: unknown) => error);
+    expect(outcome).toBeInstanceOf(Error);
+    expect(mock.unhandled).toEqual(["GET https://api.drop.test/v2/me"]);
+    expect(() => mock.reset()).toThrow(/api\.drop\.test\/v2\/me/);
+    expect(mock.unhandled).toEqual([]);
   });
 });

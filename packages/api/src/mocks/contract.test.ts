@@ -5,14 +5,20 @@
 import { readFileSync } from "node:fs";
 import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, expectTypeOf, it } from "vitest";
 import { parse } from "yaml";
 import { createApiClient, type ApiClient } from "../client";
 import { idempotencyHeader, newIdempotencyKey } from "../idempotency";
 import { ERROR_CODES, toProblem, unwrap, type ErrorCode } from "../problem";
-import { FIXTURE_IDS, MOCK_BASE_URL } from "./index";
+import { FIXTURE_IDS, MOCK_BASE_URL, createMockApi } from "./index";
 import { setupMockServer } from "./node";
-import { OPERATIONS, USER_OPERATIONS, splitOperation, type UserOperation } from "./operations";
+import {
+  OPERATIONS,
+  USER_OPERATIONS,
+  splitOperation,
+  type ErrorStatusOf,
+  type UserOperation,
+} from "./operations";
 import { WRITES } from "./respond";
 import { SCENARIOS, SCENARIO_NAMES, type ScenarioName } from "./scenarios";
 import { ledgerEntry, myDropState } from "./store";
@@ -47,10 +53,53 @@ function validatorFor(path: string) {
 const errorsOf = (validate: ValidateFunction) =>
   (validate.errors ?? []).map((e) => `${e.instancePath} ${e.message}`).join("; ");
 
-/** Validates a value against `components.schemas.<name>`. */
+/** The contract node at a path of segments, following `$ref`s. */
+function nodeAt(segments: string[]): Json {
+  let node = segments.reduce<Json>((at, key) => at[key] as Json, CONTRACT as unknown as Json);
+  while (typeof node?.$ref === "string") node = nodeAt(node.$ref.replace(/^#\//, "").split("/"));
+  return node;
+}
+const deref = (schema: Json): Json =>
+  typeof schema.$ref === "string" ? nodeAt(schema.$ref.replace(/^#\//, "").split("/")) : schema;
+
+/**
+ * The fields of `value` that no schema in `schemas` declares. The contract's objects don't set
+ * `additionalProperties: false`, so ajv alone accepts an invented field; this closes them, following `allOf`
+ * (DropDetail = DropSummary + its own fields, so `product` is allowed both shapes' keys).
+ */
+function unknownFields(schemas: Json[], value: unknown, path = ""): string[] {
+  const parts = schemas.map(deref).flatMap((s) => [s, ...((s.allOf as Json[]) ?? []).map(deref)]);
+  if (Array.isArray(value)) {
+    const items = parts.map((s) => s.items as Json).filter(Boolean);
+    return value.flatMap((item, i) => unknownFields(items, item, `${path}[${i}]`));
+  }
+  if (!value || typeof value !== "object") return [];
+  const declaredBy: Record<string, Json[]> = {};
+  const open: Json[] = [];
+  for (const part of parts) {
+    for (const [field, schema] of Object.entries((part.properties as Record<string, Json>) ?? {})) {
+      (declaredBy[field] ??= []).push(schema);
+    }
+    const extra = part.additionalProperties;
+    if (extra === true) open.push({});
+    else if (extra && typeof extra === "object") open.push(extra as Json);
+  }
+  return Object.entries(value).flatMap(([field, child]) => {
+    const at = `${path}.${field}`;
+    if (declaredBy[field]) return unknownFields(declaredBy[field], child, at);
+    if (open.length > 0) return unknownFields(open, child, at);
+    return [at];
+  });
+}
+
+/** Validates a value against `components.schemas.<name>`, and finds no field the contract lacks. */
 function checkSchema(name: string, value: unknown) {
   const validate = validatorFor(pointer("components", "schemas", name));
   expect(validate(value), `${name}: ${errorsOf(validate)}`).toBe(true);
+  expect(
+    unknownFields([nodeAt(["components", "schemas", name])], value),
+    `${name}: not in the contract`,
+  ).toEqual([]);
 }
 
 function operationSpec(op: UserOperation) {
@@ -78,6 +127,7 @@ function declared(op: UserOperation, status: number) {
     description: String(response.description ?? ""),
     contentType: contentType ?? null,
     schema: contentType ? pointer(...base, "content", contentType, "schema") : null,
+    node: contentType ? nodeAt([...base, "content", contentType, "schema"]) : null,
   };
 }
 
@@ -97,6 +147,10 @@ async function checkAnswer(op: UserOperation, response: Response) {
   const body: unknown = spec.contentType.includes("json") ? JSON.parse(text) : text;
   const validate = validatorFor(spec.schema!);
   expect(validate(body), `${op} ${response.status}: ${errorsOf(validate)}`).toBe(true);
+  expect(
+    unknownFields([spec.node!], body),
+    `${op} ${response.status}: not in the contract`,
+  ).toEqual([]);
   return body;
 }
 
@@ -242,6 +296,12 @@ describe("coverage", () => {
     }
   });
 
+  it("any non-2xx status the contract adds counts as an error status (typecheck)", () => {
+    expectTypeOf<ErrorStatusOf<{ 200: 1; 201: 1; 410: 1; 423: 1; 504: 1 }>>().toEqualTypeOf<
+      410 | 423 | 504
+    >();
+  });
+
   it("the writes that need an Idempotency-Key are exactly the operations whose contract requires one", () => {
     const required = USER_OPERATIONS.filter((op) =>
       (operationSpec(op).spec.parameters ?? []).some(
@@ -251,7 +311,7 @@ describe("coverage", () => {
     expect([...WRITES].sort()).toEqual(required.sort());
   });
 
-  it("there is a scenario for every declared code and a NETWORK one per operation", () => {
+  it("there is a scenario for every declared code, a NETWORK one per operation and a LOST one per write", () => {
     const coded = USER_OPERATIONS.flatMap((op) =>
       Object.values(OPERATIONS[op].errors as Record<string, readonly string[]>)
         .flat()
@@ -259,14 +319,16 @@ describe("coverage", () => {
     );
     expect(coded).toHaveLength(27);
     const network = USER_OPERATIONS.map((op) => `${OPERATIONS[op].alias}:NETWORK`);
-    expect([...SCENARIO_NAMES].sort()).toEqual([...coded, ...network].sort());
+    const lost = [...WRITES].map((op) => `${OPERATIONS[op].alias}:LOST`);
+    expect(lost).toHaveLength(12);
+    expect([...SCENARIO_NAMES].sort()).toEqual([...coded, ...network, ...lost].sort());
   });
 });
 
 // ---------------------------------------------------------------- fixtures
 
 describe("fixtures", () => {
-  const { db } = mock;
+  const { db } = createMockApi(); // its own state: the shared mock's db is replaced by every reset()
   const rows: [string, string, unknown][] = [
     ["Me", "Me", db.me],
     ["Me.preferences", "Preferences", db.me.preferences],
@@ -512,7 +574,7 @@ describe("state-driven answers", () => {
       "detail: anonymous",
       () => {},
       "GET /drops/{dropId}",
-      (c) => c.GET("/drops/{dropId}", drop(lgTv)),
+      () => anonymous.GET("/drops/{dropId}", drop(lgTv)),
       200,
       null,
     ],
@@ -604,43 +666,101 @@ describe("state-driven answers", () => {
 
   it.each(CASES)("%s", async (_, setUp, op, request, status, code) => {
     await setUp();
-    const client = _ === "detail: anonymous" ? anonymous : api;
-    const response = await send(op, client, request);
+    const response = await send(op, api, request);
     expect(response.status).toBe(status);
     const body = (await checkAnswer(op, response)) as { code?: string } | null;
     if (code) expect(body?.code).toBe(code);
   });
 
-  it("answers outside the contract are problems with a contract code: only a missing key, an unknown id, or a claim by someone else", async () => {
-    const outside: [string, () => Promise<Response>, number, ErrorCode][] = [
+  it("answers outside the contract are problem+json with a contract code: 400 for a missing key or a malformed request, 404 for an unknown id, 403 for a claim that isn't yours, 422 for a reused key (contract requests 004, 007)", async () => {
+    type Outside = [name: string, send: () => Promise<Response>, status: number, code: ErrorCode];
+    const call = (
+      op: UserOperation,
+      ids: Record<string, string>,
+      init: { key?: string; body?: unknown; token?: boolean } = {},
+    ) => {
+      const [method, path] = splitOperation(op);
+      const url = MOCK_BASE_URL + path.replace(/\{(\w+)\}/g, (_, name: string) => ids[name] ?? "");
+      const headers: Record<string, string> = {};
+      if (init.key) headers["Idempotency-Key"] = init.key;
+      if (init.token !== false) headers.Authorization = "Bearer mock-access-1";
+      if (init.body !== undefined) headers["Content-Type"] = "application/json";
+      return () =>
+        fetch(url, {
+          method,
+          headers,
+          body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        });
+    };
+    const ids = { dropId: lgTv, orderId: UNKNOWN, date: "2026-11-17" };
+    const bodyFor = (op: UserOperation): unknown =>
+      ({
+        "POST /me/consent": { version: "2026-11-19", isAdult: true },
+        "PATCH /me/preferences": { smsReminders: true },
+        "PUT /me/limits": { dailyLimitSantim: 20000 },
+        "POST /me/break": { duration: "24h" },
+        "POST /drops/{dropId}/bids": { expectedBidNumber: 1, useFreeToken: false },
+        "POST /wallet/topups": { amountSantim: 10000 },
+        "POST /wallet/returns": { amountSantim: 5000 },
+        "POST /awards/{dropId}/claim": { contactPhone: "+251912345142" },
+        "POST /support/cases": { category: "OTHER", message: "Hello" },
+      })[op as string];
+    const withUnknownId = USER_OPERATIONS.filter(
+      (op) => /\{(dropId|orderId)\}/.test(op) && !declared(op, 404),
+    );
+    const outside: Outside[] = [
+      ...[...WRITES].map((op): Outside => [
+        `${op} without a key`,
+        call(op, ids, { body: bodyFor(op) }),
+        400,
+        "VALIDATION",
+      ]),
+      ...withUnknownId.map((op): Outside => [
+        `${op} for an unknown id`,
+        call(op, { ...ids, dropId: UNKNOWN }, { key: newIdempotencyKey(), body: bodyFor(op) }),
+        404,
+        "NOT_FOUND",
+      ]),
+      ...(["POST /awards/{dropId}/claim", "POST /awards/{dropId}/callback"] as const).flatMap(
+        (op): Outside[] => [
+          [
+            `${op} by someone who didn't win`,
+            call(op, { dropId: lost }, { key: newIdempotencyKey(), body: bodyFor(op) }),
+            403,
+            "FORBIDDEN",
+          ],
+          [
+            `${op} without a session`,
+            call(
+              op,
+              { dropId: won },
+              { key: newIdempotencyKey(), body: bodyFor(op), token: false },
+            ),
+            403,
+            "FORBIDDEN",
+          ],
+        ],
+      ),
+      ["GET /drops without a tab", call("GET /drops", {}), 400, "VALIDATION"],
       [
-        "no Idempotency-Key",
-        () => fetch(`${MOCK_BASE_URL}/drops/${lgTv}/registrations`, { method: "POST" }),
+        "POST /wallet/topups with an unreadable body",
+        async () =>
+          fetch(`${MOCK_BASE_URL}/wallet/topups`, {
+            method: "POST",
+            headers: { "Idempotency-Key": newIdempotencyKey(), "Content-Type": "application/json" },
+            body: "{",
+          }),
         400,
         "VALIDATION",
       ],
-      ...(["me", "bids", "result", "share"] as const).map(
-        (tail) =>
-          [
-            `unknown drop: ${tail}`,
-            () => fetch(`${MOCK_BASE_URL}/drops/${UNKNOWN}/${tail}`),
-            404,
-            "NOT_FOUND",
-          ] as [string, () => Promise<Response>, number, ErrorCode],
-      ),
-      ["unknown order", () => fetch(`${MOCK_BASE_URL}/wallet/topups/${UNKNOWN}`), 404, "NOT_FOUND"],
       [
-        "claim by someone else",
-        () =>
-          fetch(`${MOCK_BASE_URL}/awards/${lost}/claim`, {
-            method: "POST",
-            headers: { "Idempotency-Key": newIdempotencyKey(), "Content-Type": "application/json" },
-            body: JSON.stringify({ contactPhone: "+251912345142" }),
-          }),
-        403,
-        "FORBIDDEN",
+        "POST /wallet/topups in birr, not santim",
+        call("POST /wallet/topups", {}, { key: newIdempotencyKey(), body: { amountSantim: 50 } }),
+        400,
+        "VALIDATION",
       ],
     ];
+    expect(withUnknownId).toHaveLength(12);
     for (const [name, request, status, code] of outside) {
       const response = await request();
       expect(response.status, name).toBe(status);
@@ -649,6 +769,17 @@ describe("state-driven answers", () => {
       checkSchema("Problem", body);
       expect(body.code, name).toBe(code);
     }
+    // The same key with another body.
+    const k = newIdempotencyKey();
+    expect(
+      (await call("POST /wallet/topups", {}, { key: k, body: { amountSantim: 10000 } })()).status,
+    ).toBe(201);
+    const reused = await call(
+      "POST /wallet/topups",
+      {},
+      { key: k, body: { amountSantim: 20000 } },
+    )();
+    expect([reused.status, (await reused.json()).code]).toEqual([422, "VALIDATION"]);
   });
 });
 
@@ -663,7 +794,8 @@ const EXTRA_FIELDS = {
   ON_BREAK: "breakUntil",
 } as const;
 const coded = SCENARIO_NAMES.filter((name) => SCENARIOS[name].code !== null);
-const network = SCENARIO_NAMES.filter((name) => SCENARIOS[name].code === null);
+const network = SCENARIO_NAMES.filter((name) => SCENARIOS[name].status === "NETWORK");
+const lostAnswers = SCENARIO_NAMES.filter((name) => SCENARIOS[name].status === "LOST");
 
 describe("overrides", () => {
   it.each(coded.map((name) => [name, SCENARIOS[name].status, SCENARIOS[name].code] as const))(
@@ -691,4 +823,21 @@ describe("overrides", () => {
     );
     expect(toProblem(outcome).code).toBe("NETWORK");
   });
+
+  it.each(lostAnswers)(
+    "%s carries out the write, then loses the answer (NETWORK)",
+    async (name) => {
+      const { op } = SCENARIOS[name];
+      mock.use(name);
+      const outcome = await REQUESTS[op](api).then(
+        (result) => (result as { error?: unknown }).error,
+        (error: unknown) => error,
+      );
+      expect(toProblem(outcome).code).toBe("NETWORK");
+      const logged = mock.log.filter((entry) => entry.op === op).at(-1);
+      expect(logged?.scenario).toBe(name);
+      expect(logged?.status).toBeGreaterThanOrEqual(200);
+      expect(logged?.status).toBeLessThan(300); // the server did it
+    },
+  );
 });

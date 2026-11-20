@@ -126,6 +126,23 @@ describe("design sample data", () => {
     expect(db.claims[FIXTURE_IDS.won]).toMatchObject({ status: "UNCLAIMED", attempts: 0 });
   });
 
+  it("the claim deadline is 14 days after the close (TDD: claim_deadline = closed_at + 14 days)", () => {
+    const closedAt = Date.parse(db.results[FIXTURE_IDS.won]?.closedAt ?? "");
+    expect(Date.parse(db.claims[FIXTURE_IDS.won]?.claimDeadline ?? "") - closedAt).toBe(
+      14 * 24 * MS.h,
+    );
+  });
+
+  it("product images are https URLs on the mock's .test host, never data: URIs", () => {
+    const images = Object.values(db.drops).flatMap((drop) => [
+      drop.product.image,
+      ...drop.product.images,
+    ]);
+    expect(images.length).toBeGreaterThan(0);
+    for (const url of images)
+      expect(url).toMatch(/^https:\/\/cdn\.drop\.test\/products\/[a-z0-9-]+\.svg$/);
+  });
+
   it("the ledger starts from zero and adds up to the ETB 85 balance, row by row", () => {
     const rows = db.ledger; // newest first
     expect(rows[0]?.balanceAfterSantim).toBe(db.wallet.balanceSantim);

@@ -117,7 +117,9 @@ purple "Practice drop · no money, no prize" banner is always shown, and it neve
   `MOCK_BASE_URL`, the sample data by `FIXTURE_IDS` (Selam_42, ETB 85, live Galaxy A17, upcoming LG 55" TV, D1–D4).
   Set state through `mock.db`, error codes through `mock.use("join:INSUFFICIENT_FUNDS")` (every declared code, plus
   `<alias>:NETWORK`; `{ once: true }`), and assert on `mock.log` — e.g. the same `Idempotency-Key` on the retry and
-  on the A4b re-join. A scenario only one feature needs is that feature's: build it on `mock.db`/`mock.use`, and
+  on the A4b re-join. Test "Try again" after an unknown outcome against `<alias>:LOST` (the server charged, the
+  answer was lost): the retry must get the replay, and the balance moves once. Fake timers go in `beforeEach`; the
+  sample data is built at the test's clock on first use. A scenario only one feature needs is that feature's: build it on `mock.db`/`mock.use`, and
   never return a field the contract lacks (`packages/api/README.md`, Mocks; worked example `src/mocks/store.test.ts`).
 - Live: the fake WS server's scripted sequences (gap, duplicate, disconnect); fake timers and a fixed
   server offset, no sleeps.

@@ -31,6 +31,8 @@ export interface StoredAnswer {
   status: number;
   body: string;
   contentType: string | null;
+  /** A fingerprint of the request body, to refuse the same key with a different body. */
+  request: string;
 }
 
 export type TopupOutcome = "PAID" | "FAILED" | "EXPIRED";

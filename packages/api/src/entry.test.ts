@@ -15,6 +15,8 @@ function importGraph(file: string, seen = new Map<string, string[]>()): Map<stri
   const specifiers = [
     ...text.matchAll(/(?:import|export)\s[^;]*?from\s+["']([^"']+)["']/g),
     ...text.matchAll(/import\(\s*["']([^"']+)["']\s*\)/g),
+    // Side-effect imports have no `from`: `import "./mocks/node";`
+    ...text.matchAll(/^\s*import\s+["']([^"']+)["']/gm),
   ].map((m) => m[1]!);
   seen.set(file, specifiers);
   for (const specifier of specifiers) {
