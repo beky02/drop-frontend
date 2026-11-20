@@ -1,7 +1,7 @@
 ---
 id: F01d
 title: "Split from F01c: API mode and the mock-free live build"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: planned # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F01c]
 frames: []
 touches_money: false # true → money-reviewer
