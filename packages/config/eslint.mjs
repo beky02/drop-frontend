@@ -39,6 +39,9 @@ const MINIAPP_SERVER_ONLY = [
 const mocksOnlyLazily =
   "The mini-app loads the mocks only in mock mode: msw, @drop/api/mocks* and @drop/telebirr/mock belong in src/lib/mocks.ts, which src/lib/api.ts loads with import() (F01d, F02b). A static import would ship them in a live build.";
 
+const testHelpersOnlyInTests =
+  "apps/miniapp/src/test holds test helpers that import the mocks: only tests may import them (F02b). Shipping code that did would carry the mock bridge into a live build.";
+
 // Shared lists: a later, narrower block replaces a rule's options for its files (flat config doesn't
 // merge them), so every block that sets one of these rules spreads the lists it must keep.
 const noLocalStorage =
@@ -278,6 +281,7 @@ export default defineConfig([
               message: mocksOnlyLazily,
             },
             { group: ["**/lib/mocks", "./mocks", "@/lib/mocks"], message: mocksOnlyLazily },
+            { group: ["**/test/*", "@/test/*"], message: testHelpersOnlyInTests },
           ],
         },
       ],
@@ -299,7 +303,10 @@ export default defineConfig([
     rules: {
       "no-restricted-syntax": [
         "error",
-        { selector: "ImportExpression[source.value=/msw|mocks/]", message: mocksOnlyLazily },
+        {
+          selector: "ImportExpression[source.value=/msw|mocks|telebirr.mock/]",
+          message: mocksOnlyLazily,
+        },
       ],
     },
   },
@@ -309,7 +316,8 @@ export default defineConfig([
       "no-restricted-syntax": [
         "error",
         {
-          selector: 'ImportExpression[source.value=/msw|mocks/]:not([source.value="./mocks"])',
+          selector:
+            'ImportExpression[source.value=/msw|mocks|telebirr.mock/]:not([source.value="./mocks"])',
           message: mocksOnlyLazily,
         },
       ],

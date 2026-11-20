@@ -201,7 +201,7 @@ describe("the mocks only in mock mode (F01d)", () => {
     },
   );
 
-  it.each(["./mocks", "@/lib/mocks", "@drop/api/mocks/browser", "msw"])(
+  it.each(["./mocks", "@/lib/mocks", "@drop/api/mocks/browser", "msw", "@drop/telebirr/mock"])(
     "the mocks are loaded with import() (%s) only from src/lib/api.ts",
     async (specifier) => {
       const lazy = `export const load = () => import("${specifier}");\n`;
@@ -246,6 +246,22 @@ describe("the mocks only in mock mode (F01d)", () => {
           await ruleIds(file, `import { cookies } from "next/headers";${use("cookies")}`),
         ).toContain("no-restricted-imports");
       }
+    },
+  );
+
+  it.each(["../../test/app", "@/test/app", "../src/test/app"])(
+    "shipping code never imports the test helpers (%s): they import the mocks",
+    async (specifier) => {
+      const code = `import { memoryStorage } from "${specifier}";${use("memoryStorage")}`;
+      expect(await ruleIds("apps/miniapp/src/features/locale/x.ts", code)).toContain(
+        "no-restricted-imports",
+      );
+      expect(await ruleIds("apps/miniapp/app/providers.tsx", code)).toContain(
+        "no-restricted-imports",
+      );
+      expect(await ruleIds("apps/miniapp/src/features/locale/x.test.tsx", code)).not.toContain(
+        "no-restricted-imports",
+      );
     },
   );
 
