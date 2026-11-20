@@ -21,8 +21,9 @@ export interface TelebirrNative {
 /**
  * telebirr's JS bridge in this page, or undefined outside the telebirr app.
  *
- * TODO(telebirr): look up the bridge object telebirr injects into the WebView and adapt its auth-code and payment
- * methods to TelebirrNative (drop-backend `docs/telebirr.md` Q1, Q2). Until then this finds none, so
+ * TODO(telebirr, F02b follow-up "telebirr bridge names"): look up the bridge object telebirr injects into the WebView
+ * and adapt its auth-code and payment methods to TelebirrNative (drop-backend `docs/telebirr.md` Q1, Q2). `scope` is
+ * where to look (the WebView's window). Until then this finds none, so
  * `isInTelebirr()` is false and a live build has no session — it never falls back to the mock.
  */
 export function findNativeBridge(scope: object = globalThis): TelebirrNative | undefined {

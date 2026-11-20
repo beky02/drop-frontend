@@ -93,9 +93,11 @@ expect(mock.log.map((r) => r.idempotencyKey)).toEqual([key, key]);
   Don't build UI on them as if the contract declared them.
 - **Sessions** (F02b, outside the contract — contract request 001): a user operation called with an expired mock
   token (`mock-access-<n>` below `db.auth.accessTokensValidFrom`) answers **401 `UNAUTHENTICATED`** before anything
-  runs (no state change, nothing stored; a `LOST` scenario waits for the retry). Any other token passes. Expire every
+  runs (no state change, nothing stored; a `LOST` scenario waits for the retry) — on every operation but `/auth/*`,
+the public ones included (what the backend does there is asked in 001). Any other token passes. Expire every
   session so far with `mock.db.auth.accessTokensValidFrom = mock.db.counters.session + 1`. `/auth/refresh` rotates:
-  a refresh token works once, and reusing one answers 401 and revokes every token issued so far (drop-backend B04).
+  only a refresh token the mock issued works, once; reusing one answers 401 and revokes every token issued so far
+  (drop-backend B04).
   `/auth/*` never answer 401 for an expired access token; force a failed sign-in or refresh with `auth:UNAUTHENTICATED`
   / `refresh:UNAUTHENTICATED`.
 - **The user's own record** (F02b): `createMockApi({ user: { consentVersion: null } })` presets consent and

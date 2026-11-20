@@ -58,6 +58,10 @@ Added by F02b (20 Nov 2026): the session is built, and the mocks now answer outs
 - A user operation called with an **expired** access token answers **401 `UNAUTHENTICATED`** (problem+json) before
   doing anything. The session refreshes once on any HTTP 401 from a non-`/auth` request and re-sends the request
   as it was (same Idempotency-Key and body). Please confirm a 401 there never means "acted, then refused".
+- That 401 also comes from the **public** operations (`security: []`: `GET /drops`, `GET /drops/{dropId}`,
+  `GET /drops/{dropId}/bids`, `GET /drops/{dropId}/result`, `/public/*`) and from `POST /live/ticket` (optional
+  bearer) when an expired token is sent, because the client sends its token on every request. Please say what the
+  backend does there: 401 (the client refreshes and re-sends) or an anonymous 200 (no personalised fields).
 - `/auth/refresh` **rotates**: a refresh token works once; reusing one answers 401 and revokes the family (B04 AC 5).
   The client shares one refresh between parallel 401s, so it never reuses a token itself; a refresh lost on the
   network leaves the old token, whose reuse then signs the user in again through telebirr. Please confirm reuse
