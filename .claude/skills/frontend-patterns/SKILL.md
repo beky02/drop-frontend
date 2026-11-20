@@ -99,9 +99,12 @@ handle `undefined`.
   `maxSpend` from the API's `ladderSantim` and `entryFeeSantim` (prefer the API's `maxSpendSantim`, `nextFeeSantim`
   and `spentSantim` where it sends them), `limitCheck` for display only, `newDeadline`/`phaseIndex`/`nextPhaseAt`
   for the practice engine, and `remainingMs` + `formatCountdown` for every countdown (rounds up: `0:00` only at
-  the deadline). Bad input throws `RangeError` — never catch it to show a number anyway.
+  the deadline). `nowMs` is always `serverNowMs({ clientNowMs, serverOffsetMs })`; while PAUSED, the pause's
+  server time. Bad input throws `RangeError` — never catch it to show a number anyway.
 - Phone numbers: `phoneMask ?? t("…numberHidden")` ("Verified telebirr user · number hidden"). Only the
-  user's own number, on E1/E2, is ever shown in full. `maskMsisdn` keeps the last 2 digits.
+  user's own number, on E1/E2, is ever shown in full. `maskMsisdn` (first national digit + last 2) is only for
+  the user's own number; other users get the API's `phoneMask` only, and a `null` from either means the
+  numberHidden copy — never the input.
 
 ## Strings, tokens, layout
 

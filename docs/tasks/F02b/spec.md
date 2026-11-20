@@ -25,7 +25,7 @@ expired tokens, sends a first-time user to `/welcome`, and renders every screen 
 `/me` — so every feature task after it can call the API as the user and only write copy keys.
 
 ## Scope
-- `packages/i18n`: messages seeded from `docs/design/copy/{am,en}.json`; `useT()`; the locale from
+- `packages/i18n`: messages seeded from `docs/design/copy/{am,en}.json`; `IntlProvider` (use-intl); `useT()`; the locale from
   `/me.preferences.locale` (cached in `drop.locale` for the first paint); a language change sent with
   `PATCH /me/preferences` and applied from its answer; the am/en key check in `pnpm check` (every `en` key in `am`,
   same ICU placeholders; `TODO(am)` allowed but reported).
@@ -70,3 +70,19 @@ Split from F02 on 20 Nov 2026 (`docs/tasks/F02/plan.md`, Sub-tasks). Open points
 - **Outside telebirr** (a shared link opened in a browser, no bridge): no session — spectator answers only, or a
   screen? The design has none.
 - `/me.preferences.locale` may be `om` (contract); there are no Afaan Oromo messages yet.
+- `/me.preferences.locale` → the app's locale must map `om` explicitly (to `am` until there are messages):
+  `formatEtb` (F02a) throws on any locale but `am` / `en`.
+
+From F02a's security review (20 Nov 2026) — requirements to settle at this plan gate:
+1. Tokens in memory + one named `sessionStorage` key; never `localStorage`, a cookie, the URL, the console,
+   analytics or error reports. A malformed stored session is discarded. Clear it on a failed refresh before signing
+   in again. A Playwright check that `localStorage` and `document.cookie` hold no token after sign-in.
+2. The auth code is used once, never stored or logged; a retried sign-in calls `getAuthCode()` again.
+3. A 401 from `/auth/refresh` itself never starts another refresh; the refresh token goes only to `/auth/refresh`.
+4. The mock bridge stays out of the production bundle, as an acceptance criterion with a build check (like F01d's
+   MSW guard): chosen at build time, never from `isInTelebirr()` at runtime; the live `out/` contains neither the
+   mock module nor `test-+251`; a live build outside telebirr has no session and never falls back to the mock.
+5. `pay(payload)` passes the `POST /wallet/topups` payload through unchanged; a successful `pay()` never changes
+   the balance — the app polls `GET /wallet/topups/{orderId}` (TDD §2.2); the mock's success goes the same way.
+6. The `drop.locale` cache holds the locale only — nothing else from `/me`.
+7. For drop-backend (not ours): `test-<msisdn>` codes must be refused unless `TELEBIRR_MODE=mock`.

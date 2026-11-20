@@ -28,8 +28,9 @@ the countdown, phase badge, next-fee hint, fee table and every amount on screen 
 3. **`validateLadder` takes santim** (the admin API's `ladderSantim` / `entryFeeSantim`, CLAUDE.md rule 3), not
    ETB like the backend's `validate_ladder(ladder_etb, entry_etb)`; the test converts the golden ETB values.
    The guardrails read "fee 1..50 ETB", but the only too-low code is `FEE_NOT_POSITIVE`: a fee of 1–99 santim
-   returns it too. Checks run in this order, each over the whole ladder (derived from the golden rows with
-   several faults, e.g. `doubling_proposal` is `FEE_ABOVE_50`, not `STEP_ABOVE_1_7X`): `LADDER_LENGTH` →
+   returns it too. Checks run in this order, each over the whole ladder — **partly fixed by the golden rows**
+   with several faults (both fee checks before the step check: `zero_fee`, `doubling_proposal`; the fee cap before
+   the total), the rest our choice (review M2): `LADDER_LENGTH` →
    `FEE_NOT_POSITIVE` → `FEE_ABOVE_50` → `NOT_NON_DECREASING` → `STEP_ABOVE_1_7X` → `ENTRY_OUT_OF_RANGE` →
    `TOTAL_ABOVE_200`. The 1.7× step is compared in integers (`next × 10 ≤ prev × 17`). The server still decides
    (`422 LADDER_INVALID`); the admin form (F11) uses this as a preview.
@@ -71,7 +72,7 @@ imports (ESLint: no React, network, storage, `Date.now()`, `new Date()`). Caller
 
 | Module | Exports | Golden |
 | --- | --- | --- |
-| `clock.ts` | `type Phase = { fromS; resetS }` (the contract's `Phase`), `elapsedMs`, `phaseIndex`, `resetSeconds`, `hardStop`, `newDeadline → { resetS, deadlineMs }`, `nextPhaseAt`, `remainingMs`, `formatCountdown` | `clock_cases` (11), `phase_cases` (9) |
+| `clock.ts` | `type Phase = { fromS; resetS }` (the contract's `Phase`), `elapsedMs`, `phaseIndex`, `resetSeconds`, `hardStop`, `newDeadline → { resetS, deadlineMs }`, `nextPhaseAt`, `serverNowMs`, `remainingMs`, `formatCountdown` | `clock_cases` (11), `phase_cases` (9) |
 | `fees.ts` | `feeFor`, `nextFee`, `cumulativeSpend`, `maxSpend`, `validateLadder`, `type LadderCheck`, `LADDER_RULES` | `fee_ladder_cases` (10), `ladder_validation_cases` (13) |
 | `limits.ts` | `limitCheck`, `type LimitCheck` | `limits_cases` (6) |
 | `money.ts` | `formatEtb`, `type MoneyLocale = "am" \| "en"` | — |
@@ -106,9 +107,13 @@ None — F02a has no UI. (A1 is F02c.)
   leaks out).
 - `packages/core-ts/src/index.ts` — public exports.
 - `packages/core-ts/test/golden.ts`, `golden.test.ts` — CSV reader and its own tests (quotes, comment, header
-  mismatch, row count).
+  mismatch, row count); `eachGoldenRow` fails a row whose checked column the test never read.
 - `packages/core-ts/test/random.ts` — seeded PRNG for property tests.
 - `packages/core-ts/tsconfig.json` — include `test`.
+- `packages/core-ts/package.json` — `"sideEffects": false` (review P1).
+- `packages/config/eslint.mjs`, `eslint.test.ts` — core-ts `src` imports only `./` modules (an allowlist) and
+  can't call `Math.random()`; added in review round 1 (Q2/SEC1/S1: the denylist let `node:fs` and npm packages
+  through, so AC 4 wasn't enforced).
 - `packages/core-ts/README.md` — the API table and rules.
 - `.claude/skills/frontend-patterns/SKILL.md` — "Money, numbers" and "Tests" point at the real `core-ts`
   functions (the skill asks the task that builds a layer to do this; the hook asks you first).
@@ -124,13 +129,13 @@ None — F02a has no UI. (A1 is F02c.)
 | F02 #1, F02a #1 | `fees.test.ts › fee_ladder_cases.csv › bid <n>` (10) | `feeFor`, `nextFee` (empty → `null`), `cumulativeSpend`; last row = `maxSpend` |
 | F02 #1, F02a #1 | `fees.test.ts › ladder_validation_cases.csv › <case>` (13) | `validateLadder` returns the expected code |
 | F02 #1, F02a #1 | `limits.test.ts › limits_cases.csv › <case>` (6) | `limitCheck` returns the expected code |
-| F02a #1 | `golden.test.ts › rejects a header that differs from the checked columns`, `› reads every data row` | a new or renamed column, or a dropped row, fails |
+| F02a #1 | `golden.test.ts › rejects a header that differs from the checked columns`, `› <file> has <n> data rows`, `› fails a row whose checked column the test never read`; `readGolden`'s row-count check | a new or renamed column, a dropped row, or a column no assertion reads, fails |
 | F02a #2 | `clock.test.ts › properties › a bid never shortens the deadline / never passes the hard stop / resets by a phase reset` (500 seeded cases each) | invariants of TDD §5.1 |
 | F02a #2 | `fees.test.ts › properties › cumulative spend never exceeds maxSpend and never decreases` | invariant of B02 |
 | F02a #3 | `money.test.ts › formats santim as ETB with grouping in am and en`, `› throws on a non-integer amount` | `125000` → `ETB 1,250`; `-800` → `−ETB 8`; `125050` → `ETB 1,250.50`; `12.5` throws |
 | F02a #3 | `phone.test.ts › masks all but the first and last two digits`, `› returns null for an unreadable number` | `+251912345142` → `+251 9•• ••• •42` in every accepted form |
 | F02a #3 | `clock.test.ts › formatCountdown › rounds up to the second` | `52000` → `0:52`, `29999` → `0:30`, `0`/negative → `0:00`, `18870000` → `5:14:30` |
-| F02a #4 | `pnpm check` (lint: core-ts purity block; typecheck) | `Date.now()`, `fetch`, storage or a package import in `src` fails lint |
+| F02a #4 | `packages/config/eslint.test.ts › packages/core-ts is pure` (in `pnpm check`) | `Date.now()`, `new Date()`, `Math.random()`, `fetch`, storage, or any non-`./` import in `src` (`node:fs`, `axios`, `../test/golden`, `@drop/i18n`) fails lint; tests may import vitest and the golden reader |
 
 ## Risks
 

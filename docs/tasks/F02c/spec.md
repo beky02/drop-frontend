@@ -44,3 +44,5 @@ Open points for its plan gate:
 - **Consent version.** `POST /me/consent` needs `version` (example `2026-11-19`); the contract has no way to
   learn the current one. It names the rules text this build shows.
 - **Language switch placement** in the frame, and what it does before consent (F02b, consent gates writes).
+- From F02a's security review: the redirect after consent is fixed (`/`); if a "return to" path is kept for
+  deep links, it accepts internal routes from `ROUTES` only.
