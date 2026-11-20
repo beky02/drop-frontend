@@ -1,6 +1,6 @@
 // F02b AC 5: the locale follows /me, a change is PATCHed and the screen follows the server's answer, and it survives
 // a reload. Against the shared mock API through the app's real wiring.
-import { isIdempotencyKey } from "@drop/api";
+import { isIdempotencyKey, queryKeys, unwrap } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import {
   I18nProvider,
@@ -10,7 +10,8 @@ import {
   type Locale,
   type LocaleStore,
 } from "@drop/i18n";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createTelebirrBridge } from "@drop/telebirr";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { bootApp, memoryStorage } from "../../test/app";
@@ -57,8 +58,9 @@ function Screen({ app, store }: { app: App; store: LocaleStore }) {
 async function open(options: Parameters<typeof bootApp>[0] = {}) {
   const app = bootApp(options);
   const store = createLocaleStore(() => cache);
+  const queryClient = new QueryClient();
   const view = render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <I18nProvider store={store}>
         <LocaleSync api={app.api} session={app.session} store={store} />
         <Screen app={app} store={store} />
@@ -66,7 +68,7 @@ async function open(options: Parameters<typeof bootApp>[0] = {}) {
     </QueryClientProvider>,
   );
   await act(() => app.session.start());
-  return { app, store, view };
+  return { app, store, view, queryClient };
 }
 
 const heading = () => screen.getByRole("heading").textContent;
@@ -160,22 +162,32 @@ describe("changing the locale (AC 5)", () => {
   });
 });
 
+/**
+ * Every request the app has started so far has reached the network: a request started now goes through the same
+ * steps (session, mock gate) and is answered after them. Deterministic, no sleep.
+ */
+const settle = (app: App) => act(() => unwrap(app.api.GET("/wallet")).then(() => undefined));
+const sentPaths = (app: App) => app.sent.map((r) => r.path);
+
 describe("before consent (plan C3)", () => {
-  it("a change is local only, wins over /me while consent is pending, and is sent right after consent", async () => {
+  it("a change is local only, wins over /me while consent is pending, and is sent once, right after consent", async () => {
     mock.db.me.consentVersion = null;
     const { app } = await open();
     await meAnswered();
 
     fireEvent.click(screen.getByRole("button", { name: "en" }));
     expect(heading()).toBe("Wallet");
-    expect(patches()).toHaveLength(0);
+    await settle(app);
+    expect(sentPaths(app)).not.toContain("/me/preferences");
 
     act(() => app.session.markConsented());
     await waitFor(() => expect(patches()).toHaveLength(1));
     expect(patches()[0]?.body).toEqual({ locale: "en" });
     await waitFor(() => expect(mock.db.me.preferences.locale).toBe("en"));
     await meAnswered(2);
+    await settle(app);
     expect(heading()).toBe("Wallet");
+    expect(sentPaths(app).filter((path) => path === "/me/preferences")).toHaveLength(1);
   });
 
   it("after consent nothing is sent when the choice already matches the server", async () => {
@@ -183,7 +195,94 @@ describe("before consent (plan C3)", () => {
     const { app } = await open();
     await meAnswered();
     act(() => app.session.markConsented());
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(patches()).toHaveLength(0);
+    await settle(app);
+    expect(sentPaths(app)).not.toContain("/me/preferences");
+  });
+
+  it("if the PATCH after consent fails, the screen follows the server's locale (the server is right)", async () => {
+    mock.db.me.consentVersion = null;
+    const { app } = await open();
+    await meAnswered();
+    fireEvent.click(screen.getByRole("button", { name: "en" }));
+    mock.use("preferences:NETWORK", { once: true });
+
+    act(() => app.session.markConsented());
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    await waitFor(() => expect(heading()).toBe("ዋሌት"));
+    expect(cache.getItem(LOCALE_STORAGE_KEY)).toBe("am");
+  });
+
+  it("a re-sign-in while consent is still pending is not consent: nothing is sent", async () => {
+    mock.db.me.consentVersion = null;
+    const { app } = await open();
+    await meAnswered();
+    fireEvent.click(screen.getByRole("button", { name: "en" }));
+
+    // The session's refresh is refused: it signs in again (still no consent) on the next request.
+    mock.db.auth.accessTokensValidFrom = mock.db.counters.session + 1;
+    mock.use("refresh:UNAUTHENTICATED", { once: true });
+    await settle(app);
+    await waitFor(() => expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in" }));
+    await settle(app);
+    expect(mock.log.filter((e) => e.op === "POST /auth/telebirr")).toHaveLength(2);
+    expect(app.session.getSnapshot().consentRequired).toBe(true);
+    expect(sentPaths(app)).not.toContain("/me/preferences");
+    expect(heading()).toBe("Wallet");
+  });
+});
+
+describe("outside telebirr (plan C4)", () => {
+  it("a change is local only: there is no session to save it with", async () => {
+    const { app } = await open({ bridge: createTelebirrBridge(undefined) });
+    fireEvent.click(screen.getByRole("button", { name: "en" }));
+    expect(heading()).toBe("Wallet");
+    await settle(app);
+    expect(sentPaths(app)).not.toContain("/me/preferences");
+  });
+});
+
+describe("the server's answer, not the request (AC 5)", () => {
+  it("the screen follows the locale the PATCH answer carries", async () => {
+    let releaseMe!: () => void;
+    const meHeld = new Promise<void>((resolve) => (releaseMe = resolve));
+    let patched = false;
+    const { app } = await open({
+      // The server answers `om` to a request for `en`; /me after it is held so only the answer can decide.
+      answer: (path, request) => {
+        if (path !== "/me/preferences") return undefined;
+        patched = true;
+        void request;
+        return Response.json({ ...mock.db.me.preferences, locale: "om" });
+      },
+      delay: (path) => (patched && path === "/me" ? meHeld : undefined),
+    });
+    await meAnswered();
+    fireEvent.click(screen.getByRole("button", { name: "en" }));
+    await waitFor(() => expect(patched).toBe(true));
+    await waitFor(() => expect(sentPaths(app).filter((p) => p === "/me")).toHaveLength(2));
+    expect(heading()).toBe("ዋሌት");
+    releaseMe();
+    await meAnswered(2); // the held /me finishes inside this test
+    expect(heading()).toBe("ዋሌት");
+  });
+});
+
+describe("refetching /me", () => {
+  it("returning to the page doesn't refetch /me for the locale (it only changes through our own PATCH)", async () => {
+    const { queryClient } = await open();
+    // The client holds /me (not just the mock answered): the user comes back later.
+    await waitFor(() =>
+      expect(queryClient.getQueryState(queryKeys.me)).toMatchObject({
+        status: "success",
+        fetchStatus: "idle",
+      }),
+    );
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await act(() => Promise.resolve());
+    expect(mock.log.filter((e) => e.op === "GET /me")).toHaveLength(1);
+    focusManager.setFocused(undefined);
   });
 });

@@ -79,12 +79,11 @@ export function createLocaleStore(getStorage: () => ReadWriteStorage | undefined
 
 const browserStorage = () => (typeof window === "undefined" ? undefined : window.localStorage);
 
-/** The app's one locale store (the mini-app's session and settings set it). */
+/**
+ * The app's one locale store. Only the mini-app's LocaleSync and useChangeLocale set it, from the server's answers;
+ * screens change the language with useChangeLocale, never here.
+ */
 export const localeStore = createLocaleStore(browserStorage);
-
-/** Sets the app's locale: the screen follows, and the choice is cached for the next first paint. */
-export const setLocale = (locale: Locale) => localeStore.setLocale(locale);
-export const getLocale = () => localeStore.getLocale();
 
 const serverLocale = () => DEFAULT_LOCALE;
 

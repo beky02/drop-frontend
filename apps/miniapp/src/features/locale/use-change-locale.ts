@@ -25,7 +25,8 @@ export interface LocaleDeps {
  * Change the language (F2 Settings, A1's switch in F02c). Signed in and consented: `PATCH /me/preferences` with a
  * new Idempotency-Key per change; the screen changes only on the `200`, to the locale the server answered, then
  * `/me` is invalidated (never patched). Before consent the server refuses writes (drop-backend B04), so the change
- * is local — screen and cache — and LocaleSync sends it right after consent (F02b plan, C3).
+ * is local — screen and cache — and LocaleSync sends it right after consent (F02b plan, C3). Without a session
+ * (outside telebirr, a failed sign-in) it is local too: there is nothing to save it with.
  */
 export function useChangeLocale({
   api = appApi,
@@ -33,7 +34,7 @@ export function useChangeLocale({
   store = localeStore,
 }: LocaleDeps = {}) {
   const queryClient = useQueryClient();
-  const { consentRequired } = useSession(session);
+  const { status, consentRequired } = useSession(session);
   const mutation = useMutation({
     mutationFn: ({ locale, key }: { locale: Locale; key: IdempotencyKey }) =>
       unwrap(
@@ -48,14 +49,14 @@ export function useChangeLocale({
   const { mutate } = mutation;
 
   const changeLocale = useCallback(
-    (locale: Locale) => {
-      if (consentRequired) {
+    (locale: Locale, options?: { onError?: () => void }) => {
+      if (status !== "signed-in" || consentRequired) {
         store.setLocale(locale);
         return;
       }
-      mutate({ locale, key: newIdempotencyKey() });
+      mutate({ locale, key: newIdempotencyKey() }, { onError: options?.onError });
     },
-    [consentRequired, mutate, store],
+    [status, consentRequired, mutate, store],
   );
 
   return { changeLocale, isPending: mutation.isPending, error: mutation.error };

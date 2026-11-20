@@ -8,7 +8,7 @@ language (CLAUDE.md rule 8, ADR-F05).
 | `useT(namespace?)` | use-intl's `useTranslations`, typed: keys are checked against `messages/en.json` at compile time |
 | `useFormatEtb()` | `etb(santim)` → `ETB 1,250` (core-ts `formatEtb`) in the current locale |
 | `I18nProvider` | use-intl's provider with the messages, Addis Ababa time and the locale from `localeStore`; keeps `<html lang>` in step. `locale="en"` fixes it (the admin) |
-| `localeStore`, `setLocale`, `getLocale`, `createLocaleStore` | the app's locale: set from `/me` and `PATCH /me/preferences` answers (the mini-app's session, F02b), cached in `localStorage["drop.locale"]` (the locale only) for the next first paint |
+| `localeStore`, `createLocaleStore` | the app's locale: set only from `/me` and `PATCH /me/preferences` answers (the mini-app's `LocaleSync` and `useChangeLocale`, F02b) — screens use `useChangeLocale`; cached in `localStorage["drop.locale"]` (the locale only) for the next first paint |
 | `toAppLocale(serverLocale)` | the contract's `am` / `en` / `om` → a locale with messages (`om` → `am` until it has its own) |
 
 ```tsx
