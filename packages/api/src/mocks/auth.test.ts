@@ -77,6 +77,13 @@ describe("mock sessions", () => {
     expect(codeOf(await api.GET("/me"))).toEqual([401, "UNAUTHENTICATED"]);
   });
 
+  it("a refresh token the mock never issued answers 401 (a wrong or empty token fails, as on the server)", async () => {
+    await signIn();
+    for (const refreshToken of ["mock-refresh-0", "mock-refresh-9", "", "someone-elses-token"]) {
+      expect(codeOf(await refresh(refreshToken)), refreshToken).toEqual([401, "UNAUTHENTICATED"]);
+    }
+  });
+
   it("the log never keeps a token or a code", async () => {
     const first = await signIn();
     await refresh(first.refreshToken);

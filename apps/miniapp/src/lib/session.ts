@@ -163,8 +163,8 @@ export function createSession(options: SessionOptions): Session {
 
   /**
    * The token to retry with after a 401 for `used`: the current one if a refresh already replaced `used`, else
-   * one shared refresh. A refresh the server refuses signs in again through telebirr; one that gets no usable
-   * answer throws (the request fails as NETWORK) and keeps the session.
+   * one shared refresh. A refresh refused with a 401 signs in again through telebirr; one that gets no answer throws
+   * (the request fails as NETWORK, G3); any other answer (429, 5xx) keeps the session and the request keeps its 401.
    */
   function renew(used: string): Promise<string | null> {
     if (tokens && tokens.accessToken !== used) return Promise.resolve(tokens.accessToken);
@@ -184,9 +184,11 @@ export function createSession(options: SessionOptions): Session {
       adopt(next);
       return next.accessToken;
     } catch (error) {
-      const { code } = toProblem(error);
-      if (code === "NETWORK" || code === "UNKNOWN") throw error;
-      // Refused (expired, revoked or reused): this session is over. Forget it before asking telebirr again.
+      const problem = toProblem(error);
+      if (problem.code === "NETWORK") throw error;
+      // The contract's only refusal here is the 401 (expired, revoked or reused): this session is over. Forget it
+      // before asking telebirr again. Anything else (rate limit, maintenance) says nothing about the session.
+      if (!("status" in problem) || problem.status !== 401) return null;
       clear();
       await signIn();
       return tokens?.accessToken ?? null;

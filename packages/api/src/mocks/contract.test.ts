@@ -182,8 +182,11 @@ const drop = (dropId: string) => ({ params: { path: { dropId } } });
 /** The request each operation's default answer is checked with (sample data, a happy path). */
 const REQUESTS: Record<UserOperation, (client: ApiClient) => Promise<unknown>> = {
   "POST /auth/telebirr": (c) => c.POST("/auth/telebirr", { body: { authCode: "test-auth-code" } }),
-  "POST /auth/refresh": (c) =>
-    c.POST("/auth/refresh", { body: { refreshToken: "mock-refresh-1" } }),
+  // Only a refresh token the mock issued works (F02b): sign in first, then refresh with its token.
+  "POST /auth/refresh": async (c) => {
+    const { data } = await c.POST("/auth/telebirr", { body: { authCode: "test-auth-code" } });
+    return c.POST("/auth/refresh", { body: { refreshToken: data!.refreshToken } });
+  },
   "GET /me": (c) => c.GET("/me"),
   "POST /me/consent": (c) =>
     c.POST("/me/consent", {

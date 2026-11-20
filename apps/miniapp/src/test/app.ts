@@ -23,6 +23,8 @@ export function memoryStorage(): Storage {
 export interface Sent {
   path: string;
   authorization: string | null;
+  /** Every header, `name: value` per line (a token must not hide in any of them). */
+  headers: string;
   body: string;
 }
 
@@ -31,11 +33,18 @@ export function bootApp({
   bridge = createMockTelebirr(),
   storage = memoryStorage(),
   delay,
+  answer,
 }: {
   bridge?: TelebirrBridge;
   storage?: Storage;
   /** Hold a request (by path) until the promise resolves, after its token was set. */
   delay?: (path: string) => Promise<void> | undefined;
+  /**
+   * Answer a request here instead of the mock server: only for answers the mock can't give (a status the contract
+   * doesn't declare for the operation, or a server answer that differs from the request). Logged in `sent`, never in
+   * the mock's log.
+   */
+  answer?: (path: string, request: Request) => Response | undefined;
 } = {}) {
   const sent: Sent[] = [];
   const send = async (request: Request) => {
@@ -43,10 +52,11 @@ export function bootApp({
     sent.push({
       path,
       authorization: request.headers.get("Authorization"),
+      headers: [...request.headers].map(([name, value]) => `${name}: ${value}`).join("\n"),
       body: await request.clone().text(),
     });
     await delay?.(path);
-    return globalThis.fetch(request);
+    return answer?.(path, request) ?? globalThis.fetch(request);
   };
   const app = createAppApi({
     baseUrl: MOCK_BASE_URL,
@@ -56,3 +66,10 @@ export function bootApp({
   });
   return { ...app, bridge, storage, sent };
 }
+
+/** A problem+json answer, as drop-backend sends one. */
+export const problem = (status: number, code: string) =>
+  Response.json(
+    { type: `https://drop.et/problems/${code.toLowerCase()}`, title: code, status, code },
+    { status, headers: { "Content-Type": "application/problem+json" } },
+  );

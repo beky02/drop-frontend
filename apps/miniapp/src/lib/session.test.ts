@@ -1,6 +1,7 @@
 // F02b AC 2 and AC 3: the session against the shared mock API, through the app's real wiring (createAppApi).
 import {
   ApiError,
+  MOCK_BASE_URL,
   idempotencyHeader,
   newIdempotencyKey,
   toProblem,
@@ -11,7 +12,7 @@ import { setupMockServer } from "@drop/api/mocks/node";
 import { createTelebirrBridge } from "@drop/telebirr";
 import { MOCK_AUTH_CODE, createMockTelebirr, type MockTelebirr } from "@drop/telebirr/mock";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { bootApp as boot, memoryStorage } from "../test/app";
+import { bootApp as boot, memoryStorage, problem } from "../test/app";
 import { SESSION_STORAGE_KEY } from "./session";
 
 const mock = setupMockServer();
@@ -191,7 +192,7 @@ describe("expired tokens (AC 3)", () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     let holdWallet = false;
-    const { api, session } = boot({
+    const { api, session, sent } = boot({
       delay: (path) => (holdWallet && path === "/wallet" ? held : undefined),
     });
     await session.start();
@@ -199,7 +200,11 @@ describe("expired tokens (AC 3)", () => {
 
     holdWallet = true;
     const slow = api.GET("/wallet"); // sent with the expired token, answered late
-    await vi.waitFor(() => expect(mock.log).toHaveLength(1)); // only the sign-in so far
+    await vi.waitFor(() =>
+      expect(sent).toContainEqual(
+        expect.objectContaining({ path: "/wallet", authorization: "Bearer mock-access-1" }),
+      ),
+    );
     await unwrap(api.GET("/me")); // 401 → refresh → retried
     expect(count("POST /auth/refresh")).toBe(1);
 
@@ -252,9 +257,10 @@ describe("expired tokens (AC 3)", () => {
   it("a 401 from /auth/refresh itself never starts another refresh", async () => {
     const { api, session } = boot();
     await session.start();
-    const reused = await api.POST("/auth/refresh", { body: { refreshToken: "mock-refresh-0" } });
+    // The session's own refresh token, sent twice through the app's client: the reuse answers 401.
+    const reused = await api.POST("/auth/refresh", { body: { refreshToken: "mock-refresh-1" } });
     expect(reused.response.status).toBe(200);
-    const again = await api.POST("/auth/refresh", { body: { refreshToken: "mock-refresh-0" } });
+    const again = await api.POST("/auth/refresh", { body: { refreshToken: "mock-refresh-1" } });
     expect(again.response.status).toBe(401);
     expect(count("POST /auth/refresh")).toBe(2);
     expect(count("POST /auth/telebirr")).toBe(1);
@@ -272,15 +278,78 @@ describe("expired tokens (AC 3)", () => {
       }),
     );
     const carrying = (text: string) =>
-      sent.filter((r) => `${r.authorization} ${r.body}`.includes(text)).map((r) => r.path);
+      sent.filter((r) => `${r.headers}\n${r.body}`.includes(text)).map((r) => r.path);
     expect(carrying("mock-refresh-1")).toEqual(["/auth/refresh"]);
     expect(carrying(MOCK_AUTH_CODE)).toEqual(["/auth/telebirr"]);
   });
 
-  it("a request without a token (a spectator) is never refreshed", async () => {
-    const { api } = boot({ bridge: createTelebirrBridge(undefined) });
-    mock.db.auth.accessTokensValidFrom = 1;
-    await unwrap(api.GET("/drops", { params: { query: { status: "live" } } }));
-    expect(count("POST /auth/refresh")).toBe(0);
+  it("a request without a token (a spectator) is never refreshed: its 401 comes back as it is", async () => {
+    const { api, sent } = boot({
+      bridge: createTelebirrBridge(undefined),
+      answer: (path) => (path === "/drops" ? problem(401, "UNAUTHENTICATED") : undefined),
+    });
+    const result = await api.GET("/drops", { params: { query: { status: "live" } } });
+    expect(result.response.status).toBe(401);
+    expect(sent.map((r) => r.path)).toEqual(["/drops"]);
+  });
+
+  it("a request that went out without a token is never retried with one, even while signed in", async () => {
+    const { session, sent } = boot({
+      answer: (path) => (path === "/drops" ? problem(401, "UNAUTHENTICATED") : undefined),
+    });
+    await session.start();
+    const response = await session.fetch(new Request(`${MOCK_BASE_URL}/drops?status=live`));
+    expect(response.status).toBe(401);
+    expect(sent.map((r) => [r.path, r.authorization])).toEqual([
+      ["/auth/telebirr", null],
+      ["/drops", null],
+    ]);
+  });
+
+  it.each([
+    ["429 RATE_LIMITED", () => problem(429, "RATE_LIMITED")],
+    ["a bare 500", () => new Response("Bad gateway", { status: 500 })],
+  ])(
+    "a refresh answered %s keeps the session; the request gets its own 401 (only a 401 means refused)",
+    async (_, refused) => {
+      const { api, session, storage, bridge, sent } = boot({
+        answer: (path) => (path === "/auth/refresh" ? refused() : undefined),
+      });
+      await session.start();
+      expireSessions();
+
+      const result = await api.GET("/me");
+      expect([result.response.status, toProblem(result.error, result.response).code]).toEqual([
+        401,
+        "UNAUTHENTICATED",
+      ]);
+      expect(sent.map((r) => r.path)).toEqual(["/auth/telebirr", "/me", "/auth/refresh"]);
+      expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1);
+      expect(stored(storage)).toMatchObject({ accessToken: "mock-access-1" });
+      expect(session.getSnapshot().status).toBe("signed-in");
+    },
+  );
+
+  it("a request started while a refresh runs waits for it and goes out once, with the new token", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let holdRefresh = true;
+    const { api, session, sent } = boot({
+      delay: (path) => (holdRefresh && path === "/auth/refresh" ? held : undefined),
+    });
+    await session.start();
+    expireSessions();
+
+    const first = api.GET("/me");
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/auth/refresh"));
+    const second = api.GET("/wallet"); // starts mid-refresh
+    holdRefresh = false;
+    release();
+    expect((await first).response.status).toBe(200);
+    expect((await second).response.status).toBe(200);
+    expect(sent.filter((r) => r.path === "/wallet")).toEqual([
+      expect.objectContaining({ authorization: "Bearer mock-access-2" }),
+    ]);
+    expect(count("POST /auth/refresh")).toBe(1);
   });
 });
