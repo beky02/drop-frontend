@@ -69,7 +69,9 @@ Worked example of the API layer: `packages/api/README.md` and `packages/api/src/
   today that is join ("200 … idempotent replay"). Bids, top-ups and returns opt in once drop-backend
   documents it (F01b report, Contract requests).
 - The button shows the price (`Bid · ETB 2`, `Pay ETB 10 & join`) and goes to `sending` with
-  `aria-busy="true"` until the server answers. It can't fire twice. The `QueryClient` runs with
+  `aria-busy="true"` until the server answers. It can't fire twice: `<Button busy={mutation.isPending}>` (F03a)
+  ignores taps while busy and latches a double tap until `busy` changes; a `Sheet`'s `primary.busy` also stops
+  Escape and the scrim from hiding the answer. The `QueryClient` runs with
   `networkMode: "always"` (`queryClientConfig()`), so an offline tap fails fast instead of firing later.
 - No optimistic update. On `201`, invalidate the affected queries (me/wallet, the drop, registrations) —
   and on an unknown outcome too (`onSettled`), since the server may have charged; in the live room the `you`
@@ -132,8 +134,11 @@ handle `undefined`.
   (`src/features/locale/`), which PATCHes and applies the server's answer — never `setLocale` directly from a
   screen.
 - Never use: bet, chance, luck, jackpot, win big (design-spec §7).
-- Tailwind utilities from the `packages/ui` tokens, never a raw hex. Amharic ≥ 13 px, line-height ≥ 1.5.
-  Touch targets ≥ 48 px; check 360 × 800.
+- Tailwind utilities from the `packages/ui` tokens, never a raw hex: Tailwind's default palette is removed, so
+  only token colours exist (`bg-mint`, `text-text-2`, `text-body`, `rounded-sheet`… — table in
+  `packages/ui/README.md`). Compose screens from `@drop/ui` (`Button`, `Sheet` + `SheetRows`, chips, `Switch`,
+  `Toast` in a `ToastSlot`, `Banner`) before styling anything by hand. Amharic ≥ 13 px, line-height ≥ 1.5
+  (`text-small`/`text-micro` switch to 13/20 under `lang="am"`). Touch targets ≥ 48 px; check 360 × 800.
 
 ## Practice drop
 

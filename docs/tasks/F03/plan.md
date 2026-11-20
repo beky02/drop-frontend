@@ -73,8 +73,9 @@ are formatted with `useFormatEtb()` at render.
 5. **Not clickable = `aria-disabled`, not `disabled`.** A busy or disabled `Button` keeps focus and its accessible
    name (a native `disabled` drops focus to `<body>` mid-request) and ignores clicks itself. A busy button also
    ignores a second tap in the same frame (the click handler checks a latch, not only the prop).
-6. **`Sheet` is a native `<dialog>` opened with `showModal()`**: the browser gives the focus trap, `Esc`, the top
-   layer (above the pinned bottom bar) and an inert page; focus returns to the opener on close. The scrim is
+6. **`Sheet` is a native `<dialog>` opened with `showModal()`**: the browser keeps focus off the page (inert), handles
+   `Esc` and puts it in the top layer (above the pinned bottom bar); it opens with focus on its **title**, not its
+   first button (often the paid action: one Enter must not pay), and focus returns to the opener on close. The scrim is
    `::backdrop`. `Esc` and a scrim tap call `onClose` (the parent owns `open`) — **except while the primary action is
    busy**: a sheet waiting for the server can't be dismissed, so its outcome is never hidden (rule 2). jsdom has no
    `showModal`: the Vitest setup stubs it, and the real trap and `Esc` are checked in Chromium (`e2e/stories.spec.ts`).
@@ -178,8 +179,10 @@ amounts, so the screenshots show real Amharic.
 | `packages/ui/src/setup.stories.tsx` | delete: F01a's wiring story, replaced by the real ones |
 | `packages/ui/src/index.ts` | exports |
 | `packages/ui/src/icons.tsx` | new: inline SVG icons |
-| `packages/ui/src/hooks/use-now.ts` + `.test.ts` | new: the shared ticker |
-| `packages/ui/src/hooks/use-reduced-motion.ts` + `.test.ts` | new: matchMedia hook |
+| `packages/ui/src/cx.ts` | new: joins the class names that are set |
+| `packages/ui/src/test/render.tsx` | new: `renderIntl` — render inside `I18nProvider` for component tests |
+| `packages/ui/src/hooks/use-now.ts` + `.test.tsx` | new: the shared ticker |
+| `packages/ui/src/hooks/use-reduced-motion.ts` + `.test.tsx` | new: matchMedia hook |
 | `packages/ui/src/button/Button.tsx` + `.stories.tsx` + `.test.tsx` | new |
 | `packages/ui/src/chip/Chip.tsx` + `.stories.tsx` + `.test.tsx` | new: Balance, FreeBids, Tag, AmountChips |
 | `packages/ui/src/switch/Switch.tsx` + `.stories.tsx` + `.test.tsx` | new |
@@ -195,7 +198,7 @@ amounts, so the screenshots show real Amharic.
 | `apps/miniapp/src/components/RoutePlaceholder.tsx` | `text-slate-600` → `text-text-2` (palette reset) |
 | `apps/miniapp/src/lib/session-gate.tsx` | slate/white classes → tokens (palette reset); no logic change |
 | `e2e/stories.ts` | new: reads `storybook-static/index.json`, story URL and screenshot name helpers |
-| `e2e/stories.spec.ts` | new: axe, 48 px targets, Amharic text, Sheet focus trap/Esc — every story, am + en |
+| `e2e/stories.spec.ts` | new: axe, 48 px targets, Amharic text, 360 px width — every story, am + en; the Sheet's focus and Esc; amount chips on one line |
 | `e2e/story-screens.spec.ts` | new: story screenshots at 360 × 800 |
 | `playwright.config.ts` | projects `stories`, `story-screens`; the Storybook server when `E2E_STORIES=1` |
 | `package.json` | `storybook:build`; `verify` and `screens` build Storybook and run the story projects |
@@ -217,16 +220,17 @@ F03a's criteria (its spec) cover F03 #1–#3 for its components.
 | F03a #2 every state | `packages/ui/src/stories.test.tsx` › "every state in the coverage table has a story" | the table lists §3/decision states per component; a missing story fails |
 | F03a #2 every state | `stories.test.tsx` › "<story> renders in am / en" | composes each story with the preview decorators; a render error or a `TODO(am)` on screen fails |
 | F03a #2 screenshots | `e2e/story-screens.spec.ts` → `DesignSystem-*-{am,en}.png` | looked at against design-spec §2–§3 (Screens table in report.md) |
-| F03a #3 axe | `e2e/stories.spec.ts` › "<story> has no axe violations in <locale>" | WCAG 2.2 A/AA tags, real Chromium (contrast included) |
-| F03a #4 targets | `e2e/stories.spec.ts` › "<story> touch targets are at least 48 px in <locale>" | every visible button, link, switch and input box ≥ 48 × 48 |
-| F03a #4 Amharic | `e2e/stories.spec.ts` › "<story> Amharic text is at least 13 px, body line-height at least 1.5" | every element with Ethiopic text: computed size ≥ 13; ≤ 16 px → line-height ≥ 1.5 × size |
-| F03a #5 Button | `Button.test.tsx` › "busy: aria-busy, keeps focus, a second tap does nothing" / "disabled: no click" | clicks twice, asserts one call; asserts focus and attributes |
-| F03a #5 Sheet | `Sheet.test.tsx` › "Escape and the scrim close it" / "it can't be dismissed while the primary is busy"; `e2e/stories.spec.ts` › "Sheet traps focus and returns it to the opener" | cancel event and backdrop click → `onClose`; busy → none; Tab cycles inside, focus returns in Chromium |
-| F03a #5 Switch | `Switch.test.tsx` › "role switch toggles through onChange" / "saving keeps the current value" | `aria-checked` follows the prop, not the tap |
-| F03a #5 Chips | `Chip.test.tsx` › "BalanceChip reads Balance ETB 85" / "AmountChips: one pressed, ETB 100" | exact amounts from santim props |
+| F03a #3 axe | `e2e/stories.spec.ts` › "<title> › <story> in <locale>" › step "no axe violations" | WCAG 2.2 A/AA tags, real Chromium (contrast included), after entrance animations finish |
+| F03a #4 targets | same test › step "touch targets are at least 48 × 48 px" | every visible button, link, switch and input box ≥ 48 × 48 |
+| F03a #4 Amharic | same test › step "Amharic text is at least 13 px, line-height at least 1.5 up to 16 px" (am) | every element with Ethiopic text: computed size ≥ 13; ≤ 16 px → line-height ≥ 1.5 × size |
+| F03a #4 (360 px) | same test › step "nothing is wider than the 360 px screen"; › "Amount chips keep each amount on one line at 360 px in <locale>" | no element past the right edge; each chip's text on one line |
+| F03a #5 Button | `Button.test.tsx` › "busy: aria-busy, keeps focus, a second tap does nothing" / "two taps before the caller turns busy charge once" / "disabled: no click, still focusable and named" | clicks twice, asserts one call; asserts focus and attributes |
+| F03a #5 Sheet | `Sheet.test.tsx` › "Escape and the scrim close it" / "it can't be dismissed while the primary is busy" / "opens with focus on its title, not on the paid action" / "follows `open` … gives focus back to the opener"; `e2e/stories.spec.ts` › "Sheet keeps focus off the page, closes on Escape and returns focus to its opener in <locale>" | cancel event and backdrop click → `onClose`; busy → none; Tab never reaches the page (Chromium lets it out to the browser UI, not the page), focus returns |
+| F03a #5 Switch | `Switch.test.tsx` › "role switch toggles through onChange; the value follows the prop, not the tap" / "saving keeps the current value, is busy and ignores taps" | `aria-checked` follows the prop, not the tap |
+| F03a #5 Chips | `Chip.test.tsx` › "BalanceChip reads Balance ETB 85 from santim" / "AmountChips: one pressed, amounts as ETB, a tap picks another" | exact amounts from santim props |
 | F03a #5 Toast | `Toast.test.tsx` › "toasts render inside a polite live region that is always mounted" | region present before the toast |
-| F03a #5 Banner | `Banner.test.tsx` › "phase banner times out after 3 s" / "no slide under reduced motion" / "practice and reconnecting own their copy" | fake timers; matchMedia stub |
-| F03a #5 useNow | `use-now.test.ts` › "subscribers share one interval and it stops with the last" | spies on `setInterval`/`clearInterval` with fake timers |
+| F03a #5 Banner | `Banner.test.tsx` › "phase banner times out after 3 s, once, even if the parent re-renders" / "slides down, but not under reduced motion" / "practice and reconnecting own their copy" | fake timers; matchMedia stub |
+| F03a #5 useNow | `use-now.test.tsx` › "subscribers share one interval and it stops with the last" | spies on `setInterval`/`clearInterval` with fake timers |
 
 ## Risks
 
