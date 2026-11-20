@@ -2,7 +2,7 @@
 id: F06
 title: "Live room — every state"
 status: todo # todo → in_progress → planned → verifying → done | blocked
-depends_on: [F03, F05]
+depends_on: [F03a, F03b, F05]
 frames: ["C1–C11", "F7"] # LiveRoom.dc.html views
 touches_money: true # true → money-reviewer
 touches_live: true # true → live-clock-reviewer
@@ -13,7 +13,7 @@ touches_security: true # true → security-reviewer
 # F06 — Live room — every state
 
 **Design frames:** C1–C11, F7 (LiveRoom.dc.html views)  
-**Depends on:** F03 F05  
+**Depends on:** F03a F03b F05 (narrowed from F03 at the F03 plan gate)  
 **Read first:** CLAUDE.md, docs/design/design-spec.md, docs/tdd.md §0/§6/§9, contracts/
 
 ## Scope

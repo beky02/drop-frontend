@@ -23,14 +23,17 @@ F11 → F12 (KICKOFF §6).
 | [F02](F02/spec.md) | core-ts, i18n, telebirr bridge, session | A1 | F01 | in_progress |
 | [F02a](F02a/spec.md) | Split from F02: core-ts against the golden CSVs | — | F01 | done |
 | [F02b](F02b/spec.md) | Split from F02: i18n, telebirr bridge and session | — | F01 | done |
-| [F02c](F02c/spec.md) | Split from F02: A1 Welcome and consent | A1 | F02b, F03 | todo |
-| [F03](F03/spec.md) | UI kit from the design system | DesignSystem, DesignSystem2 | F01 | todo |
-| [F04](F04/spec.md) | Home, Detail, Join, edge states | A2–A4b, G1–G3, G5 | F02, F03 | todo |
+| [F02c](F02c/spec.md) | Split from F02: A1 Welcome and consent | A1 | F02b, F03a | todo |
+| [F03](F03/spec.md) | UI kit from the design system | DesignSystem, DesignSystem2 | F01 | planned |
+| [F03a](F03a/spec.md) | Split from F03: tokens, Storybook harness and shared primitives | DesignSystem | F01 | planned |
+| [F03b](F03b/spec.md) | Split from F03: live-room kit | DesignSystem, DesignSystem2 | F03a | todo |
+| [F03c](F03c/spec.md) | Split from F03: navigation, cards, rows and edge states | DesignSystem, DesignSystem2, G1–G7 | F03a | todo |
+| [F04](F04/spec.md) | Home, Detail, Join, edge states | A2–A4b, G1–G3, G5 | F02, F03a, F03c | todo |
 | [F05](F05/spec.md) | packages/live | — | F02 | todo |
-| [F06](F06/spec.md) | Live room — every state | C1–C11, F7 | F03, F05 | todo |
+| [F06](F06/spec.md) | Live room — every state | C1–C11, F7 | F03a, F03b, F05 | todo |
 | [F07](F07/spec.md) | Waiting room, top-up, telebirr hand-off | B1–B4, G4 | F04 | todo |
 | [F08](F08/spec.md) | Results + Practice drop | D1–D4, A5a–c | F06 | todo |
 | [F09](F09/spec.md) | Claim flow | E1–E3, G7 | F08 | todo |
 | [F10](F10/spec.md) | Wallet, Settings, limits, help | F1–F6, G6 | F04 | todo |
-| [F11](F11/spec.md) | Admin app | — | F01, F03 | todo |
+| [F11](F11/spec.md) | Admin app | — | F01, F03a | todo |
 | [F12](F12/spec.md) | Hardening | all | all | todo |
