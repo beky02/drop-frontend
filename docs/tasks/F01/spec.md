@@ -42,3 +42,5 @@ touches_security: true # true → security-reviewer
   (contract sync, API client and MSW) — see `plan.md`, Sub-tasks. F01 is done when both are.
 - 19 Nov 2026: F01b split again at its plan gate: [F01c](../F01c/spec.md) takes the MSW mocks and API mode.
   F01 is done when F01a, F01b and F01c are.
+- 20 Nov 2026: F01c split again at its plan gate: [F01d](../F01d/spec.md) takes the API mode and the
+  mock-free live build. F01 is done when F01a–F01d are.
