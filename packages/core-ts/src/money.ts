@@ -21,7 +21,8 @@ export function formatEtb(santim: number, locale: MoneyLocale): string {
   assertSafeInteger("santim", santim);
   // Only am and en have messages; a contract locale like "om" must be mapped by the caller (F02b), not guessed.
   const separators = Object.hasOwn(SEPARATORS, locale) ? SEPARATORS[locale] : undefined;
-  if (!separators) throw new RangeError(`formatEtb has no format for locale ${JSON.stringify(locale)}`);
+  if (!separators)
+    throw new RangeError(`formatEtb has no format for locale ${JSON.stringify(locale)}`);
   const { group, decimal } = separators;
   const abs = Math.abs(santim);
   const cents = abs % 100;

@@ -62,7 +62,9 @@ describe("golden parameters", () => {
 
   // phase_cases.csv names no phases: pin its comment, so a change there (its own phases) fails here.
   it("phase_cases.csv still says it uses the default phases", () => {
-    expect(phaseCases.comment).toBe("# phase index and reset by elapsed ms (pauses already excluded)");
+    expect(phaseCases.comment).toBe(
+      "# phase index and reset by elapsed ms (pauses already excluded)",
+    );
   });
 });
 
@@ -248,7 +250,10 @@ describe("properties", () => {
     for (const input of cases) {
       const { resetS, deadlineMs } = newDeadline(input);
       const extended = input.nowMs + resetS * 1000;
-      if (deadlineMs === hardStop(input) && Math.max(input.currentDeadlineMs, extended) > deadlineMs) {
+      if (
+        deadlineMs === hardStop(input) &&
+        Math.max(input.currentDeadlineMs, extended) > deadlineMs
+      ) {
         outcomes.capped++;
       } else if (deadlineMs === input.currentDeadlineMs) {
         outcomes.kept++;
