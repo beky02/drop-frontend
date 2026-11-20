@@ -35,3 +35,14 @@ Each new acceptance test was seen failing against a deliberate break, then the c
 | `session.test.ts › … on the network is the offline error` | every sign-in failure reported as `failed` |
 | `session.test.ts › a first-time user's session says consent is required, and markConsented() clears it` | `markConsented()` didn't persist |
 | `session.test.ts › is an error with a retry that asks telebirr for a new code`, `› a failed refresh… signs in again` | a retried sign-in reused the first auth code |
+| `session-gate.test.tsx › a consented user is never sent there`, `› after consent… nobody is sent to /welcome again` | redirected whatever `consentRequired` said |
+| `session-gate.test.tsx › a first-time user is sent to /welcome` | the redirect removed |
+| `session-gate.test.tsx › a first-time user already on /welcome stays there` | redirected from `/welcome` too |
+| `session-gate.test.tsx › shows the generic error with a retry that asks telebirr for a new code` | "Try again" called `start()` (the same finished sign-in) instead of `retry()` |
+| `session-gate.test.tsx › offline shows G3's copy, in Amharic too` | the offline copy never chosen |
+| `session-gate.test.tsx › keeps the error on screen, with the button busy…` | `aria-busy` never set |
+| `locale.test.tsx › is sent with PATCH…, and the screen changes only with the server's answer`, `› a failed change keeps the current locale` | the screen switched before the PATCH (optimistic) |
+| `locale.test.tsx › each change is a new action with a new key` | one module-level key reused for every change (the mock refuses it with 422) |
+| `locale.test.tsx › is sent with PATCH…`, `› survives a reload…`, `› … sent right after consent` | `/me` not invalidated after the PATCH |
+| `locale.test.tsx › the server's locale wins over the cache…`, `› a server locale of om reads Amharic` | `/me`'s locale never applied |
+| `locale.test.tsx › a change is local only…`, `› after consent nothing is sent when the choice already matches` | PATCHed before consent; then not sent after consent; then sent even when equal |

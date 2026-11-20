@@ -1,7 +1,6 @@
 // F02b AC 2 and AC 3: the session against the shared mock API, through the app's real wiring (createAppApi).
 import {
   ApiError,
-  MOCK_BASE_URL,
   idempotencyHeader,
   newIdempotencyKey,
   toProblem,
@@ -9,68 +8,16 @@ import {
   type IdempotencyKey,
 } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
-import { createTelebirrBridge, type TelebirrBridge } from "@drop/telebirr";
+import { createTelebirrBridge } from "@drop/telebirr";
 import { MOCK_AUTH_CODE, createMockTelebirr, type MockTelebirr } from "@drop/telebirr/mock";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createAppApi } from "./api";
+import { bootApp as boot, memoryStorage } from "../test/app";
 import { SESSION_STORAGE_KEY } from "./session";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
 afterEach(() => mock.reset());
 afterAll(() => mock.close());
-
-/** sessionStorage for one "tab": a reload is a new app on the same storage. */
-function memoryStorage(): Storage {
-  const data = new Map<string, string>();
-  return {
-    get length() {
-      return data.size;
-    },
-    clear: () => data.clear(),
-    getItem: (key) => data.get(key) ?? null,
-    key: (index) => [...data.keys()][index] ?? null,
-    removeItem: (key) => void data.delete(key),
-    setItem: (key, value) => void data.set(key, String(value)),
-  };
-}
-
-interface Sent {
-  path: string;
-  authorization: string | null;
-  body: string;
-}
-
-/** The app as it boots in one page load: the API client, its session and every request it sent. */
-function boot({
-  bridge = createMockTelebirr(),
-  storage = memoryStorage(),
-  delay,
-}: {
-  bridge?: TelebirrBridge;
-  storage?: Storage;
-  /** Hold a request (by path) until the promise resolves, after its token was set. */
-  delay?: (path: string) => Promise<void> | undefined;
-} = {}) {
-  const sent: Sent[] = [];
-  const send = async (request: Request) => {
-    const path = new URL(request.url).pathname.replace("/v1", "");
-    sent.push({
-      path,
-      authorization: request.headers.get("Authorization"),
-      body: await request.clone().text(),
-    });
-    await delay?.(path);
-    return globalThis.fetch(request);
-  };
-  const app = createAppApi({
-    baseUrl: MOCK_BASE_URL,
-    loadBridge: async () => bridge,
-    storage: () => storage,
-    send,
-  });
-  return { ...app, bridge, storage, sent };
-}
 
 const ops = () => mock.log.map((entry) => `${entry.op} ${entry.status}`);
 const count = (op: string) => mock.log.filter((entry) => entry.op === op).length;

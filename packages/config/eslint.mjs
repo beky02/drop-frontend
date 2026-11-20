@@ -283,9 +283,14 @@ export default defineConfig([
       ],
     },
   },
-  // src/lib/mocks.ts, and the mini-app's tests (they never ship, F02b), may import the mocks; still nothing server-only.
+  // src/lib/mocks.ts, and the mini-app's tests and test helpers (they never ship, F02b), may import the mocks; still
+  // nothing server-only.
   {
-    files: ["apps/miniapp/src/lib/mocks.ts", "apps/miniapp/**/*.test.{ts,tsx}"],
+    files: [
+      "apps/miniapp/src/lib/mocks.ts",
+      "apps/miniapp/**/*.test.{ts,tsx}",
+      "apps/miniapp/src/test/**",
+    ],
     rules: { "no-restricted-imports": ["error", { paths: MINIAPP_SERVER_ONLY }] },
   },
   // …and no import() of them either, except src/lib/api.ts loading ./mocks behind the mode.

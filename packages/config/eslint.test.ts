@@ -233,10 +233,14 @@ describe("the mocks only in mock mode (F01d)", () => {
   );
 
   it.each(["@drop/api/mocks/node", "@drop/telebirr/mock"])(
-    "the mini-app's tests may import %s (tests never ship, F02b), still not next/headers",
+    "the mini-app's tests and src/test helpers may import %s (they never ship, F02b), still not next/headers",
     async (specifier) => {
       const code = `import * as mocks from "${specifier}";${use("mocks")}`;
-      for (const file of ["apps/miniapp/src/lib/session.test.ts", "apps/miniapp/app/x.test.tsx"]) {
+      for (const file of [
+        "apps/miniapp/src/lib/session.test.ts",
+        "apps/miniapp/app/x.test.tsx",
+        "apps/miniapp/src/test/app.ts",
+      ]) {
         expect(await ruleIds(file, code)).not.toContain("no-restricted-imports");
         expect(
           await ruleIds(file, `import { cookies } from "next/headers";${use("cookies")}`),
