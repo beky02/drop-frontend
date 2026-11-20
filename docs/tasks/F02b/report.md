@@ -15,3 +15,8 @@ Each new acceptance test was seen failing against a deliberate break, then the c
 | `provider.test.tsx › notifies subscribers only when the locale changes` | every `setLocale` notified; then none did (also fails `› follows setLocale…`) |
 | `provider.test.tsx › caches the locale and nothing else`, `› follows setLocale…` | the cache write removed |
 | `messages.test.tsx › renders in English / Amharic with amounts from formatEtb` | `useFormatEtb` returned `String(santim / 100)` |
+| `real.test.ts › pay passes the server's payload through unchanged…` | `pay` sent a copy (`{ ...payload }`) |
+| `real.test.ts › an empty code or a failing bridge is a failed sign-in; the code never appears…` | the native error kept as `cause`. First version stayed green (the fake error quoted no code): now the native error quotes a code and a number |
+| `real.test.ts › pay reads an unknown answer… as failed` | an unknown outcome passed through |
+| `real.test.ts › outside telebirr getAuthCode fails as unavailable, and nothing falls back to a mock` | no native bridge → returned the mock code |
+| `mock.test.ts › simulates each pay outcome…`, `› can start with an outcome…` | the mock's `pay` always answered `success` |
