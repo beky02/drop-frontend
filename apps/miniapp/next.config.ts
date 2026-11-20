@@ -8,7 +8,7 @@ const config: NextConfig = {
   trailingSlash: true,
   images: { unoptimized: true },
   reactStrictMode: true,
-  transpilePackages: ["@drop/i18n", "@drop/ui"],
+  transpilePackages: ["@drop/api", "@drop/i18n", "@drop/ui"],
 };
 
 export default config;

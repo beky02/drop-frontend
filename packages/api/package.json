@@ -2,6 +2,7 @@
   "name": "@drop/api",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },
@@ -12,9 +13,18 @@
   },
   "devDependencies": {
     "@drop/config": "workspace:*",
-    "typescript": "^6.0.3",
+    "@tanstack/react-query": "^5.108.0",
+    "@types/node": "^22.20.5",
     "eslint": "^10.15.0",
+    "msw": "^3.0.7",
+    "typescript": "^6.0.3",
     "vitest": "^5.1.1",
-    "@types/node": "^22.20.5"
+    "yaml": "^2.9.1"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.108.0"
   }
 }

@@ -1,0 +1,153 @@
+// Every API failure as one typed value that screens switch on (design-spec §6). Field names and types come
+// from the generated contract, so a renamed field there fails typecheck here (F01b AC 2).
+import type { components } from "./schema";
+
+type Problem = components["schemas"]["Problem"];
+export type ErrorCode = components["schemas"]["ErrorCode"];
+
+// `satisfies` fails typecheck when the contract adds a code that isn't listed here, or drops one.
+const CODES = {
+  UNAUTHENTICATED: true,
+  FORBIDDEN: true,
+  NOT_FOUND: true,
+  VALIDATION: true,
+  RATE_LIMITED: true,
+  FLAG_OFF: true,
+  NOT_LIVE: true,
+  TOO_LATE: true,
+  NOT_REGISTERED: true,
+  ALREADY_LEADING: true,
+  NO_BIDS_LEFT: true,
+  INSUFFICIENT_FUNDS: true,
+  LIMIT_REACHED_DAILY: true,
+  LIMIT_REACHED_MONTHLY: true,
+  ON_BREAK: true,
+  EXCLUDED: true,
+  FEE_CHANGED: true,
+  JOIN_CLOSED: true,
+  ALREADY_JOINED: true,
+  CANNOT_LEAVE_PAID: true,
+  BALANCE_CAP: true,
+  INSUFFICIENT_REFUNDABLE: true,
+  LADDER_INVALID: true,
+  NEEDS_APPROVAL: true,
+  CONSENT_REQUIRED: true,
+} as const satisfies Record<ErrorCode, true>;
+
+/** Every contract error code, at runtime. */
+export const ERROR_CODES = Object.keys(CODES) as ErrorCode[];
+const isErrorCode = (value: string): value is ErrorCode => Object.hasOwn(CODES, value);
+
+/** The extra fields the contract defines, each on its own code only. Optional: the contract doesn't require them. */
+type Extras = {
+  INSUFFICIENT_FUNDS: { shortfallSantim?: Problem["shortfallSantim"] };
+  TOO_LATE: { lateByMs?: Problem["lateByMs"] };
+  ON_BREAK: { breakUntil?: Problem["breakUntil"] };
+};
+
+/** A problem+json answer with a contract code. `status` is the HTTP status. */
+export type CodedProblem = {
+  [C in ErrorCode]: {
+    code: C;
+    status: number;
+    title?: string;
+    detail?: string;
+  } & (C extends keyof Extras ? Extras[C] : unknown);
+}[ErrorCode];
+
+/**
+ * NETWORK and UNKNOWN mean the outcome is unknown: the server may have done the work (isOutcomeUnknown).
+ * Only a coded problem is a definitive "no".
+ */
+export type ApiProblem =
+  | CodedProblem
+  /** fetch got no usable answer: offline, DNS, timeout, a dropped connection (G3, or C10 in the live room). */
+  | { code: "NETWORK" }
+  /**
+   * No contract code: an answer without one (a proxy's HTML page, a 5xx, a code newer than our contract;
+   * `status` and `rawCode` say which), or a failure inside the client itself (no `status`): getToken threw,
+   * a 2xx body couldn't be read, a path param was refused.
+   */
+  | { code: "UNKNOWN"; status?: number; rawCode?: string };
+
+/** What a query or mutation throws: TanStack Query sees this, screens read `.problem`; `cause` keeps the original. */
+export class ApiError extends Error {
+  readonly problem: ApiProblem;
+
+  constructor(problem: ApiProblem, options?: { cause?: unknown }) {
+    super("status" in problem ? `${problem.code} (${problem.status})` : problem.code, options);
+    this.name = "ApiError";
+    this.problem = problem;
+  }
+}
+
+const text = (value: unknown) => (typeof value === "string" ? value : undefined);
+/**
+ * Santim and milliseconds are integers (CLAUDE.md rule 3), and a shortfall or a lateness is never negative;
+ * anything else is dropped (the screen then shows its line without the number).
+ */
+const count = (value: unknown) =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+/** RFC 3339 date-time (the contract's `format: date-time`); other strings parse differently per WebView engine. */
+const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/i;
+const dateTime = (value: unknown) =>
+  typeof value === "string" && RFC3339.test(value) && !Number.isNaN(Date.parse(value))
+    ? value
+    : undefined;
+
+/**
+ * Maps a failure to an ApiProblem.
+ * - `toProblem(error, response)`: openapi-fetch's parsed error body and the non-2xx response.
+ * - `toProblem(thrown)`: an ApiError → its problem (the client's fetch throws NETWORK ones); anything else
+ *   was thrown inside the client, not by the network → UNKNOWN.
+ */
+export function toProblem(error: unknown, response?: Response): ApiProblem {
+  if (error instanceof ApiError) return error.problem;
+  if (!response) return { code: "UNKNOWN" };
+
+  const status = response.status;
+  const body: Partial<Record<keyof Problem, unknown>> =
+    typeof error === "object" && error !== null ? error : {};
+  const code = body.code;
+  if (typeof code !== "string") return { code: "UNKNOWN", status };
+  if (!isErrorCode(code)) return { code: "UNKNOWN", status, rawCode: code };
+
+  const common = { status, title: text(body.title), detail: text(body.detail) };
+  const problem: CodedProblem =
+    code === "INSUFFICIENT_FUNDS"
+      ? { ...common, code, shortfallSantim: count(body.shortfallSantim) }
+      : code === "TOO_LATE"
+        ? { ...common, code, lateByMs: count(body.lateByMs) }
+        : code === "ON_BREAK"
+          ? { ...common, code, breakUntil: dateTime(body.breakUntil) }
+          : { ...common, code };
+  // Drop absent optional fields so a problem compares equal to its plain form.
+  return Object.fromEntries(
+    Object.entries(problem).filter(([, value]) => value !== undefined),
+  ) as CodedProblem;
+}
+
+type Result = { data?: unknown; error?: unknown; response: Response };
+
+/**
+ * An openapi-fetch call's data, or a thrown ApiError: `await unwrap(api.GET("/me"))`. Use it in every
+ * queryFn and mutationFn so TanStack Query sees an ApiError.
+ */
+export async function unwrap<R extends Result>(request: Promise<R>): Promise<Data<R>> {
+  let result: R;
+  try {
+    result = await request;
+  } catch (error) {
+    if (error instanceof ApiError) throw error; // NETWORK from the client's fetch
+    throw new ApiError({ code: "UNKNOWN" }, { cause: error }); // getToken, an unreadable 2xx body…
+  }
+  if (result.response.ok) return result.data as Data<R>;
+  throw new ApiError(toProblem(result.error, result.response));
+}
+
+/** The success member's data (openapi-fetch: `{ data; error?: never } | { data?: never; error }`). */
+type Data<R> = R extends { data?: never; error: unknown }
+  ? never
+  : R extends { data?: infer D }
+    ? D
+    : never;

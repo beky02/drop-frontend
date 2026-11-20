@@ -40,3 +40,5 @@ touches_security: true # true → security-reviewer
 ## Notes
 - 19 Nov 2026: split into [F01a](../F01a/spec.md) (workspace, apps and gates) and [F01b](../F01b/spec.md)
   (contract sync, API client and MSW) — see `plan.md`, Sub-tasks. F01 is done when both are.
+- 19 Nov 2026: F01b split again at its plan gate: [F01c](../F01c/spec.md) takes the MSW mocks and API mode.
+  F01 is done when F01a, F01b and F01c are.
