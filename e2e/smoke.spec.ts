@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { MESSAGES, ROUTES, titleFor, urlFor } from "./routes";
+import { MESSAGES, ROUTES, presetLocale, titleFor, urlFor } from "./routes";
 
 test.describe("static export", () => {
   for (const route of ROUTES) {
@@ -33,8 +33,8 @@ test.describe("static export", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.am.placeholder.home);
   });
 
-  test("a cached English locale renders English and sets <html lang>", async ({ page }) => {
-    await page.addInitScript(() => window.localStorage.setItem("drop.locale", "en"));
+  test("a user whose locale is English gets English and <html lang>", async ({ page }) => {
+    await presetLocale(page, "en");
     await page.goto("/wallet/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wallet");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");

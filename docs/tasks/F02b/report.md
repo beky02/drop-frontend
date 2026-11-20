@@ -46,3 +46,5 @@ Each new acceptance test was seen failing against a deliberate break, then the c
 | `locale.test.tsx › is sent with PATCH…`, `› survives a reload…`, `› … sent right after consent` | `/me` not invalidated after the PATCH |
 | `locale.test.tsx › the server's locale wins over the cache…`, `› a server locale of om reads Amharic` | `/me`'s locale never applied |
 | `locale.test.tsx › a change is local only…`, `› after consent nothing is sent when the choice already matches` | PATCHed before consent; then not sent after consent; then sent even when equal |
+| `api-mode.test.mjs › finds the marker __dropTelebirrMock__ / __dropTelebirr / test-+251912345142…`, `› --expect live fails on the mock telebirr bridge alone` | (test first) failed before the markers were added to `MOCK_MARKERS` |
+| `e2e/session.spec.ts › signs in…; a reload reuses the session…`, `› a first-time user lands on /welcome…`, `› the user's /me locale wins… survives a reload` | one mock build with three breaks: the stored session ignored, the `/welcome` redirect removed, the browser mock not writing the user back — exactly these three failed, the other two passed |

@@ -92,6 +92,9 @@ describe("findMockCode", () => {
     "__dropMocks",
     "__dropMockApi__",
     "api.drop.test",
+    "__dropTelebirrMock__",
+    "__dropTelebirr",
+    "test-+251912345142",
   ])("finds the marker %s in any file but the worker", (marker) => {
     const dir = app({ ...CLEAN, "out/_next/static/chunks/x.js": `var a="${marker}";` });
     expect(findMockCode(join(dir, "out")).markers).toEqual(["_next/static/chunks/x.js"]);
@@ -132,6 +135,15 @@ describe("checkApiMode", () => {
     expect(checkApiMode(app({ ...CLEAN, ...chunk }), "live")).toEqual([
       expect.stringContaining("_next/static/chunks/fixtures.js"),
     ]);
+  });
+
+  it("--expect live fails on the mock telebirr bridge alone (F02b): its marker or its auth code", () => {
+    for (const text of ['var b={marker:"__dropTelebirrMock__"};', 'var c="test-+251912345142";']) {
+      const chunk = { "out/_next/static/chunks/telebirr.js": text };
+      expect(checkApiMode(app({ ...CLEAN, ...chunk }), "live")).toEqual([
+        expect.stringContaining("_next/static/chunks/telebirr.js"),
+      ]);
+    }
   });
 
   it("a missing out/ fails either way", () => {

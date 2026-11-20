@@ -1,5 +1,6 @@
 import am from "../packages/i18n/src/messages/am.json" with { type: "json" };
 import en from "../packages/i18n/src/messages/en.json" with { type: "json" };
+import type { Page } from "@playwright/test";
 import { ROUTES, type MiniappRoute } from "../apps/miniapp/src/routes";
 
 export { ROUTES };
@@ -21,3 +22,22 @@ export const slugFor = (route: MiniappRoute) =>
 /** The placeholder heading a route shows in a locale. */
 export const titleFor = (route: MiniappRoute, locale: Locale) =>
   MESSAGES[locale].placeholder[route.titleKey as keyof (typeof am)["placeholder"]];
+
+/**
+ * Before the page loads: the cached locale (first paint) and, in a mock build, the mock user's `/me` locale, which
+ * wins once the session signs in (F02b). Set once per tab, so a reload keeps what the app or the mock wrote since.
+ */
+export async function presetLocale(page: Page, locale: Locale, user: object = {}) {
+  await page.addInitScript(
+    ({ locale, user }) => {
+      if (window.sessionStorage.getItem("drop.e2e.preset")) return;
+      window.sessionStorage.setItem("drop.e2e.preset", "1");
+      window.localStorage.setItem("drop.locale", locale);
+      window.sessionStorage.setItem(
+        "drop.mocks.user",
+        JSON.stringify({ ...user, preferences: { locale } }),
+      );
+    },
+    { locale, user },
+  );
+}
