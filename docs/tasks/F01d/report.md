@@ -25,6 +25,19 @@ Branch `task/F01d-api-mode-mock-free`.
 - **Size**: the live first load is 214.77–215.01 kB (F01c: 211.96–212.20): +2.8 kB, the real API client
   (openapi-fetch) now in the providers' graph. The mock chunk is lazy and only in mock builds.
 
+## Automated gate
+
+| Check | Result | Command / note |
+| --- | --- | --- |
+| Typecheck, lint, package tests | PASS | `turbo run typecheck lint test` — 30/30; api 314 (+6: `ready` 2, browser support 4), config 26 (+8 lint), miniapp 4 (new), live 16, i18n 6 |
+| Script tests | PASS | `vitest run` — 70 (+17 `api-mode.test.mjs`) |
+| Generated types, Prettier, static export (source) | PASS | as before |
+| Live build | PASS | `pnpm build:live` — static export (out) 14 routes; `api mode (live) OK: no MSW code and no worker file in out/` |
+| Size budget | PASS | `pnpm size` (live build) — 214.77–215.00 kB of 300 kB per route (F01c: 211.96–212.20; +2.8 kB: the API client) |
+| Mock build | PASS | `pnpm build:mock` — static export (out) OK; `api mode (mock) OK: out/ has the MSW worker and the mocks` |
+| e2e static (mock build) | PASS | 63 passed (58 + 5 `mocks.spec.ts`), 0 flaky |
+| e2e dev | PASS | 2 passed (both apps; mode unset → mock); ports 3000/3001/4173 free before and after |
+
 ## Self-review
 
 - Server is right / money / clock / idempotency: n/a — no screen, no amount, no countdown, no write; the `ready` gate
