@@ -22,7 +22,7 @@ F11 → F12 (KICKOFF §6).
 | [F01d](F01d/spec.md) | Split from F01c: API mode and the mock-free live build | — | F01c | done |
 | [F02](F02/spec.md) | core-ts, i18n, telebirr bridge, session | A1 | F01 | in_progress |
 | [F02a](F02a/spec.md) | Split from F02: core-ts against the golden CSVs | — | F01 | done |
-| [F02b](F02b/spec.md) | Split from F02: i18n, telebirr bridge and session | — | F01 | todo |
+| [F02b](F02b/spec.md) | Split from F02: i18n, telebirr bridge and session | — | F01 | planned |
 | [F02c](F02c/spec.md) | Split from F02: A1 Welcome and consent | A1 | F02b, F03 | todo |
 | [F03](F03/spec.md) | UI kit from the design system | DesignSystem, DesignSystem2 | F01 | todo |
 | [F04](F04/spec.md) | Home, Detail, Join, edge states | A2–A4b, G1–G3, G5 | F02, F03 | todo |
