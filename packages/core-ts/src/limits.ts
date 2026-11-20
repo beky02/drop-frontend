@@ -14,10 +14,19 @@ export interface LimitInput {
 }
 
 /** Whether a charge fits today's and this month's limits. For display only: the server decides every charge. */
-export function limitCheck(input: LimitInput): LimitCheck {
-  for (const [name, value] of Object.entries(input)) assertNonNegativeInteger(name, value);
-  const { dailyLimitSantim, todaySpentSantim, monthlyLimitSantim, monthSpentSantim, chargeSantim } =
-    input;
+export function limitCheck({
+  dailyLimitSantim,
+  todaySpentSantim,
+  monthlyLimitSantim,
+  monthSpentSantim,
+  chargeSantim,
+}: LimitInput): LimitCheck {
+  // Only these five: a caller may spread the API's `Limits` (with its pending fields) into the input.
+  assertNonNegativeInteger("dailyLimitSantim", dailyLimitSantim);
+  assertNonNegativeInteger("todaySpentSantim", todaySpentSantim);
+  assertNonNegativeInteger("monthlyLimitSantim", monthlyLimitSantim);
+  assertNonNegativeInteger("monthSpentSantim", monthSpentSantim);
+  assertNonNegativeInteger("chargeSantim", chargeSantim);
   if (todaySpentSantim + chargeSantim > dailyLimitSantim) return "LIMIT_REACHED_DAILY";
   if (monthSpentSantim + chargeSantim > monthlyLimitSantim) return "LIMIT_REACHED_MONTHLY";
   return "OK";

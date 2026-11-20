@@ -1,7 +1,7 @@
 ---
 id: F02a
 title: "Split from F02: core-ts against the golden CSVs"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F01]
 frames: []
 touches_money: true # true → money-reviewer

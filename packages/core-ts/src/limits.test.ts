@@ -45,6 +45,19 @@ describe("limitCheck", () => {
     expect(limitCheck({ ...base, monthSpentSantim: 199000 })).toBe("OK");
   });
 
+  it("takes the API's limits object as it comes, pending fields included", () => {
+    const limits = {
+      dailyLimitSantim: 30000,
+      monthlyLimitSantim: 200000,
+      todaySpentSantim: 29500,
+      monthSpentSantim: 50000,
+      pendingDailyLimitSantim: null,
+      pendingMonthlyLimitSantim: null,
+      pendingEffectiveAt: "2026-11-21T09:00:00.000Z",
+    };
+    expect(limitCheck({ ...limits, chargeSantim: 1000 })).toBe("LIMIT_REACHED_DAILY");
+  });
+
   it("rejects non-integer or negative santim", () => {
     expect(() => limitCheck({ ...base, chargeSantim: 10.5 })).toThrow(RangeError);
     expect(() => limitCheck({ ...base, todaySpentSantim: -1 })).toThrow(RangeError);

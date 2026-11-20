@@ -76,7 +76,7 @@ imports (ESLint: no React, network, storage, `Date.now()`, `new Date()`). Caller
 | `limits.ts` | `limitCheck`, `type LimitCheck` | `limits_cases` (6) |
 | `money.ts` | `formatEtb`, `type MoneyLocale = "am" \| "en"` | — |
 | `phone.ts` | `maskMsisdn` | — |
-| `guards.ts` | `assertSafeInteger(name, value)` (internal) | — |
+| `guards.ts` | `assertSafeInteger`, `assertNonNegativeInteger`, `assertIntegers` (internal) | — |
 
 - `newDeadline = min(max(currentDeadline, now + resetS × 1000), hardStop)`, `hardStop = startedAt +
   pausedTotal + maxDurationS × 1000`, `elapsed = now − startedAt − pausedTotal` (TDD §5.1). Phase lookup compares
@@ -100,7 +100,10 @@ None — F02a has no UI. (A1 is F02c.)
 - `packages/core-ts/src/limits.ts`, `limits.test.ts` — daily/monthly check; golden + unit tests.
 - `packages/core-ts/src/money.ts`, `money.test.ts` — `formatEtb`.
 - `packages/core-ts/src/phone.ts`, `phone.test.ts` — `maskMsisdn`.
-- `packages/core-ts/src/guards.ts` — shared integer guards.
+- `packages/core-ts/src/guards.ts` — shared integer guards (`assertSafeInteger`, `assertNonNegativeInteger`,
+  `assertIntegers`; internal, not exported).
+- `packages/core-ts/src/index.test.ts` — the public API is exactly the domain functions (no guard or test helper
+  leaks out).
 - `packages/core-ts/src/index.ts` — public exports.
 - `packages/core-ts/test/golden.ts`, `golden.test.ts` — CSV reader and its own tests (quotes, comment, header
   mismatch, row count).
