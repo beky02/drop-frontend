@@ -19,11 +19,11 @@ export function RoutePlaceholder({ path, id }: RoutePlaceholderProps) {
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-2 px-4 py-6">
       <h1 className="text-2xl font-bold">{t(route.titleKey)}</h1>
       {/* Developer identifiers (frames, task, id), not copy: Latin, read as English, never translated. */}
-      <p className="text-sm text-slate-600" data-testid="route-meta" lang="en" translate="no">
+      <p className="text-sm text-text-2" data-testid="route-meta" lang="en" translate="no">
         {route.frames.join(" · ")} · {route.task}
       </p>
       {id ? (
-        <p className="text-sm text-slate-600" data-testid="route-id" lang="en" translate="no">
+        <p className="text-sm text-text-2" data-testid="route-id" lang="en" translate="no">
           {id}
         </p>
       ) : null}
