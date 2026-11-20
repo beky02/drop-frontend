@@ -1,7 +1,7 @@
 ---
 id: F03a
 title: "Split from F03: tokens, Storybook harness and shared primitives"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F01]
 frames: ["DesignSystem"]
 touches_money: true # true → money-reviewer (BalanceChip, AmountChips render santim)

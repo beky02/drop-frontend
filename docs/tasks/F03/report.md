@@ -1,4 +1,4 @@
-# F03 — report (F03a on `task/F03-ui-kit`)
+# F03 — report (F03a on `task/F03-ui-kit`) — F03a done; F03b and F03c next
 
 ## Review brief
 
@@ -21,14 +21,15 @@ F03a (split from F03 at the plan gate) — `git diff main...HEAD`, ~2,250 code l
 
 | Check | Result | Command |
 | --- | --- | --- |
-| typecheck, lint (boundaries), unit tests | PASS — ui 78, api 327, core-ts 132, config 44, mini-app 49, i18n 15, live 16, telebirr 15, repo scripts 92 | `pnpm check` |
+| typecheck, lint (boundaries), unit tests | PASS — ui 92, api 327, core-ts 132, config 44, mini-app 49, i18n 15, live 16, telebirr 15, repo scripts 92 | `pnpm check` |
 | i18n key check, contract types, Prettier, static-export source | PASS (5 `TODO(am)` strings listed, unchanged from main) | `pnpm check` |
-| static export build (live), size budget | PASS — **228.74–228.95 kB** of 300 kB per route | `pnpm build && pnpm size` |
+| static export build (live), size budget | PASS — **228.73–228.94 kB** of 300 kB per route | `pnpm build && pnpm size` |
 | e2e live / static / dev | PASS — 14 / 74 / 2 | `playwright test --project=live|static|dev` |
-| Storybook build + stories (axe, 48 px, Amharic, 360 px, Sheet focus, chips one line) | PASS — 44 (20 stories × am/en + 4) | `pnpm storybook:build && E2E_STORIES=1 playwright test --project=stories` |
-| story screenshots | 40 written | `pnpm screens --grep DesignSystem` |
+| Storybook build + stories (axe, 48 px, Amharic, 360 px, Sheet focus, chips one line, reduced motion) | PASS — 46 (20 stories × am/en + 6) | `pnpm storybook:build && E2E_STORIES=1 playwright test --project=stories` |
+| screenshots | 72 written (40 DesignSystem + 32 app, incl. the session screens after the token classes) | `pnpm screens` |
 
-`pnpm verify` → exit 0, nothing flaky (no retries used). **Size for the next perf review: 228.74–228.95 kB** (F02b:
+Final run after review round 1 (commit e36dc74): `pnpm verify` → exit 0, nothing flaky (no retries used); `pnpm screens`
+→ exit 0. **Size for the next perf review: 228.73–228.94 kB** (F02b:
 226.76–226.97, +2 kB): all CSS — `styles.css` scans `packages/ui/src` (F01a), so the kit's utilities ship in the apps'
 stylesheet (4.8 kB gzipped) even before a screen uses a component. No component JS reaches an app yet.
 
@@ -71,6 +72,22 @@ stylesheet (4.8 kB gzipped) even before a screen uses a component. No component 
 | `e2e/stories.spec.ts` › Sheet keeps focus off the page … | `show()` instead of `showModal()` → Tab reached the page's button ("page") |
 | `e2e/stories.spec.ts` › Amount chips keep each amount on one line at 360 px | written after the screenshots showed "ETB 500" wrapping; fails with the old `px-2` and no `nowrap` (2 lines) |
 
+| `Button.test.tsx` › as a submit button it never submits its form while busy, disabled or latched (M1) | written first (failed: "called 2 times"); later removed the `preventDefault()` line → fails again |
+| `Button.test.tsx` › a fast answer inside a double tap doesn't make the second tap a new action (M2) | written first; re-added the latch release on busy change → fails |
+| `Button.test.tsx` › busy with a busyLabel tells screen readers it is sending (A4) | written first; failed until the sr-only label (and its word space) existed |
+| `Chip.test.tsx` › AmountChips disabled … ignores taps (M3) | written first; removed the guard → `onChange` called |
+| `Chip.test.tsx` › FreeBidsChip says one free bid in the singular (A6) | written first; failed on "1 free bids" until the ICU plural |
+| `Sheet.test.tsx` › unmounting an open sheet still gives focus back to the opener (A1/Q3) | written first; removed the cleanup → fails |
+| `Sheet.test.tsx` › reopened after a forced close while busy, it starts on its title again (Q4) | written first; reopen with bare `showModal()` → fails |
+| `Sheet.test.tsx` › if the parent keeps it open after a forced close, it shows again (Q4) | written first; removed the re-run → fails |
+| `Sheet.test.tsx` › a closed sheet renders no content (Q5/P6) | written first; always render the panel → fails |
+| `Toast.test.tsx` › … aria-atomic false (A2) | written first; failed on `"true"` |
+| `use-now.test.tsx` › a render that was thrown away doesn't leave an old time (L1/Q2) | written first; removed the idle refresh → fails |
+| `use-now.test.tsx` › pauses while the page is hidden and catches up (L3/P1) | written first; removed the catch-up tick → fails; never stop on hidden → fails |
+| `use-now.test.tsx` › a clock mounted while the page is hidden waits for it to be visible | start regardless of visibility → fails (added when that break stayed green) |
+| `use-now.test.tsx` › refuses an interval that isn't a positive whole number (L5) | written first; removed the guard → fails |
+| `stories.test.tsx` state checks (Q7) | rendered the `Busy` sheet story without `busy` → "Sheet › Busy renders in am/en" fail |
+| `e2e/stories.spec.ts` › Phase banner animation with prefers-reduced-motion: reduce (Q8) | `animate-banner-in` without `motion-safe:` → "Expected none, Received banner-in" |
 **Found while proving:** the axe run once flagged the phase banner mid-fade (contrast measured at partial opacity);
 `openStory` now waits for finite animations before checking. 88/88 story checks then passed twice with no retries.
 
@@ -92,6 +109,62 @@ stylesheet (4.8 kB gzipped) even before a screen uses a component. No component 
 - **Screens:** 20 states × am/en = 40 screenshots, looked at (table below).
 - **Docs:** plan Files and AC → tests updated to the code (`cx.ts`, `test/render.tsx`, `.test.tsx` names, test names).
 
+## Review findings
+
+Panel (8, in parallel): spec-verifier, quality-reviewer, money-reviewer, live-clock-reviewer (the shared ticker),
+security-reviewer (deps, session-gate classes), design-match, a11y-i18n, perf-budget. contract-keeper not run: no API,
+MSW or live-type change. Verdicts: PASS × 6; money FAIL (M1), quality FAIL (Q1) — the same defect.
+
+| ID | Reviewer | Severity | Summary | Decision |
+| --- | --- | --- | --- | --- |
+| M1 | money (BLOCKER); quality Q1 (MAJOR); security SEC1 (MINOR) | BLOCKER | A busy, disabled or latched `<Button type="submit">` still submitted its form (tap returned without `preventDefault`; `aria-disabled` doesn't stop activation; Enter too) — a second charge with a new key | fixed in e36dc74: blocked taps cancel the click; test "as a submit button it never submits its form…" (fails without the line). **Re-check: CONFIRMED** by money-reviewer (its probe: busy 2 → 0 submits, double tap 2 → 1, disabled 1 → 0) |
+| M2 | money | MINOR | The latch released on busy → false, so a server answer inside a double tap made the second tap a new action | fixed in e36dc74: the latch lasts 500 ms from the tap; test "a fast answer inside a double tap…" |
+| M3 | money | MINOR | `AmountChips` couldn't be locked while a top-up is in flight | fixed in e36dc74: `disabled` keeps the chosen amount, ignores taps; test "AmountChips disabled…" |
+| Q2 / L1 | quality, live-clock | MINOR | An idle ticker left by a thrown-away render painted an arbitrarily old time for one frame | fixed in e36dc74: idle tickers refresh on read (≤ one interval old); `watch` no longer overwrites; test "a render that was thrown away…" |
+| L3 / P1 | live-clock, perf | MINOR | The interval ran while the page was hidden and the time was stale on return | fixed in e36dc74: pause on hidden, catch up and restart on visible; tests "pauses while the page is hidden…", "a clock mounted while the page is hidden…" |
+| L5 | live-clock | MINOR | Any interval accepted (0/NaN → a busy loop) | fixed in e36dc74: `RangeError`; test "refuses an interval…" |
+| L6 | live-clock | MINOR | No tests for StrictMode, an interval change, … | fixed in e36dc74: StrictMode and interval-change tests (green before and after: guards) |
+| L2 | live-clock | MINOR | Server snapshot `0` reads as a time (`489900:00:00` if a clock were prerendered) | follow-up: F03b's plan gate (null + placeholder), noted in its spec |
+| L4 | live-clock | MINOR | The phase banner's 3 s restart only on remount (needs a `key` per phase) | documented in the JSDoc; F06 test noted in its spec |
+| Q3 / A1 | quality, a11y | MINOR | Unmounting an open Sheet lost focus to `<body>` | fixed in e36dc74: cleanup returns focus when the node is detached; test "unmounting an open sheet…" |
+| Q4 | quality | MINOR | A forced close while busy reopened without focusing the title; a parent declining `onClose` left the dialog closed while `open` | fixed in e36dc74: one `show()` (showModal + title focus); a browser close re-runs the open effect; tests "reopened after a forced close…", "if the parent keeps it open…" |
+| Q5 / P6 | quality, perf | MINOR | A closed Sheet still rendered (and ran) its content | fixed in e36dc74: content only while open; test "a closed sheet renders no content…" |
+| Q6 | quality | MINOR | Any Playwright run without `--project` threw on a checkout without a Storybook build | fixed in e36dc74: stories only with `E2E_STORIES`; the standalone story tests register only when their story exists (`playwright test --list` without a build: 0 story tests) |
+| Q7 | quality | MINOR | Coverage checked story names only | fixed in e36dc74: a state check per state (busy, disabled, pressed, open…); proven by an un-busy `Busy` story failing |
+| Q8 / P3 | quality, perf | MINOR | Reduced motion decided twice (CSS + JS just for jsdom); `matchMedia` per render | fixed in e36dc74: Banner uses `motion-safe:` only, checked in Chromium ("Phase banner animation…" × 2, fails without `motion-safe:`); `useReducedMotion` keeps one MediaQueryList. The Toast icon-colour test is kept (it guards the contrast decision) |
+| Q9 | quality | MINOR | A caller's `className` colour would fight the state colours | fixed in e36dc74: documented layout-only |
+| A2 | a11y | MINOR | `aria-atomic` re-read every toast in the slot | fixed in e36dc74: `aria-atomic="false"`; test asserts it |
+| A3 | a11y | MINOR | The reconnecting banner's `status` region arrives with its text (often not read) | fixed in e36dc74 as documented: no own region; F06 renders it inside an always-mounted one (noted in F06's spec) |
+| A4 | a11y | MINOR | Busy wasn't announced (TalkBack ignores `aria-busy`) | fixed in e36dc74: `busyLabel` (sr-only, price kept); test "busy with a busyLabel…" |
+| A5 / D10 | a11y, design-match | MINOR | Tailwind's default type and radius scales still compile (`text-sm` is 14/20) | follow-up: resetting them touches admin and `not-found.tsx` (outside this task) — a small task of its own |
+| A6 | a11y | MINOR | "1 free bids" | fixed in e36dc74: ICU plural (am `other` only); test "FreeBidsChip says one free bid…" |
+| A7 | a11y | MINOR | Stories model a bare "→" and a string `seconds` | follow-up: F04 (A4 copy keys, noted in its spec); F06 formats `lateByMs` |
+| P2 | perf | MINOR | 250 ms re-renders for a seconds display | follow-up: F03b (derived seconds or 1000 ms for feed rows, noted in its spec) |
+| P4 | perf | MINOR | `:lang(am)` declared the variables on every element | fixed in e36dc74: `[lang|="am"]` / `[lang|="en"]` (also fixes English inside an Amharic page) |
+| P5 | perf | MINOR | Test files fed the apps' CSS (`.container`, `.table`) | fixed in e36dc74: `@source not` tests and `src/test` |
+| S1 | spec | MINOR | Parent F03 set to `verifying` while F03b/F03c are `todo` | fixed: F03 back to `in_progress` (the F02 precedent); only F03a moves on |
+| S2 | spec | MINOR | user-event added but unused | fixed in e36dc74: the submit test uses it |
+| S3 | spec | MINOR | plan row said setup.ts has project annotations | fixed in e36dc74 |
+| S4 / D7 | spec, design-match | MINOR | Narrowing `--c-offline` to non-text not in Deviations | fixed: Deviations line below; F03b spec note |
+| S5 | spec | MINOR | "disabled: … still focusable" never asserted focus | fixed in e36dc74: asserts focus |
+| D1 | design-match | MINOR | Switch label touched the card edge | fixed in e36dc74: `py-3` |
+| D2 | design-match | MINOR | The saving spinner reflowed the text | fixed in e36dc74: a fixed spinner slot |
+| D3 | design-match | MINOR | The phase banner orphaned "sec." in English | fixed in e36dc74: `text-balance`; report line corrected |
+| D4 | design-match | MINOR | The busy label shifts ~14 px when the spinner appears | rejected: an absolutely placed spinner overlaps long Amharic labels at 360 px; the shift is the price of never overlapping |
+| D5 | design-match | MINOR | "ETB 500" chips leave ~4 px and would spill at a large font scale | follow-up: F07 checks the row at 1.3× and wraps 2 × 2 (noted in its spec) |
+| D6 | design-match | MINOR | Token board samples had no captions | fixed in e36dc74 |
+| D8 | design-match | MINOR | `text-clock` has no tabular figures | follow-up: F03b's ClockCapsule adds `tabular-nums` (README + spec note) |
+| D9 | design-match | MINOR | No story for a strong summary row; the emphasis barely read | fixed in e36dc74: label bold indigo too; the Summary story shows "Most this drop can cost" |
+| SEC2 | security | MINOR | `storybook dev` fetched the "what's new" feed | fixed in e36dc74: `disableWhatsNewNotifications` + `--no-version-updates` |
+
+Notes (no decision needed): the latch is a fallback — callers set `busy` within 500 ms (`mutation.isPending` or the
+tap's own state); the app CSS grows ~2–4 kB more as F03b/F03c add components; admin-only components must stay out of
+`packages/ui/src` (their utilities would ship to the mini-app); the first app import of `@drop/ui` should be checked
+for tree-shaking (`sideEffects`); `home.balanceChip` is an Amharic draft not flagged by `pnpm check` (listed in the
+i18n README); `@drop/core-ts` is a dependency used only by the token story until F03b.
+
+**Fix proofs** (each fails without its fix, passes with it): see the round-1 rows under Tests proven.
+
 ## Screens
 
 Frame DesignSystem (not exported): compared with design-spec §2–§3. Files `e2e/screenshots/DesignSystem-<component>-<state>-<am|en>.png`, 360 × 800 (full page).
@@ -111,7 +184,7 @@ Frame DesignSystem (not exported): compared with design-spec §2–§3. Files `e
 | Switch | off / on / saving | ✓ | ✓ | yes — label + description; saving keeps the value with a spinner |
 | Sheet | summary / busy | ✓ | ✓ | yes — scrim, 24 px radius, grabber, rows card, note, primary + text; busy keeps the label with a spinner; no focus ring on the pay button (opens on the title) |
 | Toast | info / success | ✓ | ✓ | yes — dark, amber info icon / green check, title + body |
-| Banner | phase / reconnecting / practice | ✓ | ✓ | yes — orange with indigo text (wraps to 2 lines in am); grey with wifi-off; purple practice |
+| Banner | phase / reconnecting / practice | ✓ | ✓ | yes — orange with indigo text (2 balanced lines in am and en at 360 px); grey with wifi-off; purple practice |
 
 ## Deviations from the design
 
@@ -126,6 +199,8 @@ The DesignSystem boards aren't exported (C1, the user's choice: proceed and list
 - Icons and the spinner are drawn here; button labels 15 px bold (`text-body`).
 - Sheet opens with focus on its title (not in the spec; a money-safety and a11y choice, plan decision 6).
 - Amharic `text-small` / timestamps 13/20 instead of 13/18 / 12 px (CLAUDE.md rule 8 over design-spec §2).
+- `--c-offline` is used for the clock, icons and bars, not text (§2 says "offline clock/text"; 3.3:1 on white fails AA
+  for body text): offline text is `text-2`. F03b's StatusLine and ClockCapsule follow it.
 
 ## Gaps
 
@@ -136,3 +211,34 @@ The DesignSystem boards aren't exported (C1, the user's choice: proceed and list
 - **`::backdrop` tokens on old WebViews** (Chromium < 122) are covered by declaring the tokens on `::backdrop` too,
   but not tested on such a WebView (F12's device run).
 - **jsdom stubs:** `<dialog>` and `matchMedia` are stubbed for Vitest; the real dialog behaviour is checked in Chromium only.
+
+## What changed
+
+- `packages/ui/tokens.css` holds design-spec §2's tokens 1:1; `styles.css` makes them the only Tailwind colours, with
+  the type scale (Amharic 13/20 for small text and timestamps), radii, elevation and reduced-motion-safe animations.
+- Shared primitives with every state in Storybook: `Button` (busy/disabled without losing focus, double-tap latch,
+  submit-safe), chips (santim formatted at render), `Switch` (shows the saved value), `Sheet` (native dialog, opens
+  on its title, can't be dismissed while paying), `Toast`/`ToastSlot`, `Banner`, plus `useNow` — the one shared ticker,
+  paused in the background — and `useReducedMotion`.
+- A design-system harness: every story is checked in Chromium in am and en (axe, 48 px targets, Amharic size and
+  line-height, 360 px width) by `pnpm verify`, screenshotted by `pnpm screens`, and covered state by state in Vitest.
+- F03 split into F03a (done here), F03b (live-room kit) and F03c (navigation, cards, rows, G1–G7); F02c, F04, F06 and
+  F11 now wait only for the sub-task they use.
+
+## Contract requests
+
+None (no API call in this task).
+
+## Follow-ups
+
+- **Export the design-system boards** into `docs/design/frames/`, then a small task: `design-match` against them and
+  correct the chosen values listed under Deviations.
+- **Reset Tailwind's default type and radius scales** (`--text-*`, `--radius-*: initial`) and move the four app files
+  that use `text-sm`/`text-2xl`/`text-base`/`rounded-2xl` (incl. admin's sign-in placeholder and `not-found.tsx`) onto
+  the design scale (A5/D10).
+- F03b: `useNow` server snapshot (`null`?), seconds-derived reads for feed rows, `tabular-nums` in ClockCapsule, a fresh
+  `Date.now()` on tap, `--c-offline` text rule (noted in its spec).
+- F06: render the reconnecting banner inside an always-mounted live region; key the phase banner per phase (noted).
+- F07: lock `AmountChips` while a top-up runs; check the chip row at 1.3× font scale (noted).
+- F04: copy keys for the A4 arrow row and the "Each bid ETB 2–40" row (noted).
+- Contract sync 0.1.0 → 0.1.1 as its own PR (`contracts: sync 0.1.1`), before F02c/F04.

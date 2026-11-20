@@ -248,8 +248,9 @@ F03a's criteria (its spec) cover F03 #1–#3 for its components.
   and never served by the apps. `security-reviewer` runs (package.json, lockfile, session-gate classes).
 - **Accessibility:** native dialog for the trap; `aria-disabled` keeps focus; contrast pairs chosen to pass (axe in
   Chromium checks them); reduced motion; live regions mounted before content.
-- **Bundle:** no component is used by an app yet; the CSS shrinks (default palette gone, ~0.5 kB of tokens added);
-  `sideEffects` keeps unused components out. Last figure 226.76–226.97 kB of 300 kB (F02b); `pnpm size` records the
+- **Bundle:** no component is used by an app yet; `sideEffects` keeps unused components out. (Predicted the CSS
+  would shrink; it grew ~2 kB because `styles.css` scans `packages/ui/src`, so the kit's utilities ship before any
+  screen uses them — report › Automated gate.) Last figure 226.76–226.97 kB of 300 kB (F02b); `pnpm size` records the
   new one.
 - **Gate time:** `pnpm verify` gains a Storybook build (~30 s) and ~80 story checks.
 
