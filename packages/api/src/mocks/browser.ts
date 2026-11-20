@@ -23,11 +23,11 @@ export interface MockControls {
   /** The mock server's state (replaced by reset()). */
   readonly db: MockApi["db"];
   readonly log: MockApi["log"];
-  /** API requests no handler answered (they failed as NETWORK and never reached a network). */
+  /** API requests no handler answered (refused with a 500 by the worker; they never reached a network). */
   readonly unhandled: readonly string[];
   /** Apply a scenario on top of the mock server, e.g. `use("bid:TOO_LATE")`. */
   use(name: ScenarioName, options?: ScenarioOptions): void;
-  /** Drop runtime scenarios and go back to the sample data with an empty log. */
+  /** Drop runtime scenarios: back to the sample data, an empty log and the scenarios the page started with. */
   reset(): void;
 }
 
@@ -55,43 +55,52 @@ export async function startMockWorker({
     `${PLACEHOLDER_IMAGE_BASE}*`,
     ({ request }) => placeholderImageResponse(request.url, api.db) ?? undefined,
   );
+  // Read and checked before anything is registered: a bad list fails the start with no worker left behind.
+  const initial = parseScenarioList(sessionStorage.getItem(SCENARIO_STORAGE_KEY));
+  const startingScenarios = () => initial.map(([name, options]) => api.scenario(name, options));
+  startingScenarios();
+
   const worker = setupWorker(...api.handlers, images);
   const unhandled: string[] = [];
 
   await worker.start({
     quiet: true,
     serviceWorker: { url: serviceWorkerUrl },
-    // An API request no handler answers fails (never reaching a network); everything else — the app's own
-    // files, fonts — goes through untouched.
-    onUnhandledFrame({ frame, defaults }) {
+    // An API request no handler answers is recorded and refused: throwing makes MSW answer it with a 500 naming
+    // the request, so it never reaches a network (returning would pass it through — `defaults.error()` only
+    // prints). Anything else — the app's own files, fonts — goes through untouched.
+    onUnhandledFrame({ frame }) {
       const request = (frame as { data?: { request?: Request } }).data?.request;
       if (request && isApiRequest(request.url, baseUrl)) {
         unhandled.push(`${request.method} ${request.url}`);
-        defaults.error();
+        throw new Error(`No mock answers ${request.method} ${request.url}`);
       }
     },
   });
 
-  const initial = parseScenarioList(sessionStorage.getItem(SCENARIO_STORAGE_KEY));
-  const applyInitial = () => {
-    for (const [name, options] of initial) worker.use(api.scenario(name, options));
-  };
-  applyInitial();
-
-  const controls: MockControls = {
-    ready: true,
-    get db() {
-      return api.db;
-    },
-    log: api.log,
-    unhandled,
-    use: (name, options) => worker.use(api.scenario(name, options)),
-    reset() {
-      worker.resetHandlers();
-      api.reset();
-      unhandled.length = 0;
-    },
-  };
+  let controls: MockControls;
+  try {
+    worker.use(...startingScenarios());
+    controls = {
+      ready: true,
+      get db() {
+        return api.db;
+      },
+      log: api.log,
+      unhandled,
+      use: (name, options) => worker.use(api.scenario(name, options)),
+      // Back to the sample data, an empty log and the scenarios the page started with.
+      reset() {
+        worker.resetHandlers();
+        api.reset();
+        unhandled.length = 0;
+        worker.use(...startingScenarios());
+      },
+    };
+  } catch (error) {
+    worker.stop();
+    throw error;
+  }
   window.__dropMocks = controls;
   return controls;
 }

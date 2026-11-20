@@ -16,19 +16,20 @@ export interface AppApi {
   ready(): Promise<void>;
 }
 
+/**
+ * The client and its ready gate. In mock mode pass `startMocks`: every request waits for it (started once; a failed
+ * start is tried again by the next request). Without it (live) requests go straight out.
+ */
 export function createAppApi({
-  mode,
-  liveBaseUrl,
+  baseUrl,
   startMocks,
 }: {
-  mode: ApiMode;
-  liveBaseUrl: string;
+  baseUrl: string;
   startMocks?: () => Promise<void>;
 }): AppApi {
   let starting: Promise<void> | undefined;
   const ready = (): Promise<void> => {
-    if (mode !== "mock" || !startMocks) return Promise.resolve();
-    // Started once; a failed start (no service worker…) is tried again by the next request.
+    if (!startMocks) return Promise.resolve();
     starting ??= startMocks().catch((error: unknown) => {
       starting = undefined;
       throw error;
@@ -36,21 +37,25 @@ export function createAppApi({
     return starting;
   };
   const api = createApiClient({
-    baseUrl: mode === "mock" ? MOCK_BASE_URL : liveBaseUrl,
+    baseUrl,
     getToken: () => null, // F02: the session's access token
-    ready: mode === "mock" ? ready : undefined,
+    ready: startMocks ? ready : undefined,
   });
   return { api, ready };
 }
 
-const app = createAppApi({
-  mode: API_MODE,
-  liveBaseUrl: LIVE_BASE_URL,
-  // The only path to the mocks: a lazy import inside a branch a live build folds away (scripts/api-mode.mjs
-  // checks the output; lint allows the mocks only in ./mocks).
-  startMocks: API_MODE === "mock" ? () => import("./mocks").then((m) => m.startMocks()) : undefined,
-});
+// Chosen here, where API_MODE is a build-time constant, so a live build folds the mock side away entirely: the mock
+// URL, the gate and the only path to the mocks — a lazy import (scripts/api-mode.mjs checks the output; lint allows
+// the mocks only in ./mocks).
+const app = createAppApi(
+  API_MODE === "mock"
+    ? {
+        baseUrl: MOCK_BASE_URL,
+        startMocks: () => import("./mocks").then((m) => m.startMocks()),
+      }
+    : { baseUrl: LIVE_BASE_URL },
+);
 
 export const api = app.api;
-/** Warm-up for the providers: starts the mock worker early in mock mode, a no-op in live mode. */
+/** Starts the mock worker early in mock mode (providers.tsx); resolves at once in live mode. */
 export const apiReady = app.ready;

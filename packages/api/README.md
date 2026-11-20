@@ -102,8 +102,8 @@ expect(mock.log.map((r) => r.idempotencyKey)).toEqual([key, key]);
 `startMockWorker({ baseUrl })` registers MSW's service worker (`/mockServiceWorker.js`) on the same mock server and
 sets `window.__dropMocks` for Playwright: `ready`, `use(name, options)`, `reset()`, `db`, `log`, `unhandled`. A
 test picks scenarios before the page loads with `sessionStorage["drop.mocks"] = JSON.stringify(["drop:NOT_FOUND"])`
-(names, or `[name, options]` pairs) in `addInitScript`, or at runtime with `window.__dropMocks.use(…)`. An unmocked
-API request fails and is listed in `unhandled`; other requests (the app's files) pass through. State is in memory:
+(names, or `[name, options]` pairs) in `addInitScript`, or at runtime with `window.__dropMocks.use(…)`. An unmocked API request is refused by the worker (a 500 naming it; it never reaches a network) and listed in
+`unhandled`; other requests (the app's files) pass through. State is in memory:
 every page load starts from the sample data. Only the mini-app's mock mode loads this entry (`apps/miniapp/src/lib`).
 
 `createApiClient({ …, ready })` waits for `ready()` before every request: the mini-app passes its mock-worker start.

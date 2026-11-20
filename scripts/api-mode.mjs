@@ -34,6 +34,10 @@ export const MOCK_MARKERS = [
   "MOCKING_ENABLED",
   "INTEGRITY_CHECK_REQUEST",
   "__dropMocks",
+  // The mock server itself (createMockApi), so handlers and fixtures are caught without any browser code.
+  "__dropMockApi__",
+  // The mock API's host: in a live build the client's mock branch folds away with it.
+  "api.drop.test",
 ];
 
 /** `mock` or `live`: the value given, else `mock` for `next dev` and `live` for everything else. */
@@ -111,14 +115,21 @@ export function syncDevWorker(appDir, mode) {
 }
 
 /**
- * After `next build`: out/ gets the worker if the built code has the mocks, and loses any worker (e.g. one a dev
- * session left in public/) if it hasn't. Decided from the output, so a mode set by an .env file Next loaded can't
- * leave the two out of step. Returns the mode the build turned out to be.
+ * After `next build`, failing closed: a build with mock code passes only when the shell itself asked for mock
+ * (`shellMode`; this runs in its own process, so an apps/miniapp/.env* file Next loaded can't fake it), and then
+ * gets the worker. Otherwise every worker (e.g. one a dev session left in public/) is removed. Returns the mode.
  */
-export function finishBuild(appDir) {
+export function finishBuild(appDir, { shellMode }) {
   const out = join(appDir, "out");
   const { workers, markers } = findMockCode(out);
   if (markers.length > 0) {
+    if (shellMode !== "mock") {
+      throw new Error(
+        `This build has mock code (${markers.join(", ")}) but the shell didn't ask for NEXT_PUBLIC_API_MODE=mock — ` +
+          "an apps/miniapp/.env* file may set it. A build that may ship must not contain the mocks; " +
+          "use `pnpm build:mock` for a mock build.",
+      );
+    }
     copyFileSync(workerSource(), join(out, WORKER));
     return "mock";
   }
@@ -172,7 +183,9 @@ async function main([command, ...args]) {
     return 0;
   }
   if (command === "finish-build") {
-    const mode = finishBuild(resolve(args[0] ?? "."));
+    const mode = finishBuild(resolve(args[0] ?? "."), {
+      shellMode: process.env.NEXT_PUBLIC_API_MODE,
+    });
     console.log(
       `api mode: ${mode} build${mode === "mock" ? `, ${WORKER} in out/` : ", no worker in out/"}`,
     );

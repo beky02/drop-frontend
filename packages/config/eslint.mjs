@@ -256,6 +256,47 @@ export default defineConfig([
     files: ["apps/miniapp/src/lib/mocks.ts"],
     rules: { "no-restricted-imports": ["error", { paths: MINIAPP_SERVER_ONLY }] },
   },
+  // …and no import() of them either, except src/lib/api.ts loading ./mocks behind the mode.
+  {
+    files: ["apps/miniapp/**/*.{ts,tsx,mts,js,mjs}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "ImportExpression[source.value=/msw|mocks/]", message: mocksOnlyLazily },
+      ],
+    },
+  },
+  {
+    files: ["apps/miniapp/src/lib/api.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: 'ImportExpression[source.value=/msw|mocks/]:not([source.value="./mocks"])',
+          message: mocksOnlyLazily,
+        },
+      ],
+    },
+  },
+  // packages/live ships in the mini-app: its runtime code never reaches for the mocks (its tests may).
+  {
+    files: ["packages/live/src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["msw", "msw/*", "@drop/api/mocks", "@drop/api/mocks/*"],
+              message:
+                "packages/live ships in the mini-app: the mocks and msw belong in its tests only (F01d).",
+            },
+          ],
+        },
+      ],
+    },
+  },
 
   // Named exports only, except where a framework needs a default export.
   {

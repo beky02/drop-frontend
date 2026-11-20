@@ -36,6 +36,8 @@ export default defineConfig({
       use: { ...phone, baseURL: STATIC_URL },
     },
     { name: "screens", testMatch: /screens\.spec\.ts/, use: { ...phone, baseURL: STATIC_URL } },
+    // The live build, served before `pnpm verify` builds mock: boots with no mocks at all.
+    { name: "live", testMatch: /live\.spec\.ts/, use: { ...phone, baseURL: STATIC_URL } },
     { name: "dev", testMatch: /dev\.spec\.ts/, use: { ...phone } },
   ],
   webServer: [

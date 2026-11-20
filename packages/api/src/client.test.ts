@@ -1,7 +1,7 @@
 import { MutationObserver, QueryClient, onlineManager } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./client";
 import { idempotencyHeader, newIdempotencyKey, type IdempotencyKey } from "./idempotency";
 import type { Schemas } from "./index";
@@ -373,8 +373,8 @@ describe("ready (mock mode waits for the MSW worker)", () => {
     });
 
     const pending = gated.GET("/me");
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(order).toEqual(["ready?"]); // nothing sent while the worker starts
+    await vi.waitFor(() => expect(order).toEqual(["ready?"]));
+    expect(order).toEqual(["ready?"]); // the request waits on the gate: nothing is sent while the worker starts
     open();
     await pending;
     await gated.GET("/me");

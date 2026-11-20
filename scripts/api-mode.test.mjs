@@ -85,13 +85,17 @@ describe("findMockCode", () => {
     });
   });
 
-  it.each(["mockServiceWorker", "MOCKING_ENABLED", "INTEGRITY_CHECK_REQUEST", "__dropMocks"])(
-    "finds the marker %s in any file but the worker",
-    (marker) => {
-      const dir = app({ ...CLEAN, "out/_next/static/chunks/x.js": `var a="${marker}";` });
-      expect(findMockCode(join(dir, "out")).markers).toEqual(["_next/static/chunks/x.js"]);
-    },
-  );
+  it.each([
+    "mockServiceWorker",
+    "MOCKING_ENABLED",
+    "INTEGRITY_CHECK_REQUEST",
+    "__dropMocks",
+    "__dropMockApi__",
+    "api.drop.test",
+  ])("finds the marker %s in any file but the worker", (marker) => {
+    const dir = app({ ...CLEAN, "out/_next/static/chunks/x.js": `var a="${marker}";` });
+    expect(findMockCode(join(dir, "out")).markers).toEqual(["_next/static/chunks/x.js"]);
+  });
 
   it("a clean folder has none", () => {
     expect(findMockCode(join(app(CLEAN), "out"))).toEqual({ workers: [], markers: [] });
@@ -121,6 +125,15 @@ describe("checkApiMode", () => {
     ]);
   });
 
+  it("--expect live fails on the mock server alone (handlers and fixtures, no browser worker code)", () => {
+    const chunk = {
+      "out/_next/static/chunks/fixtures.js": 'var m={marker:"__dropMockApi__",handle:"Selam_42"};',
+    };
+    expect(checkApiMode(app({ ...CLEAN, ...chunk }), "live")).toEqual([
+      expect.stringContaining("_next/static/chunks/fixtures.js"),
+    ]);
+  });
+
   it("a missing out/ fails either way", () => {
     expect(checkApiMode(app(), "live")).toEqual([expect.stringMatching(/out\/ is missing/)]);
   });
@@ -137,15 +150,24 @@ describe("the worker file follows the code", () => {
     expect(existsSync(join(dir, "public/mockServiceWorker.js"))).toBe(false);
   });
 
-  it("finish-build: copies the worker into a mock build", () => {
+  it("finish-build: copies the worker into a mock build the shell asked for", () => {
     const dir = app({ ...CLEAN, ...MOCK_CHUNK });
-    expect(finishBuild(dir)).toBe("mock");
+    expect(finishBuild(dir, { shellMode: "mock" })).toBe("mock");
     expect(existsSync(join(dir, "out/mockServiceWorker.js"))).toBe(true);
   });
 
+  it.each([undefined, "", "live"])(
+    "finish-build: fails closed on MSW code when the shell's mode is %j (an apps/miniapp/.env* file set mock)",
+    (shellMode) => {
+      const dir = app({ ...CLEAN, ...MOCK_CHUNK });
+      expect(() => finishBuild(dir, { shellMode })).toThrow(/NEXT_PUBLIC_API_MODE=mock/);
+      expect(existsSync(join(dir, "out/mockServiceWorker.js"))).toBe(false);
+    },
+  );
+
   it("finish-build: removes a stray worker (copied from public/) from a live build", () => {
     const dir = app({ ...CLEAN, "out/mockServiceWorker.js": readFileSync(workerSource(), "utf8") });
-    expect(finishBuild(dir)).toBe("live");
+    expect(finishBuild(dir, { shellMode: undefined })).toBe("live");
     expect(existsSync(join(dir, "out/mockServiceWorker.js"))).toBe(false);
     expect(checkApiMode(dir, "live")).toEqual([]);
   });

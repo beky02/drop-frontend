@@ -1,20 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { MOCK_BASE_URL } from "../packages/api/src/constants";
+// Type only: brings the `window.__dropMocks` declaration (`MockControls`), nothing runs from it here.
+import type {} from "../packages/api/src/mocks/browser";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 
 // F01d AC 1: in a mock build (the static project serves one) the MSW worker answers the page's API requests from
 // F01c's mocks, and the scenarios a test picks apply. `window.__dropMocks` exists only in mock builds.
-interface DropMocks {
-  ready: true;
-  unhandled: string[];
-  use(name: string): void;
-  reset(): void;
-}
-declare global {
-  interface Window {
-    __dropMocks?: DropMocks;
-  }
-}
 
 const open = async (page: Page, path = "/") => {
   await page.goto(path);
@@ -69,28 +60,60 @@ test.describe("mock mode", () => {
     expect(joined.status).toBe(201);
   });
 
-  test("an unmocked API request fails without reaching a network, and is recorded", async ({
+  test("reset() keeps the scenarios the page started with", async ({ page }) => {
+    await page.addInitScript(() =>
+      window.sessionStorage.setItem("drop.mocks", JSON.stringify(["drop:NOT_FOUND"])),
+    );
+    await open(page);
+    await page.evaluate(() => window.__dropMocks!.use("me:NETWORK"));
+    await page.evaluate(() => window.__dropMocks!.reset());
+    expect((await call(page, "GET", "/me")).status).toBe(200);
+    expect((await call(page, "GET", `/drops/${FIXTURE_IDS.galaxy}`)).status).toBe(404);
+  });
+
+  test("an unmocked API request is refused by the worker (500) without reaching a network, and is recorded", async ({
     page,
   }) => {
-    await open(page);
-    const outcome = await page.evaluate(async (url) => {
-      try {
-        await fetch(url);
-        return "answered";
-      } catch {
-        return "failed";
+    // A request the service worker sends out itself is a passthrough to the network.
+    const leaked: string[] = [];
+    page.context().on("request", (request) => {
+      if (request.serviceWorker() && request.url().startsWith(MOCK_BASE_URL)) {
+        leaked.push(request.url());
       }
-    }, `${MOCK_BASE_URL}/no-such-operation`);
-    expect(outcome).toBe("failed");
+    });
+    await open(page);
+    const refused = await call(page, "GET", "/no-such-operation");
+    expect(refused.status).toBe(500);
+    expect(refused.body).toMatchObject({
+      message: `No mock answers GET ${MOCK_BASE_URL}/no-such-operation`,
+    });
     expect(await page.evaluate(() => window.__dropMocks!.unhandled)).toEqual([
       `GET ${MOCK_BASE_URL}/no-such-operation`,
     ]);
+    expect(leaked).toEqual([]);
+  });
+
+  test("a bad scenario list stops the mocks before any worker is registered, and says why", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem("drop.mocks", '["drop:GONE"]'));
+    await page.goto("/");
+    await expect.poll(() => errors.join("\n")).toContain("drop:GONE");
+    expect(await page.evaluate(() => window.__dropMocks)).toBeUndefined();
+    const registrations = await page.evaluate(
+      async () => (await navigator.serviceWorker.getRegistrations()).length,
+    );
+    expect(registrations).toBe(0);
   });
 
   test("product images are served by the worker", async ({ page }) => {
     await open(page);
-    const image = await call(page, "GET", `/drops/${FIXTURE_IDS.galaxy}`);
-    const url = (image.body as { product: { image: string } }).product.image;
+    const detail = await call(page, "GET", `/drops/${FIXTURE_IDS.galaxy}`);
+    const url = (detail.body as { product: { image: string } }).product.image;
     const svg = await page.evaluate(async (src) => {
       const response = await fetch(src);
       return {

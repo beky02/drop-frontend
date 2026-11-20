@@ -5,19 +5,18 @@ import { createAppApi } from "./api";
 const LIVE = "https://api.example.test/v1";
 const me = { handle: "Selam_42" };
 
-/** A startMocks the test opens when it wants, counting its calls. */
+/** A startMocks the test opens (or fails) when it wants. */
 function controllableStart() {
-  let open!: () => void;
-  let fail!: (error: Error) => void;
-  const calls = { count: 0 };
-  const start = vi.fn(() => {
-    calls.count += 1;
-    return new Promise<void>((resolve, reject) => {
-      open = resolve;
-      fail = reject;
-    });
-  });
-  return { start, open: () => open(), fail: (e: Error) => fail(e), calls };
+  let open: (() => void) | undefined;
+  let fail: ((error: Error) => void) | undefined;
+  const start = vi.fn(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        open = resolve;
+        fail = reject;
+      }),
+  );
+  return { start, open: () => open?.(), fail: (error: Error) => fail?.(error) };
 }
 
 function stubFetch() {
@@ -36,57 +35,49 @@ afterEach(() => {
 });
 
 describe("the mini-app's API client", () => {
-  it("mock mode: the first request starts the mocks and is sent only once they are ready", async () => {
+  it("mock mode: the first request starts the mocks and is sent only once they are ready; they start only once", async () => {
     const fetch = stubFetch();
     const mocks = controllableStart();
-    const { api } = createAppApi({ mode: "mock", liveBaseUrl: LIVE, startMocks: mocks.start });
+    const { api } = createAppApi({ baseUrl: MOCK_BASE_URL, startMocks: mocks.start });
 
     const first = unwrap(api.GET("/me"));
     const second = unwrap(api.GET("/me"));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(mocks.start).toHaveBeenCalledTimes(1);
-    expect(fetch).not.toHaveBeenCalled(); // nothing leaves before the worker answers
+    await vi.waitFor(() => expect(mocks.start).toHaveBeenCalledTimes(1));
+    expect(fetch).not.toHaveBeenCalled(); // both wait on the start: nothing leaves before the worker answers
 
     mocks.open();
     await expect(first).resolves.toEqual(me);
     await expect(second).resolves.toEqual(me);
-    expect(fetch.mock.calls.map(([request]) => request.url)).toEqual([
-      `${MOCK_BASE_URL}/me`,
-      `${MOCK_BASE_URL}/me`,
-    ]);
+    await expect(unwrap(api.GET("/me"))).resolves.toEqual(me); // after a successful start
     expect(mocks.start).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls.map(([request]) => request.url)).toEqual(
+      Array(3).fill(`${MOCK_BASE_URL}/me`),
+    );
   });
 
   it("a failed start fails the request without sending it, and the next request tries again", async () => {
     const fetch = stubFetch();
     const mocks = controllableStart();
-    const { api } = createAppApi({ mode: "mock", liveBaseUrl: LIVE, startMocks: mocks.start });
+    const { api } = createAppApi({ baseUrl: MOCK_BASE_URL, startMocks: mocks.start });
 
     const failed = unwrap(api.GET("/me")).catch((error: unknown) => error);
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await vi.waitFor(() => expect(mocks.start).toHaveBeenCalledTimes(1));
     mocks.fail(new Error("no service worker"));
     expect(toProblem(await failed).code).toBe("UNKNOWN");
     expect(fetch).not.toHaveBeenCalled();
 
     const retried = unwrap(api.GET("/me"));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(mocks.start).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(mocks.start).toHaveBeenCalledTimes(2));
     mocks.open();
     await expect(retried).resolves.toEqual(me);
   });
 
-  it("live mode never starts the mocks and uses the configured base URL", async () => {
+  it("live mode (no startMocks) never waits and uses its base URL", async () => {
     const fetch = stubFetch();
-    const mocks = controllableStart();
-    const { api, ready } = createAppApi({
-      mode: "live",
-      liveBaseUrl: LIVE,
-      startMocks: mocks.start,
-    });
+    const { api, ready } = createAppApi({ baseUrl: LIVE });
 
     await ready();
     await unwrap(api.GET("/me"));
-    expect(mocks.start).not.toHaveBeenCalled();
     expect(fetch.mock.calls[0]?.[0].url).toBe(`${LIVE}/me`);
   });
 

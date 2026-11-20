@@ -111,22 +111,48 @@ function defaultExtras(
   }
 }
 
+const RFC3339 = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/;
+
+/**
+ * Options are checked at runtime too: sessionStorage["drop.mocks"] and `window.__dropMocks.use()` bypass the types,
+ * and a problem the contract can't produce (another code, a field it lacks, a wrong type) must never be answered.
+ */
+function checkOptions(name: string, code: ErrorCode | null, options: Record<string, unknown>) {
+  for (const [field, value] of Object.entries(options)) {
+    const fail = (why: string) => {
+      throw new Error(`Scenario "${name}": option ${field} ${why}.`);
+    };
+    if (field === "once") {
+      if (typeof value !== "boolean") fail("must be true or false");
+    } else if (field === "detail") {
+      if (typeof value !== "string") fail("must be a string");
+    } else if (Object.hasOwn(EXTRA_OWNER, field)) {
+      const owner = EXTRA_OWNER[field as keyof typeof EXTRA_OWNER];
+      if (owner !== code) fail(`belongs to ${owner} only (contract, Problem)`);
+      if (field === "breakUntil") {
+        if (typeof value !== "string" || !RFC3339.test(value))
+          fail("must be an RFC 3339 date-time");
+      } else if (!Number.isSafeInteger(value) || (value as number) < 0) {
+        fail("must be a non-negative integer");
+      }
+    } else {
+      fail("isn't one a scenario takes (once, detail, or its code's own field)");
+    }
+  }
+}
+
 /** The MSW handler for a scenario; prepend it with `server.use()` / `worker.use()`. */
 export function scenarioHandler(
   ctx: MockContext,
   name: ScenarioName,
-  { once = false, ...extras }: ScenarioOptions = {},
+  options: ScenarioOptions = {},
 ): HttpHandler {
   if (!isScenarioName(name)) {
     throw new Error(`Unknown mock scenario "${String(name)}". Known: ${SCENARIO_NAMES.join(", ")}`);
   }
   const { op, status, code } = SCENARIOS[name];
-  for (const field of Object.keys(extras) as (keyof typeof EXTRA_OWNER)[]) {
-    const owner = EXTRA_OWNER[field];
-    if (owner && owner !== code) {
-      throw new Error(`Scenario "${name}": ${field} belongs to ${owner} only (contract, Problem).`);
-    }
-  }
+  checkOptions(name, code, options as Record<string, unknown>);
+  const { once = false, ...extras } = options;
   const [method, path] = splitOperation(op);
   const url = `${ctx.baseUrl}${path.replace(/\{(\w+)\}/g, ":$1")}`;
   const route = http[method.toLowerCase() as Lowercase<typeof method>];

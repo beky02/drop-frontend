@@ -8,8 +8,7 @@
   },
   "scripts": {
     "dev": "turbo run dev",
-    "build": "turbo run build",
-    "build:live": "node scripts/api-mode.mjs build live",
+    "build": "node scripts/api-mode.mjs build live",
     "build:mock": "node scripts/api-mode.mjs build mock",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
@@ -18,7 +17,7 @@
     "format:check": "prettier --check .",
     "check": "turbo run typecheck lint test && pnpm run test && node scripts/sync-contracts.mjs --check-generated && pnpm run format:check && node scripts/check-static-export.mjs --source",
     "check-changed": "turbo run typecheck lint --affected",
-    "verify": "pnpm run check && pnpm run build:live && pnpm run size && pnpm run build:mock && playwright test --project=static && E2E_DEV=1 playwright test --project=dev",
+    "verify": "pnpm run check && pnpm run build && pnpm run size && playwright test --project=live && pnpm run build:mock && playwright test --project=static && E2E_DEV=1 playwright test --project=dev",
     "screens": "pnpm run build:mock && playwright test --project=screens",
     "size": "size-limit",
     "storybook": "pnpm --filter @drop/ui storybook",
