@@ -95,8 +95,16 @@ handle `undefined`.
 
 - Santim integers end to end; `formatEtb(santim, locale)` only at render (`ETB 1,250`). No `/ 100`, no
   floats, no literals for fees or max spend.
+- The maths is in `@drop/core-ts` (F02a, `packages/core-ts/README.md`): `feeFor`/`nextFee`/`cumulativeSpend`/
+  `maxSpend` from the API's `ladderSantim` and `entryFeeSantim` (prefer the API's `maxSpendSantim`, `nextFeeSantim`
+  and `spentSantim` where it sends them), `limitCheck` for display only, `newDeadline`/`phaseIndex`/`nextPhaseAt`
+  for the practice engine, and `remainingMs` + `formatCountdown` for every countdown (rounds up: `0:00` only at
+  the deadline). `nowMs` is always `serverNowMs({ clientNowMs, serverOffsetMs })`; while PAUSED, the pause's
+  server time. Bad input throws `RangeError` — never catch it to show a number anyway.
 - Phone numbers: `phoneMask ?? t("…numberHidden")` ("Verified telebirr user · number hidden"). Only the
-  user's own number, on E1/E2, is ever shown in full. `maskMsisdn` keeps the last 2 digits.
+  user's own number, on E1/E2, is ever shown in full. `maskMsisdn` (first national digit + last 2) is only for
+  the user's own number; other users get the API's `phoneMask` only, and a `null` from either means the
+  numberHidden copy — never the input.
 
 ## Strings, tokens, layout
 
@@ -113,7 +121,9 @@ purple "Practice drop · no money, no prize" banner is always shown, and it neve
 
 ## Tests
 
-- `core-ts`: Vitest parametrised over the golden CSVs, every row, 0 skipped, exact integers.
+- `core-ts`: Vitest parametrised over the golden CSVs, every row, 0 skipped, exact integers — read with
+  `readGolden(name, columns)` (`packages/core-ts/test/golden.ts`), which fails when the backend adds a column the
+  test doesn't check; worked example `packages/core-ts/src/clock.test.ts`.
 - Components: Testing Library; assert visible text and exact amounts (`"ETB 1,250"`), states and
   `aria-busy`.
 - API behaviour: the shared mocks, never hand-written handlers or fixtures —

@@ -1,7 +1,7 @@
 ---
 id: F02
 title: "core-ts, i18n, telebirr bridge, session"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F01]
 frames: ["A1"]
 touches_money: true # true → money-reviewer
@@ -29,3 +29,9 @@ touches_security: true # true → security-reviewer
 2. Opening the mini-app with the mock bridge logs in and lands on `/welcome` the first time, `/` after consent.
 3. Switching language persists via `PATCH /me/preferences` and survives reload.
 4. A1 matches the design frame (screenshots am/en).
+
+## Notes
+- 20 Nov 2026: split into [F02a](../F02a/spec.md) (core-ts against the golden CSVs),
+  [F02b](../F02b/spec.md) (i18n, telebirr bridge, session) and [F02c](../F02c/spec.md) (A1 Welcome and
+  consent) — see `plan.md`, Sub-tasks. F02 is done when all three are.
+- 20 Nov 2026: F02a done (`report.md`); F02b and F02c next.

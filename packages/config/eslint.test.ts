@@ -93,6 +93,36 @@ describe("packages/core-ts is pure", () => {
     ).toContain("no-restricted-globals");
   });
 
+  it("imports only its own modules in src: no Node built-in, npm package or test helper (F02a)", async () => {
+    for (const source of ["node:fs", "fs", "axios", "dayjs", "../test/golden", "@drop/i18n"]) {
+      expect(
+        await ruleIds("packages/core-ts/src/x.ts", `import * as m from "${source}";${use("m")}`),
+        source,
+      ).toContain("no-restricted-imports");
+    }
+  });
+
+  it("allows its own modules in src, and vitest and the golden reader in tests", async () => {
+    expect(
+      await ruleIds(
+        "packages/core-ts/src/x.ts",
+        `import { assertSafeInteger } from "./guards";${use("assertSafeInteger")}`,
+      ),
+    ).toEqual([]);
+    expect(
+      await ruleIds(
+        "packages/core-ts/src/x.test.ts",
+        `import { it } from "vitest";\nimport { readGolden } from "../test/golden";${use("[it, readGolden]")}`,
+      ),
+    ).toEqual([]);
+  });
+
+  it("fails on Math.random()", async () => {
+    expect(
+      await ruleIds("packages/core-ts/src/x.ts", "export const r = Math.random();\n"),
+    ).toContain("no-restricted-properties");
+  });
+
   it("allows a date passed in", async () => {
     expect(
       await ruleIds(
