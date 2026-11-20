@@ -1,0 +1,63 @@
+/// <reference types="vite/client" />
+import { I18nProvider, type Locale } from "@drop/i18n";
+import { composeStories } from "@storybook/react-vite";
+import { cleanup, render } from "@testing-library/react";
+import type { ComponentType } from "react";
+import { afterEach, describe, expect, it } from "vitest";
+
+/**
+ * F03 #1: Storybook shows every state. Each component's states — design-spec §3, plus the F03 plan's decisions
+ * for the components §3 doesn't spell out — must each have a story, named after the state. A new story file
+ * must add its component here, so a state can't go missing unnoticed. e2e/stories.spec.ts then runs axe, the
+ * 48 px check and the Amharic check on every one of them in Chromium.
+ */
+const COVERAGE: Record<string, string[]> = {
+  "DesignSystem/Tokens": ["Board"],
+  "DesignSystem/Button": ["Primary", "Busy", "Dark", "Text", "Disabled"],
+  "DesignSystem/Chip": ["Balance", "FreeBids", "Tag", "Amounts"],
+  "DesignSystem/Switch": ["Off", "On", "Saving"],
+  "DesignSystem/Sheet": ["Summary", "Busy"],
+  "DesignSystem/Toast": ["Info", "Success"],
+  "DesignSystem/Banner": ["Phase", "Reconnecting", "Practice"],
+};
+
+type StoryModule = Parameters<typeof composeStories>[0];
+const modules = import.meta.glob<StoryModule>("./**/*.stories.tsx", { eager: true });
+const byTitle = new Map(
+  Object.entries(modules).map(([path, mod]) => [mod.default.title ?? path, mod] as const),
+);
+
+describe("stories", () => {
+  afterEach(cleanup);
+
+  it("every state in the coverage table has a story", () => {
+    for (const [title, states] of Object.entries(COVERAGE)) {
+      const mod = byTitle.get(title);
+      expect(mod, `${title} has no stories file`).toBeDefined();
+      const stories = Object.keys(composeStories(mod!));
+      expect(stories, title).toEqual(expect.arrayContaining(states));
+    }
+  });
+
+  it("every stories file is in the coverage table", () => {
+    expect([...byTitle.keys()].filter((title) => !(title in COVERAGE))).toEqual([]);
+  });
+
+  for (const [title, mod] of byTitle) {
+    // No project annotations: the test wraps each story in the language itself.
+    const stories = composeStories(mod) as Record<string, ComponentType>;
+    for (const [name, Story] of Object.entries(stories)) {
+      for (const locale of ["am", "en"] satisfies Locale[]) {
+        it(`${title} › ${name} renders in ${locale}`, () => {
+          const { container } = render(
+            <I18nProvider locale={locale}>
+              <Story />
+            </I18nProvider>,
+          );
+          expect(container.textContent?.trim()).not.toBe("");
+          expect(document.body.textContent).not.toContain("TODO(am)");
+        });
+      }
+    }
+  }
+});

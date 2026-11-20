@@ -1,0 +1,150 @@
+"use client";
+
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Button } from "../button/Button";
+import { cx } from "../cx";
+
+type SheetAction = { label: ReactNode; onClick: () => void };
+
+type SheetProps = {
+  /** The parent owns the sheet: it opens and closes with this prop only. */
+  open: boolean;
+  /** Escape, a tap on the scrim, or the browser closing it — not while `primary.busy`. */
+  onClose: () => void;
+  title: ReactNode;
+  children?: ReactNode;
+  /** The sheet's one big button; `busy` while the server answers (the sheet then can't be dismissed). */
+  primary?: SheetAction & { busy?: boolean };
+  /** The text button under it ("Not now"). */
+  secondary?: SheetAction;
+};
+
+/**
+ * A bottom sheet (design-spec §3): scrim, 24 px top radius, a 40 × 4 grabber, title, content (a `SheetRows`
+ * card), the primary button and a text button. It is a native `<dialog>` opened with `showModal()`, so the
+ * browser keeps focus inside, handles Escape, puts it above the pinned bottom bar and makes the page inert. It
+ * opens with focus on its title (one Enter never pays) and gives focus back to whatever opened it. While the primary action is busy nothing dismisses it, so the server's answer is
+ * never hidden (CLAUDE.md rule 2).
+ */
+export function Sheet({ open, onClose, title, children, primary, secondary }: SheetProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const titleId = useId();
+  const busy = primary?.busy === true;
+
+  // The dialog's own events read the latest props (they are bound once).
+  const latest = useRef({ open, busy, onClose });
+  useLayoutEffect(() => {
+    latest.current = { open, busy, onClose };
+  });
+
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) {
+      opener.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.showModal();
+      // Start on the title, not the first button: a sheet's first button is often the paid action.
+      heading.current?.focus();
+    } else if (!open && dialog.open) {
+      dialog.close();
+    }
+  }, [open]);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    const onCancel = (event: Event) => {
+      event.preventDefault(); // the parent decides
+      if (!latest.current.busy) latest.current.onClose();
+    };
+    // The dialog closed: because the parent said so, or the browser did (a forced Escape).
+    const onNativeClose = () => {
+      const { open: wanted, busy: waiting, onClose: report } = latest.current;
+      if (wanted && waiting) {
+        dialog.showModal();
+        return;
+      }
+      if (wanted) report();
+      opener.current?.focus();
+      opener.current = null;
+    };
+    dialog.addEventListener("cancel", onCancel);
+    dialog.addEventListener("close", onNativeClose);
+    return () => {
+      dialog.removeEventListener("cancel", onCancel);
+      dialog.removeEventListener("close", onNativeClose);
+    };
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      // A tap on the scrim lands on the <dialog> itself (its ::backdrop); taps inside land on the panel.
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !busy) onClose();
+      }}
+      className={cx(
+        "fixed inset-x-0 top-auto bottom-0 m-0 max-h-[92dvh] w-full max-w-none overflow-y-auto",
+        "border-0 bg-transparent p-0 text-indigo backdrop:bg-scrim",
+      )}
+    >
+      <div className="rounded-t-sheet bg-white px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-sheet motion-safe:animate-sheet-in">
+        <div aria-hidden="true" className="mx-auto mb-4 h-1 w-10 rounded-full bg-line" />
+        <h2 id={titleId} ref={heading} tabIndex={-1} className="text-title outline-none">
+          {title}
+        </h2>
+        {children ? <div className="mt-4">{children}</div> : null}
+        {primary || secondary ? (
+          <div className="mt-5 flex flex-col gap-1">
+            {primary ? (
+              <Button onClick={primary.onClick} busy={busy}>
+                {primary.label}
+              </Button>
+            ) : null}
+            {secondary ? (
+              <Button variant="text" size="md" onClick={secondary.onClick} disabled={busy}>
+                {secondary.label}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </dialog>
+  );
+}
+
+type SheetRow = {
+  label: ReactNode;
+  /** Already formatted (`etb(santim)`): the sheet never formats money itself. */
+  value: ReactNode;
+  /** `strong` for the row the user decides on (e.g. the max a drop can cost). */
+  tone?: "default" | "strong";
+};
+
+/** The sheet's summary card: label / value rows (A4 "Entry fee ETB 10 · From your balance ETB 85 → 75"). */
+export function SheetRows({ rows }: { rows: SheetRow[] }) {
+  return (
+    <dl className="rounded-card bg-paper px-4 py-1">
+      {rows.map((row, i) => (
+        <div
+          key={i}
+          className="flex items-baseline justify-between gap-3 border-b border-line py-3 last:border-0"
+        >
+          <dt className="text-body text-text-2">{row.label}</dt>
+          <dd
+            className={cx(
+              "text-right text-body font-bold",
+              row.tone === "strong" ? "text-indigo" : "text-text-3",
+            )}
+          >
+            {row.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

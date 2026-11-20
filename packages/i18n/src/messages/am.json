@@ -19,7 +19,8 @@
     "join": "ይቀላቀሉ · {fee}",
     "joinFree": "ይቀላቀሉ · ነፃ",
     "enter": "ወደ ቀጥታ ይግቡ",
-    "freeBids": "{count} ነፃ ቢድ"
+    "freeBids": "{count} ነፃ ቢድ",
+    "balanceChip": "ቀሪ ሂሳብ {amount}"
   },
   "detail": {
     "toStart": "ለመጀመር",

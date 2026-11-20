@@ -2,8 +2,12 @@
  * Design tokens — docs/design/design-spec.md §2, copied 1:1 (ADR-F06). Change a value here only when the design
  * changes it; src/tokens.test.ts fails when this file and §2 disagree. styles.css maps them to Tailwind utilities
  * (`bg-mint`, `text-text-2`, `shadow-sheet`…). Never write a hex anywhere else.
+ *
+ * `::backdrop` too: a dialog's backdrop inherits nothing on WebViews before Chromium 122, so the sheet's scrim
+ * (`backdrop:bg-scrim`) would lose `--c-scrim` there.
  */
-:root {
+:root,
+::backdrop {
   --c-indigo: #1b1a3a; /* text, nav pill, dark buttons, clock capsule */
   --c-indigo-2: #2c2b57; /* secondary dark, practice banner text */
   --c-mint: #22ddb0; /* primary action buttons */

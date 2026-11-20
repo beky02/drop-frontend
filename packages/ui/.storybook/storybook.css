@@ -1,0 +1,14 @@
+/*
+ * Storybook only. The apps get Inter from next/font (`--font-inter`); here it comes from @fontsource so the
+ * stories and their screenshots use the same Latin font. Nothing outside .storybook/ imports this file, so the
+ * apps never ship it. Amharic still falls through to the system's Ethiopic font (ADR-F07).
+ */
+@import "@fontsource-variable/inter";
+@import "../styles.css";
+
+/* Stories are left out of the apps' CSS (styles.css); Storybook needs their classes. */
+@source "../src/**/*.stories.tsx";
+
+:root {
+  --font-inter: "Inter Variable";
+}
