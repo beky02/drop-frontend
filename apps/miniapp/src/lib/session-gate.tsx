@@ -2,7 +2,7 @@
 
 import { useT } from "@drop/i18n";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { session as appSession } from "./api";
 import type { Session, SessionSnapshot } from "./session";
 
@@ -38,9 +38,10 @@ export function SessionGate({
   }, [session]);
 
   const onWelcome = normalise(pathname) === WELCOME;
+  const redirecting = status === "signed-in" && consentRequired && !onWelcome;
   useEffect(() => {
-    if (status === "signed-in" && consentRequired && !onWelcome) router.replace(WELCOME);
-  }, [status, consentRequired, onWelcome, router]);
+    if (redirecting) router.replace(WELCOME);
+  }, [redirecting, router]);
 
   const shown = status === "error" ? error : retrying && status === "signing-in" ? retrying : null;
   if (shown) {
@@ -49,16 +50,23 @@ export function SessionGate({
         offline={shown === "offline"}
         busy={retrying !== null}
         onRetry={() => {
+          if (retrying) return; // one retry at a time
           setRetrying(shown);
           void session.retry().finally(() => setRetrying(null));
         }}
       />
     );
   }
+  // A first-time user is on the way to /welcome: the route they opened never shows (or fetches) meanwhile.
+  if (redirecting) return null;
   return children;
 }
 
-/** Sign-in failed: G3's copy when offline, else the generic error; "Try again" signs in with a new code. */
+/**
+ * Sign-in failed: G3's copy when offline, else the generic error; "Try again" signs in with a new code. It replaces
+ * the route, so focus moves to its heading (screen readers read it), and again when a retry fails. The button stays
+ * focusable while busy (`aria-disabled`, taps ignored) rather than `disabled`, which would drop focus.
+ */
 function SignInError({
   offline,
   busy,
@@ -69,9 +77,13 @@ function SignInError({
   onRetry: () => void;
 }) {
   const t = useT();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!busy) heading.current?.focus();
+  }, [busy]);
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 px-4 py-6">
-      <h1 className="text-2xl font-bold">
+      <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold focus:outline-none">
         {offline ? t("states.offTitle") : t("session.errorTitle")}
       </h1>
       <p className="text-base leading-6 text-slate-700">
@@ -80,9 +92,9 @@ function SignInError({
       <button
         type="button"
         onClick={onRetry}
-        disabled={busy}
+        aria-disabled={busy}
         aria-busy={busy}
-        className="mt-2 min-h-12 rounded-2xl bg-slate-900 px-4 text-base font-semibold text-white disabled:opacity-60"
+        className="mt-2 min-h-12 rounded-2xl bg-slate-900 px-4 text-base font-semibold text-white aria-disabled:opacity-60"
       >
         {t("common.tryAgain")}
       </button>

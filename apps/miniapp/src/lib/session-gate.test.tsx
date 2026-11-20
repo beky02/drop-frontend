@@ -2,7 +2,7 @@
 import { setupMockServer } from "@drop/api/mocks/node";
 import { I18nProvider, type Locale } from "@drop/i18n";
 import { createMockTelebirr } from "@drop/telebirr/mock";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootApp } from "../test/app";
 import { SessionGate } from "./session-gate";
@@ -63,10 +63,17 @@ describe("consent routing (AC 4)", () => {
     mock.db.me.consentVersion = null;
     const app = renderGate();
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledTimes(1));
-    app.session.markConsented();
     navigation.pathname = "/";
-    await waitFor(() => expect(app.session.getSnapshot().consentRequired).toBe(false));
+    act(() => app.session.markConsented());
+    expect(await screen.findByRole("heading", { name: "Route content" })).toBeInTheDocument();
     expect(navigation.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("a first-time user never sees the route they opened before the redirect lands", async () => {
+    mock.db.me.consentVersion = null;
+    renderGate();
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/welcome"));
+    expect(screen.queryByRole("heading", { name: "Route content" })).toBeNull();
   });
 });
 
@@ -97,13 +104,31 @@ describe("a sign-in that fails", () => {
     expect(screen.getByRole("button", { name: "እንደገና ይሞክሩ" })).toBeInTheDocument();
   });
 
-  it("keeps the error on screen, with the button busy, while the retry runs", async () => {
+  it("keeps the error on screen, with the button busy but focusable, while the retry runs; a second tap does nothing", async () => {
     mock.use("auth:NETWORK");
-    renderGate();
+    const bridge = createMockTelebirr();
+    renderGate(bootApp({ bridge }));
     const button = await screen.findByRole("button", { name: "Try again" });
     fireEvent.click(button);
+    fireEvent.click(button);
     expect(screen.getByRole("heading", { name: "You're offline" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toHaveAttribute("aria-busy", "true");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled());
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).not.toBeDisabled(); // stays in the focus order for a screen reader
+    await waitFor(() => expect(button).toHaveAttribute("aria-busy", "false"));
+    expect(bridge.calls.getAuthCode).toBe(2); // the first sign-in and one retry
+  });
+
+  it("moves focus to the error's heading when it appears, and back to it when a retry fails", async () => {
+    mock.use("auth:NETWORK");
+    renderGate();
+    const heading = await screen.findByRole("heading", { name: "You're offline" });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+
+    const button = screen.getByRole("button", { name: "Try again" });
+    act(() => button.focus());
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute("aria-busy", "false"));
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "You're offline" }));
   });
 });
