@@ -63,10 +63,11 @@ mock that never reaches a live build.
 6. **Refresh:** one shared `POST /auth/refresh` for every 401 that arrives while it runs; each request is
    retried once with a clone of itself (same Idempotency-Key and body, new token). A 401 that arrives after the
    refresh finished retries with the current token without refreshing again. `/auth/*` answers never trigger a
-   refresh, and the refresh token is only ever sent in `/auth/refresh`'s body (security req 3). A refresh that
-   answers 401 clears the stored session, signs in again through telebirr and retries once; one that fails on
-   the network fails the request as `NETWORK` and keeps the session. A request sent without a token (spectator)
-   never refreshes.
+   refresh, and the refresh token is only ever sent in `/auth/refresh`'s body (security req 3). Only a refresh
+   answered **401** means the session is over: it clears the stored session, signs in again through telebirr and
+   retries once. One that fails on the network fails the request as `NETWORK` and keeps the session; any other
+   answer (429, 5xx) keeps the session and the request keeps its own 401 (review round 1, Q1). A request sent
+   without a token (spectator) never refreshes.
 7. **Which bridge in which build (security req 4):** chosen at build time from `API_MODE`, never from
    `isInTelebirr()`. Mock API mode → the mock bridge (`@drop/telebirr/mock`, imported only by
    `src/lib/mocks.ts`, which `api.ts` loads with `import()` in mock mode); live → the real bridge. A live build
@@ -85,11 +86,15 @@ mock that never reaches a live build.
 10. **Sign-in failure** → a full-screen state instead of the route: `NETWORK` shows G3's copy (`states.offTitle`,
     `states.offBody`), anything else a generic "We couldn't sign you in" (new keys `session.errorTitle`,
     `session.errorBody`, English plus a draft Amharic for the copywriter's review); both with "Try again"
-    (`common.tryAgain`, ≥ 48 px), which signs in again with a fresh code. Unstyled beyond Tailwind basics until
-    F03/F04 (like the placeholders).
+    (`common.tryAgain`, ≥ 48 px), which signs in again with a fresh code. Focus moves to the heading when the state
+    appears and after a failed retry; the busy button is `aria-disabled` (still focusable) and ignores taps (review
+    A1, A2). Unstyled beyond Tailwind basics until F03/F04 (like the placeholders).
 11. **Consent routing:** `consentRequired` comes from the session (the `/auth/telebirr` and `/auth/refresh`
     answers). While it is true, any route but `/welcome` is replaced by `/welcome` (`router.replace`); a
-    consented user is never redirected. `session.markConsented()` is for F02c.
+    consented user is never redirected, and the route a first-time user opened isn't rendered while the redirect
+    lands (review Q8). `session.markConsented()` is for F02c. A language change without a session (outside
+    telebirr, a failed sign-in) is local only (review Q5); after consent, a choice whose PATCH fails falls back to
+    the server's locale (review Q2).
 12. **The mock API** (shared, `packages/api/src/mocks`), all outside the contract and recorded in contract
     request 001: **(a)** a bearer operation called with an expired mock token answers `401 UNAUTHENTICATED`
     (`db.auth.accessTokensValidFrom`: tokens `mock-access-<n>` below it are expired; any other token still passes,

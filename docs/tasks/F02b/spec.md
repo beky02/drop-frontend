@@ -1,7 +1,7 @@
 ---
 id: F02b
 title: "Split from F02: i18n, telebirr bridge and session"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F01]
 frames: []
 touches_money: false # true → money-reviewer

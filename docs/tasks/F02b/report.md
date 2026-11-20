@@ -35,16 +35,42 @@
 | mock build + static e2e (smoke, axe, mocks, session) | PASS (74) | `pnpm build:mock && playwright test --project=static` |
 | dev e2e (reused your running `pnpm dev`) | PASS (2) | `E2E_DEV=1 playwright test --project=dev` |
 
-`pnpm verify` passed on the first run; no test passed only on retry. Unit tests: core-ts 132 (golden rows unchanged
+**Final run, after the review fixes:** `pnpm verify` PASS — unit tests 690 (core-ts 132, config 44, telebirr 15, live 16,
+api 327, i18n 15, mini-app 49, repo scripts 92), e2e live 14, static 74, dev 2; nothing flaky; size **226.90–227.10 kB**
+per route. `pnpm screens --grep session` re-taken after the fixes (4 PNGs).
+
+First run (before review): `pnpm verify` passed on the first try; no test passed only on retry. Unit tests: core-ts 132 (golden rows unchanged
 from F02a), config 40, telebirr 15, live 16, api 326, i18n 14, mini-app 38, repo scripts 90 — **671**.
 
 **Size** for the next perf review: **226.76–226.97 kB** per route (live; F01d/F02a: 214.68–214.91). +12 kB: the seeded
 messages (both languages ship in every route, as before — now ~10× the copy), the session, the bridge adapter, the
 locale sync and TanStack's `useQuery`/`useMutation`.
 
+## Acceptance criteria
+
+| AC | Status | Evidence |
+| --- | --- | --- |
+| 1 — seeded copy in am/en; `pnpm check` fails on a missing key or differing placeholder; TODO(am) listed | MET | `messages.test.tsx` (4) PASS; `check-i18n.test.mjs` (12) PASS; `node scripts/check-i18n.mjs` in `pnpm check`: "5 TODO(am) strings wait for a native copywriter: live.finalTopupPaused, live.spectator, live.feeChanged, wallet.returnBtn, admin.signInTitle" |
+| 2 — mock bridge signs in, requests carry the token, a reload reuses the session | MET | `session.test.ts › signing in` (8) PASS; `e2e/session.spec.ts › signs in…; a reload reuses the session without a new code`, `› tokens live in one sessionStorage key only…` PASS; `e2e/live.spec.ts` (14) PASS — no session, no mock bridge in the live build |
+| 3 — one refresh for any number of parallel 401s, each retried once with its key (MSW); a failed refresh signs in again | MET | `session.test.ts › expired tokens` (11) PASS — the MSW log shows one `/auth/refresh` and each write twice with the same Idempotency-Key, 401 then 2xx |
+| 4 — first-time user → `/welcome`; a consented user never | MET | `session-gate.test.tsx › consent routing` (5) PASS; `e2e/session.spec.ts › a first-time user lands on /welcome; a consented one stays…` PASS |
+| 5 — locale change via `PATCH /me/preferences`, screen follows the answer, survives a reload | MET | `locale.test.tsx` (13) PASS incl. `› the screen follows the locale the PATCH answer carries`; `e2e/session.spec.ts › the user's /me locale wins over the cache, and the server's answer survives a reload` PASS |
+| F02a security reqs 1–6 | MET | see the security review (PASS) and the tests in the plan's AC table; req 7 is drop-backend's (Contract requests) |
+
+## Screens
+
+No design frame (A1 is F02c); the sign-in error state is new and unstyled until F03/F04 (plan decision 10).
+
+| Frame | State | am | en | Matches? |
+| --- | --- | --- | --- | --- |
+| — (G3 copy) | sign-in failed, offline | `session-offline-am.png` | `session-offline-en.png` | design-spec §6 copy; Amharic 16 px / 1.5, button 48 px |
+| — (generic) | sign-in failed | `session-error-am.png` | `session-error-en.png` | new copy (draft Amharic, for the copywriter) |
+| placeholders | every route | `*-placeholder-am.png` | `*-placeholder-en.png` | unchanged; English stays English (mock user locale preset) |
+
 ## Tests proven
 
-Each new acceptance test was seen failing against a deliberate break, then the code was restored.
+Each listed test was seen failing against a deliberate break (or, where noted, before its fix existed), then the code
+was restored. Tests not listed here are covered by a listed one guarding the same line (named in the AC table).
 
 | Test | What was broken |
 | --- | --- |
@@ -90,6 +116,79 @@ Each new acceptance test was seen failing against a deliberate break, then the c
 | `locale.test.tsx › a change is local only…`, `› after consent nothing is sent when the choice already matches` | PATCHed before consent; then not sent after consent; then sent even when equal |
 | `api-mode.test.mjs › finds the marker __dropTelebirrMock__ / __dropTelebirr / test-+251912345142…`, `› --expect live fails on the mock telebirr bridge alone` | (test first) failed before the markers were added to `MOCK_MARKERS` |
 | `e2e/session.spec.ts › signs in…; a reload reuses the session…`, `› a first-time user lands on /welcome…`, `› the user's /me locale wins… survives a reload` | one mock build with three breaks: the stored session ignored, the `/welcome` redirect removed, the browser mock not writing the user back — exactly these three failed, the other two passed |
+| **Review round 1** | |
+| `session.test.ts › a refresh answered 429 RATE_LIMITED / a bare 500 keeps the session…` (Q1) | failed before the fix (the old code signed in again / failed as NETWORK); fail again with the old branch restored |
+| `session.test.ts › a request started while a refresh runs waits for it…` (Q11) | `getToken()` no longer waited for the refresh in flight |
+| `session.test.ts › a request that went out without a token is never retried with one…` (S1) | the tokenless-request guard removed. The old spectator test stayed green against it (anonymous sessions have no tokens to refresh with): this case was added |
+| `session.test.ts › a 401 that arrives after the refresh finished…` (Q9, wait strengthened) | the "token already rotated" check removed |
+| `session.test.ts › stores the tokens… never the auth code` (S4) | the auth code written to storage |
+| `session.test.ts › the refresh token is only ever sent in /auth/refresh's body…` (S4) | the refresh token added as an `X-Refresh` header on every request. First version stayed green (the helper recorded only Authorization): it now records every header |
+| `session.test.ts › outside telebirr there is no session…` (S4) | "not in telebirr" reported as a failed sign-in |
+| `auth.test.ts › a refresh token the mock never issued answers 401` (Q12) | failed before the fix |
+| `locale.test.tsx › the screen follows the locale the PATCH answer carries` (S2) | `onSuccess` applied the requested locale |
+| `locale.test.tsx › a change is local only… sent once, right after consent`, `› after consent nothing is sent…` (Q3, rewritten) | PATCHed before consent; then sent even when equal |
+| `locale.test.tsx › if the PATCH after consent fails, the screen follows the server's locale` (Q2) | failed before the fix; fails again without the `onError` |
+| `locale.test.tsx › a re-sign-in while consent is still pending is not consent` (Q4) | failed before the fix. Its three guards overlap (the consent-flip effect, the effect's signed-in check, `changeLocale`'s status check), so removing one alone stays green |
+| `locale.test.tsx › outside telebirr… a change is local only` (Q5) | `changeLocale` PATCHed without a session |
+| `locale.test.tsx › returning to the page doesn't refetch /me…` (P1) | `refetchOnWindowFocus: false` removed. First version focused while the first fetch was in flight and also caught a request leaking from the previous test: it now waits for the query's own state, and the S2 test waits for its held request |
+| `session-gate.test.tsx › moves focus to the error's heading…` (A1) | no focus; then focus only on mount (not after a failed retry) |
+| `session-gate.test.tsx › keeps the error on screen, with the button busy but focusable…` (A2) | `disabled` instead of `aria-disabled`; then a second tap started a second retry |
+| `session-gate.test.tsx › a first-time user never sees the route… before the redirect` (Q8) | the route rendered while redirecting |
+| `check-i18n.test.mjs › fails on an empty or blank message…`, `› fails on Amharic that is still English…` (A3) | the blank check removed; then the Ethiopic check removed |
+| `messages.test.tsx › keys are typed…` (A5) | `app-config.ts` emptied: `tsc` fails with TS2578 (unused `@ts-expect-error`) |
+| `eslint.test.ts › … import() (@drop/telebirr/mock) only from src/lib/api.ts`, `› shipping code never imports the test helpers (…)` (SEC1, SEC2) | failed before the lint change (4 cases) |
+
+## Review findings
+
+Panel: spec-verifier PASS, quality-reviewer FAIL (3 MAJOR), money-reviewer PASS, security-reviewer PASS, a11y-i18n FAIL
+(1 MAJOR), perf-budget PASS, contract-keeper PASS. No BLOCKER, so no re-review; every fix has a test that failed
+without it (Tests proven, review round 1).
+
+| ID | Reviewer | Severity | Summary | Decision |
+| --- | --- | --- | --- | --- |
+| Q1 | quality (+ contract-keeper C2, security note) | MAJOR | Any coded refresh failure (429, coded 5xx) was read as "revoked" | Fixed in 4e0a4ba: only a 401 refuses; others keep the session, the request keeps its 401 |
+| Q2 | quality | MAJOR | The PATCH after consent was fire-and-forget; a failure left screen and server apart | Fixed in 24e885e: a failure applies the server's locale |
+| Q3 | quality | MAJOR | "Local before consent" assertions couldn't fail; one test slept | Fixed in 24e885e: assert on requests that left the client after a request barrier; total count; no sleep |
+| A1 | a11y-i18n | MAJOR | The error screen swapped in with no focus move or announcement | Fixed in 1576229: focus the heading on show and after a failed retry |
+| Q4 | quality | MINOR | A re-sign-in (`consentRequired: false` while signing in) looked like consent | Fixed in 24e885e |
+| Q5 | quality | MINOR | Without a session a change PATCHed without a token | Fixed in 24e885e: local only |
+| Q6 | quality | MINOR | Effect depended on all of `me`; `return changeLocale(...)` | Fixed in 24e885e (refactor; no behaviour test possible) |
+| Q7 | quality | MINOR | A 5xx refresh surfaced as NETWORK ("offline") | Fixed with Q1 (the request keeps its 401) |
+| Q8 | quality (+ a11y, spec notes) | MINOR | The route flashed (and could fetch) before the `/welcome` redirect | Fixed in 1576229 |
+| Q9 | quality | MINOR | A no-op wait in the stale-401 test | Fixed in 4e0a4ba |
+| Q10 | quality | MINOR | `markConsented()` outside `act`, asserted on the snapshot | Fixed in 1576229 |
+| Q11 | quality | MINOR | No test for getToken waiting on a refresh | Fixed in 4e0a4ba (test added) |
+| Q12 | quality (+ spec note) | MINOR | The mock accepted refresh tokens it never issued | Fixed in 4e0a4ba |
+| Q13 | quality | MINOR | `TODO(telebirr)` named no follow-up | Fixed in ef24520 (points at the follow-up below) |
+| Q14 | quality | MINOR | Bare `setLocale`/`getLocale` exports invited bypassing the server | Fixed in 24e885e: removed |
+| S1 | spec-verifier | MINOR | The spectator test could never fail | Fixed in 4e0a4ba: a real 401 + the signed-in tokenless case |
+| S2 | spec-verifier | MINOR | "Follows the server's answer" untested apart from the request | Fixed in 24e885e (test with a differing answer) |
+| S3 | spec-verifier | MINOR | Security req 7 (drop-backend) not handed over | Listed under Contract requests |
+| S4 | spec-verifier | MINOR | "Tests proven" claimed more than it showed | Fixed: 3 more breaks recorded, the claim narrowed |
+| A2 | a11y-i18n | MINOR | Busy retry `disabled` (drops focus); no busy label | Fixed in 1576229: `aria-disabled`, taps ignored. A busy label needs new copy → follow-up |
+| A3 | a11y-i18n | MINOR | The key check passed blank or untranslated Amharic | Fixed in 8177e3e |
+| A4 | a11y-i18n | MINOR | Draft Amharic not listed for the copywriter | Fixed in 8177e3e (i18n README) |
+| A5 | a11y-i18n | MINOR | No test proves keys are typed | Fixed in 8177e3e (deliberate `@ts-expect-error` negative assertion) |
+| A6 | a11y-i18n | MINOR | No plural forms in `{count}` strings; durations in `detail.rules.4` | Follow-up (owning tasks F04/F10) |
+| SEC1 | security | MINOR | `import()` of `@drop/telebirr/mock` passed lint | Fixed in b1bda0f |
+| SEC2 | security | MINOR | Shipping code could import `src/test/*` (which imports the mocks) | Fixed in b1bda0f |
+| SEC3 | security | MINOR | Stale `NEXT_PUBLIC_TELEBIRR_MODE` in `.env.example` | Follow-up for you: `.env*` edits are blocked here |
+| C1 | contract-keeper | MINOR | The mock's 401 also covers public operations; 001 didn't say | Fixed in ef24520 (001 asks drop-backend) |
+| C3 | contract-keeper | MINOR | drop-backend's contract is at 0.1.1 (ours 0.1.0) | Pre-existing on main → separate `contracts: sync 0.1.1` PR |
+| M1 | money | MINOR | "10 bids" hard-coded in copy; ladders may be shorter | Follow-up (F06 plan) |
+| M2 | money | MINOR | No "Join drop · Free" key for A3 (design-spec §8.5) | Follow-up (F04) |
+| M3 | money | MINOR | Nothing forces `formatEtb` output into amount placeholders at the type level | Follow-up (optional branded type), exact-string tests meanwhile |
+| P1 | perf | MINOR | `/me` refetched on every focus | Fixed in 24e885e |
+| P2 | perf | MINOR | Both languages ship in every route (~3 kB) | Follow-up when the budget tightens |
+
+Notes (no decision needed):
+- A refused refresh followed by a failed telebirr sign-in replaces the whole route — mid-drop that unmounts the live room
+  (perf note). Rare (a 401 on refresh, then telebirr failing); F05/F06 decide whether the live room keeps a spectator
+  view instead.
+- `consentRequired` in sessionStorage is client-editable: the redirect is UX; drop-backend enforces consent (001).
+- A server locale of `om` with an Amharic choice before consent sends nothing (both read Amharic today).
+- The `/welcome` redirect drops the deep link the user opened; F02c decides whether to keep a "return to" (internal
+  routes only, F02a security review).
 
 ## Self-review
 
@@ -113,3 +212,52 @@ Each new acceptance test was seen failing against a deliberate break, then the c
   design copy, 1 from F01a).
 - **Screens:** `session-error` and `session-offline` in am and en (`pnpm screens`), placeholders still in their locale.
 - **Docs:** the plan's Files and AC → tests use the real file and test names.
+
+## Gaps
+
+- **A live build has no session yet, inside telebirr too** (plan decision 8): `findNativeBridge()` returns `undefined`
+  until Ethio Telecom confirms the JS bridge's method names (drop-backend `docs/telebirr.md` Q1/Q2). The session, refresh
+  and consent logic is proven against the mock bridge and the mock API only.
+- The mock's 401 on expired tokens and refresh rotation are our reading of B04 (contract request 001); the real
+  backend's answers on public operations are asked there.
+- `CONSENT_REQUIRED` from writes is not mapped to A1 (undeclared, 001; F02c).
+- Amharic copy (the design's and the two drafts) awaits a native copywriter (design-spec §7).
+- Screenshots come from desktop Chromium (ADR-F07): Android's Ethiopic font is checked in F12's UAT.
+
+## What changed
+
+- `packages/i18n`: the design copy seeded in am and en (amounts take `formatEtb` output, lists are numbered keys),
+  typed keys, `useT`, `useFormatEtb`, a locale store; `scripts/check-i18n.mjs` in `pnpm check`.
+- `packages/telebirr`: the bridge interface, the real adapter (names still TODO) and a mock kept out of live builds by
+  lint and a build check.
+- The mini-app session: telebirr sign-in, tokens in memory + one `sessionStorage` key, one shared refresh with a single
+  re-send of the same request, the `/welcome` redirect, the sign-in error with retry, the locale from `/me` and PATCHed
+  on change (local before consent, sent after).
+- The shared mocks: expired-token 401, refresh rotation, a user preset that survives a reload in the browser.
+
+## Deviations from the design
+
+- The sign-in error screen has no design frame: it uses G3's copy offline (design-spec §6) and new generic copy
+  otherwise, styled with Tailwind basics until F03's tokens (plan decision 10).
+- The copy writes "ETB" through `formatEtb` instead of in the message (plan C2, your decision): the rendered text is
+  identical to the design's.
+
+## Contract requests
+
+- [001 — auth and consent errors](../../contract-requests/001-auth-and-consent-errors.md) (updated in F02b): the
+  expired-token 401 (incl. public operations), refresh rotation and reuse, and which operations consent gates.
+- **For drop-backend (not a contract change):** `test-<msisdn>` auth codes must be refused unless `TELEBIRR_MODE=mock`
+  (F02a security review, req 7) — B04's spec doesn't say so yet.
+
+## Follow-ups
+
+- **telebirr bridge names:** wrap telebirr's real JS bridge in `findNativeBridge()` once Ethio Telecom answers
+  `docs/telebirr.md` Q1/Q2 (until then a live build has no session).
+- **`contracts: sync 0.1.1`** (separate PR): drop-backend added `ErrorCode.INTERNAL` and `Problem.errors`.
+- `.env.example`: remove `NEXT_PUBLIC_TELEBIRR_MODE` (nothing reads it; `NEXT_PUBLIC_API_MODE` picks the bridge) — `.env*`
+  is protected here (SEC3).
+- F04: a "Join drop · Free" key for A3 (M2); plural forms for `{count}` strings, am and en together (A6).
+- F06: "10 bids" from the ladder length, not the copy (M1); a live-room answer to a mid-drop failed re-sign-in (note).
+- A busy label for the sign-in retry ("Signing you in…", new copy in both languages) (A2).
+- Optional: a branded type for formatted amounts (M3); load the inactive language lazily when the budget tightens (P2).
+- F02c: A1, the language switch (uses `useChangeLocale`), `session.markConsented()` after `POST /me/consent`.
