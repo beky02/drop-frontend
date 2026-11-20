@@ -1,9 +1,12 @@
 import { MOCK_BASE_URL, toProblem, unwrap } from "@drop/api";
+import { createTelebirrBridge } from "@drop/telebirr";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppApi } from "./api";
 
 const LIVE = "https://api.example.test/v1";
 const me = { handle: "Selam_42" };
+/** Outside telebirr: no session, so these requests go out without a sign-in first. */
+const loadBridge = async () => createTelebirrBridge(undefined);
 
 /** A startMocks the test opens (or fails) when it wants. */
 function controllableStart() {
@@ -38,7 +41,7 @@ describe("the mini-app's API client", () => {
   it("mock mode: the first request starts the mocks and is sent only once they are ready; they start only once", async () => {
     const fetch = stubFetch();
     const mocks = controllableStart();
-    const { api } = createAppApi({ baseUrl: MOCK_BASE_URL, startMocks: mocks.start });
+    const { api } = createAppApi({ baseUrl: MOCK_BASE_URL, startMocks: mocks.start, loadBridge });
 
     const first = unwrap(api.GET("/me"));
     const second = unwrap(api.GET("/me"));
@@ -58,7 +61,7 @@ describe("the mini-app's API client", () => {
   it("a failed start fails the request without sending it, and the next request tries again", async () => {
     const fetch = stubFetch();
     const mocks = controllableStart();
-    const { api } = createAppApi({ baseUrl: MOCK_BASE_URL, startMocks: mocks.start });
+    const { api } = createAppApi({ baseUrl: MOCK_BASE_URL, startMocks: mocks.start, loadBridge });
 
     const failed = unwrap(api.GET("/me")).catch((error: unknown) => error);
     await vi.waitFor(() => expect(mocks.start).toHaveBeenCalledTimes(1));
@@ -74,7 +77,7 @@ describe("the mini-app's API client", () => {
 
   it("live mode (no startMocks) never waits and uses its base URL", async () => {
     const fetch = stubFetch();
-    const { api, ready } = createAppApi({ baseUrl: LIVE });
+    const { api, ready } = createAppApi({ baseUrl: LIVE, loadBridge });
 
     await ready();
     await unwrap(api.GET("/me"));

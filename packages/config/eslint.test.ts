@@ -176,17 +176,20 @@ describe("no I/O where it doesn't belong", () => {
 });
 
 describe("the mocks only in mock mode (F01d)", () => {
-  it.each(["msw", "msw/browser", "@drop/api/mocks", "@drop/api/mocks/browser"])(
-    "the mini-app imports %s only in src/lib/mocks.ts",
-    async (specifier) => {
-      const code = `import * as mocks from "${specifier}";${use("mocks")}`;
-      expect(await ruleIds("apps/miniapp/app/page.tsx", code)).toContain("no-restricted-imports");
-      expect(await ruleIds("apps/miniapp/src/lib/api.ts", code)).toContain("no-restricted-imports");
-      expect(await ruleIds("apps/miniapp/src/lib/mocks.ts", code)).not.toContain(
-        "no-restricted-imports",
-      );
-    },
-  );
+  it.each([
+    "msw",
+    "msw/browser",
+    "@drop/api/mocks",
+    "@drop/api/mocks/browser",
+    "@drop/telebirr/mock",
+  ])("the mini-app imports %s only in src/lib/mocks.ts", async (specifier) => {
+    const code = `import * as mocks from "${specifier}";${use("mocks")}`;
+    expect(await ruleIds("apps/miniapp/app/page.tsx", code)).toContain("no-restricted-imports");
+    expect(await ruleIds("apps/miniapp/src/lib/api.ts", code)).toContain("no-restricted-imports");
+    expect(await ruleIds("apps/miniapp/src/lib/mocks.ts", code)).not.toContain(
+      "no-restricted-imports",
+    );
+  });
 
   it.each(["./mocks", "../src/lib/mocks", "@/lib/mocks"])(
     "src/lib/mocks.ts is never imported statically (%s)",
@@ -226,6 +229,19 @@ describe("the mocks only in mock mode (F01d)", () => {
       expect(await ruleIds("packages/live/src/socket.test.ts", code)).not.toContain(
         "no-restricted-imports",
       );
+    },
+  );
+
+  it.each(["@drop/api/mocks/node", "@drop/telebirr/mock"])(
+    "the mini-app's tests may import %s (tests never ship, F02b), still not next/headers",
+    async (specifier) => {
+      const code = `import * as mocks from "${specifier}";${use("mocks")}`;
+      for (const file of ["apps/miniapp/src/lib/session.test.ts", "apps/miniapp/app/x.test.tsx"]) {
+        expect(await ruleIds(file, code)).not.toContain("no-restricted-imports");
+        expect(
+          await ruleIds(file, `import { cookies } from "next/headers";${use("cookies")}`),
+        ).toContain("no-restricted-imports");
+      }
     },
   );
 

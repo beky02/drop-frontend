@@ -25,3 +25,13 @@ Each new acceptance test was seen failing against a deliberate break, then the c
 | `auth.test.ts › a refresh token works once; reusing it answers 401 and revokes the whole session family` | reuse not detected; then the family not revoked |
 | `auth.test.ts › consent and preference changes reach onUserChange…` | `POST /me/consent` didn't report the change |
 | `auth.test.ts › refuses a preset field…`, `browser-support.test.ts › refuses JSON it can't read…` | the preset not checked |
+| `session.test.ts › one refresh for any number of parallel 401s…` | no single flight (`refreshing = …` per 401); then the retry sent a new Idempotency-Key |
+| `session.test.ts › a 401 that arrives after the refresh finished… without refreshing again` | the "token already rotated" check removed |
+| `session.test.ts › a failed refresh clears the stored session and signs in again…` | signed in again before clearing the stored session |
+| `session.test.ts › a 401 from /auth/refresh itself never starts another refresh` | `/auth/*` answers went through the refresh path |
+| `session.test.ts › a reload reuses the stored session without a new telebirr code` | the stored session ignored |
+| `session.test.ts › discards a malformed stored session (…)` | the stored value's shape not checked (3 of the 4 cases fail; "not JSON" is caught by `JSON.parse`) |
+| `session.test.ts › a refresh that fails on the network fails the request as NETWORK and keeps the session` | a NETWORK refresh treated as refused (signed in again) |
+| `session.test.ts › … on the network is the offline error` | every sign-in failure reported as `failed` |
+| `session.test.ts › a first-time user's session says consent is required, and markConsented() clears it` | `markConsented()` didn't persist |
+| `session.test.ts › is an error with a retry that asks telebirr for a new code`, `› a failed refresh… signs in again` | a retried sign-in reused the first auth code |

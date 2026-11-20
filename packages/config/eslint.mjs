@@ -37,7 +37,7 @@ const MINIAPP_SERVER_ONLY = [
   { name: "next/server", message: rule1 },
 ];
 const mocksOnlyLazily =
-  "The mini-app loads the mocks only in mock mode: msw and @drop/api/mocks* belong in src/lib/mocks.ts, which src/lib/api.ts loads with import() (F01d). A static import would ship them in a live build.";
+  "The mini-app loads the mocks only in mock mode: msw, @drop/api/mocks* and @drop/telebirr/mock belong in src/lib/mocks.ts, which src/lib/api.ts loads with import() (F01d, F02b). A static import would ship them in a live build.";
 
 // Shared lists: a later, narrower block replaces a rule's options for its files (flat config doesn't
 // merge them), so every block that sets one of these rules spreads the lists it must keep.
@@ -268,7 +268,13 @@ export default defineConfig([
           paths: MINIAPP_SERVER_ONLY,
           patterns: [
             {
-              group: ["msw", "msw/*", "@drop/api/mocks", "@drop/api/mocks/*"],
+              group: [
+                "msw",
+                "msw/*",
+                "@drop/api/mocks",
+                "@drop/api/mocks/*",
+                "@drop/telebirr/mock",
+              ],
               message: mocksOnlyLazily,
             },
             { group: ["**/lib/mocks", "./mocks", "@/lib/mocks"], message: mocksOnlyLazily },
@@ -277,8 +283,9 @@ export default defineConfig([
       ],
     },
   },
+  // src/lib/mocks.ts, and the mini-app's tests (they never ship, F02b), may import the mocks; still nothing server-only.
   {
-    files: ["apps/miniapp/src/lib/mocks.ts"],
+    files: ["apps/miniapp/src/lib/mocks.ts", "apps/miniapp/**/*.test.{ts,tsx}"],
     rules: { "no-restricted-imports": ["error", { paths: MINIAPP_SERVER_ONLY }] },
   },
   // …and no import() of them either, except src/lib/api.ts loading ./mocks behind the mode.
