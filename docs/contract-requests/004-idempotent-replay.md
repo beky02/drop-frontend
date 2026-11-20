@@ -27,6 +27,7 @@ get ETB 100 back. The frontend therefore only auto-retries join today (`shouldRe
         UUID v4 per user action. A repeated key returns the stored outcome of the first request with the
         same status and body (24 h). While the first request is still running, a repeat gets
         409 IN_PROGRESS (retry after a short wait). A repeated key with a different body gets 422 VALIDATION.
+        A missing or malformed key gets 400 VALIDATION.
       schema: { type: string, format: uuid }
 ```
 
@@ -44,3 +45,8 @@ Mini-app (F04 join, F06 bid, F07 top-up, F10 return).
 Only join opts into the automatic retry. Bids, top-ups and returns never retry automatically; after an unknown
 outcome, "Try again" re-sends the same key (`isOutcomeUnknown`), which is safe if the server replays and no worse
 than a new tap if it doesn't.
+
+Added by F01c (20 Nov 2026): the contract requires the header but declares no answer for a request without
+it, nor for a key reused with a different body. F01c's mocks answer a missing or malformed key with
+**400 `VALIDATION`** and replay a stored 2xx for a repeated key on the same method and path whatever the body;
+a refused (non-2xx) answer is never stored, so the A4b re-join is re-evaluated. Please confirm or correct.

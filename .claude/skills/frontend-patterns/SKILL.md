@@ -112,8 +112,13 @@ purple "Practice drop · no money, no prize" banner is always shown, and it neve
 - `core-ts`: Vitest parametrised over the golden CSVs, every row, 0 skipped, exact integers.
 - Components: Testing Library; assert visible text and exact amounts (`"ETB 1,250"`), states and
   `aria-busy`.
-- API behaviour: MSW handlers that conform to the contract; per-test `server.use(...)` overrides return
-  each error code; assert the `Idempotency-Key` the handler received.
+- API behaviour: the shared mocks, never hand-written handlers or fixtures —
+  `const mock = setupMockServer()` (`@drop/api/mocks/node`; `listen`/`reset`/`close` in the hooks), a client on
+  `MOCK_BASE_URL`, the sample data by `FIXTURE_IDS` (Selam_42, ETB 85, live Galaxy A17, upcoming LG 55" TV, D1–D4).
+  Set state through `mock.db`, error codes through `mock.use("join:INSUFFICIENT_FUNDS")` (every declared code, plus
+  `<alias>:NETWORK`; `{ once: true }`), and assert on `mock.log` — e.g. the same `Idempotency-Key` on the retry and
+  on the A4b re-join. A scenario only one feature needs is that feature's: build it on `mock.db`/`mock.use`, and
+  never return a field the contract lacks (`packages/api/README.md`, Mocks; worked example `src/mocks/store.test.ts`).
 - Live: the fake WS server's scripted sequences (gap, duplicate, disconnect); fake timers and a fixed
   server offset, no sleeps.
 - Screens: `e2e/screens.spec.ts` → `pnpm screens` → look at the PNGs in am and en at 360 × 800; axe runs

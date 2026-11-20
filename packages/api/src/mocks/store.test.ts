@@ -1,0 +1,439 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { createApiClient } from "../client";
+import { idempotencyHeader, newIdempotencyKey, type IdempotencyKey } from "../idempotency";
+import { toProblem, unwrap } from "../problem";
+import { FIXTURE_IDS, MOCK_BASE_URL, createMockApi } from "./index";
+import { setupMockServer } from "./node";
+
+const NOW = new Date("2026-11-20T11:45:30.000Z");
+const TOKEN = "mock-access-token-for-tests";
+const mock = setupMockServer({ now: () => NOW });
+beforeAll(() => mock.listen());
+afterEach(() => mock.reset());
+afterAll(() => mock.close());
+
+const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => TOKEN });
+const anonymous = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null });
+const { galaxy, lgTv, won, lost, noWinner } = FIXTURE_IDS;
+
+const key = () => newIdempotencyKey();
+const join = (dropId: string, k: IdempotencyKey) =>
+  api.POST("/drops/{dropId}/registrations", {
+    params: { path: { dropId }, header: idempotencyHeader(k) },
+  });
+const bid = (dropId: string, k: IdempotencyKey, expectedBidNumber: number, useFreeToken = false) =>
+  api.POST("/drops/{dropId}/bids", {
+    params: { path: { dropId }, header: idempotencyHeader(k) },
+    body: { expectedBidNumber, useFreeToken },
+  });
+const wallet = () => unwrap(api.GET("/wallet"));
+const myState = (dropId: string) =>
+  unwrap(api.GET("/drops/{dropId}/me", { params: { path: { dropId } } }));
+const topUp = (amountSantim: number, k = key()) =>
+  api.POST("/wallet/topups", { params: { header: idempotencyHeader(k) }, body: { amountSantim } });
+const poll = (orderId: string) =>
+  unwrap(api.GET("/wallet/topups/{orderId}", { params: { path: { orderId } } }));
+const codeOf = (result: { error?: unknown; response: Response }) =>
+  toProblem(result.error, result.response).code;
+const logOf = (op: string) => mock.log.filter((entry) => entry.op === op);
+
+describe("join", () => {
+  it("takes the entry fee once: the same key replays 200 with the same body, a new key answers 200 already joined", async () => {
+    const k = key();
+    const first = await join(lgTv, k);
+    expect(first.response.status).toBe(201);
+    expect(first.data).toMatchObject({
+      dropId: lgTv,
+      entryFeeSantim: 1000,
+      balanceAfterSantim: 7500,
+    });
+
+    const replay = await join(lgTv, k);
+    expect(replay.response.status).toBe(200);
+    expect(replay.data).toEqual(first.data);
+
+    const again = await join(lgTv, key());
+    expect(again.response.status).toBe(200);
+    expect(again.data).toMatchObject({
+      balanceAfterSantim: 7500,
+      registeredAt: first.data?.registeredAt,
+    });
+
+    expect((await wallet()).balanceSantim).toBe(7500);
+    expect(mock.db.ledger.filter((row) => row.dropId === lgTv)).toHaveLength(1);
+    expect(mock.db.drops[lgTv]?.registeredCount).toBe(2141);
+    expect(await myState(lgTv)).toMatchObject({
+      isRegistered: true,
+      entryPaidSantim: 1000,
+      bidsUsed: 0,
+      spentSantim: 1000,
+      nextBidNumber: 1,
+      nextFeeSantim: 200,
+      isLeader: false,
+    });
+    expect(logOf("POST /drops/{dropId}/registrations").map((entry) => entry.replayed)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  it("a refused join (INSUFFICIENT_FUNDS) isn't stored: after a top-up the same key joins (A4b)", async () => {
+    mock.db.wallet.balanceSantim = 600; // A4b: balance ETB 6, entry ETB 10
+    const k = key();
+    const refused = await join(lgTv, k);
+    expect(refused.response.status).toBe(409);
+    expect(toProblem(refused.error, refused.response)).toMatchObject({
+      code: "INSUFFICIENT_FUNDS",
+      shortfallSantim: 400,
+    });
+
+    const order = await unwrap(topUp(10000));
+    await poll(order.id); // PENDING
+    expect(await poll(order.id)).toMatchObject({ status: "PAID", balanceAfterSantim: 10600 });
+
+    const joined = await join(lgTv, k);
+    expect(joined.response.status).toBe(201);
+    expect(joined.data?.balanceAfterSantim).toBe(9600);
+    expect(
+      logOf("POST /drops/{dropId}/registrations").map((entry) => entry.idempotencyKey),
+    ).toEqual([k, k]);
+  });
+
+  it("JOIN_CLOSED once joining has closed, and nothing is charged", async () => {
+    const result = await join(noWinner, key());
+    expect(result.response.status).toBe(409);
+    expect(codeOf(result)).toBe("JOIN_CLOSED");
+    expect((await wallet()).balanceSantim).toBe(8500);
+  });
+});
+
+describe("bid", () => {
+  it("charges the ladder fee for the bid number and makes Selam_42 the leader", async () => {
+    const result = await bid(galaxy, key(), 5);
+    expect(result.response.status).toBe(201);
+    expect(result.data).toMatchObject({
+      seq: 313,
+      bidNumber: 5,
+      feeSantim: 1000,
+      paidWith: "BALANCE",
+      balanceAfterSantim: 7500,
+      acceptedAt: NOW.toISOString(),
+      // Phase 3 (Hot) resets the clock to 1:00.
+      deadlineAt: new Date(NOW.getTime() + 60_000).toISOString(),
+    });
+    expect(await myState(galaxy)).toMatchObject({
+      bidsUsed: 5,
+      spentSantim: 3800,
+      nextBidNumber: 6,
+      nextFeeSantim: 1500,
+      isLeader: true,
+    });
+    expect((await wallet()).todaySpentSantim).toBe(3800);
+    const log = await unwrap(
+      api.GET("/drops/{dropId}/bids", {
+        params: { path: { dropId: galaxy }, query: { afterSeq: 312 } },
+      }),
+    );
+    expect(log.items).toEqual([
+      { seq: 313, handle: "Selam_42", phoneMask: null, acceptedAt: NOW.toISOString() },
+    ]);
+    expect(mock.db.ledger[0]).toMatchObject({
+      type: "BID_DEBIT",
+      amountSantim: -1000,
+      balanceAfterSantim: 7500,
+    });
+  });
+
+  it("the same key replays the accepted bid without charging again", async () => {
+    const k = key();
+    const first = await bid(galaxy, k, 5);
+    const replay = await bid(galaxy, k, 5);
+    expect(replay.response.status).toBe(201);
+    expect(replay.data).toEqual(first.data);
+    expect((await wallet()).balanceSantim).toBe(7500);
+    expect(logOf("POST /drops/{dropId}/bids").map((entry) => entry.replayed)).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it("FEE_CHANGED when expectedBidNumber isn't the next one; nothing is charged", async () => {
+    const result = await bid(galaxy, key(), 4);
+    expect(codeOf(result)).toBe("FEE_CHANGED");
+    expect((await wallet()).balanceSantim).toBe(8500);
+  });
+
+  it("ALREADY_LEADING after her own bid", async () => {
+    await unwrap(bid(galaxy, key(), 5));
+    expect(codeOf(await bid(galaxy, key(), 6))).toBe("ALREADY_LEADING");
+  });
+
+  it("NO_BIDS_LEFT after 10 bids", async () => {
+    mock.db.myDrops[galaxy]!.bidsUsed = 10;
+    expect(codeOf(await bid(galaxy, key(), 10))).toBe("NO_BIDS_LEFT");
+  });
+
+  it("a free token pays instead of the balance", async () => {
+    const result = await unwrap(bid(galaxy, key(), 5, true));
+    expect(result).toMatchObject({
+      paidWith: "FREE_TOKEN",
+      feeSantim: 1000,
+      balanceAfterSantim: 8500,
+    });
+    expect(mock.db.me.freeTokens).toBe(1);
+    expect(await myState(galaxy)).toMatchObject({ bidsUsed: 5, spentSantim: 2800 });
+    expect(mock.db.ledger).toHaveLength(createMockApi({ now: () => NOW }).db.ledger.length);
+  });
+
+  it("INSUFFICIENT_FUNDS with the shortfall when the balance is short (C9a: balance ETB 4, next bid ETB 10)", async () => {
+    mock.db.wallet.balanceSantim = 400;
+    const result = await bid(galaxy, key(), 5);
+    expect(toProblem(result.error, result.response)).toMatchObject({
+      code: "INSUFFICIENT_FUNDS",
+      shortfallSantim: 600,
+    });
+  });
+
+  it("NOT_LIVE before the start, NOT_REGISTERED in a drop she didn't join", async () => {
+    await unwrap(join(lgTv, key()));
+    expect(codeOf(await bid(lgTv, key(), 1))).toBe("NOT_LIVE");
+    delete mock.db.myDrops[galaxy];
+    expect(codeOf(await bid(galaxy, key(), 1))).toBe("NOT_REGISTERED");
+  });
+});
+
+describe("top-up", () => {
+  it("is PENDING until polled, then PAID credits the balance once, with a ledger row in the user's locale", async () => {
+    const order = await unwrap(topUp(10000));
+    expect(order).toMatchObject({
+      amountSantim: 10000,
+      status: "PENDING",
+      balanceAfterSantim: null,
+    });
+    expect(order.telebirrPayload).toBeTruthy();
+    expect(await poll(order.id)).toMatchObject({ status: "PENDING", telebirrPayload: null });
+    expect(await poll(order.id)).toMatchObject({ status: "PAID", balanceAfterSantim: 18500 });
+    expect(await poll(order.id)).toMatchObject({ status: "PAID", balanceAfterSantim: 18500 });
+    expect((await wallet()).balanceSantim).toBe(18500);
+    const ledger = await unwrap(api.GET("/wallet/ledger"));
+    expect(ledger.items[0]).toMatchObject({
+      type: "TOPUP_CREDIT",
+      amountSantim: 10000,
+      balanceAfterSantim: 18500,
+      label: "ሙሌት · telebirr",
+    });
+  });
+
+  it("a FAILED payment never credits", async () => {
+    mock.db.topupOutcome = "FAILED";
+    const order = await unwrap(topUp(10000));
+    await poll(order.id);
+    expect(await poll(order.id)).toMatchObject({ status: "FAILED", balanceAfterSantim: null });
+    expect((await wallet()).balanceSantim).toBe(8500);
+  });
+
+  it("BALANCE_CAP when the top-up would pass the cap", async () => {
+    const result = await topUp(100000 - 8500 + 100);
+    expect(result.response.status).toBe(409);
+    expect(codeOf(result)).toBe("BALANCE_CAP");
+  });
+});
+
+describe("guard", () => {
+  it("a write without a valid Idempotency-Key is refused (400 VALIDATION) and changes nothing", async () => {
+    for (const header of [undefined, "not-a-uuid"]) {
+      const response = await fetch(`${MOCK_BASE_URL}/drops/${lgTv}/registrations`, {
+        method: "POST",
+        headers: header ? { "Idempotency-Key": header } : {},
+      });
+      expect(response.status).toBe(400);
+      expect(response.headers.get("content-type")).toBe("application/problem+json");
+      expect(await response.json()).toMatchObject({ code: "VALIDATION", status: 400 });
+    }
+    expect((await wallet()).balanceSantim).toBe(8500);
+    expect(mock.db.myDrops[lgTv]).toBeUndefined();
+  });
+});
+
+describe("request log", () => {
+  it("records op, path, query, key, body, status and replays — and never the token", async () => {
+    const k = key();
+    await bid(galaxy, k, 5);
+    await anonymous.GET("/drops", { params: { query: { status: "live" } } });
+    expect(mock.log).toEqual([
+      {
+        op: "POST /drops/{dropId}/bids",
+        method: "POST",
+        path: `/drops/${galaxy}/bids`,
+        query: {},
+        idempotencyKey: k,
+        authenticated: true,
+        body: { expectedBidNumber: 5, useFreeToken: false },
+        status: 201,
+        replayed: false,
+        scenario: null,
+      },
+      {
+        op: "GET /drops",
+        method: "GET",
+        path: "/drops",
+        query: { status: "live" },
+        idempotencyKey: null,
+        authenticated: false,
+        body: null,
+        status: 200,
+        replayed: false,
+        scenario: null,
+      },
+    ]);
+    expect(JSON.stringify(mock.log)).not.toContain(TOKEN);
+  });
+});
+
+describe("overrides", () => {
+  it("an override answers until reset, changes nothing and is logged with its name", async () => {
+    mock.use("bid:TOO_LATE");
+    for (let i = 0; i < 2; i++) {
+      const result = await bid(galaxy, key(), 5);
+      expect(toProblem(result.error, result.response)).toMatchObject({
+        code: "TOO_LATE",
+        lateByMs: 400,
+      });
+    }
+    expect((await wallet()).balanceSantim).toBe(8500);
+    expect(
+      logOf("POST /drops/{dropId}/bids").map((entry) => [entry.status, entry.scenario]),
+    ).toEqual([
+      [409, "bid:TOO_LATE"],
+      [409, "bid:TOO_LATE"],
+    ]);
+    mock.reset();
+    expect((await bid(galaxy, key(), 5)).response.status).toBe(201);
+  });
+
+  it("once: true answers once, then the mock server answers again", async () => {
+    mock.use("wallet:NETWORK", { once: true });
+    const first = await api.GET("/wallet").catch((error: unknown) => error);
+    expect(toProblem(first).code).toBe("NETWORK");
+    expect((await wallet()).balanceSantim).toBe(8500);
+  });
+
+  it("extras replace the default amounts", async () => {
+    mock.use("join:INSUFFICIENT_FUNDS", { shortfallSantim: 900 });
+    const result = await join(lgTv, key());
+    expect(toProblem(result.error, result.response)).toMatchObject({
+      code: "INSUFFICIENT_FUNDS",
+      shortfallSantim: 900,
+    });
+  });
+});
+
+describe("state", () => {
+  it("two mock APIs never share state, and reset() restores the sample data", () => {
+    const a = createMockApi();
+    const b = createMockApi();
+    a.db.wallet.balanceSantim = 1;
+    expect(b.db.wallet.balanceSantim).toBe(8500);
+    a.reset();
+    expect(a.db.wallet.balanceSantim).toBe(8500);
+  });
+
+  it("lowering a limit applies now; raising one waits 24 h (pending)", async () => {
+    const put = (dailyLimitSantim: number) =>
+      unwrap(
+        api.PUT("/me/limits", {
+          params: { header: idempotencyHeader(key()) },
+          body: { dailyLimitSantim },
+        }),
+      );
+    expect(await put(20000)).toMatchObject({
+      dailyLimitSantim: 20000,
+      pendingDailyLimitSantim: null,
+    });
+    expect(await put(50000)).toMatchObject({
+      dailyLimitSantim: 20000,
+      pendingDailyLimitSantim: 50000,
+      pendingEffectiveAt: new Date(NOW.getTime() + 24 * 3_600_000).toISOString(),
+    });
+  });
+
+  it("consent: a first-time user gets consentRequired until POST /me/consent", async () => {
+    mock.db.me.consentVersion = null;
+    const signIn = () =>
+      unwrap(api.POST("/auth/telebirr", { body: { authCode: "test-auth-code" } }));
+    expect((await signIn()).consentRequired).toBe(true);
+    const consent = await api.POST("/me/consent", {
+      params: { header: idempotencyHeader(key()) },
+      body: { version: "2026-11-19", isAdult: true },
+    });
+    expect(consent.response.status).toBe(204);
+    expect((await signIn()).consentRequired).toBe(false);
+  });
+
+  it("a break starts now and lasts the chosen duration", async () => {
+    const result = await unwrap(
+      api.POST("/me/break", {
+        params: { header: idempotencyHeader(key()) },
+        body: { duration: "7d" },
+      }),
+    );
+    expect(result.breakUntil).toBe(new Date(NOW.getTime() + 7 * 24 * 3_600_000).toISOString());
+    expect((await unwrap(api.GET("/me"))).breakUntil).toBe(result.breakUntil);
+  });
+
+  it("the locale preference picks the language of the ledger labels", async () => {
+    await unwrap(
+      api.PATCH("/me/preferences", {
+        params: { header: idempotencyHeader(key()) },
+        body: { locale: "en" },
+      }),
+    );
+    const ledger = await unwrap(api.GET("/wallet/ledger"));
+    expect(ledger.items.slice(0, 2).map((row) => row.label)).toEqual([
+      "Bid #4 · Galaxy A17",
+      "Bid #3 · Galaxy A17",
+    ]);
+    expect(ledger.items.at(-1)?.label).toBe("Top-up · telebirr");
+  });
+});
+
+describe("lists and claims", () => {
+  it("Home tabs: live, upcoming and results (newest first); isRegistered only when signed in", async () => {
+    const tab = async (client: typeof api, status: "live" | "upcoming" | "results") =>
+      (await unwrap(client.GET("/drops", { params: { query: { status } } }))).items;
+    expect((await tab(api, "live")).map((d) => [d.id, d.isRegistered])).toEqual([[galaxy, true]]);
+    expect((await tab(api, "upcoming")).map((d) => [d.id, d.isRegistered])).toEqual([
+      [lgTv, false],
+    ]);
+    expect((await tab(api, "results")).map((d) => d.id)).toEqual([
+      noWinner,
+      FIXTURE_IDS.cancelled,
+      lost,
+      won,
+    ]);
+    expect((await tab(anonymous, "live"))[0]).not.toHaveProperty("isRegistered");
+  });
+
+  it("the winner confirms her details and asks for a call back; anyone else gets 403 FORBIDDEN", async () => {
+    const claim = await unwrap(api.GET("/awards/{dropId}", { params: { path: { dropId: won } } }));
+    expect(claim).toMatchObject({ status: "UNCLAIMED", recipientName: "Selam Tesfaye" });
+    const confirmed = await unwrap(
+      api.POST("/awards/{dropId}/claim", {
+        params: { path: { dropId: won }, header: idempotencyHeader(key()) },
+        body: { contactPhone: "+251911000042" },
+      }),
+    );
+    expect(confirmed).toMatchObject({ status: "DETAILS_CONFIRMED", contactPhone: "+251911000042" });
+    const callback = await unwrap(
+      api.POST("/awards/{dropId}/callback", {
+        params: { path: { dropId: won }, header: idempotencyHeader(key()) },
+      }),
+    );
+    expect(callback.status).toBe("CALLBACK_REQUESTED");
+
+    const other = await api.GET("/awards/{dropId}", { params: { path: { dropId: lost } } });
+    expect(other.response.status).toBe(403);
+    expect(codeOf(other)).toBe("FORBIDDEN");
+  });
+});

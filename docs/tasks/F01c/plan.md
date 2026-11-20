@@ -119,6 +119,8 @@ are decisions and contract observations.
 - Which `DropStatus` values belong to the Home tabs is our reading: live = `LIVE`, `PAUSED`; upcoming =
   `SCHEDULED`, `POSTPONED`; results = the rest. F04 confirms with drop-backend if it matters.
 - A missing or reused-with-another-body `Idempotency-Key` has no declared answer → added to contract request 004.
+- Only `GET /drops/{dropId}` declares 404 and only `GET /awards/{dropId}` declares 403 → contract request 007
+  (written while implementing).
 - Still open from F01b: 001 (401/consent), 002 (409 codes), 003 (`image` + `images`), 004 (replay) — the mock
   follows the reading each one states under "Until it lands".
 
@@ -192,7 +194,25 @@ None: `touches_ui: false`, no frame, nothing visible changes.
 | `packages/api/README.md` | the mocks: entries, sample data, scenarios, log, replay |
 | `.claude/skills/frontend-patterns/SKILL.md` | Tests section names the real mock API (the skill asks each layer's task to update it) |
 | `docs/contract-requests/004-idempotent-replay.md` | add: missing key and key reuse with another body |
+| `docs/contract-requests/007-not-found-and-forbidden.md` | new (while implementing): 404 for unknown ids and 403 on claim/callback aren't declared |
 | `docs/tasks/F01c/{spec,plan,report}.md`, `docs/tasks/F01d/spec.md`, `docs/tasks/README.md`, `docs/tasks/F01/spec.md` | split and status |
+
+**Changed while implementing** (each with its reason):
+
+- `packages/api/src/mocks/respond.ts` (new): the request log, the Idempotency-Key guard and replay, and the problem
+  helpers are shared by `handlers.ts` and `scenarios.ts`, so they live in their own module.
+- An unknown drop or order on an operation that declares no 404, and a claim or callback by someone who isn't the
+  winner (no 403 declared), answer `404 NOT_FOUND` / `403 FORBIDDEN` outside the contract: there is no declared
+  answer, and inventing a success for a drop that doesn't exist would lie. `contract.test.ts` lists these as the
+  only undeclared answers; contract request 007 asks drop-backend to declare them.
+- `OPERATIONS` types an operation without error statuses as `Record<string, never>`: the mapped type collapsed to
+  `{}`, which accepted any status (found by the mutation proof).
+- The claim handlers check only that a claim exists: claims exist for the winner alone, so a separate winner check
+  was redundant (found by the mutation proof).
+- A bid with `useFreeToken` and no token left is paid from the balance; `feeSantim` on a free-token bid is the
+  ladder fee and `paidWith` says it was a token (the contract doesn't say; PRD §4.2 "a token replaces the fee").
+- `GET /drops/{dropId}/bids` pages over the bids the mock keeps (the last 12 of the Galaxy A17, seq 301–312), not
+  the drop's whole history.
 
 ## Acceptance criteria → tests
 

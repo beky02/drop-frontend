@@ -1,0 +1,124 @@
+// The user-facing operations the mocks answer (everything in the contract but /admin and /webhooks), each with
+// a short alias for scenario names and the error answers the contract declares for it. The types come from the
+// generated `paths`: a new operation, or a new error status on one, fails typecheck until it is listed here.
+import type { ErrorCode } from "../problem";
+import type { paths } from "../schema";
+
+type Method = "get" | "put" | "post" | "delete" | "patch";
+
+type OperationsOf<P extends keyof paths> = {
+  [M in Method]: [NonNullable<paths[P][M]>] extends [never]
+    ? never
+    : `${Uppercase<M>} ${P & string}`;
+}[Method];
+
+/** Every operation in the contract, as `"POST /drops/{dropId}/bids"`. */
+export type Operation = { [P in keyof paths]: OperationsOf<P> }[keyof paths];
+
+/** The operations the mini-app calls (not the back office, not telebirr's webhooks). */
+export type UserOperation = Exclude<
+  Operation,
+  `${string} /admin${string}` | `${string} /webhooks/${string}`
+>;
+
+type MethodOf<Op> = Op extends `${infer M} ${string}` ? Lowercase<M> & Method : never;
+export type PathOf<Op> = Op extends `${string} ${infer P}` ? P & keyof paths : never;
+
+/** The contract's definition of an operation: parameters, request body and responses. */
+export type OperationDef<Op extends Operation> = NonNullable<paths[PathOf<Op>][MethodOf<Op>]>;
+
+/** The HTTP statuses an operation declares for a failure (4xx/5xx). */
+export type ErrorStatus<Op extends Operation> = Extract<
+  keyof OperationDef<Op>["responses"],
+  400 | 401 | 403 | 404 | 409 | 422 | 429 | 500 | 502 | 503
+>;
+
+type OperationTable = {
+  [Op in UserOperation]: {
+    /** Scenario names are `<alias>:<CODE>`, e.g. `bid:TOO_LATE`. */
+    alias: string;
+    /** For each error status the contract declares: the codes the mocks can answer with it. None → `{}`. */
+    errors: [ErrorStatus<Op>] extends [never]
+      ? Record<string, never>
+      : { [S in ErrorStatus<Op>]: readonly ErrorCode[] };
+  };
+};
+
+// Where the contract lists the codes (join and bid 409s), they are copied from its description. Where it
+// declares a bare Problem, the code is the one its name implies (contract request 002) — any other code on
+// those answers is undocumented.
+export const OPERATIONS = {
+  "POST /auth/telebirr": { alias: "auth", errors: { 401: ["UNAUTHENTICATED"] } },
+  "POST /auth/refresh": { alias: "refresh", errors: { 401: ["UNAUTHENTICATED"] } },
+  "GET /me": { alias: "me", errors: {} },
+  "POST /me/consent": { alias: "consent", errors: {} },
+  "PATCH /me/preferences": { alias: "preferences", errors: {} },
+  "PUT /me/limits": { alias: "limits", errors: {} },
+  "POST /me/break": { alias: "break", errors: {} },
+  "GET /drops": { alias: "drops", errors: {} },
+  "GET /drops/{dropId}": { alias: "drop", errors: { 404: ["NOT_FOUND"] } },
+  "POST /drops/{dropId}/registrations": {
+    alias: "join",
+    errors: {
+      409: [
+        "JOIN_CLOSED",
+        "INSUFFICIENT_FUNDS",
+        "LIMIT_REACHED_DAILY",
+        "LIMIT_REACHED_MONTHLY",
+        "ON_BREAK",
+        "EXCLUDED",
+        "FLAG_OFF",
+      ],
+    },
+  },
+  "DELETE /drops/{dropId}/registrations": {
+    alias: "leave",
+    errors: { 409: ["CANNOT_LEAVE_PAID"] },
+  },
+  "GET /drops/{dropId}/me": { alias: "myDrop", errors: {} },
+  "POST /drops/{dropId}/bids": {
+    alias: "bid",
+    errors: {
+      409: [
+        "NOT_LIVE",
+        "TOO_LATE",
+        "NOT_REGISTERED",
+        "ALREADY_LEADING",
+        "NO_BIDS_LEFT",
+        "INSUFFICIENT_FUNDS",
+        "LIMIT_REACHED_DAILY",
+        "LIMIT_REACHED_MONTHLY",
+        "ON_BREAK",
+        "EXCLUDED",
+        "FEE_CHANGED",
+        "FLAG_OFF",
+      ],
+      429: ["RATE_LIMITED"],
+    },
+  },
+  "GET /drops/{dropId}/bids": { alias: "bidLog", errors: {} },
+  "GET /drops/{dropId}/result": { alias: "result", errors: {} },
+  "GET /drops/{dropId}/share": { alias: "share", errors: {} },
+  "GET /wallet": { alias: "wallet", errors: {} },
+  "GET /wallet/ledger": { alias: "ledger", errors: {} },
+  "POST /wallet/topups": { alias: "topup", errors: { 409: ["BALANCE_CAP"] } },
+  "GET /wallet/topups/{orderId}": { alias: "topupStatus", errors: {} },
+  "POST /wallet/returns": { alias: "return", errors: { 409: ["INSUFFICIENT_REFUNDABLE"] } },
+  "GET /awards/{dropId}": { alias: "award", errors: { 403: ["FORBIDDEN"] } },
+  "POST /awards/{dropId}/claim": { alias: "claim", errors: {} },
+  "POST /awards/{dropId}/callback": { alias: "callback", errors: {} },
+  "POST /support/cases": { alias: "support", errors: {} },
+  "POST /live/ticket": { alias: "liveTicket", errors: {} },
+  "GET /public/drops/{dropId}/log.csv": { alias: "logCsv", errors: {} },
+  "GET /public/hash/daily/{date}": { alias: "dailyHash", errors: {} },
+} as const satisfies OperationTable;
+
+export const USER_OPERATIONS = Object.keys(OPERATIONS) as UserOperation[];
+
+export type Alias = (typeof OPERATIONS)[UserOperation]["alias"];
+
+/** `"GET /drops/{dropId}"` → `["GET", "/drops/{dropId}"]`. */
+export function splitOperation(op: UserOperation): [method: Uppercase<Method>, path: string] {
+  const [method, path] = op.split(" ") as [Uppercase<Method>, string];
+  return [method, path];
+}
