@@ -220,12 +220,37 @@ export default defineConfig([
           property: "now",
           message: "packages/core-ts takes `now` as an argument (CLAUDE.md).",
         },
+        {
+          object: "Math",
+          property: "random",
+          message: "packages/core-ts is deterministic: callers pass any randomness in (CLAUDE.md).",
+        },
       ],
       "no-restricted-syntax": [
         "error",
         {
           selector: "NewExpression[callee.name='Date'][arguments.length=0]",
           message: "packages/core-ts takes `now` as an argument (CLAUDE.md).",
+        },
+      ],
+    },
+  },
+  // core-ts source imports nothing but its own modules (F02a): an allowlist, so no Node built-in, npm package or
+  // test helper (test/golden.ts reads files) can slip in. Tests keep the list above (vitest, ../test/*).
+  {
+    files: ["packages/core-ts/src/**"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^(?!\\./)",
+              message:
+                "packages/core-ts/src imports only its own modules (./…): no packages, Node built-ins or test helpers (CLAUDE.md).",
+            },
+          ],
         },
       ],
     },
