@@ -3,12 +3,34 @@
 Messages and the locale for both apps. Amharic (`am`) is the default; English (`en`) is the second
 language (CLAUDE.md rule 8, ADR-F05).
 
-- `I18nProvider` wraps use-intl's `IntlProvider` with the messages, the Addis Ababa time zone and the
-  locale, and keeps `<html lang>` in step with it.
-- `useTranslations` is re-exported so apps import copy from here only.
+| Export | What |
+| --- | --- |
+| `useT(namespace?)` | use-intl's `useTranslations`, typed: keys are checked against `messages/en.json` at compile time |
+| `useFormatEtb()` | `etb(santim)` → `ETB 1,250` (core-ts `formatEtb`) in the current locale |
+| `I18nProvider` | use-intl's provider with the messages, Addis Ababa time and the locale from `localeStore`; keeps `<html lang>` in step. `locale="en"` fixes it (the admin) |
+| `localeStore`, `createLocaleStore` | the app's locale: set only from `/me` and `PATCH /me/preferences` answers (the mini-app's `LocaleSync` and `useChangeLocale`, F02b) — screens use `useChangeLocale`; cached in `localStorage["drop.locale"]` (the locale only) for the next first paint |
+| `toAppLocale(serverLocale)` | the contract's `am` / `en` / `om` → a locale with messages (`om` → `am` until it has its own) |
 
-**Built in:** F01a (provider, locale cache in `localStorage` under `drop.locale`, placeholder strings);
-F02 (messages seeded from `docs/design/copy/`, `useT()`, the am/en key check, locale from `/me`).
+```tsx
+const t = useT("live");
+const etb = useFormatEtb();
+<button>{t("bid", { fee: etb(feeSantim) })}</button>; // "Bid · ETB 2" / "ይጫረቱ · ETB 2"
+t("detail.rules.0", { fee: etb(entryFeeSantim) }); // lists are numbered keys
+```
 
-**Rules:** every visible string lives in `src/messages/{am,en}.json` with the same keys. A string not yet
-translated reads `TODO(am): <English>` in `am.json` and is reported by the key check.
+**Messages** (`src/messages/{am,en}.json`) were seeded in F02b from `docs/design/copy/` with three changes:
+every `ETB {x}` became `{x}` (amounts are passed already formatted, so one formatter prints every amount —
+grouping, decimals, the minus sign); `common.etb` was dropped; lists (`detail.rules`, `detail.phases`,
+`live.introFacts`) became objects with numbered keys (`rules.0` … `rules.5`) so each item interpolates. Plain
+`{count}` prints a number as is — use `{count, number}` or pass a formatted string where grouping matters.
+
+**Rules:** every visible string lives in both files with the same keys and placeholders. `pnpm check` runs
+`scripts/check-i18n.mjs`: it fails on a key missing from either language, a placeholder that differs in name or
+type, invalid ICU or a non-string leaf, and lists every `TODO(am): <English>` string (allowed until a native
+copywriter translates it). Never write "ETB" in a message.
+
+**For the native copywriter** (design-spec §7): every `TODO(am)` string (`pnpm check` lists them), and these
+drafts written in F02b without a design source — `session.errorTitle`, `session.errorBody` (the sign-in error).
+
+**Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale
+store, the key check).

@@ -2,12 +2,33 @@
 import { HttpResponse } from "msw";
 import { placeholderImageSvg } from "./fixtures";
 import { isScenarioName, type ScenarioName, type ScenarioOptions } from "./scenarios";
-import type { MockDb } from "./store";
+import { checkMockUser, type MockDb, type MockUser } from "./store";
 
 /** Where a Playwright test puts the scenarios a page starts with: `addInitScript(() => sessionStorage.setItem(…))`. */
 export const SCENARIO_STORAGE_KEY = "drop.mocks";
 
 export type ScenarioEntry = [name: ScenarioName, options: ScenarioOptions];
+
+/**
+ * The mock user's consent and preferences (F02b): a test presets them before load (`{"consentVersion": null}` for a
+ * first-time user), and the browser mock writes them back after every change, so they survive a reload like a
+ * server's. Everything else starts from the sample data on each load.
+ */
+export const USER_STORAGE_KEY = "drop.mocks.user";
+
+/** `{"consentVersion":null}` → a checked MockUser; nothing stored → undefined; anything else throws. */
+export function parseUserPreset(raw: string | null): MockUser | undefined {
+  if (raw === null || raw === "") return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    throw new Error(
+      `sessionStorage["${USER_STORAGE_KEY}"] must be JSON, e.g. {"consentVersion": null}.`,
+    );
+  }
+  return checkMockUser(value);
+}
 
 /** `["drop:NOT_FOUND", ["join:INSUFFICIENT_FUNDS", { shortfallSantim: 900 }]]` → entries; anything else throws. */
 export function parseScenarioList(raw: string | null): ScenarioEntry[] {

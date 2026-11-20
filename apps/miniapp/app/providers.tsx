@@ -4,7 +4,9 @@ import { queryClientConfig } from "@drop/api";
 import { I18nProvider } from "@drop/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
+import { LocaleSync } from "../src/features/locale/locale-sync";
 import { API_MODE, apiReady } from "../src/lib/api";
+import { SessionGate } from "../src/lib/session-gate";
 
 /** Client-side providers: all data is fetched in the browser (static export, CLAUDE.md rule 1). */
 export function Providers({ children }: { children: ReactNode }) {
@@ -21,9 +23,14 @@ export function Providers({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // The session signs in through telebirr (or restores the stored one), sends a first-time user to /welcome and
+  // shows a failed sign-in with a retry; the locale follows /me once signed in (F02b).
   return (
     <QueryClientProvider client={queryClient}>
-      <I18nProvider>{children}</I18nProvider>
+      <I18nProvider>
+        <LocaleSync />
+        <SessionGate>{children}</SessionGate>
+      </I18nProvider>
     </QueryClientProvider>
   );
 }

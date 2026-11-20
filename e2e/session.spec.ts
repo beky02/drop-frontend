@@ -1,0 +1,137 @@
+import { expect, test, type Page } from "@playwright/test";
+import { MOCK_BASE_URL } from "../packages/api/src/constants";
+// Types only: `window.__dropMocks` (MockControls) and `window.__dropTelebirr` (the mock bridge).
+import type {} from "../packages/api/src/mocks/browser";
+import type {} from "../apps/miniapp/src/lib/mocks";
+import { MESSAGES, ROUTES, presetLocale, titleFor } from "./routes";
+
+// F02b in a mock build (the static project serves one): the session signs in through the mock telebirr bridge and
+// survives a reload, a first-time user lands on /welcome, and the locale follows /me across reloads.
+
+const welcome = ROUTES.find((route) => route.path === "/welcome")!;
+const wallet = ROUTES.find((route) => route.path === "/wallet")!;
+
+/** The mock API's log once the page's session has read /me (LocaleSync asks for it after sign-in). */
+async function logAfterMe(page: Page) {
+  await page.waitForFunction(() =>
+    window.__dropMocks?.log.some((entry) => entry.op === "GET /me" && entry.status === 200),
+  );
+  return page.evaluate(() =>
+    window.__dropMocks!.log.map(({ op, status, authenticated }) => ({ op, status, authenticated })),
+  );
+}
+
+test.describe("session", () => {
+  test("signs in with the mock bridge and sends the token; a reload reuses the session without a new code", async ({
+    page,
+  }) => {
+    await page.goto("/wallet/");
+    expect(await logAfterMe(page)).toEqual([
+      { op: "POST /auth/telebirr", status: 200, authenticated: false },
+      { op: "GET /me", status: 200, authenticated: true },
+    ]);
+    expect(await page.evaluate(() => window.__dropTelebirr?.calls.getAuthCode)).toBe(1);
+
+    await page.reload();
+    expect(await logAfterMe(page)).toEqual([{ op: "GET /me", status: 200, authenticated: true }]);
+    expect(await page.evaluate(() => window.__dropTelebirr?.calls.getAuthCode ?? 0)).toBe(0);
+  });
+
+  test("tokens live in one sessionStorage key only: never localStorage, a cookie or the URL", async ({
+    page,
+  }) => {
+    await page.goto("/wallet/");
+    await logAfterMe(page);
+    const where = await page.evaluate(() => ({
+      session: JSON.parse(window.sessionStorage.getItem("drop.session") ?? "null"),
+      local: JSON.stringify({ ...window.localStorage }),
+      localKeys: Object.keys(window.localStorage),
+      cookie: document.cookie,
+      url: window.location.href,
+    }));
+    expect(where.session).toEqual({
+      accessToken: expect.stringMatching(/^mock-access-/),
+      refreshToken: expect.stringMatching(/^mock-refresh-/),
+      consentRequired: false,
+    });
+    expect(where.localKeys).toEqual(["drop.locale"]);
+    for (const place of [where.local, where.cookie, where.url]) {
+      expect(place).not.toMatch(/mock-access|mock-refresh|test-\+251/);
+    }
+  });
+
+  test("a first-time user lands on /welcome; a consented one stays where they opened", async ({
+    browser,
+  }) => {
+    const first = await browser.newPage();
+    await first.addInitScript(() =>
+      window.sessionStorage.setItem("drop.mocks.user", JSON.stringify({ consentVersion: null })),
+    );
+    await first.goto("/wallet/");
+    await expect(first).toHaveURL(/\/welcome\/$/);
+    await expect(first.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, "am"));
+
+    const consented = await browser.newPage();
+    await consented.goto("/wallet/");
+    await logAfterMe(consented);
+    await expect(consented).toHaveURL(/\/wallet\/$/);
+    await expect(consented.getByRole("heading", { level: 1 })).toHaveText(titleFor(wallet, "am"));
+  });
+
+  test("the user's /me locale wins over the cache, and the server's answer survives a reload", async ({
+    page,
+  }) => {
+    // Cached Amharic, but the user's preference on the server is English.
+    await page.addInitScript(() => {
+      if (window.sessionStorage.getItem("drop.e2e.preset")) return;
+      window.sessionStorage.setItem("drop.e2e.preset", "1");
+      window.localStorage.setItem("drop.locale", "am");
+      window.sessionStorage.setItem(
+        "drop.mocks.user",
+        JSON.stringify({ preferences: { locale: "en" } }),
+      );
+    });
+    await page.goto("/wallet/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(wallet, "en"));
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+    // The preference changes on the server (as a PATCH from Settings would); the next load follows it.
+    const status = await page.evaluate(async (base) => {
+      const { accessToken } = JSON.parse(window.sessionStorage.getItem("drop.session")!);
+      const response = await fetch(`${base}/me/preferences`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+        body: JSON.stringify({ locale: "am" }),
+      });
+      return response.status;
+    }, MOCK_BASE_URL);
+    expect(status).toBe(200);
+
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(wallet, "am"));
+    await expect(page.locator("html")).toHaveAttribute("lang", "am");
+  });
+
+  test("a failed sign-in shows the error, and Try again signs in with a new code", async ({
+    page,
+  }) => {
+    await presetLocale(page, "en");
+    await page.addInitScript(() =>
+      window.sessionStorage.setItem(
+        "drop.mocks",
+        JSON.stringify([["auth:UNAUTHENTICATED", { once: true }]]),
+      ),
+    );
+    await page.goto("/wallet/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      MESSAGES.en.session.errorTitle,
+    );
+    await page.getByRole("button", { name: MESSAGES.en.common.tryAgain }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(wallet, "en"));
+    expect(await page.evaluate(() => window.__dropTelebirr?.calls.getAuthCode)).toBe(2);
+  });
+});

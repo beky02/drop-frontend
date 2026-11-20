@@ -38,6 +38,10 @@ export const MOCK_MARKERS = [
   "__dropMockApi__",
   // The mock API's host: in a live build the client's mock branch folds away with it.
   "api.drop.test",
+  // The mock telebirr bridge (F02b): its marker (and the `window.__dropTelebirr` handle) and drop-backend B04's mock
+  // auth code. A live build signs in only through telebirr's real bridge.
+  "__dropTelebirr",
+  "test-+251",
 ];
 
 /** `mock` or `live`: the value given, else `mock` for `next dev` and `live` for everything else. */

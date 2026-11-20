@@ -1,6 +1,9 @@
-// The mini-app's one API client (ADR-F02). In mock mode every request waits for F01c's MSW mocks to start in the
-// browser (F01d); in live mode it talks to drop-backend. `getToken` is F02's (session).
+// The mini-app's one API client (ADR-F02) and its session (F02b). In mock mode every request waits for F01c's MSW
+// mocks to start in the browser (F01d) and the telebirr bridge is the mock; in live mode it talks to drop-backend
+// through telebirr's real bridge.
 import { MOCK_BASE_URL, createApiClient, type ApiClient } from "@drop/api";
+import { createTelebirrBridge, findNativeBridge, type TelebirrBridge } from "@drop/telebirr";
+import { createSession, type Session } from "./session";
 
 export type ApiMode = "mock" | "live";
 
@@ -14,19 +17,34 @@ export interface AppApi {
   api: ApiClient;
   /** Resolves once requests can be answered: the mock worker started (mock), at once (live). */
   ready(): Promise<void>;
+  /** The signed-in user (or none): `api` reads its token from here and refreshes through it. */
+  session: Session;
+}
+
+export interface AppApiOptions {
+  baseUrl: string;
+  /** Mock mode: every request (sign-in included) waits for it; started once, a failed start is tried again. */
+  startMocks?: () => Promise<void>;
+  /** The telebirr bridge for this build. */
+  loadBridge: () => Promise<TelebirrBridge>;
+  /** Where the session is kept across reloads. Default: sessionStorage (none while prerendering). */
+  storage?: () => Storage | undefined;
+  /** The network. Default: the global fetch, looked up per request (MSW's interceptor sees it). */
+  send?: (request: Request) => Promise<Response>;
 }
 
 /**
- * The client and its ready gate. In mock mode pass `startMocks`: every request waits for it (started once; a failed
- * start is tried again by the next request). Without it (live) requests go straight out.
+ * The client, its ready gate and its session. Two clients share the gate: `api` (bearer token from the session, a
+ * 401 refreshes once) and the session's own auth client (no token, no refresh) for `/auth/telebirr` and
+ * `/auth/refresh` only.
  */
 export function createAppApi({
   baseUrl,
   startMocks,
-}: {
-  baseUrl: string;
-  startMocks?: () => Promise<void>;
-}): AppApi {
+  loadBridge,
+  storage = () => (typeof window === "undefined" ? undefined : window.sessionStorage),
+  send = (request) => globalThis.fetch(request),
+}: AppApiOptions): AppApi {
   let starting: Promise<void> | undefined;
   const ready = (): Promise<void> => {
     if (!startMocks) return Promise.resolve();
@@ -36,26 +54,39 @@ export function createAppApi({
     });
     return starting;
   };
+  const gate = startMocks ? ready : undefined;
+  const authApi = createApiClient({ baseUrl, getToken: () => null, ready: gate, fetch: send });
+  const session = createSession({ authApi, baseUrl, loadBridge, storage, send });
   const api = createApiClient({
     baseUrl,
-    getToken: () => null, // F02: the session's access token
-    ready: startMocks ? ready : undefined,
+    getToken: () => session.getToken(),
+    ready: gate,
+    fetch: (request) => session.fetch(request),
   });
-  return { api, ready };
+  return { api, ready, session };
 }
 
 // Chosen here, where API_MODE is a build-time constant, so a live build folds the mock side away entirely: the mock
-// URL, the gate and the only path to the mocks — a lazy import (scripts/api-mode.mjs checks the output; lint allows
-// the mocks only in ./mocks).
+// URL, the gate, the mock bridge and the only path to them — a lazy import (scripts/api-mode.mjs checks the output;
+// lint allows the mocks only in ./mocks). The bridge never depends on isInTelebirr() at runtime (F02b plan, 7).
+/** The telebirr bridge for this build: the session signs in with it; F07's top-up hands off to it. */
+export const loadTelebirr: () => Promise<TelebirrBridge> =
+  API_MODE === "mock"
+    ? () => import("./mocks").then((m) => m.mockTelebirr())
+    : async () => createTelebirrBridge(findNativeBridge());
+
 const app = createAppApi(
   API_MODE === "mock"
     ? {
         baseUrl: MOCK_BASE_URL,
         startMocks: () => import("./mocks").then((m) => m.startMocks()),
+        loadBridge: loadTelebirr,
       }
-    : { baseUrl: LIVE_BASE_URL },
+    : { baseUrl: LIVE_BASE_URL, loadBridge: loadTelebirr },
 );
 
 export const api = app.api;
 /** Starts the mock worker early in mock mode (providers.tsx); resolves at once in live mode. */
 export const apiReady = app.ready;
+/** The session: providers.tsx starts it; screens read it with useSession(). */
+export const session = app.session;

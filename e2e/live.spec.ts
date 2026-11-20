@@ -4,12 +4,13 @@ import { ROUTES, titleFor, urlFor } from "./routes";
 
 // The build that ships gets a browser run too: `pnpm verify` serves the live build to this project before it
 // builds mock for the rest of the e2e. Every route boots with no console error, no service worker, no mock
-// controls and no request to the mock API.
+// controls, no mock bridge, no session and no request to the mock API or to /auth and /me.
 test.describe("live build", () => {
   for (const route of ROUTES) {
     test(`${route.path} boots without the mocks`, async ({ page }) => {
       const errors: string[] = [];
       const mockRequests: string[] = [];
+      const apiRequests: string[] = [];
       page.on("console", (message) => {
         if (message.type() === "error") errors.push(message.text());
       });
@@ -17,6 +18,8 @@ test.describe("live build", () => {
       page.context().on("request", (request) => {
         if (request.url().startsWith(new URL(MOCK_BASE_URL).origin))
           mockRequests.push(request.url());
+        // The live build's API (NEXT_PUBLIC_API_BASE_URL, default localhost:8000): no session, no /auth or /me.
+        if (/\/v1\/(auth|me)\b/.test(request.url())) apiRequests.push(request.url());
       });
 
       await page.goto(urlFor(route));
@@ -24,6 +27,10 @@ test.describe("live build", () => {
       await page.waitForLoadState("networkidle");
 
       expect(await page.evaluate(() => "__dropMocks" in window)).toBe(false);
+      // Outside telebirr (no bridge) a live build signs nobody in, and never falls back to the mock (F02b).
+      expect(await page.evaluate(() => "__dropTelebirr" in window)).toBe(false);
+      expect(await page.evaluate(() => window.sessionStorage.getItem("drop.session"))).toBeNull();
+      expect(apiRequests).toEqual([]);
       const registrations = await page.evaluate(
         async () => (await navigator.serviceWorker.getRegistrations()).length,
       );

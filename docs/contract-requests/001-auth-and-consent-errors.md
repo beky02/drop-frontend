@@ -52,3 +52,20 @@ Mini-app (session/refresh F02, A1 F02, every screen's error mapping); admin unaf
 ## Until it lands
 F02 refreshes on any HTTP 401 by status (not code) and routes to A1 from `Session.consentRequired`; F01c mocks
 no 401/403 on these operations. Unrecognised answers show the generic error with a retry.
+
+Added by F02b (20 Nov 2026): the session is built, and the mocks now answer outside the contract until this lands:
+
+- A user operation called with an **expired** access token answers **401 `UNAUTHENTICATED`** (problem+json) before
+  doing anything. The session refreshes once on any HTTP 401 from a non-`/auth` request and re-sends the request
+  as it was (same Idempotency-Key and body). Please confirm a 401 there never means "acted, then refused".
+- That 401 also comes from the **public** operations (`security: []`: `GET /drops`, `GET /drops/{dropId}`,
+  `GET /drops/{dropId}/bids`, `GET /drops/{dropId}/result`, `/public/*`) and from `POST /live/ticket` (optional
+  bearer) when an expired token is sent, because the client sends its token on every request. Please say what the
+  backend does there: 401 (the client refreshes and re-sends) or an anonymous 200 (no personalised fields).
+- `/auth/refresh` **rotates**: a refresh token works once; reusing one answers 401 and revokes the family (B04 AC 5).
+  The client shares one refresh between parallel 401s, so it never reuses a token itself; a refresh lost on the
+  network leaves the old token, whose reuse then signs the user in again through telebirr. Please confirm reuse
+  answers 401 `UNAUTHENTICATED` (not 403).
+- `CONSENT_REQUIRED` is still not mocked on writes. The client routes to A1 from `Session.consentRequired`, and a
+  locale chosen before consent is sent with `PATCH /me/preferences` right after `POST /me/consent` answers 204. The
+  question above — which operations consent gates — decides whether that PATCH may go earlier.

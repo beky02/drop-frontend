@@ -176,17 +176,20 @@ describe("no I/O where it doesn't belong", () => {
 });
 
 describe("the mocks only in mock mode (F01d)", () => {
-  it.each(["msw", "msw/browser", "@drop/api/mocks", "@drop/api/mocks/browser"])(
-    "the mini-app imports %s only in src/lib/mocks.ts",
-    async (specifier) => {
-      const code = `import * as mocks from "${specifier}";${use("mocks")}`;
-      expect(await ruleIds("apps/miniapp/app/page.tsx", code)).toContain("no-restricted-imports");
-      expect(await ruleIds("apps/miniapp/src/lib/api.ts", code)).toContain("no-restricted-imports");
-      expect(await ruleIds("apps/miniapp/src/lib/mocks.ts", code)).not.toContain(
-        "no-restricted-imports",
-      );
-    },
-  );
+  it.each([
+    "msw",
+    "msw/browser",
+    "@drop/api/mocks",
+    "@drop/api/mocks/browser",
+    "@drop/telebirr/mock",
+  ])("the mini-app imports %s only in src/lib/mocks.ts", async (specifier) => {
+    const code = `import * as mocks from "${specifier}";${use("mocks")}`;
+    expect(await ruleIds("apps/miniapp/app/page.tsx", code)).toContain("no-restricted-imports");
+    expect(await ruleIds("apps/miniapp/src/lib/api.ts", code)).toContain("no-restricted-imports");
+    expect(await ruleIds("apps/miniapp/src/lib/mocks.ts", code)).not.toContain(
+      "no-restricted-imports",
+    );
+  });
 
   it.each(["./mocks", "../src/lib/mocks", "@/lib/mocks"])(
     "src/lib/mocks.ts is never imported statically (%s)",
@@ -198,7 +201,7 @@ describe("the mocks only in mock mode (F01d)", () => {
     },
   );
 
-  it.each(["./mocks", "@/lib/mocks", "@drop/api/mocks/browser", "msw"])(
+  it.each(["./mocks", "@/lib/mocks", "@drop/api/mocks/browser", "msw", "@drop/telebirr/mock"])(
     "the mocks are loaded with import() (%s) only from src/lib/api.ts",
     async (specifier) => {
       const lazy = `export const load = () => import("${specifier}");\n`;
@@ -224,6 +227,39 @@ describe("the mocks only in mock mode (F01d)", () => {
       const code = `import * as mocks from "${specifier}";${use("mocks")}`;
       expect(await ruleIds("packages/live/src/socket.ts", code)).toContain("no-restricted-imports");
       expect(await ruleIds("packages/live/src/socket.test.ts", code)).not.toContain(
+        "no-restricted-imports",
+      );
+    },
+  );
+
+  it.each(["@drop/api/mocks/node", "@drop/telebirr/mock"])(
+    "the mini-app's tests and src/test helpers may import %s (they never ship, F02b), still not next/headers",
+    async (specifier) => {
+      const code = `import * as mocks from "${specifier}";${use("mocks")}`;
+      for (const file of [
+        "apps/miniapp/src/lib/session.test.ts",
+        "apps/miniapp/app/x.test.tsx",
+        "apps/miniapp/src/test/app.ts",
+      ]) {
+        expect(await ruleIds(file, code)).not.toContain("no-restricted-imports");
+        expect(
+          await ruleIds(file, `import { cookies } from "next/headers";${use("cookies")}`),
+        ).toContain("no-restricted-imports");
+      }
+    },
+  );
+
+  it.each(["../../test/app", "@/test/app", "../src/test/app"])(
+    "shipping code never imports the test helpers (%s): they import the mocks",
+    async (specifier) => {
+      const code = `import { memoryStorage } from "${specifier}";${use("memoryStorage")}`;
+      expect(await ruleIds("apps/miniapp/src/features/locale/x.ts", code)).toContain(
+        "no-restricted-imports",
+      );
+      expect(await ruleIds("apps/miniapp/app/providers.tsx", code)).toContain(
+        "no-restricted-imports",
+      );
+      expect(await ruleIds("apps/miniapp/src/features/locale/x.test.tsx", code)).not.toContain(
         "no-restricted-imports",
       );
     },

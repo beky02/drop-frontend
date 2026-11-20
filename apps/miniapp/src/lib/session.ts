@@ -1,0 +1,247 @@
+// The signed-in session (TDD §2.1, F02b): telebirr auth code → POST /auth/telebirr → tokens in memory and one
+// sessionStorage key (never localStorage, a cookie, the URL or a log). Every API request reads the access token from
+// here; a 401 triggers one shared POST /auth/refresh and the request is sent once more, as it was, with the new token.
+import { toProblem, unwrap, type ApiClient, type Schemas } from "@drop/api";
+import { TelebirrError, type TelebirrBridge } from "@drop/telebirr";
+
+/** The one storage key for the session: `{ accessToken, refreshToken, consentRequired }`. */
+export const SESSION_STORAGE_KEY = "drop.session";
+
+export type SessionStatus = "idle" | "signing-in" | "signed-in" | "anonymous" | "error";
+
+export interface SessionSnapshot {
+  /** `anonymous`: no telebirr here (a browser): no session, public reads only. */
+  status: SessionStatus;
+  /** The server says the user hasn't accepted the current rules: show A1 (`/welcome`). */
+  consentRequired: boolean;
+  /** Why the sign-in failed: `offline` (G3) or anything else (the generic error). Only when `status` is `error`. */
+  error?: "offline" | "failed";
+}
+
+export interface Session {
+  /** Starts the session once: the stored one, or a sign-in through telebirr. Later calls return the same promise. */
+  start(): Promise<void>;
+  /** The access token for a request; waits for a sign-in or refresh in progress. Null without a session. */
+  getToken(): Promise<string | null>;
+  /** The API client's fetch: on a 401, one shared refresh, then the same request once more with the new token. */
+  fetch(request: Request): Promise<Response>;
+  /** After a failed sign-in ("Try again"): sign in again with a new code. */
+  retry(): Promise<void>;
+  /** After `POST /me/consent` answers 204 (F02c). */
+  markConsented(): void;
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): SessionSnapshot;
+}
+
+export interface SessionOptions {
+  /** A client without a token or this session's refresh: for `/auth/telebirr` and `/auth/refresh` only. */
+  authApi: ApiClient;
+  /** The API's base URL: requests below `<base>/auth/` never trigger a refresh. */
+  baseUrl: string;
+  /** The bridge for this build (chosen at build time in api.ts, never from isInTelebirr()). */
+  loadBridge: () => Promise<TelebirrBridge>;
+  /** sessionStorage (undefined while prerendering, or when the WebView blocks it: memory still works). */
+  storage: () => Storage | undefined;
+  /** The network: globalThis.fetch. */
+  send: (request: Request) => Promise<Response>;
+}
+
+type Tokens = { accessToken: string; refreshToken: string };
+type Stored = Tokens & { consentRequired: boolean };
+
+const isToken = (value: unknown): value is string => typeof value === "string" && value !== "";
+
+/** A stored session if it has exactly the shape we write, else null. */
+function readStored(storage: Storage | undefined): Stored | null {
+  let raw: string | null | undefined;
+  try {
+    raw = storage?.getItem(SESSION_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (value && typeof value === "object") {
+      const { accessToken, refreshToken, consentRequired } = value as Record<string, unknown>;
+      if (isToken(accessToken) && isToken(refreshToken) && typeof consentRequired === "boolean") {
+        return { accessToken, refreshToken, consentRequired };
+      }
+    }
+  } catch {
+    // Not JSON: discarded below.
+  }
+  return null;
+}
+
+const bearerOf = (request: Request) =>
+  /^Bearer\s+(\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1] ?? null;
+
+export function createSession(options: SessionOptions): Session {
+  const { authApi, loadBridge, storage, send } = options;
+  const authBase = `${options.baseUrl.replace(/\/+$/, "")}/auth/`;
+  const isAuthRequest = (url: string) => url.startsWith(authBase);
+
+  let tokens: Tokens | null = null;
+  let snapshot: SessionSnapshot = { status: "idle", consentRequired: false };
+  const listeners = new Set<() => void>();
+  let starting: Promise<void> | null = null;
+  /** The sign-in or refresh in progress: getToken waits for it, and every 401 shares the same refresh. */
+  let inFlight: Promise<unknown> | null = null;
+  let refreshing: Promise<string | null> | null = null;
+
+  const publish = (next: SessionSnapshot) => {
+    snapshot = next;
+    for (const listener of listeners) listener();
+  };
+
+  const write = (value: Stored | null) => {
+    try {
+      const target = storage();
+      if (value) target?.setItem(SESSION_STORAGE_KEY, JSON.stringify(value));
+      else target?.removeItem(SESSION_STORAGE_KEY);
+    } catch {
+      // Blocked storage: the session lives in memory until the page reloads.
+    }
+  };
+
+  const adopt = (session: Schemas["Session"] | Stored) => {
+    tokens = { accessToken: session.accessToken, refreshToken: session.refreshToken };
+    const stored: Stored = { ...tokens, consentRequired: session.consentRequired };
+    write(stored);
+    publish({ status: "signed-in", consentRequired: session.consentRequired });
+  };
+
+  const clear = () => {
+    tokens = null;
+    write(null);
+  };
+
+  const fail = (error: SessionSnapshot["error"]) =>
+    publish({ status: "error", consentRequired: false, error });
+
+  /** A new code for every sign-in (a code is used once); it goes into the request body and nowhere else. */
+  async function signIn(): Promise<void> {
+    publish({ status: "signing-in", consentRequired: false });
+    let bridge: TelebirrBridge;
+    try {
+      bridge = await loadBridge();
+    } catch {
+      return fail("failed");
+    }
+    if (!bridge.isInTelebirr()) {
+      clear();
+      return publish({ status: "anonymous", consentRequired: false });
+    }
+    let authCode: string;
+    try {
+      authCode = await bridge.getAuthCode();
+    } catch (error) {
+      if (error instanceof TelebirrError && error.reason === "unavailable") {
+        clear();
+        return publish({ status: "anonymous", consentRequired: false });
+      }
+      return fail("failed");
+    }
+    try {
+      adopt(await unwrap(authApi.POST("/auth/telebirr", { body: { authCode } })));
+    } catch (error) {
+      clear();
+      fail(toProblem(error).code === "NETWORK" ? "offline" : "failed");
+    }
+  }
+
+  const track = <T>(promise: Promise<T>): Promise<T> => {
+    inFlight = promise;
+    // Both outcomes are handled here; the caller still sees the rejection on `promise` itself.
+    const settle = () => {
+      if (inFlight === promise) inFlight = null;
+    };
+    promise.then(settle, settle);
+    return promise;
+  };
+
+  /**
+   * The token to retry with after a 401 for `used`: the current one if a refresh already replaced `used`, else
+   * one shared refresh. A refresh refused with a 401 signs in again through telebirr; one that gets no answer throws
+   * (the request fails as NETWORK, G3); any other answer (429, 5xx) keeps the session and the request keeps its 401.
+   */
+  function renew(used: string): Promise<string | null> {
+    if (tokens && tokens.accessToken !== used) return Promise.resolve(tokens.accessToken);
+    refreshing ??= track(refresh()).finally(() => {
+      refreshing = null;
+    });
+    return refreshing;
+  }
+
+  async function refresh(): Promise<string | null> {
+    const current = tokens;
+    if (!current) return null;
+    try {
+      const next = await unwrap(
+        authApi.POST("/auth/refresh", { body: { refreshToken: current.refreshToken } }),
+      );
+      adopt(next);
+      return next.accessToken;
+    } catch (error) {
+      const problem = toProblem(error);
+      if (problem.code === "NETWORK") throw error;
+      // The contract's only refusal here is the 401 (expired, revoked or reused): this session is over. Forget it
+      // before asking telebirr again. Anything else (rate limit, maintenance) says nothing about the session.
+      if (!("status" in problem) || problem.status !== 401) return null;
+      clear();
+      await signIn();
+      return tokens?.accessToken ?? null;
+    }
+  }
+
+  return {
+    start() {
+      starting ??= track(
+        (async () => {
+          const saved = readStored(storage());
+          if (saved) return adopt(saved);
+          write(null); // a malformed value is discarded
+          await signIn();
+        })(),
+      );
+      return starting;
+    },
+
+    async getToken() {
+      await this.start();
+      while (inFlight) await inFlight.catch(() => undefined);
+      return tokens?.accessToken ?? null;
+    },
+
+    async fetch(request) {
+      if (isAuthRequest(request.url)) return send(request);
+      const used = bearerOf(request);
+      if (!used) return send(request); // a spectator's request: nothing to refresh
+      const again = request.clone(); // same method, body and Idempotency-Key
+      const response = await send(request);
+      if (response.status !== 401) return response;
+      const token = await renew(used);
+      if (!token) return response;
+      again.headers.set("Authorization", `Bearer ${token}`);
+      return send(again);
+    },
+
+    retry() {
+      return track(signIn());
+    },
+
+    markConsented() {
+      if (!tokens) return;
+      write({ ...tokens, consentRequired: false });
+      publish({ ...snapshot, consentRequired: false });
+    },
+
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+
+    getSnapshot: () => snapshot,
+  };
+}

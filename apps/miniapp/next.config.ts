@@ -33,7 +33,7 @@ export default function config(phase: string): NextConfig {
     trailingSlash: true,
     images: { unoptimized: true },
     reactStrictMode: true,
-    transpilePackages: ["@drop/api", "@drop/i18n", "@drop/ui"],
+    transpilePackages: ["@drop/api", "@drop/core-ts", "@drop/i18n", "@drop/telebirr", "@drop/ui"],
     env: { NEXT_PUBLIC_API_MODE: mode },
     ...(mode === "mock"
       ? { turbopack: { resolveAlias: { "msw/browser": mswBrowserAlias() } } }

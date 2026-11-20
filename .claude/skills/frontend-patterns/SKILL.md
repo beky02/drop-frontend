@@ -36,6 +36,20 @@ Worked example of the API layer: `packages/api/README.md` and `packages/api/src/
   cache or the live snapshot; never copy it into component state or a context.
 - Routes are static: link with `{ pathname: "/drop/live", query: { id } }`; never a dynamic segment.
 
+## Session and telebirr (F02b)
+
+- `apps/miniapp/src/lib/api.ts` builds `api` and `session` together: every request carries the session's access
+  token, and a 401 triggers one shared `POST /auth/refresh` and one re-send of the same request (same
+  Idempotency-Key). Features never read tokens, never call `/auth/*`, never refresh themselves.
+- `useSession()` (`src/lib/session-gate.tsx`) → `{ status, consentRequired }`. `status` is `anonymous` outside
+  telebirr (a browser): public reads only. `SessionGate` (in `providers.tsx`) already sends a first-time user to
+  `/welcome` and shows a failed sign-in with a retry; F02c calls `session.markConsented()` after `POST /me/consent`.
+- Tokens live in memory and `sessionStorage["drop.session"]` only — never `localStorage`, a cookie, the URL or a
+  log. The telebirr bridge comes from `loadTelebirr()` (api.ts): chosen at build time, never from `isInTelebirr()`.
+  `pay(payload)` gets the top-up order's `telebirrPayload` unchanged and returns the sheet's outcome only — then poll
+  `GET /wallet/topups/{orderId}` for the money (TDD §2.2).
+- Shared query keys and options live in `packages/api/src/queries.ts` (`queryKeys.me`, `meQuery(api)`).
+
 ## Writes that charge (join, bid, top-up, return)
 
 - Create the key (`newIdempotencyKey()`) **when the user taps**, keep it with the action (in the mutation
@@ -108,8 +122,15 @@ handle `undefined`.
 
 ## Strings, tokens, layout
 
-- Every string through `useT()` with keys in `packages/i18n` for `am` and `en`; ICU `{placeholders}`, never
-  concatenation. `TODO(am)` is allowed while a native copywriter reviews, and the check reports it.
+- Every string through `useT()` (typed: a key not in `en.json` fails typecheck) with keys in `packages/i18n` for `am`
+  and `en`; ICU `{placeholders}`, never concatenation. `TODO(am)` is allowed while a native copywriter reviews, and
+  `pnpm check` (`scripts/check-i18n.mjs`) reports it and fails on a missing key or a differing placeholder.
+- Amounts in copy: messages never write "ETB"; pass the formatted amount —
+  `const etb = useFormatEtb(); t("live.bid", { fee: etb(feeSantim) })` → `Bid · ETB 2`. Lists are numbered keys
+  (`t("detail.rules.0", { fee })`).
+- The locale is the user's `/me` preference (`LocaleSync`); change it with `useChangeLocale()`
+  (`src/features/locale/`), which PATCHes and applies the server's answer — never `setLocale` directly from a
+  screen.
 - Never use: bet, chance, luck, jackpot, win big (design-spec §7).
 - Tailwind utilities from the `packages/ui` tokens, never a raw hex. Amharic ≥ 13 px, line-height ≥ 1.5.
   Touch targets ≥ 48 px; check 360 × 800.

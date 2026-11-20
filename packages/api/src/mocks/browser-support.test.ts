@@ -3,10 +3,31 @@ import { MOCK_BASE_URL } from "../constants";
 import { createMockApi } from "./index";
 import {
   SCENARIO_STORAGE_KEY,
+  USER_STORAGE_KEY,
   isApiRequest,
   parseScenarioList,
+  parseUserPreset,
   placeholderImageResponse,
 } from "./browser-support";
+
+describe("the mock user a Playwright test presets before the page loads (F02b)", () => {
+  it(`reads consent and preferences from sessionStorage["${USER_STORAGE_KEY}"]`, () => {
+    expect(USER_STORAGE_KEY).toBe("drop.mocks.user");
+    expect(parseUserPreset(null)).toBeUndefined();
+    expect(parseUserPreset("")).toBeUndefined();
+    expect(parseUserPreset('{"consentVersion":null,"preferences":{"locale":"en"}}')).toEqual({
+      consentVersion: null,
+      preferences: { locale: "en" },
+    });
+  });
+
+  it("refuses JSON it can't read and fields the user's record doesn't have", () => {
+    expect(() => parseUserPreset("{")).toThrow(/drop\.mocks\.user/);
+    expect(() => parseUserPreset('{"wallet":{"balanceSantim":1}}')).toThrow(/wallet/);
+    expect(() => parseUserPreset('{"preferences":{"locale":"fr"}}')).toThrow(/locale/);
+    expect(() => parseUserPreset('{"preferences":{"smsReminders":"yes"}}')).toThrow(/smsReminders/);
+  });
+});
 
 describe("scenarios a Playwright test sets before the page loads", () => {
   it(`reads names, or [name, options] pairs, from sessionStorage["${SCENARIO_STORAGE_KEY}"]`, () => {
