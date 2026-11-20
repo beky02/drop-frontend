@@ -1,2 +1,26 @@
-// @drop/core-ts — built in F02. See README.md.
-export {};
+// @drop/core-ts — the backend's pure rules (drop-backend app/core), proven against contracts/golden (F02a).
+// Integer ms and santim only; callers pass `now`. See README.md.
+export {
+  elapsedMs,
+  formatCountdown,
+  hardStop,
+  newDeadline,
+  nextPhaseAt,
+  phaseIndex,
+  remainingMs,
+  resetSeconds,
+  type Phase,
+  type RunningClock,
+} from "./clock";
+export {
+  LADDER_RULES,
+  cumulativeSpend,
+  feeFor,
+  maxSpend,
+  nextFee,
+  validateLadder,
+  type LadderCheck,
+} from "./fees";
+export { limitCheck, type LimitCheck, type LimitInput } from "./limits";
+export { formatEtb, type MoneyLocale } from "./money";
+export { maskMsisdn } from "./phone";
