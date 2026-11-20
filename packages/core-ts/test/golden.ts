@@ -1,5 +1,6 @@
 // Test-only: reads the golden CSVs the backend's app/core passes too (ADR-F03). Never imported by src/.
 import { readFileSync } from "node:fs";
+import { it } from "vitest";
 
 /** One golden file: its `#` comment (parameters, never a row) and its data rows by column name. */
 export interface Golden {
@@ -82,6 +83,40 @@ export function readGolden(name: string, columns: readonly string[]): Golden {
     );
   }
   return golden;
+}
+
+type Row = Record<string, string>;
+
+/**
+ * Runs `body` on a row and fails if it never read one of the `checked` columns — every input and expected column
+ * of a golden row must reach the test, so deleting an assertion on an `expected_*` column fails.
+ */
+export function checkRow(row: Row, checked: readonly string[], body: (row: Row) => void): void {
+  const read = new Set<string>();
+  const tracked = new Proxy(row, {
+    get(target, key, receiver) {
+      if (typeof key === "string") read.add(key);
+      return Reflect.get(target, key, receiver) as unknown;
+    },
+  });
+  body(tracked);
+  const missed = checked.filter((column) => !read.has(column));
+  if (missed.length > 0) throw new Error(`Golden columns not checked: ${missed.join(", ")}`);
+}
+
+/**
+ * One test per row, named by `title`. Every column except `labels` (case names, notes) must be read by `body`.
+ */
+export function eachGoldenRow(
+  golden: Golden,
+  { labels, title }: { labels: readonly string[]; title: (row: Row) => string },
+  body: (row: Row) => void,
+): void {
+  const columns = Object.keys(golden.rows[0] ?? {});
+  const checked = columns.filter((column) => !labels.includes(column));
+  it.each(golden.rows.map((row) => [title(row), row] as const))("%s", (_, row) =>
+    checkRow(row, checked, body),
+  );
 }
 
 /** Data lines in the raw text (not blank, not `#`, not the header) — counted without the parser. */

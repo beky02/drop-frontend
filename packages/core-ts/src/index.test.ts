@@ -20,6 +20,7 @@ describe("@drop/core-ts", () => {
       "phaseIndex",
       "remainingMs",
       "resetSeconds",
+      "serverNowMs",
       "validateLadder",
     ]);
   });

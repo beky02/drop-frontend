@@ -13,7 +13,11 @@ export interface LimitInput {
   chargeSantim: number;
 }
 
-/** Whether a charge fits today's and this month's limits. For display only: the server decides every charge. */
+/**
+ * Whether a charge fits today's and this month's limits. `chargeSantim` is what the action would add to the
+ * spend counters (an entry fee or a bid's fee); whether a free-token bid counts at all is the server's rule, so
+ * the screen that calls this (F06) decides when. For display only: the server decides every charge.
+ */
 export function limitCheck({
   dailyLimitSantim,
   todaySpentSantim,

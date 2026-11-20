@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { int, readGolden } from "../test/golden";
+import { eachGoldenRow, int, readGolden } from "../test/golden";
 import { PROPERTY_RUNS, seededRandom } from "../test/random";
 import {
   elapsedMs,
@@ -10,6 +10,7 @@ import {
   phaseIndex,
   remainingMs,
   resetSeconds,
+  serverNowMs,
   type Phase,
 } from "./clock";
 
@@ -58,10 +59,15 @@ describe("golden parameters", () => {
     ]);
     expect(MAX_DURATION_S).toBe(10800);
   });
+
+  // phase_cases.csv names no phases: pin its comment, so a change there (its own phases) fails here.
+  it("phase_cases.csv still says it uses the default phases", () => {
+    expect(phaseCases.comment).toBe("# phase index and reset by elapsed ms (pauses already excluded)");
+  });
 });
 
 describe("clock_cases.csv", () => {
-  it.each(clock.rows.map((row) => [row.case!, row] as const))("%s", (_, row) => {
+  eachGoldenRow(clock, { labels: ["case", "note"], title: (row) => row.case! }, (row) => {
     const input = {
       startedAtMs: int(row.started_at_ms),
       pausedTotalMs: int(row.paused_total_ms),
@@ -79,9 +85,10 @@ describe("clock_cases.csv", () => {
 });
 
 describe("phase_cases.csv", () => {
-  it.each(phaseCases.rows.map((row) => [row.elapsed_ms!, row] as const))(
-    "elapsed %s ms",
-    (_, row) => {
+  eachGoldenRow(
+    phaseCases,
+    { labels: [], title: (row) => `elapsed ${row.elapsed_ms} ms` },
+    (row) => {
       expect(phaseIndex(int(row.elapsed_ms), PHASES)).toBe(int(row.expected_phase_index));
       expect(resetSeconds(int(row.elapsed_ms), PHASES)).toBe(int(row.expected_reset_s));
     },
@@ -135,6 +142,10 @@ describe("nextPhaseAt", () => {
     );
   });
 
+  it("before the start, is the second phase's start", () => {
+    expect(nextPhaseAt({ ...base, nowMs: 5_000 })).toBe(10_000 + 1_200_000);
+  });
+
   it("is null in the last phase", () => {
     expect(nextPhaseAt({ ...base, nowMs: 10_000 + 2_700_000 })).toBeNull();
   });
@@ -150,8 +161,26 @@ describe("remainingMs", () => {
     );
   });
 
-  it("never goes below zero", () => {
+  it("never goes below zero, and is 0 exactly at the deadline", () => {
     expect(remainingMs({ deadlineMs: 60_000, clientNowMs: 70_000, serverOffsetMs: 0 })).toBe(0);
+    expect(remainingMs({ deadlineMs: 60_000, clientNowMs: 58_000, serverOffsetMs: 2_000 })).toBe(0);
+  });
+
+  it("rejects a fractional offset (round the estimate: half an RTT can be .5)", () => {
+    expect(() =>
+      remainingMs({ deadlineMs: 60_000, clientNowMs: 10_000, serverOffsetMs: 1500.5 }),
+    ).toThrow(RangeError);
+  });
+});
+
+describe("serverNowMs", () => {
+  it("is the client clock corrected by the server offset — the `nowMs` every other clock function takes", () => {
+    expect(serverNowMs({ clientNowMs: 1_198_000, serverOffsetMs: 2_000 })).toBe(1_200_000);
+    expect(serverNowMs({ clientNowMs: 1_198_000, serverOffsetMs: -2_000 })).toBe(1_196_000);
+  });
+
+  it("rejects a fractional offset", () => {
+    expect(() => serverNowMs({ clientNowMs: 0, serverOffsetMs: 0.5 })).toThrow(RangeError);
   });
 });
 
@@ -173,20 +202,36 @@ describe("formatCountdown", () => {
     expect(formatCountdown(18_870_000)).toBe("5:14:30");
   });
 
+  it("rounds up across a minute and an hour", () => {
+    expect(formatCountdown(59_001)).toBe("1:00");
+    expect(formatCountdown(3_599_001)).toBe("1:00:00");
+  });
+
   it("rejects a non-integer duration", () => {
     expect(() => formatCountdown(0.5)).toThrow(RangeError);
   });
 });
 
-// drop-backend B02's properties, over seeded random drops.
+// drop-backend B02's properties, over seeded random drops. Three regimes, so each branch of
+// min(max(current, now + reset), hardStop) is hit often: the current deadline anywhere up to the stop (mostly kept),
+// sooner than any reset (extended), and now closer to the stop than any reset (capped).
 describe("properties", () => {
   const random = seededRandom(20261120);
-  const cases = Array.from({ length: PROPERTY_RUNS }, () => {
+  const maxResetMs = Math.max(...PHASES.map((phase) => phase.resetS)) * 1000;
+  // Every reset is at least this long, so a deadline within it of now is always extended, and a now within it of
+  // the stop is always capped.
+  const minResetMs = Math.min(...PHASES.map((phase) => phase.resetS)) * 1000;
+  const cases = Array.from({ length: PROPERTY_RUNS }, (_, run) => {
     const startedAtMs = random.int(0, 1_000_000_000);
     const pausedTotalMs = random.int(0, 3_600_000);
     const stop = hardStop({ startedAtMs, pausedTotalMs, maxDurationS: MAX_DURATION_S });
-    const nowMs = random.int(startedAtMs + pausedTotalMs, stop);
-    const currentDeadlineMs = random.int(nowMs, stop);
+    const regime = run % 3;
+    const nowMs =
+      regime === 2
+        ? random.int(stop - minResetMs + 1, stop)
+        : random.int(startedAtMs + pausedTotalMs, stop - 2 * maxResetMs);
+    const currentDeadlineMs =
+      regime === 1 ? random.int(nowMs, nowMs + minResetMs - 1) : random.int(nowMs, stop);
     return {
       startedAtMs,
       pausedTotalMs,
@@ -197,6 +242,24 @@ describe("properties", () => {
     };
   });
   const resets = PHASES.map((phase) => phase.resetS);
+
+  it("covers every branch: kept, extended and capped deadlines", () => {
+    const outcomes = { kept: 0, extended: 0, capped: 0 };
+    for (const input of cases) {
+      const { resetS, deadlineMs } = newDeadline(input);
+      const extended = input.nowMs + resetS * 1000;
+      if (deadlineMs === hardStop(input) && Math.max(input.currentDeadlineMs, extended) > deadlineMs) {
+        outcomes.capped++;
+      } else if (deadlineMs === input.currentDeadlineMs) {
+        outcomes.kept++;
+      } else {
+        outcomes.extended++;
+      }
+    }
+    expect(outcomes.kept).toBeGreaterThanOrEqual(50);
+    expect(outcomes.extended).toBeGreaterThanOrEqual(50);
+    expect(outcomes.capped).toBeGreaterThanOrEqual(50);
+  });
 
   it("a bid never shortens the deadline", () => {
     for (const input of cases) {
@@ -210,9 +273,21 @@ describe("properties", () => {
     }
   });
 
-  it("a bid resets the clock by one of the phase resets", () => {
+  it("a bid gives at least the reset, unless the hard stop comes first", () => {
     for (const input of cases) {
+      const { resetS, deadlineMs } = newDeadline(input);
+      expect(deadlineMs).toBeGreaterThanOrEqual(
+        Math.min(input.nowMs + resetS * 1000, hardStop(input)),
+      );
+    }
+  });
+
+  it("a bid resets the clock by the reset of the phase it lands in", () => {
+    for (const input of cases) {
+      const elapsed = input.nowMs - input.startedAtMs - input.pausedTotalMs;
+      const phase = PHASES.findLast((p) => elapsed >= p.fromS * 1000)!;
       expect(resets).toContain(newDeadline(input).resetS);
+      expect(newDeadline(input).resetS).toBe(phase.resetS);
     }
   });
 });

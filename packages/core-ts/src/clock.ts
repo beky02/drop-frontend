@@ -1,5 +1,9 @@
 // Clock and phase maths (TDD §5.1, §6.3), the same rules as drop-backend's app/core/clock.py and the golden
 // clock_cases.csv / phase_cases.csv. Integer ms in and out; callers pass `now` (no clock in core-ts).
+//
+// `nowMs` is always **server** time: `serverNowMs({ clientNowMs: Date.now(), serverOffsetMs })` in the app.
+// While a drop is PAUSED its clock stands still: pass the pause's server time (the `paused` event's `serverTime`)
+// as `nowMs`, not the moving clock — `pausedTotalMs` only counts pauses that have ended.
 import { assertNonNegativeInteger, assertSafeInteger } from "./guards";
 
 /** A drop phase, as in the contract's `Phase`: from `fromS` seconds of running time, each bid resets to `resetS`. */
@@ -10,9 +14,23 @@ export interface Phase {
 
 export interface RunningClock {
   startedAtMs: number;
-  /** Time the drop has spent paused, excluded from its running time. */
+  /** Time the drop has spent paused (ended pauses), excluded from its running time. */
   pausedTotalMs: number;
+  /** Server time (`serverNowMs`); while paused, the pause's server time. */
   nowMs: number;
+}
+
+/** The server's clock as the client sees it: `clientNow + serverOffset` (TDD §6.3). Integer ms only. */
+export function serverNowMs({
+  clientNowMs,
+  serverOffsetMs,
+}: {
+  clientNowMs: number;
+  serverOffsetMs: number;
+}): number {
+  assertSafeInteger("clientNowMs", clientNowMs);
+  assertSafeInteger("serverOffsetMs", serverOffsetMs);
+  return clientNowMs + serverOffsetMs;
 }
 
 function assertPhases(phases: readonly Phase[]): void {
@@ -70,8 +88,9 @@ export function hardStop({
 }
 
 /**
- * The deadline after an accepted bid: `min(max(current, now + reset), hardStop)`. A bid never shortens the clock
- * (even right after a phase change) and never runs past the safety stop.
+ * The deadline after an **accepted** bid: `min(max(current, now + reset), hardStop)`. A bid never shortens the
+ * clock (even right after a phase change) and never runs past the safety stop. It doesn't decide acceptance: a bid
+ * at or after the current deadline is `TOO_LATE` (the server checks first; the practice engine must too).
  */
 export function newDeadline(
   input: RunningClock & {
@@ -100,7 +119,8 @@ export function nextPhaseAt(input: RunningClock & { phases: readonly Phase[] }):
 
 /**
  * Time left on the server's clock, never below 0: `deadline − (clientNow + serverOffset)` (TDD §6.3), where the
- * offset is `serverTime − clientTime` from time sync.
+ * offset is `serverTime − clientTime` from time sync, rounded to whole ms. While paused, freeze it: pass the
+ * pause's server time as `clientNowMs` with offset 0.
  */
 export function remainingMs({
   deadlineMs,
@@ -112,9 +132,7 @@ export function remainingMs({
   serverOffsetMs: number;
 }): number {
   assertSafeInteger("deadlineMs", deadlineMs);
-  assertSafeInteger("clientNowMs", clientNowMs);
-  assertSafeInteger("serverOffsetMs", serverOffsetMs);
-  return Math.max(0, deadlineMs - (clientNowMs + serverOffsetMs));
+  return Math.max(0, deadlineMs - serverNowMs({ clientNowMs, serverOffsetMs }));
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");

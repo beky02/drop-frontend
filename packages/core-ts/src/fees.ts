@@ -27,9 +27,10 @@ export type LadderCheck =
   | "ENTRY_OUT_OF_RANGE"
   | "TOTAL_ABOVE_200";
 
+/** A ladder to charge from: non-empty, every fee a non-negative integer (validateLadder judges the rest). */
 function assertLadder(ladderSantim: readonly number[]): void {
   if (ladderSantim.length === 0) throw new RangeError("ladderSantim must not be empty");
-  assertIntegers("ladderSantim", ladderSantim);
+  ladderSantim.forEach((fee, index) => assertNonNegativeInteger(`ladderSantim[${index}]`, fee));
 }
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
@@ -78,9 +79,11 @@ export function maxSpend(entryFeeSantim: number, ladderSantim: readonly number[]
 }
 
 /**
- * The first guardrail a ladder breaks, checked in this order, each over the whole ladder (the order the golden
- * rows with several faults imply): length, fee too low (below ETB 1), fee above ETB 50, decreasing, a step
- * above 1.7×, entry out of range, total above ETB 200. The server decides (`422 LADDER_INVALID`); this previews.
+ * The first guardrail a ladder breaks, checked in this order, each over the whole ladder: length, fee too low
+ * (below ETB 1), fee above ETB 50, decreasing, a step above 1.7×, entry out of range, total above ETB 200. The
+ * golden rows fix only part of the order (both fee checks before the step check, the fee cap before the total);
+ * the rest is ours. It returns a code for out-of-range values and throws only on non-integers. The server decides
+ * (`422 LADDER_INVALID`); this previews.
  */
 export function validateLadder(
   ladderSantim: readonly number[],

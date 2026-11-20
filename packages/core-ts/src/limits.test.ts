@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { int, readGolden } from "../test/golden";
+import { eachGoldenRow, int, readGolden } from "../test/golden";
 import { limitCheck, type LimitCheck } from "./limits";
 
 const cases = readGolden("limits_cases.csv", [
@@ -13,7 +13,11 @@ const cases = readGolden("limits_cases.csv", [
 ]);
 
 describe("limits_cases.csv", () => {
-  it.each(cases.rows.map((row) => [row.case!, row] as const))("%s", (_, row) => {
+  it("still says daily is checked before monthly and entry fees count", () => {
+    expect(cases.comment).toBe("# daily checked before monthly; entry fees count");
+  });
+
+  eachGoldenRow(cases, { labels: ["case"], title: (row) => row.case! }, (row) => {
     expect(
       limitCheck({
         dailyLimitSantim: int(row.daily_limit_santim),

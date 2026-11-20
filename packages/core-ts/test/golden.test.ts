@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkRow,
   countDataLines,
   etbToSantim,
   int,
@@ -41,6 +42,20 @@ describe("golden CSV reader", () => {
 
   it("rejects a row with the wrong number of fields", () => {
     expect(() => parseGolden("a,b\n1,2,3\n", ["a", "b"])).toThrow(/has 3 fields/);
+  });
+
+  it("fails a row whose checked column the test never read", () => {
+    const row = { case: "x", input: "1", expected: "2" };
+    expect(() =>
+      checkRow(row, ["input", "expected"], (r) => {
+        void r.input;
+      }),
+    ).toThrow(/Golden columns not checked: expected/);
+    expect(() =>
+      checkRow(row, ["input", "expected"], (r) => {
+        void [r.input, r.expected];
+      }),
+    ).not.toThrow();
   });
 
   it("reads integers strictly", () => {

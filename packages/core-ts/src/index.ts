@@ -9,6 +9,7 @@ export {
   phaseIndex,
   remainingMs,
   resetSeconds,
+  serverNowMs,
   type Phase,
   type RunningClock,
 } from "./clock";

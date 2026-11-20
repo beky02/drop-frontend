@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etbToSantim, int, readGolden } from "../test/golden";
+import { eachGoldenRow, etbToSantim, int, readGolden } from "../test/golden";
 import { PROPERTY_RUNS, seededRandom } from "../test/random";
 import {
   LADDER_RULES,
@@ -48,7 +48,7 @@ describe("golden parameters", () => {
 });
 
 describe("fee_ladder_cases.csv", () => {
-  it.each(ladderCases.rows.map((row) => [row.bid_number!, row] as const))("bid %s", (_, row) => {
+  eachGoldenRow(ladderCases, { labels: [], title: (row) => `bid ${row.bid_number}` }, (row) => {
     const bidNumber = int(row.bid_number);
     expect(feeFor(bidNumber, LADDER)).toBe(int(row.fee_santim));
     expect(nextFee(bidNumber, LADDER)).toBe(
@@ -67,7 +67,7 @@ describe("fee_ladder_cases.csv", () => {
 });
 
 describe("ladder_validation_cases.csv", () => {
-  it.each(validationCases.rows.map((row) => [row.case!, row] as const))("%s", (_, row) => {
+  eachGoldenRow(validationCases, { labels: ["case"], title: (row) => row.case! }, (row) => {
     const ladderSantim = row.ladder_etb!.split(" ").map(etbToSantim);
     expect(validateLadder(ladderSantim, etbToSantim(row.entry_etb!))).toBe(
       row.expected as LadderCheck,
@@ -105,6 +105,12 @@ describe("cumulativeSpend and maxSpend", () => {
     expect(maxSpend(0, LADDER)).toBe(15800);
   });
 
+  it("rejects a negative ladder fee instead of spending less", () => {
+    expect(() => feeFor(1, [-200])).toThrow(RangeError);
+    expect(() => maxSpend(1000, [-500, 300])).toThrow(RangeError);
+    expect(validateLadder([-100, 100], 0)).toBe("FEE_NOT_POSITIVE");
+  });
+
   it("rejects more bids than the ladder has", () => {
     expect(() =>
       cumulativeSpend({ bidsUsed: LADDER.length + 1, entryFeeSantim: ENTRY, ladderSantim: LADDER }),
@@ -137,7 +143,12 @@ describe("validateLadder", () => {
     expect(validateLadder([100, 150], 0)).toBe("OK");
   });
 
+  // The guardrails are prose in the CSV's `#` line: pin it, so a backend change to them fails here until
+  // LADDER_RULES follows.
   it("mirrors the golden comment's guardrails", () => {
+    expect(validationCases.comment).toBe(
+      "# guardrails: 1-10 bids, fee 1..50 ETB, non-decreasing, step<=1.7x, entry 0..50, entry+ladder<=200 ETB",
+    );
     expect(LADDER_RULES).toEqual({
       maxBids: 10,
       minFeeSantim: 100,
@@ -157,19 +168,21 @@ describe("validateLadder", () => {
 describe("properties", () => {
   const random = seededRandom(168);
 
-  it("cumulative spend never decreases and never exceeds maxSpend", () => {
+  // Checked against sums computed here, not against maxSpend (which is cumulativeSpend of the whole ladder).
+  it("cumulative spend starts at the entry fee, grows by each bid's fee and ends at entry + ladder", () => {
     for (let run = 0; run < PROPERTY_RUNS; run++) {
-      const ladderSantim = Array.from({ length: random.int(1, 10) }, () => random.int(1, 5000));
+      const ladderSantim = Array.from({ length: random.int(1, 10) }, () => random.int(0, 5000));
       const entryFeeSantim = random.int(0, 5000);
-      const max = maxSpend(entryFeeSantim, ladderSantim);
-      let previous = -1;
-      for (let bidsUsed = 0; bidsUsed <= ladderSantim.length; bidsUsed++) {
+      const total = entryFeeSantim + ladderSantim.reduce((sum, fee) => sum + fee, 0);
+      expect(cumulativeSpend({ bidsUsed: 0, entryFeeSantim, ladderSantim })).toBe(entryFeeSantim);
+      for (let bidsUsed = 1; bidsUsed <= ladderSantim.length; bidsUsed++) {
         const spent = cumulativeSpend({ bidsUsed, entryFeeSantim, ladderSantim });
-        expect(spent).toBeGreaterThanOrEqual(previous);
-        expect(spent).toBeLessThanOrEqual(max);
-        previous = spent;
+        const before = cumulativeSpend({ bidsUsed: bidsUsed - 1, entryFeeSantim, ladderSantim });
+        expect(spent - before).toBe(ladderSantim[bidsUsed - 1]);
+        expect(spent - before).toBe(feeFor(bidsUsed, ladderSantim));
+        expect(spent).toBeLessThanOrEqual(total);
       }
-      expect(previous).toBe(max);
+      expect(maxSpend(entryFeeSantim, ladderSantim)).toBe(total);
     }
   });
 });

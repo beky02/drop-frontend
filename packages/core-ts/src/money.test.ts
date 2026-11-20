@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatEtb } from "./money";
+import { formatEtb, type MoneyLocale } from "./money";
 
 describe("formatEtb", () => {
   it.each(["am", "en"] as const)("formats santim as ETB with grouping in %s", (locale) => {
@@ -20,6 +20,11 @@ describe("formatEtb", () => {
     expect(formatEtb(-800, "en")).toBe("−ETB 8");
     expect(formatEtb(-125050, "am")).toBe("−ETB 1,250.50");
     expect(formatEtb(-0, "en")).toBe("ETB 0");
+  });
+
+  it("names an unknown locale instead of failing obscurely", () => {
+    expect(() => formatEtb(125000, "om" as MoneyLocale)).toThrow(/locale "om"/);
+    expect(() => formatEtb(125000, "toString" as MoneyLocale)).toThrow(RangeError);
   });
 
   it("throws on a non-integer or unsafe amount instead of showing a wrong one", () => {
