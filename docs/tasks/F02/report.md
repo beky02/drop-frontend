@@ -4,22 +4,15 @@ Branch `task/F02-core-ts`. This run covers **F02a**; F02b and F02c report in the
 
 ## Review brief
 
-- **What changed.** `packages/core-ts` gains the backend's pure rules (drop-backend B02), all integer ms / santim,
-  no imports: clock and phases (`clock.ts`: `elapsedMs`, `phaseIndex`, `resetSeconds`, `hardStop`, `newDeadline`,
-  `nextPhaseAt`, `remainingMs`, `formatCountdown`), fees (`fees.ts`: `feeFor`, `nextFee`, `cumulativeSpend`,
-  `maxSpend`, `validateLadder`, `LADDER_RULES`), `limits.ts` (`limitCheck`), `money.ts` (`formatEtb`), `phone.ts`
-  (`maskMsisdn`), `guards.ts` (internal). Tests: `src/*.test.ts` over five golden CSVs (49 rows) plus seeded
-  properties; `test/golden.ts` (CSV reader: the header must equal the checked columns, every data line must parse
-  to a row), `test/random.ts`. Docs: `packages/core-ts/README.md`, `.claude/skills/frontend-patterns/SKILL.md`,
-  the F02 split (`docs/tasks/F02/plan.md`, `F02a|b|c/spec.md`, README table).
-- **Where the risk is.** Money: `formatEtb` (`ETB 1,250`, `ETB 1,250.50`, `−ETB 8`, integer arithmetic; the only
-  `/ 100`) and `validateLadder` (santim, check order, `next × 10 ≤ prev × 17`). Clock: phase boundary `≥ fromS`,
-  pauses in `elapsed` and the hard stop, `formatCountdown` rounding **up**, `remainingMs` clamped at 0. Privacy:
-  `maskMsisdn` keeps the first national digit and the last two.
-- **Your decisions (plan gate, 20 Nov 2026):** the split; decisions 2–10 in `plan.md` (santim `validateLadder`
-  with a 1–99 santim fee → `FEE_NOT_POSITIVE`; `formatEtb` forms; countdown rounds up; bad input throws).
-- **Not done here:** F02b (i18n, telebirr, session), F02c (A1); `refund_alloc_cases` / `hash_chain_cases`; the
-  pong offset estimate (F05). Nothing in the apps imports `core-ts` yet.
+- **Changed:** `packages/core-ts` — `clock.ts` (`serverNowMs`, `elapsedMs`, `phaseIndex`, `resetSeconds`,
+  `hardStop`, `newDeadline`, `nextPhaseAt`, `remainingMs`, `formatCountdown`), `fees.ts` (`feeFor`, `nextFee`,
+  `cumulativeSpend`, `maxSpend`, `validateLadder`), `limits.ts`, `money.ts` (`formatEtb`), `phone.ts`
+  (`maskMsisdn`); tests over five golden CSVs (49 rows) + seeded properties; `test/golden.ts` reader. Lint:
+  `packages/config/eslint.mjs` (core-ts `src` import allowlist). Docs: README, frontend-patterns, the F02 split.
+- **Risk:** money — `formatEtb` (the only `/ 100`), `validateLadder` order and integer 1.7× step; clock — phase
+  boundary `≥ fromS`, pauses, rounding up, server-time `nowMs`; privacy — `maskMsisdn` keeps 3 digits.
+- **Your decisions (plan gate, 20 Nov 2026):** the split; plan decisions 2–10.
+- **Not done:** F02b, F02c; refund/hash-chain goldens; the pong offset estimator (F05). No app imports core-ts yet.
 
 ## Automated gate
 
@@ -41,10 +34,10 @@ Size for the next perf review: 214.68–214.91 kB per route (live).
 
 | AC | Status | Evidence |
 | --- | --- | --- |
-| F02 #1 / F02a #1 — every golden row passes | PASS | `clock.test.ts › clock_cases.csv` (11), `› phase_cases.csv` (9), `fees.test.ts › fee_ladder_cases.csv` (10), `› ladder_validation_cases.csv` (13), `limits.test.ts › limits_cases.csv` (6): 49/49. `golden.test.ts › <file> has <n> data rows`; `readGolden` throws if a data line isn't a row or the header differs from the checked columns |
-| F02a #2 — clock and spend invariants | PASS | `clock.test.ts › properties` (3 × 500 seeded cases), `fees.test.ts › properties` (500 ladders) |
-| F02a #3 — formatEtb, maskMsisdn, formatCountdown | PASS | `money.test.ts` (4), `phone.test.ts` (19), `clock.test.ts › formatCountdown` (3) |
-| F02a #4 — purity | PASS | `pnpm check` lint; proved by appending `Date.now()`, `new Date()`, `fetch`, `sessionStorage` and an `@drop/api` import to `clock.ts`: 5 lint errors (`no-restricted-properties`, `no-restricted-syntax`, `no-restricted-globals` ×2, `boundaries/dependencies`), file restored |
+| F02 #1 / F02a #1 — every golden row passes | PASS | `clock.test.ts › clock_cases.csv` (11), `› phase_cases.csv` (9), `fees.test.ts › fee_ladder_cases.csv` (10), `› ladder_validation_cases.csv` (13), `limits.test.ts › limits_cases.csv` (6): 49/49, 0 skipped. `golden.test.ts › <file> has <n> data rows`; `readGolden` throws if a data line isn't a row or the header differs from the columns; `eachGoldenRow` fails a row whose checked column no assertion read (`› fails a row whose checked column the test never read`); the parameter comments are parsed or pinned |
+| F02a #2 — clock and spend invariants | PASS | `clock.test.ts › properties` (500 seeded cases in three regimes; `› covers every branch` asserts ≥ 50 kept, extended and capped), `fees.test.ts › properties` (500 ladders, checked against sums computed in the test) |
+| F02a #3 — formatEtb, maskMsisdn, formatCountdown | PASS | `money.test.ts` (5), `phone.test.ts` (19), `clock.test.ts › formatCountdown` (4) |
+| F02a #4 — purity | PASS | `packages/config/eslint.test.ts › packages/core-ts is pure` (8 tests): `Date.now()`, `new Date()`, `Math.random()`, `fetch`, and any non-`./` import in `src` (`node:fs`, `fs`, `axios`, `dayjs`, `../test/golden`, `@drop/i18n`) fail lint; red before the review-round fix (2 failed), green after |
 | F02 #2–#4 | — | F02b / F02c |
 
 ## Tests proven
@@ -92,6 +85,21 @@ again.
 | `golden.test.ts › returns the # line as the comment…` | `#` line read as a row |
 | clock, fees and limits suites fail to load (`clock_cases.csv: parsed 10 rows from 11 data lines`) | parser drops the last row — **the first row-count test didn't catch it** (it counted raw lines only); `readGolden` now compares the two |
 
+Review round 1 fixes (each test failed without the fix or against the bug it now guards, and passes with it):
+
+| Test(s) that failed | What was broken |
+| --- | --- |
+| `eslint.test.ts › imports only its own modules in src…`, `› fails on Math.random()` | the old denylist (before `409ca53`): 2 failed, then green |
+| `properties › covers every branch: kept, extended and capped deadlines` | the old single-regime generator (Q1: 1 capped case in 500) |
+| `clock_cases › hard_stop_caps`, `› hard_stop_with_pause`, `properties › covers every branch…`, `› a bid never passes the hard stop` | dropped `min(…, hardStop)` |
+| `phase_cases.csv › elapsed …` (9) | deleted the `expected_reset_s` assertion (Q4: `Golden columns not checked`) |
+| `fee_ladder_cases › bid 2…10`, `properties › cumulative spend starts at the entry fee…` (on its own) | the entry fee charged once per bid (Q3) |
+| `cumulativeSpend and maxSpend › rejects a negative ladder fee…` | `assertLadder` back to integers only (Q6/M1) |
+| `formatEtb › names an unknown locale…` | no locale check (M3) |
+| `remainingMs` ×2, `serverNowMs › is the client clock corrected…` | `serverNowMs` offset sign flipped (L1) |
+| `formatCountdown › rounds up…`, `› rounds up across a minute and an hour` | rounding down (L5) |
+
+
 ## Self-review
 
 - Server is right: n/a (no UI, no requests).
@@ -104,8 +112,84 @@ again.
 - New values: nothing in the apps uses the new exports yet; `index.test.ts` pins the public API.
 - Async tests: none (pure, synchronous).
 - Boundaries and privacy: `core-ts` imports nothing; `maskMsisdn` output is exactly 3 digits of the number.
-- Docs: plan Files list updated for `guards.ts`'s three helpers and `index.test.ts`.
+- Docs: plan Files list updated for `guards.ts`'s three helpers and `index.test.ts`, and in review round 1 for
+  `packages/config/eslint.mjs` / `eslint.test.ts` and `packages/core-ts/package.json`.
 
 ## Screens
 
 None — F02a has no UI.
+
+## Review findings
+
+Panel: spec-verifier, quality-reviewer, money-reviewer, live-clock-reviewer, security-reviewer, perf-budget
+(contract-keeper, design-match and a11y-i18n not triggered: no API, UI or i18n change). Verdicts: quality FAIL (2
+MAJOR), the other five PASS. No BLOCKER, so no re-review; each fix is confirmed by a test (Tests proven).
+
+| ID | Reviewer | Severity | Summary | Decision |
+| --- | --- | --- | --- | --- |
+| Q1 | quality | MAJOR | Clock property generator hit the hard-stop cap once in 500 cases | Fixed in `c6a9660`: three regimes, coverage asserted (≥ 50 each), plus a "≥ min(now + reset, stop)" property |
+| Q2 | quality (also security SEC1, spec S1) | MAJOR | core-ts purity lint was a denylist: `node:fs`, `axios`, `dayjs`, `../test/*` passed | Fixed in `409ca53`: `src` imports only `./…` (allowlist), `Math.random` banned; `eslint.test.ts` |
+| Q3 | quality (also spec S2) | MINOR | Spend property compared `maxSpend` with itself | Fixed in `c6a9660`: checked against sums computed in the test |
+| Q4 | quality | MINOR | Nothing enforced that every checked column is asserted | Fixed in `c6a9660`: `eachGoldenRow` / `checkRow` |
+| Q5 | quality (also spec S3) | MINOR | Guardrail and `phase_cases` comments not pinned | Fixed in `c6a9660` (and `limits_cases`' comment) |
+| Q6 | quality (also money M1) | MINOR | Negative ladder fees accepted by `feeFor`/`maxSpend` | Fixed in `c6a9660` |
+| Q7 | quality | MINOR | README overstated when `validateLadder` throws | Fixed in `de9059e` |
+| M2 | money | MINOR | Check order partly inferred; sub-ETB fees not covered by the golden | Wording fixed in `de9059e` (plan decision 3, README, JSDoc); golden rows → follow-up 1 (contract request) |
+| M3 | money | MINOR | Unknown locale (`om`) failed with an obscure `TypeError` | Fixed in `c6a9660`: `RangeError` naming it; F02b maps `om` (its spec) |
+| M4 | money | MINOR | Caller rules: free entry reads "Free", a credit's "+" | Fixed in `de9059e` (README, as the caller's rule) |
+| M5 | money | MINOR | `chargeSantim` meaning for a free-token bid | Fixed: docstring (`c6a9660`) and README (`de9059e`) leave it to the server's rule; F06 decides use |
+| L1 | live-clock | MINOR | `nowMs` must be server time; no helper | Fixed in `c6a9660`: `serverNowMs`, used by `remainingMs` |
+| L2 | live-clock | MINOR | What to pass while PAUSED was undefined | Documented (`c6a9660`, `de9059e`); a PAUSED snapshot has no `pausedAt` → follow-up 2 |
+| L3 | live-clock | MINOR | Fractional offset throws; untested | Test added (`c6a9660`); the rounded estimator → follow-up 2 |
+| L4 | live-clock | MINOR | `newDeadline` extends a passed deadline | Documented: accepted bids only, check `TOO_LATE` first (`c6a9660`) |
+| L5 | live-clock | MINOR | Missing rollover / at-deadline / before-start tests; weak reset property | Tests and an independent-phase property added (`c6a9660`); "final ≤ 10 s" and `lateByMs` helpers → follow-up 3 |
+| SEC2 | security | MINOR | Skill didn't say `maskMsisdn` is own-number only, `null` → "number hidden" | Fixed in `de9059e` |
+| S4 | spec | MINOR | Plan named a test that doesn't exist | Fixed in `de9059e` |
+| S5 | spec | MINOR | F02b scope dropped `IntlProvider` | Fixed in `de9059e` |
+| S6 | spec | MINOR | Review brief over 12 lines | Fixed (9 lines) |
+| P1 | perf | MINOR | No `"sideEffects": false` | Fixed in `c6a9660` |
+| P2 | perf | MINOR | The first importer must add `@drop/core-ts` to the mini-app's deps and `transpilePackages` | Follow-up 3 (F03) |
+
+Notes (no decision needed):
+- perf: whole package 1.7 kB gz standalone; a tick (`remainingMs` + `formatCountdown`) ≈ 18 ns on this Mac.
+- security: eight session/bridge requirements recorded in `docs/tasks/F02b/spec.md` and one in F02c's.
+- contract notes for F05: the snapshot's `startedAt` / `pausedTotalMs` are not `required`; PRD §4.2 says "ladder
+  total ≤ ETB 200" where the golden counts entry + ladder (the code follows the golden).
+- design: `formatCountdown` has no day unit (a B1 wait over 24 h reads `26:14:30`) — F07 decides the copy.
+
+## Gaps
+
+- `validateLadder`'s order beyond what the golden rows fix, and fees that aren't whole ETB, are unconfirmed:
+  drop-backend has no `app/core` yet (follow-up 1).
+- `formatEtb` and `maskMsisdn` match the backend only through B02's spec examples; there is no golden CSV for them.
+- Nothing in the apps uses `core-ts` yet, so the bundle cost (≈ 1.7 kB gz whole) shows up when F03 imports it.
+
+## What changed
+
+- `packages/core-ts`: the clock, phase, fee, ladder, limit, money and phone rules of drop-backend B02, pure and
+  integer-only, with `serverNowMs` for server time.
+- 132 tests: all 49 golden rows (every column read, every row parsed, parameter comments parsed or pinned) and
+  seeded property tests that cover every branch.
+- The core-ts `src` lint is an allowlist (only its own modules; no clock, randomness or I/O).
+- F02 split into F02a (this), F02b (i18n, telebirr, session) and F02c (A1), with each one's open points.
+
+## Deviations from the design
+
+None — no UI.
+
+## Contract requests
+
+None written. Proposed (follow-up 1): golden rows for drop-backend.
+
+## Follow-ups
+
+1. **Contract request to drop-backend** (your call): golden rows that fix the rest of `validate_ladder`'s check
+   order and say whether fees must be whole ETB (or `multipleOf: 100` on `ladderSantim`), plus
+   `format_etb_cases.csv` / `phone_mask_cases.csv` so formatting parity is tested, not assumed.
+2. **F05:** the pong offset estimator in `core-ts`, rounded to integer ms; a PAUSED snapshot carries no `pausedAt`
+   or remaining time, so a reconnect during a pause can't freeze the clock — raise it then.
+3. **F03:** add `@drop/core-ts` to the mini-app's dependencies and `transpilePackages`; a "final ≤ 10 s" helper
+   in `core-ts` next to `formatCountdown`. **F06:** a `lateByMs` → "0.4 s" helper (C8).
+4. **F02b / F02c:** start from the open points and security requirements in their specs; F02c needs the A1
+   frames exported to `docs/design/frames/`.
+
