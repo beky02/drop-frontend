@@ -14,6 +14,8 @@ describe("Toast", () => {
     );
     expect(screen.getByRole("status")).toBe(region); // the same region: its new text is announced
     expect(region).toHaveAttribute("aria-live", "polite");
+    // Only the toast that was added is read, not every toast still in the slot.
+    expect(region).toHaveAttribute("aria-atomic", "false");
     expect(region).toHaveTextContent("Bid #5 placed.ETB 10 · you're leading");
   });
 

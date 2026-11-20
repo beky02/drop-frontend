@@ -8,8 +8,13 @@ export const STORYBOOK_DIR = "packages/ui/storybook-static";
 
 export type StoryEntry = { id: string; title: string; name: string; type: string };
 
-/** Every design-system story in the built Storybook's index (the same list Storybook shows). */
+/**
+ * Every design-system story in the built Storybook's index (the same list Storybook shows) — only when the story
+ * projects run (`E2E_STORIES=1`, set by `pnpm verify` and `pnpm screens`). Otherwise none, so a plain
+ * `playwright test -g …` on a checkout without a Storybook build still collects the other specs.
+ */
 export function designSystemStories(): StoryEntry[] {
+  if (!process.env.E2E_STORIES) return [];
   const index = `${STORYBOOK_DIR}/index.json`;
   if (!existsSync(index)) {
     throw new Error(`${index} is missing: run \`pnpm storybook:build\` first.`);

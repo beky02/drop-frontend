@@ -30,3 +30,10 @@ touches_security: true # true → security-reviewer
 2. The client never shows "You're leading" before the server confirms (test with a delayed 201).
 3. A late 409 TOO_LATE shows the toast with the right seconds from `lateByMs`.
 4. Countdown matches `deadlineAt − serverNow` within 250 ms.
+
+## Notes
+From F03a's review (20 Nov 2026):
+- `Banner variant="reconnecting"` has no live region of its own (one added with its text isn't read): render it
+  inside the room's always-mounted region (like `ToastSlot`) so "Reconnecting…" is announced (a11y A3).
+- The phase banner's 3 s run from mount: give `<Banner variant="phase">` a `key` per `phase.soon`, and test two phase
+  changes inside 3 s (live-clock L4). Any countdown in its text comes from `useNow` + core-ts `nextPhaseAt`.

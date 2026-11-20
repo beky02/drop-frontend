@@ -12,10 +12,14 @@ export function useReducedMotion(): boolean {
   return useSyncExternalStore(subscribe, snapshot, () => false);
 }
 
+/** One MediaQueryList for every subscriber and render (made on first use, in the browser). */
+let query: MediaQueryList | undefined;
+const media = () => (query ??= window.matchMedia(REDUCED_MOTION));
+
 function subscribe(listener: () => void) {
-  const query = window.matchMedia(REDUCED_MOTION);
-  query.addEventListener("change", listener);
-  return () => query.removeEventListener("change", listener);
+  const list = media();
+  list.addEventListener("change", listener);
+  return () => list.removeEventListener("change", listener);
 }
 
-const snapshot = () => window.matchMedia(REDUCED_MOTION).matches;
+const snapshot = () => media().matches;

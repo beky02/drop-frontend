@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Button, TAP_LATCH_MS } from "./Button";
 
@@ -45,18 +46,65 @@ describe("Button", () => {
     expect(onClick).toHaveBeenCalledTimes(2);
   });
 
-  it("taps work again as soon as the server has answered (busy → not busy)", () => {
+  it("a fast answer inside a double tap doesn't make the second tap a new action", () => {
+    vi.useFakeTimers();
     const onClick = vi.fn();
     const { rerender } = render(<Button onClick={onClick}>Pay</Button>);
-    fireEvent.click(screen.getByRole("button"));
+    const button = screen.getByRole("button");
+    fireEvent.click(button);
     rerender(
       <Button onClick={onClick} busy>
         Pay
       </Button>,
     );
-    rerender(<Button onClick={onClick}>Pay</Button>);
-    fireEvent.click(screen.getByRole("button"));
+    rerender(<Button onClick={onClick}>Pay</Button>); // the server answered in a few ms
+    fireEvent.click(button); // the second half of the double tap
+    expect(onClick).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(TAP_LATCH_MS));
+    fireEvent.click(button); // a deliberate tap later is a new action
     expect(onClick).toHaveBeenCalledTimes(2);
+  });
+
+  it("as a submit button it never submits its form while busy, disabled or latched", async () => {
+    const onSubmit = vi.fn((event: SubmitEvent) => event.preventDefault());
+    const onClick = vi.fn();
+    function TopUp({ busy = false, disabled = false }: { busy?: boolean; disabled?: boolean }) {
+      return (
+        <form onSubmit={(e) => onSubmit(e.nativeEvent as SubmitEvent)}>
+          <input aria-label="Amount" />
+          <Button type="submit" onClick={onClick} busy={busy} disabled={disabled}>
+            Top up ETB 100
+          </Button>
+        </form>
+      );
+    }
+    const user = userEvent.setup();
+    const { rerender } = render(<TopUp />);
+    const button = screen.getByRole("button");
+    await user.dblClick(button); // a double tap: one submit
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    rerender(<TopUp busy />);
+    await user.click(button);
+    await user.type(screen.getByLabelText("Amount"), "{Enter}"); // Enter submits through the default button
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    rerender(<TopUp disabled />);
+    await user.click(button);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("busy with a busyLabel tells screen readers it is sending, price still shown", () => {
+    render(
+      <Button busy busyLabel="Placing bid…">
+        Bid · ETB 2
+      </Button>,
+    );
+    const button = screen.getByRole("button");
+    expect(button).toHaveTextContent("Bid · ETB 2");
+    expect(screen.getByText("Placing bid…")).toHaveClass("sr-only");
+    expect(button).toHaveAccessibleName("Bid · ETB 2 Placing bid…");
   });
 
   it("disabled: no click, still focusable and named", () => {
@@ -67,6 +115,8 @@ describe("Button", () => {
       </Button>,
     );
     const button = screen.getByRole("button", { name: "Daily limit reached" });
+    button.focus();
+    expect(button).toHaveFocus();
     expect(button).toHaveAttribute("aria-disabled", "true");
     expect(button).not.toHaveAttribute("aria-busy");
     fireEvent.click(button);

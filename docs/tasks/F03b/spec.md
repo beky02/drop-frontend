@@ -50,3 +50,12 @@ Out: wiring to `useLiveDrop` and the live room (F06); the practice engine (F08).
 Split from F03 on 20 Nov 2026 (`docs/tasks/F03/plan.md`, Sub-tasks). Open for its plan gate: the final ring's pink
 and the grey of the disabled states (design-spec gives no value; the DesignSystem boards do); "All 10 bids used"
 has a literal 10 while the ladder length comes from the API (core-ts `LADDER_RULES.maxBids` is 10).
+
+From F03a's review (20 Nov 2026), to settle at this task's plan gate:
+- `useNow`'s server snapshot is `0` (a clock in static HTML would read `489900:00:00`): return `null` and have
+  `ClockCapsule` render a placeholder, or keep `0` with the "client data only" rule (live-clock L2).
+- One subscription per feed row at 250 ms re-renders 4×/s for a "6 s ago" that changes once a second: read
+  `useNow(1000)` or a seconds-derived snapshot, or pass one `now` down from the feed (perf P2).
+- `text-clock` sets size, weight and tracking only: `ClockCapsule` adds `tabular-nums` (design-match D8).
+- The "send or show 0:00" decision on tap recomputes `remainingMs` from a fresh `Date.now()`, not the last tick.
+- `--c-offline` is for the clock, icons and bars only (3.3:1 on white): offline *text* in `StatusLine` is `text-2`.

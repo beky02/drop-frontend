@@ -71,8 +71,9 @@ are formatted with `useFormatEtb()` at render.
    is the caller's (rule 7: a chargeable button's caller passes "Pay ETB 10 & join"). BidButton (F03b) has its own
    states.
 5. **Not clickable = `aria-disabled`, not `disabled`.** A busy or disabled `Button` keeps focus and its accessible
-   name (a native `disabled` drops focus to `<body>` mid-request) and ignores clicks itself. A busy button also
-   ignores a second tap in the same frame (the click handler checks a latch, not only the prop).
+   name (a native `disabled` drops focus to `<body>` mid-request) and ignores clicks itself, cancelling the click so
+   a `type="submit"` never submits its form (review M1). A tap latches for 500 ms however fast the server answers,
+   so a double tap is one action (review M2). `busyLabel` tells screen readers it is sending.
 6. **`Sheet` is a native `<dialog>` opened with `showModal()`**: the browser keeps focus off the page (inert), handles
    `Esc` and puts it in the top layer (above the pinned bottom bar); it opens with focus on its **title**, not its
    first button (often the paid action: one Enter must not pay), and focus returns to the opener on close. The scrim is
@@ -89,17 +90,21 @@ are formatted with `useFormatEtb()` at render.
    row ≥ 48 px. A `busy` prop (a preference being saved) keeps showing the *current* value with `aria-busy` until the
    server answers — never the requested value first (rule 2).
 9. **`Toast` + `ToastSlot`**: `ToastSlot` is the always-mounted `role="status"` polite live region (a region added
-   with its text isn't announced), `Toast` is the dark card inside it: `info` (amber icon) or `success` (green
-   check), title + optional body.
+   with its text isn't announced; `aria-atomic="false"` so only the new toast is read), `Toast` is the dark card
+   inside it: `info` (amber icon) or `success` (green check), title + optional body.
 10. **`Banner`**: `phase` (orange, indigo text, slides down, `role="alert"` — TDD §9 announces phase changes
     assertively — and calls `onTimeout` after `durationMs`, default 3 000), `reconnecting` (grey `--c-line`, own copy
-    `live.offBanner`, `role="status"`), `practice` (purple `--c-practice-bg`, `--c-indigo-2` text, 40 px, own copy
+    `live.offBanner`; no live region of its own — one added with its text isn't read, so F06 renders it inside an
+    always-mounted one), `practice` (purple `--c-practice-bg`, `--c-indigo-2` text, 40 px, own copy
     `live.practiceBanner`, no live region — it is always there). `phase` takes its text as children.
-11. **Motion**: slide-in keyframes are theme animations used only behind `motion-safe:`; `useReducedMotion()`
-    (matchMedia) is exported for logic that must branch (F03b's pulse). Under reduced motion nothing slides or pulses.
+11. **Motion**: slide-in keyframes are theme animations used only behind `motion-safe:` (checked in Chromium with
+    `emulateMedia`); `useReducedMotion()` (matchMedia) is exported for logic that must branch (F03b's pulse). Under
+    reduced motion nothing slides or pulses.
 12. **`useNow(intervalMs)`** (foundation for F03b's clock, F03b's "6 s ago" and F03c's G6 countdown): one shared
     `setInterval` per interval for every subscriber (`useSyncExternalStore`), started by the first and stopped by
-    the last. Returns `Date.now()` client time; callers turn it into server time with core-ts `serverNowMs`.
+    the last; paused while the page is hidden and caught up when it is visible; an idle ticker refreshes on read, so a
+    first paint is never more than one interval old. Returns `Date.now()` client time; callers turn it into server
+    time with core-ts `serverNowMs`.
 13. **Copy**: components that own fixed copy read it with `useT()`; content (titles, rows, labels) comes in as
     props. New key: `home.balanceChip` ("Balance {amount}" / "ቀሪ ሂሳብ {amount}", reusing `wallet.balance`'s word) —
     an Amharic draft, listed for the native copywriter in `packages/i18n/README.md`. No `TODO(am)` text on screen.
@@ -172,7 +177,7 @@ amounts, so the screenshots show real Amharic.
 | `packages/ui/styles.css` | import tokens; `@theme` palette reset and mapping, type, radii, shadows, animations, am line-heights |
 | `packages/ui/package.json` | deps `@drop/i18n`, `@drop/core-ts`; dev deps Testing Library, user-event, jsdom, `@fontsource-variable/inter`; `sideEffects` |
 | `packages/ui/vitest.config.ts` | new: shared jsdom preset + the ui setup |
-| `packages/ui/src/test/setup.ts` | new: `showModal`/`close` and `matchMedia` stubs for jsdom; Storybook project annotations |
+| `packages/ui/src/test/setup.ts` | new: `showModal`/`close` and `matchMedia` stubs for jsdom |
 | `packages/ui/.storybook/main.ts` | telemetry off |
 | `packages/ui/.storybook/preview.tsx` | replaces `preview.ts`: locale toolbar + `I18nProvider` decorator, paper page, Inter |
 | `packages/ui/.storybook/storybook.css` | new: Inter Variable as `--font-inter` in Storybook only |
@@ -228,9 +233,10 @@ F03a's criteria (its spec) cover F03 #1–#3 for its components.
 | F03a #5 Sheet | `Sheet.test.tsx` › "Escape and the scrim close it" / "it can't be dismissed while the primary is busy" / "opens with focus on its title, not on the paid action" / "follows `open` … gives focus back to the opener"; `e2e/stories.spec.ts` › "Sheet keeps focus off the page, closes on Escape and returns focus to its opener in <locale>" | cancel event and backdrop click → `onClose`; busy → none; Tab never reaches the page (Chromium lets it out to the browser UI, not the page), focus returns |
 | F03a #5 Switch | `Switch.test.tsx` › "role switch toggles through onChange; the value follows the prop, not the tap" / "saving keeps the current value, is busy and ignores taps" | `aria-checked` follows the prop, not the tap |
 | F03a #5 Chips | `Chip.test.tsx` › "BalanceChip reads Balance ETB 85 from santim" / "AmountChips: one pressed, amounts as ETB, a tap picks another" | exact amounts from santim props |
-| F03a #5 Toast | `Toast.test.tsx` › "toasts render inside a polite live region that is always mounted" | region present before the toast |
-| F03a #5 Banner | `Banner.test.tsx` › "phase banner times out after 3 s, once, even if the parent re-renders" / "slides down, but not under reduced motion" / "practice and reconnecting own their copy" | fake timers; matchMedia stub |
-| F03a #5 useNow | `use-now.test.tsx` › "subscribers share one interval and it stops with the last" | spies on `setInterval`/`clearInterval` with fake timers |
+| F03a #5 Toast | `Toast.test.tsx` › "toasts render inside a polite live region that is always mounted" | region present before the toast; `aria-atomic="false"` |
+| F03a #5 Banner | `Banner.test.tsx` › "phase banner times out after 3 s, once, even if the parent re-renders" / "practice and reconnecting own their copy"; `e2e/stories.spec.ts` › "Phase banner animation with prefers-reduced-motion: no-preference / reduce" | fake timers; `animation-name` in Chromium under `emulateMedia` |
+| F03a #5 useNow | `use-now.test.tsx` › "subscribers share one interval and it stops with the last" / lifecycle (hidden page, thrown-away render, StrictMode, interval change, bad interval) | fake timers, `getTimerCount`, `visibilitychange` |
+| Review fixes | `Button.test.tsx` › "as a submit button it never submits its form…" / "a fast answer inside a double tap…" / "busy with a busyLabel…"; `Chip.test.tsx` › "AmountChips disabled…" / "FreeBidsChip says one free bid…"; `Sheet.test.tsx` › "unmounting an open sheet…" / "reopened after a forced close…" / "if the parent keeps it open…" / "a closed sheet renders no content…"; `stories.test.tsx` state checks | see report › Review findings |
 
 ## Risks
 

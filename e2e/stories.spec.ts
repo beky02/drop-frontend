@@ -1,7 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { LOCALES, MESSAGES, WCAG } from "./routes";
-import { designSystemStories, openStory } from "./stories";
+import { designSystemStories, openStory, type StoryEntry } from "./stories";
+
+/** The story with this id, when the story projects run (none otherwise, so no test is registered). */
+const story = (id: string): StoryEntry[] => designSystemStories().filter((s) => s.id === id);
 
 // F03: every design-system story, in Amharic and English, in Chromium on the built Storybook:
 // axe (F03 #2), every touch target ≥ 48 × 48 px and Amharic text ≥ 13 px at line-height ≥ 1.5 (F03 #3).
@@ -78,59 +81,76 @@ for (const story of designSystemStories()) {
 }
 
 // The sheet's focus trap and Escape are the browser's (<dialog> + showModal); jsdom can't show them.
-for (const locale of LOCALES) {
-  test(`Sheet keeps focus off the page, closes on Escape and returns focus to its opener in ${locale}`, async ({
-    page,
-  }) => {
-    const sheet = designSystemStories().find((s) => s.id === "designsystem-sheet--summary");
-    expect(sheet).toBeDefined();
-    await openStory(page, sheet!, locale);
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
+for (const sheet of story("designsystem-sheet--summary")) {
+  for (const locale of LOCALES) {
+    test(`Sheet keeps focus off the page, closes on Escape and returns focus to its opener in ${locale}`, async ({
+      page,
+    }) => {
+      await openStory(page, sheet, locale);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
 
-    // The page behind a modal dialog is inert: Tab moves through the sheet (and out to the browser's own UI,
-    // which leaves `document.body` active), never to the page's buttons.
-    let visitedSheet = 0;
-    for (let i = 0; i < 6; i++) {
-      await page.keyboard.press("Tab");
-      const where = await dialog.evaluate((d) =>
-        d.contains(document.activeElement)
-          ? "sheet"
-          : document.activeElement === document.body
-            ? "browser"
-            : "page",
-      );
-      expect(where).not.toBe("page");
-      if (where === "sheet") visitedSheet++;
-    }
-    expect(visitedSheet).toBeGreaterThan(0);
+      // The page behind a modal dialog is inert: Tab moves through the sheet (and out to the browser's own UI,
+      // which leaves `document.body` active), never to the page's buttons.
+      let visitedSheet = 0;
+      for (let i = 0; i < 6; i++) {
+        await page.keyboard.press("Tab");
+        const where = await dialog.evaluate((d) =>
+          d.contains(document.activeElement)
+            ? "sheet"
+            : document.activeElement === document.body
+              ? "browser"
+              : "page",
+        );
+        expect(where).not.toBe("page");
+        if (where === "sheet") visitedSheet++;
+      }
+      expect(visitedSheet).toBeGreaterThan(0);
 
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
 
-    const opener = page.getByTestId("sheet-opener");
-    await opener.click();
-    await expect(dialog).toBeVisible();
-    await page.getByRole("button", { name: MESSAGES[locale].common.notNow }).click();
-    await expect(dialog).toBeHidden();
-    await expect(opener).toBeFocused();
-  });
+      const opener = page.getByTestId("sheet-opener");
+      await opener.click();
+      await expect(dialog).toBeVisible();
+      await page.getByRole("button", { name: MESSAGES[locale].common.notNow }).click();
+      await expect(dialog).toBeHidden();
+      await expect(opener).toBeFocused();
+    });
+  }
 }
 
 // Four amounts share a 360 px row (B2, C9a): each must stay on one line, not wrap to two.
-for (const locale of LOCALES) {
-  test(`Amount chips keep each amount on one line at 360 px in ${locale}`, async ({ page }) => {
-    const amounts = designSystemStories().find((s) => s.id === "designsystem-chip--amounts");
-    await openStory(page, amounts!, locale);
-    const chips = page.getByRole("group").getByRole("button");
-    await expect(chips).toHaveCount(4);
-    for (const chip of await chips.all()) {
-      const lines = await chip.evaluate((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
-      });
-      expect(lines).toBe(1);
-    }
-  });
+for (const amounts of story("designsystem-chip--amounts")) {
+  for (const locale of LOCALES) {
+    test(`Amount chips keep each amount on one line at 360 px in ${locale}`, async ({ page }) => {
+      await openStory(page, amounts, locale);
+      const chips = page.getByRole("group").getByRole("button");
+      await expect(chips).toHaveCount(4);
+      for (const chip of await chips.all()) {
+        const lines = await chip.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+        });
+        expect(lines).toBe(1);
+      }
+    });
+  }
+}
+
+// Reduced motion (design-spec §3): the phase banner slides down, except when the phone asks for less motion.
+for (const phase of story("designsystem-banner--phase")) {
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test(`Phase banner animation with prefers-reduced-motion: ${reducedMotion}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion });
+      await openStory(page, phase, "en");
+      const name = await page
+        .getByRole("alert")
+        .evaluate((el) => getComputedStyle(el).animationName);
+      expect(name).toBe(reducedMotion === "reduce" ? "none" : "banner-in");
+    });
+  }
 }

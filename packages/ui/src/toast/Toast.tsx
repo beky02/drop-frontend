@@ -27,10 +27,13 @@ export function Toast({ tone, title, body }: ToastProps) {
   );
 }
 
-/** Where toasts appear: always mounted, a polite `status` region, so each new toast is read out. */
+/**
+ * Where toasts appear: always mounted, a polite `status` region, so each new toast is read out — and only the
+ * new one (`aria-atomic="false"`; `status` would otherwise re-read every toast still showing).
+ */
 export function ToastSlot({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div role="status" aria-live="polite" aria-atomic="true" className={className}>
+    <div role="status" aria-live="polite" aria-atomic="false" className={className}>
       {children}
     </div>
   );

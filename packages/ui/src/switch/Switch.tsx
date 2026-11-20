@@ -18,7 +18,7 @@ type SwitchProps = {
 export function Switch({ label, description, checked, onChange, busy = false }: SwitchProps) {
   const id = useId();
   return (
-    <div className="flex min-h-12 items-center justify-between gap-3">
+    <div className="flex min-h-12 items-center justify-between gap-3 py-3">
       <div className="min-w-0">
         <p id={`${id}-label`} className="text-body text-indigo">
           {label}
@@ -30,7 +30,8 @@ export function Switch({ label, description, checked, onChange, busy = false }: 
         ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {busy ? <Spinner className="text-text-2" /> : null}
+        {/* The spinner's slot is always there, so the text doesn't reflow when saving starts. */}
+        <span className="size-5">{busy ? <Spinner className="text-text-2" /> : null}</span>
         <button
           type="button"
           role="switch"

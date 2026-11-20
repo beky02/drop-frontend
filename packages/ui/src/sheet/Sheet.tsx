@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  type ReactNode,
+} from "react";
 import { Button } from "../button/Button";
 import { cx } from "../cx";
 
@@ -32,6 +40,8 @@ export function Sheet({ open, onClose, title, children, primary, secondary }: Sh
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   const busy = primary?.busy === true;
+  // Bumped when the browser closed the sheet and we reported it: if the parent keeps `open`, it shows again.
+  const [closedByBrowser, noteBrowserClose] = useReducer((n: number) => n + 1, 0);
 
   // The dialog's own events read the latest props (they are bound once).
   const latest = useRef({ open, busy, onClose });
@@ -39,19 +49,28 @@ export function Sheet({ open, onClose, title, children, primary, secondary }: Sh
     latest.current = { open, busy, onClose };
   });
 
+  /** Show it, starting on the title — not the first button, which is often the paid action. */
+  const show = useCallback((dialog: HTMLDialogElement) => {
+    dialog.showModal();
+    heading.current?.focus();
+  }, []);
+  const returnFocus = useCallback(() => {
+    opener.current?.focus();
+    opener.current = null;
+  }, []);
+
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) {
-      opener.current =
+      opener.current ??=
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      dialog.showModal();
-      // Start on the title, not the first button: a sheet's first button is often the paid action.
-      heading.current?.focus();
-    } else if (!open && dialog.open) {
-      dialog.close();
+      show(dialog);
+    } else if (!open) {
+      if (dialog.open) dialog.close();
+      else returnFocus(); // the browser had already closed it
     }
-  }, [open]);
+  }, [open, closedByBrowser, show, returnFocus]);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -63,21 +82,24 @@ export function Sheet({ open, onClose, title, children, primary, secondary }: Sh
     // The dialog closed: because the parent said so, or the browser did (a forced Escape).
     const onNativeClose = () => {
       const { open: wanted, busy: waiting, onClose: report } = latest.current;
-      if (wanted && waiting) {
-        dialog.showModal();
+      if (wanted && waiting) return show(dialog);
+      if (wanted) {
+        report();
+        noteBrowserClose();
         return;
       }
-      if (wanted) report();
-      opener.current?.focus();
-      opener.current = null;
+      returnFocus();
     };
     dialog.addEventListener("cancel", onCancel);
     dialog.addEventListener("close", onNativeClose);
     return () => {
       dialog.removeEventListener("cancel", onCancel);
       dialog.removeEventListener("close", onNativeClose);
+      // Unmounted while open (`{show && <Sheet open />}`, a route change): no close event comes, so give focus
+      // back here. A detached node means a real unmount, not StrictMode's rehearsal.
+      if (dialog.open && !dialog.isConnected) returnFocus();
     };
-  }, []);
+  }, [show, returnFocus]);
 
   return (
     <dialog
@@ -92,27 +114,30 @@ export function Sheet({ open, onClose, title, children, primary, secondary }: Sh
         "border-0 bg-transparent p-0 text-indigo backdrop:bg-scrim",
       )}
     >
-      <div className="rounded-t-sheet bg-white px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-sheet motion-safe:animate-sheet-in">
-        <div aria-hidden="true" className="mx-auto mb-4 h-1 w-10 rounded-full bg-line" />
-        <h2 id={titleId} ref={heading} tabIndex={-1} className="text-title outline-none">
-          {title}
-        </h2>
-        {children ? <div className="mt-4">{children}</div> : null}
-        {primary || secondary ? (
-          <div className="mt-5 flex flex-col gap-1">
-            {primary ? (
-              <Button onClick={primary.onClick} busy={busy}>
-                {primary.label}
-              </Button>
-            ) : null}
-            {secondary ? (
-              <Button variant="text" size="md" onClick={secondary.onClick} disabled={busy}>
-                {secondary.label}
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+      {/* Only while open: a closed sheet's content would keep rendering and running in the background. */}
+      {open ? (
+        <div className="rounded-t-sheet bg-white px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-sheet motion-safe:animate-sheet-in">
+          <div aria-hidden="true" className="mx-auto mb-4 h-1 w-10 rounded-full bg-line" />
+          <h2 id={titleId} ref={heading} tabIndex={-1} className="text-title outline-none">
+            {title}
+          </h2>
+          {children ? <div className="mt-4">{children}</div> : null}
+          {primary || secondary ? (
+            <div className="mt-5 flex flex-col gap-1">
+              {primary ? (
+                <Button onClick={primary.onClick} busy={busy}>
+                  {primary.label}
+                </Button>
+              ) : null}
+              {secondary ? (
+                <Button variant="text" size="md" onClick={secondary.onClick} disabled={busy}>
+                  {secondary.label}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </dialog>
   );
 }
@@ -134,7 +159,14 @@ export function SheetRows({ rows }: { rows: SheetRow[] }) {
           key={i}
           className="flex items-baseline justify-between gap-3 border-b border-line py-3 last:border-0"
         >
-          <dt className="text-body text-text-2">{row.label}</dt>
+          <dt
+            className={cx(
+              "text-body",
+              row.tone === "strong" ? "font-bold text-indigo" : "text-text-2",
+            )}
+          >
+            {row.label}
+          </dt>
           <dd
             className={cx(
               "text-right text-body font-bold",

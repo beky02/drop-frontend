@@ -28,13 +28,13 @@ carry `indigo` text.
 
 | Export | What |
 | --- | --- |
-| `Button` | `primary` (mint) · `dark` · `text`; `lg` 56 / `md` 52; `busy` (spinner, `aria-busy`); `disabled`. Not clickable = `aria-disabled` (keeps focus). A tap latches until `busy` changes (or 500 ms), so a double tap is one action. The caller puts the price in the label (rule 7) |
-| `BalanceChip`, `FreeBidsChip`, `TagChip`, `AmountChips` | balance (`ETB 85`, read "Balance ETB 85"; a button with `onClick`) · "2 free bids" · the one yellow tag · amount toggles (`aria-pressed`, amounts from the caller in santim) |
+| `Button` | `primary` (mint) · `dark` · `text`; `lg` 56 / `md` 52; `busy` (spinner, `aria-busy`, optional `busyLabel` read to screen readers); `disabled`. Not clickable = `aria-disabled` (keeps focus). A tap latches for 500 ms however fast the server answers, so a double tap is one action; set `busy` within that time. A blocked tap cancels the click, so `type="submit"` never submits while busy, disabled or latched. The caller puts the price in the label (rule 7); `className` is for layout only |
+| `BalanceChip`, `FreeBidsChip`, `TagChip`, `AmountChips` | balance (`ETB 85`, read "Balance ETB 85"; a button with `onClick`) · "2 free bids" / "1 free bid" · the one yellow tag · amount toggles (`aria-pressed`, amounts from the caller in santim; `disabled` while a top-up is in flight keeps the chosen amount) |
 | `Switch` | a labelled `role="switch"` row; shows the saved value (`checked`) and asks through `onChange`; `busy` while saving |
-| `Sheet`, `SheetRows` | native `<dialog>` + `showModal()`: focus stays in, Escape and the scrim call `onClose`, opens on its title, returns focus to its opener; nothing dismisses it while `primary.busy`. `SheetRows` is the summary card (values arrive formatted) |
-| `Toast`, `ToastSlot` | dark toast (`info` / `success`) inside an always-mounted polite `status` region |
-| `Banner` | `phase` (orange, `role="alert"`, `onTimeout` after 3 s; give it a `key` per phase) · `reconnecting` · `practice` (own copy) |
-| `useNow(ms)` | the one shared ticker: one `setInterval` per interval for every subscriber; returns client `Date.now()` — turn it into server time with core-ts |
+| `Sheet`, `SheetRows` | native `<dialog>` + `showModal()`: focus stays in, Escape and the scrim call `onClose`, opens on its title, returns focus to its opener (also when unmounted open); nothing dismisses it while `primary.busy`; renders its content only while open. `SheetRows` is the summary card (values arrive formatted; `tone: "strong"` for the row the user decides on) |
+| `Toast`, `ToastSlot` | dark toast (`info` / `success`) inside an always-mounted polite `status` region that reads only the new toast |
+| `Banner` | `phase` (orange, `role="alert"`, `onTimeout` after 3 s; give it a `key` per phase) · `reconnecting` (render it inside an always-mounted live region to have it read) · `practice` (own copy) |
+| `useNow(ms)` | the one shared ticker: one `setInterval` per interval for every subscriber, paused while the page is hidden and caught up when it returns; returns client `Date.now()`, never older than one interval — turn it into server time with core-ts. A countdown also needs `tabular-nums` (`text-clock` sets size and weight only) |
 | `useReducedMotion()` | `prefers-reduced-motion` for logic that must branch |
 | icons | `WalletIcon`, `TicketIcon`, `CheckIcon`, `InfoIcon`, `WifiOffIcon`, `Spinner` — decorative (`aria-hidden`) |
 

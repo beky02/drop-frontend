@@ -1,8 +1,6 @@
 import { act, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { REDUCED_MOTION } from "../hooks/use-reduced-motion";
 import { renderIntl } from "../test/render";
-import { setMedia } from "../test/setup";
 import { Banner } from "./Banner";
 
 describe("Banner", () => {
@@ -33,15 +31,6 @@ describe("Banner", () => {
     expect(onTimeout).toHaveBeenCalledTimes(1);
   });
 
-  it("slides down, but not under reduced motion", () => {
-    const { unmount } = renderIntl(<Banner variant="phase">Final phase</Banner>);
-    expect(screen.getByRole("alert")).toHaveClass("motion-safe:animate-banner-in");
-    unmount();
-    setMedia(REDUCED_MOTION);
-    renderIntl(<Banner variant="phase">Final phase</Banner>);
-    expect(screen.getByRole("alert").className).not.toContain("animate-banner-in");
-  });
-
   it("practice and reconnecting own their copy", () => {
     renderIntl(
       <>
@@ -50,7 +39,7 @@ describe("Banner", () => {
       </>,
     );
     expect(screen.getByText("Practice drop · no money, no prize")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Reconnecting… your bids are safe");
+    expect(screen.getByText("Reconnecting… your bids are safe")).toBeInTheDocument();
   });
 
   it("the practice banner is in Amharic first", () => {

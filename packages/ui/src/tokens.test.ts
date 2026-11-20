@@ -112,7 +112,7 @@ describe("design tokens", () => {
     expect(type).toContain("Small 13/18");
     expect(theme.get("--text-small")).toBe("13px");
     // Rule 8: Amharic body text line-height ≥ 1.5 — 13/18 in English, 13/20 in Amharic.
-    expect(stylesCss).toMatch(/:lang\(am\)\s*\{[^}]*--lh-small:\s*20px/);
-    expect(stylesCss).toMatch(/:lang\(am\)\s*\{[^}]*--fs-micro:\s*13px/);
+    expect(stylesCss).toMatch(/\[lang\|="am"\]\s*\{[^}]*--lh-small:\s*20px/);
+    expect(stylesCss).toMatch(/\[lang\|="am"\]\s*\{[^}]*--fs-micro:\s*13px/);
   });
 });

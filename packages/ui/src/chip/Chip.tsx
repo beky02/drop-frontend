@@ -69,10 +69,18 @@ type AmountChipsProps = {
   /** The chosen amount, or `null`. */
   value: number | null;
   onChange: (amountSantim: number) => void;
+  /** While a top-up is in flight: the chosen amount stays (it is what the busy button charges); taps do nothing. */
+  disabled?: boolean;
 };
 
 /** One chip per amount; the chosen one is pressed and has the indigo 2 px border. */
-export function AmountChips({ label, amountsSantim, value, onChange }: AmountChipsProps) {
+export function AmountChips({
+  label,
+  amountsSantim,
+  value,
+  onChange,
+  disabled = false,
+}: AmountChipsProps) {
   const etb = useFormatEtb();
   return (
     <div role="group" aria-label={label} className="flex gap-2">
@@ -83,11 +91,15 @@ export function AmountChips({ label, amountsSantim, value, onChange }: AmountChi
             key={amount}
             type="button"
             aria-pressed={chosen}
-            onClick={() => onChange(amount)}
+            aria-disabled={disabled || undefined}
+            onClick={() => {
+              if (!disabled) onChange(amount);
+            }}
             className={cx(
               "min-h-12 flex-1 rounded-chip border-2 bg-white px-1 text-body font-bold whitespace-nowrap text-indigo",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo",
               chosen ? "border-indigo" : "border-line",
+              disabled && !chosen && "text-text-2",
             )}
           >
             {etb(amount)}

@@ -48,6 +48,29 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** A developer caption (token names aren't copy) above a sample. */
+function Sample({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="mb-3">
+      <p className="text-micro text-text-2" lang="en" translate="no">
+        {name}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function Swatch({ name, className }: { name: string; className: string }) {
+  return (
+    <figure className="w-20">
+      <span className={`block ${className}`} />
+      <figcaption className="mt-1 text-micro text-text-3" lang="en" translate="no">
+        {name}
+      </figcaption>
+    </figure>
+  );
+}
+
 function TokenBoard() {
   const t = useT();
   return (
@@ -66,19 +89,37 @@ function TokenBoard() {
         </ul>
       </Section>
       <Section title="Type">
-        <p className="text-display">{t("live.roomTitle")}</p>
-        <p className="text-title">{t("join.payTitle")}</p>
-        <p className="text-body">{t("states.offBody")}</p>
-        <p className="text-small text-text-2">{t("live.hintLoading")}</p>
-        <p className="text-micro text-text-2">{t("live.ago", { n: 6 })}</p>
-        <p className="text-clock tabular-nums">{formatCountdown(52_000)}</p>
+        <Sample name="text-display · 26/34/700">
+          <p className="text-display">{t("live.roomTitle")}</p>
+        </Sample>
+        <Sample name="text-title · 18/24/700">
+          <p className="text-title">{t("join.payTitle")}</p>
+        </Sample>
+        <Sample name="text-body · 15/24">
+          <p className="text-body">{t("states.offBody")}</p>
+        </Sample>
+        <Sample name="text-small · 13/18, am 13/20">
+          <p className="text-small text-text-2">{t("live.hintLoading")}</p>
+        </Sample>
+        <Sample name="text-micro · 12/16, am 13/20">
+          <p className="text-micro text-text-2">{t("live.ago", { n: 6 })}</p>
+        </Sample>
+        <Sample name="text-clock + tabular-nums · 56/800">
+          <p className="text-clock tabular-nums">{formatCountdown(52_000)}</p>
+        </Sample>
       </Section>
       <Section title="Radii · elevation">
         <div className="flex flex-wrap gap-3">
-          <span className="size-14 rounded-chip bg-white shadow-toast" />
-          <span className="size-14 rounded-btn bg-mint" />
-          <span className="size-14 rounded-card bg-white shadow-sheet" />
-          <span className="h-14 w-20 rounded-t-sheet bg-indigo" />
+          <Swatch
+            name="chip 12 · shadow-toast"
+            className="size-14 rounded-chip bg-white shadow-toast"
+          />
+          <Swatch name="btn 16" className="size-14 rounded-btn bg-mint" />
+          <Swatch
+            name="card 20 · shadow-sheet"
+            className="size-14 rounded-card bg-white shadow-sheet"
+          />
+          <Swatch name="sheet 24 (top)" className="h-14 w-20 rounded-t-sheet bg-indigo" />
         </div>
       </Section>
     </div>

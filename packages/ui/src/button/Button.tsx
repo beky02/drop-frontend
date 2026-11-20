@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { cx } from "../cx";
 import { Spinner } from "../icons";
 
-/** How long a tap blocks the next one when the caller doesn't turn `busy` (a quick double tap is one tap). */
+/** How long a tap blocks the next one, however fast the server answers (a quick double tap is one tap). */
 export const TAP_LATCH_MS = 500;
 
 export type ButtonProps = {
@@ -17,10 +17,16 @@ export type ButtonProps = {
   size?: "lg" | "md";
   /** Waiting for the server: spinner, `aria-busy`, and taps do nothing until the caller clears it (rule 2). */
   busy?: boolean;
+  /**
+   * Read to screen readers while busy, next to the label (TalkBack doesn't announce `aria-busy`): "Placing bid…".
+   * The visible label — with its price — stays.
+   */
+  busyLabel?: ReactNode;
   disabled?: boolean;
   /** An icon before the label (decorative). */
   icon?: ReactNode;
   type?: "button" | "submit";
+  /** Layout only (width, margin): a colour here would fight the state's own colours. */
   className?: string;
   "data-testid"?: string;
 };
@@ -40,9 +46,11 @@ function look(variant: keyof typeof VARIANTS, busy: boolean, disabled: boolean) 
 
 /**
  * The shared button. Busy and disabled use `aria-disabled` rather than `disabled`, so the button keeps focus and
- * its name while a request runs, and it ignores taps itself. A tap also latches until the caller's `busy`
- * changes (or {@link TAP_LATCH_MS}), so two taps before a mutation's pending state arrives still call
- * `onClick` once — a second tap would otherwise be a second action with its own idempotency key.
+ * its name while a request runs, and it ignores taps itself. A tap also latches for {@link TAP_LATCH_MS}, so a
+ * double tap calls `onClick` once even when `busy` arrives late or the server answers inside it — a second tap
+ * would otherwise be a second action with its own idempotency key. Callers set `busy` within that time (the
+ * tap's own state update or `mutation.isPending`). A blocked tap also cancels the click's default action, so a
+ * `type="submit"` button never submits its form while busy, disabled or latched (Enter included).
  */
 export function Button({
   children,
@@ -50,6 +58,7 @@ export function Button({
   variant = "primary",
   size = "lg",
   busy = false,
+  busyLabel,
   disabled = false,
   icon,
   type = "button",
@@ -59,16 +68,14 @@ export function Button({
   const latched = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // The caller has reacted (busy on, or the server answered): `busy` itself decides from here.
-  useEffect(() => {
-    latched.current = false;
-    clearTimeout(timer.current);
-  }, [busy]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const blocked = busy || disabled;
-  const tap = () => {
-    if (blocked || latched.current) return;
+  const tap = (event: MouseEvent<HTMLButtonElement>) => {
+    if (blocked || latched.current) {
+      event.preventDefault(); // no form submit either
+      return;
+    }
     latched.current = true;
     timer.current = setTimeout(() => {
       latched.current = false;
@@ -93,6 +100,12 @@ export function Button({
     >
       {busy ? <Spinner /> : icon}
       <span>{children}</span>
+      {busy && busyLabel ? (
+        <>
+          {" "}
+          <span className="sr-only">{busyLabel}</span>
+        </>
+      ) : null}
     </button>
   );
 }

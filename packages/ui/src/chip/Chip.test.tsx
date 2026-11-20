@@ -53,6 +53,29 @@ describe("chips", () => {
     expect(onChange).toHaveBeenCalledWith(20000);
   });
 
+  it("AmountChips disabled (a top-up in flight): keeps the chosen amount, ignores taps", () => {
+    const onChange = vi.fn();
+    renderIntl(
+      <AmountChips
+        label="Top up"
+        amountsSantim={[5000, 10000]}
+        value={10000}
+        onChange={onChange}
+        disabled
+      />,
+    );
+    const chips = screen.getAllByRole("button");
+    expect(chips.map((c) => c.getAttribute("aria-disabled"))).toEqual(["true", "true"]);
+    expect(chips.map((c) => c.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+    fireEvent.click(chips[0]!);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("FreeBidsChip says one free bid in the singular", () => {
+    renderIntl(<FreeBidsChip count={1} />);
+    expect(screen.getByText("1 free bid")).toBeInTheDocument();
+  });
+
   it("AmountChips with nothing chosen presses none", () => {
     renderIntl(
       <AmountChips label="Top up" amountsSantim={[5000, 10000]} value={null} onChange={() => {}} />,

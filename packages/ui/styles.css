@@ -6,6 +6,8 @@
    Stories are Storybook-only, so their classes stay out of the apps' CSS. */
 @source "./src";
 @source not "./src/**/*.stories.tsx";
+@source not "./src/**/*.test.{ts,tsx}";
+@source not "./src/test";
 
 /*
  * The theme (ADR-F06): only the design tokens. Tailwind's default palette is removed, so an off-palette colour
@@ -98,14 +100,16 @@
 /*
  * CLAUDE.md rule 8: Amharic body text ≥ 13 px at line-height ≥ 1.5. English keeps the design's Small 13/18 and
  * 12/16 timestamps; Amharic gets 13/20 for both. Headings (Display, Title) keep the design's line-heights.
+ * Only elements that carry `lang` set these (the rest inherit), so English inside an Amharic page reads as English.
  */
 @layer base {
-  :root {
+  :root,
+  [lang|="en"] {
     --lh-small: 18px;
     --fs-micro: 12px;
     --lh-micro: 16px;
   }
-  :lang(am) {
+  [lang|="am"] {
     --lh-small: 20px;
     --fs-micro: 13px;
     --lh-micro: 20px;

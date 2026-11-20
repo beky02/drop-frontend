@@ -27,3 +27,7 @@ touches_security: false # true → security-reviewer
 2. Double-tapping "Pay ETB 10 & join" sends one request (button locks) and replays safely.
 3. A4b → top-up mock → returns and joins with the same Idempotency-Key (assert in MSW).
 4. Free-entry drop renders without entry rows.
+
+## Notes
+From F03a's review (20 Nov 2026): the A4 balance row ("ETB 85 → 75") needs a copy key for the arrow form (a bare "→"
+is read as "right arrow"), and the A4 third row "Each bid ETB 2–40" a key with two amounts (a11y A7, design-match).

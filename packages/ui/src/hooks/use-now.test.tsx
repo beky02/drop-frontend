@@ -1,5 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Component, StrictMode, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useNow } from "./use-now";
 
 function Clock({ label, intervalMs = 250 }: { label: string; intervalMs?: number }) {
@@ -53,5 +54,108 @@ describe("useNow", () => {
     vi.setSystemTime(2_000_000);
     render(<Clock label="b" />);
     expect(shown("b")).toBe(2_000_000);
+  });
+
+  describe("lifecycle", () => {
+    let hidden = false;
+    beforeEach(() => {
+      hidden = false;
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => (hidden ? "hidden" : "visible"),
+      });
+    });
+    afterEach(() => {
+      delete (document as { visibilityState?: unknown }).visibilityState;
+    });
+    const setHidden = (value: boolean) => {
+      hidden = value;
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+    };
+
+    it("a render that was thrown away doesn't leave an old time for the next clock", () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+        override state = { failed: false };
+        static getDerivedStateFromError() {
+          return { failed: true };
+        }
+        override render() {
+          return this.state.failed ? null : this.props.children;
+        }
+      }
+      function Doomed(): ReactNode {
+        useNow(250);
+        throw new Error("abandoned render");
+      }
+      render(
+        <Boundary>
+          <Doomed />
+        </Boundary>,
+      );
+      vi.setSystemTime(1_030_000); // 30 s later, nothing subscribed meanwhile
+      const seen: number[] = [];
+      function Probe() {
+        const now = useNow(250);
+        seen.push(now);
+        return null;
+      }
+      render(<Probe />);
+      expect(seen[0]).toBe(1_030_000); // the first painted frame is already right
+    });
+
+    it("pauses while the page is hidden and catches up the moment it is visible", () => {
+      render(<Clock label="a" />);
+      expect(vi.getTimerCount()).toBe(1);
+      setHidden(true);
+      expect(vi.getTimerCount()).toBe(0); // no wakeups in the background
+      act(() => vi.advanceTimersByTime(30_000));
+      expect(shown("a")).toBe(1_000_000);
+      setHidden(false);
+      expect(shown("a")).toBe(1_030_000); // not a stale pre-background time
+      expect(vi.getTimerCount()).toBe(1);
+      act(() => vi.advanceTimersByTime(250));
+      expect(shown("a")).toBe(1_030_250);
+    });
+
+    it("a clock mounted while the page is hidden waits for it to be visible", () => {
+      hidden = true;
+      render(<Clock label="a" />);
+      expect(vi.getTimerCount()).toBe(0);
+      setHidden(false);
+      expect(vi.getTimerCount()).toBe(1);
+    });
+
+    it("StrictMode's rehearsal leaves exactly one interval, and none after unmount", () => {
+      const { unmount } = render(
+        <StrictMode>
+          <Clock label="a" />
+          <Clock label="b" />
+        </StrictMode>,
+      );
+      expect(vi.getTimerCount()).toBe(1);
+      act(() => vi.advanceTimersByTime(250));
+      expect(shown("a")).toBe(1_000_250);
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("a mounted clock that changes interval moves to the other ticker", () => {
+      const { rerender, unmount } = render(<Clock label="a" />);
+      rerender(<Clock label="a" intervalMs={1000} />);
+      expect(vi.getTimerCount()).toBe(1);
+      act(() => vi.advanceTimersByTime(1000));
+      expect(shown("a")).toBe(1_001_000);
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("refuses an interval that isn't a positive whole number of ms", () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      expect(() => render(<Clock label="a" intervalMs={0} />)).toThrow(RangeError);
+      expect(() => render(<Clock label="b" intervalMs={Number.NaN} />)).toThrow(RangeError);
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Sheet, SheetRows } from "./Sheet";
@@ -120,5 +120,49 @@ describe("Sheet", () => {
     rerender(<PaySheet onClose={onClose} />);
     dialog().close();
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("unmounting an open sheet still gives focus back to the opener", () => {
+    function Page({ show }: { show: boolean }) {
+      return (
+        <>
+          <button type="button">Join drop · ETB 10</button>
+          {show ? <PaySheet /> : null}
+        </>
+      );
+    }
+    const { rerender } = render(<Page show={false} />);
+    const opener = screen.getByRole("button", { name: "Join drop · ETB 10" });
+    opener.focus();
+    rerender(<Page show />);
+    expect(opener).not.toHaveFocus(); // the sheet took it (its title)
+    rerender(<Page show={false} />);
+    expect(opener).toHaveFocus();
+  });
+
+  it("reopened after a forced close while busy, it starts on its title again", () => {
+    render(<PaySheet busy />);
+    screen.getByRole("button", { name: "Not now", hidden: true }).focus();
+    dialog().close();
+    expect(dialog()).toHaveAttribute("open");
+    expect(screen.getByRole("heading", { hidden: true })).toHaveFocus();
+  });
+
+  it("if the parent keeps it open after a forced close, it shows again", () => {
+    const onClose = vi.fn(); // declines: `open` stays true
+    render(<PaySheet onClose={onClose} />);
+    act(() => dialog().close());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(dialog()).toHaveAttribute("open");
+  });
+
+  it("a closed sheet renders no content (nothing in it runs in the background)", () => {
+    render(
+      <Sheet open={false} onClose={() => {}} title="Pay the entry fee to join">
+        <p>rows</p>
+      </Sheet>,
+    );
+    expect(screen.queryByText("rows")).toBeNull();
+    expect(screen.queryByText("Pay the entry fee to join")).toBeNull();
   });
 });

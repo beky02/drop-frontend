@@ -34,11 +34,9 @@ function PayEntry({ busy = false }: { busy?: boolean }) {
         <SheetRows
           rows={[
             { label: t("join.entry"), value: fee },
-            {
-              label: t("join.from"),
-              value: `${etb(BALANCE)} → ${etb(BALANCE - ENTRY)}`,
-              tone: "strong",
-            },
+            { label: t("join.from"), value: `${etb(BALANCE)} → ${etb(BALANCE - ENTRY)}` },
+            // The row the user decides on is `strong` (C1's "Most this drop can cost").
+            { label: t("live.sheetMax"), value: etb(MAX), tone: "strong" },
           ]}
         />
         <p className="mt-3 text-small text-text-2">{t("join.note", { fee, max: etb(MAX) })}</p>
