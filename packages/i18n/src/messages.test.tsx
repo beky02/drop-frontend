@@ -52,6 +52,17 @@ describe("the seeded design copy (F02b AC 1)", () => {
     ]);
   });
 
+  it("keys are typed: a key that isn't in en.json fails typecheck (app-config.ts)", () => {
+    // A deliberate negative type assertion: if AppConfig stops applying, keys become plain strings, this directive
+    // is unused, and `tsc` (pnpm check) fails.
+    function Typo() {
+      const t = useT("live");
+      // @ts-expect-error — "noSuchKey" is not a key under live in en.json
+      return <p>{t("noSuchKey")}</p>;
+    }
+    expect(Typo).toBeTypeOf("function");
+  });
+
   it("no message writes ETB itself: every amount comes from formatEtb (plan C2)", () => {
     expect([...leaves(en), ...leaves(am)].filter((text) => text.includes("ETB"))).toEqual([]);
   });

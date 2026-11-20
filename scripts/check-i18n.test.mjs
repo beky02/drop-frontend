@@ -91,6 +91,27 @@ describe("the am/en key check (pnpm check, F02b AC 1)", () => {
     );
   });
 
+  it("fails on an empty or blank message in either language (a blank label or a nameless button)", () => {
+    const { errors } = checkMessages({
+      en: { common: { back: "Back", tryAgain: "  " } },
+      am: { common: { back: "", tryAgain: "እንደገና ይሞክሩ" } },
+    });
+    expect(errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("am common.back: empty"),
+        expect.stringContaining("en common.tryAgain: empty"),
+      ]),
+    );
+  });
+
+  it("fails on Amharic that is still English without the TODO(am) mark (it would never reach the copywriter)", () => {
+    const { errors } = checkMessages({
+      en: { live: { leading: "You're leading", bid: "Bid · {fee}" } },
+      am: { live: { leading: "You're leading", bid: "ይጫረቱ · {fee}" } },
+    });
+    expect(errors).toEqual([expect.stringContaining("am live.leading: no Amharic")]);
+  });
+
   it("allows TODO(am) but reports it, with the English placeholders kept", () => {
     const { errors, todos } = checkMessages({
       en: { live: { spectator: "Joining closed — watching live", bid: "Bid · {fee}" } },

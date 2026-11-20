@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The am/en key check in `pnpm check` (F02b AC 1, CLAUDE.md rule 8): every key in en.json is in am.json and the
-// reverse, each pair has the same ICU arguments (name and type, nested ones too), every message parses as ICU and
-// every leaf is a string. `TODO(am)` strings are allowed while a native copywriter reviews them; they are listed.
+// reverse, each pair has the same ICU arguments (name and type, nested ones too), every message parses as ICU, every
+// leaf is a non-blank string, and every Amharic message has Amharic in it. `TODO(am)` strings are allowed while a
+// native copywriter reviews them; they are listed.
 //
 //   node scripts/check-i18n.mjs [messagesDir]   default packages/i18n/src/messages
 import { readFileSync } from "node:fs";
@@ -12,6 +13,8 @@ import { TYPE, parse } from "@formatjs/icu-messageformat-parser";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_DIR = join(ROOT, "packages/i18n/src/messages");
 const TODO = "TODO(am)";
+/** The Ethiopic block: an Amharic message has at least one letter from it (the rest may be telebirr, Wi-Fi, SMS…). */
+const ETHIOPIC = /[\u1200-\u137F]/;
 
 const TYPE_NAMES = {
   [TYPE.argument]: "argument",
@@ -71,6 +74,14 @@ export function checkMessages({ en, am }) {
   for (const key of amharic.invalid) errors.push(`am ${key}: not a string`);
 
   const todos = [];
+  for (const [locale, { leaves }] of [
+    ["en", english],
+    ["am", amharic],
+  ]) {
+    for (const [key, value] of Object.entries(leaves)) {
+      if (value.trim() === "") errors.push(`${locale} ${key}: empty`);
+    }
+  }
   for (const [key, value] of Object.entries(english.leaves)) {
     const parsed = tryArguments(value);
     if (parsed.error) {
@@ -91,7 +102,11 @@ export function checkMessages({ en, am }) {
         `am ${key}: placeholders differ — en {${parsed.args.join(", ")}}, am {${other.args.join(", ")}}`,
       );
     }
-    if (amharic.leaves[key].includes(TODO)) todos.push(key);
+    const translation = amharic.leaves[key];
+    if (translation.includes(TODO)) todos.push(key);
+    else if (translation.trim() !== "" && !ETHIOPIC.test(translation)) {
+      errors.push(`am ${key}: no Amharic in it — translate it, or mark it "${TODO}: <English>"`);
+    }
   }
   for (const key of Object.keys(amharic.leaves)) {
     if (!(key in english.leaves)) errors.push(`am ${key}: not in en (remove it or add it to en)`);

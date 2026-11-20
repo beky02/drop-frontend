@@ -29,5 +29,8 @@ grouping, decimals, the minus sign); `common.etb` was dropped; lists (`detail.ru
 type, invalid ICU or a non-string leaf, and lists every `TODO(am): <English>` string (allowed until a native
 copywriter translates it). Never write "ETB" in a message.
 
+**For the native copywriter** (design-spec §7): every `TODO(am)` string (`pnpm check` lists them), and these
+drafts written in F02b without a design source — `session.errorTitle`, `session.errorBody` (the sign-in error).
+
 **Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale
 store, the key check).
