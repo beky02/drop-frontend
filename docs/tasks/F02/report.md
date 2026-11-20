@@ -18,15 +18,16 @@ Branch `task/F02-core-ts`. This run covers **F02a**; F02b and F02c report in the
 
 | Check | Result | Command |
 | --- | --- | --- |
-| Typecheck, lint (boundaries, core-ts purity), unit tests, golden tests, contract types, Prettier, static guard | PASS | `pnpm check` (in `pnpm verify`) |
+| Typecheck, lint (boundaries, core-ts purity allowlist), unit tests, golden tests, contract types, Prettier, static guard | PASS | `pnpm check` (in `pnpm verify`) |
 | Static export build (live, then mock) | PASS | `pnpm build`, `pnpm build:mock` (in `pnpm verify`) |
 | Size budget | PASS | `pnpm size` — 214.68–214.91 kB of 300 kB per route, unchanged from F01d (nothing imports core-ts yet) |
 | Playwright e2e + axe | PASS | `playwright test --project=live` 14 passed · `--project=static` 65 passed · `--project=dev` 2 passed; no flaky |
 
-`pnpm verify` (run 1, exit 0): core-ts 120 tests in 7 files (0 skipped); api 315, config 34, live 16, i18n 6,
-miniapp 4, scripts 76; size-limit 14 routes 214.68–214.91 kB; e2e 14 + 65 + 2 passed. The `[MSW] Error:
-intercepted a request without a matching request handler` line in the api tests is an existing test of unhandled
-requests (also on main).
+`pnpm verify` run 1 (before review, exit 0): core-ts 120 tests; api 315, config 34, live 16, i18n 6, miniapp 4,
+scripts 76; e2e 14 + 65 + 2 passed. **Run 2 (after review round 1, exit 0):** core-ts 132 tests in 7 files (0
+skipped), config 37 (the new purity tests), the rest unchanged; size-limit 14 routes 214.68–214.91 kB; e2e
+live 14, static 65, dev 2 passed; no flaky. The `[MSW] Error: intercepted a request without a matching request
+handler` line in the api tests is an existing test of unhandled requests (also on main).
 
 Size for the next perf review: 214.68–214.91 kB per route (live).
 

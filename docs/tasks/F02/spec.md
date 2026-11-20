@@ -34,3 +34,4 @@ touches_security: true # true → security-reviewer
 - 20 Nov 2026: split into [F02a](../F02a/spec.md) (core-ts against the golden CSVs),
   [F02b](../F02b/spec.md) (i18n, telebirr bridge, session) and [F02c](../F02c/spec.md) (A1 Welcome and
   consent) — see `plan.md`, Sub-tasks. F02 is done when all three are.
+- 20 Nov 2026: F02a done (`report.md`); F02b and F02c next.
