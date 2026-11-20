@@ -11,7 +11,7 @@ every amount match the server. Integer ms and santim only.
 | `hardStop({ startedAtMs, pausedTotalMs, maxDurationS })` | the safety stop; pauses push it later | `clock_cases` |
 | `newDeadline({ …clock, currentDeadlineMs, phases, maxDurationS })` | `{ resetS, deadlineMs }` after an accepted bid: `min(max(current, now + reset), hardStop)` — never shorter, never past the stop | `clock_cases` |
 | `nextPhaseAt({ …clock, phases })` | absolute ms the next phase starts, `null` in the last | |
-| `remainingMs({ deadlineMs, clientNowMs, serverOffsetMs })` | time left on the server's clock (TDD §6.3), never below 0 | |
+| `remainingMs({ deadlineMs, clientNowMs, serverOffsetMs })` | time left on the server's clock (TDD §6.3), never below 0. All three integer ms: round the offset estimate (half an RTT can be `.5`) | |
 | `formatCountdown(ms)` | `0:52`, `5:14:30`; rounds **up**, so `0:00` only at the deadline and a 30 s reset reads `0:30` | |
 | `feeFor(bidNumber, ladderSantim)` | fee of bid n (1-based), `null` past the ladder | `fee_ladder_cases` |
 | `nextFee(bidsUsed, ladderSantim)` | fee of the next bid, `null` when all are used | `fee_ladder_cases` |

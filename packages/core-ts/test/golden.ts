@@ -72,8 +72,16 @@ export function readGoldenText(name: string): string {
   return readFileSync(new URL(name, GOLDEN_DIR), "utf8");
 }
 
+/** Parses a golden file and checks the parser returned every data line as a row (0 skipped). */
 export function readGolden(name: string, columns: readonly string[]): Golden {
-  return parseGolden(readGoldenText(name), columns);
+  const text = readGoldenText(name);
+  const golden = parseGolden(text, columns);
+  if (golden.rows.length !== countDataLines(text)) {
+    throw new Error(
+      `${name}: parsed ${golden.rows.length} rows from ${countDataLines(text)} data lines`,
+    );
+  }
+  return golden;
 }
 
 /** Data lines in the raw text (not blank, not `#`, not the header) — counted without the parser. */
