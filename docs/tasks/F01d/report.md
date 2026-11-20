@@ -2,7 +2,8 @@
 
 Branch `task/F01d-api-mode-mock-free`.
 
-**Status: verifying.**
+**Status: verified.** One review round: 3 MAJOR (spec, security, quality — two shared), 0 BLOCKER, all fixed with a
+test that fails without the fix; 14 MINOR fixed, 3 follow-ups for F02. The gate is green on a fresh clone.
 
 ## Review brief
 
@@ -24,21 +25,40 @@ Branch `task/F01d-api-mode-mock-free`.
   unmocked requests; scenario options checked at runtime; a live-build browser smoke.
 - **Your decision** (plan gate, 20 Nov 2026): approved; `.env.example` (protected, `NEXT_PUBLIC_API_MODE=mock`) stays.
 - **Not done here**: session/`getToken` (F02), WS URL (F05), production base URL and env-file location (F12).
-- **Size**: the live first load is 214.77–215.01 kB (F01c: 211.96–212.20): +2.8 kB, the real API client
+- **Size**: the live first load is 214.68–214.91 kB (F01c: 211.96–212.20): +2.7 kB, the real API client
   (openapi-fetch) now in the providers' graph. The mock chunk is lazy and only in mock builds.
 
 ## Automated gate
 
+Final run (after review round 1), fresh clone of `c531415` → `pnpm install --frozen-lockfile` → `pnpm verify`,
+nothing cached, exit 0; the local run gave the same figures.
+
 | Check | Result | Command / note |
 | --- | --- | --- |
-| Typecheck, lint, package tests | PASS | `turbo run typecheck lint test` — 30/30; api 314 (+6: `ready` 2, browser support 4), config 26 (+8 lint), miniapp 4 (new), live 16, i18n 6 |
-| Script tests | PASS | `vitest run` — 70 (+17 `api-mode.test.mjs`) |
+| Typecheck, lint, package tests | PASS | `turbo run typecheck lint test` — 30/30; api 315 (+7: `ready` 2, browser support 4, scenario options 1), config 34 (+16 lint), miniapp 4 (new), live 16, i18n 6 |
+| Script tests | PASS | `vitest run` — 76 (+23 `api-mode.test.mjs`) |
 | Generated types, Prettier, static export (source) | PASS | as before |
-| Live build | PASS | `pnpm build:live` — static export (out) 14 routes; `api mode (live) OK: no MSW code and no worker file in out/` |
-| Size budget | PASS | `pnpm size` (live build) — 214.77–215.00 kB of 300 kB per route (F01c: 211.96–212.20; +2.8 kB: the API client) |
-| Mock build | PASS | `pnpm build:mock` — static export (out) OK; `api mode (mock) OK: out/ has the MSW worker and the mocks` |
-| e2e static (mock build) | PASS | 63 passed (58 + 5 `mocks.spec.ts`), 0 flaky |
-| e2e dev | PASS | 2 passed (both apps; mode unset → mock); ports 3000/3001/4173 free before and after |
+| Live build | PASS | `pnpm build` — clean `out/`, static export (out) 14 routes, `api mode (live) OK: no MSW code and no worker file in out/` |
+| Size budget | PASS | `pnpm size` (live build) — 214.68–214.91 kB of 300 kB per route (F01c: 211.96–212.20; +2.7 kB: the API client in the providers) |
+| e2e live | PASS | `playwright test --project=live` — 14 passed (every route boots with no mocks) |
+| Mock build | PASS | `pnpm build:mock` — static export (out) OK, `api mode (mock) OK: out/ has the MSW worker and the mocks` |
+| e2e static (mock build) | PASS | 65 passed (58 + 7 `mocks.spec.ts`), 0 flaky |
+| e2e dev | PASS | 2 passed (mode unset → mock); ports 3000/3001/4173 free before and after |
+| Fresh clone | PASS | `c531415` (final) and `d1a1889` (before review) — exit 0, 0 of 30 + 3 Turbo tasks from cache |
+
+```
+Tasks:    30 successful, 30 total   Cached: 0      (typecheck, lint, test: api 315, live 16, config 34, i18n 6, miniapp 4)
+Tests     76 passed (76)                           (scripts)
+api mode (live) OK: no MSW code and no worker file in out/.
+size-limit: 14 routes, 214.68–214.91 kB of 300 kB
+14 passed (2.9s)                                   (live)
+api mode (mock) OK: out/ has the MSW worker and the mocks.
+65 passed (4.1s)                                   (static, mock build)
+2 passed (11.5s)                                   (dev)
+exit 0
+```
+
+**Size** for the next perf review: 214.68–214.91 kB per route (live).
 
 ## Self-review
 
@@ -88,7 +108,7 @@ after every batch):
 | --- | --- | --- |
 | 1 in mock mode the worker answers the page, an override applies, the client waits | MET | `e2e/mocks.spec.ts` 7 passed on the mock build (worker answers `/me`; `drop:NOT_FOUND` from `sessionStorage` → 404; `join:JOIN_CLOSED` at runtime → 409, `reset()` → 201; `reset()` keeps the starting scenarios; an unmocked request refused with a 500 and no service-worker network request; a bad list registers no worker; images); the waiting: `apps/miniapp/src/lib/api.test.ts` 4 passed, `packages/api/src/client.test.ts` › ready 2 passed (no page request goes through `api` yet — plan decision 11; F02's first request adds that e2e) |
 | 2 a live build has no MSW code or worker; unset → mock for dev, live for build | MET | `pnpm build` → `api mode (live) OK`; `scripts/api-mode.test.mjs` 23 passed; `check --expect live` fails a real mock build (worker + mock chunk) and a leaking live build; `e2e/live.spec.ts` 14 passed on the live build (no `__dropMocks`, no service worker, `/mockServiceWorker.js` 404, no request to the mock host, no console error); `e2e/dev.spec.ts` › "next dev with the mode unset serves the worker and starts the mocks" passed |
-| 3 `pnpm verify` green on a fresh clone | MET | before review: fresh clone of `d1a1889`, exit 0, nothing cached (63 + 2 e2e, both api-mode checks OK); after review round 1: see Automated gate |
+| 3 `pnpm verify` green on a fresh clone | MET | fresh clone of `c531415` (final), exit 0, nothing cached (Automated gate); also `d1a1889` before the review |
 
 ## Screens
 

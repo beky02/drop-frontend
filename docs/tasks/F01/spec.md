@@ -1,7 +1,7 @@
 ---
 id: F01
 title: "Monorepo skeleton, apps, tooling, CI, contract sync"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: []
 frames: []
 touches_money: false # true → money-reviewer
@@ -44,3 +44,4 @@ touches_security: true # true → security-reviewer
   F01 is done when F01a, F01b and F01c are.
 - 20 Nov 2026: F01c split again at its plan gate: [F01d](../F01d/spec.md) takes the API mode and the
   mock-free live build. F01 is done when F01a–F01d are.
+- 20 Nov 2026: done — F01a, F01b, F01c and F01d are all verified (each one's `report.md`).
