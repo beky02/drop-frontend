@@ -11,6 +11,11 @@ const OUT = join(APP, "out");
 const LIMIT = "300 KB";
 
 if (!existsSync(OUT)) throw new Error(`${OUT} is missing: run \`pnpm build\` first.`);
+// The budget is the live build's: a mock out/ (after `pnpm build:mock`, `pnpm screens` or e2e) would be measured
+// with the mock loader in it.
+if (existsSync(join(OUT, "mockServiceWorker.js"))) {
+  throw new Error(`${OUT} is a mock build: run \`pnpm build\` (live) before \`pnpm size\`.`);
+}
 
 const tags = (html, name) =>
   [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, "g"))].map((m) => m[0]);

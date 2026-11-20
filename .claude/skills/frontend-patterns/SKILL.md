@@ -24,6 +24,10 @@ apps/miniapp/app/<route>/page.tsx   "use client"; reads ?id= with useSearchParam
 
 Worked example of the API layer: `packages/api/README.md` and `packages/api/src/client.test.ts` (F01b).
 
+- The mini-app's client is `api` from `apps/miniapp/src/lib/api.ts` (F01d): in mock mode it waits for the MSW
+  worker and talks to `MOCK_BASE_URL`. Never import `msw` or `@drop/api/mocks*` in the mini-app outside
+  `src/lib/mocks.ts` (lint): a static import would ship the mocks in a live build. Playwright picks scenarios with
+  `sessionStorage["drop.mocks"]` before load or `window.__dropMocks.use(…)` (`packages/api/README.md`).
 - Every request goes through the generated client. No hand-written `fetch`, no hand-written DTOs: types
   come from `Schemas["DropDetail"]` etc. Wrap every call in `unwrap()` so queries and mutations throw an
   `ApiError` (its `.problem` is what screens read). The `QueryClient` default (`apps/miniapp/app/providers.tsx`)

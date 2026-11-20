@@ -34,6 +34,7 @@ export function setupMockServer(options: MockApiOptions = {}): MockServer {
     log: api.log,
     handlers: api.handlers,
     baseUrl: api.baseUrl,
+    marker: api.marker,
     scenario: api.scenario,
     server,
     unhandled,

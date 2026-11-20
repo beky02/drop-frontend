@@ -1,14 +1,42 @@
+import { createRequire } from "node:module";
+import { dirname, join, relative } from "node:path";
 import type { NextConfig } from "next";
+import { resolveApiMode } from "../../scripts/api-mode.mjs";
 
 // The mini-app ships as static files inside the telebirr WebView (ADR-F01, CLAUDE.md rule 1).
 // Only these keys belong here; scripts/check-static-export.mjs fails `pnpm check` on anything else
 // that needs a server (rewrites, redirects, headers…).
-const config: NextConfig = {
-  output: "export",
-  trailingSlash: true,
-  images: { unoptimized: true },
-  reactStrictMode: true,
-  transpilePackages: ["@drop/api", "@drop/i18n", "@drop/ui"],
-};
+//
+// NEXT_PUBLIC_API_MODE (F01d): "mock" answers the API from F01c's MSW mocks, "live" talks to drop-backend.
+// Unset is mock under `next dev` and live under `next build`; any other value fails here. The resolved value is
+// inlined, so the code only ever sees "mock" or "live", and a live build drops the mock import entirely.
+// `next/constants`' PHASE_DEVELOPMENT_SERVER; the string itself, because plain Node (the static-export guard)
+// can't resolve `next/constants` without its `.js`.
+const PHASE_DEVELOPMENT_SERVER = "phase-development-server";
 
-export default config;
+/**
+ * Mock mode only: Turbopack can't resolve msw's `"./browser"` export (its `"node": null` condition comes before
+ * `"default"`), so point it at the file. Taken from the msw that @drop/api installs.
+ */
+function mswBrowserAlias(): string {
+  const require = createRequire(join(import.meta.dirname, "../../packages/api/package.json"));
+  const file = join(dirname(require.resolve("msw/package.json")), "lib/browser/index.js");
+  return `./${relative(import.meta.dirname, file)}`;
+}
+
+export default function config(phase: string): NextConfig {
+  const mode = resolveApiMode(process.env.NEXT_PUBLIC_API_MODE, {
+    dev: phase === PHASE_DEVELOPMENT_SERVER,
+  });
+  return {
+    output: "export",
+    trailingSlash: true,
+    images: { unoptimized: true },
+    reactStrictMode: true,
+    transpilePackages: ["@drop/api", "@drop/i18n", "@drop/ui"],
+    env: { NEXT_PUBLIC_API_MODE: mode },
+    ...(mode === "mock"
+      ? { turbopack: { resolveAlias: { "msw/browser": mswBrowserAlias() } } }
+      : {}),
+  };
+}

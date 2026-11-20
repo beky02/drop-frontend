@@ -45,6 +45,7 @@ describe("@drop/api entry", () => {
     expect(pkg.exports).toEqual({
       ".": "./src/index.ts",
       "./mocks": "./src/mocks/index.ts",
+      "./mocks/browser": "./src/mocks/browser.ts",
       "./mocks/node": "./src/mocks/node.ts",
     });
   });

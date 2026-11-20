@@ -7,6 +7,9 @@ storybook-static/
 *.tsbuildinfo
 next-env.d.ts
 
+# the MSW worker, copied from msw for mock mode (scripts/api-mode.mjs)
+apps/miniapp/public/mockServiceWorker.js
+
 # env (only the example is committed)
 .env*
 !.env.example

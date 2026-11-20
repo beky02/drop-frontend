@@ -1,7 +1,7 @@
 import { MutationObserver, QueryClient, onlineManager } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "./client";
 import { idempotencyHeader, newIdempotencyKey, type IdempotencyKey } from "./idempotency";
 import type { Schemas } from "./index";
@@ -350,4 +350,50 @@ describe("one key per action, reused on its retry (CLAUDE.md rule 5)", () => {
       expect(seen).toEqual(Array(attempts + 1).fill(key));
     },
   );
+});
+
+describe("ready (mock mode waits for the MSW worker)", () => {
+  it("waits for ready before every request", async () => {
+    const order: string[] = [];
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    server.use(
+      http.get(`${BASE}/me`, () => {
+        order.push("request");
+        return HttpResponse.json(me);
+      }),
+    );
+    const gated = createApiClient({
+      baseUrl: BASE,
+      getToken: () => token,
+      ready: () => {
+        order.push("ready?");
+        return gate;
+      },
+    });
+
+    const pending = gated.GET("/me");
+    await vi.waitFor(() => expect(order).toEqual(["ready?"]));
+    expect(order).toEqual(["ready?"]); // the request waits on the gate: nothing is sent while the worker starts
+    open();
+    await pending;
+    await gated.GET("/me");
+    expect(order).toEqual(["ready?", "request", "ready?", "request"]);
+  });
+
+  it("a ready that rejects fails the request as UNKNOWN without sending it", async () => {
+    const seen = record("get", "/me", "Authorization", () => HttpResponse.json(me));
+    const cause = new Error("the mock worker didn't start");
+    const broken = createApiClient({
+      baseUrl: BASE,
+      getToken: () => token,
+      ready: () => Promise.reject(cause),
+    });
+
+    const error = await failure(unwrap(broken.GET("/me")));
+
+    expect(error.problem).toEqual({ code: "UNKNOWN" });
+    expect(error.cause).toBe(cause);
+    expect(seen).toEqual([]);
+  });
 });

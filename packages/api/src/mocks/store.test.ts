@@ -582,6 +582,32 @@ describe("overrides on state", () => {
     expect(await problemOf()).toMatchObject({ code: "INSUFFICIENT_FUNDS", shortfallSantim: 300 });
   });
 
+  it("scenario options are checked at runtime: sessionStorage and window.__dropMocks bypass the types", () => {
+    const bad: [string, Record<string, unknown>][] = [
+      ["drop:NOT_FOUND", { code: "GONE" }],
+      ["drop:NOT_FOUND", { status: 200 }],
+      ["drop:NOT_FOUND", { phone: "+251911000000" }],
+      ["drop:NOT_FOUND", { detail: 7 }],
+      ["drop:NOT_FOUND", { once: "yes" }],
+      ["join:INSUFFICIENT_FUNDS", { shortfallSantim: 4.5 }],
+      ["join:INSUFFICIENT_FUNDS", { shortfallSantim: -1 }],
+      ["bid:TOO_LATE", { lateByMs: "400" }],
+      ["join:ON_BREAK", { breakUntil: "tomorrow" }],
+    ];
+    for (const [name, options] of bad) {
+      expect(() => mock.use(name as never, options as never), JSON.stringify(options)).toThrow(
+        /option/,
+      );
+    }
+    expect(() =>
+      mock.use("join:ON_BREAK", {
+        breakUntil: "2026-11-21T11:45:30.000Z",
+        detail: "x",
+        once: true,
+      }),
+    ).not.toThrow();
+  });
+
   it("an extra that belongs to another code is refused", () => {
     expect(() => mock.use("bid:TOO_LATE", { shortfallSantim: 100 })).toThrow(/shortfallSantim/);
     expect(() => mock.use("join:INSUFFICIENT_FUNDS", { lateByMs: 1 })).toThrow(/lateByMs/);

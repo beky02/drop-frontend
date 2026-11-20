@@ -2,13 +2,19 @@
 // Node server is `@drop/api/mocks/node`, the browser worker `@drop/api/mocks/browser` (F01d). Never imported
 // by @drop/api's main entry (entry.test.ts), so the mini-app's live build can't reach it.
 import type { HttpHandler } from "msw";
+import { MOCK_BASE_URL } from "../constants";
 import { createHandlers } from "./handlers";
 import type { MockContext } from "./respond";
 import { scenarioHandler, type ScenarioName, type ScenarioOptions } from "./scenarios";
 import { createMockDb, type LoggedRequest, type MockDb } from "./store";
 
-/** `.test` never resolves: a request that escapes the mock fails as NETWORK instead of reaching a server. */
-export const MOCK_BASE_URL = "https://api.drop.test/v1";
+export { MOCK_BASE_URL };
+/**
+ * In every mock server, so a build that bundles the handlers or fixtures carries it: scripts/api-mode.mjs fails a
+ * live build that contains it (the browser worker has markers of its own).
+ */
+export const MOCK_API_MARKER = "__dropMockApi__";
+
 /** Where the mock's live tickets point until F05's fake WS server sets its own. */
 export const MOCK_LIVE_URL = "wss://api.drop.test/v1/live";
 
@@ -36,6 +42,8 @@ export interface MockApi {
   /** Back to the sample data, an empty log and no stored Idempotency-Keys. */
   reset(): void;
   readonly baseUrl: string;
+  /** MOCK_API_MARKER, for the mock-free check. */
+  readonly marker: typeof MOCK_API_MARKER;
 }
 
 export function createMockApi(options: MockApiOptions = {}): MockApi {
@@ -72,6 +80,7 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
       ctx.lost.clear();
     },
     baseUrl,
+    marker: MOCK_API_MARKER,
   };
 }
 

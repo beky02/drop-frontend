@@ -32,6 +32,12 @@ const rule6 =
   "packages/practice must never import @drop/api or @drop/live (CLAUDE.md rule 6): practice bots can never reach a real drop.";
 const rule1 =
   "apps/miniapp is a static export (CLAUDE.md rule 1): no cookies(), headers(), proxy or route handlers.";
+const MINIAPP_SERVER_ONLY = [
+  { name: "next/headers", message: rule1 },
+  { name: "next/server", message: rule1 },
+];
+const mocksOnlyLazily =
+  "The mini-app loads the mocks only in mock mode: msw and @drop/api/mocks* belong in src/lib/mocks.ts, which src/lib/api.ts loads with import() (F01d). A static import would ship them in a live build.";
 
 // Shared lists: a later, narrower block replaces a rule's options for its files (flat config doesn't
 // merge them), so every block that sets one of these rules spreads the lists it must keep.
@@ -61,6 +67,7 @@ export default defineConfig([
     "contracts/**",
     "packages/api/src/schema.d.ts",
     "packages/live/src/ws-types.ts",
+    "**/mockServiceWorker.js", // copied from msw in mock mode (scripts/api-mode.mjs)
   ]),
 
   ...nextVitals,
@@ -224,16 +231,67 @@ export default defineConfig([
     },
   },
 
-  // Rule 1: nothing server-only in the mini-app (scripts/check-static-export.mjs checks the rest).
+  // Rule 1: nothing server-only in the mini-app (scripts/check-static-export.mjs checks the rest). And the mocks
+  // only in mock mode (F01d): msw and @drop/api/mocks* only in src/lib/mocks.ts, which only src/lib/api.ts loads,
+  // with import() (this rule checks declarations, not import()), behind a branch a live build drops.
   {
     files: ["apps/miniapp/**"],
     rules: {
       "no-restricted-imports": [
         "error",
         {
-          paths: [
-            { name: "next/headers", message: rule1 },
-            { name: "next/server", message: rule1 },
+          paths: MINIAPP_SERVER_ONLY,
+          patterns: [
+            {
+              group: ["msw", "msw/*", "@drop/api/mocks", "@drop/api/mocks/*"],
+              message: mocksOnlyLazily,
+            },
+            { group: ["**/lib/mocks", "./mocks", "@/lib/mocks"], message: mocksOnlyLazily },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ["apps/miniapp/src/lib/mocks.ts"],
+    rules: { "no-restricted-imports": ["error", { paths: MINIAPP_SERVER_ONLY }] },
+  },
+  // …and no import() of them either, except src/lib/api.ts loading ./mocks behind the mode.
+  {
+    files: ["apps/miniapp/**/*.{ts,tsx,mts,js,mjs}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "ImportExpression[source.value=/msw|mocks/]", message: mocksOnlyLazily },
+      ],
+    },
+  },
+  {
+    files: ["apps/miniapp/src/lib/api.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: 'ImportExpression[source.value=/msw|mocks/]:not([source.value="./mocks"])',
+          message: mocksOnlyLazily,
+        },
+      ],
+    },
+  },
+  // packages/live ships in the mini-app: its runtime code never reaches for the mocks (its tests may).
+  {
+    files: ["packages/live/src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["msw", "msw/*", "@drop/api/mocks", "@drop/api/mocks/*"],
+              message:
+                "packages/live ships in the mini-app: the mocks and msw belong in its tests only (F01d).",
+            },
           ],
         },
       ],

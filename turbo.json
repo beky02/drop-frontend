@@ -2,7 +2,14 @@
   "$schema": "https://turborepo.com/schema.json",
   "ui": "stream",
   // contracts/ is read by package tests (fixtures, schemas) but lives outside the packages.
-  "globalDependencies": ["eslint.config.mjs", ".prettierrc.json", "contracts/**"],
+  // scripts/api-mode.mjs and the static-export guard run inside the mini-app's build (next.config imports the first).
+  "globalDependencies": [
+    "eslint.config.mjs",
+    ".prettierrc.json",
+    "contracts/**",
+    "scripts/api-mode.mjs",
+    "scripts/check-static-export.mjs"
+  ],
   "tasks": {
     // Packages ship TypeScript source with no build step, so `transit` is how a task's hash includes
     // the workspace packages it depends on: a change in @drop/i18n or @drop/ui re-runs the apps'
@@ -12,6 +19,8 @@
     },
     "build": {
       "dependsOn": ["transit"],
+      // Git-ignored .env* files can set NEXT_PUBLIC_API_MODE (Next loads them), so they are part of the hash.
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": [".next/**", "!.next/cache/**", "out/**"],
       "env": ["NEXT_PUBLIC_*"]
     },
