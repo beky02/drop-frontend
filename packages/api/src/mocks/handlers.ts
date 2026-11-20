@@ -1,0 +1,580 @@
+// One typed MSW handler per user-facing operation (openapi-msw over the generated `paths`): the path, its
+// params, query and body, and every `response(status).json(body)` are checked against the contract at compile
+// time; contract.test.ts checks the answers again at runtime. The mock plays the server, but is not the engine:
+// it decides only what a contract field or description implies (plan.md, decision 6); limits, breaks, late
+// bids and flags come from scenarios.
+import type { HttpHandler } from "msw";
+import { createOpenApiHttp } from "openapi-msw";
+import type { components, paths } from "../schema";
+import type { UserOperation } from "./operations";
+import {
+  PROBLEM_INIT,
+  isSignedIn,
+  problemBody,
+  problemResponse,
+  serve,
+  type MockContext,
+} from "./respond";
+import { book, deadlineAfterBid, ledgerEntry, mockUuid, myDropState, type MockDb } from "./store";
+
+type S = components["schemas"];
+
+const SEC = 1000;
+const HOUR = 3600 * SEC;
+const DAY = 24 * HOUR;
+const BREAKS = { "24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY } as const;
+
+/** Our reading of which statuses each Home tab shows (plan.md, contract observations). */
+const TABS: Record<"live" | "upcoming" | "results", readonly S["DropStatus"][]> = {
+  live: ["LIVE", "PAUSED"],
+  upcoming: ["SCHEDULED", "POSTPONED"],
+  results: ["CLOSED", "AWARDED", "NO_WINNER", "FULFILLED", "FORFEITED", "CANCELLED"],
+};
+
+/** The contract declares no 404 here; an unknown id still isn't a drop (plan.md, contract observations). */
+const unknownDrop = () => problemResponse(404, "NOT_FOUND");
+
+/**
+ * Money in a request must be what the contract says: integer santim, at least `minimum`. Anything else (ETB sent
+ * as santim, a float from `19.99 * 100`) is refused before it moves money — outside the contract (400), as the
+ * backend would (FastAPI 422; contract request 004 asks which).
+ */
+const badAmount = (value: unknown, minimum: number) =>
+  value !== undefined && !(Number.isSafeInteger(value) && (value as number) >= minimum)
+    ? problemResponse(400, "VALIDATION", {
+        detail: `Amounts are integer santim, at least ${minimum}.`,
+      })
+    : null;
+
+const PREFERENCE_FIELDS = [
+  "locale",
+  "showMaskedPhone",
+  "remindersEnabled",
+  "smsReminders",
+  "newDropAlerts",
+] as const;
+
+function summary(db: MockDb, drop: S["DropDetail"], signedIn: boolean): S["DropSummary"] {
+  return {
+    id: drop.id,
+    status: drop.status,
+    startAt: drop.startAt,
+    deadlineAt: drop.deadlineAt ?? null,
+    product: { name: drop.product.name, image: drop.product.image },
+    entryFeeSantim: drop.entryFeeSantim,
+    registeredCount: drop.registeredCount,
+    bidCount: drop.bidCount ?? 0,
+    winnerHandle: drop.winnerHandle ?? null,
+    // "Only when authenticated" (contract).
+    ...(signedIn ? { isRegistered: Boolean(db.myDrops[drop.id]) } : {}),
+  };
+}
+
+const endedAt = (db: MockDb, drop: S["DropDetail"]) =>
+  Date.parse(db.results[drop.id]?.closedAt ?? drop.deadlineAt ?? drop.startAt);
+
+/** Today's date in Addis Ababa (UTC+3, no daylight saving) for an instant. */
+const addisDate = (iso: string) => new Date(Date.parse(iso) + 3 * HOUR).toISOString().slice(0, 10);
+
+export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHandler> {
+  const http = createOpenApiHttp<paths>({ baseUrl: ctx.baseUrl });
+  const db = () => ctx.db();
+  const now = () => ctx.now();
+  const at = (offsetMs: number) => new Date(now().getTime() + offsetMs).toISOString();
+
+  const session = (): S["Session"] => {
+    const n = ++db().counters.session;
+    return {
+      accessToken: `mock-access-${n}`,
+      refreshToken: `mock-refresh-${n}`,
+      expiresIn: 900,
+      consentRequired: db().me.consentVersion === null,
+    };
+  };
+
+  const wallet = (): S["Wallet"] => {
+    const { me, wallet } = db();
+    return {
+      balanceSantim: wallet.balanceSantim,
+      balanceCapSantim: wallet.balanceCapSantim,
+      freeTokens: me.freeTokens,
+      todaySpentSantim: me.limits.todaySpentSantim,
+      dailyLimitSantim: me.limits.dailyLimitSantim,
+      // An accepted return holds what it returns until it is processed (no debit timing is invented).
+      refundableSantim: Math.max(
+        0,
+        Math.min(wallet.refundableSantim, wallet.balanceSantim) - pendingReturns(),
+      ),
+    };
+  };
+
+  const pendingReturns = () =>
+    Object.values(db().returns)
+      .filter((ret) => ret.status === "PENDING")
+      .reduce((total, ret) => total + ret.amountSantim, 0);
+
+  const pendingTopups = () =>
+    Object.values(db().topups)
+      .filter(({ order }) => order.status === "PENDING")
+      .reduce((total, { order }) => total + order.amountSantim, 0);
+
+  const joinResult = (dropId: string): S["JoinResult"] => {
+    const mine = db().myDrops[dropId]!;
+    return {
+      dropId,
+      entryFeeSantim: mine.entryPaidSantim,
+      balanceAfterSantim: db().wallet.balanceSantim,
+      registeredAt: mine.registeredAt,
+    };
+  };
+
+  return {
+    "POST /auth/telebirr": http.post("/auth/telebirr", (info) =>
+      serve(ctx, "POST /auth/telebirr", info, () => info.response(200).json(session())),
+    ),
+
+    "POST /auth/refresh": http.post("/auth/refresh", (info) =>
+      serve(ctx, "POST /auth/refresh", info, () => info.response(200).json(session())),
+    ),
+
+    "GET /me": http.get("/me", (info) =>
+      serve(ctx, "GET /me", info, () => info.response(200).json(db().me)),
+    ),
+
+    "POST /me/consent": http.post("/me/consent", (info) =>
+      serve(ctx, "POST /me/consent", info, async () => {
+        const { version } = await info.request.json();
+        db().me.consentVersion = version;
+        return info.response(204).empty();
+      }),
+    ),
+
+    "PATCH /me/preferences": http.patch("/me/preferences", (info) =>
+      serve(ctx, "PATCH /me/preferences", info, async () => {
+        const body = await info.request.json();
+        // Only the contract's fields: an extra key in the body is not a preference.
+        for (const field of PREFERENCE_FIELDS) {
+          if (body[field] !== undefined)
+            Object.assign(db().me.preferences, { [field]: body[field] });
+        }
+        return info.response(200).json(db().me.preferences);
+      }),
+    ),
+
+    // The contract's rule: lowering a limit applies now, raising one only after 24 h.
+    "PUT /me/limits": http.put("/me/limits", (info) =>
+      serve(ctx, "PUT /me/limits", info, async () => {
+        const body = await info.request.json();
+        const invalid =
+          badAmount(body.dailyLimitSantim, 0) ?? badAmount(body.monthlyLimitSantim, 0);
+        if (invalid) return invalid;
+        const limits = db().me.limits;
+        const change = (
+          value: number | undefined,
+          current: "dailyLimitSantim" | "monthlyLimitSantim",
+        ) => {
+          if (value === undefined) return;
+          const pending =
+            current === "dailyLimitSantim"
+              ? "pendingDailyLimitSantim"
+              : "pendingMonthlyLimitSantim";
+          if (value <= limits[current]) {
+            limits[current] = value;
+            limits[pending] = null;
+          } else {
+            limits[pending] = value;
+            limits.pendingEffectiveAt = at(DAY);
+          }
+        };
+        change(body.dailyLimitSantim, "dailyLimitSantim");
+        change(body.monthlyLimitSantim, "monthlyLimitSantim");
+        if (limits.pendingDailyLimitSantim == null && limits.pendingMonthlyLimitSantim == null) {
+          limits.pendingEffectiveAt = null;
+        }
+        return info.response(200).json(limits);
+      }),
+    ),
+
+    "POST /me/break": http.post("/me/break", (info) =>
+      serve(ctx, "POST /me/break", info, async () => {
+        const { duration } = await info.request.json();
+        let until: string;
+        if (duration === "6m") {
+          const date = now();
+          date.setUTCMonth(date.getUTCMonth() + 6);
+          until = date.toISOString();
+        } else {
+          until = at(BREAKS[duration]);
+        }
+        db().me.breakUntil = until;
+        return info.response(200).json({ breakUntil: until });
+      }),
+    ),
+
+    "GET /drops": http.get("/drops", (info) =>
+      serve(ctx, "GET /drops", info, () => {
+        const tab = info.query.get("status");
+        if (!tab || !Object.hasOwn(TABS, tab)) {
+          return problemResponse(400, "VALIDATION", {
+            detail: "status must be live, upcoming or results.",
+          });
+        }
+        const statuses: readonly string[] = TABS[tab];
+        const drops = Object.values(db().drops).filter((drop) => statuses.includes(drop.status));
+        drops.sort((a, b) =>
+          tab === "results"
+            ? endedAt(db(), b) - endedAt(db(), a)
+            : Date.parse(a.startAt) - Date.parse(b.startAt),
+        );
+        const signedIn = isSignedIn(info.request);
+        return info.response(200).json({
+          items: drops.map((drop) => summary(db(), drop, signedIn)),
+          nextCursor: null,
+        });
+      }),
+    ),
+
+    "GET /drops/{dropId}": http.get("/drops/{dropId}", (info) =>
+      serve(ctx, "GET /drops/{dropId}", info, () => {
+        const drop = db().drops[info.params.dropId];
+        if (!drop) return info.response(404).json(problemBody(404, "NOT_FOUND"), PROBLEM_INIT);
+        const signedIn = isSignedIn(info.request);
+        return info.response(200).json({
+          ...drop,
+          ...(signedIn ? { isRegistered: Boolean(db().myDrops[drop.id]) } : {}),
+        });
+      }),
+    ),
+
+    "POST /drops/{dropId}/registrations": http.post("/drops/{dropId}/registrations", (info) =>
+      serve(ctx, "POST /drops/{dropId}/registrations", info, () => {
+        const { dropId } = info.params;
+        const drop = db().drops[dropId];
+        if (!drop) return unknownDrop();
+        // Already joined with another key: "200 Already joined" (ALREADY_JOINED) with the original registration
+        // and today's balance — a screen refetches the wallet rather than trusting either balanceAfterSantim.
+        if (db().myDrops[dropId]) return info.response(200).json(joinResult(dropId));
+        const reject = (code: "JOIN_CLOSED" | "INSUFFICIENT_FUNDS", shortfallSantim?: number) =>
+          info
+            .response(409)
+            .json(problemBody(409, code, shortfallSantim ? { shortfallSantim } : {}), PROBLEM_INIT);
+        if (now().getTime() >= Date.parse(drop.registrationClosesAt)) return reject("JOIN_CLOSED");
+        const fee = drop.entryFeeSantim;
+        const { balanceSantim } = db().wallet;
+        if (balanceSantim < fee) return reject("INSUFFICIENT_FUNDS", fee - balanceSantim);
+        if (fee > 0) {
+          book(
+            db(),
+            now(),
+            "ENTRY_FEE_DEBIT",
+            -fee,
+            { kind: "entry", product: drop.product.name },
+            dropId,
+          );
+        }
+        db().myDrops[dropId] = {
+          registeredAt: now().toISOString(),
+          entryPaidSantim: fee,
+          bidsUsed: 0,
+          spentSantim: fee,
+        };
+        drop.registeredCount += 1;
+        return info.response(201).json(joinResult(dropId));
+      }),
+    ),
+
+    "DELETE /drops/{dropId}/registrations": http.delete("/drops/{dropId}/registrations", (info) =>
+      serve(ctx, "DELETE /drops/{dropId}/registrations", info, () => {
+        const { dropId } = info.params;
+        const drop = db().drops[dropId];
+        if (!drop) return unknownDrop();
+        const mine = db().myDrops[dropId];
+        // "Only if no entry fee was paid": any money spent in the drop (a paid bid in a free-entry drop too) keeps
+        // the registration — leaving would reset bidsUsed while the ledger keeps the debits.
+        if (mine && mine.spentSantim > 0) {
+          return info.response(409).json(problemBody(409, "CANNOT_LEAVE_PAID"), PROBLEM_INIT);
+        }
+        if (mine) {
+          delete db().myDrops[dropId];
+          drop.registeredCount -= 1;
+        }
+        return info.response(204).empty();
+      }),
+    ),
+
+    "GET /drops/{dropId}/me": http.get("/drops/{dropId}/me", (info) =>
+      serve(ctx, "GET /drops/{dropId}/me", info, () => {
+        const { dropId } = info.params;
+        if (!db().drops[dropId]) return unknownDrop();
+        return info.response(200).json(myDropState(db(), dropId));
+      }),
+    ),
+
+    "POST /drops/{dropId}/bids": http.post("/drops/{dropId}/bids", (info) =>
+      serve(ctx, "POST /drops/{dropId}/bids", info, async () => {
+        const { dropId } = info.params;
+        const state = db();
+        const drop = state.drops[dropId];
+        if (!drop) return unknownDrop();
+        const body = await info.request.json();
+        const reject = (code: S["ErrorCode"], shortfallSantim?: number) =>
+          info
+            .response(409)
+            .json(problemBody(409, code, shortfallSantim ? { shortfallSantim } : {}), PROBLEM_INIT);
+        if (drop.status !== "LIVE") return reject("NOT_LIVE");
+        const mine = state.myDrops[dropId];
+        if (!mine) return reject("NOT_REGISTERED");
+        if (state.leaders[dropId] === state.me.handle) return reject("ALREADY_LEADING");
+        if (mine.bidsUsed >= drop.ladderSantim.length) return reject("NO_BIDS_LEFT");
+        const bidNumber = mine.bidsUsed + 1;
+        if (body.expectedBidNumber !== bidNumber) return reject("FEE_CHANGED");
+        const fee = drop.ladderSantim[bidNumber - 1]!;
+        // A free token replaces the fee of whatever bid it is used on (PRD §4.2); none left → the balance pays.
+        const free = body.useFreeToken && state.me.freeTokens > 0;
+        if (!free && state.wallet.balanceSantim < fee) {
+          return reject("INSUFFICIENT_FUNDS", fee - state.wallet.balanceSantim);
+        }
+        if (free) {
+          state.me.freeTokens -= 1;
+        } else {
+          book(
+            state,
+            now(),
+            "BID_DEBIT",
+            -fee,
+            { kind: "bid", n: bidNumber, product: drop.product.name },
+            dropId,
+          );
+          mine.spentSantim += fee;
+        }
+        mine.bidsUsed = bidNumber;
+        const feed = (state.bids[dropId] ??= []);
+        const seq = (feed.at(-1)?.seq ?? drop.bidCount ?? 0) + 1;
+        const acceptedAt = now().toISOString();
+        feed.push({
+          seq,
+          handle: state.me.handle,
+          phoneMask: state.me.preferences.showMaskedPhone ? state.me.phoneMasked : null,
+          acceptedAt,
+        });
+        drop.bidCount = seq;
+        drop.deadlineAt = deadlineAfterBid(drop, now());
+        state.leaders[dropId] = state.me.handle;
+        return info.response(201).json({
+          bidId: mockUuid("c", ++state.counters.bid),
+          seq,
+          bidNumber,
+          feeSantim: fee,
+          paidWith: free ? "FREE_TOKEN" : "BALANCE",
+          acceptedAt,
+          deadlineAt: drop.deadlineAt,
+          balanceAfterSantim: state.wallet.balanceSantim,
+        });
+      }),
+    ),
+
+    "GET /drops/{dropId}/bids": http.get("/drops/{dropId}/bids", (info) =>
+      serve(ctx, "GET /drops/{dropId}/bids", info, () => {
+        const { dropId } = info.params;
+        if (!db().drops[dropId]) return unknownDrop();
+        const afterSeq = Number(info.query.get("afterSeq") ?? 0);
+        const limit = Number(info.query.get("limit") ?? 100);
+        const items = (db().bids[dropId] ?? []).filter((bid) => bid.seq > afterSeq).slice(0, limit);
+        return info.response(200).json({ items });
+      }),
+    ),
+
+    "GET /drops/{dropId}/result": http.get("/drops/{dropId}/result", (info) =>
+      serve(ctx, "GET /drops/{dropId}/result", info, () => {
+        const { dropId } = info.params;
+        const drop = db().drops[dropId];
+        if (!drop) return unknownDrop();
+        const result = db().results[dropId];
+        if (result) return info.response(200).json(result);
+        // Not ended yet: the status as it is, nothing decided.
+        const mine = db().myDrops[dropId];
+        return info.response(200).json({
+          dropId,
+          status: drop.status,
+          winnerHandle: null,
+          closedAt: null,
+          totalBids: drop.bidCount ?? 0,
+          finalHash: null,
+          cancelReason: null,
+          refundedSantim: null,
+          mine: mine
+            ? { won: false, bidsUsed: mine.bidsUsed, spentSantim: mine.spentSantim }
+            : null,
+        });
+      }),
+    ),
+
+    "GET /drops/{dropId}/share": http.get("/drops/{dropId}/share", (info) =>
+      serve(ctx, "GET /drops/{dropId}/share", info, () => {
+        const drop = db().drops[info.params.dropId];
+        if (!drop) return unknownDrop();
+        // No share copy in the design: the product name only, which reads the same in every locale.
+        return info.response(200).json({
+          url: `https://drop.test/drop/?id=${drop.id}`,
+          text: `${drop.product.name} · DROP`,
+        });
+      }),
+    ),
+
+    "GET /wallet": http.get("/wallet", (info) =>
+      serve(ctx, "GET /wallet", info, () => info.response(200).json(wallet())),
+    ),
+
+    "GET /wallet/ledger": http.get("/wallet/ledger", (info) =>
+      serve(ctx, "GET /wallet/ledger", info, () =>
+        info.response(200).json({
+          items: db().ledger.map((row) => ledgerEntry(row, db().me.preferences.locale)),
+          nextCursor: null,
+        }),
+      ),
+    ),
+
+    "POST /wallet/topups": http.post("/wallet/topups", (info) =>
+      serve(ctx, "POST /wallet/topups", info, async () => {
+        const { amountSantim } = await info.request.json();
+        const invalid = badAmount(amountSantim, 100);
+        if (invalid) return invalid;
+        const state = db();
+        // Pending orders count: two ETB 500 orders from ETB 85 would pass the ETB 1,000 cap once both are paid.
+        if (
+          state.wallet.balanceSantim + pendingTopups() + amountSantim >
+          state.wallet.balanceCapSantim
+        ) {
+          return info.response(409).json(problemBody(409, "BALANCE_CAP"), PROBLEM_INIT);
+        }
+        const id = mockUuid("f", ++state.counters.order);
+        const order: S["TopupOrder"] = {
+          id,
+          amountSantim,
+          status: "PENDING",
+          balanceAfterSantim: null,
+        };
+        state.topups[id] = { order: { ...order, telebirrPayload: null }, polls: 0 };
+        // Opaque to the app: F02's telebirr bridge mock passes it back.
+        return info
+          .response(201)
+          .json({ ...order, telebirrPayload: { mock: true, orderId: id, amountSantim } });
+      }),
+    ),
+
+    "GET /wallet/topups/{orderId}": http.get("/wallet/topups/{orderId}", (info) =>
+      serve(ctx, "GET /wallet/topups/{orderId}", info, () => {
+        const state = db();
+        const topup = state.topups[info.params.orderId];
+        if (!topup) return problemResponse(404, "NOT_FOUND");
+        topup.polls += 1;
+        const { order } = topup;
+        if (order.status === "PENDING" && topup.polls > state.topupPendingPolls) {
+          order.status = state.topupOutcome;
+          if (order.status === "PAID") {
+            book(state, now(), "TOPUP_CREDIT", order.amountSantim, { kind: "topup" });
+            state.wallet.refundableSantim += order.amountSantim;
+            order.balanceAfterSantim = state.wallet.balanceSantim;
+          }
+        }
+        return info.response(200).json(order);
+      }),
+    ),
+
+    // Accepted, processed within 24 h: the balance is left as it is (F10 settles it with drop-backend).
+    "POST /wallet/returns": http.post("/wallet/returns", (info) =>
+      serve(ctx, "POST /wallet/returns", info, async () => {
+        const { amountSantim } = await info.request.json();
+        const invalid = badAmount(amountSantim, 100);
+        if (invalid) return invalid;
+        const state = db();
+        if (amountSantim > wallet().refundableSantim!) {
+          return info.response(409).json(problemBody(409, "INSUFFICIENT_REFUNDABLE"), PROBLEM_INIT);
+        }
+        const returnId = mockUuid("9", Object.keys(state.returns).length + 1);
+        state.returns[returnId] = { amountSantim, status: "PENDING" };
+        return info.response(202).json({ returnId, status: "PENDING" });
+      }),
+    ),
+
+    "GET /awards/{dropId}": http.get("/awards/{dropId}", (info) =>
+      serve(ctx, "GET /awards/{dropId}", info, () => {
+        const { dropId } = info.params;
+        if (!db().drops[dropId]) return unknownDrop();
+        // Only the winner, signed in, has a claim: anyone else — an anonymous caller too — is FORBIDDEN.
+        const claim = isSignedIn(info.request) ? db().claims[dropId] : undefined;
+        if (!claim) return info.response(403).json(problemBody(403, "FORBIDDEN"), PROBLEM_INIT);
+        return info.response(200).json(claim);
+      }),
+    ),
+
+    "POST /awards/{dropId}/claim": http.post("/awards/{dropId}/claim", (info) =>
+      serve(ctx, "POST /awards/{dropId}/claim", info, async () => {
+        const { dropId } = info.params;
+        if (!db().drops[dropId]) return unknownDrop();
+        const claim = isSignedIn(info.request) ? db().claims[dropId] : undefined;
+        if (!claim) return problemResponse(403, "FORBIDDEN");
+        const { contactPhone } = await info.request.json();
+        claim.contactPhone = contactPhone;
+        if (claim.status === "UNCLAIMED") claim.status = "DETAILS_CONFIRMED";
+        return info.response(200).json(claim);
+      }),
+    ),
+
+    "POST /awards/{dropId}/callback": http.post("/awards/{dropId}/callback", (info) =>
+      serve(ctx, "POST /awards/{dropId}/callback", info, () => {
+        const { dropId } = info.params;
+        if (!db().drops[dropId]) return unknownDrop();
+        const claim = isSignedIn(info.request) ? db().claims[dropId] : undefined;
+        if (!claim) return problemResponse(403, "FORBIDDEN");
+        claim.status = "CALLBACK_REQUESTED";
+        return info.response(200).json(claim);
+      }),
+    ),
+
+    "POST /support/cases": http.post("/support/cases", (info) =>
+      serve(ctx, "POST /support/cases", info, async () => {
+        const state = db();
+        const caseId = `CASE-${String(++state.counters.case).padStart(4, "0")}`;
+        state.supportCases.push({ caseId, body: await info.request.json() });
+        return info.response(201).json({ caseId });
+      }),
+    ),
+
+    "POST /live/ticket": http.post("/live/ticket", (info) =>
+      serve(ctx, "POST /live/ticket", info, () =>
+        info.response(200).json({
+          ticket: `mock-ticket-${++db().counters.ticket}`,
+          url: ctx.liveUrl,
+          expiresAt: at(60 * SEC),
+        }),
+      ),
+    ),
+
+    // Hashes are placeholders (`mock`), not a chain anyone can verify.
+    "GET /public/drops/{dropId}/log.csv": http.get("/public/drops/{dropId}/log.csv", (info) =>
+      serve(ctx, "GET /public/drops/{dropId}/log.csv", info, () => {
+        const { dropId } = info.params;
+        if (!db().drops[dropId]) return unknownDrop();
+        const rows = (db().bids[dropId] ?? []).map(
+          (bid) => `${bid.handle},${bid.seq},${bid.acceptedAt},mock`,
+        );
+        return info.response(200).text(["handle,seq,acceptedAt,hash", ...rows].join("\n") + "\n", {
+          headers: { "Content-Type": "text/csv" },
+        });
+      }),
+    ),
+
+    "GET /public/hash/daily/{date}": http.get("/public/hash/daily/{date}", (info) =>
+      serve(ctx, "GET /public/hash/daily/{date}", info, () => {
+        const { date } = info.params;
+        const drops = Object.values(db().results)
+          .filter(
+            (result) => result.finalHash && result.closedAt && addisDate(result.closedAt) === date,
+          )
+          .map((result) => ({ dropId: result.dropId, finalHash: result.finalHash! }));
+        return info.response(200).json({ date, rootHash: `mock-root-${date}`, drops });
+      }),
+    ),
+  };
+}
