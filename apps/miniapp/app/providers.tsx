@@ -3,7 +3,8 @@
 import { queryClientConfig } from "@drop/api";
 import { I18nProvider } from "@drop/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { apiReady } from "../src/lib/api";
 
 /** Client-side providers: all data is fetched in the browser (static export, CLAUDE.md rule 1). */
 export function Providers({ children }: { children: ReactNode }) {
@@ -11,6 +12,11 @@ export function Providers({ children }: { children: ReactNode }) {
   // queries retry only a network failure or a 5xx; offline fails fast into NETWORK (G3) instead of pausing;
   // mutations never retry unless a chargeable action opts in with shouldRetryMutation.
   const [queryClient] = useState(() => new QueryClient(queryClientConfig()));
+
+  // Mock mode: start the MSW worker now, so it is ready before the first request (F01d). Live: a no-op.
+  useEffect(() => {
+    apiReady().catch((error: unknown) => console.error("The mock API didn't start:", error));
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -25,3 +25,20 @@ test("pnpm dev serves the mini-app on :3000 and the admin on :3001", async ({ pa
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
 });
+
+// F01d AC 2: unset, NEXT_PUBLIC_API_MODE is mock under `next dev` — the worker is served and the mocks start.
+test("next dev with the mode unset serves the worker and starts the mocks", async ({
+  page,
+  request,
+}) => {
+  const worker = await request.get("http://localhost:3000/mockServiceWorker.js");
+  expect(worker.status()).toBe(200);
+  expect(await worker.text()).toContain("INTEGRITY_CHECKSUM");
+
+  await page.goto("http://localhost:3000/");
+  await page.waitForFunction(
+    () => (window as unknown as { __dropMocks?: { ready?: boolean } }).__dropMocks?.ready === true,
+    undefined,
+    { timeout: 60_000 },
+  );
+});

@@ -29,7 +29,12 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : [["list"]],
   use: { trace: "retain-on-failure" },
   projects: [
-    { name: "static", testMatch: /(smoke|a11y)\.spec\.ts/, use: { ...phone, baseURL: STATIC_URL } },
+    // The static project serves the mock build (`pnpm verify` builds live first, then mock for e2e).
+    {
+      name: "static",
+      testMatch: /(smoke|a11y|mocks)\.spec\.ts/,
+      use: { ...phone, baseURL: STATIC_URL },
+    },
     { name: "screens", testMatch: /screens\.spec\.ts/, use: { ...phone, baseURL: STATIC_URL } },
     { name: "dev", testMatch: /dev\.spec\.ts/, use: { ...phone } },
   ],

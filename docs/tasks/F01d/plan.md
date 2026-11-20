@@ -129,6 +129,20 @@ None: `touches_ui: false`, no frame, nothing visible changes. The smoke and axe 
 | `README.md` | the API mode, the two builds |
 | `docs/tasks/F01d/{spec,plan,report}.md`, `docs/tasks/README.md` | status |
 
+**Changed while implementing** (each with its reason):
+
+- `packages/api/src/mocks/browser-support.ts` (+ `browser-support.test.ts` instead of `browser.test.ts`): the browser
+  entry's pure parts (the `sessionStorage` list, which requests are the API's, the image answers) live apart so
+  Node tests can import them — `msw/browser` has no Node build.
+- `apps/miniapp/next.config.ts` aliases `msw/browser` to its file **in mock mode only**: Turbopack couldn't resolve
+  msw's `"./browser"` export (`"node": null` before `"default"`) in the browser or SSR graph. It doesn't apply to a
+  live build, which never reaches the import. The dev phase is compared as the string
+  `"phase-development-server"`: plain Node (the static-export guard) can't resolve `next/constants`.
+- `scripts/api-mode.mjs` has no top-level await (Next `require()`s `next.config.ts`, which imports it) and imports
+  `check-static-export.mjs` only inside `build` (the guard imports `next.config.ts`, which imports this file).
+- `packages/config/eslint.mjs` ignores `**/mockServiceWorker.js`: the copy in `public/` is msw's file, not ours.
+- `providers.tsx` logs a failed mock start (`console.error`): in mock mode it means no API answers at all.
+
 ## Acceptance criteria → tests
 
 | AC | Test | How it proves it |

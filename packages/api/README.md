@@ -93,11 +93,23 @@ expect(mock.log.map((r) => r.idempotencyKey)).toEqual([key, key]);
 - **Request log** (`mock.log`): op, method, path, query, Idempotency-Key, `authenticated`, JSON body, status,
   `replayed`, `scenario` — never the token; `authCode`/`refreshToken` are `[redacted]` and a `contactPhone` is
   masked. `mock.unhandled` lists requests no handler answered, and `reset()` fails the test on any.
-- `MOCK_BASE_URL` is `https://api.drop.test/v1`: `.test` never resolves, so an unmocked request fails as `NETWORK`.
-  Product images are `https://cdn.drop.test/products/*.svg` (`placeholderImageSvg()`; F01d's worker serves them).
+- `MOCK_BASE_URL` (exported by the main entry too) is `https://api.drop.test/v1`: `.test` never resolves, so an
+  unmocked request fails as `NETWORK`. Product images are `https://cdn.drop.test/products/*.svg`
+  (`placeholderImageSvg()`), answered by the browser worker.
 
-**Built in:** F01b (client, generated types), F01c (mocks). F01d adds `@drop/api/mocks/browser` and the mini-app's
-API mode; feature query hooks arrive with their tasks.
+### In the browser (`@drop/api/mocks/browser`, F01d)
+
+`startMockWorker({ baseUrl })` registers MSW's service worker (`/mockServiceWorker.js`) on the same mock server and
+sets `window.__dropMocks` for Playwright: `ready`, `use(name, options)`, `reset()`, `db`, `log`, `unhandled`. A
+test picks scenarios before the page loads with `sessionStorage["drop.mocks"] = JSON.stringify(["drop:NOT_FOUND"])`
+(names, or `[name, options]` pairs) in `addInitScript`, or at runtime with `window.__dropMocks.use(…)`. An unmocked
+API request fails and is listed in `unhandled`; other requests (the app's files) pass through. State is in memory:
+every page load starts from the sample data. Only the mini-app's mock mode loads this entry (`apps/miniapp/src/lib`).
+
+`createApiClient({ …, ready })` waits for `ready()` before every request: the mini-app passes its mock-worker start.
+
+**Built in:** F01b (client, generated types), F01c (mocks), F01d (browser entry, `ready`); feature query hooks arrive
+with their tasks.
 
 **Rules:** May import nothing from `apps/` (and only `core-ts` among the packages). `schema.d.ts` is generated
 — `pnpm check` fails if it is stale or edited. The main entry never imports the mocks or MSW (`src/entry.test.ts`).

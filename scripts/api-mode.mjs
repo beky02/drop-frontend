@@ -1,0 +1,200 @@
+#!/usr/bin/env node
+// NEXT_PUBLIC_API_MODE for apps/miniapp (F01d): `mock` answers every API request from F01c's MSW mocks in the
+// browser, `live` talks to drop-backend. Unset means `mock` under `next dev` and `live` under `next build`, so an
+// unset production build never ships mocks. apps/miniapp/next.config.ts imports resolveApiMode() from here.
+//
+//   node scripts/api-mode.mjs dev <app>                       before `next dev`: worker into public/ (mock) or out (live)
+//   node scripts/api-mode.mjs finish-build <app>              after `next build`: out/ gets the worker iff it has MSW code
+//   node scripts/api-mode.mjs check <app> --expect live|mock  the built out/ is mock-free (live) or complete (mock)
+//   node scripts/api-mode.mjs build live|mock                 clean out/, build with the mode set, check it
+import { spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const MODES = ["mock", "live"];
+export const WORKER = "mockServiceWorker.js";
+
+/**
+ * Strings that survive minification in MSW's browser code (its messages to the worker and its default worker
+ * URL) and in ours (the Playwright handle). A live build may contain none of them.
+ */
+export const MOCK_MARKERS = [
+  "mockServiceWorker",
+  "MOCKING_ENABLED",
+  "INTEGRITY_CHECK_REQUEST",
+  "__dropMocks",
+];
+
+/** `mock` or `live`: the value given, else `mock` for `next dev` and `live` for everything else. */
+export function resolveApiMode(value, { dev }) {
+  if (value === undefined || value === "") return dev ? "mock" : "live";
+  if (MODES.includes(value)) return value;
+  throw new Error(
+    `NEXT_PUBLIC_API_MODE must be "mock" or "live" (or unset: mock for next dev, live for next build); got ${JSON.stringify(value)}.`,
+  );
+}
+
+/** The worker of the msw that @drop/api installs, so its integrity checksum matches the library. */
+export function workerSource() {
+  const require = createRequire(pathToFileURL(join(ROOT, "packages/api/package.json")));
+  return require.resolve(`msw/${WORKER}`);
+}
+
+function files(dir, root = dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name);
+    return statSync(full).isDirectory()
+      ? files(full, root)
+      : [relative(root, full).split(sep).join("/")];
+  });
+}
+
+/** Worker files and files with MSW or mock markers in a build output (the worker itself isn't a marker file). */
+export function findMockCode(outDir) {
+  const workers = [];
+  const markers = [];
+  for (const file of files(outDir)) {
+    if (file.split("/").at(-1) === WORKER) {
+      workers.push(file);
+      continue;
+    }
+    if (!/\.(js|mjs|html|txt|json)$/.test(file)) continue;
+    const text = readFileSync(join(outDir, file), "utf8");
+    if (MOCK_MARKERS.some((marker) => text.includes(marker))) markers.push(file);
+  }
+  return { workers, markers };
+}
+
+/** Problems with a built app for the expected mode; empty when it is right. */
+export function checkApiMode(appDir, expected) {
+  const out = join(appDir, "out");
+  if (!existsSync(out)) return ["out/ is missing: build the app first."];
+  const { workers, markers } = findMockCode(out);
+  if (expected === "live") {
+    return [
+      ...workers.map((file) => `out/${file}: the MSW worker must not ship in a live build.`),
+      ...markers.map((file) => `out/${file}: MSW or mock code must not ship in a live build.`),
+    ];
+  }
+  const problems = [];
+  if (!workers.includes(WORKER))
+    problems.push(`out/${WORKER} is missing: the mock worker can't start.`);
+  if (markers.length === 0) {
+    problems.push(
+      "no MSW code found: the mock build didn't include the mocks, or the markers no longer match MSW.",
+    );
+  }
+  return problems;
+}
+
+/** Before `next dev`: the worker in public/ in mock mode, none in live mode. */
+export function syncDevWorker(appDir, mode) {
+  const target = join(appDir, "public", WORKER);
+  if (mode === "mock") {
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(workerSource(), target);
+  } else {
+    rmSync(target, { force: true });
+  }
+}
+
+/**
+ * After `next build`: out/ gets the worker if the built code has the mocks, and loses any worker (e.g. one a dev
+ * session left in public/) if it hasn't. Decided from the output, so a mode set by an .env file Next loaded can't
+ * leave the two out of step. Returns the mode the build turned out to be.
+ */
+export function finishBuild(appDir) {
+  const out = join(appDir, "out");
+  const { workers, markers } = findMockCode(out);
+  if (markers.length > 0) {
+    copyFileSync(workerSource(), join(out, WORKER));
+    return "mock";
+  }
+  for (const file of workers) rmSync(join(out, file), { force: true });
+  return "live";
+}
+
+function report(label, problems, okMessage) {
+  if (problems.length === 0) {
+    console.log(`api mode (${label}) OK: ${okMessage}`);
+    return 0;
+  }
+  console.error(`api mode (${label}) FAILED:`);
+  for (const problem of problems) console.error(`  ${problem}`);
+  return 1;
+}
+
+const OK = {
+  live: "no MSW code and no worker file in out/.",
+  mock: "out/ has the MSW worker and the mocks.",
+};
+
+/** Clean build of the mini-app in a mode (live builds every app), then the static-export and api-mode checks. */
+async function build(mode) {
+  const appDir = join(ROOT, "apps/miniapp");
+  rmSync(join(appDir, "out"), { recursive: true, force: true }); // a Turbo cache hit restores over what's there
+  const args = ["run", "build", ...(mode === "mock" ? ["--filter=miniapp"] : [])];
+  const run = spawnSync(join(ROOT, "node_modules/.bin/turbo"), args, {
+    cwd: ROOT,
+    stdio: "inherit",
+    env: { ...process.env, NEXT_PUBLIC_API_MODE: mode },
+  });
+  if (run.status !== 0) return run.status ?? 1;
+  // Imported here, not at the top: the static-export guard imports next.config, which imports this file.
+  const { checkOut } = await import("./check-static-export.mjs");
+  const html = checkOut(appDir);
+  if (html.length > 0) {
+    for (const v of html) console.error(`  ${v.file}: [${v.rule}] ${v.message}`);
+    return 1;
+  }
+  console.log(`static export (out) OK: apps/miniapp, ${mode} build.`);
+  return report(mode, checkApiMode(appDir, mode), OK[mode]);
+}
+
+async function main([command, ...args]) {
+  if (command === "dev") {
+    const appDir = resolve(args[0] ?? ".");
+    const mode = resolveApiMode(process.env.NEXT_PUBLIC_API_MODE, { dev: true });
+    syncDevWorker(appDir, mode);
+    console.log(`api mode: ${mode} (next dev)${mode === "mock" ? `, ${WORKER} in public/` : ""}`);
+    return 0;
+  }
+  if (command === "finish-build") {
+    const mode = finishBuild(resolve(args[0] ?? "."));
+    console.log(
+      `api mode: ${mode} build${mode === "mock" ? `, ${WORKER} in out/` : ", no worker in out/"}`,
+    );
+    return 0;
+  }
+  if (command === "check") {
+    const expected = args[args.indexOf("--expect") + 1];
+    if (!MODES.includes(expected)) throw new Error("check needs --expect live|mock");
+    return report(
+      expected,
+      checkApiMode(resolve(args[0] ?? "apps/miniapp"), expected),
+      OK[expected],
+    );
+  }
+  if (command === "build") {
+    if (!MODES.includes(args[0])) throw new Error("build needs live or mock");
+    return build(args[0]);
+  }
+  throw new Error(`Unknown command ${JSON.stringify(command)}: dev, finish-build, check or build.`);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  // No top-level await: Next require()s next.config.ts, which imports this module.
+  main(process.argv.slice(2)).then((code) => (process.exitCode = code));
+}

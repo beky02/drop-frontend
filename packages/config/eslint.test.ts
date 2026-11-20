@@ -145,6 +145,40 @@ describe("no I/O where it doesn't belong", () => {
   });
 });
 
+describe("the mocks only in mock mode (F01d)", () => {
+  it.each(["msw", "msw/browser", "@drop/api/mocks", "@drop/api/mocks/browser"])(
+    "the mini-app imports %s only in src/lib/mocks.ts",
+    async (specifier) => {
+      const code = `import * as mocks from "${specifier}";${use("mocks")}`;
+      expect(await ruleIds("apps/miniapp/app/page.tsx", code)).toContain("no-restricted-imports");
+      expect(await ruleIds("apps/miniapp/src/lib/api.ts", code)).toContain("no-restricted-imports");
+      expect(await ruleIds("apps/miniapp/src/lib/mocks.ts", code)).not.toContain(
+        "no-restricted-imports",
+      );
+    },
+  );
+
+  it.each(["./mocks", "../src/lib/mocks", "@/lib/mocks"])(
+    "src/lib/mocks.ts is never imported statically (%s), only with import()",
+    async (specifier) => {
+      const file =
+        specifier === "./mocks" ? "apps/miniapp/src/lib/api.ts" : "apps/miniapp/app/providers.tsx";
+      const declaration = `import { startMocks } from "${specifier}";${use("startMocks")}`;
+      expect(await ruleIds(file, declaration)).toContain("no-restricted-imports");
+      const lazy = `export const load = () => import("${specifier}");\n`;
+      expect(await ruleIds(file, lazy)).toEqual([]);
+    },
+  );
+
+  it("src/lib/mocks.ts still may not import next/headers", async () => {
+    const ids = await ruleIds(
+      "apps/miniapp/src/lib/mocks.ts",
+      `import { cookies } from "next/headers";${use("cookies")}`,
+    );
+    expect(ids).toContain("no-restricted-imports");
+  });
+});
+
 describe("static export and exports", () => {
   it("fails when the mini-app imports next/headers (rule 1)", async () => {
     const ids = await ruleIds(

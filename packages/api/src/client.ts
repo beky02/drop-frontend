@@ -15,6 +15,11 @@ export interface ApiClientOptions {
   getToken: () => Token | Promise<Token>;
   /** Defaults to the global fetch, looked up per request (so MSW's Node interceptor always sees it). */
   fetch?: (request: Request) => Promise<Response>;
+  /**
+   * Awaited before every request (before the token is read): in mock mode, the MSW worker starting, so no request
+   * leaves before it can be answered. If it rejects, the request isn't sent and fails as UNKNOWN with its cause.
+   */
+  ready?: () => Promise<void>;
 }
 
 /** A path param must stay one segment: `..`, `.` or empty would send the request to another endpoint. */
@@ -29,7 +34,7 @@ function safePathSerializer(pathname: string, pathParams: Record<string, unknown
   return defaultPathSerializer(pathname, pathParams);
 }
 
-export function createApiClient({ baseUrl, getToken, fetch }: ApiClientOptions): ApiClient {
+export function createApiClient({ baseUrl, getToken, fetch, ready }: ApiClientOptions): ApiClient {
   const send = fetch ?? ((request: Request) => globalThis.fetch(request));
   const api = baseUrl.replace(/\/+$/, "");
   const isApi = (url: string) =>
@@ -49,6 +54,7 @@ export function createApiClient({ baseUrl, getToken, fetch }: ApiClientOptions):
   });
   client.use({
     async onRequest({ request }) {
+      await ready?.();
       // The session token goes to the DROP API only, never to a per-request baseUrl.
       if (!isApi(request.url)) return request;
       const token = await getToken();

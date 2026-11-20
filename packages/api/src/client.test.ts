@@ -351,3 +351,49 @@ describe("one key per action, reused on its retry (CLAUDE.md rule 5)", () => {
     },
   );
 });
+
+describe("ready (mock mode waits for the MSW worker)", () => {
+  it("waits for ready before every request", async () => {
+    const order: string[] = [];
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    server.use(
+      http.get(`${BASE}/me`, () => {
+        order.push("request");
+        return HttpResponse.json(me);
+      }),
+    );
+    const gated = createApiClient({
+      baseUrl: BASE,
+      getToken: () => token,
+      ready: () => {
+        order.push("ready?");
+        return gate;
+      },
+    });
+
+    const pending = gated.GET("/me");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(order).toEqual(["ready?"]); // nothing sent while the worker starts
+    open();
+    await pending;
+    await gated.GET("/me");
+    expect(order).toEqual(["ready?", "request", "ready?", "request"]);
+  });
+
+  it("a ready that rejects fails the request as UNKNOWN without sending it", async () => {
+    const seen = record("get", "/me", "Authorization", () => HttpResponse.json(me));
+    const cause = new Error("the mock worker didn't start");
+    const broken = createApiClient({
+      baseUrl: BASE,
+      getToken: () => token,
+      ready: () => Promise.reject(cause),
+    });
+
+    const error = await failure(unwrap(broken.GET("/me")));
+
+    expect(error.problem).toEqual({ code: "UNKNOWN" });
+    expect(error.cause).toBe(cause);
+    expect(seen).toEqual([]);
+  });
+});

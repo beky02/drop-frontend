@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./mocks": "./src/mocks/index.ts",
+    "./mocks/browser": "./src/mocks/browser.ts",
     "./mocks/node": "./src/mocks/node.ts"
   },
   "scripts": {
