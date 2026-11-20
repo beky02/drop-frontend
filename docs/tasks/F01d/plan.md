@@ -143,6 +143,28 @@ None: `touches_ui: false`, no frame, nothing visible changes. The smoke and axe 
 - `packages/config/eslint.mjs` ignores `**/mockServiceWorker.js`: the copy in `public/` is msw's file, not ours.
 - `providers.tsx` logs a failed mock start (`console.error`): in mock mode it means no API answers at all.
 
+**Review round 1 changes** (report.md, Review findings; each amends a decision above):
+
+- Decision 3: `finish-build` **fails closed** — a build with mock code passes only when the shell set
+  `NEXT_PUBLIC_API_MODE=mock` (it runs in its own process, so an `apps/miniapp/.env*` file Next loaded can't fake
+  it); otherwise every worker is removed (SEC1, Q2).
+- Decision 5: root `pnpm build` is the clean, checked live build (`node scripts/api-mode.mjs build live`; no
+  separate `build:live`); Turbo's build hash takes `.env*` (`inputs`) and `scripts/api-mode.mjs`,
+  `scripts/check-static-export.mjs` (`globalDependencies`); `pnpm size` refuses a mock `out/` (P3); `pnpm verify`
+  runs a browser smoke on the live build (`e2e/live.spec.ts`, project `live`) before it builds mock (Q10).
+- Decision 4: two more markers — `__dropMockApi__` (`MOCK_API_MARKER`, in every mock server, so handlers and
+  fixtures are caught without browser code) and `api.drop.test` (the mock host, now folded out of a live build)
+  (Q1, SEC3, P1).
+- Decision 7: `api.ts` picks the base URL and `startMocks` at module level, so a live build folds the mock side away
+  (P1, Q7); the providers' warm-up is behind the mode.
+- Decision 8: an unmocked API request is refused by the worker (the callback throws → MSW answers 500 naming it;
+  returning passed it through to the network) (C2, SEC2); the `sessionStorage` list is parsed and checked before
+  any worker is registered, and the worker is stopped if a later step fails (Q3); `reset()` re-applies the page's
+  starting scenarios (Q4); scenario options are checked at runtime — `once`, `detail`, the code's own field with
+  its contract type (C1).
+- Decision 10: lint also covers `import()` of the mocks (only `./mocks`, only in `src/lib/api.ts`) and bans msw and
+  the mocks in `packages/live`'s runtime code (Q1, SEC3).
+
 ## Acceptance criteria → tests
 
 | AC | Test | How it proves it |
@@ -152,7 +174,7 @@ None: `touches_ui: false`, no frame, nothing visible changes. The smoke and axe 
 | | › "a scenario applied at runtime applies, and reset() clears it" | `__dropMocks.use("join:JOIN_CLOSED")` → 409; `reset()` → 201 |
 | | › "an unmocked API request fails without reaching a network, and is recorded" | `GET …/v1/nope` rejects; `__dropMocks.unhandled` lists it |
 | | › "product images are served by the worker" | the Galaxy A17's `image` → 200 `image/svg+xml` |
-| 1 the client waits for the worker | `apps/miniapp/src/lib/api.test.ts` › "mock mode: the first request starts the mocks and is sent only once they are ready", "a failed start fails the request without sending it, and the next request tries again", "live mode never imports the mocks and uses the configured base URL" | fetch spy + a controllable `startMocks` |
+| 1 the client waits for the worker | `apps/miniapp/src/lib/api.test.ts` › "mock mode: the first request starts the mocks and is sent only once they are ready; they start only once", "a failed start fails the request without sending it, and the next request tries again", "live mode (no startMocks) never waits and uses its base URL", "API_MODE is mock only when NEXT_PUBLIC_API_MODE says so" | fetch spy + a controllable `startMocks` |
 | | `packages/api/src/client.test.ts` › "waits for ready before every request", "a ready that rejects fails the request as UNKNOWN without sending it" | |
 | 2 unset → mock for dev, live for build; other values fail | `scripts/api-mode.test.mjs` › resolveApiMode › "unset is mock for next dev and live for next build", "an explicit mode wins", "anything else fails" | |
 | | `e2e/dev.spec.ts` › "next dev with the mode unset serves the worker and starts the mocks" | `pnpm dev` (unset): `/mockServiceWorker.js` → 200; `__dropMocks.ready` |

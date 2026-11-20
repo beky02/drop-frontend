@@ -32,15 +32,17 @@ pnpm contract:sync --check   # report drift against drop-backend; writes nothing
 
 ## API mode
 
-`NEXT_PUBLIC_API_MODE=mock|live` picks where the mini-app's API calls go (`scripts/api-mode.mjs`):
+`NEXT_PUBLIC_API_MODE=mock|live` picks where the mini-app's API calls go (`scripts/api-mode.mjs`). Unset, it is
+`mock` under `pnpm dev` (`next dev`) and `live` for a build; any other value fails the build.
 
-| | unset | `mock` | `live` |
-| --- | --- | --- | --- |
-| `pnpm dev` (`next dev`) | mock | MSW worker answers from the mocks (`@drop/api/mocks`) | drop-backend at `NEXT_PUBLIC_API_BASE_URL` |
-| `pnpm build` (`next build`) | live | a mock build (e2e, screenshots) | the production build |
+| Command | Mode | What you get |
+| --- | --- | --- |
+| `pnpm dev` | mock (unset) | the MSW worker answers every API request from the mocks (`@drop/api/mocks`) |
+| `NEXT_PUBLIC_API_MODE=live pnpm dev` | live | drop-backend at `NEXT_PUBLIC_API_BASE_URL` |
+| `pnpm build` | live | the production build: `out/` is cleaned, built, and checked to contain no MSW code and no `mockServiceWorker.js` |
+| `pnpm build:mock` | mock | a mock build for e2e and screenshots (`pnpm screens` uses it) — never ship it |
 
-Any other value fails the build. `pnpm build:live` / `pnpm build:mock` build with the mode set and check the
-output: a live build may contain no MSW code and no `mockServiceWorker.js` (`node scripts/api-mode.mjs check
-apps/miniapp --expect live`). Set the variable in the shell for the mini-app; it reads env files only from
-`apps/miniapp/`.
-
+A build fails closed: if the built code contains the mocks but the shell didn't set `NEXT_PUBLIC_API_MODE=mock`
+(e.g. an `apps/miniapp/.env.local` set it — Next loads env files from `apps/miniapp/` only), the build stops.
+`node scripts/api-mode.mjs check apps/miniapp --expect live` checks any `out/` before it is deployed.
+`pnpm size` measures the live build only (run `pnpm build` first).

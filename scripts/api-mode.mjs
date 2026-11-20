@@ -125,9 +125,9 @@ export function finishBuild(appDir, { shellMode }) {
   if (markers.length > 0) {
     if (shellMode !== "mock") {
       throw new Error(
-        `This build has mock code (${markers.join(", ")}) but the shell didn't ask for NEXT_PUBLIC_API_MODE=mock — ` +
-          "an apps/miniapp/.env* file may set it. A build that may ship must not contain the mocks; " +
-          "use `pnpm build:mock` for a mock build.",
+        `This build has mock code (${markers.join(", ")}) but the shell didn't ask for NEXT_PUBLIC_API_MODE=mock. ` +
+          "A build that may ship must not contain the mocks: look for a mock import that isn't behind the mode, " +
+          "or an apps/miniapp/.env* file setting it. For a mock build use `pnpm build:mock`.",
       );
     }
     copyFileSync(workerSource(), join(out, WORKER));
@@ -209,5 +209,11 @@ async function main([command, ...args]) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   // No top-level await: Next require()s next.config.ts, which imports this module.
-  main(process.argv.slice(2)).then((code) => (process.exitCode = code));
+  main(process.argv.slice(2)).then(
+    (code) => (process.exitCode = code),
+    (error) => {
+      console.error(`api mode FAILED: ${error instanceof Error ? error.message : String(error)}`);
+      process.exitCode = 1;
+    },
+  );
 }
