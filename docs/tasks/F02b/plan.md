@@ -158,31 +158,37 @@ No design frame (A1 is F02c). The sign-in failure state is visible, so it gets s
 ## Files
 
 - `packages/i18n/src/messages/{am,en}.json` — seeded from `docs/design/copy/` (decisions C2, 1) + `session.*`.
-- `packages/i18n/src/provider.tsx` — locale store (`setLocale`, `getLocale`, subscribe), `toAppLocale`; the
-  provider follows the store (the only file allowed `localStorage`, unchanged).
+- `packages/i18n/src/provider.tsx` — locale store (`createLocaleStore`, `localeStore`, `setLocale`, `getLocale`),
+  `toAppLocale`; the provider follows the store (still the only file allowed `localStorage`).
 - `packages/i18n/src/format.ts` — `useT`, `useFormatEtb`.
-- `packages/i18n/src/app-config.d.ts` — use-intl `AppConfig` (typed keys).
+- `packages/i18n/src/app-config.ts` — use-intl `AppConfig` (typed keys; a `.ts` imported for its types by `index.ts`).
 - `packages/i18n/src/index.ts`, `package.json` (`@drop/core-ts`), `README.md`.
 - `packages/i18n/src/provider.test.tsx`, `messages.test.tsx` — store, mapping, seeded copy in both languages.
 - `scripts/check-i18n.mjs`, `scripts/check-i18n.test.mjs` — the key check; `package.json` (`check` runs it,
   devDependency `@formatjs/icu-messageformat-parser`), `pnpm-lock.yaml`.
-- `packages/telebirr/src/{bridge,real,mock,index}.ts`, `*.test.ts`, `package.json` (`./mock` export,
-  vitest), `vitest.config.ts`, `README.md`.
-- `packages/api/src/queries.ts`, `index.ts`, `README.md` — `queryKeys`, `meQuery`.
-- `packages/api/src/mocks/{store,respond,handlers,index,browser,browser-support}.ts` + tests — decision 12.
+- `packages/telebirr/src/{bridge,real,mock,index}.ts`, `real.test.ts`, `mock.test.ts`, `package.json` (`./mock`
+  export, `sideEffects: false`), `README.md`. (No `vitest.config.ts`: the default node environment fits.)
+- `packages/api/src/queries.ts`, `queries.test.ts`, `index.ts`, `README.md` — `queryKeys`, `meQuery`.
+- `packages/api/src/mocks/{store,respond,handlers,index,browser,browser-support}.ts`, `auth.test.ts`,
+  `browser-support.test.ts`, `contract.test.ts` — decision 12.
 - `apps/miniapp/src/lib/session.ts`, `session.test.ts` — the session.
-- `apps/miniapp/src/lib/api.ts`, `api.test.ts`, `mocks.ts`, `README.md` — wiring, mock bridge.
-- `apps/miniapp/src/lib/session-gate.tsx`, `session-gate.test.tsx` — error screen and `/welcome` redirect.
+- `apps/miniapp/src/lib/api.ts`, `api.test.ts`, `mocks.ts`, `README.md` — wiring, `loadTelebirr`, the mock bridge.
+- `apps/miniapp/src/lib/session-gate.tsx`, `session-gate.test.tsx` — `useSession`, error screen, `/welcome` redirect.
 - `apps/miniapp/src/features/locale/{use-change-locale.ts,locale-sync.tsx,locale.test.tsx}` — AC 5.
+- `apps/miniapp/src/test/app.ts` — test helper (the app as it boots, against the mock API); added during
+  implementation so three test files share it. Never imported by app code.
 - `apps/miniapp/app/providers.tsx` — mounts the gate and the locale sync.
-- `apps/miniapp/package.json` (`@drop/telebirr`, `@drop/core-ts`), `next.config.ts` (`transpilePackages`),
-  `vitest.config.ts` (jsdom for the React tests).
-- `packages/config/eslint.mjs`, `eslint.test.ts` — `@drop/telebirr/mock` only in `src/lib/mocks.ts`.
-- `scripts/api-mode.mjs`, `api-mode.test.mjs` — the two telebirr mock markers.
+- `apps/miniapp/package.json` (`@drop/telebirr`), `next.config.ts` (`transpilePackages` + `@drop/core-ts`,
+  `@drop/telebirr`), `vitest.config.ts` (jsdom for the React tests).
+- `packages/config/eslint.mjs`, `eslint.test.ts` — `@drop/telebirr/mock` only in `src/lib/mocks.ts`; **loosened
+  for tests:** the mini-app's `*.test.*` files and `src/test/**` may import the mocks (they never ship; the server-only
+  ban still applies there). Added during implementation: the session tests need the shared mock server.
+- `scripts/api-mode.mjs`, `api-mode.test.mjs` — the telebirr mock markers (`__dropTelebirr`, which also covers
+  `__dropTelebirrMock__` and the `window.__dropTelebirr` handle, and `test-+251`).
 - `e2e/session.spec.ts` (static project) — AC 2, 4, 5 and the token-location check in a browser;
-  `playwright.config.ts` (add it to the static project).
-- `e2e/live.spec.ts` — the live build signs nobody in and stores no session.
-- `e2e/smoke.spec.ts`, `screens.spec.ts`, `a11y.spec.ts` — the mock user's locale (decision 15); screens adds
+  `playwright.config.ts` (add it to the static project); `e2e/routes.ts` (`presetLocale`).
+- `e2e/live.spec.ts` — the live build signs nobody in, stores no session, has no mock bridge.
+- `e2e/smoke.spec.ts`, `screens.spec.ts`, `a11y.spec.ts` — the mock user's locale (decision 15); screens and axe add
   the two error states.
 - `docs/contract-requests/001-auth-and-consent-errors.md` — what the mocks now answer (decision 12).
 - `.claude/skills/frontend-patterns/SKILL.md` — session, `useT`/`useFormatEtb`, `{fee}` = `formatEtb` (asks first).
@@ -192,27 +198,29 @@ No design frame (A1 is F02c). The sign-in failure state is visible, so it gets s
 
 | AC | Test file › test name | How it proves it |
 | --- | --- | --- |
-| 1 | `packages/i18n/src/messages.test.tsx` › `renders the seeded copy in am and en` | `live.bid` with `fee = formatEtb(1000)` → `Bid · ETB 10` / `ይጫረቱ · ETB 10`; `detail.rules.0` interpolates |
-| 1 | `messages.test.tsx` › `no message writes ETB itself` | every leaf is free of a literal "ETB" (decision C2) |
+| 1 | `packages/i18n/src/messages.test.tsx` › `renders in English with amounts from formatEtb`, `› renders in Amharic with the same amounts` | `live.bid`, `detail.rules.0`, `live.today`, `join.note` with `formatEtb` amounts → `Bid · ETB 10` / `ይጫረቱ · ETB 10`… |
+| 1 | `messages.test.tsx` › `no message writes ETB itself: every amount comes from formatEtb (plan C2)` | every leaf in both languages is free of a literal "ETB" |
 | 1 | `scripts/check-i18n.test.mjs` › `passes the real messages and lists their TODO(am) keys` | exit 0, output names each `TODO(am)` key |
-| 1 | `check-i18n.test.mjs` › `fails on an en key missing from am` / `› on a placeholder that differs` / `› on arrays that differ` / `› on invalid ICU` | exit 1 with the key named |
-| 2 | `apps/miniapp/src/lib/session.test.ts` › `signs in with the bridge's code and sends the access token` | log: `POST /auth/telebirr` then `GET /me` with `Bearer mock-access-1` (fetch spy) |
-| 2 | `session.test.ts` › `a reload reuses the stored session without a new telebirr code` | a second session on the same storage: no `getAuthCode()`, no `/auth/telebirr` |
-| 2 | `session.test.ts` › `discards a malformed stored session`, `› outside telebirr there is no session and no request` | key removed + fresh sign-in; no request, `getToken()` null |
-| 2 | `e2e/session.spec.ts` › `signs in with the mock bridge, and a reload reuses the session` | mock log after reload has no `/auth/telebirr`; `GET /me` authenticated; no token in `localStorage` or `document.cookie` |
-| 2 | `e2e/live.spec.ts` › `… boots without the mocks` (extended) | no `/auth` request, no `drop.session` in the live build |
-| 3 | `session.test.ts` › `one refresh for any number of parallel 401s, each request retried once with its key` | 5 parallel requests (3 writes): log has exactly one `/auth/refresh`; each op twice, same Idempotency-Key, 401 then 2xx |
-| 3 | `session.test.ts` › `a 401 that arrives after the refresh retries without refreshing again` | one refresh only |
-| 3 | `session.test.ts` › `a failed refresh clears the stored session and signs in again through telebirr` | `refresh:UNAUTHENTICATED`; storage empty when `getAuthCode()` runs; then `/auth/telebirr`, retries succeed |
-| 3 | `session.test.ts` › `a 401 from /auth/refresh never refreshes again`, `› the refresh token goes only to /auth/refresh` | fetch spy over every request |
-| 4 | `session-gate.test.tsx` › `a first-time user is sent to /welcome` / `› a consented user is never sent there` | `router.replace("/welcome")` called / not called after sign-in |
-| 4 | `e2e/session.spec.ts` › `a first-time user lands on /welcome; a consented one stays` | URL after load with `drop.mocks.user` |
-| 5 | `features/locale/locale.test.tsx` › `a locale change is sent with PATCH and the screen follows the answer` | log: `PATCH /me/preferences {locale:"en"}` with a UUID v4 key; screen am until the 200, then en |
-| 5 | `locale.test.tsx` › `a failed change keeps the current locale`, `› survives a reload` | `preferences:NETWORK` → am; remount on the same storage + mock → en from `/me` and the cache |
-| 5 | `locale.test.tsx` › `before consent the change is local, then sent after consent` | no PATCH before; one PATCH after `markConsented()` |
-| 5 | `e2e/session.spec.ts` › `the server's locale wins over the cache and survives a reload` | preset `en` + cache `am` → English; PATCH `am` from the page → reload → Amharic |
-| sec 4 | `scripts/api-mode.test.mjs` › `markers include the telebirr mock`; `eslint.test.ts` › `@drop/telebirr/mock only in src/lib/mocks.ts` | build check and lint |
-| — | `session-gate.test.tsx` › `a failed sign-in shows the error with a retry that asks telebirr again` | `auth:UNAUTHENTICATED` → generic; `auth:NETWORK` → G3 copy; retry → second `getAuthCode()` |
+| 1 | `check-i18n.test.mjs` › `fails on an en key missing from am, and names it`, `› fails on a placeholder that differs in name`, `› … in type`, `› fails on arrays that differ between the languages`, `› fails on a message that isn't valid ICU`, `› fails on an am key that en doesn't have, and on a leaf that isn't a string` | exit 1 / an error naming the key and the reason |
+| 2 | `apps/miniapp/src/lib/session.test.ts` › `signs in with the bridge's code and sends the access token` | log: `POST /auth/telebirr` (no Authorization, body = the code) then `GET /me` with `Bearer mock-access-1` |
+| 2 | `session.test.ts` › `a reload reuses the stored session without a new telebirr code` | a second app on the same storage: no `getAuthCode()`, one `/auth/telebirr` in all |
+| 2 | `session.test.ts` › `stores the tokens and consent flag under one sessionStorage key, never the auth code`, `› discards a malformed stored session (…) and signs in again` (4 cases), `› outside telebirr there is no session and no request, and nothing falls back to the mock` | one key with exactly three fields; malformed → fresh sign-in; outside → `anonymous`, no request |
+| 2 | `e2e/session.spec.ts` › `signs in with the mock bridge and sends the token; a reload reuses the session without a new code`, `› tokens live in one sessionStorage key only: never localStorage, a cookie or the URL` | mock log before/after reload; `localStorage` holds only `drop.locale`; cookie and URL clean |
+| 2 | `e2e/live.spec.ts` › `<route> boots without the mocks` (extended) | live build: no `__dropTelebirr`, no `drop.session`, no `/auth` or `/me` request |
+| 3 | `session.test.ts` › `one refresh for any number of parallel 401s, and each request is retried once with its own key` | 5 parallel requests (3 writes): exactly one `/auth/refresh`; each op twice, same Idempotency-Key, 401 then 2xx; the retried body arrived |
+| 3 | `session.test.ts` › `a 401 that arrives after the refresh finished is retried with the new token, without refreshing again` | a request held after its token was set; still one refresh |
+| 3 | `session.test.ts` › `a failed refresh clears the stored session and signs in again through telebirr, then retries` | `refresh:UNAUTHENTICATED`; storage empty when `getAuthCode()` runs; exact log sequence |
+| 3 | `session.test.ts` › `a 401 from /auth/refresh itself never starts another refresh`, `› the refresh token is only ever sent in /auth/refresh's body…`, `› a refresh that fails on the network fails the request as NETWORK and keeps the session`, `› a request without a token (a spectator) is never refreshed` | request spy over every request; counts in the mock log |
+| 4 | `session-gate.test.tsx` › `a first-time user is sent to /welcome`, `› a consented user is never sent there`, `› a first-time user already on /welcome stays there`, `› after consent (markConsented) nobody is sent to /welcome again` | `router.replace("/welcome")` called once / never |
+| 4 | `e2e/session.spec.ts` › `a first-time user lands on /welcome; a consented one stays where they opened` | URL and heading after load with `drop.mocks.user` |
+| 5 | `features/locale/locale.test.tsx` › `is sent with PATCH /me/preferences, and the screen changes only with the server's answer` | PATCH held on its way: still Amharic and busy; released → English; body `{locale:"en"}`, UUID v4 key; `/me` refetched |
+| 5 | `locale.test.tsx` › `each change is a new action with a new key`, `› a failed change keeps the current locale`, `› survives a reload: the next page load paints it from the cache and /me confirms it` | two distinct keys; `preferences:NETWORK` → Amharic; a remount on the same storage and mock → English first paint and after `/me` |
+| 5 | `locale.test.tsx` › `the server's locale wins over the cache once /me answers`, `› a server locale of om reads Amharic` | cache `en`, server `am` / `om` → Amharic |
+| 5 | `locale.test.tsx` › `a change is local only, wins over /me while consent is pending, and is sent right after consent`, `› after consent nothing is sent when the choice already matches the server` | no PATCH before; one PATCH after `markConsented()`; none when equal |
+| 5 | `e2e/session.spec.ts` › `the user's /me locale wins over the cache, and the server's answer survives a reload` | cache `am` + server `en` → English; PATCH `am` from the page → reload → Amharic |
+| sec 4 | `scripts/api-mode.test.mjs` › `finds the marker … in any file but the worker` (3 new), `› --expect live fails on the mock telebirr bridge alone (F02b)…`; `packages/config/eslint.test.ts` › `the mini-app imports @drop/telebirr/mock only in src/lib/mocks.ts` | build check and lint |
+| — | `session-gate.test.tsx` › `shows the generic error with a retry that asks telebirr for a new code`, `› offline shows G3's copy, in Amharic too`, `› keeps the error on screen, with the button busy, while the retry runs`; `e2e/session.spec.ts` › `a failed sign-in shows the error, and Try again signs in with a new code` | the error states and the retry |
+| — | `packages/telebirr/src/real.test.ts`, `mock.test.ts` (15); `packages/api/src/mocks/auth.test.ts` (8) | the bridge adapter and mock; the mock's sessions and user preset |
 
 ## Risks
 
