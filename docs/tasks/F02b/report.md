@@ -20,3 +20,8 @@ Each new acceptance test was seen failing against a deliberate break, then the c
 | `real.test.ts › pay reads an unknown answer… as failed` | an unknown outcome passed through |
 | `real.test.ts › outside telebirr getAuthCode fails as unavailable, and nothing falls back to a mock` | no native bridge → returned the mock code |
 | `mock.test.ts › simulates each pay outcome…`, `› can start with an outcome…` | the mock's `pay` always answered `success` |
+| `auth.test.ts › an expired mock access token answers 401…`, `contract.test.ts › answers outside the contract… 401 for an expired session` | the expiry check in `serve()` removed |
+| `auth.test.ts › the auth operations never answer 401…`, `› a token issued after the expiry… still pass` | the expiry check applied to `/auth/*` too |
+| `auth.test.ts › a refresh token works once; reusing it answers 401 and revokes the whole session family` | reuse not detected; then the family not revoked |
+| `auth.test.ts › consent and preference changes reach onUserChange…` | `POST /me/consent` didn't report the change |
+| `auth.test.ts › refuses a preset field…`, `browser-support.test.ts › refuses JSON it can't read…` | the preset not checked |

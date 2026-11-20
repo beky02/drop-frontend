@@ -9,8 +9,10 @@ import { setupWorker } from "msw/browser";
 import { MOCK_BASE_URL } from "../constants";
 import {
   SCENARIO_STORAGE_KEY,
+  USER_STORAGE_KEY,
   isApiRequest,
   parseScenarioList,
+  parseUserPreset,
   placeholderImageResponse,
 } from "./browser-support";
 import { PLACEHOLDER_IMAGE_BASE } from "./fixtures";
@@ -27,7 +29,10 @@ export interface MockControls {
   readonly unhandled: readonly string[];
   /** Apply a scenario on top of the mock server, e.g. `use("bid:TOO_LATE")`. */
   use(name: ScenarioName, options?: ScenarioOptions): void;
-  /** Drop runtime scenarios: back to the sample data, an empty log and the scenarios the page started with. */
+  /**
+   * Drop runtime scenarios: back to the sample data, an empty log, and the scenarios and user (consent,
+   * preferences) the page started with.
+   */
   reset(): void;
 }
 
@@ -50,12 +55,17 @@ export async function startMockWorker({
   baseUrl = MOCK_BASE_URL,
   serviceWorkerUrl = "/mockServiceWorker.js",
 }: StartMockWorkerOptions = {}): Promise<MockControls> {
-  const api = createMockApi({ baseUrl });
+  // Read and checked before anything is registered: a bad preset or list fails the start with no worker left behind.
+  const startingUser = parseUserPreset(sessionStorage.getItem(USER_STORAGE_KEY));
+  const saveUser = (user: object | undefined) => {
+    if (user) sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    else sessionStorage.removeItem(USER_STORAGE_KEY);
+  };
+  const api = createMockApi({ baseUrl, user: startingUser, onUserChange: saveUser });
   const images = http.get(
     `${PLACEHOLDER_IMAGE_BASE}*`,
     ({ request }) => placeholderImageResponse(request.url, api.db) ?? undefined,
   );
-  // Read and checked before anything is registered: a bad list fails the start with no worker left behind.
   const initial = parseScenarioList(sessionStorage.getItem(SCENARIO_STORAGE_KEY));
   const startingScenarios = () => initial.map(([name, options]) => api.scenario(name, options));
   startingScenarios();
@@ -93,6 +103,7 @@ export async function startMockWorker({
       reset() {
         worker.resetHandlers();
         api.reset();
+        saveUser(startingUser);
         unhandled.length = 0;
         worker.use(...startingScenarios());
       },

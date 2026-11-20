@@ -6,7 +6,14 @@ import { MOCK_BASE_URL } from "../constants";
 import { createHandlers } from "./handlers";
 import type { MockContext } from "./respond";
 import { scenarioHandler, type ScenarioName, type ScenarioOptions } from "./scenarios";
-import { createMockDb, type LoggedRequest, type MockDb } from "./store";
+import {
+  applyMockUser,
+  createMockDb,
+  mockUserOf,
+  type LoggedRequest,
+  type MockDb,
+  type MockUser,
+} from "./store";
 
 export { MOCK_BASE_URL };
 /**
@@ -25,6 +32,13 @@ export interface MockApiOptions {
   liveUrl?: string;
   /** The mock server's clock: every sample time is relative to it. Default: the real clock. */
   now?: () => Date;
+  /**
+   * The user's own consent and preferences instead of the sample's (a first-time user: `{ consentVersion: null }`),
+   * applied on first use and after every reset(). Checked: only fields the contract has (F02b).
+   */
+  user?: MockUser;
+  /** Called with the user's consent and preferences after `POST /me/consent` or `PATCH /me/preferences`. */
+  onUserChange?: (user: Required<MockUser>) => void;
 }
 
 export interface MockApi {
@@ -53,7 +67,7 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
   // Built on first use after creation or reset(), so the sample data follows the clock of the test that reads
   // it (fake timers set in beforeEach), not the moment the mock was created at import time.
   let db: MockDb | null = null;
-  const current = () => (db ??= createMockDb(now()));
+  const current = () => (db ??= applyMockUser(createMockDb(now()), options.user));
   const log: LoggedRequest[] = [];
   const ctx: MockContext = {
     db: current,
@@ -63,6 +77,7 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
     liveUrl,
     inFlight: new Map(),
     lost: new Map(),
+    onUserChange: options.onUserChange && (() => options.onUserChange?.(mockUserOf(current()))),
   };
   const handlers = Object.values(createHandlers(ctx));
 
@@ -93,4 +108,5 @@ export {
   type ScenarioName,
   type ScenarioOptions,
 } from "./scenarios";
-export type { LoggedRequest, MockDb, TopupOutcome } from "./store";
+export { checkMockUser } from "./store";
+export type { LoggedRequest, MockDb, MockUser, TopupOutcome } from "./store";

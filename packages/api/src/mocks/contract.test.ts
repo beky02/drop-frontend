@@ -672,18 +672,22 @@ describe("state-driven answers", () => {
     if (code) expect(body?.code).toBe(code);
   });
 
-  it("answers outside the contract are problem+json with a contract code: 400 for a missing key or a malformed request, 404 for an unknown id, 403 for a claim that isn't yours, 422 for a reused key (contract requests 004, 007)", async () => {
+  it("answers outside the contract are problem+json with a contract code: 400 for a missing key or a malformed request, 404 for an unknown id, 403 for a claim that isn't yours, 422 for a reused key, 401 for an expired session (contract requests 001, 004, 007)", async () => {
+    // Sessions issued before mock-access-1 have expired (F02b): mock-access-0 answers 401 everywhere but /auth.
+    mock.db.auth.accessTokensValidFrom = 1;
     type Outside = [name: string, send: () => Promise<Response>, status: number, code: ErrorCode];
     const call = (
       op: UserOperation,
       ids: Record<string, string>,
-      init: { key?: string; body?: unknown; token?: boolean } = {},
+      init: { key?: string; body?: unknown; token?: boolean | string } = {},
     ) => {
       const [method, path] = splitOperation(op);
       const url = MOCK_BASE_URL + path.replace(/\{(\w+)\}/g, (_, name: string) => ids[name] ?? "");
       const headers: Record<string, string> = {};
       if (init.key) headers["Idempotency-Key"] = init.key;
-      if (init.token !== false) headers.Authorization = "Bearer mock-access-1";
+      if (init.token !== false) {
+        headers.Authorization = `Bearer ${typeof init.token === "string" ? init.token : "mock-access-1"}`;
+      }
       if (init.body !== undefined) headers["Content-Type"] = "application/json";
       return () =>
         fetch(url, {
@@ -741,6 +745,12 @@ describe("state-driven answers", () => {
           ],
         ],
       ),
+      ...USER_OPERATIONS.filter((op) => !op.includes(" /auth/")).map((op): Outside => [
+        `${op} with an expired session`,
+        call(op, ids, { key: newIdempotencyKey(), body: bodyFor(op), token: "mock-access-0" }),
+        401,
+        "UNAUTHENTICATED",
+      ]),
       ["GET /drops without a tab", call("GET /drops", {}), 400, "VALIDATION"],
       [
         "POST /wallet/topups with an unreadable body",

@@ -11,6 +11,7 @@ The typed client for the DROP API (ADR-F02). Paths, params, bodies and responses
 | `newIdempotencyKey()`, `idempotencyHeader(key)`, `isIdempotencyKey(v)` | one key per user action (CLAUDE.md rule 5); the generated types make the header required on every write |
 | `queryClientConfig()` | the mini-app's `QueryClient` defaults: query retry policy, `networkMode: "always"` (offline fails fast into `NETWORK` instead of pausing) |
 | `shouldRetryQuery`, `shouldRetryMutation`, `isOutcomeUnknown` | queries retry a network failure or 5xx twice; chargeable mutations opt in to one retry on a network failure, which re-sends the same key; after `NETWORK`/`UNKNOWN` the outcome is unknown, so "Try again" re-sends the same variables |
+| `queryKeys`, `meQuery(api)` | shared query keys and options: `["me"]` → `GET /me` (F02b). After a write, invalidate the key, never patch it |
 | `paths`, `components`, `operations`, `Schemas` | the generated contract types (`Schemas["DropDetail"]`) |
 
 ```ts
@@ -90,6 +91,16 @@ expect(mock.log.map((r) => r.idempotencyKey)).toEqual([key, key]);
   contract's minimum, or `GET /drops` without a known tab; 422 `VALIDATION` for a key reused with another body;
   404 `NOT_FOUND` for an unknown drop or order; 403 `FORBIDDEN` for a claim that isn't yours or has no session.
   Don't build UI on them as if the contract declared them.
+- **Sessions** (F02b, outside the contract — contract request 001): a user operation called with an expired mock
+  token (`mock-access-<n>` below `db.auth.accessTokensValidFrom`) answers **401 `UNAUTHENTICATED`** before anything
+  runs (no state change, nothing stored; a `LOST` scenario waits for the retry). Any other token passes. Expire every
+  session so far with `mock.db.auth.accessTokensValidFrom = mock.db.counters.session + 1`. `/auth/refresh` rotates:
+  a refresh token works once, and reusing one answers 401 and revokes every token issued so far (drop-backend B04).
+  `/auth/*` never answer 401 for an expired access token; force a failed sign-in or refresh with `auth:UNAUTHENTICATED`
+  / `refresh:UNAUTHENTICATED`.
+- **The user's own record** (F02b): `createMockApi({ user: { consentVersion: null } })` presets consent and
+  preferences (checked: only those fields, with the contract's values) for a first-time user; `onUserChange` gets
+  them after `POST /me/consent` and `PATCH /me/preferences`.
 - **Request log** (`mock.log`): op, method, path, query, Idempotency-Key, `authenticated`, JSON body, status,
   `replayed`, `scenario` — never the token; `authCode`/`refreshToken` are `[redacted]` and a `contactPhone` is
   masked. `mock.unhandled` lists requests no handler answered, and `reset()` fails the test on any.
@@ -102,8 +113,11 @@ expect(mock.log.map((r) => r.idempotencyKey)).toEqual([key, key]);
 `startMockWorker({ baseUrl })` registers MSW's service worker (`/mockServiceWorker.js`) on the same mock server and
 sets `window.__dropMocks` for Playwright: `ready`, `use(name, options)`, `reset()`, `db`, `log`, `unhandled`. A
 test picks scenarios before the page loads with `sessionStorage["drop.mocks"] = JSON.stringify(["drop:NOT_FOUND"])`
-(names, or `[name, options]` pairs) in `addInitScript`, or at runtime with `window.__dropMocks.use(…)`. An unmocked API request is refused by the worker (a 500 naming it; it never reaches a network) and listed in
-`unhandled`; other requests (the app's files) pass through. State is in memory:
+(names, or `[name, options]` pairs) in `addInitScript`, or at runtime with `window.__dropMocks.use(…)`. The user's
+consent and preferences come from `sessionStorage["drop.mocks.user"]` (`{"consentVersion": null}` for a first-time
+user, `{"preferences": {"locale": "en"}}`) and are written back there after every change, so they survive a reload
+like a server's (F02b); `reset()` puts back the preset the page started with. An unmocked API request is refused by the worker (a 500 naming it; it never reaches a network) and listed in
+`unhandled`; other requests (the app's files) pass through. Everything else is in memory:
 every page load starts from the sample data. Only the mini-app's mock mode loads this entry (`apps/miniapp/src/lib`).
 
 `createApiClient({ …, ready })` waits for `ready()` before every request: the mini-app passes its mock-worker start.

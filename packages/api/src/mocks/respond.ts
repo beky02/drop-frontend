@@ -19,6 +19,8 @@ export interface MockContext {
   readonly inFlight: Map<string, Promise<StoredAnswer | null>>;
   /** `<alias>:LOST` scenarios waiting for their request: the server acts, then the answer is dropped. */
   readonly lost: Map<UserOperation, string[]>;
+  /** Called after the user's consent or preferences changed (the browser keeps them across reloads, F02b). */
+  readonly onUserChange?: () => void;
 }
 
 /** The fields the contract lets a problem carry besides its code (each only on its own code). */
@@ -64,6 +66,21 @@ export const WRITES: ReadonlySet<UserOperation> = new Set<WriteOperation>([
 /** A request with a session: any bearer token will do (the mock doesn't enforce auth; contract request 001). */
 export function isSignedIn(request: Request): boolean {
   return /^Bearer\s+\S/.test(request.headers.get("Authorization") ?? "");
+}
+
+/** The operations that hand out sessions: an expired access token never matters to them. */
+const AUTH_OPERATIONS: ReadonlySet<UserOperation> = new Set<UserOperation>([
+  "POST /auth/telebirr",
+  "POST /auth/refresh",
+]);
+
+/**
+ * True for a mock access token (`mock-access-<n>`) issued before `db.auth.accessTokensValidFrom`. Other tokens pass,
+ * so tests with a fixed token and a token stored before a browser reload (a fresh mock) keep working (F02b).
+ */
+function hasExpiredToken(ctx: MockContext, request: Request): boolean {
+  const match = /^Bearer\s+mock-access-(\d+)$/.exec(request.headers.get("Authorization") ?? "");
+  return match !== null && Number(match[1]) < ctx.db().auth.accessTokensValidFrom;
 }
 
 async function readJson(request: Request): Promise<unknown> {
@@ -218,6 +235,14 @@ export async function serve<T>(
   run: () => Response | Promise<Response>,
 ): Promise<T> {
   const { entry, body } = await logRequest(ctx, op, info.request);
+  // An expired session is refused before anything runs: no state changes, no stored answer, a LOST scenario still
+  // waits for the retry. Outside the contract, which declares no 401 here yet (contract request 001).
+  if (!AUTH_OPERATIONS.has(op) && hasExpiredToken(ctx, info.request)) {
+    entry.status = 401;
+    return info.response.untyped(
+      problemResponse(401, "UNAUTHENTICATED", { detail: "The access token has expired." }),
+    );
+  }
   const lostScenario = ctx.lost.get(op)?.shift();
   if (lostScenario) entry.scenario = lostScenario;
   const response = await answer(ctx, op, entry, body, run);

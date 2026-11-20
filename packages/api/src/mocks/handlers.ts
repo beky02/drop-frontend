@@ -133,8 +133,29 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
       serve(ctx, "POST /auth/telebirr", info, () => info.response(200).json(session())),
     ),
 
+    // Rotation with reuse detection (drop-backend B04 AC 5): a refresh token works once. Reusing one means it was
+    // stolen, so every refresh and access token issued so far stops working.
     "POST /auth/refresh": http.post("/auth/refresh", (info) =>
-      serve(ctx, "POST /auth/refresh", info, () => info.response(200).json(session())),
+      serve(ctx, "POST /auth/refresh", info, async () => {
+        const { refreshToken } = await info.request.json();
+        const { auth, counters } = db();
+        if (auth.usedRefreshTokens.includes(refreshToken)) {
+          for (let n = 1; n <= counters.session; n += 1) {
+            if (!auth.usedRefreshTokens.includes(`mock-refresh-${n}`)) {
+              auth.usedRefreshTokens.push(`mock-refresh-${n}`);
+            }
+          }
+          auth.accessTokensValidFrom = counters.session + 1;
+          return info
+            .response(401)
+            .json(
+              problemBody(401, "UNAUTHENTICATED", { detail: "Refresh token reused: signed out." }),
+              PROBLEM_INIT,
+            );
+        }
+        auth.usedRefreshTokens.push(refreshToken);
+        return info.response(200).json(session());
+      }),
     ),
 
     "GET /me": http.get("/me", (info) =>
@@ -145,6 +166,7 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
       serve(ctx, "POST /me/consent", info, async () => {
         const { version } = await info.request.json();
         db().me.consentVersion = version;
+        ctx.onUserChange?.();
         return info.response(204).empty();
       }),
     ),
@@ -157,6 +179,7 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
           if (body[field] !== undefined)
             Object.assign(db().me.preferences, { [field]: body[field] });
         }
+        ctx.onUserChange?.();
         return info.response(200).json(db().me.preferences);
       }),
     ),
