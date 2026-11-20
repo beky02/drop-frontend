@@ -32,11 +32,27 @@ const CODES = {
   LADDER_INVALID: true,
   NEEDS_APPROVAL: true,
   CONSENT_REQUIRED: true,
+  INTERNAL: true,
 } as const satisfies Record<ErrorCode, true>;
 
-/** Every contract error code, at runtime. */
+/** Every contract error code, at runtime (the contract's order). */
 export const ERROR_CODES = Object.keys(CODES) as ErrorCode[];
 const isErrorCode = (value: string): value is ErrorCode => Object.hasOwn(CODES, value);
+
+/**
+ * Codes that are not an answer. `INTERNAL` (contract 0.1.1) is an unhandled server error, status 500: the
+ * server may have committed the work before it failed, so it is not a definitive "no". toProblem() maps it to
+ * UNKNOWN (`rawCode: "INTERNAL"`), like any other 5xx without a code — the generic error, a query retry, and
+ * "Try again" with the same Idempotency-Key (CLAUDE.md rule 5). Screens never see it as a code.
+ */
+const NOT_ANSWERS = ["INTERNAL"] as const satisfies readonly ErrorCode[];
+type NotAnswer = (typeof NOT_ANSWERS)[number];
+const isNotAnswer = (code: ErrorCode): code is NotAnswer =>
+  (NOT_ANSWERS as readonly ErrorCode[]).includes(code);
+
+/** The codes a coded problem can carry: every contract code that is a definitive answer. */
+export type AnswerCode = Exclude<ErrorCode, NotAnswer>;
+export const ANSWER_CODES = ERROR_CODES.filter((code): code is AnswerCode => !isNotAnswer(code));
 
 /** The extra fields the contract defines, each on its own code only. Optional: the contract doesn't require them. */
 type Extras = {
@@ -47,13 +63,13 @@ type Extras = {
 
 /** A problem+json answer with a contract code. `status` is the HTTP status. */
 export type CodedProblem = {
-  [C in ErrorCode]: {
+  [C in AnswerCode]: {
     code: C;
     status: number;
     title?: string;
     detail?: string;
   } & (C extends keyof Extras ? Extras[C] : unknown);
-}[ErrorCode];
+}[AnswerCode];
 
 /**
  * NETWORK and UNKNOWN mean the outcome is unknown: the server may have done the work (isOutcomeUnknown).
@@ -64,8 +80,8 @@ export type ApiProblem =
   /** fetch got no usable answer: offline, DNS, timeout, a dropped connection (G3, or C10 in the live room). */
   | { code: "NETWORK" }
   /**
-   * No contract code: an answer without one (a proxy's HTML page, a 5xx, a code newer than our contract;
-   * `status` and `rawCode` say which), or a failure inside the client itself (no `status`): getToken threw,
+   * No contract code: an answer without one (a proxy's HTML page, a 5xx, `INTERNAL`, a code newer than our
+   * contract; `status` and `rawCode` say which), or a failure inside the client itself (no `status`): getToken threw,
    * a 2xx body couldn't be read, a path param was refused.
    */
   | { code: "UNKNOWN"; status?: number; rawCode?: string };
@@ -110,7 +126,7 @@ export function toProblem(error: unknown, response?: Response): ApiProblem {
     typeof error === "object" && error !== null ? error : {};
   const code = body.code;
   if (typeof code !== "string") return { code: "UNKNOWN", status };
-  if (!isErrorCode(code)) return { code: "UNKNOWN", status, rawCode: code };
+  if (!isErrorCode(code) || isNotAnswer(code)) return { code: "UNKNOWN", status, rawCode: code };
 
   const common = { status, title: text(body.title), detail: text(body.detail) };
   const problem: CodedProblem =

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, ERROR_CODES, type ApiProblem } from "./problem";
+import { ANSWER_CODES, ApiError, toProblem, type ApiProblem } from "./problem";
 import { isOutcomeUnknown, shouldRetryMutation, shouldRetryQuery } from "./retry";
 
 const error = (problem: ApiProblem) => new ApiError(problem);
@@ -15,7 +15,7 @@ describe("shouldRetryQuery", () => {
   });
 
   it("never retries a coded 4xx: it is the server's answer", () => {
-    for (const code of ERROR_CODES) {
+    for (const code of ANSWER_CODES) {
       expect(shouldRetryQuery(0, error({ code, status: 409 } as ApiProblem)), code).toBe(false);
     }
     expect(shouldRetryQuery(0, error({ code: "UNKNOWN", status: 404 }))).toBe(false);
@@ -47,8 +47,27 @@ describe("isOutcomeUnknown", () => {
   });
 
   it("is false for a coded answer: the action ended, the next tap is a new action", () => {
-    for (const code of ERROR_CODES) {
+    for (const code of ANSWER_CODES) {
       expect(isOutcomeUnknown(error({ code, status: 409 } as ApiProblem)), code).toBe(false);
     }
+  });
+});
+
+describe("INTERNAL (contract 0.1.1: an unhandled server error, 500)", () => {
+  // The server may have committed before it failed: never a definitive "no" (CLAUDE.md rule 5).
+  const internal = new ApiError(
+    toProblem(
+      { code: "INTERNAL", status: 500, title: "Internal error" },
+      new Response(null, { status: 500 }),
+    ),
+  );
+
+  it("keeps the action's key: the outcome is unknown", () => {
+    expect(isOutcomeUnknown(internal)).toBe(true);
+  });
+
+  it("is retried as a query (a 5xx) but never automatically as a charge", () => {
+    expect(shouldRetryQuery(0, internal)).toBe(true);
+    expect(shouldRetryMutation(0, internal)).toBe(false);
   });
 });

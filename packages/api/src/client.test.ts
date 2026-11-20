@@ -331,6 +331,12 @@ describe("one key per action, reused on its retry (CLAUDE.md rule 5)", () => {
   it.each([
     ["no answer twice (NETWORK)", () => HttpResponse.error(), 2],
     ["a gateway 504 (UNKNOWN)", () => new HttpResponse("Gateway timeout", { status: 504 }), 1],
+    // Contract 0.1.1: an unhandled server error answers with code INTERNAL; it may have committed first.
+    [
+      "an unhandled server error (INTERNAL 500)",
+      () => problem(500, "INTERNAL", "Internal error"),
+      1,
+    ],
   ])(
     "after %s the outcome is unknown: Try again re-sends the same variables, so the same key",
     async (_case, fail, attempts) => {
