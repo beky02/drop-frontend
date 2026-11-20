@@ -18,7 +18,7 @@ F11 → F12 (KICKOFF §6).
 | [F01](F01/spec.md) | Monorepo skeleton, apps, tooling, CI, contract sync | — | — | in_progress |
 | [F01a](F01a/spec.md) | Split from F01: workspace, apps and gates | — | — | done |
 | [F01b](F01b/spec.md) | Split from F01: contract sync and API client | — | F01a | done |
-| [F01c](F01c/spec.md) | Split from F01b: MSW mocks | — | F01b | planned |
+| [F01c](F01c/spec.md) | Split from F01b: MSW mocks | — | F01b | verifying |
 | [F01d](F01d/spec.md) | Split from F01c: API mode and the mock-free live build | — | F01c | todo |
 | [F02](F02/spec.md) | core-ts, i18n, telebirr bridge, session | A1 | F01 | todo |
 | [F03](F03/spec.md) | UI kit from the design system | DesignSystem, DesignSystem2 | F01 | todo |

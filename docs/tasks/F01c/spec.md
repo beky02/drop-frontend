@@ -1,7 +1,7 @@
 ---
 id: F01c
 title: "Split from F01b: MSW mocks"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F01b]
 frames: []
 touches_money: false # true → money-reviewer
