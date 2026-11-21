@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
 import { DetailRoute } from "../features/drop/detail-screen";
 import { createJoinKeyStore } from "../features/join/join-key";
+import { createPendingTopups } from "../features/topup/pending-topup";
 import { LocaleSync } from "../features/locale/locale-sync";
 import { createAppQueryClient } from "../lib/query-client";
 import { SessionGate } from "../lib/session-gate";
@@ -29,7 +30,9 @@ export async function renderDetail(
   const client = createAppQueryClient(app.session);
   // The app retries a read that got no answer twice, with a back-off; here at once, so G3 shows without waiting.
   client.setQueryDefaults(["drop"], { retryDelay: 0 });
+  client.setQueryDefaults(["wallet"], { retryDelay: 0 });
   const keys = createJoinKeyStore(() => storage);
+  const topups = createPendingTopups(() => storage);
   const view = render(
     <QueryClientProvider client={client}>
       <I18nProvider store={store}>
@@ -39,6 +42,7 @@ export async function renderDetail(
             api={app.api}
             session={app.session}
             keys={keys}
+            topups={topups}
             loadBridge={async () => app.bridge}
             pollMs={pollMs}
             pollLimit={pollLimit}
@@ -48,5 +52,5 @@ export async function renderDetail(
     </QueryClientProvider>,
   );
   await act(() => app.session.start());
-  return { ...app, client, keys, view };
+  return { ...app, client, keys, topups, view };
 }

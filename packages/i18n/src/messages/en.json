@@ -136,7 +136,9 @@
     "failed": "We couldn't add you to this drop. Please try again later.",
     "errorBody": "We couldn't confirm that you joined. Try again — you can't be charged twice.",
     "topupPending": "telebirr hasn't confirmed your top-up yet. It will show in your balance as soon as it does.",
-    "topupError": "We couldn't start the top-up. Please try again."
+    "topupError": "We couldn't start the top-up. Please try again.",
+    "topupCheck": "Check again",
+    "smsError": "We couldn't save that. Please try again."
   },
   "live": {
     "roomTitle": "Live drop",

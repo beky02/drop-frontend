@@ -151,6 +151,7 @@ export function JoinSheet(props: JoinSheetProps) {
    * join", which tops up through telebirr and joins again with the same key. The chips lock while it runs.
    */
   function lowStep(low: LowView) {
+    const pending = low.note === "pending";
     const rows = [
       { label: t("join.entry"), value: etb(fee) },
       ...(props.wallet
@@ -176,7 +177,11 @@ export function JoinSheet(props: JoinSheetProps) {
       sheet: {
         title: t("join.lowTitle"),
         primary: {
-          label: t("join.lowBtn", { amount: format(low.amountSantim) }),
+          // While an order telebirr may still pay is pending, the button only checks it (review M1): no price, no
+          // second order.
+          label: pending
+            ? t("join.topupCheck")
+            : t("join.lowBtn", { amount: format(low.amountSantim) }),
           onClick: props.onTopUp,
           busy: props.lowBusy,
           busyLabel: t("common.busy"),
@@ -192,7 +197,7 @@ export function JoinSheet(props: JoinSheetProps) {
               amountsSantim={A4B_PRESETS_SANTIM}
               value={low.amountSantim}
               onChange={props.onAmount}
-              disabled={props.lowBusy}
+              disabled={props.lowBusy || pending}
             />
           </div>
           <p className="mt-3 text-small text-text-2">{t("join.lowNote", { fee: etb(fee) })}</p>

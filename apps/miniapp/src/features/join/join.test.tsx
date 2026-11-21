@@ -4,6 +4,7 @@
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { TIME_ZONE } from "@drop/i18n";
+import type { MockTelebirr } from "@drop/telebirr/mock";
 import { TAP_LATCH_MS } from "@drop/ui";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -460,26 +461,107 @@ describe("A4b: top up the shortfall and join with the same key (AC 3)", () => {
     expect(within(back).getByRole("button", { name: "ETB 50", pressed: true })).toBeInTheDocument();
   });
 
-  it("still PENDING after the last poll: back to A4b with the note and the key; a late PAID then joins with no second order", async () => {
+  const PENDING_NOTE =
+    "telebirr hasn't confirmed your top-up yet. It will show in your balance as soon as it does.";
+
+  /** A top-up telebirr hasn't confirmed by the last poll: A4b shows the note and "Check again". */
+  async function leavePending(boot: Parameters<typeof renderDetail>[0] = {}) {
     mock.db.topupPendingPolls = 1000;
-    const opened = await openShort({}, { pollLimit: 3 });
-    const [first] = keysOf(joins());
+    const opened = await openShort(boot, { pollLimit: 3 });
     fireEvent.click(within(opened.a4b).getByRole("button", { name: "Top up ETB 50 & join" }));
-    expect(
-      await within(opened.a4b).findByText(
-        "telebirr hasn't confirmed your top-up yet. It will show in your balance as soon as it does.",
-      ),
-    ).toBeInTheDocument();
-    expect(joins()).toHaveLength(1);
+    expect(await within(opened.a4b).findByText(PENDING_NOTE)).toBeInTheDocument();
+    await pastLatch();
+    return opened;
+  }
+  const bridgePays = (bridge: unknown) => (bridge as MockTelebirr).calls.pay;
+
+  it("still PENDING after the last poll: the note, and the button only checks the order — never a second one (review M1)", async () => {
+    const opened = await leavePending();
+    const [first] = keysOf(joins());
+    const check = within(opened.a4b).getByRole("button", { name: "Check again" });
+    expect(within(opened.a4b).queryByRole("button", { name: /Top up/ })).toBeNull();
+    expect(within(opened.a4b).getByRole("button", { name: "ETB 100" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(opened.keys.get(lgTv)).toBe(first);
 
-    // The payment lands later (telebirr's notify): the balance now covers the fee.
-    mock.db.wallet.balanceSantim += 5000;
+    fireEvent.click(check);
+    await waitFor(() =>
+      expect(mock.log.filter((entry) => entry.op === "GET /wallet/topups/{orderId}")).toHaveLength(
+        4,
+      ),
+    );
+    expect(await within(opened.a4b).findByText(PENDING_NOTE)).toBeInTheDocument();
+    expect(topups()).toHaveLength(1);
+    expect(bridgePays(opened.bridge)).toHaveLength(1);
+    expect(joins()).toHaveLength(1);
+  });
+
+  it("the pending order turns PAID: Check again joins with the first key, no second order or telebirr sheet", async () => {
+    const opened = await leavePending();
+    const [first] = keysOf(joins());
+    mock.db.topupPendingPolls = 0; // telebirr's notify landed: the next look at the order says PAID
+    fireEvent.click(within(opened.a4b).getByRole("button", { name: "Check again" }));
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    expect(topups()).toHaveLength(1);
+    expect(bridgePays(opened.bridge)).toHaveLength(1);
+    expect(keysOf(joins())).toEqual([first, first]);
+  });
+
+  it("the pending order FAILED: G4 (its retry is then a new top-up)", async () => {
+    const opened = await leavePending();
+    mock.db.topupPendingPolls = 0;
+    mock.db.topupOutcome = "FAILED";
+    fireEvent.click(within(opened.a4b).getByRole("button", { name: "Check again" }));
+    expect(await dialog("Payment didn't go through")).toBeInTheDocument();
+    expect(topups()).toHaveLength(1);
+  });
+
+  it("a reload keeps the pending order: back in A4b the button checks it, and the bar's join goes the same way", async () => {
+    const storage = memoryStorage();
+    const opened = await leavePending({ storage });
+    opened.view.unmount();
+    await openLgTv({ storage });
+    const a4 = await openA4();
+    await waitFor(() => expect(rows(a4)[1]).toEqual(["From your balance", "ETB 6"]));
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
+    const a4b = await dialog("Top up to join");
+    expect(within(a4b).getByText(PENDING_NOTE)).toBeInTheDocument();
+    expect(within(a4b).getByRole("button", { name: "Check again" })).toBeInTheDocument();
+    expect(topups()).toHaveLength(1);
+  });
+
+  it("the balance covers the fee by the time of the tap (a late PAID): A4 again with the same key, no order", async () => {
+    const opened = await leavePending();
+    const [first] = keysOf(joins());
+    mock.db.wallet.balanceSantim += 5000; // arrived some other way: the order itself still says PENDING
+    fireEvent.click(within(opened.a4b).getByRole("button", { name: "Check again" }));
+    const a4 = await dialog("Pay the entry fee to join");
     await pastLatch();
-    fireEvent.click(within(opened.a4b).getByRole("button", { name: "Top up ETB 50 & join" }));
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
     expect(await dialog("You're in!")).toBeInTheDocument();
     expect(topups()).toHaveLength(1);
     expect(keysOf(joins())).toEqual([first, first]);
+  });
+
+  it("no pending order but the balance already covers the fee: A4, not a top-up the label didn't promise (review M2)", async () => {
+    const { a4b } = await openShort();
+    mock.db.wallet.balanceSantim += 5000;
+    fireEvent.click(within(a4b).getByRole("button", { name: "Top up ETB 50 & join" }));
+    expect(await dialog("Pay the entry fee to join")).toBeInTheDocument();
+    expect(topups()).toEqual([]);
+  });
+
+  it("a wallet that can't be read before a top-up: no order, the sheet says so (review Q3)", async () => {
+    const { a4b, bridge } = await openShort();
+    mock.use("wallet:NETWORK");
+    fireEvent.click(within(a4b).getByRole("button", { name: "Top up ETB 50 & join" }));
+    expect(
+      await within(a4b).findByText("We couldn't start the top-up. Please try again."),
+    ).toBeInTheDocument();
+    expect(topups()).toEqual([]);
+    expect(bridgePays(bridge)).toEqual([]);
   });
 
   it("the top-up is busy from the tap to the server's last answer, with the chips locked", async () => {

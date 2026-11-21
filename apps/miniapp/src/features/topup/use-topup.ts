@@ -80,6 +80,14 @@ export async function runTopup({
   return { order, sheet };
 }
 
+/**
+ * One look at an order (`GET /wallet/topups/{orderId}`): before A4b creates another, the one it left PENDING is checked
+ * (review M1). Throws like any read (`ApiError`).
+ */
+export function checkTopup(api: ApiClient, orderId: string) {
+  return unwrap(api.GET("/wallet/topups/{orderId}", { params: { path: { orderId } } }));
+}
+
 export interface TopupDeps {
   api?: ApiClient;
   loadBridge?: () => Promise<TelebirrBridge>;
