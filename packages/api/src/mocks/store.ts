@@ -2,7 +2,7 @@
 // each get their own. Plain objects, so a test — or Playwright through `window.__dropMocks` — can read and
 // change any of it directly.
 import type { components } from "../schema";
-import { createFixtures, type LedgerRow, type MyDrop } from "./fixtures";
+import { consentRequiredOf, createFixtures, type LedgerRow, type MyDrop } from "./fixtures";
 import type { UserOperation } from "./operations";
 
 type S = components["schemas"];
@@ -122,7 +122,10 @@ export function checkMockUser(value: unknown): MockUser {
 export function applyMockUser(db: MockDb, user: MockUser | undefined): MockDb {
   if (!user) return db;
   const { consentVersion, preferences } = checkMockUser(user);
-  if (consentVersion !== undefined) db.me.consentVersion = consentVersion;
+  if (consentVersion !== undefined) {
+    db.me.consentVersion = consentVersion;
+    db.me.consentRequired = consentRequiredOf(db.me);
+  }
   if (preferences) Object.assign(db.me.preferences, preferences);
   return db;
 }

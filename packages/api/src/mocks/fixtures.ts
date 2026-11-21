@@ -53,6 +53,16 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
  */
 export const PLACEHOLDER_IMAGE_BASE = "https://cdn.drop.test/products/";
 
+/**
+ * The rules version the mock server expects (`Me.currentConsentVersion`): the one the mini-app's consent screen
+ * ships (contract 0.2.0). The sample user has accepted it; a first-time user (`consentVersion: null`) has not.
+ */
+export const CONSENT_VERSION = "2026-11-19";
+
+/** `Me.consentRequired`, as the contract defines it: true while `consentVersion` ≠ `currentConsentVersion`. */
+export const consentRequiredOf = (me: Pick<S["Me"], "consentVersion" | "currentConsentVersion">) =>
+  me.consentVersion !== me.currentConsentVersion;
+
 const slug = (label: string) =>
   label
     .toLowerCase()
@@ -389,7 +399,9 @@ export function createFixtures(nowDate: Date) {
     displayName: "Selam Tesfaye",
     phoneMasked: "+251 9•• ••• •42",
     kycLevel: 1,
-    consentVersion: "2026-11-19",
+    consentVersion: CONSENT_VERSION,
+    consentRequired: false,
+    currentConsentVersion: CONSENT_VERSION,
     preferences: {
       locale: "am",
       showMaskedPhone: false,

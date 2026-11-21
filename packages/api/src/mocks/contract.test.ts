@@ -320,7 +320,9 @@ describe("coverage", () => {
         .flat()
         .map((code) => `${OPERATIONS[op].alias}:${code}`),
     );
-    expect(coded).toHaveLength(27);
+    // 0.1.1's 27, plus the 22 that 0.2.0 declares on /auth and /me: auth 403 ×2, 422, 502; refresh 422; me 401, 403;
+    // consent 401, 403, 422; preferences, limits and break 401, 403 ×2, 422 each.
+    expect(coded).toHaveLength(49);
     const network = USER_OPERATIONS.map((op) => `${OPERATIONS[op].alias}:NETWORK`);
     const lost = [...WRITES].map((op) => `${OPERATIONS[op].alias}:LOST`);
     expect(lost).toHaveLength(12);

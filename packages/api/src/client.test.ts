@@ -15,9 +15,12 @@ const DROP_ID = "6f1c2a7e-3b4d-4c5e-8f90-1a2b3c4d5e6f";
 const me = {
   userId: "0d9b6c1e-5f3a-4b2c-9e8d-7a6f5e4d3c2b",
   handle: "Selam_42",
+  displayName: "Selam Tesfaye",
   phoneMasked: "+251 9•• ••• •42",
   kycLevel: 1,
   consentVersion: "2026-11-19",
+  consentRequired: false,
+  currentConsentVersion: "2026-11-19",
   preferences: {
     locale: "am",
     showMaskedPhone: false,
@@ -30,8 +33,12 @@ const me = {
     monthlyLimitSantim: 200000,
     todaySpentSantim: 0,
     monthSpentSantim: 0,
+    pendingDailyLimitSantim: null,
+    pendingMonthlyLimitSantim: null,
+    pendingEffectiveAt: null,
   },
   breakUntil: null,
+  excludedUntil: null,
   freeTokens: 2,
 } satisfies Schemas["Me"];
 const wallet = {
