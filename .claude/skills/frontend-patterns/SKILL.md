@@ -92,6 +92,11 @@ Worked example of the API layer: `packages/api/README.md` and `packages/api/src/
   the server's `TOO_LATE` (with `lateByMs`) is still shown when it comes.
 - `bidsUsed`, `spent`, `nextFee`, `balance`, `isLeader`, `todaySpent`/`dailyLimit` come from `snapshot.you`
   and `you` events only.
+- Compose the bar and feed from the F03b kit in `@drop/ui` (`packages/ui/README.md`): `ClockCapsule` (`mode`,
+  `deadlineAt`, `serverOffsetMs`), `PhaseBar`/`PhaseBadge`, `StatusLine`, `SpendBar`, `BidButton` (one place in the
+  tree for every state, `sending` from `mutation.isPending`), `FeedRow` in a `<ul>`, `LeaderRow`, `haptic()` on the
+  server's answer. They take santim and the API's `phoneMask`; the state comes from the server, never the tap. The
+  "send or show 0:00" check on tap uses a fresh `Date.now()` (F06 spec note).
 
 ## Errors
 
