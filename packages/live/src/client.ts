@@ -166,7 +166,7 @@ export function createLiveClient({
       view.pause === channel.state.pause &&
       view.end === channel.state.end;
     if (same) return;
-    channel.view = toView(channel.state, connection, sync.offsetMs);
+    channel.view = toView(channel.state, connection, sync.offsetMs, channel.view);
     for (const listener of [...channel.listeners]) listener();
   }
 

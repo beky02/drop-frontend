@@ -6,6 +6,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useMemo,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
@@ -39,5 +40,11 @@ export function useLiveDrop(dropId: string | null): LiveDrop {
     () => (dropId === null ? NO_DROP : client.view(dropId)),
     [client, dropId],
   );
-  return useSyncExternalStore(subscribe, view, view);
+  // What the static export prerendered, so hydration matches it even when the channel already has data.
+  const prerendered = useMemo(
+    () => (dropId === null ? NO_DROP : toView(emptyState(dropId), "connecting", null)),
+    [dropId],
+  );
+  const serverView = useCallback(() => prerendered, [prerendered]);
+  return useSyncExternalStore(subscribe, view, serverView);
 }

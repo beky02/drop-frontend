@@ -69,13 +69,33 @@ describe("toView", () => {
     const scheduled = state(
       story.snapshot(0, -60, {
         status: "SCHEDULED",
+        startedAt: null,
         deadlineAt: null,
         phaseIndex: null,
         resetS: null,
+        nextPhaseAt: null,
       }),
     );
     const view = toView(scheduled, "live", OFFSET);
     expect(view.phase).toBeNull();
     expect(view.remainingMs(client(-60))).toBeNull();
+  });
+});
+
+describe("toView with the previous view (P4)", () => {
+  it("keeps phase and remainingMs while nothing in them changed", () => {
+    const first = state(story.snapshot(3412, 2200));
+    const a = toView(first, "live", OFFSET);
+    const b = toView(first, "stale", OFFSET, a);
+    expect(b).not.toBe(a);
+    expect(b.phase).toBe(a.phase);
+    expect(b.remainingMs).toBe(a.remainingMs);
+    // A bid in the same phase: the phase is the same object, the countdown a new one.
+    const c = toView(applyMessage(first, story.bid(3413, 2210)).state, "live", OFFSET, b);
+    expect(c.phase).toBe(a.phase);
+    expect(c.remainingMs).not.toBe(a.remainingMs);
+    expect(c.remainingMs(client(2210))).toBe(60_000);
+    // A new offset: a new countdown.
+    expect(toView(first, "live", OFFSET + 5, a).remainingMs).not.toBe(a.remainingMs);
   });
 });

@@ -5,6 +5,7 @@ import { MOCK_BASE_URL, createApiClient } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { act, render, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLiveClient, type LiveClient } from "./client";
 import { LiveProvider, useLiveDrop } from "./react";
@@ -136,17 +137,73 @@ describe("the window's signals", () => {
     expect(fake.connections).toHaveLength(6);
   });
 
-  it("a device that says it is offline reads offline, even with data on screen", async () => {
+  it("Q7: a device that goes offline reads offline at once, and live data stays live", async () => {
     const { result } = renderHook(() => useLiveDrop(DROP), { wrapper });
     await run(50);
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
-    await run(3000); // quiet: the socket's pongs are ignored by no one, but the drop hears nothing new
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     act(() => {
       window.dispatchEvent(new Event("offline"));
     });
-    expect(result.current.connection).toBe("live"); // pongs still arrive: data is fresh
+    // Fresh data beats the device's word: pongs still arrive.
+    expect(result.current.connection).toBe("live");
     fake.silence();
+    onLine.mockReturnValue(true);
     await run(3100);
+    expect(result.current.connection).toBe("stale");
+    // Stale, then the device reports offline: the `offline` event alone moves it (no timer runs).
+    onLine.mockReturnValue(false);
+    act(() => {
+      window.dispatchEvent(new Event("offline"));
+    });
     expect(result.current.connection).toBe("offline");
+  });
+
+  it("P1: while the page is hidden a lost socket isn't retried; coming back reconnects at once", async () => {
+    const { result } = renderHook(() => useLiveDrop(DROP), { wrapper });
+    await run(50);
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    fake.drop();
+    await run(30_000);
+    expect(fake.connections).toHaveLength(1);
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await run(50);
+    expect(fake.connections).toHaveLength(2);
+    expect(result.current.connection).toBe("live");
+  });
+
+  it("L9: coming back to the front pings at once on a socket that slept", async () => {
+    renderHook(() => useLiveDrop(DROP), { wrapper });
+    await run(500);
+    const pings = () => fake.received.filter((m) => m.type === "ping").length;
+    const before = pings();
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await run(10);
+    expect(pings()).toBe(before + 1);
+  });
+});
+
+describe("hydration (Q5)", () => {
+  it("the server render gets the prerendered connecting view, even with live data in the client", async () => {
+    const stop = client.subscribe(DROP, () => {});
+    await run(50);
+    expect(client.view(DROP).connection).toBe("live");
+    function Room() {
+      const { connection, snapshot } = useLiveDrop(DROP);
+      return (
+        <p>
+          {connection} {snapshot?.seq ?? "none"}
+        </p>
+      );
+    }
+    const html = renderToString(
+      <LiveProvider client={client}>
+        <Room />
+      </LiveProvider>,
+    );
+    expect(html).toContain("connecting");
+    expect(html).toContain("none");
+    stop();
   });
 });

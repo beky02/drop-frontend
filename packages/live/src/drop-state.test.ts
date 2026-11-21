@@ -1,6 +1,13 @@
 // The seq rules (AC 1) and what every event does to the drop's state.
 import { describe, expect, it } from "vitest";
-import { advancePhase, applyMessage, clearYou, emptyState, type DropMessage } from "./drop-state";
+import {
+  advancePhase,
+  applyMessage,
+  clearYou,
+  emptyState,
+  foldAhead,
+  type DropMessage,
+} from "./drop-state";
 import { liveStory } from "./testing/samples";
 
 const DROP = "6f1c2a7e-3b4d-4c5e-8f90-1a2b3c4d5e6f";
@@ -236,5 +243,63 @@ describe("advancePhase", () => {
     ).state;
     const next = advancePhase(state, at(2700)).snapshot;
     expect(next).toMatchObject({ phaseIndex: 3, resetS: 30, nextPhaseAt: null });
+  });
+});
+
+describe("review round 1", () => {
+  it("Q4/C1: a message type this build doesn't know is ignored, whatever its seq", () => {
+    const state = live();
+    for (const seq of [3412, 3413]) {
+      const heartbeat = { type: "heartbeat", dropId: DROP, seq, serverTime: story.at(2205) };
+      const { state: after, outcome } = applyMessage(state, heartbeat as unknown as DropMessage);
+      expect(outcome).toBe("ignored");
+      expect(after).toBe(state);
+    }
+  });
+
+  it("C2: the bidder's mask goes on the leader only when the bidder is the leader", () => {
+    const odd = { ...story.bid(3413, 2210, { phoneMask: "+251 9•• ••• •19" }), leaderHandle: "Selam_42" };
+    const { snapshot } = applyMessage(live(), odd).state;
+    expect(snapshot).toMatchObject({ leaderHandle: "Selam_42", leaderPhoneMask: null });
+  });
+
+  it("L6: a bid sent before a phase boundary doesn't move the phase back after the client moved on", () => {
+    const at2700 = Date.parse(story.at(2700));
+    const final = advancePhase(apply(story.bid(3413, 2699)), at2700); // phase 4 at 2,700 s
+    expect(final.snapshot?.phaseIndex).toBe(3);
+    const late = story.bid(3414, 2699.5); // sent in phase 3 (reset 60), arrives after the move
+    const { snapshot } = applyMessage(final, late).state;
+    expect(snapshot).toMatchObject({ seq: 3414, phaseIndex: 3, resetS: 30, deadlineAt: late.deadlineAt });
+  });
+
+  it("L4: a you can't say leading once a newer bid is known; one at or past the last bid can", () => {
+    const leading = apply(story.you(3412, 2201, { isLeader: true }));
+    expect(leading.you?.isLeader).toBe(true);
+    const outbid = applyMessage(leading, story.bid(3413, 2210)).state;
+    expect(outbid.you).toMatchObject({ seq: 3412, isLeader: false, balanceSantim: 8500 });
+    // A late `you` from before that bid says leading: not any more.
+    const late = applyMessage(outbid, story.you(3412, 2209, { isLeader: true })).state;
+    expect(late.you?.isLeader).toBe(false);
+    // The user's own next bid and its `you`: leading again — only once the server says so.
+    const own = applyMessage(late, story.bid(3414, 2215)).state;
+    expect(own.you?.isLeader).toBe(false);
+    expect(applyMessage(own, story.you(3414, 2215, { isLeader: true })).state.you?.isLeader).toBe(true);
+  });
+
+  it("L1: foldAhead takes a newer bid's clock, leader and count, not its row; an older one changes nothing", () => {
+    const state = live();
+    const ahead = foldAhead(state, story.bid(3415, 2215));
+    expect(ahead.aheadSeq).toBe(3415);
+    expect(ahead.snapshot).toMatchObject({
+      seq: 3412,
+      bidCount: 3415,
+      leaderHandle: "Meron_19",
+      deadlineAt: story.at(2275),
+    });
+    expect(ahead.snapshot?.recentBids[0]?.seq).toBe(3412);
+    expect(foldAhead(ahead, story.bid(3414, 2214))).toBe(ahead);
+    expect(foldAhead(ahead, story.bid(3415, 2215))).toBe(ahead);
+    // The snapshot that resolves the gap replaces all of it.
+    expect(applyMessage(ahead, story.snapshot(3416, 2216)).state.aheadSeq).toBeNull();
   });
 });

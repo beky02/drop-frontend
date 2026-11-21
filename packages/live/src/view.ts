@@ -51,21 +51,38 @@ export interface LiveDrop {
 
 const ENDED = new Set<Snapshot["status"]>(["CLOSED", "AWARDED", "NO_WINNER", "CANCELLED"]);
 
+/**
+ * The view of `state`. Given the `previous` view, its `phase` and `remainingMs` are reused while nothing in them
+ * changed, so a memoised phase bar or clock doesn't re-render on every bid.
+ */
 export function toView(
   state: DropState,
   connection: Connection,
   serverOffsetMs: number | null,
+  previous?: LiveDrop,
 ): LiveDrop {
   const { snapshot, pause } = state;
+  const old = previous?.phase ?? null;
   const phase: LivePhase | null =
     snapshot && snapshot.phaseIndex !== null && snapshot.resetS !== null
-      ? Object.freeze({
-          index: snapshot.phaseIndex,
-          count: snapshot.phases.length,
-          resetS: snapshot.resetS,
-          nextAt: snapshot.nextPhaseAt,
-        })
+      ? old !== null &&
+        old.index === snapshot.phaseIndex &&
+        old.count === snapshot.phases.length &&
+        old.resetS === snapshot.resetS &&
+        old.nextAt === snapshot.nextPhaseAt
+        ? old
+        : Object.freeze({
+            index: snapshot.phaseIndex,
+            count: snapshot.phases.length,
+            resetS: snapshot.resetS,
+            nextAt: snapshot.nextPhaseAt,
+          })
       : null;
+  const sameClock =
+    previous !== undefined &&
+    previous.snapshot === snapshot &&
+    previous.pause === pause &&
+    previous.serverOffsetMs === serverOffsetMs;
 
   function remainingMs(clientNowMs: number): number | null {
     if (snapshot === null) return null;
@@ -95,6 +112,6 @@ export function toView(
     phaseSoon: state.phaseSoon,
     pause,
     end: state.end,
-    remainingMs,
+    remainingMs: sameClock ? previous.remainingMs : remainingMs,
   });
 }

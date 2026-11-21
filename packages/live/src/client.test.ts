@@ -620,3 +620,176 @@ describe("review round 1", () => {
     expect(drop.view.connection).toBe("live");
   });
 });
+
+describe("review round 1 — minors", () => {
+  it("S1: a reconnect clears the user's you until the next one arrives", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "you across a reconnect",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }, { messages: [story.snapshot(3420, 2230)] }],
+      steps: [
+        { afterMs: 100, do: "send", messages: [story.you(3410, 2201, { balanceSantim: 8500 })] },
+        { afterMs: 400, do: "drop" },
+      ],
+    });
+    const drop = follow(client);
+    await run(300);
+    expect(drop.view.you?.balanceSantim).toBe(8500);
+    await run(2000);
+    expect(drop.view.snapshot?.seq).toBe(3420);
+    expect(drop.view.you).toBeNull();
+    fake.push(story.you(3420, 2231, { balanceSantim: 18_500 }));
+    await run(10);
+    expect(drop.view.you?.balanceSantim).toBe(18_500);
+  });
+
+  it("S2: every message of every script is valid against the contract", () => {
+    const validate = createSchemaValidator();
+    const story = liveStory({ dropId: DROP, startedAtMs: CLIENT_NOW - 2_200_000 });
+    for (const script of [gapScript, duplicateScript, disconnectScript, silentScript].map((f) => f(story))) {
+      const messages = [
+        ...script.subReplies.flatMap((reply) => reply.messages),
+        ...script.steps.flatMap((step) => (step.do === "send" ? step.messages : [])),
+      ];
+      expect(messages.length).toBeGreaterThan(0);
+      for (const message of messages) expect(validate(message), `${script.name}: ${message.type}`).toBeNull();
+    }
+  });
+
+  it("Q6: a sub unanswered for 5 s replaces the socket", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "lost sub",
+      dropId: DROP,
+      subReplies: [{ delayMs: 60_000, messages: [story.snapshot(3410, 2200)] }, { messages: [story.snapshot(3411, 2206)] }],
+      steps: [],
+    });
+    const drop = follow(client);
+    await run(4999);
+    expect(fake.connections).toHaveLength(1);
+    await run(1);
+    await run(LIVE_TIMING.backoffMs[0] + 50);
+    expect(fake.connections).toHaveLength(2);
+    expect(drop.view.snapshot?.seq).toBe(3411);
+  });
+
+  it("Q6: a ticket refused with 503 is retried and reads connecting, not offline", async () => {
+    const fake = createFakeLive();
+    let calls = 0;
+    const client = createLiveClient({
+      api: createApiClient({
+        baseUrl: MOCK_BASE_URL,
+        getToken: () => null,
+        fetch: async () =>
+          ++calls === 1
+            ? Response.json(
+                { type: "about:blank", title: "Busy", status: 503, code: "INTERNAL" },
+                { status: 503, headers: { "Content-Type": "application/problem+json" } },
+              )
+            : Response.json({
+                ticket: "t-2",
+                url: FAKE_LIVE_URL,
+                expiresAt: new Date(Date.now() + 60_000).toISOString(),
+              }),
+      }),
+      WebSocket: fake.WebSocket,
+      random: () => 0,
+    });
+    clients.push(client);
+    const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+    fake.play({ name: "a", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    const drop = follow(client);
+    await run(10);
+    expect(calls).toBe(1);
+    expect(drop.view.connection).toBe("connecting");
+    await run(LIVE_TIMING.backoffMs[0]);
+    expect(calls).toBe(2);
+    expect(drop.view.connection).toBe("live");
+  });
+
+  it("L7: one slow, lopsided pong among quick ones doesn't move the estimate", async () => {
+    const trueOffset = -4321;
+    // Every way 60 ms, except pings sent between 8 and 9 s: 220 ms up (that pong alone would be 80 ms off).
+    const { fake, client, story } = setup({
+      serverOffsetMs: trueOffset,
+      latencyMs: (direction) => {
+        const t = Date.now() - CLIENT_NOW;
+        return direction === "up" && t >= 8000 && t < 9000 ? 220 : 60;
+      },
+    });
+    fake.play({ name: "a", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    const drop = follow(client);
+    const seen: (number | null)[] = [];
+    for (let t = 0; t < 12_000; t += 50) {
+      await run(50);
+      seen.push(drop.view.serverOffsetMs);
+    }
+    expect(new Set(seen.filter((o) => o !== null))).toEqual(new Set([trueOffset]));
+  });
+
+  it("L8: a socket that dies right after its snapshot doesn't reset the backoff", async () => {
+    const { fake, client, story } = setup();
+    fake.play({ name: "flaky gateway", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    const drop = follow(client);
+    await run(50);
+    for (const base of [500, 1000, 2000]) {
+      expect(drop.view.snapshot).not.toBeNull();
+      fake.drop();
+      await run(base + 100);
+    }
+    const waits = fake.connections.slice(1).map((c, i) => c.at - fake.connections[i]!.closedAt!);
+    expect(waits).toEqual([500, 1000, 2000]);
+  });
+
+  it("Q3: a late unsubscribe after close() can't take down a drop followed again", async () => {
+    const { fake, client, story } = setup();
+    fake.play({ name: "a", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    const old = follow(client);
+    await run(50);
+    client.close();
+    old.stop();
+    old.stop(); // twice: idempotent
+    const again = follow(client);
+    await run(LIVE_TIMING.lingerMs + 200);
+    expect(again.view.connection).toBe("live");
+    expect(fake.connections.at(-1)!.state).toBe("open");
+    expect(fake.received.at(-1)?.type).not.toBe("unsub");
+  });
+
+  it("P6: a phase boundary weeks away doesn't spin the phase timer", async () => {
+    const { fake, client, story } = setup();
+    const farAway = new Date(fake.serverNow() + 30 * 24 * 3_600_000).toISOString();
+    fake.play({
+      name: "far",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200, { nextPhaseAt: farAway })] }],
+      steps: [],
+    });
+    follow(client);
+    await run(50);
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    await run(5000);
+    // Pings, pongs, stale and replace timers re-armed per frame: a few dozen at most, not a busy loop.
+    expect(timers.mock.calls.length).toBeLessThan(40);
+  });
+
+  it("SEC3: an onSnapshot that throws is logged by its name only", async () => {
+    const fake = createFakeLive();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const client = createLiveClient({
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+      WebSocket: fake.WebSocket,
+      onSnapshot: () => {
+        throw new TypeError("GET /wallet failed: Bearer secret-token");
+      },
+    });
+    clients.push(client);
+    const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+    fake.play({ name: "a", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    const drop = follow(client);
+    await run(50);
+    expect(drop.view.snapshot?.seq).toBe(3410);
+    expect(errors.mock.calls).toEqual([["[live] onSnapshot failed (TypeError)"]]);
+  });
+});
