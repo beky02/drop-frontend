@@ -1,0 +1,55 @@
+import { newIdempotencyKey } from "@drop/api";
+import { describe, expect, it } from "vitest";
+import { memoryStorage } from "../../test/app";
+import { createJoinKeyStore } from "./join-key";
+
+const DROP = "d0000000-0000-4000-8000-000000055000";
+const OTHER = "d0000000-0000-4000-8000-0000000a1700";
+
+describe("the join key store: one Idempotency-Key per join, kept in sessionStorage by drop id", () => {
+  it("keeps a key per drop across a reload (a new store on the same storage)", () => {
+    const storage = memoryStorage();
+    const key = newIdempotencyKey();
+    createJoinKeyStore(() => storage).set(DROP, key);
+    const afterReload = createJoinKeyStore(() => storage);
+    expect(afterReload.get(DROP)).toBe(key);
+    expect(afterReload.get(OTHER)).toBeNull();
+    expect(storage.getItem(`drop.join.${DROP}`)).toBe(key);
+  });
+
+  it("clear forgets only that drop's key", () => {
+    const storage = memoryStorage();
+    const keys = createJoinKeyStore(() => storage);
+    const [a, b] = [newIdempotencyKey(), newIdempotencyKey()];
+    keys.set(DROP, a);
+    keys.set(OTHER, b);
+    keys.clear(DROP);
+    expect(keys.get(DROP)).toBeNull();
+    expect(keys.get(OTHER)).toBe(b);
+  });
+
+  it("a stored value that isn't a UUID v4 is never sent: dropped, and read as none", () => {
+    const storage = memoryStorage();
+    storage.setItem(`drop.join.${DROP}`, "not-a-key");
+    const keys = createJoinKeyStore(() => storage);
+    expect(keys.get(DROP)).toBeNull();
+    expect(storage.getItem(`drop.join.${DROP}`)).toBeNull();
+  });
+
+  it("without storage (prerendering, a WebView that refuses it) nothing is kept and nothing throws", () => {
+    const none = createJoinKeyStore(() => undefined);
+    none.set(DROP, newIdempotencyKey());
+    expect(none.get(DROP)).toBeNull();
+    const refusing = memoryStorage();
+    refusing.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+    refusing.getItem = () => {
+      throw new DOMException("denied", "SecurityError");
+    };
+    const keys = createJoinKeyStore(() => refusing);
+    expect(() => keys.set(DROP, newIdempotencyKey())).not.toThrow();
+    expect(keys.get(DROP)).toBeNull();
+    expect(() => keys.clear(DROP)).not.toThrow();
+  });
+});
