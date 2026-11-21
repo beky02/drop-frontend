@@ -40,7 +40,13 @@ targets are at least 48 × 48 px": the native input was 24 × 24 (the 48 px labe
 **Attempt 2:** `pnpm verify` PASS end to end; no test passed only on retry. Unit tests: core-ts 132 (golden rows
 unchanged), config 44, telebirr 15, live 16, api 332, i18n 16, ui 108, mini-app 67, repo scripts 92 — **822**.
 
-**Size** for the next perf review: **231.53–231.74 kB** per route, **234.82 kB** `/welcome` (F03: 228.73–228.94). Every
+**Final run, after the review fixes:** `pnpm verify` PASS end to end (exit 0); no test passed only on retry. Unit tests:
+core-ts 132, config 44, telebirr 15, live 16, api 332, i18n 16, ui 110, mini-app 69, repo scripts 92 — **826**; e2e
+live 14, static 84, dev 2 (your running `pnpm dev`, which answered 200), stories 56. Size **231.54–231.75 kB** per
+route, **234.94 kB** `/welcome`. `pnpm screens --grep "welcome|Checkbox|ToggleGroup"` re-taken after the fixes (20 PNGs).
+
+**Size** for the next perf review: **231.54–231.75 kB** per route, **234.94 kB** `/welcome` (final run; F03:
+228.73–228.94). Every
 route grew ~2.8 kB: the A1 copy in both languages (messages ship in every route) and the shared session/gate/QueryClient
 changes; `/welcome` adds the screen, `Checkbox`, `ToggleGroup`, `Button` and the consent hook (~3.1 kB).
 
@@ -193,4 +199,52 @@ Notes (no decision needed):
 - Screenshots come from desktop Chromium (ADR-F07); Android's Ethiopic font and TalkBack/VoiceOver behaviour (the
   heading focus, the alert) are checked in F12's UAT.
 - Nothing flaky: no test passed only on retry.
+
+## What changed
+
+- A1 Welcome at `/welcome`: six rules, a privacy note, an 18+ checkbox and "Get started" → `POST /me/consent`
+  (`CONSENT_VERSION = "2026-11-19"`, pinned to the A1 text), one Idempotency-Key per acceptance until a definitive
+  answer, locked until the `204`, inline offline/generic alerts, a pinned action area; the language switch
+  ("አማርኛ | English") is local before consent and saved with `PATCH /me/preferences` right after it.
+- Consent routing: a consented or signed-out user on `/welcome` goes Home; `CONSENT_REQUIRED` from any request sends
+  the user back to A1 (`session.requireConsent()`, the app QueryClient).
+- `packages/ui`: `Checkbox` and `ToggleGroup` with stories and tests; `packages/i18n`: the A1 copy in am and en,
+  `LOCALES`, `LOCALE_NAMES`, `useLocale`.
+- e2e: the first-launch flow and the language flow in a mock build; every A1 state screenshotted and axe-checked in
+  am and en, each asserting the action is on screen.
+- Contract request 009 (read the current consent version; Terms/Privacy links), revised against drop-backend's 0.1.3.
+
+## Deviations from the design
+
+- **No frame:** A1's layout is plan decision 10, built from design-spec §1–§4 and the F03a tokens; the copy is the
+  draft you approved at the plan gate (design-spec §7 copy has no A1 strings).
+- **Language switch shows full names, "አማርኛ | English"**, not "አማ | EN" (the gate's preview; design-spec §4 F2 says
+  "Language (አማ/EN)"): with short labels and the full names as hidden labels, axe's `label-content-name-mismatch`
+  (WCAG 2.5.3) failed. F10's Settings row inherits this (Follow-ups).
+- **Rule 1 has no amount** ("Join before the drop starts · each drop shows its entry fee") instead of the design's
+  "Pay {fee} to join": A1 has no drop, the fee comes from the API and may be 0 (design-spec §8.5; your Q2 answer).
+- **No Terms or Privacy links:** no page or URL exists; A1 states the privacy point and the acceptance in text
+  (request 009 asks for the URLs).
+- **New components** not in design-spec §3: `Checkbox` (6 px corners, below the token radii — D5 follow-up) and
+  `ToggleGroup`.
+- **The action area is pinned** at the bottom (decision 10's fallback): Amharic with an alert needs a few pixels of
+  scroll at 360 × 800.
+
+## Follow-ups
+
+- **drop-backend:** request 009 (a readable current consent version — `Session.requiredConsentVersion` or a public
+  read — and Terms/Privacy URLs); B04's 0.1.3 also answers most of request 001 — update 001 when 0.1.3 is synced.
+- **Contracts sync** (its own PR): drop-backend `main` is at 0.1.2 (a `balanceCapSantim` description), `task/B04` at
+  0.1.3 (consent, `AGE_RESTRICTED`, declared 401/403/422, replay). After syncing 0.1.3: an `AGE_RESTRICTED` screen at
+  sign-in (design-spec §6 has none), and A1 sends `requiredConsentVersion` once 009 lands.
+- **Copy:** the native copywriter reviews `welcome.*` (all drafts) and the symbols read aloud (`→`, `=`, `·`, A4);
+  any change to the consent text needs a new `CONSENT_VERSION` together with drop-backend's setting.
+- **F10:** the Settings language row reuses `ToggleGroup` with the full names (design-spec F2 says "አማ/EN" — update
+  the spec or the component; design-spec asks first) and links Terms/Privacy once 009 gives URLs.
+- **Design system:** a named radius token for the checkbox (D5); list `Checkbox` and `ToggleGroup` in design-spec §3.
+- **Perf:** prefetch `/welcome` while a first sign-in runs (P1, F12); load the inactive language lazily (P2, with
+  F02b's P2).
+- **Tests:** fake timers for the button's tap latch in `welcome.test.tsx` (Q2: ~2 s of real waits).
+- **A "return to" deep link** after consent (a shared drop link lands on Home after A1), ROUTES-only if built.
+- Export the Claude Design frames into `docs/design/frames/` so A1 can be compared pixel for pixel.
 

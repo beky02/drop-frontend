@@ -1,7 +1,7 @@
 ---
 id: F02
 title: "core-ts, i18n, telebirr bridge, session"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F01]
 frames: ["A1"]
 touches_money: true # true → money-reviewer
@@ -36,3 +36,5 @@ touches_security: true # true → security-reviewer
   consent) — see `plan.md`, Sub-tasks. F02 is done when all three are.
 - 20 Nov 2026: F02a done (`report.md`); F02b and F02c next.
 - 20 Nov 2026: F02b done (`../F02b/report.md`); F02c (A1, waits for F03) next.
+- 21 Nov 2026: done — F02a, F02b and F02c are all verified (each one's `report.md`). AC 4's frame comparison is
+  against design-spec only: the frames aren't exported (F02c report, Gaps).

@@ -1,7 +1,7 @@
 ---
 id: F02c
 title: "Split from F02: A1 Welcome and consent"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F02b, F03a]
 frames: ["A1"]
 touches_money: false # true → money-reviewer

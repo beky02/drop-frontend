@@ -20,10 +20,10 @@ F11 → F12 (KICKOFF §6).
 | [F01b](F01b/spec.md) | Split from F01: contract sync and API client | — | F01a | done |
 | [F01c](F01c/spec.md) | Split from F01b: MSW mocks | — | F01b | done |
 | [F01d](F01d/spec.md) | Split from F01c: API mode and the mock-free live build | — | F01c | done |
-| [F02](F02/spec.md) | core-ts, i18n, telebirr bridge, session | A1 | F01 | in_progress |
+| [F02](F02/spec.md) | core-ts, i18n, telebirr bridge, session | A1 | F01 | done |
 | [F02a](F02a/spec.md) | Split from F02: core-ts against the golden CSVs | — | F01 | done |
 | [F02b](F02b/spec.md) | Split from F02: i18n, telebirr bridge and session | — | F01 | done |
-| [F02c](F02c/spec.md) | Split from F02: A1 Welcome and consent | A1 | F02b, F03a | verifying |
+| [F02c](F02c/spec.md) | Split from F02: A1 Welcome and consent | A1 | F02b, F03a | done |
 | [F03](F03/spec.md) | UI kit from the design system | DesignSystem, DesignSystem2 | F01 | in_progress |
 | [F03a](F03a/spec.md) | Split from F03: tokens, Storybook harness and shared primitives | DesignSystem | F01 | done |
 | [F03b](F03b/spec.md) | Split from F03: live-room kit | DesignSystem, DesignSystem2 | F03a | todo |
