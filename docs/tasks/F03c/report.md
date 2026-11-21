@@ -35,3 +35,5 @@ Each new test was seen to fail against a deliberate break, then the code was res
 | `States.test.tsx` › "G7 shows the phone string it is given and no other number (rule 9)" | a full number appended to the masked one |
 | `States.test.tsx` › "G7 keeps the number on one line (no-break spaces)…" | spaces kept as plain spaces |
 | `States.test.tsx` › "G7 Call me again locks while busy…" | "Change phone number" left enabled while calling |
+| `e2e/stories.spec.ts` › "G1 skeleton shimmer with prefers-reduced-motion: reduce" | `animate-pulse` without `motion-safe:` (Storybook rebuilt) |
+| `e2e/stories.spec.ts` › "BottomNav floats fully on screen in am / en" | the nav pushed below the screen (`-bottom-10`) |

@@ -205,11 +205,11 @@ and this table corrected if Storybook spells them differently.)
 | `packages/ui/src/index.ts` | exports |
 | `packages/ui/src/stories.test.tsx` | `COVERAGE` and `STATE` rows for the new components |
 | `packages/ui/README.md` | the new components |
-| `packages/core-ts/src/clock.ts`, `clock.test.ts`, `index.ts`, `README.md` | `countdownParts` (decision 12) |
+| `packages/core-ts/src/clock.ts`, `clock.test.ts`, `index.ts`, `index.test.ts`, `README.md` | `countdownParts` (decision 12) |
 | `packages/i18n/src/messages/en.json`, `am.json` | the keys in Q4 / Design |
 | `packages/i18n/README.md` | the new drafts for the copywriter |
 | `scripts/check-i18n.mjs`, `check-i18n.test.mjs` | added in Phase 2: a message with no words (only a sign and placeholders, `wallet.credit` "+{amount}") needs no Amharic; words outside placeholders still do |
-| `e2e/stories.spec.ts` | G1's shimmer under reduced motion; Tabs' arrow keys and BottomNav's `aria-current` in Chromium |
+| `e2e/stories.spec.ts` | G1's shimmer under reduced motion; Tabs' arrow keys and the floating BottomNav fully on screen (and current) in Chromium |
 | `packages/config/eslint.mjs` | only if `no-img-element` fires on `packages/ui` (decision 10) |
 | `.claude/skills/frontend-patterns/SKILL.md` | "Strings, tokens, layout": compose from the new parts and `States` (asks first) |
 | `docs/tasks/F03c/spec.md`, `docs/tasks/README.md` | status |
@@ -229,7 +229,7 @@ and this table corrected if Storybook spells them differently.)
 | 4 G6 countdown | `States.test.tsx` › "G6 counts down to breakUntil in server time" / "G6 shows days for a long break" / "two G6 countdowns share one interval"; `clock.test.ts` › "countdownParts …" | fake timers, a fixed offset; `vi.getTimerCount()`; exact `days`/`clock` per case |
 | 5 G7 phone | `States.test.tsx` › "G7 shows the phone string it is given and no other number" | the body is the message with exactly that string; no other digit run on screen |
 | Tabs | `Tabs.test.tsx` › "arrow keys, Home and End move and select; only the selected tab is tabbable" / "the panel is labelled by the selected tab"; `e2e/stories.spec.ts` › "Tabs follow the arrow keys in <locale>" | `aria-selected`, `tabIndex`, focus, `onChange` |
-| BottomNav | `BottomNav.test.tsx` › "the current item is aria-current=page with a visible label; the others are named" / "links come from the app" | injected `Link` receives the hrefs |
+| BottomNav | `BottomNav.test.tsx` › "the current item is aria-current=page with its label shown; the others are named links" / "links come from the app…"; `e2e/stories.spec.ts` › "BottomNav floats fully on screen in <locale>" | injected `Link` receives the hrefs; every link inside 360 × 800 |
 | Stepper | `Stepper.test.tsx` › "done steps say Done, the current step is aria-current=step" | |
 | States buttons | `States.test.tsx` › one test per state: each button calls its callback; busy flags lock it; G4 can't close while retrying; G1 is `aria-busy` and announces the slow note | |
 | reduced motion | `e2e/stories.spec.ts` › "G1 skeleton shimmer with prefers-reduced-motion: no-preference / reduce" | `animation-name` in Chromium |

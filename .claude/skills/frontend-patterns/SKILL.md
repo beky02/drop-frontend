@@ -137,7 +137,10 @@ handle `undefined`.
 - Tailwind utilities from the `packages/ui` tokens, never a raw hex: Tailwind's default palette is removed, so
   only token colours exist (`bg-mint`, `text-text-2`, `text-body`, `rounded-sheet`… — table in
   `packages/ui/README.md`). Compose screens from `@drop/ui` (`Button`, `Sheet` + `SheetRows`, chips, `Switch`,
-  `Toast` in a `ToastSlot`, `Banner`) before styling anything by hand. Amharic ≥ 13 px, line-height ≥ 1.5
+  `Toast` in a `ToastSlot`, `Banner`, `Tabs`, `BottomNav` with `next/link` as its `Link`, `DropCard`, `LedgerRow`,
+  `Stepper`) before styling anything by hand. Every edge state is `<States state=…>` (G1 `loading`, G2 `empty`,
+  G3 `offline`, G4 `paymentFailed`, G5 `joinClosed`, G6 `onBreak` with a real `serverOffsetMs`, G7 `unreachable`
+  with the user's own masked number): its buttons are callbacks and its `…Busy` flags come from the mutation. Amharic ≥ 13 px, line-height ≥ 1.5
   (`text-small`/`text-micro` switch to 13/20 under `lang="am"`). Touch targets ≥ 48 px; check 360 × 800.
 
 ## Practice drop

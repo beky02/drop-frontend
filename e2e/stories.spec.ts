@@ -154,3 +154,62 @@ for (const phase of story("designsystem-banner--phase")) {
     });
   }
 }
+
+// F03c: G1's skeleton shimmers, except when the phone asks for less motion (design-spec §3).
+for (const loading of story("designsystem-states--g-1-loading")) {
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test(`G1 skeleton shimmer with prefers-reduced-motion: ${reducedMotion}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await openStory(page, loading, "en");
+      const names = await page
+        .locator("[data-skeleton] > div")
+        .evaluateAll((blocks) => blocks.map((el) => getComputedStyle(el).animationName));
+      expect(names.length).toBeGreaterThan(0);
+      expect(new Set(names)).toEqual(new Set([reducedMotion === "reduce" ? "none" : "pulse"]));
+    });
+  }
+}
+
+// The tabs pattern in a real browser: Tab reaches the selected tab only; the arrows and End move and select.
+for (const tabs of story("designsystem-tabs--live")) {
+  for (const locale of LOCALES) {
+    test(`Tabs follow the arrow keys in ${locale}`, async ({ page }) => {
+      await openStory(page, tabs, locale);
+      const all = page.getByRole("tab");
+      await expect(all).toHaveCount(3);
+      await page.keyboard.press("Tab");
+      await expect(all.nth(0)).toBeFocused();
+      await page.keyboard.press("ArrowRight");
+      await expect(all.nth(1)).toBeFocused();
+      await expect(all.nth(1)).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("tabpanel")).toHaveAccessibleName(
+        (await all.nth(1).textContent()) ?? "",
+      );
+      await page.keyboard.press("End");
+      await expect(all.nth(2)).toHaveAttribute("aria-selected", "true");
+      await page.keyboard.press("ArrowRight");
+      await expect(all.nth(0)).toBeFocused(); // wraps
+      await page.keyboard.press("Tab");
+      await expect(all.nth(1)).not.toBeFocused(); // one Tab stop for the whole list
+    });
+  }
+}
+
+// The nav floats over the page: all of it on the 360 × 800 screen, above the bottom edge.
+for (const nav of story("designsystem-bottomnav--wallet")) {
+  for (const locale of LOCALES) {
+    test(`BottomNav floats fully on screen in ${locale}`, async ({ page }) => {
+      await openStory(page, nav, locale);
+      const viewport = page.viewportSize()!;
+      for (const link of await page.getByRole("link").all()) {
+        const box = (await link.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+        expect(box.y + box.height).toBeLessThan(viewport.height);
+      }
+      await expect(
+        page.getByRole("link", { name: MESSAGES[locale].common.nav.wallet }),
+      ).toHaveAttribute("aria-current", "page");
+    });
+  }
+}

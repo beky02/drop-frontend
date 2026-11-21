@@ -31,7 +31,12 @@ copywriter translates it). Never write "ETB" in a message.
 
 **For the native copywriter** (design-spec §7): every `TODO(am)` string (`pnpm check` lists them), and these
 drafts written without a design source — `session.errorTitle`, `session.errorBody` (F02b, the sign-in error);
-`home.balanceChip` (F03a, "Balance {amount}", the balance chip's spoken name, reusing `wallet.balance`'s word).
+`home.balanceChip` (F03a, "Balance {amount}", the balance chip's spoken name, reusing `wallet.balance`'s word);
+F03c: `home.joinedBtn` (the card's "Joined" button), `states.closedTitle` (G5's title, `closedBody`'s first
+sentence), `states.breakBody` (G6 without the break's length: `/me` has only `breakUntil`), `states.breakEnds` (G6's
+countdown label), `states.breakLeft` (days + clock, plural), `states.pfRetry` (G4 "Try again · {amount}"),
+`common.stepDone` (a done claim step, read to screen readers). `wallet.credit` "+{amount}" has no words, so it needs
+no translation (the key check allows a message of only a sign and placeholders).
 
 **Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale
 store, the key check).
