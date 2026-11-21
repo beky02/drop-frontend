@@ -1,5 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { Component, StrictMode, type ReactNode } from "react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useNow } from "./use-now";
 
@@ -46,6 +47,16 @@ describe("useNow", () => {
     act(() => vi.advanceTimersByTime(500));
     expect(shown("fast")).toBe(1_000_500);
     expect(shown("slow")).toBe(1_000_000);
+  });
+
+  it("is null in the exported HTML (the server snapshot), never a 0 a clock would count from", () => {
+    function Raw() {
+      const now = useNow(250);
+      return <p>{now === null ? "null" : String(now)}</p>;
+    }
+    expect(renderToString(<Raw />)).toBe("<p>null</p>");
+    render(<Raw />);
+    expect(screen.getByText("1000000")).toBeTruthy();
   });
 
   it("starts from the current time after the ticker stopped", () => {
@@ -96,7 +107,7 @@ describe("useNow", () => {
         </Boundary>,
       );
       vi.setSystemTime(1_030_000); // 30 s later, nothing subscribed meanwhile
-      const seen: number[] = [];
+      const seen: (number | null)[] = [];
       function Probe() {
         const now = useNow(250);
         seen.push(now);

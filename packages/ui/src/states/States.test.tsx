@@ -1,5 +1,8 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { I18nProvider } from "@drop/i18n";
+import { renderToString } from "react-dom/server";
+import { NO_TIME } from "../hooks/use-now";
 import { renderIntl } from "../test/render";
 import { States } from "./States";
 
@@ -193,6 +196,16 @@ describe("States", () => {
       shows("0:00");
       act(() => vi.advanceTimersByTime(5_000));
       shows("0:00"); // never below zero
+    });
+
+    it("in the exported HTML it shows a placeholder, never a countdown from 0", () => {
+      const html = renderToString(
+        <I18nProvider locale="en">
+          <States state="onBreak" breakUntil={iso(NOW + 90_000)} serverOffsetMs={0} />
+        </I18nProvider>,
+      );
+      expect(html).toContain(NO_TIME);
+      expect(html).not.toMatch(/\d+:\d\d/);
     });
 
     it("shows days for a long break, in English and Amharic", () => {

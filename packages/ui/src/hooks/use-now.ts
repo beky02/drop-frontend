@@ -11,9 +11,10 @@ import { useCallback, useSyncExternalStore } from "react";
  *
  * Returns the **client's** `Date.now()`, never older than one interval. A countdown turns it into server time
  * with core-ts (`remainingMs({ deadlineMs, clientNowMs, serverOffsetMs })`); never subtract it from a deadline
- * directly. Clocks render only with client data, after hydration (the static HTML has no deadline to count down).
+ * directly. `null` in the exported HTML and the hydration render (the server snapshot): there is no time to count
+ * from yet, so a clock shows a placeholder — never a countdown from 0, which reads `489900:00:00`.
  */
-export function useNow(intervalMs = 250): number {
+export function useNow(intervalMs = 250): number | null {
   if (!Number.isSafeInteger(intervalMs) || intervalMs <= 0) {
     throw new RangeError(
       `useNow: intervalMs must be a positive whole number of ms, got ${intervalMs}`,
@@ -94,5 +95,8 @@ function onVisibility() {
   }
 }
 
+/** What a clock shows while `useNow` is `null` (the exported HTML): a shape, never digits. */
+export const NO_TIME = "\u2013:\u2013\u2013";
+
 /** No running time in the exported HTML. */
-const serverSnapshot = () => 0;
+const serverSnapshot = () => null;
