@@ -536,6 +536,39 @@ describe("money inputs", () => {
 });
 
 describe("idempotency", () => {
+  it("a bid's first decision is final (0.4.0): a refused bid's key replays the same 409 even after a top-up", async () => {
+    mock.db.wallet.balanceSantim = 400; // ETB 4, next bid ETB 10
+    const k = key();
+    const first = await bid(galaxy, k, 5);
+    expect([first.response.status, codeOf(first)]).toEqual([409, "INSUFFICIENT_FUNDS"]);
+    mock.db.wallet.balanceSantim = 8500; // topped up meanwhile
+    const retry = await bid(galaxy, k, 5);
+    expect([retry.response.status, codeOf(retry)]).toEqual([409, "INSUFFICIENT_FUNDS"]);
+    expect(retry.error).toEqual(first.error); // the stored body, as it was
+    expect(mock.db.wallet.balanceSantim).toBe(8500); // nothing booked
+    expect(logOf("POST /drops/{dropId}/bids").map((entry) => entry.replayed)).toEqual([
+      false,
+      true,
+    ]);
+    // A new tap is a new decision.
+    expect((await bid(galaxy, key(), 5)).response.status).toBe(201);
+  });
+
+  it("a bid's 429 is never stored: the same key is decided again", async () => {
+    mock.use("bid:RATE_LIMITED", { once: true });
+    const k = key();
+    expect((await bid(galaxy, k, 5)).response.status).toBe(429);
+    expect((await bid(galaxy, k, 5)).response.status).toBe(201);
+  });
+
+  it("other writes still store only a 2xx: a refused join stays retryable with its key (A4b)", async () => {
+    mock.db.wallet.balanceSantim = 600;
+    const k = key();
+    expect(codeOf(await join(lgTv, k))).toBe("INSUFFICIENT_FUNDS");
+    mock.db.wallet.balanceSantim = 8500;
+    expect((await join(lgTv, k)).response.status).toBe(201);
+  });
+
   it("two in-flight requests with one key make one order; the second gets the first one's answer", async () => {
     const k = key();
     const [a, b] = await Promise.all([topUp(10000, k), topUp(10000, k)]);

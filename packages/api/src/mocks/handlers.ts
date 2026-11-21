@@ -299,8 +299,9 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
           code: "JOIN_CLOSED" | "INSUFFICIENT_FUNDS",
           extras: Parameters<typeof problemBody>[2] = {},
         ) => info.response(409).json(problemBody(409, code, extras), PROBLEM_INIT);
-        // drop-backend's order: closed first (open from registrationOpensAt to the start, while SCHEDULED), then an
-        // existing registration, then the money.
+        // drop-backend's order, for what the mock models: closed first (open from registrationOpensAt to the start,
+        // while SCHEDULED), then an existing registration, then the money. Its FLAG_OFF, EXCLUDED and ON_BREAK checks
+        // (between closed and the existing registration) come from scenarios here, not from state.
         const t = now().getTime();
         if (drop.status !== "SCHEDULED" || t >= Date.parse(drop.registrationClosesAt)) {
           return reject("JOIN_CLOSED", { detail: "registration for this drop is closed" });
