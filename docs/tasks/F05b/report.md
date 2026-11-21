@@ -1,5 +1,38 @@
 # F05b — report
 
+## Self-review
+
+- **Server is right:** the app never patches state. After a snapshot without a `you`, or a cancelled or postponed
+  end, it invalidates `dropMe(id)` and `wallet` (`refetchUserState`, tested with `setQueryData` never called). The
+  view comes from F05a's reducer only.
+- **Money:** nothing new is computed or shown. `you`'s santim passes through untouched. No `/ 100`, `toFixed` or
+  `parseFloat` in the diff.
+- **Clock:** no new countdown. The new timers (hidden close, `Retry-After`, the refetch throttle) live in the client
+  and the app's live store, never in a component. core-ts is untouched.
+- **Idempotency:** none applies (`POST /live/ticket` takes no key; a new single-use ticket per attempt is asserted
+  in Node and in the browser).
+- **New values:**
+  - `retryAfterS` is read only by `client.retry`, plus `rateLimitDelayMs`, which still acts on `RATE_LIMITED` only.
+    The retry test title said "RATE_LIMITED only", so it was renamed.
+  - `queryKeys.dropMe` is used by `dropMeQuery` and `refetchUserState`.
+  - `LOCAL_LIVE_URL` is only the browser worker's default.
+  - `onSnapshot`'s `you` is used only for the skip.
+- **Async tests:**
+  - Vitest tests run on fake timers past the arrival of what they assert.
+  - Node and browser runs wait on the data itself (`until`, `expect.poll`, `whenConnection` in the page).
+  - Real-time bounds are measured from the server's `lastSentAt`. 150 ms of slack after timers fired 90 ms late in
+    `pnpm check`; a 3.4 s stale still fails.
+- **Static export:** no Server Actions, cookies, middleware or dynamic segments; `check-static-export` passes on
+  source and output. The prerender makes a store that never connects. Fixed in self-review: it no longer starts
+  loading the validator in Node.
+- **Boundaries and privacy:** `packages/practice` is untouched, and lint now bans `@drop/live/testing` and a static
+  `@drop/live/validate` in the app. `phoneMask` is untouched. The ticket is never logged by our code. A refused ticket
+  logs its code and status only.
+- **Copy:** no UI strings; console lines are developer messages.
+- **Screens:** none (`touches_ui: false`).
+- **Docs:** plan Files and AC → test names were updated to match the code: `live.tsx`; `api.ts`/`mocks.ts` for
+  `exposeLive`; `live-url.ts`; `MockApi.fetch`.
+
 ## Tests proven
 
 Each new test failed once against the behaviour it guards, broken on purpose (then restored):

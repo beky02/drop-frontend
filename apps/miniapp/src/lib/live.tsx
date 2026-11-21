@@ -162,7 +162,8 @@ export function createMiniappLive(queryClient: QueryClient): AppLive {
     session,
     refetch: refetchUserState(queryClient),
     devTools: DEV_TOOLS,
-    loadValidator,
+    // In the browser only: the static export's prerender makes a store too, which never connects.
+    loadValidator: typeof window === "undefined" ? undefined : loadValidator,
   });
 }
 
