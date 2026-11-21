@@ -238,6 +238,7 @@
     "loadingSlow": "Slow network? Drops will appear in a moment.",
     "emptyTitle": "No drops right now",
     "emptyBody": "New drops are added every day. Turn on alerts and we'll tell you when one opens.",
+    "emptyBodyNoAlerts": "New drops are added every day.",
     "emptyBtn": "Turn on drop alerts",
     "emptyLink": "Try a practice drop",
     "offTitle": "You're offline",

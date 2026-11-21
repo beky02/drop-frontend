@@ -47,7 +47,13 @@ export const Joined: Story = { render: () => <Card action="joined" /> };
 
 export const Busy: Story = { render: () => <Card busy /> };
 
-export const Result: Story = { render: () => <Card action="result" badge="Nov 18" /> };
+/** An ended drop on Home's Results tab: "Ended Nov 18", no clock icon (it counts toward nothing). */
+export const Result: Story = {
+  render: function Result() {
+    const t = useT("home");
+    return <Card action="result" badge={t("endedOn", { date: "Nov 18" })} badgeIcon="none" />;
+  },
+};
 
 /** The action navigates (Home): a link styled as the button (a11y A6). */
 export const AsLink: Story = {

@@ -32,10 +32,14 @@ export function shouldRetryMutation(failureCount: number, error: unknown): boole
  * answer without a contract code (UNKNOWN, e.g. a gateway 504), or not an API error at all. Keep the action's
  * key: "Try again" re-sends the same variables (`mutate(result.variables)`), it is not a new tap. Only a 2xx
  * or a coded problem ends the action; then the next tap is a new action with a new key.
+ *
+ * RATE_LIMITED (0.4.0) doesn't end it either: a 429 stored nothing and says nothing about an earlier attempt that
+ * may have acted (a NETWORK failure resent once and answered 429), and the same key is always safe to send again.
  */
 export function isOutcomeUnknown(error: unknown): boolean {
   if (!(error instanceof ApiError)) return true;
-  return error.problem.code === "NETWORK" || error.problem.code === "UNKNOWN";
+  const { code } = error.problem;
+  return code === "NETWORK" || code === "UNKNOWN" || code === "RATE_LIMITED";
 }
 
 /** The longest `Retry-After` a busy button waits through on its own; longer, and the user decides (the error shows). */

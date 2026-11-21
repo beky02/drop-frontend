@@ -28,6 +28,10 @@ type CardProps = {
   badge: ReactNode;
   /** A live drop: the badge carries the red live dot instead of the clock icon. */
   live?: boolean;
+  /** `none` leaves the clock icon out (an ended or paused drop's badge counts toward nothing). Default `clock`. */
+  badgeIcon?: "clock" | "none";
+  /** The name's heading level: 3 under a section heading (default), 2 straight under the page's h1 (Home). */
+  headingLevel?: 2 | 3;
   /** People who joined (`registeredCount`). */
   joinedCount: number;
   /** The entry fee from the API, in santim: on the join button (rule 7); 0 reads "Join · Free" (§8.5). */
@@ -68,8 +72,20 @@ function PlainLink({ children, ...props }: CardLinkProps) {
   return <a {...props}>{children}</a>;
 }
 
-/** A same-site path only: `/drop/?id=…`, never `//evil.test` (protocol-relative) or `/\evil.test`. */
-const internalPath = (href: string) => /^\/(?![/\\])/.test(href);
+/**
+ * A same-site path only: `/drop/?id=…`, never `//evil.test` (protocol-relative), `/\evil.test`, or one hiding a tab,
+ * CR, LF or space the URL parser strips (`/<tab>/evil.test` resolves to `//evil.test`; review SEC1). It must also
+ * resolve on this origin.
+ */
+const BASE = "https://internal.invalid";
+function internalPath(href: string): boolean {
+  if (!/^\/(?![/\\])/.test(href) || /[\s\u0000-\u001f\u007f]/.test(href)) return false;
+  try {
+    return new URL(href, BASE).origin === BASE;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * A drop on Home (design-spec §3): the photo with its time badge, the name, "2,140 joined", and one action with
@@ -81,6 +97,8 @@ export function DropCard({
   imageUrl,
   badge,
   live = false,
+  badgeIcon = "clock",
+  headingLevel = 3,
   joinedCount,
   entryFeeSantim,
   action,
@@ -106,6 +124,7 @@ export function DropCard({
             ? t("joinFree")
             : t("join", { fee: etb(entryFeeSantim) });
   const quiet = action === "joined" || action === "result";
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   const icon = action === "joined" ? <CheckIcon /> : undefined;
 
   return (
@@ -125,15 +144,15 @@ export function DropCard({
         <span className="absolute top-2 left-2 inline-flex min-h-8 items-center gap-1.5 rounded-full bg-white px-2.5 text-small font-bold text-indigo tabular-nums">
           {live ? (
             <span data-live-dot aria-hidden="true" className="size-2 rounded-full bg-phase-4" />
-          ) : (
+          ) : badgeIcon === "clock" ? (
             <ClockIcon className="size-4 text-text-2" />
-          )}
+          ) : null}
           {badge}
         </span>
       </div>
-      <h3 id={nameId} className="mt-3 text-title">
+      <Heading id={nameId} className="mt-3 text-title text-indigo">
         {name}
-      </h3>
+      </Heading>
       <p className="text-small text-text-2">{t("joined", { count: joinedCount })}</p>
       {href === undefined ? (
         <Button

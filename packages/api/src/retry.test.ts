@@ -54,9 +54,17 @@ describe("isOutcomeUnknown", () => {
   });
 
   it("is false for a coded answer: the action ended, the next tap is a new action", () => {
-    for (const code of ANSWER_CODES) {
+    for (const code of ANSWER_CODES.filter((code) => code !== "RATE_LIMITED")) {
       expect(isOutcomeUnknown(error({ code, status: 409 } as ApiProblem)), code).toBe(false);
     }
+  });
+
+  it("is true after RATE_LIMITED: it says nothing about the action, so the key is kept (0.4.0; review M1)", () => {
+    // A NETWORK failure (the server may have acted) resent once and answered 429: the next tap must resend the
+    // original key, never a new one — a 429 stored nothing, so the same key is always safe.
+    expect(isOutcomeUnknown(error({ code: "RATE_LIMITED", status: 429, retryAfterS: 30 }))).toBe(
+      true,
+    );
   });
 });
 

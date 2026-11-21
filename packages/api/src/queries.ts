@@ -31,13 +31,18 @@ export function walletQuery(api: ApiClient) {
   return queryOptions({ queryKey: queryKeys.wallet, queryFn: () => unwrap(api.GET("/wallet")) });
 }
 
+/** How long a tab's list counts as fresh: a quick app switch or Back doesn't refetch three tabs on 3G (perf P1). */
+export const DROPS_STALE_MS = 30_000;
+
 /**
  * The first page (20) of one Home tab. `signedIn` must say whether `api` sends a bearer token now: pass the session's
- * state, and enable the query only once the session has settled.
+ * state, and enable the query only once the session has settled. Fresh for {@link DROPS_STALE_MS}; after that a
+ * focus or a remount refetches it (a "Live" badge is corrected then). A join invalidates it at once.
  */
 export function dropsQuery(api: ApiClient, tab: DropsTab, signedIn: boolean) {
   return queryOptions({
     queryKey: queryKeys.drops(tab, signedIn),
+    staleTime: DROPS_STALE_MS,
     queryFn: () => unwrap(api.GET("/drops", { params: { query: { status: tab } } })),
   });
 }

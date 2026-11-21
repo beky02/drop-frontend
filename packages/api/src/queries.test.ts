@@ -44,6 +44,12 @@ describe("query options", () => {
     ]);
   });
 
+  it("the lists stay fresh for 30 s (a quick app switch or Back doesn't refetch three tabs on 3G); the wallet doesn't", () => {
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+    expect(dropsQuery(api, "live", true).staleTime).toBe(30_000);
+    expect(walletQuery(api).staleTime).toBeUndefined();
+  });
+
   it('walletQuery reads GET /wallet under ["wallet"]', async () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
     expect(walletQuery(api).queryKey).toEqual(["wallet"]);

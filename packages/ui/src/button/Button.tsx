@@ -43,6 +43,15 @@ const VARIANTS = {
   text: "bg-transparent text-link",
 } as const;
 
+/** Shape, size, type and focus ring: shared by `<Button>` and `buttonClass()`, so a link-styled action never drifts. */
+function base(size: ButtonProps["size"]) {
+  return cx(
+    "inline-flex w-full items-center justify-center gap-2 rounded-btn px-5 text-body font-bold",
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo",
+    size === "md" ? "min-h-13" : "min-h-14",
+  );
+}
+
 /** One fill and one text colour per state (two utilities of a kind would be decided by CSS order). */
 function look(variant: keyof typeof VARIANTS, busy: boolean, disabled: boolean) {
   if (disabled) return variant === "text" ? "bg-transparent text-text-2" : "bg-line text-text-2";
@@ -59,13 +68,7 @@ export function buttonClass({
   size = "lg",
   className,
 }: Pick<ButtonProps, "variant" | "size" | "className">): string {
-  return cx(
-    "inline-flex w-full items-center justify-center gap-2 rounded-btn px-5 text-body font-bold",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo",
-    size === "lg" ? "min-h-14" : "min-h-13",
-    look(variant, false, false),
-    className,
-  );
+  return cx(base(size), look(variant, false, false), className);
 }
 
 /**
@@ -100,13 +103,7 @@ export function Button({
       aria-disabled={blocked || undefined}
       aria-describedby={describedBy}
       data-testid={testId}
-      className={cx(
-        "inline-flex w-full items-center justify-center gap-2 rounded-btn px-5 text-body font-bold",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo",
-        size === "lg" ? "min-h-14" : "min-h-13",
-        look(variant, busy, disabled),
-        className,
-      )}
+      className={cx(base(size), look(variant, busy, disabled), className)}
     >
       {busy ? <Spinner /> : icon}
       <span>{children}</span>

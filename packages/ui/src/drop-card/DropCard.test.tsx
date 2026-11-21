@@ -148,7 +148,17 @@ describe("DropCard", () => {
         <DropCard {...card({ onAction: undefined, href: "/drop/?id=d1" })} />,
       );
       expect(screen.getByRole("link", { name: "Join · ETB 10" }).tagName).toBe("A");
-      for (const bad of ["//evil.test/x", "https://evil.test", "javascript:alert(1)", "drop"]) {
+      // A tab, CR or LF is stripped by the URL parser: "/\t/evil.test" would resolve to //evil.test (review SEC1).
+      for (const bad of [
+        "//evil.test/x",
+        "https://evil.test",
+        "javascript:alert(1)",
+        "drop",
+        "/\t/evil.test",
+        "/\r//evil.test",
+        "/\n\\evil.test",
+        "/ /evil.test",
+      ]) {
         rerender(<DropCard {...card({ onAction: undefined, href: bad as `/${string}` })} />);
         expect(screen.queryByRole("link")).toBeNull();
         expect(screen.getByRole("heading", { name: "Galaxy A17" })).toBeInTheDocument();
@@ -164,5 +174,25 @@ describe("DropCard", () => {
     unmount();
     renderIntl(<DropCard {...card({ action: "result" })} />, "am");
     expect(screen.getByRole("button", { name: "ውጤቱን ይመልከቱ" })).toBeInTheDocument();
+  });
+
+  it("the name is indigo text (design-spec §2), an h3 unless the page asks for an h2 (review D1, A3)", () => {
+    const { rerender } = renderIntl(<DropCard {...card()} />);
+    const heading = screen.getByRole("heading", { name: "Galaxy A17" });
+    expect(heading.tagName).toBe("H3");
+    expect(heading).toHaveClass("text-indigo");
+    rerender(<DropCard {...card({ headingLevel: 2 })} />);
+    expect(screen.getByRole("heading", { level: 2, name: "Galaxy A17" })).toHaveClass(
+      "text-indigo",
+    );
+  });
+
+  it("the badge's clock icon can be left out (an ended or paused drop isn't counting toward anything)", () => {
+    const { rerender } = renderIntl(<DropCard {...card({ badge: "Cancelled" })} />);
+    const badge = () => screen.getByText("Cancelled").closest("span")!;
+    expect(badge().querySelector("svg")).not.toBeNull();
+    rerender(<DropCard {...card({ badge: "Cancelled", badgeIcon: "none" })} />);
+    expect(badge().querySelector("svg")).toBeNull();
+    expect(document.querySelector("[data-live-dot]")).toBeNull();
   });
 });

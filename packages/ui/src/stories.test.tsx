@@ -31,6 +31,7 @@ const COVERAGE: Record<string, string[]> = {
     "G1Loading",
     "G1Slow",
     "G2Empty",
+    "G2AlertsOn",
     "G3Offline",
     "G4PaymentFailed",
     "G4Retrying",
@@ -159,6 +160,10 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
   "DesignSystem/States › G1Slow": (page) =>
     expect(page.querySelector('[role="status"]')?.textContent).not.toBe(""),
   "DesignSystem/States › G2Empty": (page) => buttons(page, 2),
+  "DesignSystem/States › G2AlertsOn": (page) => {
+    buttons(page, 1);
+    expect(page.querySelector('[role="status"]')?.textContent).not.toBe("");
+  },
   "DesignSystem/States › G3Offline": (page) => buttons(page, 1),
   "DesignSystem/States › G4PaymentFailed": (page) => {
     // The retry button itself carries the amount (not just the row above it).
