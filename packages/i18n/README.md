@@ -39,7 +39,11 @@ sentence), `states.breakBody` (G6 without the break's length: `/me` has only `br
 countdown label), `states.breakLeft` (days + clock, plural), `states.pfRetry` (G4 "Try again · {amount}"),
 `common.stepDone` (a done claim step, read to screen readers, with its comma), `common.busy` ("Please wait…", read to screen readers while a button waits for the server), `states.urBodyNoPhone` (G7 when no masked number can be shown); `states.breakEnds` was redrafted after review ("Time left in your break": the first draft ended on a stranded "በ"). `wallet.credit` "+{amount}" has no words, so it needs
 no translation (the key check allows a message of only a sign and placeholders).
-F02c: all of `welcome.*` (A1: English and Amharic drafted
+F03b: `live.clockLabel` ("Time left", the clock's spoken name), `live.agoMin` ("{n} min ago", from `live.ago`'s words),
+`live.topupAmountBtn` ("Top up {amount} to bid", C9a with its price — approved at the F03b plan gate), and
+`live.allUsedBtn`, `live.allUsedStatus`, `live.sheetBids` rephrased around `{count}` (the ladder can have fewer than 10
+bids; "10ሩንም" carries a suffix that depends on the number). `live.phaseBadge`, `live.spentOf` and `live.seq` have no
+words. F02c: all of `welcome.*` (A1: English and Amharic drafted
 without a design frame and approved at the F02c plan gate; `welcome.rules.1–5` repeat `detail.rules.1–5`).
 
 **Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale

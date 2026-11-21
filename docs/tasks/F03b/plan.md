@@ -133,11 +133,12 @@ Storybook story checked by the F03a harness (axe, 48 px targets, Amharic text, 3
    as a number).
 7. **`FeedRow({ handle, phoneMask, seq, at, serverOffsetMs, you?, bot? })`** — an `<li>` (the caller's `<ul>`), ≥ 46
    px: the handle's initial in a circle (`aria-hidden`), the handle, "(you)" (`live.you`) on a highlighted row
-   (`--c-practice-bg`), the phone line, "#12" (new `live.seq` "#{seq}", no words) and "6 s ago". Phone line: `bot` →
+   (`--c-practice-bg`), "#12" (new `live.seq` "#{seq}", no words) and "6 s ago" on the handle's line, the phone line
+   below at the row's full width (Phase 2: a right-hand column squeezed Amharic onto three lines). Phone line: `bot` →
    "Practice bot" (`live.bot`, F08); else the API's `phoneMask` through the privacy guard (decision 9), or
    `live.verified`. "Ago": new core-ts `agoParts({ atMs, clientNowMs, serverOffsetMs })` → `{ minutes, seconds }`
    (whole, never below 0) on `useNow(1000)`: 0 → "now" (`live.now`), under a minute "6 s ago" (`live.ago`), then
-   "4 min ago" (new `live.agoMin`). The phone line may wrap to a second line at 360 px rather than truncate.
+   "4 min ago" (new `live.agoMin`). The phone line may wrap rather than truncate.
 8. **`LeaderRow({ handle, phoneMask, bidCount, you })`** — 64 px: "Leading now" (`live.leaderLabel`), initial, handle
    (+ "(you)"), phone line (same guard), and the drop's bid count over "bids" (`live.bidsLabel`, a stat label, so no
    plural). `you` → `--c-leading-bg` with `--c-leading` label (design-spec §5 "green bg when it's you"). F06 omits
@@ -151,7 +152,8 @@ Storybook story checked by the F03a harness (axe, 48 px targets, Amharic text, 3
     on the `201` and on the outbid `you` event (Deviation: the ms are chosen, the design gives none).
 11. **Icons added**: `ArrowUpIcon` (outbid), `RefreshIcon` (off), `PlusIcon` (topup); drawn like F03a's (Deviations).
 12. **Stories** are titled `DesignSystem/<Component>` and named after the state; ticking stories (live, final,
-    offline) re-arm their deadline from a story-only wrapper so a state holds while the harness checks it.
+    offline) derive a deadline that re-arms itself 1 s before it runs out, so a state holds while the harness checks
+    it. PhaseBar stories have no text of their own (an image named by its phase): `NO_TEXT` in `stories.test.tsx`.
 13. **Merge order**: nothing else in flight touches `packages/ui` (F03a, F03c, F02c are merged).
 
 ## Design
@@ -228,12 +230,12 @@ DesignSystem`). Story ids are checked against `storybook-static/index.json` in P
 | File | Why |
 | --- | --- |
 | `packages/ui/src/clock-capsule/ClockCapsule.tsx` + `.stories.tsx` + `.test.tsx` | new (decision 1) |
-| `packages/ui/src/phase/PhaseBar.tsx`, `PhaseBadge.tsx`, `phases.ts` + stories + tests | new (decisions 2–3); `phases.ts` holds the index → colour/name map and the 1–4 check |
+| `packages/ui/src/phase/PhaseBar.tsx`, `PhaseBadge.tsx`, `phases.ts`, `PhaseBar.stories.tsx`, `PhaseBadge.stories.tsx`, `Phase.test.tsx` | new (decisions 2–3); `phases.ts` holds the index → colour/name map and the 1–4 check |
 | `packages/ui/src/bid-button/BidButton.tsx` + `.stories.tsx` + `.test.tsx` | new (decision 4) |
-| `packages/ui/src/button/use-tap-latch.ts`, `Button.tsx` | the latch moves into a hook both buttons use (no behaviour change) |
+| `packages/ui/src/button/use-tap-latch.ts`, `Button.tsx` | the latch moves into a hook both buttons use (no behaviour change; Button's tests unchanged and green) |
 | `packages/ui/src/status-line/StatusLine.tsx` + `.stories.tsx` + `.test.tsx` | new (decision 5) |
 | `packages/ui/src/spend-bar/SpendBar.tsx` + `.stories.tsx` + `.test.tsx` | new (decision 6) |
-| `packages/ui/src/feed-row/FeedRow.tsx`, `LeaderRow.tsx`, `Avatar.tsx` + stories + tests | new (decisions 7–8); the initial circle shared by both |
+| `packages/ui/src/feed-row/FeedRow.tsx`, `LeaderRow.tsx`, `Avatar.tsx`, `FeedRow.stories.tsx`, `LeaderRow.stories.tsx`, `FeedRow.test.tsx` (both rows) | new (decisions 7–8); the initial circle shared by both |
 | `packages/ui/src/phone-mask.ts` + `.test.ts` | new: the privacy guard (decision 9) |
 | `packages/ui/src/haptics.ts` + `.test.ts` | new (decision 10) |
 | `packages/ui/src/hooks/use-now.ts`, `use-now.test.tsx` | `number \| null` (spec note 1) |
@@ -246,7 +248,7 @@ DesignSystem`). Story ids are checked against `storybook-static/index.json` in P
 | `packages/core-ts/src/clock.ts`, `clock.test.ts`, `index.ts`, `index.test.ts`, `README.md` | `agoParts` (decision 7) |
 | `packages/i18n/src/messages/en.json`, `am.json` | the keys in Design |
 | `packages/i18n/README.md` | the new drafts for the copywriter |
-| `e2e/stories.spec.ts` | the final pulse under reduced motion / no preference in Chromium; the bid button keeps focus when it locks |
+| `e2e/stories.spec.ts` | the final pulse under reduced motion / no preference in Chromium (the bid button's focus on lock is a jsdom test: the stories are static) |
 | `.claude/skills/frontend-patterns/SKILL.md` | "Live room": compose the bar from the kit (asks first) |
 | `docs/tasks/F06/spec.md` | notes: the fresh-`Date.now()` tap rule, the props mapping, topup paused in phase 4, the leader's mask after `bid` events |
 | `docs/tasks/F03b/spec.md`, `docs/tasks/README.md`, `docs/tasks/F03/spec.md` | status (F03 is done when F03b is) |

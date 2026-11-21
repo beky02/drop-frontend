@@ -37,3 +37,22 @@ From F03a's review (20 Nov 2026):
   inside the room's always-mounted region (like `ToastSlot`) so "Reconnecting…" is announced (a11y A3).
 - The phase banner's 3 s run from mount: give `<Banner variant="phase">` a `key` per `phase.soon`, and test two phase
   changes inside 3 s (live-clock L4). Any countdown in its text comes from `useNow` + core-ts `nextPhaseAt`.
+
+From F03b's plan (21 Nov 2026) — the live-room kit in `packages/ui` (README › Components):
+- **Tap at 0:00:** `onBid` decides "send or show 0:00" from a fresh `remainingMs({ deadlineMs, clientNowMs: Date.now(),
+  serverOffsetMs })`, not the last tick (up to 250 ms old); at ≤ 0 don't send, show `ended`. A bid sent just before
+  may still come back `TOO_LATE` (C8 toast).
+- **Props from `useLiveDrop`:** `snapshot.deadlineAt` / `serverOffsetMs` / `paused.serverTime` → `ClockCapsule`
+  (`mode` `offline` when stale, `paused`, `ended`); `phases.length`, `phaseIndex`, `resetS` → `PhaseBar` / `PhaseBadge`;
+  `you.nextFeeSantim` → `BidButton feeSantim`; `ladderSantim.length` → `maxBids` and bids left; `you.spentSantim` +
+  `snapshot.maxSpendSantim` + `you.todaySpentSantim` / `dailyLimitSantim` → `SpendBar`; `recentBids` → `FeedRow` (in a
+  `<ul>`); `leaderHandle`, `leaderPhoneMask`, `bidCount` → `LeaderRow` (omit it while nobody has bid). A `bid` event has
+  no leader mask: the leader is the bid's bidder, so use that `bidRow.phoneMask`.
+- **Keep `BidButton` in one place** in the tree for every state (its tap latch lives in the component), and set
+  `sending` on the tap (`mutation.isPending`) — within the 500 ms latch.
+- **C9a in phase 4:** `BidButton state="topup" paused` and `live.finalTopupPaused` instead of the chips (§8.6).
+- **Haptics:** `haptic("placed")` on the `201`, `haptic("outbid")` when a `you` event turns `isLeader` false.
+- **Free bid tokens:** the button reads the fee it is given; a bid that uses a free token has no designed label yet
+  ("Bid · ETB 0" must not show) — settle the copy in F06's plan.
+- **Final ring:** the approved pink (`--c-danger-bg` `#FDECEC`) barely shows on the white bar; check it against
+  the LiveRoom frame once exported.
