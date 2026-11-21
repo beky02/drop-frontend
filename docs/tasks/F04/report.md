@@ -25,26 +25,29 @@
 
 ## Automated gate
 
+Final run, after the review fixes (`pnpm verify`, exit 0, no test passed only on retry):
+
 | Check | Result | Command |
 | --- | --- | --- |
-| typecheck, lint (boundaries), unit tests, golden, i18n keys, contract types, Prettier, static-export source | PASS — 1,310 unit tests (api 407, ui 395, core-ts 140 incl. golden, live 108, miniapp 92, config 44, i18n 16, telebirr 15, scripts 93) | `pnpm check` |
+| typecheck, lint (boundaries), unit tests, golden, i18n keys, contract types, Prettier, static-export source | PASS — 1,333 unit tests (api 412, ui 403, core-ts 140 incl. golden, live 108, miniapp 102, config 44, i18n 16, telebirr 15, scripts 93) | `pnpm check` |
 | static export build (live) | PASS — one HTML per route | `pnpm build` |
-| size budget | PASS — `/` (Home) **246.08 kB**, other routes **234.66–234.85 kB**, `/welcome` **238.6 kB**, of 300 kB (main/F05: 232.85–233.06 kB, `/welcome` 236.17 kB: Home +13 kB for the real screen, the rest +1.8 kB of shared copy and client code) | `pnpm size` |
-| live build in a browser | PASS — 14 (after the fix below) | `playwright test --project=live` |
-| e2e + axe on the mock build | PASS — 84 | `playwright test --project=static` |
+| size budget | PASS — `/` (Home) **246.32 kB**, other routes **234.71–234.89 kB**, `/welcome` **238.64 kB**, of 300 kB (main/F05: 232.85–233.06 kB, `/welcome` 236.17 kB: Home +13.3 kB for the real screen, the rest +1.9 kB of shared copy and client code) | `pnpm size` |
+| live build in a browser | PASS — 14 | `playwright test --project=live` |
+| e2e + axe on the mock build | PASS — 106 (incl. axe on every Home state in am and en) | `playwright test --project=static` |
 | dev server | PASS — 2 | `E2E_DEV=1 playwright test --project=dev` |
-| Storybook stories (axe, 48 px, Amharic, 360 px) | PASS — 208 (DropCard Result/AsLink, WinnerRow Recent new) | `E2E_STORIES=1 playwright test --project=stories` |
+| Storybook stories (axe, 48 px, Amharic, 360 px) | PASS — 210 (DropCard Result/AsLink, WinnerRow Recent, States G2AlertsOn new) | `E2E_STORIES=1 playwright test --project=stories` |
 
-`pnpm verify`: attempt 1 failed in the live project — `/` and `/welcome` (which lands on Home) logged three
+History: attempt 1 (before review) failed in the live project — `/` and `/welcome` (which lands on Home) logged three
 `net::ERR_CONNECTION_REFUSED`: the live build's Home now reads `GET /drops` (public, anonymous) and no drop-backend runs
-in e2e. Fixed in `bff5d68` by answering that one read in `e2e/live.spec.ts` as an empty backend would (the
-no-console-error check stays; any other API call still fails it). Attempt 2: **exit 0**, no test passed only on retry.
+in e2e. Fixed in `0c97c88` by answering that one read in `e2e/live.spec.ts` as an empty backend would (the
+no-console-error check stays; any other API call still fails it). Attempt 2: exit 0 (Home 246.08 kB). After the
+review fixes: `pnpm check` and `pnpm screens --grep home-` (22 states × 2), then this final run.
 
 ## Acceptance criteria
 
 | AC | Status | Evidence |
 | --- | --- | --- |
-| F04a-1 A2, G1, G2, G3 in am/en | PASS | `home-{live,upcoming,upcoming-joined,results,free,loading,empty,empty-alerts-on,offline,error}-{am,en}.png` (20), checked below |
+| F04a-1 A2, G1, G2, G3 in am/en | PASS | `home-{live,upcoming,upcoming-joined,results,results-winners,free,loading,empty,empty-alerts-on,offline,error}-{am,en}.png` (22), checked below; axe clean on each |
 | F04a-2 free entry reads "Join · Free" | PASS | `home.test.tsx` › a drop with entryFeeSantim 0 reads Join · Free, never ETB 0 |
 | F04a-3 each card links where its status says | PASS | `home.test.tsx` › opens on Live now…, Upcoming: Join · ETB 10 links to the drop's detail…, a drop the user joined…, Results: every ended drop links to its result…; `DropCard.test.tsx` › as a link |
 | F04a-4 alerts: one PATCH, busy until answered, gone after | PASS | `home.test.tsx` › Turn on drop alerts sends one PATCH…, a 429 waits Retry-After and sends the same key once more…, a failure keeps the button…, no alerts button once alerts are on…, outside telebirr there is no alerts button |
@@ -62,11 +65,12 @@ No frames are exported; compared with design-spec §3/§4/§8 at 360 × 800.
 | A2 | Live now (default) | `home-live-am.png` | `home-live-en.png` | yes — chips wrap under the title in Amharic |
 | A2 | Upcoming | `home-upcoming-am.png` | `home-upcoming-en.png` | yes — badge is a date and time (plan Q1) |
 | A2 | Upcoming, joined | `home-upcoming-joined-am.png` | `home-upcoming-joined-en.png` | yes |
-| A2 | Results + recent winners | `home-results-am.png` | `home-results-en.png` | yes — see Deviations (winners from Results, Q2) |
+| A2 | Results | `home-results-am.png` | `home-results-en.png` | yes — "See result", badges without a clock (Deviations) |
+| A2 | Results, scrolled to the recent winners | `home-results-winners-am.png` | `home-results-winners-en.png` | yes — see Deviations (winners from Results, Q2) |
 | A2 | Free entry | `home-free-am.png` | `home-free-en.png` | yes — "Join · Free" |
 | G1 | loading | `home-loading-am.png` | `home-loading-en.png` | yes |
 | G2 | empty | `home-empty-am.png` | `home-empty-en.png` | yes |
-| G2 | alerts on | `home-empty-alerts-on-am.png` | `home-empty-alerts-on-en.png` | yes |
+| G2 | alerts on | `home-empty-alerts-on-am.png` | `home-empty-alerts-on-en.png` | yes — body without the alerts ask, the note in the button's place (D2, D3) |
 | G3 | offline | `home-offline-am.png` | `home-offline-en.png` | yes |
 | — | generic error | `home-error-am.png` | `home-error-en.png` | no frame (drafted) |
 
