@@ -7,7 +7,8 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "turbo run dev",
+    "dev": "turbo run dev fake-live",
+    "fake-live": "jiti e2e/fake-live-server.ts --listen",
     "build": "node scripts/api-mode.mjs build live",
     "build:mock": "node scripts/api-mode.mjs build mock",
     "typecheck": "turbo run typecheck",
@@ -31,7 +32,9 @@
     "@playwright/test": "^1.65.1",
     "@size-limit/file": "^14.3.0",
     "@types/node": "^22.20.5",
+    "@types/ws": "^8.18.2",
     "eslint": "^10.15.0",
+    "jiti": "^2.7.0",
     "json-schema-to-typescript": "^16.0.0",
     "openapi-typescript": "^7.13.0",
     "prettier": "^3.10.1",
@@ -41,6 +44,7 @@
     "turbo": "^2.11.12",
     "typescript": "^6.0.3",
     "vitest": "^5.1.1",
+    "ws": "^8.23.0",
     "yaml": "^2.9.1"
   }
 }

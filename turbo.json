@@ -30,6 +30,11 @@
       "cache": false,
       "persistent": true
     },
+    // The fake live server for mock mode (F05b, e2e/fake-live-server.ts): `pnpm dev` starts it next to the apps.
+    "//#fake-live": {
+      "cache": false,
+      "persistent": true
+    },
     "typecheck": {
       "dependsOn": ["transit"]
     },

@@ -36,6 +36,7 @@ export function setupMockServer(options: MockApiOptions = {}): MockServer {
     baseUrl: api.baseUrl,
     marker: api.marker,
     scenario: api.scenario,
+    fetch: api.fetch,
     server,
     unhandled,
     // A wrong base URL or path would otherwise read as NETWORK (G3) and let the test pass for the wrong reason.

@@ -94,4 +94,19 @@ describe("where mock tickets point (F05b)", () => {
       expect(() => liveTicketUrl(LOCAL_LIVE_URL, raw)).toThrow(/drop\.mocks\.live/);
     }
   });
+
+  it("a mock answers a request without intercepting the network (fetch), so a Node test can open real sockets too", async () => {
+    const api = createMockApi({ liveUrl: `${LOCAL_LIVE_URL}?scope=t1` });
+    const post = () => api.fetch(new Request(`${MOCK_BASE_URL}/live/ticket`, { method: "POST" }));
+    const first = await (await post()).json();
+    const second = await (await post()).json();
+    expect(first).toMatchObject({ ticket: "mock-ticket-1", url: `${LOCAL_LIVE_URL}?scope=t1` });
+    expect(second.ticket).toBe("mock-ticket-2");
+    expect(api.log.map((entry) => entry.op)).toEqual(["POST /live/ticket", "POST /live/ticket"]);
+    const missing = await api.fetch(new Request(`${MOCK_BASE_URL}/no-such-operation`));
+    expect([missing.status, await missing.text()]).toEqual([
+      500,
+      `No mock answers GET ${MOCK_BASE_URL}/no-such-operation`,
+    ]);
+  });
 });
