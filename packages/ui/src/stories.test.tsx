@@ -22,6 +22,9 @@ const COVERAGE: Record<string, string[]> = {
   // F03c
   "DesignSystem/Tabs": ["Live", "Results"],
   "DesignSystem/BottomNav": ["Drops", "Wallet", "Settings"],
+  "DesignSystem/DropCard": ["Join", "JoinFree", "Enter", "Joined", "Busy"],
+  "DesignSystem/LedgerRow": ["History"],
+  "DesignSystem/Stepper": ["First", "Middle", "Done"],
 };
 
 /**
@@ -63,7 +66,33 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
   "DesignSystem/BottomNav › Drops": (page) => currentLink(page, 0),
   "DesignSystem/BottomNav › Wallet": (page) => currentLink(page, 1),
   "DesignSystem/BottomNav › Settings": (page) => currentLink(page, 2),
+  "DesignSystem/DropCard › Join": (page) =>
+    expect(page.querySelector("article button:not([aria-busy])")?.textContent).toMatch(/ETB 10$/),
+  "DesignSystem/DropCard › JoinFree": (page) =>
+    expect(page.querySelector("article")?.textContent).not.toContain("ETB"),
+  "DesignSystem/DropCard › Enter": (page) =>
+    expect(page.querySelector("article [data-live-dot]")).not.toBeNull(),
+  "DesignSystem/DropCard › Joined": (page) =>
+    expect(page.querySelector("article button.bg-surface")).not.toBeNull(),
+  "DesignSystem/DropCard › Busy": (page) =>
+    expect(page.querySelector('article button[aria-busy="true"]')).not.toBeNull(),
+  "DesignSystem/LedgerRow › History": (page) => {
+    const amounts = [...page.querySelectorAll("li")].map((li) => li.lastElementChild?.textContent);
+    expect(amounts).toEqual(["\u2212ETB 8", "\u2212ETB 10", "+ETB 100"]);
+  },
+  "DesignSystem/Stepper › First": (page) => steps(page, ["current", "todo", "todo"]),
+  "DesignSystem/Stepper › Middle": (page) => steps(page, ["done", "current", "todo"]),
+  "DesignSystem/Stepper › Done": (page) => steps(page, ["done", "done", "done"]),
 };
+
+/** The steps' states in order; only the current one is `aria-current="step"`. */
+function steps(page: HTMLElement, states: string[]) {
+  const items = [...page.querySelectorAll<HTMLElement>("ol > li")];
+  expect(items.map((item) => item.dataset.state)).toEqual(states);
+  expect(items.map((item) => item.getAttribute("aria-current"))).toEqual(
+    states.map((state) => (state === "current" ? "step" : null)),
+  );
+}
 
 /** The n-th tab is the one selected, and its panel is there. */
 function selectedTab(page: HTMLElement, n: number) {
