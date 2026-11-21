@@ -1,0 +1,38 @@
+---
+status: proposed # proposed → accepted → in-contract → synced
+requested_by: F04
+contract_version: 0.4.0
+---
+
+# A server time on REST, for countdowns outside the live room
+
+## Why the frontend needs it
+Every countdown must run on the server's clock (TDD §6.3; frontend CLAUDE.md rule 4). Today the only source is the
+live socket's `pong`, so screens without a socket can't count down: A3 drop detail ("Starts in 5:14:30"), Home's
+live cards (a running clock, PRD S1), and G6 "on a break" after a join answers `ON_BREAK` (its countdown to
+`breakUntil`). `Date` is not a CORS-readable response header, and a phone's clock can be minutes off. Until this
+lands, F04 shows the start as a date and time in Addis ("Starts Nov 21, 8:00 PM", plan gate Q1), and G6 from a join
+shows no countdown.
+
+## Proposed change
+Additive. Either (a) expose the server clock on the reads those screens make:
+
+```yaml
+    DropSummary:
+      properties:
+        serverTime: { type: string, format: date-time, description: "The server's clock when this was answered (ms)" }
+```
+
+(on `GET /drops` items or the page object, and `GET /drops/{dropId}`), or (b) a header on every response with
+`Access-Control-Expose-Headers: X-Server-Time` (epoch ms). The client takes `serverTime − (sentAt + rtt/2)` as the
+offset, as with `pong` (round to whole ms). (b) is cheaper and also serves `/me` (G6).
+
+## Golden cases
+None (`clock_cases.csv` already covers the maths once the offset exists).
+
+## Clients affected
+Mini-app: A3 (F04b), Home (F04a), G6 (F04b, F10), B1 before its socket connects (F07).
+
+## Until it lands
+Dates and times, no countdowns, outside the live room; Detail can switch to `useLiveDrop(id).serverOffsetMs` once
+the mini-app's live client is wired (F05b).

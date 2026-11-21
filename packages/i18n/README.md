@@ -7,6 +7,7 @@ language (CLAUDE.md rule 8, ADR-F05).
 | --- | --- |
 | `useT(namespace?)` | use-intl's `useTranslations`, typed: keys are checked against `messages/en.json` at compile time |
 | `useFormatEtb()` | `etb(santim)` → `ETB 1,250` (core-ts `formatEtb`) in the current locale |
+| `useFormatDate()` | `formatDate(iso, "startsAt")` → `Nov 21, 8:00 PM`, `"day"` → `Nov 21`, in the current locale and always in Addis time (F04a); never a countdown |
 | `I18nProvider` | use-intl's provider with the messages, Addis Ababa time and the locale from `localeStore`; keeps `<html lang>` in step. `locale="en"` fixes it (the admin) |
 | `localeStore`, `createLocaleStore` | the app's locale: set only from `/me` and `PATCH /me/preferences` answers (the mini-app's `LocaleSync` and `useChangeLocale`, F02b) — screens use `useChangeLocale`; cached in `localStorage["drop.locale"]` (the locale only) for the next first paint |
 | `LOCALES`, `LOCALE_NAMES` | the languages with messages, and each one's own name (`አማርኛ`, `English`) for a language switch — code, not messages: the same in every locale, read with `lang` set to that language |
@@ -45,7 +46,10 @@ F03b: `live.clockLabel` ("Time left", the clock's spoken name), `live.agoMin` ("
 have 1–10 bids; "10ሩንም" carries a suffix that depends on the number; English has a `one` form, Amharic `other` only, as
 `home.freeBids`; `allUsedBtn` now uses the accusative ሁሉንም, review A4). `live.phaseBadge`, `live.spentOf` and `live.seq` have no
 words. F02c: all of `welcome.*` (A1: English and Amharic drafted
-without a design frame and approved at the F02c plan gate; `welcome.rules.1–5` repeat `detail.rules.1–5`).
+without a design frame and approved at the F02c plan gate; `welcome.rules.1–5` repeat `detail.rules.1–5`). F04a (Home, drafted without a frame, approved at the F04 plan gate):
+`home.title`, `home.startsAt` ("Starts {time}", a date and time), `home.live`, `home.paused`, `home.endedOn`,
+`home.cancelled`, `home.noWinner`, `home.result` ("See result"), `home.winnersTitle`, `home.alertsOn`,
+`home.alertsError`, `common.errorTitle`, `common.errorBody` (the generic error).
 
 **Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale
-store, the key check); F02c (`welcome.*`, `LOCALE_NAMES`).
+store, the key check); F02c (`welcome.*`, `LOCALE_NAMES`); F04a (`useFormatDate`: dates in Addis time, the Home copy).

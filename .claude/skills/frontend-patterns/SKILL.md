@@ -22,7 +22,11 @@ packages/ui       presentational components; props in, no data fetching
 apps/miniapp/app/<route>/page.tsx   "use client"; reads ?id= with useSearchParams inside <Suspense>
 ```
 
-Worked example of the API layer: `packages/api/README.md` and `packages/api/src/client.test.ts` (F01b).
+Worked example of the API layer: `packages/api/README.md` and `packages/api/src/client.test.ts` (F01b). Worked
+example of a screen on queries: Home, `apps/miniapp/src/features/home/` (F04a) — shared keys in
+`packages/api/src/queries.ts` (`dropsQuery` keyed by tab and session, `walletQuery`), nothing fetched before the
+session settles (`useHomeSession`), each state from `States`, card actions as links, and `home.test.tsx` against the
+shared mock through the app's real wiring.
 
 - The mini-app's client is `api` from `apps/miniapp/src/lib/api.ts` (F01d): in mock mode it waits for the MSW
   worker and talks to `MOCK_BASE_URL`. Never import `msw` or `@drop/api/mocks*` in the mini-app outside
@@ -70,8 +74,13 @@ Worked example of the API layer: `packages/api/README.md` and `packages/api/src/
   `isIdempotencyKey()`. Keep it through `INSUFFICIENT_FUNDS` and the top-up; clear it on 200/201 or any other
   coded answer (`JOIN_CLOSED` → G5). F04 confirms whether telebirr reloads or relaunches the WebView.
 - Auto-retry (`shouldRetryMutation`) is safe only where the contract documents a replay for a repeated key:
-  today that is join ("200 … idempotent replay"). Bids, top-ups and returns opt in once drop-backend
+  join (0.3.0: a same-key retry returns the stored 201; a 200 is `ALREADY_JOINED` from another key — treat both as
+  joined). Bids replay their first decision, 201 **or** 409 (0.4.0); top-ups and returns opt in once drop-backend
   documents it (F01b report, Contract requests).
+- 429 `RATE_LIMITED` (0.4.0) changed nothing: resend the same variables (the same key) after `Retry-After`, the
+  button busy throughout, never shown as the action failing — `retry: shouldRetryRateLimited`, `retryDelay: (_, e) =>
+  rateLimitDelayMs(e) ?? 0` (`toProblem` puts the header on the problem as `retryAfterS`; waits over 10 s are left to
+  the user). Worked example: `useDropAlerts()` in `apps/miniapp/src/features/home/use-home.ts`.
 - The button shows the price (`Bid · ETB 2`, `Pay ETB 10 & join`) and goes to `sending` with
   `aria-busy="true"` until the server answers. It can't fire twice: `<Button busy={mutation.isPending}>` (F03a)
   ignores taps while busy and latches a double tap until `busy` changes; a `Sheet`'s `primary.busy` also stops
@@ -91,6 +100,8 @@ Worked example of the API layer: `packages/api/README.md` and `packages/api/src/
   one shared `useNow(250)` ticker — or `ClockCapsule` with `snapshot.deadlineAt` and `serverOffsetMs`. `remainingMs`
   is a function, so `useLiveDrop` never re-renders on a tick; only the clock capsule and bottom bar do.
   `serverOffsetMs` is `null` until the first pong: show the placeholder, never a countdown from the phone's clock.
+  Outside the live room there is no server clock yet (contract request 010): show a date and time in Addis with
+  `useFormatDate()` (`@drop/i18n`: "Starts Nov 21, 8:00 PM"), never a countdown (F04 plan Q1).
 - `connection`: `stale` (nothing for 3 s) → C10, bid button `off`; `offline` with no snapshot → G3; `connecting` → G1.
   `0:00` greys the button, but the server's `TOO_LATE` (with `lateByMs`) is still shown when it comes.
 - `bidsUsed`, `spent`, `nextFee`, `balance`, `isLeader`, `todaySpent`/`dailyLimit` come from `you` (the private

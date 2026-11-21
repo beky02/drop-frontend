@@ -174,7 +174,7 @@ function EmptyTab({ deps }: { deps: HomeDeps }) {
         onPractice={() => router.push("/practice/")}
       />
       {/* Always mounted, so a screen reader reads the line when it appears. */}
-      <p role="status" className="text-center text-small text-text-2 empty:hidden">
+      <p role="status" className="-mt-4 text-center text-small text-text-2 empty:hidden">
         {alertsOn ? t("alertsOn") : alerts.isError ? t("alertsError") : null}
       </p>
     </div>
