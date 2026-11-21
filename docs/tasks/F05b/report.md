@@ -30,7 +30,11 @@
 
 ## Automated gate
 
-`pnpm verify` (22 Nov 2026): **PASS**, exit 0, no test passed only on retry.
+`pnpm verify` (22 Nov 2026): **PASS**, exit 0, no test passed only on retry. **Final run after the review fixes:
+PASS**, exit 0, no retries. Unit tests 1,510: api 422, ui 427, miniapp 207, core-ts 140, live 122, root 113, config
+47, i18n 17, telebirr 15. E2E: live 14, static 165, dev 2, stories 220. Size: `/drop` **258.61 kB**, `/` 254.52 kB,
+`/welcome` 245.62 kB, others 241.60–241.77 kB, about +0.1 kB over the first run. The figures below are from the
+first run.
 
 | Check | Result | Command |
 | --- | --- | --- |
