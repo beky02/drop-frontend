@@ -172,6 +172,87 @@ describe("the window's signals", () => {
     expect(result.current.connection).toBe("live");
   });
 
+  it("D5/P1b: a page hidden for 30 s closes its socket; visible again, a new ticket, socket and sub", async () => {
+    const { result } = renderHook(() => useLiveDrop(DROP), { wrapper });
+    await run(50);
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await run(29_900);
+    expect(fake.connections.map((c) => c.state)).toEqual(["open"]);
+    await run(200);
+    expect(fake.connections.map((c) => c.state)).toEqual(["closed"]);
+    // Nothing while hidden: no ticket, no socket, no ping.
+    const pings = fake.received.filter((m) => m.type === "ping").length;
+    await run(60_000);
+    expect(fake.connections).toHaveLength(1);
+    expect(fake.received.filter((m) => m.type === "ping")).toHaveLength(pings);
+    expect(result.current.connection).toBe("stale");
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await run(50);
+    expect(fake.connections).toHaveLength(2);
+    expect(fake.connections[1]!.ticket).not.toBe(fake.connections[0]!.ticket);
+    expect(fake.subs(DROP)).toBe(2);
+    expect(result.current.connection).toBe("live");
+  });
+
+  it("D5: back to the front within 30 s keeps the socket, and each time it hides counts from then", async () => {
+    renderHook(() => useLiveDrop(DROP), { wrapper });
+    await run(50);
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const flip = (state: "hidden" | "visible") => {
+      visibility.mockReturnValue(state);
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    flip("hidden");
+    await run(20_000);
+    flip("visible");
+    await run(5000);
+    flip("hidden"); // 25 s after the first hide
+    await run(29_000); // 54 s after the first: still within 30 s of the second
+    expect(fake.connections.map((c) => c.state)).toEqual(["open"]);
+    await run(1100);
+    expect(fake.connections.map((c) => c.state)).toEqual(["closed"]);
+  });
+
+  it("C3: a busy 503's Retry-After holds even when the device comes back online meanwhile", async () => {
+    client.close();
+    let calls = 0;
+    client = createLiveClient({
+      api: createApiClient({
+        baseUrl: MOCK_BASE_URL,
+        getToken: () => null,
+        fetch: async () =>
+          ++calls === 1
+            ? Response.json(
+                { type: "about:blank", title: "Busy", status: 503, code: "INTERNAL" },
+                {
+                  status: 503,
+                  headers: { "Content-Type": "application/problem+json", "Retry-After": "4" },
+                },
+              )
+            : Response.json({
+                ticket: "t-2",
+                url: FAKE_LIVE_URL,
+                expiresAt: new Date(Date.now() + 60_000).toISOString(),
+              }),
+      }),
+      WebSocket: fake.WebSocket,
+      random: () => 0,
+    });
+    const { result } = renderHook(() => useLiveDrop(DROP), { wrapper });
+    await run(1000);
+    expect(calls).toBe(1);
+    // `online` retries at once — but not before the server said it could take one.
+    window.dispatchEvent(new Event("online"));
+    await run(2000);
+    expect(calls).toBe(1);
+    await run(1000);
+    expect(calls).toBe(2);
+    await run(50);
+    expect(result.current.connection).toBe("live");
+  });
+
   it("L9: coming back to the front pings at once on a socket that slept", async () => {
     renderHook(() => useLiveDrop(DROP), { wrapper });
     await run(500);
