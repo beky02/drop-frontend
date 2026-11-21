@@ -37,6 +37,9 @@ const COVERAGE: Record<string, string[]> = {
     "G6OnBreakDays",
     "G7Unreachable",
   ],
+  // F02c
+  "DesignSystem/Checkbox": ["Unchecked", "Checked", "Disabled"],
+  "DesignSystem/ToggleGroup": ["LanguageSwitch", "Disabled"],
 };
 
 /**
@@ -120,6 +123,21 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
     expect(page.querySelector('[role="timer"]')?.textContent).toMatch(/^6 \S+ · 23:59:5\d$/),
   "DesignSystem/States › G7Unreachable": (page) =>
     expect(page.textContent?.replace(/\D/g, "")).toBe("251942"),
+  // F02c
+  "DesignSystem/Checkbox › Unchecked": (page) =>
+    expect(page.querySelector('input[type="checkbox"]:not(:checked)')).not.toBeNull(),
+  "DesignSystem/Checkbox › Checked": (page) =>
+    expect(
+      page.querySelector('input[type="checkbox"]:checked:not([aria-disabled])'),
+    ).not.toBeNull(),
+  "DesignSystem/Checkbox › Disabled": (page) =>
+    expect(page.querySelector('input[type="checkbox"][aria-disabled="true"]')).not.toBeNull(),
+  "DesignSystem/ToggleGroup › LanguageSwitch": (page) => {
+    expect(page.querySelectorAll('[role="group"] [aria-pressed="true"]')).toHaveLength(1);
+    expect(page.querySelector('[role="group"] [aria-disabled]')).toBeNull();
+  },
+  "DesignSystem/ToggleGroup › Disabled": (page) =>
+    expect(page.querySelectorAll('[role="group"] [aria-disabled="true"]')).toHaveLength(2),
 };
 
 /** A state with exactly this many buttons, none of them busy. */

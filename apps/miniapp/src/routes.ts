@@ -7,6 +7,8 @@ export type MiniappRoute = {
   path: string;
   /** Key under `placeholder` in @drop/i18n until the real screen replaces the placeholder. */
   titleKey: string;
+  /** Once the real screen is built: the message key of its `h1` (e2e checks it instead of the placeholder's). */
+  headingKey?: string;
   frames: readonly string[];
   /** The task that builds the real screen. */
   task: string;
@@ -16,7 +18,14 @@ export type MiniappRoute = {
 
 export const ROUTES = [
   { path: "/", titleKey: "home", frames: ["A2", "G1", "G2", "G3"], task: "F04", needsId: false },
-  { path: "/welcome", titleKey: "welcome", frames: ["A1"], task: "F02", needsId: false },
+  {
+    path: "/welcome",
+    titleKey: "welcome",
+    headingKey: "welcome.title",
+    frames: ["A1"],
+    task: "F02c",
+    needsId: false,
+  },
   {
     path: "/drop",
     titleKey: "drop",

@@ -1,10 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { LOCALES, MESSAGES, ROUTES, presetLocale, slugFor, titleFor, urlFor } from "./routes";
+import { A1_STATES, reachA1State } from "./welcome";
 
 // `pnpm screens [--grep <name>]` → e2e/screenshots/<screen>-<state>-<am|en>.png at 360 × 800.
 // Tasks add a test per frame and state; F01a only has the placeholders.
 for (const locale of LOCALES) {
-  for (const route of ROUTES) {
+  // Routes whose real screen is built get their own states below.
+  for (const route of ROUTES.filter((route) => !("headingKey" in route))) {
     const name = `${slugFor(route)}-placeholder-${locale}`;
     test(name, async ({ page }) => {
       await presetLocale(page, locale);
@@ -36,6 +38,18 @@ for (const locale of LOCALES) {
         title === "offTitle" ? copy.states.offTitle : copy.session.errorTitle,
       );
       await expect(page.getByRole("button", { name: copy.common.tryAgain })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `e2e/screenshots/${name}.png` });
+    });
+  }
+}
+
+// F02c: A1 Welcome — every state the spec lists (unchecked, checked, sending, error) plus offline.
+for (const locale of LOCALES) {
+  for (const state of A1_STATES) {
+    const name = `welcome-${state}-${locale}`;
+    test(name, async ({ page }) => {
+      await reachA1State(page, locale, state);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `e2e/screenshots/${name}.png` });
     });

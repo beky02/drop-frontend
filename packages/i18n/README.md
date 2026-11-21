@@ -9,6 +9,8 @@ language (CLAUDE.md rule 8, ADR-F05).
 | `useFormatEtb()` | `etb(santim)` → `ETB 1,250` (core-ts `formatEtb`) in the current locale |
 | `I18nProvider` | use-intl's provider with the messages, Addis Ababa time and the locale from `localeStore`; keeps `<html lang>` in step. `locale="en"` fixes it (the admin) |
 | `localeStore`, `createLocaleStore` | the app's locale: set only from `/me` and `PATCH /me/preferences` answers (the mini-app's `LocaleSync` and `useChangeLocale`, F02b) — screens use `useChangeLocale`; cached in `localStorage["drop.locale"]` (the locale only) for the next first paint |
+| `LOCALES`, `LOCALE_NAMES` | the languages with messages, and each one's own name (`አማርኛ`, `English`) for a language switch — code, not messages: the same in every locale, read with `lang` set to that language |
+| `useLocale()` | use-intl's current locale (`am` / `en`) |
 | `toAppLocale(serverLocale)` | the contract's `am` / `en` / `om` → a locale with messages (`om` → `am` until it has its own) |
 
 ```tsx
@@ -37,6 +39,8 @@ sentence), `states.breakBody` (G6 without the break's length: `/me` has only `br
 countdown label), `states.breakLeft` (days + clock, plural), `states.pfRetry` (G4 "Try again · {amount}"),
 `common.stepDone` (a done claim step, read to screen readers, with its comma), `common.busy` ("Please wait…", read to screen readers while a button waits for the server), `states.urBodyNoPhone` (G7 when no masked number can be shown); `states.breakEnds` was redrafted after review ("Time left in your break": the first draft ended on a stranded "በ"). `wallet.credit` "+{amount}" has no words, so it needs
 no translation (the key check allows a message of only a sign and placeholders).
+F02c: all of `welcome.*` (A1: English and Amharic drafted
+without a design frame and approved at the F02c plan gate; `welcome.rules.1–5` repeat `detail.rules.1–5`).
 
 **Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale
-store, the key check).
+store, the key check); F02c (`welcome.*`, `LOCALE_NAMES`).

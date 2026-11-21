@@ -19,9 +19,33 @@ export const urlFor = (route: MiniappRoute) =>
 export const slugFor = (route: MiniappRoute) =>
   route.path === "/" ? "home" : route.path.slice(1).replaceAll("/", "-");
 
-/** The placeholder heading a route shows in a locale. */
+/** A message by its dotted key ("welcome.title"). */
+const message = (locale: Locale, key: string) => {
+  const text = key
+    .split(".")
+    .reduce<unknown>(
+      (node, part) => (node as Record<string, unknown> | undefined)?.[part],
+      MESSAGES[locale],
+    );
+  if (typeof text !== "string") throw new Error(`No message ${key} in ${locale}`);
+  return text;
+};
+
+/** The heading a route shows in a locale: its real screen's `h1` once built, else the placeholder's. */
 export const titleFor = (route: MiniappRoute, locale: Locale) =>
-  MESSAGES[locale].placeholder[route.titleKey as keyof (typeof am)["placeholder"]];
+  route.headingKey
+    ? message(locale, route.headingKey)
+    : MESSAGES[locale].placeholder[route.titleKey as keyof (typeof am)["placeholder"]];
+
+/** The mock user who hasn't consented yet (F02b's preset): A1 is the only screen they get. */
+export const FIRST_TIME_USER = { consentVersion: null } as const;
+
+/**
+ * Who opens a route in the loops over every route: a first-time user for `/welcome` (anyone else is sent Home, F02c),
+ * the sample user otherwise.
+ */
+export const userFor = (route: MiniappRoute): object =>
+  route.path === "/welcome" ? FIRST_TIME_USER : {};
 
 /**
  * Before the page loads: the cached locale (first paint) and, in a mock build, the mock user's `/me` locale, which

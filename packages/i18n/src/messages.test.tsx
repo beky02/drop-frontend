@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { useFormatEtb, useT } from "./format";
+import { LOCALES, LOCALE_NAMES } from "./locales";
 import am from "./messages/am.json";
 import en from "./messages/en.json";
 import { I18nProvider, type Locale } from "./provider";
@@ -65,5 +66,11 @@ describe("the seeded design copy (F02b AC 1)", () => {
 
   it("no message writes ETB itself: every amount comes from formatEtb (plan C2)", () => {
     expect([...leaves(en), ...leaves(am)].filter((text) => text.includes("ETB"))).toEqual([]);
+  });
+
+  it("names every language with messages in its own script (F02c, the language switch)", () => {
+    expect(LOCALES).toEqual(["am", "en"]);
+    expect(Object.keys(LOCALE_NAMES).sort()).toEqual([...LOCALES].sort());
+    expect(LOCALE_NAMES).toEqual({ am: "አማርኛ", en: "English" });
   });
 });

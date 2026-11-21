@@ -14,11 +14,14 @@ export function useSession(session: Session = appSession): SessionSnapshot {
 }
 
 const WELCOME = "/welcome";
+const HOME = "/";
 const normalise = (path: string | null) => (path ?? "/").replace(/\/+$/, "") || "/";
 
 /**
- * Starts the session, sends a user who hasn't consented to `/welcome` (A1, F02c) from any other route, and shows
- * the sign-in error with a retry in place of the route. A consented user is never redirected.
+ * Starts the session and owns consent routing: a user who hasn't consented is sent to `/welcome` (A1) from any other
+ * route; anyone else on `/welcome` — a consented user, the user whose consent was just recorded, or someone without a
+ * session (outside telebirr: nothing to consent with) — is sent Home (F02c). The target is fixed, never taken from the
+ * URL. Shows the sign-in error with a retry in place of the route.
  */
 export function SessionGate({
   children,
@@ -38,10 +41,13 @@ export function SessionGate({
   }, [session]);
 
   const onWelcome = normalise(pathname) === WELCOME;
-  const redirecting = status === "signed-in" && consentRequired && !onWelcome;
+  const toWelcome = status === "signed-in" && consentRequired && !onWelcome;
+  const toHome =
+    onWelcome && (status === "anonymous" || (status === "signed-in" && !consentRequired));
+  const redirect = toWelcome ? WELCOME : toHome ? HOME : null;
   useEffect(() => {
-    if (redirecting) router.replace(WELCOME);
-  }, [redirecting, router]);
+    if (redirect) router.replace(redirect);
+  }, [redirect, router]);
 
   const shown = status === "error" ? error : retrying && status === "signing-in" ? retrying : null;
   if (shown) {
@@ -57,8 +63,8 @@ export function SessionGate({
       />
     );
   }
-  // A first-time user is on the way to /welcome: the route they opened never shows (or fetches) meanwhile.
-  if (redirecting) return null;
+  // On the way to /welcome or Home: the route the user opened never shows (or fetches) meanwhile.
+  if (redirect) return null;
   return children;
 }
 

@@ -5,6 +5,8 @@ import { ROUTES, titleFor, urlFor } from "./routes";
 // The build that ships gets a browser run too: `pnpm verify` serves the live build to this project before it
 // builds mock for the rest of the e2e. Every route boots with no console error, no service worker, no mock
 // controls, no mock bridge, no session and no request to the mock API or to /auth and /me.
+const home = ROUTES.find((route) => route.path === "/")!;
+
 test.describe("live build", () => {
   for (const route of ROUTES) {
     test(`${route.path} boots without the mocks`, async ({ page }) => {
@@ -23,7 +25,9 @@ test.describe("live build", () => {
       });
 
       await page.goto(urlFor(route));
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(route, "am"));
+      // No session outside telebirr, so nobody can consent: /welcome sends the visitor Home (F02c).
+      const lands = route.path === "/welcome" ? home : route;
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(lands, "am"));
       await page.waitForLoadState("networkidle");
 
       expect(await page.evaluate(() => "__dropMocks" in window)).toBe(false);

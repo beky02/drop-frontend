@@ -2,6 +2,7 @@
 import type {} from "./app-config";
 
 export { useFormatEtb, useT } from "./format";
+export { LOCALES, LOCALE_NAMES } from "./locales";
 export {
   DEFAULT_LOCALE,
   I18nProvider,
@@ -15,4 +16,4 @@ export {
   type LocaleStore,
   type ServerLocale,
 } from "./provider";
-export { useTranslations } from "use-intl";
+export { useLocale, useTranslations } from "use-intl";

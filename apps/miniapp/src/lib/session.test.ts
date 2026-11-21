@@ -108,6 +108,30 @@ describe("signing in (AC 2)", () => {
     expect(session.getSnapshot().consentRequired).toBe(false);
     expect(stored(storage).consentRequired).toBe(false);
   });
+
+  it("requireConsent() stores and publishes consentRequired, so a reload still asks for consent (F02c)", async () => {
+    const { session, storage } = boot();
+    await session.start();
+    expect(session.getSnapshot()).toEqual({ status: "signed-in", consentRequired: false });
+    const seen: boolean[] = [];
+    session.subscribe(() => seen.push(session.getSnapshot().consentRequired));
+
+    session.requireConsent();
+    expect(session.getSnapshot()).toEqual({ status: "signed-in", consentRequired: true });
+    expect(stored(storage).consentRequired).toBe(true);
+    expect(seen).toEqual([true]);
+
+    session.requireConsent(); // already required: nothing to publish
+    expect(seen).toEqual([true]);
+  });
+
+  it("requireConsent() without a session does nothing", async () => {
+    const { session, storage } = boot({ bridge: createTelebirrBridge(undefined) });
+    await session.start();
+    session.requireConsent();
+    expect(session.getSnapshot()).toEqual({ status: "anonymous", consentRequired: false });
+    expect(storage.length).toBe(0);
+  });
 });
 
 describe("a sign-in that fails", () => {

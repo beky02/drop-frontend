@@ -1,12 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { LOCALES, MESSAGES, ROUTES, WCAG, presetLocale, titleFor, urlFor } from "./routes";
+import { LOCALES, MESSAGES, ROUTES, WCAG, presetLocale, titleFor, urlFor, userFor } from "./routes";
+import { A1_STATES, reachA1State } from "./welcome";
 
 test.describe("accessibility (axe)", () => {
   for (const locale of LOCALES) {
     for (const route of ROUTES) {
       test(`${route.path} has no axe violations in ${locale}`, async ({ page }) => {
-        await presetLocale(page, locale);
+        await presetLocale(page, locale, userFor(route));
         await page.goto(urlFor(route));
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(route, locale));
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
@@ -31,6 +32,18 @@ test.describe("accessibility (axe)", () => {
         await expect(
           page.getByRole("button", { name: MESSAGES[locale].common.tryAgain }),
         ).toBeVisible();
+        await expect(page.locator("html")).toHaveAttribute("lang", locale);
+        const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+        expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+      });
+    }
+  }
+
+  // F02c: A1 in each state after the first (the route loop above checks it unchecked).
+  for (const locale of LOCALES) {
+    for (const state of A1_STATES.filter((state) => state !== "unchecked")) {
+      test(`A1 ${state} has no axe violations in ${locale}`, async ({ page }) => {
+        await reachA1State(page, locale, state);
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
         expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);

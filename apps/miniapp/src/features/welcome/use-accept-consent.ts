@@ -1,0 +1,62 @@
+"use client";
+
+import {
+  idempotencyHeader,
+  isOutcomeUnknown,
+  newIdempotencyKey,
+  queryKeys,
+  unwrap,
+  type ApiClient,
+  type IdempotencyKey,
+} from "@drop/api";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useRef } from "react";
+import { api as appApi, session as appSession } from "../../lib/api";
+import type { Session } from "../../lib/session";
+import { CONSENT_VERSION } from "./consent-version";
+
+export interface ConsentDeps {
+  api?: ApiClient;
+  session?: Session;
+}
+
+/**
+ * "Get started" on A1: `POST /me/consent` with `CONSENT_VERSION` and the user's own 18+ statement — `accept(isAdult)`
+ * sends nothing unless it is `true` (the contract's `const`), so no caller can claim it for the user. One acceptance is one action with one Idempotency-Key, created at the first tap and re-sent on every tap
+ * until a definitive answer: after `NETWORK` or `UNKNOWN` the server may have recorded it, so the retry must get the
+ * replay; after a coded refusal the next tap is a new action with a new key (frontend-patterns). No automatic retry:
+ * the contract documents no replay for this operation. Only the `204` marks the session consented and refetches `/me`
+ * (invalidated, never patched); `SessionGate` then takes the user Home and `LocaleSync` saves a language chosen on A1.
+ */
+export function useAcceptConsent({ api = appApi, session = appSession }: ConsentDeps = {}) {
+  const queryClient = useQueryClient();
+  const pendingKey = useRef<IdempotencyKey | null>(null);
+  const mutation = useMutation({
+    mutationFn: ({ key }: { key: IdempotencyKey }) =>
+      unwrap(
+        api.POST("/me/consent", {
+          params: { header: idempotencyHeader(key) },
+          body: { version: CONSENT_VERSION, isAdult: true },
+        }),
+      ),
+    onSuccess: () => {
+      session.markConsented();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+    },
+    onSettled: (_data, error) => {
+      if (!error || !isOutcomeUnknown(error)) pendingKey.current = null;
+    },
+  });
+  const { mutate } = mutation;
+
+  const accept = useCallback(
+    (isAdult: boolean) => {
+      if (isAdult !== true) return;
+      pendingKey.current ??= newIdempotencyKey();
+      mutate({ key: pendingKey.current });
+    },
+    [mutate],
+  );
+
+  return { accept, isPending: mutation.isPending, error: mutation.error };
+}

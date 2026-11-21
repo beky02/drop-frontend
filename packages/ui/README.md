@@ -4,8 +4,8 @@ The design system: `tokens.css` (design-spec §2), `styles.css` (Tailwind v4 ent
 colours, type, radii, motion) and the components from design-spec §3, each with a Storybook story per state and a
 behaviour test.
 
-**Built in:** F01a (Tailwind entry, font stacks, Storybook setup); F03a (tokens, harness, primitives); F03c
-(navigation, cards, rows and the G1–G7 states). F03b adds the live-room kit.
+**Built in:** F01a (Tailwind entry, font stacks, Storybook setup); F03a (tokens, harness, primitives); F02c
+(`Checkbox`, `ToggleGroup`); F03c (navigation, cards, rows and the G1–G7 states). F03b adds the live-room kit.
 
 ## Tokens → utilities
 
@@ -31,6 +31,8 @@ carry `indigo` text.
 | `Button` | `primary` (mint) · `dark` · `secondary` (quiet: surface fill, a card's "Joined") · `text`; `lg` 56 / `md` 52; `busy` (spinner, `aria-busy`, optional `busyLabel` read to screen readers); `disabled`. Not clickable = `aria-disabled` (keeps focus). A tap latches for 500 ms however fast the server answers, so a double tap is one action; set `busy` within that time. A blocked tap cancels the click, so `type="submit"` never submits while busy, disabled or latched. The caller puts the price in the label (rule 7); `className` is for layout only |
 | `BalanceChip`, `FreeBidsChip`, `TagChip`, `AmountChips` | balance (`ETB 85`, read "Balance ETB 85"; a button with `onClick`) · "2 free bids" / "1 free bid" · the one yellow tag · amount toggles (`aria-pressed`, amounts from the caller in santim; `disabled` while a top-up is in flight keeps the chosen amount) |
 | `Switch` | a labelled `role="switch"` row; shows the saved value (`checked`) and asks through `onChange`; `busy` while saving |
+| `Checkbox` | a native checkbox inside its label (the row is the ≥ 48 px target); shows `checked` and asks through `onChange`; `disabled` keeps value and focus (`aria-disabled`) and ignores taps. Drawn in F02c for A1's 18+ box (not in design-spec §3) |
+| `ToggleGroup` | a named `group` of `aria-pressed` buttons, each ≥ 48 × 48 px, the selected one an indigo pill; an option's visible label is its name (no hidden label) and may carry its `lang` (the language switch "አማርኛ \| English", names from `LOCALE_NAMES`); a tap on the selected option does nothing; `disabled` like `Checkbox`. Drawn in F02c (A1; F2 reuses it) |
 | `Sheet`, `SheetRows` | native `<dialog>` + `showModal()`: focus stays in, Escape and the scrim call `onClose`, opens on its title, returns focus to its opener (also when unmounted open); nothing dismisses it while `primary.busy`; renders its content only while open. `SheetRows` is the summary card (values arrive formatted; `tone: "strong"` for the row the user decides on) |
 | `Toast`, `ToastSlot` | dark toast (`info` / `success`) inside an always-mounted polite `status` region that reads only the new toast |
 | `Banner` | `phase` (orange, `role="alert"`, `onTimeout` after 3 s; give it a `key` per phase) · `reconnecting` (render it inside an always-mounted live region to have it read) · `practice` (own copy) |

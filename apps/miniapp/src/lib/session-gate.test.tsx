@@ -1,10 +1,14 @@
 // F02b AC 4 (consent routing) and the sign-in error state, rendered against the shared mock API.
+import { idempotencyHeader, meQuery, newIdempotencyKey, unwrap, type ApiClient } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { I18nProvider, type Locale } from "@drop/i18n";
+import { createTelebirrBridge } from "@drop/telebirr";
 import { createMockTelebirr } from "@drop/telebirr/mock";
+import { QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { bootApp } from "../test/app";
+import { bootApp, problem } from "../test/app";
+import { createAppQueryClient } from "./query-client";
 import { SessionGate } from "./session-gate";
 
 const navigation = vi.hoisted(() => ({ pathname: "/wallet/", replace: vi.fn() }));
@@ -74,6 +78,117 @@ describe("consent routing (AC 4)", () => {
     renderGate();
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/welcome"));
     expect(screen.queryByRole("heading", { name: "Route content" })).toBeNull();
+  });
+});
+
+describe("/welcome is only for a user who hasn't consented (F02c AC 1)", () => {
+  it("a consented user on /welcome is sent to /, and the route is not shown while redirecting", async () => {
+    navigation.pathname = "/welcome/";
+    const app = renderGate();
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"));
+    expect(navigation.replace).toHaveBeenCalledTimes(1);
+    expect(app.session.getSnapshot().consentRequired).toBe(false);
+    expect(screen.queryByRole("heading", { name: "Route content" })).toBeNull();
+  });
+
+  it("without a session (outside telebirr) /welcome sends you to /: there is nothing to consent with", async () => {
+    navigation.pathname = "/welcome/";
+    const app = renderGate(bootApp({ bridge: createTelebirrBridge(undefined) }));
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"));
+    expect(app.session.getSnapshot().status).toBe("anonymous");
+    expect(navigation.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("after consent the user is sent from /welcome to /, and not back", async () => {
+    mock.db.me.consentVersion = null;
+    navigation.pathname = "/welcome/";
+    const app = renderGate();
+    await signedIn(app);
+    expect(screen.getByRole("heading", { name: "Route content" })).toBeInTheDocument();
+    expect(navigation.replace).not.toHaveBeenCalled();
+
+    act(() => app.session.markConsented());
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"));
+    expect(screen.queryByRole("heading", { name: "Route content" })).toBeNull();
+    navigation.pathname = "/";
+    act(() => app.session.markConsented()); // a re-render on Home
+    expect(navigation.replace).toHaveBeenCalledTimes(1);
+    expect(navigation.replace).not.toHaveBeenCalledWith("/welcome");
+  });
+
+  it("while the session signs in, /welcome shows A1 (the exported HTML already has it)", () => {
+    mock.db.me.consentVersion = null;
+    navigation.pathname = "/welcome/";
+    const app = renderGate();
+    expect(app.session.getSnapshot().status).not.toBe("signed-in");
+    expect(screen.getByRole("heading", { name: "Route content" })).toBeInTheDocument();
+  });
+});
+
+describe("CONSENT_REQUIRED from any request sends the user to A1 (design-spec §6, F02c)", () => {
+  // The contract declares CONSENT_REQUIRED on no operation (contract request 001), so the mock can't answer it:
+  // the test answers it, as drop-backend B04 does for a write before consent.
+  const refuse = (path: string) => (sent: string) =>
+    sent === path ? problem(403, "CONSENT_REQUIRED") : undefined;
+
+  function Me({ api }: { api: ApiClient }) {
+    const { status } = useQuery(meQuery(api));
+    return <h1>Me {status}</h1>;
+  }
+
+  function SaveReminders({ api }: { api: ApiClient }) {
+    const { mutate, status } = useMutation({
+      mutationFn: () =>
+        unwrap(
+          api.PATCH("/me/preferences", {
+            params: { header: idempotencyHeader(newIdempotencyKey()) },
+            body: { remindersEnabled: true },
+          }),
+        ),
+    });
+    return (
+      <button type="button" onClick={() => mutate()}>
+        Save {status}
+      </button>
+    );
+  }
+
+  function renderApp(app: ReturnType<typeof bootApp>, children: React.ReactNode) {
+    render(
+      <QueryClientProvider client={createAppQueryClient(app.session)}>
+        <I18nProvider locale="en">
+          <SessionGate session={app.session}>{children}</SessionGate>
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+  }
+
+  // Defensive: drop-backend's contract 0.1.3 (not synced yet) says reads still work before consent — only writes
+  // answer CONSENT_REQUIRED. The app QueryClient handles both caches the same way, so a read is covered anyway.
+  it("from a query", async () => {
+    const app = bootApp({ answer: refuse("/me") });
+    renderApp(app, <Me api={app.api} />);
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/welcome"));
+    expect(app.session.getSnapshot().consentRequired).toBe(true);
+  });
+
+  it("from a write", async () => {
+    const app = bootApp({ answer: refuse("/me/preferences") });
+    renderApp(app, <SaveReminders api={app.api} />);
+    await signedIn(app);
+    fireEvent.click(screen.getByRole("button", { name: /Save/ }));
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/welcome"));
+    expect(app.session.getSnapshot().consentRequired).toBe(true);
+  });
+
+  it("any other refusal doesn't", async () => {
+    const app = bootApp({
+      answer: (sent) => (sent === "/me" ? problem(403, "FORBIDDEN") : undefined),
+    });
+    renderApp(app, <Me api={app.api} />);
+    expect(await screen.findByRole("heading", { name: "Me error" })).toBeInTheDocument();
+    expect(app.session.getSnapshot().consentRequired).toBe(false);
+    expect(navigation.replace).not.toHaveBeenCalled();
   });
 });
 
