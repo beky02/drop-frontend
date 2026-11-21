@@ -16,7 +16,15 @@ export function useTapLatch(action: (() => void) | undefined, blocked: boolean) 
   const latched = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  // On unmount — or when React hides the subtree (`<Activity>`) and keeps the refs — drop the latch with its timer,
+  // so the button isn't dead when it shows again.
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      latched.current = false;
+    },
+    [],
+  );
 
   return (event: MouseEvent<HTMLButtonElement>) => {
     if (blocked || latched.current) {

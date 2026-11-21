@@ -2,36 +2,47 @@
 
 import { agoParts } from "@drop/core-ts";
 import { useT } from "@drop/i18n";
+import { memo } from "react";
 import { cx } from "../cx";
 import { useNow } from "../hooks/use-now";
 import { shownMask } from "../phone-mask";
 import { Avatar } from "./Avatar";
 
-type FeedRowProps = {
+type Bid = {
   /** The bidder's handle (`bidRow.handle`). */
   handle: string;
-  /** `bidRow.phoneMask`: only if the bidder opted in; `null` → "Verified telebirr user · number hidden". */
-  phoneMask: string | null;
   /** The bid's number in the drop (`bidRow.seq`). */
   seq: number;
   /** When the server recorded it (`bidRow.at`, ISO). */
   at: string;
-  /** The live socket's server offset, so "6 s ago" is on the server's clock. */
+  /** The live socket's server offset, whole ms, so "6 s ago" is on the server's clock. */
   serverOffsetMs: number;
-  /** The user's own bid: "(you)" on a highlighted row. */
-  you?: boolean;
-  /** A practice bot (F08): "Practice bot" instead of a phone line. */
-  bot?: boolean;
 };
 
+export type FeedRowProps = Bid &
+  (
+    | {
+        kind: "bidder";
+        /** `bidRow.phoneMask`: only if the bidder opted in; `null` → "Verified telebirr user · number hidden". */
+        phoneMask: string | null;
+        /** The user's own bid: "(you)" on a highlighted row. */
+        you?: boolean;
+      }
+    /** A practice bot (F08): "Practice bot" instead of a phone line — it has no number to pass. */
+    | { kind: "bot" }
+  );
+
 /**
- * One bid in the live feed (design-spec §3/§5), an `<li>` for the caller's `<ul>`: the bidder's initial and handle,
- * "(you)", the API's masked number or "number hidden" (never another number: {@link shownMask}), `#seq` and how long
- * ago. Only the age re-renders on a tick: it reads the shared ticker at 1 s, which every row shares.
+ * One bid in the live feed (design-spec §3/§5), an `<li>` for the caller's `<ul>` (key it by `seq`): the bidder's
+ * initial and handle, "(you)", the API's masked number or "number hidden" (never another number: {@link shownMask}),
+ * `#seq` and how long ago. Memoised (all props are primitives), so a new bid re-renders only the new row; a tick
+ * re-renders only each row's age, on the shared 1 s ticker.
  */
-export function FeedRow({ handle, phoneMask, seq, at, serverOffsetMs, you, bot }: FeedRowProps) {
+export const FeedRow = memo(function FeedRow(props: FeedRowProps) {
+  const { handle, seq, at, serverOffsetMs } = props;
+  const you = props.kind === "bidder" && props.you === true;
   const t = useT("live");
-  const mask = bot ? null : shownMask(phoneMask);
+  const phoneLine = props.kind === "bot" ? t("bot") : (shownMask(props.phoneMask) ?? t("verified"));
   return (
     <li
       data-you={you || undefined}
@@ -53,11 +64,11 @@ export function FeedRow({ handle, phoneMask, seq, at, serverOffsetMs, you, bot }
           </p>
           <Ago at={at} serverOffsetMs={serverOffsetMs} />
         </div>
-        <p className="text-small text-text-2">{bot ? t("bot") : (mask ?? t("verified"))}</p>
+        <p className="text-small text-text-2">{phoneLine}</p>
       </div>
     </li>
   );
-}
+});
 
 /** "now", "6 s ago", "4 min ago" on the server's clock (core-ts `agoParts`), on the shared 1 s ticker. */
 function Ago({ at, serverOffsetMs }: { at: string; serverOffsetMs: number }) {

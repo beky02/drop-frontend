@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState, type ReactNode } from "react";
 import { useNow } from "../hooks/use-now";
-import { ClockCapsule } from "./ClockCapsule";
+import { ClockCapsule, FINAL_MS } from "./ClockCapsule";
 
 const meta = { title: "DesignSystem/ClockCapsule" } satisfies Meta;
 export default meta;
@@ -17,29 +17,21 @@ function Bar({ children }: { children: ReactNode }) {
 }
 
 /**
- * A server deadline `ms` after the story opens that re-arms itself 1 s before it runs out (every `ms − 1 s`), so a
- * ticking state holds while it is looked at and checked (story-only; the room gets its deadline from the server).
+ * A server deadline `ms` after the story opens that re-arms itself every `cycleMs` (by default before the final 10 s),
+ * so a ticking state holds while it is looked at and checked (story-only; the room gets its deadline from the
+ * server).
  */
-function useDeadline(ms: number): string {
+function useDeadline(ms: number, cycleMs = ms - FINAL_MS - 1_000): string {
   const now = useNow(250);
   const [opened] = useState(() => Date.now());
-  const cycle = ms - 1_000;
   const elapsed = Math.max(0, (now ?? opened) - opened);
-  return new Date(opened + Math.floor(elapsed / cycle) * cycle + ms).toISOString();
+  return new Date(opened + Math.floor(elapsed / cycleMs) * cycleMs + ms).toISOString();
 }
 
-function Ticking({
-  ms,
-  mode,
-  phaseIndex,
-}: {
-  ms: number;
-  mode: "live" | "offline";
-  phaseIndex: number;
-}) {
+function Live1({ ms, phaseIndex }: { ms: number; phaseIndex: number }) {
   const deadlineAt = useDeadline(ms);
   return (
-    <ClockCapsule mode={mode} deadlineAt={deadlineAt} serverOffsetMs={0} phaseIndex={phaseIndex} />
+    <ClockCapsule mode="live" deadlineAt={deadlineAt} serverOffsetMs={0} phaseIndex={phaseIndex} />
   );
 }
 
@@ -47,41 +39,47 @@ function Ticking({
 export const Live: Story = {
   render: () => (
     <Bar>
-      <Ticking ms={52_000} mode="live" phaseIndex={2} />
+      <Live1 ms={52_000} phaseIndex={2} />
     </Bar>
   ),
 };
 
-/** The ring in each phase's colour: Warm-up, Heating, Hot, Final. */
+/** The ring in each phase's colour, at a time each phase's reset allows: 4:12, 2:40, 0:52, 0:24. */
 export const Phases: Story = {
   render: () => (
     <Bar>
-      {[0, 1, 2, 3].map((phaseIndex) => (
-        <Ticking
-          key={phaseIndex}
-          ms={(5 - phaseIndex) * 60_000}
-          mode="live"
-          phaseIndex={phaseIndex}
-        />
-      ))}
+      <Live1 ms={252_000} phaseIndex={0} />
+      <Live1 ms={160_000} phaseIndex={1} />
+      <Live1 ms={52_000} phaseIndex={2} />
+      <Live1 ms={24_000} phaseIndex={3} />
     </Bar>
   ),
 };
+
+function FinalClock() {
+  const deadlineAt = useDeadline(7_000, 6_000);
+  return <ClockCapsule mode="live" deadlineAt={deadlineAt} serverOffsetMs={0} phaseIndex={3} />;
+}
 
 /** C7: the last 10 s — red, pink ring, the digits pulse (not under reduced motion). */
 export const Final: Story = {
   render: () => (
     <Bar>
-      <Ticking ms={7_000} mode="live" phaseIndex={3} />
+      <FinalClock />
     </Bar>
   ),
 };
+
+function OfflineClock() {
+  const deadlineAt = useDeadline(33_000);
+  return <ClockCapsule mode="offline" deadlineAt={deadlineAt} serverOffsetMs={0} />;
+}
 
 /** C10: the socket is stale — grey, still counting (the clock runs on the server). */
 export const Offline: Story = {
   render: () => (
     <Bar>
-      <Ticking ms={33_000} mode="offline" phaseIndex={3} />
+      <OfflineClock />
     </Bar>
   ),
 };
@@ -93,7 +91,6 @@ function PausedClock() {
       mode="paused"
       deadlineAt={new Date(at + 60_000).toISOString()}
       pausedAt={new Date(at + 15_000).toISOString()}
-      phaseIndex={2}
     />
   );
 }
@@ -103,6 +100,15 @@ export const Paused: Story = {
   render: () => (
     <Bar>
       <PausedClock />
+    </Bar>
+  ),
+};
+
+/** PAUSED, joined from a snapshot: the pause time is unknown (contract request 005), so no digits. */
+export const PausedNoTime: Story = {
+  render: () => (
+    <Bar>
+      <ClockCapsule mode="paused" deadlineAt={new Date(0).toISOString()} pausedAt={null} />
     </Bar>
   ),
 };

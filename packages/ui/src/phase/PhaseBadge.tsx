@@ -5,7 +5,7 @@ import { useT } from "@drop/i18n";
 import { cx } from "../cx";
 import { PHASE_BG, PHASE_NAMES, assertPhase } from "./phases";
 
-type PhaseBadgeProps = {
+export type PhaseBadgeProps = {
   /** The phase the drop is in (`phaseIndex`, 0–3). */
   phaseIndex: number;
   /** What each bid resets the clock to in this phase (`resetS`). */

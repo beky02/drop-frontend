@@ -50,8 +50,7 @@ export const NearLimit: Story = {
         bidsLeft={6}
         spentSantim={2800}
         maxSpendSantim={MAX}
-        todaySpentSantim={24600}
-        dailyLimitSantim={LIMIT}
+        today={{ spentSantim: 24600, limitSantim: LIMIT }}
       />
     </Bar>
   ),
@@ -65,8 +64,7 @@ export const AtLimit: Story = {
         bidsLeft={5}
         spentSantim={3800}
         maxSpendSantim={MAX}
-        todaySpentSantim={LIMIT}
-        dailyLimitSantim={LIMIT}
+        today={{ spentSantim: LIMIT, limitSantim: LIMIT }}
       />
     </Bar>
   ),

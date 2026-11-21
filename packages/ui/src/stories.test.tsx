@@ -41,7 +41,15 @@ const COVERAGE: Record<string, string[]> = {
   "DesignSystem/Checkbox": ["Unchecked", "Checked", "Disabled"],
   "DesignSystem/ToggleGroup": ["LanguageSwitch", "Disabled"],
   // F03b
-  "DesignSystem/ClockCapsule": ["Live", "Phases", "Final", "Offline", "Paused", "Ended"],
+  "DesignSystem/ClockCapsule": [
+    "Live",
+    "Phases",
+    "Final",
+    "Offline",
+    "Paused",
+    "PausedNoTime",
+    "Ended",
+  ],
   "DesignSystem/PhaseBar": ["WarmUp", "Heating", "Hot", "Final", "Offline"],
   "DesignSystem/PhaseBadge": ["All"],
   "DesignSystem/BidButton": [
@@ -183,6 +191,10 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
   },
   "DesignSystem/ClockCapsule › Offline": (page) => clock(page, "grey", /^0:3\d$/),
   "DesignSystem/ClockCapsule › Paused": (page) => clock(page, "grey", /^0:45$/),
+  "DesignSystem/ClockCapsule › PausedNoTime": (page) => {
+    expect(page.querySelector('[data-look="grey"] [data-digits]')).toBeNull();
+    expect(page.querySelector('[role="timer"]')?.textContent).not.toMatch(/\d/);
+  },
   "DesignSystem/ClockCapsule › Ended": (page) => clock(page, "grey", /^0:00$/),
   "DesignSystem/PhaseBar › WarmUp": (page) => phaseBar(page, ["current", "next", "next", "next"]),
   "DesignSystem/PhaseBar › Heating": (page) => phaseBar(page, ["past", "current", "next", "next"]),
@@ -211,15 +223,18 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
     expect(page.querySelector("button")?.textContent).not.toContain("ETB");
   },
   "DesignSystem/StatusLine › Outbid": (page) => {
-    expect(page.querySelector('[data-status="outbid"] > p')).toHaveClass("text-outbid");
-    expect(page.querySelector('[aria-live="assertive"]')?.textContent).toContain("Meron_19");
+    const line = page.querySelector('[data-status="outbid"] > p');
+    expect(line).toHaveClass("text-outbid");
+    expect(line?.textContent).toContain("Meron_19");
+    // Mounted already outbid: nothing to announce (only becoming outbid is, StatusLine.test).
+    expect(page.querySelector('[aria-live="assertive"]')?.textContent).toBe("");
   },
   "DesignSystem/StatusLine › Leading": (page) =>
     expect(page.querySelector('[data-status="leading"] > p')).toHaveClass("text-leading"),
   "DesignSystem/StatusLine › Topup": (page) =>
-    expect(page.querySelector("[data-status] > p")?.textContent).toMatch(/ETB 4 · .*ETB 10$/),
+    expect(page.querySelector("[data-status] > p")?.textContent).toMatch(/ETB\s4 · .*ETB\s10$/),
   "DesignSystem/StatusLine › Daily": (page) =>
-    expect(page.querySelector("[data-status] > p")?.textContent).toContain("ETB 300"),
+    expect(page.querySelector("[data-status] > p")?.textContent).toMatch(/ETB\s300/),
   "DesignSystem/StatusLine › Offline": (page) =>
     expect(page.querySelector('[data-status="offline"] svg')).toHaveClass("text-offline"),
   "DesignSystem/SpendBar › Start": (page) => spendBar(page, "bg-indigo", null),

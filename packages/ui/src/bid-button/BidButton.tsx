@@ -76,10 +76,11 @@ export function BidButton(props: BidButtonProps) {
       icon = <CheckIcon />;
       break;
     case "topup":
-      icon = <PlusIcon />;
       if (props.paused) {
+        icon = <LockIcon />; // locked like every other state the user can't act on (design-match D6)
         label = t("topupBtn");
       } else {
+        icon = <PlusIcon />;
         look = "dark";
         label = t("topupAmountBtn", { amount: etb(props.amountSantim) });
         action = props.onTopup;
@@ -100,6 +101,11 @@ export function BidButton(props: BidButtonProps) {
     case "ended":
       label = t("ended");
       break;
+    default: {
+      // A state added to the union without a case here fails typecheck, never renders a nameless button.
+      const unknown: never = props;
+      throw new Error(`BidButton: no look for ${JSON.stringify(unknown)}`);
+    }
   }
 
   const busy = props.state === "sending";

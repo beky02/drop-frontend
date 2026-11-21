@@ -8,8 +8,8 @@ export { Checkbox } from "./checkbox/Checkbox";
 export { AmountChips, BalanceChip, FreeBidsChip, TagChip } from "./chip/Chip";
 export { ClockCapsule, FINAL_MS, type ClockCapsuleProps } from "./clock-capsule/ClockCapsule";
 export { DropCard } from "./drop-card/DropCard";
-export { FeedRow } from "./feed-row/FeedRow";
-export { LeaderRow } from "./feed-row/LeaderRow";
+export { FeedRow, type FeedRowProps } from "./feed-row/FeedRow";
+export { LeaderRow, type LeaderRowProps } from "./feed-row/LeaderRow";
 export { haptic, type Haptic } from "./haptics";
 export { NO_TIME, useNow } from "./hooks/use-now";
 export { REDUCED_MOTION, useReducedMotion } from "./hooks/use-reduced-motion";
@@ -33,13 +33,13 @@ export {
   WifiOffIcon,
 } from "./icons";
 export { LedgerRow } from "./ledger-row/LedgerRow";
-export { PhaseBadge } from "./phase/PhaseBadge";
-export { PhaseBar } from "./phase/PhaseBar";
+export { PhaseBadge, type PhaseBadgeProps } from "./phase/PhaseBadge";
+export { PhaseBar, type PhaseBarProps } from "./phase/PhaseBar";
 export { shownMask } from "./phone-mask";
 export { Sheet, SheetRows } from "./sheet/Sheet";
-export { SpendBar } from "./spend-bar/SpendBar";
+export { SpendBar, type SpendBarProps } from "./spend-bar/SpendBar";
 export { States, type StatesProps } from "./states/States";
-export { StatusLine, type StatusLineProps } from "./status-line/StatusLine";
+export { ANNOUNCE_MS, StatusLine, type StatusLineProps } from "./status-line/StatusLine";
 export { Stepper } from "./stepper/Stepper";
 export { Switch } from "./switch/Switch";
 export { Tabs, type TabItem } from "./tabs/Tabs";

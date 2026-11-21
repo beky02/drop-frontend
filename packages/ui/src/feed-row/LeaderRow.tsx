@@ -1,15 +1,13 @@
 "use client";
 
 import { useLocale, useT } from "@drop/i18n";
+import { useMemo } from "react";
 import { cx } from "../cx";
-import { shownMask } from "../phone-mask";
 import { Avatar } from "./Avatar";
 
-type LeaderRowProps = {
+export type LeaderRowProps = {
   /** Who leads now (`leaderHandle`). The caller leaves the row out while nobody has bid. */
   handle: string;
-  /** The leader's mask (`leaderPhoneMask`, or the latest `bidRow.phoneMask`); `null` → "number hidden". */
-  phoneMask: string | null;
   /** The drop's bids so far (`bidCount`). */
   bidCount: number;
   /** The server says you lead (`you.isLeader`): the row turns green. */
@@ -17,13 +15,16 @@ type LeaderRowProps = {
 };
 
 /**
- * Who leads the drop (design-spec §5): "Leading now", the leader's initial, handle, the API's masked number or
- * "number hidden" ({@link shownMask}), and the drop's bid count. Green when it's you — only ever from the server.
+ * Who leads the drop (design-spec §5, 64 px): "Leading now", the leader's initial and handle ("(you)" when it's you),
+ * and the drop's bid count. Green when it's you — only ever from the server. No phone line: design-spec §3 gives the
+ * row none, and the leader's bid is the newest feed row right below it, with its mask or "number hidden" (a third
+ * line made the row 76–100 px, design-match D1).
  */
-export function LeaderRow({ handle, phoneMask, bidCount, you }: LeaderRowProps) {
+export function LeaderRow({ handle, bidCount, you }: LeaderRowProps) {
   const t = useT("live");
   const locale = useLocale();
-  const mask = shownMask(phoneMask);
+  // One formatter per language, not one per bid event (perf P1).
+  const number = useMemo(() => new Intl.NumberFormat(locale), [locale]);
   return (
     <div
       data-you={you || undefined}
@@ -41,13 +42,10 @@ export function LeaderRow({ handle, phoneMask, bidCount, you }: LeaderRowProps) 
           <span className="truncate">{handle}</span>
           {you ? <span className="shrink-0 text-small font-normal">{t("you")}</span> : null}
         </p>
-        <p className="text-small text-text-2">{mask ?? t("verified")}</p>
       </div>
       <div className="shrink-0 text-right">
-        <p className="text-title text-indigo tabular-nums">
-          {new Intl.NumberFormat(locale).format(bidCount)}
-        </p>
-        <p className="text-small text-text-2">{t("bidsLabel")}</p>
+        <p className="text-title text-indigo tabular-nums">{number.format(bidCount)}</p>
+        <p className="text-small text-text-2">{t("bidsLabel", { count: bidCount })}</p>
       </div>
     </div>
   );

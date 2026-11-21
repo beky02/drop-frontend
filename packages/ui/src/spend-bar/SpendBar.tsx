@@ -2,47 +2,44 @@
 
 import { useFormatEtb, useT } from "@drop/i18n";
 import { cx } from "../cx";
+import { noBreak } from "../no-break";
 
-type SpendBarProps = {
+export type SpendBarProps = {
   /** Bids the user has left in this drop (the ladder's length − `you.bidsUsed`). */
   bidsLeft: number;
   /** What this drop has cost the user so far, entry included (`you.spentSantim`). */
   spentSantim: number;
   /** The most this drop can cost (`maxSpendSantim` from the API, never a constant). */
   maxSpendSantim: number;
-  /** Today's spend and the daily limit (`you`): give both for the today-vs-limit line. */
-  todaySpentSantim?: number;
-  dailyLimitSantim?: number;
+  /** Today's spend and the daily limit (`you.todaySpentSantim`, `you.dailyLimitSantim`): the today-vs-limit line. */
+  today?: { spentSantim: number; limitSantim: number };
 };
 
 /**
  * Bids left and spend so far (design-spec §3, principle 4): "Bids left 6" · "Spent ETB 28 / ETB 168" over a 6 px bar,
- * amber once the max is reached; from 80 % of the daily limit, the today line (C11) — amber, red at 100 %. Every
- * amount is santim from the props; every threshold is an integer comparison.
+ * amber once the drop can cost nothing more (the max reached, or no bids left — free bids leave it under the max);
+ * from 80 % of the daily limit, the today line (C11) — amber, red at 100 %. Every amount is santim from the props,
+ * kept on one line with its "ETB"; every threshold is an integer comparison.
  */
-export function SpendBar({
-  bidsLeft,
-  spentSantim,
-  maxSpendSantim,
-  todaySpentSantim,
-  dailyLimitSantim,
-}: SpendBarProps) {
+export function SpendBar({ bidsLeft, spentSantim, maxSpendSantim, today }: SpendBarProps) {
   if (!Number.isSafeInteger(bidsLeft) || bidsLeft < 0) {
     throw new RangeError(`bidsLeft must be a whole number ≥ 0, got ${bidsLeft}`);
   }
   const t = useT("live");
-  const etb = useFormatEtb();
+  const formatEtb = useFormatEtb();
+  const etb = (santim: number) => noBreak(formatEtb(santim));
   const spent = etb(spentSantim);
   const max = etb(maxSpendSantim);
-  const maxed = spentSantim >= maxSpendSantim;
+  const atMax = spentSantim >= maxSpendSantim;
+  const done = atMax || bidsLeft === 0;
   // The bar's width is a display ratio, never shown as a number.
-  const width = maxed ? 100 : (spentSantim * 100) / maxSpendSantim;
+  const width = atMax ? 100 : (spentSantim * 100) / maxSpendSantim;
 
-  let today: { level: "near" | "at"; text: string } | null = null;
-  if (todaySpentSantim !== undefined && dailyLimitSantim !== undefined) {
-    const text = t("today", { spent: etb(todaySpentSantim), limit: etb(dailyLimitSantim) });
-    if (todaySpentSantim >= dailyLimitSantim) today = { level: "at", text };
-    else if (todaySpentSantim * 5 >= dailyLimitSantim * 4) today = { level: "near", text }; // ≥ 80 %
+  let line: { level: "near" | "at"; text: string } | null = null;
+  if (today) {
+    const text = t("today", { spent: etb(today.spentSantim), limit: etb(today.limitSantim) });
+    if (today.spentSantim >= today.limitSantim) line = { level: "at", text };
+    else if (today.spentSantim * 5 >= today.limitSantim * 4) line = { level: "near", text }; // ≥ 80 %
   }
 
   return (
@@ -59,19 +56,19 @@ export function SpendBar({
       <div aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
         <div
           data-fill
-          className={cx("h-full rounded-full", maxed ? "bg-outbid" : "bg-indigo")}
+          className={cx("h-full rounded-full", done ? "bg-outbid" : "bg-indigo")}
           style={{ width: `${width}%` }}
         />
       </div>
-      {today ? (
+      {line ? (
         <p
-          data-today={today.level}
+          data-today={line.level}
           className={cx(
             "mt-2 text-small font-bold",
-            today.level === "at" ? "text-phase-4" : "text-outbid",
+            line.level === "at" ? "text-phase-4" : "text-outbid",
           )}
         >
-          {today.text}
+          {line.text}
         </p>
       ) : null}
     </div>

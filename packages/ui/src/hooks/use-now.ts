@@ -3,9 +3,10 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 /**
- * The one shared ticker (design-spec §3, frontend-patterns "Live room"): every component that shows a running
- * time reads `useNow(250)`, and all of them share a single `setInterval` per interval — started by the first
- * subscriber, stopped by the last — so one tick re-renders only the components that read it. While the page is
+ * The one shared ticker (design-spec §3, frontend-patterns "Live room"): a clock reads `useNow(250)` (a second
+ * never lags or skips), an age that changes once a second ("6 s ago") `useNow(1000)` — and all subscribers of an
+ * interval share a single `setInterval`, started by the first and stopped by the last, so one tick re-renders only
+ * the components that read it. While the page is
  * hidden (the telebirr app in the background) the intervals stop; when it is visible again every ticker catches
  * up at once.
  *

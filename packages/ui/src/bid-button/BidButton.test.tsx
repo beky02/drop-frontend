@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TAP_LATCH_MS } from "../button/use-tap-latch";
 import { renderIntl } from "../test/render";
@@ -96,8 +97,7 @@ describe("BidButton", () => {
       rerender(<BidButton {...props} />);
       act(() => vi.advanceTimersByTime(TAP_LATCH_MS));
       button().focus();
-      fireEvent.click(button());
-      expect(onBid).not.toHaveBeenCalled();
+      fireEvent.click(button()); // no handler to reach: the lock is aria-disabled + the latch (tested above)
       expect(button().textContent).toBe(label);
       expect(button()).toHaveAttribute("aria-disabled", "true");
       expect(button()).not.toHaveAttribute("aria-busy");
@@ -107,9 +107,27 @@ describe("BidButton", () => {
     });
   }
 
-  it("all used counts the drop's own ladder, not a literal 10", () => {
-    renderIntl(<BidButton state="allused" maxBids={6} />);
+  it("all used counts the drop's own ladder, not a literal 10 — and one bid is singular", () => {
+    const { rerender } = renderIntl(<BidButton state="allused" maxBids={6} />);
     expect(button().textContent).toBe("All 6 bids used");
+    rerender(<BidButton state="allused" maxBids={1} />);
+    expect(button().textContent).toBe("Your 1 bid is used");
+  });
+
+  it("a latch cut short by hiding (React Activity) doesn't leave the button dead when it shows again", () => {
+    const onBid = vi.fn();
+    const view = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <BidButton state="ready" feeSantim={200} onBid={onBid} />
+      </Activity>
+    );
+    const { rerender } = renderIntl(view("visible"));
+    fireEvent.click(button());
+    rerender(view("hidden")); // effects clean up inside the latch window; refs survive
+    rerender(view("visible"));
+    act(() => vi.advanceTimersByTime(TAP_LATCH_MS));
+    fireEvent.click(button());
+    expect(onBid).toHaveBeenCalledTimes(2);
   });
 
   it("the top-up tap calls onTopup once; paused (final phase) never", () => {

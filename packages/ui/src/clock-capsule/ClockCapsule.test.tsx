@@ -67,12 +67,7 @@ describe("ClockCapsule", () => {
           serverOffsetMs={0}
           phaseIndex={0}
         />
-        <ClockCapsule
-          mode="offline"
-          deadlineAt={iso(NOW + 30_000)}
-          serverOffsetMs={0}
-          phaseIndex={0}
-        />
+        <ClockCapsule mode="offline" deadlineAt={iso(NOW + 30_000)} serverOffsetMs={0} />
       </>,
     );
     expect(vi.getTimerCount()).toBe(1);
@@ -116,12 +111,7 @@ describe("ClockCapsule", () => {
 
   it("paused stands still at the pause's server time, grey, and doesn't pulse", () => {
     renderIntl(
-      <ClockCapsule
-        mode="paused"
-        deadlineAt={iso(NOW + 60_000)}
-        pausedAt={iso(NOW + 55_000)}
-        phaseIndex={3}
-      />,
+      <ClockCapsule mode="paused" deadlineAt={iso(NOW + 60_000)} pausedAt={iso(NOW + 55_000)} />,
     );
     expect(digits()).toBe("0:05");
     tick(5_000);
@@ -133,15 +123,61 @@ describe("ClockCapsule", () => {
     expect(vi.getTimerCount()).toBe(0); // a clock that stands still doesn't tick
   });
 
-  it("offline keeps counting from the last deadline, grey (the clock runs on the server)", () => {
-    renderIntl(
+  it("paused with no pause time (a snapshot during a pause): no digits at all, grey, no ticker", () => {
+    // A PAUSED snapshot carries no pause time (contract request 005): any time the client has would show a wrong
+    // frozen value, or 0:00 that reads as ended.
+    renderIntl(<ClockCapsule mode="paused" deadlineAt={iso(NOW + 20_000)} pausedAt={null} />);
+    expect(digits()).toBeUndefined();
+    expect(timer().textContent).toBe("Time left " + NO_TIME);
+    expect(timer().textContent).not.toMatch(/\d/);
+    expect(look()).toBe("grey");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("live → paused → live on one clock: frozen at the pause, then counting to the resumed deadline", () => {
+    const { rerender } = renderIntl(
+      <ClockCapsule mode="live" deadlineAt={iso(NOW + 35_000)} serverOffsetMs={0} phaseIndex={2} />,
+    );
+    tick(10_000);
+    expect(digits()).toBe("0:25");
+    rerender(
+      <ClockCapsule mode="paused" deadlineAt={iso(NOW + 35_000)} pausedAt={iso(NOW + 11_000)} />,
+    );
+    expect(digits()).toBe("0:24");
+    expect(vi.getTimerCount()).toBe(0);
+    tick(60_000);
+    expect(digits()).toBe("0:24");
+    // resumed: the server moves the deadline by the pause
+    rerender(
       <ClockCapsule
-        mode="offline"
-        deadlineAt={iso(NOW + 30_000)}
+        mode="live"
+        deadlineAt={iso(NOW + 70_000 + 30_000)}
         serverOffsetMs={0}
-        phaseIndex={1}
+        phaseIndex={2}
       />,
     );
+    expect(digits()).toBe("0:30");
+    expect(look()).toBe("live");
+    tick(1_000);
+    expect(digits()).toBe("0:29");
+  });
+
+  it("final → live when a bid moves the deadline out: the pulse stops", () => {
+    const at = (deadlineMs: number) => (
+      <ClockCapsule mode="live" deadlineAt={iso(deadlineMs)} serverOffsetMs={0} phaseIndex={3} />
+    );
+    const { rerender } = renderIntl(at(NOW + 7_000));
+    expect(look()).toBe("final");
+    rerender(at(NOW + 30_000));
+    expect(look()).toBe("live");
+    expect(digits()).toBe("0:30");
+    expect(timer().querySelector("[data-digits]")).not.toHaveClass(
+      "motion-safe:animate-clock-pulse",
+    );
+  });
+
+  it("offline keeps counting from the last deadline, grey (the clock runs on the server)", () => {
+    renderIntl(<ClockCapsule mode="offline" deadlineAt={iso(NOW + 30_000)} serverOffsetMs={0} />);
     expect(digits()).toBe("0:30");
     expect(look()).toBe("grey");
     expect(timer().closest("[data-look]")).toHaveClass("bg-offline");

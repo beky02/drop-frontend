@@ -1,12 +1,21 @@
-import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../test/render";
-import { StatusLine, type StatusLineProps } from "./StatusLine";
+import { ANNOUNCE_MS, StatusLine, type StatusLineProps } from "./StatusLine";
 
 const line = () => document.querySelector<HTMLElement>("[data-status] > p")!;
 const region = () => document.querySelector<HTMLElement>('[aria-live="assertive"]')!;
+/** An amount never splits from its "ETB": the line joins them with a no-break space. */
+const nb = (text: string) => text.replaceAll("ETB ", "ETB ");
 
 describe("StatusLine", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const copy: [StatusLineProps, string][] = [
     [{ status: "notYet" }, "You haven't bid yet"],
     [{ status: "practice" }, "Try a bid. Nothing is charged."],
@@ -14,10 +23,10 @@ describe("StatusLine", () => {
     [{ status: "outbid", by: "Meron_19" }, "You've been outbid by Meron_19"],
     [
       { status: "topup", balanceSantim: 400, nextFeeSantim: 1000 },
-      "Balance ETB 4 · next bid ETB 10",
+      nb("Balance ETB 4 · next bid ETB 10"),
     ],
     [{ status: "allUsed", maxBids: 10 }, "You've used all 10 bids. Wait for the result."],
-    [{ status: "daily", limitSantim: 30000 }, "You've reached your daily limit (ETB 300)"],
+    [{ status: "daily", limitSantim: 30000 }, nb("You've reached your daily limit (ETB 300)")],
     [{ status: "ended" }, "Drop ended · result coming"],
     [{ status: "offline" }, "Connection lost"],
   ];
@@ -32,16 +41,18 @@ describe("StatusLine", () => {
     const { rerender } = renderIntl(
       <StatusLine status="topup" balanceSantim={450} nextFeeSantim={1500} />,
     );
-    expect(line().textContent).toBe("Balance ETB 4.50 · next bid ETB 15");
+    expect(line().textContent).toBe(nb("Balance ETB 4.50 · next bid ETB 15"));
     rerender(<StatusLine status="daily" limitSantim={200000} />);
-    expect(line().textContent).toBe("You've reached your daily limit (ETB 2,000)");
+    expect(line().textContent).toBe(nb("You've reached your daily limit (ETB 2,000)"));
     rerender(<StatusLine status="allUsed" maxBids={6} />);
     expect(line().textContent).toBe("You've used all 6 bids. Wait for the result.");
+    rerender(<StatusLine status="allUsed" maxBids={1} />);
+    expect(line().textContent).toBe("You've used your 1 bid. Wait for the result.");
   });
 
-  it("Amharic", () => {
+  it("Amharic: the amount stays with its ETB (it split as 'ETB / 10' at 360 px)", () => {
     renderIntl(<StatusLine status="topup" balanceSantim={400} nextFeeSantim={1000} />, "am");
-    expect(line().textContent).toBe("ቀሪ ሂሳብ ETB 4 · ቀጣዩ ቢድ ETB 10");
+    expect(line().textContent).toBe(nb("ቀሪ ሂሳብ ETB 4 · ቀጣዩ ቢድ ETB 10"));
   });
 
   it("outbid is amber with an up arrow, leading green with a check, the rest neutral", () => {
@@ -61,18 +72,45 @@ describe("StatusLine", () => {
     expect(line().querySelector("svg")).toHaveClass("text-offline");
   });
 
-  it("outbid is announced once, assertively; nothing else is", () => {
+  it("becoming outbid is announced once, assertively; then the region clears, so the line is read once", () => {
     const { rerender } = renderIntl(<StatusLine status="leading" />);
     expect(region()).toHaveAttribute("aria-atomic", "true");
     expect(region().textContent).toBe("");
-    expect(line()).not.toHaveAttribute("aria-hidden");
     rerender(<StatusLine status="outbid" by="Meron_19" />);
     expect(region().textContent).toBe("You've been outbid by Meron_19");
-    // The visible line is hidden from screen readers meanwhile, so it is read once, not twice.
-    expect(line()).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getAllByText("You've been outbid by Meron_19")).toHaveLength(2);
+    expect(line()).not.toHaveAttribute("aria-hidden"); // the line stays readable
+    act(() => vi.advanceTimersByTime(ANNOUNCE_MS));
+    expect(region().textContent).toBe("");
     rerender(<StatusLine status="topup" balanceSantim={400} nextFeeSantim={1000} />);
     expect(region().textContent).toBe("");
-    expect(line()).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("a new leader while you're still outbid isn't announced again", () => {
+    const { rerender } = renderIntl(<StatusLine status="leading" />);
+    rerender(<StatusLine status="outbid" by="Meron_19" />);
+    expect(region().textContent).toBe("You've been outbid by Meron_19");
+    rerender(<StatusLine status="outbid" by="Abel_77" />);
+    expect(region().textContent).toBe("You've been outbid by Meron_19"); // unchanged: no new speech
+    expect(line().textContent).toBe("You've been outbid by Abel_77");
+    act(() => vi.advanceTimersByTime(ANNOUNCE_MS));
+    rerender(<StatusLine status="outbid" by="Hana_08" />);
+    expect(region().textContent).toBe("");
+  });
+
+  it("outbid → offline → outbid (a reconnect) isn't announced again; leading → outbid is", () => {
+    const { rerender } = renderIntl(<StatusLine status="leading" />);
+    rerender(<StatusLine status="outbid" by="Meron_19" />);
+    act(() => vi.advanceTimersByTime(ANNOUNCE_MS));
+    rerender(<StatusLine status="offline" />);
+    rerender(<StatusLine status="outbid" by="Meron_19" />);
+    expect(region().textContent).toBe("");
+    rerender(<StatusLine status="leading" />);
+    rerender(<StatusLine status="outbid" by="Abel_77" />);
+    expect(region().textContent).toBe("You've been outbid by Abel_77");
+  });
+
+  it("mounted already outbid (a reload) announces nothing", () => {
+    renderIntl(<StatusLine status="outbid" by="Meron_19" />);
+    expect(region().textContent).toBe("");
   });
 });

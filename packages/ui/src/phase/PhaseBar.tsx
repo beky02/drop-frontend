@@ -4,7 +4,7 @@ import { useT } from "@drop/i18n";
 import { cx } from "../cx";
 import { PHASE_BG, PHASE_NAMES, assertPhase } from "./phases";
 
-type PhaseBarProps = {
+export type PhaseBarProps = {
   /** The drop's number of phases (`phases.length`, 1–4). */
   count: number;
   /** The phase the drop is in (`phaseIndex`). */

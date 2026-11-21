@@ -1,9 +1,13 @@
 "use client";
 
 import { useFormatEtb, useT } from "@drop/i18n";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { cx } from "../cx";
 import { ArrowUpIcon, CheckIcon, InfoIcon, WifiOffIcon } from "../icons";
+import { noBreak } from "../no-break";
+
+/** How long the outbid announcement stays in its region before it clears (it is spoken by then). */
+export const ANNOUNCE_MS = 3_000;
 
 export type StatusLineProps =
   | { status: "notYet" | "practice" | "leading" | "ended" | "offline" }
@@ -16,6 +20,8 @@ export type StatusLineProps =
   /** C9c: the user's daily limit (`you.dailyLimitSantim`). */
   | { status: "daily"; limitSantim: number };
 
+type Status = StatusLineProps["status"];
+
 const TONE = {
   outbid: "bg-outbid-bg text-outbid",
   leading: "bg-leading-bg text-leading",
@@ -24,13 +30,14 @@ const TONE = {
 
 /**
  * Where the user stands (design-spec §3, principle 4): amber with an up arrow when outbid, green with a check when
- * leading, neutral with an info icon otherwise, wifi-off when offline. Amounts arrive in santim. Only the outbid line
- * is announced (TDD §9: phase changes, outbid and result, assertively): an always-mounted assertive region holds it
- * while outbid, and the visible line is hidden from screen readers meanwhile, so it is read once.
+ * leading, neutral with an info icon otherwise, wifi-off when offline. Amounts arrive in santim, each kept on one
+ * line with its "ETB". Only *becoming* outbid is announced (TDD §9: phase changes, outbid and result, assertively) —
+ * see {@link useOutbidAnnouncement}; the visible line itself is not a live region.
  */
 export function StatusLine(props: StatusLineProps) {
   const t = useT("live");
-  const etb = useFormatEtb();
+  const formatEtb = useFormatEtb();
+  const etb = (santim: number) => noBreak(formatEtb(santim));
 
   let tone: keyof typeof TONE = "neutral";
   let icon: ReactNode = <InfoIcon />;
@@ -73,12 +80,11 @@ export function StatusLine(props: StatusLineProps) {
       text = t("offStatus");
       break;
   }
-  const outbid = props.status === "outbid";
+  const announcement = useOutbidAnnouncement(props.status, text);
 
   return (
     <div data-status={props.status}>
       <p
-        aria-hidden={outbid || undefined}
         className={cx(
           "flex items-center gap-2 rounded-chip px-3 py-2 text-body font-bold",
           TONE[tone],
@@ -88,8 +94,31 @@ export function StatusLine(props: StatusLineProps) {
         <span>{text}</span>
       </p>
       <span className="sr-only" aria-live="assertive" aria-atomic="true">
-        {outbid ? text : ""}
+        {announcement}
       </span>
     </div>
   );
+}
+
+/**
+ * The text for the always-mounted assertive region: the outbid line at the moment the user *becomes* outbid — from
+ * leading, not yet, any status but outbid — and nothing otherwise. A new leader while still outbid, or outbid →
+ * offline → outbid after a reconnect, says nothing new (the status didn't change; the line shows the new handle).
+ * Mounting already outbid says nothing either (a region's first content isn't read). The text clears after
+ * {@link ANNOUNCE_MS}, so browse mode reads the visible line once.
+ */
+function useOutbidAnnouncement(status: Status, text: string): string {
+  // The last status that wasn't `offline`: a reconnect returns to it without a change.
+  const [settled, setSettled] = useState<Status | null>(status === "offline" ? null : status);
+  const [announcement, setAnnouncement] = useState("");
+  if (status !== "offline" && status !== settled) {
+    setSettled(status);
+    setAnnouncement(status === "outbid" ? text : "");
+  }
+  useEffect(() => {
+    if (!announcement) return;
+    const id = setTimeout(() => setAnnouncement(""), ANNOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [announcement]);
+  return announcement;
 }

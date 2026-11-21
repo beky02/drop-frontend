@@ -13,9 +13,11 @@ const SHOWN = MASK.replaceAll(" ", NBSP);
 const digits = (text: string | null | undefined) => (text ?? "").replace(/\D/g, "");
 /** Is the mask on screen exactly as given, with its no-break spaces (Testing Library's text matcher folds them)? */
 const shown = () => [...document.querySelectorAll("p")].some((p) => p.textContent === SHOWN);
-const row = (props: Partial<ComponentProps<typeof FeedRow>> = {}) => (
+type Bidder = Extract<ComponentProps<typeof FeedRow>, { kind: "bidder" }>;
+const row = (props: Partial<Bidder> = {}) => (
   <ul>
     <FeedRow
+      kind="bidder"
       handle="Meron_19"
       phoneMask={MASK}
       seq={12}
@@ -88,6 +90,7 @@ describe("FeedRow", () => {
         {[1, 2, 3, 4, 5].map((seq) => (
           <FeedRow
             key={seq}
+            kind="bidder"
             handle={"Bidder_" + seq}
             phoneMask={null}
             seq={seq}
@@ -107,41 +110,43 @@ describe("FeedRow", () => {
     expect(screen.getByRole("listitem")).toHaveClass("bg-practice-bg");
   });
 
-  it("practice bots say Practice bot, never a number", () => {
-    renderIntl(row({ handle: "Bot_1", bot: true, phoneMask: MASK }));
+  it("practice bots say Practice bot, never a number (a bot row has no phoneMask to pass)", () => {
+    renderIntl(
+      <ul>
+        <FeedRow kind="bot" handle="Bot_1" seq={3} at={iso(NOW)} serverOffsetMs={0} />
+      </ul>,
+    );
     expect(screen.getByText("Practice bot")).toBeInTheDocument();
-    expect(shown()).toBe(false);
+    expect(screen.getByRole("listitem").textContent).not.toMatch(/\u2022/);
   });
 });
 
 describe("LeaderRow", () => {
-  it("someone else: Leading now, the handle, the API's mask and the drop's bid count", () => {
-    const { container } = renderIntl(
-      <LeaderRow handle="Meron_19" phoneMask={MASK} bidCount={1284} you={false} />,
-    );
+  it("someone else: Leading now, the handle and the drop's bid count", () => {
+    const { container } = renderIntl(<LeaderRow handle="Meron_19" bidCount={1284} you={false} />);
     expect(screen.getByText("Leading now")).toBeInTheDocument();
     expect(screen.getByText("Meron_19")).toBeInTheDocument();
-    expect(shown()).toBe(true);
     expect(screen.getByText("1,284")).toBeInTheDocument();
     expect(screen.getByText("bids")).toBeInTheDocument();
     expect(container.firstElementChild).not.toHaveClass("bg-leading-bg");
   });
 
   it("you: green, with (you)", () => {
-    const { container } = renderIntl(
-      <LeaderRow handle="Selam_42" phoneMask={null} bidCount={5} you />,
-    );
+    const { container } = renderIntl(<LeaderRow handle="Selam_42" bidCount={5} you />);
     expect(container.firstElementChild).toHaveClass("bg-leading-bg");
     expect(screen.getByText("Leading now")).toHaveClass("text-leading");
     expect(screen.getByText("(you)")).toBeInTheDocument();
-    expect(screen.getByText("Verified telebirr user · number hidden")).toBeInTheDocument();
   });
 
-  it("a mask that isn't masked is hidden, never shown", () => {
-    const { container } = renderIntl(
-      <LeaderRow handle="Meron" phoneMask="0911234542" bidCount={3} you={false} />,
-    );
-    expect(screen.getByText("Verified telebirr user · number hidden")).toBeInTheDocument();
+  it("two lines of text and no phone line, so it keeps its 64 px; no number but the bid count", () => {
+    const { container } = renderIntl(<LeaderRow handle="Meron" bidCount={3} you={false} />);
+    expect(container.querySelectorAll(".min-w-0 > p")).toHaveLength(2);
     expect(digits(container.textContent)).toBe("3");
+    expect(screen.queryByText(/number hidden/)).toBeNull();
+  });
+
+  it("the first bid reads 1 bid, not 1 bids", () => {
+    renderIntl(<LeaderRow handle="Meron" bidCount={1} you={false} />);
+    expect(screen.getByText("bid")).toBeInTheDocument();
   });
 });

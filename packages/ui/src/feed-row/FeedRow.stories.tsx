@@ -13,18 +13,29 @@ function FeedList({ bids, bot = false }: { bids: Bid[]; bot?: boolean }) {
   const [opened] = useState(() => Date.now());
   return (
     <ul className="flex flex-col gap-1">
-      {bids.map((bid) => (
-        <FeedRow
-          key={bid.seq}
-          handle={bid.handle}
-          phoneMask={bid.phoneMask}
-          seq={bid.seq}
-          at={new Date(opened - bid.agoMs).toISOString()}
-          serverOffsetMs={0}
-          you={bid.you}
-          bot={bot && !bid.you}
-        />
-      ))}
+      {bids.map((bid) =>
+        bot && !bid.you ? (
+          <FeedRow
+            key={bid.seq}
+            kind="bot"
+            handle={bid.handle}
+            seq={bid.seq}
+            at={new Date(opened - bid.agoMs).toISOString()}
+            serverOffsetMs={0}
+          />
+        ) : (
+          <FeedRow
+            key={bid.seq}
+            kind="bidder"
+            handle={bid.handle}
+            phoneMask={bid.phoneMask}
+            seq={bid.seq}
+            at={new Date(opened - bid.agoMs).toISOString()}
+            serverOffsetMs={0}
+            you={bid.you}
+          />
+        ),
+      )}
     </ul>
   );
 }

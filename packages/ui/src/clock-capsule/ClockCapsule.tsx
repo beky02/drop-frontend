@@ -2,6 +2,7 @@
 
 import { formatCountdown, remainingMs } from "@drop/core-ts";
 import { useT } from "@drop/i18n";
+import { memo } from "react";
 import { cx } from "../cx";
 import { NO_TIME, useNow } from "../hooks/use-now";
 import { PHASE_RING, assertPhase } from "../phase/phases";
@@ -9,21 +10,22 @@ import { PHASE_RING, assertPhase } from "../phase/phases";
 /** From this much time left, the live clock is the final one: red, pink ring, pulsing (design-spec §3). */
 export const FINAL_MS = 10_000;
 
-type Running = {
-  /** The server's deadline (`deadlineAt`, ISO). */
-  deadlineAt: string;
-  /** The phase the drop is in (`phaseIndex`): the live ring's colour. */
-  phaseIndex: number;
-};
+/** The server's deadline (`deadlineAt`, ISO). */
+type Deadline = { deadlineAt: string };
+/** The live socket's server offset: whole ms (`useLiveDrop` rounds the estimate — core-ts throws on `.5`). */
+type Offset = { serverOffsetMs: number };
 
 export type ClockCapsuleProps =
+  /** Counts down on the server's clock, the ring in the phase's colour (`phaseIndex`). */
+  | ({ mode: "live"; phaseIndex: number } & Deadline & Offset)
+  /** The socket is stale (C10): keeps counting from the last deadline, grey — the clock runs on the server. */
+  | ({ mode: "offline" } & Deadline & Offset)
   /**
-   * `live` counts down on the server's clock; `offline` (the socket is stale, C10) keeps counting from the last
-   * deadline, grey — the clock runs on the server.
+   * The drop is PAUSED: the clock stands still at the pause's server time (the `paused` event's `serverTime`). `null`
+   * when the client doesn't know it — a PAUSED snapshot carries no pause time (contract request 005) — and then no
+   * digits are shown: any other time would read wrong, or `0:00` as if the drop had ended.
    */
-  | ({ mode: "live" | "offline"; serverOffsetMs: number } & Running)
-  /** The drop is PAUSED: the clock stands still at the pause's server time (the `paused` event's `serverTime`). */
-  | ({ mode: "paused"; pausedAt: string } & Running)
+  | ({ mode: "paused"; pausedAt: string | null } & Deadline)
   /** The drop has ended: `0:00`, grey. */
   | { mode: "ended" };
 
@@ -38,53 +40,64 @@ const LOOK = {
 /**
  * The live room's clock (design-spec §3, TDD §6.3): the server's time left — core-ts `remainingMs` with the caller's
  * server offset, `formatCountdown` (`0:00` only at the deadline) — on the one shared `useNow(250)` ticker, so only
- * the capsule re-renders on a tick. Indigo with the phase's ring while live; from {@link FINAL_MS} left red with a
- * pink ring, the digits pulsing each second where motion is allowed; grey when offline, paused, ended or out of time.
- * A `timer` that never announces its ticks (TDD §9).
+ * the capsule re-renders on a tick (and its face only when the digits or the look change). Indigo with the phase's
+ * ring while live; from {@link FINAL_MS} left red with a pink ring, the digits pulsing each second where motion is
+ * allowed; grey when offline, paused, ended or out of time. A `timer` that never announces its ticks (TDD §9).
  */
 export function ClockCapsule(props: ClockCapsuleProps) {
-  if (props.mode === "ended") return <Capsule leftMs={0} look="grey" />;
-  assertPhase(props.phaseIndex);
-  if (props.mode === "paused") {
-    // Stood still: the time left at the pause, on the server's clock (core-ts README, "Clock inputs").
-    const leftMs = remainingMs({
-      deadlineMs: Date.parse(props.deadlineAt),
-      clientNowMs: Date.parse(props.pausedAt),
-      serverOffsetMs: 0,
-    });
-    return <Capsule leftMs={leftMs} look="grey" />;
+  switch (props.mode) {
+    case "ended":
+      return <Face text={formatCountdown(0)} look="grey" />;
+    case "paused": {
+      if (props.pausedAt === null) return <Face text={null} look="grey" />;
+      // Stood still: the time left at the pause, on the server's clock (core-ts README, "Clock inputs").
+      const leftMs = remainingMs({
+        deadlineMs: Date.parse(props.deadlineAt),
+        clientNowMs: Date.parse(props.pausedAt),
+        serverOffsetMs: 0,
+      });
+      return <Face text={formatCountdown(leftMs)} look="grey" />;
+    }
+    case "offline":
+      return <Ticking deadlineAt={props.deadlineAt} serverOffsetMs={props.serverOffsetMs} />;
+    case "live":
+      assertPhase(props.phaseIndex);
+      return (
+        <Ticking
+          deadlineAt={props.deadlineAt}
+          serverOffsetMs={props.serverOffsetMs}
+          ring={PHASE_RING[props.phaseIndex]}
+        />
+      );
   }
-  return <Ticking {...props} />;
 }
 
-function Ticking({
-  mode,
-  deadlineAt,
-  serverOffsetMs,
-  phaseIndex,
-}: Extract<ClockCapsuleProps, { serverOffsetMs: number }>) {
+/** A running clock; `ring` only when live (offline is grey and has none). */
+function Ticking({ deadlineAt, serverOffsetMs, ring }: Deadline & Offset & { ring?: string }) {
   const now = useNow(250);
   // `null` in the exported HTML: no time yet, so a placeholder instead of a countdown from 0.
-  const leftMs =
-    now === null
-      ? null
-      : remainingMs({ deadlineMs: Date.parse(deadlineAt), clientNowMs: now, serverOffsetMs });
-  const look: Look =
-    mode === "offline" || leftMs === 0
-      ? "grey"
-      : leftMs !== null && leftMs <= FINAL_MS
-        ? "final"
-        : "live";
+  if (now === null) return <Face text={null} look={ring ? "live" : "grey"} ring={ring} />;
+  const leftMs = remainingMs({
+    deadlineMs: Date.parse(deadlineAt),
+    clientNowMs: now,
+    serverOffsetMs,
+  });
+  const look: Look = !ring || leftMs === 0 ? "grey" : leftMs <= FINAL_MS ? "final" : "live";
   return (
-    <Capsule
-      leftMs={leftMs}
-      look={look}
-      ring={look === "live" ? PHASE_RING[phaseIndex] : undefined}
-    />
+    <Face text={formatCountdown(leftMs)} look={look} ring={look === "live" ? ring : undefined} />
   );
 }
 
-function Capsule({ leftMs, look, ring }: { leftMs: number | null; look: Look; ring?: string }) {
+/** What the clock shows. Memoised: three of every four ticks change nothing, so they don't touch the DOM. */
+const Face = memo(function Face({
+  text,
+  look,
+  ring,
+}: {
+  text: string | null;
+  look: Look;
+  ring?: string;
+}) {
   const t = useT("live");
   return (
     <div
@@ -97,17 +110,17 @@ function Capsule({ leftMs, look, ring }: { leftMs: number | null; look: Look; ri
     >
       <p role="timer" aria-live="off" className="text-clock tabular-nums">
         <span className="sr-only">{t("clockLabel")} </span>
-        {leftMs === null ? (
+        {text === null ? (
           <span aria-hidden="true">{NO_TIME}</span>
         ) : (
           <span
             data-digits
             className={cx("inline-block", look === "final" && "motion-safe:animate-clock-pulse")}
           >
-            {formatCountdown(leftMs)}
+            {text}
           </span>
         )}
       </p>
     </div>
   );
-}
+});
