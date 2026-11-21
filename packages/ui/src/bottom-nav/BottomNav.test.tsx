@@ -1,9 +1,9 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../test/render";
-import { BottomNav, type NavLinkProps } from "./BottomNav";
+import { BOTTOM_NAV_SPACE, BottomNav, type NavLinkProps } from "./BottomNav";
 
-const HREFS = { drops: "/", wallet: "/wallet/", settings: "/settings/" };
+const HREFS = { drops: "/", wallet: "/wallet/", settings: "/settings/" } as const;
 
 describe("BottomNav", () => {
   it("the current item is aria-current=page with its label shown; the others are named links", () => {
@@ -43,6 +43,17 @@ describe("BottomNav", () => {
     expect(seen.mock.calls.map(([href]) => href)).toEqual(["/", "/wallet/", "/settings/"]);
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("data-app-link");
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("three equal slots, so an icon never moves between pages; the page's padding clears it and the safe area", () => {
+    renderIntl(<BottomNav current="drops" hrefs={HREFS} />);
+    // A grid of three equal columns: a wide Amharic pill can't push its neighbours (flex slots grow with content).
+    expect(screen.getByRole("list")).toHaveClass("grid", "grid-cols-3");
+    // 16 px above the safe area, not on it.
+    expect(screen.getByRole("navigation")).toHaveClass(
+      "bottom-[calc(1rem+env(safe-area-inset-bottom))]",
+    );
+    expect(BOTTOM_NAV_SPACE).toMatch(/^pb-\[calc\(.+env\(safe-area-inset-bottom\)\)\]$/);
   });
 
   it("on an inner page no item is current", () => {

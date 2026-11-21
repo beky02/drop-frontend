@@ -80,6 +80,7 @@ describe("Tabs", () => {
     renderIntl(<Home />);
     fireEvent.click(tab("Results"));
     const panel = screen.getByRole("tabpanel", { name: "Results" });
+    expect(panel).toHaveAttribute("tabindex", "0"); // reachable when its content has nothing to focus
     expect(panel).toHaveTextContent("List of results");
     for (const each of screen.getAllByRole("tab")) {
       expect(each).toHaveAttribute("aria-controls", panel.id);

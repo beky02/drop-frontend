@@ -3,7 +3,8 @@
     "back": "Back",
     "notNow": "Not now",
     "tryAgain": "Try again",
-    "stepDone": "Done",
+    "busy": "Please wait…",
+    "stepDone": "Done,",
     "nav": {
       "drops": "Drops",
       "wallet": "Wallet",
@@ -212,10 +213,11 @@
     "nextDrops": "See upcoming drops",
     "breakTitle": "You're on a break",
     "breakBody": "You can't join or bid until your break ends.",
-    "breakEnds": "Your break ends in",
+    "breakEnds": "Time left in your break",
     "breakLeft": "{days, plural, =0 {{clock}} one {# day · {clock}} other {# days · {clock}}}",
     "urTitle": "We couldn't reach you",
     "urBody": "We tried calling {phone} twice. Check the number or ask us to call again.",
+    "urBodyNoPhone": "We tried calling you twice. Check the number or ask us to call again.",
     "callAgain": "Call me again"
   },
   "session": {

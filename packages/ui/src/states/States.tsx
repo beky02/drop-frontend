@@ -2,7 +2,7 @@
 
 import { countdownParts, remainingMs } from "@drop/core-ts";
 import { useFormatEtb, useT } from "@drop/i18n";
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Button } from "../button/Button";
 import { cx } from "../cx";
 import { useNow } from "../hooks/use-now";
@@ -20,17 +20,26 @@ import { Sheet, SheetRows } from "../sheet/Sheet";
 /**
  * G1–G7 (design-spec §3, §6): one component for every edge state, picked by `state`. Each variant takes only its own
  * props; every button is a callback, and an action that waits for the server has a `…Busy` flag that locks it
- * (rule 2). The screens map error codes to states: network → `offline`, `JOIN_CLOSED` → `joinClosed`, `ON_BREAK` /
- * `EXCLUDED` → `onBreak`, telebirr `FAILED` → `paymentFailed`, claim `UNREACHABLE` → `unreachable`.
+ * (rule 2) and reads "Please wait…" to screen readers. The screens map error codes to states: network → `offline`,
+ * `JOIN_CLOSED` → `joinClosed`, `ON_BREAK` / `EXCLUDED` → `onBreak`, telebirr `FAILED` → `paymentFailed`, claim
+ * `UNREACHABLE` → `unreachable`.
  */
 export type StatesProps =
   /** G1: drop-card skeletons while the list loads; `slow` adds the slow-network note (the caller times it). */
   | { state: "loading"; count?: number; slow?: boolean }
   /** G2: no drops. `onAlerts` omitted → no alerts button (e.g. alerts are already on). */
   | { state: "empty"; onAlerts?: () => void; alertsBusy?: boolean; onPractice: () => void }
-  /** G3: offline. "Try again" re-sends what failed — the caller's (never a new action). */
-  | { state: "offline"; onRetry: () => void; retryBusy?: boolean }
-  /** G4: telebirr didn't confirm a top-up — a sheet; `amountSantim` is the top-up's amount. */
+  /**
+   * G3: offline. "Try again" re-sends what failed — the caller's, with the same variables and idempotency key, never
+   * a new action. When that is a charge (a join whose answer was lost), pass its amount: the button then reads
+   * "Try again · ETB 10" (rule 7).
+   */
+  | { state: "offline"; onRetry: () => void; retryBusy?: boolean; retryAmountSantim?: number }
+  /**
+   * G4: a top-up the server reports as `FAILED` — a sheet; `amountSantim` is that top-up's amount. Only on that
+   * answer: never on a polling timeout or while the order is still `PENDING` (it may yet be paid). "Try again" is a
+   * new top-up with a new idempotency key; an A4b join keeps its own key for the join after `PAID`.
+   */
   | {
       state: "paymentFailed";
       open: boolean;
@@ -43,13 +52,22 @@ export type StatesProps =
   /** G5: joining closed — watch instead, or other drops. */
   | { state: "joinClosed"; onWatch: () => void; onUpcoming: () => void }
   /**
-   * G6: on a break until `breakUntil` (ISO, from `/me` or the `ON_BREAK` problem), counted down in server time:
-   * `serverOffsetMs` from time sync (0 only where none runs).
+   * G6: on a break until `breakUntil` (ISO): `/me.breakUntil` or the `ON_BREAK` problem's; for `EXCLUDED`,
+   * `/me.excludedUntil`. `null` (or a date that doesn't parse) shows the state without a countdown. Counted down in
+   * server time: `serverOffsetMs` must be a real offset from time sync — 0 trusts the phone's clock, which may be
+   * minutes off. `onEnded` is called once when the countdown reaches 0 (refetch `/me` then).
    */
-  | { state: "onBreak"; breakUntil: string; serverOffsetMs: number; onLimits?: () => void }
+  | {
+      state: "onBreak";
+      breakUntil: string | null;
+      serverOffsetMs: number;
+      onLimits?: () => void;
+      onEnded?: () => void;
+    }
   /**
-   * G7: the claim team couldn't reach the winner. `phoneMasked` is the user's **own masked** number, shown exactly as
-   * given (rule 9: G7 is not E1/E2, so never a full number).
+   * G7: the claim team couldn't reach the winner. `phoneMasked` is the user's **own masked** number —
+   * `maskMsisdn(claim.contactPhone)`, the number that was called — shown exactly as given (rule 9: G7 is not E1/E2).
+   * A string with more digits than a masked number has is never shown: the message then names no number.
    */
   | {
       state: "unreachable";
@@ -83,7 +101,8 @@ type Props<S extends StatesProps["state"]> = Omit<Extract<StatesProps, { state: 
 /** The icon's circle: its fill and the icon's colour (an icon is never text, so `offline` may colour it). */
 const TONES = {
   neutral: "bg-surface text-indigo",
-  offline: "bg-surface text-offline",
+  // `offline` reads 3.3:1 on white (2.9:1 on surface), enough for a graphic.
+  offline: "bg-white text-offline",
   danger: "bg-danger-bg text-phase-4",
   pause: "bg-practice-bg text-indigo-2",
   warning: "bg-outbid-bg text-outbid",
@@ -123,29 +142,38 @@ function StateLayout({
       <h2 id={titleId} className="mt-4 text-title text-indigo">
         {title}
       </h2>
-      <p className="mt-2 text-body text-text-2">{body}</p>
+      <p className="mt-2 text-body text-balance text-text-2">{body}</p>
       {children}
-      {actions ? <div className="mt-6 flex w-full flex-col gap-1">{actions}</div> : null}
+      {actions ? (
+        <div className={cx("flex w-full flex-col gap-1", children ? "mt-3" : "mt-6")}>
+          {actions}
+        </div>
+      ) : null}
     </section>
   );
 }
 
 const BIG_ICON = "size-8";
 
-/** G1 — no shimmer under reduced motion: the pulse is `motion-safe:` only. */
+/**
+ * G1 — no shimmer under reduced motion: the pulse is `motion-safe:` only. The skeletons are the busy part; the
+ * slow-network note's live region sits beside them, since updates inside a busy subtree may never be read.
+ */
 function Loading({ count = 2, slow = false }: Props<"loading">) {
   const t = useT("states");
   const block = "rounded-chip bg-surface motion-safe:animate-pulse";
   return (
-    <div aria-busy="true" className="flex flex-col gap-3">
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} data-skeleton aria-hidden="true" className="rounded-card bg-white p-3">
-          <div className={cx(block, "h-40 rounded-btn")} />
-          <div className={cx(block, "mt-3 h-6 w-2/3")} />
-          <div className={cx(block, "mt-2 h-4 w-1/3")} />
-          <div className={cx(block, "mt-3 h-13 rounded-btn")} />
-        </div>
-      ))}
+    <div className="flex flex-col gap-3">
+      <div aria-busy="true" className="flex flex-col gap-3">
+        {Array.from({ length: count }, (_, i) => (
+          <div key={i} data-skeleton aria-hidden="true" className="rounded-card bg-white p-3">
+            <div className={cx(block, "h-40 rounded-btn")} />
+            <div className={cx(block, "mt-3 h-6 w-2/3")} />
+            <div className={cx(block, "mt-2 h-4 w-1/3")} />
+            <div className={cx(block, "mt-3 h-13 rounded-btn")} />
+          </div>
+        ))}
+      </div>
       {/* Mounted before the note, so screen readers announce it when it appears. */}
       <p role="status" className="text-center text-small text-text-2">
         {slow ? t("loadingSlow") : null}
@@ -155,22 +183,27 @@ function Loading({ count = 2, slow = false }: Props<"loading">) {
 }
 
 function Empty({ onAlerts, alertsBusy = false, onPractice }: Props<"empty">) {
-  const t = useT("states");
+  const t = useT();
   return (
     <StateLayout
       icon={<DropsIcon className={BIG_ICON} />}
       tone="neutral"
-      title={t("emptyTitle")}
-      body={t("emptyBody")}
+      title={t("states.emptyTitle")}
+      body={t("states.emptyBody")}
       actions={
         <>
           {onAlerts ? (
-            <Button onClick={onAlerts} busy={alertsBusy} icon={<BellIcon />}>
-              {t("emptyBtn")}
+            <Button
+              onClick={onAlerts}
+              busy={alertsBusy}
+              busyLabel={t("common.busy")}
+              icon={<BellIcon />}
+            >
+              {t("states.emptyBtn")}
             </Button>
           ) : null}
           <Button variant="text" size="md" onClick={onPractice} disabled={alertsBusy}>
-            {t("emptyLink")}
+            {t("states.emptyLink")}
           </Button>
         </>
       }
@@ -178,8 +211,9 @@ function Empty({ onAlerts, alertsBusy = false, onPractice }: Props<"empty">) {
   );
 }
 
-function Offline({ onRetry, retryBusy = false }: Props<"offline">) {
+function Offline({ onRetry, retryBusy = false, retryAmountSantim }: Props<"offline">) {
   const t = useT();
+  const etb = useFormatEtb();
   return (
     <StateLayout
       icon={<WifiOffIcon className={BIG_ICON} />}
@@ -187,8 +221,10 @@ function Offline({ onRetry, retryBusy = false }: Props<"offline">) {
       title={t("states.offTitle")}
       body={t("states.offBody")}
       actions={
-        <Button onClick={onRetry} busy={retryBusy}>
-          {t("common.tryAgain")}
+        <Button onClick={onRetry} busy={retryBusy} busyLabel={t("common.busy")}>
+          {retryAmountSantim === undefined
+            ? t("common.tryAgain")
+            : t("states.pfRetry", { amount: etb(retryAmountSantim) })}
         </Button>
       }
     />
@@ -204,7 +240,7 @@ function PaymentFailed({
   retryBusy = false,
   onChangeAmount,
 }: Props<"paymentFailed">) {
-  const t = useT("states");
+  const t = useT();
   const etb = useFormatEtb();
   const amount = etb(amountSantim);
   return (
@@ -216,15 +252,20 @@ function PaymentFailed({
           <StateIcon tone="danger">
             <AlertIcon className={BIG_ICON} />
           </StateIcon>
-          {t("pfTitle")}
+          {t("states.pfTitle")}
         </span>
       }
-      primary={{ label: t("pfRetry", { amount }), onClick: onRetry, busy: retryBusy }}
-      secondary={{ label: t("change"), onClick: onChangeAmount }}
+      primary={{
+        label: t("states.pfRetry", { amount }),
+        onClick: onRetry,
+        busy: retryBusy,
+        busyLabel: t("common.busy"),
+      }}
+      secondary={{ label: t("states.change"), onClick: onChangeAmount }}
     >
-      <p className="text-center text-body text-text-2">{t("pfBody")}</p>
+      <p className="text-center text-body text-balance text-text-2">{t("states.pfBody")}</p>
       <div className="mt-4">
-        <SheetRows rows={[{ label: t("amount"), value: amount }]} />
+        <SheetRows rows={[{ label: t("states.amount"), value: amount }]} />
       </div>
     </Sheet>
   );
@@ -250,17 +291,10 @@ function JoinClosed({ onWatch, onUpcoming }: Props<"joinClosed">) {
   );
 }
 
-/**
- * G6 — the time left on the server's clock (core-ts `remainingMs` with the caller's offset), from the shared ticker
- * at one second (a seconds display), as days + `h:mm:ss` (`countdownParts`). `0:00` at the end; ending the break
- * (`/me` again) is the caller's.
- */
-function OnBreak({ breakUntil, serverOffsetMs, onLimits }: Props<"onBreak">) {
+/** G6 — the state itself; only its countdown ticks. */
+function OnBreak({ breakUntil, serverOffsetMs, onLimits, onEnded }: Props<"onBreak">) {
   const t = useT();
-  const labelId = useId();
-  const clientNowMs = useNow(1000);
-  const left = remainingMs({ deadlineMs: Date.parse(breakUntil), clientNowMs, serverOffsetMs });
-  const { days, clock } = countdownParts(left);
+  const deadlineMs = breakUntil ? Date.parse(breakUntil) : Number.NaN;
   return (
     <StateLayout
       icon={<PauseIcon className={BIG_ICON} />}
@@ -275,25 +309,66 @@ function OnBreak({ breakUntil, serverOffsetMs, onLimits }: Props<"onBreak">) {
         ) : undefined
       }
     >
-      <div className="mt-6 w-full rounded-card bg-white px-4 py-3">
-        <p id={labelId} className="text-small text-text-2">
-          {t("states.breakEnds")}
-        </p>
-        <p
-          role="timer"
-          aria-live="off"
-          aria-labelledby={labelId}
-          className="text-display text-indigo tabular-nums"
-        >
-          {t("states.breakLeft", { days, clock })}
-        </p>
-      </div>
+      {Number.isSafeInteger(deadlineMs) ? (
+        <BreakCountdown deadlineMs={deadlineMs} serverOffsetMs={serverOffsetMs} onEnded={onEnded} />
+      ) : null}
     </StateLayout>
   );
 }
 
+/**
+ * The time left on the server's clock (core-ts `remainingMs` with the caller's offset), on the shared ticker at
+ * 250 ms — the live clock's, so a second never lags or skips — as days + `h:mm:ss` (`countdownParts`). The only part
+ * of G6 that re-renders on a tick. `0:00` at the end, where `onEnded` is called once.
+ */
+function BreakCountdown({
+  deadlineMs,
+  serverOffsetMs,
+  onEnded,
+}: {
+  deadlineMs: number;
+  serverOffsetMs: number;
+  onEnded?: () => void;
+}) {
+  const t = useT("states");
+  const labelId = useId();
+  const left = remainingMs({ deadlineMs, clientNowMs: useNow(250), serverOffsetMs });
+  const { days, clock } = countdownParts(left);
+
+  const report = useRef(onEnded);
+  useLayoutEffect(() => {
+    report.current = onEnded;
+  });
+  const ended = useRef(false);
+  useEffect(() => {
+    if (left > 0 || ended.current) return;
+    ended.current = true;
+    report.current?.();
+  }, [left]);
+
+  return (
+    <div data-countdown className="mt-6 w-full rounded-card bg-white px-4 py-3">
+      <p id={labelId} className="text-small text-text-2">
+        {t("breakEnds")}
+      </p>
+      <p
+        role="timer"
+        aria-live="off"
+        aria-labelledby={labelId}
+        className="text-display text-indigo tabular-nums"
+      >
+        {t("breakLeft", { days, clock })}
+      </p>
+    </div>
+  );
+}
+
+/** A masked number keeps 6 digits: the country code, the first national digit and the last two (`+251 9•• ••• •42`). */
+const MASKED_DIGITS = 6;
+const looksMasked = (text: string) => text.replace(/\D/g, "").length <= MASKED_DIGITS;
+
 /** No-break spaces: the number never splits across two lines at 360 px. The characters shown are the caller's. */
-const keepTogether = (text: string) => text.replace(/ /g, " ");
+const keepTogether = (text: string) => text.replace(/ /g, "\u00a0");
 
 function Unreachable({
   phoneMasked,
@@ -307,10 +382,14 @@ function Unreachable({
       icon={<PhoneMissedIcon className={BIG_ICON} />}
       tone="warning"
       title={t("states.urTitle")}
-      body={t("states.urBody", { phone: keepTogether(phoneMasked) })}
+      body={
+        looksMasked(phoneMasked)
+          ? t("states.urBody", { phone: keepTogether(phoneMasked) })
+          : t("states.urBodyNoPhone")
+      }
       actions={
         <>
-          <Button onClick={onCallAgain} busy={callBusy}>
+          <Button onClick={onCallAgain} busy={callBusy} busyLabel={t("common.busy")}>
             {t("states.callAgain")}
           </Button>
           <Button variant="text" size="md" onClick={onChangePhone} disabled={callBusy}>

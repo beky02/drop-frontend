@@ -87,7 +87,14 @@ export function Tabs<T extends string>({ label, items, value, onChange, children
         })}
       </div>
       {hasPanel ? (
-        <div role="tabpanel" id={panelId} aria-labelledby={tabId(value)} className="mt-4">
+        <div
+          role="tabpanel"
+          id={panelId}
+          aria-labelledby={tabId(value)}
+          // Reachable by Tab even when its content has nothing to focus (a skeleton, an empty state).
+          tabIndex={0}
+          className="mt-4 rounded-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo"
+        >
           {children}
         </div>
       ) : null}

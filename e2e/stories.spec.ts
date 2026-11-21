@@ -195,10 +195,16 @@ for (const tabs of story("designsystem-tabs--live")) {
   }
 }
 
-// The nav floats over the page: all of it on the 360 × 800 screen, above the bottom edge.
-for (const nav of story("designsystem-bottomnav--wallet")) {
+// The nav floats over the page: all of it on the 360 × 800 screen, above the bottom edge; each link centred in one of
+// three equal slots, so an icon stays put whichever page is current (design-match D1).
+const navStories = ["drops", "wallet", "settings"].flatMap((item) =>
+  story(`designsystem-bottomnav--${item}`),
+);
+for (const nav of navStories) {
   for (const locale of LOCALES) {
-    test(`BottomNav floats fully on screen in ${locale}`, async ({ page }) => {
+    test(`BottomNav › ${nav.name} floats fully on screen in fixed slots in ${locale}`, async ({
+      page,
+    }) => {
       await openStory(page, nav, locale);
       const viewport = page.viewportSize()!;
       for (const link of await page.getByRole("link").all()) {
@@ -207,9 +213,27 @@ for (const nav of story("designsystem-bottomnav--wallet")) {
         expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
         expect(box.y + box.height).toBeLessThan(viewport.height);
       }
-      await expect(
-        page.getByRole("link", { name: MESSAGES[locale].common.nav.wallet }),
-      ).toHaveAttribute("aria-current", "page");
+      const slots = await page.getByRole("listitem").evaluateAll((items) =>
+        items.map((li) => {
+          const slot = li.getBoundingClientRect();
+          const link = li.querySelector("a")!.getBoundingClientRect();
+          return {
+            width: slot.width,
+            offCentre: link.x + link.width / 2 - (slot.x + slot.width / 2),
+          };
+        }),
+      );
+      expect(slots).toHaveLength(3);
+      for (const { width, offCentre } of slots) {
+        expect(Math.abs(width - slots[0]!.width)).toBeLessThan(1);
+        expect(Math.abs(offCentre)).toBeLessThan(1);
+      }
+      const current =
+        MESSAGES[locale].common.nav[nav.name.toLowerCase() as "drops" | "wallet" | "settings"];
+      await expect(page.getByRole("link", { name: current })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
     });
   }
 }

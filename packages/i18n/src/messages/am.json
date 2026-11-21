@@ -3,7 +3,8 @@
     "back": "ተመለስ",
     "notNow": "አሁን አይደለም",
     "tryAgain": "እንደገና ይሞክሩ",
-    "stepDone": "ተጠናቋል",
+    "busy": "እባክዎ ይጠብቁ…",
+    "stepDone": "ተጠናቋል፣",
     "nav": {
       "drops": "ጨረታዎች",
       "wallet": "ዋሌት",
@@ -212,10 +213,11 @@
     "nextDrops": "የሚመጡ ጨረታዎችን ይመልከቱ",
     "breakTitle": "በእረፍት ላይ ነዎት",
     "breakBody": "እረፍትዎ እስኪያልቅ መቀላቀልም መጫረትም አይችሉም።",
-    "breakEnds": "እረፍትዎ የሚያበቃው በ",
+    "breakEnds": "እረፍትዎ እስኪያልቅ የቀረው ጊዜ",
     "breakLeft": "{days, plural, =0 {{clock}} other {# ቀን · {clock}}}",
     "urTitle": "ልናገኝዎ አልቻልንም",
     "urBody": "በ{phone} ሁለት ጊዜ ደውለናል። ቁጥሩን ያረጋግጡ ወይም እንደገና እንድንደውል ይጠይቁ።",
+    "urBodyNoPhone": "ሁለት ጊዜ ደውለንልዎታል። ቁጥሩን ያረጋግጡ ወይም እንደገና እንድንደውል ይጠይቁ።",
     "callAgain": "እንደገና ደውሉልኝ"
   },
   "session": {

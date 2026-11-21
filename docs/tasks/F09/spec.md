@@ -22,3 +22,9 @@ touches_security: true # true → security-reviewer
 ## Acceptance criteria
 1. Name field cannot be edited (design-spec §8.2).
 2. Each claim status renders the right step; polling every 30 s while on the page.
+
+From F03c's review (21 Nov 2026): G7 is `<States state="unreachable" phoneMasked={maskMsisdn(claim.contactPhone) ?? …}>`
+— the number that was called, masked (rule 9; `Me.phoneMasked` is the telebirr number, wrong once the contact phone
+changed). G7 never shows a string with more than 6 digits (it drops the number), but the binding must still be the
+masked one. A server-side `contactPhoneMasked` on `Claim` would keep the full number off every screen but E1/E2
+(possible contract request).

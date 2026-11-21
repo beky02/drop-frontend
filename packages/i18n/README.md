@@ -35,7 +35,7 @@ drafts written without a design source — `session.errorTitle`, `session.errorB
 F03c: `home.joinedBtn` (the card's "Joined" button), `states.closedTitle` (G5's title, `closedBody`'s first
 sentence), `states.breakBody` (G6 without the break's length: `/me` has only `breakUntil`), `states.breakEnds` (G6's
 countdown label), `states.breakLeft` (days + clock, plural), `states.pfRetry` (G4 "Try again · {amount}"),
-`common.stepDone` (a done claim step, read to screen readers). `wallet.credit` "+{amount}" has no words, so it needs
+`common.stepDone` (a done claim step, read to screen readers, with its comma), `common.busy` ("Please wait…", read to screen readers while a button waits for the server), `states.urBodyNoPhone` (G7 when no masked number can be shown); `states.breakEnds` was redrafted after review ("Time left in your break": the first draft ended on a stranded "በ"). `wallet.credit` "+{amount}" has no words, so it needs
 no translation (the key check allows a message of only a sign and placeholders).
 
 **Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale

@@ -17,6 +17,8 @@ describe("Stepper", () => {
     expect(screen.getByRole("list").tagName).toBe("OL");
     expect(items.map((item) => item.getAttribute("aria-current"))).toEqual([null, "step", null]);
     expect(items[0]).toHaveTextContent("Done, We call you");
+    // The punctuation is the message's (Amharic uses its own comma), not the code's.
+    expect(items[0]?.querySelector(".sr-only")?.textContent).toBe("Done, ");
     expect(items[1]).not.toHaveTextContent("Done");
     expect(items[2]).not.toHaveTextContent("Done");
     expect(items[1]).toHaveTextContent("Sat 22 Nov · Bole");
@@ -39,6 +41,6 @@ describe("Stepper", () => {
     ]);
     expect(document.body).not.toHaveTextContent("ተጠናቋል");
     rerender(<Stepper steps={STEPS} current={1} />);
-    expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("ተጠናቋል, We call you");
+    expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("ተጠናቋል፣ We call you");
   });
 });

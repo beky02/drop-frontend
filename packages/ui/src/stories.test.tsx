@@ -79,7 +79,9 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
   "DesignSystem/BottomNav › Wallet": (page) => currentLink(page, 1),
   "DesignSystem/BottomNav › Settings": (page) => currentLink(page, 2),
   "DesignSystem/DropCard › Join": (page) =>
-    expect(page.querySelector("article button:not([aria-busy])")?.textContent).toMatch(/ETB 10$/),
+    expect(page.querySelector("article button:not([aria-busy])")?.textContent).toMatch(
+      /^\S.* · ETB 10$/,
+    ),
   "DesignSystem/DropCard › JoinFree": (page) =>
     expect(page.querySelector("article")?.textContent).not.toContain("ETB"),
   "DesignSystem/DropCard › Enter": (page) =>
@@ -104,7 +106,8 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
   "DesignSystem/States › G2Empty": (page) => buttons(page, 2),
   "DesignSystem/States › G3Offline": (page) => buttons(page, 1),
   "DesignSystem/States › G4PaymentFailed": (page) => {
-    expect(page.querySelector("dialog[open]")?.textContent).toMatch(/ETB 100/);
+    // The retry button itself carries the amount (not just the row above it).
+    expect(page.querySelector("dialog[open] button")?.textContent).toMatch(/^\S.* · ETB 100$/);
     expect(page.querySelector("dialog [aria-busy]")).toBeNull();
   },
   "DesignSystem/States › G4Retrying": (page) =>

@@ -30,3 +30,7 @@ touches_security: true # true → security-reviewer
 From F03a's review (20 Nov 2026): lock `AmountChips` (`disabled`) while a top-up is in flight so the busy button's
 amount can't change (money M3, built); four chips at 360 px fit at the default font size only — check the row at a
 1.3× phone font scale and let it wrap to 2 × 2 if needed (design-match D5).
+
+From F03c's review (21 Nov 2026): show G4 (`<States state="paymentFailed">`) only when the server reports the top-up
+`FAILED` — never on a polling timeout or while it is `PENDING`, which may still be paid (money M1); G4's retry is a new
+top-up with a new idempotency key, and an A4b join keeps its own key for the join after `PAID`.

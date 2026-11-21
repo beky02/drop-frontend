@@ -68,10 +68,35 @@ describe("DropCard", () => {
   it("busy locks the button with aria-busy; a tap does nothing", () => {
     const onAction = vi.fn();
     renderIntl(<DropCard {...card({ onAction, busy: true })} />);
-    const button = screen.getByRole("button", { name: "Join · ETB 10" });
+    // TalkBack ignores aria-busy: the busy label is read with the price (A1).
+    const button = screen.getByRole("button", { name: "Join · ETB 10 Please wait…" });
     expect(button).toHaveAttribute("aria-busy", "true");
     fireEvent.click(button);
     expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it("the button is described by the drop's name, so a list of buttons says which drop", () => {
+    renderIntl(<DropCard {...card()} />);
+    expect(screen.getByRole("button", { name: "Join · ETB 10" })).toHaveAccessibleDescription(
+      "Galaxy A17",
+    );
+  });
+
+  it("only https (or inline data) photos load, with no referrer; the first card can load eagerly", () => {
+    const { rerender } = renderIntl(
+      <DropCard {...card({ imageUrl: "https://cdn.drop.test/a.svg" })} />,
+    );
+    const img = () => document.querySelector("img");
+    expect(img()).toHaveAttribute("referrerpolicy", "no-referrer");
+    expect(img()).toHaveAttribute("loading", "lazy");
+    rerender(<DropCard {...card({ imageUrl: "https://cdn.drop.test/a.svg", priority: true })} />);
+    expect(img()).toHaveAttribute("loading", "eager");
+    expect(img()).toHaveAttribute("fetchpriority", "high");
+    for (const bad of ["http://cdn.drop.test/a.jpg", "javascript:alert(1)", "not a url", ""]) {
+      rerender(<DropCard {...card({ imageUrl: bad })} />);
+      expect(img()).toBeNull();
+      expect(screen.getByRole("heading", { name: "Galaxy A17" })).toBeInTheDocument();
+    }
   });
 
   it("the name heads the card, the image is decorative, and a live drop's badge has the live dot", () => {

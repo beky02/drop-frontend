@@ -7,9 +7,15 @@ import { DropsIcon, SettingsIcon, WalletIcon } from "../icons";
 
 export type NavItem = "drops" | "wallet" | "settings";
 
+/**
+ * The bottom padding a page needs so its last row (and a focused control) never hides behind the floating nav:
+ * the nav's 60 px, its 16 px gap and the phone's safe area, plus a little air.
+ */
+export const BOTTOM_NAV_SPACE = "pb-[calc(6rem+env(safe-area-inset-bottom))]";
+
 /** What `BottomNav` passes to the app's link: `next/link` fits, so packages/ui never imports Next. */
 export type NavLinkProps = {
-  href: string;
+  href: `/${string}`;
   className?: string;
   children: ReactNode;
   "aria-current"?: "page";
@@ -18,8 +24,8 @@ export type NavLinkProps = {
 type BottomNavProps = {
   /** The page the user is on; `null` on an inner page (nothing is current). */
   current: NavItem | null;
-  /** Where each item goes — the app's routes. */
-  hrefs: Record<NavItem, string>;
+  /** Where each item goes — the app's own routes (internal paths only, never built from data). */
+  hrefs: Record<NavItem, `/${string}`>;
   /** The app's link component (`next/link` in the mini-app); a plain `<a>` by default. */
   Link?: ComponentType<NavLinkProps>;
 };
@@ -42,12 +48,13 @@ function PlainLink({ children, ...props }: NavLinkProps) {
 export function BottomNav({ current, hrefs, Link = PlainLink }: BottomNavProps) {
   const t = useT("common.nav");
   return (
-    <nav className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 rounded-full bg-white p-1.5 shadow-sheet">
-      <ul className="flex items-center justify-around gap-1">
+    <nav className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 rounded-full bg-white p-1.5 shadow-sheet">
+      {/* Three equal slots: an icon stays where it is whichever page is current. */}
+      <ul className="grid grid-cols-3 items-center">
         {ITEMS.map(({ id, Icon }) => {
           const active = id === current;
           return (
-            <li key={id}>
+            <li key={id} className="flex justify-center">
               <Link
                 href={hrefs[id]}
                 aria-current={active ? "page" : undefined}

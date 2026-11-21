@@ -6,15 +6,17 @@
   `Link` and `hrefs` injected), `DropCard` (fee on the button, "Join · Free" at 0), `LedgerRow` (signed amounts),
   `Stepper`, and one `States` component for G1–G7 (`src/states/States.tsx`); `Button` gains `secondary`; 8 icons.
 - **Clock:** core-ts `countdownParts` (`packages/core-ts/src/clock.ts`) and G6's countdown (`remainingMs` + the
-  shared `useNow(1000)`, offset from the caller).
-- **Copy:** 7 new keys + `home.joined` grouped + `states.breakBody` without `{duration}` (`packages/i18n/src/messages`);
+  shared `useNow(250)` — the live clock's ticker, in its own small component — offset from the caller; `onEnded`).
+- **Copy:** 9 new keys (incl. `common.busy`, `states.urBodyNoPhone` from review) + `home.joined` grouped + `states.breakBody` without `{duration}` (`packages/i18n/src/messages`);
   `scripts/check-i18n.mjs` now accepts a message of only a sign and placeholders (`wallet.credit` "+{amount}").
-- **Harness:** `COVERAGE`/`STATE` rows for 30 new stories (`src/stories.test.tsx`); Chromium checks for G1's shimmer,
+- **Harness:** `COVERAGE`/`STATE` rows for 25 new stories (`src/stories.test.tsx`); Chromium checks for G1's shimmer,
   tabs keys and the floating nav (`e2e/stories.spec.ts`); `@next/next/no-img-element` off for `packages/ui` only.
 - **Risk:** money on DropCard/LedgerRow/G4 (santim → `formatEtb`); G6's offset and long-break format; G7 shows the
   caller's masked number only; the i18n checker change; no frames exported, so every visual value is chosen.
 - **User's decisions (plan gate):** G6 drops the duration; G4 retry "Try again · ETB 100"; contract sync left for its
   own PR; the copy drafts.
+- **Review round 1:** 1 MAJOR (TalkBack heard nothing on busy buttons) + 38 MINOR across 8 reviewers; fixes in
+  the commit after `4ff7906` (Review findings).
 - **Not done:** wiring into screens (F04/F07/F09/F10); a server offset for G6 outside the live room (F10).
 
 ## Automated gate
@@ -37,7 +39,7 @@ component JS reaches an app yet).
 
 | AC | Status | Evidence |
 | --- | --- | --- |
-| 1 every state in Storybook, am + en, with a screenshot | PASS | `stories.test.tsx` › "every state in the coverage table has a story" + 60 "renders in am/en" for the new stories (183 passed); 50 PNGs (Screens) |
+| 1 every state in Storybook, am + en, with a screenshot | PASS | `stories.test.tsx` › "every state in the coverage table has a story" + 50 "renders in am/en" for the 25 new stories; 50 PNGs (Screens) |
 | 2 axe zero violations | PASS | `e2e/stories.spec.ts` › "<title> › <story> in <locale>" › "no axe violations" — 102 passed |
 | 3 targets ≥ 48 px; Amharic ≥ 13 px, line-height ≥ 1.5 | PASS | same tests › "touch targets…", "Amharic text…", "nothing is wider than the 360 px screen" |
 | 4 amounts from santim; G6 counts down with the shared ticker | PASS | `DropCard.test.tsx` (Join · ETB 10, Join · Free, ETB 10.50), `LedgerRow.test.tsx` (−ETB 8, +ETB 100), `States.test.tsx` › "G4 shows the top-up amount…", "G6 counts down to breakUntil in server time…", "two countdowns share one interval…", `clock.test.ts` › "countdownParts …" |
@@ -107,6 +109,25 @@ Each new test was seen to fail against a deliberate break, then the code was res
 | `e2e/stories.spec.ts` › "G1 skeleton shimmer with prefers-reduced-motion: reduce" | `animate-pulse` without `motion-safe:` (Storybook rebuilt) |
 | `e2e/stories.spec.ts` › "BottomNav floats fully on screen in am / en" | the nav pushed below the screen (`-bottom-10`) |
 
+| *Review round 1 fixes* | |
+| `DropCard.test.tsx` › "busy locks the button with aria-busy; a tap does nothing" (A1) | DropCard's `busyLabel` removed |
+| `Sheet.test.tsx` › "a busy primary reads its busyLabel next to the price" + `States.test.tsx` › "G4 … can't be closed while the retry waits for telebirr" (A1) | Sheet no longer passes the primary's `busyLabel` |
+| `States.test.tsx` › "G3 … Try again … locks while busy…" / "G7 … Call me again locks while busy…" (A2) | G3's / G7's `busyLabel` removed |
+| `States.test.tsx` › "G1 … card skeletons, busy and decorative…" / "… slow-network note … status region…" (A3) | a status region put back inside the busy subtree |
+| `States.test.tsx` › "G3 retrying a charge" (both) (M2) | `retryAmountSantim` ignored |
+| `States.test.tsx` › "no end time (an exclusion without one, a bad date)…" (Q1, L2) | the countdown rendered without the date check (RangeError) |
+| `States.test.tsx` › "runs on the live clock's 250 ms ticker…" (L1) | `useNow(1000)` |
+| `States.render.test.tsx` › "a tick re-renders only the countdown, not the state around it" (Q2, P1) | `OnBreak` subscribed to the ticker too |
+| `States.test.tsx` › "a break already over reports onEnded once, even under StrictMode's double effects" (L4, Q6) | the once-only guard removed (first seen green with StrictMode inside the provider; rewritten with root StrictMode, as Next renders, and then it failed) |
+| `States.test.tsx` › "a number with more digits than a masked one is not shown at all" (SEC1) | the digit guard always true |
+| `States.test.tsx` › "keeps the number on one line (no-break spaces)…" (Q3) | `keepTogether` a no-op (the escape now written `\u00a0` in code and test) |
+| `Stepper.test.tsx` › "an ordered list…" / "…Done is read in Amharic" (A5) | the comma added in code again |
+| `DropCard.test.tsx` › "only https (or inline data) photos load…" (SEC2, P4) | any scheme accepted; `priority` ignored |
+| `DropCard.test.tsx` › "the button is described by the drop's name…" (A6) | `describedBy` removed |
+| `Tabs.test.tsx` › "a tap selects; the panel …" (A8) | the panel's `tabIndex` removed |
+| `BottomNav.test.tsx` › "three equal slots…" + `e2e/stories.spec.ts` › "BottomNav › <story> floats fully on screen in fixed slots" (D1, safe area) | flex slots (3 Chromium failures: the Amharic pill pushed its neighbours); `max(1rem, inset)` |
+| `stories.test.tsx` › "States › G4PaymentFailed renders in am / en" (M3) | the retry label without its amount (the row still showed ETB 100) |
+
 ## Screens
 
 Frames not exported: each state compared with design-spec §3–§4 (and the §8 corrections). Files are
@@ -127,6 +148,66 @@ Frames not exported: each state compared with design-spec §3–§4 (and the §8
 | States | G5 joining closed | ✓ | ✓ | yes — title repeats the body's first sentence (approved, Q4) |
 | States | G6 on a break (hours), (days) | ✓ | ✓ | yes — "5:14:00"; "6 days · 23:59:59" / "6 ቀን · 23:59:59" |
 | States | G7 couldn't reach you | ✓ | ✓ | yes — the masked number stays on one line in both languages |
+
+## Review findings
+
+Panel: spec-verifier, quality-reviewer, money-reviewer, live-clock-reviewer (core-ts clock code), security-reviewer,
+design-match, a11y-i18n, perf-budget (contract-keeper not run: no API, MSW or live types in the diff). Verdicts: 7
+PASS, a11y-i18n FAIL (A1). Fixes land together after `4ff7906`; each has a test that fails without it (Tests proven).
+
+| Id | Reviewer | Severity | Summary | Decision |
+| --- | --- | --- | --- | --- |
+| A1 | a11y-i18n | MAJOR | Busy join button and G4's retry announced nothing to TalkBack (`aria-busy` only) | fixed: `common.busy` "Please wait…" as `busyLabel` on DropCard; Sheet passes `primary.busyLabel`; G4 uses it |
+| A2 | a11y-i18n | MINOR | Same on G2 alerts, G3 retry, G7 call again | fixed: the same `busyLabel` |
+| A3 | a11y-i18n (+ quality note) | MINOR | G1's status region inside the `aria-busy` subtree may never be read | fixed: only the skeletons are busy; the region is their sibling |
+| A4 / D3 | a11y-i18n, design-match | MINOR | Amharic G6 label ended on a stranded "በ" | fixed: `states.breakEnds` "Time left in your break" / "እረፍትዎ እስኪያልቅ የቀረው ጊዜ" (draft) |
+| A5 | a11y-i18n (+ spec note) | MINOR | Stepper added ", " in code after "Done" | fixed: the comma is in the message ("Done," / "ተጠናቋል፣") |
+| A6 | a11y-i18n | MINOR | Card buttons don't say which drop | fixed: `Button.describedBy` → the card's name; links for enter/joined → F04 note |
+| A7 | a11y-i18n | MINOR | G3 offline icon 2.9:1 on surface | fixed: white circle (3.3:1) |
+| A8 | a11y-i18n | MINOR | Tab panel not reachable when its content has nothing to focus | fixed: `tabIndex={0}` + focus ring |
+| M1 | money | MINOR | G4 doc wider than `FAILED`: a timeout could show "You weren't charged" and a second top-up | fixed: prop doc (only `FAILED`, never PENDING/timeout; new key for the retry); F07 spec note |
+| M2 | money | MINOR | G3 "Try again" can re-send a charge without its price | fixed: `retryAmountSantim` → "Try again · ETB 10" |
+| M3 | money | MINOR | Coverage matched money with a loose regex over the dialog | fixed: the button's own text; Amharic exact-name test |
+| L1 | live-clock | MINOR | 1 000 ms ticker lags / skips a second; a second interval beside the live clock's | fixed: `useNow(250)` |
+| L2 / Q1 | live-clock, quality | MINOR | `EXCLUDED` / null `breakUntil` → `Date.parse` NaN → RangeError in render | fixed: `breakUntil: string \| null`, no countdown when missing or unparseable; doc → `/me.excludedUntil` |
+| L3 | live-clock | MINOR | Outside the live room the offset will be 0 everywhere | doc: a real offset required; F10 spec note names candidate sources (follow-up) |
+| L4 / Q6 | live-clock, quality | MINOR | No "ended" signal; a `setTimeout` for a 30-day break overflows | fixed: `onEnded`, once (StrictMode-safe) |
+| L5 / Q4 | live-clock, quality | MINOR | G6 assertions were substrings | fixed: exact text; an hours case added |
+| Q2 / P1 | quality, perf | MINOR | Each tick re-rendered the whole G6 state | fixed: `BreakCountdown` child; render-count test |
+| Q3 | quality (+ a11y note) | MINOR | Raw invisible U+00A0 in code and test | fixed: `\u00a0` escapes; test also asserts no plain space |
+| Q5 | quality | MINOR | Pages must guess the padding under the floating nav | fixed: `BOTTOM_NAV_SPACE` export (used in the story) |
+| SEC1 | security | MINOR | `phoneMasked={claim.contactPhone}` type-checks and would leak a full number | fixed: G7 drops any string with more than 6 digits (`states.urBodyNoPhone`, draft); F09 spec note: bind `maskMsisdn(claim.contactPhone)` |
+| SEC2 | security | MINOR | `imageUrl` of any scheme into `<img>` | fixed: `https:` / `data:` only, `referrerPolicy="no-referrer"` |
+| SEC3 | security | MINOR | `hrefs` accepts any string | fixed: typed `` `/${string}` `` (the story's `#…` hrefs failed typecheck) |
+| D1 | design-match | MINOR | Inactive nav icons moved between pages | fixed: a 3-column grid (flex slots still grew with the Amharic pill) + Chromium check |
+| D2 | design-match | MINOR | G6 link floated ~40 px below the card | fixed: tighter actions margin after extra content |
+| D4 | design-match | MINOR | Stepper connector didn't reach the markers | fixed: it spans marker to marker; still `line` (faint) — Deviations |
+| D5 | design-match | MINOR | One-word last lines in G5/G6 bodies | fixed: `text-balance` |
+| safe area | design-match note | MINOR | Nav sat on the inset, not 16 px above it | fixed: `calc(1rem + env(safe-area-inset-bottom))` |
+| P2 | perf | MINOR | Icons not tree-shakable | fixed: `/*#__PURE__*/` on every `icon()` |
+| P3 | perf | MINOR | `States` bundles all seven states | follow-up: F04 watches its size figure (spec note) |
+| P4 | perf | MINOR | First card's photo always lazy | fixed: `priority` (eager, `fetchPriority="high"`) |
+| P5 | perf | MINOR | A ticking badge string would re-render the card list | fixed: documented (a badge clock is its own component); F04 note |
+| P6 | perf | MINOR | Both catalogues ship on every route (pre-existing) | follow-up: lazy-load the non-default language |
+| S1 | spec | MINOR | Report counted 30 stories / 60 renders | fixed: 25 / 50 |
+| S2 | spec | MINOR | Plan named `PhoneOffIcon`, `claim.callAgain` | fixed in plan.md |
+| S3 | spec | MINOR | Report lacked Gaps / findings / follow-ups | fixed: this section, Gaps, Follow-ups |
+
+Notes (no decision needed): G2 disabling "Try a practice drop" and G7 disabling "Change phone number" while busy follow
+the Sheet's rule (the outcome is never hidden), not a source; `states.pfBody` "You weren't charged" is the design's
+copy and true only for `FAILED` (M1); the joined card repeats "ተቀላቅለዋል" on its button and count line as the
+English design does ("Joined" / "joined") — for the copywriter; G5's title repeating the body's first sentence was
+approved (Q4); Amharic `breakLeft` has only an `other` branch, like `home.freeBids`.
+
+## Gaps
+
+- **No frames exported:** every visual value in Deviations was chosen from design-spec §2–§4; `design-match` must
+  re-check once DesignSystem, DesignSystem2 and States are exported.
+- **G6's offset:** correct only with a real `serverOffsetMs`; outside the live room none exists yet (F10 follow-up).
+- **G6 copy** for an operations exclusion and the 6-month self-exclusion is open (F10); design-spec §6 sends
+  `EXCLUDED` to "G6 with breakUntil" while the contract's problem has no end time.
+- **Amharic drafts:** nine strings from this task wait for the native copywriter (`packages/i18n/README.md`).
+- **TalkBack itself** was not run: busy announcements are checked as accessible names in jsdom and axe in Chromium.
 
 ## Deviations from the design
 

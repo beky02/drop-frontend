@@ -35,7 +35,10 @@ export function Stepper({ steps, current }: StepperProps) {
             className="relative flex gap-3 pb-5 last:pb-0"
           >
             {last ? null : (
-              <span aria-hidden="true" className="absolute top-9 bottom-1 left-4 w-0.5 bg-line" />
+              <span
+                aria-hidden="true"
+                className="absolute top-8 bottom-0 left-[15px] w-0.5 bg-line"
+              />
             )}
             <span
               aria-hidden="true"
@@ -55,7 +58,7 @@ export function Stepper({ steps, current }: StepperProps) {
                   state === "current" ? "font-bold text-indigo" : "text-text-3",
                 )}
               >
-                {state === "done" ? <span className="sr-only">{t("stepDone")}, </span> : null}
+                {state === "done" ? <span className="sr-only">{t("stepDone")} </span> : null}
                 {step.label}
               </p>
               {step.detail ? <p className="text-small text-text-2">{step.detail}</p> : null}

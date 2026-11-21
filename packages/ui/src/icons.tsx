@@ -27,7 +27,7 @@ function icon(name: string, paths: ReactNode) {
   return Icon;
 }
 
-export const WalletIcon = icon(
+export const WalletIcon = /*#__PURE__*/ icon(
   "WalletIcon",
   <>
     <path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1V7Z" />
@@ -36,7 +36,7 @@ export const WalletIcon = icon(
   </>,
 );
 
-export const TicketIcon = icon(
+export const TicketIcon = /*#__PURE__*/ icon(
   "TicketIcon",
   <>
     <path d="M3 8a2 2 0 0 0 0 4 2 2 0 0 1 0 4v1a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-1a2 2 0 0 1 0-4 2 2 0 0 0 0-4V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v1Z" />
@@ -44,9 +44,9 @@ export const TicketIcon = icon(
   </>,
 );
 
-export const CheckIcon = icon("CheckIcon", <path d="m5 12.5 4.5 4.5L19 7.5" />);
+export const CheckIcon = /*#__PURE__*/ icon("CheckIcon", <path d="m5 12.5 4.5 4.5L19 7.5" />);
 
-export const InfoIcon = icon(
+export const InfoIcon = /*#__PURE__*/ icon(
   "InfoIcon",
   <>
     <circle cx="12" cy="12" r="9" />
@@ -54,7 +54,7 @@ export const InfoIcon = icon(
   </>,
 );
 
-export const WifiOffIcon = icon(
+export const WifiOffIcon = /*#__PURE__*/ icon(
   "WifiOffIcon",
   <>
     <path d="M3 3l18 18" />
@@ -66,7 +66,7 @@ export const WifiOffIcon = icon(
 // F03c: navigation, cards and the G1–G7 states.
 
 /** Drops (bottom nav) and the empty drop list (G2): a parcel. */
-export const DropsIcon = icon(
+export const DropsIcon = /*#__PURE__*/ icon(
   "DropsIcon",
   <>
     <path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3Z" />
@@ -75,7 +75,7 @@ export const DropsIcon = icon(
 );
 
 /** Settings (bottom nav): two sliders. */
-export const SettingsIcon = icon(
+export const SettingsIcon = /*#__PURE__*/ icon(
   "SettingsIcon",
   <>
     <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
@@ -85,7 +85,7 @@ export const SettingsIcon = icon(
 );
 
 /** A drop card's start-time badge. */
-export const ClockIcon = icon(
+export const ClockIcon = /*#__PURE__*/ icon(
   "ClockIcon",
   <>
     <circle cx="12" cy="12" r="9" />
@@ -94,7 +94,7 @@ export const ClockIcon = icon(
 );
 
 /** "Turn on drop alerts" (G2). */
-export const BellIcon = icon(
+export const BellIcon = /*#__PURE__*/ icon(
   "BellIcon",
   <>
     <path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z" />
@@ -103,7 +103,7 @@ export const BellIcon = icon(
 );
 
 /** Joining closed (G5). */
-export const LockIcon = icon(
+export const LockIcon = /*#__PURE__*/ icon(
   "LockIcon",
   <>
     <rect x="5" y="11" width="14" height="9" rx="2" />
@@ -112,7 +112,7 @@ export const LockIcon = icon(
 );
 
 /** On a break (G6). */
-export const PauseIcon = icon(
+export const PauseIcon = /*#__PURE__*/ icon(
   "PauseIcon",
   <>
     <circle cx="12" cy="12" r="9" />
@@ -121,7 +121,7 @@ export const PauseIcon = icon(
 );
 
 /** Couldn't reach you (G7): a handset with a missed-call cross. */
-export const PhoneMissedIcon = icon(
+export const PhoneMissedIcon = /*#__PURE__*/ icon(
   "PhoneMissedIcon",
   <>
     <path d="M5 4h3l1.5 4-2 1.5a11 11 0 0 0 5 5l1.5-2 4 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" />
@@ -130,7 +130,7 @@ export const PhoneMissedIcon = icon(
 );
 
 /** Payment failed (G4). */
-export const AlertIcon = icon(
+export const AlertIcon = /*#__PURE__*/ icon(
   "AlertIcon",
   <>
     <circle cx="12" cy="12" r="9" />

@@ -13,7 +13,11 @@ describe("States", () => {
   describe("G1 loading", () => {
     it("card skeletons, busy and decorative; the shimmer only where motion is allowed", () => {
       const { container } = renderIntl(<States state="loading" count={3} />);
-      expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+      const busy = container.querySelector('[aria-busy="true"]');
+      expect(busy?.querySelectorAll("[data-skeleton]")).toHaveLength(3);
+      // A live region inside a busy subtree may never be read: the note's region is its sibling.
+      expect(busy?.querySelector('[role="status"]')).toBeNull();
+      expect(container.querySelector('[role="status"]')).not.toBeNull();
       const cards = container.querySelectorAll("[data-skeleton]");
       expect(cards).toHaveLength(3);
       for (const card of cards) expect(card).toHaveAttribute("aria-hidden", "true");
@@ -48,9 +52,12 @@ describe("States", () => {
       const { rerender } = renderIntl(
         <States state="empty" onAlerts={() => {}} alertsBusy onPractice={onPractice} />,
       );
-      expect(screen.getByRole("button", { name: "Turn on drop alerts" })).toHaveAttribute(
+      expect(screen.getByRole("button", { name: /^Turn on drop alerts/ })).toHaveAttribute(
         "aria-busy",
         "true",
+      );
+      expect(screen.getByRole("button", { name: /Turn on drop alerts/ })).toHaveTextContent(
+        "Please wait…",
       );
       fireEvent.click(screen.getByRole("button", { name: "Try a practice drop" }));
       expect(onPractice).not.toHaveBeenCalled();
@@ -68,11 +75,24 @@ describe("States", () => {
       expect(onRetry).toHaveBeenCalledTimes(1);
       unmount();
       renderIntl(<States state="offline" onRetry={onRetry} retryBusy />);
-      expect(screen.getByRole("button", { name: "Try again" })).toHaveAttribute(
-        "aria-busy",
-        "true",
-      );
+      const busy = screen.getByRole("button", { name: "Try again Please wait…" });
+      expect(busy).toHaveAttribute("aria-busy", "true");
+      expect(screen.getByText("Please wait…")).toHaveClass("sr-only");
       expect(document.body).not.toHaveTextContent(/weren.t charged/i);
+    });
+  });
+
+  describe("G3 retrying a charge", () => {
+    it("a retry that re-sends a charge carries its price: Try again · ETB 10", () => {
+      const onRetry = vi.fn();
+      renderIntl(<States state="offline" onRetry={onRetry} retryAmountSantim={1000} />);
+      fireEvent.click(screen.getByRole("button", { name: "Try again · ETB 10" }));
+      expect(onRetry).toHaveBeenCalledTimes(1);
+    });
+
+    it("in Amharic too", () => {
+      renderIntl(<States state="offline" onRetry={() => {}} retryAmountSantim={1000} />, "am");
+      expect(screen.getByRole("button", { name: "እንደገና ይሞክሩ · ETB 10" })).toBeInTheDocument();
     });
   });
 
@@ -98,6 +118,21 @@ describe("States", () => {
       expect(onChangeAmount).toHaveBeenCalledTimes(1);
     });
 
+    it("in Amharic the retry button names its amount exactly", () => {
+      renderIntl(
+        <States
+          state="paymentFailed"
+          open
+          onClose={() => {}}
+          amountSantim={10000}
+          onRetry={() => {}}
+          onChangeAmount={() => {}}
+        />,
+        "am",
+      );
+      expect(screen.getByRole("button", { name: "እንደገና ይሞክሩ · ETB 100" })).toBeInTheDocument();
+    });
+
     it("can't be closed while the retry waits for telebirr", () => {
       const onClose = vi.fn();
       const props = {
@@ -110,10 +145,10 @@ describe("States", () => {
       } as const;
       const { rerender } = renderIntl(<States {...props} retryBusy />);
       const dialog = screen.getByRole("dialog");
-      expect(within(dialog).getByRole("button", { name: "Try again · ETB 50.50" })).toHaveAttribute(
-        "aria-busy",
-        "true",
-      );
+      const retry = within(dialog).getByRole("button", {
+        name: "Try again · ETB 50.50 Please wait…",
+      });
+      expect(retry).toHaveAttribute("aria-busy", "true");
       fireEvent(dialog, new Event("cancel", { cancelable: true }));
       expect(onClose).not.toHaveBeenCalled();
       rerender(<States {...props} />);
@@ -144,19 +179,20 @@ describe("States", () => {
       vi.useRealTimers();
     });
 
-    const timer = () => screen.getByRole("timer", { name: "Your break ends in" });
+    const timer = () => screen.getByRole("timer", { name: "Time left in your break" });
+    const shows = (text: string) => expect(timer().textContent).toBe(text);
 
     it("counts down to breakUntil in server time, on the shared ticker", () => {
       // The server is 30 s ahead of this phone: 90 s on the phone's clock is 60 s on the server's.
       renderIntl(<States state="onBreak" breakUntil={iso(NOW + 90_000)} serverOffsetMs={30_000} />);
       expect(timer()).toHaveAttribute("aria-live", "off");
-      expect(timer()).toHaveTextContent("1:00");
+      shows("1:00");
       act(() => vi.advanceTimersByTime(1_000));
-      expect(timer()).toHaveTextContent("0:59");
+      shows("0:59");
       act(() => vi.advanceTimersByTime(59_000));
-      expect(timer()).toHaveTextContent("0:00");
+      shows("0:00");
       act(() => vi.advanceTimersByTime(5_000));
-      expect(timer()).toHaveTextContent("0:00"); // never below zero
+      shows("0:00"); // never below zero
     });
 
     it("shows days for a long break, in English and Amharic", () => {
@@ -164,10 +200,10 @@ describe("States", () => {
       const { unmount } = renderIntl(
         <States state="onBreak" breakUntil={until} serverOffsetMs={0} />,
       );
-      expect(timer()).toHaveTextContent("6 days · 23:59:59");
+      shows("6 days · 23:59:59");
       unmount();
       renderIntl(<States state="onBreak" breakUntil={until} serverOffsetMs={0} />, "am");
-      expect(screen.getByRole("timer")).toHaveTextContent("6 ቀን · 23:59:59");
+      expect(screen.getByRole("timer").textContent).toBe("6 ቀን · 23:59:59");
       expect(screen.getByRole("heading", { name: "በእረፍት ላይ ነዎት" })).toBeInTheDocument();
     });
 
@@ -175,8 +211,71 @@ describe("States", () => {
       renderIntl(
         <States state="onBreak" breakUntil={iso(NOW + DAY + 5 * MINUTE)} serverOffsetMs={0} />,
       );
-      expect(timer()).toHaveTextContent("1 day · 0:05:00");
+      shows("1 day · 0:05:00");
       expect(screen.getByText("You can't join or bid until your break ends.")).toBeInTheDocument();
+    });
+
+    it("under a day, hours and minutes only", () => {
+      renderIntl(
+        <States
+          state="onBreak"
+          breakUntil={iso(NOW + 5 * 3_600_000 + 14 * MINUTE)}
+          serverOffsetMs={0}
+        />,
+      );
+      shows("5:14:00");
+    });
+
+    it("runs on the live clock's 250 ms ticker, so it never lags a second", () => {
+      const set = vi.spyOn(globalThis, "setInterval");
+      renderIntl(<States state="onBreak" breakUntil={iso(NOW + DAY)} serverOffsetMs={0} />);
+      expect(set).toHaveBeenCalledTimes(1);
+      expect(set).toHaveBeenCalledWith(expect.any(Function), 250);
+    });
+
+    it("onEnded fires once when the break runs out, not before and not again", () => {
+      const onEnded = vi.fn();
+      renderIntl(
+        <States
+          state="onBreak"
+          breakUntil={iso(NOW + 3_000)}
+          serverOffsetMs={0}
+          onEnded={onEnded}
+        />,
+      );
+      act(() => vi.advanceTimersByTime(2_750));
+      expect(onEnded).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(250));
+      expect(onEnded).toHaveBeenCalledTimes(1);
+      act(() => vi.advanceTimersByTime(5_000));
+      expect(onEnded).toHaveBeenCalledTimes(1);
+    });
+
+    it("a break already over reports onEnded once, even under StrictMode's double effects", () => {
+      const onEnded = vi.fn();
+      // StrictMode at the root, as Next renders the app in development.
+      renderIntl(
+        <States
+          state="onBreak"
+          breakUntil={iso(NOW - 1_000)}
+          serverOffsetMs={0}
+          onEnded={onEnded}
+        />,
+        "en",
+        { reactStrictMode: true },
+      );
+      expect(screen.getByRole("timer").textContent).toBe("0:00");
+      expect(onEnded).toHaveBeenCalledTimes(1);
+    });
+
+    it("no end time (an exclusion without one, a bad date): the state without a countdown, no crash", () => {
+      const { rerender } = renderIntl(
+        <States state="onBreak" breakUntil={null} serverOffsetMs={0} />,
+      );
+      expect(screen.getByRole("heading", { name: "You're on a break" })).toBeInTheDocument();
+      expect(screen.queryByRole("timer")).toBeNull();
+      rerender(<States state="onBreak" breakUntil="not a date" serverOffsetMs={0} />);
+      expect(screen.queryByRole("timer")).toBeNull();
     });
 
     it("two countdowns share one interval (the shared ticker), and it stops when they go", () => {
@@ -224,6 +323,21 @@ describe("States", () => {
       expect(digits(container.textContent)).toBe("251942");
     });
 
+    it("a number with more digits than a masked one is not shown at all (rule 9 guard)", () => {
+      const { container } = renderIntl(
+        <States
+          state="unreachable"
+          phoneMasked="+251 912 345 142"
+          onCallAgain={() => {}}
+          onChangePhone={() => {}}
+        />,
+      );
+      expect(digits(container.textContent)).toBe("");
+      expect(
+        screen.getByText("We tried calling you twice. Check the number or ask us to call again."),
+      ).toBeInTheDocument();
+    });
+
     it("keeps the number on one line (no-break spaces), in Amharic too", () => {
       renderIntl(
         <States
@@ -235,7 +349,8 @@ describe("States", () => {
         "am",
       );
       const body = screen.getByText(/ሁለት ጊዜ ደውለናል/);
-      expect(body.textContent).toContain("+251 9•• ••• •07");
+      expect(body.textContent).toContain("+251\u00a09••\u00a0•••\u00a0•07");
+      expect(body.textContent).not.toMatch(/9•• /);
       expect(digits(body.textContent)).toBe("251907");
     });
 
@@ -255,7 +370,7 @@ describe("States", () => {
       expect(onChangePhone).toHaveBeenCalledTimes(1);
       unmount();
       renderIntl(<States {...props} callBusy />);
-      expect(screen.getByRole("button", { name: "Call me again" })).toHaveAttribute(
+      expect(screen.getByRole("button", { name: "Call me again Please wait…" })).toHaveAttribute(
         "aria-busy",
         "true",
       );

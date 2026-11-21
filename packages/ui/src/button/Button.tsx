@@ -29,6 +29,8 @@ export type ButtonProps = {
   /** An icon before the label (decorative). */
   icon?: ReactNode;
   type?: "button" | "submit";
+  /** The id of an element that says what the button acts on (a card's name): read after its label. */
+  describedBy?: string;
   /** Layout only (width, margin): a colour here would fight the state's own colours. */
   className?: string;
   "data-testid"?: string;
@@ -66,6 +68,7 @@ export function Button({
   disabled = false,
   icon,
   type = "button",
+  describedBy,
   className,
   "data-testid": testId,
 }: ButtonProps) {
@@ -93,6 +96,7 @@ export function Button({
       onClick={tap}
       aria-busy={busy || undefined}
       aria-disabled={blocked || undefined}
+      aria-describedby={describedBy}
       data-testid={testId}
       className={cx(
         "inline-flex w-full items-center justify-center gap-2 rounded-btn px-5 text-body font-bold",

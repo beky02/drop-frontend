@@ -112,7 +112,7 @@ running time: it counts down to `breakUntil` through core-ts and the shared `use
    Layout: icon in a 64 px circle, `text-title` title, `text-body` `text-text-2` body, then the buttons (one
    `primary` `lg`, one `text`); G4 is the same inside the sheet.
 8. **Icons added** (drawn, like F03a's — Deviations): `DropsIcon` (parcel), `SettingsIcon`, `ClockIcon`,
-   `BellIcon`, `LockIcon`, `PauseIcon`, `PhoneOffIcon`, `AlertIcon`. All `aria-hidden`, `currentColor`.
+   `BellIcon`, `LockIcon`, `PauseIcon`, `PhoneMissedIcon`, `AlertIcon`. All `aria-hidden`, `currentColor`.
 9. **Story names follow the frames**: `DesignSystem/States` › `G1Loading`, `G1Slow`, `G2Empty`, `G3Offline`,
    `G4PaymentFailed`, `G4Retrying`, `G5JoinClosed`, `G6OnBreak`, `G6OnBreakDays`, `G7Unreachable`; the coverage
    table's `STATE` checks assert each one's DOM (busy flags, `aria-current`, `aria-selected`, the dialog).
@@ -151,7 +151,7 @@ is presentational (lint bans fetch and data libraries there). Where the screens 
 - **i18n keys** — new: `home.joinedBtn`, `states.closedTitle`, `states.breakEnds`, `states.breakLeft`,
   `states.pfRetry`, `common.stepDone`, `wallet.credit`; changed: `home.joined` (`{count, number}`), `states.breakBody` (no
   `{duration}`, Q1). Used: `home.tabs.*`, `home.join`, `home.joinFree`, `home.enter`, `common.nav.*`,
-  `common.tryAgain`, `states.*`, `claim.callAgain`/`claim.editPhone`, `live.dailyLink`, `claim.s1–s3` (stories).
+  `common.tryAgain`, `states.*` (incl. `states.callAgain`), `claim.editPhone`, `live.dailyLink`, `claim.s1–s3` (stories).
 
 ## Screens and states
 
@@ -199,8 +199,9 @@ and this table corrected if Storybook spells them differently.)
 | `packages/ui/src/drop-card/DropCard.tsx` + `.stories.tsx` + `.test.tsx` | new: the drop card |
 | `packages/ui/src/ledger-row/LedgerRow.tsx` + `.stories.tsx` + `.test.tsx` | new: wallet history row |
 | `packages/ui/src/stepper/Stepper.tsx` + `.stories.tsx` + `.test.tsx` | new: claim steps |
-| `packages/ui/src/states/States.tsx` + `.stories.tsx` + `.test.tsx` | new: G1–G7 |
-| `packages/ui/src/button/Button.tsx`, `Button.stories.tsx`, `Button.test.tsx` | `secondary` variant + story + test |
+| `packages/ui/src/states/States.tsx` + `.stories.tsx` + `.test.tsx` + `.render.test.tsx` | new: G1–G7 (the render test added in review: a G6 tick re-renders only the countdown) |
+| `packages/ui/src/button/Button.tsx`, `Button.stories.tsx`, `Button.test.tsx` | `secondary` variant + story + test; `describedBy` (review A6) |
+| `packages/ui/src/sheet/Sheet.tsx`, `Sheet.test.tsx` | review A1: the primary's `busyLabel` passes to its button (G4's retry is announced) |
 | `packages/ui/src/icons.tsx` | the new icons (decision 8) |
 | `packages/ui/src/index.ts` | exports |
 | `packages/ui/src/stories.test.tsx` | `COVERAGE` and `STATE` rows for the new components |
@@ -213,6 +214,7 @@ and this table corrected if Storybook spells them differently.)
 | `packages/config/eslint.mjs` | only if `no-img-element` fires on `packages/ui` (decision 10) |
 | `.claude/skills/frontend-patterns/SKILL.md` | "Strings, tokens, layout": compose from the new parts and `States` (asks first) |
 | `docs/tasks/F03c/spec.md`, `docs/tasks/README.md` | status |
+| `docs/tasks/F04/spec.md`, `F07/spec.md`, `F09/spec.md`, `F10/spec.md` | review notes for the screens that wire these parts |
 | `docs/tasks/F03c/plan.md`, `report.md` | this plan; the report |
 
 ## Acceptance criteria → tests
