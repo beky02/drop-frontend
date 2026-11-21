@@ -23,6 +23,13 @@ First run, before review (`pnpm verify`, exit 0, no test passed only on retry):
 | dev server | PASS — 2 (reused the running `pnpm dev`) | `E2E_DEV=1 playwright test --project=dev` |
 | Storybook stories (axe, 48 px, Amharic, 360 px) | PASS — 220 (FeeTable Priced/Free, ActionBar Join, ProductPhoto WithTag, DropCard Details new) | `E2E_STORIES=1 playwright test --project=stories` |
 
+**Final run, after the review fixes** (`pnpm verify`, exit 0, no test passed only on retry): `pnpm check` PASS — 1,453
+unit tests (api 415, ui 427, miniapp 194, core-ts 140 incl. golden, live 108, config 44, i18n 17, telebirr 15, scripts
+93); live build PASS; size PASS — `/drop` **252.74 kB**, `/` **248.64 kB**, other routes **235.47–235.64 kB**, `/welcome`
+**239.49 kB** of 300 kB (`/drop` +0.8 kB for the review fixes); live 14, static e2e + axe **162** (28 Detail/join
+states × am/en), dev 2, stories 220. After the fixes, `pnpm screens --grep "detail-|join-|home-postponed"` (56) and the
+changed PNGs looked at again.
+
 ## Self-review
 
 - **Server is right:** "Joined", the balance, the count and "Go to waiting room" come from the 201/200 and the refetched
@@ -205,3 +212,50 @@ Each acceptance test was made to fail once by breaking what it guards, then rest
 | `detail.test.tsx` › uses the Web Share API … (review Q7, absence after the outcome lands) | "Link copied" shown after a successful share |
 | `detail.test.tsx` › a link that isn't https is never shared or copied (review SEC1) | written failing before the https check |
 | `join.test.tsx` › a top-up left pending from one drop holds A4b on another (money re-check) | the kept order not consulted when A4b opens |
+
+## What changed
+
+- **A3 Detail** (`/drop?id=`): the drop from `GET /drops/{id}` once the session settles — photo and tag, stats, specs, the
+  fee table from the API's ladder (worst case first), phases and rules — with a pinned bar for every state (priced or
+  free join, "Joining opens …", the waiting room, postponed, outside telebirr), G5 for live drops and `JOIN_CLOSED`,
+  ended drops sent to their result, Share (https only), G1/G3/not available/the generic error.
+- **The join** (A4 → A4b → Joined as one sheet): one Idempotency-Key per join, made at the tap and kept in
+  `sessionStorage`, resent on a lost answer and a short 429, reused by "Try again" and the re-join after a top-up; nothing
+  optimistic — the wallet, lists and drop are refetched, never patched, and never hold the answer.
+- **The top-up stub** for A4b (create → telebirr → poll, 60 s): G4 on FAILED/EXPIRED; an order left PENDING is kept for
+  the whole wallet and checked before any new one ("Check again"), so telebirr is never asked to take money twice.
+- **The Joined sheet**: reminders from `/me`, the SMS switch (`PATCH /me/preferences`) showing the server's value.
+- **Kit and copy**: `FeeTable`, `ActionBar`, `ProductPhoto`, `DropCard details`; `Sheet` `step`, `returnFocus` and
+  focus without scrolling; `noBreak`/`buttonClass` exported; `useFormatNumber`; 29 new keys (Amharic drafted). Home's
+  POSTPONED card reads "Postponed" + "See details".
+
+## Deviations from the design
+
+- **No countdown** on Detail: "Starts Nov 21, 8:00 PM" (design-spec A3 "Starts in 5:14:30") — no server clock off the
+  socket (CLAUDE.md rule 4; F04 plan Q1; contract request 010). G6 from a join likewise has no countdown.
+- **"ETB 2 to ETB 40"** for the design's "ETB 2–40" (stats, A4): two amounts in words for screen readers, and messages
+  never write "ETB" (a11y A7). The balance row keeps the arrow ("ETB 85 → ETB 75") with a spoken "then".
+- **A4b preselects ETB 50** for ETB 4 short (the spec's "rounded up to the next preset"); the design's example says
+  ETB 100.
+- **POSTPONED** (plan gate G2): no priced button — "This drop has been postponed." + "See upcoming drops", "Postponed"
+  in the top bar and on Home's card with "See details"; no refund wording until 0.5.0 and copy confirm it.
+- **Product facts** (plan gate G1): design-spec's specs and store line only; the PRD's condition, warranty, delivery
+  terms and reference price are a design follow-up.
+- **"Check again"** (the user's label, review M1) while a top-up is pending; A4b's chips locked meanwhile.
+- **Drafted without a frame** (listed for the copywriter): the sr-only "Drop details", "not available", the fee table's
+  column labels and "Bid {n}", "Joining opens …", the postponed note, the share toasts, "Open DROP in telebirr to join",
+  the free-entry note and title, the limit and failure lines, the top-up pending/error lines, the SMS error.
+- **A visible label** above A4b's chips ("Top up with telebirr", design copy; review D3) and refusal notes in the warning
+  colour (review D2).
+
+## Follow-ups
+
+- **F07**: B2–B4 on `useTopup`/`pendingTopups`; `BALANCE_CAP`'s message and chips limited by the cap room (C4); pause the
+  poll while hidden (P3); resume a top-up after a WebView reload; extract `useJoinFlow` from `DropDetail` first (Q9).
+- **F10**: G6 with the break's end as a date (C2); settings for reminders.
+- **0.5.0 sync PR**: `backFor` and Home's POSTPONED card (POSTPONED moves to Results, C6).
+- **Small**: "Try again" waits `Retry-After` after a long 429 or a 503 (C3); the ticker re-renders only the bar (P1/Q4);
+  balance rows' loading/error look (Q6); real-time sleeps in the join tests → shared fake-timer helper (Q8).
+- **Copy/design**: "not available" icon and body (D7); "Wi-Fi" in `states.offBody` (D8); the top bar's surface colour
+  (D9); Amharic date wording (F04a A6); localised product specs (API).
+- **Contract requests** 012 and 013 to raise in drop-backend.
