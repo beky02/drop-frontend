@@ -2,8 +2,8 @@
 
 import { toProblem } from "@drop/api";
 import { LOCALES, LOCALE_NAMES, useLocale, useT } from "@drop/i18n";
-import { Button, Checkbox, InfoIcon, ToggleGroup } from "@drop/ui";
-import { useState } from "react";
+import { Button, Checkbox, InfoIcon, ToggleGroup, WifiOffIcon } from "@drop/ui";
+import { useEffect, useRef, useState } from "react";
 import { useChangeLocale, type LocaleDeps } from "../locale/use-change-locale";
 import { useAcceptConsent } from "./use-accept-consent";
 
@@ -28,11 +28,15 @@ export function WelcomeScreen(deps: LocaleDeps) {
   const [adult, setAdult] = useState(false);
   const { changeLocale } = useChangeLocale(deps);
   const { accept, isPending, error } = useAcceptConsent(deps);
+  // A1 replaces whatever was on screen (first launch, or a CONSENT_REQUIRED mid-session), and every route has the same
+  // document title, so the route announcer stays silent: move focus to the heading so a screen reader reads it.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
   // A new tap starts a new attempt, which clears `error`: the alert empties while it sends.
   const failure = !error ? null : toProblem(error).code === "NETWORK" ? "offline" : "error";
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper px-4 pt-3 pb-6">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper px-4 pt-3">
       <div className="flex justify-end">
         <ToggleGroup
           label={t("language")}
@@ -43,14 +47,21 @@ export function WelcomeScreen(deps: LocaleDeps) {
         />
       </div>
 
-      <h1 className="mt-2 text-display text-indigo">{t("title")}</h1>
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className="mt-2 text-display text-balance text-indigo focus:outline-none"
+      >
+        {t("title")}
+      </h1>
       <p className="mt-1 text-body text-text-2">{t("subtitle")}</p>
 
       <section aria-labelledby="welcome-rules" className="mt-5 rounded-card bg-white p-4">
         <h2 id="welcome-rules" className="text-title text-indigo">
           {t("rulesTitle")}
         </h2>
-        <ol className="mt-3 flex flex-col gap-3">
+        {/* role="list": Safari drops a list's role when list-style is none (VoiceOver would hear no list). */}
+        <ol role="list" className="mt-3 flex flex-col gap-3">
           {RULES.map((rule, index) => (
             <li key={rule} className="flex items-start gap-3">
               <span
@@ -70,22 +81,35 @@ export function WelcomeScreen(deps: LocaleDeps) {
         <span>{t("privacy")}</span>
       </p>
 
-      <div className="mt-auto pt-4">
+      {/* The action stays on screen: at the bottom when everything fits, pinned over the rules when a longer text
+          (Amharic with an alert) needs a scroll (plan decision 10). */}
+      <div className="sticky bottom-0 -mx-4 mt-auto bg-paper px-4 pt-4 pb-6">
         <Checkbox label={t("adult")} checked={adult} onChange={setAdult} disabled={isPending} />
+        {/* Before the button, so a screen reader hears what the tap means before reaching it. */}
+        <p className="mt-1 text-small text-text-2">{t("accept")}</p>
         {/* Always mounted and never display:none, so a screen reader reads a failure as it appears. */}
-        <p role="alert" className="text-small text-outbid">
-          {failure === "offline" ? t("errorOffline") : failure === "error" ? t("error") : null}
+        <p role="alert" className="mt-2 flex items-start gap-2 text-small text-outbid empty:mt-0">
+          {failure === "offline" ? (
+            <>
+              <WifiOffIcon className="mt-px" />
+              <span>{t("errorOffline")}</span>
+            </>
+          ) : failure === "error" ? (
+            <>
+              <InfoIcon className="mt-px" />
+              <span>{t("error")}</span>
+            </>
+          ) : null}
         </p>
         <Button
-          onClick={accept}
+          onClick={() => accept(adult)}
           disabled={!adult}
           busy={isPending}
           busyLabel={t("sending")}
-          className="mt-2"
+          className="mt-3"
         >
           {t("cta")}
         </Button>
-        <p className="mt-2 text-center text-small text-text-2">{t("accept")}</p>
       </div>
     </main>
   );

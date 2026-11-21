@@ -35,7 +35,11 @@ export function ToggleGroup<V extends string>({
   disabled = false,
 }: ToggleGroupProps<V>) {
   return (
-    <div role="group" aria-label={label} className="inline-flex rounded-full bg-surface p-1">
+    <div
+      role="group"
+      aria-label={label}
+      className="inline-flex rounded-full border border-line bg-white p-1"
+    >
       {options.map((option) => {
         const selected = option.value === value;
         return (

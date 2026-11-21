@@ -14,7 +14,9 @@ declare global {
 /**
  * Holds every request whose path ends with `path` on its way out of the page until `release()`, which passes it on —
  * or answers it with a problem+json of its own (a status the contract doesn't declare). A fetch wrapper, because the
- * MSW worker answers inside the service worker, where `page.route()` doesn't see the requests.
+ * MSW worker answers inside the service worker, where `page.route()` doesn't see the requests. **One-shot and sticky:**
+ * `release()` decides for every request to that path for the rest of the page load (later ones get the same answer at
+ * once), and `held()` counts from the start — enough for a state screenshot, not for a retry that must succeed.
  */
 export async function holdRequests(page: Page, path: string) {
   await page.addInitScript((path) => {
@@ -69,8 +71,33 @@ export async function openWelcome(page: Page, locale: Locale, scenarios: string[
 export const A1_STATES = ["unchecked", "checked", "sending", "error", "offline"] as const;
 export type A1State = (typeof A1_STATES)[number];
 
-/** Opens A1 as a first-time user and brings it to `state`; returns once that state is on screen. */
+/**
+ * The action is on screen without scrolling: the 18+ box, what the tap means and "Get started" lie inside the 360 × 800
+ * viewport (plan decision 10, review D4) — by fitting, or by the pinned action area when a longer text needs a scroll.
+ */
+async function expectActionInView(page: Page, locale: Locale) {
+  const copy = MESSAGES[locale].welcome;
+  const height = page.viewportSize()!.height;
+  // As the screen opens: Playwright's check() and click() scroll their target into view first.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  for (const target of [
+    page.getByRole("checkbox", { name: copy.adult }),
+    page.getByText(copy.accept),
+    page.getByRole("button", { name: copy.cta }),
+  ]) {
+    const box = (await target.boundingBox())!;
+    expect(box.y, "above the screen").toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, "below the screen").toBeLessThanOrEqual(height);
+  }
+}
+
+/** Opens A1 as a first-time user and brings it to `state`, with the action on screen; returns once it is shown. */
 export async function reachA1State(page: Page, locale: Locale, state: A1State) {
+  await reachState(page, locale, state);
+  await expectActionInView(page, locale);
+}
+
+async function reachState(page: Page, locale: Locale, state: A1State) {
   const copy = MESSAGES[locale].welcome;
   const hold =
     state === "sending" || state === "error" ? await holdRequests(page, "/me/consent") : null;

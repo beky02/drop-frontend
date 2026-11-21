@@ -13,13 +13,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef } from "react";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
-
-/**
- * The version of the rules text A1 shows — `welcome.*` in @drop/i18n — sent with `POST /me/consent`. Change the two
- * together: new rules are new consent. The date the text was approved (F02c plan gate); the contract has no way to
- * learn the server's current version yet (contract request 009).
- */
-export const CONSENT_VERSION = "2026-11-21";
+import { CONSENT_VERSION } from "./consent-version";
 
 export interface ConsentDeps {
   api?: ApiClient;
@@ -27,8 +21,8 @@ export interface ConsentDeps {
 }
 
 /**
- * "Get started" on A1: `POST /me/consent` with `isAdult: true` (the caller only offers it once the 18+ box is
- * ticked). One acceptance is one action with one Idempotency-Key, created at the first tap and re-sent on every tap
+ * "Get started" on A1: `POST /me/consent` with `CONSENT_VERSION` and the user's own 18+ statement — `accept(isAdult)`
+ * sends nothing unless it is `true` (the contract's `const`), so no caller can claim it for the user. One acceptance is one action with one Idempotency-Key, created at the first tap and re-sent on every tap
  * until a definitive answer: after `NETWORK` or `UNKNOWN` the server may have recorded it, so the retry must get the
  * replay; after a coded refusal the next tap is a new action with a new key (frontend-patterns). No automatic retry:
  * the contract documents no replay for this operation. Only the `204` marks the session consented and refetches `/me`
@@ -55,10 +49,14 @@ export function useAcceptConsent({ api = appApi, session = appSession }: Consent
   });
   const { mutate } = mutation;
 
-  const accept = useCallback(() => {
-    pendingKey.current ??= newIdempotencyKey();
-    mutate({ key: pendingKey.current });
-  }, [mutate]);
+  const accept = useCallback(
+    (isAdult: boolean) => {
+      if (isAdult !== true) return;
+      pendingKey.current ??= newIdempotencyKey();
+      mutate({ key: pendingKey.current });
+    },
+    [mutate],
+  );
 
   return { accept, isPending: mutation.isPending, error: mutation.error };
 }

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 // Types only: `window.__dropMocks` (MockControls) and `window.__dropTelebirr` (the mock bridge).
 import type {} from "../packages/api/src/mocks/browser";
 import type {} from "../apps/miniapp/src/lib/mocks";
+import { CONSENT_VERSION } from "../apps/miniapp/src/features/welcome/consent-version";
 import { FIRST_TIME_USER, MESSAGES, ROUTES, presetLocale, titleFor } from "./routes";
 
 // F02c in a mock build (the static project serves one): a first-time user signs in through the mock telebirr bridge,
@@ -48,7 +49,7 @@ test.describe("A1 welcome and consent", () => {
     expect(consents[0]).toMatchObject({
       status: 204,
       authenticated: true,
-      body: { version: "2026-11-21", isAdult: true },
+      body: { version: CONSENT_VERSION, isAdult: true },
     });
     expect(consents[0]!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
     expect(await page.evaluate(() => window.__dropTelebirr?.calls.getAuthCode)).toBe(1);
@@ -72,13 +73,14 @@ test.describe("A1 welcome and consent", () => {
     await page.getByRole("button", { name: "English" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, "en"));
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    // Before consent the server refuses writes: the choice is local (the mock log lives for one page load, so this
+    // is read before the reload).
+    expect((await log(page)).filter((entry) => entry.op === "PATCH /me/preferences")).toEqual([]);
 
-    // Before consent the server refuses writes: the choice is local, and a reload keeps it (the cache wins over /me
-    // while consent is pending, F02b C3).
+    // A reload keeps it: the cache wins over /me while consent is pending (F02b C3).
     await page.reload();
     await expect(page).toHaveURL(WELCOME_URL);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, "en"));
-    expect((await log(page)).filter((entry) => entry.op === "PATCH /me/preferences")).toEqual([]);
 
     await accept(page, "en");
     await expect(page).toHaveURL(HOME_URL);
@@ -91,7 +93,7 @@ test.describe("A1 welcome and consent", () => {
           .map(({ op, status, body }) => ({ op, status, body })),
       )
       .toEqual([
-        { op: "POST /me/consent", status: 204, body: { version: "2026-11-21", isAdult: true } },
+        { op: "POST /me/consent", status: 204, body: { version: CONSENT_VERSION, isAdult: true } },
         { op: "PATCH /me/preferences", status: 200, body: { locale: "en" } },
       ]);
 

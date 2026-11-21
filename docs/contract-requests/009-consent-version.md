@@ -1,75 +1,65 @@
 ---
 status: proposed # proposed → accepted → in-contract → synced
 requested_by: F02c
-contract_version: 0.1.1
+contract_version: 0.1.1 # our synced copy; drafted against drop-backend task/B04's 0.1.3, not on its main yet
 ---
 
-# The current consent version, how `consentRequired` follows from it, and `/me/consent`'s errors
+# Let the client read the current consent version (and the Terms and Privacy links)
 
 ## Why the frontend needs it
-A1 (Welcome, `/welcome`) records consent with `POST /me/consent { version, isAdult: true }`. The contract gives
-`version` only an example (`"2026-11-19"`) and no way to learn the version the server expects; `Session` says
-`consentRequired` without saying what it is compared with. F02c sends a build constant, `CONSENT_VERSION =
-"2026-11-21"` — the date the A1 text was approved, our own name for it. If the backend compares the accepted version
-with a current one of its own, every user who consented with our constant would be sent back to A1 at the next
-sign-in, forever, and nothing on screen would say why. `/me/consent` also declares only `204`, so a refused
-acceptance (a bad body, an under-18 KYC date of birth, PRD §7.2) can only show A1's generic "We couldn't save that".
+A1 (Welcome, `/welcome`) records consent with `POST /me/consent { version, isAdult: true }`. drop-backend's B04
+(contract 0.1.3 on `task/B04`) makes `version` "the server's current version": any other answers
+`422 VALIDATION`, and the current one is a server setting (`CONSENT_VERSION`, default `"2026-11-19"`). The client has
+no way to read it, so A1 sends a build constant matched by hand (`CONSENT_VERSION = "2026-11-19"`,
+`apps/miniapp/src/features/welcome/consent-version.ts`, chosen at the F02c review). The day the server's setting and
+the app's constant differ — a new rules text on either side, or a deploy order mistake — every first-time user gets
+422 on "Get started", A1 shows "We couldn't save that", and nobody can get past it until both sides change. A1 also
+says "By tapping Get started you accept these rules" with nothing to link for the Terms and Privacy texts.
+
+What 0.1.3 already answers (from our questions, no longer asked here): a wrong version → 422 VALIDATION; a repeated
+acceptance → 204; under-18 → `403 AGE_RESTRICTED` at `POST /auth/telebirr` (no account); only writes answer
+`403 CONSENT_REQUIRED` (reads still work).
 
 ## Proposed change
-`openapi.yaml`, additive:
+`openapi.yaml`, additive. A new name for the required version — `Me.consentVersion` already means the version the
+user **accepted**, so the same name must not mean the required one elsewhere:
 
 ```yaml
 components:
   schemas:
+    Me:
+      properties:
+        consentVersion:
+          type: [string, "null"]
+          description: The rules version the user accepted (null = never). Compare with Session.requiredConsentVersion.
     Session:
       properties:
-        consentRequired:
-          type: boolean
-          description: >-
-            True when the user hasn't accepted `consentVersion` (never consented, or consented to an older one).
-            Writes answer 403 CONSENT_REQUIRED until they do (contract request 001).
-        consentVersion:
+        requiredConsentVersion:
           type: string
-          example: "2026-11-21"
-          description: The rules version the user must accept now; send it as `version` to POST /me/consent.
-
-paths:
-  /me/consent:
-    post:
-      requestBody:
-        content:
-          application/json:
-            schema:
-              properties:
-                version:
-                  type: string
-                  example: "2026-11-21"
-                  description: Session.consentVersion. Any other value answers 422 VALIDATION (loc ["body", "version"]).
-      responses:
-        "204": { description: Recorded (a repeated Idempotency-Key replays the 204) }
-        "403":
-          description: Can't consent (code FORBIDDEN), e.g. telebirr KYC says the user is under 18 (PRD §7.2).
-          content:
-            application/problem+json:
-              schema: { $ref: "#/components/schemas/Problem" }
-        "422": { $ref: "#/components/responses/Problem" } # VALIDATION: a wrong version, isAdult not true
+          example: "2026-11-19"
+          description: >-
+            The rules version the user must accept now (the server's current version). Send it as `version` to
+            POST /me/consent. `consentRequired` is true until the user has accepted it.
+        legal:
+          type: object
+          description: Where the texts the user accepts live, for A1 and Settings (F2) to link to.
+          properties:
+            termsUrl: { type: string, format: uri, example: "https://drop.et/legal/terms?v=2026-11-19" }
+            privacyUrl: { type: string, format: uri, example: "https://drop.et/legal/privacy?v=2026-11-19" }
 ```
 
-Please also say:
-- whether the backend has a current version today, or stores any non-null `version` as consent (the mock does the
-  latter: `consentRequired = consentVersion === null`);
-- what an under-18 user sees from the backend (the 403 above, or a session that never signs in), so A1 can say so
-  instead of the generic error;
-- whether the Terms and Privacy texts will get URLs (a public field, or fixed paths) for A1 and F2 to link to.
+If the version is not per user, a public read works as well (`GET /public/consent` →
+`{ version, termsUrl?, privacyUrl? }`, `security: []`); please pick one.
 
 ## Golden cases
 None.
 
 ## Clients affected
-Mini-app (A1, the session). Admin unaffected.
+Mini-app (A1, the session; Settings F2 for the links). Admin unaffected.
 
 ## Until it lands
-A1 sends `CONSENT_VERSION = "2026-11-21"` (`apps/miniapp/src/features/welcome/use-accept-consent.ts`), changed
-together with the A1 text (`welcome.*`). Any refusal of `/me/consent` shows the generic "We couldn't save that"
-and the next tap is a new attempt; `NETWORK` shows the offline line and the retry re-sends the same key. A1 links no
-Terms or Privacy page. Once `Session.consentVersion` is synced, A1 sends it instead of the constant.
+A1 sends `CONSENT_VERSION = "2026-11-19"`, equal to B04's default, and `consent-version.test.ts` fails when A1's
+consent text changes without a new version — change the copy, the constant and drop-backend's `CONSENT_VERSION`
+together. Any refusal shows A1's generic error and the next tap is a new attempt; `NETWORK` shows the offline line and
+the retry re-sends the same key. A1 links no Terms or Privacy page. Once `requiredConsentVersion` is synced, A1 sends
+it instead of the constant (and keeps the constant only as the name of the text it shows).

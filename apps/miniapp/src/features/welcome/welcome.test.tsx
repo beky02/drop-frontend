@@ -5,13 +5,14 @@ import { setupMockServer } from "@drop/api/mocks/node";
 import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
 import { TAP_LATCH_MS } from "@drop/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAppQueryClient } from "../../lib/query-client";
 import { SessionGate } from "../../lib/session-gate";
 import { bootApp, memoryStorage, problem } from "../../test/app";
 import { LocaleSync } from "../locale/locale-sync";
-import { CONSENT_VERSION } from "./use-accept-consent";
+import { CONSENT_VERSION } from "./consent-version";
+import { useAcceptConsent } from "./use-accept-consent";
 import { WelcomeScreen } from "./welcome-screen";
 
 const navigation = vi.hoisted(() => ({ pathname: "/welcome/", replace: vi.fn() }));
@@ -78,8 +79,10 @@ function holdConsent() {
 
 describe("A1 — accepting (AC 1)", () => {
   it("shows the six rules, the privacy note and the 18+ box; Get started is locked until the box is ticked", async () => {
-    await openWelcome();
-    expect(screen.getByRole("heading", { level: 1, name: "Welcome to DROP" })).toBeInTheDocument();
+    const { app } = await openWelcome();
+    const heading = screen.getByRole("heading", { level: 1, name: "Welcome to DROP" });
+    expect(document.activeElement).toBe(heading); // read first by a screen reader (review A3)
+    expect(screen.getByRole("list")).toHaveAttribute("role", "list"); // kept by Safari/VoiceOver (review A1)
     const rules = screen.getAllByRole("listitem").map((item) => item.textContent);
     expect(rules).toEqual([
       "1Join before the drop starts · each drop shows its entry fee",
@@ -92,16 +95,21 @@ describe("A1 — accepting (AC 1)", () => {
     expect(
       screen.getByText("Your number stays private: other bidders never see it in full."),
     ).toBeInTheDocument();
+    // What the tap means comes before the button in reading order (review A2).
+    const note = screen.getByText("By tapping Get started you accept these rules.");
+    expect(
+      note.compareDocumentPosition(startButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(adultBox()).not.toBeChecked();
     expect(startButton()).toHaveAttribute("aria-disabled", "true");
 
-    fireEvent.click(startButton());
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect(consents()).toEqual([]);
-
+    fireEvent.click(startButton()); // locked: nothing is sent (proved by the one request below)
     fireEvent.click(adultBox());
     expect(adultBox()).toBeChecked();
     expect(startButton()).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(startButton());
+    await waitFor(() => expect(app.session.getSnapshot().consentRequired).toBe(false));
+    expect(consents()).toHaveLength(1);
   });
 
   it("sends POST /me/consent once with the version and isAdult, and the user is consented only after the 204", async () => {
@@ -218,7 +226,7 @@ describe("A1 — accepting (AC 1)", () => {
     mock.use("consent:NETWORK", { once: true });
     const hold = holdConsent();
     let sends = 0;
-    await openWelcome({
+    const { app } = await openWelcome({
       // Hold the retry only: the first attempt fails at once.
       delay: (path) => (path === "/me/consent" && ++sends === 2 ? hold.delay(path) : undefined),
     });
@@ -231,6 +239,29 @@ describe("A1 — accepting (AC 1)", () => {
     await waitFor(() => expect(startButton()).toHaveAttribute("aria-busy", "true"));
     expect(screen.getByRole("alert")).toHaveTextContent("");
     hold.release();
+    // End settled: the released request must not land in the next test's mock state (review Q1).
+    await waitFor(() => expect(app.session.getSnapshot().consentRequired).toBe(false));
+  });
+});
+
+describe("useAcceptConsent (review SEC1)", () => {
+  it("sends the 18+ statement only when the user made it: accept(false) sends nothing", async () => {
+    const app = bootApp();
+    await act(() => app.session.start());
+    const { result } = renderHook(() => useAcceptConsent({ api: app.api, session: app.session }), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={createAppQueryClient(app.session)}>
+          {children}
+        </QueryClientProvider>
+      ),
+    });
+    act(() => result.current.accept(false));
+    act(() => result.current.accept(true));
+    await waitFor(() => expect(app.session.getSnapshot().consentRequired).toBe(false));
+    // One request in all: accept(false) sent nothing.
+    expect(consents().map((entry) => entry.body)).toEqual([
+      { version: CONSENT_VERSION, isAdult: true },
+    ]);
   });
 });
 
@@ -244,12 +275,11 @@ describe("A1 — the language switch (AC 2)", () => {
     fireEvent.click(screen.getByRole("button", { name: "English" }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Welcome to DROP");
     expect(screen.getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
-    expect(patches()).toEqual([]); // the server refuses writes before consent
 
     fireEvent.click(adultBox());
     fireEvent.click(startButton());
     await waitFor(() => expect(app.session.getSnapshot().consentRequired).toBe(false));
+    // One PATCH, after the consent: nothing was sent before it (the server refuses writes before consent).
     await waitFor(() => expect(patches()).toHaveLength(1));
     const [patch] = patches();
     expect(patch!.body).toEqual({ locale: "en" });

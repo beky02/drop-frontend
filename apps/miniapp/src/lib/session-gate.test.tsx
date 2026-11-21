@@ -82,7 +82,7 @@ describe("consent routing (AC 4)", () => {
 });
 
 describe("/welcome is only for a user who hasn't consented (F02c AC 1)", () => {
-  it("a consented user on /welcome is sent to /, and A1 never shows meanwhile", async () => {
+  it("a consented user on /welcome is sent to /, and the route is not shown while redirecting", async () => {
     navigation.pathname = "/welcome/";
     const app = renderGate();
     await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/"));
@@ -163,6 +163,8 @@ describe("CONSENT_REQUIRED from any request sends the user to A1 (design-spec §
     );
   }
 
+  // Defensive: drop-backend's contract 0.1.3 (not synced yet) says reads still work before consent — only writes
+  // answer CONSENT_REQUIRED. The app QueryClient handles both caches the same way, so a read is covered anyway.
   it("from a query", async () => {
     const app = bootApp({ answer: refuse("/me") });
     renderApp(app, <Me api={app.api} />);
