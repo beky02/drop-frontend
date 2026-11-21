@@ -1,5 +1,5 @@
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { HomeScreen } from "@/features/home/home-screen";
 
 export default function Page() {
-  return <RoutePlaceholder path="/" />;
+  return <HomeScreen />;
 }

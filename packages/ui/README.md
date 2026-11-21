@@ -6,7 +6,8 @@ behaviour test.
 
 **Built in:** F01a (Tailwind entry, font stacks, Storybook setup); F03a (tokens, harness, primitives); F02c
 (`Checkbox`, `ToggleGroup`); F03c (navigation, cards, rows and the G1–G7 states); F03b (the live-room kit: clock,
-phases, bid button, status, spend, feed and leader rows, haptics).
+phases, bid button, status, spend, feed and leader rows, haptics); F04a (`DropCard` links and `result`, `WinnerRow`,
+`buttonClass` for a link that looks like a button).
 
 ## Tokens → utilities
 
@@ -38,8 +39,9 @@ carry `indigo` text.
 | `Toast`, `ToastSlot` | dark toast (`info` / `success`) inside an always-mounted polite `status` region that reads only the new toast |
 | `Banner` | `phase` (orange, `role="alert"`, `onTimeout` after 3 s; give it a `key` per phase) · `reconnecting` (render it inside an always-mounted live region to have it read) · `practice` (own copy) |
 | `Tabs` | segmented WAI-ARIA tabs (`items`, `value`, `onChange`, `label` names the list); ← / → (wrapping), Home / End select as they move; one panel holds `children`, labelled by the selected tab |
-| `BottomNav` | floating Drops · Wallet · Settings; `current` is the indigo pill with its label (`aria-current="page"`), the others icon-only and named; `hrefs` (internal paths) and `Link` (`next/link`) come from the app; three equal slots; give the page `BOTTOM_NAV_SPACE` so nothing hides behind it |
-| `DropCard` | photo + time badge (`badge` is the caller's node; `live` adds the red dot), name, "2,140 joined", one button: `join` "Join · ETB 10" from `entryFeeSantim` ("Join · Free" at 0) · `enter` "Enter live" · `joined` "Joined"; `busy` (announced); the button is described by the name; only `https:`/`data:` photos load, with no referrer; `priority` for the first card; a ticking badge must be its own component |
+| `BottomNav` | floating Drops · Wallet · Settings; `current` is the indigo pill with its label (`aria-current="page"`), the others icon-only and named; `hrefs` (internal paths) and `Link` (`next/link`) come from the app; three equal slots; give the page `BOTTOM_NAV_SPACE` (exported) so nothing hides behind it |
+| `DropCard` | photo + time badge (`badge` is the caller's node; `live` adds the red dot), name, "2,140 joined", one action: `join` "Join · ETB 10" from `entryFeeSantim` ("Join · Free" at 0) · `enter` "Enter live" · `joined` "Joined" · `result` "See result" (F04a; `joined` and `result` quiet); a button (`onAction`, `busy` announced) or, when it navigates, a link styled as the button (`href`, an internal path only, + the app's `Link`; a11y A6, F04a); the action is described by the name; only `https:`/`data:` photos load, with no referrer; `priority` for the first card; a ticking badge must be its own component |
+| `WinnerRow` | an `<li>` of Home's recent winners (F04a): the product photo (https/data only, no referrer), the handle, the product — no phone line, no amount |
 | `LedgerRow` | an `<li>`: the API's label, an optional time line, the signed amount (`−ETB 8`; a credit `+ETB 100` in green via `wallet.credit`) |
 | `Stepper` | an `<ol>` of steps; before `current` done (check, "Done" for screen readers), `current` is `aria-current="step"`, after it to do; `current = steps.length` is all done |
 | `States` | G1–G7 by `state`: `loading` (card skeletons, `slow` note in a status region, no shimmer under reduced motion) · `empty` · `offline` (`retryAmountSantim` puts a charge's price on "Try again") · `paymentFailed` (a sheet, only for a `FAILED` top-up; the amount on the retry button) · `joinClosed` · `onBreak` (counts down to `breakUntil` with a real `serverOffsetMs`, days + `h:mm:ss`, on the 250 ms ticker; no countdown when `null`; `onEnded` once) · `unreachable` (shows `phoneMasked` exactly as given — `maskMsisdn(claim.contactPhone)`; a string with more digits than a masked number is never shown). Every button a callback; `…Busy` flags lock the async ones and read "Please wait…" to screen readers |

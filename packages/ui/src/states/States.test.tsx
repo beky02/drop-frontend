@@ -67,6 +67,52 @@ describe("States", () => {
       rerender(<States state="empty" onPractice={onPractice} />);
       expect(screen.queryByRole("button", { name: "Turn on drop alerts" })).toBeNull();
     });
+
+    it("without the alerts button the body doesn't ask to turn alerts on (review D2), in Amharic too", () => {
+      const { unmount } = renderIntl(<States state="empty" onPractice={() => {}} />);
+      expect(screen.getByText("New drops are added every day.")).toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent(/Turn on alerts/i);
+      unmount();
+      renderIntl(<States state="empty" onPractice={() => {}} />, "am");
+      expect(screen.getByText("በየቀኑ አዳዲስ ጨረታዎች ይጨመራሉ።")).toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent("ማሳወቂያ ያብሩ");
+    });
+
+    it("its status line sits where the alerts button was, always in the accessibility tree (review A1, D3)", () => {
+      const { rerender } = renderIntl(
+        <States state="empty" onAlerts={() => {}} onPractice={() => {}} />,
+      );
+      const region = screen.getByRole("status");
+      expect(region).toBeEmptyDOMElement();
+      expect(region.className).not.toMatch(/hidden/);
+      rerender(<States state="empty" note="Drop alerts are on." onPractice={() => {}} />);
+      expect(screen.getByRole("status")).toBe(region); // the same node: it was there before the text
+      expect(region).toHaveTextContent("Drop alerts are on.");
+      // Before the practice link, in the button's slot.
+      const practice = screen.getByRole("button", { name: "Try a practice drop" });
+      expect(
+        region.compareDocumentPosition(practice) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it("when the focused alerts button goes away, focus moves to the status line, not the page (review A2)", () => {
+      const { rerender } = renderIntl(
+        <States state="empty" onAlerts={() => {}} onPractice={() => {}} />,
+      );
+      screen.getByRole("button", { name: "Turn on drop alerts" }).focus();
+      rerender(<States state="empty" note="Drop alerts are on." onPractice={() => {}} />);
+      expect(document.activeElement).toBe(screen.getByRole("status"));
+    });
+
+    it("a note never steals focus the user put elsewhere", () => {
+      const { rerender } = renderIntl(
+        <States state="empty" onAlerts={() => {}} onPractice={() => {}} />,
+      );
+      const practice = screen.getByRole("button", { name: "Try a practice drop" });
+      practice.focus();
+      rerender(<States state="empty" note="Drop alerts are on." onPractice={() => {}} />);
+      expect(document.activeElement).toBe(practice);
+    });
   });
 
   describe("G3 offline", () => {

@@ -32,8 +32,35 @@ export function shouldRetryMutation(failureCount: number, error: unknown): boole
  * answer without a contract code (UNKNOWN, e.g. a gateway 504), or not an API error at all. Keep the action's
  * key: "Try again" re-sends the same variables (`mutate(result.variables)`), it is not a new tap. Only a 2xx
  * or a coded problem ends the action; then the next tap is a new action with a new key.
+ *
+ * RATE_LIMITED (0.4.0) doesn't end it either: a 429 stored nothing and says nothing about an earlier attempt that
+ * may have acted (a NETWORK failure resent once and answered 429), and the same key is always safe to send again.
  */
 export function isOutcomeUnknown(error: unknown): boolean {
   if (!(error instanceof ApiError)) return true;
-  return error.problem.code === "NETWORK" || error.problem.code === "UNKNOWN";
+  const { code } = error.problem;
+  return code === "NETWORK" || code === "UNKNOWN" || code === "RATE_LIMITED";
+}
+
+/** The longest `Retry-After` a busy button waits through on its own; longer, and the user decides (the error shows). */
+export const RATE_LIMIT_MAX_WAIT_S = 10;
+
+/**
+ * How long to wait before resending a request answered 429 `RATE_LIMITED` (contract 0.4.0: nothing was changed or
+ * stored, so the same request — the same Idempotency-Key — may go again after `Retry-After`; never shown as a failure
+ * of the action). 1 s when the header is missing; `null` for any other error, or a wait above
+ * {@link RATE_LIMIT_MAX_WAIT_S}.
+ */
+export function rateLimitDelayMs(error: unknown): number | null {
+  if (!(error instanceof ApiError) || error.problem.code !== "RATE_LIMITED") return null;
+  const seconds = error.problem.retryAfterS ?? 1;
+  return seconds <= RATE_LIMIT_MAX_WAIT_S ? seconds * 1000 : null;
+}
+
+/**
+ * For a write's `retry`: one resend after a short `RATE_LIMITED`, with the same variables (the same key); pair it
+ * with `retryDelay: (_, error) => rateLimitDelayMs(error) ?? 0`. Compose with `shouldRetryMutation` where that applies.
+ */
+export function shouldRetryRateLimited(failureCount: number, error: unknown): boolean {
+  return failureCount < 1 && rateLimitDelayMs(error) !== null;
 }

@@ -2,12 +2,17 @@
 // components. Props in, no data: amounts arrive in santim and are formatted at render. See README.md.
 export { Banner, PHASE_BANNER_MS } from "./banner/Banner";
 export { BidButton, type BidButtonProps } from "./bid-button/BidButton";
-export { BottomNav, type NavItem, type NavLinkProps } from "./bottom-nav/BottomNav";
+export {
+  BOTTOM_NAV_SPACE,
+  BottomNav,
+  type NavItem,
+  type NavLinkProps,
+} from "./bottom-nav/BottomNav";
 export { Button, TAP_LATCH_MS, type ButtonProps } from "./button/Button";
 export { Checkbox } from "./checkbox/Checkbox";
 export { AmountChips, BalanceChip, FreeBidsChip, TagChip } from "./chip/Chip";
 export { ClockCapsule, FINAL_MS, type ClockCapsuleProps } from "./clock-capsule/ClockCapsule";
-export { DropCard } from "./drop-card/DropCard";
+export { DropCard, type CardLinkProps } from "./drop-card/DropCard";
 export { FeedRow, type FeedRowProps } from "./feed-row/FeedRow";
 export { LeaderRow, type LeaderRowProps } from "./feed-row/LeaderRow";
 export { haptic, type Haptic } from "./haptics";
@@ -45,3 +50,4 @@ export { Switch } from "./switch/Switch";
 export { Tabs, type TabItem } from "./tabs/Tabs";
 export { Toast, ToastSlot } from "./toast/Toast";
 export { ToggleGroup, type ToggleOption } from "./toggle-group/ToggleGroup";
+export { WinnerRow } from "./winner-row/WinnerRow";

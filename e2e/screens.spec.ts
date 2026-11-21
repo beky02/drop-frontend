@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { LOCALES, MESSAGES, ROUTES, presetLocale, slugFor, titleFor, urlFor } from "./routes";
+import { HOME_STATES, reachHomeState } from "./home";
 import { A1_STATES, reachA1State } from "./welcome";
 
 // `pnpm screens [--grep <name>]` → e2e/screenshots/<screen>-<state>-<am|en>.png at 360 × 800.
@@ -50,6 +51,18 @@ for (const locale of LOCALES) {
     const name = `welcome-${state}-${locale}`;
     test(name, async ({ page }) => {
       await reachA1State(page, locale, state);
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `e2e/screenshots/${name}.png` });
+    });
+  }
+}
+
+// F04a: A2 Home and G1–G3 — every state in the plan's Screens and states table.
+for (const locale of LOCALES) {
+  for (const state of HOME_STATES) {
+    const name = `home-${state}-${locale}`;
+    test(name, async ({ page }) => {
+      await reachHomeState(page, locale, state);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `e2e/screenshots/${name}.png` });
     });

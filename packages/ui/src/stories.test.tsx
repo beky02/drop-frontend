@@ -22,13 +22,16 @@ const COVERAGE: Record<string, string[]> = {
   // F03c
   "DesignSystem/Tabs": ["Live", "Results"],
   "DesignSystem/BottomNav": ["Drops", "Wallet", "Settings"],
-  "DesignSystem/DropCard": ["Join", "JoinFree", "Enter", "Joined", "Busy"],
+  "DesignSystem/DropCard": ["Join", "JoinFree", "Enter", "Joined", "Busy", "Result", "AsLink"],
+  // F04a
+  "DesignSystem/WinnerRow": ["Recent"],
   "DesignSystem/LedgerRow": ["History"],
   "DesignSystem/Stepper": ["First", "Middle", "Done"],
   "DesignSystem/States": [
     "G1Loading",
     "G1Slow",
     "G2Empty",
+    "G2AlertsOn",
     "G3Offline",
     "G4PaymentFailed",
     "G4Retrying",
@@ -132,6 +135,17 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
     expect(page.querySelector("article button.bg-surface")).not.toBeNull(),
   "DesignSystem/DropCard › Busy": (page) =>
     expect(page.querySelector('article button[aria-busy="true"]')).not.toBeNull(),
+  "DesignSystem/DropCard › Result": (page) =>
+    expect(page.querySelector("article button.bg-surface")?.textContent).not.toContain("ETB"),
+  "DesignSystem/DropCard › AsLink": (page) => {
+    expect(page.querySelector("article button")).toBeNull();
+    expect(page.querySelector('article a[href^="/drop/?id="]')?.textContent).toMatch(/ · ETB 10$/);
+  },
+  "DesignSystem/WinnerRow › Recent": (page) =>
+    expect([...page.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
+      "Selam_42Galaxy A17",
+      'Abel_77LG 55" TV',
+    ]),
   "DesignSystem/LedgerRow › History": (page) => {
     const amounts = [...page.querySelectorAll("li")].map((li) => li.lastElementChild?.textContent);
     expect(amounts).toEqual(["\u2212ETB 8", "\u2212ETB 10", "+ETB 100"]);
@@ -146,6 +160,10 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
   "DesignSystem/States › G1Slow": (page) =>
     expect(page.querySelector('[role="status"]')?.textContent).not.toBe(""),
   "DesignSystem/States › G2Empty": (page) => buttons(page, 2),
+  "DesignSystem/States › G2AlertsOn": (page) => {
+    buttons(page, 1);
+    expect(page.querySelector('[role="status"]')?.textContent).not.toBe("");
+  },
   "DesignSystem/States › G3Offline": (page) => buttons(page, 1),
   "DesignSystem/States › G4PaymentFailed": (page) => {
     // The retry button itself carries the amount (not just the row above it).

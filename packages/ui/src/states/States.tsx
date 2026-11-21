@@ -27,8 +27,18 @@ import { Sheet, SheetRows } from "../sheet/Sheet";
 export type StatesProps =
   /** G1: drop-card skeletons while the list loads; `slow` adds the slow-network note (the caller times it). */
   | { state: "loading"; count?: number; slow?: boolean }
-  /** G2: no drops. `onAlerts` omitted → no alerts button (e.g. alerts are already on). */
-  | { state: "empty"; onAlerts?: () => void; alertsBusy?: boolean; onPractice: () => void }
+  /**
+   * G2: no drops. `onAlerts` omitted → no alerts button (alerts already on, or no session to save them to), and the
+   * body no longer asks to turn them on. `note` is a status line in the button's place ("Drop alerts are on…", or why
+   * saving failed): its live region is always in the tree, and when the focused button goes away focus moves to it.
+   */
+  | {
+      state: "empty";
+      onAlerts?: () => void;
+      alertsBusy?: boolean;
+      onPractice: () => void;
+      note?: ReactNode;
+    }
   /**
    * G3: offline. "Try again" re-sends what failed — the caller's, with the same variables and idempotency key, never
    * a new action. When that is a charge (a join whose answer was lost), pass its amount: the button then reads
@@ -182,16 +192,32 @@ function Loading({ count = 2, slow = false }: Props<"loading">) {
   );
 }
 
-function Empty({ onAlerts, alertsBusy = false, onPractice }: Props<"empty">) {
+function Empty({ onAlerts, alertsBusy = false, onPractice, note }: Props<"empty">) {
   const t = useT();
+  const noteRef = useRef<HTMLParagraphElement>(null);
+  const hasNote = Boolean(note);
+  // The alerts button unmounts on success: if it had focus, focus would fall to the page. Hand it to the line that
+  // says what happened — only when focus was lost, never away from where the user put it.
+  useLayoutEffect(() => {
+    if (hasNote && !onAlerts && document.activeElement === document.body) noteRef.current?.focus();
+  }, [hasNote, onAlerts]);
   return (
     <StateLayout
       icon={<DropsIcon className={BIG_ICON} />}
       tone="neutral"
       title={t("states.emptyTitle")}
-      body={t("states.emptyBody")}
+      body={onAlerts ? t("states.emptyBody") : t("states.emptyBodyNoAlerts")}
       actions={
         <>
+          {/* Always in the accessibility tree (never display:none), so its text is read when it appears. */}
+          <p
+            ref={noteRef}
+            role="status"
+            tabIndex={-1}
+            className="text-small text-text-2 outline-none empty:min-h-0"
+          >
+            {note}
+          </p>
           {onAlerts ? (
             <Button
               onClick={onAlerts}

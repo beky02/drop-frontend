@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { LOCALES, MESSAGES, ROUTES, WCAG, presetLocale, titleFor, urlFor, userFor } from "./routes";
+import { HOME_STATES, reachHomeState } from "./home";
 import { A1_STATES, reachA1State } from "./welcome";
 
 test.describe("accessibility (axe)", () => {
@@ -10,6 +11,18 @@ test.describe("accessibility (axe)", () => {
         await presetLocale(page, locale, userFor(route));
         await page.goto(urlFor(route));
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(route, locale));
+        await expect(page.locator("html")).toHaveAttribute("lang", locale);
+        const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+        expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+      });
+    }
+  }
+
+  // F04a: every Home state (A2, G1–G3), reached as for the screenshots — not just the first paint (review A7).
+  for (const locale of LOCALES) {
+    for (const state of HOME_STATES) {
+      test(`Home ${state} has no axe violations in ${locale}`, async ({ page }) => {
+        await reachHomeState(page, locale, state);
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
         expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);

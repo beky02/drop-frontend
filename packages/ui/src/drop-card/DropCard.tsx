@@ -1,11 +1,22 @@
 "use client";
 
 import { useFormatEtb, useT } from "@drop/i18n";
-import { useId, type ReactNode } from "react";
-import { Button } from "../button/Button";
+import { useId, type ComponentType, type ReactNode } from "react";
+import { Button, buttonClass } from "../button/Button";
 import { CheckIcon, ClockIcon } from "../icons";
+import { safePhoto } from "../photo";
 
-type DropCardProps = {
+/** What `DropCard` passes to the app's link: `next/link` fits, so packages/ui never imports Next. */
+export type CardLinkProps = {
+  href: `/${string}`;
+  className?: string;
+  children: ReactNode;
+  "aria-describedby"?: string;
+};
+
+type Action = "join" | "enter" | "joined" | "result";
+
+type CardProps = {
   /** The product's name (`DropSummary.product.name`). */
   name: string;
   /** The product photo (`DropSummary.product.image`). Decorative: the name is right under it. */
@@ -17,46 +28,84 @@ type DropCardProps = {
   badge: ReactNode;
   /** A live drop: the badge carries the red live dot instead of the clock icon. */
   live?: boolean;
+  /** `none` leaves the clock icon out (an ended or paused drop's badge counts toward nothing). Default `clock`. */
+  badgeIcon?: "clock" | "none";
+  /** The name's heading level: 3 under a section heading (default), 2 straight under the page's h1 (Home). */
+  headingLevel?: 2 | 3;
   /** People who joined (`registeredCount`). */
   joinedCount: number;
   /** The entry fee from the API, in santim: on the join button (rule 7); 0 reads "Join · Free" (§8.5). */
   entryFeeSantim: number;
-  /** `join` "Join · ETB 10" · `enter` "Enter live" · `joined` "Joined" (the caller sends it to the waiting room). */
-  action: "join" | "enter" | "joined";
-  onAction: () => void;
-  /** Waiting for the server: the button locks (spinner, `aria-busy`, "Please wait…" for screen readers). */
-  busy?: boolean;
+  /**
+   * `join` "Join · ETB 10" · `enter` "Enter live" · `joined` "Joined" (the caller sends it to the waiting room) ·
+   * `result` "See result" (an ended drop).
+   */
+  action: Action;
   /** The first card above the fold on Home: load its photo at once (the page's largest paint), not lazily. */
   priority?: boolean;
 };
 
+type DropCardProps = CardProps &
+  (
+    | {
+        /** The action does something here (a tap that waits for the server). */
+        onAction: () => void;
+        /** Waiting for the server: the button locks (spinner, `aria-busy`, "Please wait…" for screen readers). */
+        busy?: boolean;
+        href?: never;
+        Link?: never;
+      }
+    | {
+        /**
+         * The action navigates (a11y A6): a link styled as the button, to this internal path (`/drop/?id=…`). Anything
+         * that isn't a same-site path (`//host`, a scheme) renders no action.
+         */
+        href: `/${string}`;
+        /** The app's link component (`next/link` in the mini-app); a plain `<a>` by default. */
+        Link?: ComponentType<CardLinkProps>;
+        onAction?: never;
+        busy?: never;
+      }
+  );
+
+function PlainLink({ children, ...props }: CardLinkProps) {
+  return <a {...props}>{children}</a>;
+}
+
 /**
- * Only an https photo (or an inline `data:` one) loads: an `http:` URL would go out in clear text on the mobile
- * network (or be blocked as mixed content), and any other scheme is not a photo. Otherwise the well stays empty.
+ * A same-site path only: `/drop/?id=…`, never `//evil.test` (protocol-relative), `/\evil.test`, or one hiding a tab,
+ * CR, LF or space the URL parser strips (`/<tab>/evil.test` resolves to `//evil.test`; review SEC1). It must also
+ * resolve on this origin.
  */
-function safePhoto(url: string): string | null {
+const BASE = "https://internal.invalid";
+function internalPath(href: string): boolean {
+  if (!/^\/(?![/\\])/.test(href) || /[\s\u0000-\u001f\u007f]/.test(href)) return false;
   try {
-    const { protocol } = new URL(url);
-    return protocol === "https:" || protocol === "data:" ? url : null;
+    return new URL(href, BASE).origin === BASE;
   } catch {
-    return null;
+    return false;
   }
 }
 
 /**
- * A drop on Home (design-spec §3): the photo with its time badge, the name, "2,140 joined", and one button with
- * the price on it. Props in: the fee arrives in santim and is formatted here.
+ * A drop on Home (design-spec §3): the photo with its time badge, the name, "2,140 joined", and one action with
+ * the price on it — a button (`onAction`) or, when it navigates, a link styled as one (`href`). Props in: the fee
+ * arrives in santim and is formatted here.
  */
 export function DropCard({
   name,
   imageUrl,
   badge,
   live = false,
+  badgeIcon = "clock",
+  headingLevel = 3,
   joinedCount,
   entryFeeSantim,
   action,
   onAction,
   busy = false,
+  href,
+  Link = PlainLink,
   priority = false,
 }: DropCardProps) {
   const t = useT("home");
@@ -69,9 +118,14 @@ export function DropCard({
       ? t("enter")
       : action === "joined"
         ? t("joinedBtn")
-        : entryFeeSantim === 0
-          ? t("joinFree")
-          : t("join", { fee: etb(entryFeeSantim) });
+        : action === "result"
+          ? t("result")
+          : entryFeeSantim === 0
+            ? t("joinFree")
+            : t("join", { fee: etb(entryFeeSantim) });
+  const quiet = action === "joined" || action === "result";
+  const Heading = headingLevel === 2 ? "h2" : "h3";
+  const icon = action === "joined" ? <CheckIcon /> : undefined;
 
   return (
     <article aria-labelledby={nameId} className="rounded-card bg-white p-3">
@@ -90,28 +144,43 @@ export function DropCard({
         <span className="absolute top-2 left-2 inline-flex min-h-8 items-center gap-1.5 rounded-full bg-white px-2.5 text-small font-bold text-indigo tabular-nums">
           {live ? (
             <span data-live-dot aria-hidden="true" className="size-2 rounded-full bg-phase-4" />
-          ) : (
+          ) : badgeIcon === "clock" ? (
             <ClockIcon className="size-4 text-text-2" />
-          )}
+          ) : null}
           {badge}
         </span>
       </div>
-      <h3 id={nameId} className="mt-3 text-title">
+      <Heading id={nameId} className="mt-3 text-title text-indigo">
         {name}
-      </h3>
+      </Heading>
       <p className="text-small text-text-2">{t("joined", { count: joinedCount })}</p>
-      <Button
-        className="mt-3"
-        size="md"
-        variant={action === "joined" ? "secondary" : "primary"}
-        icon={action === "joined" ? <CheckIcon /> : undefined}
-        busy={busy}
-        busyLabel={tc("busy")}
-        describedBy={nameId}
-        onClick={onAction}
-      >
-        {label}
-      </Button>
+      {href === undefined ? (
+        <Button
+          className="mt-3"
+          size="md"
+          variant={quiet ? "secondary" : "primary"}
+          icon={icon}
+          busy={busy}
+          busyLabel={tc("busy")}
+          describedBy={nameId}
+          onClick={onAction}
+        >
+          {label}
+        </Button>
+      ) : internalPath(href) ? (
+        <Link
+          href={href}
+          aria-describedby={nameId}
+          className={buttonClass({
+            variant: quiet ? "secondary" : "primary",
+            size: "md",
+            className: "mt-3",
+          })}
+        >
+          {icon}
+          <span>{label}</span>
+        </Link>
+      ) : null}
     </article>
   );
 }

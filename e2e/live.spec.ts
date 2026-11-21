@@ -24,6 +24,16 @@ test.describe("live build", () => {
         if (/\/v1\/(auth|me)\b/.test(request.url())) apiRequests.push(request.url());
       });
 
+      // No drop-backend runs here. Home reads the public lists outside telebirr (F04a), so answer GET /drops as an
+      // empty backend would; any other API request still fails to connect and fails the console check below.
+      await page.route(/\/v1\/drops\?/, (api) =>
+        api.request().method() === "GET"
+          ? api.fulfill({
+              json: { items: [], nextCursor: null },
+              headers: { "Access-Control-Allow-Origin": "*" },
+            })
+          : api.fallback(),
+      );
       await page.goto(urlFor(route));
       // No session outside telebirr, so nobody can consent: /welcome sends the visitor Home (F02c).
       const lands = route.path === "/welcome" ? home : route;

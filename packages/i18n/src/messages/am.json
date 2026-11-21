@@ -9,7 +9,9 @@
       "drops": "ጨረታዎች",
       "wallet": "ዋሌት",
       "settings": "ቅንብሮች"
-    }
+    },
+    "errorTitle": "ችግር ተፈጥሯል",
+    "errorBody": "ይህን መጫን አልቻልንም። እባክዎ እንደገና ይሞክሩ።"
   },
   "welcome": {
     "title": "እንኳን ወደ DROP በደህና መጡ",
@@ -44,7 +46,18 @@
     "enter": "ወደ ቀጥታ ይግቡ",
     "joinedBtn": "ተቀላቅለዋል",
     "freeBids": "{count, plural, other {# ነፃ ቢድ}}",
-    "balanceChip": "ቀሪ ሂሳብ {amount}"
+    "balanceChip": "ቀሪ ሂሳብ {amount}",
+    "title": "ጨረታዎች",
+    "startsAt": "{time} ይጀምራል",
+    "live": "ቀጥታ",
+    "paused": "ቆሟል",
+    "endedOn": "{date} አልቋል",
+    "cancelled": "ተሰርዟል",
+    "noWinner": "አሸናፊ የለም",
+    "result": "ውጤቱን ይመልከቱ",
+    "winnersTitle": "የቅርብ ጊዜ አሸናፊዎች",
+    "alertsOn": "የጨረታ ማሳወቂያ በርቷል። አዲስ ጨረታ ሲከፈት እናሳውቅዎታለን።",
+    "alertsError": "ማሳወቂያውን ማብራት አልቻልንም። እባክዎ እንደገና ይሞክሩ።"
   },
   "detail": {
     "toStart": "ለመጀመር",
@@ -225,6 +238,7 @@
     "loadingSlow": "ኔትወርኩ ቀርፋፋ ነው? ጨረታዎች በቅርቡ ይታያሉ።",
     "emptyTitle": "አሁን ጨረታ የለም",
     "emptyBody": "በየቀኑ አዳዲስ ጨረታዎች ይጨመራሉ። ማሳወቂያ ያብሩ፤ ሲከፈት እንነግርዎታለን።",
+    "emptyBodyNoAlerts": "በየቀኑ አዳዲስ ጨረታዎች ይጨመራሉ።",
     "emptyBtn": "የጨረታ ማሳወቂያ ያብሩ",
     "emptyLink": "የልምምድ ጨረታ ይሞክሩ",
     "offTitle": "ከመስመር ውጭ ነዎት",

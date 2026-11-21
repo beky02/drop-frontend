@@ -1,3 +1,4 @@
+import { useT } from "@drop/i18n";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { States } from "./States";
@@ -38,6 +39,14 @@ export const G1Slow: Story = { render: () => <States state="loading" count={1} s
 
 export const G2Empty: Story = {
   render: () => <States state="empty" onAlerts={noop} onPractice={noop} />,
+};
+
+/** G2 once drop alerts are on (F04a): no alerts button, a body that doesn't ask for them, the status line in its place. */
+export const G2AlertsOn: Story = {
+  render: function G2AlertsOn() {
+    const t = useT("home");
+    return <States state="empty" note={t("alertsOn")} onPractice={noop} />;
+  },
 };
 
 export const G3Offline: Story = { render: () => <States state="offline" onRetry={noop} /> };

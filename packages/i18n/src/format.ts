@@ -2,7 +2,7 @@
 
 import { formatEtb } from "@drop/core-ts";
 import { useCallback } from "react";
-import { useLocale, useTranslations } from "use-intl";
+import { useFormatter, useLocale, useTranslations } from "use-intl";
 
 /**
  * Every visible string: `const t = useT("live"); t("bid", { fee: etb(feeSantim) })`. Keys are checked against
@@ -17,4 +17,24 @@ export const useT = useTranslations;
 export function useFormatEtb(): (santim: number) => string {
   const locale = useLocale();
   return useCallback((santim: number) => formatEtb(santim, locale), [locale]);
+}
+
+/**
+ * The app's date formats, always in Addis Ababa time (the provider's `TIME_ZONE`), never the phone's zone:
+ * `startsAt` "Nov 21, 8:00 PM" (a drop's start — a date and a time, no "today" worked out from the phone's clock),
+ * `day` "Nov 21".
+ */
+const DATE_FORMATS = {
+  startsAt: { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" },
+  day: { month: "short", day: "numeric" },
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
+
+/** `formatDate(drop.startAt, "startsAt")` → `Nov 21, 8:00 PM` in the current locale, in Addis time. */
+export function useFormatDate(): (iso: string, format: keyof typeof DATE_FORMATS) => string {
+  const formatter = useFormatter();
+  return useCallback(
+    (iso: string, format: keyof typeof DATE_FORMATS) =>
+      formatter.dateTime(new Date(iso), DATE_FORMATS[format]),
+    [formatter],
+  );
 }

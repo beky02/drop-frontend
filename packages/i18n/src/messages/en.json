@@ -9,7 +9,9 @@
       "drops": "Drops",
       "wallet": "Wallet",
       "settings": "Settings"
-    }
+    },
+    "errorTitle": "Something went wrong",
+    "errorBody": "We couldn't load this. Please try again."
   },
   "welcome": {
     "title": "Welcome to DROP",
@@ -44,7 +46,18 @@
     "enter": "Enter live",
     "joinedBtn": "Joined",
     "freeBids": "{count, plural, one {# free bid} other {# free bids}}",
-    "balanceChip": "Balance {amount}"
+    "balanceChip": "Balance {amount}",
+    "title": "Drops",
+    "startsAt": "Starts {time}",
+    "live": "Live",
+    "paused": "Paused",
+    "endedOn": "Ended {date}",
+    "cancelled": "Cancelled",
+    "noWinner": "No winner",
+    "result": "See result",
+    "winnersTitle": "Recent winners",
+    "alertsOn": "Drop alerts are on. We'll tell you when a new drop opens.",
+    "alertsError": "We couldn't turn on alerts. Please try again."
   },
   "detail": {
     "toStart": "Starts in",
@@ -225,6 +238,7 @@
     "loadingSlow": "Slow network? Drops will appear in a moment.",
     "emptyTitle": "No drops right now",
     "emptyBody": "New drops are added every day. Turn on alerts and we'll tell you when one opens.",
+    "emptyBodyNoAlerts": "New drops are added every day.",
     "emptyBtn": "Turn on drop alerts",
     "emptyLink": "Try a practice drop",
     "offTitle": "You're offline",
