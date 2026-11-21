@@ -1,5 +1,9 @@
 # F03 — report (F03a on `task/F03-ui-kit`) — F03a done; F03b and F03c next
 
+**F03 done (21 Nov 2026):** all three sub-tasks are verified — F03a (this report), F03c
+(`docs/tasks/F03c/report.md`) and F03b (`docs/tasks/F03b/report.md`, the live-room kit). F03a's L2 and P2 follow-ups
+were settled at F03b's plan gate (`useNow` is `null` in the exported HTML; feed ages on a 1 s ticker).
+
 ## Review brief
 
 F03a (split from F03 at the plan gate) — `git diff main...HEAD`, ~2,250 code lines, about half tests and stories.

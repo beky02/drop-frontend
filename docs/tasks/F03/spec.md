@@ -1,7 +1,7 @@
 ---
 id: F03
 title: "UI kit from the design system"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F01]
 frames: ["DesignSystem", "DesignSystem2"]
 touches_money: true # true → money-reviewer

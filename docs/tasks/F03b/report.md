@@ -20,17 +20,18 @@
 
 | Check | Result | Command |
 | --- | --- | --- |
-| typecheck, lint (boundaries), unit tests, golden, i18n keys, contract types, Prettier, static-export source | PASS — 30/30 turbo tasks; `@drop/ui` 27 files / 369 tests, `@drop/core-ts` 140, miniapp 69, scripts 93 | `pnpm check` |
+| typecheck, lint (boundaries), unit tests, golden, i18n keys, contract types, Prettier, static-export source | PASS — 30/30 turbo tasks; `@drop/ui` 28 files / 383 tests, `@drop/core-ts` 140, miniapp 69, scripts 93 | `pnpm check` |
 | static export build (live) | PASS — one HTML per route, no MSW in `out/` | `pnpm run build` |
-| size budget | PASS — **232.79–233.00 kB** per route, **236.10 kB** `/welcome`, of 300 kB | `pnpm size` |
+| size budget | PASS — **232.85–233.06 kB** per route, **236.17 kB** `/welcome`, of 300 kB | `pnpm size` |
 | e2e live / static / dev | PASS — 14 / 84 / 2 (dev reused the running `pnpm dev`, which answered 200) | `playwright test --project=live/static/dev` |
-| stories (axe, 48 px, Amharic, 360 px; Sheet, chips, banner, G1, tabs, nav, **clock pulse**) | PASS — 200 (82 new story runs + 2 pulse checks) | `E2E_STORIES=1 playwright test --project=stories` |
+| stories (axe, 48 px, Amharic, 360 px; Sheet, chips, banner, G1, tabs, nav, **clock pulse**) | PASS — 202 (84 new story runs + 2 pulse checks) | `E2E_STORIES=1 playwright test --project=stories` |
 
-`pnpm verify` → exit 0 on the first run; no test passed only on retry. Size for the next perf review: **232.79–233.00
-kB** per route, **236.10 kB** `/welcome` (F02c's report: 231.54–231.75 / 234.94 → +1.2 kB; main's own figure after
-the F02c/F03c merges wasn't measured). No app imports the kit yet: the growth is CSS — Tailwind scans
-`packages/ui/src`, so the new utilities (rings, `clock-pulse`, sizes) ship — and the 9 copy keys in both catalogues.
-The earlier `pnpm check` flake is under Gaps.
+`pnpm verify` → exit 0 before review and again after the fixes (final run above); no test passed only on retry. Size
+for the next perf review: **232.85–233.06 kB** per route, **236.17 kB** `/welcome` (before review 232.79–233.00 /
+236.10; F02c's report 231.54–231.75 / 234.94; perf-budget estimates main after the F02c/F03c merges at ≈ 232.2 kB, so
+F03b's own share ≈ +0.6 kB). No app imports the kit yet: the growth is CSS — Tailwind scans `packages/ui/src`, so the
+new utilities (rings, `clock-pulse`, sizes) ship — and the copy keys in both catalogues. The earlier `pnpm check` flake
+is under Gaps.
 
 ## Acceptance criteria
 
@@ -204,7 +205,18 @@ numbers out of handles (security); "በMeron_19" / "ከETB 300" run Amharic pref
 
 ## What changed
 
-(Phase 4)
+- **Clock and phases** (`clock-capsule/`, `phase/`): `ClockCapsule` shows the server's time left from core-ts on the
+  one shared 250 ms ticker — live with the phase ring, final ≤ 10 s red and pulsing (not under reduced motion), grey
+  offline / paused / ended, no digits when a pause time is unknown or before hydration; `PhaseBar` and `PhaseBadge`.
+- **Bid button** (`bid-button/`, `button/use-tap-latch.ts`): 10 states with the price on `ready` / `back` / `topup`,
+  `aria-busy` while sending, one action per tap through the latch now shared with `Button`.
+- **Where you stand** (`status-line/`, `spend-bar/`): `StatusLine` (announces only becoming outbid) and `SpendBar`
+  (integer thresholds, amber at the max or with no bids left); amounts never split from their "ETB".
+- **Feed** (`feed-row/`, `phone-mask.ts`): memoised `FeedRow` (bidder or bot, age on a shared 1 s ticker) and a 64 px
+  `LeaderRow`; other users' numbers only as the API's mask, behind a guard that hides anything not masked.
+- **Shared**: `useNow` is `null` in the exported HTML (G6 adjusted); core-ts `agoParts`; `haptic()`; three icons; the
+  `clock-pulse` animation; 6 new and 4 pluralised copy keys (Amharic drafts listed for the copywriter); F06's spec
+  notes on wiring the kit.
 
 ## Deviations from the design
 
@@ -246,4 +258,15 @@ reconnect. Possible follow-up: `phases` `maxItems: 4` — the design names four 
 
 ## Follow-ups
 
-(Phase 4)
+- **F06** (spec notes written): the tap-at-0 fresh `Date.now()` check; `sending` wins until the answer; set `sending`
+  on the tap; PAUSED snapshot → `pausedAt={null}`; whole-ms offset; key feed rows by `seq`; an error boundary around
+  the bar and feed; a free-bid label (M3) and what "max" means after a free bid; the paused top-up's label (M4); a
+  "syncing" state after a snapshot; the toasts as the audible result (A2); `LIMIT_REACHED_MONTHLY`; the C9a default
+  amount; check long handles + "(you)" in the feed (D4).
+- **Copy** (native copywriter): the F03b drafts in `packages/i18n/README.md`; worded sr text for the phase bar/badge
+  (A5) and "ETB 28 of ETB 168" (A6); "በMeron_19" / "ከETB 300" prefixes before Latin text.
+- **i18n**: no-break space between "ETB" and the number in `useFormatEtb` for every caller (D2 is fixed locally), and a
+  `useFormatNumber` (A7).
+- **Design**: the final ring's pink and the disabled greys once DesignSystem/DesignSystem2 are exported.
+- **Contract** (drop-backend): `phases` `maxItems: 4` if they agree; CR 005 (pause time) unblocks the paused digits.
+- **Contracts sync** 0.2.0 → 0.3.0 (its own PR, left at Phase 0).
