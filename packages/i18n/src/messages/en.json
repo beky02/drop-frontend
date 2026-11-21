@@ -56,7 +56,8 @@
     "noWinner": "No winner",
     "result": "See result",
     "winnersTitle": "Recent winners",
-    "alertsOn": "Drop alerts are on. We'll tell you when a new drop opens."
+    "alertsOn": "Drop alerts are on. We'll tell you when a new drop opens.",
+    "alertsError": "We couldn't turn on alerts. Please try again."
   },
   "detail": {
     "toStart": "Starts in",

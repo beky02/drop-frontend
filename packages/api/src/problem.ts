@@ -61,6 +61,8 @@ type Extras = {
   INSUFFICIENT_FUNDS: { shortfallSantim?: Problem["shortfallSantim"] };
   TOO_LATE: { lateByMs?: Problem["lateByMs"] };
   ON_BREAK: { breakUntil?: Problem["breakUntil"] };
+  /** The answer's `Retry-After` header (0.4.0 `RateLimited`): whole seconds to wait before resending, at least 1. */
+  RATE_LIMITED: { retryAfterS?: number };
 };
 
 /** A problem+json answer with a contract code. `status` is the HTTP status. */
@@ -108,6 +110,9 @@ const count = (value: unknown) =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 /** RFC 3339 date-time (the contract's `format: date-time`); other strings parse differently per WebView engine. */
 const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/i;
+/** `Retry-After` as the contract sends it: whole seconds, at least 1 (an HTTP date or anything else is dropped). */
+const retryAfter = (value: string | null) =>
+  value !== null && /^[1-9]\d{0,5}$/.test(value.trim()) ? Number(value.trim()) : undefined;
 const dateTime = (value: unknown) =>
   typeof value === "string" && RFC3339.test(value) && !Number.isNaN(Date.parse(value))
     ? value
@@ -138,7 +143,9 @@ export function toProblem(error: unknown, response?: Response): ApiProblem {
         ? { ...common, code, lateByMs: count(body.lateByMs) }
         : code === "ON_BREAK"
           ? { ...common, code, breakUntil: dateTime(body.breakUntil) }
-          : { ...common, code };
+          : code === "RATE_LIMITED"
+            ? { ...common, code, retryAfterS: retryAfter(response.headers.get("Retry-After")) }
+            : { ...common, code };
   // Drop absent optional fields so a problem compares equal to its plain form.
   return Object.fromEntries(
     Object.entries(problem).filter(([, value]) => value !== undefined),

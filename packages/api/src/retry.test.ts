@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ANSWER_CODES, ApiError, toProblem, type ApiProblem } from "./problem";
-import { isOutcomeUnknown, shouldRetryMutation, shouldRetryQuery } from "./retry";
+import {
+  RATE_LIMIT_MAX_WAIT_S,
+  isOutcomeUnknown,
+  rateLimitDelayMs,
+  shouldRetryMutation,
+  shouldRetryQuery,
+  shouldRetryRateLimited,
+} from "./retry";
 
 const error = (problem: ApiProblem) => new ApiError(problem);
 const network = error({ code: "NETWORK" });
@@ -69,5 +76,41 @@ describe("INTERNAL (contract 0.1.1: an unhandled server error, 500)", () => {
   it("is retried as a query (a 5xx) but never automatically as a charge", () => {
     expect(shouldRetryQuery(0, internal)).toBe(true);
     expect(shouldRetryMutation(0, internal)).toBe(false);
+  });
+});
+
+describe("RATE_LIMITED (contract 0.4.0: nothing was stored, resend after Retry-After)", () => {
+  const limited = (retryAfterS?: number) =>
+    error({ code: "RATE_LIMITED", status: 429, ...(retryAfterS ? { retryAfterS } : {}) });
+
+  it("toProblem reads Retry-After (whole seconds, at least 1) onto RATE_LIMITED only", () => {
+    const answer = (retryAfter: string | null, code = "RATE_LIMITED") =>
+      toProblem(
+        { code, status: 429 },
+        new Response(null, {
+          status: 429,
+          headers: retryAfter === null ? {} : { "Retry-After": retryAfter },
+        }),
+      );
+    expect(answer("3")).toEqual({ code: "RATE_LIMITED", status: 429, retryAfterS: 3 });
+    // An HTTP date, 0, a fraction or junk: no number (the policy then waits 1 s).
+    for (const bad of [null, "0", "1.5", "-2", "soon", "Wed, 21 Oct 2026 07:28:00 GMT"]) {
+      expect(answer(bad)).toEqual({ code: "RATE_LIMITED", status: 429 });
+    }
+    expect(answer("3", "VALIDATION")).toEqual({ code: "VALIDATION", status: 429 });
+  });
+
+  it("resends once, after Retry-After (1 s when it isn't given), only when the wait is short", () => {
+    expect(rateLimitDelayMs(limited(3))).toBe(3000);
+    expect(rateLimitDelayMs(limited())).toBe(1000);
+    expect(rateLimitDelayMs(limited(RATE_LIMIT_MAX_WAIT_S))).toBe(RATE_LIMIT_MAX_WAIT_S * 1000);
+    expect(rateLimitDelayMs(limited(RATE_LIMIT_MAX_WAIT_S + 1))).toBeNull();
+    expect(shouldRetryRateLimited(0, limited(2))).toBe(true);
+    expect(shouldRetryRateLimited(1, limited(2))).toBe(false);
+    expect(shouldRetryRateLimited(0, limited(RATE_LIMIT_MAX_WAIT_S + 1))).toBe(false);
+    for (const other of [network, error({ code: "VALIDATION", status: 422 }), new Error("bug")]) {
+      expect(rateLimitDelayMs(other)).toBeNull();
+      expect(shouldRetryRateLimited(0, other)).toBe(false);
+    }
   });
 });

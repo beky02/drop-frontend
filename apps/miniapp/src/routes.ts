@@ -17,7 +17,14 @@ export type MiniappRoute = {
 };
 
 export const ROUTES = [
-  { path: "/", titleKey: "home", frames: ["A2", "G1", "G2", "G3"], task: "F04", needsId: false },
+  {
+    path: "/",
+    titleKey: "home",
+    headingKey: "home.title",
+    frames: ["A2", "G1", "G2", "G3"],
+    task: "F04a",
+    needsId: false,
+  },
   {
     path: "/welcome",
     titleKey: "welcome",
@@ -30,7 +37,7 @@ export const ROUTES = [
     path: "/drop",
     titleKey: "drop",
     frames: ["A3", "A4", "A4b", "G5"],
-    task: "F04",
+    task: "F04b",
     needsId: true,
   },
   { path: "/drop/wait", titleKey: "waiting", frames: ["B1"], task: "F07", needsId: true },
