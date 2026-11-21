@@ -19,7 +19,11 @@
 
 ## Automated gate
 
-`pnpm verify` on `0d7a5a5` (21 Nov 2026): **exit 0**, first attempt, no retries (no flaky test).
+**Final run after the review fixes:** `pnpm verify` on `b92abb1` (21 Nov 2026): **exit 0**, first attempt, no
+flaky test — Vitest 1,133 in packages/apps (`@drop/live` **108**, 7 files) + 93 root; core-ts golden 140; Playwright
+live 14, static 84, dev 2, stories 202; size **232.85–233.06 kB** per route, **236.17 kB** `/welcome` (unchanged).
+
+First run, before the review (the table below): `pnpm verify` on `0d7a5a5`: **exit 0**, first attempt, no retries.
 
 | Check | Result | Command |
 | --- | --- | --- |
@@ -68,6 +72,27 @@ Each was green, then the behaviour it guards was broken once, the test failed, a
 | react › re-renders on a message, not on a clock tick or a pong | a new view on every frame |
 | entry › the main entry imports neither the testing helpers nor ajv nor the schema | `createSchemaValidator` exported from `index.ts` |
 
+Review-round tests (each also failed against the code before its fix — see Review findings):
+
+| Test | What was broken |
+| --- | --- |
+| client › L1: while a gap resyncs… | the fold while resyncing removed |
+| client › L4: someone else's newer bid… | `settled()` removed |
+| client › Q1/L2: leaving and coming back… | the in-flight flag back to "any attempt" (not per generation) |
+| client › Q2/L3: a ticket request that never answers… | no ticket timeout |
+| client › Q2/L3: a handshake that never opens… | no open timeout |
+| client › S1: a reconnect clears the user's you… | no `clearYou` on resubscribe (the AC 1 test fails too) |
+| client › Q6: a sub unanswered for 5 s… | the snapshot wait removed |
+| client › Q6: a ticket refused with 503… | every ticket failure treated as a network one |
+| client › L7: one slow, lopsided pong… | the newest pong used instead of the lowest RTT |
+| client › L8: a socket that dies right after its snapshot… | backoff reset at every snapshot |
+| client › Q3: a late unsubscribe after close()… | both the release guard and the idempotent unsubscribe removed (either alone keeps it green) |
+| client › P6: a phase boundary weeks away… | the 60 s cap removed |
+| client › SEC3: an onSnapshot that throws… | the raw error logged |
+| drop-state › Q4/C1, C2, L6 | the unknown-type check / the handle check / "never back" removed |
+| view › toView with the previous view (P4) | `remainingMs` not reused |
+| react › Q7, P1, L9, hydration (Q5) | the `offline` listener / the hidden check / the ping on return / the prerendered server snapshot removed |
+
 ## Screens
 
 None: F05a has no UI (`touches_ui: false`).
@@ -104,7 +129,7 @@ tests and two more fixes). "Before" = the new test against the code before the f
 
 | Id | Reviewer | Severity | Summary | Decision |
 | --- | --- | --- | --- | --- |
-| L1 | live-clock | BLOCKER | During a gap resync the client dropped every bid, so a slow resync showed the pre-gap deadline (0:00, button grey) and leader, labelled `live` | Fixed in `8d653ed`: `foldAhead` — each newer bid's deadline, leader, count and phase apply at once (TDD §6.2), its row and `seq` wait for the snapshot. Test `client › L1: while a gap resyncs…` — before: `expected +0 to be 57600`; after: pass. Confirmed by the reviewer (below) |
+| L1 | live-clock | BLOCKER | During a gap resync the client dropped every bid, so a slow resync showed the pre-gap deadline (0:00, button grey) and leader, labelled `live` | Fixed in `8d653ed`: `foldAhead` — each newer bid's deadline, leader, count and phase apply at once (TDD §6.2), its row and `seq` wait for the snapshot. Test `client › L1: while a gap resyncs…` — before: `expected +0 to be 57600`; after: pass. **CONFIRMED** by live-clock-reviewer on `b92abb1` (its R3 probe now reads 59.85 → 56.85 s across the resync instead of 0, one resubscribe) |
 | L4 | live-clock | MAJOR | `you.isLeader` stayed `true` next to a newer bid by someone else | Fixed in `8d653ed`: `settled()` — a leader can't bid (`ALREADY_LEADING`), so a bid newer than the `you` makes `isLeader` false; never derived true. Tests `client › L4…` (before: 1 contradictory view; after: none) and `drop-state › L4…` |
 | Q1 / L2 | quality, live-clock | MAJOR | Leaving every drop and following one again while a ticket request was in flight never connected | Fixed in `8d653ed`: the in-flight attempt is per generation (`attemptGen`), so a teardown frees the next one. Test `client › Q1/L2…` — before: 0 connections; after: live. Proven again by restoring the old flag alone |
 | Q2 / L3 | quality, live-clock | MAJOR | No timeout for a ticket request that never answers, nor a socket stuck in CONNECTING | Fixed in `8d653ed`: ticket aborted after 10 s, socket abandoned after 6 s, both as network failures (plan, "Added in review round 1"). Tests `client › Q2/L3…` ×2 (new fake `hang(ms)`, a never-answering ticket fetch) — before: `connecting` / `connecting` instead of `offline` / `closed`; after: pass |
@@ -160,16 +185,41 @@ Notes (no decision needed):
 
 ## What changed
 
-_At finish._
+- `packages/live` has the live client: `createLiveClient` + `LiveProvider` + `useLiveDrop(dropId)` — a single-use ticket per
+  attempt, one socket for every drop, `sub`/`unsub`, events in `seq` order with one resubscribe per gap (newer bids'
+  clock and leader still shown meanwhile), `stale` at 3 s, replace at 6 s, ticket and open timeouts, backoff 0.5 → 8 s
+  with jitter, ping every 2 s, time sync from the lowest-RTT pong, phase flips on the server's clock.
+- `useLiveDrop` re-renders only when something changes (never on a tick), hydrates to the prerendered view, and
+  `remainingMs(now)` / `phase` keep their identity while unchanged.
+- `@drop/live/testing`: an in-memory fake server (latency, refuse, hang, silence, drop; validates client frames),
+  `liveStory` builders and four scripts F05b replays over `ws`; `@drop/live/validate`: ajv against the contract.
+- F05 split into F05a (done here) and F05b; F05b's and F06's specs carry the review's follow-ups.
 
 ## Deviations from the design
 
-_At finish._
+None in UI (no UI). From the spec: ping every 2 s, not 5 s (plan gate C1, contract request 005's stopgap). From TDD
+§6: `?ticket=` (the contract), and `you` as its own event (the contract) cleared at every resubscribe (005).
 
 ## Contract requests
 
-_At finish._
+- [005 — live protocol gaps](../../contract-requests/005-live-protocol-gaps.md) (open; this task follows its "Until it
+  lands": `you` cleared per resubscribe + `onSnapshot`, no digits for a PAUSED snapshot, merged bids = gaps, ping
+  every 2 s). Still missing in drop-backend 0.4.0: heartbeat, `pausedAt`, `fromSeq`.
+- [006 — tidy](../../contract-requests/006-tidy-problem-and-ws-base.md) (open; `strictRequired: false` in
+  `validate.ts` until `base.type` is declared).
+- **Proposed additions to 005 (not written yet — your call):** (a) `bid`: add `leaderPhoneMask`, or state that
+  `bid.handle === leaderHandle` (review C2; until then the mask shows only when the handles agree); (b) the WS root
+  description: "clients ignore unknown message types; new types are additive" (review C1 — makes 005's own heartbeat
+  safe to ship before clients sync); (c) say whether `POST /live/ticket`'s `url` already carries `?ticket=` (works
+  either way today).
 
 ## Follow-ups
 
-_At finish._
+- **F05b** (next on this split): the `ws` fake server, mini-app wiring, and the review items now in its spec — loopback
+  `ws:` only in mock/dev, `close()` on session changes, validator behind a dynamic import + built-output check,
+  `Retry-After` and 401/403 on the ticket, closing a hidden socket, render batching, timer churn, throttled refetch.
+- **F06**: notes added to its spec (leading vs `leaderHandle`, `you` null during resyncs, events left to the resync
+  snapshot, keep `useLiveDrop` out of the room root).
+- **Contracts:** sync 0.2.0 → 0.4.0 as its own PR (Phase 0).
+- **packages/live:** reconcile `phase.soon` / `paused` / `closed` that arrive during a resync with its snapshot (L5);
+  flush time-sync samples on a device clock jump (L10).
