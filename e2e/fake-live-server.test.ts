@@ -105,10 +105,11 @@ describe("AC 1 — the F05a client on the real fake live server", () => {
       const stale = await until("stale", () =>
         drop.views.find(({ view }) => view.connection === "stale"),
       );
-      // Stale 3 s after the last frame the server sent before the drop (timers may fire a few ms late).
+      // Stale 3 s after the last frame the server sent before the drop. Timers fire late under load (90 ms seen in
+      // `pnpm check`), so 150 ms of slack — a stale at 3.4 s still fails.
       const lastSentAt = state().connections[0]!.lastSentAt!;
       expect(stale.at - lastSentAt).toBeGreaterThanOrEqual(3000 - 5);
-      expect(stale.at - lastSentAt).toBeLessThanOrEqual(3000 + 30);
+      expect(stale.at - lastSentAt).toBeLessThanOrEqual(3000 + 150);
       const beforeStale = drop.views
         .filter(({ at }) => at < stale.at)
         .map(({ view }) => view.connection);

@@ -80,9 +80,10 @@ test.describe("the live socket in the mock build", () => {
     const staleAt = await whenConnection(page, DROP, "stale");
     const dropped = (await live.state()).connections[0]!;
     expect(dropped.state).toBe("closed");
-    // 3 s after the last frame the server sent (the page polls every 5 ms; timers may fire a little late).
+    // 3 s after the last frame the server sent. The page polls every 5 ms and timers fire late under load: 150 ms of
+    // slack (a stale at 3.4 s still fails).
     expect(staleAt - dropped.lastSentAt!).toBeGreaterThanOrEqual(3000 - 10);
-    expect(staleAt - dropped.lastSentAt!).toBeLessThanOrEqual(3000 + 80);
+    expect(staleAt - dropped.lastSentAt!).toBeLessThanOrEqual(3000 + 150);
     expect((await liveView(page, DROP)).snapshot?.seq).toBe(3411); // the data stays on screen
 
     // After the refusals (backoff 0.5, 1, 2, 4 s), a new ticket and socket, and the server's fresh snapshot.
