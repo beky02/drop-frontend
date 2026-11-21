@@ -5,24 +5,62 @@ import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { I18nProvider, TIME_ZONE, createLocaleStore, type Locale } from "@drop/i18n";
 import { createTelebirrBridge } from "@drop/telebirr";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { BOTTOM_NAV_SPACE, TAP_LATCH_MS } from "@drop/ui";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAppQueryClient } from "../../lib/query-client";
 import { SessionGate } from "../../lib/session-gate";
-import { bootApp, memoryStorage } from "../../test/app";
+import { bootApp, memoryStorage, problem } from "../../test/app";
 import { LocaleSync } from "../locale/locale-sync";
 import { HomeScreen } from "./home-screen";
 
-const navigation = vi.hoisted(() => ({ pathname: "/", replace: vi.fn(), push: vi.fn() }));
-vi.mock("next/navigation", () => ({
-  usePathname: () => navigation.pathname,
-  useRouter: () => ({ replace: navigation.replace, push: navigation.push }),
-}));
+// The URL's query as Next keeps it: `router.replace("/?tab=…")` changes what `useSearchParams()` returns.
+const navigation = vi.hoisted(() => {
+  let search = new URLSearchParams();
+  const listeners = new Set<() => void>();
+  return {
+    pathname: "/",
+    replace: vi.fn(),
+    push: vi.fn(),
+    search: () => search,
+    setUrl(href: string) {
+      search = new URL(href, "https://app.test").searchParams;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+});
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    usePathname: () => navigation.pathname,
+    useRouter: () => ({
+      replace: (href: string, options?: unknown) => {
+        navigation.replace(href, options);
+        if (href.startsWith("/?")) navigation.setUrl(href);
+      },
+      push: navigation.push,
+    }),
+    useSearchParams: () => useSyncExternalStore(navigation.subscribe, navigation.search),
+  };
+});
 // next/link needs Next's router; a plain anchor keeps the href the app built.
 vi.mock("next/link", () => ({
-  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
+  default: ({
+    href,
+    children,
+    prefetch: _prefetch,
+    ...rest
+  }: {
+    href: string;
+    children: ReactNode;
+    prefetch?: boolean;
+  }) => (
     <a href={href} {...rest}>
       {children}
     </a>
@@ -34,16 +72,22 @@ beforeAll(() => mock.listen());
 beforeEach(() => {
   navigation.push.mockReset();
   navigation.replace.mockReset();
+  navigation.setUrl("/");
 });
 afterEach(() => mock.reset());
 afterAll(() => mock.close());
 
 const { galaxy, lgTv, won, lost, cancelled, noWinner } = FIXTURE_IDS;
 
-/** One page load of `/`: the providers as the app mounts them, Home inside the gate. */
-async function openHome(options: Parameters<typeof bootApp>[0] = {}, locale: Locale = "en") {
+/** One page load of `/` (or `/?tab=…`): the providers as the app mounts them, Home inside the gate. */
+async function openHome(
+  options: Parameters<typeof bootApp>[0] = {},
+  locale: Locale = "en",
+  url = "/",
+) {
   // LocaleSync follows the user's saved language (Selam_42's is Amharic).
   mock.db.me.preferences.locale = locale;
+  navigation.setUrl(url);
   const app = bootApp(options);
   const store = createLocaleStore(() => memoryStorage());
   store.setLocale(locale);
@@ -61,8 +105,9 @@ async function openHome(options: Parameters<typeof bootApp>[0] = {}, locale: Loc
     </QueryClientProvider>,
   );
   await act(() => app.session.start());
-  return app;
+  return { ...app, client };
 }
+type Opened = Awaited<ReturnType<typeof openHome>> & { client: QueryClient };
 
 const anonymous = () => ({ bridge: createTelebirrBridge(undefined) });
 const card = (name: string) => screen.getByRole("article", { name });
@@ -79,6 +124,8 @@ describe("A2 — the tabs and their cards (F04a AC 3, AC 8)", () => {
     await openHome();
     expect(await screen.findByRole("article", { name: "Galaxy A17" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Drops" })).toBeInTheDocument();
+    // The card's name is an h2, straight under the page's h1 (a11y A3).
+    expect(screen.getByRole("heading", { level: 2, name: "Galaxy A17" })).toBeInTheDocument();
     expect(tab("Live now")).toHaveAttribute("aria-selected", "true");
     const link = linkIn("Galaxy A17");
     expect(link).toHaveTextContent("Enter live");
@@ -130,12 +177,14 @@ describe("A2 — the tabs and their cards (F04a AC 3, AC 8)", () => {
         .getAllByRole("link", { name: "See result" })
         .map((link) => link.getAttribute("href")),
     ).toEqual([noWinner, cancelled, lost, won].map((id) => `/drop/result/?id=${id}`));
-    const badges = within(panel)
-      .getAllByRole("article")
-      .map((article) => article.querySelector(".absolute")?.textContent);
     const ended = (id: string) =>
       `Ended ${addis(mock.db.drops[id]!.deadlineAt!, { month: "short", day: "numeric" })}`;
-    expect(badges).toEqual(["No winner", "Cancelled", ended(lost), ended(won)]);
+    const articles = within(panel).getAllByRole("article");
+    ["No winner", "Cancelled", ended(lost), ended(won)].forEach((badge, i) => {
+      const text = within(articles[i]!).getByText(badge);
+      // An ended drop's badge counts toward nothing: no clock icon beside it (design D4).
+      expect(text.closest("span")!.querySelector("svg")).toBeNull();
+    });
   });
 
   it("an empty Live now tab opens Home on Upcoming (until the user picks a tab)", async () => {
@@ -147,6 +196,40 @@ describe("A2 — the tabs and their cards (F04a AC 3, AC 8)", () => {
     fireEvent.click(tab("Live now"));
     expect(tab("Live now")).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByRole("heading", { name: "No drops right now" })).toBeInTheDocument();
+  });
+
+  it("the tab is kept in the URL: a tap replaces /?tab=…, so Back from a card's page opens the same tab (review Q1)", async () => {
+    await openHome();
+    fireEvent.click(await screen.findByRole("tab", { name: "Results" }));
+    expect(navigation.replace).toHaveBeenLastCalledWith("/?tab=results", { scroll: false });
+    expect(tab("Results")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("opened with ?tab=results (Back, or a reload after telebirr), Home shows Results", async () => {
+    await openHome({}, "en", "/?tab=results");
+    expect(await screen.findAllByRole("link", { name: "See result" })).toHaveLength(4);
+    expect(tab("Results")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("an unknown ?tab= is ignored", async () => {
+    await openHome({}, "en", "/?tab=everything");
+    expect(await screen.findByRole("link", { name: "Enter live" })).toBeInTheDocument();
+    expect(tab("Live now")).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("the opening tab is decided once: a later refetch that fills Live now doesn't move the panel (review Q2)", async () => {
+    const liveDrop = mock.db.drops[galaxy]!;
+    liveDrop.status = "CLOSED";
+    const app = (await openHome()) as Opened;
+    await waitFor(() => expect(tab("Upcoming")).toHaveAttribute("aria-selected", "true"));
+    liveDrop.status = "LIVE";
+    await act(() => app.client.refetchQueries({ queryKey: ["drops", "live"] }));
+    expect(
+      app.client.getQueryData<{ items: unknown[] }>(["drops", "live", true])?.items,
+    ).toHaveLength(1);
+    // TanStack tells the screen on a timer: let that render land before asserting it changed nothing.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(tab("Upcoming")).toHaveAttribute("aria-selected", "true");
   });
 
   it("the first card's photo loads eagerly (the page's largest paint), the others lazily", async () => {
@@ -176,11 +259,19 @@ describe("free entry (F04a AC 2, F04 AC 4)", () => {
 describe("header chips (F04a AC 6)", () => {
   it("show the server's balance and free bids; the balance goes to the wallet", async () => {
     mock.db.wallet.balanceSantim = 125050;
+    mock.db.me.freeTokens = 3;
     await openHome();
     const balance = await screen.findByRole("button", { name: "Balance ETB 1,250.50" });
-    expect(screen.getByText("2 free bids")).toBeInTheDocument();
+    expect(screen.getByText("3 free bids")).toBeInTheDocument();
     fireEvent.click(balance);
     expect(navigation.push).toHaveBeenCalledWith("/wallet/");
+  });
+
+  it("no free-bids chip when the user has none (plan decision 5; review S3)", async () => {
+    mock.db.me.freeTokens = 0;
+    await openHome();
+    expect(await screen.findByRole("button", { name: "Balance ETB 85" })).toBeInTheDocument();
+    expect(screen.queryByText(/free bid/)).toBeNull();
   });
 
   it("outside telebirr: the public lists only — no chips, no wallet or /me request, no isRegistered", async () => {
@@ -222,12 +313,26 @@ describe("recent winners (F04a AC 7)", () => {
     expect(requests().filter((r) => r === "GET /drops results")).toHaveLength(1);
   });
 
-  it("is left out when no ended drop has a winner, or the list fails", async () => {
+  it("is left out when no ended drop has a winner", async () => {
     for (const result of [won, lost]) mock.db.drops[result]!.winnerHandle = null;
     await openHome();
     expect(await screen.findByRole("article", { name: "Galaxy A17" })).toBeInTheDocument();
     await waitFor(() => expect(requests()).toContain("GET /drops results"));
     expect(screen.queryByRole("region", { name: "Recent winners" })).toBeNull();
+  });
+
+  it("is left out, silently, when the results list fails; the live tab still shows (review S4, Q8)", async () => {
+    const results = (path: string, request: Request) =>
+      path === "/drops" && new URL(request.url).searchParams.get("status") === "results"
+        ? problem(403, "FORBIDDEN")
+        : undefined;
+    const app = await openHome({ answer: results });
+    expect(await screen.findByRole("article", { name: "Galaxy A17" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(app.sent.filter((request) => request.path === "/drops")).toHaveLength(3),
+    );
+    expect(screen.queryByRole("region", { name: "Recent winners" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Something went wrong" })).toBeNull();
   });
 });
 
@@ -292,6 +397,9 @@ describe("G2 empty and drop alerts (F04a AC 4)", () => {
       await screen.findByText("Drop alerts are on. We'll tell you when a new drop opens."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Turn on drop alerts" })).toBeNull();
+    // The body no longer asks for alerts (design D2), and focus is on the line that says they're on (a11y A2).
+    expect(screen.getByRole("main")).not.toHaveTextContent(/Turn on alerts/);
+    expect(document.activeElement).toHaveTextContent("Drop alerts are on.");
     expect(patches()).toHaveLength(1);
     expect(patches()[0]?.body).toEqual({ newDropAlerts: true });
     expect(patches()[0]?.idempotencyKey).toMatch(
@@ -302,11 +410,19 @@ describe("G2 empty and drop alerts (F04a AC 4)", () => {
     await waitFor(() => expect(meReads()).toBe(readsBefore + 1));
   });
 
-  it("a 429 waits Retry-After and sends the same key once more; the user sees no failure", async () => {
+  it("a 429 waits Retry-After, busy, and sends the same key once more; the user sees no failure", async () => {
     emptyAll();
     mock.use("preferences:RATE_LIMITED", { once: true, retryAfterS: 1 });
-    await openHome();
-    fireEvent.click(await alertsButton());
+    const sentAt: number[] = [];
+    await openHome({
+      delay: (path) => void (path === "/me/preferences" && sentAt.push(Date.now())),
+    });
+    const button = await alertsButton();
+    fireEvent.click(button);
+    await waitFor(() => expect(patches().map((entry) => entry.status)).toEqual([429]));
+    // Waiting out Retry-After: still busy, no failure shown (review Q6).
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByText("We couldn't turn on alerts. Please try again.")).toBeNull();
     expect(
       await screen.findByText(
         "Drop alerts are on. We'll tell you when a new drop opens.",
@@ -316,7 +432,8 @@ describe("G2 empty and drop alerts (F04a AC 4)", () => {
     ).toBeInTheDocument();
     expect(patches().map((entry) => entry.status)).toEqual([429, 200]);
     expect(new Set(patches().map((entry) => entry.idempotencyKey)).size).toBe(1);
-    expect(screen.queryByText("Something went wrong")).toBeNull();
+    // The resend waited the server's Retry-After (1 s), not less (money M3).
+    expect(sentAt[1]! - sentAt[0]!).toBeGreaterThanOrEqual(950);
   });
 
   it("a failure keeps the button and says so; the next tap is a new action", async () => {
@@ -327,7 +444,7 @@ describe("G2 empty and drop alerts (F04a AC 4)", () => {
     expect(
       await screen.findByText("We couldn't turn on alerts. Please try again."),
     ).toBeInTheDocument();
-    await act(() => new Promise((resolve) => setTimeout(resolve, 600))); // past the tap latch
+    await act(() => new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50))); // past the tap latch
     fireEvent.click(await alertsButton());
     expect(
       await screen.findByText("Drop alerts are on. We'll tell you when a new drop opens."),
@@ -335,12 +452,34 @@ describe("G2 empty and drop alerts (F04a AC 4)", () => {
     expect(patches().map((entry) => entry.status)).toEqual(["NETWORK", 200]);
   });
 
-  it("no alerts button once alerts are on, and none outside telebirr", async () => {
+  it("no alerts button once /me says alerts are on: the note says so instead", async () => {
     emptyAll();
     mock.db.me.preferences.newDropAlerts = true;
     await openHome();
-    expect(await screen.findByRole("heading", { name: "No drops right now" })).toBeInTheDocument();
+    // The note needs /me: once it shows, /me has answered (review Q5).
+    expect(
+      await screen.findByText("Drop alerts are on. We'll tell you when a new drop opens."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Turn on drop alerts" })).toBeNull();
+    expect(screen.getByText("New drops are added every day.")).toBeInTheDocument();
+  });
+
+  it("switching tabs while the PATCH is in flight keeps the one action busy: a second tap sends nothing (review Q3)", async () => {
+    emptyAll();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await openHome({ delay: (path) => (path === "/me/preferences" ? held : undefined) });
+    fireEvent.click(await alertsButton());
+    await waitFor(() => expect(patches()).toHaveLength(0)); // held on its way out
+    fireEvent.click(tab("Results"));
+    const again = await screen.findByRole("button", { name: /^Turn on drop alerts/ });
+    expect(again).toHaveAttribute("aria-busy", "true");
+    fireEvent.click(again);
+    release();
+    expect(
+      await screen.findByText("Drop alerts are on. We'll tell you when a new drop opens."),
+    ).toBeInTheDocument();
+    expect(patches()).toHaveLength(1);
   });
 
   it("outside telebirr there is no alerts button (no session to save it to)", async () => {
@@ -357,8 +496,19 @@ describe("G3 offline and the generic error (F04a AC 5)", () => {
     await openHome();
     expect(await screen.findByRole("heading", { name: "You're offline" })).toBeInTheDocument();
     mock.reset(); // the network is back
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    const retry = screen.getByRole("button", { name: "Try again" });
+    retry.focus();
+    fireEvent.click(retry);
     expect(await screen.findByRole("article", { name: "Galaxy A17" })).toBeInTheDocument();
+    // The focused button is gone: focus is on the tab's content, not the page (a11y A2).
+    expect(document.activeElement).toBe(document.querySelector("[data-tab-content]"));
+    expect(document.activeElement).toContainElement(card("Galaxy A17"));
+  });
+
+  it("the cards loading on their own never take focus (only a retry hands it on)", async () => {
+    await openHome();
+    expect(await screen.findByRole("article", { name: "Galaxy A17" })).toBeInTheDocument();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("any other failure shows the generic error with Try again", async () => {
@@ -381,7 +531,7 @@ describe("navigation", () => {
       "page",
     );
     expect(within(nav).getByRole("link", { name: "Wallet" })).toHaveAttribute("href", "/wallet/");
-    expect(screen.getByRole("main").className).toContain("pb-[calc(6rem");
+    expect(screen.getByRole("main").className).toContain(BOTTOM_NAV_SPACE);
   });
 });
 

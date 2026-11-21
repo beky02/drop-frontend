@@ -4,13 +4,15 @@ import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
-// A2 Home and its edge states (F04a) in a mock build: how screens and axe reach each state.
+// A2 Home and its edge states (F04a) in a mock build: how screens (e2e/screens.spec.ts) and axe (e2e/a11y.spec.ts)
+// reach each state.
 
 export const HOME_STATES = [
   "live",
   "upcoming",
   "upcoming-joined",
   "results",
+  "results-winners",
   "free",
   "loading",
   "empty",
@@ -27,6 +29,7 @@ const SETUP: Record<HomeState, Setup> = {
   upcoming: "none",
   "upcoming-joined": "joined",
   results: "none",
+  "results-winners": "none",
   free: "free",
   loading: "none",
   empty: "empty",
@@ -79,7 +82,7 @@ export async function reachHomeState(page: Page, locale: Locale, state: HomeStat
   const tabs = copy.home.tabs;
   if (state === "upcoming" || state === "upcoming-joined" || state === "free") {
     await page.getByRole("tab", { name: tabs.upcoming }).click();
-  } else if (state === "results") {
+  } else if (state === "results" || state === "results-winners") {
     await page.getByRole("tab", { name: tabs.results }).click();
   }
 
@@ -91,9 +94,12 @@ export async function reachHomeState(page: Page, locale: Locale, state: HomeStat
     await expect(page.getByRole("link", { name: copy.home.joinedBtn })).toBeVisible();
   } else if (state === "free") {
     await expect(page.getByRole("link", { name: copy.home.joinFree })).toBeVisible();
-  } else if (state === "results") {
+  } else if (state === "results" || state === "results-winners") {
     await expect(page.getByRole("link", { name: copy.home.result }).first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: copy.home.winnersTitle })).toBeVisible();
+    const winners = page.getByRole("heading", { name: copy.home.winnersTitle });
+    await expect(winners).toBeAttached();
+    // Scrolled down to the strip and the awarded cards above it (review D5).
+    if (state === "results-winners") await winners.scrollIntoViewIfNeeded();
   } else if (state === "empty" || state === "empty-alerts-on") {
     await expect(page.getByRole("heading", { name: copy.states.emptyTitle })).toBeVisible();
     if (state === "empty-alerts-on") {

@@ -53,7 +53,8 @@ export function useWallet({ api = appApi, session = appSession }: HomeDeps = {})
 /** `/me` (shared with LocaleSync): whether drop alerts are already on. */
 export function useMe({ api = appApi, session = appSession }: HomeDeps = {}) {
   const { signedIn } = useHomeSession(session);
-  return useQuery({ ...meQuery(api), enabled: signedIn, refetchOnWindowFocus: false });
+  // `/me` changes only through the app's own writes, which invalidate it: an empty tab's remount never refetches it.
+  return useQuery({ ...meQuery(api), enabled: signedIn, staleTime: Infinity });
 }
 
 /**
@@ -78,10 +79,19 @@ export function useDropAlerts({ api = appApi }: HomeDeps = {}) {
   });
   const { mutate } = mutation;
   const turnOn = useCallback(() => mutate({ key: newIdempotencyKey() }), [mutate]);
-  return {
+  const alerts: DropAlerts = {
     turnOn,
     isPending: mutation.isPending,
     isSuccess: mutation.isSuccess,
     isError: mutation.isError,
   };
+  return alerts;
+}
+
+/** G2's alerts action, owned by the page (not the empty state, which a tab switch remounts). */
+export interface DropAlerts {
+  turnOn: () => void;
+  isPending: boolean;
+  isSuccess: boolean;
+  isError: boolean;
 }

@@ -28,7 +28,8 @@ export function RecentWinners({ drops }: { drops: Schemas["DropSummary"][] | und
       <h2 id={titleId} className="pt-2 text-title text-indigo">
         {t("winnersTitle")}
       </h2>
-      <ul>
+      {/* role="list": Safari drops a list's role when list-style is none (a11y A4). */}
+      <ul role="list">
         {winners.map((drop) => (
           <WinnerRow
             key={drop.id}
