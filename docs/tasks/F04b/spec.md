@@ -1,7 +1,7 @@
 ---
 id: F04b
 title: "Split from F04: Detail, Join and G5"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: planned # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F04a]
 frames: ["A3", "A4", "A4b", "G5"]
 touches_money: true # true → money-reviewer (entry fee, join, top-up, max spend)
