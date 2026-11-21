@@ -80,11 +80,10 @@ function DetailFromUrl(deps: DetailDeps) {
   return <DropDetailScreen key={id ?? ""} id={id} {...deps} />;
 }
 
-/** Where Back goes: the Home tab the drop is listed on (Home keeps its tab in the URL). */
+/** Where Back goes: the Home tab the drop is listed on (Home keeps its tab in the URL; 0.5.0: POSTPONED is a result). */
 function backFor(status: Schemas["DropStatus"]) {
   switch (status) {
     case "SCHEDULED":
-    case "POSTPONED":
     case "DRAFT":
       return "/?tab=upcoming";
     case "LIVE":

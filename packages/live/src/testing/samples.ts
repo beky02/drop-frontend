@@ -10,6 +10,7 @@ import type {
   Closed,
   Paused,
   PhaseSoon,
+  Postponed,
   Registered,
   Resumed,
   Snapshot,
@@ -45,6 +46,8 @@ export interface LiveStory {
   resumed(seq: number, atS: number, pausedTotalMs: number, deadlineAtS: number): Resumed;
   closed(seq: number, atS: number, winnerHandle: string | null): Closed;
   cancelled(seq: number, atS: number): Cancelled;
+  /** 0.5.0: the funding gate found too few registrations, `atS` seconds from the start (negative: before it). */
+  postponed(seq: number, atS: number): Postponed;
 }
 
 const handleOf = (seq: number) => (seq % 2 === 0 ? "Selam_42" : "Meron_19");
@@ -179,6 +182,9 @@ export function liveStory({
     },
     cancelled(seq, atS) {
       return { ...base(seq, atS), type: "cancelled", reason: "Supplier could not deliver" };
+    },
+    postponed(seq, atS) {
+      return { ...base(seq, atS), type: "postponed" };
     },
   };
 }

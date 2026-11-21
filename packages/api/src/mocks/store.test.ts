@@ -415,6 +415,21 @@ describe("lists and claims", () => {
     expect((await tab(anonymous, "live"))[0]).not.toHaveProperty("isRegistered");
   });
 
+  it("0.5.0: a postponed drop is listed under results (every final status), never under upcoming", async () => {
+    mock.db.drops[lgTv]!.status = "POSTPONED";
+    const upcoming = await unwrap(api.GET("/drops", { params: { query: { status: "upcoming" } } }));
+    expect(upcoming.items.map((drop) => drop.id)).not.toContain(lgTv);
+    const results = await unwrap(api.GET("/drops", { params: { query: { status: "results" } } }));
+    expect(results.items.find((drop) => drop.id === lgTv)?.status).toBe("POSTPONED");
+  });
+
+  it("0.5.0: isLeader is false on a cancelled drop, even for its last bidder", async () => {
+    mock.db.leaders[galaxy] = mock.db.me.handle;
+    expect((await myState(galaxy)).isLeader).toBe(true);
+    mock.db.drops[galaxy]!.status = "CANCELLED";
+    expect((await myState(galaxy)).isLeader).toBe(false);
+  });
+
   it("the winner confirms her details and asks for a call back; anyone else gets 403 FORBIDDEN", async () => {
     const claim = await unwrap(api.GET("/awards/{dropId}", { params: { path: { dropId: won } } }));
     expect(claim).toMatchObject({ status: "UNCLAIMED", recipientName: "Selam Tesfaye" });

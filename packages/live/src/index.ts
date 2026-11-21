@@ -9,7 +9,7 @@ export {
   type LiveClientOptions,
   type MessageValidator,
 } from "./client";
-export type { DropMessage, PhaseAnnouncement } from "./drop-state";
+export type { DropEnd, DropMessage, PhaseAnnouncement } from "./drop-state";
 export { LiveProvider, useLiveDrop } from "./react";
 export type { LiveSocket, LiveSocketConstructor } from "./socket";
 export type { Connection, LiveDrop, LivePhase } from "./view";

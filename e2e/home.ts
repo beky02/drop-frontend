@@ -84,14 +84,10 @@ export async function reachHomeState(page: Page, locale: Locale, state: HomeStat
   await lists.release();
 
   const tabs = copy.home.tabs;
-  if (
-    state === "upcoming" ||
-    state === "upcoming-joined" ||
-    state === "free" ||
-    state === "postponed"
-  ) {
+  if (state === "upcoming" || state === "upcoming-joined" || state === "free") {
     await page.getByRole("tab", { name: tabs.upcoming }).click();
-  } else if (state === "results" || state === "results-winners") {
+  } else if (state === "results" || state === "results-winners" || state === "postponed") {
+    // 0.5.0: a postponed drop is listed with the results.
     await page.getByRole("tab", { name: tabs.results }).click();
   }
 

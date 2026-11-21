@@ -84,6 +84,8 @@ const server = {
     finalHash: "9f2c4e",
   },
   cancelled: { ...base(3413, 2230), type: "cancelled", reason: "Supplier could not deliver" },
+  // 0.5.0: the funding gate found too few registrations (sent before the start: no bids, seq 0).
+  postponed: { ...base(0, -1800), type: "postponed" },
   you: {
     ...base(3413, 2210),
     type: "you",

@@ -21,7 +21,7 @@ const left = now === null ? null : remainingMs(now);
 
 | Field | From | Notes |
 | --- | --- | --- |
-| `status` | `snapshot.status`, moved by `started`/`paused`/`resumed`/`closed`/`cancelled` | `null` until the first snapshot; `closed` sets `CLOSED` |
+| `status` | `snapshot.status`, moved by `started`/`paused`/`resumed`/`closed`/`cancelled`/`postponed` | `null` until the first snapshot; `closed` sets `CLOSED`, `postponed` `POSTPONED` (0.5.0: final, before the start) |
 | `snapshot` | the latest `snapshot` with every applied event folded in | `seq` is the last applied bid's; `recentBids` newest first, 20 at most; `leaderPhoneMask` is the newest bid's `phoneMask` as sent, only when its bidder is the leader (null = "number hidden"). While a gap resyncs, newer bids still move `deadlineAt`, `leaderHandle` and `bidCount` (their rows wait for the snapshot) |
 | `you` | `you` events only | `null` after every resubscribe (first `sub`, a gap, a new socket) until the next `you` — it may be out of date (contract request 005); `onSnapshot` lets the app refetch `GET /drops/{id}/me` and `GET /wallet` meanwhile. `isLeader` reads `false` once a bid newer than that `you` is known (a leader can't bid again, so it was someone else's); it turns `true` only from a `you` |
 | `connection` | the client | `connecting` (no snapshot yet), `live` (a message within 3 s and an offset), `stale` (data shown, nothing for 3 s → C10, bid button `off`), `offline` (the device says so, or no data yet and the last attempt failed on the network → G3) |
@@ -29,7 +29,7 @@ const left = now === null ? null : remainingMs(now);
 | `phase` | `phaseIndex`/`resetS`/`nextPhaseAt` | `{ index, count, resetS, nextAt }`; moved on at `nextAt` on the server's clock (one timer), the next boundary from core-ts; never back (a bid sent before a boundary can arrive after it); the same object while unchanged |
 | `phaseSoon` | `phase.soon` | `{ index, at, resetS }` while still ahead (C6's banner) |
 | `pause` | `paused` | its `serverTime` is the pause time; `null` for a PAUSED snapshot (no pause time in the contract, 005) |
-| `end` | `closed` / `cancelled` | the event itself |
+| `end` | `closed` / `cancelled` / `postponed` (`DropEnd`) | the event itself; on `cancelled` and `postponed` refetch `GET /drops/{id}/me` and the wallet (no `you` follows) |
 | `remainingMs(clientNowMs)` | core-ts `remainingMs` with the offset | frozen at the pause while PAUSED, `0` once ended, `null` with nothing to count (before the start, no offset, a PAUSED snapshot); the same function while the snapshot, pause and offset are |
 
 The view is a new frozen object on every change and the same object otherwise: `useLiveDrop` re-renders on
@@ -42,7 +42,10 @@ messages and connection changes, never on a tick or an unchanged pong.
   [::1] too only with `allowLoopbackWs` (mock mode and development, F05b). A socket not open after 6 s is abandoned.
 - **Order:** `seq` is the drop's last bid sequence when a message was sent, so only `bid` advances it. `bid`: `≤ last`
   duplicate, `last + 1` applied, more → gap. `registered`: always applied, never deduped on `seq` (contract 0.4.0).
-  `you`: ignored only when older than the last `you`. Any other event: `< last` ignored, `> last` gap. Nothing but a
+  `you`: ignored only when older than the last `you`. Any other (lifecycle) event — `started`, `phase.soon`, `paused`,
+  `resumed`, `closed`, `cancelled`, `postponed` — carries the last bid's seq and is never deduped on it (0.5.0: delivery
+  is at least once, so a repeat applies again); `> last` (bids missed) or `< last` (out of order) → gap, so the
+  snapshot decides. On a cancelled drop `you.isLeader` is always false (0.5.0). Nothing but a
   snapshot (or `you`) applies before the first snapshot; another drop's message, or a type this build doesn't know
   (an additive one from a newer contract), never does.
 - **Gap:** one `sub` on the same socket; drop events wait for its snapshot (they are in it), so a second gap meanwhile
