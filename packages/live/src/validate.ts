@@ -13,12 +13,15 @@ export type { MessageValidator };
 const addFormats = ((addFormatsModule as unknown as { default?: typeof addFormatsModule })
   .default ?? addFormatsModule) as typeof addFormatsModule;
 
-export function createSchemaValidator(): MessageValidator {
+/** Checks server messages by default; `"ClientMessage"` checks what a client sends (the fake server's side). */
+export function createSchemaValidator(
+  which: "ServerMessage" | "ClientMessage" = "ServerMessage",
+): MessageValidator {
   // strictRequired off: the schema's `base` requires `type`, which each message declares (contract request 006).
   const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
   addFormats(ajv);
   ajv.addSchema(schema);
-  const validate = ajv.compile({ $ref: `${schema.$id}#/$defs/ServerMessage` });
+  const validate = ajv.compile({ $ref: `${schema.$id}#/$defs/${which}` });
   return (message) => {
     if (validate(message)) return null;
     const type =

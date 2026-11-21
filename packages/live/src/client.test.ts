@@ -51,7 +51,7 @@ function seeded(seed: number) {
 }
 
 function setup(fakeOptions: FakeLiveOptions = {}, random = () => 0) {
-  const fake = createFakeLive(fakeOptions);
+  const fake = createFakeLive({ validateClient: createSchemaValidator("ClientMessage"), ...fakeOptions });
   const snapshots: number[] = [];
   const client = createLiveClient({
     api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
@@ -401,10 +401,10 @@ describe("AC 3 — stale and reconnect", () => {
     expect(drop.view.connection).toBe("live");
   });
 
-  it("a ticket url that isn't wss:, or ws: on this machine, never opens", async () => {
+  it("a ticket url that isn't wss: never opens; ws: only on this machine, and only when allowed (SEC1)", async () => {
     const fake = createFakeLive();
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    const ticketing = (url: string) =>
+    const ticketing = (url: string, allowLoopbackWs = false) =>
       createLiveClient({
         api: createApiClient({
           baseUrl: MOCK_BASE_URL,
@@ -417,16 +417,20 @@ describe("AC 3 — stale and reconnect", () => {
             }),
         }),
         WebSocket: fake.WebSocket,
+        allowLoopbackWs,
       });
-    const plain = ticketing("ws://live.example.et/v1/live");
-    const https = ticketing("https://live.example.et/v1/live");
-    const local = ticketing("ws://127.0.0.1:4100/v1/live");
-    clients.push(plain, https, local);
-    for (const c of [plain, https, local]) c.subscribe(DROP, () => {});
+    const plain = ticketing("ws://live.example.et/v1/live", true);
+    const https = ticketing("https://live.example.et/v1/live", true);
+    const localByDefault = ticketing("ws://127.0.0.1:4100/v1/live");
+    const lookalike = ticketing("ws://localhost.example.et/v1/live", true);
+    const local = ticketing("ws://127.0.0.1:4100/v1/live", true);
+    const all = [plain, https, localByDefault, lookalike, local];
+    clients.push(...all);
+    for (const c of all) c.subscribe(DROP, () => {});
     await run(10);
     expect(fake.connections.map((c) => c.url)).toEqual(["ws://127.0.0.1:4100/v1/live?ticket=t-1"]);
-    expect(errors).toHaveBeenCalledTimes(2);
-    expect(String(errors.mock.calls[0]![0])).not.toContain("t-1");
+    expect(errors).toHaveBeenCalledTimes(4);
+    expect(errors.mock.calls.flat().join(" ")).not.toContain("t-1");
   });
 });
 
@@ -487,5 +491,132 @@ describe("validation and lifecycle", () => {
     await run(1500);
     expect(vi.getTimerCount()).toBe(0);
     expect(client.view(DROP).connection).toBe("connecting");
+  });
+});
+
+/** A ticket endpoint that answers after `delays[n]` ms for the n-th request (`Infinity`: never), aborts honoured. */
+function slowTickets(delays: number[]) {
+  let n = 0;
+  const fetch = (request: Request) =>
+    new Promise<Response>((resolve, reject) => {
+      const delay = delays[Math.min(n, delays.length - 1)]!;
+      const ticket = `slow-ticket-${++n}`;
+      const answer = () =>
+        resolve(
+          Response.json({
+            ticket,
+            url: FAKE_LIVE_URL,
+            expiresAt: new Date(Date.now() + 60_000).toISOString(),
+          }),
+        );
+      const timer = Number.isFinite(delay) ? setTimeout(answer, delay) : undefined;
+      request.signal.addEventListener("abort", () => {
+        clearTimeout(timer);
+        reject(new DOMException("The operation was aborted.", "AbortError"));
+      });
+    });
+  return { fetch, count: () => n };
+}
+
+function setupSlow(delays: number[]) {
+  const fake = createFakeLive({ validateClient: createSchemaValidator("ClientMessage") });
+  const tickets = slowTickets(delays);
+  const client = createLiveClient({
+    api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null, fetch: tickets.fetch }),
+    WebSocket: fake.WebSocket,
+    validate: createSchemaValidator(),
+    random: () => 0,
+  });
+  clients.push(client);
+  const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+  return { fake, client, story, tickets };
+}
+
+describe("review round 1", () => {
+  it("L1: while a gap resyncs, the newest bid's clock, leader and count still show (its row waits)", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "slow resync near the end",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.snapshot(3410, 2200, { deadlineAt: story.at(2202) })] }, // 0:02 left
+        { delayMs: 4500, messages: [story.snapshot(3413, 2205)] },
+      ],
+      steps: [
+        { afterMs: 100, do: "send", messages: [story.bid(3412, 2200.1)] }, // a gap: 3411 missing
+        { afterMs: 1000, do: "send", messages: [story.bid(3413, 2201.1)] },
+        { afterMs: 0, do: "send", messages: [story.bid(3411, 2200)] }, // older than what we know: no effect
+      ],
+    });
+    const drop = follow(client);
+    await run(3500);
+    expect(fake.subs(DROP)).toBe(2);
+    expect(drop.view.connection).toBe("live");
+    // 3413 reset the clock to 60 s at 2,201.1 s: never the stale 0:00 of the pre-gap deadline.
+    expect(drop.view.remainingMs(Date.now())).toBe(Date.parse(story.at(2261.1)) - fake.serverNow());
+    expect(drop.view.snapshot).toMatchObject({
+      seq: 3410, // the rows wait for the snapshot
+      leaderHandle: "Meron_19",
+      bidCount: 3413,
+      deadlineAt: story.at(2261.1),
+    });
+    expect(drop.view.snapshot?.recentBids[0]?.seq).toBe(3410);
+    await run(2000);
+    expect(drop.view.snapshot?.seq).toBe(3413);
+  });
+
+  it("L4: someone else's newer bid means the user no longer leads, whatever the last you said", async () => {
+    const { fake, client, story } = setup();
+    fake.play(gapScript(story));
+    const drop = follow(client);
+    await run(3000);
+    const contradictions = drop.views.filter(
+      ({ view }) => view.you?.isLeader && view.snapshot !== null && view.snapshot.seq > view.you.seq,
+    );
+    expect(contradictions).toEqual([]);
+    // Bid 3417 (Meron_19) landed before the user's `you` for it: the 3416 `you` reads not leading at once.
+    const at3417 = drop.views.find(({ view }) => view.snapshot?.seq === 3417)!.view;
+    expect(at3417.you).toMatchObject({ seq: 3416, isLeader: false, bidsUsed: 5 });
+  });
+
+  it("Q1/L2: leaving and coming back while a ticket request is in flight still connects", async () => {
+    const { fake, client, story } = setupSlow([3000]);
+    fake.play({ name: "a", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    const first = follow(client);
+    first.stop();
+    await run(1500); // the 1 s grace ends: the channel is released mid-request
+    const again = follow(client);
+    await run(10_000);
+    expect(fake.connections.length).toBeGreaterThan(0);
+    expect(again.view.connection).toBe("live");
+  });
+
+  it("Q2/L3: a ticket request that never answers is abandoned after 10 s and retried", async () => {
+    const { fake, client, story, tickets } = setupSlow([Infinity, 0]);
+    fake.play({ name: "a", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    const drop = follow(client);
+    await run(9_999);
+    expect(tickets.count()).toBe(1);
+    expect(drop.view.connection).toBe("connecting");
+    await run(1);
+    expect(drop.view.connection).toBe("offline"); // no data and no answer: G3
+    await run(LIVE_TIMING.backoffMs[0] + 50);
+    expect(tickets.count()).toBe(2);
+    expect(drop.view.connection).toBe("live");
+  });
+
+  it("Q2/L3: a handshake that never opens is abandoned after 6 s and retried", async () => {
+    const { fake, client, story } = setup();
+    fake.play({ name: "a", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    fake.hang(5000);
+    const drop = follow(client);
+    await run(5_999);
+    expect(fake.connections.map((c) => c.state)).toEqual(["connecting"]);
+    await run(1);
+    await run(5);
+    expect(fake.connections[0]!.state).toBe("closed");
+    await run(LIVE_TIMING.backoffMs[0] + 50);
+    expect(fake.connections).toHaveLength(2);
+    expect(drop.view.connection).toBe("live");
   });
 });

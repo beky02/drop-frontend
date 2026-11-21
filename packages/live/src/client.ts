@@ -12,6 +12,7 @@ import {
   applyMessage,
   clearYou,
   emptyState,
+  foldAhead,
   type DropMessage,
   type DropState,
 } from "./drop-state";
@@ -33,6 +34,14 @@ export const LIVE_TIMING = {
   replaceAfterMs: 6000,
   /** A `sub` unanswered for this long → the socket is replaced. */
   snapshotWaitMs: 5000,
+  /** `POST /live/ticket` unanswered for this long → abandoned as a network failure (a stalled 3G request). */
+  ticketTimeoutMs: 10_000,
+  /** A socket still not open after this long → abandoned as a network failure (a stalled handshake). */
+  openTimeoutMs: 6000,
+  /** The backoff starts again at its first step only after a socket has lived this long past its snapshot. */
+  healthyAfterMs: 3000,
+  /** The phase timer re-checks at least this often (a far-off boundary can't overflow setTimeout). */
+  phaseCheckMaxMs: 60_000,
   /** After the last listener leaves a drop, `unsub` waits this long (StrictMode remounts, waiting → live room). */
   lingerMs: 1000,
   /** Reconnect delays (spec: 0.5 → 8 s), then the last one again. */
@@ -52,6 +61,11 @@ export interface LiveClientOptions {
   onSnapshot?: (dropId: string, snapshot: Snapshot) => void;
   /** Jitter source in [0, 1). Default Math.random. */
   random?: () => number;
+  /**
+   * Also open `ws:` (not only `wss:`) ticket URLs on this machine — F05b's local fake server in mock mode and
+   * development only. Off by default: a production client sends its ticket over TLS only.
+   */
+  allowLoopbackWs?: boolean;
 }
 
 export interface LiveClient {
@@ -83,15 +97,17 @@ interface Channel {
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** The ticket's socket URL with the ticket in it: `wss:` only, or `ws:` on this machine (F05b's fake server). */
-function socketUrl(ticket: { ticket: string; url: string }): string | null {
+/** The ticket's socket URL with the ticket in it: `wss:` only, or `ws:` on this machine when allowed. */
+function socketUrl(ticket: { ticket: string; url: string }, allowLoopbackWs: boolean): string | null {
   let url: URL;
   try {
     url = new URL(ticket.url);
   } catch {
     return null;
   }
-  const allowed = url.protocol === "wss:" || (url.protocol === "ws:" && LOOPBACK.has(url.hostname));
+  const allowed =
+    url.protocol === "wss:" ||
+    (allowLoopbackWs && url.protocol === "ws:" && LOOPBACK.has(url.hostname));
   if (!allowed) return null;
   url.searchParams.set("ticket", ticket.ticket);
   return url.toString();
@@ -103,6 +119,7 @@ export function createLiveClient({
   validate,
   onSnapshot,
   random = Math.random,
+  allowLoopbackWs = false,
 }: LiveClientOptions): LiveClient {
   const sync = createTimeSync();
   const channels = new Map<string, Channel>();
@@ -112,7 +129,10 @@ export function createLiveClient({
   /** Bumped for every attempt; a socket's handlers act only while theirs is current. */
   let generation = 0;
   let open = false;
-  let attempting = false;
+  /** The generation of the attempt fetching a ticket, if any; one that a teardown outdated doesn't block a new one. */
+  let attemptGen: number | null = null;
+  /** When the current socket delivered its first snapshot (null: none yet). */
+  let syncedAt: number | null = null;
   /** The last attempt failed before a socket opened: on the network (G3 / C10 until data is fresh). */
   let networkFailed = false;
   let attempt = 0;
@@ -123,6 +143,8 @@ export function createLiveClient({
 
   const deviceOffline = () =>
     typeof navigator !== "undefined" && (navigator as { onLine?: boolean }).onLine === false;
+  const pageHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+  const attempting = () => attemptGen !== null && attemptGen === generation;
 
   function connectionOf(channel: Channel): Connection {
     const shown = channel.state.snapshot !== null && sync.offsetMs !== null;
@@ -173,7 +195,7 @@ export function createLiveClient({
     channel.awaiting = true;
     channel.state = clearYou(channel.state);
     clearTimeout(channel.snapshotTimer);
-    channel.snapshotTimer = setTimeout(replaceSocket, LIVE_TIMING.snapshotWaitMs);
+    channel.snapshotTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.snapshotWaitMs);
     send({ type: "sub", dropId: channel.dropId });
     refresh(channel);
   }
@@ -195,7 +217,8 @@ export function createLiveClient({
       channel.phaseTimer = undefined;
       const ms = left();
       if (ms > 0) {
-        channel.phaseTimer = setTimeout(fire, ms); // the offset estimate moved: not yet
+        // Not yet (the offset estimate moved, or the boundary is far off).
+        channel.phaseTimer = setTimeout(fire, Math.min(ms, LIVE_TIMING.phaseCheckMaxMs));
         return;
       }
       const before = channel.state;
@@ -205,12 +228,12 @@ export function createLiveClient({
       refresh(channel);
       schedulePhase(channel);
     };
-    channel.phaseTimer = setTimeout(fire, left());
+    channel.phaseTimer = setTimeout(fire, Math.min(left(), LIVE_TIMING.phaseCheckMaxMs));
   }
 
   function onFrame(gen: number, data: unknown) {
     clearTimeout(replaceTimer);
-    replaceTimer = setTimeout(replaceSocket, LIVE_TIMING.replaceAfterMs);
+    replaceTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.replaceAfterMs);
     // Any frame on the socket a drop is synced on is a sign of life for it — even one we can't use.
     for (const channel of channels.values()) if (channel.syncedOn === gen) heard(channel);
     handle(gen, data);
@@ -240,11 +263,19 @@ export function createLiveClient({
     }
     const channel = channels.get((message as DropMessage).dropId);
     if (!channel) return;
-    // Resyncing: drop events are in the snapshot that answers the `sub`.
-    if (channel.awaiting && message.type !== "snapshot" && message.type !== "you") return;
+    // Resyncing: drop events are in the snapshot that answers the `sub` — but a newer bid's clock and leader show now.
+    if (channel.awaiting && message.type !== "snapshot" && message.type !== "you") {
+      if (message.type === "bid") {
+        channel.state = foldAhead(channel.state, message);
+        schedulePhase(channel);
+      }
+      return;
+    }
     const { state, outcome } = applyMessage(channel.state, message);
     if (outcome === "gap") {
+      if (message.type === "bid") channel.state = foldAhead(channel.state, message);
       subscribeChannel(channel);
+      schedulePhase(channel);
       return;
     }
     channel.state = state;
@@ -253,12 +284,13 @@ export function createLiveClient({
       clearTimeout(channel.snapshotTimer);
       channel.syncedOn = gen;
       heard(channel);
-      attempt = 0; // this socket works
+      syncedAt ??= Date.now();
       networkFailed = false;
       try {
         onSnapshot?.(channel.dropId, message);
       } catch (error) {
-        console.error("[live] onSnapshot failed", error);
+        // The app's callback: its name only, never what it carried.
+        console.error(`[live] onSnapshot failed (${error instanceof Error ? error.name : typeof error})`);
       }
     }
     schedulePhase(channel);
@@ -283,21 +315,26 @@ export function createLiveClient({
     return old;
   }
 
-  /** The socket is quiet or unanswered: close it and connect again. */
-  function replaceSocket() {
+  /** The socket is quiet, unanswered or never opened: close it and connect again. */
+  function replaceSocket(network = false) {
     const old = teardownSocket();
     try {
       old?.close(4000, "replaced");
     } catch {
       // already closed
     }
-    retry(false);
+    retry(network);
   }
 
   function retry(network: boolean) {
     networkFailed = network;
+    // Back to the first step only after a socket that worked for a while (not one that dies after its snapshot).
+    if (syncedAt !== null && Date.now() - syncedAt >= LIVE_TIMING.healthyAfterMs) attempt = 0;
+    syncedAt = null;
     refreshAll();
     if (channels.size === 0 || reconnectTimer !== undefined) return;
+    // Hidden behind telebirr, or offline: no attempts (battery, data); `online` and `visibilitychange` retry at once.
+    if (pageHidden() || deviceOffline()) return;
     const base = LIVE_TIMING.backoffMs[Math.min(attempt, LIVE_TIMING.backoffMs.length - 1)]!;
     attempt += 1;
     const delay = base + Math.floor(base * LIVE_TIMING.jitter * random());
@@ -308,20 +345,30 @@ export function createLiveClient({
   }
 
   async function connect() {
-    if (attempting || socket !== null || channels.size === 0) return;
-    attempting = true;
+    if (attempting() || socket !== null || channels.size === 0) return;
     const gen = ++generation;
-    let ticket: { ticket: string; url: string };
+    attemptGen = gen;
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), LIVE_TIMING.ticketTimeoutMs);
+    let ticket: { ticket: string; url: string } | null = null;
+    let failure: unknown;
     try {
-      ticket = await unwrap(api.POST("/live/ticket"));
+      ticket = await unwrap(api.POST("/live/ticket", { signal: abort.signal }));
     } catch (error) {
-      attempting = false;
-      if (gen === generation) retry(toProblem(error).code === "NETWORK");
+      failure = error;
+    } finally {
+      clearTimeout(timeout);
+      if (attemptGen === gen) attemptGen = null;
+    }
+    // Torn down meanwhile: a follower who came back since has started its own attempt (`attempting()` is per
+    // generation), so this one just ends.
+    if (gen !== generation) return;
+    if (ticket === null) {
+      retry(toProblem(failure).code === "NETWORK");
       return;
     }
-    attempting = false;
-    if (gen !== generation || channels.size === 0) return;
-    const url = socketUrl(ticket);
+    if (channels.size === 0) return;
+    const url = socketUrl(ticket, allowLoopbackWs);
     if (url === null) {
       console.error("[live] refused a ticket whose url isn't wss:");
       retry(false);
@@ -334,12 +381,15 @@ export function createLiveClient({
       retry(true);
       return;
     }
+    // Until it opens, the replace timer is the open timeout.
+    replaceTimer = setTimeout(() => replaceSocket(true), LIVE_TIMING.openTimeoutMs);
     socket = next;
     next.onopen = () => {
       if (gen !== generation) return;
       open = true;
       networkFailed = false;
-      replaceTimer = setTimeout(replaceSocket, LIVE_TIMING.replaceAfterMs);
+      clearTimeout(replaceTimer);
+      replaceTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.replaceAfterMs);
       send({ type: "ping", t0: sync.ping(Date.now()) });
       pingTimer = setInterval(
         () => send({ type: "ping", t0: sync.ping(Date.now()) }),
@@ -364,14 +414,17 @@ export function createLiveClient({
   /** Back online, or the page is visible again: don't wait out the backoff. */
   function retryNow() {
     refreshAll();
-    if (socket !== null || attempting || channels.size === 0) return;
+    if (socket !== null || attempting() || channels.size === 0) return;
     clearTimeout(reconnectTimer);
     reconnectTimer = undefined;
     attempt = 0;
     void connect();
   }
   const onVisibility = () => {
-    if (document.visibilityState === "visible") retryNow();
+    if (document.visibilityState !== "visible") return;
+    // A socket that slept in the background: ask for a sign of life now rather than at the next (throttled) ping.
+    if (open) send({ type: "ping", t0: sync.ping(Date.now()) });
+    retryNow();
   };
   const onOffline = () => refreshAll();
 
@@ -394,7 +447,8 @@ export function createLiveClient({
   }
 
   function release(channel: Channel) {
-    if (channel.listeners.size > 0) return;
+    // A late unsubscribe of a channel that was closed and made again must not take the new one down.
+    if (channel.listeners.size > 0 || channels.get(channel.dropId) !== channel) return;
     channels.delete(channel.dropId);
     for (const timer of [channel.staleTimer, channel.snapshotTimer, channel.phaseTimer]) {
       clearTimeout(timer);
@@ -413,6 +467,7 @@ export function createLiveClient({
     clearTimeout(reconnectTimer);
     reconnectTimer = undefined;
     attempt = 0;
+    syncedAt = null;
     networkFailed = false;
     watchWindow(false);
   }
@@ -431,6 +486,7 @@ export function createLiveClient({
           quiet: true,
         };
         channels.set(dropId, channel);
+        idle.delete(dropId); // the channel holds that view now
         watchWindow(true);
         if (open) subscribeChannel(channel);
         else if (reconnectTimer === undefined) void connect(); // else the backoff's attempt subscribes it
@@ -439,8 +495,7 @@ export function createLiveClient({
       clearTimeout(current.lingerTimer);
       current.listeners.add(listener);
       return () => {
-        current.listeners.delete(listener);
-        if (current.listeners.size > 0) return;
+        if (!current.listeners.delete(listener) || current.listeners.size > 0) return; // idempotent
         clearTimeout(current.lingerTimer);
         current.lingerTimer = setTimeout(() => release(current), LIVE_TIMING.lingerMs);
       };

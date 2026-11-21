@@ -3,6 +3,7 @@
 // clock (`Date.now() + serverOffsetMs`), and scripted sequences (scripts.ts) or `push` decide the rest. Every
 // connection's `ticket` query param is recorded, so a test can check each attempt used a new one. Test code only.
 import type { DropMessage } from "../drop-state";
+import type { MessageValidator } from "../client";
 import type { LiveSocket, LiveSocketConstructor } from "../socket";
 import type { ClientMessage, ServerMessage } from "../ws-types";
 import type { LiveScript, ScriptStep } from "./scripts";
@@ -15,6 +16,11 @@ export interface FakeLiveOptions {
   serverOffsetMs?: number;
   /** One-way delay of each frame, ms (default 0: the next timer turn). */
   latencyMs?: (direction: "up" | "down") => number;
+  /**
+   * Check every frame the client sends (`createSchemaValidator("ClientMessage")`): an invalid one throws, which fails
+   * the test.
+   */
+  validateClient?: MessageValidator;
 }
 
 export interface FakeConnection {
@@ -44,6 +50,8 @@ export interface FakeLive {
   pushRaw(data: string): void;
   drop(): void;
   refuse(ms: number): void;
+  /** New connections hang in CONNECTING for `ms` (a stalled handshake): they never open or close by themselves. */
+  hang(ms: number): void;
   silence(): void;
 }
 
@@ -96,12 +104,14 @@ class FakeSocket implements LiveSocket {
 export function createFakeLive({
   serverOffsetMs = 0,
   latencyMs = () => 0,
+  validateClient,
 }: FakeLiveOptions = {}): FakeLive {
   const received: ClientMessage[] = [];
   const connections: Connection[] = [];
   const subCounts = new Map<string, number>();
   const scripts = new Map<string, { script: LiveScript; replies: number }>();
   let refuseUntil = -Infinity;
+  let hangUntil = -Infinity;
 
   const later = (ms: number, run: () => void) => setTimeout(run, Math.max(0, ms));
   const connectionOf = (socket: FakeSocket) => connections.find((c) => c.socket === socket)!;
@@ -128,6 +138,8 @@ export function createFakeLive({
 
   function onClientFrame(connection: Connection, data: string) {
     const message = JSON.parse(data) as ClientMessage;
+    const invalid = validateClient?.(message);
+    if (invalid) throw new Error(`the client sent a frame the contract rejects — ${invalid}`);
     received.push(message);
     switch (message.type) {
       case "ping":
@@ -215,6 +227,7 @@ export function createFakeLive({
         });
         return;
       }
+      if (Date.now() < hangUntil) return; // stays CONNECTING until the client gives up
       later(latencyMs("up"), () => {
         if (connection.state !== "connecting") return;
         connection.state = "open";
@@ -247,6 +260,9 @@ export function createFakeLive({
     },
     drop() {
       for (const connection of connections) closeConnection(connection, 1006);
+    },
+    hang(ms) {
+      hangUntil = Date.now() + ms;
     },
     refuse(ms) {
       refuseUntil = Date.now() + ms;
