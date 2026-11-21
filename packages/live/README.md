@@ -5,9 +5,14 @@ per app keeps one WebSocket for every drop on screen, applies the server's event
 fresh that is, and keeps the server-clock offset for countdowns. The server is always right: nothing here guesses.
 
 ```tsx
-// once, in the app (F05b wires the mini-app's): tickets through the app's API client
-const live = createLiveClient({ api, onSnapshot: (dropId) => refetchMyState(dropId) });
-// on sign-in, sign-out or a failed refresh: live.close() (the socket keeps the identity of its ticket)
+// once, in the app: tickets through the app's API client. The mini-app's wiring is apps/miniapp/src/lib/live.tsx
+// (F05b): it refetches the user's state on these callbacks and builds a new client when the session changes hands.
+const live = createLiveClient({
+  api,
+  onSnapshot: (dropId, snapshot, you) => you === null && refetchMyState(dropId), // throttled per drop
+  onEnd: (dropId, end) => end.type !== "closed" && refetchMyState(dropId), // cancelled / postponed: money moved
+  onTicketError: (problem) => console.warn(problem.code), // the session layer owns a refusal
+});
 <LiveProvider client={live}>…</LiveProvider>
 
 // in a component
@@ -57,16 +62,25 @@ messages and connection changes, never on a tick or an unchanged pong.
   — even one the validator drops — is a sign of life. 3 s without one → `stale`; 6 s → the socket is closed and
   replaced.
 - **Reconnect:** 0.5 → 1 → 2 → 4 → 8 → 8 s, plus 0–20 % random jitter, measured from the close; back to 0.5 s only
-  after a socket lived 3 s past its snapshot. No attempts while the page is hidden or the device is offline; the
-  `online` event and the page becoming visible retry at once (and a visible page pings an open socket at once).
+  after a socket lived 3 s past its snapshot. A ticket answered with `Retry-After` (a busy 503, a 429) waits at least
+  that long, whatever retries it (F05b C3). No attempts while the page is hidden or the device is offline; the
+  `online` event and the page becoming visible retry at once (and a visible page pings an open socket at once). A page
+  hidden for **30 s** closes its socket (F05b D5); visible again → a new ticket, socket and `sub` (C10 for about a
+  second meanwhile).
+- **Callbacks:** `onSnapshot(dropId, snapshot, you)` after each snapshot (`you`: one that came after the `sub`, else
+  null); `onEnd(dropId, end)` once per new end (`closed`/`cancelled`/`postponed`, not again on a repeat);
+  `onTicketError(problem)` for a ticket attempt that got an answer and no ticket (never a network failure). A callback
+  that throws is logged by its error's name only.
 - **Lifecycle:** the first listener of a drop opens its channel (and the socket); `unsub` goes 1 s after the last one
   leaves (StrictMode remounts and the waiting room → live room keep it); no channel → the socket closes. `close()`
   stops everything now; it isn't terminal (a later `subscribe` opens again), and a late unsubscribe from before it
-  can't touch the new channel. Call it on sign-in, sign-out and a failed refresh: the socket keeps the identity of
-  the ticket it opened with. Timings: `LIVE_TIMING`.
+  can't touch the new channel. The socket keeps the identity of the ticket it opened with, so the app needs a new
+  client when the session changes hands — `close()` alone drops every listener, so the mini-app provides a new client
+  instead and every `useLiveDrop` resubscribes (F05b D3). Timings: `LIVE_TIMING`.
 - **Validation:** `validate` (from `@drop/live/validate`, ajv against `contracts/ws-events.schema.json`) drops and
-  `console.error`s a message the contract rejects; tests always pass it, F05b turns it on in development. Logs never
-  include the ticket URL.
+  `console.error`s a message the contract rejects; tests always pass it, and the mini-app loads it with `import()` in
+  development and mock builds only (F05b D1; a live build is checked to have none of it). Logs never include the
+  ticket URL.
 
 ## Testing (`@drop/live/testing`)
 
@@ -75,10 +89,19 @@ shared MSW mock `liveUrl: FAKE_LIVE_URL`, and drive everything with fake timers 
 per direction). It answers `ping` from its own clock, records `received` frames and every connection (`ticket`,
 `at`, `closedAt`, `state`), and `push`/`pushRaw`/`drop`/`refuse(ms)`/`hang(ms)`/`silence` change the network;
 `validateClient: createSchemaValidator("ClientMessage")` fails the test on a frame the contract rejects. `play(script)`
-replays a scripted sequence — `gapScript`, `duplicateScript`, `disconnectScript`, `silentScript` (plain data, so
-F05b's real `ws` server replays the same) — built with `liveStory({ dropId, startedAtMs })`, the Galaxy A17 room of
-`ws-types.test.ts`. Worked examples: `src/client.test.ts`, `src/react.test.tsx`.
+replays a scripted sequence — `gapScript`, `duplicateScript`, `disconnectScript`, `silentScript` — built with
+`liveStory({ dropId, startedAtMs })`, the Galaxy A17 room of `ws-types.test.ts`. Worked examples: `src/client.test.ts`,
+`src/react.test.tsx`.
 
-**Built in:** F01b (generated types), F05a (client, hook, fake). **Rules:** never imported by `packages/practice`.
+**On a real socket (F05b):** `e2e/fake-live-server.ts` puts one of these fakes per scope behind a `ws` server on
+127.0.0.1:4175 (`pnpm fake-live`; `pnpm dev` and Playwright start it), which the browser mock's tickets point at. A test
+picks its scope (`useLiveScope`, `sessionStorage["drop.mocks.live"]`) and drives it with the JSON control API
+(`fakeLive(request, scope)` in `e2e/live.ts`: `play`, `pushRaw`, `drop`, `refuse`, `silence`, `reset`, `state()` with
+connections, client frames, subs, contract violations and each connection's `lastSentAt`). Client frames are checked
+against `ClientMessage`. Examples: `e2e/fake-live-server.test.ts` (the client in Node), `e2e/live-socket.spec.ts` (the
+mock build in Chromium).
+
+**Built in:** F01b (generated types), F05a (client, hook, fake), F05b (callbacks, `Retry-After`, hidden close; the
+real fake server and the mini-app's wiring). **Rules:** never imported by `packages/practice`.
 `ws-types.ts` is generated — never edit it. The main entry never reaches `testing/` or `validate.ts`
 (`src/entry.test.ts`).

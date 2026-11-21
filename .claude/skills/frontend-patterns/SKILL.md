@@ -109,7 +109,10 @@ shared mock through the app's real wiring.
 ## Live room
 
 - Components read `useLiveDrop(dropId)` (`@drop/live`, F05a — every field in `packages/live/README.md`) under the
-  app's `LiveProvider` (F05b wires the mini-app's); nothing else opens a socket. `useLiveDrop(null)` opens nothing.
+  mini-app's `AppLiveProvider` (`src/lib/live.tsx`, F05b); nothing else opens a socket. `useLiveDrop(null)` opens
+  nothing. The provider already refetches `GET /drops/{id}/me` and `GET /wallet` after snapshots and on a cancelled or
+  postponed drop (`queryKeys.dropMe`), and swaps the client when the session changes hands: read the user's state
+  from `you` when it is there, else from `dropMeQuery`; never refetch it per message yourself.
 - The clock: `remainingMs(now)` from the hook (core-ts with `serverOffsetMs`, frozen while paused), driven by the
   one shared `useNow(250)` ticker — or `ClockCapsule` with `snapshot.deadlineAt` and `serverOffsetMs`. `remainingMs`
   is a function, so `useLiveDrop` never re-renders on a tick; only the clock capsule and bottom bar do.
@@ -208,7 +211,13 @@ purple "Practice drop · no money, no prize" banner is always shown, and it neve
   `createLiveClient`, the shared MSW mock with `liveUrl: FAKE_LIVE_URL` for tickets, `liveStory()` builders and the
   scripted sequences (`gapScript`, `duplicateScript`, `disconnectScript`, `silentScript`); always
   `validate: createSchemaValidator()` (`@drop/live/validate`); fake timers, no sleeps. Assert the spec's numbers as
-  literals (3 s stale), not `LIVE_TIMING`. Worked example: `packages/live/src/client.test.ts`. In a browser: F05b's
-  `e2e/fake-live-server.ts` replays the same scripts.
+  literals (3 s stale), not `LIVE_TIMING`. Worked example: `packages/live/src/client.test.ts`.
+- Live in a browser (F05b): the mock build's tickets point at `e2e/fake-live-server.ts` (127.0.0.1:4175; Playwright and
+  `pnpm dev` start it), which replays the same scripts on real sockets. Give each test its own scope and drive it
+  through `e2e/live.ts`: `useLiveScope(page, scopeFor(testInfo))` before `goto`, then
+  `fakeLive(request, scope).play("gap", dropId)`, `.drop()`, `.refuse(ms)`, `.pushRaw(…)`, `.state()` (connections,
+  client frames, subs, contract violations, `lastSentAt`). Measure live timings from the server's `lastSentAt` and
+  the page's clock (`whenConnection`), not from the test runner. Chromium logs a refused handshake as a console
+  error itself: allow exactly one per refused connection. Worked example: `e2e/live-socket.spec.ts`.
 - Screens: `e2e/screens.spec.ts` → `pnpm screens` → look at the PNGs in am and en at 360 × 800; axe runs
   in `pnpm verify`.

@@ -38,3 +38,6 @@ Each new test failed once against the behaviour it guards, broken on purpose (th
 | `api-mode.test.mjs` › "--expect mock fails when a page's first load carries the validator…" | no first-load asset matched |
 | `api-mode.test.mjs` › "--expect mock fails when no file carries the validator…" | the check skipped |
 | `api-mode.test.mjs` › "finish-build: a build with the live dev tools fails unless the shell asked for mock" | the throw removed |
+| `live-socket.spec.ts` › "the mock build's live client connects with a mock ticket, subscribes and goes live" | the fake server forwards no frame to the browser |
+| `live-socket.spec.ts` › "a dropped socket shows stale within 3 s, then live again…" | (a) the server's drop leaves the TCP socket open: the first version stayed green, because a silent socket goes stale at 3 s too. Added "the first attempt within 1.5 s of the drop", which then failed at 6189 ms. (b) Stale at 3.4 s in a rebuilt mock bundle: 3412 ms > 3080 |
+| `live-socket.spec.ts` › "the contract validator runs in the mock build…" | `validate: undefined` in `live.tsx`, rebuilt mock bundle: no error logged |
