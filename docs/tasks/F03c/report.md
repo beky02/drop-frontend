@@ -25,22 +25,23 @@
 | --- | --- | --- |
 | typecheck, lint (boundaries), Vitest, golden, i18n key check, contract types, Prettier, static-export source | PASS | `pnpm check` |
 | static export build (live) | PASS | `pnpm build` |
-| size budget | PASS — **229.33–229.53 kB** of 300 kB per route | `pnpm size` |
-| Playwright `live` / `static` / `dev` / `stories` | PASS — 14 / 74 / 2 / 102 | `pnpm verify` |
+| size budget | PASS — **229.45–229.66 kB** of 300 kB per route (final run) | `pnpm size` |
+| Playwright `live` / `static` / `dev` / `stories` | PASS — 14 / 74 / 2 / 106 (final run) | `pnpm verify` |
 | Storybook build | PASS | `pnpm storybook:build` |
 
-`pnpm verify` → exit 0 on the first run, no retries. Vitest: ui 183, core-ts 136 (golden rows included), api 332,
-config 44, miniapp 49, live 16, i18n 15, telebirr 15, scripts 93. The `dev` project reused your running `pnpm dev`
-(it answered 200). **Size for the next perf review: 229.33–229.53 kB** (F03a on main: 228.73–228.94, +0.6 kB —
-CSS for the new components' utilities, which `styles.css` scans from `packages/ui/src`, and the new copy; no
-component JS reaches an app yet).
+`pnpm verify` → exit 0 on the first run (before review: stories 102, size 229.33–229.53 kB) and again after the
+review fixes (final: stories 106 — the nav-slot check now runs on all three nav stories — no retries in either run).
+Vitest (final): ui 197, core-ts 136 (golden rows included), api 332, config 44, miniapp 49, live 16, i18n 15,
+telebirr 15, scripts 93. The `dev` project reused your running `pnpm dev` (it answered 200). **Size for the next perf
+review: 229.45–229.66 kB** (F03a on main: 228.73–228.94, +0.7 kB — CSS for the new components' utilities, which
+`styles.css` scans from `packages/ui/src`, and the new copy; no component JS reaches an app yet).
 
 ## Acceptance criteria
 
 | AC | Status | Evidence |
 | --- | --- | --- |
 | 1 every state in Storybook, am + en, with a screenshot | PASS | `stories.test.tsx` › "every state in the coverage table has a story" + 50 "renders in am/en" for the 25 new stories; 50 PNGs (Screens) |
-| 2 axe zero violations | PASS | `e2e/stories.spec.ts` › "<title> › <story> in <locale>" › "no axe violations" — 102 passed |
+| 2 axe zero violations | PASS | `e2e/stories.spec.ts` › "<title> › <story> in <locale>" › "no axe violations" — 106 passed (final run) |
 | 3 targets ≥ 48 px; Amharic ≥ 13 px, line-height ≥ 1.5 | PASS | same tests › "touch targets…", "Amharic text…", "nothing is wider than the 360 px screen" |
 | 4 amounts from santim; G6 counts down with the shared ticker | PASS | `DropCard.test.tsx` (Join · ETB 10, Join · Free, ETB 10.50), `LedgerRow.test.tsx` (−ETB 8, +ETB 100), `States.test.tsx` › "G4 shows the top-up amount…", "G6 counts down to breakUntil in server time…", "two countdowns share one interval…", `clock.test.ts` › "countdownParts …" |
 | 5 G7 shows only the phone string given | PASS | `States.test.tsx` › "G7 shows the phone string it is given and no other number (rule 9)" (every digit on screen is the given string's) |
@@ -231,3 +232,33 @@ The DesignSystem, DesignSystem2 and States frames are not exported, so these val
 - **Copy decided at the gate:** G6's body names no duration (Q1); G4's retry reads "Try again · ETB 100" (Q2, rule
   7); G5's title, the "Joined" button, G6's countdown label and days format, and the Stepper's "Done" are drafts
   (Q4).
+
+## What changed
+
+- `packages/ui` gains the rest of the F03 kit: `Tabs`, `BottomNav` (+ `BOTTOM_NAV_SPACE`), `DropCard`, `LedgerRow`,
+  `Stepper` and `States` (G1–G7), each with stories in am and en and behaviour tests; `Button` gets `secondary` and
+  `describedBy`, `Sheet` passes its primary's `busyLabel`; 8 icons (all icons now tree-shakable).
+- core-ts `countdownParts` turns a long countdown into days + `h:mm:ss`; G6 counts down to `breakUntil` with it on the
+  shared 250 ms ticker, in server time, and reports `onEnded` once.
+- 9 new messages and 2 changed ones in am and en (Amharic drafts listed for the copywriter); the i18n key check
+  accepts a message of only a sign and placeholders.
+- The story harness covers the 25 new stories (coverage, state checks, axe, 48 px, Amharic, 360 px) plus Chromium
+  checks for G1's reduced motion, the tabs keys and the nav's fixed slots.
+- Notes for F04, F07, F09 and F10 on wiring these parts (G4 only on `FAILED`, G7's masked binding, G6's offset and
+  `onEnded`, the nav's page padding, the first card's `priority`).
+
+## Contract requests
+
+None. Possible later ones, noted in the F09 and F10 specs: `Claim.contactPhoneMasked`; `serverTime` on `/me`.
+
+## Follow-ups
+
+- **F10:** a server offset for G6 outside the live room; G6 copy for an operations exclusion / 6-month
+  self-exclusion; the design-spec §6 vs contract conflict for `EXCLUDED` (spec note).
+- **F04:** watch the size figure once Home imports `States` (all seven states ship together; split if it jumps, P3);
+  decide whether "Enter live" / "Joined" are links (A6).
+- **F09:** bind G7 to `maskMsisdn(claim.contactPhone)` (spec note).
+- **i18n:** load only the current language's catalogue (both ship on every route today, P6).
+- **Copywriter:** the nine F03c Amharic drafts (`packages/i18n/README.md`).
+- **design-match** re-check of every F03c story once the DesignSystem, DesignSystem2 and States frames are exported.
+- **Contracts:** `contracts: sync 0.2.0` as its own PR (gate Q3).

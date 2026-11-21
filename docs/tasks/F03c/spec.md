@@ -1,7 +1,7 @@
 ---
 id: F03c
 title: "Split from F03: navigation, cards, rows and edge states"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F03a]
 frames: ["DesignSystem", "DesignSystem2", "G1", "G2", "G3", "G4", "G5", "G6", "G7"]
 touches_money: true # true → money-reviewer (DropCard fee, LedgerRow amounts, G4 amount)
