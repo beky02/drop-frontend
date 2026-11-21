@@ -228,6 +228,70 @@ describe("the window's signals", () => {
     expect(fake.connections.map((c) => c.state)).toEqual(["closed", "open"]);
   });
 
+  it("L1: while hidden, nothing reconnects — not `online`, not a backoff timer armed before the hide", async () => {
+    const { result } = renderHook(() => useLiveDrop(DROP), { wrapper });
+    await run(50);
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await run(30_100); // the hidden close
+    window.dispatchEvent(new Event("online")); // a 3G flap behind telebirr
+    await run(60_000);
+    expect(fake.connections.map((c) => c.state)).toEqual(["closed"]);
+
+    // Visible, then a lost socket schedules a reconnect, and the page hides before it fires.
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await run(50);
+    expect(fake.connections).toHaveLength(2);
+    fake.drop();
+    await run(10);
+    visibility.mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await run(60_000);
+    expect(fake.connections).toHaveLength(2);
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await run(50);
+    expect(fake.connections).toHaveLength(3);
+    expect(result.current.connection).toBe("live");
+  });
+
+  it("L3: a Retry-After still holds after the last follower left and a new one came", async () => {
+    client.close();
+    let calls = 0;
+    client = createLiveClient({
+      api: createApiClient({
+        baseUrl: MOCK_BASE_URL,
+        getToken: () => null,
+        fetch: async () =>
+          ++calls === 1
+            ? Response.json(
+                { type: "about:blank", title: "Busy", status: 503, code: "INTERNAL" },
+                {
+                  status: 503,
+                  headers: { "Content-Type": "application/problem+json", "Retry-After": "10" },
+                },
+              )
+            : Response.json({
+                ticket: "t-2",
+                url: FAKE_LIVE_URL,
+                expiresAt: new Date(Date.now() + 60_000).toISOString(),
+              }),
+      }),
+      WebSocket: fake.WebSocket,
+      random: () => 0,
+    });
+    const first = renderHook(() => useLiveDrop(DROP), { wrapper });
+    await run(100);
+    first.unmount();
+    await run(2000); // the 1 s linger: the last channel goes, and so does the socket
+    renderHook(() => useLiveDrop(DROP), { wrapper });
+    await run(5000);
+    expect(calls).toBe(1);
+    await run(3000);
+    expect(calls).toBe(2);
+  });
+
   it("C3: a busy 503's Retry-After holds even when the device comes back online meanwhile", async () => {
     client.close();
     let calls = 0;

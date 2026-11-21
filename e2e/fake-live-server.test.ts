@@ -1,6 +1,10 @@
 // AC 1 (F05b): F05a's live client in Node on the real fake live server — real sockets and real time, the contract's
 // validator on every server message (client side) and every client frame (server side). Tickets come from the shared
 // mock's own handler (`MockApi.fetch`, nothing intercepted), pointing at the server in this test's scope.
+import { once } from "node:events";
+import { request as httpRequest } from "node:http";
+import { connect as tcpConnect, type Socket } from "node:net";
+import { WebSocket as WsClient } from "ws";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../packages/api/src/client";
 import { MOCK_BASE_URL } from "../packages/api/src/constants";
@@ -74,7 +78,9 @@ describe("AC 1 — the F05a client on the real fake live server", () => {
     server.control({ scope, do: "play", script: "gap", dropId: DROP });
     const drop = follow(client);
     await until("bid 3417 and its you", () => drop.view.you?.seq === 3417);
-    await sleep(300); // the script's last step: 3417 again, 100 ms later
+    // The script's 12 messages on this socket (pongs aside), its last one 3417 again: assert after it, not before.
+    await until("the script's last frame", () => state().connections[0]?.messagesSent === 12);
+    await sleep(50);
 
     expect(state().subs).toEqual({ [DROP]: 2 });
     const { snapshot, you, connection } = drop.view;
@@ -121,6 +127,12 @@ describe("AC 1 — the F05a client on the real fake live server", () => {
         () => drop.view.connection === "live" && drop.view.snapshot?.seq === 3420,
         15_000,
       );
+      // Back to live only on the new socket's snapshot: never live again on the old data in between (review L4).
+      // By order, not time: on this machine the new socket's pong and snapshot land in the same millisecond.
+      const from = drop.views.indexOf(stale);
+      const fresh = drop.views.findIndex(({ view }) => view.snapshot?.seq === 3420);
+      const between = drop.views.slice(from, fresh);
+      expect(between.map(({ view }) => view.connection).filter((c) => c === "live")).toEqual([]);
       const connections = state().connections;
       expect(connections[0]!.state).toBe("closed");
       expect(connections.at(-1)!.state).toBe("open");
@@ -209,5 +221,90 @@ describe("the fake live server", () => {
       subs: {},
       violations: [],
     });
+  });
+
+  it("only this machine's pages and tools may use it: another Origin or Host is refused (review SEC1)", async () => {
+    /** Open with these headers (Node's own WebSocket can't set them): resolves to "open" or the refusal's status. */
+    const attempt = (headers: Record<string, string>) =>
+      new Promise<string>((resolve) => {
+        const socket = new WsClient(`${server.url}?scope=origin&ticket=t`, { headers });
+        socket.on("open", () => {
+          socket.close();
+          resolve("open");
+        });
+        socket.on("unexpected-response", (_request, response) =>
+          resolve(String(response.statusCode)),
+        );
+        socket.on("error", () => {});
+      });
+    // A cross-site page can open a WebSocket to 127.0.0.1 (no CORS for sockets): its Origin gives it away.
+    expect(await attempt({ Origin: "https://evil.example" })).toBe("403");
+    // DNS rebinding: a page on attacker.example that resolves to 127.0.0.1 sends its own Host.
+    expect(await attempt({ Host: `attacker.example:${server.port}` })).toBe("403");
+    // The app's own pages (the static build, next dev) and tools without an Origin are fine.
+    expect(await attempt({ Origin: "http://127.0.0.1:4173" })).toBe("open");
+    expect(await attempt({ Origin: "http://localhost:3000" })).toBe("open");
+    expect(await attempt({})).toBe("open");
+
+    const status = (host: string) =>
+      new Promise<number>((resolve, reject) => {
+        const call = httpRequest(
+          { host: "127.0.0.1", port: server.port, path: "/state?scope=x", headers: { Host: host } },
+          (response) => {
+            response.resume();
+            resolve(response.statusCode ?? 0);
+          },
+        );
+        call.on("error", reject);
+        call.end();
+      });
+    expect(await status(`attacker.example:${server.port}`)).toBe(403);
+    expect(await status(`127.0.0.1:${server.port}`)).toBe(200);
+    expect(await status(`localhost:${server.port}`)).toBe(200);
+  });
+
+  it("a hung handshake the client gives up on, half-closes or resets is closed, never fatal; close() still resolves (review Q1)", async () => {
+    const local = await startFakeLiveServer({ port: 0 });
+    local.control({ scope: "hang", do: "hang", ms: 60_000 });
+    const upgrade = async () => {
+      const socket: Socket = tcpConnect(local.port, "127.0.0.1");
+      await once(socket, "connect");
+      socket.write(
+        `GET /v1/live?scope=hang&ticket=raw HTTP/1.1\r\nHost: 127.0.0.1:${local.port}\r\nUpgrade: websocket\r\n` +
+          "Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n",
+      );
+      socket.on("error", () => {});
+      return socket;
+    };
+    // The live client's open timeout: it closes a socket that never opened.
+    const gaveUp = new WebSocket(`${local.url}?scope=hang&ticket=a`);
+    gaveUp.onerror = () => {};
+    const halfClosed = await upgrade();
+    const reset = await upgrade();
+    await sleep(100);
+    expect(local.state("hang").connections.map((c) => c.state)).toEqual([
+      "connecting",
+      "connecting",
+      "connecting",
+    ]);
+    gaveUp.close();
+    halfClosed.end(); // FIN
+    reset.resetAndDestroy(); // RST: must not crash the server
+    await until("all three closed", () =>
+      local.state("hang").connections.every((c) => c.state === "closed"),
+    );
+    // A hung handshake left behind doesn't keep close() waiting either.
+    const left = await upgrade();
+    await sleep(50);
+    await local.close();
+    left.destroy();
+  });
+
+  it("a frame over 64 KiB closes the socket (review SEC3)", async () => {
+    const { socket, seen } = raw("scope=big&ticket=t");
+    await until("open", () => seen.opened);
+    socket.send("x".repeat(65 * 1024));
+    await until("the close", () => seen.closed !== null);
+    expect(seen.closed).toBe(1009);
   });
 });

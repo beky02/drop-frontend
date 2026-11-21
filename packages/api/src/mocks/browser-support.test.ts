@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MOCK_BASE_URL } from "../constants";
 import { createMockApi } from "./index";
 import { LOCAL_LIVE_PORT, LOCAL_LIVE_URL } from "./index";
@@ -103,10 +103,15 @@ describe("where mock tickets point (F05b)", () => {
     expect(first).toMatchObject({ ticket: "mock-ticket-1", url: `${LOCAL_LIVE_URL}?scope=t1` });
     expect(second.ticket).toBe("mock-ticket-2");
     expect(api.log.map((entry) => entry.op)).toEqual(["POST /live/ticket", "POST /live/ticket"]);
+    // An unhandled request says so loudly (review C4): a wrong URL must not read as a refused answer quietly.
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const missing = await api.fetch(new Request(`${MOCK_BASE_URL}/no-such-operation`));
     expect([missing.status, await missing.text()]).toEqual([
       500,
       `No mock answers GET ${MOCK_BASE_URL}/no-such-operation`,
+    ]);
+    expect(errors.mock.calls).toEqual([
+      [`[mock] No mock answers GET ${MOCK_BASE_URL}/no-such-operation`],
     ]);
   });
 });

@@ -80,6 +80,13 @@ export function createAppLive({
     lastRefetch.set(dropId, Date.now());
     refetch(dropId);
   }
+  /** Drops whose cancel or postpone has been refetched: once each, however the client learnt of it. */
+  const ended = new Set<string>();
+  function refetchEnded(dropId: string) {
+    if (ended.has(dropId)) return;
+    ended.add(dropId);
+    refetchNow(dropId);
+  }
   /** The first at once; within the window, one more at its end (the latest state), never more. */
   function refetchSoon(dropId: string) {
     const wait = (lastRefetch.get(dropId) ?? -Infinity) + REFETCH_EVERY_MS - Date.now();
@@ -110,11 +117,15 @@ export function createAppLive({
       api,
       allowLoopbackWs: devTools,
       validate: devTools ? (message) => validator?.(message) ?? null : undefined,
-      onSnapshot: (dropId, _snapshot, you) => {
+      onSnapshot: (dropId, snapshot, you) => {
+        // An end the event didn't bring (it came during a resync): the money moved all the same.
+        if (snapshot.status === "CANCELLED" || snapshot.status === "POSTPONED") {
+          return refetchEnded(dropId);
+        }
         if (you === null) refetchSoon(dropId);
       },
       onEnd: (dropId, end) => {
-        if (end.type === "cancelled" || end.type === "postponed") refetchNow(dropId);
+        if (end.type === "cancelled" || end.type === "postponed") refetchEnded(dropId);
       },
       // The session layer owns a refusal (D4): its fetch already refreshed a 401; there is no screen for a 403 yet.
       onTicketError: (problem: ApiProblem) =>
@@ -137,6 +148,7 @@ export function createAppLive({
     for (const timer of trailing.values()) clearTimeout(timer);
     trailing.clear();
     lastRefetch.clear();
+    ended.clear();
     for (const listener of [...listeners]) listener();
   }
 

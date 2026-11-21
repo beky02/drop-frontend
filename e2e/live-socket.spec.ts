@@ -45,7 +45,11 @@ test.describe("the live socket in the mock build", () => {
         return [view.connection, view.snapshot?.seq];
       })
       .toEqual(["live", 3412]);
+    // The script's 6 messages (pongs aside), the last a repeat of 3412: assert after it has gone out.
+    await expect.poll(async () => (await live.state()).connections[0]?.messagesSent).toBe(6);
+    await page.waitForTimeout(50);
     const view = await liveView(page, DROP);
+    expect(view.snapshot?.seq).toBe(3412);
     expect(view.status).toBe("LIVE");
     // Time sync against the fake server's pongs: same machine, so near zero, in whole ms.
     expect(Number.isInteger(view.serverOffsetMs)).toBe(true);

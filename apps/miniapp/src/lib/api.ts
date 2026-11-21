@@ -91,9 +91,12 @@ export const exposeLive: ((live: LiveHandle) => () => void) | null =
     ? (live) => {
         let undo: (() => void) | undefined;
         let gone = false;
-        void import("./mocks").then((m) => {
-          if (!gone) undo = m.exposeLive(live);
-        });
+        import("./mocks").then(
+          (m) => {
+            if (!gone) undo = m.exposeLive(live);
+          },
+          (error: unknown) => console.error("The mock live handle didn't load:", error),
+        );
         return () => {
           gone = true;
           undo?.();

@@ -95,9 +95,14 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
     log,
     handlers,
     scenario: (name, scenarioOptions) => scenarioHandler(ctx, name, scenarioOptions),
-    fetch: async (request) =>
-      (await getResponse(handlers, request)) ??
-      new Response(`No mock answers ${request.method} ${request.url}`, { status: 500 }),
+    fetch: async (request) => {
+      const response = await getResponse(handlers, request);
+      if (response) return response;
+      // Loudly (review C4): a wrong base URL or path must not read as a refused answer that a test then waits out.
+      const missing = `No mock answers ${request.method} ${request.url}`;
+      console.error(`[mock] ${missing}`);
+      return new Response(missing, { status: 500 });
+    },
     reset() {
       db = null;
       log.length = 0;

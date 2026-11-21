@@ -38,6 +38,7 @@ const SCOPE = /^[A-Za-z0-9_-]{1,64}$/;
 export const DEFAULT_SCOPE = "default";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BODY_BYTES = 1_000_000;
+const LOCAL_NAMES = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 export type ControlRequest = { scope?: string } & (
   | {
@@ -67,6 +68,8 @@ export interface ScopeState {
     closedAt: number | null;
     /** When this server last sent the client a frame (null: none): the client's 3 s stale rule counts from it. */
     lastSentAt: number | null;
+    /** Frames sent on it other than pongs: a test waits for a script's last one before asserting. */
+    messagesSent: number;
   }[];
   /** Every client frame the scope's fake accepted, oldest first. */
   received: ClientMessage[];
@@ -81,6 +84,9 @@ interface Scope {
   readonly sockets: Set<WebSocket>;
   /** Per connection, in the fake's order (each upgrade makes exactly one): when a frame last went out on it. */
   readonly lastSentAt: (number | null)[];
+  readonly messagesSent: number[];
+  /** Raw sockets still in the handshake (a hang): cut on reset and close. */
+  readonly pending: Set<Duplex>;
 }
 
 export interface FakeLiveServer {
@@ -103,7 +109,28 @@ export async function startFakeLiveServer({
   const scopes = new Map<string, Scope>();
   const checkClient = createSchemaValidator("ClientMessage");
   const checkServer = createSchemaValidator("ServerMessage");
-  const wss = new WebSocketServer({ noServer: true });
+  // 64 KiB per frame (review SEC3): a client frame is a `sub` or a `ping`; anything bigger closes the socket (1009).
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+  let bound = port;
+  /** A Host this server answers to: this machine on its port, never a rebound name (review SEC1). */
+  const hostOk = (header: string | undefined) => {
+    try {
+      const url = new URL(`http://${header ?? ""}`);
+      return LOCAL_NAMES.has(url.hostname) && Number(url.port || 80) === bound;
+    } catch {
+      return false;
+    }
+  };
+  /** No Origin (Node, tools) or a page on this machine: a site elsewhere can't open a socket here (no CORS for ws). */
+  const originOk = (header: string | undefined) => {
+    if (header === undefined) return true;
+    try {
+      const url = new URL(header);
+      return /^https?:$/.test(url.protocol) && LOCAL_NAMES.has(url.hostname);
+    } catch {
+      return false;
+    }
+  };
 
   const scopeName = (raw: string | null | undefined) => {
     const name = raw ?? DEFAULT_SCOPE;
@@ -113,7 +140,14 @@ export async function startFakeLiveServer({
   function scopeOf(name: string): Scope {
     let scope = scopes.get(name);
     if (!scope) {
-      scope = { fake: createFakeLive(), violations: [], sockets: new Set(), lastSentAt: [] };
+      scope = {
+        fake: createFakeLive(),
+        violations: [],
+        sockets: new Set(),
+        lastSentAt: [],
+        messagesSent: [],
+        pending: new Set(),
+      };
       scopes.set(name, scope);
     }
     return scope;
@@ -125,6 +159,7 @@ export async function startFakeLiveServer({
       const scope = scopes.get(name);
       scopes.delete(name);
       for (const socket of scope?.sockets ?? []) socket.terminate();
+      for (const socket of scope?.pending ?? []) socket.destroy();
       return;
     }
     const { fake } = scopeOf(name);
@@ -186,6 +221,7 @@ export async function startFakeLiveServer({
         at,
         closedAt,
         lastSentAt: scope.lastSentAt[i] ?? null,
+        messagesSent: scope.messagesSent[i] ?? 0,
       })),
       received: [...scope.fake.received],
       subs,
@@ -206,6 +242,10 @@ export async function startFakeLiveServer({
    * handshake completes), refuses (the handshake fails with 503) or hangs (no answer until the client gives up).
    */
   function onUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer) {
+    // Node's server leaves an upgrading socket to us: a reset during the handshake must never reach the process.
+    socket.on("error", () => socket.destroy());
+    if (!hostOk(request.headers.host) || !originOk(request.headers.origin))
+      return refuse(socket, 403);
     const url = new URL(request.url ?? "/", `http://${host}`);
     if (url.pathname !== "/v1/live") return refuse(socket, 404);
     let scope: Scope;
@@ -216,22 +256,32 @@ export async function startFakeLiveServer({
     }
     const peer = new scope.fake.WebSocket(url.toString());
     const index = scope.lastSentAt.push(null) - 1;
-    let settled = false;
+    scope.messagesSent.push(0);
     let client: WebSocket | null = null;
-    // A hung handshake the client gave up on.
+    scope.pending.add(socket);
+    // The client gave up on a hung handshake (its open timeout), half-closed it, or it was reset: the connection is
+    // gone. (Also when ws itself drops a bad handshake without calling back.)
+    socket.once("end", () => {
+      if (client === null) socket.destroy();
+    });
     socket.once("close", () => {
-      if (!settled) peer.close(1006);
+      scope.pending.delete(socket);
+      if (client === null) peer.close(1006);
     });
     peer.onopen = () => {
-      settled = true;
       if (socket.destroyed) return peer.close(1006);
       wss.handleUpgrade(request, socket, head, (ws) => {
         client = ws;
+        scope.pending.delete(socket);
         scope.sockets.add(ws);
+        // ws closes the socket itself on a protocol error (a frame over maxPayload: 1009); just don't let it throw.
+        ws.on("error", () => {});
         peer.onmessage = (event) => {
           if (ws.readyState !== ws.OPEN) return;
-          ws.send(String(event.data));
+          const text = String(event.data);
+          ws.send(text);
           scope.lastSentAt[index] = Date.now();
+          if (!text.startsWith('{"type":"pong"')) scope.messagesSent[index]! += 1;
         };
         ws.on("message", (data) => {
           const text = String(data);
@@ -258,12 +308,10 @@ export async function startFakeLiveServer({
       });
     };
     peer.onclose = () => {
-      if (!settled) {
-        settled = true;
-        return refuse(socket, 503);
-      }
+      // Refused before it opened (or the client is gone already: then this does nothing).
+      if (client === null) return refuse(socket, 503);
       // The server dropped it (a lost connection): cut the TCP socket, so the client sees 1006.
-      client?.terminate();
+      client.terminate();
     };
   }
 
@@ -277,6 +325,8 @@ export async function startFakeLiveServer({
       response.end(JSON.stringify(body));
     };
     try {
+      // DNS rebinding: a page on another name that resolves here sends its own Host (review SEC1).
+      if (!hostOk(request.headers.host)) return reply(403, { error: "this machine only" });
       if (request.method === "GET" && url.pathname === "/health") return reply(200, { ok: true });
       if (request.method === "GET" && url.pathname === "/state") {
         return reply(200, state(url.searchParams.get("scope") ?? undefined));
@@ -325,7 +375,7 @@ export async function startFakeLiveServer({
       resolve();
     });
   });
-  const bound = (server.address() as AddressInfo).port;
+  bound = (server.address() as AddressInfo).port;
 
   return {
     url: `ws://${host}:${bound}/v1/live`,
@@ -335,7 +385,10 @@ export async function startFakeLiveServer({
     state,
     close: () =>
       new Promise<void>((resolve) => {
-        for (const scope of scopes.values()) for (const socket of scope.sockets) socket.terminate();
+        for (const scope of scopes.values()) {
+          for (const socket of scope.sockets) socket.terminate();
+          for (const socket of scope.pending) socket.destroy();
+        }
         scopes.clear();
         wss.close();
         server.closeAllConnections();
@@ -344,22 +397,37 @@ export async function startFakeLiveServer({
   };
 }
 
-// `pnpm fake-live` (jiti e2e/fake-live-server.ts --listen): on LOCAL_LIVE_PORT until stopped.
+// `pnpm fake-live` (jiti e2e/fake-live-server.ts --listen): on LOCAL_LIVE_PORT until stopped. If another fake live
+// server holds the port (Playwright's, or a second `pnpm dev`), it serves; this one takes over when it stops — exiting
+// instead would make Turbo stop `pnpm dev`'s apps.
 if (process.argv.includes("--listen")) {
-  startFakeLiveServer().then(
-    (server) => {
-      console.log(`[fake-live] ${server.url} (control ${server.controlUrl})`);
-      const stop = () => void server.close().then(() => process.exit(0));
-      process.once("SIGINT", stop);
-      process.once("SIGTERM", stop);
-    },
-    (error: NodeJS.ErrnoException) => {
-      console.error(
-        error.code === "EADDRINUSE"
-          ? `[fake-live] port ${LOCAL_LIVE_PORT} is taken (is another fake live server running?)`
-          : `[fake-live] didn't start: ${error.message}`,
-      );
-      process.exit(1);
-    },
-  );
+  let running: FakeLiveServer | null = null;
+  let waiting = false;
+  const listen = () =>
+    startFakeLiveServer().then(
+      (server) => {
+        running = server;
+        console.log(`[fake-live] ${server.url} (control ${server.controlUrl})`);
+      },
+      (error: NodeJS.ErrnoException) => {
+        if (error.code !== "EADDRINUSE") {
+          console.error(`[fake-live] didn't start: ${error.message}`);
+          process.exit(1);
+        }
+        if (!waiting) {
+          console.log(
+            `[fake-live] port ${LOCAL_LIVE_PORT} is taken by another fake live server; this one takes over when it stops`,
+          );
+        }
+        waiting = true;
+        setTimeout(listen, 2000);
+      },
+    );
+  const stop = () => {
+    if (!running) process.exit(0);
+    void running.close().then(() => process.exit(0));
+  };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+  void listen();
 }

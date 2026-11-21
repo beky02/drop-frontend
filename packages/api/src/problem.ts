@@ -93,8 +93,9 @@ export type ApiProblem =
       status?: number;
       rawCode?: string;
       /**
-       * A 503's `Retry-After` (the contract: any operation may answer 503 `INTERNAL` with it when briefly busy;
-       * nothing was changed): whole seconds to wait before resending, at least 1.
+       * The busy answer's `Retry-After` (the contract: any operation may answer a problem+json 503 `INTERNAL` with it
+       * when briefly busy; nothing was changed): whole seconds to wait before resending, at least 1. Only on that
+       * answer, never on a gateway's 503.
        */
       retryAfterS?: number;
     };
@@ -141,10 +142,15 @@ export function toProblem(error: unknown, response?: Response): ApiProblem {
   const body: Partial<Record<keyof Problem, unknown>> =
     typeof error === "object" && error !== null ? error : {};
   const code = body.code;
-  /** No contract code; a busy 503 still says when to come back. */
+  /**
+   * No contract code. The contract's busy answer (problem+json 503 `INTERNAL`: nothing was changed) still says when
+   * to come back; a gateway's 503 without a problem body, or a code we don't know, never does (it may have acted).
+   */
   const unknown = (rawCode?: string): ApiProblem => {
     const retryAfterS =
-      status === 503 ? retryAfter(response.headers.get("Retry-After")) : undefined;
+      status === 503 && rawCode === "INTERNAL"
+        ? retryAfter(response.headers.get("Retry-After"))
+        : undefined;
     return {
       code: "UNKNOWN",
       status,

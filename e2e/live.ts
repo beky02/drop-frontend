@@ -58,14 +58,25 @@ export async function followDrop(page: Page, dropId: string) {
 export const liveView = (page: Page, dropId: string) =>
   page.evaluate((id) => window.__dropLive!.view(id), dropId);
 
-/** The page's clock (Date.now(), the same machine as the fake server) when the view first reads `connection`. */
-export const whenConnection = (page: Page, dropId: string, connection: string) =>
+/**
+ * The page's clock (Date.now(), the same machine as the fake server) when the view first reads `connection`; throws
+ * after `timeoutMs` with the last one it read.
+ */
+export const whenConnection = (
+  page: Page,
+  dropId: string,
+  connection: string,
+  timeoutMs = 10_000,
+) =>
   page.evaluate(
-    async ({ id, wanted }) => {
+    async ({ id, wanted, timeoutMs }) => {
+      const end = Date.now() + timeoutMs;
       for (;;) {
-        if (window.__dropLive!.view(id).connection === wanted) return Date.now();
+        const now = window.__dropLive!.view(id).connection;
+        if (now === wanted) return Date.now();
+        if (Date.now() > end) throw new Error(`never reached ${wanted}; last connection: ${now}`);
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
     },
-    { id: dropId, wanted: connection },
+    { id: dropId, wanted: connection, timeoutMs },
   );

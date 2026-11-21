@@ -380,6 +380,8 @@ export function createLiveClient({
     const delay = base + Math.floor(base * LIVE_TIMING.jitter * random());
     reconnectTimer = setTimeout(() => {
       reconnectTimer = undefined;
+      // The page went behind telebirr meanwhile: no attempt (review L1); becoming visible retries at once.
+      if (pageHidden()) return;
       void connect();
     }, delay);
   }
@@ -407,7 +409,7 @@ export function createLiveClient({
       const problem = toProblem(failure);
       if (problem.code !== "NETWORK") tell("onTicketError", () => onTicketError?.(problem));
       // A busy 503 (or a 429) says when to come back: never sooner (the contract's Retry-After).
-      const retryAfterS = (problem as { retryAfterS?: number }).retryAfterS ?? 0;
+      const retryAfterS = "retryAfterS" in problem ? (problem.retryAfterS ?? 0) : 0;
       retry(problem.code === "NETWORK", retryAfterS * 1000);
       return;
     }
@@ -431,6 +433,10 @@ export function createLiveClient({
     next.onopen = () => {
       if (gen !== generation) return;
       open = true;
+      // However it opened while hidden, the same 30 s grace as a hide (a backstop for review L1).
+      if (pageHidden() && hiddenTimer === undefined) {
+        hiddenTimer = setTimeout(sleep, LIVE_TIMING.hiddenCloseAfterMs);
+      }
       networkFailed = false;
       clearTimeout(replaceTimer);
       replaceTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.replaceAfterMs);
@@ -458,20 +464,22 @@ export function createLiveClient({
   /** Back online, or the page is visible again: don't wait out the backoff. */
   function retryNow() {
     refreshAll();
-    if (socket !== null || attempting() || channels.size === 0) return;
+    // `online` while hidden (a 3G flap behind telebirr) waits for the page to come back (review L1).
+    if (socket !== null || attempting() || channels.size === 0 || pageHidden()) return;
     clearTimeout(reconnectTimer);
     reconnectTimer = undefined;
     attempt = 0;
+    connectWhenAllowed();
+  }
+  /** Connect now — or when the server said (Retry-After): not before then, but not a backoff step later either. */
+  function connectWhenAllowed() {
     const wait = notBefore - Date.now();
-    if (wait > 0) {
-      // The server said when (Retry-After): not before then, but not a backoff step later either.
-      reconnectTimer = setTimeout(() => {
-        reconnectTimer = undefined;
-        void connect();
-      }, wait);
-      return;
-    }
-    void connect();
+    if (wait <= 0) return void connect();
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = undefined;
+      if (pageHidden()) return;
+      void connect();
+    }, wait);
   }
   /** Hidden for `hiddenCloseAfterMs`: let the socket go; nothing retries while hidden (`retry`). */
   function sleep() {
@@ -542,7 +550,7 @@ export function createLiveClient({
     clearTimeout(hiddenTimer);
     hiddenTimer = undefined;
     attempt = 0;
-    notBefore = 0;
+    // `notBefore` stays: the server's Retry-After holds for the next follower too (review L3).
     syncedAt = null;
     networkFailed = false;
     watchWindow(false);
@@ -569,7 +577,7 @@ export function createLiveClient({
           hiddenTimer = setTimeout(sleep, LIVE_TIMING.hiddenCloseAfterMs);
         }
         if (open) subscribeChannel(channel);
-        else if (reconnectTimer === undefined) void connect(); // else the backoff's attempt subscribes it
+        else if (reconnectTimer === undefined) connectWhenAllowed(); // else the backoff's attempt subscribes it
       }
       const current = channel;
       clearTimeout(current.lingerTimer);

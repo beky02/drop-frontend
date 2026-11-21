@@ -175,6 +175,73 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     expect(calls(refetch, at, OTHER)).toEqual([0]);
   });
 
+  it("a postponed drop refetches at once too (review Q4)", async () => {
+    const { live, refetch } = setup();
+    const at: number[] = [];
+    const start = Date.now();
+    refetch.mockImplementation(() => at.push(Date.now() - start));
+    // Before the start (the funding gate runs at T−30 min): a scheduled drop, then postponed.
+    const upcoming = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() + 1_800_000 });
+    const scheduled = {
+      ...upcoming.snapshot(0, 0),
+      serverTime: new Date(fake.serverNow()).toISOString(),
+      status: "SCHEDULED" as const,
+      startedAt: null,
+      deadlineAt: null,
+      phaseIndex: null,
+      resetS: null,
+      nextPhaseAt: null,
+    };
+    fake.play({
+      name: "postponed",
+      dropId: DROP,
+      subReplies: [{ messages: [scheduled] }],
+      steps: [
+        {
+          afterMs: 100,
+          do: "send",
+          messages: [{ ...upcoming.postponed(0, 0), serverTime: scheduled.serverTime }],
+        },
+      ],
+    });
+    const view = follow(live);
+    await run(1000);
+    expect(view().status).toBe("POSTPONED");
+    expect(calls(refetch, at, DROP)).toEqual([0, 100]);
+  });
+
+  it("a cancelled drop known only from a snapshot (its event lost to a resync) refetches at once, you or not (review S1)", async () => {
+    const { live, refetch, story } = setup();
+    const at: number[] = [];
+    const start = Date.now();
+    refetch.mockImplementation(() => at.push(Date.now() - start));
+    fake.play({
+      name: "cancelled during a resync",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.snapshot(3410, 2200)] },
+        // The resync's `you` comes first, then the snapshot: the drop was cancelled meanwhile.
+        {
+          delayMs: 300,
+          messages: [story.you(3415, 2215), story.snapshot(3415, 2215, { status: "CANCELLED" })],
+        },
+      ],
+      steps: [
+        { afterMs: 100, do: "send", messages: [story.bid(3415, 2215)] }, // a gap: resubscribe
+        { afterMs: 100, do: "send", messages: [story.cancelled(3415, 2215)] }, // ignored while resyncing
+      ],
+    });
+    const view = follow(live);
+    await run(1000);
+    expect(view().status).toBe("CANCELLED");
+    expect(view().end).toBeNull(); // the event never applied, so no onEnd
+    // At once (the resync's answer, ≈400 ms), not held to the 2.5 s window, and not skipped for the `you`.
+    const times = calls(refetch, at, DROP);
+    expect(times).toHaveLength(2);
+    expect(times[1]).toBeGreaterThanOrEqual(400);
+    expect(times[1]).toBeLessThan(500);
+  });
+
   it("refetchUserState invalidates the drop's /me and the wallet — never patches them", () => {
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
