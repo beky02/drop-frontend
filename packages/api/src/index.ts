@@ -9,10 +9,12 @@ export {
   type IdempotencyKey,
 } from "./idempotency";
 export {
+  ANSWER_CODES,
   ApiError,
   ERROR_CODES,
   toProblem,
   unwrap,
+  type AnswerCode,
   type ApiProblem,
   type CodedProblem,
   type ErrorCode,

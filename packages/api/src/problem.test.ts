@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { parse } from "yaml";
 import {
+  ANSWER_CODES,
   ApiError,
   ERROR_CODES,
   toProblem,
@@ -37,7 +38,18 @@ describe("toProblem", () => {
     expect([...ERROR_CODES].sort()).toEqual([...contract.components.schemas.ErrorCode.enum].sort());
   });
 
-  it.each([...ERROR_CODES])("maps the contract error code %s", (code) => {
+  it("every contract code is an answer except INTERNAL", () => {
+    expect(ERROR_CODES.filter((code) => !ANSWER_CODES.includes(code as never))).toEqual([
+      "INTERNAL",
+    ]);
+  });
+
+  it("INTERNAL (an unhandled 500) is not an answer: UNKNOWN, so the outcome stays unknown", () => {
+    const problem = toProblem(problemBody("INTERNAL", { status: 500 }), responseWith(500));
+    expect(problem).toEqual({ code: "UNKNOWN", status: 500, rawCode: "INTERNAL" });
+  });
+
+  it.each([...ANSWER_CODES])("maps the contract error code %s", (code) => {
     const status = STATUS[code] ?? 409;
     const problem = toProblem(problemBody(code, { detail: "More words" }), responseWith(status));
     expect(problem).toMatchObject({

@@ -24,6 +24,12 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = join(REPO, "scripts", "sync-contracts.mjs");
 const SLOW = { timeout: 90_000 }; // a run generates both type files; the AC 2 tests also build TS programs
 
+/** The repo's contract version (the tests work on copies of it, whatever the last sync brought) and the next minor. */
+const CURRENT = readFileSync(join(REPO, "contracts", "VERSION"), "utf8").trim();
+const [MAJOR, MINOR] = CURRENT.split(".").map(Number);
+const NEXT = `${MAJOR}.${MINOR + 1}.0`;
+const literally = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const dirs = [];
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
@@ -47,7 +53,7 @@ function source({ version, edit } = {}) {
   return dir;
 }
 
-/** A workspace with a copy of the repo's contracts/ (VERSION 0.1.0) and nothing generated yet. */
+/** A workspace with a copy of the repo's contracts/ (VERSION = CURRENT) and nothing generated yet. */
 function workspace({ version } = {}) {
   const root = tempDir("contract-root-");
   cpSync(join(REPO, "contracts"), join(root, "contracts"), { recursive: true });
@@ -110,7 +116,7 @@ describe("pnpm contract:sync", () => {
     "copies the contract from CONTRACTS_SRC, writes VERSION from info.version and regenerates both type files",
     SLOW,
     () => {
-      const src = source({ version: "0.2.0" });
+      const src = source({ version: NEXT });
       const root = workspace();
 
       const run = sync(root, { src });
@@ -121,21 +127,25 @@ describe("pnpm contract:sync", () => {
           readFileSync(join(src, name), "utf8"),
         );
       }
-      expect(readFileSync(join(root, "contracts", "VERSION"), "utf8")).toBe("0.2.0\n");
+      expect(readFileSync(join(root, "contracts", "VERSION"), "utf8")).toBe(`${NEXT}\n`);
       const api = readFileSync(join(root, GENERATED.api), "utf8");
       expect(api).toMatch(
-        /^\/\/ Generated from contracts\/openapi\.yaml \(contract VERSION 0\.2\.0\)/,
+        new RegExp(
+          `^// Generated from contracts/openapi\\.yaml \\(contract VERSION ${literally(NEXT)}\\)`,
+        ),
       );
       expect(api).toContain('"/drops/{dropId}/registrations": {');
       expect(api).toContain('"Idempotency-Key": components["parameters"]["IdempotencyKey"];');
       const ws = readFileSync(join(root, GENERATED.ws), "utf8");
       expect(ws).toMatch(
-        /^\/\/ Generated from contracts\/ws-events\.schema\.json \(contract VERSION 0\.2\.0\)/,
+        new RegExp(
+          `^// Generated from contracts/ws-events\\.schema\\.json \\(contract VERSION ${literally(NEXT)}\\)`,
+        ),
       );
       expect(ws).toMatch(/export type ServerMessage =[\s|]+Snapshot \| Registered/);
       expect(ws).toContain("recentBids: BidRow[];"); // not a union of 21 tuples
       expect(ws).not.toContain("[k: string]: unknown"); // no index signatures
-      expect(run.out).toContain("0.1.0 → 0.2.0");
+      expect(run.out).toContain(`${CURRENT} → ${NEXT}`);
     },
   );
 
@@ -157,7 +167,7 @@ describe("pnpm contract:sync", () => {
     const run = sync(root, { src });
 
     expect(run.status).toBe(1);
-    expect(run.out).toMatch(/0\.0\.9 is lower than contracts\/VERSION 0\.1\.0/);
+    expect(run.out).toContain(`0.0.9 is lower than contracts/VERSION ${CURRENT}`);
     expect(snapshot(root)).toEqual(before);
   });
 
@@ -182,7 +192,7 @@ describe("pnpm contract:sync", () => {
     const run = sync(root, { src });
 
     expect(run.status).toBe(0);
-    expect(run.out).toMatch(/changed but info\.version is still 0\.1\.0/);
+    expect(run.out).toContain(`changed but info.version is still ${CURRENT}`);
   });
 });
 
