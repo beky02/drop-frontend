@@ -19,6 +19,8 @@ const COVERAGE: Record<string, string[]> = {
   "DesignSystem/Sheet": ["Summary", "Busy"],
   "DesignSystem/Toast": ["Info", "Success"],
   "DesignSystem/Banner": ["Phase", "Reconnecting", "Practice"],
+  "DesignSystem/Checkbox": ["Unchecked", "Checked", "Disabled"],
+  "DesignSystem/ToggleGroup": ["LanguageSwitch"],
 };
 
 /**
@@ -52,6 +54,16 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
     expect(page.querySelector('[role="status"] svg')).not.toBeNull(),
   "DesignSystem/Banner › Phase": (page) =>
     expect(page.querySelector('[role="alert"]')).not.toBeNull(),
+  "DesignSystem/Checkbox › Unchecked": (page) =>
+    expect(page.querySelector('input[type="checkbox"]:not(:checked)')).not.toBeNull(),
+  "DesignSystem/Checkbox › Checked": (page) =>
+    expect(
+      page.querySelector('input[type="checkbox"]:checked:not([aria-disabled])'),
+    ).not.toBeNull(),
+  "DesignSystem/Checkbox › Disabled": (page) =>
+    expect(page.querySelector('input[type="checkbox"][aria-disabled="true"]')).not.toBeNull(),
+  "DesignSystem/ToggleGroup › LanguageSwitch": (page) =>
+    expect(page.querySelectorAll('[role="group"] [aria-pressed="true"]')).toHaveLength(1),
 };
 
 type StoryModule = Parameters<typeof composeStories>[0];

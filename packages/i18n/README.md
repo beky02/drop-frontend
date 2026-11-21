@@ -9,6 +9,8 @@ language (CLAUDE.md rule 8, ADR-F05).
 | `useFormatEtb()` | `etb(santim)` → `ETB 1,250` (core-ts `formatEtb`) in the current locale |
 | `I18nProvider` | use-intl's provider with the messages, Addis Ababa time and the locale from `localeStore`; keeps `<html lang>` in step. `locale="en"` fixes it (the admin) |
 | `localeStore`, `createLocaleStore` | the app's locale: set only from `/me` and `PATCH /me/preferences` answers (the mini-app's `LocaleSync` and `useChangeLocale`, F02b) — screens use `useChangeLocale`; cached in `localStorage["drop.locale"]` (the locale only) for the next first paint |
+| `LOCALES`, `LOCALE_NAMES` | the languages with messages, and each one's own name (`አማ`/`አማርኛ`, `EN`/`English`) for a language switch — code, not messages: the same in every locale, read with `lang` set to that language |
+| `useLocale()` | use-intl's current locale (`am` / `en`) |
 | `toAppLocale(serverLocale)` | the contract's `am` / `en` / `om` → a locale with messages (`om` → `am` until it has its own) |
 
 ```tsx
@@ -31,7 +33,8 @@ copywriter translates it). Never write "ETB" in a message.
 
 **For the native copywriter** (design-spec §7): every `TODO(am)` string (`pnpm check` lists them), and these
 drafts written without a design source — `session.errorTitle`, `session.errorBody` (F02b, the sign-in error);
-`home.balanceChip` (F03a, "Balance {amount}", the balance chip's spoken name, reusing `wallet.balance`'s word).
+`home.balanceChip` (F03a, "Balance {amount}", the balance chip's spoken name, reusing `wallet.balance`'s word); all of `welcome.*` (F02c, A1: English and Amharic drafted
+without a design frame and approved at the F02c plan gate; `welcome.rules.1–5` repeat `detail.rules.1–5`).
 
 **Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale
-store, the key check).
+store, the key check); F02c (`welcome.*`, `LOCALE_NAMES`).

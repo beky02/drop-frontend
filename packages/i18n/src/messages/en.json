@@ -9,6 +9,27 @@
       "settings": "Settings"
     }
   },
+  "welcome": {
+    "title": "Welcome to DROP",
+    "subtitle": "Live product drops, right inside telebirr.",
+    "language": "Language",
+    "rulesTitle": "How drops work",
+    "rules": {
+      "0": "Join before the drop starts · each drop shows its entry fee",
+      "1": "Each bid restarts the clock",
+      "2": "Each bid costs a bit more",
+      "3": "Last bidder takes it home",
+      "4": "Clock shrinks 5:00 → 0:30",
+      "5": "Cancelled = every birr back"
+    },
+    "privacy": "Your number stays private: other bidders never see it in full.",
+    "adult": "I'm 18 or older",
+    "cta": "Get started",
+    "sending": "Saving…",
+    "accept": "By tapping Get started you accept these rules.",
+    "error": "We couldn't save that. Please try again.",
+    "errorOffline": "You're offline. Check your mobile data or Wi-Fi, then try again."
+  },
   "home": {
     "tabs": {
       "live": "Live now",
