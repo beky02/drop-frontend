@@ -96,6 +96,29 @@ describe("design tokens", () => {
     }
   });
 
+  it("the theme has no type size or radius but the design's", () => {
+    // Tailwind's defaults (`text-sm` 14/20, `rounded-2xl`) are off the design scale; `text-sm` would put
+    // Amharic below CLAUDE.md rule 8's line-height. Only the design's sizes and radii exist.
+    expect(stylesCss).toMatch(/--text-\*\s*:\s*initial\s*;/);
+    expect(stylesCss).toMatch(/--radius-\*\s*:\s*initial\s*;/);
+    const theme = declared(stylesCss);
+    const sizes = [...theme.keys()].filter((name) => /^--text-[a-z]+$/.test(name));
+    expect(sizes.sort()).toEqual(
+      [
+        "--text-body",
+        "--text-clock",
+        "--text-display",
+        "--text-micro",
+        "--text-small",
+        "--text-title",
+      ].sort(),
+    );
+    const radii = [...theme.keys()].filter((name) => name.startsWith("--radius-"));
+    expect(radii.sort()).toEqual(
+      ["--radius-btn", "--radius-card", "--radius-chip", "--radius-sheet"].sort(),
+    );
+  });
+
   it("the type scale is design-spec §2's", () => {
     const type = section("## 2. Tokens");
     const theme = declared(stylesCss);
