@@ -24,3 +24,8 @@ Each listed test was seen failing against a deliberate break, then the code was 
 | `welcome.test.tsx › a double tap is one request` | the Button's tap latch and `busy` both removed (either alone still holds) |
 | `welcome.test.tsx › changes the screen at once before consent, and is sent with PATCH…` | the switch's `onChange` a no-op; its `value` fixed to `am` |
 | `welcome.test.tsx › keeps the language when nothing differs from the server: no PATCH` | no `/me` invalidation (the test waits for the refetch) |
+
+## Contract requests
+
+- [009 — the current consent version, `consentRequired`, `/me/consent`'s errors](../../contract-requests/009-consent-version.md)
+  (new, plan gate Q3): needs a drop-backend task; until then A1 sends `CONSENT_VERSION = "2026-11-21"`.

@@ -161,8 +161,11 @@ asserted in e2e (AC 2).
 - `apps/miniapp/src/features/README.md` — the welcome feature.
 - `apps/miniapp/src/lib/session.ts`, `session.test.ts` — `requireConsent()`.
 - `apps/miniapp/src/lib/session-gate.tsx`, `session-gate.test.tsx` — `/welcome` → `/` for a consented or
-  anonymous user; `consentRequiredHandler(session)` for the caches.
-- `apps/miniapp/app/providers.tsx` — QueryCache/MutationCache `onError` → `CONSENT_REQUIRED` → A1.
+  anonymous user; the `CONSENT_REQUIRED` tests.
+- `apps/miniapp/src/lib/query-client.ts` — `createAppQueryClient(session)`: the shared defaults + QueryCache and
+  MutationCache `onError` → `CONSENT_REQUIRED` → `session.requireConsent()` (shared by the providers and the tests;
+  replaces the planned handler inside `session-gate.tsx`).
+- `apps/miniapp/app/providers.tsx` — uses `createAppQueryClient()`.
 - `apps/miniapp/src/routes.ts` — `/welcome`: `task: "F02c"`, `headingKey`.
 - `packages/ui/src/checkbox/{Checkbox.tsx,Checkbox.stories.tsx,Checkbox.test.tsx}` — the 18+ checkbox.
 - `packages/ui/src/toggle-group/{ToggleGroup.tsx,ToggleGroup.stories.tsx,ToggleGroup.test.tsx}` — the switch.
