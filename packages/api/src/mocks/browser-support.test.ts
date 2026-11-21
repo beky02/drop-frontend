@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { MOCK_BASE_URL } from "../constants";
 import { createMockApi } from "./index";
+import { LOCAL_LIVE_PORT, LOCAL_LIVE_URL } from "./index";
 import {
+  LIVE_SCOPE_STORAGE_KEY,
   SCENARIO_STORAGE_KEY,
   USER_STORAGE_KEY,
   isApiRequest,
+  liveTicketUrl,
   parseScenarioList,
   parseUserPreset,
   placeholderImageResponse,
@@ -73,5 +76,22 @@ describe("product placeholder images", () => {
     expect(response?.headers.get("content-type")).toBe("image/svg+xml");
     expect(await response?.text()).toContain(">Galaxy A17<");
     expect(placeholderImageResponse("https://cdn.drop.test/products/unknown.svg", db)).toBeNull();
+  });
+});
+
+describe("where mock tickets point (F05b)", () => {
+  it("at the local fake live server, in the scope a Playwright test picked", () => {
+    expect(LOCAL_LIVE_URL).toBe("ws://127.0.0.1:4175/v1/live");
+    expect(new URL(LOCAL_LIVE_URL).port).toBe(String(LOCAL_LIVE_PORT));
+    expect(LIVE_SCOPE_STORAGE_KEY).toBe("drop.mocks.live");
+    expect(liveTicketUrl(LOCAL_LIVE_URL, null)).toBe(LOCAL_LIVE_URL);
+    expect(liveTicketUrl(LOCAL_LIVE_URL, "")).toBe(LOCAL_LIVE_URL);
+    expect(liveTicketUrl(LOCAL_LIVE_URL, "socket-3_a")).toBe(`${LOCAL_LIVE_URL}?scope=socket-3_a`);
+  });
+
+  it("refuses a scope that isn't 1–64 letters, digits, - or _ (nothing else reaches the URL)", () => {
+    for (const raw of ["a b", "x&ticket=1", "../x", "é", "a".repeat(65)]) {
+      expect(() => liveTicketUrl(LOCAL_LIVE_URL, raw)).toThrow(/drop\.mocks\.live/);
+    }
   });
 });

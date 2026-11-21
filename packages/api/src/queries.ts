@@ -26,6 +26,11 @@ export const queryKeys = {
   dropAll: (id: string) => ["drop", id] as const,
   /** `GET /drops/{dropId}`; `signedIn` for the same reason as {@link queryKeys.drops} (`isRegistered`). */
   drop: (id: string, signedIn: boolean) => ["drop", id, signedIn] as const,
+  /**
+   * `GET /drops/{dropId}/me` (signed in only): under the drop's prefix, so a join of the drop refreshes it; the live
+   * socket's snapshots and a cancelled or postponed drop invalidate it too (F05b, contract request 005).
+   */
+  dropMe: (id: string) => ["drop", id, "me"] as const,
   /** `GET /drops/{dropId}/share`: its text is in the user's language, so the locale is part of the key. */
   share: (id: string, locale: string) => ["share", id, locale] as const,
 };
@@ -38,6 +43,14 @@ export function meQuery(api: ApiClient) {
 /** `GET /wallet`: balance, free tokens, today's spend (Home's chips, F10's wallet). */
 export function walletQuery(api: ApiClient) {
   return queryOptions({ queryKey: queryKeys.wallet, queryFn: () => unwrap(api.GET("/wallet")) });
+}
+
+/** `GET /drops/{dropId}/me`: the user's own state in a drop (joined, bids used, spent, next fee, leading). */
+export function dropMeQuery(api: ApiClient, id: string) {
+  return queryOptions({
+    queryKey: queryKeys.dropMe(id),
+    queryFn: () => unwrap(api.GET("/drops/{dropId}/me", { params: { path: { dropId: id } } })),
+  });
 }
 
 /** How long a tab's list counts as fresh: a quick app switch or Back doesn't refetch three tabs on 3G (perf P1). */

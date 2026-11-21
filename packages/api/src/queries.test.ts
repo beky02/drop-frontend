@@ -4,7 +4,15 @@ import { createApiClient } from "./client";
 import { MOCK_BASE_URL } from "./constants";
 import { setupMockServer } from "./mocks/node";
 import { FIXTURE_IDS } from "./mocks/fixtures";
-import { dropQuery, dropsQuery, meQuery, queryKeys, shareQuery, walletQuery } from "./queries";
+import {
+  dropMeQuery,
+  dropQuery,
+  dropsQuery,
+  meQuery,
+  queryKeys,
+  shareQuery,
+  walletQuery,
+} from "./queries";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
@@ -87,6 +95,18 @@ describe("query options", () => {
       ["GET /drops/{dropId}", true],
       ["GET /drops/{dropId}", false],
     ]);
+  });
+
+  it("dropMeQuery reads GET /drops/{dropId}/me under the drop's prefix, so a join of the drop refreshes it too", async () => {
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+    const id = FIXTURE_IDS.galaxy;
+    expect(dropMeQuery(api, id).queryKey).toEqual(["drop", id, "me"]);
+    expect(queryKeys.dropMe(id).slice(0, 2)).toEqual(queryKeys.dropAll(id));
+    // Never the same key as the detail's, whatever the session.
+    expect(queryKeys.dropMe(id)).not.toEqual(queryKeys.drop(id, true));
+    const me = await new QueryClient().fetchQuery(dropMeQuery(api, id));
+    expect(me).toMatchObject({ isRegistered: true, bidsUsed: 4, isLeader: false });
+    expect(mock.log.map((entry) => entry.op)).toEqual(["GET /drops/{dropId}/me"]);
   });
 
   it("shareQuery reads GET /drops/{dropId}/share, keyed by the id and the locale (the text is in the user's language)", async () => {

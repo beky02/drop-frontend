@@ -8,15 +8,17 @@ import { http } from "msw";
 import { setupWorker } from "msw/browser";
 import { MOCK_BASE_URL } from "../constants";
 import {
+  LIVE_SCOPE_STORAGE_KEY,
   SCENARIO_STORAGE_KEY,
   USER_STORAGE_KEY,
   isApiRequest,
+  liveTicketUrl,
   parseScenarioList,
   parseUserPreset,
   placeholderImageResponse,
 } from "./browser-support";
 import { PLACEHOLDER_IMAGE_BASE } from "./fixtures";
-import { createMockApi, type MockApi } from "./index";
+import { LOCAL_LIVE_URL, createMockApi, type MockApi } from "./index";
 import type { ScenarioName, ScenarioOptions } from "./scenarios";
 
 export interface MockControls {
@@ -48,12 +50,18 @@ export interface StartMockWorkerOptions {
   baseUrl?: string;
   /** Default "/mockServiceWorker.js" (copied into the build by scripts/api-mode.mjs). */
   serviceWorkerUrl?: string;
+  /**
+   * Where live tickets point. Default LOCAL_LIVE_URL (the fake live server, F05b), in the scope from
+   * `sessionStorage["drop.mocks.live"]`.
+   */
+  liveUrl?: string;
 }
 
 /** Registers the worker, answers the API from F01c's mock server, and exposes `window.__dropMocks`. */
 export async function startMockWorker({
   baseUrl = MOCK_BASE_URL,
   serviceWorkerUrl = "/mockServiceWorker.js",
+  liveUrl = LOCAL_LIVE_URL,
 }: StartMockWorkerOptions = {}): Promise<MockControls> {
   // Read and checked before anything is registered: a bad preset or list fails the start with no worker left behind.
   const startingUser = parseUserPreset(sessionStorage.getItem(USER_STORAGE_KEY));
@@ -61,7 +69,12 @@ export async function startMockWorker({
     if (user) sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
     else sessionStorage.removeItem(USER_STORAGE_KEY);
   };
-  const api = createMockApi({ baseUrl, user: startingUser, onUserChange: saveUser });
+  const api = createMockApi({
+    baseUrl,
+    liveUrl: liveTicketUrl(liveUrl, sessionStorage.getItem(LIVE_SCOPE_STORAGE_KEY)),
+    user: startingUser,
+    onUserChange: saveUser,
+  });
   const images = http.get(
     `${PLACEHOLDER_IMAGE_BASE}*`,
     ({ request }) => placeholderImageResponse(request.url, api.db) ?? undefined,

@@ -22,8 +22,16 @@ export { MOCK_BASE_URL };
  */
 export const MOCK_API_MARKER = "__dropMockApi__";
 
-/** Where the mock's live tickets point until F05's fake WS server sets its own. */
+/** Where the mock's live tickets point by default (Node tests): nothing listens there, so set `liveUrl`. */
 export const MOCK_LIVE_URL = "wss://api.drop.test/v1/live";
+
+/** The local fake live server's port (`e2e/fake-live-server.ts`, F05b): `pnpm dev` and Playwright start it. */
+export const LOCAL_LIVE_PORT = 4175;
+/**
+ * Where the browser mock's tickets point (F05b): the local fake live server. Plain `ws:` on loopback, which the live
+ * client opens only in development and mock builds (`allowLoopbackWs`); a live build never contains it.
+ */
+export const LOCAL_LIVE_URL = "ws://127.0.0.1:4175/v1/live"; // one literal: the live build check looks for it
 
 export interface MockApiOptions {
   /** Default MOCK_BASE_URL. Point the API client at the same URL. */
