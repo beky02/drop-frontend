@@ -3,6 +3,8 @@
     "back": "Back",
     "notNow": "Not now",
     "tryAgain": "Try again",
+    "busy": "Please wait…",
+    "stepDone": "Done,",
     "nav": {
       "drops": "Drops",
       "wallet": "Wallet",
@@ -15,10 +17,11 @@
       "upcoming": "Upcoming",
       "results": "Results"
     },
-    "joined": "{count} joined",
+    "joined": "{count, number} joined",
     "join": "Join · {fee}",
     "joinFree": "Join · Free",
     "enter": "Enter live",
+    "joinedBtn": "Joined",
     "freeBids": "{count, plural, one {# free bid} other {# free bids}}",
     "balanceChip": "Balance {amount}"
   },
@@ -167,6 +170,7 @@
     "bidRow": "Bid #{n} · {product}",
     "entryRow": "Entry fee · {product}",
     "topupRow": "Top-up · telebirr",
+    "credit": "+{amount}",
     "returnBtn": "Return unused balance to telebirr"
   },
   "settings": {
@@ -202,13 +206,18 @@
     "pfBody": "telebirr didn't confirm the payment. You weren't charged.",
     "amount": "Top-up",
     "change": "Change amount",
+    "pfRetry": "Try again · {amount}",
+    "closedTitle": "Joining has closed",
     "closedBody": "Joining is closed. This drop has already started, so you can watch but can't join or bid.",
     "watch": "Watch live",
     "nextDrops": "See upcoming drops",
     "breakTitle": "You're on a break",
-    "breakBody": "You chose a {duration} break. You can't join or bid until it ends.",
+    "breakBody": "You can't join or bid until your break ends.",
+    "breakEnds": "Time left in your break",
+    "breakLeft": "{days, plural, =0 {{clock}} one {# day · {clock}} other {# days · {clock}}}",
     "urTitle": "We couldn't reach you",
     "urBody": "We tried calling {phone} twice. Check the number or ask us to call again.",
+    "urBodyNoPhone": "We tried calling you twice. Check the number or ask us to call again.",
     "callAgain": "Call me again"
   },
   "session": {

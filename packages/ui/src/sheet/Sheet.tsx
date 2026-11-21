@@ -21,8 +21,11 @@ type SheetProps = {
   onClose: () => void;
   title: ReactNode;
   children?: ReactNode;
-  /** The sheet's one big button; `busy` while the server answers (the sheet then can't be dismissed). */
-  primary?: SheetAction & { busy?: boolean };
+  /**
+   * The sheet's one big button; `busy` while the server answers (the sheet then can't be dismissed), with
+   * `busyLabel` read to screen readers meanwhile (TalkBack doesn't announce `aria-busy`).
+   */
+  primary?: SheetAction & { busy?: boolean; busyLabel?: ReactNode };
   /** The text button under it ("Not now"). */
   secondary?: SheetAction;
 };
@@ -125,7 +128,7 @@ export function Sheet({ open, onClose, title, children, primary, secondary }: Sh
           {primary || secondary ? (
             <div className="mt-5 flex flex-col gap-1">
               {primary ? (
-                <Button onClick={primary.onClick} busy={busy}>
+                <Button onClick={primary.onClick} busy={busy} busyLabel={primary.busyLabel}>
                   {primary.label}
                 </Button>
               ) : null}

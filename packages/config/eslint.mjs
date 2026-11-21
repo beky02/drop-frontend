@@ -134,6 +134,9 @@ export default defineConfig([
   {
     files: ["packages/ui/**"],
     rules: {
+      // A package can't use next/image (it never imports Next), and the mini-app is a static export with
+      // `images.unoptimized`: a plain <img> is what both apps render anyway.
+      "@next/next/no-img-element": "off",
       "no-restricted-globals": [
         "error",
         ...STORAGE_GLOBALS,

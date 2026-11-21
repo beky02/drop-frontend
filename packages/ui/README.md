@@ -4,8 +4,8 @@ The design system: `tokens.css` (design-spec §2), `styles.css` (Tailwind v4 ent
 colours, type, radii, motion) and the components from design-spec §3, each with a Storybook story per state and a
 behaviour test.
 
-**Built in:** F01a (Tailwind entry, font stacks, Storybook setup); F03a (tokens, harness, primitives). F03b adds
-the live-room kit, F03c navigation, cards, rows and the G1–G7 states.
+**Built in:** F01a (Tailwind entry, font stacks, Storybook setup); F03a (tokens, harness, primitives); F03c
+(navigation, cards, rows and the G1–G7 states). F03b adds the live-room kit.
 
 ## Tokens → utilities
 
@@ -28,15 +28,21 @@ carry `indigo` text.
 
 | Export | What |
 | --- | --- |
-| `Button` | `primary` (mint) · `dark` · `text`; `lg` 56 / `md` 52; `busy` (spinner, `aria-busy`, optional `busyLabel` read to screen readers); `disabled`. Not clickable = `aria-disabled` (keeps focus). A tap latches for 500 ms however fast the server answers, so a double tap is one action; set `busy` within that time. A blocked tap cancels the click, so `type="submit"` never submits while busy, disabled or latched. The caller puts the price in the label (rule 7); `className` is for layout only |
+| `Button` | `primary` (mint) · `dark` · `secondary` (quiet: surface fill, a card's "Joined") · `text`; `lg` 56 / `md` 52; `busy` (spinner, `aria-busy`, optional `busyLabel` read to screen readers); `disabled`. Not clickable = `aria-disabled` (keeps focus). A tap latches for 500 ms however fast the server answers, so a double tap is one action; set `busy` within that time. A blocked tap cancels the click, so `type="submit"` never submits while busy, disabled or latched. The caller puts the price in the label (rule 7); `className` is for layout only |
 | `BalanceChip`, `FreeBidsChip`, `TagChip`, `AmountChips` | balance (`ETB 85`, read "Balance ETB 85"; a button with `onClick`) · "2 free bids" / "1 free bid" · the one yellow tag · amount toggles (`aria-pressed`, amounts from the caller in santim; `disabled` while a top-up is in flight keeps the chosen amount) |
 | `Switch` | a labelled `role="switch"` row; shows the saved value (`checked`) and asks through `onChange`; `busy` while saving |
 | `Sheet`, `SheetRows` | native `<dialog>` + `showModal()`: focus stays in, Escape and the scrim call `onClose`, opens on its title, returns focus to its opener (also when unmounted open); nothing dismisses it while `primary.busy`; renders its content only while open. `SheetRows` is the summary card (values arrive formatted; `tone: "strong"` for the row the user decides on) |
 | `Toast`, `ToastSlot` | dark toast (`info` / `success`) inside an always-mounted polite `status` region that reads only the new toast |
 | `Banner` | `phase` (orange, `role="alert"`, `onTimeout` after 3 s; give it a `key` per phase) · `reconnecting` (render it inside an always-mounted live region to have it read) · `practice` (own copy) |
+| `Tabs` | segmented WAI-ARIA tabs (`items`, `value`, `onChange`, `label` names the list); ← / → (wrapping), Home / End select as they move; one panel holds `children`, labelled by the selected tab |
+| `BottomNav` | floating Drops · Wallet · Settings; `current` is the indigo pill with its label (`aria-current="page"`), the others icon-only and named; `hrefs` (internal paths) and `Link` (`next/link`) come from the app; three equal slots; give the page `BOTTOM_NAV_SPACE` so nothing hides behind it |
+| `DropCard` | photo + time badge (`badge` is the caller's node; `live` adds the red dot), name, "2,140 joined", one button: `join` "Join · ETB 10" from `entryFeeSantim` ("Join · Free" at 0) · `enter` "Enter live" · `joined` "Joined"; `busy` (announced); the button is described by the name; only `https:`/`data:` photos load, with no referrer; `priority` for the first card; a ticking badge must be its own component |
+| `LedgerRow` | an `<li>`: the API's label, an optional time line, the signed amount (`−ETB 8`; a credit `+ETB 100` in green via `wallet.credit`) |
+| `Stepper` | an `<ol>` of steps; before `current` done (check, "Done" for screen readers), `current` is `aria-current="step"`, after it to do; `current = steps.length` is all done |
+| `States` | G1–G7 by `state`: `loading` (card skeletons, `slow` note in a status region, no shimmer under reduced motion) · `empty` · `offline` (`retryAmountSantim` puts a charge's price on "Try again") · `paymentFailed` (a sheet, only for a `FAILED` top-up; the amount on the retry button) · `joinClosed` · `onBreak` (counts down to `breakUntil` with a real `serverOffsetMs`, days + `h:mm:ss`, on the 250 ms ticker; no countdown when `null`; `onEnded` once) · `unreachable` (shows `phoneMasked` exactly as given — `maskMsisdn(claim.contactPhone)`; a string with more digits than a masked number is never shown). Every button a callback; `…Busy` flags lock the async ones and read "Please wait…" to screen readers |
 | `useNow(ms)` | the one shared ticker: one `setInterval` per interval for every subscriber, paused while the page is hidden and caught up when it returns; returns client `Date.now()`, never older than one interval — turn it into server time with core-ts. A countdown also needs `tabular-nums` (`text-clock` sets size and weight only) |
 | `useReducedMotion()` | `prefers-reduced-motion` for logic that must branch |
-| icons | `WalletIcon`, `TicketIcon`, `CheckIcon`, `InfoIcon`, `WifiOffIcon`, `Spinner` — decorative (`aria-hidden`) |
+| icons | `WalletIcon`, `TicketIcon`, `CheckIcon`, `InfoIcon`, `WifiOffIcon`, `DropsIcon`, `SettingsIcon`, `ClockIcon`, `BellIcon`, `LockIcon`, `PauseIcon`, `PhoneMissedIcon`, `AlertIcon`, `Spinner` — decorative (`aria-hidden`) |
 
 **Rules:** presentational only — props in, no data fetching, no `@drop/api` or `@drop/live` (lint). Fixed copy comes
 from `@drop/i18n`; content comes in as props. Money arrives in santim and is formatted with `useFormatEtb()` at
@@ -46,7 +52,7 @@ Amharic text ≥ 13 px with line-height ≥ 1.5.
 ## Stories and checks
 
 Stories live next to their component (`<name>/<Name>.stories.tsx`), titled `DesignSystem/<Component>` and named after
-the state; a new one goes into `COVERAGE` in `src/stories.test.tsx`. The toolbar switches am / en.
+the state; a new one goes into `COVERAGE` in `src/stories.test.tsx` (and a `STATE` check for what makes it that state). The toolbar switches am / en.
 
 ```bash
 pnpm storybook                 # http://localhost:6006

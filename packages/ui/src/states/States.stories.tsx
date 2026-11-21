@@ -1,0 +1,75 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { States } from "./States";
+
+const meta = { title: "DesignSystem/States" } satisfies Meta;
+export default meta;
+type Story = StoryObj;
+
+const noop = () => {};
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+/** A break ending `ms` from when the story opens (fixed for the story's life, so the countdown runs). */
+function OnBreak({ ms }: { ms: number }) {
+  const [until] = useState(() => new Date(Date.now() + ms).toISOString());
+  return <States state="onBreak" breakUntil={until} serverOffsetMs={0} onLimits={noop} />;
+}
+
+/** G4 is a sheet over the page: ETB 100 (10000 santim) that telebirr didn't confirm. */
+function PaymentFailed({ retryBusy = false }: { retryBusy?: boolean }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <States
+      state="paymentFailed"
+      open={open}
+      onClose={() => setOpen(false)}
+      amountSantim={10000}
+      onRetry={noop}
+      retryBusy={retryBusy}
+      onChangeAmount={noop}
+    />
+  );
+}
+
+export const G1Loading: Story = { render: () => <States state="loading" /> };
+
+export const G1Slow: Story = { render: () => <States state="loading" count={1} slow /> };
+
+export const G2Empty: Story = {
+  render: () => <States state="empty" onAlerts={noop} onPractice={noop} />,
+};
+
+export const G3Offline: Story = { render: () => <States state="offline" onRetry={noop} /> };
+
+export const G4PaymentFailed: Story = {
+  parameters: { bare: true },
+  render: () => <PaymentFailed />,
+};
+
+export const G4Retrying: Story = {
+  parameters: { bare: true },
+  render: () => <PaymentFailed retryBusy />,
+};
+
+export const G5JoinClosed: Story = {
+  render: () => <States state="joinClosed" onWatch={noop} onUpcoming={noop} />,
+};
+
+/** The last day of a 24 h break. */
+export const G6OnBreak: Story = { render: () => <OnBreak ms={5 * HOUR + 14 * 60_000} /> };
+
+/** A 7-day break, just started. */
+export const G6OnBreakDays: Story = { render: () => <OnBreak ms={7 * DAY - 1_000} /> };
+
+/** The user's own masked number (rule 9: never a full one here). */
+export const G7Unreachable: Story = {
+  render: () => (
+    <States
+      state="unreachable"
+      phoneMasked="+251 9•• ••• •42"
+      onCallAgain={noop}
+      onChangePhone={noop}
+    />
+  ),
+};

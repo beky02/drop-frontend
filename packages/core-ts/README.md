@@ -14,6 +14,7 @@ every amount match the server. Integer ms and santim only.
 | `nextPhaseAt({ …clock, phases })` | absolute ms the next phase starts, `null` in the last | |
 | `remainingMs({ deadlineMs, clientNowMs, serverOffsetMs })` | time left on the server's clock (TDD §6.3), never below 0. All three integer ms: round the offset estimate (half an RTT can be `.5`) | |
 | `formatCountdown(ms)` | `0:52`, `5:14:30`; rounds **up**, so `0:00` only at the deadline and a 30 s reset reads `0:30` | |
+| `countdownParts(ms)` | `{ days, clock }` for long countdowns (G6 breaks): whole days, then `h:mm:ss` (hours always shown once there are days; under a day `formatCountdown`). Rounds up like `formatCountdown`. Display only, F03c | |
 | `feeFor(bidNumber, ladderSantim)` | fee of bid n (1-based), `null` past the ladder | `fee_ladder_cases` |
 | `nextFee(bidsUsed, ladderSantim)` | fee of the next bid, `null` when all are used | `fee_ladder_cases` |
 | `cumulativeSpend({ bidsUsed, entryFeeSantim, ladderSantim })`, `maxSpend(entryFeeSantim, ladderSantim)` | entry + the first n fees (A3's totals); entry + the whole ladder. Worst case: a free-token bid costs less — the live room shows the server's `spent` | `fee_ladder_cases` |

@@ -1,5 +1,6 @@
 import { useFormatEtb, useT } from "@drop/i18n";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { CheckIcon } from "../icons";
 import { Button } from "./Button";
 
 const meta = { title: "DesignSystem/Button" } satisfies Meta;
@@ -21,6 +22,17 @@ export const Dark: Story = {
   render: function Dark() {
     const t = useT("join");
     return <Button variant="dark">{t("toWaiting")}</Button>;
+  },
+};
+
+export const Secondary: Story = {
+  render: function Secondary() {
+    const t = useT("home");
+    return (
+      <Button variant="secondary" size="md" icon={<CheckIcon />}>
+        {t("joinedBtn")}
+      </Button>
+    );
   },
 };
 

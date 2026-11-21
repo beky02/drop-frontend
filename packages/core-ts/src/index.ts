@@ -1,6 +1,7 @@
 // @drop/core-ts — the backend's pure rules (drop-backend app/core), proven against contracts/golden (F02a).
 // Integer ms and santim only; callers pass `now`. See README.md.
 export {
+  countdownParts,
   elapsedMs,
   formatCountdown,
   hardStop,

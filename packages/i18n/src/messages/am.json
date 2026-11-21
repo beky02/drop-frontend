@@ -3,6 +3,8 @@
     "back": "ተመለስ",
     "notNow": "አሁን አይደለም",
     "tryAgain": "እንደገና ይሞክሩ",
+    "busy": "እባክዎ ይጠብቁ…",
+    "stepDone": "ተጠናቋል፣",
     "nav": {
       "drops": "ጨረታዎች",
       "wallet": "ዋሌት",
@@ -15,10 +17,11 @@
       "upcoming": "የሚመጡ",
       "results": "ውጤቶች"
     },
-    "joined": "{count} ተቀላቅለዋል",
+    "joined": "{count, number} ተቀላቅለዋል",
     "join": "ይቀላቀሉ · {fee}",
     "joinFree": "ይቀላቀሉ · ነፃ",
     "enter": "ወደ ቀጥታ ይግቡ",
+    "joinedBtn": "ተቀላቅለዋል",
     "freeBids": "{count, plural, other {# ነፃ ቢድ}}",
     "balanceChip": "ቀሪ ሂሳብ {amount}"
   },
@@ -167,6 +170,7 @@
     "bidRow": "ቢድ #{n} · {product}",
     "entryRow": "የመግቢያ ክፍያ · {product}",
     "topupRow": "ሙሌት · telebirr",
+    "credit": "+{amount}",
     "returnBtn": "TODO(am): Return unused balance to telebirr"
   },
   "settings": {
@@ -202,13 +206,18 @@
     "pfBody": "telebirr ክፍያውን አላረጋገጠም። ገንዘብ አልተቆረጠም።",
     "amount": "ሙሌት",
     "change": "መጠኑን ይቀይሩ",
+    "pfRetry": "እንደገና ይሞክሩ · {amount}",
+    "closedTitle": "መቀላቀል ተዘግቷል",
     "closedBody": "መቀላቀል ተዘግቷል። ይህ ጨረታ ጀምሯል፤ መመልከት ይችላሉ፣ መቀላቀልም መጫረትም ግን አይችሉም።",
     "watch": "በቀጥታ ይመልከቱ",
     "nextDrops": "የሚመጡ ጨረታዎችን ይመልከቱ",
     "breakTitle": "በእረፍት ላይ ነዎት",
-    "breakBody": "የ{duration} እረፍት መርጠዋል። እስኪያልቅ መቀላቀልም መጫረትም አይችሉም።",
+    "breakBody": "እረፍትዎ እስኪያልቅ መቀላቀልም መጫረትም አይችሉም።",
+    "breakEnds": "እረፍትዎ እስኪያልቅ የቀረው ጊዜ",
+    "breakLeft": "{days, plural, =0 {{clock}} other {# ቀን · {clock}}}",
     "urTitle": "ልናገኝዎ አልቻልንም",
     "urBody": "በ{phone} ሁለት ጊዜ ደውለናል። ቁጥሩን ያረጋግጡ ወይም እንደገና እንድንደውል ይጠይቁ።",
+    "urBodyNoPhone": "ሁለት ጊዜ ደውለንልዎታል። ቁጥሩን ያረጋግጡ ወይም እንደገና እንድንደውል ይጠይቁ።",
     "callAgain": "እንደገና ደውሉልኝ"
   },
   "session": {

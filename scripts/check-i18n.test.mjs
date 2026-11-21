@@ -112,6 +112,20 @@ describe("the am/en key check (pnpm check, F02b AC 1)", () => {
     expect(errors).toEqual([expect.stringContaining("am live.leading: no Amharic")]);
   });
 
+  it("allows a message with no words at all, only a sign and placeholders (a credit's +{amount})", () => {
+    const { errors } = checkMessages({
+      en: { wallet: { credit: "+{amount}" }, live: { bid: "Bid · {fee}" } },
+      am: { wallet: { credit: "+{amount}" }, live: { bid: "Bid · {fee}" } },
+    });
+    // The sign needs no translation; English words outside a placeholder still do, plural branches included.
+    expect(errors).toEqual([expect.stringContaining("am live.bid: no Amharic")]);
+    const plural = checkMessages({
+      en: { s: { left: "{days, plural, =0 {{clock}} other {# days · {clock}}}" } },
+      am: { s: { left: "{days, plural, =0 {{clock}} other {# days · {clock}}}" } },
+    });
+    expect(plural.errors).toEqual([expect.stringContaining("am s.left: no Amharic")]);
+  });
+
   it("allows TODO(am) but reports it, with the English placeholders kept", () => {
     const { errors, todos } = checkMessages({
       en: { live: { spectator: "Joining closed — watching live", bid: "Bid · {fee}" } },

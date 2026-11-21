@@ -25,3 +25,10 @@ touches_security: true # true → security-reviewer
 1. Raising a limit shows "takes effect in 24 h" with the pending value; lowering applies immediately.
 2. Show-my-number toggle reflects the server value and defaults OFF for new users.
 3. Frames F1–F6, G6 match (am/en).
+
+From F03c's review (21 Nov 2026): G6 needs a real server offset outside the live room — name its source in the plan
+(the HTTP `Date` header, exposed with `Access-Control-Expose-Headers: Date`, or a `serverTime` on `/me` by contract
+request); 0 trusts the phone's clock (live-clock L3). Refetch `/me` from G6's `onEnded` (no `setTimeout`: a 30-day
+break overflows it). `EXCLUDED` → `breakUntil={me.excludedUntil}` (the problem has no end time; `null` shows G6
+without a countdown) — design-spec §6 says "G6 with breakUntil" for both: list that conflict; G6's copy for an
+operations exclusion and the 6-month self-exclusion is still open.

@@ -31,3 +31,10 @@ touches_security: false # true → security-reviewer
 ## Notes
 From F03a's review (20 Nov 2026): the A4 balance row ("ETB 85 → 75") needs a copy key for the arrow form (a bare "→"
 is read as "right arrow"), and the A4 third row "Each bid ETB 2–40" a key with two amounts (a11y A7, design-match).
+
+From F03c's review (21 Nov 2026): give Home `BOTTOM_NAV_SPACE` (the floating nav covers the last card otherwise) and
+pass `next/link` as `BottomNav`'s `Link`; the first `DropCard` gets `priority` (eager photo, the page's largest paint);
+a live card's badge must be its own small component reading `useNow`, so a tick never re-renders the card list;
+G3 after a join's lost answer passes `retryAmountSantim` ("Try again · ETB 10"); watch the size figure — `States`
+bundles all seven states (split the variants out if Home's figure jumps, perf P3); decide whether "Enter live" /
+"Joined" become links (they navigate; a11y A6).

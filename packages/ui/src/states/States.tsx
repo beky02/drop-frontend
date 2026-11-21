@@ -1,0 +1,402 @@
+"use client";
+
+import { countdownParts, remainingMs } from "@drop/core-ts";
+import { useFormatEtb, useT } from "@drop/i18n";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Button } from "../button/Button";
+import { cx } from "../cx";
+import { useNow } from "../hooks/use-now";
+import {
+  AlertIcon,
+  BellIcon,
+  DropsIcon,
+  LockIcon,
+  PauseIcon,
+  PhoneMissedIcon,
+  WifiOffIcon,
+} from "../icons";
+import { Sheet, SheetRows } from "../sheet/Sheet";
+
+/**
+ * G1–G7 (design-spec §3, §6): one component for every edge state, picked by `state`. Each variant takes only its own
+ * props; every button is a callback, and an action that waits for the server has a `…Busy` flag that locks it
+ * (rule 2) and reads "Please wait…" to screen readers. The screens map error codes to states: network → `offline`,
+ * `JOIN_CLOSED` → `joinClosed`, `ON_BREAK` / `EXCLUDED` → `onBreak`, telebirr `FAILED` → `paymentFailed`, claim
+ * `UNREACHABLE` → `unreachable`.
+ */
+export type StatesProps =
+  /** G1: drop-card skeletons while the list loads; `slow` adds the slow-network note (the caller times it). */
+  | { state: "loading"; count?: number; slow?: boolean }
+  /** G2: no drops. `onAlerts` omitted → no alerts button (e.g. alerts are already on). */
+  | { state: "empty"; onAlerts?: () => void; alertsBusy?: boolean; onPractice: () => void }
+  /**
+   * G3: offline. "Try again" re-sends what failed — the caller's, with the same variables and idempotency key, never
+   * a new action. When that is a charge (a join whose answer was lost), pass its amount: the button then reads
+   * "Try again · ETB 10" (rule 7).
+   */
+  | { state: "offline"; onRetry: () => void; retryBusy?: boolean; retryAmountSantim?: number }
+  /**
+   * G4: a top-up the server reports as `FAILED` — a sheet; `amountSantim` is that top-up's amount. Only on that
+   * answer: never on a polling timeout or while the order is still `PENDING` (it may yet be paid). "Try again" is a
+   * new top-up with a new idempotency key; an A4b join keeps its own key for the join after `PAID`.
+   */
+  | {
+      state: "paymentFailed";
+      open: boolean;
+      onClose: () => void;
+      amountSantim: number;
+      onRetry: () => void;
+      retryBusy?: boolean;
+      onChangeAmount: () => void;
+    }
+  /** G5: joining closed — watch instead, or other drops. */
+  | { state: "joinClosed"; onWatch: () => void; onUpcoming: () => void }
+  /**
+   * G6: on a break until `breakUntil` (ISO): `/me.breakUntil` or the `ON_BREAK` problem's; for `EXCLUDED`,
+   * `/me.excludedUntil`. `null` (or a date that doesn't parse) shows the state without a countdown. Counted down in
+   * server time: `serverOffsetMs` must be a real offset from time sync — 0 trusts the phone's clock, which may be
+   * minutes off. `onEnded` is called once when the countdown reaches 0 (refetch `/me` then).
+   */
+  | {
+      state: "onBreak";
+      breakUntil: string | null;
+      serverOffsetMs: number;
+      onLimits?: () => void;
+      onEnded?: () => void;
+    }
+  /**
+   * G7: the claim team couldn't reach the winner. `phoneMasked` is the user's **own masked** number —
+   * `maskMsisdn(claim.contactPhone)`, the number that was called — shown exactly as given (rule 9: G7 is not E1/E2).
+   * A string with more digits than a masked number has is never shown: the message then names no number.
+   */
+  | {
+      state: "unreachable";
+      phoneMasked: string;
+      onCallAgain: () => void;
+      callBusy?: boolean;
+      onChangePhone: () => void;
+    };
+
+export function States(props: StatesProps) {
+  switch (props.state) {
+    case "loading":
+      return <Loading {...props} />;
+    case "empty":
+      return <Empty {...props} />;
+    case "offline":
+      return <Offline {...props} />;
+    case "paymentFailed":
+      return <PaymentFailed {...props} />;
+    case "joinClosed":
+      return <JoinClosed {...props} />;
+    case "onBreak":
+      return <OnBreak {...props} />;
+    case "unreachable":
+      return <Unreachable {...props} />;
+  }
+}
+
+type Props<S extends StatesProps["state"]> = Omit<Extract<StatesProps, { state: S }>, "state">;
+
+/** The icon's circle: its fill and the icon's colour (an icon is never text, so `offline` may colour it). */
+const TONES = {
+  neutral: "bg-surface text-indigo",
+  // `offline` reads 3.3:1 on white (2.9:1 on surface), enough for a graphic.
+  offline: "bg-white text-offline",
+  danger: "bg-danger-bg text-phase-4",
+  pause: "bg-practice-bg text-indigo-2",
+  warning: "bg-outbid-bg text-outbid",
+} as const;
+
+function StateIcon({ tone, children }: { tone: keyof typeof TONES; children: ReactNode }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx("flex size-16 shrink-0 items-center justify-center rounded-full", TONES[tone])}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** A full-screen state: icon, title, body, anything else, then its buttons (one primary, one text). */
+function StateLayout({
+  icon,
+  tone,
+  title,
+  body,
+  children,
+  actions,
+}: {
+  icon: ReactNode;
+  tone: keyof typeof TONES;
+  title: ReactNode;
+  body: ReactNode;
+  children?: ReactNode;
+  actions?: ReactNode;
+}) {
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col items-center py-8 text-center">
+      <StateIcon tone={tone}>{icon}</StateIcon>
+      <h2 id={titleId} className="mt-4 text-title text-indigo">
+        {title}
+      </h2>
+      <p className="mt-2 text-body text-balance text-text-2">{body}</p>
+      {children}
+      {actions ? (
+        <div className={cx("flex w-full flex-col gap-1", children ? "mt-3" : "mt-6")}>
+          {actions}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+const BIG_ICON = "size-8";
+
+/**
+ * G1 — no shimmer under reduced motion: the pulse is `motion-safe:` only. The skeletons are the busy part; the
+ * slow-network note's live region sits beside them, since updates inside a busy subtree may never be read.
+ */
+function Loading({ count = 2, slow = false }: Props<"loading">) {
+  const t = useT("states");
+  const block = "rounded-chip bg-surface motion-safe:animate-pulse";
+  return (
+    <div className="flex flex-col gap-3">
+      <div aria-busy="true" className="flex flex-col gap-3">
+        {Array.from({ length: count }, (_, i) => (
+          <div key={i} data-skeleton aria-hidden="true" className="rounded-card bg-white p-3">
+            <div className={cx(block, "h-40 rounded-btn")} />
+            <div className={cx(block, "mt-3 h-6 w-2/3")} />
+            <div className={cx(block, "mt-2 h-4 w-1/3")} />
+            <div className={cx(block, "mt-3 h-13 rounded-btn")} />
+          </div>
+        ))}
+      </div>
+      {/* Mounted before the note, so screen readers announce it when it appears. */}
+      <p role="status" className="text-center text-small text-text-2">
+        {slow ? t("loadingSlow") : null}
+      </p>
+    </div>
+  );
+}
+
+function Empty({ onAlerts, alertsBusy = false, onPractice }: Props<"empty">) {
+  const t = useT();
+  return (
+    <StateLayout
+      icon={<DropsIcon className={BIG_ICON} />}
+      tone="neutral"
+      title={t("states.emptyTitle")}
+      body={t("states.emptyBody")}
+      actions={
+        <>
+          {onAlerts ? (
+            <Button
+              onClick={onAlerts}
+              busy={alertsBusy}
+              busyLabel={t("common.busy")}
+              icon={<BellIcon />}
+            >
+              {t("states.emptyBtn")}
+            </Button>
+          ) : null}
+          <Button variant="text" size="md" onClick={onPractice} disabled={alertsBusy}>
+            {t("states.emptyLink")}
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
+function Offline({ onRetry, retryBusy = false, retryAmountSantim }: Props<"offline">) {
+  const t = useT();
+  const etb = useFormatEtb();
+  return (
+    <StateLayout
+      icon={<WifiOffIcon className={BIG_ICON} />}
+      tone="offline"
+      title={t("states.offTitle")}
+      body={t("states.offBody")}
+      actions={
+        <Button onClick={onRetry} busy={retryBusy} busyLabel={t("common.busy")}>
+          {retryAmountSantim === undefined
+            ? t("common.tryAgain")
+            : t("states.pfRetry", { amount: etb(retryAmountSantim) })}
+        </Button>
+      }
+    />
+  );
+}
+
+/** G4 in a sheet: nothing closes it while the retry waits for telebirr (Sheet's `primary.busy`). */
+function PaymentFailed({
+  open,
+  onClose,
+  amountSantim,
+  onRetry,
+  retryBusy = false,
+  onChangeAmount,
+}: Props<"paymentFailed">) {
+  const t = useT();
+  const etb = useFormatEtb();
+  const amount = etb(amountSantim);
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={
+        <span className="flex flex-col items-center gap-3 text-center">
+          <StateIcon tone="danger">
+            <AlertIcon className={BIG_ICON} />
+          </StateIcon>
+          {t("states.pfTitle")}
+        </span>
+      }
+      primary={{
+        label: t("states.pfRetry", { amount }),
+        onClick: onRetry,
+        busy: retryBusy,
+        busyLabel: t("common.busy"),
+      }}
+      secondary={{ label: t("states.change"), onClick: onChangeAmount }}
+    >
+      <p className="text-center text-body text-balance text-text-2">{t("states.pfBody")}</p>
+      <div className="mt-4">
+        <SheetRows rows={[{ label: t("states.amount"), value: amount }]} />
+      </div>
+    </Sheet>
+  );
+}
+
+function JoinClosed({ onWatch, onUpcoming }: Props<"joinClosed">) {
+  const t = useT("states");
+  return (
+    <StateLayout
+      icon={<LockIcon className={BIG_ICON} />}
+      tone="neutral"
+      title={t("closedTitle")}
+      body={t("closedBody")}
+      actions={
+        <>
+          <Button onClick={onWatch}>{t("watch")}</Button>
+          <Button variant="text" size="md" onClick={onUpcoming}>
+            {t("nextDrops")}
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
+/** G6 — the state itself; only its countdown ticks. */
+function OnBreak({ breakUntil, serverOffsetMs, onLimits, onEnded }: Props<"onBreak">) {
+  const t = useT();
+  const deadlineMs = breakUntil ? Date.parse(breakUntil) : Number.NaN;
+  return (
+    <StateLayout
+      icon={<PauseIcon className={BIG_ICON} />}
+      tone="pause"
+      title={t("states.breakTitle")}
+      body={t("states.breakBody")}
+      actions={
+        onLimits ? (
+          <Button variant="text" size="md" onClick={onLimits}>
+            {t("live.dailyLink")}
+          </Button>
+        ) : undefined
+      }
+    >
+      {Number.isSafeInteger(deadlineMs) ? (
+        <BreakCountdown deadlineMs={deadlineMs} serverOffsetMs={serverOffsetMs} onEnded={onEnded} />
+      ) : null}
+    </StateLayout>
+  );
+}
+
+/**
+ * The time left on the server's clock (core-ts `remainingMs` with the caller's offset), on the shared ticker at
+ * 250 ms — the live clock's, so a second never lags or skips — as days + `h:mm:ss` (`countdownParts`). The only part
+ * of G6 that re-renders on a tick. `0:00` at the end, where `onEnded` is called once.
+ */
+function BreakCountdown({
+  deadlineMs,
+  serverOffsetMs,
+  onEnded,
+}: {
+  deadlineMs: number;
+  serverOffsetMs: number;
+  onEnded?: () => void;
+}) {
+  const t = useT("states");
+  const labelId = useId();
+  const left = remainingMs({ deadlineMs, clientNowMs: useNow(250), serverOffsetMs });
+  const { days, clock } = countdownParts(left);
+
+  const report = useRef(onEnded);
+  useLayoutEffect(() => {
+    report.current = onEnded;
+  });
+  const ended = useRef(false);
+  useEffect(() => {
+    if (left > 0 || ended.current) return;
+    ended.current = true;
+    report.current?.();
+  }, [left]);
+
+  return (
+    <div data-countdown className="mt-6 w-full rounded-card bg-white px-4 py-3">
+      <p id={labelId} className="text-small text-text-2">
+        {t("breakEnds")}
+      </p>
+      <p
+        role="timer"
+        aria-live="off"
+        aria-labelledby={labelId}
+        className="text-display text-indigo tabular-nums"
+      >
+        {t("breakLeft", { days, clock })}
+      </p>
+    </div>
+  );
+}
+
+/** A masked number keeps 6 digits: the country code, the first national digit and the last two (`+251 9•• ••• •42`). */
+const MASKED_DIGITS = 6;
+const looksMasked = (text: string) => text.replace(/\D/g, "").length <= MASKED_DIGITS;
+
+/** No-break spaces: the number never splits across two lines at 360 px. The characters shown are the caller's. */
+const keepTogether = (text: string) => text.replace(/ /g, "\u00a0");
+
+function Unreachable({
+  phoneMasked,
+  onCallAgain,
+  callBusy = false,
+  onChangePhone,
+}: Props<"unreachable">) {
+  const t = useT();
+  return (
+    <StateLayout
+      icon={<PhoneMissedIcon className={BIG_ICON} />}
+      tone="warning"
+      title={t("states.urTitle")}
+      body={
+        looksMasked(phoneMasked)
+          ? t("states.urBody", { phone: keepTogether(phoneMasked) })
+          : t("states.urBodyNoPhone")
+      }
+      actions={
+        <>
+          <Button onClick={onCallAgain} busy={callBusy} busyLabel={t("common.busy")}>
+            {t("states.callAgain")}
+          </Button>
+          <Button variant="text" size="md" onClick={onChangePhone} disabled={callBusy}>
+            {t("claim.editPhone")}
+          </Button>
+        </>
+      }
+    />
+  );
+}

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The am/en key check in `pnpm check` (F02b AC 1, CLAUDE.md rule 8): every key in en.json is in am.json and the
 // reverse, each pair has the same ICU arguments (name and type, nested ones too), every message parses as ICU, every
-// leaf is a non-blank string, and every Amharic message has Amharic in it. `TODO(am)` strings are allowed while a
+// leaf is a non-blank string, and every Amharic message with words has Amharic in it (a message of only a sign and
+// placeholders, like `+{amount}`, has nothing to translate). `TODO(am)` strings are allowed while a
 // native copywriter reviews them; they are listed.
 //
 //   node scripts/check-i18n.mjs [messagesDir]   default packages/i18n/src/messages
@@ -15,6 +16,8 @@ const DEFAULT_DIR = join(ROOT, "packages/i18n/src/messages");
 const TODO = "TODO(am)";
 /** The Ethiopic block: an Amharic message has at least one letter from it (the rest may be telebirr, Wi-Fi, SMS…). */
 const ETHIOPIC = /[\u1200-\u137F]/;
+/** A letter in any script: a message whose own text (outside its placeholders) has none has no words to translate. */
+const LETTER = /\p{L}/u;
 
 const TYPE_NAMES = {
   [TYPE.argument]: "argument",
@@ -55,6 +58,28 @@ function collect(elements, found) {
 /** `"{n} of {count, plural, …}"` → `["count:plural", "n:argument"]`, sorted; throws on invalid ICU. */
 export function argumentsOf(message) {
   return [...collect(parse(message), new Set())].sort();
+}
+
+/** The message's own text, outside its placeholders: every literal, plural and select branches included. */
+function literalText(elements) {
+  let text = "";
+  for (const element of elements) {
+    if (element.type === TYPE.literal) text += element.value;
+    if (element.type === TYPE.tag) text += literalText(element.children);
+    if (element.options) {
+      for (const option of Object.values(element.options)) text += literalText(option.value);
+    }
+  }
+  return text;
+}
+
+/** No words at all — only a sign and placeholders, like a credit's `+{amount}`: nothing to translate. */
+function wordless(message) {
+  try {
+    return !LETTER.test(literalText(parse(message)));
+  } catch {
+    return false;
+  }
 }
 
 function tryArguments(message) {
@@ -104,7 +129,7 @@ export function checkMessages({ en, am }) {
     }
     const translation = amharic.leaves[key];
     if (translation.includes(TODO)) todos.push(key);
-    else if (translation.trim() !== "" && !ETHIOPIC.test(translation)) {
+    else if (translation.trim() !== "" && !ETHIOPIC.test(translation) && !wordless(translation)) {
       errors.push(`am ${key}: no Amharic in it — translate it, or mark it "${TODO}: <English>"`);
     }
   }

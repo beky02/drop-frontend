@@ -77,6 +77,27 @@ describe("Sheet", () => {
     expect(onPay).not.toHaveBeenCalled();
   });
 
+  it("a busy primary reads its busyLabel next to the price (TalkBack ignores aria-busy)", () => {
+    render(
+      <Sheet
+        open
+        onClose={() => {}}
+        title="Payment didn't go through"
+        primary={{
+          label: "Try again · ETB 100",
+          onClick: () => {},
+          busy: true,
+          busyLabel: "Please wait…",
+        }}
+      />,
+    );
+    const button = screen.getByRole("button", {
+      name: "Try again · ETB 100 Please wait…",
+      hidden: true,
+    });
+    expect(button).toHaveAttribute("aria-busy", "true");
+  });
+
   it("follows `open`: closing it closes the dialog and gives focus back to the opener", () => {
     function Page() {
       const [open, setOpen] = useState(false);

@@ -151,3 +151,22 @@ export function formatCountdown(ms: number): string {
   const h = (totalM - m) / 60;
   return `${h}:${pad2(m)}:${pad2(s)}`;
 }
+
+const DAY_S = 86_400;
+
+/**
+ * A long countdown (G6, a break of days or months): whole `days`, and the rest as `clock` — `formatCountdown`
+ * under a day (`23:59:59`, `0:42`), always `h:mm:ss` once there are days, so "6 days · 0:05:00" never reads as
+ * five minutes. Rounds **up** to the second like `formatCountdown`: `{ days: 0, clock: "0:00" }` only at the end.
+ */
+export function countdownParts(ms: number): { days: number; clock: string } {
+  assertSafeInteger("ms", ms);
+  const totalS = ms <= 0 ? 0 : Math.ceil(ms / 1000);
+  const restS = totalS % DAY_S;
+  const days = (totalS - restS) / DAY_S;
+  if (days === 0) return { days, clock: formatCountdown(restS * 1000) };
+  const s = restS % 60;
+  const m = ((restS - s) / 60) % 60;
+  const h = (restS - s - m * 60) / 3600;
+  return { days, clock: `${h}:${pad2(m)}:${pad2(s)}` };
+}

@@ -5,6 +5,7 @@ describe("@drop/core-ts", () => {
   it("exports the domain functions and nothing internal", () => {
     expect(Object.keys(core).sort()).toEqual([
       "LADDER_RULES",
+      "countdownParts",
       "cumulativeSpend",
       "elapsedMs",
       "feeFor",
