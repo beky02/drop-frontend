@@ -13,7 +13,16 @@
 // gateway always sends the latest deadline and leader) — the rows wait for the snapshot. And the user's `you` never
 // says "leading" once a newer bid is known: a leader can't bid (ALREADY_LEADING), so a newer bid is someone else's.
 import { elapsedMs, nextPhaseAt, phaseIndex } from "@drop/core-ts";
-import type { Bid, Cancelled, Closed, Paused, Pong, ServerMessage, Snapshot, You } from "./ws-types";
+import type {
+  Bid,
+  Cancelled,
+  Closed,
+  Paused,
+  Pong,
+  ServerMessage,
+  Snapshot,
+  You,
+} from "./ws-types";
 
 /** Every server message about a drop: all carry `dropId`, `seq` and `serverTime` (Base); `pong` doesn't. */
 export type DropMessage = Exclude<ServerMessage, Pong>;
@@ -146,7 +155,10 @@ export function applyMessage(
   const last = snapshot.seq;
 
   if (message.type === "registered") {
-    return applied({ ...state, snapshot: { ...snapshot, registeredCount: message.registeredCount } });
+    return applied({
+      ...state,
+      snapshot: { ...snapshot, registeredCount: message.registeredCount },
+    });
   }
   if (message.type === "bid") {
     if (message.seq <= last) return result(state, "duplicate");

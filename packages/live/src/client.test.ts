@@ -51,7 +51,10 @@ function seeded(seed: number) {
 }
 
 function setup(fakeOptions: FakeLiveOptions = {}, random = () => 0) {
-  const fake = createFakeLive({ validateClient: createSchemaValidator("ClientMessage"), ...fakeOptions });
+  const fake = createFakeLive({
+    validateClient: createSchemaValidator("ClientMessage"),
+    ...fakeOptions,
+  });
   const snapshots: number[] = [];
   const client = createLiveClient({
     api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
@@ -571,7 +574,8 @@ describe("review round 1", () => {
     const drop = follow(client);
     await run(3000);
     const contradictions = drop.views.filter(
-      ({ view }) => view.you?.isLeader && view.snapshot !== null && view.snapshot.seq > view.you.seq,
+      ({ view }) =>
+        view.you?.isLeader && view.snapshot !== null && view.snapshot.seq > view.you.seq,
     );
     expect(contradictions).toEqual([]);
     // Bid 3417 (Meron_19) landed before the user's `you` for it: the 3416 `you` reads not leading at once.
@@ -581,7 +585,12 @@ describe("review round 1", () => {
 
   it("Q1/L2: leaving and coming back while a ticket request is in flight still connects", async () => {
     const { fake, client, story } = setupSlow([3000]);
-    fake.play({ name: "a", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
     const first = follow(client);
     first.stop();
     await run(1500); // the 1 s grace ends: the channel is released mid-request
@@ -593,7 +602,12 @@ describe("review round 1", () => {
 
   it("Q2/L3: a ticket request that never answers is abandoned after 10 s and retried", async () => {
     const { fake, client, story, tickets } = setupSlow([Infinity, 0]);
-    fake.play({ name: "a", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
     const drop = follow(client);
     await run(9_999);
     expect(tickets.count()).toBe(1);
@@ -607,7 +621,12 @@ describe("review round 1", () => {
 
   it("Q2/L3: a handshake that never opens is abandoned after 6 s and retried", async () => {
     const { fake, client, story } = setup();
-    fake.play({ name: "a", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
     fake.hang(5000);
     const drop = follow(client);
     await run(5_999);
@@ -627,7 +646,10 @@ describe("review round 1 — minors", () => {
     fake.play({
       name: "you across a reconnect",
       dropId: DROP,
-      subReplies: [{ messages: [story.snapshot(3410, 2200)] }, { messages: [story.snapshot(3420, 2230)] }],
+      subReplies: [
+        { messages: [story.snapshot(3410, 2200)] },
+        { messages: [story.snapshot(3420, 2230)] },
+      ],
       steps: [
         { afterMs: 100, do: "send", messages: [story.you(3410, 2201, { balanceSantim: 8500 })] },
         { afterMs: 400, do: "drop" },
@@ -647,13 +669,16 @@ describe("review round 1 — minors", () => {
   it("S2: every message of every script is valid against the contract", () => {
     const validate = createSchemaValidator();
     const story = liveStory({ dropId: DROP, startedAtMs: CLIENT_NOW - 2_200_000 });
-    for (const script of [gapScript, duplicateScript, disconnectScript, silentScript].map((f) => f(story))) {
+    for (const script of [gapScript, duplicateScript, disconnectScript, silentScript].map((f) =>
+      f(story),
+    )) {
       const messages = [
         ...script.subReplies.flatMap((reply) => reply.messages),
         ...script.steps.flatMap((step) => (step.do === "send" ? step.messages : [])),
       ];
       expect(messages.length).toBeGreaterThan(0);
-      for (const message of messages) expect(validate(message), `${script.name}: ${message.type}`).toBeNull();
+      for (const message of messages)
+        expect(validate(message), `${script.name}: ${message.type}`).toBeNull();
     }
   });
 
@@ -662,7 +687,10 @@ describe("review round 1 — minors", () => {
     fake.play({
       name: "lost sub",
       dropId: DROP,
-      subReplies: [{ delayMs: 60_000, messages: [story.snapshot(3410, 2200)] }, { messages: [story.snapshot(3411, 2206)] }],
+      subReplies: [
+        { delayMs: 60_000, messages: [story.snapshot(3410, 2200)] },
+        { messages: [story.snapshot(3411, 2206)] },
+      ],
       steps: [],
     });
     const drop = follow(client);
@@ -698,7 +726,12 @@ describe("review round 1 — minors", () => {
     });
     clients.push(client);
     const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
-    fake.play({ name: "a", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
     const drop = follow(client);
     await run(10);
     expect(calls).toBe(1);
@@ -718,7 +751,12 @@ describe("review round 1 — minors", () => {
         return direction === "up" && t >= 8000 && t < 9000 ? 220 : 60;
       },
     });
-    fake.play({ name: "a", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
     const drop = follow(client);
     const seen: (number | null)[] = [];
     for (let t = 0; t < 12_000; t += 50) {
@@ -730,7 +768,12 @@ describe("review round 1 — minors", () => {
 
   it("L8: a socket that dies right after its snapshot doesn't reset the backoff", async () => {
     const { fake, client, story } = setup();
-    fake.play({ name: "flaky gateway", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    fake.play({
+      name: "flaky gateway",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
     const drop = follow(client);
     await run(50);
     for (const base of [500, 1000, 2000]) {
@@ -744,7 +787,12 @@ describe("review round 1 — minors", () => {
 
   it("Q3: a late unsubscribe after close() can't take down a drop followed again", async () => {
     const { fake, client, story } = setup();
-    fake.play({ name: "a", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
     const old = follow(client);
     await run(50);
     client.close();
@@ -786,7 +834,12 @@ describe("review round 1 — minors", () => {
     });
     clients.push(client);
     const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
-    fake.play({ name: "a", dropId: DROP, subReplies: [{ messages: [story.snapshot(3410, 2200)] }], steps: [] });
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
     const drop = follow(client);
     await run(50);
     expect(drop.view.snapshot?.seq).toBe(3410);

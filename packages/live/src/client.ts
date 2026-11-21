@@ -98,7 +98,10 @@ interface Channel {
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** The ticket's socket URL with the ticket in it: `wss:` only, or `ws:` on this machine when allowed. */
-function socketUrl(ticket: { ticket: string; url: string }, allowLoopbackWs: boolean): string | null {
+function socketUrl(
+  ticket: { ticket: string; url: string },
+  allowLoopbackWs: boolean,
+): string | null {
   let url: URL;
   try {
     url = new URL(ticket.url);
@@ -290,7 +293,9 @@ export function createLiveClient({
         onSnapshot?.(channel.dropId, message);
       } catch (error) {
         // The app's callback: its name only, never what it carried.
-        console.error(`[live] onSnapshot failed (${error instanceof Error ? error.name : typeof error})`);
+        console.error(
+          `[live] onSnapshot failed (${error instanceof Error ? error.name : typeof error})`,
+        );
       }
     }
     schedulePhase(channel);

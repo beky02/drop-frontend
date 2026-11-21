@@ -46,3 +46,26 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 ## Notes
 Split from F05 at its plan gate (21 Nov 2026). F05a's in-memory fake and scripts are the source; this task only puts
 them on a real socket.
+
+From F05a's review (21 Nov 2026) — settle each in this task's plan:
+- **Loopback `ws:`** is off by default (SEC1): pass `allowLoopbackWs: true` only in mock mode / development, where the
+  fake server is `ws://127.0.0.1:<port>`.
+- **Session changes (SEC2):** the socket keeps the identity of the ticket it opened with. Call `live.close()` (or
+  rebuild the client) on sign-in, sign-out and a failed refresh, or a later spectator sees the previous user's `you`.
+- **Validator out of the bundle (SEC4, perf):** load `@drop/live/validate` (45.7 kB gz: ajv + schema) only through a
+  dynamic `import()` behind a build-time constant (development / mock); add a check on the built `out/` that fails on
+  `ajv`, `ws-events`, `live.fake.test` or `mock-ticket` in a live build, and check the mock build's first load too.
+  ajv compiles with `new Function`, which a CSP (TDD §8.2) blocks — dev only anyway. `validate.ts` imports the schema
+  from `../../../contracts/`: the app's bundler must resolve it.
+- **Ticket errors (C3):** a 503's `Retry-After` should set the minimum next delay (`toProblem` would need to expose
+  it); a 401/403 on `POST /live/ticket` is retried on the backoff forever today — surface it (e.g. an `onTicketError`
+  callback) and say who owns it (the session layer). Don't invent a fallback rule.
+- **Hidden page (P1b):** F05a stops retrying while hidden; an open socket still pings every 2 s. Decide whether to
+  close it after a grace (e.g. 30 s, enough for the top-up round trip) — the visible page reconnects and resubscribes.
+- **Render rate (P2):** listeners are told on every frame; at 100+ bids/s every `useLiveDrop` consumer renders that
+  often. Batch the notification to one per animation frame (setTimeout fallback), or F06 keeps `useLiveDrop` out of
+  the room root. Also P3: per-frame re-arming of the stale and replace timers could become one timer each with a
+  `lastFrameAt`.
+- **`onSnapshot` refetch under coalescing:** merged bids count as gaps (005 #3), so in a hot final phase there can be
+  ~5 snapshots a second: throttle the `GET /drops/{id}/me` + `GET /wallet` refetch per drop (e.g. once per 2–3 s, and
+  skip it when a `you` came first).

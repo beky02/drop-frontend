@@ -73,7 +73,20 @@ in-memory fake server with fake timers; F05b puts the same scripts on a real `ws
   the last attempt failed on the network: G3). A server refusing connections while data is shown stays `stale`. The `online` event and the page becoming
   visible retry at once (backoff reset).
 - The ticket's `url` is used with `ticket` set as a query param; only `wss:` is accepted, or `ws:` on a loopback
-  host (F05b's local fake server). Anything else counts as a failed attempt.
+  host when the app sets `allowLoopbackWs` (F05b's local fake server, mock mode and development only — review SEC1).
+  Anything else counts as a failed attempt.
+
+**Added in review round 1 (21 Nov 2026)**
+
+- A ticket request unanswered for **10 s** and a socket not open after **6 s** are abandoned as network failures
+  (Q2/L3). The backoff starts again at 0.5 s only after a socket lived **3 s** past its snapshot (L8). No attempts
+  while the page is hidden or the device is offline; `online`/visible retry at once, and a visible page pings (P1, L9).
+- While a gap resyncs, each newer bid's `deadlineAt`, `leaderHandle`, `bidCount` and phase still apply (TDD §6.2:
+  the gateway always sends the latest deadline and leader); rows and `seq` wait for the snapshot (L1).
+- `you.isLeader` reads `false` once a bid newer than that `you` is known: a leader can't bid (`ALREADY_LEADING`), so
+  the newer bid is someone else's (L4; drop-backend 0.4.0's `you` note says the same). Never derived `true`.
+- The phase never goes back (L6); the bidder's mask goes on the leader only when the handles agree (C2); a message
+  type this build doesn't know is ignored (Q4/C1).
 - `closed` sets `status` to `"CLOSED"` (the snapshot enum's `AWARDED`/`NO_WINNER` come from a later snapshot or
   `GET /drops/{id}/result`); the `closed`/`cancelled` event itself is kept as `end`.
 - Dev validation: a message the schema rejects is dropped and `console.error`ed (type and ajv errors, never the
@@ -193,8 +206,8 @@ Every test client gets `validate: createSchemaValidator()`, so every scripted me
   truth. Covered by the seq-rule table, the scripted sequences, the "break it" proofs (Phase 2 step 3) and the
   `live-clock-reviewer`. Timer leaks: every timer is cleared on `close()`; a test asserts `vi.getTimerCount()` is 0
   after the last unsubscribe.
-- **Server is right:** nothing is computed that the server didn't send — `you` only from `you` events (cleared on
-  each snapshot), leader and deadline only from the snapshot or a `bid`. The phase flip uses the server's announced
+- **Server is right:** nothing is computed that the server didn't send — `you` only from `you` events (cleared at
+  every resubscribe; `isLeader` only ever derived to `false`), leader and deadline only from the snapshot or a `bid`. The phase flip uses the server's announced
   boundary.
 - **Privacy/security:** `phoneMask` is passed through as the server sent it (null stays null); the ticket URL is
   never logged; only `wss:` (or loopback `ws:`) URLs open. `security-reviewer` checks the new runtime deps.

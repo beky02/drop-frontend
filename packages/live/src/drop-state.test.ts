@@ -258,7 +258,10 @@ describe("review round 1", () => {
   });
 
   it("C2: the bidder's mask goes on the leader only when the bidder is the leader", () => {
-    const odd = { ...story.bid(3413, 2210, { phoneMask: "+251 9•• ••• •19" }), leaderHandle: "Selam_42" };
+    const odd = {
+      ...story.bid(3413, 2210, { phoneMask: "+251 9•• ••• •19" }),
+      leaderHandle: "Selam_42",
+    };
     const { snapshot } = applyMessage(live(), odd).state;
     expect(snapshot).toMatchObject({ leaderHandle: "Selam_42", leaderPhoneMask: null });
   });
@@ -269,7 +272,12 @@ describe("review round 1", () => {
     expect(final.snapshot?.phaseIndex).toBe(3);
     const late = story.bid(3414, 2699.5); // sent in phase 3 (reset 60), arrives after the move
     const { snapshot } = applyMessage(final, late).state;
-    expect(snapshot).toMatchObject({ seq: 3414, phaseIndex: 3, resetS: 30, deadlineAt: late.deadlineAt });
+    expect(snapshot).toMatchObject({
+      seq: 3414,
+      phaseIndex: 3,
+      resetS: 30,
+      deadlineAt: late.deadlineAt,
+    });
   });
 
   it("L4: a you can't say leading once a newer bid is known; one at or past the last bid can", () => {
@@ -283,7 +291,9 @@ describe("review round 1", () => {
     // The user's own next bid and its `you`: leading again — only once the server says so.
     const own = applyMessage(late, story.bid(3414, 2215)).state;
     expect(own.you?.isLeader).toBe(false);
-    expect(applyMessage(own, story.you(3414, 2215, { isLeader: true })).state.you?.isLeader).toBe(true);
+    expect(applyMessage(own, story.you(3414, 2215, { isLeader: true })).state.you?.isLeader).toBe(
+      true,
+    );
   });
 
   it("L1: foldAhead takes a newer bid's clock, leader and count, not its row; an older one changes nothing", () => {
