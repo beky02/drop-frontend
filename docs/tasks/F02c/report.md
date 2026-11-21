@@ -1,5 +1,48 @@
 # F02c — report
 
+## Review brief
+
+- **A1 screen** (`apps/miniapp/src/features/welcome/{welcome-screen.tsx,use-accept-consent.ts}`, `app/welcome/page.tsx`):
+  six rules, privacy note, 18+ checkbox, "Get started" → `POST /me/consent` (`CONSENT_VERSION`, `isAdult: true`); one
+  Idempotency-Key per acceptance kept until a definitive answer; busy/locked until the `204`; inline offline/generic
+  alert; language switch (local before consent, PATCHed after by F02b's `LocaleSync`).
+- **Consent routing** (`src/lib/session-gate.tsx`, `session.ts`, `query-client.ts`, `app/providers.tsx`): consented or
+  anonymous users on `/welcome` → `/`; `CONSENT_REQUIRED` from any query/mutation → `session.requireConsent()` → A1.
+- **UI kit** (`packages/ui` `Checkbox`, `ToggleGroup` + stories/tests) and **i18n** (`welcome.*` am/en, `LOCALES`,
+  `LOCALE_NAMES`, `useLocale`).
+- **e2e** (`e2e/welcome.spec.ts`, `welcome.ts`, screens/a11y/smoke/live/routes): AC flows, every A1 state in am/en.
+- **Risk:** the key policy and "consented only after the 204" (`use-accept-consent.ts`); the gate's new redirect;
+  `CONSENT_VERSION` vs the backend (contract request 009).
+- **Your decisions (plan gate):** the drafted copy (en + draft am), rule 1 "Join before the drop starts · each drop
+  shows its entry fee", `CONSENT_VERSION = "2026-11-21"` + request 009, no contracts sync now.
+- **Changed after the gate:** the switch shows "አማርኛ | English" (axe: visible text must be the name), not "አማ | EN".
+- **Not done:** Terms/Privacy links (no pages exist), a "return to" deep link after consent, frames (not exported).
+
+## Automated gate
+
+| Check | Result | Command |
+| --- | --- | --- |
+| typecheck, lint (boundaries), unit tests | PASS | `pnpm check` (turbo) |
+| repo-script tests | PASS (92) | `pnpm run test` |
+| am/en key check | PASS (5 `TODO(am)` listed, none new) | `node scripts/check-i18n.mjs` |
+| contract types, Prettier, static-export source guard | PASS | in `pnpm check` |
+| live build: static export + mock-free | PASS | `pnpm build` |
+| size budget | PASS — **231.53–231.74 kB** per route, **234.82 kB** on `/welcome`, of 300 kB | `pnpm size` |
+| live-build e2e | PASS (14) | `playwright test --project=live` |
+| mock build + static e2e (smoke, axe, mocks, session, welcome) | PASS (84) | `pnpm build:mock && playwright test --project=static` |
+| dev e2e (reused your running `pnpm dev`, checked it answered 200) | PASS (2) | `E2E_DEV=1 playwright test --project=dev` |
+| Storybook build + stories (axe, 48 px, Amharic, 360 px) | PASS (54) | `pnpm storybook:build && E2E_STORIES=1 playwright test --project=stories` |
+
+**Attempt 1** failed in the stories project only: `DesignSystem/Checkbox › Unchecked|Checked|Disabled` (am, en) — "touch
+targets are at least 48 × 48 px": the native input was 24 × 24 (the 48 px label row doesn't count). Fixed in 436aaf6
+(the input is the transparent 48 × 48 target; the 24 px box is drawn beside it); the stories project then passed 54/54.
+**Attempt 2:** `pnpm verify` PASS end to end; no test passed only on retry. Unit tests: core-ts 132 (golden rows
+unchanged), config 44, telebirr 15, live 16, api 332, i18n 16, ui 108, mini-app 67, repo scripts 92 — **822**.
+
+**Size** for the next perf review: **231.53–231.74 kB** per route, **234.82 kB** `/welcome` (F03: 228.73–228.94). Every
+route grew ~2.8 kB: the A1 copy in both languages (messages ship in every route) and the shared session/gate/QueryClient
+changes; `/welcome` adds the screen, `Checkbox`, `ToggleGroup`, `Button` and the consent hook (~3.1 kB).
+
 ## Self-review
 
 - **Server is right:** the session is marked consented only on the `204` (test holds the request: busy, still
