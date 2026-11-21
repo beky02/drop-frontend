@@ -12,8 +12,7 @@ const RULES = ["0", "1", "2", "3", "4", "5"] as const;
 
 const LANGUAGES = LOCALES.map((locale) => ({
   value: locale,
-  label: LOCALE_NAMES[locale].short,
-  name: LOCALE_NAMES[locale].name,
+  label: LOCALE_NAMES[locale],
   lang: locale,
 }));
 

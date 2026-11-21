@@ -16,12 +16,7 @@ function Language() {
       label={t("language")}
       value={locale}
       onChange={setLocale}
-      options={LOCALES.map((value) => ({
-        value,
-        label: LOCALE_NAMES[value].short,
-        name: LOCALE_NAMES[value].name,
-        lang: value,
-      }))}
+      options={LOCALES.map((value) => ({ value, label: LOCALE_NAMES[value], lang: value }))}
     />
   );
 }

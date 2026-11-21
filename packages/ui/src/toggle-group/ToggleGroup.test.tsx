@@ -3,12 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import { ToggleGroup } from "./ToggleGroup";
 
 const OPTIONS = [
-  { value: "am", label: "አማ", name: "አማርኛ", lang: "am" },
-  { value: "en", label: "EN", name: "English", lang: "en" },
+  { value: "am", label: "አማርኛ", lang: "am" },
+  { value: "en", label: "English", lang: "en" },
 ] as const;
 
 describe("ToggleGroup", () => {
-  it("is a named group of toggle buttons, each named and read in its own language", () => {
+  it("is a named group of toggle buttons, each named by what it shows and read in its own language", () => {
     render(<ToggleGroup label="Language" options={OPTIONS} value="am" onChange={() => {}} />);
     const group = screen.getByRole("group", { name: "Language" });
     const am = screen.getByRole("button", { name: "አማርኛ" });
@@ -17,7 +17,8 @@ describe("ToggleGroup", () => {
     expect(am).toHaveAttribute("aria-pressed", "true");
     expect(en).toHaveAttribute("aria-pressed", "false");
     expect(am).toHaveAttribute("lang", "am");
-    expect(en).toHaveTextContent("EN");
+    expect(en).toHaveTextContent("English");
+    expect(en).not.toHaveAttribute("aria-label"); // the visible text is the name (WCAG 2.5.3)
   });
 
   it("asks for another option through onChange; the selection follows the prop", () => {

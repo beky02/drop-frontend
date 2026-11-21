@@ -44,13 +44,14 @@ design-spec only (Gaps).
 
 **Decisions (no source conflict; listed so you can veto):**
 
-1. **Language switch:** a two-option segmented toggle "አማ | EN" at the top right of A1 (the F2 Settings row reads
-   "Language (አማ/EN)", so F10 can reuse it). New `ToggleGroup` in `packages/ui`: `aria-pressed` buttons in a
-   labelled `group`, each ≥ 48 px. The language names are autonyms (each written in its own language, the same in
-   both locales), so they live in `packages/i18n` as `LOCALE_NAMES` (`{ am: { short: "አማ", name: "አማርኛ" }, en:
-   { short: "EN", name: "English" } }`, each rendered with its own `lang`) rather than in the messages — the key
-   check requires Amharic in every `am` message. The toggle calls `useChangeLocale()`: before consent the change is
-   local and `LocaleSync` sends it right after consent (F02b C3).
+1. **Language switch:** a two-option segmented toggle at the top right of A1 (F10's Settings row can reuse it). New
+   `ToggleGroup` in `packages/ui`: `aria-pressed` buttons in a labelled `group`, each ≥ 48 px. The options are the
+   languages' own names, **"አማርኛ | English"** — the same in both locales, each rendered with its own `lang` — from
+   `LOCALE_NAMES` in `packages/i18n` (code, not messages: the key check requires Amharic in every `am` message). *Changed
+   during implementation:* the gate's preview showed "አማ | EN" with the full names as hidden labels; axe's
+   `label-content-name-mismatch` (WCAG 2.5.3: the visible text must be part of the name) refused that, so the full names
+   are shown instead (report › Deviations). The toggle calls `useChangeLocale()`: before consent the change is local
+   and `LocaleSync` sends it right after consent (F02b C3).
 2. **Terms and privacy:** no Terms or Privacy page or URL exists (contract, `ROUTES`, F2's rows have no target).
    A1 shows a one-line privacy note and an acceptance line in text, no links; links are a follow-up for when the
    pages exist (F10 / legal). Both lines are part of the Q1 copy.
@@ -115,7 +116,7 @@ POST /me/consent ── api.POST (packages/api client, unwrap) ── useAcceptC
 PATCH /me/preferences ── useChangeLocale() (F02b) ── LocaleSync sends it after consent ├─ WelcomeScreen (A1)
 GET /me ── meQuery (["me"]) ── invalidated after the 204                           ┘   app/welcome/page.tsx
 session: markConsented() after the 204 · requireConsent() on CONSENT_REQUIRED · SessionGate routes /welcome
-packages/ui: Checkbox, ToggleGroup (+ Button, InfoIcon)   packages/i18n: welcome.*, LOCALE_NAMES, useLocale
+packages/ui: Checkbox, ToggleGroup (+ Button, InfoIcon)   packages/i18n: welcome.*, LOCALES, LOCALE_NAMES, useLocale
 ```
 
 - **Contract → client:** `POST /me/consent` (`version`, `isAdult: true`, `Idempotency-Key`) → `204`. No query hook
@@ -147,7 +148,7 @@ packages/ui: Checkbox, ToggleGroup (+ Button, InfoIcon)   packages/i18n: welcome
 | A1 | `/welcome` | error (generic) | the held request answered with a 500 problem | `welcome-error-am.png`, `-en.png` |
 | A1 | `/welcome` | error (offline) | `drop.mocks` = `["consent:NETWORK"]` | `welcome-offline-am.png`, `-en.png` |
 | DesignSystem | Storybook | Checkbox unchecked / checked / disabled | stories | `DesignSystem-checkbox-*-am/en.png` |
-| DesignSystem | Storybook | ToggleGroup | story | `DesignSystem-togglegroup-*-am/en.png` |
+| DesignSystem | Storybook | ToggleGroup (language switch) | story | `DesignSystem-togglegroup-language-switch-am/en.png` |
 
 The "after the switch" state is the `-en` set (the user is first-time and English); the switch itself is
 asserted in e2e (AC 2).
@@ -173,10 +174,13 @@ asserted in e2e (AC 2).
 - `packages/i18n/src/messages/{am,en}.json` — `welcome.*`.
 - `packages/i18n/src/locales.ts`, `index.ts`, `README.md` — `LOCALE_NAMES`, `useLocale` re-export, copywriter list.
 - `e2e/welcome.spec.ts` — AC 1 and AC 2 in a mock build (new; added to the `static` project).
+- `e2e/welcome.ts` — A1 helpers shared by the screens, axe and flow tests: `openWelcome`, `reachA1State`,
+  `holdRequests()` (the fetch wrapper).
 - `playwright.config.ts` — `welcome` in the static project's `testMatch`.
-- `e2e/routes.ts` — `titleFor` prefers `headingKey`; `FIRST_TIME_USER`; `holdRequest()` (fetch wrapper).
-- `e2e/screens.spec.ts`, `e2e/a11y.spec.ts`, `e2e/smoke.spec.ts`, `e2e/session.spec.ts` — A1 states; `/welcome`
-  opened as a first-time user.
+- `e2e/routes.ts` — `titleFor` prefers `headingKey`; `FIRST_TIME_USER`, `userFor(route)`.
+- `e2e/screens.spec.ts`, `e2e/a11y.spec.ts`, `e2e/smoke.spec.ts` — A1 states; `/welcome` opened as a first-time
+  user. `e2e/live.spec.ts` — a live build (no session) on `/welcome` lands on Home. (`e2e/session.spec.ts` needed no
+  change: `titleFor` now gives A1's heading.)
 - `docs/contract-requests/009-consent-version.md` — if Q3 is approved.
 - `.claude/skills/frontend-patterns/SKILL.md` — Session section: consent is built (asks first).
 - `docs/tasks/F02c/{spec,plan,report}.md`, `docs/tasks/F02/spec.md` (F02 done once F02a–c are), `docs/tasks/README.md`.
@@ -197,7 +201,7 @@ asserted in e2e (AC 2).
 | 2 | `welcome.test.tsx › the language switch changes the screen at once before consent, and is sent with PATCH /me/preferences right after the 204` | English at once, no PATCH; after consent one PATCH `{locale:"en"}` after the consent entry |
 | 2 | `e2e/welcome.spec.ts › the language chosen on A1 is saved after consent and survives a reload` | switch to EN → reload (still EN, from the cache, before consent) → accept → PATCH in the log → reload → English from `/me` |
 | 3 | `e2e/screens.spec.ts › welcome-{unchecked,checked,sending,error,offline}-{am,en}` | the PNGs, compared with design-spec by design-match |
-| 3 | `e2e/a11y.spec.ts › A1 <state> has no axe violations in <locale>` | axe on unchecked, checked, error in am and en |
+| 3 | `e2e/a11y.spec.ts › /welcome has no axe violations in <locale>`, `› A1 <checked,sending,error,offline> has no axe violations in <locale>` | axe on every A1 state in am and en |
 | 3 | `Checkbox.test.tsx`, `ToggleGroup.test.tsx`, `stories.test.tsx › STATE` | states, `aria-pressed`, ≥ 48 px rows, controlled values |
 
 ## Risks

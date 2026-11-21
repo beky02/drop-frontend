@@ -71,7 +71,6 @@ describe("the seeded design copy (F02b AC 1)", () => {
   it("names every language with messages in its own script (F02c, the language switch)", () => {
     expect(LOCALES).toEqual(["am", "en"]);
     expect(Object.keys(LOCALE_NAMES).sort()).toEqual([...LOCALES].sort());
-    expect(LOCALE_NAMES.am).toEqual({ short: "አማ", name: "አማርኛ" });
-    expect(LOCALE_NAMES.en).toEqual({ short: "EN", name: "English" });
+    expect(LOCALE_NAMES).toEqual({ am: "አማርኛ", en: "English" });
   });
 });

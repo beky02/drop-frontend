@@ -1,9 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { MESSAGES, ROUTES, presetLocale, titleFor, urlFor } from "./routes";
+import { MESSAGES, ROUTES, presetLocale, titleFor, urlFor, userFor } from "./routes";
 
 test.describe("static export", () => {
   for (const route of ROUTES) {
     test(`${route.path} is a static HTML page that renders in Amharic`, async ({ page }) => {
+      await page.addInitScript(
+        (user) => window.sessionStorage.setItem("drop.mocks.user", JSON.stringify(user)),
+        userFor(route),
+      );
       const response = await page.goto(urlFor(route));
       expect(response?.status()).toBe(200);
       await expect(page.locator("html")).toHaveAttribute("lang", "am");
