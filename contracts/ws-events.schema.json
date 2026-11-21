@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://drop.et/contracts/ws-events.schema.json",
   "title": "DROP live WebSocket messages",
-  "description": "wss://<api>/v1/live?ticket=<one-time ticket>. Client sends ClientMessage; server sends ServerMessage. Every server message carries dropId (except pong), seq (the drop's last bid sequence at send time) and serverTime. Clients dedupe on seq and request a fresh snapshot (send sub again) when seq jumps by more than 1. Bids are NOT sent over the socket; use POST /drops/{id}/bids.",
+  "description": "wss://<api>/v1/live?ticket=<one-time ticket>. Client sends ClientMessage; server sends ServerMessage. Every server message carries dropId (except pong), seq (the drop's last bid sequence at send time) and serverTime. Delivery is at least once, and around an engine handover not strictly in order. Dedupe only bid messages on seq (skip a bid whose seq you already applied), and request a fresh snapshot (send sub again) when a bid's seq jumps by more than 1 or another message's seq is ahead of the last bid you applied. Never dedupe other messages on seq: a lifecycle message (started, phase.soon, paused, resumed, closed, cancelled, postponed) carries the seq of the last bid before it, the same seq as that bid; apply every one, and send sub again whenever one disagrees with what you hold (the snapshot always wins). registered and you have their own rules below. Bids are NOT sent over the socket; use POST /drops/{id}/bids.",
   "oneOf": [
     { "$ref": "#/$defs/ClientMessage" },
     { "$ref": "#/$defs/ServerMessage" }
@@ -71,6 +71,7 @@
         { "$ref": "#/$defs/resumed" },
         { "$ref": "#/$defs/closed" },
         { "$ref": "#/$defs/cancelled" },
+        { "$ref": "#/$defs/postponed" },
         { "$ref": "#/$defs/you" },
         { "$ref": "#/$defs/pong" }
       ]
@@ -137,6 +138,7 @@
     "phaseSoon": {
       "allOf": [{ "$ref": "#/$defs/base" }],
       "type": "object",
+      "description": "Sent 60 s before a phase boundary (once per boundary; again if a pause moved it). at = when the phase starts, assuming no further pause; newResetS = the reset from then on. A phase change never shortens a running clock.",
       "required": ["type", "nextPhaseIndex", "at", "newResetS"],
       "properties": {
         "type": { "const": "phase.soon" },
@@ -148,12 +150,14 @@
     "paused": {
       "allOf": [{ "$ref": "#/$defs/base" }],
       "type": "object",
+      "description": "Two admins paused the drop: bids are refused (NOT_LIVE) and the clock, the phases and the safety stop stand still until resumed. reason is the admin's public reason.",
       "required": ["type", "reason"],
       "properties": { "type": { "const": "paused" }, "reason": { "type": "string" } }
     },
     "resumed": {
       "allOf": [{ "$ref": "#/$defs/base" }],
       "type": "object",
+      "description": "LIVE again. deadlineAt = now + the longer of the time left at the pause and the current reset, capped at the safety stop. pausedTotalMs = all paused time so far: phases and the safety stop count live time only (elapsed = now - startedAt - pausedTotalMs).",
       "required": ["type", "deadlineAt", "pausedTotalMs"],
       "properties": {
         "type": { "const": "resumed" },
@@ -170,14 +174,22 @@
         "closedAt": { "$ref": "#/$defs/isoTime" },
         "winnerHandle": { "type": ["string", "null"], "description": "null = NO_WINNER (D4)" },
         "totalBids": { "type": "integer" },
-        "finalHash": { "type": "string" }
+        "finalHash": { "type": "string", "description": "The head of the drop's hash chain: the last bid's hash, or the genesis hash when there were no bids" }
       }
     },
     "cancelled": {
       "allOf": [{ "$ref": "#/$defs/base" }],
       "type": "object",
+      "description": "Two admins cancelled the drop: every entry fee and bid fee paid in it is back in its owner's balance and used free tokens are given back. reason is the admin's public reason. Refetch GET /drops/{id}/me and the wallet.",
       "required": ["type", "reason"],
       "properties": { "type": { "const": "cancelled" }, "reason": { "type": "string" } }
+    },
+    "postponed": {
+      "allOf": [{ "$ref": "#/$defs/base" }],
+      "type": "object",
+      "description": "The funding gate (30 min before the start) found too few registrations: the drop won't start. Every entry fee is back in its owner's balance and joining is closed; a new date is a new drop. Refetch GET /drops/{id}/me and the wallet.",
+      "required": ["type"],
+      "properties": { "type": { "const": "postponed" } }
     },
     "you": {
       "allOf": [{ "$ref": "#/$defs/base" }],

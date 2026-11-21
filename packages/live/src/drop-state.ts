@@ -5,7 +5,9 @@
 // - `bid`: `seq ≤ last` is a duplicate, `last + 1` applies, anything higher means bids were missed — a gap.
 // - `registered` (before the start, `seq` 0): always applied, never deduped on `seq` (contract 0.4.0's note).
 // - `you` (the private channel): in order among themselves, so one older than the last `you` is ignored; never a gap.
-// - every other event: `seq < last` was sent before bids already applied (ignored), `seq > last` is a gap.
+// - every other (lifecycle) event: applied at the last bid's seq — it carries the seq of the bid before it, so it is
+//   never deduped on seq, and a repeat applies again (0.5.0: delivery is at least once). `seq > last` means bids were
+//   missed, and `seq < last` came out of order (it disagrees with what we hold): both resubscribe, the snapshot wins.
 // Nothing but a snapshot applies before the first snapshot (except `you`), another drop's message never does, and a
 // type this build doesn't know (an additive one from a newer contract) is ignored.
 //
@@ -19,6 +21,7 @@ import type {
   Closed,
   Paused,
   Pong,
+  Postponed,
   ServerMessage,
   Snapshot,
   You,
@@ -45,14 +48,22 @@ export interface DropState {
   readonly phaseSoon: PhaseAnnouncement | null;
   /** The `paused` event of the current pause (its `serverTime` is the pause time); null when not known (005). */
   readonly pause: Paused | null;
-  readonly end: Closed | Cancelled | null;
+  /** How the drop ended: closed, cancelled, or postponed by the funding gate (0.5.0; it never starts). */
+  readonly end: DropEnd | null;
   /** While resyncing: the newest bid past `snapshot.seq` whose clock and leader are shown (its row isn't yet). */
   readonly aheadSeq: number | null;
 }
 
 export type Outcome = "applied" | "duplicate" | "gap" | "ignored";
 
-const TERMINAL = new Set<Snapshot["status"]>(["CLOSED", "AWARDED", "NO_WINNER", "CANCELLED"]);
+export type DropEnd = Closed | Cancelled | Postponed;
+
+/** The statuses each kind of end leaves a drop in: a snapshot keeps the end it agrees with. */
+const END_STATUSES: Record<DropEnd["type"], ReadonlySet<Snapshot["status"]>> = {
+  closed: new Set(["CLOSED", "AWARDED", "NO_WINNER"]),
+  cancelled: new Set(["CANCELLED"]),
+  postponed: new Set(["POSTPONED"]),
+};
 
 export function emptyState(dropId: string): DropState {
   return {
@@ -82,6 +93,7 @@ const KNOWN = new Set<string>([
   "resumed",
   "closed",
   "cancelled",
+  "postponed",
   "you",
 ] satisfies DropMessage["type"][]);
 
@@ -91,10 +103,14 @@ const applied = (state: DropState) => result(settled(state), "applied");
 /** The newest bid we know of, rows applied or not. */
 const latestSeq = (state: DropState) => Math.max(state.snapshot?.seq ?? -1, state.aheadSeq ?? -1);
 
-/** `you.isLeader` is false once a bid newer than that `you` is known (a leader can't bid again). */
+/**
+ * `you.isLeader` is false once a bid newer than that `you` is known (a leader can't bid again), and always on a
+ * cancelled drop (0.5.0: nobody leads a drop that was cancelled).
+ */
 function settled(state: DropState): DropState {
   const { you } = state;
-  if (!you?.isLeader || latestSeq(state) <= you.seq) return state;
+  const cancelled = state.snapshot?.status === "CANCELLED";
+  if (!you?.isLeader || (!cancelled && latestSeq(state) <= you.seq)) return state;
   return { ...state, you: { ...you, isLeader: false } };
 }
 
@@ -163,9 +179,9 @@ export function applyMessage(
   if (message.type === "bid") {
     if (message.seq <= last) return result(state, "duplicate");
     if (message.seq > last + 1) return result(state, "gap");
-  } else {
-    if (message.seq < last) return result(state, "ignored");
-    if (message.seq > last) return result(state, "gap");
+  } else if (message.seq !== last) {
+    // Ahead: bids were missed. Behind: out of order — never deduped (0.5.0), the snapshot decides.
+    return result(state, "gap");
   }
 
   const base = { ...snapshot, seq: message.seq, serverTime: message.serverTime };
@@ -231,6 +247,9 @@ export function applyMessage(
       return applied({ ...state, snapshot: { ...base, status: "CLOSED" }, end: message });
     case "cancelled":
       return applied({ ...state, snapshot: { ...base, status: "CANCELLED" }, end: message });
+    case "postponed":
+      // Before the start: every entry fee is back and the drop never starts (a new date is a new drop).
+      return applied({ ...state, snapshot: { ...base, status: "POSTPONED" }, end: message });
     default:
       return result(state, "ignored");
   }
@@ -247,11 +266,7 @@ function fromSnapshot(state: DropState, snapshot: Snapshot): DropState {
     (prior.pausedTotalMs ?? 0) === (snapshot.pausedTotalMs ?? 0) &&
     sameTime(prior.deadlineAt, snapshot.deadlineAt);
   const end =
-    state.end !== null &&
-    TERMINAL.has(snapshot.status) &&
-    (state.end.type === "cancelled") === (snapshot.status === "CANCELLED")
-      ? state.end
-      : null;
+    state.end !== null && END_STATUSES[state.end.type].has(snapshot.status) ? state.end : null;
   // A phase change announced before and still ahead.
   const soon = state.phaseSoon;
   const phaseSoon =

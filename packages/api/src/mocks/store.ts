@@ -218,7 +218,8 @@ export function myDropState(db: MockDb, dropId: string): S["MyDropState"] {
     spentSantim: mine.spentSantim,
     nextBidNumber: next,
     nextFeeSantim: next === null ? null : (drop.ladderSantim[next - 1] ?? null),
-    isLeader: db.leaders[dropId] === db.me.handle,
+    // 0.5.0: nobody leads a cancelled drop.
+    isLeader: drop.status !== "CANCELLED" && db.leaders[dropId] === db.me.handle,
   };
 }
 

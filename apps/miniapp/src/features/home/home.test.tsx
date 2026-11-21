@@ -151,7 +151,7 @@ describe("A2 — the tabs and their cards (F04a AC 3, AC 8)", () => {
     expect(within(card('LG 55" TV')).getByText(`Starts ${when}`)).toBeInTheDocument();
   });
 
-  it("a postponed drop reads Postponed and See details — no price, no clock — linking to its detail (F04b, plan gate G2)", async () => {
+  it("a postponed drop is a result (0.5.0): Postponed and See details — no price, no clock — linking to its detail (F04b G2)", async () => {
     mock.db.drops[lgTv]!.status = "POSTPONED";
     // Joined before it was postponed: still no waiting room, the drop won't start.
     mock.db.myDrops[lgTv] = {
@@ -161,10 +161,11 @@ describe("A2 — the tabs and their cards (F04a AC 3, AC 8)", () => {
       spentSantim: 1000,
     };
     await openHome();
-    fireEvent.click(await screen.findByRole("tab", { name: "Upcoming" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Results" }));
     const link = await screen.findByRole("link", { name: "See details" });
     expect(link).toHaveAttribute("href", `/drop/?id=${lgTv}`);
-    const postponed = card('LG 55" TV');
+    // Results lists earlier LG 55" TV drops too: this card is the one the link is in.
+    const postponed = link.closest("article") as HTMLElement;
     expect(within(postponed).getByText("Postponed")).toBeInTheDocument();
     expect(postponed.textContent).not.toMatch(/ETB|Starts/);
   });

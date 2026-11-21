@@ -6,7 +6,10 @@ import type { ApiClient } from "./client";
 import { unwrap } from "./problem";
 import type { paths } from "./schema";
 
-/** A Home tab: `GET /drops?status=` (contract 0.3.0: live = LIVE, PAUSED; upcoming = SCHEDULED, POSTPONED; results). */
+/**
+ * A Home tab: `GET /drops?status=` (contract 0.5.0: live = LIVE, PAUSED; upcoming = SCHEDULED; results = every final
+ * status, POSTPONED included).
+ */
 export type DropsTab = NonNullable<paths["/drops"]["get"]["parameters"]["query"]>["status"];
 
 export const queryKeys = {

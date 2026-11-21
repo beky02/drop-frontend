@@ -26,7 +26,9 @@ describe("seq rules", () => {
     ["an older bid", story.bid(3400, 2100), "duplicate"],
     ["a bid after a missing one", story.bid(3414, 2210), "gap"],
     ["a non-bid event at the last seq", story.paused(3412, 2205), "applied"],
-    ["a non-bid event sent before the last bid", story.paused(3411, 2205), "ignored"],
+    // 0.5.0: never dedupe a lifecycle message on seq — one older than the last bid is out of order, so it disagrees with
+    // what we hold: resubscribe, and the snapshot wins.
+    ["a lifecycle message sent before the last bid", story.paused(3411, 2205), "gap"],
     ["a non-bid event after bids we missed", story.paused(3413, 2205), "gap"],
     ["registered, whatever its seq (0.4.0)", story.registered(1290, 2205), "applied"],
     ["you, ahead of the drop's seq (the private channel)", story.you(3413, 2210), "applied"],
@@ -156,6 +158,50 @@ describe("events", () => {
       story.resumed(3412, 2660, 10_000, 2712),
     );
     expect(state.phaseSoon).toEqual({ index: 3, at: story.at(2710), resetS: 30 });
+  });
+
+  it("0.5.0: a lifecycle message repeated at the last bid's seq applies again (delivery is at least once)", () => {
+    const once = apply(story.phaseSoon(3412, 2640, 3));
+    const twice = applyMessage(once, story.phaseSoon(3412, 2645, 3));
+    expect(twice.outcome).toBe("applied");
+    expect(twice.state.phaseSoon).toEqual(once.phaseSoon);
+    const closed = applyMessage(apply(story.bid(3413, 2210)), story.closed(3413, 2270, "Meron_19"));
+    expect(closed.outcome).toBe("applied"); // a closed right after a bid shares that bid's seq
+  });
+
+  it("0.5.0: postponed ends a scheduled drop for good and keeps the event; a POSTPONED snapshot keeps it", () => {
+    const scheduled = applyMessage(
+      emptyState(DROP),
+      story.snapshot(0, -2000, {
+        status: "SCHEDULED",
+        startedAt: null,
+        deadlineAt: null,
+        phaseIndex: null,
+        resetS: null,
+        nextPhaseAt: null,
+        bidCount: 0,
+        leaderHandle: null,
+        leaderPhoneMask: null,
+        recentBids: [],
+      }),
+    ).state;
+    const postponed = applyMessage(scheduled, story.postponed(0, -1800));
+    expect(postponed.outcome).toBe("applied");
+    expect(postponed.state.snapshot?.status).toBe("POSTPONED");
+    expect(postponed.state.end?.type).toBe("postponed");
+    const again = story.snapshot(0, -1700, { ...scheduled.snapshot!, status: "POSTPONED" });
+    expect(applyMessage(postponed.state, again).state.end).toBe(postponed.state.end);
+  });
+
+  it("0.5.0: on a cancelled drop the user's you never says leading", () => {
+    const leading = apply(story.you(3412, 2201, { isLeader: true }));
+    expect(leading.you?.isLeader).toBe(true);
+    const cancelled = applyMessage(leading, story.cancelled(3412, 2230)).state;
+    expect(cancelled.you?.isLeader).toBe(false);
+    // A you that arrives after the cancel can't say it either.
+    expect(
+      applyMessage(cancelled, story.you(3412, 2231, { isLeader: true })).state.you?.isLeader,
+    ).toBe(false);
   });
 
   it("closed and cancelled end the drop and keep the event", () => {

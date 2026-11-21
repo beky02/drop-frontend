@@ -232,6 +232,8 @@ describe("the pinned bar by state", () => {
     );
     expect(bar().textContent).not.toContain("ETB");
     expect(screen.getByRole("banner")).toHaveTextContent("Postponed");
+    // 0.5.0: a postponed drop is listed with the results.
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/?tab=results");
   });
 
   it("outside telebirr: the drop as everyone sees it, no join and no share — open DROP in telebirr", async () => {

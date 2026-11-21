@@ -25,11 +25,11 @@ const HOUR = 3600 * SEC;
 const DAY = 24 * HOUR;
 const BREAKS = { "24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY } as const;
 
-/** Which statuses each Home tab shows (0.3.0, `GET /drops`). */
+/** Which statuses each Home tab shows (`GET /drops`; 0.5.0: POSTPONED is final, so it is listed with the results). */
 const TABS: Record<"live" | "upcoming" | "results", readonly S["DropStatus"][]> = {
   live: ["LIVE", "PAUSED"],
-  upcoming: ["SCHEDULED", "POSTPONED"],
-  results: ["CLOSED", "AWARDED", "NO_WINNER", "FULFILLED", "FORFEITED", "CANCELLED"],
+  upcoming: ["SCHEDULED"],
+  results: ["CLOSED", "AWARDED", "NO_WINNER", "FULFILLED", "FORFEITED", "CANCELLED", "POSTPONED"],
 };
 
 /** An unknown drop id: 404 NOT_FOUND (declared on most drop routes since 0.3.0; contract request 007 for the rest). */
