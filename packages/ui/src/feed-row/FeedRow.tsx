@@ -42,15 +42,18 @@ export function FeedRow({ handle, phoneMask, seq, at, serverOffsetMs, you, bot }
     >
       <Avatar handle={handle} />
       <div className="min-w-0 flex-1">
-        <p className="flex items-baseline gap-1.5 text-small font-bold text-indigo">
-          <span className="truncate">{handle}</span>
-          {you ? <span className="shrink-0 font-normal text-indigo-2">{t("you")}</span> : null}
-        </p>
+        {/* `#seq` and the age share the handle's line, so the phone line below gets the row's whole width. */}
+        <div className="flex items-baseline gap-2">
+          <p className="flex min-w-0 flex-1 items-baseline gap-1.5 text-small font-bold text-indigo">
+            <span className="truncate">{handle}</span>
+            {you ? <span className="shrink-0 font-normal text-indigo-2">{t("you")}</span> : null}
+          </p>
+          <p className="shrink-0 text-small font-bold text-indigo tabular-nums">
+            {t("seq", { seq })}
+          </p>
+          <Ago at={at} serverOffsetMs={serverOffsetMs} />
+        </div>
         <p className="text-small text-text-2">{bot ? t("bot") : (mask ?? t("verified"))}</p>
-      </div>
-      <div className="shrink-0 text-right">
-        <p className="text-small font-bold text-indigo tabular-nums">{t("seq", { seq })}</p>
-        <Ago at={at} serverOffsetMs={serverOffsetMs} />
       </div>
     </li>
   );
@@ -71,7 +74,7 @@ function Ago({ at, serverOffsetMs }: { at: string; serverOffsetMs: number }) {
       minutes > 0 ? t("agoMin", { n: minutes }) : seconds > 0 ? t("ago", { n: seconds }) : t("now");
   }
   return (
-    <p className="text-micro text-text-2">
+    <p className="shrink-0 text-micro text-text-2">
       <time dateTime={at}>{text}</time>
     </p>
   );

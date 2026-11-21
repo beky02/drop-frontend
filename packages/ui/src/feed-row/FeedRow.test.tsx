@@ -57,8 +57,8 @@ describe("FeedRow", () => {
 
   it("no other number on the row than the mask, #seq and the age", () => {
     renderIntl(row({ handle: "Abel", seq: 7, at: iso(NOW - 6_000) }));
-    // 251 9 42 (the mask) · 7 (seq) · 6 (s ago)
-    expect(digits(screen.getByRole("listitem").textContent)).toBe("251942" + "7" + "6");
+    // 7 (seq) · 6 (s ago) · 251 9 42 (the mask)
+    expect(digits(screen.getByRole("listitem").textContent)).toBe("7" + "6" + "251942");
   });
 
   it("now, 6 s ago, 4 min ago — on the server's clock", () => {

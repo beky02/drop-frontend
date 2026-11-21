@@ -1,15 +1,21 @@
 // @drop/ui — the design system (design-spec §2–§3): tokens (tokens.css via styles.css) and presentational
 // components. Props in, no data: amounts arrive in santim and are formatted at render. See README.md.
 export { Banner, PHASE_BANNER_MS } from "./banner/Banner";
+export { BidButton, type BidButtonProps } from "./bid-button/BidButton";
 export { BottomNav, type NavItem, type NavLinkProps } from "./bottom-nav/BottomNav";
 export { Button, TAP_LATCH_MS, type ButtonProps } from "./button/Button";
 export { Checkbox } from "./checkbox/Checkbox";
 export { AmountChips, BalanceChip, FreeBidsChip, TagChip } from "./chip/Chip";
+export { ClockCapsule, FINAL_MS, type ClockCapsuleProps } from "./clock-capsule/ClockCapsule";
 export { DropCard } from "./drop-card/DropCard";
-export { useNow } from "./hooks/use-now";
+export { FeedRow } from "./feed-row/FeedRow";
+export { LeaderRow } from "./feed-row/LeaderRow";
+export { haptic, type Haptic } from "./haptics";
+export { NO_TIME, useNow } from "./hooks/use-now";
 export { REDUCED_MOTION, useReducedMotion } from "./hooks/use-reduced-motion";
 export {
   AlertIcon,
+  ArrowUpIcon,
   BellIcon,
   CheckIcon,
   ClockIcon,
@@ -18,6 +24,8 @@ export {
   LockIcon,
   PauseIcon,
   PhoneMissedIcon,
+  PlusIcon,
+  RefreshIcon,
   SettingsIcon,
   Spinner,
   TicketIcon,
@@ -25,8 +33,13 @@ export {
   WifiOffIcon,
 } from "./icons";
 export { LedgerRow } from "./ledger-row/LedgerRow";
+export { PhaseBadge } from "./phase/PhaseBadge";
+export { PhaseBar } from "./phase/PhaseBar";
+export { shownMask } from "./phone-mask";
 export { Sheet, SheetRows } from "./sheet/Sheet";
+export { SpendBar } from "./spend-bar/SpendBar";
 export { States, type StatesProps } from "./states/States";
+export { StatusLine, type StatusLineProps } from "./status-line/StatusLine";
 export { Stepper } from "./stepper/Stepper";
 export { Switch } from "./switch/Switch";
 export { Tabs, type TabItem } from "./tabs/Tabs";

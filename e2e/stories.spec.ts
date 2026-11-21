@@ -170,6 +170,20 @@ for (const loading of story("designsystem-states--g-1-loading")) {
   }
 }
 
+// F03b: the final clock's digits pulse each second, except when the phone asks for less motion (design-spec §3).
+for (const final of story("designsystem-clockcapsule--final")) {
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test(`Clock pulse with prefers-reduced-motion: ${reducedMotion}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      await openStory(page, final, "en");
+      const digits = page.locator('[data-look="final"] [data-digits]');
+      await expect(digits).toBeVisible();
+      const name = await digits.evaluate((el) => getComputedStyle(el).animationName);
+      expect(name).toBe(reducedMotion === "reduce" ? "none" : "clock-pulse");
+    });
+  }
+}
+
 // The tabs pattern in a real browser: Tab reaches the selected tab only; the arrows and End move and select.
 for (const tabs of story("designsystem-tabs--live")) {
   for (const locale of LOCALES) {
