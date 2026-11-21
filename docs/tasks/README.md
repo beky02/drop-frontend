@@ -33,7 +33,7 @@ F11 → F12 (KICKOFF §6).
 | [F04b](F04b/spec.md) | Split from F04: Detail, Join and G5 | A3, A4, A4b, G5 | F04a | done |
 | [F05](F05/spec.md) | packages/live | — | F02 | in_progress |
 | [F05a](F05a/spec.md) | Split from F05: live client — ticket, socket, seq, time sync, useLiveDrop | — | F02 | done |
-| [F05b](F05b/spec.md) | Split from F05: fake live server and mini-app wiring | — | F05a | todo |
+| [F05b](F05b/spec.md) | Split from F05: fake live server and mini-app wiring | — | F05a | planned |
 | [F06](F06/spec.md) | Live room — every state | C1–C11, F7 | F03a, F03b, F05 | todo |
 | [F07](F07/spec.md) | Waiting room, top-up, telebirr hand-off | B1–B4, G4 | F04 | todo |
 | [F08](F08/spec.md) | Results + Practice drop | D1–D4, A5a–c | F06 | todo |
