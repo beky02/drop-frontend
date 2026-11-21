@@ -20,6 +20,7 @@ import {
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { assetsOf } from "./first-load.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const MODES = ["mock", "live"];
@@ -42,7 +43,24 @@ export const MOCK_MARKERS = [
   // auth code. A live build signs in only through telebirr's real bridge.
   "__dropTelebirr",
   "test-+251",
+  // The live client's handle for Playwright (F05b, src/lib/mocks.ts).
+  "__dropLive",
 ];
+
+/**
+ * The live client's dev tools (F05b): the contract validator, which development and mock builds load lazily, and the
+ * fake live servers. A live build may contain none of them (AC 3).
+ */
+export const LIVE_DEV_MARKERS = [
+  // The validator: the bundled schema's `$id`, and an ajv option (property names survive minification).
+  "contracts/ws-events.schema.json",
+  "strictRequired",
+  // F05a's in-memory fake's URL, the local fake live server's address, the mock's tickets.
+  "live.fake.test",
+  "127.0.0.1:4175",
+  "mock-ticket",
+];
+const VALIDATOR_MARKERS = LIVE_DEV_MARKERS.slice(0, 2);
 
 /** `mock` or `live`: the value given, else `mock` for `next dev` and `live` for everything else. */
 export function resolveApiMode(value, { dev }) {
@@ -85,18 +103,55 @@ export function findMockCode(outDir) {
   return { workers, markers };
 }
 
+/**
+ * Files with the live client's dev tools in a build output, those with the validator, and the pages whose first load
+ * carries the validator (it must stay a lazy chunk, even in a mock build).
+ */
+export function findLiveDevCode(outDir) {
+  const found = [];
+  const validator = [];
+  const pages = [];
+  for (const file of files(outDir)) {
+    if (file.split("/").at(-1) === WORKER || !/\.(js|mjs|html|txt|json)$/.test(file)) continue;
+    if (file.endsWith(".html")) pages.push(file);
+    const text = readFileSync(join(outDir, file), "utf8");
+    if (LIVE_DEV_MARKERS.some((marker) => text.includes(marker))) found.push(file);
+    if (VALIDATOR_MARKERS.some((marker) => text.includes(marker))) validator.push(file);
+  }
+  const firstLoad = pages.flatMap((page) =>
+    assetsOf(readFileSync(join(outDir, page), "utf8"), outDir)
+      .map((asset) => relative(outDir, asset).split(sep).join("/"))
+      .filter((asset) => validator.includes(asset))
+      .map((asset) => ({ page, asset })),
+  );
+  return { files: found, validator, firstLoad };
+}
+
 /** Problems with a built app for the expected mode; empty when it is right. */
 export function checkApiMode(appDir, expected) {
   const out = join(appDir, "out");
   if (!existsSync(out)) return ["out/ is missing: build the app first."];
   const { workers, markers } = findMockCode(out);
+  const live = findLiveDevCode(out);
   if (expected === "live") {
     return [
       ...workers.map((file) => `out/${file}: the MSW worker must not ship in a live build.`),
       ...markers.map((file) => `out/${file}: MSW or mock code must not ship in a live build.`),
+      ...live.files.map(
+        (file) =>
+          `out/${file}: the live client's dev tools (the contract validator, a fake live server's URL, mock tickets) must not ship in a live build.`,
+      ),
     ];
   }
-  const problems = [];
+  const problems = live.firstLoad.map(
+    ({ page, asset }) =>
+      `out/${page} loads ${asset} on first load: the contract validator must stay a lazy chunk (import() in src/lib/live.tsx).`,
+  );
+  if (live.validator.length === 0) {
+    problems.push(
+      "no validator found: the mock build should load @drop/live/validate lazily (src/lib/live.tsx), or the markers no longer match ajv and the schema.",
+    );
+  }
   if (!workers.includes(WORKER))
     problems.push(`out/${WORKER} is missing: the mock worker can't start.`);
   if (markers.length === 0) {
@@ -137,6 +192,13 @@ export function finishBuild(appDir, { shellMode }) {
     copyFileSync(workerSource(), join(out, WORKER));
     return "mock";
   }
+  const live = findLiveDevCode(out).files;
+  if (live.length > 0 && shellMode !== "mock") {
+    throw new Error(
+      `This build has the live client's dev tools (${live.join(", ")}) but the shell didn't ask for NEXT_PUBLIC_API_MODE=mock. ` +
+        "The validator loads only behind src/lib/live.tsx's dev-tools constant, and the fake live server's URL only in the mocks.",
+    );
+  }
   for (const file of workers) rmSync(join(out, file), { force: true });
   return "live";
 }
@@ -152,8 +214,8 @@ function report(label, problems, okMessage) {
 }
 
 const OK = {
-  live: "no MSW code and no worker file in out/.",
-  mock: "out/ has the MSW worker and the mocks.",
+  live: "no MSW code, no worker file and no live dev tools in out/.",
+  mock: "out/ has the MSW worker and the mocks; the contract validator is a lazy chunk.",
 };
 
 /** Clean build of the mini-app in a mode (live builds every app), then the static-export and api-mode checks. */

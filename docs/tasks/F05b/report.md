@@ -34,3 +34,7 @@ Each new test failed once against the behaviour it guards, broken on purpose (th
 | `live.test.tsx` › "loopback ws: … opens only with the dev tools" | `allowLoopbackWs: true` always |
 | `live.test.tsx` › "with the dev tools, a message the contract rejects is dropped and logged…" | no validator passed |
 | `eslint.test.ts` › "the mini-app never imports @drop/live/testing / validate statically outside its tests", "only src/lib/live.tsx may load @drop/live/validate with import()…" | failed before the rules existed (written first) |
+| `api-mode.test.mjs` › "--expect live fails on the live client's dev tools (F05b AC 3): <marker>" ×5 | the live check ignores the dev-tools files |
+| `api-mode.test.mjs` › "--expect mock fails when a page's first load carries the validator…" | no first-load asset matched |
+| `api-mode.test.mjs` › "--expect mock fails when no file carries the validator…" | the check skipped |
+| `api-mode.test.mjs` › "finish-build: a build with the live dev tools fails unless the shell asked for mock" | the throw removed |
