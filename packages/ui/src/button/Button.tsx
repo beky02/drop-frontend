@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cx } from "../cx";
 import { Spinner } from "../icons";
+import { TAP_LATCH_MS, useTapLatch } from "./use-tap-latch";
 
-/** How long a tap blocks the next one, however fast the server answers (a quick double tap is one tap). */
-export const TAP_LATCH_MS = 500;
+export { TAP_LATCH_MS };
 
 export type ButtonProps = {
   /** The label. A chargeable action puts its price here: "Pay ETB 10 & join" (CLAUDE.md rule 7). */
@@ -52,11 +52,10 @@ function look(variant: keyof typeof VARIANTS, busy: boolean, disabled: boolean) 
 
 /**
  * The shared button. Busy and disabled use `aria-disabled` rather than `disabled`, so the button keeps focus and
- * its name while a request runs, and it ignores taps itself. A tap also latches for {@link TAP_LATCH_MS}, so a
- * double tap calls `onClick` once even when `busy` arrives late or the server answers inside it — a second tap
- * would otherwise be a second action with its own idempotency key. Callers set `busy` within that time (the
- * tap's own state update or `mutation.isPending`). A blocked tap also cancels the click's default action, so a
- * `type="submit"` button never submits its form while busy, disabled or latched (Enter included).
+ * its name while a request runs, and it ignores taps itself. A tap also latches for {@link TAP_LATCH_MS}
+ * (`useTapLatch`), so a double tap calls `onClick` once even when `busy` arrives late or the server answers inside
+ * it. Callers set `busy` within that time (the tap's own state update or `mutation.isPending`). A blocked tap also
+ * cancels the click's default action, so a `type="submit"` button never submits its form.
  */
 export function Button({
   children,
@@ -72,23 +71,8 @@ export function Button({
   className,
   "data-testid": testId,
 }: ButtonProps) {
-  const latched = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-
   const blocked = busy || disabled;
-  const tap = (event: MouseEvent<HTMLButtonElement>) => {
-    if (blocked || latched.current) {
-      event.preventDefault(); // no form submit either
-      return;
-    }
-    latched.current = true;
-    timer.current = setTimeout(() => {
-      latched.current = false;
-    }, TAP_LATCH_MS);
-    onClick?.();
-  };
+  const tap = useTapLatch(onClick, blocked);
 
   return (
     <button
