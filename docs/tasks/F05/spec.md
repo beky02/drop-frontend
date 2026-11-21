@@ -1,7 +1,7 @@
 ---
 id: F05
 title: "packages/live"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F02]
 frames: []
 touches_money: false # true → money-reviewer
