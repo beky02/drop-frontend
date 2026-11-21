@@ -2,19 +2,21 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../test/render";
-import { DropCard } from "./DropCard";
+import { DropCard, type CardLinkProps } from "./DropCard";
 
 type Props = ComponentProps<typeof DropCard>;
-const card = (props: Partial<Props> = {}): Props => ({
-  name: "Galaxy A17",
-  imageUrl: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E",
-  badge: "8:00 PM",
-  joinedCount: 2140,
-  entryFeeSantim: 1000,
-  action: "join",
-  onAction: () => {},
-  ...props,
-});
+// A button card by default; `{ onAction: undefined, href }` makes it a link card (the props are a union).
+const card = (props: Partial<Props> = {}): Props =>
+  ({
+    name: "Galaxy A17",
+    imageUrl: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E",
+    badge: "8:00 PM",
+    joinedCount: 2140,
+    entryFeeSantim: 1000,
+    action: "join",
+    onAction: () => {},
+    ...props,
+  }) as Props;
 
 describe("DropCard", () => {
   it("join shows the entry fee from santim on the button: Join · ETB 10", () => {
@@ -108,5 +110,59 @@ describe("DropCard", () => {
     expect(article.querySelector("[data-live-dot]")).not.toBeNull();
     rerender(<DropCard {...card()} />);
     expect(document.querySelector("[data-live-dot]")).toBeNull();
+  });
+
+  describe("as a link (the action navigates: a11y A6)", () => {
+    const AppLink = ({ href, children, ...rest }: CardLinkProps) => (
+      <a data-app-link href={href} {...rest}>
+        {children}
+      </a>
+    );
+
+    it("renders the action as the app's link with the button's label and look, described by the name", () => {
+      renderIntl(
+        <DropCard {...card({ onAction: undefined, href: "/drop/?id=d1", Link: AppLink })} />,
+      );
+      const link = screen.getByRole("link", { name: "Join · ETB 10" });
+      expect(link).toHaveAttribute("href", "/drop/?id=d1");
+      expect(link).toHaveAttribute("data-app-link");
+      expect(link).toHaveClass("bg-mint", "min-h-13");
+      expect(link).toHaveAccessibleDescription("Galaxy A17");
+      expect(screen.queryByRole("button")).toBeNull();
+    });
+
+    it("enter, joined and result keep their labels; joined and result are the quiet look", () => {
+      const at = (action: Props["action"]) =>
+        card({ onAction: undefined, action, href: "/drop/live/?id=d1", Link: AppLink });
+      const { rerender } = renderIntl(<DropCard {...at("enter")} />);
+      expect(screen.getByRole("link", { name: "Enter live" })).toHaveClass("bg-mint");
+      rerender(<DropCard {...at("joined")} />);
+      expect(screen.getByRole("link", { name: "Joined" })).toHaveClass("bg-surface");
+      rerender(<DropCard {...at("result")} />);
+      expect(screen.getByRole("link", { name: "See result" })).toHaveClass("bg-surface");
+      expect(document.body).not.toHaveTextContent("ETB");
+    });
+
+    it("a plain <a> without the app's Link; only an internal path is linked", () => {
+      const { rerender } = renderIntl(
+        <DropCard {...card({ onAction: undefined, href: "/drop/?id=d1" })} />,
+      );
+      expect(screen.getByRole("link", { name: "Join · ETB 10" }).tagName).toBe("A");
+      for (const bad of ["//evil.test/x", "https://evil.test", "javascript:alert(1)", "drop"]) {
+        rerender(<DropCard {...card({ onAction: undefined, href: bad as `/${string}` })} />);
+        expect(screen.queryByRole("link")).toBeNull();
+        expect(screen.getByRole("heading", { name: "Galaxy A17" })).toBeInTheDocument();
+      }
+    });
+  });
+
+  it("result reads See result (Amharic too) and calls onAction", () => {
+    const onAction = vi.fn();
+    const { unmount } = renderIntl(<DropCard {...card({ action: "result", onAction })} />);
+    fireEvent.click(screen.getByRole("button", { name: "See result" }));
+    expect(onAction).toHaveBeenCalledTimes(1);
+    unmount();
+    renderIntl(<DropCard {...card({ action: "result" })} />, "am");
+    expect(screen.getByRole("button", { name: "ውጤቱን ይመልከቱ" })).toBeInTheDocument();
   });
 });

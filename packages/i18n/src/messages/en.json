@@ -9,7 +9,9 @@
       "drops": "Drops",
       "wallet": "Wallet",
       "settings": "Settings"
-    }
+    },
+    "errorTitle": "Something went wrong",
+    "errorBody": "We couldn't load this. Please try again."
   },
   "welcome": {
     "title": "Welcome to DROP",
@@ -44,7 +46,17 @@
     "enter": "Enter live",
     "joinedBtn": "Joined",
     "freeBids": "{count, plural, one {# free bid} other {# free bids}}",
-    "balanceChip": "Balance {amount}"
+    "balanceChip": "Balance {amount}",
+    "title": "Drops",
+    "startsAt": "Starts {time}",
+    "live": "Live",
+    "paused": "Paused",
+    "endedOn": "Ended {date}",
+    "cancelled": "Cancelled",
+    "noWinner": "No winner",
+    "result": "See result",
+    "winnersTitle": "Recent winners",
+    "alertsOn": "Drop alerts are on. We'll tell you when a new drop opens."
   },
   "detail": {
     "toStart": "Starts in",

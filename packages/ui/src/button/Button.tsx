@@ -51,6 +51,24 @@ function look(variant: keyof typeof VARIANTS, busy: boolean, disabled: boolean) 
 }
 
 /**
+ * The shared button's look, for a link that acts as one (a card's action that navigates): the same shape, size and
+ * colours as `<Button>` in its resting state. A link is never busy or disabled.
+ */
+export function buttonClass({
+  variant = "primary",
+  size = "lg",
+  className,
+}: Pick<ButtonProps, "variant" | "size" | "className">): string {
+  return cx(
+    "inline-flex w-full items-center justify-center gap-2 rounded-btn px-5 text-body font-bold",
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo",
+    size === "lg" ? "min-h-14" : "min-h-13",
+    look(variant, false, false),
+    className,
+  );
+}
+
+/**
  * The shared button. Busy and disabled use `aria-disabled` rather than `disabled`, so the button keeps focus and
  * its name while a request runs, and it ignores taps itself. A tap also latches for {@link TAP_LATCH_MS}
  * (`useTapLatch`), so a double tap calls `onClick` once even when `busy` arrives late or the server answers inside

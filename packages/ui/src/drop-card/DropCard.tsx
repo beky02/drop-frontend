@@ -1,11 +1,22 @@
 "use client";
 
 import { useFormatEtb, useT } from "@drop/i18n";
-import { useId, type ReactNode } from "react";
-import { Button } from "../button/Button";
+import { useId, type ComponentType, type ReactNode } from "react";
+import { Button, buttonClass } from "../button/Button";
 import { CheckIcon, ClockIcon } from "../icons";
+import { safePhoto } from "../photo";
 
-type DropCardProps = {
+/** What `DropCard` passes to the app's link: `next/link` fits, so packages/ui never imports Next. */
+export type CardLinkProps = {
+  href: `/${string}`;
+  className?: string;
+  children: ReactNode;
+  "aria-describedby"?: string;
+};
+
+type Action = "join" | "enter" | "joined" | "result";
+
+type CardProps = {
   /** The product's name (`DropSummary.product.name`). */
   name: string;
   /** The product photo (`DropSummary.product.image`). Decorative: the name is right under it. */
@@ -21,31 +32,49 @@ type DropCardProps = {
   joinedCount: number;
   /** The entry fee from the API, in santim: on the join button (rule 7); 0 reads "Join · Free" (§8.5). */
   entryFeeSantim: number;
-  /** `join` "Join · ETB 10" · `enter` "Enter live" · `joined` "Joined" (the caller sends it to the waiting room). */
-  action: "join" | "enter" | "joined";
-  onAction: () => void;
-  /** Waiting for the server: the button locks (spinner, `aria-busy`, "Please wait…" for screen readers). */
-  busy?: boolean;
+  /**
+   * `join` "Join · ETB 10" · `enter` "Enter live" · `joined` "Joined" (the caller sends it to the waiting room) ·
+   * `result` "See result" (an ended drop).
+   */
+  action: Action;
   /** The first card above the fold on Home: load its photo at once (the page's largest paint), not lazily. */
   priority?: boolean;
 };
 
-/**
- * Only an https photo (or an inline `data:` one) loads: an `http:` URL would go out in clear text on the mobile
- * network (or be blocked as mixed content), and any other scheme is not a photo. Otherwise the well stays empty.
- */
-function safePhoto(url: string): string | null {
-  try {
-    const { protocol } = new URL(url);
-    return protocol === "https:" || protocol === "data:" ? url : null;
-  } catch {
-    return null;
-  }
+type DropCardProps = CardProps &
+  (
+    | {
+        /** The action does something here (a tap that waits for the server). */
+        onAction: () => void;
+        /** Waiting for the server: the button locks (spinner, `aria-busy`, "Please wait…" for screen readers). */
+        busy?: boolean;
+        href?: never;
+        Link?: never;
+      }
+    | {
+        /**
+         * The action navigates (a11y A6): a link styled as the button, to this internal path (`/drop/?id=…`). Anything
+         * that isn't a same-site path (`//host`, a scheme) renders no action.
+         */
+        href: `/${string}`;
+        /** The app's link component (`next/link` in the mini-app); a plain `<a>` by default. */
+        Link?: ComponentType<CardLinkProps>;
+        onAction?: never;
+        busy?: never;
+      }
+  );
+
+function PlainLink({ children, ...props }: CardLinkProps) {
+  return <a {...props}>{children}</a>;
 }
 
+/** A same-site path only: `/drop/?id=…`, never `//evil.test` (protocol-relative) or `/\evil.test`. */
+const internalPath = (href: string) => /^\/(?![/\\])/.test(href);
+
 /**
- * A drop on Home (design-spec §3): the photo with its time badge, the name, "2,140 joined", and one button with
- * the price on it. Props in: the fee arrives in santim and is formatted here.
+ * A drop on Home (design-spec §3): the photo with its time badge, the name, "2,140 joined", and one action with
+ * the price on it — a button (`onAction`) or, when it navigates, a link styled as one (`href`). Props in: the fee
+ * arrives in santim and is formatted here.
  */
 export function DropCard({
   name,
@@ -57,6 +86,8 @@ export function DropCard({
   action,
   onAction,
   busy = false,
+  href,
+  Link = PlainLink,
   priority = false,
 }: DropCardProps) {
   const t = useT("home");
@@ -69,9 +100,13 @@ export function DropCard({
       ? t("enter")
       : action === "joined"
         ? t("joinedBtn")
-        : entryFeeSantim === 0
-          ? t("joinFree")
-          : t("join", { fee: etb(entryFeeSantim) });
+        : action === "result"
+          ? t("result")
+          : entryFeeSantim === 0
+            ? t("joinFree")
+            : t("join", { fee: etb(entryFeeSantim) });
+  const quiet = action === "joined" || action === "result";
+  const icon = action === "joined" ? <CheckIcon /> : undefined;
 
   return (
     <article aria-labelledby={nameId} className="rounded-card bg-white p-3">
@@ -100,18 +135,33 @@ export function DropCard({
         {name}
       </h3>
       <p className="text-small text-text-2">{t("joined", { count: joinedCount })}</p>
-      <Button
-        className="mt-3"
-        size="md"
-        variant={action === "joined" ? "secondary" : "primary"}
-        icon={action === "joined" ? <CheckIcon /> : undefined}
-        busy={busy}
-        busyLabel={tc("busy")}
-        describedBy={nameId}
-        onClick={onAction}
-      >
-        {label}
-      </Button>
+      {href === undefined ? (
+        <Button
+          className="mt-3"
+          size="md"
+          variant={quiet ? "secondary" : "primary"}
+          icon={icon}
+          busy={busy}
+          busyLabel={tc("busy")}
+          describedBy={nameId}
+          onClick={onAction}
+        >
+          {label}
+        </Button>
+      ) : internalPath(href) ? (
+        <Link
+          href={href}
+          aria-describedby={nameId}
+          className={buttonClass({
+            variant: quiet ? "secondary" : "primary",
+            size: "md",
+            className: "mt-3",
+          })}
+        >
+          {icon}
+          <span>{label}</span>
+        </Link>
+      ) : null}
     </article>
   );
 }

@@ -19,7 +19,7 @@ export {
   type CodedProblem,
   type ErrorCode,
 } from "./problem";
-export { meQuery, queryKeys } from "./queries";
+export { dropsQuery, meQuery, queryKeys, walletQuery, type DropsTab } from "./queries";
 export { queryClientConfig } from "./query-client";
 export { isOutcomeUnknown, shouldRetryMutation, shouldRetryQuery } from "./retry";
 export type { components, operations, paths } from "./schema";

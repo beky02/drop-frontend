@@ -23,18 +23,18 @@ function Card(props: Partial<Props>) {
       {t("toStart")} <span>{formatCountdown(18_870_000)}</span>
     </>
   );
-  return (
-    <DropCard
-      name="Galaxy A17"
-      imageUrl={PHOTO}
-      badge={props.live ? formatCountdown(47_000) : upcoming}
-      joinedCount={2140}
-      entryFeeSantim={1000}
-      action="join"
-      onAction={() => {}}
-      {...props}
-    />
-  );
+  // A button card unless the story passes `{ onAction: undefined, href }` (the props are a union).
+  const merged = {
+    name: "Galaxy A17",
+    imageUrl: PHOTO,
+    badge: props.live ? formatCountdown(47_000) : upcoming,
+    joinedCount: 2140,
+    entryFeeSantim: 1000,
+    action: "join",
+    onAction: () => {},
+    ...props,
+  } as Props;
+  return <DropCard {...merged} />;
 }
 
 export const Join: Story = { render: () => <Card /> };
@@ -46,3 +46,10 @@ export const Enter: Story = { render: () => <Card live action="enter" joinedCoun
 export const Joined: Story = { render: () => <Card action="joined" /> };
 
 export const Busy: Story = { render: () => <Card busy /> };
+
+export const Result: Story = { render: () => <Card action="result" badge="Nov 18" /> };
+
+/** The action navigates (Home): a link styled as the button (a11y A6). */
+export const AsLink: Story = {
+  render: () => <Card onAction={undefined} href="/drop/?id=d0000000-0000-4000-8000-000000055000" />,
+};

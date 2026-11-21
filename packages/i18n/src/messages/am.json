@@ -9,7 +9,9 @@
       "drops": "ጨረታዎች",
       "wallet": "ዋሌት",
       "settings": "ቅንብሮች"
-    }
+    },
+    "errorTitle": "ችግር ተፈጥሯል",
+    "errorBody": "ይህን መጫን አልቻልንም። እባክዎ እንደገና ይሞክሩ።"
   },
   "welcome": {
     "title": "እንኳን ወደ DROP በደህና መጡ",
@@ -44,7 +46,17 @@
     "enter": "ወደ ቀጥታ ይግቡ",
     "joinedBtn": "ተቀላቅለዋል",
     "freeBids": "{count, plural, other {# ነፃ ቢድ}}",
-    "balanceChip": "ቀሪ ሂሳብ {amount}"
+    "balanceChip": "ቀሪ ሂሳብ {amount}",
+    "title": "ጨረታዎች",
+    "startsAt": "{time} ይጀምራል",
+    "live": "ቀጥታ",
+    "paused": "ቆሟል",
+    "endedOn": "{date} አልቋል",
+    "cancelled": "ተሰርዟል",
+    "noWinner": "አሸናፊ የለም",
+    "result": "ውጤቱን ይመልከቱ",
+    "winnersTitle": "የቅርብ ጊዜ አሸናፊዎች",
+    "alertsOn": "የጨረታ ማሳወቂያ በርቷል። አዲስ ጨረታ ሲከፈት እናሳውቅዎታለን።"
   },
   "detail": {
     "toStart": "ለመጀመር",
