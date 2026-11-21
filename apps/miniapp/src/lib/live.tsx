@@ -27,7 +27,7 @@ import type { Session, SessionStatus } from "./session";
 const DEV_TOOLS =
   process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_API_MODE === "mock";
 
-/** The validator (ajv + the schema, ≈ 46 kB gz) as its own chunk, loaded after the first render. */
+/** The validator (ajv + the schema, ≈ 43 kB gz) as its own chunk, loaded when the store starts (an effect). */
 const loadValidator = DEV_TOOLS
   ? () => import("@drop/live/validate").then((m) => m.createSchemaValidator())
   : undefined;
@@ -91,9 +91,13 @@ export function createAppLive({
       );
   }
 
-  // Messages that arrive before it has loaded (well under a second) go unchecked.
+  // Loaded once, from start() (an effect: never during a render or the static export's prerender). Messages that
+  // arrive before it has loaded (well under a second) go unchecked.
   let validator: MessageValidator | null = null;
-  if (devTools && loadValidator) {
+  let validatorRequested = false;
+  function requestValidator() {
+    if (!devTools || !loadValidator || validatorRequested) return;
+    validatorRequested = true;
     loadValidator().then(
       (loaded) => (validator = loaded),
       (error: unknown) =>
@@ -143,6 +147,7 @@ export function createAppLive({
       return () => listeners.delete(listener);
     },
     start() {
+      requestValidator();
       follow(); // a change between creation and now
       return session.subscribe(follow);
     },
@@ -162,8 +167,7 @@ export function createMiniappLive(queryClient: QueryClient): AppLive {
     session,
     refetch: refetchUserState(queryClient),
     devTools: DEV_TOOLS,
-    // In the browser only: the static export's prerender makes a store too, which never connects.
-    loadValidator: typeof window === "undefined" ? undefined : loadValidator,
+    loadValidator,
   });
 }
 

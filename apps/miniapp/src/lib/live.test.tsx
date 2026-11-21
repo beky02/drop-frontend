@@ -264,6 +264,23 @@ describe("a new client when the session changes hands (SEC2)", () => {
 });
 
 describe("tickets, loopback ws: and the validator", () => {
+  it("the validator starts loading when the store starts (an effect), once, not while the first render runs (review P1)", () => {
+    const loadValidator = vi.fn(async () => createSchemaValidator());
+    const live = createAppLive({
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+      session: fakeSession("anonymous"),
+      refetch: () => {},
+      devTools: true,
+      loadValidator,
+      createClient: (options) => createLiveClient({ ...options, WebSocket: fake.WebSocket }),
+    });
+    expect(loadValidator).not.toHaveBeenCalled();
+    const stop = live.start();
+    stop();
+    stops.push(live.start(), () => live.getClient().close()); // StrictMode: start, stop, start
+    expect(loadValidator).toHaveBeenCalledTimes(1);
+  });
+
   it("a refused ticket is reported by its code and status only", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { live } = setup({

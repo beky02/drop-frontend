@@ -564,6 +564,10 @@ export function createLiveClient({
         channels.set(dropId, channel);
         idle.delete(dropId); // the channel holds that view now
         watchWindow(true);
+        // Followed while already hidden (e.g. a hand-off back from telebirr): the same 30 s grace as a hide.
+        if (pageHidden() && hiddenTimer === undefined) {
+          hiddenTimer = setTimeout(sleep, LIVE_TIMING.hiddenCloseAfterMs);
+        }
         if (open) subscribeChannel(channel);
         else if (reconnectTimer === undefined) void connect(); // else the backoff's attempt subscribes it
       }

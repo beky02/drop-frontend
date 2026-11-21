@@ -215,6 +215,19 @@ describe("the window's signals", () => {
     expect(fake.connections.map((c) => c.state)).toEqual(["closed"]);
   });
 
+  it("D5 (review P2): a drop followed while the page is already hidden closes its socket 30 s later", async () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    renderHook(() => useLiveDrop(DROP), { wrapper });
+    await run(50);
+    expect(fake.connections.map((c) => c.state)).toEqual(["open"]);
+    await run(30_000);
+    expect(fake.connections.map((c) => c.state)).toEqual(["closed"]);
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await run(50);
+    expect(fake.connections.map((c) => c.state)).toEqual(["closed", "open"]);
+  });
+
   it("C3: a busy 503's Retry-After holds even when the device comes back online meanwhile", async () => {
     client.close();
     let calls = 0;
