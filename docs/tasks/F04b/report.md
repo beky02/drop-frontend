@@ -1,5 +1,28 @@
 # F04b — report
 
+## Review brief
+
+- **Diff:** `git diff main...HEAD`. **Detail** (`apps/miniapp/src/features/drop/*`, `app/drop/page.tsx`): `GET /drops/{id}` after the session settles, read states, content from the API, the pinned bar by state (`cta.ts`), G5, share (`use-share.ts`).
+- **Join — the money risk** (`features/join/*`, `features/topup/*`, `detail-screen.tsx`'s `DropDetail`): `useJoin` (one key per join in `sessionStorage`, NETWORK + ≤ 10 s 429 resends, invalidations), `viewAfterJoinError`, `JoinSheet` (A4/A4b/Joined as one `Sheet`), the top-up stub `runTopup` and `topUpAndJoin` (wallet check, then a new top-up, then the join with the kept key).
+- **UI kit/i18n:** `FeeTable`, `ActionBar`, `ProductPhoto`, `DropCard` `details`, `Sheet` `step` + `preventScroll`, `noBreak`/`buttonClass` exported; `useFormatNumber`; 27 new keys (Amharic drafted), `detail.rules.4` now from the phases.
+- **Moved:** Home's `DropBadge`, `GenericError` → `src/components/`, `useHomeSession` → `src/lib/use-settled-session.ts`; Home's POSTPONED card.
+- **User's decisions (plan gate):** contract stays 0.4.0 (0.5.0 sync later); G1 design-spec facts only; G2 POSTPONED = "Postponed" + "See details", no refund wording; G3 the top-up stub (G4 on FAILED or EXPIRED) and the money copy; G4 one PR.
+- **Not done:** countdowns (request 010), B2–B4/custom amount/`BALANCE_CAP` message/top-up resume after a reload (F07), G6 countdown, auto-resend on 503 (left to "Try again"), the PRD's extra product facts.
+
+## Automated gate
+
+First run, before review (`pnpm verify`, exit 0, no test passed only on retry):
+
+| Check | Result | Command |
+| --- | --- | --- |
+| typecheck, lint (boundaries), unit tests, golden, i18n keys, contract types, Prettier, static-export source | PASS — 1,428 unit tests (api 414, ui 424, miniapp 173, core-ts 140 incl. golden, live 108, config 44, i18n 17, telebirr 15, scripts 93) | `pnpm check` |
+| static export build (live) | PASS — one HTML per route; `/drop/index.html` carries the sr-only `h1` | `pnpm build` |
+| size budget | PASS — `/drop` **251.92 kB** (placeholder 234.9 kB: +17 kB for Detail, the sheets, the top-up stub), `/` **248.56 kB** (+2.2 kB: shared copy), other routes **235.43–235.61 kB**, `/welcome` **239.46 kB**, of 300 kB | `pnpm size` |
+| live build in a browser | PASS — 14 | `playwright test --project=live` |
+| e2e + axe on the mock build | PASS — 156 (incl. axe on every Detail and join state, am + en) | `playwright test --project=static` |
+| dev server | PASS — 2 (reused the running `pnpm dev`) | `E2E_DEV=1 playwright test --project=dev` |
+| Storybook stories (axe, 48 px, Amharic, 360 px) | PASS — 220 (FeeTable Priced/Free, ActionBar Join, ProductPhoto WithTag, DropCard Details new) | `E2E_STORIES=1 playwright test --project=stories` |
+
 ## Self-review
 
 - **Server is right:** "Joined", the balance, the count and "Go to waiting room" come from the 201/200 and the refetched
