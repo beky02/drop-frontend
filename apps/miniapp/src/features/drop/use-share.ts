@@ -5,6 +5,14 @@ import { useLocale } from "@drop/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 
+const isHttps = (url: string) => {
+  try {
+    return new URL(url).protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
 /** How a tap on Share ended: the toast says "Link copied" or that it failed; a share or a cancel says nothing. */
 export type ShareOutcome = "shared" | "copied" | "cancelled" | "failed";
 
@@ -23,7 +31,9 @@ export function useShareDrop(
   const { data, refetch } = query;
   const share = useCallback(async (): Promise<ShareOutcome> => {
     const link = data ?? (await refetch()).data;
-    if (!link) return "failed";
+    // Only an https link is passed on as the drop's link (review SEC1): a misconfigured deep-link setting must never
+    // reach the share sheet or the clipboard as a `javascript:` or `data:` URL. telebirr's own scheme joins once confirmed.
+    if (!link || !isHttps(link.url)) return "failed";
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ text: link.text, url: link.url });

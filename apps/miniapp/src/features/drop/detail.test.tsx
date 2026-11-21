@@ -376,4 +376,23 @@ describe("Share", () => {
       await screen.findByText("We couldn't share this drop. Please try again."),
     ).toBeInTheDocument();
   });
+
+  it("a link that isn't https is never shared or copied: the share failed (review SEC1)", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await openLgTv({
+      answer: (path) =>
+        path.endsWith("/share")
+          ? Response.json({ url: "javascript:alert(document.cookie)", text: 'LG 55" TV · DROP' })
+          : undefined,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    expect(
+      await screen.findByText("We couldn't share this drop. Please try again."),
+    ).toBeInTheDocument();
+    expect(share).not.toHaveBeenCalled();
+    expect(writeText).not.toHaveBeenCalled();
+  });
 });
