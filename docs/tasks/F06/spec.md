@@ -77,3 +77,18 @@ From F03b's plan and review (21 Nov 2026) — the live-room kit in `packages/ui`
 - **`LIMIT_REACHED_MONTHLY`** has no `StatusLine` variant (design-spec §6 → the limits sheet).
 - **Final ring:** the approved pink (`--c-danger-bg` `#FDECEC`) barely shows on the white bar; check it against
   the LiveRoom frame once exported.
+
+From F05a's review (21 Nov 2026) — `useLiveDrop` (packages/live README):
+- **Leading:** `you.isLeader` turns `false` as soon as a newer bid is known (a leader can't bid again) and `true` only
+  from a `you`. drop-backend 0.4.0 says the outbid `you` is best effort: also compare `snapshot.leaderHandle` with the
+  user's handle from `GET /me` for "You've been outbid by …" and `haptic("outbid")`.
+- **`you` is `null` after every resubscribe** (gaps, reconnects) until the next `you`: under coalescing (005 #3) that
+  can be several times a second in the final phase — the button's "syncing" look must not flicker; consider showing
+  the last state with the button locked rather than a new label.
+- **During a gap resync** the clock, leader and count still move; the feed rows wait for the snapshot (up to 5 s), and
+  `phase.soon` / `paused` / `closed` that arrive meanwhile are left to it: the C6 banner can be missed, a PAUSED drop
+  shows no frozen digits (`pause` null) and `end` stays null on a CLOSED snapshot — navigate on `status`, take the
+  winner from `GET /drops/{id}/result`.
+- **Render cost:** every frame notifies `useLiveDrop` consumers (F05b may batch per animation frame): keep it out of
+  the room root, read it in the bar and the feed; `phase` and `remainingMs` keep their identity while unchanged, so a
+  memoised `PhaseBar` / `ClockCapsule` doesn't re-render per bid.

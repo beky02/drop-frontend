@@ -1,10 +1,81 @@
 # @drop/live
 
-`useLiveDrop(dropId)`: the live WebSocket (ticket, `sub`, snapshot, `seq` gap recovery, reconnect, stale detection) and time sync from `pong` (TDD §6). For F05: `seq` on a non-bid message is the drop's last bid sequence at send time — it does not advance — so only `bid` events are deduplicated by `seq`; the others are applied when `seq ≥` the last one seen (F01b report, Follow-ups). Types in `src/ws-types.ts`, generated from `contracts/ws-events.schema.json`.
+The live socket (TDD §6): `useLiveDrop(dropId)` is the only way a component reads a drop's live state. One client
+per app keeps one WebSocket for every drop on screen, applies the server's events in `seq` order, says honestly how
+fresh that is, and keeps the server-clock offset for countdowns. The server is always right: nothing here guesses.
 
-Message types (`ServerMessage`, `ClientMessage`, `Snapshot`, `You`, `Bid`, `BidRow`…) are exported from
-`src/index.ts`; `src/ws-types.test.ts` checks one sample of every message against the schema.
+```tsx
+// once, in the app (F05b wires the mini-app's): tickets through the app's API client
+const live = createLiveClient({ api, onSnapshot: (dropId) => refetchMyState(dropId) });
+// on sign-in, sign-out or a failed refresh: live.close() (the socket keeps the identity of its ticket)
+<LiveProvider client={live}>…</LiveProvider>
 
-**Built in:** F01b (generated types), F05 (behaviour).
+// in a component
+const { status, snapshot, you, connection, serverOffsetMs, phase, phaseSoon, pause, end, remainingMs } =
+  useLiveDrop(dropId);
+const now = useNow(250); // @drop/ui — only the clock re-renders on a tick
+const left = now === null ? null : remainingMs(now);
+```
 
-**Rules:** Never imported by `packages/practice`. `ws-types.ts` is generated — never edit it.
+## What `useLiveDrop` returns (`LiveDrop`, `src/view.ts`)
+
+| Field | From | Notes |
+| --- | --- | --- |
+| `status` | `snapshot.status`, moved by `started`/`paused`/`resumed`/`closed`/`cancelled` | `null` until the first snapshot; `closed` sets `CLOSED` |
+| `snapshot` | the latest `snapshot` with every applied event folded in | `seq` is the last applied bid's; `recentBids` newest first, 20 at most; `leaderPhoneMask` is the newest bid's `phoneMask` as sent, only when its bidder is the leader (null = "number hidden"). While a gap resyncs, newer bids still move `deadlineAt`, `leaderHandle` and `bidCount` (their rows wait for the snapshot) |
+| `you` | `you` events only | `null` after every resubscribe (first `sub`, a gap, a new socket) until the next `you` — it may be out of date (contract request 005); `onSnapshot` lets the app refetch `GET /drops/{id}/me` and `GET /wallet` meanwhile. `isLeader` reads `false` once a bid newer than that `you` is known (a leader can't bid again, so it was someone else's); it turns `true` only from a `you` |
+| `connection` | the client | `connecting` (no snapshot yet), `live` (a message within 3 s and an offset), `stale` (data shown, nothing for 3 s → C10, bid button `off`), `offline` (the device says so, or no data yet and the last attempt failed on the network → G3) |
+| `serverOffsetMs` | `pong`s | `serverTime − Date.now()`, whole ms, from the lowest-RTT of the last 5 (TDD §6.3); `null` until the first |
+| `phase` | `phaseIndex`/`resetS`/`nextPhaseAt` | `{ index, count, resetS, nextAt }`; moved on at `nextAt` on the server's clock (one timer), the next boundary from core-ts; never back (a bid sent before a boundary can arrive after it); the same object while unchanged |
+| `phaseSoon` | `phase.soon` | `{ index, at, resetS }` while still ahead (C6's banner) |
+| `pause` | `paused` | its `serverTime` is the pause time; `null` for a PAUSED snapshot (no pause time in the contract, 005) |
+| `end` | `closed` / `cancelled` | the event itself |
+| `remainingMs(clientNowMs)` | core-ts `remainingMs` with the offset | frozen at the pause while PAUSED, `0` once ended, `null` with nothing to count (before the start, no offset, a PAUSED snapshot); the same function while the snapshot, pause and offset are |
+
+The view is a new frozen object on every change and the same object otherwise: `useLiveDrop` re-renders on
+messages and connection changes, never on a tick or an unchanged pong.
+
+## Protocol rules (`src/drop-state.ts`, `src/client.ts`)
+
+- **Ticket:** `POST /live/ticket` before **every** attempt (single use, 60 s); no session → a spectator's; abandoned
+  as a network failure after 10 s. Its `url` gets `?ticket=`; only `wss:` opens — `ws:` on localhost / 127.0.0.1 /
+  [::1] too only with `allowLoopbackWs` (mock mode and development, F05b). A socket not open after 6 s is abandoned.
+- **Order:** `seq` is the drop's last bid sequence when a message was sent, so only `bid` advances it. `bid`: `≤ last`
+  duplicate, `last + 1` applied, more → gap. `registered`: always applied, never deduped on `seq` (contract 0.4.0).
+  `you`: ignored only when older than the last `you`. Any other event: `< last` ignored, `> last` gap. Nothing but a
+  snapshot (or `you`) applies before the first snapshot; another drop's message, or a type this build doesn't know
+  (an additive one from a newer contract), never does.
+- **Gap:** one `sub` on the same socket; drop events wait for its snapshot (they are in it), so a second gap meanwhile
+  sends nothing — but each newer bid's clock, leader and count apply at once (TDD §6.2: the gateway always sends the
+  latest deadline and leader), so a slow resync never shows a stale 0:00. No snapshot within 5 s → the socket is
+  replaced. Merged bids under load count as a gap (005's stopgap). Other events during a resync (`phase.soon`,
+  `paused`, `closed`) are left to the snapshot, which can't carry their extras (a follow-up).
+- **Liveness:** ping on open, then every 2 s (005's stopgap: the server sends no heartbeat; plan gate C1). Any frame
+  — even one the validator drops — is a sign of life. 3 s without one → `stale`; 6 s → the socket is closed and
+  replaced.
+- **Reconnect:** 0.5 → 1 → 2 → 4 → 8 → 8 s, plus 0–20 % random jitter, measured from the close; back to 0.5 s only
+  after a socket lived 3 s past its snapshot. No attempts while the page is hidden or the device is offline; the
+  `online` event and the page becoming visible retry at once (and a visible page pings an open socket at once).
+- **Lifecycle:** the first listener of a drop opens its channel (and the socket); `unsub` goes 1 s after the last one
+  leaves (StrictMode remounts and the waiting room → live room keep it); no channel → the socket closes. `close()`
+  stops everything now; it isn't terminal (a later `subscribe` opens again), and a late unsubscribe from before it
+  can't touch the new channel. Call it on sign-in, sign-out and a failed refresh: the socket keeps the identity of
+  the ticket it opened with. Timings: `LIVE_TIMING`.
+- **Validation:** `validate` (from `@drop/live/validate`, ajv against `contracts/ws-events.schema.json`) drops and
+  `console.error`s a message the contract rejects; tests always pass it, F05b turns it on in development. Logs never
+  include the ticket URL.
+
+## Testing (`@drop/live/testing`)
+
+`createFakeLive({ serverOffsetMs, latencyMs, validateClient })` is an in-memory server: pass `fake.WebSocket` to the client, give the
+shared MSW mock `liveUrl: FAKE_LIVE_URL`, and drive everything with fake timers (frames travel on timers, order kept
+per direction). It answers `ping` from its own clock, records `received` frames and every connection (`ticket`,
+`at`, `closedAt`, `state`), and `push`/`pushRaw`/`drop`/`refuse(ms)`/`hang(ms)`/`silence` change the network;
+`validateClient: createSchemaValidator("ClientMessage")` fails the test on a frame the contract rejects. `play(script)`
+replays a scripted sequence — `gapScript`, `duplicateScript`, `disconnectScript`, `silentScript` (plain data, so
+F05b's real `ws` server replays the same) — built with `liveStory({ dropId, startedAtMs })`, the Galaxy A17 room of
+`ws-types.test.ts`. Worked examples: `src/client.test.ts`, `src/react.test.tsx`.
+
+**Built in:** F01b (generated types), F05a (client, hook, fake). **Rules:** never imported by `packages/practice`.
+`ws-types.ts` is generated — never edit it. The main entry never reaches `testing/` or `validate.ts`
+(`src/entry.test.ts`).

@@ -1,0 +1,848 @@
+// The live client against the in-memory fake server (fake timers, no sleeps): AC 1 (gap → one resubscribe), AC 2
+// (offset within ±50 ms at 200 ± 80 ms RTT), AC 3 (disconnect → stale within 3 s, live again on a fresh snapshot),
+// plus backoff, single-use tickets, offline, validation and timers. Tickets come from the shared MSW mock.
+import { MOCK_BASE_URL, createApiClient } from "@drop/api";
+import { setupMockServer } from "@drop/api/mocks/node";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { LIVE_TIMING, createLiveClient, type LiveClient } from "./client";
+import {
+  FAKE_LIVE_URL,
+  createFakeLive,
+  disconnectScript,
+  duplicateScript,
+  gapScript,
+  liveStory,
+  silentScript,
+  type FakeLiveOptions,
+  type LiveScript,
+} from "./testing";
+import { createSchemaValidator } from "./validate";
+import type { LiveDrop } from "./view";
+
+const DROP = "d0000000-0000-4000-8000-0000000a1700";
+const OTHER = "d0000000-0000-4000-8000-000000055000";
+const CLIENT_NOW = Date.UTC(2026, 10, 21, 17, 36, 40);
+
+const mock = setupMockServer({ liveUrl: FAKE_LIVE_URL });
+beforeAll(() => mock.listen());
+afterAll(() => mock.close());
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(CLIENT_NOW);
+});
+let clients: LiveClient[] = [];
+afterEach(() => {
+  for (const client of clients) client.close();
+  clients = [];
+  vi.useRealTimers();
+  mock.reset();
+});
+
+/** A deterministic [0, 1) source (mulberry32). */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function setup(fakeOptions: FakeLiveOptions = {}, random = () => 0) {
+  const fake = createFakeLive({
+    validateClient: createSchemaValidator("ClientMessage"),
+    ...fakeOptions,
+  });
+  const snapshots: number[] = [];
+  const client = createLiveClient({
+    api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+    WebSocket: fake.WebSocket,
+    validate: createSchemaValidator(),
+    random,
+    onSnapshot: (_dropId, snapshot) => snapshots.push(snapshot.seq),
+  });
+  clients.push(client);
+  // 2,200 s into the drop on the server's clock (phase 3), so the story's times are the server's.
+  const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+  return { fake, client, story, snapshots };
+}
+
+/** Follow a drop; every view the client publishes is kept with the client time it came at. */
+function follow(client: LiveClient, dropId = DROP) {
+  const views: { at: number; view: LiveDrop }[] = [];
+  const stop = client.subscribe(dropId, () =>
+    views.push({ at: Date.now(), view: client.view(dropId) }),
+  );
+  return {
+    stop,
+    views,
+    get view() {
+      return client.view(dropId);
+    },
+  };
+}
+
+const run = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+/** Advance until the client time is `at`. */
+const runTo = (at: number) => run(at - Date.now());
+
+/** When the view first showed bid `seq` (it arrived then). */
+function arrival(views: { at: number; view: LiveDrop }[], seq: number) {
+  const found = views.find(({ view }) => view.snapshot?.seq === seq);
+  if (!found) throw new Error(`bid ${seq} never arrived`);
+  return found.at;
+}
+
+describe("AC 1 — seq order, duplicates and gaps", () => {
+  it("a seq gap sends one sub and ends on the fresh snapshot plus the bids after it", async () => {
+    const { fake, client, story, snapshots } = setup();
+    fake.play(gapScript(story));
+    const drop = follow(client);
+    await run(3000);
+
+    expect(fake.subs(DROP)).toBe(2); // the first and exactly one resubscribe
+    expect(snapshots).toEqual([3410, 3416]);
+    const { snapshot, you, connection } = drop.view;
+    expect(connection).toBe("live");
+    expect(snapshot).toMatchObject({
+      seq: 3417,
+      bidCount: 3417,
+      leaderHandle: "Meron_19",
+      deadlineAt: story.at(2217 + 60),
+    });
+    expect(snapshot?.recentBids.map((row) => row.seq)).toEqual([
+      3417, 3416, 3415, 3414, 3413, 3412,
+    ]);
+    expect(you).toMatchObject({ seq: 3417, isLeader: false, bidsUsed: 5 });
+
+    // Along the way: 3412 applied once, the gap cleared the user's `you` until the resync's, and nothing after
+    // 3412 showed before the fresh snapshot.
+    const seqs = drop.views.map(({ view }) => view.snapshot?.seq ?? null);
+    expect(seqs.filter((seq) => seq !== null && seq > 3412 && seq < 3416)).toEqual([]);
+    const youAt = drop.views.findIndex(({ view }) => view.you?.seq === 3412);
+    const clearedAt = drop.views.findIndex(({ view }, i) => i > youAt && view.you === null);
+    const resyncAt = drop.views.findIndex(({ view }) => view.snapshot?.seq === 3416);
+    expect(youAt).toBeGreaterThan(-1);
+    expect(clearedAt).toBeGreaterThan(youAt);
+    expect(clearedAt).toBeLessThan(resyncAt);
+    expect(drop.views[clearedAt]!.view.snapshot?.seq).toBe(3412);
+    expect(drop.views[resyncAt]!.view.you).toBeNull(); // the snapshot carries none (005)
+    expect(drop.views[resyncAt + 1]!.view.you).toMatchObject({ seq: 3416, isLeader: true });
+  });
+
+  it("bids that arrive while resyncing are neither applied nor a second gap", async () => {
+    const { fake, client, story } = setup();
+    const script: LiveScript = {
+      name: "slow resync",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.snapshot(3410, 2200)] },
+        { delayMs: 2000, messages: [story.snapshot(3425, 2240)] },
+      ],
+      steps: [
+        { afterMs: 100, do: "send", messages: [story.bid(3412, 2202)] }, // a gap
+        ...[3413, 3418, 3420, 3425].map((seq) => ({
+          afterMs: 300,
+          do: "send" as const,
+          messages: [story.bid(seq, 2200 + seq - 3400)],
+        })),
+      ],
+    };
+    fake.play(script);
+    const drop = follow(client);
+    await run(1500);
+    expect(drop.view.snapshot?.seq).toBe(3410);
+    await run(1500);
+    expect(fake.subs(DROP)).toBe(2);
+    expect(drop.view.snapshot?.seq).toBe(3425);
+  });
+
+  it("drops duplicates and an older bid without resubscribing", async () => {
+    const { fake, client, story } = setup();
+    fake.play(duplicateScript(story));
+    const drop = follow(client);
+    await run(2000);
+    expect(fake.subs(DROP)).toBe(1);
+    expect(drop.view.snapshot?.seq).toBe(3412);
+    expect(drop.view.snapshot?.recentBids.map((row) => row.seq)).toEqual([
+      3412, 3411, 3410, 3409, 3408, 3407, 3406,
+    ]);
+    // A view per change only: snapshot, 3411, 3412 (plus the connection going live).
+    const distinct = new Set(drop.views.map(({ view }) => view.snapshot));
+    expect([...distinct].map((s) => s?.seq ?? null)).toEqual([null, 3410, 3411, 3412]);
+  });
+
+  it("two drops share one socket, each with its own sub and state", async () => {
+    const { fake, client, story } = setup();
+    const tv = liveStory({ dropId: OTHER, startedAtMs: story.startedAtMs });
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    fake.play({
+      name: "b",
+      dropId: OTHER,
+      subReplies: [{ messages: [tv.snapshot(7, 900)] }],
+      steps: [],
+    });
+    const a = follow(client, DROP);
+    const b = follow(client, OTHER);
+    await run(100);
+    fake.push(story.bid(3411, 2201), tv.bid(8, 901));
+    await run(100);
+    expect(fake.connections).toHaveLength(1);
+    expect([fake.subs(DROP), fake.subs(OTHER)]).toEqual([1, 1]);
+    expect([a.view.snapshot?.seq, b.view.snapshot?.seq]).toEqual([3411, 8]);
+  });
+});
+
+describe("AC 2 — time sync", () => {
+  // 200 ± 80 ms RTT: each way 100 ± 40 ms, drawn per frame (order kept, like TCP).
+  it.each([
+    ["the phone 90 s ahead", -90_000],
+    ["the phone 2 h 13 min 7 s behind", 2 * 3_600_000 + 13 * 60_000 + 7_000],
+    ["37 ms apart", 37],
+  ])(
+    "the offset estimate stays within ±50 ms at 200 ± 80 ms RTT (%s)",
+    async (_name, trueOffset) => {
+      const rng = seeded(trueOffset);
+      const { fake, client, story } = setup({
+        serverOffsetMs: trueOffset,
+        latencyMs: () => 60 + Math.floor(rng() * 81),
+      });
+      fake.play({
+        name: "quiet",
+        dropId: DROP,
+        subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+        steps: [],
+      });
+      const drop = follow(client);
+      const estimates: number[] = [];
+      for (let t = 0; t < 60_000; t += 100) {
+        await run(100);
+        const offset = drop.view.serverOffsetMs;
+        if (offset !== null) estimates.push(offset);
+      }
+      const pings = fake.received.filter((m) => m.type === "ping").length;
+      expect(pings).toBeGreaterThanOrEqual(30); // one on open, then every 2 s
+      expect(estimates.length).toBeGreaterThan(500);
+      for (const estimate of estimates) {
+        expect(Number.isInteger(estimate)).toBe(true);
+        expect(Math.abs(estimate - trueOffset)).toBeLessThanOrEqual(50);
+      }
+      // The countdown uses it: 0:52 left at the snapshot, on the server's clock.
+      const left = drop.view.remainingMs(Date.now());
+      const truth = Date.parse(story.at(2252)) - fake.serverNow();
+      expect(Math.abs(left! - Math.max(0, truth))).toBeLessThanOrEqual(50);
+    },
+  );
+
+  it("moves to the next phase at the server's nextPhaseAt, on the server's clock", async () => {
+    const { fake, client, story } = setup({ serverOffsetMs: -90_000 });
+    fake.play({
+      name: "phase",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3500, 2690)] }],
+      steps: [],
+    });
+    const drop = follow(client);
+    await run(50);
+    expect(drop.view.phase).toMatchObject({ index: 2, nextAt: story.at(2700) });
+    // The server reaches 2,700 s when the phone reads that time + 90 s.
+    const flipAt = Date.parse(story.at(2700)) + 90_000;
+    await runTo(flipAt - 1);
+    expect(drop.view.phase?.index).toBe(2);
+    await runTo(flipAt);
+    expect(drop.view.phase).toEqual({ index: 3, count: 4, resetS: 30, nextAt: null });
+  });
+});
+
+describe("AC 3 — stale and reconnect", () => {
+  it("a dropped socket goes stale within 3 s and live again on a fresh snapshot", async () => {
+    const { fake, client, story, snapshots } = setup();
+    fake.play(disconnectScript(story));
+    const drop = follow(client);
+    await run(1000);
+    const last = arrival(drop.views, 3411); // the last message before the drop
+    expect(fake.connections[0]!.state).toBe("closed");
+
+    // The spec's 3 s, not LIVE_TIMING's: the test must fail if the constant drifts.
+    await runTo(last + 2999);
+    expect(drop.view.connection).toBe("live");
+    await runTo(last + 3000);
+    expect(drop.view.connection).toBe("stale");
+    expect(drop.view.snapshot?.seq).toBe(3411); // still shown, greyed by the room (C10)
+
+    await run(10_000);
+    expect(drop.view.connection).toBe("live");
+    expect(drop.view.snapshot?.seq).toBe(3420);
+    expect(snapshots).toEqual([3410, 3420]);
+    expect(fake.connections.map((c) => c.state)).toEqual([
+      "closed",
+      "refused",
+      "refused",
+      "refused",
+      "open",
+    ]);
+  });
+
+  it("a silent socket goes stale at 3 s and is replaced at 6 s", async () => {
+    const { fake, client, story } = setup();
+    fake.play(silentScript(story));
+    const drop = follow(client);
+    await run(1000);
+    const last = arrival(drop.views, 3411);
+
+    await runTo(last + 2999);
+    expect(drop.view.connection).toBe("live");
+    await runTo(last + 3000);
+    expect(drop.view.connection).toBe("stale");
+    await runTo(last + 5999); // the plan's 6 s, not LIVE_TIMING's
+
+    expect(fake.connections).toHaveLength(1);
+    expect(fake.connections[0]!.closedAt).toBeNull();
+    await runTo(last + 6000);
+    await run(5);
+    expect(fake.connections[0]!.state).toBe("closed");
+    await run(LIVE_TIMING.backoffMs[0] + 100);
+    expect(fake.connections).toHaveLength(2);
+    expect(drop.view.connection).toBe("live");
+    expect(drop.view.snapshot?.seq).toBe(3420);
+  });
+
+  it("a blip that reconnects at once never shows stale", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "blip",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.snapshot(3410, 2200)] },
+        { messages: [story.snapshot(3413, 2210)] },
+      ],
+      steps: [
+        { afterMs: 100, do: "send", messages: [story.bid(3411, 2201)] },
+        { afterMs: 400, do: "drop" },
+      ],
+    });
+    const drop = follow(client);
+    await run(10_000);
+    expect(drop.view.snapshot?.seq).toBe(3413);
+    expect(drop.views.map(({ view }) => view.connection)).not.toContain("stale");
+    expect(drop.view.connection).toBe("live");
+  });
+
+  it("reconnects after 0.5, 1, 2, 4, 8, 8 s, and starts again at 0.5 s once a snapshot came", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "down",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    fake.refuse(23_500);
+    follow(client);
+    await run(30_000);
+    // From each close the client saw to its next connection: the backoff alone.
+    const waits = (from = 0) =>
+      fake.connections.slice(from + 1).map((c, i) => c.at - fake.connections[from + i]!.closedAt!);
+    expect(waits()).toEqual([500, 1000, 2000, 4000, 8000, 8000]);
+    expect(fake.connections.at(-1)!.state).toBe("open");
+
+    fake.drop();
+    await run(LIVE_TIMING.backoffMs[0] + 50);
+    expect(fake.connections).toHaveLength(8);
+    expect(waits(6)).toEqual([500]);
+  });
+
+  it("adds up to 20 % jitter to each delay", async () => {
+    const { fake, client, story } = setup({}, () => 0.999);
+    fake.play({
+      name: "down",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    fake.refuse(10_000);
+    follow(client);
+    await run(5000);
+    const [first, second, third] = fake.connections;
+    expect([second!.at - first!.closedAt!, third!.at - second!.closedAt!]).toEqual([599, 1199]);
+  });
+
+  it("every attempt gets a new single-use ticket from POST /live/ticket", async () => {
+    const { fake, client, story } = setup();
+    fake.play(disconnectScript(story));
+    follow(client);
+    await run(12_000);
+    const tickets = fake.connections.map((c) => c.ticket);
+    expect(tickets).toHaveLength(5);
+    expect(new Set(tickets).size).toBe(5);
+    expect(tickets.every((t) => /^mock-ticket-\d+$/.test(t ?? ""))).toBe(true);
+    expect(mock.log.filter((entry) => entry.op === "POST /live/ticket")).toHaveLength(5);
+    expect(fake.connections[0]!.url).toBe(`${FAKE_LIVE_URL}?ticket=${tickets[0]}`);
+  });
+
+  it("no snapshot yet and no network → offline, then live once the network answers", async () => {
+    mock.use("liveTicket:NETWORK", { once: true });
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "late",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const drop = follow(client);
+    expect(drop.view.connection).toBe("connecting");
+    await run(10);
+    expect(drop.view.connection).toBe("offline");
+    expect(fake.connections).toHaveLength(0);
+    await run(LIVE_TIMING.backoffMs[0]);
+    expect(drop.view.connection).toBe("live");
+  });
+
+  it("a ticket url that isn't wss: never opens; ws: only on this machine, and only when allowed (SEC1)", async () => {
+    const fake = createFakeLive();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const ticketing = (url: string, allowLoopbackWs = false) =>
+      createLiveClient({
+        api: createApiClient({
+          baseUrl: MOCK_BASE_URL,
+          getToken: () => null,
+          fetch: async () =>
+            Response.json({
+              ticket: "t-1",
+              url,
+              expiresAt: new Date(Date.now() + 60_000).toISOString(),
+            }),
+        }),
+        WebSocket: fake.WebSocket,
+        allowLoopbackWs,
+      });
+    const plain = ticketing("ws://live.example.et/v1/live", true);
+    const https = ticketing("https://live.example.et/v1/live", true);
+    const localByDefault = ticketing("ws://127.0.0.1:4100/v1/live");
+    const lookalike = ticketing("ws://localhost.example.et/v1/live", true);
+    const local = ticketing("ws://127.0.0.1:4100/v1/live", true);
+    const all = [plain, https, localByDefault, lookalike, local];
+    clients.push(...all);
+    for (const c of all) c.subscribe(DROP, () => {});
+    await run(10);
+    expect(fake.connections.map((c) => c.url)).toEqual(["ws://127.0.0.1:4100/v1/live?ticket=t-1"]);
+    expect(errors).toHaveBeenCalledTimes(4);
+    expect(errors.mock.calls.flat().join(" ")).not.toContain("t-1");
+  });
+});
+
+describe("validation and lifecycle", () => {
+  it("a message the contract rejects is dropped and logged; the drop stays live", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "bad",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const drop = follow(client);
+    await run(100);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const bad = story.bid(3411, 2201);
+    fake.push({ ...bad, bid: { ...bad.bid, extra: 1 } } as never);
+    fake.pushRaw("{not json");
+    await run(100);
+    expect(drop.view.snapshot?.seq).toBe(3410);
+    expect(errors).toHaveBeenCalledTimes(2);
+    expect(String(errors.mock.calls[0]![0])).toMatch(
+      /^\[live\] dropped a message the contract rejects — bid: /,
+    );
+    expect(drop.view.connection).toBe("live");
+    fake.push(bad);
+    await run(100);
+    expect(drop.view.snapshot?.seq).toBe(3411);
+  });
+
+  it("two followers share one sub; unsub 1 s after the last leaves, then the socket closes and no timer is left", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const a = follow(client);
+    const b = follow(client);
+    await run(100);
+    expect(fake.subs(DROP)).toBe(1);
+    expect(a.view).toBe(b.view);
+    a.stop();
+    b.stop();
+    await run(LIVE_TIMING.lingerMs - 1);
+    expect(fake.received.some((m) => m.type === "unsub")).toBe(false);
+    const again = follow(client); // a remount inside the grace keeps the channel
+    await run(LIVE_TIMING.lingerMs);
+    expect(fake.subs(DROP)).toBe(1);
+    again.stop();
+    await run(LIVE_TIMING.lingerMs);
+    await run(10);
+    expect(fake.received.at(-1)).toEqual({ type: "unsub", dropId: DROP });
+    expect(fake.connections[0]!.state).toBe("closed");
+    // fetch (undici) keeps a 1 s timer of its own after the ticket request; the client's would outlast it (the
+    // stale timer was due 3 s after the last pong, the socket's replace timer 6 s).
+    await run(1500);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(client.view(DROP).connection).toBe("connecting");
+  });
+});
+
+/** A ticket endpoint that answers after `delays[n]` ms for the n-th request (`Infinity`: never), aborts honoured. */
+function slowTickets(delays: number[]) {
+  let n = 0;
+  const fetch = (request: Request) =>
+    new Promise<Response>((resolve, reject) => {
+      const delay = delays[Math.min(n, delays.length - 1)]!;
+      const ticket = `slow-ticket-${++n}`;
+      const answer = () =>
+        resolve(
+          Response.json({
+            ticket,
+            url: FAKE_LIVE_URL,
+            expiresAt: new Date(Date.now() + 60_000).toISOString(),
+          }),
+        );
+      const timer = Number.isFinite(delay) ? setTimeout(answer, delay) : undefined;
+      request.signal.addEventListener("abort", () => {
+        clearTimeout(timer);
+        reject(new DOMException("The operation was aborted.", "AbortError"));
+      });
+    });
+  return { fetch, count: () => n };
+}
+
+function setupSlow(delays: number[]) {
+  const fake = createFakeLive({ validateClient: createSchemaValidator("ClientMessage") });
+  const tickets = slowTickets(delays);
+  const client = createLiveClient({
+    api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null, fetch: tickets.fetch }),
+    WebSocket: fake.WebSocket,
+    validate: createSchemaValidator(),
+    random: () => 0,
+  });
+  clients.push(client);
+  const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+  return { fake, client, story, tickets };
+}
+
+describe("review round 1", () => {
+  it("L1: while a gap resyncs, the newest bid's clock, leader and count still show (its row waits)", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "slow resync near the end",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.snapshot(3410, 2200, { deadlineAt: story.at(2202) })] }, // 0:02 left
+        { delayMs: 4500, messages: [story.snapshot(3413, 2205)] },
+      ],
+      steps: [
+        { afterMs: 100, do: "send", messages: [story.bid(3412, 2200.1)] }, // a gap: 3411 missing
+        { afterMs: 1000, do: "send", messages: [story.bid(3413, 2201.1)] },
+        { afterMs: 0, do: "send", messages: [story.bid(3411, 2200)] }, // older than what we know: no effect
+      ],
+    });
+    const drop = follow(client);
+    await run(3500);
+    expect(fake.subs(DROP)).toBe(2);
+    expect(drop.view.connection).toBe("live");
+    // 3413 reset the clock to 60 s at 2,201.1 s: never the stale 0:00 of the pre-gap deadline.
+    expect(drop.view.remainingMs(Date.now())).toBe(Date.parse(story.at(2261.1)) - fake.serverNow());
+    expect(drop.view.snapshot).toMatchObject({
+      seq: 3410, // the rows wait for the snapshot
+      leaderHandle: "Meron_19",
+      bidCount: 3413,
+      deadlineAt: story.at(2261.1),
+    });
+    expect(drop.view.snapshot?.recentBids[0]?.seq).toBe(3410);
+    await run(2000);
+    expect(drop.view.snapshot?.seq).toBe(3413);
+  });
+
+  it("L4: someone else's newer bid means the user no longer leads, whatever the last you said", async () => {
+    const { fake, client, story } = setup();
+    fake.play(gapScript(story));
+    const drop = follow(client);
+    await run(3000);
+    const contradictions = drop.views.filter(
+      ({ view }) =>
+        view.you?.isLeader && view.snapshot !== null && view.snapshot.seq > view.you.seq,
+    );
+    expect(contradictions).toEqual([]);
+    // Bid 3417 (Meron_19) landed before the user's `you` for it: the 3416 `you` reads not leading at once.
+    const at3417 = drop.views.find(({ view }) => view.snapshot?.seq === 3417)!.view;
+    expect(at3417.you).toMatchObject({ seq: 3416, isLeader: false, bidsUsed: 5 });
+  });
+
+  it("Q1/L2: leaving and coming back while a ticket request is in flight still connects", async () => {
+    const { fake, client, story } = setupSlow([3000]);
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const first = follow(client);
+    first.stop();
+    await run(1500); // the 1 s grace ends: the channel is released mid-request
+    const again = follow(client);
+    await run(10_000);
+    expect(fake.connections.length).toBeGreaterThan(0);
+    expect(again.view.connection).toBe("live");
+  });
+
+  it("Q2/L3: a ticket request that never answers is abandoned after 10 s and retried", async () => {
+    const { fake, client, story, tickets } = setupSlow([Infinity, 0]);
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const drop = follow(client);
+    await run(9_999);
+    expect(tickets.count()).toBe(1);
+    expect(drop.view.connection).toBe("connecting");
+    await run(1);
+    expect(drop.view.connection).toBe("offline"); // no data and no answer: G3
+    await run(LIVE_TIMING.backoffMs[0] + 50);
+    expect(tickets.count()).toBe(2);
+    expect(drop.view.connection).toBe("live");
+  });
+
+  it("Q2/L3: a handshake that never opens is abandoned after 6 s and retried", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    fake.hang(5000);
+    const drop = follow(client);
+    await run(5_999);
+    expect(fake.connections.map((c) => c.state)).toEqual(["connecting"]);
+    await run(1);
+    await run(5);
+    expect(fake.connections[0]!.state).toBe("closed");
+    await run(LIVE_TIMING.backoffMs[0] + 50);
+    expect(fake.connections).toHaveLength(2);
+    expect(drop.view.connection).toBe("live");
+  });
+});
+
+describe("review round 1 — minors", () => {
+  it("S1: a reconnect clears the user's you until the next one arrives", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "you across a reconnect",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.snapshot(3410, 2200)] },
+        { messages: [story.snapshot(3420, 2230)] },
+      ],
+      steps: [
+        { afterMs: 100, do: "send", messages: [story.you(3410, 2201, { balanceSantim: 8500 })] },
+        { afterMs: 400, do: "drop" },
+      ],
+    });
+    const drop = follow(client);
+    await run(300);
+    expect(drop.view.you?.balanceSantim).toBe(8500);
+    await run(2000);
+    expect(drop.view.snapshot?.seq).toBe(3420);
+    expect(drop.view.you).toBeNull();
+    fake.push(story.you(3420, 2231, { balanceSantim: 18_500 }));
+    await run(10);
+    expect(drop.view.you?.balanceSantim).toBe(18_500);
+  });
+
+  it("S2: every message of every script is valid against the contract", () => {
+    const validate = createSchemaValidator();
+    const story = liveStory({ dropId: DROP, startedAtMs: CLIENT_NOW - 2_200_000 });
+    for (const script of [gapScript, duplicateScript, disconnectScript, silentScript].map((f) =>
+      f(story),
+    )) {
+      const messages = [
+        ...script.subReplies.flatMap((reply) => reply.messages),
+        ...script.steps.flatMap((step) => (step.do === "send" ? step.messages : [])),
+      ];
+      expect(messages.length).toBeGreaterThan(0);
+      for (const message of messages)
+        expect(validate(message), `${script.name}: ${message.type}`).toBeNull();
+    }
+  });
+
+  it("Q6: a sub unanswered for 5 s replaces the socket", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "lost sub",
+      dropId: DROP,
+      subReplies: [
+        { delayMs: 60_000, messages: [story.snapshot(3410, 2200)] },
+        { messages: [story.snapshot(3411, 2206)] },
+      ],
+      steps: [],
+    });
+    const drop = follow(client);
+    await run(4999);
+    expect(fake.connections).toHaveLength(1);
+    await run(1);
+    await run(LIVE_TIMING.backoffMs[0] + 50);
+    expect(fake.connections).toHaveLength(2);
+    expect(drop.view.snapshot?.seq).toBe(3411);
+  });
+
+  it("Q6: a ticket refused with 503 is retried and reads connecting, not offline", async () => {
+    const fake = createFakeLive();
+    let calls = 0;
+    const client = createLiveClient({
+      api: createApiClient({
+        baseUrl: MOCK_BASE_URL,
+        getToken: () => null,
+        fetch: async () =>
+          ++calls === 1
+            ? Response.json(
+                { type: "about:blank", title: "Busy", status: 503, code: "INTERNAL" },
+                { status: 503, headers: { "Content-Type": "application/problem+json" } },
+              )
+            : Response.json({
+                ticket: "t-2",
+                url: FAKE_LIVE_URL,
+                expiresAt: new Date(Date.now() + 60_000).toISOString(),
+              }),
+      }),
+      WebSocket: fake.WebSocket,
+      random: () => 0,
+    });
+    clients.push(client);
+    const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const drop = follow(client);
+    await run(10);
+    expect(calls).toBe(1);
+    expect(drop.view.connection).toBe("connecting");
+    await run(LIVE_TIMING.backoffMs[0]);
+    expect(calls).toBe(2);
+    expect(drop.view.connection).toBe("live");
+  });
+
+  it("L7: one slow, lopsided pong among quick ones doesn't move the estimate", async () => {
+    const trueOffset = -4321;
+    // Every way 60 ms, except pings sent between 8 and 9 s: 220 ms up (that pong alone would be 80 ms off).
+    const { fake, client, story } = setup({
+      serverOffsetMs: trueOffset,
+      latencyMs: (direction) => {
+        const t = Date.now() - CLIENT_NOW;
+        return direction === "up" && t >= 8000 && t < 9000 ? 220 : 60;
+      },
+    });
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const drop = follow(client);
+    const seen: (number | null)[] = [];
+    for (let t = 0; t < 12_000; t += 50) {
+      await run(50);
+      seen.push(drop.view.serverOffsetMs);
+    }
+    expect(new Set(seen.filter((o) => o !== null))).toEqual(new Set([trueOffset]));
+  });
+
+  it("L8: a socket that dies right after its snapshot doesn't reset the backoff", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "flaky gateway",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const drop = follow(client);
+    await run(50);
+    for (const base of [500, 1000, 2000]) {
+      expect(drop.view.snapshot).not.toBeNull();
+      fake.drop();
+      await run(base + 100);
+    }
+    const waits = fake.connections.slice(1).map((c, i) => c.at - fake.connections[i]!.closedAt!);
+    expect(waits).toEqual([500, 1000, 2000]);
+  });
+
+  it("Q3: a late unsubscribe after close() can't take down a drop followed again", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const old = follow(client);
+    await run(50);
+    client.close();
+    old.stop();
+    old.stop(); // twice: idempotent
+    const again = follow(client);
+    await run(LIVE_TIMING.lingerMs + 200);
+    expect(again.view.connection).toBe("live");
+    expect(fake.connections.at(-1)!.state).toBe("open");
+    expect(fake.received.at(-1)?.type).not.toBe("unsub");
+  });
+
+  it("P6: a phase boundary weeks away doesn't spin the phase timer", async () => {
+    const { fake, client, story } = setup();
+    const farAway = new Date(fake.serverNow() + 30 * 24 * 3_600_000).toISOString();
+    fake.play({
+      name: "far",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200, { nextPhaseAt: farAway })] }],
+      steps: [],
+    });
+    follow(client);
+    await run(50);
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    await run(5000);
+    // Pings, pongs, stale and replace timers re-armed per frame: a few dozen at most, not a busy loop.
+    expect(timers.mock.calls.length).toBeLessThan(40);
+  });
+
+  it("SEC3: an onSnapshot that throws is logged by its name only", async () => {
+    const fake = createFakeLive();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const client = createLiveClient({
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+      WebSocket: fake.WebSocket,
+      onSnapshot: () => {
+        throw new TypeError("GET /wallet failed: Bearer secret-token");
+      },
+    });
+    clients.push(client);
+    const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const drop = follow(client);
+    await run(50);
+    expect(drop.view.snapshot?.seq).toBe(3410);
+    expect(errors.mock.calls).toEqual([["[live] onSnapshot failed (TypeError)"]]);
+  });
+});

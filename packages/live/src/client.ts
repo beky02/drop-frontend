@@ -1,0 +1,520 @@
+// The live client (TDD §6): one WebSocket for every drop the app follows, a one-time ticket from `POST /live/ticket`
+// per attempt, `sub` per drop, events applied in `seq` order (drop-state.ts), a gap → one resubscribe, `stale` after
+// 3 s without a message, a quiet socket replaced after 6 s, reconnect with backoff 0.5 → 8 s, and time sync from
+// `ping` every 2 s (contract request 005's stopgap until the server sends a heartbeat; F05 plan gate C1).
+//
+// The server is always right: nothing here guesses. `you` comes only from `you` events and is cleared whenever the
+// client resubscribes (it may have missed one); `onSnapshot` lets the app refetch the user's state meanwhile (005).
+import { toProblem, unwrap, type ApiClient } from "@drop/api";
+import { remainingMs, serverNowMs } from "@drop/core-ts";
+import {
+  advancePhase,
+  applyMessage,
+  clearYou,
+  emptyState,
+  foldAhead,
+  type DropMessage,
+  type DropState,
+} from "./drop-state";
+import { SOCKET_OPEN, type LiveSocket, type LiveSocketConstructor } from "./socket";
+import { createTimeSync } from "./time-sync";
+import { toView, type Connection, type LiveDrop } from "./view";
+import type { ClientMessage, ServerMessage, Snapshot } from "./ws-types";
+
+/** `null` for a valid server message, else why not (`@drop/live/validate` makes one from the contract's schema). */
+export type MessageValidator = (message: unknown) => string | null;
+
+/** The client's timings (ms). */
+export const LIVE_TIMING = {
+  /** Time sync and the sign of life a quiet drop needs (005: the server sends no heartbeat). */
+  pingEveryMs: 2000,
+  /** No message for this long → `stale` (TDD §9: the bid button goes `off`). */
+  staleAfterMs: 3000,
+  /** No message at all on a socket for this long → it is closed and replaced. */
+  replaceAfterMs: 6000,
+  /** A `sub` unanswered for this long → the socket is replaced. */
+  snapshotWaitMs: 5000,
+  /** `POST /live/ticket` unanswered for this long → abandoned as a network failure (a stalled 3G request). */
+  ticketTimeoutMs: 10_000,
+  /** A socket still not open after this long → abandoned as a network failure (a stalled handshake). */
+  openTimeoutMs: 6000,
+  /** The backoff starts again at its first step only after a socket has lived this long past its snapshot. */
+  healthyAfterMs: 3000,
+  /** The phase timer re-checks at least this often (a far-off boundary can't overflow setTimeout). */
+  phaseCheckMaxMs: 60_000,
+  /** After the last listener leaves a drop, `unsub` waits this long (StrictMode remounts, waiting → live room). */
+  lingerMs: 1000,
+  /** Reconnect delays (spec: 0.5 → 8 s), then the last one again. */
+  backoffMs: [500, 1000, 2000, 4000, 8000],
+  /** Up to this fraction is added at random, so a gateway restart doesn't bring every socket back at once. */
+  jitter: 0.2,
+} as const;
+
+export interface LiveClientOptions {
+  /** The app's API client: `POST /live/ticket` before every connection attempt (no session → a spectator's). */
+  api: ApiClient;
+  /** Default: the global WebSocket. */
+  WebSocket?: LiveSocketConstructor;
+  /** Check every server message against the contract (tests; development in F05b): `@drop/live/validate`. */
+  validate?: MessageValidator;
+  /** Each snapshot, after it is applied: the app refetches the user's own state (contract request 005). */
+  onSnapshot?: (dropId: string, snapshot: Snapshot) => void;
+  /** Jitter source in [0, 1). Default Math.random. */
+  random?: () => number;
+  /**
+   * Also open `ws:` (not only `wss:`) ticket URLs on this machine — F05b's local fake server in mock mode and
+   * development only. Off by default: a production client sends its ticket over TLS only.
+   */
+  allowLoopbackWs?: boolean;
+}
+
+export interface LiveClient {
+  /** Follow a drop: the first listener opens its channel (and the socket). Returns the unsubscribe. */
+  subscribe(dropId: string, listener: () => void): () => void;
+  /** The drop's current view: the same object until something changes. */
+  view(dropId: string): LiveDrop;
+  /** Close the socket and every channel now. */
+  close(): void;
+}
+
+interface Channel {
+  readonly dropId: string;
+  state: DropState;
+  view: LiveDrop;
+  readonly listeners: Set<() => void>;
+  /** A `sub` was sent and its snapshot hasn't come: drop events are ignored (they are in it). */
+  awaiting: boolean;
+  /** The socket generation the latest snapshot came on (-1: none). Frames on it are this drop's sign of life. */
+  syncedOn: number;
+  /** No sign of life for `staleAfterMs`. */
+  quiet: boolean;
+  staleTimer?: ReturnType<typeof setTimeout>;
+  snapshotTimer?: ReturnType<typeof setTimeout>;
+  lingerTimer?: ReturnType<typeof setTimeout>;
+  phaseTimer?: ReturnType<typeof setTimeout>;
+  phaseTimerFor?: string | null;
+}
+
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** The ticket's socket URL with the ticket in it: `wss:` only, or `ws:` on this machine when allowed. */
+function socketUrl(
+  ticket: { ticket: string; url: string },
+  allowLoopbackWs: boolean,
+): string | null {
+  let url: URL;
+  try {
+    url = new URL(ticket.url);
+  } catch {
+    return null;
+  }
+  const allowed =
+    url.protocol === "wss:" ||
+    (allowLoopbackWs && url.protocol === "ws:" && LOOPBACK.has(url.hostname));
+  if (!allowed) return null;
+  url.searchParams.set("ticket", ticket.ticket);
+  return url.toString();
+}
+
+export function createLiveClient({
+  api,
+  WebSocket: Socket = globalThis.WebSocket,
+  validate,
+  onSnapshot,
+  random = Math.random,
+  allowLoopbackWs = false,
+}: LiveClientOptions): LiveClient {
+  const sync = createTimeSync();
+  const channels = new Map<string, Channel>();
+  const idle = new Map<string, LiveDrop>();
+
+  let socket: LiveSocket | null = null;
+  /** Bumped for every attempt; a socket's handlers act only while theirs is current. */
+  let generation = 0;
+  let open = false;
+  /** The generation of the attempt fetching a ticket, if any; one that a teardown outdated doesn't block a new one. */
+  let attemptGen: number | null = null;
+  /** When the current socket delivered its first snapshot (null: none yet). */
+  let syncedAt: number | null = null;
+  /** The last attempt failed before a socket opened: on the network (G3 / C10 until data is fresh). */
+  let networkFailed = false;
+  let attempt = 0;
+  let pingTimer: ReturnType<typeof setInterval> | undefined;
+  let replaceTimer: ReturnType<typeof setTimeout> | undefined;
+  let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  let watchingWindow = false;
+
+  const deviceOffline = () =>
+    typeof navigator !== "undefined" && (navigator as { onLine?: boolean }).onLine === false;
+  const pageHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+  const attempting = () => attemptGen !== null && attemptGen === generation;
+
+  function connectionOf(channel: Channel): Connection {
+    const shown = channel.state.snapshot !== null && sync.offsetMs !== null;
+    if (shown && !channel.quiet) return "live";
+    if (deviceOffline()) return "offline";
+    if (shown) return "stale";
+    return networkFailed ? "offline" : "connecting";
+  }
+
+  function refresh(channel: Channel) {
+    const connection = connectionOf(channel);
+    const { view } = channel;
+    const same =
+      view.connection === connection &&
+      view.serverOffsetMs === sync.offsetMs &&
+      view.snapshot === channel.state.snapshot &&
+      view.you === channel.state.you &&
+      view.phaseSoon === channel.state.phaseSoon &&
+      view.pause === channel.state.pause &&
+      view.end === channel.state.end;
+    if (same) return;
+    channel.view = toView(channel.state, connection, sync.offsetMs, channel.view);
+    for (const listener of [...channel.listeners]) listener();
+  }
+
+  const refreshAll = () => channels.forEach(refresh);
+
+  function send(message: ClientMessage) {
+    if (socket === null || !open || socket.readyState !== SOCKET_OPEN) return;
+    try {
+      socket.send(JSON.stringify(message));
+    } catch {
+      // The socket is going away; its close handler reconnects.
+    }
+  }
+
+  function heard(channel: Channel) {
+    channel.quiet = false;
+    clearTimeout(channel.staleTimer);
+    channel.staleTimer = setTimeout(() => {
+      channel.quiet = true;
+      refresh(channel);
+    }, LIVE_TIMING.staleAfterMs);
+  }
+
+  /** Ask for a fresh snapshot (first `sub`, a gap, a new socket): the `you` held may be out of date. */
+  function subscribeChannel(channel: Channel) {
+    channel.awaiting = true;
+    channel.state = clearYou(channel.state);
+    clearTimeout(channel.snapshotTimer);
+    channel.snapshotTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.snapshotWaitMs);
+    send({ type: "sub", dropId: channel.dropId });
+    refresh(channel);
+  }
+
+  function schedulePhase(channel: Channel) {
+    const snapshot = channel.state.snapshot;
+    const nextAt = snapshot?.status === "LIVE" ? snapshot.nextPhaseAt : null;
+    if (nextAt === channel.phaseTimerFor && sync.offsetMs !== null) return;
+    clearTimeout(channel.phaseTimer);
+    channel.phaseTimerFor = nextAt;
+    channel.phaseTimer = undefined;
+    const offset = sync.offsetMs;
+    const boundaryMs = nextAt == null ? NaN : Date.parse(nextAt);
+    if (offset === null || Number.isNaN(boundaryMs)) return;
+    // Both on the server's clock, through core-ts (CLAUDE.md rule 4).
+    const clock = () => ({ clientNowMs: Date.now(), serverOffsetMs: sync.offsetMs ?? offset });
+    const left = () => remainingMs({ deadlineMs: boundaryMs, ...clock() });
+    const fire = () => {
+      channel.phaseTimer = undefined;
+      const ms = left();
+      if (ms > 0) {
+        // Not yet (the offset estimate moved, or the boundary is far off).
+        channel.phaseTimer = setTimeout(fire, Math.min(ms, LIVE_TIMING.phaseCheckMaxMs));
+        return;
+      }
+      const before = channel.state;
+      channel.state = advancePhase(channel.state, serverNowMs(clock()));
+      if (channel.state === before) return; // nothing to move to: wait for the server
+      channel.phaseTimerFor = undefined;
+      refresh(channel);
+      schedulePhase(channel);
+    };
+    channel.phaseTimer = setTimeout(fire, Math.min(left(), LIVE_TIMING.phaseCheckMaxMs));
+  }
+
+  function onFrame(gen: number, data: unknown) {
+    clearTimeout(replaceTimer);
+    replaceTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.replaceAfterMs);
+    // Any frame on the socket a drop is synced on is a sign of life for it — even one we can't use.
+    for (const channel of channels.values()) if (channel.syncedOn === gen) heard(channel);
+    handle(gen, data);
+    // One publish per frame, for every drop it touched or woke (a view changes only if something in it did).
+    refreshAll();
+  }
+
+  function handle(gen: number, data: unknown) {
+    let message: ServerMessage;
+    try {
+      message = JSON.parse(String(data)) as ServerMessage;
+    } catch {
+      if (validate) console.error("[live] dropped a frame that isn't JSON");
+      return;
+    }
+    const invalid = validate?.(message);
+    if (invalid) {
+      console.error(`[live] dropped a message the contract rejects — ${invalid}`);
+      return;
+    }
+
+    if (message.type === "pong") {
+      const before = sync.offsetMs;
+      sync.pong(message, Date.now());
+      if (sync.offsetMs !== before) channels.forEach(schedulePhaseForce);
+      return;
+    }
+    const channel = channels.get((message as DropMessage).dropId);
+    if (!channel) return;
+    // Resyncing: drop events are in the snapshot that answers the `sub` — but a newer bid's clock and leader show now.
+    if (channel.awaiting && message.type !== "snapshot" && message.type !== "you") {
+      if (message.type === "bid") {
+        channel.state = foldAhead(channel.state, message);
+        schedulePhase(channel);
+      }
+      return;
+    }
+    const { state, outcome } = applyMessage(channel.state, message);
+    if (outcome === "gap") {
+      if (message.type === "bid") channel.state = foldAhead(channel.state, message);
+      subscribeChannel(channel);
+      schedulePhase(channel);
+      return;
+    }
+    channel.state = state;
+    if (outcome === "applied" && message.type === "snapshot") {
+      channel.awaiting = false;
+      clearTimeout(channel.snapshotTimer);
+      channel.syncedOn = gen;
+      heard(channel);
+      syncedAt ??= Date.now();
+      networkFailed = false;
+      try {
+        onSnapshot?.(channel.dropId, message);
+      } catch (error) {
+        // The app's callback: its name only, never what it carried.
+        console.error(
+          `[live] onSnapshot failed (${error instanceof Error ? error.name : typeof error})`,
+        );
+      }
+    }
+    schedulePhase(channel);
+  }
+
+  function schedulePhaseForce(channel: Channel) {
+    channel.phaseTimerFor = undefined;
+    schedulePhase(channel);
+  }
+
+  function teardownSocket() {
+    const old = socket;
+    socket = null;
+    open = false;
+    generation += 1; // the old socket's handlers stop acting
+    clearInterval(pingTimer);
+    clearTimeout(replaceTimer);
+    for (const channel of channels.values()) {
+      channel.awaiting = false;
+      clearTimeout(channel.snapshotTimer);
+    }
+    return old;
+  }
+
+  /** The socket is quiet, unanswered or never opened: close it and connect again. */
+  function replaceSocket(network = false) {
+    const old = teardownSocket();
+    try {
+      old?.close(4000, "replaced");
+    } catch {
+      // already closed
+    }
+    retry(network);
+  }
+
+  function retry(network: boolean) {
+    networkFailed = network;
+    // Back to the first step only after a socket that worked for a while (not one that dies after its snapshot).
+    if (syncedAt !== null && Date.now() - syncedAt >= LIVE_TIMING.healthyAfterMs) attempt = 0;
+    syncedAt = null;
+    refreshAll();
+    if (channels.size === 0 || reconnectTimer !== undefined) return;
+    // Hidden behind telebirr, or offline: no attempts (battery, data); `online` and `visibilitychange` retry at once.
+    if (pageHidden() || deviceOffline()) return;
+    const base = LIVE_TIMING.backoffMs[Math.min(attempt, LIVE_TIMING.backoffMs.length - 1)]!;
+    attempt += 1;
+    const delay = base + Math.floor(base * LIVE_TIMING.jitter * random());
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = undefined;
+      void connect();
+    }, delay);
+  }
+
+  async function connect() {
+    if (attempting() || socket !== null || channels.size === 0) return;
+    const gen = ++generation;
+    attemptGen = gen;
+    const abort = new AbortController();
+    const timeout = setTimeout(() => abort.abort(), LIVE_TIMING.ticketTimeoutMs);
+    let ticket: { ticket: string; url: string } | null = null;
+    let failure: unknown;
+    try {
+      ticket = await unwrap(api.POST("/live/ticket", { signal: abort.signal }));
+    } catch (error) {
+      failure = error;
+    } finally {
+      clearTimeout(timeout);
+      if (attemptGen === gen) attemptGen = null;
+    }
+    // Torn down meanwhile: a follower who came back since has started its own attempt (`attempting()` is per
+    // generation), so this one just ends.
+    if (gen !== generation) return;
+    if (ticket === null) {
+      retry(toProblem(failure).code === "NETWORK");
+      return;
+    }
+    if (channels.size === 0) return;
+    const url = socketUrl(ticket, allowLoopbackWs);
+    if (url === null) {
+      console.error("[live] refused a ticket whose url isn't wss:");
+      retry(false);
+      return;
+    }
+    let next: LiveSocket;
+    try {
+      next = new Socket(url);
+    } catch {
+      retry(true);
+      return;
+    }
+    // Until it opens, the replace timer is the open timeout.
+    replaceTimer = setTimeout(() => replaceSocket(true), LIVE_TIMING.openTimeoutMs);
+    socket = next;
+    next.onopen = () => {
+      if (gen !== generation) return;
+      open = true;
+      networkFailed = false;
+      clearTimeout(replaceTimer);
+      replaceTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.replaceAfterMs);
+      send({ type: "ping", t0: sync.ping(Date.now()) });
+      pingTimer = setInterval(
+        () => send({ type: "ping", t0: sync.ping(Date.now()) }),
+        LIVE_TIMING.pingEveryMs,
+      );
+      channels.forEach(subscribeChannel);
+    };
+    next.onmessage = (event) => {
+      if (gen === generation) onFrame(gen, event.data);
+    };
+    next.onerror = () => {
+      // The close event follows; it decides.
+    };
+    next.onclose = () => {
+      if (gen !== generation) return;
+      const wasOpen = open;
+      teardownSocket();
+      retry(!wasOpen);
+    };
+  }
+
+  /** Back online, or the page is visible again: don't wait out the backoff. */
+  function retryNow() {
+    refreshAll();
+    if (socket !== null || attempting() || channels.size === 0) return;
+    clearTimeout(reconnectTimer);
+    reconnectTimer = undefined;
+    attempt = 0;
+    void connect();
+  }
+  const onVisibility = () => {
+    if (document.visibilityState !== "visible") return;
+    // A socket that slept in the background: ask for a sign of life now rather than at the next (throttled) ping.
+    if (open) send({ type: "ping", t0: sync.ping(Date.now()) });
+    retryNow();
+  };
+  const onOffline = () => refreshAll();
+
+  function watchWindow(on: boolean) {
+    if (typeof window === "undefined" || watchingWindow === on) return;
+    watchingWindow = on;
+    const method = on ? "addEventListener" : "removeEventListener";
+    window[method]("online", retryNow);
+    window[method]("offline", onOffline);
+    document[method]("visibilitychange", onVisibility);
+  }
+
+  function idleView(dropId: string): LiveDrop {
+    let view = idle.get(dropId);
+    if (!view) {
+      view = toView(emptyState(dropId), "connecting", null);
+      idle.set(dropId, view);
+    }
+    return view;
+  }
+
+  function release(channel: Channel) {
+    // A late unsubscribe of a channel that was closed and made again must not take the new one down.
+    if (channel.listeners.size > 0 || channels.get(channel.dropId) !== channel) return;
+    channels.delete(channel.dropId);
+    for (const timer of [channel.staleTimer, channel.snapshotTimer, channel.phaseTimer]) {
+      clearTimeout(timer);
+    }
+    send({ type: "unsub", dropId: channel.dropId });
+    if (channels.size === 0) shutDown();
+  }
+
+  function shutDown() {
+    const old = teardownSocket();
+    try {
+      old?.close(1000, "done");
+    } catch {
+      // already closed
+    }
+    clearTimeout(reconnectTimer);
+    reconnectTimer = undefined;
+    attempt = 0;
+    syncedAt = null;
+    networkFailed = false;
+    watchWindow(false);
+  }
+
+  return {
+    subscribe(dropId, listener) {
+      let channel = channels.get(dropId);
+      if (!channel) {
+        channel = {
+          dropId,
+          state: emptyState(dropId),
+          view: idleView(dropId),
+          listeners: new Set(),
+          awaiting: false,
+          syncedOn: -1,
+          quiet: true,
+        };
+        channels.set(dropId, channel);
+        idle.delete(dropId); // the channel holds that view now
+        watchWindow(true);
+        if (open) subscribeChannel(channel);
+        else if (reconnectTimer === undefined) void connect(); // else the backoff's attempt subscribes it
+      }
+      const current = channel;
+      clearTimeout(current.lingerTimer);
+      current.listeners.add(listener);
+      return () => {
+        if (!current.listeners.delete(listener) || current.listeners.size > 0) return; // idempotent
+        clearTimeout(current.lingerTimer);
+        current.lingerTimer = setTimeout(() => release(current), LIVE_TIMING.lingerMs);
+      };
+    },
+    view(dropId) {
+      return channels.get(dropId)?.view ?? idleView(dropId);
+    },
+    close() {
+      for (const channel of [...channels.values()]) {
+        clearTimeout(channel.lingerTimer);
+        channel.listeners.clear();
+        release(channel);
+      }
+      shutDown();
+    },
+  };
+}

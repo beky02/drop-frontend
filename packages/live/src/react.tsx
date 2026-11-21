@@ -1,0 +1,50 @@
+"use client";
+
+// `useLiveDrop(dropId)`: the one way components read the live socket (frontend-patterns, Live room). The app makes
+// one client (`createLiveClient`) and provides it; every component on a drop shares its channel and socket.
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import type { LiveClient } from "./client";
+import { emptyState } from "./drop-state";
+import { toView, type LiveDrop } from "./view";
+
+const LiveContext = createContext<LiveClient | null>(null);
+
+export function LiveProvider({ client, children }: { client: LiveClient; children: ReactNode }) {
+  return <LiveContext value={client}>{children}</LiveContext>;
+}
+
+/** No drop to follow (`?id=` missing): nothing opens. */
+const NO_DROP: LiveDrop = toView(emptyState(""), "connecting", null);
+const noop = () => {};
+
+/**
+ * The drop's live state (packages/live README). Re-renders when the server's state, `you`, the connection or the
+ * server offset change — never on a clock tick: a countdown reads `remainingMs(now)` with `useNow(250)`. During the
+ * static export's prerender nothing opens and the view is `connecting`.
+ */
+export function useLiveDrop(dropId: string | null): LiveDrop {
+  const client = useContext(LiveContext);
+  if (client === null) throw new Error("useLiveDrop needs a <LiveProvider client={…}> above it");
+  const subscribe = useCallback(
+    (listener: () => void) => (dropId === null ? noop : client.subscribe(dropId, listener)),
+    [client, dropId],
+  );
+  const view = useCallback(
+    () => (dropId === null ? NO_DROP : client.view(dropId)),
+    [client, dropId],
+  );
+  // What the static export prerendered, so hydration matches it even when the channel already has data.
+  const prerendered = useMemo(
+    () => (dropId === null ? NO_DROP : toView(emptyState(dropId), "connecting", null)),
+    [dropId],
+  );
+  const serverView = useCallback(() => prerendered, [prerendered]);
+  return useSyncExternalStore(subscribe, view, serverView);
+}

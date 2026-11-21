@@ -85,13 +85,17 @@ Worked example of the API layer: `packages/api/README.md` and `packages/api/src/
 
 ## Live room
 
-- Components read `useLiveDrop(dropId)` (`packages/live`); nothing else opens a socket.
-- The clock renders `remainingMs` from `core-ts` with `serverOffsetMs`, driven by the one shared
-  `useNow(250)` ticker. Only the clock capsule and bottom bar re-render on a tick.
-- `connection === "stale"` (no message/pong for 3 s) → C10, bid button `off`. `0:00` greys the button, but
-  the server's `TOO_LATE` (with `lateByMs`) is still shown when it comes.
-- `bidsUsed`, `spent`, `nextFee`, `balance`, `isLeader`, `todaySpent`/`dailyLimit` come from `snapshot.you`
-  and `you` events only.
+- Components read `useLiveDrop(dropId)` (`@drop/live`, F05a — every field in `packages/live/README.md`) under the
+  app's `LiveProvider` (F05b wires the mini-app's); nothing else opens a socket. `useLiveDrop(null)` opens nothing.
+- The clock: `remainingMs(now)` from the hook (core-ts with `serverOffsetMs`, frozen while paused), driven by the
+  one shared `useNow(250)` ticker — or `ClockCapsule` with `snapshot.deadlineAt` and `serverOffsetMs`. `remainingMs`
+  is a function, so `useLiveDrop` never re-renders on a tick; only the clock capsule and bottom bar do.
+  `serverOffsetMs` is `null` until the first pong: show the placeholder, never a countdown from the phone's clock.
+- `connection`: `stale` (nothing for 3 s) → C10, bid button `off`; `offline` with no snapshot → G3; `connecting` → G1.
+  `0:00` greys the button, but the server's `TOO_LATE` (with `lateByMs`) is still shown when it comes.
+- `bidsUsed`, `spent`, `nextFee`, `balance`, `isLeader`, `todaySpent`/`dailyLimit` come from `you` (the private
+  `you` events) only. It is `null` after every resubscribe until the next one (contract request 005): keep the button
+  locked meanwhile; the app's `onSnapshot` refetch (`GET /drops/{id}/me`, `GET /wallet`) is the stopgap.
 - Compose the bar and feed from the F03b kit in `@drop/ui` (`packages/ui/README.md`): `ClockCapsule` (`mode`,
   `deadlineAt`, `serverOffsetMs`), `PhaseBar`/`PhaseBadge`, `StatusLine`, `SpendBar`, `BidButton` (one place in the
   tree for every state, `sending` from `mutation.isPending`), `FeedRow` in a `<ul>`, `LeaderRow`, `haptic()` on the
@@ -173,7 +177,11 @@ purple "Practice drop · no money, no prize" banner is always shown, and it neve
   answer was lost): the retry must get the replay, and the balance moves once. Fake timers go in `beforeEach`; the
   sample data is built at the test's clock on first use. A scenario only one feature needs is that feature's: build it on `mock.db`/`mock.use`, and
   never return a field the contract lacks (`packages/api/README.md`, Mocks; worked example `src/mocks/store.test.ts`).
-- Live: the fake WS server's scripted sequences (gap, duplicate, disconnect); fake timers and a fixed
-  server offset, no sleeps.
+- Live: `@drop/live/testing` — `createFakeLive({ serverOffsetMs, latencyMs })` and its `WebSocket` for
+  `createLiveClient`, the shared MSW mock with `liveUrl: FAKE_LIVE_URL` for tickets, `liveStory()` builders and the
+  scripted sequences (`gapScript`, `duplicateScript`, `disconnectScript`, `silentScript`); always
+  `validate: createSchemaValidator()` (`@drop/live/validate`); fake timers, no sleeps. Assert the spec's numbers as
+  literals (3 s stale), not `LIVE_TIMING`. Worked example: `packages/live/src/client.test.ts`. In a browser: F05b's
+  `e2e/fake-live-server.ts` replays the same scripts.
 - Screens: `e2e/screens.spec.ts` → `pnpm screens` → look at the PNGs in am and en at 360 × 800; axe runs
   in `pnpm verify`.

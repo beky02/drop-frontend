@@ -1,7 +1,7 @@
 ---
 id: F05
 title: "packages/live"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F02]
 frames: []
 touches_money: false # true → money-reviewer
@@ -27,3 +27,9 @@ touches_security: true # true → security-reviewer
 1. Scripted sequence with a gap triggers exactly one resubscribe and ends in the correct state.
 2. Offset estimate within ±50 ms under simulated 200 ms ± 80 ms RTT.
 3. Disconnect → `stale` within 3 s, `live` again after reconnect with a fresh snapshot.
+
+## Notes
+- Split at the plan gate (21 Nov 2026) into [F05a](../F05a/spec.md) (the live client, AC 1–3 in Vitest) and
+  [F05b](../F05b/spec.md) (the real fake WS server and the mini-app wiring). F05 is done when both are.
+- Ping every 2 s, not 5 s (contract request 005's stopgap, plan gate C1): without a server heartbeat the 3 s stale
+  rule would flap in a quiet drop.
