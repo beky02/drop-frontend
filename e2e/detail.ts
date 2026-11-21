@@ -198,12 +198,12 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
           : [];
   if (state === "low-pending") {
     // A top-up telebirr hasn't confirmed, kept from before (review M1): A4b's button only checks it.
-    await page.addInitScript((dropId) => {
+    await page.addInitScript(() => {
       window.sessionStorage.setItem(
-        `drop.topup.${dropId}`,
+        "drop.topup.pending",
         JSON.stringify({ orderId: "f0000000-0000-4000-8000-000000000099", amountSantim: 5000 }),
       );
-    }, lgTv);
+    });
   }
   const sending = state === "sending" ? await holdRequests(page, "/registrations") : null;
   await openDetail(page, locale, { setup, scenarios });

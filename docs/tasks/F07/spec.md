@@ -40,4 +40,6 @@ From F04b (21 Nov 2026): A4b already tops up through a stub — `apps/miniapp/sr
 or `EXPIRED`, plan gate G3) and re-joins with the join's kept key (`features/join/join-key.ts`). Build B2–B4 on that hook
 rather than beside it. Still F07's: custom amounts, the `BALANCE_CAP` message (A4b shows `join.topupError` for now), the
 B4 success screen, and resuming a top-up after the WebView reloads (A4b keeps only the join key in `sessionStorage`, not
-the order id — after a reload the user taps Join again and the same key goes out).
+the order id — after a reload the user taps Join again and the same key goes out). *Since F04b's review (M1):* an order
+left PENDING is kept wallet-wide (`features/topup/pending-topup.ts`, `sessionStorage["drop.topup.pending"]`) and checked
+(`checkTopup`) before any new order; A4b's button reads "Check again" meanwhile. B2–B4 must honour the same store.

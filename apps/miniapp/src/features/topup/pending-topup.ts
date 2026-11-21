@@ -1,4 +1,5 @@
-const PREFIX = "drop.topup.";
+/** One for the whole wallet: a top-up credits the balance every drop pays from (money re-check of M1). */
+const KEY = "drop.topup.pending";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A top-up order telebirr may still pay: the server said PENDING when the polling stopped. */
@@ -8,14 +9,15 @@ export interface PendingTopup {
 }
 
 /**
- * The order A4b left PENDING, kept by drop id so a second tap — or a tap after a reload — checks it instead of paying a
- * second order (review M1): `GET /wallet/topups/{orderId}` first; only FAILED or EXPIRED allows a new one. Only the id
- * and the amount are kept, never the payload. Storage that refuses keeps nothing and never throws.
+ * The order A4b left PENDING, kept for the whole wallet (not per drop: every drop pays from the same balance) so a second
+ * tap — on this drop or another, or after a reload — checks it instead of paying a second order (review M1):
+ * `GET /wallet/topups/{orderId}` first; only FAILED, EXPIRED or an unknown order allows a new one. Only the id and the
+ * amount are kept, never the payload. Storage that refuses keeps nothing and never throws.
  */
 export interface PendingTopups {
-  get(dropId: string): PendingTopup | null;
-  set(dropId: string, topup: PendingTopup): void;
-  clear(dropId: string): void;
+  get(): PendingTopup | null;
+  set(topup: PendingTopup): void;
+  clear(): void;
 }
 
 function parse(raw: string): PendingTopup | null {
@@ -48,18 +50,18 @@ export function createPendingTopups(storage: () => Storage | undefined): Pending
     }
   };
   return {
-    get(dropId) {
-      const raw = attempt((store) => store.getItem(PREFIX + dropId));
+    get() {
+      const raw = attempt((store) => store.getItem(KEY));
       if (raw === undefined || raw === null) return null;
       const topup = parse(raw);
-      if (!topup) attempt((store) => store.removeItem(PREFIX + dropId));
+      if (!topup) attempt((store) => store.removeItem(KEY));
       return topup;
     },
-    set(dropId, topup) {
-      attempt((store) => store.setItem(PREFIX + dropId, JSON.stringify(topup)));
+    set(topup) {
+      attempt((store) => store.setItem(KEY, JSON.stringify(topup)));
     },
-    clear(dropId) {
-      attempt((store) => store.removeItem(PREFIX + dropId));
+    clear() {
+      attempt((store) => store.removeItem(KEY));
     },
   };
 }

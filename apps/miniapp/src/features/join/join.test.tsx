@@ -587,10 +587,36 @@ describe("A4b: top up the shortfall and join with the same key (AC 3)", () => {
     expect(topups()).toHaveLength(1);
   });
 
+  it("a top-up left pending from one drop holds A4b on another: the wallet is one (money re-check)", async () => {
+    const storage = memoryStorage();
+    const opened = await leavePending({ storage });
+    opened.view.unmount();
+    // Another drop the user can join, ETB 10 entry; the balance is still ETB 6.
+    const other = mock.db.drops[FIXTURE_IDS.won]!;
+    other.status = "SCHEDULED";
+    other.registrationOpensAt = new Date(Date.now() - 86_400_000).toISOString();
+    other.startAt = new Date(Date.now() + 86_400_000).toISOString();
+    other.registrationClosesAt = other.startAt;
+    other.entryFeeSantim = 1000;
+    delete mock.db.myDrops[FIXTURE_IDS.won];
+    navigation.setUrl(`/drop/?id=${FIXTURE_IDS.won}`);
+    await renderDetail({ storage });
+    await screen.findByRole("heading", { level: 1, name: other.product.name });
+    const a4 = await openA4();
+    await waitFor(() => expect(rows(a4)[1]).toEqual(["From your balance", "ETB 6"]));
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
+    const a4b = await dialog("Top up to join");
+    expect(within(a4b).getByRole("button", { name: "Check again" })).toBeInTheDocument();
+    await pastLatch();
+    fireEvent.click(within(a4b).getByRole("button", { name: "Check again" }));
+    expect(await within(a4b).findByText(PENDING_NOTE)).toBeInTheDocument();
+    expect(topups()).toHaveLength(1);
+  });
+
   it("a kept order the server doesn't know (404) no longer holds A4b: the tap tops up again", async () => {
     const storage = memoryStorage();
     storage.setItem(
-      `drop.topup.${lgTv}`,
+      "drop.topup.pending",
       JSON.stringify({ orderId: "f0000000-0000-4000-8000-00000000dead", amountSantim: 5000 }),
     );
     const { a4b } = await openShort({ storage });
@@ -598,7 +624,7 @@ describe("A4b: top up the shortfall and join with the same key (AC 3)", () => {
     fireEvent.click(check);
     expect(await dialog("You're in!")).toBeInTheDocument();
     expect(topups()).toHaveLength(1);
-    expect(storage.getItem(`drop.topup.${lgTv}`)).toBeNull();
+    expect(storage.getItem("drop.topup.pending")).toBeNull();
   });
 
   it("the balance covers the fee by the time of the tap (a late PAID): A4 again with the same key, no order", async () => {

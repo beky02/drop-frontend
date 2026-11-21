@@ -80,6 +80,10 @@ shared mock through the app's real wiring.
   go without losing the lock or the key. A4b's top-up is `useTopup` (`features/topup/use-topup.ts`) with its own new
   key, then `join()` again — which picks the stored key. `join.test.tsx` is the test pattern: `mock.log` keys, `held`
   requests for the busy state, `join:LOST`/`join:NETWORK` for the replay, a reload as a second render on the same storage.
+- **Never two top-ups telebirr may both pay.** An order the server still calls PENDING when the polling stops is kept
+  for the whole wallet (`pendingTopups`, `sessionStorage["drop.topup.pending"]`); before any new order, look at it
+  (`checkTopup`): PAID → go on (the join with its kept key); FAILED/EXPIRED/unknown → a new order may start; still
+  PENDING → nothing new ("Check again"). A sheet the user cancelled keeps nothing. Never treat PENDING as failed.
 - Steps of one flow are one `Sheet` with `step` (A4 → A4b → Joined): focus moves to each new title and never falls to
   the page. Its primary is the same `<Button>` throughout, so its 500 ms tap latch carries over: a double tap on "Pay"
   can't also tap "Top up" or "Go to waiting room" (tests wait `TAP_LATCH_MS` before the next step's tap).

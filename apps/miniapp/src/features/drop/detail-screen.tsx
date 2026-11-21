@@ -273,7 +273,7 @@ function DropDetail({
       const next = viewAfterJoinError(error);
       focusPage.current = true;
       // Back in A4b with an order telebirr may still pay (after a reload too): its button checks that order.
-      const kept = pending.get(drop.id);
+      const kept = pending.get();
       setView(
         next.view === "low" && kept
           ? { ...next, amountSantim: kept.amountSantim, note: "pending" }
@@ -286,7 +286,7 @@ function DropDetail({
 
   /**
    * A4b's button and G4's retry. Never two orders telebirr may both pay (review M1):
-   * 1. An order left PENDING (kept by drop id, across reloads) is looked at first — PAID: the join with its kept key;
+   * 1. An order left PENDING (kept for the whole wallet, across drops and reloads) is looked at first — PAID: the join with its kept key;
    *    FAILED or EXPIRED: G4, whose retry may start a new one; still PENDING (or no answer): the note again, nothing new.
    * 2. Otherwise the wallet is read: unreadable → nothing is started (review Q3); it already covers the fee → A4, which
    *    says what will happen (review M2).
@@ -295,7 +295,7 @@ function DropDetail({
   const topUpAndJoin = async (low: Extract<JoinView, { view: "low" }>) => {
     if (lowBusy) return;
     setPreparing(true);
-    let kept = pending.get(drop.id);
+    let kept = pending.get();
     let order: Awaited<ReturnType<typeof checkTopup>> | null = null;
     if (kept) {
       try {
@@ -303,19 +303,19 @@ function DropDetail({
       } catch (error) {
         // An order the server doesn't know can't be paid: it no longer holds the button. No answer: still pending.
         if (toProblem(error).code === "NOT_FOUND") {
-          pending.clear(drop.id);
+          pending.clear();
           kept = null;
         }
       }
     }
     if (kept) {
       if (order?.status === "PAID") {
-        pending.clear(drop.id);
+        pending.clear();
         setPreparing(false);
         return pay();
       }
       if (order?.status === "FAILED" || order?.status === "EXPIRED") {
-        pending.clear(drop.id);
+        pending.clear();
         setPreparing(false);
         return setView({
           view: "paymentFailed",
@@ -347,7 +347,7 @@ function DropDetail({
           // Still PENDING. A cancelled sheet took no PIN: nothing to wait for, a new tap may start a new order. Any
           // other sheet may yet be paid: keep the order, and the button checks it from now on.
           if (sheet === "cancelled") return setView({ ...low, note: undefined });
-          pending.set(drop.id, { orderId: order.id, amountSantim: low.amountSantim });
+          pending.set({ orderId: order.id, amountSantim: low.amountSantim });
           setView({ ...low, note: "pending" });
         },
         onError: () => setView({ ...low, note: "topupError" }),

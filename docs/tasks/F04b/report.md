@@ -57,6 +57,100 @@ First run, before review (`pnpm verify`, exit 0, no test passed only on retry):
   core-ts dependency).
 
 
+## Acceptance criteria
+
+| AC | Status | Evidence |
+| --- | --- | --- |
+| 1 A3, A4, A4b, Joined, G5 match design-spec in am/en | PASS | 28 states × am/en in `e2e/screenshots/` (`detail-*`, `join-*`, `home-postponed`; Screens below), looked at after each round; axe clean on every state (`e2e/a11y.spec.ts`); design-match PASS |
+| 2 double tap sends one request, replays safely | PASS | `join.test.tsx` › a double tap on Pay ETB 10 & join sends one request…; a lost answer is resent with the same key… charged once; after two lost answers G3 offers Try again · ETB 10 with the same key…; a 429 waits Retry-After…; a final 429 keeps the key…; leaving and coming back during a 429's wait…; `join-key.test.ts` |
+| 3 A4b → top-up mock → joins with the same Idempotency-Key (MSW) | PASS | `join.test.tsx` › ETB 6 tops up ETB 50… joins with the first Idempotency-Key (`mock.log`: `[409, k]`, `[201, k]`; one top-up of 5000 with its own key; telebirr's `pay` once with that order's payload); the PENDING / PAID-later / FAILED / reload / 404 cases (review M1); `use-topup.test.ts`, `pending-topup.test.ts`, `preset.test.ts` |
+| 4 free entry: no entry rows | PASS | `detail.test.tsx` › a free drop has no entry stat or entry row…; `join.test.tsx` › A4 for a free drop has no entry or balance row…; `FeeTable.test.tsx` › without an entry fee there is no entry row…; `detail-free`, `detail-fees-free`, `join-free` screenshots |
+
+## Screens
+
+No frames are exported; compared with design-spec §3/§4/§8 at 360 × 800 (`e2e/screenshots/<name>-{am,en}.png`).
+
+| Frame | State | Screenshot | Matches? |
+| --- | --- | --- | --- |
+| A3 | priced, top · fee table · fee table free · rules · free · opens later · joined · postponed · share copied | `detail-default`, `detail-fees`, `detail-fees-free`, `detail-rules`, `detail-free`, `detail-opens`, `detail-joined`, `detail-postponed`, `detail-shared` | yes — Deviations: no countdown, "ETB 2 to ETB 40", the postponed bar (G2) |
+| G1 / G3 / — / — | loading · offline · not found · generic error | `detail-loading`, `detail-offline`, `detail-notfound`, `detail-error` | yes — "not available" drafted without a frame (title + button) |
+| G5 | joining closed (live) | `detail-closed` | yes |
+| A4 | pay · sending · free · daily limit | `join-pay`, `join-sending`, `join-free`, `join-limit` | yes |
+| A4b | low balance · pending ("Check again") · topping up | `join-low`, `join-low-pending`, `join-low-busy` | yes — ETB 50 preselected for ETB 4 short (spec's rounding; the design's example says ETB 100) |
+| G4 | payment failed | `join-payment-failed` | yes |
+| Joined | you're in · SMS on | `join-joined`, `join-joined-sms` | yes |
+| G3 / — / G6 | join answer lost · outcome unknown · on a break | `join-offline`, `join-error`, `join-break` | yes — G6 without a countdown (no server clock) |
+| A2 | postponed card | `home-postponed` | yes — "Postponed" + "See details" (G2) |
+
+## Review findings
+
+Panel: spec-verifier, quality-reviewer, money-reviewer, security-reviewer, design-match, a11y-i18n, perf-budget,
+contract-keeper (live-clock-reviewer not chosen: `touches_live: false`; the diff only reads the shared ticker for "opens
+at"). Round 1: three FAIL (money: 1 BLOCKER; a11y: 3 MAJOR; quality: 2 MAJOR), five PASS. One round of fixes.
+
+| id | reviewer | severity | summary | decision |
+| --- | --- | --- | --- | --- |
+| M1 | money (quality note Q3) | BLOCKER | a top-up left PENDING, then another tap: a second order and telebirr sheet — telebirr could take the money twice | fixed in `5c5824b` (the PENDING order kept across reloads and checked first; "Check again", the user's label), `93b55b1` (a 404 order released) and the commit after it (the kept order is wallet-wide, not per drop — the re-check's one gap); **re-check: CONFIRMED** by money-reviewer |
+| A1 | a11y | MAJOR | a join answer that swaps in G3/G5/G6/the error page drops focus to `<body>` | fixed in `17d2325` (the page takes focus when it was lost) |
+| A2 | a11y | MAJOR | closing the Joined sheet: its opener (Join) became "Go to waiting room", focus to `<body>` | fixed in `17d2325` (`Sheet` `returnFocus` → the bar's current control) |
+| A3 | a11y | MAJOR | G4 opened after A4b recorded `<body>` as its opener | fixed in `17d2325` (same `returnFocus`, through `States`' G4) |
+| Q1 | quality | MAJOR | `onSettled` returned the refetches: the answer (G3, "You're in!") waited for them, retries and all | fixed in `17d2325` (fire-and-forget; tests hang `/wallet` and still see the answer) |
+| Q2 / S1 | quality, spec-verifier | MAJOR | money-flow tests asserting `toBeDefined()`; the invalidation test not checking the lists, the 200 or the bar | fixed in `ec52f9c` (telebirr `pay` calls, every invalidated key for 201 and 200, the bar's link) |
+| M2 | money | MINOR | "Top up ETB 50 & join" could join without a top-up when the balance already covered | fixed in `5c5824b` (A4 instead) |
+| Q3 | quality (money note) | MINOR | a failed wallet read before a top-up was used as the balance | fixed in `5c5824b` (no order; the sheet says so) |
+| SEC1 | security | MINOR | the share `url` passed on with no scheme check | fixed in `6c0480d` (https only) + contract request 013 (C7) |
+| P2 | perf | MINOR | the drop refetched on every focus/remount | fixed in `93b55b1` (`staleTime` 30 s) |
+| P3 | perf (spec note) | MINOR | "max 60 s" was 60 polls (~2 min on 3G); no pause while hidden | fixed in `93b55b1` (a 60 s deadline); pausing while hidden → F07 |
+| A4 | a11y | MINOR | the fee table's title a `<caption>`, skipped by heading navigation | fixed in `93b55b1` (`FeeTable headingLevel`; the radius moved to a wrapper, a11y's note) |
+| C5 / Q5 | contract-keeper, quality | MINOR | a failed SMS save said nothing; `useJoin` returned its raw mutation | fixed in `93b55b1` (`join.smsError` under the switch; the return trimmed) |
+| Q6 | quality | MINOR | the Joined sheet promised reminders before `/me` answered; no loading state for the balance rows | reminders fixed in `93b55b1`; the balance rows' skeleton → follow-up |
+| Q7 | quality | MINOR | share tests asserted "no toast" before the outcome landed | fixed in `93b55b1` |
+| D1 | design-match | MINOR | the closing time split across lines | fixed in `90e725c` (`noBreak`; re-shot) |
+| D2, D3, D6 | design-match | MINOR | refusal notes as small print; the chips' label not visible; uneven stat values | fixed in `93b55b1` |
+| D4, D5 | design-match | MINOR | no screenshot of the fee table's top; "opens" after the start in test data | fixed in `93b55b1` (`detail-fees`, `detail-fees-free`; the start moved later) |
+| C1, S3 | contract-keeper, spec-verifier | MINOR | no Contract requests section; report sections due | fixed (this report) |
+| S2 | spec-verifier | MINOR | AC→tests names paraphrased | fixed in `93b55b1` (plan's table uses the code's names) |
+| C7 | contract-keeper | MINOR | the https filter assumes what the contract doesn't promise | fixed: contract request 013 |
+| P1 / Q4 | perf, quality | MINOR | the 10 s ticker re-renders all of Detail | follow-up (≈ 0.1 renders/s; a `useHasPassed` hook or the ticker in the bar) |
+| P4 | perf | MINOR | the share link fetched on every signed-in Detail view | rejected: deliberate — the Web Share API needs the tap's activation, a fetch on the tap would use it up (one 0.5 kB GET, cached for the session) |
+| C2 | contract-keeper | MINOR | ON_BREAK's `breakUntil` dropped; G6 could show the end as a date | follow-up (F10, which owns G6; needs a date line in `States`) |
+| C3 | contract-keeper | MINOR | "Try again" after a long 429 or a 503 doesn't wait `Retry-After` | follow-up (the key is kept, so it is safe; a locked button with the wait is better) |
+| C4 | contract-keeper | MINOR | `BALANCE_CAP` reads as a generic failure; chips not limited by the cap room | follow-up F07 (noted in its spec) |
+| C6 | contract-keeper | MINOR | 0.5.0 moves POSTPONED to the results tab | follow-up: the `contracts: sync 0.5.0` PR updates `backFor` and Home's POSTPONED card |
+| D7 | design-match | MINOR | "not available" has no icon or body | follow-up (needs copy) |
+| D8 | design-match | MINOR | "Wi-Fi" splits in G3's body | follow-up (`states.offBody`, F03c copy, not this task's) |
+| D9 | design-match | MINOR | top bar on paper, design-spec §2 lists surface for top bars | follow-up: confirm with design (Home's header is the same) |
+| Q8 | quality | MINOR | real-time sleeps (`pastLatch`, 1 s Retry-After) in the join tests | follow-up (fake timers clash with MSW here, F04a Q7; a shared helper) |
+| Q9 | quality | MINOR | `DropDetail` owns the whole join flow | follow-up: extract `useJoinFlow` before F07 builds B2–B4 on it |
+
+Notes (no decision needed): the A4 limit state still shows the balance preview (money/design) — it is the sheet the user
+came from; English spec labels in Amharic come from the API (`Product.specs`, not localised); Amharic dates ("ኖቬም 22
+2:51 ጥዋት") wait for the copywriter (F04a A6); the fee table's title uses `maxSpendSantim` and its last total core-ts — a
+mismatch would be a backend bug, and `cumulativeSpend` throws on a malformed ladder (RangeError: better than a wrong
+amount); the Joined sheet's reminder rows come from design-spec A4 ("reminders (15 min, 1 min in app)").
+
+## Gaps
+
+- No design frames are exported: screens were compared with design-spec only.
+- Amharic screenshots render in macOS's Ethiopic font (ADR-F07 ships none); Android's widths differ.
+- telebirr's real bridge, a WebView reload during `pay()` and the timing of telebirr's notify can't be exercised: the
+  mock bridge answers at once and the mock order turns PAID on its second poll; the 60 s deadline is unit-tested with a
+  short limit, and A4b's pending state is reached by presetting a kept order.
+- `navigator.share` and the clipboard are stubbed (Chromium in Playwright has neither reliably); Android's WebView
+  usually lacks Web Share, so copy is the real path.
+- "Opens at" compares with the phone's clock (contract request 010); a phone minutes off shows the wrong side for those
+  minutes — the server's `JOIN_CLOSED` still decides.
+- `Retry-After` is read same-origin only; cross-origin it needs CORS exposure (contract request 010).
+
+## Contract requests
+
+- [010 — A server time on REST](../../contract-requests/010-server-time-on-rest.md): relied on — no countdowns, "joining
+  opens at" on the phone's clock, G6 without a countdown, `Retry-After` through CORS.
+- [002 — Name the 409 codes](../../contract-requests/002-name-the-409-codes.md): relied on — the top-up 409's codes
+  (`BALANCE_CAP` …) for F07's messages.
+- [012 — Product image sizes](../../contract-requests/012-product-image-sizes.md): new (perf P3 from F04a).
+- [013 — The share link's scheme](../../contract-requests/013-share-url-scheme.md): new (review SEC1, C7).
+
 ## Tests proven
 
 Each acceptance test was made to fail once by breaking what it guards, then restored (Phase 2, step 3).
@@ -110,3 +204,4 @@ Each acceptance test was made to fail once by breaking what it guards, then rest
 | `join.test.tsx` › before /me answers, no promise to remind (review Q6) | written failing before `remindersEnabled === true` |
 | `detail.test.tsx` › uses the Web Share API … (review Q7, absence after the outcome lands) | "Link copied" shown after a successful share |
 | `detail.test.tsx` › a link that isn't https is never shared or copied (review SEC1) | written failing before the https check |
+| `join.test.tsx` › a top-up left pending from one drop holds A4b on another (money re-check) | the kept order not consulted when A4b opens |
