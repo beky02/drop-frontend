@@ -148,17 +148,18 @@ registered count come from refetched queries.
 - **API → hooks** (`packages/api/src/queries.ts`): `queryKeys.drop(id, signedIn)` = `["drop", id, signedIn]`,
   `queryKeys.dropAll(id)` = `["drop", id]` (what a join invalidates), `dropQuery(api, id, signedIn)`;
   `queryKeys.share(id, locale)`, `shareQuery(api, id, locale)`. Existing `walletQuery`, `meQuery`. Feature hooks:
-  `useDropDetail(id)` (enabled once the session settles and `id` is a UUID), `useShare`, `useJoin(drop)`,
+  the drop query (enabled once the session settles and `id` is a UUID), `useShareDrop`, `useJoin(dropId)`,
   `useTopup()`, `useSmsReminders()`.
 - **MSW**: the shared mock as synced — LG 55" TV (SCHEDULED, ETB 10, 2,140 joined, ladder ETB 2…40, max ETB 168),
   Galaxy A17 (LIVE), balance ETB 85. Tests set state on `mock.db` (balance ETB 6, `entryFeeSantim: 0`, status
   POSTPONED, `registrationOpensAt` ahead, `myDrops`, `topupOutcome`, `topupPendingPolls`) and use `join:*` (every
   declared code, `NETWORK`, `LOST`), `drop:NETWORK`, `drop:FORBIDDEN`, `preferences:RATE_LIMITED`, `share:NETWORK`.
   No new handler or fixture field.
-- **Feature `apps/miniapp/src/features/drop/`**: `detail-screen.tsx` (route body, top bar, read states, G5/G6/G3
-  pages, the pinned bar, the sheets), `detail-content.tsx` (photo, specs, store, stats, fee table, phases, rules),
-  `join-sheets.tsx` (A4, A4b, Joined, G4), `cta.ts`, `preset.ts`, `join-key.ts`, `use-drop.ts` (`useDropDetail`,
-  `useShare`), `use-join.ts`, `use-sms-reminders.ts`. **`features/topup/use-topup.ts`** (create → pay → poll).
+- **Features**: `drop/` — `detail-screen.tsx` (route body, top bar, read states, G5/G6/G3 pages, the pinned bar, the
+  join flow's state), `detail-content.tsx` (photo, specs, store, stats, fee table, phases, rules), `cta.ts`,
+  `use-share.ts`; `join/` — `join-sheets.tsx` (A4, A4b and Joined as steps of one `Sheet`; G4 is `States`' own sheet),
+  `join-view.ts`, `preset.ts`, `join-key.ts`, `use-join.ts`, `use-sms-reminders.ts`; `topup/use-topup.ts` (create → pay →
+  poll). The drop query lives in `detail-screen.tsx` (no separate `use-drop.ts`).
 - **`packages/ui`**: `FeeTable` (santim in, `formatEtb` at render), `ActionBar` (the pinned white bottom bar, 24 px top
   radius, sheet shadow, safe-area padding; B1/F07 reuse it), `ProductPhoto` (image well with the yellow tag, https/data
   only, no referrer, eager), `ShareIcon`, `ChevronLeftIcon`; `DropCard` action `details` (G2). Stories + tests +
@@ -220,25 +221,36 @@ G5 after a `JOIN_CLOSED` answer (same screen as `detail-closed`).
 ## Files
 
 - `packages/api/src/queries.ts`, `queries.test.ts`, `index.ts` — drop and share keys and options.
-- `packages/ui/src/fee-table/FeeTable.tsx`, `.stories.tsx`, `.test.tsx` — A3's fee table.
+- `packages/ui/src/fee-table/FeeTable.tsx`, `.stories.tsx`, `.test.tsx` — A3's fee table (amount cells never wrap).
 - `packages/ui/src/action-bar/ActionBar.tsx`, `.stories.tsx`, `.test.tsx` — the pinned bottom bar.
 - `packages/ui/src/product-photo/ProductPhoto.tsx`, `.stories.tsx`, `.test.tsx` — the image well with the tag.
 - `packages/ui/src/icons.tsx` — `ShareIcon`, `ChevronLeftIcon`.
 - `packages/ui/src/drop-card/DropCard.tsx`, `.stories.tsx`, `.test.tsx` — the `details` action (G2).
-- `packages/ui/src/index.ts`, `stories.test.tsx`, `README.md` — exports, coverage, rows.
-- `packages/i18n/src/messages/en.json`, `am.json`, `src/format.ts`, `src/index.ts`, `README.md` — keys,
-  `useFormatNumber`, the copywriter list.
-- `apps/miniapp/src/features/drop/` — `detail-screen.tsx`, `detail-content.tsx`, `join-sheets.tsx`, `cta.ts`
-  (+ test), `preset.ts` (+ test), `join-key.ts` (+ test), `use-drop.ts`, `use-join.ts`, `use-sms-reminders.ts`,
-  `detail.test.tsx` (Detail, share, CTA states, read states), `join.test.tsx` (A4, A4b, Joined, G3/G5/G6, keys).
+- `packages/ui/src/sheet/Sheet.tsx`, `Sheet.test.tsx` — *added in step 5*: `step` (A4 → A4b → Joined are one dialog, focus
+  moves to each new title, so it never falls to the page between them); *added in step 8*: the title is focused with
+  `preventScroll` (the screenshots showed A4 opening with its title scrolled away while the panel slid in).
+- `packages/ui/src/index.ts`, `stories.test.tsx`, `README.md` — exports (also `buttonClass` for the bar's link buttons
+  and `noBreak` for amounts in wrapping text), coverage, rows.
+- `packages/i18n/src/messages/en.json`, `am.json`, `src/format.ts`, `src/index.ts`, `src/messages.test.tsx`, `README.md` —
+  keys, `useFormatNumber`, the A7 keys' test, the copywriter list.
+- `apps/miniapp/src/features/drop/` — `detail-screen.tsx` (route, read states, bar, join flow state, sheets, share
+  toast), `detail-content.tsx`, `cta.ts` (+ test), `use-share.ts`, `detail.test.tsx`.
+- `apps/miniapp/src/features/join/` — *the features README's own folder for the join (was `drop/` in the plan)*:
+  `join-sheets.tsx` (one `JoinSheet`), `join-view.ts` (`viewAfterJoinError`), `use-join.ts`, `join-key.ts` (+ test),
+  `preset.ts` (+ test), `use-sms-reminders.ts`, `join.test.tsx`.
 - `apps/miniapp/src/features/topup/use-topup.ts`, `use-topup.test.ts` — the top-up stub.
 - `apps/miniapp/src/components/generic-error.tsx`, `drop-badge.tsx` — moved from `features/home/` (shared by Home and
-  Detail); `features/home/home-screen.tsx`, `drop-badge.tsx` (removed), `card-action.ts`, `home.test.tsx` — the move
-  and the POSTPONED card (G2).
+  Detail; the generic error takes a body and a price for "Try again · ETB 10"; the badge reads "Postponed");
+  `apps/miniapp/src/lib/use-settled-session.ts` — Home's `useHomeSession`, moved and renamed for both screens;
+  `features/home/home-screen.tsx`, `use-home.ts`, `card-action.ts`, `home.test.tsx` — the moves and the POSTPONED card.
+- `apps/miniapp/src/test/detail.tsx` (Detail as the app mounts it), `src/test/setup.ts` + `vitest.config.ts` (jsdom's
+  missing `<dialog>` methods, as `packages/ui` has) — *added in step 5*.
+- `apps/miniapp/package.json`, `pnpm-lock.yaml` — `@drop/core-ts` as a direct dependency (`formatCountdown` for rule 4's
+  phase times; already in the bundle through `@drop/ui`) — *added in step 5*.
 - `apps/miniapp/app/drop/page.tsx` — Detail instead of the placeholder; `apps/miniapp/src/routes.ts` — `headingKey`.
-- `apps/miniapp/src/features/README.md` — `drop/`, `topup/` rows.
+- `apps/miniapp/src/features/README.md` — `drop/`, `join/`, `topup/` rows.
 - `e2e/detail.ts`, `e2e/screens.spec.ts`, `e2e/a11y.spec.ts` — the states above, axe over each; `e2e/home.ts` — the
-  postponed card.
+  postponed card; `e2e/smoke.spec.ts` — the placeholder's `route-id` check only for routes without a built screen.
 - `.claude/skills/frontend-patterns/SKILL.md` — the join as the worked chargeable action.
 - `docs/contract-requests/012-product-image-sizes.md` — P3.
 - `docs/tasks/F04b/*`, `docs/tasks/README.md`, `docs/tasks/F04/spec.md` (parent status at the end), `docs/tasks/F07/spec.md`
