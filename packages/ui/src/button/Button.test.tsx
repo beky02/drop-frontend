@@ -13,6 +13,20 @@ describe("Button", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it("secondary: the quiet look (surface fill, indigo text), still a plain action", () => {
+    const onClick = vi.fn();
+    render(
+      <Button variant="secondary" size="md" onClick={onClick}>
+        Joined
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Joined" });
+    expect(button).toHaveClass("bg-surface", "text-indigo");
+    expect(button).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
   it("busy: aria-busy, keeps focus, a second tap does nothing", () => {
     const onClick = vi.fn();
     const { rerender } = render(<Button onClick={onClick}>Pay ETB 10 & join</Button>);

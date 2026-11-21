@@ -13,12 +13,15 @@ import { afterEach, describe, expect, it } from "vitest";
  */
 const COVERAGE: Record<string, string[]> = {
   "DesignSystem/Tokens": ["Board"],
-  "DesignSystem/Button": ["Primary", "Busy", "Dark", "Text", "Disabled"],
+  "DesignSystem/Button": ["Primary", "Busy", "Dark", "Secondary", "Text", "Disabled"],
   "DesignSystem/Chip": ["Balance", "FreeBids", "Tag", "Amounts"],
   "DesignSystem/Switch": ["Off", "On", "Saving"],
   "DesignSystem/Sheet": ["Summary", "Busy"],
   "DesignSystem/Toast": ["Info", "Success"],
   "DesignSystem/Banner": ["Phase", "Reconnecting", "Practice"],
+  // F03c
+  "DesignSystem/Tabs": ["Live", "Results"],
+  "DesignSystem/BottomNav": ["Drops", "Wallet", "Settings"],
 };
 
 /**
@@ -52,7 +55,32 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
     expect(page.querySelector('[role="status"] svg')).not.toBeNull(),
   "DesignSystem/Banner › Phase": (page) =>
     expect(page.querySelector('[role="alert"]')).not.toBeNull(),
+  // F03c
+  "DesignSystem/Button › Secondary": (page) =>
+    expect(page.querySelector("button.bg-surface:not([aria-disabled])")).not.toBeNull(),
+  "DesignSystem/Tabs › Live": (page) => selectedTab(page, 0),
+  "DesignSystem/Tabs › Results": (page) => selectedTab(page, 2),
+  "DesignSystem/BottomNav › Drops": (page) => currentLink(page, 0),
+  "DesignSystem/BottomNav › Wallet": (page) => currentLink(page, 1),
+  "DesignSystem/BottomNav › Settings": (page) => currentLink(page, 2),
 };
+
+/** The n-th tab is the one selected, and its panel is there. */
+function selectedTab(page: HTMLElement, n: number) {
+  const tabs = [...page.querySelectorAll('[role="tab"]')];
+  expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(
+    tabs.map((_, i) => String(i === n)),
+  );
+  expect(page.querySelector('[role="tabpanel"]')).not.toBeNull();
+}
+
+/** The n-th nav link is the current page, and only it. */
+function currentLink(page: HTMLElement, n: number) {
+  const links = [...page.querySelectorAll("nav a")];
+  expect(links.map((link) => link.getAttribute("aria-current"))).toEqual(
+    links.map((_, i) => (i === n ? "page" : null)),
+  );
+}
 
 type StoryModule = Parameters<typeof composeStories>[0];
 const modules = import.meta.glob<StoryModule>("./**/*.stories.tsx", { eager: true });

@@ -63,6 +63,81 @@ export const WifiOffIcon = icon(
   </>,
 );
 
+// F03c: navigation, cards and the G1–G7 states.
+
+/** Drops (bottom nav) and the empty drop list (G2): a parcel. */
+export const DropsIcon = icon(
+  "DropsIcon",
+  <>
+    <path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3Z" />
+    <path d="M3.5 7.5 12 12l8.5-4.5M12 12v9M7.75 5.25l8.5 4.5" />
+  </>,
+);
+
+/** Settings (bottom nav): two sliders. */
+export const SettingsIcon = icon(
+  "SettingsIcon",
+  <>
+    <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+    <circle cx="16" cy="7" r="2" />
+    <circle cx="10" cy="17" r="2" />
+  </>,
+);
+
+/** A drop card's start-time badge. */
+export const ClockIcon = icon(
+  "ClockIcon",
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </>,
+);
+
+/** "Turn on drop alerts" (G2). */
+export const BellIcon = icon(
+  "BellIcon",
+  <>
+    <path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z" />
+    <path d="M10 20.5a2 2 0 0 0 4 0" />
+  </>,
+);
+
+/** Joining closed (G5). */
+export const LockIcon = icon(
+  "LockIcon",
+  <>
+    <rect x="5" y="11" width="14" height="9" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </>,
+);
+
+/** On a break (G6). */
+export const PauseIcon = icon(
+  "PauseIcon",
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M10 9v6M14 9v6" />
+  </>,
+);
+
+/** Couldn't reach you (G7): a handset with a missed-call cross. */
+export const PhoneMissedIcon = icon(
+  "PhoneMissedIcon",
+  <>
+    <path d="M5 4h3l1.5 4-2 1.5a11 11 0 0 0 5 5l1.5-2 4 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" />
+    <path d="m15 3 5 5M20 3l-5 5" />
+  </>,
+);
+
+/** Payment failed (G4). */
+export const AlertIcon = icon(
+  "AlertIcon",
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7.5V13M12 16.5v.01" />
+  </>,
+);
+
 /** Turns while something waits for the server; still (but shown) under reduced motion. */
 export function Spinner({ className }: IconProps) {
   return (
