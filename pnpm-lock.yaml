@@ -287,6 +287,9 @@ importers:
       '@drop/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@drop/core-ts':
+        specifier: workspace:*
+        version: link:../../packages/core-ts
       '@drop/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n

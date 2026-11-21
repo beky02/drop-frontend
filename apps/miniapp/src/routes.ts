@@ -36,6 +36,9 @@ export const ROUTES = [
   {
     path: "/drop",
     titleKey: "drop",
+    // The sr-only h1 while a drop loads, in the exported HTML and in the read states (`?id=demo-drop` is "not
+    // available"); a loaded drop's h1 is its product name (F04b).
+    headingKey: "detail.title",
     frames: ["A3", "A4", "A4b", "G5"],
     task: "F04b",
     needsId: true,

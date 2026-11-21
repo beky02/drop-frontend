@@ -1,5 +1,5 @@
-import { IdRoute } from "@/components/IdRoute";
+import { DetailRoute } from "@/features/drop/detail-screen";
 
 export default function Page() {
-  return <IdRoute path="/drop" />;
+  return <DetailRoute />;
 }

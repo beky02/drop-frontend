@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { LOCALES, MESSAGES, ROUTES, presetLocale, slugFor, titleFor, urlFor } from "./routes";
+import { DETAIL_STATES, JOIN_STATES, reachDetailState, reachJoinState } from "./detail";
 import { HOME_STATES, reachHomeState } from "./home";
 import { A1_STATES, reachA1State } from "./welcome";
 
@@ -65,6 +66,28 @@ for (const locale of LOCALES) {
       await reachHomeState(page, locale, state);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `e2e/screenshots/${name}.png` });
+    });
+  }
+}
+
+// F04b: A3 Detail, A4, A4b, the Joined sheet, G4, G5 and the join's pages — every row of the plan's Screens and states.
+for (const locale of LOCALES) {
+  for (const state of DETAIL_STATES) {
+    const name = `detail-${state}-${locale}`;
+    test(name, async ({ page }) => {
+      await reachDetailState(page, locale, state);
+      await page.evaluate(() => document.fonts.ready);
+      // A sheet slides in for 240 ms: shoot it where it comes to rest.
+      await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });
+    });
+  }
+  for (const state of JOIN_STATES) {
+    const name = `join-${state}-${locale}`;
+    test(name, async ({ page }) => {
+      await reachJoinState(page, locale, state);
+      await page.evaluate(() => document.fonts.ready);
+      // A sheet slides in for 240 ms: shoot it where it comes to rest.
+      await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });
     });
   }
 }

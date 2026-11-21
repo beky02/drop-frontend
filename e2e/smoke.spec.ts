@@ -12,7 +12,10 @@ test.describe("static export", () => {
       expect(response?.status()).toBe(200);
       await expect(page.locator("html")).toHaveAttribute("lang", "am");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(route, "am"));
-      if (route.needsId) await expect(page.getByTestId("route-id")).toHaveText("demo-drop");
+      // A placeholder shows the id it read; a built screen reads it itself (Detail: "demo-drop" isn't a drop).
+      if (route.needsId && !("headingKey" in route)) {
+        await expect(page.getByTestId("route-id")).toHaveText("demo-drop");
+      }
     });
 
     // On 3G the JS takes seconds; the exported HTML must already show the screen, not a blank page.

@@ -3,7 +3,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createApiClient } from "./client";
 import { MOCK_BASE_URL } from "./constants";
 import { setupMockServer } from "./mocks/node";
-import { dropsQuery, meQuery, queryKeys, walletQuery } from "./queries";
+import { FIXTURE_IDS } from "./mocks/fixtures";
+import { dropQuery, dropsQuery, meQuery, queryKeys, shareQuery, walletQuery } from "./queries";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
@@ -50,11 +51,51 @@ describe("query options", () => {
     expect(walletQuery(api).staleTime).toBeUndefined();
   });
 
+  it("a drop's detail stays fresh for 30 s too: coming back from telebirr or the share sheet doesn't refetch it (perf P2)", () => {
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+    expect(dropQuery(api, FIXTURE_IDS.lgTv, true).staleTime).toBe(30_000);
+  });
+
   it('walletQuery reads GET /wallet under ["wallet"]', async () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
     expect(walletQuery(api).queryKey).toEqual(["wallet"]);
     expect(queryKeys.wallet).toEqual(["wallet"]);
     const wallet = await new QueryClient().fetchQuery(walletQuery(api));
     expect(wallet).toMatchObject({ balanceSantim: 8500, freeTokens: 2 });
+  });
+
+  it("dropQuery reads GET /drops/{dropId}, keyed by the id and whether a session sent it, under the drop's prefix", async () => {
+    const signedIn = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+    const anonymous = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null });
+    const id = FIXTURE_IDS.lgTv;
+    expect(dropQuery(signedIn, id, true).queryKey).toEqual(["drop", id, true]);
+    expect(queryKeys.drop(id, false)).toEqual(["drop", id, false]);
+    // A join invalidates the drop with or without a session: one prefix per drop.
+    expect(queryKeys.drop(id, true).slice(0, 2)).toEqual(queryKeys.dropAll(id));
+
+    const client = new QueryClient();
+    const detail = await client.fetchQuery(dropQuery(signedIn, id, true));
+    expect(detail).toMatchObject({
+      product: { name: 'LG 55" TV' },
+      entryFeeSantim: 1000,
+      maxSpendSantim: 16800,
+      isRegistered: false,
+    });
+    const publicDetail = await client.fetchQuery(dropQuery(anonymous, id, false));
+    expect(publicDetail).not.toHaveProperty("isRegistered");
+    expect(mock.log.map((entry) => [entry.op, entry.authenticated])).toEqual([
+      ["GET /drops/{dropId}", true],
+      ["GET /drops/{dropId}", false],
+    ]);
+  });
+
+  it("shareQuery reads GET /drops/{dropId}/share, keyed by the id and the locale (the text is in the user's language)", async () => {
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+    const id = FIXTURE_IDS.lgTv;
+    expect(shareQuery(api, id, "am").queryKey).toEqual(["share", id, "am"]);
+    expect(queryKeys.share(id, "en")).toEqual(["share", id, "en"]);
+    const share = await new QueryClient().fetchQuery(shareQuery(api, id, "en"));
+    expect(share).toEqual({ url: `https://drop.test/drop/?id=${id}`, text: 'LG 55" TV · DROP' });
+    expect(mock.log.map((entry) => entry.op)).toEqual(["GET /drops/{dropId}/share"]);
   });
 });

@@ -1,5 +1,6 @@
 // @drop/ui — the design system (design-spec §2–§3): tokens (tokens.css via styles.css) and presentational
 // components. Props in, no data: amounts arrive in santim and are formatted at render. See README.md.
+export { ACTION_BAR_SPACE, ActionBar } from "./action-bar/ActionBar";
 export { Banner, PHASE_BANNER_MS } from "./banner/Banner";
 export { BidButton, type BidButtonProps } from "./bid-button/BidButton";
 export {
@@ -8,11 +9,12 @@ export {
   type NavItem,
   type NavLinkProps,
 } from "./bottom-nav/BottomNav";
-export { Button, TAP_LATCH_MS, type ButtonProps } from "./button/Button";
+export { Button, TAP_LATCH_MS, buttonClass, type ButtonProps } from "./button/Button";
 export { Checkbox } from "./checkbox/Checkbox";
 export { AmountChips, BalanceChip, FreeBidsChip, TagChip } from "./chip/Chip";
 export { ClockCapsule, FINAL_MS, type ClockCapsuleProps } from "./clock-capsule/ClockCapsule";
 export { DropCard, type CardLinkProps } from "./drop-card/DropCard";
+export { FeeTable } from "./fee-table/FeeTable";
 export { FeedRow, type FeedRowProps } from "./feed-row/FeedRow";
 export { LeaderRow, type LeaderRowProps } from "./feed-row/LeaderRow";
 export { haptic, type Haptic } from "./haptics";
@@ -23,6 +25,7 @@ export {
   ArrowUpIcon,
   BellIcon,
   CheckIcon,
+  ChevronLeftIcon,
   ClockIcon,
   DropsIcon,
   InfoIcon,
@@ -32,6 +35,7 @@ export {
   PlusIcon,
   RefreshIcon,
   SettingsIcon,
+  ShareIcon,
   Spinner,
   TicketIcon,
   WalletIcon,
@@ -40,6 +44,8 @@ export {
 export { LedgerRow } from "./ledger-row/LedgerRow";
 export { PhaseBadge, type PhaseBadgeProps } from "./phase/PhaseBadge";
 export { PhaseBar, type PhaseBarProps } from "./phase/PhaseBar";
+export { ProductPhoto } from "./product-photo/ProductPhoto";
+export { noBreak } from "./no-break";
 export { shownMask } from "./phone-mask";
 export { Sheet, SheetRows } from "./sheet/Sheet";
 export { SpendBar, type SpendBarProps } from "./spend-bar/SpendBar";

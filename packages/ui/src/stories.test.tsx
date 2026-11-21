@@ -22,7 +22,16 @@ const COVERAGE: Record<string, string[]> = {
   // F03c
   "DesignSystem/Tabs": ["Live", "Results"],
   "DesignSystem/BottomNav": ["Drops", "Wallet", "Settings"],
-  "DesignSystem/DropCard": ["Join", "JoinFree", "Enter", "Joined", "Busy", "Result", "AsLink"],
+  "DesignSystem/DropCard": [
+    "Join",
+    "JoinFree",
+    "Enter",
+    "Joined",
+    "Busy",
+    "Result",
+    "Details",
+    "AsLink",
+  ],
   // F04a
   "DesignSystem/WinnerRow": ["Recent"],
   "DesignSystem/LedgerRow": ["History"],
@@ -82,6 +91,10 @@ const COVERAGE: Record<string, string[]> = {
   "DesignSystem/SpendBar": ["Start", "Midway", "Maxed", "NearLimit", "AtLimit"],
   "DesignSystem/FeedRow": ["Feed", "Bots"],
   "DesignSystem/LeaderRow": ["Other", "You"],
+  // F04b
+  "DesignSystem/FeeTable": ["Priced", "Free"],
+  "DesignSystem/ActionBar": ["Join"],
+  "DesignSystem/ProductPhoto": ["WithTag"],
 };
 
 /**
@@ -141,6 +154,20 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
     expect(page.querySelector("article button")).toBeNull();
     expect(page.querySelector('article a[href^="/drop/?id="]')?.textContent).toMatch(/ · ETB 10$/);
   },
+  "DesignSystem/DropCard › Details": (page) =>
+    expect(page.querySelector("article button.bg-surface")?.textContent).not.toContain("ETB"),
+  // F04b
+  "DesignSystem/FeeTable › Priced": (page) => {
+    expect(page.querySelector("tbody tr th")?.textContent).toMatch(/·/);
+    expect(page.querySelector("[data-last-total]")?.textContent).toBe("ETB 168");
+  },
+  "DesignSystem/FeeTable › Free": (page) => {
+    expect(page.querySelectorAll("tbody tr")).toHaveLength(10);
+    expect(page.querySelector("[data-last-total]")?.textContent).toBe("ETB 158");
+  },
+  "DesignSystem/ActionBar › Join": (page) =>
+    expect(page.querySelector("[data-action-bar] button")?.textContent).toMatch(/ · ETB 10$/),
+  "DesignSystem/ProductPhoto › WithTag": (page) => expect(page.querySelector("img")).not.toBeNull(),
   "DesignSystem/WinnerRow › Recent": (page) =>
     expect([...page.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
       "Selam_42Galaxy A17",

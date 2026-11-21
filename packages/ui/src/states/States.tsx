@@ -58,6 +58,8 @@ export type StatesProps =
       onRetry: () => void;
       retryBusy?: boolean;
       onChangeAmount: () => void;
+      /** Where focus goes on close when what opened the sheet is gone (`Sheet`'s `returnFocus`). */
+      returnFocus?: () => HTMLElement | null | undefined;
     }
   /** G5: joining closed — watch instead, or other drops. */
   | { state: "joinClosed"; onWatch: () => void; onUpcoming: () => void }
@@ -265,6 +267,7 @@ function PaymentFailed({
   onRetry,
   retryBusy = false,
   onChangeAmount,
+  returnFocus,
 }: Props<"paymentFailed">) {
   const t = useT();
   const etb = useFormatEtb();
@@ -273,6 +276,7 @@ function PaymentFailed({
     <Sheet
       open={open}
       onClose={onClose}
+      returnFocus={returnFocus}
       title={
         <span className="flex flex-col items-center gap-3 text-center">
           <StateIcon tone="danger">

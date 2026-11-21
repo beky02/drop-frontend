@@ -57,7 +57,9 @@
     "result": "See result",
     "winnersTitle": "Recent winners",
     "alertsOn": "Drop alerts are on. We'll tell you when a new drop opens.",
-    "alertsError": "We couldn't turn on alerts. Please try again."
+    "alertsError": "We couldn't turn on alerts. Please try again.",
+    "postponed": "Postponed",
+    "details": "See details"
   },
   "detail": {
     "toStart": "Starts in",
@@ -83,10 +85,24 @@
       "1": "Each bid restarts the clock",
       "2": "Each bid costs a bit more",
       "3": "Last bidder takes it home",
-      "4": "Clock shrinks 5:00 → 0:30",
+      "4": "The clock shrinks from {first} to {last}",
       "5": "Cancelled = every birr back"
     },
-    "cta": "Join drop · {fee}"
+    "cta": "Join drop · {fee}",
+    "title": "Drop details",
+    "notFound": "This drop isn't available",
+    "specsTitle": "Specs",
+    "ctaFree": "Join drop · Free",
+    "closesFree": "Joining closes at {time}",
+    "opensAt": "Joining opens {time}",
+    "rulesFree": "Joining is free",
+    "feeBid": "Bid {n}",
+    "feeCol": "Fee",
+    "totalCol": "Total",
+    "postponed": "This drop has been postponed.",
+    "copied": "Link copied",
+    "shareFailed": "We couldn't share this drop. Please try again.",
+    "openInTelebirr": "Open DROP in telebirr to join."
   },
   "join": {
     "payTitle": "Pay the entry fee to join",
@@ -109,7 +125,20 @@
     "inApp": "In the app",
     "sms": "Also remind me by SMS",
     "toWaiting": "Go to waiting room",
-    "other": "See other drops"
+    "other": "See other drops",
+    "freeTitle": "Join this drop",
+    "noteFree": "Joining is free. With bids, the most this drop can cost is {max}.",
+    "range": "{from} to {to}",
+    "balanceAfter": "{before} <arrow>→</arrow><sr>then</sr> {after}",
+    "inBodyNoReminders": "The drop starts {when}.",
+    "monthlyStatus": "You've reached your monthly limit ({limit})",
+    "limitFallback": "You've reached your spending limit.",
+    "failed": "We couldn't add you to this drop. Please try again later.",
+    "errorBody": "We couldn't confirm that you joined. Try again — you can't be charged twice.",
+    "topupPending": "telebirr hasn't confirmed your top-up yet. It will show in your balance as soon as it does.",
+    "topupError": "We couldn't start the top-up. Please try again.",
+    "topupCheck": "Check again",
+    "smsError": "We couldn't save that. Please try again."
   },
   "live": {
     "roomTitle": "Live drop",

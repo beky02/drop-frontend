@@ -19,6 +19,12 @@ export function useFormatEtb(): (santim: number) => string {
   return useCallback((santim: number) => formatEtb(santim, locale), [locale]);
 }
 
+/** `num(2140)` → `2,140` in the current locale: a count shown on its own (A3's "Joined" stat), never money. */
+export function useFormatNumber(): (value: number) => string {
+  const formatter = useFormatter();
+  return useCallback((value: number) => formatter.number(value), [formatter]);
+}
+
 /**
  * The app's date formats, always in Addis Ababa time (the provider's `TIME_ZONE`), never the phone's zone:
  * `startsAt` "Nov 21, 8:00 PM" (a drop's start — a date and a time, no "today" worked out from the phone's clock),

@@ -72,7 +72,21 @@ shared mock through the app's real wiring.
 - Join after a low-balance top-up (A4b → telebirr → back) reuses the original join key. The page may reload
   on return from telebirr, so keep the pending key in `sessionStorage`, keyed by drop id, restored with
   `isIdempotencyKey()`. Keep it through `INSUFFICIENT_FUNDS` and the top-up; clear it on 200/201 or any other
-  coded answer (`JOIN_CLOSED` → G5). F04 confirms whether telebirr reloads or relaunches the WebView.
+  coded answer (`JOIN_CLOSED` → G5). Whether telebirr reloads or relaunches the WebView is still unconfirmed
+  (drop-backend `docs/telebirr.md`); the stored key covers both.
+- **Worked example: the join (F04b).** `useJoin` (`apps/miniapp/src/features/join/use-join.ts`) owns the mutation, the
+  key (`join-key.ts`: `sessionStorage["drop.join.<dropId>"]`) and the resends; the page (`features/drop/detail-screen.tsx`)
+  owns which sheet or page shows (`JoinView`, from the server's answers via `viewAfterJoinError`), so a sheet can come and
+  go without losing the lock or the key. A4b's top-up is `useTopup` (`features/topup/use-topup.ts`) with its own new
+  key, then `join()` again — which picks the stored key. `join.test.tsx` is the test pattern: `mock.log` keys, `held`
+  requests for the busy state, `join:LOST`/`join:NETWORK` for the replay, a reload as a second render on the same storage.
+- **Never two top-ups telebirr may both pay.** An order the server still calls PENDING when the polling stops is kept
+  for the whole wallet (`pendingTopups`, `sessionStorage["drop.topup.pending"]`); before any new order, look at it
+  (`checkTopup`): PAID → go on (the join with its kept key); FAILED/EXPIRED/unknown → a new order may start; still
+  PENDING → nothing new ("Check again"). A sheet the user cancelled keeps nothing. Never treat PENDING as failed.
+- Steps of one flow are one `Sheet` with `step` (A4 → A4b → Joined): focus moves to each new title and never falls to
+  the page. Its primary is the same `<Button>` throughout, so its 500 ms tap latch carries over: a double tap on "Pay"
+  can't also tap "Top up" or "Go to waiting room" (tests wait `TAP_LATCH_MS` before the next step's tap).
 - Auto-retry (`shouldRetryMutation`) is safe only where the contract documents a replay for a repeated key:
   join (0.3.0: a same-key retry returns the stored 201; a 200 is `ALREADY_JOINED` from another key — treat both as
   joined). Bids replay their first decision, 201 **or** 409 (0.4.0); top-ups and returns opt in once drop-backend
@@ -134,7 +148,9 @@ handle `undefined`.
 ## Money, numbers, privacy
 
 - Santim integers end to end; `formatEtb(santim, locale)` only at render (`ETB 1,250`). No `/ 100`, no
-  floats, no literals for fees or max spend.
+  floats, no literals for fees or max spend. An amount inside wrapping text (a sheet row, a stat, a note) goes through
+  `noBreak()` (`@drop/ui`) so "ETB" never ends one line with the number on the next; a one-line button label doesn't
+  need it. Two amounts read "{from} to {to}" (`join.range`), never a bare "–" (a11y A7).
 - The maths is in `@drop/core-ts` (F02a, `packages/core-ts/README.md`): `feeFor`/`nextFee`/`cumulativeSpend`/
   `maxSpend` from the API's `ladderSantim` and `entryFeeSantim` (prefer the API's `maxSpendSantim`, `nextFeeSantim`
   and `spentSantim` where it sends them), `limitCheck` for display only, `newDeadline`/`phaseIndex`/`nextPhaseAt`

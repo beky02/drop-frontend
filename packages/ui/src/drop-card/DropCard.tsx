@@ -14,7 +14,7 @@ export type CardLinkProps = {
   "aria-describedby"?: string;
 };
 
-type Action = "join" | "enter" | "joined" | "result";
+type Action = "join" | "enter" | "joined" | "result" | "details";
 
 type CardProps = {
   /** The product's name (`DropSummary.product.name`). */
@@ -38,7 +38,7 @@ type CardProps = {
   entryFeeSantim: number;
   /**
    * `join` "Join · ETB 10" · `enter` "Enter live" · `joined` "Joined" (the caller sends it to the waiting room) ·
-   * `result` "See result" (an ended drop).
+   * `result` "See result" (an ended drop) · `details` "See details" (a postponed drop: joining is closed, F04b).
    */
   action: Action;
   /** The first card above the fold on Home: load its photo at once (the page's largest paint), not lazily. */
@@ -120,10 +120,12 @@ export function DropCard({
         ? t("joinedBtn")
         : action === "result"
           ? t("result")
-          : entryFeeSantim === 0
-            ? t("joinFree")
-            : t("join", { fee: etb(entryFeeSantim) });
-  const quiet = action === "joined" || action === "result";
+          : action === "details"
+            ? t("details")
+            : entryFeeSantim === 0
+              ? t("joinFree")
+              : t("join", { fee: etb(entryFeeSantim) });
+  const quiet = action === "joined" || action === "result" || action === "details";
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const icon = action === "joined" ? <CheckIcon /> : undefined;
 

@@ -1,0 +1,56 @@
+// Test helpers for Detail and the join flow (F04b), never imported by app code: `/drop?id=` as the app mounts it —
+// the app's QueryClient, I18nProvider, LocaleSync and SessionGate — against the shared mock API.
+import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, render } from "@testing-library/react";
+import { DetailRoute } from "../features/drop/detail-screen";
+import { createJoinKeyStore } from "../features/join/join-key";
+import { createPendingTopups } from "../features/topup/pending-topup";
+import { LocaleSync } from "../features/locale/locale-sync";
+import { createAppQueryClient } from "../lib/query-client";
+import { SessionGate } from "../lib/session-gate";
+import { bootApp, memoryStorage } from "./app";
+
+export interface DetailOptions {
+  locale?: Locale;
+  /** Shorter top-up polling (the app: 1 s × 60). */
+  pollMs?: number;
+  pollLimit?: number;
+}
+
+/** One page load of Detail (the caller sets `?id=` in its next/navigation mock first). */
+export async function renderDetail(
+  boot: Parameters<typeof bootApp>[0] = {},
+  { locale = "en", pollMs = 5, pollLimit = 60 }: DetailOptions = {},
+) {
+  const storage = boot.storage ?? memoryStorage();
+  const app = bootApp({ ...boot, storage });
+  const store = createLocaleStore(() => memoryStorage());
+  store.setLocale(locale);
+  const client = createAppQueryClient(app.session);
+  // The app retries a read that got no answer twice, with a back-off; here at once, so G3 shows without waiting.
+  client.setQueryDefaults(["drop"], { retryDelay: 0 });
+  client.setQueryDefaults(["wallet"], { retryDelay: 0 });
+  const keys = createJoinKeyStore(() => storage);
+  const topups = createPendingTopups(() => storage);
+  const view = render(
+    <QueryClientProvider client={client}>
+      <I18nProvider store={store}>
+        <LocaleSync api={app.api} session={app.session} store={store} />
+        <SessionGate session={app.session}>
+          <DetailRoute
+            api={app.api}
+            session={app.session}
+            keys={keys}
+            topups={topups}
+            loadBridge={async () => app.bridge}
+            pollMs={pollMs}
+            pollLimit={pollLimit}
+          />
+        </SessionGate>
+      </I18nProvider>
+    </QueryClientProvider>,
+  );
+  await act(() => app.session.start());
+  return { ...app, client, keys, topups, view };
+}

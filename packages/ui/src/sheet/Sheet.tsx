@@ -28,6 +28,17 @@ type SheetProps = {
   primary?: SheetAction & { busy?: boolean; busyLabel?: ReactNode };
   /** The text button under it ("Not now"). */
   secondary?: SheetAction;
+  /**
+   * Which step of a flow the open sheet shows (A4 → A4b → Joined, F04b). When it changes while the sheet stays open,
+   * focus moves to the new title, so the change is read out — one dialog throughout, so focus never falls to the page.
+   */
+  step?: string;
+  /**
+   * Where focus goes when the sheet closes and whatever opened it is gone — removed (a Join button replaced by "Go to
+   * waiting room") or never there (a sheet that follows another opens with focus on the page). Without it focus would
+   * fall to the page and nothing would be read (review A2, A3).
+   */
+  returnFocus?: () => HTMLElement | null | undefined;
 };
 
 /**
@@ -37,7 +48,16 @@ type SheetProps = {
  * opens with focus on its title (one Enter never pays) and gives focus back to whatever opened it. While the primary action is busy nothing dismisses it, so the server's answer is
  * never hidden (CLAUDE.md rule 2).
  */
-export function Sheet({ open, onClose, title, children, primary, secondary }: SheetProps) {
+export function Sheet({
+  open,
+  onClose,
+  title,
+  children,
+  primary,
+  secondary,
+  step,
+  returnFocus: fallbackFocus,
+}: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -47,19 +67,24 @@ export function Sheet({ open, onClose, title, children, primary, secondary }: Sh
   const [closedByBrowser, noteBrowserClose] = useReducer((n: number) => n + 1, 0);
 
   // The dialog's own events read the latest props (they are bound once).
-  const latest = useRef({ open, busy, onClose });
+  const latest = useRef({ open, busy, onClose, fallbackFocus });
   useLayoutEffect(() => {
-    latest.current = { open, busy, onClose };
+    latest.current = { open, busy, onClose, fallbackFocus };
   });
 
-  /** Show it, starting on the title — not the first button, which is often the paid action. */
+  /**
+   * Show it, starting on the title — not the first button, which is often the paid action. Without scrolling: the
+   * panel is still sliding in, so a scroll to the title would leave it hidden above once the slide ends (F04b).
+   */
   const show = useCallback((dialog: HTMLDialogElement) => {
     dialog.showModal();
-    heading.current?.focus();
+    heading.current?.focus({ preventScroll: true });
   }, []);
   const returnFocus = useCallback(() => {
-    opener.current?.focus();
+    const target = opener.current;
     opener.current = null;
+    if (target && target.isConnected && target !== document.body) target.focus();
+    else latest.current.fallbackFocus?.()?.focus();
   }, []);
 
   useLayoutEffect(() => {
@@ -74,6 +99,14 @@ export function Sheet({ open, onClose, title, children, primary, secondary }: Sh
       else returnFocus(); // the browser had already closed it
     }
   }, [open, closedByBrowser, show, returnFocus]);
+
+  // A new step in the same open dialog: start on its title, as a newly opened sheet does.
+  const shownStep = useRef(step);
+  useLayoutEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    if (open && ref.current?.open) heading.current?.focus({ preventScroll: true });
+  }, [open, step]);
 
   useEffect(() => {
     const dialog = ref.current;
