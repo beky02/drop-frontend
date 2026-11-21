@@ -47,6 +47,7 @@ running time: it counts down to `breakUntil` through core-ts and the shared `use
   | `states.breakLeft` | `{days, plural, =0 {{clock}} one {# day · {clock}} other {# days · {clock}}}` | `{days, plural, =0 {{clock}} other {# ቀን · {clock}}}` | G6's countdown, days for long breaks (decision 12) |
   | `states.pfRetry` | Try again · {amount} | እንደገና ይሞክሩ · {amount} | Q2 |
   | `common.stepDone` | Done | ተጠናቋል | Stepper: what a done step is, read to screen readers |
+  | `wallet.credit` | +{amount} | +{amount} | LedgerRow's credit sign (added in Phase 2, decision 5) |
 
   And `home.joined` becomes `{count, number} joined` / `{count, number} ተቀላቅለዋል`, so the card reads "2,140
   joined" (plain `{count}` prints `2140`).
@@ -85,8 +86,9 @@ running time: it counts down to `breakUntil` through core-ts and the shared `use
    component, with its own story and coverage row.
 5. **`LedgerRow({ label, amountSantim, meta? })`** renders an `<li>` (the caller's `<ul>`): the API's localised
    `label` (`LedgerEntry.label`), an optional `meta` line (the caller's formatted time, `text-micro`), and the
-   signed amount — `formatEtb` already prints `−ETB 8` for a debit; a credit gets a `+` (`+ETB 100`) and the
-   `leading` green; 0 prints `ETB 0`. The `+` is a sign, not copy.
+   signed amount — `formatEtb` already prints `−ETB 8` for a debit; a credit reads `+ETB 100` through the new
+   message `wallet.credit` "+{amount}" (core-ts README: "a credit's '+' goes in the message, for an amount > 0") in
+   the `leading` green; 0 prints `ETB 0`.
 6. **`Stepper({ steps, current })`** — an `<ol>`; steps before `current` are done (mint check, an sr-only "Done"
    from `common.stepDone`), `current` gets `aria-current="step"` and the indigo marker, the rest are to do (grey
    number). `current = steps.length` means all done (E3 delivered). Labels and optional detail lines are props.
@@ -147,7 +149,7 @@ is presentational (lint bans fetch and data libraries there). Where the screens 
   `amountSantim`. Stories pass sample santim (1000, −800, 10000).
 - **Time**: only G6 — core-ts `remainingMs` + `countdownParts`, `useNow(1000)`, `serverOffsetMs` from the caller.
 - **i18n keys** — new: `home.joinedBtn`, `states.closedTitle`, `states.breakEnds`, `states.breakLeft`,
-  `states.pfRetry`, `common.stepDone`; changed: `home.joined` (`{count, number}`), `states.breakBody` (no
+  `states.pfRetry`, `common.stepDone`, `wallet.credit`; changed: `home.joined` (`{count, number}`), `states.breakBody` (no
   `{duration}`, Q1). Used: `home.tabs.*`, `home.join`, `home.joinFree`, `home.enter`, `common.nav.*`,
   `common.tryAgain`, `states.*`, `claim.callAgain`/`claim.editPhone`, `live.dailyLink`, `claim.s1–s3` (stories).
 
@@ -206,6 +208,7 @@ and this table corrected if Storybook spells them differently.)
 | `packages/core-ts/src/clock.ts`, `clock.test.ts`, `index.ts`, `README.md` | `countdownParts` (decision 12) |
 | `packages/i18n/src/messages/en.json`, `am.json` | the keys in Q4 / Design |
 | `packages/i18n/README.md` | the new drafts for the copywriter |
+| `scripts/check-i18n.mjs`, `check-i18n.test.mjs` | added in Phase 2: a message with no words (only a sign and placeholders, `wallet.credit` "+{amount}") needs no Amharic; words outside placeholders still do |
 | `e2e/stories.spec.ts` | G1's shimmer under reduced motion; Tabs' arrow keys and BottomNav's `aria-current` in Chromium |
 | `packages/config/eslint.mjs` | only if `no-img-element` fires on `packages/ui` (decision 10) |
 | `.claude/skills/frontend-patterns/SKILL.md` | "Strings, tokens, layout": compose from the new parts and `States` (asks first) |

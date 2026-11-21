@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { eachGoldenRow, int, readGolden } from "../test/golden";
 import { PROPERTY_RUNS, seededRandom } from "../test/random";
 import {
+  countdownParts,
   elapsedMs,
   formatCountdown,
   hardStop,
@@ -211,6 +212,37 @@ describe("formatCountdown", () => {
 
   it("rejects a non-integer duration", () => {
     expect(() => formatCountdown(0.5)).toThrow(RangeError);
+  });
+});
+
+describe("countdownParts", () => {
+  const DAY = 86_400_000;
+
+  it("under a day it is formatCountdown with no days", () => {
+    expect(countdownParts(0)).toEqual({ days: 0, clock: "0:00" });
+    expect(countdownParts(-400)).toEqual({ days: 0, clock: "0:00" });
+    expect(countdownParts(42_000)).toEqual({ days: 0, clock: "0:42" });
+    expect(countdownParts(3_599_000)).toEqual({ days: 0, clock: "59:59" });
+    expect(countdownParts(DAY - 1_000)).toEqual({ days: 0, clock: "23:59:59" });
+  });
+
+  it("from a day on, whole days and the rest as h:mm:ss, hours always shown", () => {
+    expect(countdownParts(DAY)).toEqual({ days: 1, clock: "0:00:00" });
+    expect(countdownParts(7 * DAY - 1_000)).toEqual({ days: 6, clock: "23:59:59" });
+    // Five minutes past six days: never "6 days 5:00", which reads as five minutes.
+    expect(countdownParts(6 * DAY + 300_000)).toEqual({ days: 6, clock: "0:05:00" });
+    expect(countdownParts(30 * DAY)).toEqual({ days: 30, clock: "0:00:00" });
+    expect(countdownParts(183 * DAY + 3_723_000)).toEqual({ days: 183, clock: "1:02:03" });
+  });
+
+  it("rounds up to the second like formatCountdown, across the day boundary too", () => {
+    expect(countdownParts(1)).toEqual({ days: 0, clock: "0:01" });
+    expect(countdownParts(DAY - 999)).toEqual({ days: 1, clock: "0:00:00" });
+    expect(countdownParts(DAY + 1)).toEqual({ days: 1, clock: "0:00:01" });
+  });
+
+  it("rejects a non-integer duration", () => {
+    expect(() => countdownParts(0.5)).toThrow(RangeError);
   });
 });
 
