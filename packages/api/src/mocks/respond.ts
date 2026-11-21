@@ -42,9 +42,17 @@ export function problemBody(status: number, code: ErrorCode, extras: ProblemExtr
   };
 }
 
-/** A problem answer outside the typed helpers: a status the contract doesn't declare for the operation. */
-export function problemResponse(status: number, code: ErrorCode, extras?: ProblemExtras): Response {
-  return HttpResponse.json(problemBody(status, code, extras), { status, ...PROBLEM_INIT });
+/** A problem answer outside the typed helpers (a scenario, or a status the contract doesn't declare here). */
+export function problemResponse(
+  status: number,
+  code: ErrorCode,
+  extras?: ProblemExtras,
+  headers?: Record<string, string>,
+): Response {
+  return HttpResponse.json(problemBody(status, code, extras), {
+    status,
+    headers: { ...PROBLEM_INIT.headers, ...headers },
+  });
 }
 
 /** Operations whose contract requires an Idempotency-Key (checked against openapi.yaml in contract.test.ts). */
@@ -142,29 +150,43 @@ export async function logRequest(
   return { entry, body };
 }
 
-/** For a write: 400 VALIDATION when the Idempotency-Key is missing or isn't a UUID v4, else null. */
+/**
+ * For a write: 422 VALIDATION when the Idempotency-Key is missing or isn't a UUID v4, else null (0.4.0 declares it
+ * on join, leave and bids; the backend's header validation answers it on every write).
+ */
 export function keyProblem(op: UserOperation, entry: LoggedRequest): Response | null {
   if (!WRITES.has(op) || isIdempotencyKey(entry.idempotencyKey)) return null;
-  return problemResponse(400, "VALIDATION", {
+  return problemResponse(422, "VALIDATION", {
     detail: "Idempotency-Key must be a UUID v4 (one per user action).",
   });
 }
 
-function replay(op: UserOperation, stored: StoredAnswer) {
-  // The contract documents join's replay as "200 Already joined (idempotent replay …)"; for the other writes
-  // it documents none, so the original answer comes back as it was (contract request 004).
-  const status = op === "POST /drops/{dropId}/registrations" ? 200 : stored.status;
-  const headers = stored.contentType ? { "Content-Type": stored.contentType } : undefined;
-  return new HttpResponse(stored.status === 204 ? null : stored.body, { status, headers });
+/**
+ * Which answers a key keeps. Every write keeps its 2xx; a refused action (409 INSUFFICIENT_FUNDS…) stays retryable with
+ * the same key (A4b's join after a top-up). Bids differ (0.4.0): the first decision is final, so a 409 is kept too and a
+ * retry gets it back even after a top-up. 401/403/404/422/429/503 are never kept: a retry is decided again.
+ */
+function isStored(op: UserOperation, status: number): boolean {
+  if (status >= 200 && status < 300) return true;
+  return op === "POST /drops/{dropId}/bids" && status === 409;
 }
 
-/** Runs the handler; a body that isn't JSON is the client's mistake (400), anything else is a mock bug (thrown). */
+/** A retry with the same key gets the stored answer back as it was: same status, same body (0.3.0, every write). */
+function replay(stored: StoredAnswer) {
+  const headers = stored.contentType ? { "Content-Type": stored.contentType } : undefined;
+  return new HttpResponse(stored.status === 204 ? null : stored.body, {
+    status: stored.status,
+    headers,
+  });
+}
+
+/** Runs the handler; a body that isn't JSON is the client's mistake (422), anything else is a mock bug (thrown). */
 async function attempt(entry: LoggedRequest, run: () => Response | Promise<Response>) {
   try {
     return await run();
   } catch (error) {
     if (error instanceof SyntaxError) {
-      return problemResponse(400, "VALIDATION", { detail: "The request body isn't valid JSON." });
+      return problemResponse(422, "VALIDATION", { detail: "The request body isn't valid JSON." });
     }
     entry.status = 500;
     throw error;
@@ -194,7 +216,7 @@ async function answer(
       });
     }
     entry.replayed = true;
-    return replay(op, stored);
+    return replay(stored);
   }
 
   let settle!: (value: StoredAnswer | null) => void;
@@ -202,8 +224,7 @@ async function answer(
   try {
     const response = await attempt(entry, run);
     let result: StoredAnswer | null = null;
-    // Only a 2xx is stored: a refused action (409 INSUFFICIENT_FUNDS…) stays retryable with the same key.
-    if (response.status >= 200 && response.status < 300) {
+    if (isStored(op, response.status)) {
       result = {
         status: response.status,
         body: await response.clone().text(),
@@ -223,7 +244,7 @@ async function answer(
 }
 
 /**
- * Runs a handler: logs the request; for a write, refuses a missing or malformed key (400 VALIDATION), replays
+ * Runs a handler: logs the request; for a write, refuses a missing or malformed key (422 VALIDATION), replays
  * the stored answer for a repeated key on the same method and path (a duplicate still in flight waits for the
  * first), and refuses the same key with another body (422). A pending `<alias>:LOST` scenario lets the server
  * act and store the answer, then drops it, as when the connection fails on the way back.

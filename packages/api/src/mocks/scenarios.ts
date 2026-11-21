@@ -1,5 +1,5 @@
-// Per-test overrides: one for every (operation, declared error status, code) — `bid:TOO_LATE`, `join:ON_BREAK`
-// — plus `<alias>:NETWORK` (the request never arrives) for every operation and `<alias>:LOST` (the server acts,
+// Per-test overrides: one for every (operation, declared error code) — `bid:TOO_LATE`, `join:ON_BREAK`; a code
+// declared under two statuses (`auth:INTERNAL`: 502 and 503) answers the first, `{ status }` picks another — plus `<alias>:NETWORK` (the request never arrives) for every operation and `<alias>:LOST` (the server acts,
 // the answer never arrives) for every write. A coded or NETWORK override answers before the mock server and
 // changes no state; LOST lets the mock server answer, then drops the answer. Each request is logged once, with
 // the scenario's name.
@@ -41,25 +41,44 @@ export type ScenarioName = CodedScenario | NetworkScenario | LostScenario;
 
 export interface Scenario {
   op: UserOperation;
-  /** The declared HTTP status, NETWORK or LOST. */
+  /** The declared HTTP status (the first one, for a code declared under several), NETWORK or LOST. */
   status: number | "NETWORK" | "LOST";
+  /** Every status the contract declares this code under, for this operation (empty for NETWORK and LOST). */
+  statuses: readonly number[];
   code: ErrorCode | null;
 }
 
 export interface ScenarioOptions extends ProblemExtras {
   /** Answer only the next matching request, then let the mock server answer again. */
   once?: boolean;
+  /** Another status the contract declares the code under (`auth:INTERNAL`, `{ status: 503 }`). */
+  status?: number;
+  /** The Retry-After a 429 or 503 carries, in whole seconds (default 1; contract `RetryAfter`, at least 1). */
+  retryAfterS?: number;
 }
+
+/** The statuses whose answers the contract gives a Retry-After header (RateLimited, Busy, the auth 503s). */
+export const RETRY_AFTER_STATUSES: ReadonlySet<number> = new Set([429, 503]);
 
 function buildScenarios(): Record<ScenarioName, Scenario> {
   const all: Record<string, Scenario> = {};
   for (const op of USER_OPERATIONS) {
     const { alias, errors } = OPERATIONS[op];
     for (const [status, codes] of Object.entries(errors) as [string, readonly ErrorCode[]][]) {
-      for (const code of codes) all[`${alias}:${code}`] = { op, status: Number(status), code };
+      for (const code of codes) {
+        const known = all[`${alias}:${code}`];
+        if (known) known.statuses = [...known.statuses, Number(status)];
+        else
+          all[`${alias}:${code}`] = {
+            op,
+            status: Number(status),
+            statuses: [Number(status)],
+            code,
+          };
+      }
     }
-    all[`${alias}:NETWORK`] = { op, status: "NETWORK", code: null };
-    if (WRITES.has(op)) all[`${alias}:LOST`] = { op, status: "LOST", code: null };
+    all[`${alias}:NETWORK`] = { op, status: "NETWORK", statuses: [], code: null };
+    if (WRITES.has(op)) all[`${alias}:LOST`] = { op, status: "LOST", statuses: [], code: null };
   }
   return all as Record<ScenarioName, Scenario>;
 }
@@ -117,13 +136,24 @@ const RFC3339 = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/;
  * Options are checked at runtime too: sessionStorage["drop.mocks"] and `window.__dropMocks.use()` bypass the types,
  * and a problem the contract can't produce (another code, a field it lacks, a wrong type) must never be answered.
  */
-function checkOptions(name: string, code: ErrorCode | null, options: Record<string, unknown>) {
+function checkOptions(name: string, scenario: Scenario, options: Record<string, unknown>) {
+  const { code, statuses } = scenario;
+  const status = options.status ?? scenario.status;
   for (const [field, value] of Object.entries(options)) {
     const fail = (why: string) => {
       throw new Error(`Scenario "${name}": option ${field} ${why}.`);
     };
     if (field === "once") {
       if (typeof value !== "boolean") fail("must be true or false");
+    } else if (field === "status") {
+      if (!statuses.includes(value as number)) {
+        fail(
+          `must be a status the contract declares ${code ?? "it"} under (${statuses.join(", ")})`,
+        );
+      }
+    } else if (field === "retryAfterS") {
+      if (!RETRY_AFTER_STATUSES.has(status as number)) fail("is only for a 429 or 503 answer");
+      if (!Number.isSafeInteger(value) || (value as number) < 1) fail("must be a whole number ≥ 1");
     } else if (field === "detail") {
       if (typeof value !== "string") fail("must be a string");
     } else if (Object.hasOwn(EXTRA_OWNER, field)) {
@@ -150,9 +180,10 @@ export function scenarioHandler(
   if (!isScenarioName(name)) {
     throw new Error(`Unknown mock scenario "${String(name)}". Known: ${SCENARIO_NAMES.join(", ")}`);
   }
-  const { op, status, code } = SCENARIOS[name];
-  checkOptions(name, code, options as Record<string, unknown>);
-  const { once = false, ...extras } = options;
+  const scenario = SCENARIOS[name];
+  checkOptions(name, scenario, options as Record<string, unknown>);
+  const { op, code } = scenario;
+  const { once = false, status = scenario.status, retryAfterS = 1, ...extras } = options;
   const [method, path] = splitOperation(op);
   const url = `${ctx.baseUrl}${path.replace(/\{(\w+)\}/g, ":$1")}`;
   const route = http[method.toLowerCase() as Lowercase<typeof method>];
@@ -175,10 +206,12 @@ export function scenarioHandler(
       const refused = keyProblem(op, entry);
       const response =
         refused ??
-        problemResponse(status, code, {
-          ...defaultExtras(ctx, op, code, String(params.dropId ?? "")),
-          ...extras,
-        });
+        problemResponse(
+          status,
+          code,
+          { ...defaultExtras(ctx, op, code, String(params.dropId ?? "")), ...extras },
+          RETRY_AFTER_STATUSES.has(status) ? { "Retry-After": String(retryAfterS) } : undefined,
+        );
       entry.status = response.status;
       return response;
     },

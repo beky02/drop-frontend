@@ -25,24 +25,24 @@ const HOUR = 3600 * SEC;
 const DAY = 24 * HOUR;
 const BREAKS = { "24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY } as const;
 
-/** Our reading of which statuses each Home tab shows (plan.md, contract observations). */
+/** Which statuses each Home tab shows (0.3.0, `GET /drops`). */
 const TABS: Record<"live" | "upcoming" | "results", readonly S["DropStatus"][]> = {
   live: ["LIVE", "PAUSED"],
   upcoming: ["SCHEDULED", "POSTPONED"],
   results: ["CLOSED", "AWARDED", "NO_WINNER", "FULFILLED", "FORFEITED", "CANCELLED"],
 };
 
-/** The contract declares no 404 here; an unknown id still isn't a drop (plan.md, contract observations). */
+/** An unknown drop id: 404 NOT_FOUND (declared on most drop routes since 0.3.0; contract request 007 for the rest). */
 const unknownDrop = () => problemResponse(404, "NOT_FOUND");
 
 /**
  * Money in a request must be what the contract says: integer santim, at least `minimum`. Anything else (ETB sent
- * as santim, a float from `19.99 * 100`) is refused before it moves money — outside the contract (400), as the
- * backend would (FastAPI 422; contract request 004 asks which).
+ * as santim, a float from `19.99 * 100`) is refused before it moves money with 422 VALIDATION, as the backend
+ * refuses a malformed body (0.2.0 conventions).
  */
 const badAmount = (value: unknown, minimum: number) =>
   value !== undefined && !(Number.isSafeInteger(value) && (value as number) >= minimum)
-    ? problemResponse(400, "VALIDATION", {
+    ? problemResponse(422, "VALIDATION", {
         detail: `Amounts are integer santim, at least ${minimum}.`,
       })
     : null;
@@ -60,13 +60,14 @@ function summary(db: MockDb, drop: S["DropDetail"], signedIn: boolean): S["DropS
     id: drop.id,
     status: drop.status,
     startAt: drop.startAt,
+    registrationOpensAt: drop.registrationOpensAt,
     deadlineAt: drop.deadlineAt ?? null,
     product: { name: drop.product.name, image: drop.product.image },
     entryFeeSantim: drop.entryFeeSantim,
     registeredCount: drop.registeredCount,
     bidCount: drop.bidCount ?? 0,
     winnerHandle: drop.winnerHandle ?? null,
-    // "Only when authenticated" (contract).
+    // "Only when the request carried a valid bearer token" (contract; an expired one is a 401 before this).
     ...(signedIn ? { isRegistered: Boolean(db.myDrops[drop.id]) } : {}),
   };
 }
@@ -258,7 +259,7 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
       serve(ctx, "GET /drops", info, () => {
         const tab = info.query.get("status");
         if (!tab || !Object.hasOwn(TABS, tab)) {
-          return problemResponse(400, "VALIDATION", {
+          return problemResponse(422, "VALIDATION", {
             detail: "status must be live, upcoming or results.",
           });
         }
@@ -294,17 +295,30 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
         const { dropId } = info.params;
         const drop = db().drops[dropId];
         if (!drop) return unknownDrop();
-        // Already joined with another key: "200 Already joined" (ALREADY_JOINED) with the original registration
-        // and today's balance — a screen refetches the wallet rather than trusting either balanceAfterSantim.
+        const reject = (
+          code: "JOIN_CLOSED" | "INSUFFICIENT_FUNDS",
+          extras: Parameters<typeof problemBody>[2] = {},
+        ) => info.response(409).json(problemBody(409, code, extras), PROBLEM_INIT);
+        // drop-backend's order, for what the mock models: closed first (open from registrationOpensAt to the start,
+        // while SCHEDULED), then an existing registration, then the money. Its FLAG_OFF, EXCLUDED and ON_BREAK checks
+        // (between closed and the existing registration) come from scenarios here, not from state.
+        const t = now().getTime();
+        if (drop.status !== "SCHEDULED" || t >= Date.parse(drop.registrationClosesAt)) {
+          return reject("JOIN_CLOSED", { detail: "registration for this drop is closed" });
+        }
+        if (t < Date.parse(drop.registrationOpensAt)) {
+          return reject("JOIN_CLOSED", {
+            detail: `registration opens at ${drop.registrationOpensAt}`,
+          });
+        }
+        // Already joined with another key: 200 ALREADY_JOINED with the original registration and today's balance
+        // — a screen refetches the wallet rather than trusting either balanceAfterSantim.
         if (db().myDrops[dropId]) return info.response(200).json(joinResult(dropId));
-        const reject = (code: "JOIN_CLOSED" | "INSUFFICIENT_FUNDS", shortfallSantim?: number) =>
-          info
-            .response(409)
-            .json(problemBody(409, code, shortfallSantim ? { shortfallSantim } : {}), PROBLEM_INIT);
-        if (now().getTime() >= Date.parse(drop.registrationClosesAt)) return reject("JOIN_CLOSED");
         const fee = drop.entryFeeSantim;
         const { balanceSantim } = db().wallet;
-        if (balanceSantim < fee) return reject("INSUFFICIENT_FUNDS", fee - balanceSantim);
+        if (balanceSantim < fee) {
+          return reject("INSUFFICIENT_FUNDS", { shortfallSantim: fee - balanceSantim });
+        }
         if (fee > 0) {
           book(
             db(),
@@ -331,6 +345,13 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
         const { dropId } = info.params;
         const drop = db().drops[dropId];
         if (!drop) return unknownDrop();
+        // drop-backend's order: closed first (not SCHEDULED, or the start has passed), then a paid entry.
+        if (
+          drop.status !== "SCHEDULED" ||
+          now().getTime() >= Date.parse(drop.registrationClosesAt)
+        ) {
+          return info.response(409).json(problemBody(409, "JOIN_CLOSED"), PROBLEM_INIT);
+        }
         const mine = db().myDrops[dropId];
         // "Only if no entry fee was paid": any money spent in the drop (a paid bid in a free-entry drop too) keeps
         // the registration — leaving would reset bidsUsed while the ledger keeps the debits.
