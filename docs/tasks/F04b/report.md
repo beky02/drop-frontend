@@ -93,3 +93,20 @@ Each acceptance test was made to fail once by breaking what it guards, then rest
 | `detail.test.tsx` › the phases and the rule about them come from the API | rule 4 with the design's literal "5:00" |
 | `home.test.tsx` › a postponed drop reads Postponed and See details … | written failing before `cardAction`'s POSTPONED case (it read "Join · ETB 10") |
 | `Sheet.test.tsx` › focuses its title without scrolling | written failing before `preventScroll` (found in the screenshots: A4 opened with its title scrolled away) |
+| `join.test.tsx` › still PENDING … never a second one (review M1) | the kept order ignored (a second order and telebirr sheet) |
+| `join.test.tsx` › the pending order turns PAID … no second order | the PENDING order never kept |
+| `join.test.tsx` › a wallet that can't be read before a top-up … (review Q3) | the failed read's cached data used as the balance |
+| `join.test.tsx` › no pending order but the balance already covers the fee: A4 … (review M2) | the covered case joined straight away |
+| `join.test.tsx` › a kept order the server doesn't know (404) no longer holds A4b | written failing before the NOT_FOUND release |
+| `join.test.tsx` › the answer shows at once … / a lost answer shows G3 at once … (review Q1) | written failing before `onSettled` stopped returning the refetches (a hung `/wallet` held the answer) |
+| `Sheet.test.tsx` › when its opener is gone … focus goes to returnFocus() (and the page-focus case) | written failing before `returnFocus` |
+| `join.test.tsx` › a join's answer that replaces the drop (G3) moves focus to that page; closing the Joined sheet …; closing G4 … (review A1–A3) | written failing before the fixes (the first version of the G3 test passed wrongly — `<body>` contains the heading; it now also requires focus off `<body>`) |
+| `join.test.tsx` › a join's 201 refetches … the lists …; 200 ALREADY_JOINED … the same refetches (review S1, Q2) | `queryKeys.allDrops` dropped from the invalidations |
+| `join.test.tsx` › ETB 6 tops up ETB 50 … (telebirr's payload, once; review Q2) | an extra `bridge.pay` call |
+| `queries.test.ts` › a drop's detail stays fresh for 30 s (perf P2) | written failing before `staleTime` |
+| `use-topup.test.ts` › the polling stops at its time limit (perf P3) | written failing before the deadline (it polled until Vitest's timeout) |
+| `FeeTable.test.tsx` › with a heading level, its title is a heading … (review A4) | written failing before `headingLevel` |
+| `join.test.tsx` › a failed SMS save says so under the switch (review C5) | written failing before the note |
+| `join.test.tsx` › before /me answers, no promise to remind (review Q6) | written failing before `remindersEnabled === true` |
+| `detail.test.tsx` › uses the Web Share API … (review Q7, absence after the outcome lands) | "Link copied" shown after a successful share |
+| `detail.test.tsx` › a link that isn't https is never shared or copied (review SEC1) | written failing before the https check |

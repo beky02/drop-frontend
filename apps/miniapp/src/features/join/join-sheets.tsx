@@ -15,9 +15,19 @@ type LowView = Extract<JoinView, { view: "low" }>;
  * A line under the rows that may change while the sheet is open. The status region is always in the tree (never
  * `display: none`, F04a review A1), so a new line is read out.
  */
-function SheetNote({ children }: { children: ReactNode }) {
+function SheetNote({
+  children,
+  tone = "info",
+}: {
+  children: ReactNode;
+  tone?: "info" | "warning";
+}) {
   return (
-    <p role="status" className="text-small text-text-2">
+    // A refusal (a limit, a failed save) reads in the warning colour, so it isn't mistaken for small print (review D2).
+    <p
+      role="status"
+      className={tone === "warning" ? "text-small text-outbid" : "text-small text-text-2"}
+    >
       {children ? <span className="mt-3 block">{children}</span> : null}
     </p>
   );
@@ -33,7 +43,12 @@ export interface JoinSheetProps {
   payBusy: boolean;
   /** The top-up or the re-join after it is waiting (A4b's button and chips). */
   lowBusy: boolean;
-  sms: { set: (on: boolean) => void; isPending: boolean; saved: boolean | undefined };
+  sms: {
+    set: (on: boolean) => void;
+    isPending: boolean;
+    saved: boolean | undefined;
+    isError: boolean;
+  };
   onPay: () => void;
   onLimits: () => void;
   onAmount: (amountSantim: number) => void;
@@ -147,7 +162,7 @@ export function JoinSheet(props: JoinSheetProps) {
               ? t("join.noteFree", { max: etb(drop.maxSpendSantim) })
               : t("join.note", { fee: etb(fee), max: etb(drop.maxSpendSantim) })}
           </p>
-          <SheetNote>{noteText}</SheetNote>
+          <SheetNote tone="warning">{noteText}</SheetNote>
         </>
       ),
     };
@@ -199,7 +214,11 @@ export function JoinSheet(props: JoinSheetProps) {
       body: (
         <>
           <SheetRows rows={rows} />
-          <div className="mt-4">
+          {/* The chips' visible label (design copy); the group is named by the same words. */}
+          <p aria-hidden="true" className="mt-4 text-small font-bold text-indigo">
+            {t("join.lowPick")}
+          </p>
+          <div className="mt-2">
             <AmountChips
               label={t("join.lowPick")}
               amountsSantim={A4B_PRESETS_SANTIM}
@@ -209,7 +228,7 @@ export function JoinSheet(props: JoinSheetProps) {
             />
           </div>
           <p className="mt-3 text-small text-text-2">{t("join.lowNote", { fee: etb(fee) })}</p>
-          <SheetNote>{noteText}</SheetNote>
+          <SheetNote tone={low.note === "topupError" ? "warning" : "info"}>{noteText}</SheetNote>
         </>
       ),
     };
@@ -222,7 +241,8 @@ export function JoinSheet(props: JoinSheetProps) {
   function joinedStep() {
     const { me, sms } = props;
     const when = formatDate(drop.startAt, "startsAt");
-    const reminders = me?.preferences.remindersEnabled !== false;
+    // Only what /me says: no promise to remind before it has answered (review Q6).
+    const reminders = me?.preferences.remindersEnabled === true;
     const smsOn = sms.saved ?? me?.preferences.smsReminders;
     return {
       sheet: {
@@ -248,6 +268,8 @@ export function JoinSheet(props: JoinSheetProps) {
           {smsOn === undefined ? null : (
             <Switch label={t("join.sms")} checked={smsOn} onChange={sms.set} busy={sms.isPending} />
           )}
+          {/* The switch still shows the server's value; this says the tap didn't save (review C5). */}
+          <SheetNote tone="warning">{sms.isError ? t("join.smsError") : null}</SheetNote>
         </>
       ),
     };

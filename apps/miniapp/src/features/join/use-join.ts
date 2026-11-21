@@ -101,5 +101,5 @@ export function useJoin(dropId: string, { api = appApi, keys = appJoinKeys }: Jo
     [isPending, mutate, variables],
   );
 
-  return { join, retry, isPending, mutation };
+  return { join, retry, isPending };
 }

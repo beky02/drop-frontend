@@ -60,6 +60,8 @@ export function dropsQuery(api: ApiClient, tab: DropsTab, signedIn: boolean) {
 export function dropQuery(api: ApiClient, id: string, signedIn: boolean) {
   return queryOptions({
     queryKey: queryKeys.drop(id, signedIn),
+    // Coming back from telebirr's sheet or the share sheet doesn't refetch it on 3G (perf P2); a join invalidates it.
+    staleTime: DROPS_STALE_MS,
     queryFn: () => unwrap(api.GET("/drops/{dropId}", { params: { path: { dropId: id } } })),
   });
 }

@@ -51,6 +51,11 @@ describe("query options", () => {
     expect(walletQuery(api).staleTime).toBeUndefined();
   });
 
+  it("a drop's detail stays fresh for 30 s too: coming back from telebirr or the share sheet doesn't refetch it (perf P2)", () => {
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+    expect(dropQuery(api, FIXTURE_IDS.lgTv, true).staleTime).toBe(30_000);
+  });
+
   it('walletQuery reads GET /wallet under ["wallet"]', async () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
     expect(walletQuery(api).queryKey).toEqual(["wallet"]);

@@ -5,7 +5,7 @@ import { setupMockServer } from "@drop/api/mocks/node";
 import { TIME_ZONE } from "@drop/i18n";
 import { createTelebirrBridge } from "@drop/telebirr";
 import { ACTION_BAR_SPACE } from "@drop/ui";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderDetail } from "../../test/detail";
@@ -346,6 +346,7 @@ describe("Share", () => {
         url: `https://drop.test/drop/?id=${lgTv}`,
       }),
     );
+    await act(async () => {}); // let the share's outcome land before saying no toast came (review Q7)
     expect(screen.queryByText("Link copied")).toBeNull();
   });
 
@@ -366,6 +367,7 @@ describe("Share", () => {
     await openLgTv();
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     await waitFor(() => expect(share).toHaveBeenCalled());
+    await act(async () => {}); // the cancel's outcome lands first (review Q7)
     expect(screen.queryByText("We couldn't share this drop. Please try again.")).toBeNull();
 
     share.mockRejectedValue(new DOMException("no activation", "NotAllowedError"));

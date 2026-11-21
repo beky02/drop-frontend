@@ -12,9 +12,10 @@ import { TelebirrError, type PayOutcome, type TelebirrBridge } from "@drop/teleb
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api as appApi, loadTelebirr } from "../../lib/api";
 
-/** Poll the order every second for at most a minute (F07 spec: 1 s, max 60 s). */
+/** Poll the order every second for at most a minute (F07 spec: 1 s, max 60 s) — by the clock, not by count (perf P3). */
 export const TOPUP_POLL_MS = 1000;
 export const TOPUP_POLL_LIMIT = 60;
+export const TOPUP_MAX_WAIT_MS = 60_000;
 
 export interface TopupVariables {
   /** This top-up's own Idempotency-Key: a new top-up action (G4's "Try again" too) gets a new one. */
@@ -33,8 +34,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * One top-up (TDD §2.2): `POST /wallet/topups` with its key, `bridge.pay()` with the server's `telebirrPayload` as it
- * came, then `GET /wallet/topups/{id}` until the server says something other than `PENDING` — every `pollMs`, at most
- * `pollLimit` times; once only after the user cancelled the sheet (the server may still know better). A poll without
+ * came, then `GET /wallet/topups/{id}` until the server says something other than `PENDING` — every `pollMs`, for at
+ * most `maxWaitMs` (and `pollLimit` polls); once only after the user cancelled the sheet (the server may still know better). A poll without
  * an answer is tried again on the next tick. A refused order (or one without a payload) throws before telebirr opens:
  * nothing can have been paid.
  */
@@ -45,11 +46,13 @@ export async function runTopup({
   amountSantim,
   pollMs = TOPUP_POLL_MS,
   pollLimit = TOPUP_POLL_LIMIT,
+  maxWaitMs = TOPUP_MAX_WAIT_MS,
 }: TopupVariables & {
   api: ApiClient;
   bridge: TelebirrBridge;
   pollMs?: number;
   pollLimit?: number;
+  maxWaitMs?: number;
 }): Promise<TopupResult> {
   const created = await unwrap(
     api.POST("/wallet/topups", {
@@ -66,8 +69,13 @@ export async function runTopup({
   }
   let order: Schemas["TopupOrder"] = created;
   const polls = sheet === "cancelled" ? 1 : pollLimit;
+  // A minute from when the sheet closed: on 3G sixty polls a second apart would take two (perf P3).
+  const deadline = Date.now() + maxWaitMs;
   for (let poll = 0; poll < polls; poll += 1) {
-    if (poll > 0) await sleep(pollMs);
+    if (poll > 0) {
+      if (Date.now() >= deadline) break;
+      await sleep(pollMs);
+    }
     try {
       order = await unwrap(
         api.GET("/wallet/topups/{orderId}", { params: { path: { orderId: created.id } } }),

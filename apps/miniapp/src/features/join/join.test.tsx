@@ -587,6 +587,20 @@ describe("A4b: top up the shortfall and join with the same key (AC 3)", () => {
     expect(topups()).toHaveLength(1);
   });
 
+  it("a kept order the server doesn't know (404) no longer holds A4b: the tap tops up again", async () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      `drop.topup.${lgTv}`,
+      JSON.stringify({ orderId: "f0000000-0000-4000-8000-00000000dead", amountSantim: 5000 }),
+    );
+    const { a4b } = await openShort({ storage });
+    const check = within(a4b).getByRole("button", { name: "Check again" });
+    fireEvent.click(check);
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    expect(topups()).toHaveLength(1);
+    expect(storage.getItem(`drop.topup.${lgTv}`)).toBeNull();
+  });
+
   it("the balance covers the fee by the time of the tap (a late PAID): A4 again with the same key, no order", async () => {
     const opened = await leavePending();
     const [first] = keysOf(joins());
@@ -691,6 +705,38 @@ describe("the Joined sheet", () => {
     expect(sms).toHaveAttribute("aria-checked", "false");
     release();
     await waitFor(() => expect(sms).toHaveAttribute("aria-checked", "true"));
+  });
+
+  it("a failed SMS save says so under the switch, which keeps the server's value (review C5)", async () => {
+    const { joined } = await joinLgTv();
+    mock.use("preferences:NETWORK");
+    const sms = await within(joined).findByRole("switch", { name: "Also remind me by SMS" });
+    fireEvent.click(sms);
+    expect(
+      await within(joined).findByText("We couldn't save that. Please try again."),
+    ).toBeInTheDocument();
+    expect(sms).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("before /me answers, no promise to remind and no switch (review Q6)", async () => {
+    let holdMe = false;
+    const never = new Promise<void>(() => {});
+    mock.db.me.preferences.locale = "en";
+    navigation.setUrl(`/drop/?id=${lgTv}`);
+    const opened = await renderDetail({
+      delay: (path) => (holdMe && path === "/me" ? never : undefined),
+    });
+    await screen.findByRole("heading", { level: 1, name: 'LG 55" TV' });
+    // The page's own /me read hasn't answered: drop it from the cache and hold the next one.
+    holdMe = true;
+    opened.client.removeQueries({ queryKey: ["me"] });
+    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    const joined = await dialog("You're in!");
+    expect(
+      within(joined).getByText(`The drop starts ${addis(mock.db.drops[lgTv]!.startAt)}.`),
+    ).toBeInTheDocument();
+    expect(within(joined).queryByText("15 min before")).toBeNull();
+    expect(within(joined).queryByRole("switch")).toBeNull();
   });
 
   it("with reminders off in /me, no reminder rows and no promise to remind", async () => {

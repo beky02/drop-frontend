@@ -71,6 +71,23 @@ describe("runTopup", () => {
     expect(ops().filter((op) => op === "GET /wallet/topups/{orderId}")).toHaveLength(5);
   });
 
+  it("the polling stops at its time limit, however many polls are left — a minute, not 60 slow round trips (perf P3)", async () => {
+    mock.db.topupPendingPolls = 100_000;
+    const started = Date.now();
+    const result = await runTopup({
+      api,
+      bridge: createMockTelebirr(),
+      key: newIdempotencyKey(),
+      amountSantim: 5000,
+      pollMs: 5,
+      pollLimit: 100_000,
+      maxWaitMs: 80,
+    });
+    expect(result.order.status).toBe("PENDING");
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(ops().filter((op) => op === "GET /wallet/topups/{orderId}").length).toBeLessThan(100);
+  });
+
   it("a cancelled sheet is polled once (the server may know better), then left", async () => {
     mock.db.topupPendingPolls = 1000;
     const bridge = createMockTelebirr({ payOutcome: "cancelled" });

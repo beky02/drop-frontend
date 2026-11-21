@@ -61,6 +61,26 @@ describe("FeeTable", () => {
     ]);
   });
 
+  it("with a heading level, its title is a heading that names the table (heading navigation finds it; review A4)", () => {
+    renderIntl(
+      <FeeTable
+        entryFeeSantim={1000}
+        ladderSantim={LADDER}
+        maxSpendSantim={16800}
+        headingLevel={2}
+      />,
+    );
+    const heading = screen.getByRole("heading", {
+      level: 2,
+      name: "What it can cost (max ETB 168)",
+    });
+    expect(
+      screen.getByRole("table", { name: "What it can cost (max ETB 168)" }),
+    ).toBeInTheDocument();
+    expect(heading.closest("table")).toBeNull();
+    expect(document.querySelector("caption")).toBeNull();
+  });
+
   it("in Amharic", () => {
     renderIntl(
       <FeeTable entryFeeSantim={1000} ladderSantim={LADDER} maxSpendSantim={16800} />,

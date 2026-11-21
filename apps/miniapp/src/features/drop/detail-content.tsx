@@ -32,7 +32,8 @@ function Stat({
 }) {
   return (
     <div className={`min-w-0 rounded-card bg-white px-3 py-2 ${wide ? "flex-[1.8]" : "flex-1"}`}>
-      <dt className="text-small text-text-2">{label}</dt>
+      {/* Two lines' room for the label (Amharic wraps), so the three values start on one line (review D6). */}
+      <dt className="min-h-10 text-small text-text-2">{label}</dt>
       <dd className="text-body font-bold text-indigo tabular-nums">{value}</dd>
     </div>
   );
@@ -91,7 +92,12 @@ export function DetailContent({ drop }: { drop: Schemas["DropDetail"] }) {
       ) : null}
 
       <div className="mt-6">
-        <FeeTable entryFeeSantim={fee} ladderSantim={ladder} maxSpendSantim={drop.maxSpendSantim} />
+        <FeeTable
+          entryFeeSantim={fee}
+          ladderSantim={ladder}
+          maxSpendSantim={drop.maxSpendSantim}
+          headingLevel={2}
+        />
       </div>
 
       {phases.length > 0 ? (

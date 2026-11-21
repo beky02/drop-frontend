@@ -9,6 +9,8 @@ import { holdRequests } from "./welcome";
 
 export const DETAIL_STATES = [
   "default",
+  "fees",
+  "fees-free",
   "rules",
   "free",
   "opens",
@@ -27,6 +29,7 @@ export const JOIN_STATES = [
   "free",
   "limit",
   "low",
+  "low-pending",
   "low-busy",
   "payment-failed",
   "joined",
@@ -74,7 +77,10 @@ async function openDetail(
         tv.entryFeeSantim = 0;
         tv.maxSpendSantim -= 1000;
       } else if (setup === "opens") {
+        // Joining opens tomorrow; the drop starts the day after (review D5).
         tv.registrationOpensAt = new Date(Date.now() + 86_400_000).toISOString();
+        tv.startAt = new Date(Date.now() + 2 * 86_400_000).toISOString();
+        tv.registrationClosesAt = tv.startAt;
       } else if (setup === "joined") {
         db.myDrops[ids.lgTv] = {
           registeredAt: new Date().toISOString(),
@@ -148,10 +154,18 @@ export async function reachDetailState(page: Page, locale: Locale, state: Detail
   const setup: Setup =
     state === "free" || state === "opens" || state === "joined" || state === "postponed"
       ? state
-      : "none";
+      : state === "fees-free"
+        ? "free"
+        : "none";
   await openDetail(page, locale, { setup });
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
-  if (state === "rules") {
+  if (state === "fees" || state === "fees-free") {
+    // The worst case, top of the table first (review D4): scrolled so its title sits under the top bar.
+    await page.getByRole("table").evaluate((table) => {
+      const heading = table.parentElement?.querySelector("h2") ?? table;
+      window.scrollTo({ top: heading.getBoundingClientRect().top + window.scrollY - 60 });
+    });
+  } else if (state === "rules") {
     await page.getByRole("heading", { name: copy.detail.howTitle }).scrollIntoViewIfNeeded();
   } else if (state === "shared") {
     await page.getByRole("button", { name: copy.detail.share }).click();
@@ -167,7 +181,7 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
   const setup: Setup =
     state === "free"
       ? "free"
-      : state === "low"
+      : state === "low" || state === "low-pending"
         ? "short"
         : state === "low-busy"
           ? "short-pending"
@@ -182,6 +196,15 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
         : state === "break"
           ? ["join:ON_BREAK"]
           : [];
+  if (state === "low-pending") {
+    // A top-up telebirr hasn't confirmed, kept from before (review M1): A4b's button only checks it.
+    await page.addInitScript((dropId) => {
+      window.sessionStorage.setItem(
+        `drop.topup.${dropId}`,
+        JSON.stringify({ orderId: "f0000000-0000-4000-8000-000000000099", amountSantim: 5000 }),
+      );
+    }, lgTv);
+  }
   const sending = state === "sending" ? await holdRequests(page, "/registrations") : null;
   await openDetail(page, locale, { setup, scenarios });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -230,6 +253,10 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
   const a4b = page.getByRole("dialog", { name: copy.join.lowTitle });
   await expect(a4b).toBeVisible();
   if (state === "low") return;
+  if (state === "low-pending") {
+    await expect(a4b.getByRole("button", { name: copy.join.topupCheck })).toBeVisible();
+    return;
+  }
   await page.waitForTimeout(TAP_LATCH_MS + 100); // A4b's button is A4's: past the double-tap latch
   await a4b.getByRole("button", { name: copy.join.lowBtn.replace("{amount}", "ETB 50") }).click();
   if (state === "low-busy") {

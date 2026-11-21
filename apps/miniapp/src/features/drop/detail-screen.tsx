@@ -295,9 +295,20 @@ function DropDetail({
   const topUpAndJoin = async (low: Extract<JoinView, { view: "low" }>) => {
     if (lowBusy) return;
     setPreparing(true);
-    const kept = pending.get(drop.id);
+    let kept = pending.get(drop.id);
+    let order: Awaited<ReturnType<typeof checkTopup>> | null = null;
     if (kept) {
-      const order = await checkTopup(api, kept.orderId).catch(() => null);
+      try {
+        order = await checkTopup(api, kept.orderId);
+      } catch (error) {
+        // An order the server doesn't know can't be paid: it no longer holds the button. No answer: still pending.
+        if (toProblem(error).code === "NOT_FOUND") {
+          pending.clear(drop.id);
+          kept = null;
+        }
+      }
+    }
+    if (kept) {
       if (order?.status === "PAID") {
         pending.clear(drop.id);
         setPreparing(false);
