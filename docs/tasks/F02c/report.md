@@ -14,7 +14,8 @@
 - **Risk:** the key policy and "consented only after the 204" (`use-accept-consent.ts`); the gate's new redirect;
   `CONSENT_VERSION` vs the backend (contract request 009).
 - **Your decisions (plan gate):** the drafted copy (en + draft am), rule 1 "Join before the drop starts · each drop
-  shows its entry fee", `CONSENT_VERSION = "2026-11-21"` + request 009, no contracts sync now.
+  shows its entry fee", `CONSENT_VERSION = "2026-11-21"` + request 009, no contracts sync now; **at review** (C1):
+  `CONSENT_VERSION = "2026-11-19"`, drop-backend B04's current version.
 - **Changed after the gate:** the switch shows "አማርኛ | English" (axe: visible text must be the name), not "አማ | EN".
 - **Not done:** Terms/Privacy links (no pages exist), a "return to" deep link after consent, frames (not exported).
 
@@ -95,7 +96,101 @@ Each listed test was seen failing against a deliberate break, then the code was 
 | `ToggleGroup.test.tsx › is a named group of toggle buttons, each named by what it shows…` | (rewritten after the axe finding: asserts no hidden `aria-label`) seen failing against the earlier `aria-label={option.name}` version |
 | `e2e/welcome.spec.ts › a first-time user … accepts and lands on /…`, `› the language chosen on A1 is saved … survives a reload` | `markConsented()` not called after the 204 (mock build rebuilt): both stay on `/welcome` |
 
+
+**Review fixes** (each seen failing against the break, then passing restored):
+
+| Test | What was broken |
+| --- | --- |
+| `consent-version.test.tsx › CONSENT_VERSION › names the A1 text…` (C1, Q6) | one Amharic consent string changed (`welcome.adult` + "።"); `CONSENT_VERSION` set back to "2026-11-21" |
+| `welcome.test.tsx › useAcceptConsent (review SEC1) › … accept(false) sends nothing` | the `isAdult !== true` guard removed (two requests) |
+| `welcome.test.tsx › A1 — accepting (AC 1) › shows the six rules…` (A1, A2, A3) | no focus on the heading; `role="list"` removed; the acceptance line moved after the button (each failed it) |
+| `e2e/welcome.ts › reachA1State` action-in-view check, via `a11y.spec.ts › A1 checked…` (D4) | a page made 384 px taller without the sticky action area → "below the screen" (am, en); with it → pass. A first version (scroll height ≤ screen) caught the real Amharic offline overflow after the spacing fixes, which led to the sticky bar; a second version stayed green under the break because `check()`/`click()` scroll into view — it now measures at scroll 0 |
+| Q1, Q2, Q3, Q5 | test changes themselves: the alert test ends settled; the locked-tap check is now "one request in all" (no 50 ms wait); the e2e no-PATCH check reads the log before the reload; a test renamed |
+
 ## Contract requests
 
-- [009 — the current consent version, `consentRequired`, `/me/consent`'s errors](../../contract-requests/009-consent-version.md)
-  (new, plan gate Q3): needs a drop-backend task; until then A1 sends `CONSENT_VERSION = "2026-11-21"`.
+- [009 — let the client read the current consent version (and the Terms and Privacy links)](../../contract-requests/009-consent-version.md)
+  (new; revised at review against drop-backend's 0.1.3 on `task/B04`, which already answers the wrong-version 422,
+  the replayed 204, `AGE_RESTRICTED` and the write-only consent gate). Needs a drop-backend task (B04 is the natural
+  home). Until then A1 sends `CONSENT_VERSION = "2026-11-19"`, equal to B04's default.
+
+## Acceptance criteria
+
+| AC | Status | Evidence |
+| --- | --- | --- |
+| 1 — the mock bridge logs in and lands on `/welcome` the first time, `/` after consent | MET | `e2e/welcome.spec.ts › … accepts and lands on /; a reload and /welcome stay on /` PASS; `welcome.test.tsx › A1 — accepting (AC 1)` (7) + `useAcceptConsent (review SEC1)` PASS; `session-gate.test.tsx › /welcome is only for a user who hasn't consented` (4), `› CONSENT_REQUIRED from any request…` (3) PASS; `session.test.ts › requireConsent()…` (2) PASS; `consent-version.test.tsx` PASS |
+| 2 — the language switch persists via `PATCH /me/preferences` and survives a reload | MET | `e2e/welcome.spec.ts › the language chosen on A1 is saved…` PASS (log `[POST /me/consent 204, PATCH /me/preferences 200 {locale:"en"}]`, English after reload from `/me`); `welcome.test.tsx › A1 — the language switch (AC 2)` (2) PASS |
+| 3 — A1 matches the design (am/en, unchecked, checked, sending, error) | MET against design-spec (no frames exported — Gaps) | `welcome-{unchecked,checked,sending,error,offline}-{am,en}.png`; axe PASS on every state; design-match PASS (7 MINOR, 6 fixed) |
+
+## Screens
+
+| Frame | State | am | en | Matches? |
+| --- | --- | --- | --- | --- |
+| A1 | unchecked | `welcome-unchecked-am.png` | `welcome-unchecked-en.png` | design-spec §4 + plan decision 10 (no frame) |
+| A1 | checked | `welcome-checked-am.png` | `welcome-checked-en.png` | yes |
+| A1 | sending | `welcome-sending-am.png` | `welcome-sending-en.png` | yes (§3 busy pattern; box and switch locked) |
+| A1 | error | `welcome-error-am.png` | `welcome-error-en.png` | yes (alert with icon above the button) |
+| A1 | offline | `welcome-offline-am.png` | `welcome-offline-en.png` | yes (action area pinned; fits) |
+| DesignSystem | Checkbox unchecked / checked / disabled | `DesignSystem-checkbox-*-am.png` | `…-en.png` | new component (Deviations) |
+| DesignSystem | ToggleGroup language / disabled | `DesignSystem-togglegroup-*-am.png` | `…-en.png` | new component (Deviations) |
+
+## Review findings
+
+Panel: spec-verifier PASS, quality PASS, security PASS, design-match PASS, a11y-i18n PASS, perf-budget PASS,
+contract-keeper FAIL (C1) → fixed. No BLOCKER; no re-review needed (only BLOCKERs trigger one).
+
+| ID | Reviewer | Severity | Summary | Decision |
+| --- | --- | --- | --- | --- |
+| C1 | contract-keeper | MAJOR | `CONSENT_VERSION = "2026-11-21"`, but drop-backend B04 (0.1.3, `task/B04`) answers 422 to any version but its current one (`2026-11-19`): every user stuck on A1 | Fixed in 1c2331d — your decision: `"2026-11-19"`; moved to `consent-version.ts`, pinned to the A1 text by `consent-version.test.tsx` (fails on a text or version change) |
+| C2 | contract-keeper | MINOR | 009's `Session.consentVersion` would clash with `Me.consentVersion` (accepted version) | Fixed in 1c2331d: `requiredConsentVersion`, `Me.consentVersion` described |
+| C3 | contract-keeper | MINOR | B04 already answers parts of 009 (422, 204 replay, `AGE_RESTRICTED`, write-only gate) | Fixed in 1c2331d: 009 narrowed to the current version + Terms/Privacy links |
+| C4 | contract-keeper | MINOR | the "from a query" `CONSENT_REQUIRED` test answers a read 0.1.3 says isn't gated | Fixed in 1c2331d: marked defensive (both caches share the handler) |
+| SEC1 | security | MINOR | the hook hard-codes `isAdult: true`; a future caller could claim it | Fixed in 1c2331d: `accept(isAdult)`, test |
+| Q6 | quality | MINOR | the copy can change without a new version; e2e repeats the version | Fixed in 1c2331d (with C1): the pin test; e2e imports `CONSENT_VERSION` |
+| Q1 | quality | MINOR | "clears the alert" test ends with a request in flight | Fixed in 1c2331d: waits until settled |
+| Q2 | quality | MINOR | real-time sleeps (latch 550 ms ×4, two 50 ms negative checks) | Partly fixed in 1c2331d: the negative checks became positive counts; the latch waits stay (follow-up: fake timers with MSW) |
+| Q3 | quality | MINOR | e2e "no PATCH before consent" read after the reload emptied the log | Fixed in 1c2331d: read before the reload |
+| Q4 | quality | MINOR | `holdRequests` is one-shot and sticky, undocumented | Fixed in 1c2331d: documented |
+| Q5 | quality | MINOR | gate test name says A1 never shows | Fixed in 1c2331d: renamed |
+| D1 | design-match | MINOR | the two alerts look alike, no icon | Fixed in 1c2331d: `WifiOffIcon` / `InfoIcon` |
+| D2 | design-match | MINOR | the switch's track is invisible on paper | Fixed in 1c2331d: white track, `border-line` |
+| D3 | design-match | MINOR | Amharic title leaves one word on line 2 | Fixed in 1c2331d: `text-balance` |
+| D4 | design-match | MINOR | nothing asserts A1 fits; headroom ~10 px | Fixed in 1c2331d: action-in-view check in every state; the action area is a sticky bar (decision 10's fallback) after the check caught a real overflow |
+| D5 | design-match | MINOR | the checkbox's 6 px radius is an arbitrary value | Follow-up: a named radius token is a design-system decision (styles.css, design-spec §3, asks first) |
+| D6 | design-match | MINOR | locked checkbox dims only the box, the switch dims all | Fixed in 1c2331d: the whole checkbox row dims |
+| D7 | design-match | MINOR | the ToggleGroup story is the same in am and en, no locked state | Fixed in 1c2331d: starts on the story's locale; `Disabled` story + STATE |
+| A1 | a11y-i18n | MINOR | `<ol>` loses its list role in Safari | Fixed in 1c2331d: `role="list"` |
+| A2 | a11y-i18n | MINOR | the acceptance line is read after the button | Fixed in 1c2331d: moved before the button |
+| A3 | a11y-i18n | MINOR | focus lost when A1 replaces the route | Fixed in 1c2331d: the heading takes focus on mount |
+| A4 | a11y-i18n | MINOR | `→`, `=`, `·` read badly aloud (design copy) | Follow-up for the copywriter pass |
+| S1 | spec-verifier | MINOR | no Deviations section for the full-name switch; F2 differs | Fixed (this report: Deviations, Follow-ups) |
+| S2 | spec-verifier | MINOR | plan Files missing `messages.test.tsx` | Fixed (plan) |
+| S3 | spec-verifier | MINOR | AC table names paraphrased; 17 keys, not 18 | Fixed (plan) |
+| P1 | perf-budget | MINOR | `/welcome` code loads only after sign-in → redirect (~2 round trips on 3G) | Follow-up: prefetch `/welcome` when consent is likely (needs the session to say "no stored session"; F12) |
+| P2 | perf-budget | MINOR | both catalogs ship in every route (+0.43 kB here) | Follow-up (F02b's P2): lazy inactive locale |
+
+Notes (no decision needed):
+- A request in flight before the `204` that answers `CONSENT_REQUIRED` afterwards would send a just-consented user back
+  to A1 (security note). Under 0.1.3 only writes answer it and A1 sends none before consent; the next consent ends it.
+- After a 5xx (`INTERNAL` → `UNKNOWN`) the consent may already be recorded while A1 says "We couldn't save that"; the
+  retry re-sends the same key, and 0.1.3 answers a repeated acceptance with 204 (contract-keeper note).
+- A consented user who opens `/welcome` directly sees A1 briefly while the session signs in, then goes Home (perf note;
+  the exported HTML shows A1 for first-time users on 3G).
+- After consent `/me` is fetched once for the consent and once more after a language PATCH (perf note): background,
+  nothing waits on it.
+- Once 0.1.3 is synced, `AGE_RESTRICTED` at sign-in has no screen in design-spec §6 (F02b's session).
+
+## Gaps
+
+- **No design frames:** A1 was compared with design-spec §1–§4 and the approved plan only; the pixel match with the
+  Claude Design frame is unverified until the frames are exported.
+- **Contract 0.1.3 isn't synced:** the code follows our 0.1.1 copy; C1's version and the 0.1.3 answers come from
+  reading drop-backend's `task/B04` branch, not from a sync or a live backend. `consent-version.test.tsx` pins the
+  text, but nothing checks the server's `CONSENT_VERSION` setting (request 009).
+- **A live build has no session yet** (F02b: telebirr bridge names), so A1 runs only against the mock bridge and API.
+- **Amharic** (`welcome.*`) is a draft awaiting the native copywriter; any change needs a new consent version with
+  drop-backend.
+- Screenshots come from desktop Chromium (ADR-F07); Android's Ethiopic font and TalkBack/VoiceOver behaviour (the
+  heading focus, the alert) are checked in F12's UAT.
+- Nothing flaky: no test passed only on retry.
+

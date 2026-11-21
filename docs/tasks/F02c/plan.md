@@ -5,6 +5,9 @@ Branch `task/F02c-welcome-consent`.
 **Plan gate (21 Nov 2026): approved** as written — Q1 the draft copy below (en + draft am), Q2 "Join before the drop
 starts · each drop shows its entry fee", Q3 `CONSENT_VERSION = "2026-11-21"` + contract request 009, Q4 no contracts
 sync in this task; decisions 1–10.
+**Review (21 Nov 2026), your decision:** Q3 changed to `CONSENT_VERSION = "2026-11-19"` — drop-backend's B04 (contract
+0.1.3 on `task/B04`) refuses any version but its current one (default "2026-11-19") with 422; request 009 narrowed
+to reading the current version and the Terms/Privacy links (report › Review findings, C1).
 
 ## Understanding
 
@@ -37,7 +40,8 @@ design-spec only (Gaps).
   a wrong constant would send every user back to A1 on the next sign-in. **Proposed:** `CONSENT_VERSION =
   "2026-11-21"` (the date this A1 text is approved) in the welcome feature, next to the keys it names, plus
   contract request 009 asking drop-backend how `consentRequired` is decided, to publish the current version, and
-  what `/me/consent` answers to a bad body (it declares only `204`).
+  what `/me/consent` answers to a bad body (it declares only `204`). *Changed at review:* `"2026-11-19"`, in
+  `consent-version.ts`, pinned to the A1 text by a test (see the review note above).
 - **Q4 — contracts drift.** `../drop-backend/contracts` is at 0.1.2; the only change is a description on
   `Wallet.balanceCapSantim` (refunds may push the balance above the cap). Nothing in A1 reads it. **Proposed:** no
   sync in this task; `contracts: sync 0.1.2` is its own PR whenever you like (F10's wallet needs it).
@@ -57,7 +61,8 @@ design-spec only (Gaps).
    pages exist (F10 / legal). Both lines are part of the Q1 copy.
 3. **18+ checkbox:** new `Checkbox` in `packages/ui` (native `<input type="checkbox">` inside its `<label>`, the
    whole row ≥ 48 px). "Get started" is disabled (`aria-disabled`, still focusable) until it is ticked; the body
-   sends `isAdult: true` only (the contract's `const`).
+   sends `isAdult: true` only (the contract's `const`), and `accept(isAdult)` sends nothing unless the user's own
+   answer is `true` (review SEC1).
 4. **Consent write:** `useAcceptConsent()` in `src/features/welcome/`. The Idempotency-Key is created at the first
    tap and kept in the mutation variables; every later tap re-sends the **same** key until a definitive answer (a
    `2xx` or a coded problem); after a coded problem the next tap is a new action with a new key (frontend-patterns,
@@ -88,8 +93,10 @@ design-spec only (Gaps).
 10. **Layout (no frame):** paper background; top row with the toggle on the right; `text-display` title and a
     `text-body` subtitle; a white `rounded-card` titled "How drops work" with the six rules as a numbered list
     (indigo number badges); the privacy note (`InfoIcon`, `text-small`); then the checkbox, the alert slot, the
-    56 px mint "Get started" and the acceptance line. Fits 360 × 800 without scrolling in both languages (checked in
-    the screenshots); if Amharic overflows, the button area becomes a sticky bottom bar.
+    56 px mint "Get started" and the acceptance line. The action area (checkbox, acceptance line, alert, button) is a
+    sticky bottom bar on the paper background: at the bottom when everything fits, pinned over the rules when Amharic
+    with an alert needs a scroll (it did, by a few pixels, after the review's spacing fixes). e2e asserts the
+    checkbox, the acceptance line and the button are on screen at scroll 0 in every state.
 
 **Draft copy (Q1):**
 
@@ -135,7 +142,7 @@ packages/ui: Checkbox, ToggleGroup (+ Button, InfoIcon)   packages/i18n: welcome
   own).
 - **ETB amounts shown:** none (Q2 keeps amounts off A1).
 - **i18n keys added (am + en):** `welcome.title`, `.subtitle`, `.rulesTitle`, `.rules.0–5`, `.privacy`, `.adult`,
-  `.cta`, `.sending`, `.accept`, `.error`, `.errorOffline`, `.language` (18). `LOCALE_NAMES` (code, not messages).
+  `.cta`, `.sending`, `.accept`, `.error`, `.errorOffline`, `.language` (17). `LOCALE_NAMES` (code, not messages).
 - **Live:** none.
 
 ## Screens and states
@@ -157,7 +164,9 @@ asserted in e2e (AC 2).
 
 - `apps/miniapp/app/welcome/page.tsx` — renders A1 instead of the placeholder.
 - `apps/miniapp/src/features/welcome/welcome-screen.tsx` — A1: rules, privacy, checkbox, toggle, errors, button.
-- `apps/miniapp/src/features/welcome/use-accept-consent.ts` — `CONSENT_VERSION`, `POST /me/consent`, key policy.
+- `apps/miniapp/src/features/welcome/use-accept-consent.ts` — `POST /me/consent`, key policy, `accept(isAdult)`.
+- `apps/miniapp/src/features/welcome/consent-version.ts`, `consent-version.test.tsx` — `CONSENT_VERSION` (no imports,
+  e2e reads it) and the test pinning it to the A1 consent text (review C1, Q6).
 - `apps/miniapp/src/features/welcome/welcome.test.tsx` — AC 1, AC 2, the states, keys, errors.
 - `apps/miniapp/src/features/README.md` — the welcome feature.
 - `apps/miniapp/src/lib/session.ts`, `session.test.ts` — `requireConsent()`.
@@ -172,7 +181,8 @@ asserted in e2e (AC 2).
 - `packages/ui/src/toggle-group/{ToggleGroup.tsx,ToggleGroup.stories.tsx,ToggleGroup.test.tsx}` — the switch.
 - `packages/ui/src/index.ts`, `stories.test.tsx` (COVERAGE, STATE), `README.md` — exports and docs.
 - `packages/i18n/src/messages/{am,en}.json` — `welcome.*`.
-- `packages/i18n/src/locales.ts`, `index.ts`, `README.md` — `LOCALE_NAMES`, `useLocale` re-export, copywriter list.
+- `packages/i18n/src/locales.ts`, `index.ts`, `README.md` — `LOCALES`, `LOCALE_NAMES`, `useLocale` re-export,
+  copywriter list; `messages.test.tsx` — the locale names.
 - `e2e/welcome.spec.ts` — AC 1 and AC 2 in a mock build (new; added to the `static` project).
 - `e2e/welcome.ts` — A1 helpers shared by the screens, axe and flow tests: `openWelcome`, `reachA1State`,
   `holdRequests()` (the fetch wrapper).
@@ -187,22 +197,28 @@ asserted in e2e (AC 2).
 
 ## Acceptance criteria → tests
 
+Exact test names (`file › describe › it`).
+
 | AC | Test file › test name | How it proves it |
 | --- | --- | --- |
-| 1 | `welcome.test.tsx › Get started is locked until the box is ticked` | no request on a tap while unticked; `aria-disabled` |
-| 1 | `welcome.test.tsx › sends POST /me/consent once with the version and isAdult, and the user is consented only after the 204` | request held: button busy, `consentRequired` still true, no `markConsented`; released → consented, `/me` refetched; one request, UUID v4 key |
-| 1 | `welcome.test.tsx › a double tap is one request` | two taps → one log entry |
-| 1 | `welcome.test.tsx › after a network failure the retry re-sends the same key` | `consent:NETWORK` once → offline alert; tap → same Idempotency-Key, 204 |
-| 1 | `welcome.test.tsx › after a lost answer the retry gets the replay with the same key` | `consent:LOST` → generic/offline alert; tap → same key, replayed 204 |
-| 1 | `welcome.test.tsx › after a refusal the next tap is a new action with a new key` | `answer` 422 VALIDATION → generic alert; tap → a different key |
-| 1 | `session-gate.test.tsx › a consented user on /welcome is sent to /`, `› without a session /welcome sends you to /`, `› after consent the user is sent from /welcome to / and not back` | `router.replace("/")` once; never `/welcome` again |
-| 1 | `session.test.ts › requireConsent stores and publishes consentRequired`; `session-gate.test.tsx › CONSENT_REQUIRED from any request sends the user to /welcome` | `answer` 403 CONSENT_REQUIRED on a query → `replace("/welcome")` |
-| 1 | `e2e/welcome.spec.ts › a first-time user signs in with the mock bridge, lands on /welcome, accepts and lands on /; a reload and /welcome stay on /` | URL, A1 heading, mock log (`POST /me/consent` 204 with `isAdult: true`), reload |
-| 2 | `welcome.test.tsx › the language switch changes the screen at once before consent, and is sent with PATCH /me/preferences right after the 204` | English at once, no PATCH; after consent one PATCH `{locale:"en"}` after the consent entry |
-| 2 | `e2e/welcome.spec.ts › the language chosen on A1 is saved after consent and survives a reload` | switch to EN → reload (still EN, from the cache, before consent) → accept → PATCH in the log → reload → English from `/me` |
-| 3 | `e2e/screens.spec.ts › welcome-{unchecked,checked,sending,error,offline}-{am,en}` | the PNGs, compared with design-spec by design-match |
-| 3 | `e2e/a11y.spec.ts › /welcome has no axe violations in <locale>`, `› A1 <checked,sending,error,offline> has no axe violations in <locale>` | axe on every A1 state in am and en |
-| 3 | `Checkbox.test.tsx`, `ToggleGroup.test.tsx`, `stories.test.tsx › STATE` | states, `aria-pressed`, ≥ 48 px rows, controlled values |
+| 1 | `welcome.test.tsx › A1 — accepting (AC 1) › shows the six rules, the privacy note and the 18+ box; Get started is locked until the box is ticked` | rules, note order, heading focus; a locked tap sends nothing (one request in all after ticking) |
+| 1 | `welcome.test.tsx › A1 — accepting (AC 1) › sends POST /me/consent once with the version and isAdult, and the user is consented only after the 204` | request held: busy, locked, still `consentRequired`; released → consented, `replace("/")`, `/me` refetched; one request, UUID v4 key, body `{ version: CONSENT_VERSION, isAdult: true }` |
+| 1 | `welcome.test.tsx › A1 — accepting (AC 1) › a double tap is one request` | two taps → one log entry |
+| 1 | `welcome.test.tsx › A1 — accepting (AC 1) › after a network failure: the offline alert, and the retry re-sends the same key` | `consent:NETWORK` once → offline alert; retry → same Idempotency-Key, 204 |
+| 1 | `welcome.test.tsx › A1 — accepting (AC 1) › after a lost answer (the server recorded it): the retry gets the replay with the same key` | `consent:LOST` → alert; retry → same key, `replayed: true` |
+| 1 | `welcome.test.tsx › A1 — accepting (AC 1) › after a refusal: the generic alert, and the next tap is a new action with a new key` | `answer` 422 VALIDATION → generic alert; retry → a different key |
+| 1 | `welcome.test.tsx › A1 — accepting (AC 1) › a new tap clears the alert while it sends` | alert empty while the retry is held |
+| 1 | `welcome.test.tsx › useAcceptConsent (review SEC1) › sends the 18+ statement only when the user made it: accept(false) sends nothing` | `accept(false)` then `accept(true)` → one request |
+| 1 | `consent-version.test.tsx › CONSENT_VERSION › names the A1 text the user consents to: change the copy, the version and drop-backend's setting together` | the consent text's fingerprint is the one pinned for `CONSENT_VERSION` |
+| 1 | `session-gate.test.tsx › /welcome is only for a user who hasn't consented (F02c AC 1) ›` `a consented user on /welcome is sent to /, and the route is not shown while redirecting`, `without a session (outside telebirr) /welcome sends you to /: there is nothing to consent with`, `after consent the user is sent from /welcome to /, and not back`, `while the session signs in, /welcome shows A1 (the exported HTML already has it)` | `router.replace("/")` once; never `/welcome` again |
+| 1 | `session-gate.test.tsx › CONSENT_REQUIRED from any request sends the user to A1 (design-spec §6, F02c) ›` `from a query`, `from a write`, `any other refusal doesn't`; `session.test.ts › requireConsent() stores and publishes consentRequired, so a reload still asks for consent (F02c)`, `› requireConsent() without a session does nothing` | `answer` 403 CONSENT_REQUIRED → `replace("/welcome")`; FORBIDDEN doesn't |
+| 1 | `e2e/welcome.spec.ts › A1 welcome and consent › a first-time user signs in with the mock bridge, lands on /welcome, accepts and lands on /; a reload and /welcome stay on /` | URL, A1 heading, mock log (`POST /me/consent` 204, `isAdult: true`, the version), one auth code, reload |
+| 2 | `welcome.test.tsx › A1 — the language switch (AC 2) › changes the screen at once before consent, and is sent with PATCH /me/preferences right after the 204` | English at once; after consent exactly one PATCH `{locale:"en"}`, logged after the consent |
+| 2 | `welcome.test.tsx › A1 — the language switch (AC 2) › keeps the language when nothing differs from the server: no PATCH` | no PATCH when the choice equals the server's |
+| 2 | `e2e/welcome.spec.ts › A1 welcome and consent › the language chosen on A1 is saved with PATCH /me/preferences after consent and survives a reload` | switch to EN (no PATCH) → reload (still EN, before consent) → accept → `[consent 204, PATCH en 200]` → reload → English from `/me` |
+| 3 | `e2e/screens.spec.ts › welcome-{unchecked,checked,sending,error,offline}-{am,en}` | the PNGs (design-match); each asserts the action is on screen |
+| 3 | `e2e/a11y.spec.ts › accessibility (axe) › /welcome has no axe violations in <locale>`, `› A1 <checked,sending,error,offline> has no axe violations in <locale>` | axe on every A1 state in am and en |
+| 3 | `Checkbox.test.tsx`, `ToggleGroup.test.tsx`, `stories.test.tsx` (STATE), `e2e/stories.spec.ts` | states, `aria-pressed`, ≥ 48 px targets, controlled values |
 
 ## Risks
 
