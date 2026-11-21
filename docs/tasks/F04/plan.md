@@ -60,26 +60,38 @@ the CTA once joining has closed. Nothing is optimistic: the button locks until t
    nothing is charged from Home); results tab → a new `result` action "See result" → `/drop/result?id=`.
 3. **Badges**: upcoming "Starts {date, time}" (Addis time zone, `use-intl` dateTime, always with the date — no
    device-clock "today" maths); live "Live" / paused "Paused"; results "Ended {date}", "Cancelled", "No winner".
-4. **Default tab**: Live now, unless it comes back empty, then Upcoming (only before the user picks a tab). No
-   paging on Home: the first page (20) of each tab; full history is the Results/Fairness pages' (F08/F10).
+4. **Tabs in the URL** (review Q1, Q2): the selected tab is `?tab=live|upcoming|results` (`router.replace`, so Back
+   from a card's page or a reload after telebirr opens the same tab; read with `useSearchParams` inside a
+   `<Suspense>` whose fallback is G1). Without `?tab=`: Live now, or Upcoming when Live now came back empty — decided
+   once, on the first live answer, so a refetch never moves the panel. No paging on Home: the first page (20) of
+   each tab; full history is the Results/Fairness pages' (F08/F10). Lists are fresh for 30 s (perf P1).
 5. **Header chips** only with a session (`GET /wallet`: `balanceSantim`, `freeTokens`); outside telebirr
    (`anonymous`) Home shows the public lists only, no chips, no alerts button. The balance chip goes to `/wallet`.
+   No free-bids chip at 0 (nothing to say; review S3). If `GET /wallet` fails the chips are simply absent — they are
+   secondary, the lists' "Try again" doesn't retry them, and the next focus refetches them (review Q4).
 6. **Query keys** in `packages/api/src/queries.ts` (shared with F04b, F07, F10): `["drops", tab, signedIn]`,
    `["wallet"]`, `["drop", id, signedIn]` (F04b); `signedIn` because a token changes the answer (`isRegistered`).
    Queries wait for the session to settle (`signed-in` or `anonymous`), so no anonymous answer is cached for a user.
 7. **G2 "Turn on drop alerts"**: `PATCH /me/preferences {newDropAlerts: true}` with a new Idempotency-Key per tap
-   (not chargeable; no auto-retry), the button busy until the answer, then `/me` is invalidated (never patched) and
-   the button disappears (`onAlerts` omitted once `/me` says `newDropAlerts: true`) with a polite "Drop alerts are
-   on" status. A 429 waits `Retry-After` and sends the same key once more (0.4.0); any other failure shows the
-   generic error line under it. Hidden while `/me` hasn't loaded and for `anonymous`.
+   (not chargeable; no auto-retry on NETWORK), the button busy until the answer, then `/me` is invalidated (never
+   patched). The button goes once the server has alerts on — its PATCH answer (`isSuccess`) or `/me`'s
+   `newDropAlerts` — and `States`' note in its place says "Drop alerts are on…" (an always-present status region that
+   takes focus if the button had it; review A1, A2, D3); G2's body then stops asking for alerts
+   (`states.emptyBodyNoAlerts`, D2). The action belongs to the page, so a tab switch while it runs shows it still busy
+   (Q3). **429 rules** (0.4.0; review S2, also for F04b's join): resend once with the same key after `Retry-After`
+   (whole seconds; 1 s when the header is missing or unreadable — it is not CORS-safelisted, contract request 010),
+   only when the wait is ≤ 10 s (`RATE_LIMIT_MAX_WAIT_S`), otherwise the failure shows and the user decides; a final
+   `RATE_LIMITED` keeps the action's key (`isOutcomeUnknown`, money M1). Any other failure: the note says saving
+   failed. Hidden while `/me` hasn't loaded and for `anonymous`.
 8. **Edge states**: G1 (`States loading`, `slow` after 3 s) while the session or the tab's first page is loading;
    G2 when a tab is empty; G3 when the tab's query failed with `NETWORK` ("Try again" refetches, busy while it
    does); any other failure → a generic error block ("Something went wrong…" + "Try again"). The recent-winners strip
    fails silently (secondary content).
-9. **New copy** (en + am; am marked `TODO(am)` for the native copywriter, reported by `pnpm check`): `home.title`
-   "Drops", `home.startsAt`, `home.live`, `home.paused`, `home.endedOn`, `home.cancelled`, `home.noWinner`,
-   `home.result`, `home.winnersTitle`, `home.winner`, `home.alertsOn`, `common.errorTitle`, `common.errorBody`.
-   No money copy is invented: prices come from existing keys.
+9. **New copy** (en + am; Amharic drafted rather than `TODO(am)`, which would show on screen, and listed for the
+   copywriter in `packages/i18n/README.md`): `home.title` "Drops", `home.startsAt`, `home.live`, `home.paused`,
+   `home.endedOn`, `home.cancelled`, `home.noWinner`, `home.result`, `home.winnersTitle`, `home.alertsOn`,
+   `home.alertsError`, `states.emptyBodyNoAlerts` (review D2), `common.errorTitle`, `common.errorBody`. No money copy
+   is invented: prices come from existing keys.
 
 ## Design (F04a)
 
@@ -90,14 +102,14 @@ the CTA once joining has closed. Nothing is optimistic: the button locks until t
   four results (two AWARDED with winners). Tests set state on `mock.db` (empty tabs, `entryFeeSantim: 0`,
   `isRegistered` by joining) and use `drops:NETWORK`, `preferences:RATE_LIMITED`, `preferences:NETWORK`. No new
   handler or fixture field.
-- **Feature `apps/miniapp/src/features/home/`**: `home-screen.tsx` (header + chips, `Tabs`, the panel by state,
-  recent winners, `BottomNav`), `drop-list.tsx` (cards for one tab), `drop-badge.tsx`, `card-action.ts` (status +
-  `isRegistered` → action + href), `recent-winners.tsx`, `use-drops.ts` (`useDrops(tab)`, `useWallet()`),
-  `use-drop-alerts.ts`.
+- **Feature `apps/miniapp/src/features/home/`**: `home-screen.tsx` (header + chips, `HomeTabs` with the tab in the
+  URL, `TabPanel` by state, `DropList`, `EmptyTab`, `GenericError`, recent winners, `BottomNav`), `use-home.ts`
+  (`useHomeSession`, `useDrops`, `useWallet`, `useMe`, `useDropAlerts`), `use-slow.ts` (G1's slow note),
+  `drop-badge.tsx`, `card-action.ts` (status + `isRegistered` → action + href), `recent-winners.tsx`.
 - **`packages/ui`**: `DropCard` gains `href`/`Link` (link-styled action) and the `result` action; a `WinnerRow`
   (`<li>`: photo, handle, product) with story and test; `BOTTOM_NAV_SPACE` exported.
-- **Route**: `app/page.tsx` renders `HomeScreen` (no `?id=`, so no `useSearchParams`); `routes.ts` gets
-  `headingKey: "home.title"`.
+- **Route**: `app/page.tsx` renders `HomeScreen`; `?tab=` is read with `useSearchParams` inside a `<Suspense>`
+  (fallback G1, which the exported HTML shows); `routes.ts` gets `headingKey: "home.title"`.
 - **Error codes handled on Home**: `NETWORK` → G3; `UNKNOWN`, `FORBIDDEN`, `VALIDATION` → generic error;
   `CONSENT_REQUIRED` → A1 (the app QueryClient); `RATE_LIMITED` on the alerts PATCH → wait and resend the same key.
 - **Idempotency**: only the alerts PATCH (one key per tap, reused for its 429 resend). No charge on Home.
@@ -109,10 +121,12 @@ the CTA once joining has closed. Nothing is optimistic: the button locks until t
 | Frame | Route | State | How a test reaches it | Screenshot |
 | --- | --- | --- | --- | --- |
 | A2 | `/` | Live now tab (default) | mock as is | `home-live-{am,en}` |
-| A2 | `/` | Upcoming tab, one card joined | tap "Upcoming"; `mock.db.myDrops[lgTv]` set | `home-upcoming-{am,en}` |
-| A2 | `/` | Results tab + recent winners | tap "Results" | `home-results-{am,en}` |
+| A2 | `/` | Upcoming tab | tap "Upcoming" | `home-upcoming-{am,en}` |
+| A2 | `/` | Upcoming tab, the card joined | `mock.db.myDrops[lgTv]` set; tap "Upcoming" | `home-upcoming-joined-{am,en}` |
+| A2 | `/` | Results tab | tap "Results" | `home-results-{am,en}` |
+| A2 | `/` | Results, scrolled to the recent winners | tap "Results"; scroll to the strip | `home-results-winners-{am,en}` |
 | A2 | `/` | Free-entry card ("Join · Free") | `mock.db.drops[lgTv].entryFeeSantim = 0` | `home-free-{am,en}` |
-| G1 | `/` | loading | the mock worker script held (Playwright route) | `home-loading-{am,en}` |
+| G1 | `/` | loading | `GET /drops` held on its way out (`holdRequests`) | `home-loading-{am,en}` |
 | G2 | `/` | empty, alerts off | every drop removed from `mock.db` | `home-empty-{am,en}` |
 | G2 | `/` | empty, alerts on (after the PATCH) | tap "Turn on drop alerts" | `home-empty-alerts-on-{am,en}` |
 | G3 | `/` | offline | `drops:NETWORK` | `home-offline-{am,en}` |
@@ -142,7 +156,9 @@ the CTA once joining has closed. Nothing is optimistic: the button locks until t
 - `apps/miniapp/app/page.tsx` — Home instead of the placeholder.
 - `apps/miniapp/src/routes.ts` — `headingKey` for `/` (task F04a), `/drop` is F04b.
 - `apps/miniapp/src/features/README.md` — the `home/` row.
-- `e2e/screens.spec.ts`, `e2e/home.ts` — the states above.
+- `e2e/screens.spec.ts`, `e2e/home.ts` — the states above; `e2e/a11y.spec.ts` — axe over every Home state (review A7).
+- `apps/miniapp/src/features/home/use-slow.ts` (+ test) — G1's slow note, unit-tested with fake timers (review Q10).
+- `packages/ui/src/states/States.tsx` (+ test, stories) — G2's `note` slot and alerts-off body (review D2, D3, A1, A2).
 - `e2e/live.spec.ts` — the live build's Home now reads `GET /drops` (public, anonymous); no backend runs in e2e, so
   the spec answers that one read as an empty backend would (added at the gate: the no-console-error check stays).
 - `.claude/skills/frontend-patterns/SKILL.md` — Home as the worked query screen; 0.3.0/0.4.0 replay; 429; no
@@ -175,7 +191,7 @@ All in `apps/miniapp/src/features/home/home.test.tsx` unless named otherwise.
 - **A11y**: actions as links (A6), tabs keyboard-complete (existing `Tabs`), alerts status in a polite region, G1/G3
   from `States`. axe in `pnpm verify`.
 - **Bundle**: Home adds `States` (all seven, F03c note P3), `Tabs`, `DropCard`, `BottomNav`; if Home's first load
-  jumps past ~150 KB I split the `States` variants. Figure recorded in the report.
+  page chunk grows past ~15 kB I split the `States` variants (it is 11.3 kB; perf P5). Figure recorded in the report.
 
 ## Out of scope
 

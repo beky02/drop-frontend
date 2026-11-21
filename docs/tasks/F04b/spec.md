@@ -45,3 +45,18 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 ## Notes
 Split from F04 at its plan gate (21 Nov 2026). Its plan settles the top-up stub against F07 (which owns B2–B4, G4
 and the return path), and ON_BREAK/EXCLUDED/LIMIT_REACHED on join (G6 needs a real server offset).
+
+From F04a's review (21 Nov 2026), settle each in this task's plan:
+- A join's success (201, or 200 `ALREADY_JOINED`) invalidates `queryKeys.wallet` as well as `queryKeys.allDrops` and
+  the drop (money note).
+- Keep the join's busy lock and its key with the action, not with a sheet that can unmount during a 429's
+  Retry-After wait (up to 10 s): a reopened sheet must not re-enable the button for a new key (money note). A final
+  `RATE_LIMITED` keeps the key (`isOutcomeUnknown`, F04a M1); assert the resend waited `Retry-After` (M3).
+- POSTPONED: joining is open only while SCHEDULED (and 0.5.0 on drop-backend's B07 makes POSTPONED final), so Detail
+  shows no priced join for it; Home's card still reads "Join · ETB 10" and links to Detail — decide its card with
+  design (contract-keeper C5).
+- Before `registrationOpensAt`: "Joining opens at …" from that field (0.3.0), not a join that answers `JOIN_CLOSED`;
+  without a server clock the comparison is the phone's (contract request 010) — the server's answer still wins (C6).
+- 503 `INTERNAL` with `Retry-After` (the global rule) on join: resend like a 429, or leave it to "Try again" (C7).
+- Card/detail photos: one full-size `product.image`, no width or WebP variant (perf P3) — confirm sizes with
+  drop-backend or raise a contract request.

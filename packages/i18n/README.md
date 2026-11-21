@@ -49,7 +49,11 @@ words. F02c: all of `welcome.*` (A1: English and Amharic drafted
 without a design frame and approved at the F02c plan gate; `welcome.rules.1–5` repeat `detail.rules.1–5`). F04a (Home, drafted without a frame, approved at the F04 plan gate):
 `home.title`, `home.startsAt` ("Starts {time}", a date and time), `home.live`, `home.paused`, `home.endedOn`,
 `home.cancelled`, `home.noWinner`, `home.result` ("See result"), `home.winnersTitle`, `home.alertsOn`,
-`home.alertsError`, `common.errorTitle`, `common.errorBody` (the generic error).
+`home.alertsError`, `states.emptyBodyNoAlerts` (G2 without the alerts button: the first sentence of `emptyBody`),
+`common.errorTitle`, `common.errorBody` (the generic error). **A decision for the copywriter or product:** how start
+times read in Amharic — CLDR prints an 8:00 PM Addis start as "8:00 ከሰዓት" ("afternoon") with Gregorian month names
+("ኖቬም 21"), and a bare "8:00" can be read on the Ethiopian clock (6 hours offset); choose a 24-hour clock, an explicit
+marker or Ethiopian time, then `useFormatDate` follows (F04a review A6).
 
 **Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale
 store, the key check); F02c (`welcome.*`, `LOCALE_NAMES`); F04a (`useFormatDate`: dates in Addis time, the Home copy).

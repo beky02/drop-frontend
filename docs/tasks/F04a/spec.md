@@ -8,7 +8,7 @@ touches_money: true # true → money-reviewer (entry fee on the cards, the balan
 touches_live: false # true → live-clock-reviewer
 touches_ui: true # true → design-match + a11y-i18n
 touches_api: true # true → contract-keeper (GET /drops, GET /wallet, PATCH /me/preferences)
-touches_security: false # true → security-reviewer
+touches_security: true # true → security-reviewer (hrefs and photo URLs built from API data)
 ---
 # F04a — Home
 
