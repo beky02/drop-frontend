@@ -10,8 +10,9 @@
 @source not "./src/test";
 
 /*
- * The theme (ADR-F06): only the design tokens. Tailwind's default palette is removed, so an off-palette colour
- * (`bg-slate-900`) produces no CSS at all — every colour utility is a token from tokens.css.
+ * The theme (ADR-F06): only the design tokens. Tailwind's default palette, type sizes and radii are removed, so an
+ * off-design utility (`bg-slate-900`, `text-sm`, `rounded-2xl`) produces no CSS at all — every colour is a token
+ * from tokens.css, every size and radius one of the design's below.
  *
  * Fonts (ADR-F07): Inter comes from next/font in each app (`--font-inter`). Amharic has no web font:
  * Inter has no Ethiopic glyphs, so they fall through to the phone's Ethiopic font — Noto Sans Ethiopic
@@ -21,7 +22,8 @@
   --color-*: initial;
   --font-sans: var(--font-inter), "Noto Sans Ethiopic", ui-sans-serif, system-ui, sans-serif;
 
-  /* Type (design-spec §2). Small and timestamps follow the language: see the :lang(am) rule below. */
+  /* Type (design-spec §2). Small and timestamps follow the language: see the [lang] rules below. */
+  --text-*: initial;
   --text-display: 26px;
   --text-display--line-height: 34px;
   --text-display--font-weight: 700;
@@ -36,7 +38,8 @@
   --text-clock--font-weight: 800;
   --text-clock--letter-spacing: -1px;
 
-  /* Shape (design-spec §2: buttons 14–16, cards 16–20, sheets 24, chips 12). */
+  /* Shape (design-spec §2: buttons 14–16, cards 16–20, sheets 24, chips 12). `rounded-full` stays (not themed). */
+  --radius-*: initial;
   --radius-chip: 12px;
   --radius-btn: 16px;
   --radius-card: 20px;
