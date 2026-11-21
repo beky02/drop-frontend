@@ -1,0 +1,81 @@
+// What useLiveDrop returns: status, phase and the server-clock countdown.
+import { describe, expect, it } from "vitest";
+import { applyMessage, emptyState, type DropMessage } from "./drop-state";
+import { liveStory } from "./testing/samples";
+import { toView } from "./view";
+
+const DROP = "6f1c2a7e-3b4d-4c5e-8f90-1a2b3c4d5e6f";
+const story = liveStory({ dropId: DROP, startedAtMs: Date.UTC(2026, 10, 19, 17, 0, 0) });
+const state = (...messages: DropMessage[]) =>
+  messages.reduce((s, m) => applyMessage(s, m).state, emptyState(DROP));
+const at = (s: number) => Date.parse(story.at(s));
+
+// The phone's clock runs 90 s ahead of the server's: serverTime − Date.now() = −90,000.
+const OFFSET = -90_000;
+const client = (serverS: number) => at(serverS) - OFFSET;
+
+describe("toView", () => {
+  it("is empty and connecting before a snapshot", () => {
+    const view = toView(emptyState(DROP), "connecting", null);
+    expect(view).toMatchObject({
+      status: null,
+      snapshot: null,
+      you: null,
+      phase: null,
+      pause: null,
+      end: null,
+    });
+    expect(view.remainingMs(Date.now())).toBeNull();
+    expect(Object.isFrozen(view)).toBe(true);
+  });
+
+  it("gives the server's phase and the number of phases", () => {
+    const view = toView(state(story.snapshot(3412, 2200)), "live", OFFSET);
+    expect(view.status).toBe("LIVE");
+    expect(view.phase).toEqual({ index: 2, count: 4, resetS: 60, nextAt: story.at(2700) });
+  });
+
+  it("counts down on the server's clock with the offset (0:52 at 2,200 s)", () => {
+    const view = toView(state(story.snapshot(3412, 2200)), "live", OFFSET);
+    expect(view.remainingMs(client(2200))).toBe(52_000);
+    expect(view.remainingMs(client(2251.75))).toBe(250);
+    expect(view.remainingMs(client(2300))).toBe(0);
+  });
+
+  it("has no countdown before the first pong", () => {
+    expect(toView(state(story.snapshot(3412, 2200)), "connecting", null).remainingMs(0)).toBeNull();
+  });
+
+  it("stands still at the pause time while paused, whatever the clock says", () => {
+    const view = toView(
+      state(story.snapshot(3412, 2200), story.paused(3412, 2215)),
+      "live",
+      OFFSET,
+    );
+    expect(view.status).toBe("PAUSED");
+    expect(view.remainingMs(client(2215))).toBe(37_000);
+    expect(view.remainingMs(client(2400))).toBe(37_000);
+  });
+
+  it("has no countdown for a PAUSED snapshot without a pause time (contract request 005)", () => {
+    const view = toView(state(story.snapshot(3412, 2200, { status: "PAUSED" })), "live", OFFSET);
+    expect(view.pause).toBeNull();
+    expect(view.remainingMs(client(2215))).toBeNull();
+  });
+
+  it("reads 0 once the drop has ended, and nothing before the start", () => {
+    const ended = state(story.snapshot(3412, 2200), story.closed(3412, 2252, "Selam_42"));
+    expect(toView(ended, "live", OFFSET).remainingMs(client(2240))).toBe(0);
+    const scheduled = state(
+      story.snapshot(0, -60, {
+        status: "SCHEDULED",
+        deadlineAt: null,
+        phaseIndex: null,
+        resetS: null,
+      }),
+    );
+    const view = toView(scheduled, "live", OFFSET);
+    expect(view.phase).toBeNull();
+    expect(view.remainingMs(client(-60))).toBeNull();
+  });
+});

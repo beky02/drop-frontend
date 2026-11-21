@@ -1,0 +1,240 @@
+// The seq rules (AC 1) and what every event does to the drop's state.
+import { describe, expect, it } from "vitest";
+import { advancePhase, applyMessage, clearYou, emptyState, type DropMessage } from "./drop-state";
+import { liveStory } from "./testing/samples";
+
+const DROP = "6f1c2a7e-3b4d-4c5e-8f90-1a2b3c4d5e6f";
+const OTHER = "0b9d4c6e-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
+const story = liveStory({ dropId: DROP, startedAtMs: Date.UTC(2026, 10, 19, 17, 0, 0) });
+
+/** The state after the snapshot at bid 3412 (2,200 s in, phase 3). */
+const live = () => applyMessage(emptyState(DROP), story.snapshot(3412, 2200)).state;
+const apply = (...messages: DropMessage[]) =>
+  messages.reduce((state, message) => applyMessage(state, message).state, live());
+
+describe("seq rules", () => {
+  it.each<[string, DropMessage, string]>([
+    ["the next bid", story.bid(3413, 2210), "applied"],
+    ["a bid already applied", story.bid(3412, 2200), "duplicate"],
+    ["an older bid", story.bid(3400, 2100), "duplicate"],
+    ["a bid after a missing one", story.bid(3414, 2210), "gap"],
+    ["a non-bid event at the last seq", story.paused(3412, 2205), "applied"],
+    ["a non-bid event sent before the last bid", story.paused(3411, 2205), "ignored"],
+    ["a non-bid event after bids we missed", story.paused(3413, 2205), "gap"],
+    ["registered, whatever its seq (0.4.0)", story.registered(1290, 2205), "applied"],
+    ["you, ahead of the drop's seq (the private channel)", story.you(3413, 2210), "applied"],
+    ["another drop's bid", { ...story.bid(3413, 2210), dropId: OTHER }, "ignored"],
+  ])("%s → %s", (_name, message, outcome) => {
+    expect(applyMessage(live(), message).outcome).toBe(outcome);
+  });
+
+  it("a duplicate, a gap or an ignored message leaves the state as it was", () => {
+    const state = live();
+    for (const message of [
+      story.bid(3412, 2200),
+      story.bid(3415, 2215),
+      story.paused(3411, 2205),
+    ]) {
+      expect(applyMessage(state, message).state).toBe(state);
+    }
+  });
+
+  it("before the first snapshot only a snapshot (or you) applies", () => {
+    const empty = emptyState(DROP);
+    expect(applyMessage(empty, story.bid(1, 10)).outcome).toBe("ignored");
+    expect(applyMessage(empty, story.registered(5, -60)).outcome).toBe("ignored");
+    expect(applyMessage(empty, story.you(0, -60)).outcome).toBe("applied");
+    expect(applyMessage(empty, story.snapshot(3412, 2200)).outcome).toBe("applied");
+  });
+
+  it("a you older than the last you is ignored; one at the same seq applies", () => {
+    const state = apply(story.you(3412, 2201, { balanceSantim: 8500 }));
+    expect(applyMessage(state, story.you(3410, 2202)).outcome).toBe("ignored");
+    const topUp = applyMessage(state, story.you(3412, 2203, { balanceSantim: 18500 }));
+    expect(topUp.outcome).toBe("applied");
+    expect(topUp.state.you?.balanceSantim).toBe(18500);
+  });
+});
+
+describe("events", () => {
+  it("a bid moves the clock, the leader, the count, the phase and the feed (newest first, 20 at most)", () => {
+    const masked = story.bid(3413, 2210, { phoneMask: "+251 9•• ••• •19" });
+    const { snapshot } = apply(masked);
+    expect(snapshot).toMatchObject({
+      seq: 3413,
+      serverTime: story.at(2210),
+      deadlineAt: story.at(2270),
+      leaderHandle: "Meron_19",
+      leaderPhoneMask: "+251 9•• ••• •19",
+      bidCount: 3413,
+      phaseIndex: 2,
+      resetS: 60,
+    });
+    expect(snapshot?.recentBids.map((row) => row.seq)).toEqual([
+      3413, 3412, 3411, 3410, 3409, 3408,
+    ]);
+    const many = Array.from({ length: 30 }, (_, i) => story.bid(3413 + i, 2210 + i));
+    const feed = apply(...many).snapshot!.recentBids;
+    expect(feed).toHaveLength(20);
+    expect(feed[0]!.seq).toBe(3442);
+    expect(new Set(feed.map((row) => row.seq)).size).toBe(20);
+  });
+
+  it("a bid without an opted-in number leaves the leader's mask null", () => {
+    const withMask = apply(story.bid(3413, 2210, { phoneMask: "+251 9•• ••• •19" }));
+    const next = applyMessage(withMask, story.bid(3414, 2211)).state;
+    expect(next.snapshot?.leaderPhoneMask).toBeNull();
+  });
+
+  it("registered updates the count only", () => {
+    const before = live();
+    const { snapshot } = applyMessage(before, story.registered(1300, 2205)).state;
+    expect(snapshot).toEqual({ ...before.snapshot, registeredCount: 1300 });
+  });
+
+  it("started makes a scheduled drop live in phase 1 and finds the next phase with core-ts", () => {
+    const scheduled = story.snapshot(0, -120, {
+      status: "SCHEDULED",
+      startedAt: null,
+      deadlineAt: null,
+      phaseIndex: null,
+      resetS: null,
+      nextPhaseAt: null,
+      leaderHandle: null,
+      recentBids: [],
+      bidCount: 0,
+    });
+    const state = [scheduled, story.registered(1290, -60), story.started()].reduce(
+      (s, m) => applyMessage(s, m).state,
+      emptyState(DROP),
+    );
+    expect(state.snapshot).toMatchObject({
+      status: "LIVE",
+      registeredCount: 1290,
+      startedAt: story.at(0),
+      deadlineAt: story.at(300),
+      phaseIndex: 0,
+      resetS: 300,
+      nextPhaseAt: story.at(1200),
+    });
+  });
+
+  it("phase.soon announces the next phase; a bid in it clears the announcement", () => {
+    const soon = apply(story.phaseSoon(3412, 2640, 3));
+    expect(soon.phaseSoon).toEqual({ index: 3, at: story.at(2700), resetS: 30 });
+    expect(soon.snapshot?.nextPhaseAt).toBe(story.at(2700));
+    const inFinal = applyMessage(soon, story.bid(3413, 2705)).state;
+    expect(inFinal.snapshot).toMatchObject({ phaseIndex: 3, resetS: 30, nextPhaseAt: null });
+    expect(inFinal.phaseSoon).toBeNull();
+  });
+
+  it("paused keeps the event (its time is the pause time); resumed takes the new deadline and moves the next phase", () => {
+    const paused = apply(story.paused(3412, 2215));
+    expect(paused.snapshot?.status).toBe("PAUSED");
+    expect(paused.pause?.serverTime).toBe(story.at(2215));
+    const resumed = applyMessage(paused, story.resumed(3412, 2227, 12_000, 2264)).state;
+    expect(resumed.pause).toBeNull();
+    expect(resumed.snapshot).toMatchObject({
+      status: "LIVE",
+      deadlineAt: story.at(2264),
+      pausedTotalMs: 12_000,
+      nextPhaseAt: story.at(2712), // phase 4 from 2,700 s of running time: 12 s later
+    });
+  });
+
+  it("an announced phase change moves with the pause", () => {
+    const state = apply(
+      story.phaseSoon(3412, 2640, 3),
+      story.paused(3412, 2650),
+      story.resumed(3412, 2660, 10_000, 2712),
+    );
+    expect(state.phaseSoon).toEqual({ index: 3, at: story.at(2710), resetS: 30 });
+  });
+
+  it("closed and cancelled end the drop and keep the event", () => {
+    const closed = apply(story.closed(3412, 2252, "Selam_42"));
+    expect(closed.snapshot?.status).toBe("CLOSED");
+    expect(closed.end).toMatchObject({ type: "closed", winnerHandle: "Selam_42", totalBids: 3412 });
+    const cancelled = apply(story.cancelled(3412, 2230));
+    expect(cancelled.snapshot?.status).toBe("CANCELLED");
+    expect(cancelled.end?.type).toBe("cancelled");
+  });
+});
+
+describe("snapshots", () => {
+  it("a snapshot replaces the drop's state but keeps the user's you", () => {
+    const before = apply(story.bid(3413, 2210), story.you(3413, 2210, { isLeader: false }));
+    const fresh = story.snapshot(3420, 2230);
+    const after = applyMessage(before, fresh).state;
+    expect(after.snapshot).toBe(fresh);
+    expect(after.you).toBe(before.you);
+  });
+
+  it("clearYou drops it (the client resubscribes: it may have missed one)", () => {
+    const state = apply(story.you(3412, 2201));
+    expect(clearYou(state).you).toBeNull();
+    expect(clearYou(state).youSeq).toBe(3412);
+  });
+
+  it("a PAUSED snapshot keeps the pause time only for the same pause", () => {
+    const paused = apply(story.paused(3412, 2215));
+    const same = story.snapshot(3412, 2220, { status: "PAUSED", deadlineAt: story.at(2252) });
+    expect(applyMessage(paused, same).state.pause).toBe(paused.pause);
+    // Another pause (an earlier one ended meanwhile): its time isn't known (contract request 005).
+    const other = story.snapshot(3412, 2290, {
+      status: "PAUSED",
+      deadlineAt: story.at(2264),
+      pausedTotalMs: 12_000,
+    });
+    expect(applyMessage(paused, other).state.pause).toBeNull();
+  });
+
+  it("a snapshot keeps an announced phase change that is still ahead, and the end of an ended drop", () => {
+    const soon = apply(story.phaseSoon(3412, 2640, 3));
+    expect(applyMessage(soon, story.snapshot(3415, 2650)).state.phaseSoon).toBe(soon.phaseSoon);
+    const closed = apply(story.closed(3412, 2252, "Selam_42"));
+    const awarded = story.snapshot(3412, 2260, { status: "AWARDED" });
+    expect(applyMessage(closed, awarded).state.end).toBe(closed.end);
+    expect(applyMessage(closed, story.snapshot(3412, 2260)).state.end).toBeNull();
+  });
+});
+
+describe("advancePhase", () => {
+  const at = (s: number) => Date.parse(story.at(s));
+
+  it("moves to the next phase at nextPhaseAt, not before, with its reset and the boundary after it", () => {
+    const state = live(); // phase 3 until 2,700 s
+    expect(advancePhase(state, at(2699.999))).toBe(state);
+    const next = advancePhase(state, at(2700)).snapshot;
+    expect(next).toMatchObject({ phaseIndex: 3, resetS: 30, nextPhaseAt: null });
+  });
+
+  it("takes the announced phase and reset, and clears the announcement", () => {
+    const soon = apply(story.phaseSoon(3412, 2640, 3));
+    const next = advancePhase(soon, at(2700));
+    expect(next.snapshot?.phaseIndex).toBe(3);
+    expect(next.phaseSoon).toBeNull();
+  });
+
+  it("catches up several phases after the page slept, and never goes back", () => {
+    const early = applyMessage(emptyState(DROP), story.snapshot(10, 100)).state; // phase 1
+    const late = advancePhase(early, at(2750));
+    expect(late.snapshot).toMatchObject({ phaseIndex: 3, resetS: 30, nextPhaseAt: null });
+    expect(advancePhase(late, at(2800))).toBe(late);
+  });
+
+  it("does nothing while paused or without a next phase", () => {
+    expect(advancePhase(apply(story.paused(3412, 2215)), at(2700)).snapshot?.phaseIndex).toBe(2);
+    const last = apply(story.bid(3413, 2705));
+    expect(advancePhase(last, at(2800))).toBe(last);
+  });
+
+  it("without a start time it steps once to the announced phase and waits for the server", () => {
+    const state = applyMessage(
+      emptyState(DROP),
+      story.snapshot(3412, 2200, { startedAt: null }),
+    ).state;
+    const next = advancePhase(state, at(2700)).snapshot;
+    expect(next).toMatchObject({ phaseIndex: 3, resetS: 30, nextPhaseAt: null });
+  });
+});

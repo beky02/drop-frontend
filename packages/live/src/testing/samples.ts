@@ -1,0 +1,184 @@
+// Message builders for tests and the fake live servers: the Galaxy A17 live room of ws-types.test.ts (phase 3
+// "Hot" at 2,200 s, Selam_42 and Meron_19 trading bids), at any start time and drop id. Test data only — never
+// imported by the main entry (entry.test.ts). Nobody opted in to show their number (design-spec §8.3), so every
+// `phoneMask` is null unless a test sets one.
+import { phaseIndex } from "@drop/core-ts";
+import type {
+  Bid,
+  BidRow,
+  Cancelled,
+  Closed,
+  Paused,
+  PhaseSoon,
+  Registered,
+  Resumed,
+  Snapshot,
+  Started,
+  You,
+} from "../ws-types";
+
+export const SAMPLE_PHASES = [
+  { fromS: 0, resetS: 300 },
+  { fromS: 1200, resetS: 180 },
+  { fromS: 2100, resetS: 60 },
+  { fromS: 2700, resetS: 30 },
+] as const;
+
+export const SAMPLE_LADDER_SANTIM = [200, 300, 500, 800, 1000, 1500, 2000, 2500, 3000, 4000];
+
+export interface LiveStory {
+  readonly dropId: string;
+  readonly startedAtMs: number;
+  /** The server time `s` seconds after the start, as the contract's ISO string. */
+  at(s: number): string;
+  /** The phase (0-based) and its reset at `s` seconds of running time (no pauses). */
+  phaseAt(s: number): { phaseIndex: number; resetS: number };
+  /** A LIVE snapshot at bid `seq`, `atS` seconds in: 0:52 left, the last five bids, 1,284 joined. */
+  snapshot(seq: number, atS: number, overrides?: Partial<Snapshot>): Snapshot;
+  /** Bid `seq` at `atS` seconds: the clock resets to the phase's reset from then. Even seqs Selam_42, odd Meron_19. */
+  bid(seq: number, atS: number, overrides?: Partial<BidRow>): Bid;
+  you(seq: number, atS: number, overrides?: Partial<You>): You;
+  registered(registeredCount: number, atS: number): Registered;
+  started(): Started;
+  phaseSoon(seq: number, atS: number, nextPhaseIndex: number): PhaseSoon;
+  paused(seq: number, atS: number): Paused;
+  resumed(seq: number, atS: number, pausedTotalMs: number, deadlineAtS: number): Resumed;
+  closed(seq: number, atS: number, winnerHandle: string | null): Closed;
+  cancelled(seq: number, atS: number): Cancelled;
+}
+
+const handleOf = (seq: number) => (seq % 2 === 0 ? "Selam_42" : "Meron_19");
+
+export function liveStory({
+  dropId,
+  startedAtMs,
+}: {
+  dropId: string;
+  startedAtMs: number;
+}): LiveStory {
+  const at = (s: number) => new Date(startedAtMs + Math.round(s * 1000)).toISOString();
+  const base = (seq: number, s: number) => ({ dropId, seq, serverTime: at(s) });
+  const phaseAt = (s: number) => {
+    const index = phaseIndex(Math.round(s * 1000), SAMPLE_PHASES);
+    return { phaseIndex: index, resetS: SAMPLE_PHASES[index]!.resetS };
+  };
+  const row = (seq: number, s: number): BidRow => ({
+    seq,
+    handle: handleOf(seq),
+    phoneMask: null,
+    at: at(s),
+  });
+
+  return {
+    dropId,
+    startedAtMs,
+    at,
+    phaseAt,
+    snapshot(seq, atS, overrides = {}) {
+      const { phaseIndex: index, resetS } = phaseAt(atS);
+      const next = SAMPLE_PHASES[index + 1];
+      return {
+        ...base(seq, atS),
+        type: "snapshot",
+        status: "LIVE",
+        startAt: at(0),
+        startedAt: at(0),
+        pausedTotalMs: 0,
+        deadlineAt: at(atS + 52),
+        phaseIndex: index,
+        resetS,
+        nextPhaseAt: next ? at(next.fromS) : null,
+        phases: [...SAMPLE_PHASES],
+        ladderSantim: [...SAMPLE_LADDER_SANTIM],
+        entryFeeSantim: 1000,
+        maxSpendSantim: 16800,
+        bidCount: seq,
+        registeredCount: 1284,
+        leaderHandle: seq > 0 ? handleOf(seq) : null,
+        leaderPhoneMask: null,
+        // Newest first, a bid every 8 s before this one.
+        recentBids: Array.from({ length: Math.min(5, seq) }, (_, i) =>
+          row(seq - i, atS - 8 - i * 8),
+        ),
+        isRegistered: true,
+        ...overrides,
+      };
+    },
+    bid(seq, atS, overrides = {}) {
+      const { phaseIndex: index, resetS } = phaseAt(atS);
+      const bid = { ...row(seq, atS), ...overrides };
+      return {
+        ...base(seq, atS),
+        type: "bid",
+        bid,
+        deadlineAt: at(atS + resetS),
+        leaderHandle: bid.handle,
+        bidCount: seq,
+        phaseIndex: index,
+        resetS,
+      };
+    },
+    you(seq, atS, overrides = {}) {
+      return {
+        ...base(seq, atS),
+        type: "you",
+        isRegistered: true,
+        entryPaidSantim: 1000,
+        bidsUsed: 4,
+        spentSantim: 2800,
+        nextBidNumber: 5,
+        nextFeeSantim: 1000,
+        balanceSantim: 8500,
+        freeTokens: 2,
+        isLeader: false,
+        todaySpentSantim: 2800,
+        dailyLimitSantim: 30000,
+        monthSpentSantim: 2800,
+        monthlyLimitSantim: 200000,
+        breakUntil: null,
+        ...overrides,
+      };
+    },
+    registered(registeredCount, atS) {
+      return { ...base(0, atS), type: "registered", registeredCount };
+    },
+    started() {
+      return {
+        ...base(0, 0),
+        type: "started",
+        startedAt: at(0),
+        deadlineAt: at(SAMPLE_PHASES[0].resetS),
+        resetS: SAMPLE_PHASES[0].resetS,
+      };
+    },
+    phaseSoon(seq, atS, nextPhaseIndex) {
+      const next = SAMPLE_PHASES[nextPhaseIndex]!;
+      return {
+        ...base(seq, atS),
+        type: "phase.soon",
+        nextPhaseIndex,
+        at: at(next.fromS),
+        newResetS: next.resetS,
+      };
+    },
+    paused(seq, atS) {
+      return { ...base(seq, atS), type: "paused", reason: "Technical check" };
+    },
+    resumed(seq, atS, pausedTotalMs, deadlineAtS) {
+      return { ...base(seq, atS), type: "resumed", deadlineAt: at(deadlineAtS), pausedTotalMs };
+    },
+    closed(seq, atS, winnerHandle) {
+      return {
+        ...base(seq, atS),
+        type: "closed",
+        closedAt: at(atS),
+        winnerHandle,
+        totalBids: seq,
+        finalHash: "9f2c4e",
+      };
+    },
+    cancelled(seq, atS) {
+      return { ...base(seq, atS), type: "cancelled", reason: "Supplier could not deliver" };
+    },
+  };
+}
