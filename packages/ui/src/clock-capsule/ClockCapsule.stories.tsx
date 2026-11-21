@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useNow } from "../hooks/use-now";
 import { ClockCapsule } from "./ClockCapsule";
 
@@ -17,16 +17,15 @@ function Bar({ children }: { children: ReactNode }) {
 }
 
 /**
- * A server deadline `ms` after the story opens that re-arms itself before it runs out, so a ticking state holds while
- * it is looked at and checked (story-only; the room gets its deadline from the server).
+ * A server deadline `ms` after the story opens that re-arms itself 1 s before it runs out (every `ms − 1 s`), so a
+ * ticking state holds while it is looked at and checked (story-only; the room gets its deadline from the server).
  */
 function useDeadline(ms: number): string {
   const now = useNow(250);
-  const [deadline, setDeadline] = useState(() => Date.now() + ms);
-  useEffect(() => {
-    if (now !== null && deadline - now < 1_000) setDeadline(now + ms);
-  }, [now, deadline, ms]);
-  return new Date(deadline).toISOString();
+  const [opened] = useState(() => Date.now());
+  const cycle = ms - 1_000;
+  const elapsed = Math.max(0, (now ?? opened) - opened);
+  return new Date(opened + Math.floor(elapsed / cycle) * cycle + ms).toISOString();
 }
 
 function Ticking({
