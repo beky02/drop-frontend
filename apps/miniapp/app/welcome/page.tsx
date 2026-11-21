@@ -1,5 +1,5 @@
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { WelcomeScreen } from "@/features/welcome/welcome-screen";
 
 export default function Page() {
-  return <RoutePlaceholder path="/welcome" />;
+  return <WelcomeScreen />;
 }

@@ -29,6 +29,11 @@ export interface Session {
   retry(): Promise<void>;
   /** After `POST /me/consent` answers 204 (F02c). */
   markConsented(): void;
+  /**
+   * After a request answered `CONSENT_REQUIRED` (design-spec §6 → A1, F02c): the server wants consent again (a new
+   * rules version, or a session that skipped A1). Stored, so a reload still asks.
+   */
+  requireConsent(): void;
   subscribe(listener: () => void): () => void;
   getSnapshot(): SessionSnapshot;
 }
@@ -235,6 +240,12 @@ export function createSession(options: SessionOptions): Session {
       if (!tokens) return;
       write({ ...tokens, consentRequired: false });
       publish({ ...snapshot, consentRequired: false });
+    },
+
+    requireConsent() {
+      if (!tokens || snapshot.consentRequired) return;
+      write({ ...tokens, consentRequired: true });
+      publish({ ...snapshot, consentRequired: true });
     },
 
     subscribe(listener) {
