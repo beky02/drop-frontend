@@ -1,6 +1,18 @@
-// @drop/live — F01b: the live message types, generated from contracts/ws-events.schema.json into
-// ws-types.ts. F05 adds useLiveDrop (socket, snapshot, seq-gap recovery, time sync). See README.md.
-import type { Pong, ServerMessage } from "./ws-types";
+// @drop/live — the live socket (TDD §6): `createLiveClient` + `LiveProvider` + `useLiveDrop(dropId)` (F05a), and the
+// message types generated from contracts/ws-events.schema.json into ws-types.ts (F01b). The fake server and scripts
+// are `@drop/live/testing`, the schema validator `@drop/live/validate` — never reachable from here (entry.test.ts).
+// See README.md.
+export {
+  LIVE_TIMING,
+  createLiveClient,
+  type LiveClient,
+  type LiveClientOptions,
+  type MessageValidator,
+} from "./client";
+export type { DropMessage, PhaseAnnouncement } from "./drop-state";
+export { LiveProvider, useLiveDrop } from "./react";
+export type { LiveSocket, LiveSocketConstructor } from "./socket";
+export type { Connection, LiveDrop, LivePhase } from "./view";
 
 export type {
   Base,
@@ -20,6 +32,3 @@ export type {
   Started,
   You,
 } from "./ws-types";
-
-/** Every server message about a drop: all carry `dropId`, `seq` and `serverTime` (Base); `pong` doesn't. */
-export type DropMessage = Exclude<ServerMessage, Pong>;

@@ -14,7 +14,7 @@ import type { Cancelled, Closed, Paused, Pong, ServerMessage, Snapshot, You } fr
 export type DropMessage = Exclude<ServerMessage, Pong>;
 
 /** A `phase.soon` announcement: phase `index` (0-based) starts `at`, with bids resetting the clock to `resetS`. */
-export interface PhaseSoon {
+export interface PhaseAnnouncement {
   readonly index: number;
   readonly at: string;
   readonly resetS: number;
@@ -28,7 +28,7 @@ export interface DropState {
   readonly you: You | null;
   /** `seq` of the last `you` applied; -1 before the first. */
   readonly youSeq: number;
-  readonly phaseSoon: PhaseSoon | null;
+  readonly phaseSoon: PhaseAnnouncement | null;
   /** The `paused` event of the current pause (its `serverTime` is the pause time); null when not known (005). */
   readonly pause: Paused | null;
   readonly end: Closed | Cancelled | null;

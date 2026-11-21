@@ -5,8 +5,9 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormatsModule from "ajv-formats";
 import schema from "../../../contracts/ws-events.schema.json" with { type: "json" };
 
-/** `null` for a valid server message, else why not (the type, then ajv's errors). */
-export type MessageValidator = (message: unknown) => string | null;
+import type { MessageValidator } from "./client";
+
+export type { MessageValidator };
 
 // ajv-formats is CommonJS: a bundler hands over the function, Node's ESM loader the module object.
 const addFormats = ((addFormatsModule as unknown as { default?: typeof addFormatsModule })

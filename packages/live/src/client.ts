@@ -16,9 +16,11 @@ import {
 } from "./drop-state";
 import { SOCKET_OPEN, type LiveSocket, type LiveSocketConstructor } from "./socket";
 import { createTimeSync } from "./time-sync";
-import type { MessageValidator } from "./validate";
 import { toView, type Connection, type LiveDrop } from "./view";
 import type { ClientMessage, ServerMessage, Snapshot } from "./ws-types";
+
+/** `null` for a valid server message, else why not (`@drop/live/validate` makes one from the contract's schema). */
+export type MessageValidator = (message: unknown) => string | null;
 
 /** The client's timings (ms). */
 export const LIVE_TIMING = {

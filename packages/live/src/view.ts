@@ -2,7 +2,7 @@
 // that is, and the server clock. A new frozen object on every change (useSyncExternalStore compares by reference);
 // nothing in it ticks — a countdown calls `remainingMs(now)` with the shared `useNow(250)`.
 import { remainingMs as remainingOnServer } from "@drop/core-ts";
-import type { DropState, PhaseSoon } from "./drop-state";
+import type { DropState, PhaseAnnouncement } from "./drop-state";
 import type { Cancelled, Closed, Paused, Snapshot, You } from "./ws-types";
 
 /**
@@ -36,7 +36,7 @@ export interface LiveDrop {
   readonly serverOffsetMs: number | null;
   readonly phase: LivePhase | null;
   /** A `phase.soon` announcement still ahead (C6's banner). */
-  readonly phaseSoon: PhaseSoon | null;
+  readonly phaseSoon: PhaseAnnouncement | null;
   /** The current pause's `paused` event (`serverTime` = the pause time); null if none or not known (005). */
   readonly pause: Paused | null;
   /** The `closed` or `cancelled` event, once received. */
