@@ -42,8 +42,12 @@ Worked example of the API layer: `packages/api/README.md` and `packages/api/src/
   token, and a 401 triggers one shared `POST /auth/refresh` and one re-send of the same request (same
   Idempotency-Key). Features never read tokens, never call `/auth/*`, never refresh themselves.
 - `useSession()` (`src/lib/session-gate.tsx`) → `{ status, consentRequired }`. `status` is `anonymous` outside
-  telebirr (a browser): public reads only. `SessionGate` (in `providers.tsx`) already sends a first-time user to
-  `/welcome` and shows a failed sign-in with a retry; F02c calls `session.markConsented()` after `POST /me/consent`.
+  telebirr (a browser): public reads only. `SessionGate` (in `providers.tsx`) owns consent routing — a first-time
+  user goes to `/welcome` (A1), anyone else on `/welcome` goes to `/` — and shows a failed sign-in with a retry.
+  A1 (`src/features/welcome/`, F02c) calls `session.markConsented()` on the `204` of `POST /me/consent`. A
+  `CONSENT_REQUIRED` answer to any query or mutation calls `session.requireConsent()` (`createAppQueryClient`,
+  `src/lib/query-client.ts`), so screens never map that code themselves. Use the app's QueryClient in tests that need
+  it.
 - Tokens live in memory and `sessionStorage["drop.session"]` only — never `localStorage`, a cookie, the URL or a
   log. The telebirr bridge comes from `loadTelebirr()` (api.ts): chosen at build time, never from `isInTelebirr()`.
   `pay(payload)` gets the top-up order's `telebirrPayload` unchanged and returns the sheet's outcome only — then poll

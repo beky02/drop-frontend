@@ -1,5 +1,30 @@
 # F02c — report
 
+## Self-review
+
+- **Server is right:** the session is marked consented only on the `204` (test holds the request: busy, still
+  `consentRequired`); `/me` is invalidated, never patched; a language chosen before consent changes only the screen
+  and cache until `LocaleSync` PATCHes it after consent and follows the answer (F02b). No money is shown.
+- **Money:** no amounts on A1 (gate Q2); no "ETB" in the new copy (the i18n test checks every message); no `/ 100`,
+  `toFixed`, `parseFloat` in the diff.
+- **Clock:** not touched; no `Date.now()` or `setInterval` in the diff.
+- **Idempotency:** one key per acceptance, created at the first tap, re-sent after `NETWORK`/`LOST` (tests assert the
+  same key in the mock log, and the replay), new after a coded refusal (test); the 401 re-send reuses it (F02b).
+- **New values:** `CONSENT_VERSION` (only in the consent body), `requireConsent()` (only from the app QueryClient's
+  `CONSENT_REQUIRED`), `LOCALE_NAMES` (only the switch's labels) — grep: each used where it belongs.
+- **Async tests:** waits target the asserted data (the mock log entry, the session snapshot, the alert text); the two
+  "nothing was sent" checks wait 50 ms first and are backed by the positive checks that follow.
+- **Static export:** no server features; `/welcome` has no query params; `static export (source) OK`; the mock build
+  writes one HTML per route.
+- **Boundaries and privacy:** `packages/ui`'s new components import nothing but their own package (stories use
+  `@drop/i18n`); no phone number on A1; the redirect target is fixed (`/` or `/welcome`), never read from the URL.
+- **Copy:** every string through `@drop/i18n` in am and en (18 new keys, approved drafts); no banned word; no
+  `TODO(am)` on A1.
+- **Screens:** unchecked, checked, sending, error, offline in am and en; Checkbox (3) and ToggleGroup stories in am
+  and en; all at 360 × 800, no scrolling on A1 in either language.
+- **Docs:** the plan's Files and AC → tests match the code (updated for `query-client.ts`, `e2e/welcome.ts`, the
+  full-name switch).
+
 ## Tests proven
 
 Each listed test was seen failing against a deliberate break, then the code was restored.
@@ -24,6 +49,8 @@ Each listed test was seen failing against a deliberate break, then the code was 
 | `welcome.test.tsx › a double tap is one request` | the Button's tap latch and `busy` both removed (either alone still holds) |
 | `welcome.test.tsx › changes the screen at once before consent, and is sent with PATCH…` | the switch's `onChange` a no-op; its `value` fixed to `am` |
 | `welcome.test.tsx › keeps the language when nothing differs from the server: no PATCH` | no `/me` invalidation (the test waits for the refetch) |
+| `ToggleGroup.test.tsx › is a named group of toggle buttons, each named by what it shows…` | (rewritten after the axe finding: asserts no hidden `aria-label`) seen failing against the earlier `aria-label={option.name}` version |
+| `e2e/welcome.spec.ts › a first-time user … accepts and lands on /…`, `› the language chosen on A1 is saved … survives a reload` | `markConsented()` not called after the 204 (mock build rebuilt): both stay on `/welcome` |
 
 ## Contract requests
 
