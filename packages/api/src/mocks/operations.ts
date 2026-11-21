@@ -57,13 +57,48 @@ type OperationTable = {
 // declares a bare Problem, the code is the one its name implies (contract request 002) — any other code on
 // those answers is undocumented.
 export const OPERATIONS = {
-  "POST /auth/telebirr": { alias: "auth", errors: { 401: ["UNAUTHENTICATED"] } },
-  "POST /auth/refresh": { alias: "refresh", errors: { 401: ["UNAUTHENTICATED"] } },
-  "GET /me": { alias: "me", errors: {} },
-  "POST /me/consent": { alias: "consent", errors: {} },
-  "PATCH /me/preferences": { alias: "preferences", errors: {} },
-  "PUT /me/limits": { alias: "limits", errors: {} },
-  "POST /me/break": { alias: "break", errors: {} },
+  "POST /auth/telebirr": {
+    alias: "auth",
+    errors: {
+      401: ["UNAUTHENTICATED"],
+      403: ["AGE_RESTRICTED", "FORBIDDEN"],
+      422: ["VALIDATION"],
+      502: ["INTERNAL"],
+    },
+  },
+  "POST /auth/refresh": {
+    alias: "refresh",
+    errors: { 401: ["UNAUTHENTICATED"], 422: ["VALIDATION"] },
+  },
+  "GET /me": { alias: "me", errors: { 401: ["UNAUTHENTICATED"], 403: ["FORBIDDEN"] } },
+  "POST /me/consent": {
+    alias: "consent",
+    errors: { 401: ["UNAUTHENTICATED"], 403: ["FORBIDDEN"], 422: ["VALIDATION"] },
+  },
+  "PATCH /me/preferences": {
+    alias: "preferences",
+    errors: {
+      401: ["UNAUTHENTICATED"],
+      403: ["CONSENT_REQUIRED", "FORBIDDEN"],
+      422: ["VALIDATION"],
+    },
+  },
+  "PUT /me/limits": {
+    alias: "limits",
+    errors: {
+      401: ["UNAUTHENTICATED"],
+      403: ["CONSENT_REQUIRED", "FORBIDDEN"],
+      422: ["VALIDATION"],
+    },
+  },
+  "POST /me/break": {
+    alias: "break",
+    errors: {
+      401: ["UNAUTHENTICATED"],
+      403: ["CONSENT_REQUIRED", "FORBIDDEN"],
+      422: ["VALIDATION"],
+    },
+  },
   "GET /drops": { alias: "drops", errors: {} },
   "GET /drops/{dropId}": { alias: "drop", errors: { 404: ["NOT_FOUND"] } },
   "POST /drops/{dropId}/registrations": {

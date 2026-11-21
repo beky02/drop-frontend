@@ -69,3 +69,10 @@ Added by F02b (20 Nov 2026): the session is built, and the mocks now answer outs
 - `CONSENT_REQUIRED` is still not mocked on writes. The client routes to A1 from `Session.consentRequired`, and a
   locale chosen before consent is sent with `PATCH /me/preferences` right after `POST /me/consent` answers 204. The
   question above — which operations consent gates — decides whether that PATCH may go earlier.
+
+## Contract 0.2.0 (synced 21 Nov 2026)
+Partly answered: `info.description` now says any authenticated endpoint returns 401 `UNAUTHENTICATED`
+(and 403 `FORBIDDEN` for a suspended or closed account), and documents the consent gate (403 `CONSENT_REQUIRED` on
+every authenticated write except `POST /me/consent` and `POST /live/ticket`). Per operation, 401/403 are declared on
+`/auth/*` and `/me*` only; drops, registrations, bids, wallet and awards still declare neither (drop-backend's
+unmerged 0.3.0 adds them on the drop operations).

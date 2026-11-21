@@ -91,6 +91,46 @@ describe("mock sessions", () => {
   });
 });
 
+describe("consent (contract 0.2.0)", () => {
+  const consent = (version: string) =>
+    api.POST("/me/consent", {
+      params: { header: idempotencyHeader(newIdempotencyKey()) },
+      body: { version, isAdult: true },
+    });
+
+  it("consentRequired follows consentVersion ≠ currentConsentVersion, in the session and in /me", async () => {
+    mock.db.me.consentVersion = null; // a first-time user
+    const session = await signIn();
+    expect(session.consentRequired).toBe(true);
+    const before = await unwrap(api.GET("/me"));
+    expect(before).toMatchObject({ consentRequired: true, currentConsentVersion: "2026-11-19" });
+
+    await unwrap(consent(before.currentConsentVersion));
+    const after = await unwrap(api.GET("/me"));
+    expect(after).toMatchObject({ consentVersion: "2026-11-19", consentRequired: false });
+    expect((await signIn()).consentRequired).toBe(false);
+  });
+
+  it("consent to any other version is refused with 422 VALIDATION and changes nothing", async () => {
+    mock.db.me.consentVersion = null;
+    await signIn();
+    expect(codeOf(await consent("2025-01-01"))).toEqual([422, "VALIDATION"]);
+    expect(await unwrap(api.GET("/me"))).toMatchObject({
+      consentVersion: null,
+      consentRequired: true,
+    });
+  });
+
+  it("the sample user has accepted the current rules", async () => {
+    await signIn();
+    expect(await unwrap(api.GET("/me"))).toMatchObject({
+      consentVersion: "2026-11-19",
+      currentConsentVersion: "2026-11-19",
+      consentRequired: false,
+    });
+  });
+});
+
 describe("the mock user's preset and changes", () => {
   it("a preset applies on first use and again after reset(); changes are reported", async () => {
     const onUserChange = vi.fn();

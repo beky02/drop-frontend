@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.1.1) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.2.0) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -36,7 +36,42 @@ export interface paths {
                         "application/json": components["schemas"]["Session"];
                     };
                 };
-                401: components["responses"]["Problem"];
+                /** @description UNAUTHENTICATED (telebirr refused the auth code, or its phone number is not an Ethiopian mobile) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description AGE_RESTRICTED (telebirr KYC date of birth is under 18, or there is no date of birth and the KYC level is below 2; no account is created) | FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (missing, empty or too long authCode, or an unknown field) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INTERNAL (telebirr could not be reached or answered something unusable; retry with a fresh auth code) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -79,7 +114,24 @@ export interface paths {
                         "application/json": components["schemas"]["Session"];
                     };
                 };
-                401: components["responses"]["Problem"];
+                /** @description UNAUTHENTICATED (unknown, expired or revoked refresh token, or the account is no longer active; a reused token revokes the session). Log in again with POST /auth/telebirr. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (missing, empty or too long refreshToken, or an unknown field) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -114,6 +166,16 @@ export interface paths {
                         "application/json": components["schemas"]["Me"];
                     };
                 };
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         put?: never;
@@ -146,7 +208,10 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        /** @example 2026-11-19 */
+                        /**
+                         * @description The rules version shown to the user; must equal `Me.currentConsentVersion`
+                         * @example 2026-11-19
+                         */
                         version: string;
                         /** @constant */
                         isAdult: true;
@@ -154,12 +219,31 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Recorded */
+                /** @description Recorded (also when this version was already accepted) */
                 204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (version is not the current one, isAdult missing, or Idempotency-Key reused) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
                 };
             };
         };
@@ -207,6 +291,25 @@ export interface paths {
                         "application/json": components["schemas"]["Preferences"];
                     };
                 };
+                401: components["responses"]["Problem"];
+                /** @description CONSENT_REQUIRED | FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (empty body, unknown field, or Idempotency-Key reused) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         trace?: never;
@@ -219,7 +322,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change daily/monthly limits (lower = immediate, raise = after 24 h) */
+        /**
+         * Change daily/monthly limits (lower = immediate, raise = after 24 h)
+         * @description A value at or below the current limit applies at once and cancels a pending raise of that limit. A higher value becomes `pending*` and applies at `pendingEffectiveAt` (24 h later). Both limits share one `pendingEffectiveAt`, so a new raise restarts the wait for any pending raise. A raise to a value at or below the one already pending keeps the existing time. The maximums are the defaults (ETB 300/day, ETB 2,000/month).
+         */
         put: {
             parameters: {
                 query?: never;
@@ -247,6 +353,25 @@ export interface paths {
                         "application/json": components["schemas"]["Limits"];
                     };
                 };
+                401: components["responses"]["Problem"];
+                /** @description CONSENT_REQUIRED | FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (empty body, value out of range, or Idempotency-Key reused) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         post?: never;
@@ -265,7 +390,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Take a break or self-exclude (F5) */
+        /**
+         * Take a break or self-exclude (F5)
+         * @description 24h, 7d and 30d are breaks; 6m is the 6-month self-exclusion (6 calendar months, Addis time). A break never shortens an existing one (`breakUntil` is the later of the two) and can't be ended early. While it lasts, join and bid return 409 `ON_BREAK` with `breakUntil`.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -294,6 +422,25 @@ export interface paths {
                             /** Format: date-time */
                             breakUntil: string;
                         };
+                    };
+                };
+                401: components["responses"]["Problem"];
+                /** @description CONSENT_REQUIRED | FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (unknown duration, or Idempotency-Key reused) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
             };
@@ -1566,7 +1713,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ErrorCode: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION" | "RATE_LIMITED" | "FLAG_OFF" | "NOT_LIVE" | "TOO_LATE" | "NOT_REGISTERED" | "ALREADY_LEADING" | "NO_BIDS_LEFT" | "INSUFFICIENT_FUNDS" | "LIMIT_REACHED_DAILY" | "LIMIT_REACHED_MONTHLY" | "ON_BREAK" | "EXCLUDED" | "FEE_CHANGED" | "JOIN_CLOSED" | "ALREADY_JOINED" | "CANNOT_LEAVE_PAID" | "BALANCE_CAP" | "INSUFFICIENT_REFUNDABLE" | "LADDER_INVALID" | "NEEDS_APPROVAL" | "CONSENT_REQUIRED" | "INTERNAL";
+        ErrorCode: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION" | "RATE_LIMITED" | "FLAG_OFF" | "NOT_LIVE" | "TOO_LATE" | "NOT_REGISTERED" | "ALREADY_LEADING" | "NO_BIDS_LEFT" | "INSUFFICIENT_FUNDS" | "LIMIT_REACHED_DAILY" | "LIMIT_REACHED_MONTHLY" | "ON_BREAK" | "EXCLUDED" | "FEE_CHANGED" | "JOIN_CLOSED" | "ALREADY_JOINED" | "CANNOT_LEAVE_PAID" | "BALANCE_CAP" | "INSUFFICIENT_REFUNDABLE" | "LADDER_INVALID" | "NEEDS_APPROVAL" | "CONSENT_REQUIRED" | "AGE_RESTRICTED" | "INTERNAL";
         Problem: {
             /** @example https://drop.et/problems/too-late */
             type: string;
@@ -1593,8 +1740,9 @@ export interface components {
         Session: {
             accessToken: string;
             refreshToken: string;
-            /** @description seconds */
+            /** @description Access token lifetime in seconds (900) */
             expiresIn: number;
+            /** @description True until the current rules version is accepted */
             consentRequired: boolean;
         };
         Preferences: {
@@ -1619,28 +1767,39 @@ export interface components {
             monthlyLimitSantim: number;
             todaySpentSantim: number;
             monthSpentSantim: number;
-            pendingDailyLimitSantim?: number | null;
-            pendingMonthlyLimitSantim?: number | null;
+            pendingDailyLimitSantim: number | null;
+            pendingMonthlyLimitSantim: number | null;
             /** Format: date-time */
-            pendingEffectiveAt?: string | null;
+            pendingEffectiveAt: string | null;
         };
         Me: {
             /** Format: uuid */
             userId: string;
             /** @example Selam_42 */
             handle: string;
-            /** @description KYC name, private */
-            displayName?: string;
+            /** @description KYC name, private (only ever sent to its owner) */
+            displayName: string;
             /** @example +251 9•• ••• •42 */
             phoneMasked: string;
             kycLevel: number;
+            /** @description The rules version this user accepted */
             consentVersion: string | null;
+            /** @description True while consentVersion != currentConsentVersion */
+            consentRequired: boolean;
+            /** @description The version POST /me/consent expects */
+            currentConsentVersion: string;
             preferences: components["schemas"]["Preferences"];
             limits: components["schemas"]["Limits"];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description End of a break or of the 6-month self-exclusion (both from POST /me/break), while in the future. Join and bid answer 409 ON_BREAK until then.
+             */
             breakUntil: string | null;
-            /** Format: date-time */
-            excludedUntil?: string | null;
+            /**
+             * Format: date-time
+             * @description End of an exclusion set by DROP operations (never by POST /me/break), while in the future. Join and bid answer 409 EXCLUDED until then.
+             */
+            excludedUntil: string | null;
             freeTokens: number;
         };
         Phase: {
@@ -1763,7 +1922,10 @@ export interface components {
         };
         Wallet: {
             balanceSantim: number;
-            /** @example 100000 */
+            /**
+             * @description Cap on new money (top-ups, admin credits). Refunds and reversals of money the user already had may push balanceSantim above it (hard ceiling 200000), so never assume balanceSantim <= cap: clamp progress bars and treat a negative "cap - balance" top-up room as 0.
+             * @example 100000
+             */
             balanceCapSantim: number;
             freeTokens: number;
             todaySpentSantim: number;

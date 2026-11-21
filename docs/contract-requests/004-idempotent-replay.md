@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: synced # proposed → accepted → in-contract → synced
 requested_by: F01b
 contract_version: 0.1.0
 ---
@@ -64,3 +64,10 @@ non-v4 key (also when a test override is active); **422 `VALIDATION`** for a key
 duplicate in flight **waits for the first and gets its answer** (instead of `409 IN_PROGRESS`); a stored 2xx is
 replayed for a repeated key on the same method and path; a refused (non-2xx) answer is never stored, so the A4b
 re-join is re-evaluated. Please confirm or correct each.
+
+## Contract 0.2.0 (synced 21 Nov 2026)
+Answered globally: `info.description` documents that a retry with the same key and the same request returns
+the stored response (same status and body) and changes nothing, a different request with the same key → 422
+`VALIDATION`; only successes are stored, after the session and consent checks. That covers bids, top-ups and
+returns. Not covered: a repeat while the first request is still running (the `IN_PROGRESS` case). Follow-up for
+the frontend: `frontend-patterns` still says bids, top-ups and returns don't auto-retry until this is documented.

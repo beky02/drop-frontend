@@ -32,6 +32,7 @@ const CODES = {
   LADDER_INVALID: true,
   NEEDS_APPROVAL: true,
   CONSENT_REQUIRED: true,
+  AGE_RESTRICTED: true,
   INTERNAL: true,
 } as const satisfies Record<ErrorCode, true>;
 

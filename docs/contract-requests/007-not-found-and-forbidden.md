@@ -53,3 +53,7 @@ Mini-app (F04, F06, F07, F08, F09, F10).
 F01c's mocks answer an unknown drop or order with `404 NOT_FOUND`, a claim or callback by someone other than the
 winner (or without a session) with `403 FORBIDDEN`, and a malformed request with `400 VALIDATION` (problem+json);
 `contract.test.ts` checks every one of them on every operation they apply to. Screens treat any undeclared answer as the generic error with a retry.
+
+## Contract 0.2.0 (synced 21 Nov 2026)
+Partly answered: malformed bodies on `/auth/*` and `/me*` answer 422 `VALIDATION` (not 400), and those operations
+declare 403 `FORBIDDEN`. The 404s, the claim/callback 403 and the other operations' 4xx are still undeclared.

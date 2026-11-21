@@ -16,6 +16,7 @@ import {
   type MockContext,
 } from "./respond";
 import { book, deadlineAfterBid, ledgerEntry, mockUuid, myDropState, type MockDb } from "./store";
+import { consentRequiredOf } from "./fixtures";
 
 type S = components["schemas"];
 
@@ -88,7 +89,7 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
       accessToken: `mock-access-${n}`,
       refreshToken: `mock-refresh-${n}`,
       expiresIn: 900,
-      consentRequired: db().me.consentVersion === null,
+      consentRequired: consentRequiredOf(db().me),
     };
   };
 
@@ -168,13 +169,23 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
     ),
 
     "GET /me": http.get("/me", (info) =>
-      serve(ctx, "GET /me", info, () => info.response(200).json(db().me)),
+      // consentRequired is derived as served, so a test that sets consentVersion directly still sees it right.
+      serve(ctx, "GET /me", info, () =>
+        info.response(200).json({ ...db().me, consentRequired: consentRequiredOf(db().me) }),
+      ),
     ),
 
     "POST /me/consent": http.post("/me/consent", (info) =>
       serve(ctx, "POST /me/consent", info, async () => {
         const { version } = await info.request.json();
+        // 0.2.0: only the current rules can be accepted.
+        if (version !== db().me.currentConsentVersion) {
+          return problemResponse(422, "VALIDATION", {
+            detail: `version must be the current rules version (${db().me.currentConsentVersion}).`,
+          });
+        }
         db().me.consentVersion = version;
+        db().me.consentRequired = false;
         ctx.onUserChange?.();
         return info.response(204).empty();
       }),
