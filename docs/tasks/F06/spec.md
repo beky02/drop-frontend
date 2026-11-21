@@ -2,7 +2,7 @@
 id: F06
 title: "Live room — every state"
 status: todo # todo → in_progress → planned → verifying → done | blocked
-depends_on: [F03, F05]
+depends_on: [F03a, F03b, F05]
 frames: ["C1–C11", "F7"] # LiveRoom.dc.html views
 touches_money: true # true → money-reviewer
 touches_live: true # true → live-clock-reviewer
@@ -13,7 +13,7 @@ touches_security: true # true → security-reviewer
 # F06 — Live room — every state
 
 **Design frames:** C1–C11, F7 (LiveRoom.dc.html views)  
-**Depends on:** F03 F05  
+**Depends on:** F03a F03b F05 (narrowed from F03 at the F03 plan gate)  
 **Read first:** CLAUDE.md, docs/design/design-spec.md, docs/tdd.md §0/§6/§9, contracts/
 
 ## Scope
@@ -30,3 +30,10 @@ touches_security: true # true → security-reviewer
 2. The client never shows "You're leading" before the server confirms (test with a delayed 201).
 3. A late 409 TOO_LATE shows the toast with the right seconds from `lateByMs`.
 4. Countdown matches `deadlineAt − serverNow` within 250 ms.
+
+## Notes
+From F03a's review (20 Nov 2026):
+- `Banner variant="reconnecting"` has no live region of its own (one added with its text isn't read): render it
+  inside the room's always-mounted region (like `ToastSlot`) so "Reconnecting…" is announced (a11y A3).
+- The phase banner's 3 s run from mount: give `<Banner variant="phase">` a `key` per `phase.soon`, and test two phase
+  changes inside 3 s (live-clock L4). Any countdown in its text comes from `useNow` + core-ts `nextPhaseAt`.

@@ -1,17 +1,117 @@
 /* Tailwind entry for both apps and Storybook. Apps import this from their globals.css. */
 @import "tailwindcss";
+@import "./tokens.css";
 
 /* Class names used inside the shared packages (each app's own files are detected automatically).
    Stories are Storybook-only, so their classes stay out of the apps' CSS. */
 @source "./src";
 @source not "./src/**/*.stories.tsx";
+@source not "./src/**/*.test.{ts,tsx}";
+@source not "./src/test";
 
 /*
- * Design tokens from design-spec §2 become theme variables here in F03 (ADR-F06).
+ * The theme (ADR-F06): only the design tokens. Tailwind's default palette is removed, so an off-palette colour
+ * (`bg-slate-900`) produces no CSS at all — every colour utility is a token from tokens.css.
+ *
  * Fonts (ADR-F07): Inter comes from next/font in each app (`--font-inter`). Amharic has no web font:
  * Inter has no Ethiopic glyphs, so they fall through to the phone's Ethiopic font — Noto Sans Ethiopic
  * on Android, named here so it's picked wherever it's installed.
  */
 @theme {
+  --color-*: initial;
   --font-sans: var(--font-inter), "Noto Sans Ethiopic", ui-sans-serif, system-ui, sans-serif;
+
+  /* Type (design-spec §2). Small and timestamps follow the language: see the :lang(am) rule below. */
+  --text-display: 26px;
+  --text-display--line-height: 34px;
+  --text-display--font-weight: 700;
+  --text-title: 18px;
+  --text-title--line-height: 24px;
+  --text-title--font-weight: 700;
+  --text-body: 15px;
+  --text-body--line-height: 24px;
+  --text-small: 13px;
+  --text-clock: 56px;
+  --text-clock--line-height: 1;
+  --text-clock--font-weight: 800;
+  --text-clock--letter-spacing: -1px;
+
+  /* Shape (design-spec §2: buttons 14–16, cards 16–20, sheets 24, chips 12). */
+  --radius-chip: 12px;
+  --radius-btn: 16px;
+  --radius-card: 20px;
+  --radius-sheet: 24px;
+
+  /* Motion: used only behind `motion-safe:`, so reduced motion gets none (design-spec §3). */
+  --animate-sheet-in: sheet-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-banner-in: banner-in 220ms ease-out;
+
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes banner-in {
+    from {
+      transform: translateY(-100%);
+      opacity: 0;
+    }
+  }
+}
+
+/* Utilities that read a token at the element (`inline`), so they follow tokens.css and the language. */
+@theme inline {
+  --color-indigo: var(--c-indigo);
+  --color-indigo-2: var(--c-indigo-2);
+  --color-mint: var(--c-mint);
+  --color-mint-busy: var(--c-mint-busy);
+  --color-link: var(--c-link);
+  --color-paper: var(--c-paper);
+  --color-surface: var(--c-surface);
+  --color-line: var(--c-line);
+  --color-text-2: var(--c-text-2);
+  --color-text-3: var(--c-text-3);
+  --color-tag: var(--c-tag);
+  --color-phase-1: var(--c-phase-1);
+  --color-phase-2: var(--c-phase-2);
+  --color-phase-3: var(--c-phase-3);
+  --color-phase-4: var(--c-phase-4);
+  --color-final-bg: var(--c-final-bg);
+  --color-leading: var(--c-leading);
+  --color-leading-bg: var(--c-leading-bg);
+  --color-outbid: var(--c-outbid);
+  --color-outbid-bg: var(--c-outbid-bg);
+  --color-offline: var(--c-offline);
+  --color-danger-bg: var(--c-danger-bg);
+  --color-practice-bg: var(--c-practice-bg);
+  --color-toast: var(--c-toast);
+  --color-white: var(--c-white);
+  --color-scrim: var(--c-scrim);
+
+  --shadow-sheet: var(--e-sheet);
+  --shadow-toast: var(--e-toast);
+
+  --text-small--line-height: var(--lh-small);
+  /* 12 px only for timestamps (design-spec §2). */
+  --text-micro: var(--fs-micro);
+  --text-micro--line-height: var(--lh-micro);
+}
+
+/*
+ * CLAUDE.md rule 8: Amharic body text ≥ 13 px at line-height ≥ 1.5. English keeps the design's Small 13/18 and
+ * 12/16 timestamps; Amharic gets 13/20 for both. Headings (Display, Title) keep the design's line-heights.
+ * Only elements that carry `lang` set these (the rest inherit), so English inside an Amharic page reads as English.
+ */
+@layer base {
+  :root,
+  [lang|="en"] {
+    --lh-small: 18px;
+    --fs-micro: 12px;
+    --lh-micro: 16px;
+  }
+  [lang|="am"] {
+    --lh-small: 20px;
+    --fs-micro: 13px;
+    --lh-micro: 20px;
+  }
 }

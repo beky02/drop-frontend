@@ -30,7 +30,8 @@ type, invalid ICU or a non-string leaf, and lists every `TODO(am): <English>` st
 copywriter translates it). Never write "ETB" in a message.
 
 **For the native copywriter** (design-spec §7): every `TODO(am)` string (`pnpm check` lists them), and these
-drafts written in F02b without a design source — `session.errorTitle`, `session.errorBody` (the sign-in error).
+drafts written without a design source — `session.errorTitle`, `session.errorBody` (F02b, the sign-in error);
+`home.balanceChip` (F03a, "Balance {amount}", the balance chip's spoken name, reusing `wallet.balance`'s word).
 
 **Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale
 store, the key check).

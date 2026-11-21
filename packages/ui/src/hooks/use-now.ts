@@ -1,0 +1,98 @@
+"use client";
+
+import { useCallback, useSyncExternalStore } from "react";
+
+/**
+ * The one shared ticker (design-spec §3, frontend-patterns "Live room"): every component that shows a running
+ * time reads `useNow(250)`, and all of them share a single `setInterval` per interval — started by the first
+ * subscriber, stopped by the last — so one tick re-renders only the components that read it. While the page is
+ * hidden (the telebirr app in the background) the intervals stop; when it is visible again every ticker catches
+ * up at once.
+ *
+ * Returns the **client's** `Date.now()`, never older than one interval. A countdown turns it into server time
+ * with core-ts (`remainingMs({ deadlineMs, clientNowMs, serverOffsetMs })`); never subtract it from a deadline
+ * directly. Clocks render only with client data, after hydration (the static HTML has no deadline to count down).
+ */
+export function useNow(intervalMs = 250): number {
+  if (!Number.isSafeInteger(intervalMs) || intervalMs <= 0) {
+    throw new RangeError(
+      `useNow: intervalMs must be a positive whole number of ms, got ${intervalMs}`,
+    );
+  }
+  const subscribe = useCallback(
+    (listener: () => void) => watch(intervalMs, listener),
+    [intervalMs],
+  );
+  const snapshot = useCallback(() => ticker(intervalMs).now, [intervalMs]);
+  return useSyncExternalStore(subscribe, snapshot, serverSnapshot);
+}
+
+type Ticker = { now: number; listeners: Set<() => void>; id?: ReturnType<typeof setInterval> };
+const tickers = new Map<number, Ticker>();
+
+/**
+ * The ticker for an interval, made on first read. One nobody subscribes to (yet, or any more — a render that was
+ * thrown away leaves one) refreshes its time once it is an interval old, so a first paint is never stale.
+ */
+function ticker(intervalMs: number): Ticker {
+  let found = tickers.get(intervalMs);
+  if (!found) {
+    found = { now: Date.now(), listeners: new Set() };
+    tickers.set(intervalMs, found);
+  } else if (found.id === undefined && Date.now() - found.now >= intervalMs) {
+    found.now = Date.now();
+  }
+  return found;
+}
+
+const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+
+function tick(t: Ticker) {
+  t.now = Date.now();
+  for (const notify of t.listeners) notify();
+}
+
+function start(t: Ticker, intervalMs: number) {
+  if (t.id !== undefined || hidden()) return;
+  t.id = setInterval(() => tick(t), intervalMs);
+}
+
+function stop(t: Ticker) {
+  clearInterval(t.id);
+  t.id = undefined;
+}
+
+function watch(intervalMs: number, listener: () => void): () => void {
+  if (!watching()) document.addEventListener("visibilitychange", onVisibility);
+  const t = ticker(intervalMs);
+  t.listeners.add(listener);
+  start(t, intervalMs);
+  return () => {
+    t.listeners.delete(listener);
+    if (t.listeners.size > 0) return;
+    stop(t);
+    tickers.delete(intervalMs);
+    if (!watching()) document.removeEventListener("visibilitychange", onVisibility);
+  };
+}
+
+/** Is any ticker subscribed to? (The visibility listener lives exactly as long.) */
+function watching() {
+  for (const t of tickers.values()) if (t.listeners.size > 0) return true;
+  return false;
+}
+
+function onVisibility() {
+  for (const [intervalMs, t] of tickers) {
+    if (t.listeners.size === 0) continue;
+    if (hidden()) {
+      stop(t);
+    } else {
+      tick(t); // catch up now, not at the next interval
+      start(t, intervalMs);
+    }
+  }
+}
+
+/** No running time in the exported HTML. */
+const serverSnapshot = () => 0;

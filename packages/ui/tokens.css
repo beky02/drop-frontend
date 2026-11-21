@@ -1,0 +1,41 @@
+/*
+ * Design tokens — docs/design/design-spec.md §2, copied 1:1 (ADR-F06). Change a value here only when the design
+ * changes it; src/tokens.test.ts fails when this file and §2 disagree. styles.css maps them to Tailwind utilities
+ * (`bg-mint`, `text-text-2`, `shadow-sheet`…). Never write a hex anywhere else.
+ *
+ * `::backdrop` too: a dialog's backdrop inherits nothing on WebViews before Chromium 122, so the sheet's scrim
+ * (`backdrop:bg-scrim`) would lose `--c-scrim` there.
+ */
+:root,
+::backdrop {
+  --c-indigo: #1b1a3a; /* text, nav pill, dark buttons, clock capsule */
+  --c-indigo-2: #2c2b57; /* secondary dark, practice banner text */
+  --c-mint: #22ddb0; /* primary action buttons */
+  --c-mint-busy: #7fe9cf; /* primary while sending */
+  --c-link: #067a5c; /* links */
+  --c-paper: #f5f6fa; /* page background */
+  --c-surface: #eef1f6; /* image wells, top bars */
+  --c-line: #e3e5ee; /* borders, dividers, empty phase segments */
+  --c-text-2: #55557a; /* secondary text */
+  --c-text-3: #3d3d5c; /* body on light */
+  --c-tag: #ffe55c; /* the single "Winner takes it home" tag only */
+  --c-phase-1: #1fb66b; /* Warm-up (5:00) */
+  --c-phase-2: #f2c230; /* Heating (3:00) */
+  --c-phase-3: #f27a1a; /* Hot (1:00) */
+  --c-phase-4: #d62f33; /* Final (0:30) */
+  --c-final-bg: #b4262a; /* clock capsule in the last 10 s */
+  --c-leading: #11793f; /* status leading */
+  --c-leading-bg: #e3f7ec;
+  --c-outbid: #8a5a00; /* status outbid, warnings */
+  --c-outbid-bg: #fff3dc;
+  --c-offline: #8c8ba8; /* offline clock and icons — not text: 3.3:1 on white (offline text is --c-text-2) */
+  --c-danger-bg: #fdecec; /* payment failed icon background */
+  --c-practice-bg: #e9e8ff; /* practice banner, "you" row highlight */
+  --c-toast: #10112a; /* toasts */
+
+  /* Not in §2's table; each is the spec's own value from where it names it. */
+  --c-white: #ffffff; /* §5: the pinned bottom bar, sheets and cards are white */
+  --c-scrim: rgba(16, 17, 42, 0.6); /* §3 Sheet: the scrim */
+  --e-sheet: 0 -8px 28px rgba(27, 26, 58, 0.12); /* §2 Elevation: sheets and the bottom bar */
+  --e-toast: 0 10px 24px rgba(16, 17, 42, 0.35); /* §2 Elevation: toasts */
+}

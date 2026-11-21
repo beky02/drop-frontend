@@ -2,7 +2,7 @@
 id: F11
 title: "Admin app"
 status: todo # todo → in_progress → planned → verifying → done | blocked
-depends_on: [F01, F03]
+depends_on: [F01, F03a]
 frames: [] # no design yet; packages/ui + plain tables
 touches_money: true # true → money-reviewer
 touches_live: true # true → live-clock-reviewer
@@ -13,7 +13,7 @@ touches_security: true # true → security-reviewer
 # F11 — Admin app
 
 **Design frames:** — (no design yet; use packages/ui + plain tables)  
-**Depends on:** F01 F03  
+**Depends on:** F01 F03a (narrowed from F03 at the F03 plan gate)  
 **Read first:** CLAUDE.md, docs/design/design-spec.md, docs/tdd.md §0/§6/§9, contracts/
 
 ## Scope

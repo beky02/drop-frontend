@@ -1,0 +1,168 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { Sheet, SheetRows } from "./Sheet";
+
+function PaySheet({
+  busy = false,
+  onClose = vi.fn(),
+  onPay = vi.fn(),
+}: {
+  busy?: boolean;
+  onClose?: () => void;
+  onPay?: () => void;
+}) {
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title="Pay the entry fee to join"
+      primary={{ label: busy ? "Placing bid…" : "Pay ETB 10 & join", onClick: onPay, busy }}
+      secondary={{ label: "Not now", onClick: onClose }}
+    >
+      <SheetRows
+        rows={[
+          { label: "Entry fee", value: "ETB 10" },
+          { label: "From your balance", value: "ETB 85 → ETB 75", tone: "strong" },
+        ]}
+      />
+    </Sheet>
+  );
+}
+
+const dialog = () => screen.getByRole("dialog", { hidden: true }) as HTMLDialogElement;
+const cancel = () => fireEvent(dialog(), new Event("cancel", { cancelable: true }));
+
+describe("Sheet", () => {
+  it("opens as a modal dialog named by its title, with its rows and actions", () => {
+    render(<PaySheet />);
+    expect(dialog()).toHaveAttribute("open");
+    expect(dialog()).toHaveAccessibleName("Pay the entry fee to join");
+    expect(screen.getByText("Entry fee").closest("dl")).toBeInTheDocument();
+    expect(screen.getByText("ETB 85 → ETB 75")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Pay ETB 10 & join", hidden: true }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens with focus on its title, not on the paid action (one Enter must not charge)", () => {
+    render(<PaySheet />);
+    expect(
+      screen.getByRole("heading", { name: "Pay the entry fee to join", hidden: true }),
+    ).toHaveFocus();
+  });
+
+  it("Escape and the scrim close it", () => {
+    const onClose = vi.fn();
+    render(<PaySheet onClose={onClose} />);
+    cancel();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.click(dialog()); // a tap on the scrim lands on the <dialog> itself
+    expect(onClose).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByText("Entry fee")); // a tap inside the sheet doesn't
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("it can't be dismissed while the primary is busy", () => {
+    const onClose = vi.fn();
+    const onPay = vi.fn();
+    render(<PaySheet busy onClose={onClose} onPay={onPay} />);
+    const event = new Event("cancel", { cancelable: true });
+    fireEvent(dialog(), event);
+    expect(event.defaultPrevented).toBe(true);
+    fireEvent.click(dialog());
+    fireEvent.click(screen.getByRole("button", { name: "Not now", hidden: true }));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Placing bid…", hidden: true }));
+    expect(onPay).not.toHaveBeenCalled();
+  });
+
+  it("follows `open`: closing it closes the dialog and gives focus back to the opener", () => {
+    function Page() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Join drop · ETB 10
+          </button>
+          <Sheet
+            open={open}
+            onClose={() => setOpen(false)}
+            title="Pay the entry fee to join"
+            secondary={{ label: "Not now", onClick: () => setOpen(false) }}
+          >
+            <p>rows</p>
+          </Sheet>
+        </>
+      );
+    }
+    render(<Page />);
+    const opener = screen.getByRole("button", { name: "Join drop · ETB 10" });
+    expect(dialog()).not.toHaveAttribute("open");
+    opener.focus();
+    fireEvent.click(opener);
+    expect(dialog()).toHaveAttribute("open");
+    // A tap focuses the button it lands on (fireEvent alone wouldn't move focus).
+    const notNow = screen.getByRole("button", { name: "Not now", hidden: true });
+    notNow.focus();
+    expect(opener).not.toHaveFocus();
+    fireEvent.click(notNow);
+    expect(dialog()).not.toHaveAttribute("open");
+    expect(opener).toHaveFocus();
+  });
+
+  it("a browser close while busy (a forced Escape) reopens it; otherwise it reports onClose", () => {
+    const onClose = vi.fn();
+    const { rerender } = render(<PaySheet busy onClose={onClose} />);
+    dialog().close();
+    expect(dialog()).toHaveAttribute("open");
+    expect(onClose).not.toHaveBeenCalled();
+    rerender(<PaySheet onClose={onClose} />);
+    dialog().close();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("unmounting an open sheet still gives focus back to the opener", () => {
+    function Page({ show }: { show: boolean }) {
+      return (
+        <>
+          <button type="button">Join drop · ETB 10</button>
+          {show ? <PaySheet /> : null}
+        </>
+      );
+    }
+    const { rerender } = render(<Page show={false} />);
+    const opener = screen.getByRole("button", { name: "Join drop · ETB 10" });
+    opener.focus();
+    rerender(<Page show />);
+    expect(opener).not.toHaveFocus(); // the sheet took it (its title)
+    rerender(<Page show={false} />);
+    expect(opener).toHaveFocus();
+  });
+
+  it("reopened after a forced close while busy, it starts on its title again", () => {
+    render(<PaySheet busy />);
+    screen.getByRole("button", { name: "Not now", hidden: true }).focus();
+    dialog().close();
+    expect(dialog()).toHaveAttribute("open");
+    expect(screen.getByRole("heading", { hidden: true })).toHaveFocus();
+  });
+
+  it("if the parent keeps it open after a forced close, it shows again", () => {
+    const onClose = vi.fn(); // declines: `open` stays true
+    render(<PaySheet onClose={onClose} />);
+    act(() => dialog().close());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(dialog()).toHaveAttribute("open");
+  });
+
+  it("a closed sheet renders no content (nothing in it runs in the background)", () => {
+    render(
+      <Sheet open={false} onClose={() => {}} title="Pay the entry fee to join">
+        <p>rows</p>
+      </Sheet>,
+    );
+    expect(screen.queryByText("rows")).toBeNull();
+    expect(screen.queryByText("Pay the entry fee to join")).toBeNull();
+  });
+});

@@ -86,7 +86,7 @@ function SignInError({
       <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold focus:outline-none">
         {offline ? t("states.offTitle") : t("session.errorTitle")}
       </h1>
-      <p className="text-base leading-6 text-slate-700">
+      <p className="text-base leading-6 text-text-3">
         {offline ? t("states.offBody") : t("session.errorBody")}
       </p>
       <button
@@ -94,7 +94,7 @@ function SignInError({
         onClick={onRetry}
         aria-disabled={busy}
         aria-busy={busy}
-        className="mt-2 min-h-12 rounded-2xl bg-slate-900 px-4 text-base font-semibold text-white aria-disabled:opacity-60"
+        className="mt-2 min-h-12 rounded-2xl bg-indigo px-4 text-base font-semibold text-white aria-disabled:opacity-60"
       >
         {t("common.tryAgain")}
       </button>

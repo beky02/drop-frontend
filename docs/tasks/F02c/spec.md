@@ -2,7 +2,7 @@
 id: F02c
 title: "Split from F02: A1 Welcome and consent"
 status: todo # todo → in_progress → planned → verifying → done | blocked
-depends_on: [F02b, F03]
+depends_on: [F02b, F03a]
 frames: ["A1"]
 touches_money: false # true → money-reviewer
 touches_live: false # true → live-clock-reviewer
@@ -13,7 +13,7 @@ touches_security: true # true → security-reviewer
 # F02c — A1 Welcome and consent
 
 **Design frames:** A1  
-**Depends on:** F02b (session, i18n), F03 (tokens and components)  
+**Depends on:** F02b (session, i18n), F03a (tokens, Button, Sheet; narrowed from F03 at the F03 plan gate)  
 **Read first:** CLAUDE.md, docs/tasks/F02/spec.md, docs/design/design-spec.md §1–§4, docs/design/frames/ (A1),
 docs/prd.md §4.1/§5.2/§7.2, contracts/ `POST /me/consent`, `PATCH /me/preferences`
 

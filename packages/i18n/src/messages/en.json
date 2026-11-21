@@ -19,7 +19,8 @@
     "join": "Join · {fee}",
     "joinFree": "Join · Free",
     "enter": "Enter live",
-    "freeBids": "{count} free bids"
+    "freeBids": "{count, plural, one {# free bid} other {# free bids}}",
+    "balanceChip": "Balance {amount}"
   },
   "detail": {
     "toStart": "Starts in",

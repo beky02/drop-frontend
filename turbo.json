@@ -7,6 +7,8 @@
     "eslint.config.mjs",
     ".prettierrc.json",
     "contracts/**",
+    // packages/ui's tokens test checks tokens.css against design-spec §2.
+    "docs/design/design-spec.md",
     "scripts/api-mode.mjs",
     "scripts/check-static-export.mjs"
   ],

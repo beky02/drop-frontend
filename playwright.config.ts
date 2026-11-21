@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { STORYBOOK_DIR, STORYBOOK_URL } from "./e2e/stories";
 
 const STATIC_URL = "http://127.0.0.1:4173";
 
@@ -20,6 +21,17 @@ const devServer = process.env.E2E_DEV
     ]
   : [];
 
+// The built Storybook (`pnpm storybook:build`) for the story projects only (E2E_STORIES=1, F03).
+const storybook = process.env.E2E_STORIES
+  ? [
+      {
+        command: `node scripts/serve-static.mjs ${STORYBOOK_DIR} ${new URL(STORYBOOK_URL).port}`,
+        url: `${STORYBOOK_URL}/iframe.html`,
+        reuseExistingServer: !process.env.CI,
+      },
+    ]
+  : [];
+
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
@@ -35,10 +47,22 @@ export default defineConfig({
       testMatch: /(smoke|a11y|mocks|session)\.spec\.ts/,
       use: { ...phone, baseURL: STATIC_URL },
     },
-    { name: "screens", testMatch: /screens\.spec\.ts/, use: { ...phone, baseURL: STATIC_URL } },
+    { name: "screens", testMatch: /\/screens\.spec\.ts$/, use: { ...phone, baseURL: STATIC_URL } },
     // The live build, served before `pnpm verify` builds mock: boots with no mocks at all.
     { name: "live", testMatch: /live\.spec\.ts/, use: { ...phone, baseURL: STATIC_URL } },
     { name: "dev", testMatch: /dev\.spec\.ts/, use: { ...phone } },
+    // The design system on the built Storybook (F03): axe, 48 px targets and Amharic text on every story; and
+    // their screenshots for `pnpm screens`.
+    {
+      name: "stories",
+      testMatch: /\/stories\.spec\.ts$/,
+      use: { ...phone, baseURL: STORYBOOK_URL },
+    },
+    {
+      name: "story-screens",
+      testMatch: /\/story-screens\.spec\.ts$/,
+      use: { ...phone, baseURL: STORYBOOK_URL },
+    },
   ],
   webServer: [
     {
@@ -47,5 +71,6 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     ...devServer,
+    ...storybook,
   ],
 });
