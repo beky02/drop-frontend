@@ -29,7 +29,9 @@ F11 → F12 (KICKOFF §6).
 | [F03b](F03b/spec.md) | Split from F03: live-room kit | DesignSystem, DesignSystem2 | F03a | done |
 | [F03c](F03c/spec.md) | Split from F03: navigation, cards, rows and edge states | DesignSystem, DesignSystem2, G1–G7 | F03a | done |
 | [F04](F04/spec.md) | Home, Detail, Join, edge states | A2–A4b, G1–G3, G5 | F02, F03a, F03c | todo |
-| [F05](F05/spec.md) | packages/live | — | F02 | todo |
+| [F05](F05/spec.md) | packages/live | — | F02 | planned |
+| [F05a](F05a/spec.md) | Split from F05: live client — ticket, socket, seq, time sync, useLiveDrop | — | F02 | planned |
+| [F05b](F05b/spec.md) | Split from F05: fake live server and mini-app wiring | — | F05a | todo |
 | [F06](F06/spec.md) | Live room — every state | C1–C11, F7 | F03a, F03b, F05 | todo |
 | [F07](F07/spec.md) | Waiting room, top-up, telebirr hand-off | B1–B4, G4 | F04 | todo |
 | [F08](F08/spec.md) | Results + Practice drop | D1–D4, A5a–c | F06 | todo |
