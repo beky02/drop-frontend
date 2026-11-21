@@ -3,17 +3,19 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 /**
- * The one shared ticker (design-spec §3, frontend-patterns "Live room"): every component that shows a running
- * time reads `useNow(250)`, and all of them share a single `setInterval` per interval — started by the first
- * subscriber, stopped by the last — so one tick re-renders only the components that read it. While the page is
+ * The one shared ticker (design-spec §3, frontend-patterns "Live room"): a clock reads `useNow(250)` (a second
+ * never lags or skips), an age that changes once a second ("6 s ago") `useNow(1000)` — and all subscribers of an
+ * interval share a single `setInterval`, started by the first and stopped by the last, so one tick re-renders only
+ * the components that read it. While the page is
  * hidden (the telebirr app in the background) the intervals stop; when it is visible again every ticker catches
  * up at once.
  *
  * Returns the **client's** `Date.now()`, never older than one interval. A countdown turns it into server time
  * with core-ts (`remainingMs({ deadlineMs, clientNowMs, serverOffsetMs })`); never subtract it from a deadline
- * directly. Clocks render only with client data, after hydration (the static HTML has no deadline to count down).
+ * directly. `null` in the exported HTML and the hydration render (the server snapshot): there is no time to count
+ * from yet, so a clock shows a placeholder — never a countdown from 0, which reads `489900:00:00`.
  */
-export function useNow(intervalMs = 250): number {
+export function useNow(intervalMs = 250): number | null {
   if (!Number.isSafeInteger(intervalMs) || intervalMs <= 0) {
     throw new RangeError(
       `useNow: intervalMs must be a positive whole number of ms, got ${intervalMs}`,
@@ -94,5 +96,8 @@ function onVisibility() {
   }
 }
 
+/** What a clock shows while `useNow` is `null` (the exported HTML): a shape, never digits. */
+export const NO_TIME = "\u2013:\u2013\u2013";
+
 /** No running time in the exported HTML. */
-const serverSnapshot = () => 0;
+const serverSnapshot = () => null;

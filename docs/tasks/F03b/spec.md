@@ -1,7 +1,7 @@
 ---
 id: F03b
 title: "Split from F03: live-room kit"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F03a]
 frames: ["DesignSystem", "DesignSystem2"]
 touches_money: true # true → money-reviewer (BidButton fee, SpendBar spent / max, today vs limit)

@@ -138,6 +138,25 @@ export const AlertIcon = /*#__PURE__*/ icon(
   </>,
 );
 
+// F03b: the live room's bid button and status line.
+
+/** Outbid (status line): an arrow up — someone bid above you. */
+export const ArrowUpIcon = /*#__PURE__*/ icon("ArrowUpIcon", <path d="M12 19V5M6 11l6-6 6 6" />);
+
+/** Reconnecting (the bid button while the socket is stale). */
+export const RefreshIcon = /*#__PURE__*/ icon(
+  "RefreshIcon",
+  <>
+    <path d="M20 11a8 8 0 0 0-14.5-4.5L4 8" />
+    <path d="M4 4v4h4" />
+    <path d="M4 13a8 8 0 0 0 14.5 4.5L20 16" />
+    <path d="M20 20v-4h-4" />
+  </>,
+);
+
+/** Top up (the bid button when the balance is short). */
+export const PlusIcon = /*#__PURE__*/ icon("PlusIcon", <path d="M12 5v14M5 12h14" />);
+
 /** Turns while something waits for the server; still (but shown) under reduced motion. */
 export function Spinner({ className }: IconProps) {
   return (

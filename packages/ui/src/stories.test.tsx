@@ -40,6 +40,45 @@ const COVERAGE: Record<string, string[]> = {
   // F02c
   "DesignSystem/Checkbox": ["Unchecked", "Checked", "Disabled"],
   "DesignSystem/ToggleGroup": ["LanguageSwitch", "Disabled"],
+  // F03b
+  "DesignSystem/ClockCapsule": [
+    "Live",
+    "Phases",
+    "Final",
+    "Offline",
+    "Paused",
+    "PausedNoTime",
+    "Ended",
+  ],
+  "DesignSystem/PhaseBar": ["WarmUp", "Heating", "Hot", "Final", "Offline"],
+  "DesignSystem/PhaseBadge": ["All"],
+  "DesignSystem/BidButton": [
+    "Ready",
+    "Back",
+    "Sending",
+    "Leading",
+    "Topup",
+    "TopupPaused",
+    "AllUsed",
+    "Daily",
+    "Off",
+    "Ended",
+    "Practice",
+  ],
+  "DesignSystem/StatusLine": [
+    "NotYet",
+    "Practice",
+    "Leading",
+    "Outbid",
+    "Topup",
+    "AllUsed",
+    "Daily",
+    "Ended",
+    "Offline",
+  ],
+  "DesignSystem/SpendBar": ["Start", "Midway", "Maxed", "NearLimit", "AtLimit"],
+  "DesignSystem/FeedRow": ["Feed", "Bots"],
+  "DesignSystem/LeaderRow": ["Other", "You"],
 };
 
 /**
@@ -138,7 +177,108 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
   },
   "DesignSystem/ToggleGroup › Disabled": (page) =>
     expect(page.querySelectorAll('[role="group"] [aria-disabled="true"]')).toHaveLength(2),
+  // F03b
+  "DesignSystem/ClockCapsule › Live": (page) => clock(page, "live", /^0:5\d$/),
+  "DesignSystem/ClockCapsule › Phases": (page) =>
+    expect(
+      [...page.querySelectorAll('[data-look="live"]')].map((c) =>
+        [...c.classList].find((k) => k.startsWith("ring-phase-")),
+      ),
+    ).toEqual(["ring-phase-1", "ring-phase-2", "ring-phase-3", "ring-phase-4"]),
+  "DesignSystem/ClockCapsule › Final": (page) => {
+    clock(page, "final", /^0:0\d$/);
+    expect(page.querySelector("[data-digits]")).toHaveClass("motion-safe:animate-clock-pulse");
+  },
+  "DesignSystem/ClockCapsule › Offline": (page) => clock(page, "grey", /^0:3\d$/),
+  "DesignSystem/ClockCapsule › Paused": (page) => clock(page, "grey", /^0:45$/),
+  "DesignSystem/ClockCapsule › PausedNoTime": (page) => {
+    expect(page.querySelector('[data-look="grey"] [data-digits]')).toBeNull();
+    expect(page.querySelector('[role="timer"]')?.textContent).not.toMatch(/\d/);
+  },
+  "DesignSystem/ClockCapsule › Ended": (page) => clock(page, "grey", /^0:00$/),
+  "DesignSystem/PhaseBar › WarmUp": (page) => phaseBar(page, ["current", "next", "next", "next"]),
+  "DesignSystem/PhaseBar › Heating": (page) => phaseBar(page, ["past", "current", "next", "next"]),
+  "DesignSystem/PhaseBar › Hot": (page) => phaseBar(page, ["past", "past", "current", "next"]),
+  "DesignSystem/PhaseBar › Final": (page) => phaseBar(page, ["past", "past", "past", "current"]),
+  "DesignSystem/PhaseBar › Offline": (page) =>
+    expect(
+      [...page.querySelectorAll("[data-segment]")].every((s) => s.classList.contains("bg-offline")),
+    ).toBe(true),
+  "DesignSystem/PhaseBadge › All": (page) =>
+    expect(
+      [...page.querySelectorAll(".rounded-card > span")].map((b) => b.textContent?.split(" · ")[1]),
+    ).toEqual(["5:00", "3:00", "1:00", "0:30"]),
+  "DesignSystem/BidButton › Ready": (page) => bidButton(page, "tap", / · ETB 2$/),
+  "DesignSystem/BidButton › Back": (page) => bidButton(page, "tap", / · ETB 10$/),
+  "DesignSystem/BidButton › Sending": (page) => bidButton(page, "busy"),
+  "DesignSystem/BidButton › Leading": (page) => bidButton(page, "locked"),
+  "DesignSystem/BidButton › Topup": (page) => bidButton(page, "tap", /ETB 100/),
+  "DesignSystem/BidButton › TopupPaused": (page) => bidButton(page, "locked"),
+  "DesignSystem/BidButton › AllUsed": (page) => bidButton(page, "locked", /10/),
+  "DesignSystem/BidButton › Daily": (page) => bidButton(page, "locked"),
+  "DesignSystem/BidButton › Off": (page) => bidButton(page, "locked"),
+  "DesignSystem/BidButton › Ended": (page) => bidButton(page, "locked"),
+  "DesignSystem/BidButton › Practice": (page) => {
+    bidButton(page, "tap");
+    expect(page.querySelector("button")?.textContent).not.toContain("ETB");
+  },
+  "DesignSystem/StatusLine › Outbid": (page) => {
+    const line = page.querySelector('[data-status="outbid"] > p');
+    expect(line).toHaveClass("text-outbid");
+    expect(line?.textContent).toContain("Meron_19");
+    // Mounted already outbid: nothing to announce (only becoming outbid is, StatusLine.test).
+    expect(page.querySelector('[aria-live="assertive"]')?.textContent).toBe("");
+  },
+  "DesignSystem/StatusLine › Leading": (page) =>
+    expect(page.querySelector('[data-status="leading"] > p')).toHaveClass("text-leading"),
+  "DesignSystem/StatusLine › Topup": (page) =>
+    expect(page.querySelector("[data-status] > p")?.textContent).toMatch(/ETB\s4 · .*ETB\s10$/),
+  "DesignSystem/StatusLine › Daily": (page) =>
+    expect(page.querySelector("[data-status] > p")?.textContent).toMatch(/ETB\s300/),
+  "DesignSystem/StatusLine › Offline": (page) =>
+    expect(page.querySelector('[data-status="offline"] svg')).toHaveClass("text-offline"),
+  "DesignSystem/SpendBar › Start": (page) => spendBar(page, "bg-indigo", null),
+  "DesignSystem/SpendBar › Midway": (page) => spendBar(page, "bg-indigo", null),
+  "DesignSystem/SpendBar › Maxed": (page) => spendBar(page, "bg-outbid", null),
+  "DesignSystem/SpendBar › NearLimit": (page) => spendBar(page, "bg-indigo", "near"),
+  "DesignSystem/SpendBar › AtLimit": (page) => spendBar(page, "bg-indigo", "at"),
+  "DesignSystem/FeedRow › Feed": (page) => {
+    const rows = page.querySelectorAll("ul > li");
+    expect(rows).toHaveLength(5);
+    expect(page.querySelectorAll("li[data-you]")).toHaveLength(1);
+  },
+  "DesignSystem/FeedRow › Bots": (page) => expect(page.textContent).not.toMatch(/\u2022/), // bots never show a number
+  "DesignSystem/LeaderRow › Other": (page) => expect(page.querySelector("[data-you]")).toBeNull(),
+  "DesignSystem/LeaderRow › You": (page) =>
+    expect(page.querySelector("[data-you]")).toHaveClass("bg-leading-bg"),
 };
+
+/** A clock in this look, showing these digits. */
+function clock(page: HTMLElement, look: string, digits: RegExp) {
+  expect(page.querySelector("[data-look]")?.getAttribute("data-look")).toBe(look);
+  expect(page.querySelector("[data-digits]")?.textContent).toMatch(digits);
+}
+
+/** The phase bar's segments in order. */
+function phaseBar(page: HTMLElement, segments: string[]) {
+  expect(
+    [...page.querySelectorAll<HTMLElement>("[data-segment]")].map((s) => s.dataset.segment),
+  ).toEqual(segments);
+}
+
+/** The bid button: tappable, busy (sending) or locked; and its label, when given. */
+function bidButton(page: HTMLElement, kind: "tap" | "busy" | "locked", label?: RegExp) {
+  const button = page.querySelector("button")!;
+  expect(button.getAttribute("aria-busy")).toBe(kind === "busy" ? "true" : null);
+  expect(button.getAttribute("aria-disabled")).toBe(kind === "tap" ? null : "true");
+  if (label) expect(button.textContent).toMatch(label);
+}
+
+/** The spend bar's fill colour and its today line (none, near or at the limit). */
+function spendBar(page: HTMLElement, fill: string, today: string | null) {
+  expect(page.querySelector("[data-fill]")).toHaveClass(fill);
+  expect(page.querySelector("[data-today]")?.getAttribute("data-today") ?? null).toBe(today);
+}
 
 /** A state with exactly this many buttons, none of them busy. */
 function buttons(page: HTMLElement, count: number) {
@@ -173,7 +313,11 @@ function currentLink(page: HTMLElement, n: number) {
 }
 
 /** Stories that show no text by design (their `STATE` check proves what they do show). */
-const NO_TEXT = new Set(["DesignSystem/States › G1Loading"]);
+const NO_TEXT = new Set([
+  "DesignSystem/States › G1Loading",
+  // An image named by its phase (aria-label), no text of its own.
+  ...["WarmUp", "Heating", "Hot", "Final", "Offline"].map((s) => `DesignSystem/PhaseBar › ${s}`),
+]);
 
 type StoryModule = Parameters<typeof composeStories>[0];
 const modules = import.meta.glob<StoryModule>("./**/*.stories.tsx", { eager: true });

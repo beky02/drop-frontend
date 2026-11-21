@@ -5,7 +5,7 @@ import { useFormatEtb, useT } from "@drop/i18n";
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Button } from "../button/Button";
 import { cx } from "../cx";
-import { useNow } from "../hooks/use-now";
+import { NO_TIME, useNow } from "../hooks/use-now";
 import {
   AlertIcon,
   BellIcon,
@@ -332,8 +332,9 @@ function BreakCountdown({
 }) {
   const t = useT("states");
   const labelId = useId();
-  const left = remainingMs({ deadlineMs, clientNowMs: useNow(250), serverOffsetMs });
-  const { days, clock } = countdownParts(left);
+  const now = useNow(250);
+  // `null` in the exported HTML: no time yet, so no countdown (and no "ended").
+  const left = now === null ? null : remainingMs({ deadlineMs, clientNowMs: now, serverOffsetMs });
 
   const report = useRef(onEnded);
   useLayoutEffect(() => {
@@ -341,7 +342,7 @@ function BreakCountdown({
   });
   const ended = useRef(false);
   useEffect(() => {
-    if (left > 0 || ended.current) return;
+    if (left === null || left > 0 || ended.current) return;
     ended.current = true;
     report.current?.();
   }, [left]);
@@ -357,7 +358,11 @@ function BreakCountdown({
         aria-labelledby={labelId}
         className="text-display text-indigo tabular-nums"
       >
-        {t("breakLeft", { days, clock })}
+        {left === null ? (
+          <span aria-hidden="true">{NO_TIME}</span>
+        ) : (
+          t("breakLeft", countdownParts(left))
+        )}
       </p>
     </div>
   );

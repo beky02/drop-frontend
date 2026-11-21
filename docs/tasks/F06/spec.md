@@ -37,3 +37,43 @@ From F03a's review (20 Nov 2026):
   inside the room's always-mounted region (like `ToastSlot`) so "Reconnecting…" is announced (a11y A3).
 - The phase banner's 3 s run from mount: give `<Banner variant="phase">` a `key` per `phase.soon`, and test two phase
   changes inside 3 s (live-clock L4). Any countdown in its text comes from `useNow` + core-ts `nextPhaseAt`.
+
+From F03b's plan and review (21 Nov 2026) — the live-room kit in `packages/ui` (README › Components):
+- **Tap at 0:00:** `onBid` decides "send or show 0:00" from a fresh `remainingMs({ deadlineMs, clientNowMs: Date.now(),
+  serverOffsetMs })`, not the last tick (up to 250 ms old); at ≤ 0 don't send, show `ended`. A bid sent just before
+  may still come back `TOO_LATE` (C8 toast).
+- **Props from `useLiveDrop`:** `snapshot.deadlineAt` / `serverOffsetMs` → `ClockCapsule` (`live`, `offline` when stale,
+  `ended`); `paused.serverTime` → `mode="paused" pausedAt`, and a PAUSED snapshot (no pause time yet, contract request
+  005) → `pausedAt={null}` (no digits) until 005 lands; `phases.length`, `phaseIndex`, `resetS` → `PhaseBar` /
+  `PhaseBadge`; `you.nextFeeSantim` → `BidButton feeSantim` (`null` → `allused`); `ladderSantim.length` → `maxBids` and
+  bids left; `you.spentSantim` + `snapshot.maxSpendSantim` + `today={{ spentSantim: you.todaySpentSantim, limitSantim:
+  you.dailyLimitSantim }}` → `SpendBar`; `recentBids` → `FeedRow kind="bidder"` in a `<ul>`, **keyed by `seq`** (rows
+  are memoised); `leaderHandle`, `bidCount` → `LeaderRow` (omit it while nobody has bid; it has no phone line — the
+  leader's bid is the newest feed row, with its own mask).
+- **`serverOffsetMs` is whole ms:** `useLiveDrop` rounds the estimate (`serverTime − (t0 + rtt/2)` is `.5` on an odd
+  RTT, and core-ts throws `RangeError` on it).
+- **Keep `BidButton` in one place** in the tree for every state (its tap latch lives in the component), and set
+  `sending` on the tap (`mutation.isPending`) — within the 500 ms latch; F06's tests prove it.
+- **`sending` wins** over `off`, `ended`, `leading` and every other state until the `201`, a `409` or a network error;
+  after a network error the retry reuses the key (rule 5). Otherwise stale → `off` → reconnect → `ready` mid-POST lets
+  a second tap send a second bid with a new key.
+- **After a snapshot, before `you` answers** (contract request 005's stopgap): the kit has no "syncing" bid state —
+  `sending` says "Placing bid…" when nothing is in flight; reuse `off` or settle a label in F06's plan.
+- **C9a in phase 4:** `BidButton state="topup" paused` (lock icon, not tappable) and `live.finalTopupPaused` (still
+  `TODO(am)`) instead of the chips (§8.6). The C9a tap opens the top-up sheet (F07), whose pay button locks while the
+  order is pending (`Sheet primary.busy`): `topup` has no busy look of its own; if the tap ever starts a payment
+  directly, add one. Its amount: the shortfall rounded up to the next preset chip, not a fixed 100.
+- **Haptics:** `haptic("placed")` on the `201`, `haptic("outbid")` when a `you` event turns `isLeader` false.
+- **Audible results:** TalkBack doesn't speak `aria-busy` or a focused button's new label: the `201` "bid placed" and
+  the `409` toasts in the always-mounted toast region are what a screen-reader user hears. `StatusLine` announces only
+  becoming outbid. Don't make the feed `<ul>` a live region (ages tick every second). While the C1 sheet is open the
+  room is inert: decide whether the sheet says an outbid.
+- **Free bid tokens:** the button reads the fee it is given; a bid that uses a free token has no designed label yet
+  ("Bid · ETB 0" must not show) — add a typed free-bid state when the copy is settled. `SpendBar` turns amber with no
+  bids left even under the max; `live.hintAll` ("the ETB 168 max") is wrong once a token was used — settle both.
+- **Error boundary** around the bar and the feed: the kit throws `RangeError` on bad input (a malformed `deadlineAt` or
+  `at`, a non-integer amount, a phase count other than 1–4 — the contract doesn't bound `phases`), and one bad row
+  must not take the clock and the button down.
+- **`LIMIT_REACHED_MONTHLY`** has no `StatusLine` variant (design-spec §6 → the limits sheet).
+- **Final ring:** the approved pink (`--c-danger-bg` `#FDECEC`) barely shows on the white bar; check it against
+  the LiveRoom frame once exported.

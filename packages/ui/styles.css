@@ -48,6 +48,8 @@
   /* Motion: used only behind `motion-safe:`, so reduced motion gets none (design-spec §3). */
   --animate-sheet-in: sheet-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-banner-in: banner-in 220ms ease-out;
+  /* The clock in the last 10 s (design-spec §3): 1 → 1.06 and back, each second. */
+  --animate-clock-pulse: clock-pulse 1s ease-in-out infinite;
 
   @keyframes sheet-in {
     from {
@@ -58,6 +60,11 @@
     from {
       transform: translateY(-100%);
       opacity: 0;
+    }
+  }
+  @keyframes clock-pulse {
+    50% {
+      transform: scale(1.06);
     }
   }
 }

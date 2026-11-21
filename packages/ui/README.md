@@ -5,7 +5,8 @@ colours, type, radii, motion) and the components from design-spec §3, each with
 behaviour test.
 
 **Built in:** F01a (Tailwind entry, font stacks, Storybook setup); F03a (tokens, harness, primitives); F02c
-(`Checkbox`, `ToggleGroup`); F03c (navigation, cards, rows and the G1–G7 states). F03b adds the live-room kit.
+(`Checkbox`, `ToggleGroup`); F03c (navigation, cards, rows and the G1–G7 states); F03b (the live-room kit: clock,
+phases, bid button, status, spend, feed and leader rows, haptics).
 
 ## Tokens → utilities
 
@@ -19,7 +20,7 @@ removes Tailwind's default palette, so only token colours exist (`bg-slate-900` 
 | Type | `text-display` 26/34/700 · `text-title` 18/24/700 · `text-body` 15/24 · `text-small` 13/18 (Amharic 13/20) · `text-micro` timestamps 12/16 (Amharic 13/20) · `text-clock` 56/800/−1 px (+ `tabular-nums`) |
 | Shape | `rounded-chip` 12 · `rounded-btn` 16 · `rounded-card` 20 · `rounded-sheet` 24 · `min-h-14` (56, the big button) / `min-h-13` (52) / `min-h-12` (48, the minimum target) |
 | Elevation | `shadow-sheet` (sheets, the bottom bar) · `shadow-toast` |
-| Motion | `motion-safe:animate-sheet-in` · `motion-safe:animate-banner-in` — always behind `motion-safe:` |
+| Motion | `motion-safe:animate-sheet-in` · `motion-safe:animate-banner-in` · `motion-safe:animate-clock-pulse` (1 → 1.06 each second) — always behind `motion-safe:` |
 
 Contrast: `offline` is for icons, bars and the large clock only (3.3:1); offline text is `text-2`. Mint buttons
 carry `indigo` text.
@@ -42,9 +43,17 @@ carry `indigo` text.
 | `LedgerRow` | an `<li>`: the API's label, an optional time line, the signed amount (`−ETB 8`; a credit `+ETB 100` in green via `wallet.credit`) |
 | `Stepper` | an `<ol>` of steps; before `current` done (check, "Done" for screen readers), `current` is `aria-current="step"`, after it to do; `current = steps.length` is all done |
 | `States` | G1–G7 by `state`: `loading` (card skeletons, `slow` note in a status region, no shimmer under reduced motion) · `empty` · `offline` (`retryAmountSantim` puts a charge's price on "Try again") · `paymentFailed` (a sheet, only for a `FAILED` top-up; the amount on the retry button) · `joinClosed` · `onBreak` (counts down to `breakUntil` with a real `serverOffsetMs`, days + `h:mm:ss`, on the 250 ms ticker; no countdown when `null`; `onEnded` once) · `unreachable` (shows `phoneMasked` exactly as given — `maskMsisdn(claim.contactPhone)`; a string with more digits than a masked number is never shown). Every button a callback; `…Busy` flags lock the async ones and read "Please wait…" to screen readers |
-| `useNow(ms)` | the one shared ticker: one `setInterval` per interval for every subscriber, paused while the page is hidden and caught up when it returns; returns client `Date.now()`, never older than one interval — turn it into server time with core-ts. A countdown also needs `tabular-nums` (`text-clock` sets size and weight only) |
+| `ClockCapsule` | the live clock by `mode`: `live` (with `phaseIndex`) / `offline` count down to `deadlineAt` on the server's clock (core-ts `remainingMs` with a whole-ms `serverOffsetMs`, `formatCountdown`: `0:00` only at the deadline) on the 250 ms ticker; `paused` stands still at `pausedAt` (the `paused` event's `serverTime`) — `null` when unknown (a PAUSED snapshot): no digits; `ended` reads `0:00`. Indigo with the phase's ring; from `FINAL_MS` (10 s) red, pink ring, digits pulsing (not under reduced motion); grey offline, paused, ended or at 0. `role="timer"`, `aria-live="off"`, an sr-only "Time left"; `–:––` in the exported HTML. The face is memoised: a tick that changes no digit doesn't touch the DOM |
+| `PhaseBar`, `PhaseBadge` | one 6 px segment per phase (`count` 1–4, `current`): past at 40 %, current wider, next empty, `offline` all grey; an image named by the phase · the app bar's "Hot · 1:00" (`phaseIndex`, `resetS`). Four phases by position (PRD §4.3): any other count or index throws |
+| `BidButton` | the live room's big button by `state`: `ready` "Bid · ETB 2" / `back` "Bid back · ETB 10" (`feeSantim`) · `sending` (spinner, `aria-busy`, "Placing bid…") · `leading` (green outline) · `topup` "Top up ETB 100 to bid" (`amountSantim`; `paused` in the final phase: locked, no amount) · `allused` (`maxBids`, the ladder's length) · `daily` · `off` · `ended` · `practice` (no ETB); paused top-up shows a lock. One `<button>` throughout: a second tap before the state changes does nothing (the 500 ms latch, then `sending`; the latch drops if React hides the button); not tappable = `aria-disabled` (keeps focus) |
+| `StatusLine` | where the user stands by `status`: `outbid` (amber, up arrow, `by`) · `leading` (green, check) · `notYet`, `practice`, `topup` (`balanceSantim`, `nextFeeSantim`), `allUsed` (`maxBids`), `daily` (`limitSantim`), `ended` (neutral, info) · `offline` (wifi-off). Only *becoming* outbid is announced (an assertive region, cleared after `ANNOUNCE_MS`): a new leader while still outbid, a reconnect, or mounting outbid says nothing new. Amounts never split from their "ETB" |
+| `SpendBar` | "Bids left 6" · "Spent ETB 28 / ETB 168" (`spentSantim`, `maxSpendSantim` from the API) over a 6 px bar, amber at the max or with no bids left; with `today={{ spentSantim, limitSantim }}`, the today line from 80 % (amber), red at 100 % (integer comparisons) |
+| `FeedRow`, `LeaderRow` | a memoised feed `<li>` (key by `seq`): initial, handle, "(you)" (highlighted), `#seq` and "now / 6 s ago / 4 min ago" (core-ts `agoParts`, `serverOffsetMs`, the shared 1 s ticker — only the age re-renders), and for `kind: "bidder"` the API's `phoneMask` or "Verified telebirr user · number hidden"; `kind: "bot"` → "Practice bot" · who leads (64 px): "Leading now", handle, the drop's `bidCount` ("1 bid" / "214 bids"), green when `you`; no phone line |
+| `shownMask(phoneMask)` | the API's mask with no-break spaces, or `null` when there is none or it doesn't look masked (no "•", or more than 3 numerals of any script after the country code): rows show "number hidden" then, never the string |
+| `haptic(kind)` | `placed` one short pulse · `outbid` two — only where `navigator.vibrate` exists; never throws. Call it on the server's answer, not the tap |
+| `useNow(ms)` | the one shared ticker: one `setInterval` per interval for every subscriber, paused while the page is hidden and caught up when it returns; returns client `Date.now()`, never older than one interval — turn it into server time with core-ts. `null` in the exported HTML and the hydration render: show `NO_TIME` (`–:––`), never a countdown from 0. A countdown also needs `tabular-nums` (`text-clock` sets size and weight only) |
 | `useReducedMotion()` | `prefers-reduced-motion` for logic that must branch |
-| icons | `WalletIcon`, `TicketIcon`, `CheckIcon`, `InfoIcon`, `WifiOffIcon`, `DropsIcon`, `SettingsIcon`, `ClockIcon`, `BellIcon`, `LockIcon`, `PauseIcon`, `PhoneMissedIcon`, `AlertIcon`, `Spinner` — decorative (`aria-hidden`) |
+| icons | `WalletIcon`, `TicketIcon`, `CheckIcon`, `InfoIcon`, `WifiOffIcon`, `DropsIcon`, `SettingsIcon`, `ClockIcon`, `BellIcon`, `LockIcon`, `PauseIcon`, `PhoneMissedIcon`, `AlertIcon`, `ArrowUpIcon`, `RefreshIcon`, `PlusIcon`, `Spinner` — decorative (`aria-hidden`) |
 
 **Rules:** presentational only — props in, no data fetching, no `@drop/api` or `@drop/live` (lint). Fixed copy comes
 from `@drop/i18n`; content comes in as props. Money arrives in santim and is formatted with `useFormatEtb()` at

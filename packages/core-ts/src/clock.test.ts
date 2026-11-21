@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { eachGoldenRow, int, readGolden } from "../test/golden";
 import { PROPERTY_RUNS, seededRandom } from "../test/random";
 import {
+  agoParts,
   countdownParts,
   elapsedMs,
   formatCountdown,
@@ -326,5 +327,37 @@ describe("properties", () => {
       expect(resets).toContain(newDeadline(input).resetS);
       expect(newDeadline(input).resetS).toBe(phase.resetS);
     }
+  });
+});
+
+describe("agoParts", () => {
+  const at = { atMs: 1_000_000, serverOffsetMs: 0 };
+
+  it("whole seconds since a server time, with the offset applied", () => {
+    expect(agoParts({ ...at, clientNowMs: 1_000_000 })).toEqual({ minutes: 0, seconds: 0 });
+    expect(agoParts({ ...at, clientNowMs: 1_006_999 })).toEqual({ minutes: 0, seconds: 6 });
+    // The server is 3 s ahead of the phone: 3 s on the phone are 6 s on the server.
+    expect(agoParts({ atMs: 1_000_000, clientNowMs: 1_003_000, serverOffsetMs: 3_000 })).toEqual({
+      minutes: 0,
+      seconds: 6,
+    });
+  });
+
+  it("from a minute on, whole minutes and the seconds past them", () => {
+    expect(agoParts({ ...at, clientNowMs: 1_059_999 })).toEqual({ minutes: 0, seconds: 59 });
+    expect(agoParts({ ...at, clientNowMs: 1_060_000 })).toEqual({ minutes: 1, seconds: 0 });
+    expect(agoParts({ ...at, clientNowMs: 1_000_000 + 245_400 })).toEqual({
+      minutes: 4,
+      seconds: 5,
+    });
+  });
+
+  it("never below zero: a time slightly ahead of our estimate of the server clock is now", () => {
+    expect(agoParts({ ...at, clientNowMs: 999_850 })).toEqual({ minutes: 0, seconds: 0 });
+  });
+
+  it("refuses times that aren't integer ms", () => {
+    expect(() => agoParts({ atMs: 1.5, clientNowMs: 0, serverOffsetMs: 0 })).toThrow(RangeError);
+    expect(() => agoParts({ atMs: 0, clientNowMs: 0, serverOffsetMs: 0.5 })).toThrow(RangeError);
   });
 });

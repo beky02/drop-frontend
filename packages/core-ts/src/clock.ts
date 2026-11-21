@@ -170,3 +170,24 @@ export function countdownParts(ms: number): { days: number; clock: string } {
   const h = (restS - s - m * 60) / 3600;
   return { days, clock: `${h}:${pad2(m)}:${pad2(s)}` };
 }
+
+/**
+ * How long ago a server time was (a feed row's bid `at`, F03b): whole `minutes` and the `seconds` past them, on the
+ * server's clock (`serverNowMs`). Rounds **down** ("6 s ago" until the 7th second) and never goes below zero: a time a
+ * few ms ahead of our estimate of the server clock (the offset is ±150 ms) is now. Display only.
+ */
+export function agoParts({
+  atMs,
+  clientNowMs,
+  serverOffsetMs,
+}: {
+  atMs: number;
+  clientNowMs: number;
+  serverOffsetMs: number;
+}): { minutes: number; seconds: number } {
+  assertSafeInteger("atMs", atMs);
+  const sinceMs = serverNowMs({ clientNowMs, serverOffsetMs }) - atMs;
+  const totalS = sinceMs <= 0 ? 0 : Math.floor(sinceMs / 1000);
+  const seconds = totalS % 60;
+  return { minutes: (totalS - seconds) / 60, seconds };
+}
