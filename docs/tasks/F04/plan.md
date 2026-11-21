@@ -120,36 +120,48 @@ the CTA once joining has closed. Nothing is optimistic: the button locks until t
 
 ## Files (F04a)
 
-- `packages/api/src/queries.ts` (+ test) — drops, wallet, drop keys and options.
+- `packages/api/src/queries.ts` (+ test) — drops and wallet keys and options (`queryKeys.allDrops` for a join).
+- `packages/api/src/problem.ts`, `retry.ts` (+ `retry.test.ts`) — `Retry-After` on `RATE_LIMITED` (`retryAfterS`),
+  `rateLimitDelayMs` / `shouldRetryRateLimited` (added in step 4: the alerts PATCH needs the 0.4.0 429 resend, and
+  F04b's join will too).
 - `packages/api/src/index.ts` — export them.
 - `packages/ui/src/drop-card/DropCard.tsx`, `.stories.tsx`, `.test.tsx` — `href`/`Link`, `result` action.
+- `packages/ui/src/button/Button.tsx` — `buttonClass()`, the button's look for a link (added: the card link reuses it).
+- `packages/ui/src/photo.ts` — `safePhoto`, shared by `DropCard` and `WinnerRow` (moved out of `DropCard`).
 - `packages/ui/src/winner-row/WinnerRow.tsx`, `.stories.tsx`, `.test.tsx` — the recent-winners row.
-- `packages/ui/src/index.ts` — `WinnerRow`, `BOTTOM_NAV_SPACE`.
+- `packages/ui/src/index.ts` — `WinnerRow`, `CardLinkProps`, `BOTTOM_NAV_SPACE`.
 - `packages/ui/src/stories.test.tsx` — the new stories in `COVERAGE`.
 - `packages/ui/README.md` — DropCard and WinnerRow rows.
-- `packages/i18n/src/messages/en.json`, `am.json` — the new keys (decision 9).
-- `apps/miniapp/src/features/home/*` — the screen, hooks and tests (`home.test.tsx`).
+- `packages/i18n/src/messages/en.json`, `am.json` — the new keys (decision 9, plus `home.alertsError`); Amharic
+  drafted (not `TODO(am)`, which would show on screen) and listed for the copywriter in `packages/i18n/README.md`.
+- `packages/i18n/src/format.ts`, `index.ts`, `README.md` — `useFormatDate()` (dates in Addis time; added: the app
+  has no direct `use-intl` dependency).
+- `apps/miniapp/src/features/home/` — `home-screen.tsx` (screen, tab panel, list, empty tab, generic error),
+  `use-home.ts` (`useHomeSession`, `useDrops`, `useWallet`, `useMe`, `useDropAlerts`), `card-action.ts`,
+  `drop-badge.tsx`, `recent-winners.tsx`, `home.test.tsx`.
 - `apps/miniapp/app/page.tsx` — Home instead of the placeholder.
-- `apps/miniapp/src/routes.ts` — `headingKey` for `/`.
+- `apps/miniapp/src/routes.ts` — `headingKey` for `/` (task F04a), `/drop` is F04b.
 - `apps/miniapp/src/features/README.md` — the `home/` row.
 - `e2e/screens.spec.ts`, `e2e/home.ts` — the states above.
-- `.claude/skills/frontend-patterns/SKILL.md` — point at Home as the worked example of a query screen (its own
-  intro asks F04 to) and record the 0.4.0 replay (join's same-key retry is the stored 201).
-- `docs/contract-requests/010-…` — Q2's delivery photos and Q1's server time on REST, if you agree.
+- `.claude/skills/frontend-patterns/SKILL.md` — Home as the worked query screen; 0.3.0/0.4.0 replay; 429; no
+  countdown outside the live room.
+- `docs/contract-requests/010-server-time-on-rest.md` (Q1), `011-recent-winners.md` (Q2).
 - `docs/tasks/F04/*`, `docs/tasks/F04a/spec.md`, `docs/tasks/F04b/spec.md`, `docs/tasks/README.md`.
 
 ## Acceptance criteria → tests (F04a)
 
+All in `apps/miniapp/src/features/home/home.test.tsx` unless named otherwise.
+
 | AC | Test | How it proves it |
 | --- | --- | --- |
-| F04a-1 A2, G1, G2, G3 in am/en | `e2e/screens.spec.ts` `home-*` | screenshots at 360 × 800, checked against design-spec §3/§4 |
-| F04a-2 free entry reads "Join · Free" (F04 AC 4, Home) | `home.test.tsx` "a free-entry drop's card reads Join · Free" | `entryFeeSantim: 0` in the mock → the link's text; no "ETB 0" anywhere |
-| F04a-3 each card goes where its status says, as a link | `home.test.tsx` "card actions" | live → `/drop/live/?id=`, joined → `/drop/wait/?id=`, upcoming → `/drop/?id=`, results → `/drop/result/?id=`; role `link` |
-| F04a-4 G2 alerts: one PATCH, busy until answered, gone after | `home.test.tsx` "Turn on drop alerts" | `mock.log`: one `PATCH /me/preferences` with `{newDropAlerts:true}` and a UUID key; the button `aria-busy` until the answer; then "Drop alerts are on"; a 429 resends the same key |
-| F04a-5 G3 offline and retry | `home.test.tsx` "offline" | `drops:NETWORK` → G3; "Try again" refetches → cards |
-| F04a-6 header chips from the server; none without a session | `home.test.tsx` "chips" | "ETB 85" and "2 free bids" from `GET /wallet`; anonymous → no chips, no `/wallet` request |
-| F04a-7 recent winners | `home.test.tsx` "recent winners" | Selam_42 · Galaxy A17 and Abel_77 · LG 55" TV from the results answer |
-| F04a-8 default tab | `home.test.tsx` "an empty Live now tab opens on Upcoming" | live drops removed → Upcoming selected |
+| F04a-1 A2, G1, G2, G3 in am/en | `e2e/screens.spec.ts` `home-*-{am,en}` (20) | screenshots at 360 × 800, checked against design-spec §3/§4 |
+| F04a-2 free entry reads "Join · Free" | "a drop with entryFeeSantim 0 reads Join · Free, never ETB 0"; `DropCard.test.tsx` "an entry of 0 is Join · Free" | `entryFeeSantim: 0` in the mock → the link's text; no "ETB 0" |
+| F04a-3 each card links where its status says | "opens on Live now…", "Upcoming: Join · ETB 10 links to the drop's detail…", "a drop the user joined reads Joined and links to its waiting room", "Results: every ended drop links to its result…"; `DropCard.test.tsx` "as a link" | role `link`, the hrefs `/drop/live/?id=`, `/drop/?id=`, `/drop/wait/?id=`, `/drop/result/?id=` |
+| F04a-4 alerts: one PATCH, busy until answered, gone after | "Turn on drop alerts sends one PATCH {newDropAlerts:true} with a key…", "a 429 waits Retry-After and sends the same key once more…", "a failure keeps the button and says so…", "no alerts button once alerts are on…", "outside telebirr there is no alerts button" | `mock.log`: one PATCH with the body and a UUID key, `aria-busy` until the answer, `/me` refetched after it; the 429 resend reuses the key |
+| F04a-5 G3 offline and retry | "a network failure shows G3; Try again refetches the tab"; "any other failure shows the generic error with Try again" | `drops:NETWORK` → G3 → cards after "Try again"; `drops:FORBIDDEN` → generic error |
+| F04a-6 chips from the server; none without a session | "show the server's balance and free bids…", "outside telebirr: the public lists only…", "signed in, the lists are fetched with the session…" | "Balance ETB 1,250.50" from `GET /wallet`; anonymous → no chips, no `/wallet` or `/me`; lists only after sign-in |
+| F04a-7 recent winners | "lists the Results tab's drops that have a winner…", "is left out when no ended drop has a winner…"; `WinnerRow.test.tsx` | Abel_77 · LG 55" TV, Selam_42 · Galaxy A17 from the one results request |
+| F04a-8 default tab | "an empty Live now tab opens Home on Upcoming (until the user picks a tab)" | live drops closed → Upcoming selected; a tap on Live now sticks |
 
 ## Risks
 

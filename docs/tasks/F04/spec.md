@@ -1,7 +1,7 @@
 ---
 id: F04
 title: "Home, Detail, Join, edge states"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F02, F03a, F03c]
 frames: ["A2", "A3", "A4", "A4b", "G1", "G2", "G3", "G5"]
 touches_money: true # true → money-reviewer
