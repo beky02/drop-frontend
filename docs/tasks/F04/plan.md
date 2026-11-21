@@ -143,6 +143,8 @@ the CTA once joining has closed. Nothing is optimistic: the button locks until t
 - `apps/miniapp/src/routes.ts` — `headingKey` for `/` (task F04a), `/drop` is F04b.
 - `apps/miniapp/src/features/README.md` — the `home/` row.
 - `e2e/screens.spec.ts`, `e2e/home.ts` — the states above.
+- `e2e/live.spec.ts` — the live build's Home now reads `GET /drops` (public, anonymous); no backend runs in e2e, so
+  the spec answers that one read as an empty backend would (added at the gate: the no-console-error check stays).
 - `.claude/skills/frontend-patterns/SKILL.md` — Home as the worked query screen; 0.3.0/0.4.0 replay; 429; no
   countdown outside the live room.
 - `docs/contract-requests/010-server-time-on-rest.md` (Q1), `011-recent-winners.md` (Q2).

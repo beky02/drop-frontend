@@ -1,5 +1,14 @@
 # F04 — report (F04a: Home)
 
+## Review brief
+
+- **Diff:** `git diff 6dbd5f1...HEAD` (F04a on top of the `contracts: sync 0.4.0` commit `6dbd5f1`, its own PR, not yet on main).
+- **Home** (`apps/miniapp/src/features/home/*`, `app/page.tsx`): three `GET /drops` tabs keyed by tab and session, fetched only once the session settles; `GET /wallet` chips with a session only; cards whose action is a link (`card-action.ts`); badges as Addis dates, no countdown; recent winners from the results answer; G1/G2/G3 and a generic error.
+- **Money/API risk:** no charge on Home; the only write is G2's `PATCH /me/preferences {newDropAlerts:true}` (`use-home.ts` `useDropAlerts`): one key per tap, busy until answered, `/me` invalidated, a 429 resent once with the same key after `Retry-After` (`packages/api/src/problem.ts` `retryAfterS`, `retry.ts` `shouldRetryRateLimited`).
+- **UI kit:** `DropCard` link mode (internal paths only) + `result` action, `WinnerRow`, `buttonClass`, `safePhoto` moved to `photo.ts`, `BOTTOM_NAV_SPACE` exported; `useFormatDate` in `@drop/i18n`; new copy with Amharic drafts.
+- **User's decisions (plan gate):** contract synced to 0.4.0 first; Q1 dates/times instead of countdowns (no server clock off the socket; contract request 010); Q2 winners derived from Results (contract request 011); split F04a (this) / F04b (Detail, Join, G5).
+- **Not done here:** Detail, A4/A4b/Joined sheets, G5 (F04b); paging; delivery photos.
+
 ## Tests proven
 
 Each acceptance test was made to fail once by breaking what it guards, then restored (Phase 2, step 3).
