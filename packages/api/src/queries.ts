@@ -19,6 +19,12 @@ export const queryKeys = {
    * `isRegistered`): an anonymous answer is never served to a signed-in user.
    */
   drops: (tab: DropsTab, signedIn: boolean) => ["drops", tab, signedIn] as const,
+  /** One drop's detail, with or without a session: what a join of that drop invalidates. */
+  dropAll: (id: string) => ["drop", id] as const,
+  /** `GET /drops/{dropId}`; `signedIn` for the same reason as {@link queryKeys.drops} (`isRegistered`). */
+  drop: (id: string, signedIn: boolean) => ["drop", id, signedIn] as const,
+  /** `GET /drops/{dropId}/share`: its text is in the user's language, so the locale is part of the key. */
+  share: (id: string, locale: string) => ["share", id, locale] as const,
 };
 
 /** `GET /me`: profile, limits, today's spend, preferences (the locale), break status. */
@@ -44,5 +50,28 @@ export function dropsQuery(api: ApiClient, tab: DropsTab, signedIn: boolean) {
     queryKey: queryKeys.drops(tab, signedIn),
     staleTime: DROPS_STALE_MS,
     queryFn: () => unwrap(api.GET("/drops", { params: { query: { status: tab } } })),
+  });
+}
+
+/**
+ * A3's drop (`GET /drops/{dropId}`): product, ladder, phases, max spend, the registration window and, with a session,
+ * `isRegistered`. `signedIn` must say whether `api` sends a bearer token now; enable it once the session has settled.
+ */
+export function dropQuery(api: ApiClient, id: string, signedIn: boolean) {
+  return queryOptions({
+    queryKey: queryKeys.drop(id, signedIn),
+    queryFn: () => unwrap(api.GET("/drops/{dropId}", { params: { path: { dropId: id } } })),
+  });
+}
+
+/**
+ * A3's share link and text (`GET /drops/{dropId}/share`, a session only). The answer only changes with the drop's
+ * start or fee, which never change once published, so it is fetched once per drop and locale.
+ */
+export function shareQuery(api: ApiClient, id: string, locale: string) {
+  return queryOptions({
+    queryKey: queryKeys.share(id, locale),
+    staleTime: Infinity,
+    queryFn: () => unwrap(api.GET("/drops/{dropId}/share", { params: { path: { dropId: id } } })),
   });
 }

@@ -19,7 +19,15 @@ export {
   type CodedProblem,
   type ErrorCode,
 } from "./problem";
-export { dropsQuery, meQuery, queryKeys, walletQuery, type DropsTab } from "./queries";
+export {
+  dropQuery,
+  dropsQuery,
+  meQuery,
+  queryKeys,
+  shareQuery,
+  walletQuery,
+  type DropsTab,
+} from "./queries";
 export { queryClientConfig } from "./query-client";
 export {
   RATE_LIMIT_MAX_WAIT_S,
