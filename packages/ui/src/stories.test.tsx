@@ -25,6 +25,18 @@ const COVERAGE: Record<string, string[]> = {
   "DesignSystem/DropCard": ["Join", "JoinFree", "Enter", "Joined", "Busy"],
   "DesignSystem/LedgerRow": ["History"],
   "DesignSystem/Stepper": ["First", "Middle", "Done"],
+  "DesignSystem/States": [
+    "G1Loading",
+    "G1Slow",
+    "G2Empty",
+    "G3Offline",
+    "G4PaymentFailed",
+    "G4Retrying",
+    "G5JoinClosed",
+    "G6OnBreak",
+    "G6OnBreakDays",
+    "G7Unreachable",
+  ],
 };
 
 /**
@@ -83,7 +95,35 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
   "DesignSystem/Stepper › First": (page) => steps(page, ["current", "todo", "todo"]),
   "DesignSystem/Stepper › Middle": (page) => steps(page, ["done", "current", "todo"]),
   "DesignSystem/Stepper › Done": (page) => steps(page, ["done", "done", "done"]),
+  "DesignSystem/States › G1Loading": (page) => {
+    expect(page.querySelector('[aria-busy="true"] [data-skeleton]')).not.toBeNull();
+    expect(page.querySelector('[role="status"]')?.textContent).toBe("");
+  },
+  "DesignSystem/States › G1Slow": (page) =>
+    expect(page.querySelector('[role="status"]')?.textContent).not.toBe(""),
+  "DesignSystem/States › G2Empty": (page) => buttons(page, 2),
+  "DesignSystem/States › G3Offline": (page) => buttons(page, 1),
+  "DesignSystem/States › G4PaymentFailed": (page) => {
+    expect(page.querySelector("dialog[open]")?.textContent).toMatch(/ETB 100/);
+    expect(page.querySelector("dialog [aria-busy]")).toBeNull();
+  },
+  "DesignSystem/States › G4Retrying": (page) =>
+    expect(page.querySelector('dialog[open] button[aria-busy="true"]')).not.toBeNull(),
+  "DesignSystem/States › G5JoinClosed": (page) => buttons(page, 2),
+  // Under a day: the clock only. Days: "6 days · 23:59:59".
+  "DesignSystem/States › G6OnBreak": (page) =>
+    expect(page.querySelector('[role="timer"]')?.textContent).toMatch(/^\d+:\d\d:\d\d$/),
+  "DesignSystem/States › G6OnBreakDays": (page) =>
+    expect(page.querySelector('[role="timer"]')?.textContent).toMatch(/^6 \S+ · 23:59:5\d$/),
+  "DesignSystem/States › G7Unreachable": (page) =>
+    expect(page.textContent?.replace(/\D/g, "")).toBe("251942"),
 };
+
+/** A state with exactly this many buttons, none of them busy. */
+function buttons(page: HTMLElement, count: number) {
+  expect(page.querySelectorAll("section button")).toHaveLength(count);
+  expect(page.querySelector("section button[aria-busy]")).toBeNull();
+}
 
 /** The steps' states in order; only the current one is `aria-current="step"`. */
 function steps(page: HTMLElement, states: string[]) {
@@ -111,6 +151,9 @@ function currentLink(page: HTMLElement, n: number) {
   );
 }
 
+/** Stories that show no text by design (their `STATE` check proves what they do show). */
+const NO_TEXT = new Set(["DesignSystem/States › G1Loading"]);
+
 type StoryModule = Parameters<typeof composeStories>[0];
 const modules = import.meta.glob<StoryModule>("./**/*.stories.tsx", { eager: true });
 const byTitle = new Map(
@@ -134,6 +177,8 @@ describe("stories", () => {
       states.map((state) => `${title} › ${state}`),
     );
     expect(Object.keys(STATE).filter((key) => !covered.includes(key))).toEqual([]);
+    // A story allowed to show no text must still be checked for what it does show.
+    expect([...NO_TEXT].filter((key) => !(key in STATE))).toEqual([]);
   });
 
   it("every stories file is in the coverage table", () => {
@@ -151,7 +196,8 @@ describe("stories", () => {
               <Story />
             </I18nProvider>,
           );
-          expect(container.textContent?.trim()).not.toBe("");
+          if (!NO_TEXT.has(`${title} › ${name}`))
+            expect(container.textContent?.trim()).not.toBe("");
           expect(document.body.textContent).not.toContain("TODO(am)");
           STATE[`${title} › ${name}`]?.(document.body);
         });

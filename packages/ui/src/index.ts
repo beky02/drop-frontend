@@ -25,6 +25,7 @@ export {
 } from "./icons";
 export { LedgerRow } from "./ledger-row/LedgerRow";
 export { Sheet, SheetRows } from "./sheet/Sheet";
+export { States, type StatesProps } from "./states/States";
 export { Stepper } from "./stepper/Stepper";
 export { Switch } from "./switch/Switch";
 export { Tabs, type TabItem } from "./tabs/Tabs";

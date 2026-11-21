@@ -22,3 +22,16 @@ Each new test was seen to fail against a deliberate break, then the code was res
 | `LedgerRow.test.tsx` › "cents and grouping come from formatEtb; zero has no sign" | `amountSantim >= 0` counted as a credit (`+ETB 0`) |
 | `Stepper.test.tsx` › "an ordered list: done steps say Done…" (+ first step current) | the current step counted as done |
 | `Stepper.test.tsx` › "…done steps say Done…" / "…Done is read in Amharic" | the sr-only "Done" emptied |
+| `States.test.tsx` › "G1 … the shimmer only where motion is allowed" | `animate-pulse` without `motion-safe:` |
+| `States.test.tsx` › "G1 … the slow-network note appears in a status region that was there before it" | the status region mounted only with the note |
+| `States.test.tsx` › "G2 … while alerts are saving both buttons lock…" | "Try a practice drop" left enabled while saving |
+| `States.test.tsx` › "G3 … Try again … locks while busy…" | `retryBusy` not passed |
+| `States.test.tsx` › "G4 … can't be closed while the retry waits for telebirr" | `busy` not passed to the sheet's primary |
+| `States.test.tsx` › "G4 shows the top-up amount in its row and on the retry button, from santim" | amount off by 100 santim |
+| `States.test.tsx` › "G5 … its title and body…" | title from the wrong key |
+| `States.test.tsx` › "G6 counts down to breakUntil in server time, on the shared ticker" | the server offset ignored |
+| `States.test.tsx` › "G6 shows days for a long break…" (+ "one day left reads 1 day…") | days dropped |
+| `States.test.tsx` › "G6 … two countdowns share one interval…" | G6 with its own `setInterval` instead of `useNow` |
+| `States.test.tsx` › "G7 shows the phone string it is given and no other number (rule 9)" | a full number appended to the masked one |
+| `States.test.tsx` › "G7 keeps the number on one line (no-break spaces)…" | spaces kept as plain spaces |
+| `States.test.tsx` › "G7 Call me again locks while busy…" | "Change phone number" left enabled while calling |
