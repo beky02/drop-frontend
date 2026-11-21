@@ -195,6 +195,30 @@ describe("A4: pay the entry fee", () => {
     expect(opened.keys.get(lgTv)).toBeNull(); // joined: the next join would be a new action
   });
 
+  it("the answer shows at once: the refetches after it never hold the button (review Q1)", async () => {
+    let slow = false;
+    const never = new Promise<void>(() => {});
+    // After the tap, the wallet's refetch hangs (a 3G stall): the join's own answer must not wait for it.
+    await openLgTv({ delay: (path) => (slow && path === "/wallet" ? never : undefined) });
+    const a4 = await openA4();
+    await waitFor(() => expect(ops()).toContain("GET /wallet"));
+    slow = true;
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(await dialog("You're in!")).toBeInTheDocument();
+  });
+
+  it("a lost answer shows G3 at once, whatever the refetches do (review Q1)", async () => {
+    let slow = false;
+    const never = new Promise<void>(() => {});
+    mock.use("join:NETWORK");
+    await openLgTv({ delay: (path) => (slow && path === "/wallet" ? never : undefined) });
+    const a4 = await openA4();
+    await waitFor(() => expect(ops()).toContain("GET /wallet"));
+    slow = true;
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(await screen.findByRole("heading", { name: "You're offline" })).toBeInTheDocument();
+  });
+
   it("a 429 waits Retry-After, busy, and resends the same key", async () => {
     mock.use("join:RATE_LIMITED", { once: true, retryAfterS: 1 });
     const sentAt: number[] = [];
@@ -656,5 +680,52 @@ describe("the Joined sheet", () => {
     const { joined } = await joinLgTv();
     fireEvent.click(within(joined).getByRole("button", { name: "Go to waiting room" }));
     expect(navigation.push).toHaveBeenCalledWith(`/drop/wait/?id=${lgTv}`);
+  });
+});
+
+describe("focus, wherever the flow goes (review A1–A3)", () => {
+  it("a join's answer that replaces the drop (G3) moves focus to that page, never to <body>", async () => {
+    mock.use("join:NETWORK");
+    await openLgTv();
+    const pay = within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" });
+    pay.focus();
+    fireEvent.click(pay);
+    const heading = await screen.findByRole("heading", { name: "You're offline" });
+    await waitFor(() => {
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toContainElement(heading);
+    });
+  });
+
+  it("closing the Joined sheet lands on the bar's Go to waiting room (its opener, Join, is gone by then)", async () => {
+    await openLgTv();
+    const join = await screen.findByRole("button", { name: "Join drop · ETB 10" });
+    join.focus();
+    fireEvent.click(join);
+    const a4 = await dialog("Pay the entry fee to join");
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
+    const joined = await dialog("You're in!");
+    const waiting = await screen.findByRole("link", { name: "Go to waiting room" });
+    fireEvent(joined, new Event("cancel", { cancelable: true })); // Escape
+    await waitFor(() => expect(document.activeElement).toBe(waiting));
+  });
+
+  it("closing G4 (opened after A4b's sheet went) lands on the bar's join, not <body>", async () => {
+    mock.db.topupOutcome = "FAILED";
+    mock.db.wallet.balanceSantim = 600;
+    await openLgTv();
+    const a4 = await openA4();
+    await waitFor(() => expect(rows(a4)[1]).toEqual(["From your balance", "ETB 6"]));
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
+    const a4b = await dialog("Top up to join");
+    await pastLatch();
+    fireEvent.click(within(a4b).getByRole("button", { name: "Top up ETB 50 & join" }));
+    const g4 = await dialog("Payment didn't go through");
+    fireEvent(g4, new Event("cancel", { cancelable: true }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Join drop · ETB 10" }),
+      ),
+    );
   });
 });

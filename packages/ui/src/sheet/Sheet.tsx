@@ -33,6 +33,12 @@ type SheetProps = {
    * focus moves to the new title, so the change is read out — one dialog throughout, so focus never falls to the page.
    */
   step?: string;
+  /**
+   * Where focus goes when the sheet closes and whatever opened it is gone — removed (a Join button replaced by "Go to
+   * waiting room") or never there (a sheet that follows another opens with focus on the page). Without it focus would
+   * fall to the page and nothing would be read (review A2, A3).
+   */
+  returnFocus?: () => HTMLElement | null | undefined;
 };
 
 /**
@@ -42,7 +48,16 @@ type SheetProps = {
  * opens with focus on its title (one Enter never pays) and gives focus back to whatever opened it. While the primary action is busy nothing dismisses it, so the server's answer is
  * never hidden (CLAUDE.md rule 2).
  */
-export function Sheet({ open, onClose, title, children, primary, secondary, step }: SheetProps) {
+export function Sheet({
+  open,
+  onClose,
+  title,
+  children,
+  primary,
+  secondary,
+  step,
+  returnFocus: fallbackFocus,
+}: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -52,9 +67,9 @@ export function Sheet({ open, onClose, title, children, primary, secondary, step
   const [closedByBrowser, noteBrowserClose] = useReducer((n: number) => n + 1, 0);
 
   // The dialog's own events read the latest props (they are bound once).
-  const latest = useRef({ open, busy, onClose });
+  const latest = useRef({ open, busy, onClose, fallbackFocus });
   useLayoutEffect(() => {
-    latest.current = { open, busy, onClose };
+    latest.current = { open, busy, onClose, fallbackFocus };
   });
 
   /**
@@ -66,8 +81,10 @@ export function Sheet({ open, onClose, title, children, primary, secondary, step
     heading.current?.focus({ preventScroll: true });
   }, []);
   const returnFocus = useCallback(() => {
-    opener.current?.focus();
+    const target = opener.current;
     opener.current = null;
+    if (target && target.isConnected && target !== document.body) target.focus();
+    else latest.current.fallbackFocus?.()?.focus();
   }, []);
 
   useLayoutEffect(() => {

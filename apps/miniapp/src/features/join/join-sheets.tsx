@@ -41,6 +41,8 @@ export interface JoinSheetProps {
   onWaiting: () => void;
   onOther: () => void;
   onClose: () => void;
+  /** Where focus goes on close when what opened the sheet is gone (the bar's current button or link). */
+  returnFocus: () => HTMLElement | null | undefined;
 }
 
 /**
@@ -67,7 +69,13 @@ export function JoinSheet(props: JoinSheetProps) {
     view.view === "pay" ? payStep() : view.view === "low" ? lowStep(view) : joinedStep();
 
   return (
-    <Sheet open step={view.view} onClose={props.onClose} {...content.sheet}>
+    <Sheet
+      open
+      step={view.view}
+      onClose={props.onClose}
+      returnFocus={props.returnFocus}
+      {...content.sheet}
+    >
       {content.body}
     </Sheet>
   );

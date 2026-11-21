@@ -111,6 +111,7 @@ export function useTopup({
   return useMutation({
     mutationFn: async (variables: TopupVariables) =>
       runTopup({ api, bridge: await loadBridge(), ...variables, pollMs, pollLimit }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.wallet }),
+    // Not awaited: the top-up's outcome must not wait for the balance's refetch (review Q1).
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.wallet }),
   });
 }

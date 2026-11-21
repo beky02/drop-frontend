@@ -32,7 +32,7 @@ export function useSmsReminders({ api = appApi }: { api?: ApiClient } = {}) {
       ),
     retry: shouldRetryRateLimited,
     retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.me }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.me }),
   });
   const { mutate, isPending } = mutation;
   const set = useCallback(

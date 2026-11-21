@@ -70,12 +70,13 @@ export function useJoin(dropId: string, { api = appApi, keys = appJoinKeys }: Jo
     onError: (error) => {
       if (!keepsJoinKey(error)) keys.clear(dropId);
     },
-    onSettled: () =>
-      Promise.all(
-        [queryKeys.wallet, queryKeys.allDrops, queryKeys.dropAll(dropId)].map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
-        ),
-      ),
+    // Fire and forget: TanStack awaits a returned promise before it reports the answer, so returning the refetches
+    // would keep the button busy — and G3 or "You're in!" hidden — until they finish, retries and all (review Q1).
+    onSettled: () => {
+      for (const queryKey of [queryKeys.wallet, queryKeys.allDrops, queryKeys.dropAll(dropId)]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    },
   });
 
   const { mutate, isPending, isError, error, variables } = mutation;

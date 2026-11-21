@@ -27,7 +27,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { DropBadge } from "../../components/drop-badge";
 import { GenericError } from "../../components/generic-error";
 import { api as appApi, session as appSession } from "../../lib/api";
@@ -262,11 +262,16 @@ function DropDetail({
     return () => clearTimeout(timer);
   }, [toast]);
 
+  // A join's answer that replaces the drop with a page (G3, the generic error, G6, G5): the sheet and the bar that
+  // opened it are gone, so that page takes focus (review A1).
+  const pageRef = useRef<HTMLDivElement>(null);
+  const focusPage = useRef(false);
   const answer: JoinCallbacks = {
     onSuccess: () => setView({ view: "joined" }),
     onError: (error) => {
       if (toProblem(error).code === "JOIN_CLOSED") setJoinClosed(true);
       const next = viewAfterJoinError(error);
+      focusPage.current = true;
       // Back in A4b with an order telebirr may still pay (after a reload too): its button checks that order.
       const kept = pending.get(drop.id);
       setView(
@@ -340,6 +345,9 @@ function DropDetail({
   };
 
   const close = () => setView({ view: "none" });
+  /** A sheet whose opener is gone hands focus back to the bar's current button or link (review A2, A3). */
+  const barFocus = () =>
+    document.querySelector<HTMLElement>("[data-action-bar] a, [data-action-bar] button");
   const toLimits = () => router.push("/settings/limits/");
   const onShare = signedIn
     ? () =>
@@ -377,6 +385,15 @@ function DropDetail({
       <States state="loading" count={1} />
     ) : null;
 
+  const pageShown = page !== null;
+  useEffect(() => {
+    if (!pageShown || !focusPage.current) return;
+    focusPage.current = false;
+    // Only when focus was lost with the sheet, never taken from where the user put it (Home's A2 pattern).
+    const active = document.activeElement;
+    if (!active || active === document.body || !active.isConnected) pageRef.current?.focus();
+  }, [pageShown]);
+
   // A4b turns back into A4 once the server's balance covers the fee (a late top-up), unless a top-up is running.
   const covered =
     view.view === "low" &&
@@ -404,7 +421,13 @@ function DropDetail({
         )
       }
     >
-      {page ?? <DetailContent drop={drop} />}
+      {page ? (
+        <div ref={pageRef} tabIndex={-1} className="outline-none">
+          {page}
+        </div>
+      ) : (
+        <DetailContent drop={drop} />
+      )}
 
       {sheetView && !page ? (
         <JoinSheet
@@ -424,6 +447,7 @@ function DropDetail({
           onWaiting={() => router.push(`/drop/wait/?id=${id}`)}
           onOther={() => router.push("/?tab=upcoming")}
           onClose={close}
+          returnFocus={barFocus}
         />
       ) : null}
       {view.view === "paymentFailed" ? (
@@ -431,6 +455,7 @@ function DropDetail({
           state="paymentFailed"
           open
           onClose={close}
+          returnFocus={barFocus}
           amountSantim={view.amountSantim}
           retryBusy={lowBusy}
           onRetry={() =>

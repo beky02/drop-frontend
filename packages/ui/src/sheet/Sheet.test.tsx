@@ -224,6 +224,64 @@ describe("Sheet", () => {
     for (const [, options] of calls) expect(options).toEqual({ preventScroll: true });
   });
 
+  it("when its opener is gone by the time it closes, focus goes to returnFocus() — never to the page (review A2, A3)", () => {
+    function Flow() {
+      const [open, setOpen] = useState(false);
+      const [joined, setJoined] = useState(false);
+      return (
+        <>
+          {/* The opener is replaced while the sheet is open (Join → "Go to waiting room"). */}
+          {joined ? (
+            <a href="/drop/wait/" data-bar>
+              Go to waiting room
+            </a>
+          ) : (
+            <button type="button" data-bar onClick={() => setOpen(true)}>
+              Join
+            </button>
+          )}
+          <Sheet
+            open={open}
+            onClose={() => setOpen(false)}
+            title="You're in!"
+            returnFocus={() => document.querySelector<HTMLElement>("[data-bar]")}
+            primary={{ label: "joined", onClick: () => setJoined(true) }}
+          />
+        </>
+      );
+    }
+    render(<Flow />);
+    const join = screen.getByRole("button", { name: "Join" });
+    join.focus();
+    fireEvent.click(join);
+    act(() => screen.getByRole("button", { name: "joined", hidden: true }).click());
+    cancel(); // Escape
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: "Go to waiting room" }));
+  });
+
+  it("opened while focus was on the page itself, it closes back to returnFocus()", () => {
+    function Late() {
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button type="button" data-bar>
+            Join
+          </button>
+          <Sheet
+            open={open}
+            onClose={() => setOpen(false)}
+            title="Payment didn't go through"
+            returnFocus={() => document.querySelector<HTMLElement>("[data-bar]")}
+          />
+        </>
+      );
+    }
+    (document.activeElement as HTMLElement | null)?.blur();
+    render(<Late />);
+    cancel();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Join" }));
+  });
+
   it("a closed sheet renders no content (nothing in it runs in the background)", () => {
     render(
       <Sheet open={false} onClose={() => {}} title="Pay the entry fee to join">
