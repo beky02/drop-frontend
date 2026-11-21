@@ -213,6 +213,17 @@ describe("Sheet", () => {
     expect(dialog()).toHaveAccessibleName("Top up to join");
   });
 
+  it("focuses its title without scrolling: while it slides in, a scroll would hide the title above (F04b)", () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    render(<PaySheet />);
+    const title = screen.getByRole("heading", { name: "Pay the entry fee to join", hidden: true });
+    const calls = focus.mock.contexts
+      .map((element, i) => [element, focus.mock.calls[i]?.[0]] as const)
+      .filter(([element]) => element === title);
+    expect(calls.length).toBeGreaterThan(0);
+    for (const [, options] of calls) expect(options).toEqual({ preventScroll: true });
+  });
+
   it("a closed sheet renders no content (nothing in it runs in the background)", () => {
     render(
       <Sheet open={false} onClose={() => {}} title="Pay the entry fee to join">

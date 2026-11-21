@@ -45,6 +45,7 @@ export { LedgerRow } from "./ledger-row/LedgerRow";
 export { PhaseBadge, type PhaseBadgeProps } from "./phase/PhaseBadge";
 export { PhaseBar, type PhaseBarProps } from "./phase/PhaseBar";
 export { ProductPhoto } from "./product-photo/ProductPhoto";
+export { noBreak } from "./no-break";
 export { shownMask } from "./phone-mask";
 export { Sheet, SheetRows } from "./sheet/Sheet";
 export { SpendBar, type SpendBarProps } from "./spend-bar/SpendBar";

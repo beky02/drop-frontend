@@ -56,11 +56,13 @@ export function FeeTable({ entryFeeSantim, ladderSantim, maxSpendSantim }: FeeTa
               <th scope="row" className="px-4 py-2 text-left font-normal text-text-3">
                 {row.label}
               </th>
-              <td className="py-2 text-right text-text-3 tabular-nums">{etb(row.fee)}</td>
+              <td className="py-2 text-right whitespace-nowrap text-text-3 tabular-nums">
+                {etb(row.fee)}
+              </td>
               <td
                 data-last-total={last || undefined}
                 className={cx(
-                  "px-4 py-2 text-right font-bold tabular-nums",
+                  "px-4 py-2 text-right font-bold whitespace-nowrap tabular-nums",
                   last ? "text-phase-4" : "text-indigo",
                 )}
               >

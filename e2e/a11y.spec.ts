@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { LOCALES, MESSAGES, ROUTES, WCAG, presetLocale, titleFor, urlFor, userFor } from "./routes";
+import { DETAIL_STATES, JOIN_STATES, reachDetailState, reachJoinState } from "./detail";
 import { HOME_STATES, reachHomeState } from "./home";
 import { A1_STATES, reachA1State } from "./welcome";
 
@@ -24,6 +25,24 @@ test.describe("accessibility (axe)", () => {
       test(`Home ${state} has no axe violations in ${locale}`, async ({ page }) => {
         await reachHomeState(page, locale, state);
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
+        const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+        expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+      });
+    }
+  }
+
+  // F04b: every Detail and join state, reached as for the screenshots.
+  for (const locale of LOCALES) {
+    for (const state of DETAIL_STATES) {
+      test(`Detail ${state} has no axe violations in ${locale}`, async ({ page }) => {
+        await reachDetailState(page, locale, state);
+        const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+        expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+      });
+    }
+    for (const state of JOIN_STATES) {
+      test(`join ${state} has no axe violations in ${locale}`, async ({ page }) => {
+        await reachJoinState(page, locale, state);
         const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
         expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
       });

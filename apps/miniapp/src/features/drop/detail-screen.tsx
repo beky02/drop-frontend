@@ -21,6 +21,7 @@ import {
   Toast,
   ToastSlot,
   buttonClass,
+  noBreak,
   useNow,
 } from "@drop/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -429,10 +430,11 @@ function DetailBar({
   const etb = useFormatEtb();
   const formatDate = useFormatDate();
   const id = encodeURIComponent(drop.id);
-  const line = "text-center text-small text-text-2";
+  const line = "text-center text-small text-balance text-text-2";
   switch (cta.kind) {
     case "join": {
-      const time = formatDate(drop.registrationClosesAt, "startsAt");
+      // A date and time never split across the line ("2:51" / "AM").
+      const time = noBreak(formatDate(drop.registrationClosesAt, "startsAt"));
       return (
         <>
           <Button onClick={onJoin}>
@@ -449,7 +451,7 @@ function DetailBar({
     case "opensAt":
       return (
         <p className="py-3 text-center text-body font-bold text-indigo">
-          {t("detail.opensAt", { time: formatDate(cta.at, "startsAt") })}
+          {t("detail.opensAt", { time: noBreak(formatDate(cta.at, "startsAt")) })}
         </p>
       );
     case "joined":

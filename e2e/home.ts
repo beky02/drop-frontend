@@ -14,6 +14,7 @@ export const HOME_STATES = [
   "results",
   "results-winners",
   "free",
+  "postponed",
   "loading",
   "empty",
   "empty-alerts-on",
@@ -23,7 +24,7 @@ export const HOME_STATES = [
 export type HomeState = (typeof HOME_STATES)[number];
 
 /** The mock data a state needs, set before the first list leaves the page (the lists are held until then). */
-type Setup = "none" | "joined" | "free" | "empty";
+type Setup = "none" | "joined" | "free" | "empty" | "postponed";
 const SETUP: Record<HomeState, Setup> = {
   live: "none",
   upcoming: "none",
@@ -31,6 +32,7 @@ const SETUP: Record<HomeState, Setup> = {
   results: "none",
   "results-winners": "none",
   free: "free",
+  postponed: "postponed",
   loading: "none",
   empty: "empty",
   "empty-alerts-on": "empty",
@@ -71,6 +73,8 @@ export async function reachHomeState(page: Page, locale: Locale, state: HomeStat
         };
       } else if (setup === "free") {
         db.drops[ids.lgTv]!.entryFeeSantim = 0;
+      } else if (setup === "postponed") {
+        db.drops[ids.lgTv]!.status = "POSTPONED";
       } else if (setup === "empty") {
         for (const id of Object.keys(db.drops)) delete db.drops[id];
       }
@@ -80,7 +84,12 @@ export async function reachHomeState(page: Page, locale: Locale, state: HomeStat
   await lists.release();
 
   const tabs = copy.home.tabs;
-  if (state === "upcoming" || state === "upcoming-joined" || state === "free") {
+  if (
+    state === "upcoming" ||
+    state === "upcoming-joined" ||
+    state === "free" ||
+    state === "postponed"
+  ) {
     await page.getByRole("tab", { name: tabs.upcoming }).click();
   } else if (state === "results" || state === "results-winners") {
     await page.getByRole("tab", { name: tabs.results }).click();
@@ -94,6 +103,8 @@ export async function reachHomeState(page: Page, locale: Locale, state: HomeStat
     await expect(page.getByRole("link", { name: copy.home.joinedBtn })).toBeVisible();
   } else if (state === "free") {
     await expect(page.getByRole("link", { name: copy.home.joinFree })).toBeVisible();
+  } else if (state === "postponed") {
+    await expect(page.getByRole("link", { name: copy.home.details })).toBeVisible();
   } else if (state === "results" || state === "results-winners") {
     await expect(page.getByRole("link", { name: copy.home.result }).first()).toBeVisible();
     const winners = page.getByRole("heading", { name: copy.home.winnersTitle });

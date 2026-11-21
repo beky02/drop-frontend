@@ -184,8 +184,8 @@ function TabPanel({
   );
 }
 
-/** A card's badge counts toward something only before the start: no clock icon on a paused or ended drop. */
-const counts = (status: Schemas["DropStatus"]) => status === "SCHEDULED" || status === "POSTPONED";
+/** A card's badge counts toward something only before the start: no clock icon on a postponed, paused or ended drop. */
+const counts = (status: Schemas["DropStatus"]) => status === "SCHEDULED";
 
 function DropList({ cards }: { cards: Card[] }) {
   return (

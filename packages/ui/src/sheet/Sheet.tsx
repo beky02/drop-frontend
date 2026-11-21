@@ -57,10 +57,13 @@ export function Sheet({ open, onClose, title, children, primary, secondary, step
     latest.current = { open, busy, onClose };
   });
 
-  /** Show it, starting on the title — not the first button, which is often the paid action. */
+  /**
+   * Show it, starting on the title — not the first button, which is often the paid action. Without scrolling: the
+   * panel is still sliding in, so a scroll to the title would leave it hidden above once the slide ends (F04b).
+   */
   const show = useCallback((dialog: HTMLDialogElement) => {
     dialog.showModal();
-    heading.current?.focus();
+    heading.current?.focus({ preventScroll: true });
   }, []);
   const returnFocus = useCallback(() => {
     opener.current?.focus();
@@ -85,7 +88,7 @@ export function Sheet({ open, onClose, title, children, primary, secondary, step
   useLayoutEffect(() => {
     if (shownStep.current === step) return;
     shownStep.current = step;
-    if (open && ref.current?.open) heading.current?.focus();
+    if (open && ref.current?.open) heading.current?.focus({ preventScroll: true });
   }, [open, step]);
 
   useEffect(() => {

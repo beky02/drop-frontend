@@ -48,6 +48,10 @@ vi.mock("next/link", () => ({
   },
 }));
 
+/** An element's text with the no-break spaces that keep amounts whole read as spaces. */
+const text = (node: Element | null | undefined) =>
+  node?.textContent?.replaceAll("\u00a0", " ") ?? null;
+
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
 beforeEach(() => {
@@ -81,9 +85,7 @@ const dialog = (name: string) => screen.findByRole("dialog", { name });
 const pastLatch = () => act(() => new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50)));
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const rows = (sheet: HTMLElement) =>
-  [...sheet.querySelectorAll("dl > div")].map((row) =>
-    [...row.children].map((cell) => cell.textContent),
-  );
+  [...sheet.querySelectorAll("dl > div")].map((row) => [...row.children].map((cell) => text(cell)));
 const addis = (iso: string) =>
   new Intl.DateTimeFormat("en", {
     timeZone: TIME_ZONE,
@@ -240,7 +242,8 @@ describe("A4: pay the entry fee", () => {
     await openLgTv({ storage });
     fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
     expect(await dialog("You're in!")).toBeInTheDocument();
-    await waitFor(() => expect(joins()).toHaveLength(3));
+    // The first page's resend still goes out once its Retry-After (1 s) is over.
+    await waitFor(() => expect(joins()).toHaveLength(3), { timeout: 3000 });
     expect(new Set(keysOf(joins())).size).toBe(1);
     expect(mock.db.wallet.balanceSantim).toBe(7500);
     expect(mock.db.drops[lgTv]!.registeredCount).toBe(2141);
@@ -286,7 +289,7 @@ describe("A4: pay the entry fee", () => {
     const a4 = await openA4("Join drop · Free", "Join this drop");
     await waitFor(() => expect(ops()).toContain("GET /wallet"));
     expect(rows(a4)).toEqual([["Each bid during the drop", "ETB 2 to ETB 40"]]);
-    expect(a4.textContent).not.toMatch(/Entry fee|From your balance|ETB 0/);
+    expect(text(a4)).not.toMatch(/Entry fee|From your balance|ETB 0/);
     expect(
       within(a4).getByText("Joining is free. With bids, the most this drop can cost is ETB 158."),
     ).toBeInTheDocument();

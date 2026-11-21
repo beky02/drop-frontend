@@ -3,7 +3,7 @@
 import type { Schemas } from "@drop/api";
 import { formatCountdown } from "@drop/core-ts";
 import { useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
-import { FeeTable, PhaseBadge, ProductPhoto } from "@drop/ui";
+import { FeeTable, PhaseBadge, ProductPhoto, noBreak } from "@drop/ui";
 import { useId, type ReactNode } from "react";
 
 /** PhaseBadge names the four phases by position (PRD §4.3): Warm-up, Heating, Hot, Final. */
@@ -21,9 +21,17 @@ function Section({ title, children }: { title: ReactNode; children: ReactNode })
   );
 }
 
-function Stat({ label, value }: { label: ReactNode; value: ReactNode }) {
+function Stat({
+  label,
+  value,
+  wide = false,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  wide?: boolean;
+}) {
   return (
-    <div className="min-w-0 flex-1 rounded-card bg-white px-3 py-2">
+    <div className={`min-w-0 rounded-card bg-white px-3 py-2 ${wide ? "flex-[1.8]" : "flex-1"}`}>
       <dt className="text-small text-text-2">{label}</dt>
       <dd className="text-body font-bold text-indigo tabular-nums">{value}</dd>
     </div>
@@ -38,7 +46,9 @@ function Stat({ label, value }: { label: ReactNode; value: ReactNode }) {
  */
 export function DetailContent({ drop }: { drop: Schemas["DropDetail"] }) {
   const t = useT();
-  const etb = useFormatEtb();
+  const format = useFormatEtb();
+  // Amounts in wrapping text never split from their "ETB" (design-match D2).
+  const etb = (santim: number) => noBreak(format(santim));
   const num = useFormatNumber();
   const fee = drop.entryFeeSantim;
   const free = fee === 0;
@@ -61,7 +71,7 @@ export function DetailContent({ drop }: { drop: Schemas["DropDetail"] }) {
       <dl className="mt-4 flex gap-2">
         {free ? null : <Stat label={t("detail.entryLabel")} value={etb(fee)} />}
         <Stat label={t("detail.joinedLabel")} value={num(drop.registeredCount)} />
-        <Stat label={t("detail.bidsLabel")} value={range} />
+        <Stat label={t("detail.bidsLabel")} value={range} wide />
       </dl>
 
       {specs.length > 0 ? (

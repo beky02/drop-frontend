@@ -2,7 +2,7 @@
 
 import type { Schemas } from "@drop/api";
 import { useFormatDate, useFormatEtb, useT } from "@drop/i18n";
-import { AmountChips, Sheet, SheetRows, Switch } from "@drop/ui";
+import { AmountChips, Sheet, SheetRows, Switch, noBreak } from "@drop/ui";
 import type { ReactNode } from "react";
 import type { JoinView } from "./join-view";
 import { A4B_PRESETS_SANTIM } from "./preset";
@@ -50,7 +50,10 @@ export interface JoinSheetProps {
  */
 export function JoinSheet(props: JoinSheetProps) {
   const t = useT();
-  const etb = useFormatEtb();
+  const format = useFormatEtb();
+  // Amounts in the rows and notes never split from their "ETB" (design-match D2); a button label is one line anyway,
+  // and keeps plain spaces.
+  const etb = (santim: number) => noBreak(format(santim));
   const formatDate = useFormatDate();
   const { drop, view } = props;
   const fee = drop.entryFeeSantim;
@@ -121,7 +124,7 @@ export function JoinSheet(props: JoinSheetProps) {
         primary: limitReached
           ? { label: t("live.dailyLink"), onClick: props.onLimits }
           : {
-              label: free ? t("detail.ctaFree") : t("join.payBtn", { fee: etb(fee) }),
+              label: free ? t("detail.ctaFree") : t("join.payBtn", { fee: format(fee) }),
               onClick: props.onPay,
               busy: props.payBusy,
               busyLabel: t("common.busy"),
@@ -173,7 +176,7 @@ export function JoinSheet(props: JoinSheetProps) {
       sheet: {
         title: t("join.lowTitle"),
         primary: {
-          label: t("join.lowBtn", { amount: etb(low.amountSantim) }),
+          label: t("join.lowBtn", { amount: format(low.amountSantim) }),
           onClick: props.onTopUp,
           busy: props.lowBusy,
           busyLabel: t("common.busy"),

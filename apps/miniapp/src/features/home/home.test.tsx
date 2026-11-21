@@ -151,6 +151,24 @@ describe("A2 — the tabs and their cards (F04a AC 3, AC 8)", () => {
     expect(within(card('LG 55" TV')).getByText(`Starts ${when}`)).toBeInTheDocument();
   });
 
+  it("a postponed drop reads Postponed and See details — no price, no clock — linking to its detail (F04b, plan gate G2)", async () => {
+    mock.db.drops[lgTv]!.status = "POSTPONED";
+    // Joined before it was postponed: still no waiting room, the drop won't start.
+    mock.db.myDrops[lgTv] = {
+      registeredAt: new Date().toISOString(),
+      entryPaidSantim: 1000,
+      bidsUsed: 0,
+      spentSantim: 1000,
+    };
+    await openHome();
+    fireEvent.click(await screen.findByRole("tab", { name: "Upcoming" }));
+    const link = await screen.findByRole("link", { name: "See details" });
+    expect(link).toHaveAttribute("href", `/drop/?id=${lgTv}`);
+    const postponed = card('LG 55" TV');
+    expect(within(postponed).getByText("Postponed")).toBeInTheDocument();
+    expect(postponed.textContent).not.toMatch(/ETB|Starts/);
+  });
+
   it("a drop the user joined reads Joined and links to its waiting room (isRegistered from the server)", async () => {
     mock.db.myDrops[lgTv] = {
       registeredAt: new Date().toISOString(),
