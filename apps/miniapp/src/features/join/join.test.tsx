@@ -85,6 +85,10 @@ const keysOf = (entries: { idempotencyKey: string | null }[]) =>
 const dialog = (name: string) => screen.findByRole("dialog", { name });
 const pastLatch = () => act(() => new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50)));
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+/** The mock's order ids are UUID-shaped, not v4. */
+const UUID_V4_LIKE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** What the mock telebirr bridge's `pay()` was given. */
+const bridgePays = (bridge: unknown) => (bridge as MockTelebirr).calls.pay;
 const rows = (sheet: HTMLElement) =>
   [...sheet.querySelectorAll("dl > div")].map((row) => [...row.children].map((cell) => text(cell)));
 const addis = (iso: string) =>
@@ -274,25 +278,46 @@ describe("A4: pay the entry fee", () => {
     expect(mock.db.drops[lgTv]!.registeredCount).toBe(2141);
   });
 
+  /** The query keys a join's answer invalidated (wallet, every list, this drop: never patched). */
+  const invalidatedKeys = (spy: { mock: { calls: unknown[][] } }) =>
+    spy.mock.calls.map(([filters]) => (filters as { queryKey?: unknown } | undefined)?.queryKey);
+
   it("a join's 201 refetches the wallet, the drop and the lists; afterwards the bar reads Go to waiting room", async () => {
-    await openLgTv();
+    const opened = await openLgTv();
     const a4 = await openA4();
     await waitFor(() => expect(ops()).toContain("GET /wallet"));
+    const invalidate = vi.spyOn(opened.client, "invalidateQueries");
     const before = mock.log.length;
     fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
     const joined = await dialog("You're in!");
+    expect(invalidatedKeys(invalidate)).toEqual(
+      expect.arrayContaining([["wallet"], ["drops"], ["drop", lgTv]]),
+    );
     await waitFor(() =>
       expect(mock.log.slice(before + 1).map((entry) => entry.op)).toEqual(
         expect.arrayContaining(["GET /wallet", "GET /drops/{dropId}"]),
       ),
     );
+    // The refetched drop says isRegistered: the bar now goes to the waiting room.
+    fireEvent(joined, new Event("cancel", { cancelable: true }));
+    expect(
+      await within(document.querySelector("[data-action-bar]") as HTMLElement).findByRole("link", {
+        name: "Go to waiting room",
+      }),
+    ).toHaveAttribute("href", `/drop/wait/?id=${lgTv}`);
+  });
+
+  it("See other drops goes to Home's Upcoming tab", async () => {
+    await openLgTv();
+    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    const joined = await dialog("You're in!");
     await pastLatch();
     fireEvent.click(within(joined).getByRole("button", { name: "See other drops" }));
     expect(navigation.push).toHaveBeenCalledWith("/?tab=upcoming");
   });
 
-  it("200 ALREADY_JOINED (another device joined) is joined too, and nothing more is charged", async () => {
-    await openLgTv();
+  it("200 ALREADY_JOINED (another device joined) is joined too: the same refetches, and nothing more is charged", async () => {
+    const opened = await openLgTv();
     const a4 = await openA4();
     // Joined elsewhere meanwhile, with another key.
     mock.db.myDrops[lgTv] = {
@@ -301,9 +326,13 @@ describe("A4: pay the entry fee", () => {
       bidsUsed: 0,
       spentSantim: 1000,
     };
+    const invalidate = vi.spyOn(opened.client, "invalidateQueries");
     fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
     expect(await dialog("You're in!")).toBeInTheDocument();
     expect(joins().map((entry) => entry.status)).toEqual([200]);
+    expect(invalidatedKeys(invalidate)).toEqual(
+      expect.arrayContaining([["wallet"], ["drops"], ["drop", lgTv]]),
+    );
     expect(mock.db.wallet.balanceSantim).toBe(8500);
   });
 
@@ -419,7 +448,10 @@ describe("A4b: top up the shortfall and join with the same key (AC 3)", () => {
     expect(topups()).toHaveLength(1);
     expect(topups()[0]!.body).toEqual({ amountSantim: 5000 });
     expect(topups()[0]!.idempotencyKey).not.toBe(first); // the top-up is its own action
-    expect(bridge).toBeDefined();
+    // telebirr got the server's payload for that order, as it came, once (review Q2).
+    expect(bridgePays(bridge)).toEqual([
+      { mock: true, orderId: expect.stringMatching(UUID_V4_LIKE), amountSantim: 5000 },
+    ]);
     const created = mock.log.indexOf(topups()[0]!);
     const paid = mock.log.findIndex(
       (entry, i) => i > created && entry.op === "GET /wallet/topups/{orderId}",
@@ -497,7 +529,6 @@ describe("A4b: top up the shortfall and join with the same key (AC 3)", () => {
     await pastLatch();
     return opened;
   }
-  const bridgePays = (bridge: unknown) => (bridge as MockTelebirr).calls.pay;
 
   it("still PENDING after the last poll: the note, and the button only checks the order — never a second one (review M1)", async () => {
     const opened = await leavePending();
@@ -613,7 +644,7 @@ describe("A4b: top up the shortfall and join with the same key (AC 3)", () => {
     expect(
       await within(opened.a4b).findByText("We couldn't start the top-up. Please try again."),
     ).toBeInTheDocument();
-    expect(opened.bridge).toBeDefined();
+    expect(bridgePays(opened.bridge)).toEqual([]); // nothing to pay: telebirr never opened
     expect(opened.keys.get(lgTv)).toBe(first);
   });
 });
@@ -651,9 +682,7 @@ describe("the Joined sheet", () => {
   it("the switch shows the saved value until the server answers (busy meanwhile)", async () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
-    const opened = await openLgTv({
-      delay: (path) => (path === "/me/preferences" ? held : undefined),
-    });
+    await openLgTv({ delay: (path) => (path === "/me/preferences" ? held : undefined) });
     fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
     const joined = await dialog("You're in!");
     const sms = await within(joined).findByRole("switch", { name: "Also remind me by SMS" });
@@ -662,7 +691,6 @@ describe("the Joined sheet", () => {
     expect(sms).toHaveAttribute("aria-checked", "false");
     release();
     await waitFor(() => expect(sms).toHaveAttribute("aria-checked", "true"));
-    expect(opened).toBeDefined();
   });
 
   it("with reminders off in /me, no reminder rows and no promise to remind", async () => {
