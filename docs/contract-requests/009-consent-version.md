@@ -63,3 +63,11 @@ consent text changes without a new version — change the copy, the constant and
 together. Any refusal shows A1's generic error and the next tap is a new attempt; `NETWORK` shows the offline line and
 the retry re-sends the same key. A1 links no Terms or Privacy page. Once `requiredConsentVersion` is synced, A1 sends
 it instead of the constant (and keeps the constant only as the name of the text it shows).
+
+## Contract 0.2.0 (synced 21 Nov 2026)
+Partly answered: `Me.currentConsentVersion` is the version `POST /me/consent` expects, `Me.consentRequired` is true
+while `consentVersion` ≠ `currentConsentVersion`, and `info.description` says the mini-app ships the rules for one
+version and must reload when `currentConsentVersion` differs from it (the server bumps the version only after that
+frontend is live). Not in the contract: the Terms and Privacy links. Frontend follow-up: compare
+`Me.currentConsentVersion` with `CONSENT_VERSION` and reload on a difference — without a reload loop when a cached
+old bundle is served (needs its own small task).
