@@ -18,19 +18,20 @@ type CheckboxProps = {
 
 /**
  * A labelled checkbox (A1's "I'm 18 or older"; not in design-spec §3, so drawn for F02c). A native
- * `<input type="checkbox">` inside its `<label>`: the whole row — box and text — is the target, at least 48 px high,
- * and Space toggles it. The box's 6 px corners are below the design's smallest radius (chips, 12 px), which would make
- * a 24 px box a circle and read as a radio button.
+ * `<input type="checkbox">` inside its `<label>`: Space toggles it and the whole row is clickable. The input itself is
+ * the 48 × 48 px target (transparent); the 24 px box beside it is drawn from its state (`peer-*`), pulled back by half
+ * the difference so it lines up with the text above. The box's 6 px corners are below the design's smallest radius
+ * (chips, 12 px), which would make a 24 px box a circle and read as a radio button.
  */
 export function Checkbox({ label, checked, onChange, disabled = false }: CheckboxProps) {
   return (
     <label
       className={cx(
-        "flex min-h-12 items-center gap-3 py-2",
+        "flex min-h-12 items-center py-0.5",
         disabled ? "cursor-default" : "cursor-pointer",
       )}
     >
-      <span className="relative flex size-6 shrink-0 items-center justify-center">
+      <span className="relative -ml-3 flex size-12 shrink-0 items-center justify-center">
         <input
           type="checkbox"
           checked={checked}
@@ -38,13 +39,19 @@ export function Checkbox({ label, checked, onChange, disabled = false }: Checkbo
           onChange={(event) => {
             if (!disabled) onChange(event.target.checked);
           }}
-          className={cx(
-            "peer absolute inset-0 m-0 size-6 cursor-[inherit] appearance-none rounded-[6px] border-2 bg-white",
-            "border-text-2 checked:border-indigo checked:bg-indigo aria-disabled:opacity-60",
-            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo",
-          )}
+          className="peer absolute inset-0 m-0 size-12 cursor-[inherit] appearance-none outline-none"
         />
-        <CheckIcon className="pointer-events-none relative size-4 text-white opacity-0 peer-checked:opacity-100" />
+        <span
+          aria-hidden="true"
+          className={cx(
+            "pointer-events-none flex size-6 items-center justify-center rounded-[6px] border-2 bg-white",
+            "border-text-2 text-transparent peer-checked:border-indigo peer-checked:bg-indigo peer-checked:text-white",
+            "peer-aria-disabled:opacity-60",
+            "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo",
+          )}
+        >
+          <CheckIcon className="size-4" />
+        </span>
       </span>
       <span className="text-body text-indigo">{label}</span>
     </label>
