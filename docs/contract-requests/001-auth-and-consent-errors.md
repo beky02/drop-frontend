@@ -76,3 +76,9 @@ Partly answered: `info.description` now says any authenticated endpoint returns 
 every authenticated write except `POST /me/consent` and `POST /live/ticket`). Per operation, 401/403 are declared on
 `/auth/*` and `/me*` only; drops, registrations, bids, wallet and awards still declare neither (drop-backend's
 unmerged 0.3.0 adds them on the drop operations).
+
+## Contract 0.3.0 / 0.4.0 (synced 21 Nov 2026)
+Mostly answered: 401 is declared on every drop route (`GET /drops` and `/drops/{dropId}` with an optional bearer:
+an invalid token there is 401, never "no drops"), and 403 `CONSENT_REQUIRED | FORBIDDEN` on join, leave and bids
+(`GET /drops/{dropId}/me` and share declare `FORBIDDEN` only, so consent gates the writes). Still undeclared: 401/403
+on `/wallet*`, `/awards/*` and `/support/cases`. The mocks now answer the declared ones as scenarios.

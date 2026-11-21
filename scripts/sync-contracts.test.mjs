@@ -246,14 +246,14 @@ describe("where the contract comes from", () => {
       const parent = tempDir("contract-parent-");
       const root = join(parent, "drop-frontend");
       cpSync(join(REPO, "contracts"), join(root, "contracts"), { recursive: true });
-      cpSync(source({ version: "0.3.0" }), join(parent, "drop-backend", "contracts"), {
+      cpSync(source({ version: NEXT }), join(parent, "drop-backend", "contracts"), {
         recursive: true,
       });
 
       const run = sync(root); // CONTRACTS_SRC unset
 
       expect(run.status, run.out).toBe(0);
-      expect(readFileSync(join(root, "contracts", "VERSION"), "utf8")).toBe("0.3.0\n");
+      expect(readFileSync(join(root, "contracts", "VERSION"), "utf8")).toBe(`${NEXT}\n`);
     },
   );
 

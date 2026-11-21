@@ -143,11 +143,13 @@ export function createFixtures(nowDate: Date) {
   const galaxyStart = -40 * MIN;
   const lastBidAt = -13 * SEC;
 
+  // Joining opens two days before each start (0.3.0 `registrationOpensAt`; ops pick it, the design shows none).
   const drops: Record<string, S["DropDetail"]> = {
     [FIXTURE_IDS.galaxy]: {
       id: FIXTURE_IDS.galaxy,
       status: "LIVE",
       startAt: at(galaxyStart),
+      registrationOpensAt: at(galaxyStart - 2 * DAY),
       deadlineAt: at(lastBidAt + 60 * SEC),
       product: galaxy,
       registeredCount: 1284,
@@ -160,6 +162,7 @@ export function createFixtures(nowDate: Date) {
       id: FIXTURE_IDS.lgTv,
       status: "SCHEDULED",
       startAt: at(5 * HOUR + 14 * MIN + 30 * SEC),
+      registrationOpensAt: at(5 * HOUR + 14 * MIN + 30 * SEC - 2 * DAY),
       deadlineAt: null,
       product: lgTv,
       registeredCount: 2140,
@@ -172,6 +175,7 @@ export function createFixtures(nowDate: Date) {
       id: FIXTURE_IDS.won,
       status: "AWARDED",
       startAt: at(-3 * DAY),
+      registrationOpensAt: at(-3 * DAY - 2 * DAY),
       deadlineAt: at(-3 * DAY + 52 * MIN),
       product: galaxy,
       registeredCount: 1180,
@@ -184,6 +188,7 @@ export function createFixtures(nowDate: Date) {
       id: FIXTURE_IDS.lost,
       status: "AWARDED",
       startAt: at(-2 * DAY),
+      registrationOpensAt: at(-2 * DAY - 2 * DAY),
       deadlineAt: at(-2 * DAY + 71 * MIN),
       product: lgTv,
       registeredCount: 2960,
@@ -196,6 +201,7 @@ export function createFixtures(nowDate: Date) {
       id: FIXTURE_IDS.cancelled,
       status: "CANCELLED",
       startAt: at(-1 * DAY),
+      registrationOpensAt: at(-1 * DAY - 2 * DAY),
       deadlineAt: null,
       product: galaxy,
       registeredCount: 640,
@@ -208,6 +214,7 @@ export function createFixtures(nowDate: Date) {
       id: FIXTURE_IDS.noWinner,
       status: "NO_WINNER",
       startAt: at(-6 * HOUR),
+      registrationOpensAt: at(-6 * HOUR - 2 * DAY),
       deadlineAt: at(-6 * HOUR + 5 * MIN),
       product: lgTv,
       registeredCount: 310,

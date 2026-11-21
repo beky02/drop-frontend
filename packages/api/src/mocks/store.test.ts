@@ -38,7 +38,7 @@ const codeOf = (result: { error?: unknown; response: Response }) =>
 const logOf = (op: string) => mock.log.filter((entry) => entry.op === op);
 
 describe("join", () => {
-  it("takes the entry fee once: the same key replays 200 with the same body, a new key answers 200 already joined", async () => {
+  it("takes the entry fee once: the same key replays 201 with the same body, a new key answers 200 already joined", async () => {
     const k = key();
     const first = await join(lgTv, k);
     expect(first.response.status).toBe(201);
@@ -49,7 +49,7 @@ describe("join", () => {
     });
 
     const replay = await join(lgTv, k);
-    expect(replay.response.status).toBe(200);
+    expect(replay.response.status).toBe(201); // 0.3.0: the stored answer, status and body
     expect(replay.data).toEqual(first.data);
 
     const again = await join(lgTv, key());
@@ -241,15 +241,15 @@ describe("top-up", () => {
 });
 
 describe("guard", () => {
-  it("a write without a valid Idempotency-Key is refused (400 VALIDATION) and changes nothing", async () => {
+  it("a write without a valid Idempotency-Key is refused (422 VALIDATION) and changes nothing", async () => {
     for (const header of [undefined, "not-a-uuid"]) {
       const response = await fetch(`${MOCK_BASE_URL}/drops/${lgTv}/registrations`, {
         method: "POST",
         headers: header ? { "Idempotency-Key": header } : {},
       });
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(422);
       expect(response.headers.get("content-type")).toBe("application/problem+json");
-      expect(await response.json()).toMatchObject({ code: "VALIDATION", status: 400 });
+      expect(await response.json()).toMatchObject({ code: "VALIDATION", status: 422 });
     }
     expect((await wallet()).balanceSantim).toBe(8500);
     expect(mock.db.myDrops[lgTv]).toBeUndefined();
@@ -476,7 +476,7 @@ describe("lost answers", () => {
     expect((await wallet()).balanceSantim).toBe(7500); // the server did take the fee
 
     const retry = await join(lgTv, k);
-    expect(retry.response.status).toBe(200);
+    expect(retry.response.status).toBe(201); // the stored answer as it was
     expect(retry.data?.balanceAfterSantim).toBe(7500);
     expect((await wallet()).balanceSantim).toBe(7500);
     expect(mock.db.ledger.filter((row) => row.dropId === lgTv)).toHaveLength(1);
@@ -484,7 +484,7 @@ describe("lost answers", () => {
       logOf("POST /drops/{dropId}/registrations").map((e) => [e.status, e.replayed, e.scenario]),
     ).toEqual([
       [201, false, "join:LOST"],
-      [200, true, null],
+      [201, true, null],
     ]);
   });
 });
@@ -500,7 +500,7 @@ describe("returns", () => {
 });
 
 describe("money inputs", () => {
-  it("amounts must be integer santim at the contract's minimum (400 VALIDATION), and nothing moves", async () => {
+  it("amounts must be integer santim at the contract's minimum (422 VALIDATION), and nothing moves", async () => {
     const cases: [string, string, unknown][] = [
       ["POST", "/wallet/topups", { amountSantim: 1998.9999999999998 }],
       ["POST", "/wallet/topups", { amountSantim: 50 }],
@@ -510,7 +510,7 @@ describe("money inputs", () => {
     ];
     for (const [method, path, body] of cases) {
       const result = await raw(method, path, { key: key(), body: JSON.stringify(body) });
-      expect([path, result.status, result.body.code]).toEqual([path, 400, "VALIDATION"]);
+      expect([path, result.status, result.body.code]).toEqual([path, 422, "VALIDATION"]);
     }
     expect(mock.db.topups).toEqual({});
     expect(mock.db.wallet.balanceSantim).toBe(8500);
@@ -520,11 +520,11 @@ describe("money inputs", () => {
     });
   });
 
-  it("an unreadable JSON body is 400 VALIDATION, and GET /drops needs a known tab", async () => {
-    expect((await raw("POST", "/wallet/topups", { key: key(), body: "{" })).status).toBe(400);
+  it("an unreadable JSON body is 422 VALIDATION, and GET /drops needs a known tab", async () => {
+    expect((await raw("POST", "/wallet/topups", { key: key(), body: "{" })).status).toBe(422);
     expect((await raw("GET", "/drops")).body.code).toBe("VALIDATION");
     expect((await raw("GET", "/drops?status=Live")).body.code).toBe("VALIDATION");
-    expect(mock.log.map((entry) => entry.status)).toEqual([400, 400, 400]);
+    expect(mock.log.map((entry) => entry.status)).toEqual([422, 422, 422]);
   });
 
   it("the balance cap counts top-ups that are still pending", async () => {
@@ -557,16 +557,23 @@ describe("idempotency", () => {
   it("an override on a write still refuses a missing key", async () => {
     mock.use("join:INSUFFICIENT_FUNDS");
     const result = await raw("POST", `/drops/${lgTv}/registrations`);
-    expect([result.status, result.body.code]).toEqual([400, "VALIDATION"]);
+    expect([result.status, result.body.code]).toEqual([422, "VALIDATION"]);
   });
 
-  it("leaving after a paid bid is refused (CANNOT_LEAVE_PAID), even in a free-entry drop", async () => {
-    mock.db.myDrops[galaxy]!.entryPaidSantim = 0;
-    const left = await api.DELETE("/drops/{dropId}/registrations", {
-      params: { path: { dropId: galaxy }, header: idempotencyHeader(key()) },
-    });
-    expect(codeOf(left)).toBe("CANNOT_LEAVE_PAID");
+  it("leaving is refused once registration has closed (JOIN_CLOSED), then after any payment (CANNOT_LEAVE_PAID)", async () => {
+    const leave = (dropId: string) =>
+      api.DELETE("/drops/{dropId}/registrations", {
+        params: { path: { dropId }, header: idempotencyHeader(key()) },
+      });
+    // drop-backend checks closed first: the live drop answers JOIN_CLOSED although its entry was paid.
+    expect(codeOf(await leave(galaxy))).toBe("JOIN_CLOSED");
     expect(mock.db.myDrops[galaxy]?.bidsUsed).toBe(4);
+    // Free entry, but money spent in the drop all the same: the registration stays.
+    mock.db.drops[lgTv]!.entryFeeSantim = 0;
+    await join(lgTv, key());
+    mock.db.myDrops[lgTv]!.spentSantim = 200;
+    expect(codeOf(await leave(lgTv))).toBe("CANNOT_LEAVE_PAID");
+    expect(mock.db.myDrops[lgTv]).toBeDefined();
   });
 });
 

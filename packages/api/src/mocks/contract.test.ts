@@ -125,6 +125,7 @@ function declared(op: UserOperation, status: number) {
   const [contentType] = Object.keys(content ?? {});
   return {
     description: String(response.description ?? ""),
+    headers: Object.keys((response.headers as Json | undefined) ?? {}),
     contentType: contentType ?? null,
     schema: contentType ? pointer(...base, "content", contentType, "schema") : null,
     node: contentType ? nodeAt([...base, "content", contentType, "schema"]) : null,
@@ -138,6 +139,10 @@ async function checkAnswer(op: UserOperation, response: Response) {
     spec,
     `${op} answered ${response.status}, which the contract doesn't declare`,
   ).not.toBeNull();
+  // A declared Retry-After (0.4.0 RateLimited, Busy, the auth 503s) is whole seconds, at least 1.
+  if (spec?.headers.includes("Retry-After")) {
+    expect(response.headers.get("retry-after"), `${op} ${response.status}`).toMatch(/^[1-9]\d*$/);
+  }
   const text = await response.text();
   if (!spec?.contentType) {
     expect(text, `${op} ${response.status} must be empty`).toBe("");
@@ -315,14 +320,23 @@ describe("coverage", () => {
   });
 
   it("there is a scenario for every declared code, a NETWORK one per operation and a LOST one per write", () => {
-    const coded = USER_OPERATIONS.flatMap((op) =>
-      Object.values(OPERATIONS[op].errors as Record<string, readonly string[]>)
-        .flat()
-        .map((code) => `${OPERATIONS[op].alias}:${code}`),
-    );
+    const coded = [
+      ...new Set(
+        USER_OPERATIONS.flatMap((op) =>
+          Object.values(OPERATIONS[op].errors as Record<string, readonly string[]>)
+            .flat()
+            .map((code) => `${OPERATIONS[op].alias}:${code}`),
+        ),
+      ),
+    ];
     // 0.1.1's 27, plus the 22 that 0.2.0 declares on /auth and /me: auth 403 ×2, 422, 502; refresh 422; me 401, 403;
-    // consent 401, 403, 422; preferences, limits and break 401, 403 ×2, 422 each.
-    expect(coded).toHaveLength(49);
+    // consent 401, 403, 422; preferences, limits and break 401, 403 ×2, 422 each. Plus 40 from 0.3.0/0.4.0: 429 on
+    // auth, refresh, consent, preferences, limits, break, join, leave (8); refresh 503; drops 401, 403, 422; drop
+    // 401, 403, 422; join 401, 403 ×2, 404, 422; leave 401, 403 ×2, 404, 422, JOIN_CLOSED; myDrop 401, 403, 404, 422;
+    // bid 401, 403 ×2, 404, 422, 503; share 401, 403, 404, 422. auth's 503 INTERNAL is `auth:INTERNAL` with
+    // `{ status: 503 }` (the same code as its 502).
+    expect(coded).toHaveLength(89);
+    expect(SCENARIOS["auth:INTERNAL"].statuses).toEqual([502, 503]);
     const network = USER_OPERATIONS.map((op) => `${OPERATIONS[op].alias}:NETWORK`);
     const lost = [...WRITES].map((op) => `${OPERATIONS[op].alias}:LOST`);
     expect(lost).toHaveLength(12);
@@ -427,23 +441,53 @@ describe("state-driven answers", () => {
       "JOIN_CLOSED",
     ],
     [
-      "join: already joined, another key",
+      "join: closed once the drop is live, even for a registered user (drop-backend checks closed first)",
       () => {},
       "POST /drops/{dropId}/registrations",
       joinOn(galaxy),
+      409,
+      "JOIN_CLOSED",
+    ],
+    [
+      "join: before registration opens",
+      () =>
+        void (mock.db.drops[lgTv]!.registrationOpensAt = new Date(
+          Date.now() + 60_000,
+        ).toISOString()),
+      "POST /drops/{dropId}/registrations",
+      joinOn(lgTv),
+      409,
+      "JOIN_CLOSED",
+    ],
+    [
+      "join: already joined, another key (ALREADY_JOINED)",
+      () => unwrap(joinOn(lgTv)(api)),
+      "POST /drops/{dropId}/registrations",
+      joinOn(lgTv),
       200,
       null,
     ],
     [
-      "join: replay of the same key",
+      "join: replay of the same key (the stored 201)",
       () => joinOn(lgTv, REPLAY_KEY)(api),
       "POST /drops/{dropId}/registrations",
       joinOn(lgTv, REPLAY_KEY),
-      200,
+      201,
       null,
     ],
     [
       "leave: entry fee paid",
+      () => unwrap(joinOn(lgTv)(api)),
+      "DELETE /drops/{dropId}/registrations",
+      (c) =>
+        c.DELETE("/drops/{dropId}/registrations", {
+          params: { path: { dropId: lgTv }, header: key() },
+        }),
+      409,
+      "CANNOT_LEAVE_PAID",
+    ],
+    [
+      "leave: registration closed",
       () => {},
       "DELETE /drops/{dropId}/registrations",
       (c) =>
@@ -451,7 +495,7 @@ describe("state-driven answers", () => {
           params: { path: { dropId: galaxy }, header: key() },
         }),
       409,
-      "CANNOT_LEAVE_PAID",
+      "JOIN_CLOSED",
     ],
     [
       "leave: a free drop",
@@ -677,7 +721,7 @@ describe("state-driven answers", () => {
     if (code) expect(body?.code).toBe(code);
   });
 
-  it("answers outside the contract are problem+json with a contract code: 400 for a missing key or a malformed request, 404 for an unknown id, 403 for a claim that isn't yours, 422 for a reused key, 401 for an expired session (contract requests 001, 004, 007)", async () => {
+  it("answers outside the contract are problem+json with a contract code: 422 for a missing key, a malformed request or a reused key, 404 for an unknown id, 403 for a claim that isn't yours, 401 for an expired session (contract requests 001, 004, 007)", async () => {
     // Sessions issued before mock-access-1 have expired (F02b): mock-access-0 answers 401 everywhere but /auth.
     mock.db.auth.accessTokensValidFrom = 1;
     type Outside = [name: string, send: () => Promise<Response>, status: number, code: ErrorCode];
@@ -721,7 +765,7 @@ describe("state-driven answers", () => {
       ...[...WRITES].map((op): Outside => [
         `${op} without a key`,
         call(op, ids, { body: bodyFor(op) }),
-        400,
+        422,
         "VALIDATION",
       ]),
       ...withUnknownId.map((op): Outside => [
@@ -756,7 +800,7 @@ describe("state-driven answers", () => {
         401,
         "UNAUTHENTICATED",
       ]),
-      ["GET /drops without a tab", call("GET /drops", {}), 400, "VALIDATION"],
+      ["GET /drops without a tab", call("GET /drops", {}), 422, "VALIDATION"],
       [
         "POST /wallet/topups with an unreadable body",
         async () =>
@@ -765,17 +809,18 @@ describe("state-driven answers", () => {
             headers: { "Idempotency-Key": newIdempotencyKey(), "Content-Type": "application/json" },
             body: "{",
           }),
-        400,
+        422,
         "VALIDATION",
       ],
       [
         "POST /wallet/topups in birr, not santim",
         call("POST /wallet/topups", {}, { key: newIdempotencyKey(), body: { amountSantim: 50 } }),
-        400,
+        422,
         "VALIDATION",
       ],
     ];
-    expect(withUnknownId).toHaveLength(12);
+    // 0.3.0 declares 404 on join, leave, myDrop, bid and share; these seven still don't (contract request 007).
+    expect(withUnknownId).toHaveLength(7);
     for (const [name, request, status, code] of outside) {
       const response = await request();
       expect(response.status, name).toBe(status);
@@ -813,21 +858,22 @@ const network = SCENARIO_NAMES.filter((name) => SCENARIOS[name].status === "NETW
 const lostAnswers = SCENARIO_NAMES.filter((name) => SCENARIOS[name].status === "LOST");
 
 describe("overrides", () => {
-  it.each(coded.map((name) => [name, SCENARIOS[name].status, SCENARIOS[name].code] as const))(
-    "%s answers %d with code %s and validates",
-    async (name: ScenarioName, status, code) => {
-      const { op } = SCENARIOS[name];
-      mock.use(name);
-      const response = await send(op);
-      expect(response.status).toBe(status);
-      const body = (await checkAnswer(op, response)) as Record<string, unknown>;
-      expect(body.code).toBe(code);
-      for (const [owner, field] of Object.entries(EXTRA_FIELDS)) {
-        if (owner === code) expect(body[field], field).toBeDefined();
-        else expect(body, field).not.toHaveProperty(field);
-      }
-    },
-  );
+  it.each(
+    coded.flatMap((name) =>
+      SCENARIOS[name].statuses.map((status) => [name, status, SCENARIOS[name].code] as const),
+    ),
+  )("%s answers %d with code %s and validates", async (name: ScenarioName, status, code) => {
+    const { op } = SCENARIOS[name];
+    mock.use(name, status === SCENARIOS[name].status ? {} : { status });
+    const response = await send(op);
+    expect(response.status).toBe(status);
+    const body = (await checkAnswer(op, response)) as Record<string, unknown>;
+    expect(body.code).toBe(code);
+    for (const [owner, field] of Object.entries(EXTRA_FIELDS)) {
+      if (owner === code) expect(body[field], field).toBeDefined();
+      else expect(body, field).not.toHaveProperty(field);
+    }
+  });
 
   it.each(network)("%s makes fetch reject (NETWORK)", async (name) => {
     const { op } = SCENARIOS[name];

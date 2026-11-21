@@ -33,6 +33,7 @@ const CODES = {
   NEEDS_APPROVAL: true,
   CONSENT_REQUIRED: true,
   AGE_RESTRICTED: true,
+  INVALID_STATE: true,
   INTERNAL: true,
 } as const satisfies Record<ErrorCode, true>;
 

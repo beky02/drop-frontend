@@ -57,3 +57,10 @@ winner (or without a session) with `403 FORBIDDEN`, and a malformed request with
 ## Contract 0.2.0 (synced 21 Nov 2026)
 Partly answered: malformed bodies on `/auth/*` and `/me*` answer 422 `VALIDATION` (not 400), and those operations
 declare 403 `FORBIDDEN`. The 404s, the claim/callback 403 and the other operations' 4xx are still undeclared.
+
+## Contract 0.3.0 / 0.4.0 (synced 21 Nov 2026)
+Partly answered: 404 `NOT_FOUND` is declared on join, leave, `GET /drops/{dropId}/me`, `POST …/bids` and share, and
+422 `VALIDATION` for a non-UUID `dropId`, an unknown `GET /drops` status or cursor, and a missing or malformed
+Idempotency-Key (join, leave, bids). The mocks now answer **422** (not 400) for every malformed request, as the
+backend's validation does. Still undeclared: 404 on `GET …/bids`, result, top-up status, awards and the public log;
+403 on claim and callback.

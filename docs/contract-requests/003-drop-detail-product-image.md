@@ -33,3 +33,7 @@ Mini-app (A2 cards, A3 detail); admin (drop create returns `DropDetail`).
 
 ## Until it lands
 Fixtures carry both `image` and `images` with the same first URL; A3 reads `images`, cards read `image`.
+
+## Contract 0.3.0 (synced 21 Nov 2026)
+Answered: `Product.image` is required (= `images[0]`) and `images` has at least one item, so the detail's product
+carries both. The fixtures already did; nothing else changes. Status stays `proposed` until drop-backend marks it.

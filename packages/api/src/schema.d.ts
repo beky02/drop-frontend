@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.2.0) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.4.0) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -63,9 +63,20 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
+                429: components["responses"]["RateLimited"];
                 /** @description INTERNAL (telebirr could not be reached or answered something unusable; retry with a fresh auth code) */
                 502: {
                     headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INTERNAL: the server is briefly busy, e.g. too many telebirr exchanges in flight (the auth code was not sent) or a lock wait timed out after the exchange (the code was used). Retry once after `Retry-After` with the same code; if that answers 401, get a fresh code from the telebirr bridge and log in again. */
+                503: {
+                    headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
                         [name: string]: unknown;
                     };
                     content: {
@@ -126,6 +137,26 @@ export interface paths {
                 /** @description VALIDATION (missing, empty or too long refreshToken, or an unknown field) */
                 422: {
                     headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description RATE_LIMITED (per client IP or per session). The refresh token was **not used**: retry once with the same token after `Retry-After`. */
+                429: {
+                    headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INTERNAL: briefly busy (a lock wait timed out); the transaction rolled back and the token was **not used**: retry once with the same token after `Retry-After`. */
+                503: {
+                    headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
                         [name: string]: unknown;
                     };
                     content: {
@@ -245,6 +276,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
+                429: components["responses"]["RateLimited"];
             };
         };
         delete?: never;
@@ -310,6 +342,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
+                429: components["responses"]["RateLimited"];
             };
         };
         trace?: never;
@@ -372,6 +405,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
+                429: components["responses"]["RateLimited"];
             };
         };
         post?: never;
@@ -443,6 +477,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
+                429: components["responses"]["RateLimited"];
             };
         };
         delete?: never;
@@ -458,7 +493,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists for Home tabs (A2) */
+        /**
+         * Lists for Home tabs (A2)
+         * @description live = LIVE, PAUSED (oldest start first); upcoming = SCHEDULED, POSTPONED (soonest start first); results = CLOSED, AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED (newest start first). DRAFT drops are never listed. Pages of 20; pass `nextCursor` back as `cursor` with the same `status`. The bearer token is optional: with a valid one, every item carries `isRegistered`.
+         */
         get: {
             parameters: {
                 query: {
@@ -479,8 +517,35 @@ export interface paths {
                     content: {
                         "application/json": {
                             items: components["schemas"]["DropSummary"][];
-                            nextCursor?: string | null;
+                            nextCursor: string | null;
                         };
+                    };
+                };
+                /** @description UNAUTHENTICATED (a bearer token was sent but is invalid, expired or revoked; omit it or refresh) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description FORBIDDEN (a token was sent for a suspended or closed account) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (unknown status, or a cursor that is malformed or from another status) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
             };
@@ -502,7 +567,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Drop detail with product, ladder, phases and rules (A3) */
+        /**
+         * Drop detail with product, ladder, phases and rules (A3)
+         * @description The bearer token is optional; with a valid one the body carries `isRegistered`.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -523,7 +591,42 @@ export interface paths {
                         "application/json": components["schemas"]["DropDetail"];
                     };
                 };
-                404: components["responses"]["Problem"];
+                /** @description UNAUTHENTICATED (a bearer token was sent but is invalid, expired or revoked) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description FORBIDDEN (a token was sent for a suspended or closed account) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         put?: never;
@@ -545,7 +648,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Join the drop and pay the entry fee from DROP balance (A4) */
+        /**
+         * Join the drop and pay the entry fee from DROP balance (A4)
+         * @description Open from `registrationOpensAt` until `registrationClosesAt` (the start) while the drop is SCHEDULED. The entry fee is charged once and counts toward the daily and monthly limits. After a 409 INSUFFICIENT_FUNDS, top up and call again with the **same** Idempotency-Key (A4b): failures are not stored, so the retry is evaluated again and the user can never be charged twice.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -559,7 +665,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Already joined (idempotent replay or ALREADY_JOINED) */
+                /** @description ALREADY_JOINED: the user was already registered (a different Idempotency-Key). Nothing is charged; the body describes the existing registration and `balanceAfterSantim` is the current balance. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -568,7 +674,7 @@ export interface paths {
                         "application/json": components["schemas"]["JoinResult"];
                     };
                 };
-                /** @description Joined */
+                /** @description Joined. A retry with the same Idempotency-Key returns this stored response again (status 201, same body). */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -577,7 +683,26 @@ export interface paths {
                         "application/json": components["schemas"]["JoinResult"];
                     };
                 };
-                /** @description JOIN_CLOSED | INSUFFICIENT_FUNDS (with shortfallSantim) | LIMIT_REACHED_DAILY | LIMIT_REACHED_MONTHLY | ON_BREAK | EXCLUDED | FLAG_OFF */
+                401: components["responses"]["Problem"];
+                /** @description CONSENT_REQUIRED | FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description JOIN_CLOSED (not SCHEDULED, already started, or registration not open yet) | INSUFFICIENT_FUNDS (with shortfallSantim) | LIMIT_REACHED_DAILY | LIMIT_REACHED_MONTHLY | ON_BREAK (with breakUntil) | EXCLUDED | FLAG_OFF (paid entry while paid bidding is off). Nothing was charged or stored. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -586,6 +711,16 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
+                /** @description VALIDATION (dropId is not a UUID, missing or malformed Idempotency-Key, or the key was used for a different request) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
             };
         };
         /** Leave before start (only if no entry fee was paid) */
@@ -602,14 +737,51 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Left */
+                /** @description Left (also when the user was not registered) */
                 204: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
-                409: components["responses"]["Problem"];
+                401: components["responses"]["Problem"];
+                /** @description CONSENT_REQUIRED | FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description JOIN_CLOSED (the drop is no longer open for registration) | CANNOT_LEAVE_PAID (an entry fee was paid) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID, missing or malformed Idempotency-Key, or the key was used for a different request) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
             };
         };
         options?: never;
@@ -645,6 +817,34 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["MyDropState"];
+                    };
+                };
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
             };
@@ -695,7 +895,10 @@ export interface paths {
             };
         };
         put?: never;
-        /** Place a bid (one tap; client locks the button until this answers) */
+        /**
+         * Place a bid (one tap; client locks the button until this answers)
+         * @description The server looks up the fee (`ladderSantim[expectedBidNumber - 1]`); the client never sends an amount. Every check runs on the database clock under the drop's lock, so a bid and the close can never both win: a bid accepted before the deadline resets the clock, and anything after it is TOO_LATE. **Idempotency (bids differ from the global rule):** the first decision for a key is final. A retry with the same key returns the stored answer, 201 or 409, with the same status and body, even if things have changed since (e.g. a 409 INSUFFICIENT_FUNDS stays 409 after a top-up). Use a new key per tap, and reuse it only to retry a request whose answer you didn't get. 401, 403, 404, 422, 429 and 503 are never stored: a retry is evaluated again. Bid keys are their own namespace: a key used on another route isn't compared with a bid's. **Free tokens:** `useFreeToken: true` uses the token that expires first. If none is usable (or the only one is held by another of your bids at that moment), the bid is paid from the balance instead (at the same fee), which needs paid bidding on (else 409 FLAG_OFF). A token bid moves no money: it doesn't count toward the spend limits, `spentSantim` doesn't include it, and `balanceAfterSantim` is the unchanged balance.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -713,7 +916,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Accepted */
+                /** @description Accepted. A retry with the same Idempotency-Key returns this stored response again (status 201, same body). */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -722,7 +925,26 @@ export interface paths {
                         "application/json": components["schemas"]["BidAccepted"];
                     };
                 };
-                /** @description Rejected; never charged. code = NOT_LIVE | TOO_LATE | NOT_REGISTERED | ALREADY_LEADING | NO_BIDS_LEFT | INSUFFICIENT_FUNDS | LIMIT_REACHED_DAILY | LIMIT_REACHED_MONTHLY | ON_BREAK | EXCLUDED | FEE_CHANGED | FLAG_OFF */
+                401: components["responses"]["Problem"];
+                /** @description CONSENT_REQUIRED | FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Rejected; never charged. Checked in this order, and the first that applies is the code: NOT_LIVE (not LIVE: not started, paused or over) | TOO_LATE (with lateByMs: how long after the deadline the server decided) | ALREADY_LEADING | NOT_REGISTERED (spectator, or the registration was refunded) | NO_BIDS_LEFT | FEE_CHANGED (expectedBidNumber isn't the next bid number: the UI showed a stale fee; refresh `GET /drops/{dropId}/me`) | EXCLUDED | ON_BREAK (with breakUntil) | INSUFFICIENT_FUNDS (with shortfallSantim) | LIMIT_REACHED_DAILY | LIMIT_REACHED_MONTHLY. FLAG_OFF (paid bidding, or free tokens for `useFreeToken: true`, is switched off) is checked before all of these and again when the fee is paid; while a flag is off it may answer even for a drop that doesn't exist. A retry with the same Idempotency-Key returns this stored response again. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -731,7 +953,17 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                429: components["responses"]["Problem"];
+                /** @description VALIDATION (dropId is not a UUID, a body that isn't exactly BidRequest, missing or malformed Idempotency-Key, or the key was used for a different request: another body or another drop) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
             };
         };
         delete?: never;
@@ -789,7 +1021,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Deep link and share text in the user's locale */
+        /**
+         * Deep link and share text in the user's locale
+         * @description `url` opens the drop page in the mini-app (the deep link format is configurable until telebirr confirms it). `text` is in the user's locale (`om` falls back to English for now) and names the product, the start time (Addis) and the entry fee.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -812,6 +1047,34 @@ export interface paths {
                             url: string;
                             text: string;
                         };
+                    };
+                };
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
             };
@@ -1450,7 +1713,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** All drops with ops fields */
+        /**
+         * All drops with ops fields
+         * @description Roles ADMIN, OPS, FINANCE, COMPLIANCE. Newest start first.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1469,10 +1735,23 @@ export interface paths {
                         "application/json": components["schemas"]["AdminDropRow"][];
                     };
                 };
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (the admin role may not list drops) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         put?: never;
-        /** Create a drop (validates ladder and phases against guardrails) */
+        /**
+         * Create a drop (validates ladder and phases against guardrails)
+         * @description Roles ADMIN, OPS. The drop starts as DRAFT; users see it only after publish.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1488,7 +1767,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Created (DRAFT) */
+                /** @description Created (DRAFT). A retry with the same Idempotency-Key returns this stored response. */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -1497,7 +1776,25 @@ export interface paths {
                         "application/json": components["schemas"]["DropDetail"];
                     };
                 };
-                422: components["responses"]["Problem"];
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (the admin role may not create drops) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description LADDER_INVALID (with `reason`: the first fee-ladder or entry-fee guardrail broken, same order as `ladder_validation_cases.csv`) | VALIDATION (a phase or schedule rule, an unknown product or one with no image, a malformed body, or Idempotency-Key reuse; `errors[].loc` names the field) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1518,7 +1815,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Lifecycle command. pause/resume/cancel need a second approver. */
+        /**
+         * Lifecycle command. pause/resume/cancel need a second approver.
+         * @description publish (roles ADMIN, OPS): DRAFT → SCHEDULED, only while `startAt` is in the future and the product has an image (else 409 INVALID_STATE); the guardrails are checked again. Once published, a drop's product, entry fee, ladder, phases and safety stop never change. pause, resume and cancel arrive in B07 (422 until then). The `reason` goes into the hash-chained audit log, which can't be erased: it must not contain phone numbers, runs of 7 or more digits, emails or other personal data (422).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1541,12 +1841,14 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Applied */
+                /** @description Applied. A retry with the same Idempotency-Key returns this stored response. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["AdminDropRow"];
+                    };
                 };
                 /** @description Accepted (awaiting approval) */
                 202: {
@@ -1555,7 +1857,43 @@ export interface paths {
                     };
                     content?: never;
                 };
-                409: components["responses"]["Problem"];
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (the admin role may not run this command) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such drop) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE (the drop's status, its start time or its product doesn't allow this command, e.g. not a DRAFT, the start has passed, or the product has no image; `detail` says why) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description LADDER_INVALID (with `reason`) | VALIDATION (unknown or not yet available action, a reason that is too short or holds personal data, a phase or schedule rule, or Idempotency-Key reuse) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1713,7 +2051,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ErrorCode: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION" | "RATE_LIMITED" | "FLAG_OFF" | "NOT_LIVE" | "TOO_LATE" | "NOT_REGISTERED" | "ALREADY_LEADING" | "NO_BIDS_LEFT" | "INSUFFICIENT_FUNDS" | "LIMIT_REACHED_DAILY" | "LIMIT_REACHED_MONTHLY" | "ON_BREAK" | "EXCLUDED" | "FEE_CHANGED" | "JOIN_CLOSED" | "ALREADY_JOINED" | "CANNOT_LEAVE_PAID" | "BALANCE_CAP" | "INSUFFICIENT_REFUNDABLE" | "LADDER_INVALID" | "NEEDS_APPROVAL" | "CONSENT_REQUIRED" | "AGE_RESTRICTED" | "INTERNAL";
+        ErrorCode: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION" | "RATE_LIMITED" | "FLAG_OFF" | "NOT_LIVE" | "TOO_LATE" | "NOT_REGISTERED" | "ALREADY_LEADING" | "NO_BIDS_LEFT" | "INSUFFICIENT_FUNDS" | "LIMIT_REACHED_DAILY" | "LIMIT_REACHED_MONTHLY" | "ON_BREAK" | "EXCLUDED" | "FEE_CHANGED" | "JOIN_CLOSED" | "ALREADY_JOINED" | "CANNOT_LEAVE_PAID" | "BALANCE_CAP" | "INSUFFICIENT_REFUNDABLE" | "LADDER_INVALID" | "NEEDS_APPROVAL" | "CONSENT_REQUIRED" | "AGE_RESTRICTED" | "INVALID_STATE" | "INTERNAL";
         Problem: {
             /** @example https://drop.et/problems/too-late */
             type: string;
@@ -1723,13 +2061,18 @@ export interface components {
             detail?: string;
             /** @description Only for INSUFFICIENT_FUNDS */
             shortfallSantim?: number;
-            /** @description Only for TOO_LATE */
+            /** @description Only for TOO_LATE: how long after the deadline the server decided */
             lateByMs?: number;
             /**
              * Format: date-time
              * @description Only for ON_BREAK
              */
             breakUntil?: string;
+            /**
+             * @description Only for LADDER_INVALID (always present with it). NOT_WHOLE_ETB is checked first: a fee or entry fee that isn't a multiple of 100 santim. Then the first guardrail the ladder or entry fee breaks, in the order of golden/ladder_validation_cases.csv (whole ETB): LADDER_LENGTH, FEE_NOT_POSITIVE, FEE_ABOVE_50, NOT_NON_DECREASING / STEP_ABOVE_1_7X (pair by pair), ENTRY_OUT_OF_RANGE, TOTAL_ABOVE_200.
+             * @enum {string}
+             */
+            reason?: "LADDER_LENGTH" | "FEE_NOT_POSITIVE" | "FEE_ABOVE_50" | "NOT_NON_DECREASING" | "STEP_ABOVE_1_7X" | "ENTRY_OUT_OF_RANGE" | "TOTAL_ABOVE_200" | "NOT_WHOLE_ETB";
             /** @description Only for VALIDATION — which fields failed (inputs are never echoed) */
             errors?: {
                 loc: (string | number)[];
@@ -1811,6 +2154,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /**
+             * Format: uri
+             * @description The main image (= images[0])
+             */
+            image: string;
             images: string[];
             specs?: {
                 [key: string]: string;
@@ -1824,14 +2172,22 @@ export interface components {
             retailerReference?: string | null;
             deliveryTerms?: string;
         };
-        /** @enum {string} */
-        DropStatus: "SCHEDULED" | "POSTPONED" | "LIVE" | "PAUSED" | "CLOSED" | "AWARDED" | "NO_WINNER" | "FULFILLED" | "FORFEITED" | "CANCELLED";
+        /**
+         * @description DRAFT appears only in /admin/* responses; user endpoints never return a DRAFT drop.
+         * @enum {string}
+         */
+        DropStatus: "DRAFT" | "SCHEDULED" | "POSTPONED" | "LIVE" | "PAUSED" | "CLOSED" | "AWARDED" | "NO_WINNER" | "FULFILLED" | "FORFEITED" | "CANCELLED";
         DropSummary: {
             /** Format: uuid */
             id: string;
             status: components["schemas"]["DropStatus"];
             /** Format: date-time */
             startAt: string;
+            /**
+             * Format: date-time
+             * @description Joining opens here; before it the drop is visible but join answers 409 JOIN_CLOSED
+             */
+            registrationOpensAt: string;
             /** Format: date-time */
             deadlineAt?: string | null;
             product: {
@@ -1843,7 +2199,7 @@ export interface components {
             registeredCount: number;
             bidCount?: number;
             winnerHandle?: string | null;
-            /** @description Only when authenticated */
+            /** @description Only when the request carried a valid bearer token */
             isRegistered?: boolean;
         };
         DropDetail: components["schemas"]["DropSummary"] & {
@@ -1853,7 +2209,10 @@ export interface components {
             maxDurationS: number;
             /** @description entry + sum(ladder) */
             maxSpendSantim: number;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description The start time
+             */
             registrationClosesAt: string;
         };
         JoinResult: {
@@ -1868,7 +2227,7 @@ export interface components {
             isRegistered: boolean;
             entryPaidSantim: number;
             bidsUsed: number;
-            /** @description entry + bids */
+            /** @description entry fee + bid fees paid from the balance (token bids cost nothing) */
             spentSantim: number;
             nextBidNumber: number | null;
             nextFeeSantim: number | null;
@@ -1877,20 +2236,32 @@ export interface components {
         BidRequest: {
             /** @description Must equal the bid number the UI showed; else FEE_CHANGED */
             expectedBidNumber: number;
+            /** @description Use a free token if one is usable; otherwise the bid is paid from the balance */
             useFreeToken: boolean;
         };
         BidAccepted: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The bid receipt id (quote it in support cases)
+             */
             bidId: string;
             seq: number;
             bidNumber: number;
+            /** @description The ladder fee of this bid number (also for a token bid) */
             feeSantim: number;
             /** @enum {string} */
             paidWith: "BALANCE" | "FREE_TOKEN";
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Server (database) time the bid was decided
+             */
             acceptedAt: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description The drop's deadline after this bid
+             */
             deadlineAt: string;
+            /** @description After the fee; unchanged for a token bid */
             balanceAfterSantim: number;
         };
         PublicBid: {
@@ -1981,6 +2352,7 @@ export interface components {
             claimDeadline: string;
             supportNumber?: string;
         };
+        /** @description Ladder and entry fee: checked by the guardrails, not by this schema (→ 422 LADDER_INVALID with `reason`): 1–10 fees, each a whole ETB amount of ETB 1–50, never decreasing, each step at most 1.7× the previous, entry fee ETB 0–50, entry + ladder at most ETB 200. Phases (→ 422 VALIDATION): 1–8 phases, the first at fromS 0, fromS strictly increasing and before maxDurationS, resetS at least 30 and never increasing. maxDurationS (the safety stop) is between the first resetS and 10800. Schedule (→ 422 VALIDATION): startAt in the future, registrationOpensAt before startAt; both between 2000 and 2099 UTC. Times are stored to the millisecond. The product must exist and have at least one image. */
         AdminDropCreate: {
             /** Format: uuid */
             productId: string;
@@ -1991,7 +2363,7 @@ export interface components {
             ladderSantim: number[];
             entryFeeSantim: number;
             phases: components["schemas"]["Phase"][];
-            /** @default 10800 */
+            /** @example 10800 */
             maxDurationS: number;
             minRegistrations: number;
         };
@@ -2005,8 +2377,10 @@ export interface components {
             registeredCount: number;
             minRegistrations?: number;
             bidCount: number;
+            /** @description Entry fees + bid fees paid from the balance, of ACTIVE registrations (free-token bids move no money and aren't counted). Gross of dispute refunds (none exist before B11); refunded (postponed/cancelled) registrations are not counted. */
             feesCollectedSantim: number;
             productCostSantim: number;
+            /** @description feesCollectedSantim / productCostSantim, rounded half-up to 4 places; omitted when the cost is 0 */
             fundingRatio?: number;
         };
         AdminClaimRow: {
@@ -2034,13 +2408,36 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description RATE_LIMITED: too many requests for this user, session, drop or client IP. Nothing was changed or stored; retry the same request after `Retry-After` (with the same Idempotency-Key where the route takes one). */
+        RateLimited: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description INTERNAL: the server is briefly busy (e.g. a lock wait timed out). Nothing was changed; retry after `Retry-After` with the same Idempotency-Key. */
+        Busy: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
     parameters: {
         DropId: string;
         IdempotencyKey: string;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description Whole seconds to wait before retrying (at least 1) */
+        RetryAfter: number;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;

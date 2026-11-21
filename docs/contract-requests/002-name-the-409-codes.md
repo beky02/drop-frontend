@@ -56,3 +56,7 @@ Mini-app (F04 leave, F07 top-up, F10 return).
 ## Until it lands
 F01c mocks only the code each name implies (`CANNOT_LEAVE_PAID`, `BALANCE_CAP`, `INSUFFICIENT_REFUNDABLE`); any
 other 409 shows the generic error.
+
+## Contract 0.3.0 (synced 21 Nov 2026)
+Partly answered: leave's 409 is `JOIN_CLOSED | CANNOT_LEAVE_PAID`, and drop-backend checks closed first (a live
+drop answers `JOIN_CLOSED` even after a paid entry; the mock follows). Top-up and return 409s still name no codes.

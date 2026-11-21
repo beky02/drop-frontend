@@ -1,4 +1,4 @@
-// Generated from contracts/ws-events.schema.json (contract VERSION 0.2.0) by `pnpm contract:sync`.
+// Generated from contracts/ws-events.schema.json (contract VERSION 0.4.0) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -52,6 +52,9 @@ export type Snapshot = Base & {
   isRegistered: boolean;
 };
 export type IsoTime = string;
+/**
+ * Before the start. seq is the drop's bid sequence (0 until the first bid), so do NOT dedupe registered events on seq: every one carries a fresh count. registeredCount may lag or arrive out of order when joins commit at the same moment; show the latest one received and trust the snapshot (and GET /drops/{id}) for the exact number.
+ */
 export type Registered = Base & {
   type: "registered";
   registeredCount: number;
@@ -101,7 +104,7 @@ export type Cancelled = Base & {
   reason: string;
 };
 /**
- * Private: sent only on the user's own channel
+ * Private: sent only on the user's own channel. seq is the bid sequence this state follows (the same seq as that bid event), so never dedupe a you against public events; apply a you only if its seq is not older than the last you applied (two bids committing close together can send them out of order). The outbid user's you is best effort: also derive "not leading" from bid.leaderHandle. spentSantim = entry fee + bid fees paid from the balance (token bids cost nothing); freeTokens = usable tokens.
  */
 export type You = Base & {
   type: "you";
