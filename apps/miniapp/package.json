@@ -16,6 +16,7 @@
     "@drop/api": "workspace:*",
     "@drop/core-ts": "workspace:*",
     "@drop/i18n": "workspace:*",
+    "@drop/live": "workspace:*",
     "@drop/telebirr": "workspace:*",
     "@drop/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.0"

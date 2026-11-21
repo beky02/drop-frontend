@@ -302,6 +302,9 @@ importers:
       '@drop/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@drop/live':
+        specifier: workspace:*
+        version: link:../../packages/live
       '@drop/telebirr':
         specifier: workspace:*
         version: link:../../packages/telebirr

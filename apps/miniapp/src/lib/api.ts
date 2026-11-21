@@ -2,6 +2,7 @@
 // mocks to start in the browser (F01d) and the telebirr bridge is the mock; in live mode it talks to drop-backend
 // through telebirr's real bridge.
 import { MOCK_BASE_URL, createApiClient, type ApiClient } from "@drop/api";
+import type { LiveClient } from "@drop/live";
 import { createTelebirrBridge, findNativeBridge, type TelebirrBridge } from "@drop/telebirr";
 import { createSession, type Session } from "./session";
 
@@ -74,6 +75,31 @@ export const loadTelebirr: () => Promise<TelebirrBridge> =
   API_MODE === "mock"
     ? () => import("./mocks").then((m) => m.mockTelebirr())
     : async () => createTelebirrBridge(findNativeBridge());
+
+/** What Playwright's live handle needs from the app's live store (src/lib/live.tsx). */
+export interface LiveHandle {
+  getClient(): LiveClient;
+  subscribe(listener: () => void): () => void;
+}
+
+/**
+ * Mock builds only (F05b): hands the app's live store to Playwright as `window.__dropLive` (follow a drop, read its
+ * view) until F06's screens follow drops themselves. Returns the undo. Null in a live build, which drops ./mocks.
+ */
+export const exposeLive: ((live: LiveHandle) => () => void) | null =
+  API_MODE === "mock"
+    ? (live) => {
+        let undo: (() => void) | undefined;
+        let gone = false;
+        void import("./mocks").then((m) => {
+          if (!gone) undo = m.exposeLive(live);
+        });
+        return () => {
+          gone = true;
+          undo?.();
+        };
+      }
+    : null;
 
 const app = createAppApi(
   API_MODE === "mock"

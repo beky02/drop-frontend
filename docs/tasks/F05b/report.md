@@ -23,3 +23,14 @@ Each new test failed once against the behaviour it guards, broken on purpose (th
 | `e2e/fake-live-server.test.ts` › "scopes are isolated…" | every connection in the default scope |
 | `e2e/fake-live-server.test.ts` › "a client frame the contract rejects is recorded…" | violations not recorded |
 | `e2e/fake-live-server.test.ts` › "the control API takes JSON only…" | the Content-Type check skipped |
+| `live.test.tsx` › "a snapshot refetches at once, then at most once per 2.5 s per drop, the last one trailing" | no trailing call |
+| `live.test.tsx` › "no refetch when a you came after the sub…" | refetch on every snapshot |
+| `live.test.tsx` › "a cancelled or postponed drop refetches at once…; a close doesn't" | the end throttled like a snapshot; and (separately) a close refetching too |
+| `live.test.tsx` › "refetchUserState invalidates the drop's /me and the wallet — never patches them" | the wallet left out |
+| `live.test.tsx` › "rebuilt when the session leaves signed-in, anonymous or error…" | `idle` and `signing-in` counted as settled |
+| `live.test.tsx` › "a status that changed before start() is caught up" | no catch-up in `start()` |
+| `live.test.tsx` › "AppLiveProvider: useLiveDrop connects through the app's api; a rebuild closes that socket and resubscribes…" | listeners not told of the rebuild |
+| `live.test.tsx` › "a refused ticket is reported by its code and status only" | the whole problem logged |
+| `live.test.tsx` › "loopback ws: … opens only with the dev tools" | `allowLoopbackWs: true` always |
+| `live.test.tsx` › "with the dev tools, a message the contract rejects is dropped and logged…" | no validator passed |
+| `eslint.test.ts` › "the mini-app never imports @drop/live/testing / validate statically outside its tests", "only src/lib/live.tsx may load @drop/live/validate with import()…" | failed before the rules existed (written first) |

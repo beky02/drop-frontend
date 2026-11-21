@@ -301,3 +301,35 @@ describe("static export and exports", () => {
     ).toEqual([]);
   });
 });
+
+describe("the live dev tools stay out of a live build (F05b)", () => {
+  it.each(["@drop/live/testing", "@drop/live/validate"])(
+    "the mini-app never imports %s statically outside its tests",
+    async (specifier) => {
+      const code = `import * as tools from "${specifier}";${use("tools")}`;
+      for (const file of ["apps/miniapp/src/lib/live.tsx", "apps/miniapp/app/providers.tsx"]) {
+        expect(await ruleIds(file, code)).toContain("no-restricted-imports");
+      }
+      expect(await ruleIds("apps/miniapp/src/lib/live.test.tsx", code)).not.toContain(
+        "no-restricted-imports",
+      );
+    },
+  );
+
+  it("only src/lib/live.tsx may load @drop/live/validate with import(), and nothing loads the testing helpers", async () => {
+    const validate = `export const load = () => import("@drop/live/validate");\n`;
+    const testing = `export const load = () => import("@drop/live/testing");\n`;
+    expect(await ruleIds("apps/miniapp/src/lib/live.tsx", validate)).toEqual([]);
+    expect(await ruleIds("apps/miniapp/src/lib/live.tsx", testing)).toContain(
+      "no-restricted-syntax",
+    );
+    for (const file of ["apps/miniapp/app/providers.tsx", "apps/miniapp/src/lib/api.ts"]) {
+      expect(await ruleIds(file, validate)).toContain("no-restricted-syntax");
+      expect(await ruleIds(file, testing)).toContain("no-restricted-syntax");
+    }
+    // The mocks rule still holds in live.tsx.
+    expect(
+      await ruleIds("apps/miniapp/src/lib/live.tsx", `export const load = () => import("msw");\n`),
+    ).toContain("no-restricted-syntax");
+  });
+});
