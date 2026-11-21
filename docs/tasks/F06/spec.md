@@ -89,6 +89,10 @@ From F05a's review (21 Nov 2026) — `useLiveDrop` (packages/live README):
   `phase.soon` / `paused` / `closed` that arrive meanwhile are left to it: the C6 banner can be missed, a PAUSED drop
   shows no frozen digits (`pause` null) and `end` stays null on a CLOSED snapshot — navigate on `status`, take the
   winner from `GET /drops/{id}/result`.
-- **Render cost:** every frame notifies `useLiveDrop` consumers (F05b may batch per animation frame): keep it out of
+- **The user's state (F05b):** the app's live store already invalidates `queryKeys.dropMe(id)` and `wallet` after a
+  snapshot with no `you` (at most once per 2.5 s) and at once when the drop is cancelled or postponed. Read `you` when
+  present, else `dropMeQuery(api, id)`, enabled only when signed in (it answers 401 otherwise). Follow drops in
+  Playwright with `e2e/live.ts` (`useLiveScope`, `fakeLive(request, scope)`).
+- **Render cost:** every frame notifies `useLiveDrop` consumers — F05b doesn't batch (its plan D6 leaves it to F06: measure the room on a low-end phone and batch per animation frame if needed): keep it out of
   the room root, read it in the bar and the feed; `phase` and `remainingMs` keep their identity while unchanged, so a
   memoised `PhaseBar` / `ClockCapsule` doesn't re-render per bid.

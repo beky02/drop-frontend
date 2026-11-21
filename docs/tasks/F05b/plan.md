@@ -118,20 +118,23 @@ browser-support.ts).
 **apps/miniapp**:
 
 - `src/lib/live.tsx`:
-  - `createAppLive({ api, session, onRefetch, createClient?, loadValidator?, devTools })` returns
-    `{ getClient, subscribe, connect(): stop }`, with the D3 rebuild rule, the D8 throttle,
+  - `createAppLive({ api, session, refetch, createClient?, loadValidator?, devTools })` returns
+    `{ getClient, subscribe, start(): stop }` (the validator starts loading in `start()`, review P1), with the D3
+    rebuild rule, the D8 throttle (and a cancelled or postponed snapshot refetching at once, review S1),
     `onTicketError` → `console.warn("[live] ticket refused: CODE (status)")`, and `validate` wrapping the lazily
     loaded validator.
   - `DEV_TOOLS = NODE_ENV === "development" || NEXT_PUBLIC_API_MODE === "mock"`, inlined in this module so a live
     build folds it away.
-  - `AppLiveProvider`: `useQueryClient()`; `onRefetch` invalidates `queryKeys.dropMe(id)` and `queryKeys.wallet`;
+  - `createMiniappLive(queryClient)` (made in `providers.tsx`): the app's `api` and `session`, and `refetch` =
+    `refetchUserState(queryClient)`, which invalidates `queryKeys.dropMe(id)` and `queryKeys.wallet`.
+  - `AppLiveProvider({ live })`:
     `useSyncExternalStore` on the store renders `<LiveProvider client={…}>`; `window.__dropLive` in mock builds only.
 - `app/providers.tsx`: `<AppLiveProvider>` inside `QueryClientProvider`/`I18nProvider`, around `SessionGate`.
 - Nothing follows a drop until F06, so the provider opens nothing (live e2e unchanged).
 
 **Build checks** (`scripts/api-mode.mjs`):
 
-- `DEV_LIVE_MARKERS`: `contracts/ws-events.schema.json` (the schema's `$id`), `strictRequired` (an ajv option name,
+- `LIVE_DEV_MARKERS`: `contracts/ws-events.schema.json` (the schema's `$id`), `strictRequired` (an ajv option name,
   which survives minification), `live.fake.test`, `127.0.0.1:4175`, `mock-ticket`. `__dropLive` joins
   `MOCK_MARKERS`.
 - `check --expect live` fails on any of them in `out/`.
@@ -164,7 +167,7 @@ None: `touches_ui: false`, and nothing is rendered. The browser runs in AC 2 are
 | `playwright.config.ts` | `webServer` for the fake server; `live-socket` in the static project |
 | `package.json`, `pnpm-lock.yaml`, `turbo.json`, `vitest.config.ts` | `ws`, `@types/ws`, `jiti` (dev); `fake-live` script and root task; `dev` starts it; e2e unit tests |
 | `packages/live/src/client.ts` (+ `client.test.ts`, `react.test.tsx`) | `onEnd`, `onTicketError`, `you` in `onSnapshot`, `Retry-After`, hidden close |
-| `packages/live/src/index.ts`, `README.md` | exports; the wiring and the new callbacks |
+| `packages/live/README.md` | the wiring and the new callbacks (`index.ts` needed no change: `DropEnd` was already exported) |
 | `packages/api/src/problem.ts` (+ test) | `retryAfterS` on a 503 |
 | `packages/api/src/queries.ts` (+ test) | `queryKeys.dropMe`, `dropMeQuery` |
 | `packages/api/src/mocks/index.ts`, `browser.ts`, `browser-support.ts` (+ test), `README.md` | `LOCAL_LIVE_URL`, ticket URL and scope in the browser |
@@ -182,20 +185,21 @@ None: `touches_ui: false`, and nothing is rendered. The browser runs in AC 2 are
 | AC | Test | How it proves it |
 | --- | --- | --- |
 | 1 gap | `e2e/fake-live-server.test.ts` › "the F05a client on the real server: the gap script sends one resubscribe and ends on the fresh snapshot plus bid 3417" | Real server on port 0, MSW node tickets → it, Node's `WebSocket`, validator on. `/state` shows 2 `sub`s; the view has seq 3417, `bidCount` 3417, Meron_19 leading, `recentBids` 3417, 3416, … with no repeat; `you` is 3417's |
-| 1 disconnect | same file › "the disconnect script goes stale within 3 s and live again on a fresh snapshot, with a new ticket" | real time: `stale` 3 s (−5/+30 ms) after the server's last frame, `live` before it; then `live` with seq 3420. Distinct tickets; the refused ones never opened |
+| 1 disconnect | same file › "the disconnect script goes stale within 3 s and live again on a fresh snapshot, with a new ticket" | real time: `stale` 3 s (−5/+150 ms: timers fire late under load) after the server's last frame, `live` before it; no `live` view on the old data between stale and the fresh snapshot (review L4); then `live` with seq 3420. Distinct tickets; the refused ones never opened |
 | 1 (server) | same file › "a refused connection fails the handshake: it never opens", "scopes are isolated: a drop in one leaves another's socket open", "a client frame the contract rejects is recorded, not passed on, and the socket stays up", "the control API takes JSON only, and refuses what it can't do" | the bridge's own behaviour |
-| 2 | `e2e/live-socket.spec.ts` › "the mock build's live client connects with a mock ticket, subscribes and goes live" | `window.__dropLive.follow(id)` → `POST /live/ticket` in the MSW log, a connection with `mock-ticket-1`, `sub`, `connection: "live"`, seq 3410; no console error |
-| 2 | same › "a dropped socket shows stale within 3 s, then live again on a fresh snapshot" | disconnect script: `stale` 3 s (−10/+80 ms) after the server's last frame (`lastSentAt`, the page's clock), the first new attempt within 1.5 s of the drop (a close, not a silent socket), `live` with seq 3420 later on a new ticket; `violations: []`; console errors only Chromium's own, one per refused handshake |
+| 2 | `e2e/live-socket.spec.ts` › "the mock build's live client connects with a mock ticket, subscribes and goes live" | `window.__dropLive.follow(id)` → `POST /live/ticket` in the MSW log, a connection with `mock-ticket-1`, `sub`, `connection: "live"`, seq 3412 once the script's 6 messages have gone out (review Q2), one `sub`; no console error |
+| 2 | same › "a dropped socket shows stale within 3 s, then live again on a fresh snapshot" | disconnect script: `stale` 3 s (−10/+150 ms) after the server's last frame (`lastSentAt`, the page's clock), the first new attempt within 1.5 s of the drop (a close, not a silent socket), `live` with seq 3420 later on a new ticket; `violations: []`; console errors only Chromium's own, one per refused handshake |
 | 2 (D1) | same › "the contract validator runs in the mock build: a message it rejects is dropped and logged" | `pushRaw` of a `bid` with an extra field → one `console.error` "[live] dropped a message the contract rejects"; the view is unchanged |
-| 3 | `scripts/api-mode.test.mjs` › "a live build with the validator, the schema, the fake server's URL, a mock ticket or the live handle fails"; "a mock build whose first load carries the validator fails"; "a mock build without the validator chunk fails" | the checks on fixture `out/` trees |
+| 3 | `scripts/api-mode.test.mjs` › "--expect live fails on the live client's dev tools (F05b AC 3): %s" (each of `LIVE_DEV_MARKERS`); "--expect mock fails when a page's first load carries the validator: it must be a lazy chunk (F05b)"; "--expect mock fails when no file carries the validator…"; "finish-build: a build with the live dev tools fails unless the shell asked for mock (F05b)"; "finds the marker %s…" (`__dropLive`) | the checks on fixture `out/` trees |
 | 3 | `pnpm build` → "api mode (live) OK"; `pnpm build:mock` → "api mode (mock) OK"; `pnpm size` figures (report) | the real builds |
-| 3 | `packages/config/eslint.test.ts` › "the mini-app can't import @drop/live/testing, nor @drop/live/validate statically" | the source rule behind it |
+| 3 | `packages/config/eslint.test.ts` › "the mini-app never imports %s statically outside its tests"; "only src/lib/live.tsx may load @drop/live/validate with import(), and nothing loads the testing helpers" | the source rule behind it |
 | scope: wiring | `apps/miniapp/src/lib/live.test.tsx` › "a snapshot refetches at once, then at most once per 2.5 s per drop, the last one trailing"; "no refetch when a you came after the sub: the server already said"; "a cancelled or postponed drop refetches at once, whatever the throttle; a close doesn't"; "refetchUserState invalidates the drop's /me and the wallet — never patches them"; "rebuilt when the session leaves signed-in, anonymous or error — not on a refresh or the first sign-in" (SEC2); "a status that changed before start() is caught up"; "AppLiveProvider: useLiveDrop connects through the app's api; a rebuild closes that socket and resubscribes on a new one"; "a refused ticket is reported by its code and status only" | the F05a in-memory fake; tickets from the mock's own handler (`MockApi.fetch`) |
 | SEC1/D2, D1 | `client.test.ts` (F05a, existing) › loopback opt-in; `live.test.tsx` › "loopback ws: (the local fake live server) opens only with the dev tools", "with the dev tools, a message the contract rejects is dropped and logged once the validator loaded" | |
-| C3/D4 | `client.test.ts` › "a 503 with Retry-After waits at least that long before the next ticket"; "onTicketError gets each refused ticket's problem, never a network failure"; `problem.test.ts` › "a 503 carries Retry-After as retryAfterS" | |
+| C3/D4 | `client.test.ts` › "a busy 503's Retry-After is the shortest wait before the next ticket (the backoff still applies when longer)"; "onTicketError gets each refused ticket's problem, never a network failure"; `react.test.tsx` › "C3: a busy 503's Retry-After holds even when the device comes back online meanwhile", "L3: a Retry-After still holds after the last follower left and a new one came"; `problem.test.ts` › "a busy 503 INTERNAL carries Retry-After as retryAfterS…; nothing else does" | |
 | 0.5.0 | `client.test.ts` › "onEnd fires once for a cancelled or postponed drop, not again on a repeat"; "onSnapshot gets the you held after the snapshot" | |
-| P1b/D5 | `react.test.tsx` › "a page hidden for 30 s closes its socket; visible again, it reconnects with a new ticket and resubscribes" | jsdom `visibilityState`, fake timers |
-| scope: mocks | `browser-support.test.ts` › "a live scope goes into the ticket url; a malformed one fails the start"; `queries.test.ts` › "dropMe sits under dropAll" | |
+| P1b/D5 | `react.test.tsx` › "D5/P1b: a page hidden for 30 s closes its socket; visible again, a new ticket, socket and sub"; "D5: back to the front within 30 s keeps the socket, and each time it hides counts from then"; "D5 (review P2): a drop followed while the page is already hidden closes its socket 30 s later"; "L1: while hidden, nothing reconnects — not `online`, not a backoff timer armed before the hide" | jsdom `visibilityState`, fake timers |
+| scope: mocks | `browser-support.test.ts` › "at the local fake live server, in the scope a Playwright test picked", "refuses a scope that isn't 1–64 letters, digits, - or _…", "a mock answers a request without intercepting the network (fetch)…"; `queries.test.ts` › "dropMeQuery reads GET /drops/{dropId}/me under the drop's prefix, so a join of the drop refreshes it too" | |
+| review | `e2e/fake-live-server.test.ts` › "only this machine's pages and tools may use it: another Origin or Host is refused (review SEC1)", "a hung handshake the client gives up on, half-closes or resets is closed, never fatal; close() still resolves (review Q1)", "a frame over 64 KiB closes the socket (review SEC3)"; `live.test.tsx` › "a postponed drop refetches at once too (review Q4)", "a cancelled drop known only from a snapshot (its event lost to a resync) refetches at once, you or not (review S1)", "the validator starts loading when the store starts (an effect), once, not while the first render runs (review P1)" | |
 
 ## Risks
 
