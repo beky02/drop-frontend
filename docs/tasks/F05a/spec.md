@@ -1,7 +1,7 @@
 ---
 id: F05a
 title: "Split from F05: live client — ticket, socket, seq, time sync, useLiveDrop"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F02]
 frames: []
 touches_money: false # true → money-reviewer

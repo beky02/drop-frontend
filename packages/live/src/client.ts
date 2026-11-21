@@ -6,6 +6,7 @@
 // The server is always right: nothing here guesses. `you` comes only from `you` events and is cleared whenever the
 // client resubscribes (it may have missed one); `onSnapshot` lets the app refetch the user's state meanwhile (005).
 import { toProblem, unwrap, type ApiClient } from "@drop/api";
+import { remainingMs, serverNowMs } from "@drop/core-ts";
 import {
   advancePhase,
   applyMessage,
@@ -185,8 +186,11 @@ export function createLiveClient({
     channel.phaseTimerFor = nextAt;
     channel.phaseTimer = undefined;
     const offset = sync.offsetMs;
-    if (nextAt == null || offset === null) return;
-    const left = () => Date.parse(nextAt) - (Date.now() + (sync.offsetMs ?? offset));
+    const boundaryMs = nextAt == null ? NaN : Date.parse(nextAt);
+    if (offset === null || Number.isNaN(boundaryMs)) return;
+    // Both on the server's clock, through core-ts (CLAUDE.md rule 4).
+    const clock = () => ({ clientNowMs: Date.now(), serverOffsetMs: sync.offsetMs ?? offset });
+    const left = () => remainingMs({ deadlineMs: boundaryMs, ...clock() });
     const fire = () => {
       channel.phaseTimer = undefined;
       const ms = left();
@@ -195,13 +199,13 @@ export function createLiveClient({
         return;
       }
       const before = channel.state;
-      channel.state = advancePhase(channel.state, Date.now() + (sync.offsetMs ?? offset));
+      channel.state = advancePhase(channel.state, serverNowMs(clock()));
       if (channel.state === before) return; // nothing to move to: wait for the server
       channel.phaseTimerFor = undefined;
       refresh(channel);
       schedulePhase(channel);
     };
-    channel.phaseTimer = setTimeout(fire, Math.max(0, left()));
+    channel.phaseTimer = setTimeout(fire, left());
   }
 
   function onFrame(gen: number, data: unknown) {
@@ -209,19 +213,22 @@ export function createLiveClient({
     replaceTimer = setTimeout(replaceSocket, LIVE_TIMING.replaceAfterMs);
     // Any frame on the socket a drop is synced on is a sign of life for it — even one we can't use.
     for (const channel of channels.values()) if (channel.syncedOn === gen) heard(channel);
+    handle(gen, data);
+    // One publish per frame, for every drop it touched or woke (a view changes only if something in it did).
+    refreshAll();
+  }
 
+  function handle(gen: number, data: unknown) {
     let message: ServerMessage;
     try {
       message = JSON.parse(String(data)) as ServerMessage;
     } catch {
       if (validate) console.error("[live] dropped a frame that isn't JSON");
-      refreshAll();
       return;
     }
     const invalid = validate?.(message);
     if (invalid) {
       console.error(`[live] dropped a message the contract rejects — ${invalid}`);
-      refreshAll();
       return;
     }
 
@@ -229,15 +236,12 @@ export function createLiveClient({
       const before = sync.offsetMs;
       sync.pong(message, Date.now());
       if (sync.offsetMs !== before) channels.forEach(schedulePhaseForce);
-      refreshAll();
       return;
     }
     const channel = channels.get((message as DropMessage).dropId);
     if (!channel) return;
-    if (channel.awaiting && message.type !== "snapshot" && message.type !== "you") {
-      refresh(channel);
-      return;
-    }
+    // Resyncing: drop events are in the snapshot that answers the `sub`.
+    if (channel.awaiting && message.type !== "snapshot" && message.type !== "you") return;
     const { state, outcome } = applyMessage(channel.state, message);
     if (outcome === "gap") {
       subscribeChannel(channel);
@@ -258,7 +262,6 @@ export function createLiveClient({
       }
     }
     schedulePhase(channel);
-    refresh(channel);
   }
 
   function schedulePhaseForce(channel: Channel) {
