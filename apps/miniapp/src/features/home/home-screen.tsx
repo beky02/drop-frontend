@@ -3,11 +3,9 @@
 import { toProblem, type DropsTab, type Schemas } from "@drop/api";
 import { useT } from "@drop/i18n";
 import {
-  AlertIcon,
   BOTTOM_NAV_SPACE,
   BalanceChip,
   BottomNav,
-  Button,
   DropCard,
   FreeBidsChip,
   States,
@@ -19,14 +17,15 @@ import {
 import type { UseQueryResult } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useId, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useLayoutEffect, useRef, useState } from "react";
+import { DropBadge } from "../../components/drop-badge";
+import { GenericError } from "../../components/generic-error";
+import { useSettledSession } from "../../lib/use-settled-session";
 import { cardAction } from "./card-action";
-import { DropBadge } from "./drop-badge";
 import { RecentWinners } from "./recent-winners";
 import {
   useDropAlerts,
   useDrops,
-  useHomeSession,
   useMe,
   useWallet,
   type DropAlerts,
@@ -223,7 +222,7 @@ function DropList({ cards }: { cards: Card[] }) {
 function EmptyTab({ deps, alerts }: { deps: HomeDeps; alerts: DropAlerts }) {
   const t = useT("home");
   const router = useRouter();
-  const { signedIn } = useHomeSession(deps.session);
+  const { signedIn } = useSettledSession(deps.session);
   const me = useMe(deps);
   const alertsOn = me.data?.preferences.newDropAlerts === true || alerts.isSuccess;
   const canTurnOn = signedIn && me.data !== undefined && !alertsOn;
@@ -237,28 +236,5 @@ function EmptyTab({ deps, alerts }: { deps: HomeDeps; alerts: DropAlerts }) {
       onPractice={() => router.push("/practice/")}
       note={note}
     />
-  );
-}
-
-/** Any failure but the network (a 5xx, a refused session, a suspended account): say so, offer to try again. */
-function GenericError({ onRetry, busy }: { onRetry: () => void; busy: boolean }) {
-  const t = useT("common");
-  const titleId = useId();
-  return (
-    <section aria-labelledby={titleId} className="flex flex-col items-center py-8 text-center">
-      <span
-        aria-hidden="true"
-        className="flex size-16 items-center justify-center rounded-full bg-outbid-bg text-outbid"
-      >
-        <AlertIcon className="size-8" />
-      </span>
-      <h2 id={titleId} className="mt-4 text-title text-indigo">
-        {t("errorTitle")}
-      </h2>
-      <p className="mt-2 text-body text-balance text-text-2">{t("errorBody")}</p>
-      <Button className="mt-6" onClick={onRetry} busy={busy} busyLabel={t("busy")}>
-        {t("tryAgain")}
-      </Button>
-    </section>
   );
 }

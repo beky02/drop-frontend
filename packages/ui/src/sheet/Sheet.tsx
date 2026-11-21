@@ -28,6 +28,11 @@ type SheetProps = {
   primary?: SheetAction & { busy?: boolean; busyLabel?: ReactNode };
   /** The text button under it ("Not now"). */
   secondary?: SheetAction;
+  /**
+   * Which step of a flow the open sheet shows (A4 → A4b → Joined, F04b). When it changes while the sheet stays open,
+   * focus moves to the new title, so the change is read out — one dialog throughout, so focus never falls to the page.
+   */
+  step?: string;
 };
 
 /**
@@ -37,7 +42,7 @@ type SheetProps = {
  * opens with focus on its title (one Enter never pays) and gives focus back to whatever opened it. While the primary action is busy nothing dismisses it, so the server's answer is
  * never hidden (CLAUDE.md rule 2).
  */
-export function Sheet({ open, onClose, title, children, primary, secondary }: SheetProps) {
+export function Sheet({ open, onClose, title, children, primary, secondary, step }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -74,6 +79,14 @@ export function Sheet({ open, onClose, title, children, primary, secondary }: Sh
       else returnFocus(); // the browser had already closed it
     }
   }, [open, closedByBrowser, show, returnFocus]);
+
+  // A new step in the same open dialog: start on its title, as a newly opened sheet does.
+  const shownStep = useRef(step);
+  useLayoutEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    if (open && ref.current?.open) heading.current?.focus();
+  }, [open, step]);
 
   useEffect(() => {
     const dialog = ref.current;

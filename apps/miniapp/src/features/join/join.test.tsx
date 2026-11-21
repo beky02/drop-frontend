@@ -1,0 +1,575 @@
+// F04b: the join flow — A4 pay, A4b low balance → top-up → re-join with the same key, the Joined sheet, and the pages a
+// join's answer leads to (G3, the generic error, G6) — against the shared mock API through the app's real wiring, as
+// Selam_42 (ETB 85). Nothing is optimistic: every assertion on money waits for the server's answer.
+import { FIXTURE_IDS } from "@drop/api/mocks";
+import { setupMockServer } from "@drop/api/mocks/node";
+import { TIME_ZONE } from "@drop/i18n";
+import { TAP_LATCH_MS } from "@drop/ui";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { memoryStorage } from "../../test/app";
+import { renderDetail } from "../../test/detail";
+
+const navigation = vi.hoisted(() => {
+  let search = new URLSearchParams();
+  return {
+    push: vi.fn(),
+    replace: vi.fn(),
+    search: () => search,
+    setUrl(href: string) {
+      search = new URL(href, "https://app.test").searchParams;
+    },
+  };
+});
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/drop/",
+  useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
+  useSearchParams: () => navigation.search(),
+}));
+// next/link needs Next's router; a plain anchor keeps the href the app built (and drops `prefetch`).
+vi.mock("next/link", () => ({
+  default: ({
+    href,
+    children,
+    ...rest
+  }: {
+    href: string;
+    children: ReactNode;
+    prefetch?: boolean;
+  }) => {
+    const attributes: Record<string, unknown> = { ...rest };
+    delete attributes.prefetch;
+    return (
+      <a href={href} {...attributes}>
+        {children}
+      </a>
+    );
+  },
+}));
+
+const mock = setupMockServer();
+beforeAll(() => mock.listen());
+beforeEach(() => {
+  navigation.push.mockReset();
+  navigation.replace.mockReset();
+});
+afterEach(() => mock.reset());
+afterAll(() => mock.close());
+
+const { lgTv } = FIXTURE_IDS;
+const REGISTRATIONS = `/drops/${lgTv}/registrations`;
+
+/** One page load of the LG 55" TV's Detail, ready once its heading shows. */
+async function openLgTv(
+  boot: Parameters<typeof renderDetail>[0] = {},
+  options: Parameters<typeof renderDetail>[1] = {},
+) {
+  mock.db.me.preferences.locale = options.locale ?? "en";
+  navigation.setUrl(`/drop/?id=${lgTv}`);
+  const opened = await renderDetail(boot, options);
+  await screen.findByRole("heading", { level: 1, name: 'LG 55" TV' });
+  return opened;
+}
+
+const joins = () => mock.log.filter((entry) => entry.op === "POST /drops/{dropId}/registrations");
+const topups = () => mock.log.filter((entry) => entry.op === "POST /wallet/topups");
+const ops = () => mock.log.map((entry) => entry.op);
+const keysOf = (entries: { idempotencyKey: string | null }[]) =>
+  entries.map((entry) => entry.idempotencyKey);
+const dialog = (name: string) => screen.findByRole("dialog", { name });
+const pastLatch = () => act(() => new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50)));
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const rows = (sheet: HTMLElement) =>
+  [...sheet.querySelectorAll("dl > div")].map((row) =>
+    [...row.children].map((cell) => cell.textContent),
+  );
+const addis = (iso: string) =>
+  new Intl.DateTimeFormat("en", {
+    timeZone: TIME_ZONE,
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(iso));
+
+/** Taps the pinned bar's join and returns A4. */
+async function openA4(name = "Join drop · ETB 10", title = "Pay the entry fee to join") {
+  fireEvent.click(await screen.findByRole("button", { name }));
+  return dialog(title);
+}
+
+describe("A4: pay the entry fee", () => {
+  it("shows the fee, the balance before → after and each bid's range; Pay sends one join with a key; Joined after the 201", async () => {
+    await openLgTv();
+    const a4 = await openA4();
+    await waitFor(() =>
+      expect(rows(a4)).toEqual([
+        ["Entry fee", "ETB 10"],
+        ["From your balance", "ETB 85 →then ETB 75"],
+        ["Each bid during the drop", "ETB 2 to ETB 40"],
+      ]),
+    );
+    expect(
+      within(a4).getByText(
+        "The ETB 10 entry fee is non-refundable once paid. With bids, the most this drop can cost is ETB 168.",
+      ),
+    ).toBeInTheDocument();
+    expect(joins()).toEqual([]);
+
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    expect(joins()).toHaveLength(1);
+    expect(joins()[0]!.idempotencyKey).toMatch(UUID_V4);
+    expect(joins()[0]!.status).toBe(201);
+    expect(mock.db.wallet.balanceSantim).toBe(7500);
+  });
+
+  it("a double tap on Pay ETB 10 & join sends one request; the button stays busy until the 201", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const opened = await openLgTv({
+      delay: (path) => (path === REGISTRATIONS ? held : undefined),
+    });
+    const a4 = await openA4();
+    const pay = within(a4).getByRole("button", { name: "Pay ETB 10 & join" });
+    fireEvent.click(pay);
+    fireEvent.click(pay);
+    await waitFor(() => expect(pay).toHaveAttribute("aria-busy", "true"));
+    await pastLatch();
+    fireEvent.click(pay); // still busy: nothing
+    expect(opened.sent.filter((entry) => entry.path === REGISTRATIONS)).toHaveLength(1);
+    // Nothing optimistic while the answer is on its way.
+    expect(screen.queryByRole("dialog", { name: "You're in!" })).toBeNull();
+    expect(mock.db.wallet.balanceSantim).toBe(8500);
+
+    release();
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    expect(opened.sent.filter((entry) => entry.path === REGISTRATIONS)).toHaveLength(1);
+    expect(joins()).toHaveLength(1);
+    expect(mock.db.wallet.balanceSantim).toBe(7500);
+  });
+
+  it("a lost answer is resent with the same key and gets the stored 201: charged once", async () => {
+    mock.use("join:LOST", { once: true });
+    await openLgTv();
+    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    expect(joins().map((entry) => [entry.status, entry.replayed])).toEqual([
+      [201, false],
+      [201, true],
+    ]);
+    expect(new Set(keysOf(joins())).size).toBe(1);
+    expect(mock.db.wallet.balanceSantim).toBe(7500);
+  });
+
+  it("after two lost answers G3 offers Try again · ETB 10 with the same key, and the replay joins once", async () => {
+    // The first request is carried out and its answer lost; the resend never arrives.
+    mock.use("join:LOST", { once: true });
+    mock.use("join:NETWORK", { once: true });
+    const opened = await openLgTv();
+    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(await screen.findByRole("heading", { name: "You're offline" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // No new join from here: the pinned bar's button is gone while the outcome is unknown.
+    expect(screen.queryByRole("button", { name: "Join drop · ETB 10" })).toBeNull();
+    const [first] = keysOf(joins());
+    expect(opened.keys.get(lgTv)).toBe(first);
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again · ETB 10" }));
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    // The carried-out join and the resend that never arrived (the mock logs a lost answer once it is done), then
+    // "Try again" — answered with the stored 201.
+    expect(
+      joins()
+        .slice(0, 2)
+        .map((entry) => String(entry.status))
+        .sort(),
+    ).toEqual(["201", "NETWORK"]);
+    expect(joins().map((entry) => entry.replayed)).toEqual([false, false, true]);
+    expect(new Set(keysOf(joins()))).toEqual(new Set([first]));
+    expect(mock.db.wallet.balanceSantim).toBe(7500);
+    expect(opened.keys.get(lgTv)).toBeNull(); // joined: the next join would be a new action
+  });
+
+  it("a 429 waits Retry-After, busy, and resends the same key", async () => {
+    mock.use("join:RATE_LIMITED", { once: true, retryAfterS: 1 });
+    const sentAt: number[] = [];
+    await openLgTv({ delay: (path) => void (path === REGISTRATIONS && sentAt.push(Date.now())) });
+    const a4 = await openA4();
+    const pay = within(a4).getByRole("button", { name: "Pay ETB 10 & join" });
+    fireEvent.click(pay);
+    await waitFor(() => expect(joins().map((entry) => entry.status)).toEqual([429]));
+    expect(pay).toHaveAttribute("aria-busy", "true");
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    expect(joins().map((entry) => entry.status)).toEqual([429, 201]);
+    expect(new Set(keysOf(joins())).size).toBe(1);
+    // It waited the server's Retry-After (1 s), not less (F04a M3).
+    expect(sentAt[1]! - sentAt[0]!).toBeGreaterThanOrEqual(950);
+  });
+
+  it("a final 429 keeps the key: the error page's Try again · ETB 10, and the next tap after a reload, send it again", async () => {
+    mock.use("join:RATE_LIMITED", { once: true, retryAfterS: 30 }); // too long to wait for on its own
+    const storage = memoryStorage();
+    const opened = await openLgTv({ storage });
+    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(
+      await screen.findByText(
+        "We couldn't confirm that you joined. Try again — you can't be charged twice.",
+      ),
+    ).toBeInTheDocument();
+    const [first] = keysOf(joins());
+    expect(opened.keys.get(lgTv)).toBe(first);
+    expect(screen.getByRole("button", { name: "Try again · ETB 10" })).toBeInTheDocument();
+
+    // A reload (the same tab's storage): a new tap on the bar is the same join, with the same key.
+    opened.view.unmount();
+    await openLgTv({ storage });
+    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    expect(keysOf(joins())).toEqual([first, first]);
+  });
+
+  it("leaving and coming back during a 429's wait keeps the button's key: the in-flight join and the new tap are one", async () => {
+    mock.use("join:RATE_LIMITED", { once: true, retryAfterS: 1 });
+    const storage = memoryStorage();
+    const first = await openLgTv({ storage });
+    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    await waitFor(() => expect(joins().map((entry) => entry.status)).toEqual([429]));
+    first.view.unmount(); // e.g. Back, then the drop again, while the resend waits
+    await openLgTv({ storage });
+    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    await waitFor(() => expect(joins()).toHaveLength(3));
+    expect(new Set(keysOf(joins())).size).toBe(1);
+    expect(mock.db.wallet.balanceSantim).toBe(7500);
+    expect(mock.db.drops[lgTv]!.registeredCount).toBe(2141);
+  });
+
+  it("a join's 201 refetches the wallet, the drop and the lists; afterwards the bar reads Go to waiting room", async () => {
+    await openLgTv();
+    const a4 = await openA4();
+    await waitFor(() => expect(ops()).toContain("GET /wallet"));
+    const before = mock.log.length;
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
+    const joined = await dialog("You're in!");
+    await waitFor(() =>
+      expect(mock.log.slice(before + 1).map((entry) => entry.op)).toEqual(
+        expect.arrayContaining(["GET /wallet", "GET /drops/{dropId}"]),
+      ),
+    );
+    await pastLatch();
+    fireEvent.click(within(joined).getByRole("button", { name: "See other drops" }));
+    expect(navigation.push).toHaveBeenCalledWith("/?tab=upcoming");
+  });
+
+  it("200 ALREADY_JOINED (another device joined) is joined too, and nothing more is charged", async () => {
+    await openLgTv();
+    const a4 = await openA4();
+    // Joined elsewhere meanwhile, with another key.
+    mock.db.myDrops[lgTv] = {
+      registeredAt: new Date().toISOString(),
+      entryPaidSantim: 1000,
+      bidsUsed: 0,
+      spentSantim: 1000,
+    };
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    expect(joins().map((entry) => entry.status)).toEqual([200]);
+    expect(mock.db.wallet.balanceSantim).toBe(8500);
+  });
+
+  it("A4 for a free drop has no entry or balance row and reads Join drop · Free (design-spec §8.5)", async () => {
+    mock.db.drops[lgTv]!.entryFeeSantim = 0;
+    mock.db.drops[lgTv]!.maxSpendSantim = 15800;
+    await openLgTv();
+    const a4 = await openA4("Join drop · Free", "Join this drop");
+    await waitFor(() => expect(ops()).toContain("GET /wallet"));
+    expect(rows(a4)).toEqual([["Each bid during the drop", "ETB 2 to ETB 40"]]);
+    expect(a4.textContent).not.toMatch(/Entry fee|From your balance|ETB 0/);
+    expect(
+      within(a4).getByText("Joining is free. With bids, the most this drop can cost is ETB 158."),
+    ).toBeInTheDocument();
+    fireEvent.click(within(a4).getByRole("button", { name: "Join drop · Free" }));
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    expect(mock.db.wallet.balanceSantim).toBe(8500);
+  });
+
+  it("LIMIT_REACHED_DAILY says the limit from /me and offers See my limits; MONTHLY says the monthly one", async () => {
+    mock.use("join:LIMIT_REACHED_DAILY", { once: true });
+    const opened = await openLgTv();
+    const a4 = await openA4();
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(
+      await within(a4).findByText("You've reached your daily limit (ETB 300)"),
+    ).toBeInTheDocument();
+    expect(opened.keys.get(lgTv)).toBeNull(); // a definitive no: the next tap is a new join
+    await pastLatch(); // the sheet's one button: the Pay tap's latch still holds it
+    fireEvent.click(within(a4).getByRole("button", { name: "See my limits" }));
+    expect(navigation.push).toHaveBeenCalledWith("/settings/limits/");
+
+    mock.use("join:LIMIT_REACHED_MONTHLY", { once: true });
+    fireEvent.click(within(a4).getByRole("button", { name: "Not now" }));
+    const again = await openA4();
+    fireEvent.click(within(again).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(
+      await within(again).findByText("You've reached your monthly limit (ETB 2,000)"),
+    ).toBeInTheDocument();
+    expect(new Set(keysOf(joins())).size).toBe(2);
+  });
+
+  it("ON_BREAK shows G6 without a countdown (no server clock here) and a way to the limits", async () => {
+    mock.use("join:ON_BREAK", { once: true });
+    await openLgTv();
+    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(await screen.findByRole("heading", { name: "You're on a break" })).toBeInTheDocument();
+    expect(screen.queryByRole("timer")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("FLAG_OFF (or any other refusal) says so in the sheet; nothing was charged", async () => {
+    mock.use("join:FLAG_OFF", { once: true });
+    await openLgTv();
+    const a4 = await openA4();
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(
+      await within(a4).findByText("We couldn't add you to this drop. Please try again later."),
+    ).toBeInTheDocument();
+    expect(mock.db.wallet.balanceSantim).toBe(8500);
+  });
+
+  it("in Amharic: the sheet's rows and price", async () => {
+    await openLgTv({}, { locale: "am" });
+    const a4 = await openA4("ጨረታውን ይቀላቀሉ · ETB 10", "ለመቀላቀል የመግቢያ ክፍያ ይክፈሉ");
+    await waitFor(() =>
+      expect(rows(a4)).toEqual([
+        ["የመግቢያ ክፍያ", "ETB 10"],
+        ["ከቀሪ ሂሳብዎ", "ETB 85 →ከዚያ ETB 75"],
+        ["በጨረታው ጊዜ እያንዳንዱ ቢድ", "ከETB 2 እስከ ETB 40"],
+      ]),
+    );
+    expect(within(a4).getByRole("button", { name: "ETB 10 ከፍዬ ልቀላቀል" })).toBeInTheDocument();
+  });
+});
+
+describe("A4b: top up the shortfall and join with the same key (AC 3)", () => {
+  /** ETB 6: the pay sheet's answer is INSUFFICIENT_FUNDS with ETB 4 short. */
+  async function openShort(boot: Parameters<typeof renderDetail>[0] = {}, options = {}) {
+    mock.db.wallet.balanceSantim = 600;
+    mock.db.wallet.refundableSantim = 600;
+    const opened = await openLgTv(boot, options);
+    const a4 = await openA4();
+    await waitFor(() => expect(rows(a4)[1]).toEqual(["From your balance", "ETB 6"]));
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
+    const a4b = await dialog("Top up to join");
+    // A4b's button is A4's (one sheet): a second tap within the latch never tops up (the double-tap guard).
+    await pastLatch();
+    return { ...opened, a4b };
+  }
+
+  it("ETB 6 tops up ETB 50 (the shortfall rounded up) and joins with the first Idempotency-Key", async () => {
+    const { a4b, bridge } = await openShort();
+    expect(rows(a4b)).toEqual([
+      ["Entry fee", "ETB 10"],
+      ["Your balance", "ETB 6"],
+      ["You need", "ETB 4 more"],
+    ]);
+    expect(within(a4b).getByRole("button", { name: "ETB 50", pressed: true })).toBeInTheDocument();
+    expect(
+      within(a4b).getByRole("button", { name: "ETB 100", pressed: false }),
+    ).toBeInTheDocument();
+    const [first] = keysOf(joins());
+    expect(joins().map((entry) => entry.status)).toEqual([409]);
+
+    fireEvent.click(within(a4b).getByRole("button", { name: "Top up ETB 50 & join" }));
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    // The re-join after the server said PAID carries the first join's key.
+    expect(joins().map((entry) => [entry.status, entry.idempotencyKey])).toEqual([
+      [409, first],
+      [201, first],
+    ]);
+    expect(topups()).toHaveLength(1);
+    expect(topups()[0]!.body).toEqual({ amountSantim: 5000 });
+    expect(topups()[0]!.idempotencyKey).not.toBe(first); // the top-up is its own action
+    expect(bridge).toBeDefined();
+    const created = mock.log.indexOf(topups()[0]!);
+    const paid = mock.log.findIndex(
+      (entry, i) => i > created && entry.op === "GET /wallet/topups/{orderId}",
+    );
+    const rejoin = mock.log.indexOf(joins()[1]!);
+    expect(paid).toBeGreaterThan(created);
+    expect(rejoin).toBeGreaterThan(paid);
+    expect(mock.db.wallet.balanceSantim).toBe(600 + 5000 - 1000);
+  });
+
+  it("the chips change the amount on the button; the shortfall picks the smallest that covers it", async () => {
+    const { a4b } = await openShort();
+    fireEvent.click(within(a4b).getByRole("button", { name: "ETB 200" }));
+    expect(within(a4b).getByRole("button", { name: "Top up ETB 200 & join" })).toBeInTheDocument();
+    fireEvent.click(within(a4b).getByRole("button", { name: "Top up ETB 200 & join" }));
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    expect(topups()[0]!.body).toEqual({ amountSantim: 20000 });
+  });
+
+  it("a reload during the top-up keeps the key in sessionStorage: back on Detail, the next join sends it", async () => {
+    const storage = memoryStorage();
+    const opened = await openShort({ storage });
+    const [first] = keysOf(joins());
+    expect(storage.getItem(`drop.join.${lgTv}`)).toBe(first);
+    // telebirr took the user away and the WebView reloaded; the money arrived meanwhile.
+    opened.view.unmount();
+    mock.db.wallet.balanceSantim += 5000;
+    await openLgTv({ storage });
+    const a4 = await openA4();
+    await waitFor(() => expect(rows(a4)[1]).toEqual(["From your balance", "ETB 56 →then ETB 46"]));
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    expect(keysOf(joins())).toEqual([first, first]);
+  });
+
+  it("a FAILED top-up shows G4; Try again is a new top-up with a new key, and the join keeps its own", async () => {
+    mock.db.topupOutcome = "FAILED";
+    const { a4b } = await openShort();
+    const [first] = keysOf(joins());
+    fireEvent.click(within(a4b).getByRole("button", { name: "Top up ETB 50 & join" }));
+    const g4 = await dialog("Payment didn't go through");
+    expect(
+      within(g4).getByText("telebirr didn't confirm the payment. You weren't charged."),
+    ).toBeInTheDocument();
+    expect(joins()).toHaveLength(1); // no join after a failed top-up
+
+    mock.db.topupOutcome = "PAID";
+    fireEvent.click(within(g4).getByRole("button", { name: "Try again · ETB 50" }));
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    expect(topups()).toHaveLength(2);
+    expect(new Set(keysOf(topups())).size).toBe(2);
+    expect(keysOf(joins())).toEqual([first, first]);
+  });
+
+  it("G4's Change amount goes back to A4b's chips", async () => {
+    mock.db.topupOutcome = "EXPIRED";
+    const { a4b } = await openShort();
+    fireEvent.click(within(a4b).getByRole("button", { name: "Top up ETB 50 & join" }));
+    const g4 = await dialog("Payment didn't go through");
+    await pastLatch();
+    fireEvent.click(within(g4).getByRole("button", { name: "Change amount" }));
+    const back = await dialog("Top up to join");
+    expect(within(back).getByRole("button", { name: "ETB 50", pressed: true })).toBeInTheDocument();
+  });
+
+  it("still PENDING after the last poll: back to A4b with the note and the key; a late PAID then joins with no second order", async () => {
+    mock.db.topupPendingPolls = 1000;
+    const opened = await openShort({}, { pollLimit: 3 });
+    const [first] = keysOf(joins());
+    fireEvent.click(within(opened.a4b).getByRole("button", { name: "Top up ETB 50 & join" }));
+    expect(
+      await within(opened.a4b).findByText(
+        "telebirr hasn't confirmed your top-up yet. It will show in your balance as soon as it does.",
+      ),
+    ).toBeInTheDocument();
+    expect(joins()).toHaveLength(1);
+    expect(opened.keys.get(lgTv)).toBe(first);
+
+    // The payment lands later (telebirr's notify): the balance now covers the fee.
+    mock.db.wallet.balanceSantim += 5000;
+    await pastLatch();
+    fireEvent.click(within(opened.a4b).getByRole("button", { name: "Top up ETB 50 & join" }));
+    expect(await dialog("You're in!")).toBeInTheDocument();
+    expect(topups()).toHaveLength(1);
+    expect(keysOf(joins())).toEqual([first, first]);
+  });
+
+  it("the top-up is busy from the tap to the server's last answer, with the chips locked", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { a4b } = await openShort({
+      delay: (path) => (path.startsWith("/wallet/topups/") ? held : undefined),
+    });
+    const button = within(a4b).getByRole("button", { name: "Top up ETB 50 & join" });
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute("aria-busy", "true"));
+    expect(within(a4b).getByRole("button", { name: "ETB 100" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    release();
+    expect(await dialog("You're in!")).toBeInTheDocument();
+  });
+
+  it("a refused top-up (BALANCE_CAP) says so in A4b; nothing was paid and the join key stays", async () => {
+    mock.use("topup:BALANCE_CAP", { once: true });
+    const opened = await openShort();
+    const [first] = keysOf(joins());
+    fireEvent.click(within(opened.a4b).getByRole("button", { name: "Top up ETB 50 & join" }));
+    expect(
+      await within(opened.a4b).findByText("We couldn't start the top-up. Please try again."),
+    ).toBeInTheDocument();
+    expect(opened.bridge).toBeDefined();
+    expect(opened.keys.get(lgTv)).toBe(first);
+  });
+});
+
+describe("the Joined sheet", () => {
+  async function joinLgTv() {
+    const opened = await openLgTv();
+    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    const joined = await dialog("You're in!");
+    await pastLatch(); // "Go to waiting room" is the Pay button's place in the same sheet
+    return { ...opened, joined };
+  }
+
+  it("says when it starts, lists the reminders from /me; the SMS switch PATCHes smsReminders with a key and shows the server's value", async () => {
+    const { joined } = await joinLgTv();
+    expect(
+      within(joined).getByText(
+        `The drop starts ${addis(mock.db.drops[lgTv]!.startAt)}. We'll remind you before it starts.`,
+      ),
+    ).toBeInTheDocument();
+    expect(rows(joined)).toEqual([
+      ["15 min before", "In the app"],
+      ["1 min before", "In the app"],
+    ]);
+    const sms = await within(joined).findByRole("switch", { name: "Also remind me by SMS" });
+    expect(sms).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(sms);
+    await waitFor(() => expect(sms).toHaveAttribute("aria-checked", "true"));
+    const patch = mock.log.find((entry) => entry.op === "PATCH /me/preferences")!;
+    expect(patch.body).toEqual({ smsReminders: true });
+    expect(patch.idempotencyKey).toMatch(UUID_V4);
+    expect(mock.db.me.preferences.smsReminders).toBe(true);
+  });
+
+  it("the switch shows the saved value until the server answers (busy meanwhile)", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const opened = await openLgTv({
+      delay: (path) => (path === "/me/preferences" ? held : undefined),
+    });
+    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    const joined = await dialog("You're in!");
+    const sms = await within(joined).findByRole("switch", { name: "Also remind me by SMS" });
+    fireEvent.click(sms);
+    await waitFor(() => expect(sms).toHaveAttribute("aria-busy", "true"));
+    expect(sms).toHaveAttribute("aria-checked", "false");
+    release();
+    await waitFor(() => expect(sms).toHaveAttribute("aria-checked", "true"));
+    expect(opened).toBeDefined();
+  });
+
+  it("with reminders off in /me, no reminder rows and no promise to remind", async () => {
+    mock.db.me.preferences.remindersEnabled = false;
+    const { joined } = await joinLgTv();
+    await waitFor(() =>
+      expect(
+        within(joined).getByText(`The drop starts ${addis(mock.db.drops[lgTv]!.startAt)}.`),
+      ).toBeInTheDocument(),
+    );
+    expect(within(joined).queryByText("15 min before")).toBeNull();
+  });
+
+  it("Go to waiting room opens the waiting room for this drop", async () => {
+    const { joined } = await joinLgTv();
+    fireEvent.click(within(joined).getByRole("button", { name: "Go to waiting room" }));
+    expect(navigation.push).toHaveBeenCalledWith(`/drop/wait/?id=${lgTv}`);
+  });
+});

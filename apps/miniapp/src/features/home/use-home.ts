@@ -18,41 +18,28 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
-import { useSession } from "../../lib/session-gate";
+import { useSettledSession } from "../../lib/use-settled-session";
 
 export interface HomeDeps {
   api?: ApiClient;
   session?: Session;
 }
 
-/**
- * Where the session stands for Home's reads: `settled` once it is signed in or there is none (a browser outside
- * telebirr); `signedIn` only with a token. Nothing is fetched before it settles, so an anonymous answer (no
- * `isRegistered`) is never fetched for a user who is about to be signed in.
- */
-export function useHomeSession(session: Session = appSession) {
-  const { status } = useSession(session);
-  return {
-    settled: status === "signed-in" || status === "anonymous",
-    signedIn: status === "signed-in",
-  };
-}
-
 /** One tab's first page (`GET /drops?status=`), once the session has settled. */
 export function useDrops(tab: DropsTab, { api = appApi, session = appSession }: HomeDeps = {}) {
-  const { settled, signedIn } = useHomeSession(session);
+  const { settled, signedIn } = useSettledSession(session);
   return useQuery({ ...dropsQuery(api, tab, signedIn), enabled: settled });
 }
 
 /** The balance and free bids for the header chips: only with a session (`GET /wallet` needs one). */
 export function useWallet({ api = appApi, session = appSession }: HomeDeps = {}) {
-  const { signedIn } = useHomeSession(session);
+  const { signedIn } = useSettledSession(session);
   return useQuery({ ...walletQuery(api), enabled: signedIn });
 }
 
 /** `/me` (shared with LocaleSync): whether drop alerts are already on. */
 export function useMe({ api = appApi, session = appSession }: HomeDeps = {}) {
-  const { signedIn } = useHomeSession(session);
+  const { signedIn } = useSettledSession(session);
   // `/me` changes only through the app's own writes, which invalidate it: an empty tab's remount never refetches it.
   return useQuery({ ...meQuery(api), enabled: signedIn, staleTime: Infinity });
 }

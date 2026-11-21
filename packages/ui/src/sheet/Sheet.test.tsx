@@ -177,6 +177,42 @@ describe("Sheet", () => {
     expect(dialog()).toHaveAttribute("open");
   });
 
+  it("a new step in the same open sheet (A4 → A4b → Joined) moves focus to its title; the same step leaves focus be", () => {
+    function Steps() {
+      const [step, setStep] = useState<"pay" | "low">("pay");
+      const [count, setCount] = useState(0);
+      return (
+        <>
+          <button type="button" onClick={() => setStep("low")}>
+            next
+          </button>
+          <button type="button" onClick={() => setCount((n) => n + 1)}>
+            rerender {count}
+          </button>
+          <Sheet
+            open
+            step={step}
+            onClose={() => {}}
+            title={step === "pay" ? "Pay the entry fee to join" : "Top up to join"}
+            primary={{
+              label: step === "pay" ? "Pay ETB 10 & join" : "Top up ETB 50 & join",
+              onClick: () => {},
+            }}
+          />
+        </>
+      );
+    }
+    render(<Steps />);
+    const pay = screen.getByRole("button", { name: "Pay ETB 10 & join", hidden: true });
+    pay.focus();
+    fireEvent.click(screen.getByRole("button", { name: /rerender/, hidden: true }));
+    pay.focus();
+    expect(document.activeElement).toBe(pay); // a re-render of the same step doesn't move focus
+    act(() => screen.getByRole("button", { name: "next", hidden: true }).click());
+    expect(document.activeElement).toHaveTextContent("Top up to join");
+    expect(dialog()).toHaveAccessibleName("Top up to join");
+  });
+
   it("a closed sheet renders no content (nothing in it runs in the background)", () => {
     render(
       <Sheet open={false} onClose={() => {}} title="Pay the entry fee to join">

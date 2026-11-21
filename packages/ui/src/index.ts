@@ -9,7 +9,7 @@ export {
   type NavItem,
   type NavLinkProps,
 } from "./bottom-nav/BottomNav";
-export { Button, TAP_LATCH_MS, type ButtonProps } from "./button/Button";
+export { Button, TAP_LATCH_MS, buttonClass, type ButtonProps } from "./button/Button";
 export { Checkbox } from "./checkbox/Checkbox";
 export { AmountChips, BalanceChip, FreeBidsChip, TagChip } from "./chip/Chip";
 export { ClockCapsule, FINAL_MS, type ClockCapsuleProps } from "./clock-capsule/ClockCapsule";
