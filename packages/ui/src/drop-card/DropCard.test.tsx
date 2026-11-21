@@ -176,6 +176,19 @@ describe("DropCard", () => {
     expect(screen.getByRole("button", { name: "ውጤቱን ይመልከቱ" })).toBeInTheDocument();
   });
 
+  it("details reads See details (a postponed drop: no price, the quiet look), Amharic too (F04b)", () => {
+    const { unmount } = renderIntl(
+      <DropCard {...card({ action: "details", onAction: undefined, href: "/drop/?id=x" })} />,
+    );
+    const link = screen.getByRole("link", { name: "See details" });
+    expect(link).toHaveAttribute("href", "/drop/?id=x");
+    expect(link).toHaveClass("bg-surface");
+    expect(screen.getByRole("article").textContent).not.toContain("ETB");
+    unmount();
+    renderIntl(<DropCard {...card({ action: "details" })} />, "am");
+    expect(screen.getByRole("button", { name: "ዝርዝሩን ይመልከቱ" })).toBeInTheDocument();
+  });
+
   it("the name is indigo text (design-spec §2), an h3 unless the page asks for an h2 (review D1, A3)", () => {
     const { rerender } = renderIntl(<DropCard {...card()} />);
     const heading = screen.getByRole("heading", { name: "Galaxy A17" });

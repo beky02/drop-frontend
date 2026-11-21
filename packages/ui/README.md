@@ -7,7 +7,8 @@ behaviour test.
 **Built in:** F01a (Tailwind entry, font stacks, Storybook setup); F03a (tokens, harness, primitives); F02c
 (`Checkbox`, `ToggleGroup`); F03c (navigation, cards, rows and the G1–G7 states); F03b (the live-room kit: clock,
 phases, bid button, status, spend, feed and leader rows, haptics); F04a (`DropCard` links and `result`, `WinnerRow`,
-`buttonClass` for a link that looks like a button).
+`buttonClass` for a link that looks like a button); F04b (`FeeTable`, `ActionBar`, `ProductPhoto`, `DropCard`'s
+`details`, the share and back icons).
 
 ## Tokens → utilities
 
@@ -40,7 +41,10 @@ carry `indigo` text.
 | `Banner` | `phase` (orange, `role="alert"`, `onTimeout` after 3 s; give it a `key` per phase) · `reconnecting` (render it inside an always-mounted live region to have it read) · `practice` (own copy) |
 | `Tabs` | segmented WAI-ARIA tabs (`items`, `value`, `onChange`, `label` names the list); ← / → (wrapping), Home / End select as they move; one panel holds `children`, labelled by the selected tab |
 | `BottomNav` | floating Drops · Wallet · Settings; `current` is the indigo pill with its label (`aria-current="page"`), the others icon-only and named; `hrefs` (internal paths) and `Link` (`next/link`) come from the app; three equal slots; give the page `BOTTOM_NAV_SPACE` (exported) so nothing hides behind it |
-| `DropCard` | photo + time badge (`badge` is the caller's node; `live` adds the red dot), name, "2,140 joined", one action: `join` "Join · ETB 10" from `entryFeeSantim` ("Join · Free" at 0) · `enter` "Enter live" · `joined` "Joined" · `result` "See result" (F04a; `joined` and `result` quiet); a button (`onAction`, `busy` announced) or, when it navigates, a link styled as the button (`href`, an internal path only, + the app's `Link`; a11y A6, F04a); the action is described by the name; only `https:`/`data:` photos load, with no referrer; `priority` for the first card; a ticking badge must be its own component |
+| `DropCard` | photo + time badge (`badge` is the caller's node; `live` adds the red dot), name, "2,140 joined", one action: `join` "Join · ETB 10" from `entryFeeSantim` ("Join · Free" at 0) · `enter` "Enter live" · `joined` "Joined" · `result` "See result" (F04a) · `details` "See details" (a postponed drop, F04b; `joined`, `result` and `details` quiet); a button (`onAction`, `busy` announced) or, when it navigates, a link styled as the button (`href`, an internal path only, + the app's `Link`; a11y A6, F04a); the action is described by the name; only `https:`/`data:` photos load, with no referrer; `priority` for the first card; a ticking badge must be its own component |
+| `FeeTable` | A3's "What it can cost (max ETB 168)" (F04b): the entry fee (left out at 0, §8.5) and each bid of the API's ladder with the running total (core-ts `cumulativeSpend`), the last total red; a real `<table>` (caption, column headers, row headers); amounts in santim |
+| `ActionBar`, `ACTION_BAR_SPACE` | the pinned white bottom bar (24 px top radius, sheet shadow, safe-area padding) for a screen's one big button and its line (A3's sticky join; F04b); give the page `ACTION_BAR_SPACE` |
+| `ProductPhoto` | A3's image well (F04b): the product photo loaded at once (https/data only, no referrer, decorative), the yellow tag in its corner with `tag` |
 | `WinnerRow` | an `<li>` of Home's recent winners (F04a): the product photo (https/data only, no referrer), the handle, the product — no phone line, no amount |
 | `LedgerRow` | an `<li>`: the API's label, an optional time line, the signed amount (`−ETB 8`; a credit `+ETB 100` in green via `wallet.credit`) |
 | `Stepper` | an `<ol>` of steps; before `current` done (check, "Done" for screen readers), `current` is `aria-current="step"`, after it to do; `current = steps.length` is all done |
@@ -55,7 +59,7 @@ carry `indigo` text.
 | `haptic(kind)` | `placed` one short pulse · `outbid` two — only where `navigator.vibrate` exists; never throws. Call it on the server's answer, not the tap |
 | `useNow(ms)` | the one shared ticker: one `setInterval` per interval for every subscriber, paused while the page is hidden and caught up when it returns; returns client `Date.now()`, never older than one interval — turn it into server time with core-ts. `null` in the exported HTML and the hydration render: show `NO_TIME` (`–:––`), never a countdown from 0. A countdown also needs `tabular-nums` (`text-clock` sets size and weight only) |
 | `useReducedMotion()` | `prefers-reduced-motion` for logic that must branch |
-| icons | `WalletIcon`, `TicketIcon`, `CheckIcon`, `InfoIcon`, `WifiOffIcon`, `DropsIcon`, `SettingsIcon`, `ClockIcon`, `BellIcon`, `LockIcon`, `PauseIcon`, `PhoneMissedIcon`, `AlertIcon`, `ArrowUpIcon`, `RefreshIcon`, `PlusIcon`, `Spinner` — decorative (`aria-hidden`) |
+| icons | `WalletIcon`, `TicketIcon`, `CheckIcon`, `InfoIcon`, `WifiOffIcon`, `DropsIcon`, `SettingsIcon`, `ClockIcon`, `BellIcon`, `LockIcon`, `PauseIcon`, `PhoneMissedIcon`, `AlertIcon`, `ArrowUpIcon`, `RefreshIcon`, `PlusIcon`, `ShareIcon`, `ChevronLeftIcon`, `Spinner` — decorative (`aria-hidden`) |
 
 **Rules:** presentational only — props in, no data fetching, no `@drop/api` or `@drop/live` (lint). Fixed copy comes
 from `@drop/i18n`; content comes in as props. Money arrives in santim and is formatted with `useFormatEtb()` at

@@ -7,6 +7,7 @@ language (CLAUDE.md rule 8, ADR-F05).
 | --- | --- |
 | `useT(namespace?)` | use-intl's `useTranslations`, typed: keys are checked against `messages/en.json` at compile time |
 | `useFormatEtb()` | `etb(santim)` → `ETB 1,250` (core-ts `formatEtb`) in the current locale |
+| `useFormatNumber()` | `num(2140)` → `2,140` in the current locale: a count shown on its own (A3's "Joined" stat, F04b), never money |
 | `useFormatDate()` | `formatDate(iso, "startsAt")` → `Nov 21, 8:00 PM`, `"day"` → `Nov 21`, in the current locale and always in Addis time (F04a); never a countdown |
 | `I18nProvider` | use-intl's provider with the messages, Addis Ababa time and the locale from `localeStore`; keeps `<html lang>` in step. `locale="en"` fixes it (the admin) |
 | `localeStore`, `createLocaleStore` | the app's locale: set only from `/me` and `PATCH /me/preferences` answers (the mini-app's `LocaleSync` and `useChangeLocale`, F02b) — screens use `useChangeLocale`; cached in `localStorage["drop.locale"]` (the locale only) for the next first paint |
@@ -54,6 +55,15 @@ without a design frame and approved at the F02c plan gate; `welcome.rules.1–5`
 times read in Amharic — CLDR prints an 8:00 PM Addis start as "8:00 ከሰዓት" ("afternoon") with Gregorian month names
 ("ኖቬም 21"), and a bare "8:00" can be read on the Ethiopian clock (6 hours offset); choose a 24-hour clock, an explicit
 marker or Ethiopian time, then `useFormatDate` follows (F04a review A6).
+F04b (Detail, A4, A4b, Joined; drafted without a frame, approved at the F04b plan gate — the money lines `join.errorBody`,
+`join.topupPending` and `join.noteFree` by name): `detail.title` (the sr-only `h1` while a drop loads), `detail.notFound`,
+`detail.specsTitle`, `detail.ctaFree` ("Join drop · Free", design-spec §8.5), `detail.closesFree`, `detail.opensAt`,
+`detail.rulesFree`, `detail.feeBid`, `detail.feeCol`, `detail.totalCol`, `detail.postponed`, `detail.copied`,
+`detail.shareFailed`, `detail.openInTelebirr`, `join.freeTitle`, `join.noteFree`, `join.range` ("{from} to {to}": two
+amounts, a11y A7), `join.balanceAfter` ("{before} → {after}" with the arrow hidden from screen readers and the word in
+`<sr>` read in its place, A7), `join.inBodyNoReminders`, `join.monthlyStatus` (mirrors `live.dailyStatus`),
+`join.limitFallback`, `join.failed`, `join.errorBody`, `join.topupPending`, `join.topupError`, `home.postponed`,
+`home.details`. Changed: `detail.rules.4` takes `{first}` and `{last}` from the drop's phases (it said "5:00 → 0:30").
 
 **Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale
-store, the key check); F02c (`welcome.*`, `LOCALE_NAMES`); F04a (`useFormatDate`: dates in Addis time, the Home copy).
+store, the key check); F02c (`welcome.*`, `LOCALE_NAMES`); F04a (`useFormatDate`: dates in Addis time, the Home copy); F04b (`useFormatNumber`, the Detail and join copy).

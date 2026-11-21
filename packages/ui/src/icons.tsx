@@ -157,6 +157,18 @@ export const RefreshIcon = /*#__PURE__*/ icon(
 /** Top up (the bid button when the balance is short). */
 export const PlusIcon = /*#__PURE__*/ icon("PlusIcon", <path d="M12 5v14M5 12h14" />);
 
+export const ShareIcon = /*#__PURE__*/ icon(
+  "ShareIcon",
+  <>
+    <circle cx="18" cy="5" r="3" />
+    <circle cx="6" cy="12" r="3" />
+    <circle cx="18" cy="19" r="3" />
+    <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+  </>,
+);
+
+export const ChevronLeftIcon = /*#__PURE__*/ icon("ChevronLeftIcon", <path d="m15 18-6-6 6-6" />);
+
 /** Turns while something waits for the server; still (but shown) under reduced motion. */
 export function Spinner({ className }: IconProps) {
   return (

@@ -55,6 +55,14 @@ export const Result: Story = {
   },
 };
 
+/** A postponed drop (F04b, plan gate G2): "Postponed", no clock icon, and a quiet "See details" instead of a price. */
+export const Details: Story = {
+  render: function Details() {
+    const t = useT("home");
+    return <Card action="details" badge={t("postponed")} badgeIcon="none" />;
+  },
+};
+
 /** The action navigates (Home): a link styled as the button (a11y A6). */
 export const AsLink: Story = {
   render: () => <Card onAction={undefined} href="/drop/?id=d0000000-0000-4000-8000-000000055000" />,

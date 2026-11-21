@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { useFormatEtb, useT } from "./format";
+import { useFormatEtb, useFormatNumber, useT } from "./format";
 import { LOCALES, LOCALE_NAMES } from "./locales";
 import am from "./messages/am.json";
 import en from "./messages/en.json";
@@ -72,5 +72,49 @@ describe("the seeded design copy (F02b AC 1)", () => {
     expect(LOCALES).toEqual(["am", "en"]);
     expect(Object.keys(LOCALE_NAMES).sort()).toEqual([...LOCALES].sort());
     expect(LOCALE_NAMES).toEqual({ am: "አማርኛ", en: "English" });
+  });
+
+  it("A7: a balance before → after reads as words, a range of two amounts says 'to'; counts are grouped (F04b)", () => {
+    function A4Rows() {
+      const t = useT("join");
+      const etb = useFormatEtb();
+      const num = useFormatNumber();
+      return (
+        <ul>
+          <li data-testid="balance">
+            {t.rich("balanceAfter", {
+              before: etb(8500),
+              after: etb(7500),
+              arrow: (chunks) => <span aria-hidden="true">{chunks}</span>,
+              sr: (chunks) => <span className="sr-only">{chunks}</span>,
+            })}
+          </li>
+          <li>{t("range", { from: etb(200), to: etb(4000) })}</li>
+          <li>{num(2140)}</li>
+        </ul>
+      );
+    }
+    for (const [locale, then, range] of [
+      ["en", "then", "ETB 2 to ETB 40"],
+      ["am", "ከዚያ", "ከETB 2 እስከ ETB 40"],
+    ] as const) {
+      const { unmount } = render(
+        <I18nProvider locale={locale}>
+          <A4Rows />
+        </I18nProvider>,
+      );
+      const balance = screen.getByTestId("balance");
+      // Seen: the arrow; heard: a word in its place (a bare "→" is read "right arrow").
+      expect(balance.querySelector('[aria-hidden="true"]')?.textContent).toBe("→");
+      expect(balance.querySelector(".sr-only")?.textContent).toBe(then);
+      expect(balance.textContent).toBe(`ETB 85 →${then} ETB 75`);
+      expect(
+        screen
+          .getAllByRole("listitem")
+          .slice(1)
+          .map((li) => li.textContent),
+      ).toEqual([range, "2,140"]);
+      unmount();
+    }
   });
 });
