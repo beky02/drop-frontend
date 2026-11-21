@@ -41,8 +41,9 @@ countdown label), `states.breakLeft` (days + clock, plural), `states.pfRetry` (G
 no translation (the key check allows a message of only a sign and placeholders).
 F03b: `live.clockLabel` ("Time left", the clock's spoken name), `live.agoMin` ("{n} min ago", from `live.ago`'s words),
 `live.topupAmountBtn` ("Top up {amount} to bid", C9a with its price — approved at the F03b plan gate), and
-`live.allUsedBtn`, `live.allUsedStatus`, `live.sheetBids` rephrased around `{count}` (the ladder can have fewer than 10
-bids; "10ሩንም" carries a suffix that depends on the number). `live.phaseBadge`, `live.spentOf` and `live.seq` have no
+`live.allUsedBtn`, `live.allUsedStatus`, `live.sheetBids` and `live.bidsLabel` as `{count, plural, …}` (the ladder can
+have 1–10 bids; "10ሩንም" carries a suffix that depends on the number; English has a `one` form, Amharic `other` only, as
+`home.freeBids`; `allUsedBtn` now uses the accusative ሁሉንም, review A4). `live.phaseBadge`, `live.spentOf` and `live.seq` have no
 words. F02c: all of `welcome.*` (A1: English and Amharic drafted
 without a design frame and approved at the F02c plan gate; `welcome.rules.1–5` repeat `detail.rules.1–5`).
 

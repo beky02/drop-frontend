@@ -156,6 +156,15 @@ Storybook story checked by the F03a harness (axe, 48 px targets, Amharic text, 3
     it. PhaseBar stories have no text of their own (an image named by its phase): `NO_TEXT` in `stories.test.tsx`.
 13. **Merge order**: nothing else in flight touches `packages/ui` (F03a, F03c, F02c are merged).
 
+**Changed in review (Phase 3, report › Review findings):** `ClockCapsule` — `phaseIndex` only on `live`; `paused`
+takes `pausedAt: string | null` (null: no digits, L1); the face is memoised. `StatusLine` — only *becoming* outbid is
+announced, the region clears after 3 s and the visible line is never `aria-hidden` (A1); amounts in wrapping text use
+no-break spaces (`no-break.ts`, D2), also in `SpendBar`. `SpendBar` — `today={{ spentSantim, limitSantim }}` (Q6);
+amber with no bids left (M2). `FeedRow` — `kind: "bidder" | "bot"` (Q5), memoised (P2), `#seq · age` on the handle's
+line. `LeaderRow` — no phone line and no `phoneMask` prop, so it keeps 64 px (D1); "1 bid" plural. `shownMask` — any
+numeral (`\p{N}`), and at most 3 after the country code (SEC1/SEC2). `BidButton` — paused top-up shows a lock (D6);
+exhaustive switch (Q2); the latch drops on hide (Q1). `{count}` copy is `{count, plural, …}` (M1/A3).
+
 ## Design
 
 No API, no socket, no idempotency keys, no query keys, no error codes handled: `packages/ui` is presentational (lint
@@ -237,6 +246,8 @@ DesignSystem`). Story ids are checked against `storybook-static/index.json` in P
 | `packages/ui/src/spend-bar/SpendBar.tsx` + `.stories.tsx` + `.test.tsx` | new (decision 6) |
 | `packages/ui/src/feed-row/FeedRow.tsx`, `LeaderRow.tsx`, `Avatar.tsx`, `FeedRow.stories.tsx`, `LeaderRow.stories.tsx`, `FeedRow.test.tsx` (both rows) | new (decisions 7–8); the initial circle shared by both |
 | `packages/ui/src/phone-mask.ts` + `.test.ts` | new: the privacy guard (decision 9) |
+| `packages/ui/src/no-break.ts` | new (review D2): an amount never splits from its "ETB" in wrapping text |
+| `packages/ui/src/feed-row/FeedRow.render.test.tsx` | new (review Q4/P2): a tick re-renders only the age; a new bid only the new row |
 | `packages/ui/src/haptics.ts` + `.test.ts` | new (decision 10) |
 | `packages/ui/src/hooks/use-now.ts`, `use-now.test.tsx` | `number \| null` (spec note 1) |
 | `packages/ui/src/states/States.tsx`, `States.test.tsx` | G6 renders the placeholder for a `null` now |
@@ -264,15 +275,16 @@ DesignSystem`). Story ids are checked against `storybook-static/index.json` in P
 | 3 targets, Amharic | same test › "touch targets are at least 48 × 48 px" / "Amharic text is at least 13 px…" / "nothing is wider than the 360 px screen" | the bid buttons; every Ethiopic text node (status, spend, feed, badge) |
 | 4 server time | `ClockCapsule.test.tsx` › "shows the server's time left: the offset is applied" / "0:00 only at the deadline, 0:01 a millisecond before" | fake timers, a fixed +3 s offset; exact `0:49`, `0:48`; `0:01` at −1 ms |
 | 4 one ticker | `ClockCapsule.test.tsx` › "clocks share the one 250 ms ticker" | two capsules → `vi.getTimerCount() === 1` |
-| 4 final + reduced motion | `ClockCapsule.test.tsx` › "final from 10 s left, not at 10.001 s; grey at 0" / "paused stands still at the pause's server time" / "offline keeps counting, grey" / "ended reads 0:00"; `e2e/stories.spec.ts` › "Clock pulse with prefers-reduced-motion: no-preference / reduce" | `data-look` per case; `animation-name` `clock-pulse` vs `none` in Chromium |
-| 4 static HTML | `ClockCapsule.test.tsx` › "renders a placeholder, not a huge time, from the server snapshot"; `use-now.test.tsx` › "the server snapshot is null" | `renderToString` → `–:––`, no digits |
-| 5 price on the button | `BidButton.test.tsx` › "every chargeable state shows its amount from santim: Bid · ETB 2, Bid back · ETB 10, Top up ETB 100 to bid" / "practice says practice and no ETB" | exact strings |
+| 4 final + reduced motion | `ClockCapsule.test.tsx` › "final from 10 s left, not at 10.001 s; it pulses only where motion is allowed; grey at 0" / "paused stands still at the pause's server time, grey, and doesn't pulse" / "paused with no pause time (a snapshot during a pause): no digits at all, grey, no ticker" / "live → paused → live on one clock…" / "final → live when a bid moves the deadline out…" / "offline keeps counting from the last deadline, grey…" / "ended reads 0:00, grey"; `e2e/stories.spec.ts` › "Clock pulse with prefers-reduced-motion: no-preference / reduce" | `data-look` per case; `animation-name` `clock-pulse` vs `none` in Chromium |
+| 4 static HTML | `ClockCapsule.test.tsx` › "renders a placeholder, not a huge time, from the server snapshot"; `use-now.test.tsx` › "is null in the exported HTML (the server snapshot), never a 0 a clock would count from"; `States.test.tsx` › "in the exported HTML it shows a placeholder, never a countdown from 0" | `renderToString` → `–:––`, no digits |
+| 5 price on the button | `BidButton.test.tsx` › "every chargeable state shows its amount from santim: Bid · ETB 2, Bid back · ETB 10, Top up ETB 100 to bid" / "in Amharic too" / "practice says practice and no ETB: nothing is charged" | exact strings |
 | 5 aria-busy | `BidButton.test.tsx` › "sending: aria-busy, locked, keeps focus, says Placing bid…" | attributes + focus after a re-render |
-| 5 never twice | `BidButton.test.tsx` › "two taps before the state changes call onBid once" / "after the answer, a tap is a new action" / "locked states never call back and stay focusable" | `onBid` call counts with fake timers across ready → sending → back |
-| 6 santim only | `SpendBar.test.tsx` › "bids left and Spent ETB 28 / ETB 168 from santim" / "the today line: hidden at 79 %, amber at 80 %, red at 100 % (integers)" / "amber bar at max"; `StatusLine.test.tsx` › "topup and daily read their amounts from santim" / "outbid is announced once, assertively" | exact strings at the integer boundaries |
-| 6 masks | `FeedRow.test.tsx` › "shows the API's mask as given, on one line" / "no mask → Verified telebirr user · number hidden" / "a mask that isn't masked is hidden, never shown" / "no other number than the mask, #seq and the age"; `LeaderRow.test.tsx` › same guard; `phone-mask.test.ts` | digits on screen = only those allowed |
-| FeedRow age | `FeedRow.test.tsx` › "now, 6 s ago, 4 min ago in server time"; `clock.test.ts` › "agoParts …" | fixed offset, fake timers; exact parts |
-| Haptics | `haptics.test.ts` › "one pulse when placed, two when outbid" / "no vibrate, no call, no throw" | stubbed `navigator.vibrate` |
+| 5 never twice | `BidButton.test.tsx` › "two taps before the state changes call onBid once" / "after the answer, a tap is a new action — but not the second half of a double tap" / "the top-up tap calls onTopup once; paused (final phase) never" / "a latch cut short by hiding (React Activity) doesn't leave the button dead when it shows again" / `<state>: "<label>", locked, focusable, no ETB` (one per locked state) | `onBid` call counts with fake timers across ready → sending → leading → back |
+| 6 santim only | `SpendBar.test.tsx` › "bids left and Spent ETB 28 / ETB 168 from santim" / "the today line: hidden at 79 %, amber at 80 %, red at 100 % (integers)" / "amber bar at max, not a santim before" / "amber when no bids are left, even under the max…"; `StatusLine.test.tsx` › "topup and daily read their amounts from santim, all used the drop's own ladder" / "Amharic: the amount stays with its ETB…" | exact strings at the integer boundaries, amounts joined by a no-break space |
+| 6 masks | `FeedRow.test.tsx` › "the initial, the handle, the API's mask as given (on one line), #seq and the age" / "no mask → Verified telebirr user · number hidden" / "a mask that isn't masked is hidden, never shown" / "no other number on the row than the mask, #seq and the age" / "practice bots say Practice bot, never a number…"; `FeedRow.test.tsx` › LeaderRow › "two lines of text and no phone line, so it keeps its 64 px; no number but the bid count"; `phone-mask.test.ts` › all three | digits on screen = only those allowed |
+| Outbid announcement | `StatusLine.test.tsx` › "becoming outbid is announced once, assertively; then the region clears…" / "a new leader while you're still outbid isn't announced again" / "outbid → offline → outbid (a reconnect) isn't announced again; leading → outbid is" / "mounted already outbid (a reload) announces nothing" | region text across status changes, fake timers |
+| FeedRow age, render scope | `FeedRow.test.tsx` › "now, 6 s ago, 4 min ago — on the server's clock" / "the server offset is applied…" / "rows share one 1 s ticker"; `FeedRow.render.test.tsx` › "a tick re-renders only the age, not the row" / "a new bid above it doesn't re-render a row whose props didn't change"; `clock.test.ts` › agoParts (4 tests) | fixed offset, fake timers; render counts |
+| Haptics | `haptics.test.ts` › "one short pulse when a bid is placed, two when outbid" / "no vibrate (iOS, a desktop browser), no call and no throw" / "a WebView whose vibrate throws doesn't break the bid" | stubbed `navigator.vibrate` |
 | Button unchanged | `Button.test.tsx` (existing, all green after the latch moves) | regression guard for `useTapLatch` |
 
 ## Risks
