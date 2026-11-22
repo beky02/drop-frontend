@@ -88,11 +88,18 @@ export interface LiveClientOptions {
 }
 
 export interface LiveClient {
-  /** Follow a drop: the first listener opens its channel (and the socket). Returns the unsubscribe. */
+  /**
+   * Follow a drop: the first listener opens its channel (and the socket). Returns the unsubscribe. On a closed client
+   * it opens nothing (F05c).
+   */
   subscribe(dropId: string, listener: () => void): () => void;
   /** The drop's current view: the same object until something changes. */
   view(dropId: string): LiveDrop;
-  /** Close the socket and every channel now. */
+  /**
+   * Close the socket and every channel now, abort a ticket request in flight, and stay closed: following again takes
+   * a new client (F05c; the mini-app makes one on every hand-over). Followers aren't told, and `view` turns idle:
+   * provide the replacement client in the same task as closing this one.
+   */
   close(): void;
 }
 
@@ -167,6 +174,10 @@ export function createLiveClient({
   /** The server asked us to wait (`Retry-After`) until then: no attempt before it, whatever the trigger. */
   let notBefore = 0;
   let watchingWindow = false;
+  /** The ticket request in flight, aborted when its attempt is torn down (F05c). */
+  let ticketAbort: AbortController | null = null;
+  /** `close()` was called: nothing opens again (F05c). */
+  let closed = false;
 
   const deviceOffline = () =>
     typeof navigator !== "undefined" && (navigator as { onLine?: boolean }).onLine === false;
@@ -194,7 +205,10 @@ export function createLiveClient({
       view.end === channel.state.end;
     if (same) return;
     channel.view = toView(channel.state, connection, sync.offsetMs, channel.view);
-    for (const listener of [...channel.listeners]) listener();
+    for (const listener of [...channel.listeners]) {
+      if (closed) return; // an earlier listener closed the client: the others aren't called (F05c)
+      listener();
+    }
   }
 
   const refreshAll = () => channels.forEach(refresh);
@@ -228,6 +242,7 @@ export function createLiveClient({
   }
 
   function schedulePhase(channel: Channel) {
+    if (closed) return; // a callback or listener closed the client mid-frame: nothing is armed again (F05c)
     const snapshot = channel.state.snapshot;
     const nextAt = snapshot?.status === "LIVE" ? snapshot.nextPhaseAt : null;
     if (nextAt === channel.phaseTimerFor && sync.offsetMs !== null) return;
@@ -344,6 +359,10 @@ export function createLiveClient({
     socket = null;
     open = false;
     generation += 1; // the old socket's handlers stop acting
+    // The attempt is outdated with its generation: a ticket it is still fetching would only be thrown away (a
+    // single-use ticket and a round trip on 3G), or go out for the next identity after waiting for its token.
+    ticketAbort?.abort();
+    ticketAbort = null;
     clearInterval(pingTimer);
     clearTimeout(replaceTimer);
     for (const channel of channels.values()) {
@@ -391,7 +410,10 @@ export function createLiveClient({
     const gen = ++generation;
     attemptGen = gen;
     const abort = new AbortController();
+    ticketAbort = abort;
     const timeout = setTimeout(() => abort.abort(), LIVE_TIMING.ticketTimeoutMs);
+    // An abort doesn't end a wait for the token, so `finally` may come much later: the timer goes with the abort.
+    abort.signal.addEventListener("abort", () => clearTimeout(timeout));
     let ticket: { ticket: string; url: string } | null = null;
     let failure: unknown;
     try {
@@ -401,6 +423,7 @@ export function createLiveClient({
     } finally {
       clearTimeout(timeout);
       if (attemptGen === gen) attemptGen = null;
+      if (ticketAbort === abort) ticketAbort = null;
     }
     // Torn down meanwhile: a follower who came back since has started its own attempt (`attempting()` is per
     // generation), so this one just ends.
@@ -528,7 +551,7 @@ export function createLiveClient({
   }
 
   function release(channel: Channel) {
-    // A late unsubscribe of a channel that was closed and made again must not take the new one down.
+    // A late unsubscribe of a channel that was released and made again must not take the new one down.
     if (channel.listeners.size > 0 || channels.get(channel.dropId) !== channel) return;
     channels.delete(channel.dropId);
     for (const timer of [channel.staleTimer, channel.snapshotTimer, channel.phaseTimer]) {
@@ -558,6 +581,8 @@ export function createLiveClient({
 
   return {
     subscribe(dropId, listener) {
+      // A closed client stays closed (a subscribe from an effect committed before the rebuild, say): nothing opens.
+      if (closed) return () => {};
       let channel = channels.get(dropId);
       if (!channel) {
         channel = {
@@ -592,6 +617,7 @@ export function createLiveClient({
       return channels.get(dropId)?.view ?? idleView(dropId);
     },
     close() {
+      closed = true;
       for (const channel of [...channels.values()]) {
         clearTimeout(channel.lingerTimer);
         channel.listeners.clear();

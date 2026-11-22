@@ -72,11 +72,14 @@ messages and connection changes, never on a tick or an unchanged pong.
   `onTicketError(problem)` for a ticket attempt that got an answer and no ticket (never a network failure). A callback
   that throws is logged by its error's name only.
 - **Lifecycle:** the first listener of a drop opens its channel (and the socket); `unsub` goes 1 s after the last one
-  leaves (StrictMode remounts and the waiting room → live room keep it); no channel → the socket closes. `close()`
-  stops everything now; it isn't terminal (a later `subscribe` opens again), and a late unsubscribe from before it
-  can't touch the new channel. The socket keeps the identity of the ticket it opened with, so the app needs a new
-  client when the session changes hands — `close()` alone drops every listener, so the mini-app provides a new client
-  instead and every `useLiveDrop` resubscribes (F05b D3). Timings: `LIVE_TIMING`.
+  leaves (StrictMode remounts and the waiting room → live room keep it); no channel → the socket closes and a ticket
+  request in flight is aborted (one still waiting for its token is never sent). **`close()` is final** (F05c): it
+  stops everything now, a later `subscribe` opens nothing and `view` is the idle one. Never close a client you will
+  follow with again, e.g. in an effect's cleanup (StrictMode runs it and mounts again): make a new client. `close()`
+  doesn't tell followers (a mounted `useLiveDrop` would keep showing its last view, `live` included): provide the new
+  client in the same task as closing the old one, as the mini-app's `live.tsx` does. The socket
+  keeps the identity of the ticket it opened with, so when the session changes hands the mini-app provides a new
+  client, closes the old one and every `useLiveDrop` resubscribes (F05b D3, F02d). Timings: `LIVE_TIMING`.
 - **Validation:** `validate` (from `@drop/live/validate`, ajv against `contracts/ws-events.schema.json`) drops and
   `console.error`s a message the contract rejects; tests always pass it, and the mini-app loads it with `import()` in
   development and mock builds only (F05b D1; a live build is checked to have none of it). Logs never include the
@@ -102,6 +105,6 @@ against `ClientMessage`. Examples: `e2e/fake-live-server.test.ts` (the client in
 mock build in Chromium).
 
 **Built in:** F01b (generated types), F05a (client, hook, fake), F05b (callbacks, `Retry-After`, hidden close; the
-real fake server and the mini-app's wiring). **Rules:** never imported by `packages/practice`.
+real fake server and the mini-app's wiring), F05c (a final `close()`, the aborted ticket request). **Rules:** never imported by `packages/practice`.
 `ws-types.ts` is generated — never edit it. The main entry never reaches `testing/` or `validate.ts`
 (`src/entry.test.ts`).

@@ -344,6 +344,50 @@ describe("a new client when the session's identity changes (SEC2, F02d)", () => 
     expect(live.getClient()).not.toBe(first);
   });
 
+  it("AppLiveProvider: a hand-over during a ticket request aborts it; the new client opens the only socket (F05c)", async () => {
+    const session = fakeSession("signed-in");
+    const answers = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    const requests: Request[] = [];
+    const { live, story } = setup({
+      session,
+      ticketFetch: (request) => {
+        requests.push(request);
+        if (requests.length > 1) return answers.fetch(request);
+        return new Promise<Response>((_resolve, reject) =>
+          request.signal.addEventListener("abort", () =>
+            reject(new DOMException("The operation was aborted.", "AbortError")),
+          ),
+        );
+      },
+    });
+    fake.play({
+      name: "room",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    function Room() {
+      const { connection, snapshot } = useLiveDrop(DROP);
+      return (
+        <p>
+          {connection} {snapshot?.seq ?? "…"}
+        </p>
+      );
+    }
+    render(
+      <AppLiveProvider live={live}>
+        <Room />
+      </AppLiveProvider>,
+    );
+    await run(50);
+    expect(requests.map((request) => request.signal.aborted)).toEqual([false]);
+    session.publish("signing-in", { handOver: true });
+    await run(50);
+    expect(requests.map((request) => request.signal.aborted)).toEqual([true, false]);
+    expect(fake.connections.map((connection) => connection.state)).toEqual(["open"]);
+    expect(screen.getByText("live 3410")).toBeInTheDocument();
+  });
+
   it("AppLiveProvider: useLiveDrop connects through the app's api; a hand-over closes that socket and resubscribes on a new one", async () => {
     const session = fakeSession("signed-in");
     const { live, story, mock } = setup({ session });
