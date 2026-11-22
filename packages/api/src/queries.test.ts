@@ -8,6 +8,7 @@ import {
   dropMeQuery,
   dropQuery,
   dropsQuery,
+  isUserScopedKey,
   meQuery,
   queryKeys,
   shareQuery,
@@ -117,5 +118,42 @@ describe("query options", () => {
     const share = await new QueryClient().fetchQuery(shareQuery(api, id, "en"));
     expect(share).toEqual({ url: `https://drop.test/drop/?id=${id}`, text: 'LG 55" TV · DROP' });
     expect(mock.log.map((entry) => entry.op)).toEqual(["GET /drops/{dropId}/share"]);
+  });
+});
+
+describe("isUserScopedKey (F02d): what a hand-over to another identity removes from the cache", () => {
+  const id = FIXTURE_IDS.lgTv;
+  /** Every queryKeys entry: the keys it makes, and whether each holds one user's data. */
+  const table: Record<keyof typeof queryKeys, [key: readonly unknown[], userScoped: boolean][]> = {
+    me: [[queryKeys.me, true]],
+    wallet: [[queryKeys.wallet, true]],
+    // Prefixes, for invalidation only (no query is stored under them): unknown, so the user's.
+    allDrops: [[queryKeys.allDrops, true]],
+    dropAll: [[queryKeys.dropAll(id), true]],
+    drops: [
+      [queryKeys.drops("live", true), true],
+      [queryKeys.drops("results", false), false],
+    ],
+    drop: [
+      [queryKeys.drop(id, true), true],
+      [queryKeys.drop(id, false), false],
+    ],
+    dropMe: [[queryKeys.dropMe(id), true]],
+    // Not personal text, but answered for the token (a suspended account's error too).
+    share: [[queryKeys.share(id, "am"), true]],
+  };
+
+  it("every queryKeys entry is classified: the user's unless answered without a token", () => {
+    expect(Object.keys(table).sort()).toEqual(Object.keys(queryKeys).sort());
+    for (const [name, rows] of Object.entries(table)) {
+      for (const [key, userScoped] of rows) {
+        expect({ name, key, userScoped: isUserScopedKey(key) }).toEqual({ name, key, userScoped });
+      }
+    }
+  });
+
+  it("a key it doesn't know counts as the user's: a hand-over removes it", () => {
+    expect(isUserScopedKey(["ledger", 1])).toBe(true);
+    expect(isUserScopedKey(["drops", "live"])).toBe(true);
   });
 });

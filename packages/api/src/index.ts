@@ -23,6 +23,7 @@ export {
   dropMeQuery,
   dropQuery,
   dropsQuery,
+  isUserScopedKey,
   meQuery,
   queryKeys,
   shareQuery,
