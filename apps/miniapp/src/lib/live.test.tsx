@@ -25,6 +25,7 @@ function fakeSession(status: SessionStatus = "idle") {
       return () => listeners.delete(listener);
     },
     getSnapshot: () => snapshot,
+    pending: () => null,
     /** Publishes `next`; `handOver` starts a new identity with it (as session.ts does when a hand-over begins). */
     publish(next: SessionStatus, { handOver = false } = {}) {
       const identity = snapshot.identity + (handOver ? 1 : 0);

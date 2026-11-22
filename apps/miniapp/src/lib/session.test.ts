@@ -30,6 +30,12 @@ afterAll(() => mock.close());
 const ops = () => mock.log.map((entry) => `${entry.op} ${entry.status}`);
 const count = (op: string) => mock.log.filter((entry) => entry.op === op).length;
 const expireSessions = () => expire(mock);
+/** "Briefly busy": the contract's 503 that didn't use a refresh token. */
+const busy = () =>
+  Response.json(
+    { type: "https://drop.et/problems/internal", title: "INTERNAL", status: 503, code: "INTERNAL" },
+    { status: 503, headers: { "Content-Type": "application/problem+json", "Retry-After": "2" } },
+  );
 const stored = (storage: Storage) => JSON.parse(storage.getItem(SESSION_STORAGE_KEY) ?? "null");
 
 describe("signing in (AC 2)", () => {
@@ -301,7 +307,7 @@ describe("expired tokens (AC 3)", () => {
     expect(bridge.calls.getAuthCode).toBe(2);
   });
 
-  it("a refresh that fails on the network fails the request as NETWORK and keeps the session", async () => {
+  it("a refresh that fails on the network fails the request as NETWORK and stays signed in; the token is spent (F05d)", async () => {
     const { api, session, storage, bridge } = boot();
     await session.start();
     expireSessions();
@@ -310,7 +316,8 @@ describe("expired tokens (AC 3)", () => {
     const error = await unwrap(api.GET("/me")).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(toProblem(error).code).toBe("NETWORK");
-    expect(stored(storage)).toMatchObject({ accessToken: "mock-access-1" });
+    expect(session.getSnapshot().status).toBe("signed-in"); // a blip doesn't replace the screen
+    expect(stored(storage)).toBeNull(); // the token may have been used: a reload mustn't send it again
     expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1);
   });
 
@@ -368,9 +375,9 @@ describe("expired tokens (AC 3)", () => {
 
   it.each([
     ["429 RATE_LIMITED", () => problem(429, "RATE_LIMITED")],
-    ["a bare 500", () => new Response("Bad gateway", { status: 500 })],
+    ["503 INTERNAL with Retry-After", () => busy()],
   ])(
-    "a refresh answered %s keeps the session; the request gets its own 401 (only a 401 means refused)",
+    "a refresh answered %s keeps the session and the token (not used); the request gets its own 401",
     async (_, refused) => {
       const { api, session, storage, bridge, sent } = boot({
         answer: (path) => (path === "/auth/refresh" ? refused() : undefined),
@@ -387,6 +394,39 @@ describe("expired tokens (AC 3)", () => {
       expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1);
       expect(stored(storage)).toMatchObject({ accessToken: "mock-access-1" });
       expect(session.getSnapshot().status).toBe("signed-in");
+
+      await api.GET("/me"); // the next 401 may send that same token again
+      const refreshes = sent.filter((r) => r.path === "/auth/refresh").map((r) => r.body);
+      expect(refreshes).toHaveLength(2);
+      expect(refreshes[1]).toBe(refreshes[0]);
+      expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1);
+    },
+  );
+
+  it.each([
+    ["a bare 500", () => new Response("Bad gateway", { status: 500 })],
+    ["500 INTERNAL", () => problem(500, "INTERNAL")],
+    ["503 INTERNAL without Retry-After", () => problem(503, "INTERNAL")],
+    ["a gateway's 429 (no problem body)", () => new Response("Slow down", { status: 429 })],
+    ["422 VALIDATION", () => problem(422, "VALIDATION")],
+  ])(
+    "a refresh answered %s: the request gets its own 401 and the token is spent; the next 401 signs in (F05d)",
+    async (_, failed) => {
+      const { api, session, storage, bridge, sent } = boot({
+        answer: (path) => (path === "/auth/refresh" ? failed() : undefined),
+      });
+      await session.start();
+      expireSessions();
+
+      expect((await api.GET("/me")).response.status).toBe(401);
+      expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
+      expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1);
+      expect(stored(storage)).toBeNull();
+
+      expect((await api.GET("/me")).response.status).toBe(401); // it was the previous identity's (F02d D9)
+      expect(sent.filter((r) => r.path === "/auth/refresh")).toHaveLength(1);
+      expect((bridge as MockTelebirr).calls.getAuthCode).toBe(2);
+      expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
     },
   );
 
@@ -572,5 +612,115 @@ describe("identity (F02d): whose session requests and sockets speak for", () => 
     expect((await wallet).response.status).toBe(401);
     expect(count("POST /auth/refresh")).toBe(1);
     expect(mock.log.filter((e) => e.op === "GET /wallet").map((e) => e.status)).toEqual([401]);
+  });
+});
+
+describe("a refresh token that may have been used (F05d; contract: never sent twice)", () => {
+  /** The server rotated the first session's refresh token, and its answer never arrived. */
+  const loseRefreshAnswer = () => {
+    expireSessions();
+    mock.db.auth.usedRefreshTokens.push("mock-refresh-1");
+    mock.use("refresh:NETWORK", { once: true });
+  };
+
+  it("a refresh whose answer was lost is never sent again: the next 401 signs in with a new code", async () => {
+    const { api, session, storage, bridge } = boot();
+    await session.start();
+    loseRefreshAnswer();
+    await expect(unwrap(api.GET("/me"))).rejects.toMatchObject({ problem: { code: "NETWORK" } });
+
+    expect((await api.GET("/me")).response.status).toBe(401);
+    expect(count("POST /auth/refresh")).toBe(1);
+    expect((bridge as MockTelebirr).calls.getAuthCode).toBe(2);
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
+    expect(stored(storage)).toMatchObject({ accessToken: "mock-access-2" });
+    await expect(unwrap(api.GET("/me"))).resolves.toMatchObject({ handle: "Selam_42" });
+  });
+
+  it.each(["during", "after a lost"])(
+    "a reload %s refresh signs in and never sends that token again",
+    async (when) => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const first = boot({
+        delay: (path) => (when === "during" && path === "/auth/refresh" ? held : undefined),
+      });
+      await first.session.start();
+      expireSessions();
+      if (when !== "during") loseRefreshAnswer();
+      const request = first.api.GET("/me").catch(() => undefined);
+      if (when === "during") {
+        await vi.waitFor(() => expect(first.sent.map((r) => r.path)).toContain("/auth/refresh"));
+      } else {
+        await request;
+      }
+
+      const reloaded = boot({ storage: first.storage });
+      await reloaded.session.start();
+      expect(reloaded.sent.map((r) => r.path)).toEqual(["/auth/telebirr"]);
+      release();
+      await request;
+    },
+  );
+
+  it("a consent change never writes a spent token back; one that wasn't used is stored with it", async () => {
+    const lost = boot();
+    await lost.session.start();
+    loseRefreshAnswer();
+    await lost.api.GET("/me").catch(() => undefined);
+    lost.session.requireConsent();
+    expect(stored(lost.storage)).toBeNull();
+    lost.session.markConsented();
+    expect(stored(lost.storage)).toBeNull();
+
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const limited = boot({
+      delay: (path) => (path === "/auth/refresh" ? held : undefined),
+      answer: (path) => (path === "/auth/refresh" ? problem(429, "RATE_LIMITED") : undefined),
+    });
+    await limited.session.start();
+    expireSessions();
+    const request = limited.api.GET("/me");
+    await vi.waitFor(() => expect(limited.sent.map((r) => r.path)).toContain("/auth/refresh"));
+    limited.session.requireConsent();
+    release();
+    await request;
+    expect(stored(limited.storage)).toMatchObject({ consentRequired: true });
+  });
+
+  it("a join whose refresh got no answer is never sent for the next sign-in", async () => {
+    const { api, session } = boot();
+    await session.start();
+    loseRefreshAnswer();
+    const dropId = FIXTURE_IDS.lgTv;
+    const key = newIdempotencyKey();
+    const join = () =>
+      api.POST("/drops/{dropId}/registrations", {
+        params: { path: { dropId }, header: idempotencyHeader(key) },
+      });
+    await expect(join()).rejects.toMatchObject({ problem: { code: "NETWORK" } });
+    expect((await join()).response.status).toBe(401); // the resend of a lost answer, same key
+
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
+    const joins = mock.log.filter((e) => e.op === "POST /drops/{dropId}/registrations");
+    expect(joins.map((e) => e.status)).toEqual([401, 401]);
+    expect(mock.db.myDrops[dropId]).toBeUndefined();
+  });
+
+  it("a request made as the spent token's sign-in begins waits for it", async () => {
+    const { api, session, sent } = boot();
+    await session.start();
+    loseRefreshAnswer();
+    await api.GET("/me").catch(() => undefined);
+    let wallet: Promise<unknown> | undefined;
+    session.subscribe(() => {
+      if (session.getSnapshot().status === "signing-in") wallet = api.GET("/wallet");
+    });
+    await api.GET("/me");
+    await wallet;
+    expect(sent.filter((r) => r.path === "/wallet").map((r) => r.authorization)).toEqual([
+      "Bearer mock-access-2",
+    ]);
   });
 });

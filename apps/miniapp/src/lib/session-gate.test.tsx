@@ -10,6 +10,7 @@ import { useState } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootApp, expireSessions, problem, refuseNextRefresh } from "../test/app";
 import { createAppQueryClient } from "./query-client";
+import { SESSION_TIMING } from "./session";
 import { SessionGate } from "./session-gate";
 
 const navigation = vi.hoisted(() => ({ pathname: "/wallet/", replace: vi.fn() }));
@@ -278,5 +279,30 @@ describe("a hand-over (F02e)", () => {
     await act(() => app.api.GET("/me")); // a hand-over
     expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
     expect(screen.getByRole("button", { name: "taps 0" })).toBeInTheDocument();
+  });
+});
+
+describe("a Try again that gets no answer (F05d)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("a Try again that never answers ends: after 60 s the button works and asks for a new code", async () => {
+    vi.useFakeTimers();
+    const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const bridge = createMockTelebirr({ authOutcome: "failed" });
+    renderGate(bootApp({ bridge }));
+    await run(0);
+    const getAuthCode = vi.fn(() => new Promise<string>(() => {}));
+    bridge.getAuthCode = getAuthCode; // telebirr stops answering
+
+    const button = () => screen.getByRole("button", { name: "Try again" });
+    fireEvent.click(button());
+    await run(SESSION_TIMING.authCodeMs - 1);
+    expect(button()).toHaveAttribute("aria-busy", "true");
+    await run(1);
+    expect(button()).toHaveAttribute("aria-busy", "false");
+    expect(screen.getByRole("heading", { name: "We couldn't sign you in" })).toBeInTheDocument();
+    fireEvent.click(button());
+    await run(0);
+    expect(getAuthCode).toHaveBeenCalledTimes(2);
   });
 });
