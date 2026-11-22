@@ -212,9 +212,10 @@ export function createSession(options: SessionOptions): Session {
   let refreshing: Promise<string | null> | null = null;
 
   /**
-   * A hand-over to another identity begins (F02d D3): a new number, unless the current one hasn't settled. That covers
-   * the first sign-in, and the later steps of the same hand-over (clear(), then signIn(), then adopt()), so one
-   * hand-over changes it once, at its start: the previous identity's socket and data go while signing in.
+   * A hand-over to another identity (F02d D3): a new number, unless the current one hasn't settled. That covers the
+   * first sign-in, and the later steps of the same hand-over (clear(), then signIn(), then adopt()), so one hand-over
+   * changes it once, at its first step: for a refused refresh before telebirr is asked (the previous identity's socket
+   * and data go while signing in), for a spent token once telebirr has answered (F05e G1).
    */
   const handOver = () => {
     if (!claimed) return;
@@ -320,10 +321,10 @@ export function createSession(options: SessionOptions): Session {
   const track = <T>(promise: Promise<T>): Promise<T> => {
     inFlight = promise;
     // Both outcomes are handled here; the caller still sees the rejection on `promise` itself.
-    const settle = () => {
+    const done = () => {
       if (inFlight === promise) inFlight = null;
     };
-    promise.then(settle, settle);
+    promise.then(done, done);
     return promise;
   };
 
@@ -372,7 +373,7 @@ export function createSession(options: SessionOptions): Session {
    * (the request fails as NETWORK, G3 / C10); any other answer keeps the request's 401. After those two the token is
    * spent unless the answer says it wasn't used (429, 503 with Retry-After), and the next 401 signs in instead of
    * refreshing: that 401 also proves the network is back, so a blip while offline doesn't replace the screen (F05d H2).
-   * Both sign-ins are limited (AUTO_SIGN_IN).
+   * That sign-in hands over when telebirr has answered (replaceSpentSession); both are limited (AUTO_SIGN_IN).
    */
   function renew(used: string): Promise<string | null> {
     if (tokens && tokens.accessToken !== used) return Promise.resolve(tokens.accessToken);
@@ -444,8 +445,9 @@ export function createSession(options: SessionOptions): Session {
     async getToken() {
       await this.start();
       // Whom the request speaks for: the identity whose token is held now (F02e). If a hand-over happens while it
-      // waits (a refused refresh, a spent token's sign-in), it goes out with that token, now refused: its 401 comes back (D9), and the tap is
-      // never sent with the next sign-in's token. A request made with no token (signing in) waits for whoever signs in.
+      // waits (a refused refresh, a spent token's sign-in), it goes out with that token, now refused: its 401 comes
+      // back (D9), and the tap is never sent with the next sign-in's token. A request made with no token (signing in)
+      // waits for whoever signs in.
       const owner = tokens ? { identity, accessToken: tokens.accessToken } : null;
       while (inFlight) await inFlight.catch(() => undefined);
       if (owner && owner.identity !== identity) return owner.accessToken;

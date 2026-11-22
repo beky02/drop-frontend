@@ -1,7 +1,7 @@
 ---
 id: F05e
 title: "Follow-up to F05d: refresh rules, sign-in limit, the ticket's idle timeout"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F02e, F05c, F04c, F04d]
 frames: []
 touches_money: true # true → money-reviewer (one order and one charge through a hand-over)
