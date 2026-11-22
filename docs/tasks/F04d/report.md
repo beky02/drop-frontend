@@ -29,6 +29,86 @@
 - **Screens:** every changed state shot in am and en and looked at.
 - **Docs:** the two READMEs, F07's note and frontend-patterns (the user's yes) say what the code does.
 
+## Tests proven
+- **Seen failing first on main's code (`308fa65`):** 48 of `kept-order.test.tsx`'s first 57 cases, each on the bug's
+  own symptom: two payable orders, the wrong label, a join or create from "Check again", a sheet after Back, an endless
+  busy, a key crossing users. Two use the new store's API (2g) and two the new harness option (3a), so those four fail
+  there for that reason. The 9 that passed guard what main did right and this change could break (1g's other amount,
+  2a covered, 2h, 2i (3), 2j, 3b, 4a busy).
+- The unit tests of the three helpers, the store and `runTopup` were red before the code (68 of 69 in that run).
+- **Then each guard was broken alone, in a copy (56 breaks, all caught):**
+
+| Test | What was broken |
+| --- | --- |
+| `tab-store` › …silently… | storage write not read back |
+| `tab-store` › …can't say… | unreadable storage reads as none |
+| `tab-store` › …removeItem refused… | removeItem has no fallback |
+| `kept-order` › …5e R13… | refused write not kept in memory |
+| `answer-by` › …never sent… | deadline doesn't abort |
+| `kept-order` › …3a a poll never… | deadline never fires |
+| `answer-by` › …past the deadline… | a past deadline still starts |
+| `owner` › …lands after a hand-over… | owner taken after a hand-over |
+| `owner` › …someone else's… | cache read for a stale identity |
+| `owner` › …doesn't cancel… | cancels the next identity's /me |
+| `pending-topup` › …nothing begins… | begin replaces an order |
+| `pending-topup` › …read that fails once… | begin on unreadable storage; survived at first, the test was strengthened |
+| `kept-order` › …1e storage throws… | begin ignores a refused write |
+| `kept-order` › …1g R19… | R19: always a new key |
+| `pending-topup` › …R19… | same key for another amount |
+| `kept-order` › …refuses only the order… | open ignores a refused write |
+| `pending-topup` › …only the create… | any key opens |
+| `use-topup` › …releases only its own… | release forgets any order |
+| `kept-order` › …1d A, B, A… | one record for everyone |
+| `kept-order` › …1a Back during the sheet… | not kept before the sheet |
+| `use-topup` › …never sent… | create sent without a record |
+| `kept-order` › …2c Back during… | sheet on a left screen (Q3) |
+| `use-topup` › …a hand-over during the create… | sheet after a hand-over |
+| `use-topup` › …another amount… | another amount is paid |
+| `use-topup` › …cancelled sheet is open keeps it… | cancel releases after a hand-over |
+| `use-topup` › …still PENDING after… | PENDING releases |
+| `use-topup` › …PAID releases… | PAID doesn't release |
+| `use-topup` › …401… | 401 ends the create |
+| `use-topup` › …502… | unknown ends the create |
+| `use-topup` › …lands after a hand-over leaves… | stale refusal abandons |
+| `use-topup` › …a poll without an answer… | poll has no deadline |
+| `use-topup` › …create without an answer ends… | create has no deadline |
+| `kept-order` › …bridge never loads… | bridge load has no deadline |
+| `kept-order` › …1h a hand-over… | any identity's create locks |
+| `kept-order` › …1i a sheet… | any sending top-up locks |
+| `kept-order` › …1f a second screen… | no lock while creating |
+| `kept-order` › …2d ETB 200… | label ignores the running create |
+| `kept-order` › …1a Back during the sheet… | label ignores the kept order |
+| `kept-order` › …2e ETB 200… | chips ignore the kept amount |
+| `kept-order` › …2a a 404 on… | 404 creates (Q1) |
+| `kept-order` › …2b PAID on… | PAID joins (Q2) |
+| `kept-order` › …still short… | PAID ignores a short balance |
+| `kept-order` › …wallet can't be read… | PAID without a wallet stays A4b |
+| `kept-order` › …3a the check never… | check has no deadline |
+| `kept-order` › …3a the wallet read… | wallet has no deadline |
+| `kept-order` › …never loaded… | hung wallet read not cancelled; survived at first, the test was strengthened |
+| `kept-order` › …kept just before… | an unchecked priced tap over an order; survived at first, the test was strengthened |
+| `kept-order` › …2f M22… | M22: auto-covered Pay |
+| `kept-order` › …2j a kept… | G4 retries the preset |
+| `kept-order` › …5b SEC7… | join keys without owner |
+| `kept-order` › …5a SEC6… | open sends without owner |
+| `kept-order` › …M19… | M19 not remembered |
+| `kept-order` › …N7… | N7 only 403 |
+| `kept-order` › …5f a join tapped… | join without the owner's kept key |
+| `kept-order` › …5f /me never… | NotSent resent by itself; survived at first, the test was strengthened |
+| `kept-order` › …5f /me refused… | /me refusal shown as refusal |
+
+## Screens
+360 × 800, `e2e/screenshots/`, against design-spec §4 A4b and §6 (no frames are exported).
+
+| Frame | State | am | en | Matches? |
+| --- | --- | --- | --- | --- |
+| A4 | Pay | `join-pay-am` | `join-pay-en` | yes, unchanged |
+| A4b | priced | `join-low-am` | `join-low-en` | yes, unchanged |
+| A4b | busy with the ordered amount, chips locked | `join-low-busy-am` | `join-low-busy-en` | yes |
+| A4b | "Check again", a kept ETB 200 picked, chips locked | `join-low-pending-am` | `join-low-pending-en` | yes, with F04b's pending note |
+| A4b | couldn't start (new shot) | `join-low-error-am` | `join-low-error-en` | yes, with F04b's copy in the warning colour |
+| G4 | payment failed | `join-payment-failed-am` | `join-payment-failed-en` | yes, unchanged |
+
 ## Contract requests
 - [014: say when a top-up order can no longer be paid](../../contract-requests/014-topup-final-status.md), approved by
   the user at the plan gate (Q4). It needs a drop-backend task. Until it is answered, a late-paid FAILED, EXPIRED or
