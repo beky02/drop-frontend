@@ -1,5 +1,13 @@
 # F05e — report
 
+**DO NOT MERGE `1d875a9` (22 Nov 2026): a money blocker, reproduced by the author.** G1 ("reset after sign-in"), SEC4
+and C4 each let a cancelled top-up's order be released where main keeps it: a second payable order (G1 and SEC4 on
+four paths, C4 on one). G1 also opens telebirr's pay sheet during a sign-in. Going back to main's timing for those
+three matched main on every money probe run (12 cases) and passed 275 money tests, in a throwaway copy.
+Review of `1d875a9`: contract, perf and security passed; money, live-clock, quality and spec failed. Also open: L1
+(work under 1 s) and a regression in its timer after a freeze (LC2). Nothing is fixed yet; the scope is the user's
+call.
+
 ## Review brief
 
 - **Diff:** `git diff main...HEAD`. The finding ids (C1, L1, SEC4…) are those of `docs/tasks/F05d/report.md`; plan.md
