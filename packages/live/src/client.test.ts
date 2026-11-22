@@ -530,6 +530,7 @@ function slowTickets(delays: number[]) {
 function setupSlow(
   delays: number[],
   getToken: () => string | null | Promise<string | null> = () => null,
+  waitForSession?: () => Promise<unknown> | null,
 ) {
   const fake = createFakeLive({ validateClient: createSchemaValidator("ClientMessage") });
   const tickets = slowTickets(delays);
@@ -540,6 +541,7 @@ function setupSlow(
     validate: createSchemaValidator(),
     random: () => 0,
     onTicketError,
+    waitForSession,
   });
   clients.push(client);
   const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
@@ -1189,5 +1191,91 @@ describe("close() is final (F05c)", () => {
     await run(100);
     expect(onTicketError).not.toHaveBeenCalled();
     expect(tickets.sent).toEqual([]);
+  });
+});
+
+describe("the ticket timeout and the session (F05d)", () => {
+  /** A session working on a token: the request waits in getToken until it is settled. */
+  function workingSession() {
+    let done = () => {};
+    let failed = (_error: Error) => {};
+    const work = new Promise<void>((resolve, reject) => {
+      done = resolve;
+      failed = reject;
+    });
+    let working = true;
+    const settle = (how: "resolves" | "rejects") => {
+      working = false;
+      if (how === "resolves") done();
+      else failed(new Error("the refresh got no answer"));
+    };
+    const getToken = () =>
+      work.then(
+        () => "t",
+        () => "t",
+      );
+    return { getToken, settle, waitForSession: () => (working ? work : null) };
+  }
+
+  it.each(["resolves", "rejects"] as const)(
+    "the ticket timeout waits for the session, then gives the request 10 s (the wait %s)",
+    async (how) => {
+      const session = workingSession();
+      const { client, tickets } = setupSlow([Infinity], session.getToken, session.waitForSession);
+      client.subscribe(DROP, () => {});
+      await run(13_000);
+      expect(client.view(DROP).connection).toBe("connecting"); // a slow token isn't a dead network
+      session.settle(how);
+      await run(0);
+      expect(tickets.sent).toHaveLength(1);
+      await run(LIVE_TIMING.ticketTimeoutMs - 10);
+      expect(tickets.sent[0]!.signal.aborted).toBe(false);
+      await run(10);
+      expect(tickets.sent[0]!.signal.aborted).toBe(true);
+      expect(client.view(DROP).connection).toBe("offline");
+    },
+  );
+
+  it("a session with nothing to wait for: abandoned after 10 s", async () => {
+    const { client, tickets } = setupSlow(
+      [Infinity],
+      () => "t",
+      () => null,
+    );
+    client.subscribe(DROP, () => {});
+    await run(LIVE_TIMING.ticketTimeoutMs);
+    expect(tickets.sent[0]!.signal.aborted).toBe(true);
+    expect(client.view(DROP).connection).toBe("offline");
+  });
+
+  it("close() while waiting for the session leaves no timer, and the wait's end arms none", async () => {
+    const session = workingSession();
+    const { client, tickets } = setupSlow(
+      [Infinity],
+      () => new Promise<string | null>(() => {}), // the token wait outlasts that work (a second one follows it)
+      session.waitForSession,
+    );
+    client.subscribe(DROP, () => {});
+    await run(13_000);
+    client.close();
+    expect(vi.getTimerCount()).toBe(0);
+    session.settle("resolves");
+    await run(0);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(tickets.sent).toEqual([]);
+  });
+
+  it("an attempt that ended during the wait isn't timed again when the wait ends", async () => {
+    const session = workingSession(); // someone else's refresh: this ticket doesn't wait for it
+    const { client, tickets } = setupSlow([12_000], () => "t", session.waitForSession);
+    client.subscribe(DROP, () => {});
+    await run(12_500); // answered at 12 s
+    expect(tickets.sent[0]!.signal.aborted).toBe(false);
+    client.close();
+    await run(100);
+    expect(vi.getTimerCount()).toBe(0);
+    session.settle("resolves");
+    await run(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

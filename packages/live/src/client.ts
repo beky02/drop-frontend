@@ -35,7 +35,10 @@ export const LIVE_TIMING = {
   replaceAfterMs: 6000,
   /** A `sub` unanswered for this long → the socket is replaced. */
   snapshotWaitMs: 5000,
-  /** `POST /live/ticket` unanswered for this long → abandoned as a network failure (a stalled 3G request). */
+  /**
+   * `POST /live/ticket` unanswered for this long → abandoned as a network failure (a stalled 3G request). Time the
+   * session spends on a token doesn't count (`waitForSession`, F05d).
+   */
   ticketTimeoutMs: 10_000,
   /** A socket still not open after this long → abandoned as a network failure (a stalled handshake). */
   openTimeoutMs: 6000,
@@ -85,6 +88,12 @@ export interface LiveClientOptions {
    * development only. Off by default: a production client sends its ticket over TLS only.
    */
   allowLoopbackWs?: boolean;
+  /**
+   * The app's work on a token (a sign-in, a refresh), or null when there is none. A ticket request can sit inside it,
+   * before it is sent or between a 401 and its re-send, so when its timeout fires the client waits for this and then
+   * gives the request a fresh `ticketTimeoutMs`: a slow token isn't a dead network. It must always settle (F05d).
+   */
+  waitForSession?: () => Promise<unknown> | null;
 }
 
 export interface LiveClient {
@@ -151,6 +160,7 @@ export function createLiveClient({
   onTicketError,
   random = Math.random,
   allowLoopbackWs = false,
+  waitForSession,
 }: LiveClientOptions): LiveClient {
   const sync = createTimeSync();
   const channels = new Map<string, Channel>();
@@ -411,7 +421,17 @@ export function createLiveClient({
     attemptGen = gen;
     const abort = new AbortController();
     ticketAbort = abort;
-    const timeout = setTimeout(() => abort.abort(), LIVE_TIMING.ticketTimeoutMs);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let settled = false;
+    const startTimeout = () => {
+      if (settled || abort.signal.aborted) return; // the attempt ended while the session worked
+      timeout = setTimeout(() => {
+        const work = waitForSession?.();
+        if (work) void work.then(startTimeout, startTimeout);
+        else abort.abort();
+      }, LIVE_TIMING.ticketTimeoutMs);
+    };
+    startTimeout();
     // An abort doesn't end a wait for the token, so `finally` may come much later: the timer goes with the abort.
     abort.signal.addEventListener("abort", () => clearTimeout(timeout));
     let ticket: { ticket: string; url: string } | null = null;
@@ -421,6 +441,7 @@ export function createLiveClient({
     } catch (error) {
       failure = error;
     } finally {
+      settled = true;
       clearTimeout(timeout);
       if (attemptGen === gen) attemptGen = null;
       if (ticketAbort === abort) ticketAbort = null;
