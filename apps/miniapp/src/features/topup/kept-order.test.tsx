@@ -850,8 +850,10 @@ describe("a kept order's amount is its owner's (F04d AC 4)", () => {
     delete mock.db.topups[orderId];
     down = true;
     await tap(again);
-    expect(await within(again).findByText(NOT_STARTED)).toBeInTheDocument();
-    expect(label(again)).toBe(TOP_UP);
+    await waitFor(() => expect(label(again)).toBe(TOP_UP));
+    await idle(again);
+    expect(picked(again)).toEqual(["ETB 50"]);
+    expect(within(again).queryByText(NOT_STARTED)).toBeNull(); // that tap started no top-up (review A4)
   });
 });
 
@@ -1092,5 +1094,156 @@ describe("join keys and open sends are their owner's (F04d D5)", () => {
       const name = app.storage.key(i)!;
       if (name !== "drop.session") expect(app.storage.getItem(name)).not.toMatch(/mock-|\+251/);
     }
+  });
+});
+
+describe("what changes by itself is read out (F04d review A1, A3, A5)", () => {
+  const said = (sheet: HTMLElement) => within(sheet).getByRole("status").textContent ?? "";
+
+  it("A1 a kept order that ends behind Back: the new priced label is announced", async () => {
+    mock.db.topupPendingPolls = 100_000;
+    const { app, a4b } = await openShort({}, { pollLimit: 100_000 });
+    fireEvent.click(await pick200(a4b));
+    await waitFor(() => expect(polled(app).length).toBeGreaterThan(0));
+    app.leave();
+    app.back();
+    const again = await toA4b();
+    mock.db.topupOutcome = "FAILED";
+    mock.db.topupPendingPolls = 0;
+    await waitFor(() => expect(said(again)).toBe(TOP_UP));
+  });
+
+  it("A1 a 404 on Check again: the priced label is announced", async () => {
+    const { a4b, check, orderId } = await openPending();
+    delete mock.db.topups[orderId];
+    fireEvent.click(check);
+    await waitFor(() => expect(said(a4b)).toBe(TOP_UP));
+  });
+
+  it("A1 PAID but still short: the priced label is announced", async () => {
+    let spent = false;
+    const { a4b, check } = await openPending({
+      answer: (path) =>
+        spent && path === "/wallet"
+          ? Response.json({
+              balanceSantim: 300,
+              balanceCapSantim: 100000,
+              freeTokens: 0,
+              todaySpentSantim: 0,
+              dailyLimitSantim: 30000,
+            })
+          : undefined,
+    });
+    mock.db.topupPendingPolls = 0;
+    spent = true;
+    fireEvent.click(check);
+    await waitFor(() => expect(said(a4b)).toBe(TOP_UP));
+  });
+
+  it("A1 Back during the create: what the button is now is announced", async () => {
+    const { delay, hold } = holds();
+    const { app, a4b } = await openShort({ delay });
+    const topUp = await pick200(a4b);
+    const release = hold(CREATE);
+    fireEvent.click(topUp);
+    await waitFor(() => expect(sent(app, CREATE)).toHaveLength(1));
+    app.leave();
+    app.back();
+    const again = await toA4b();
+    expect(said(again)).toBe("Please wait…");
+    release();
+    await waitFor(() => expect(said(again)).toBe(TOP_UP));
+  });
+
+  it("A3 Check again answered PENDING again: the note changes to busy and back, so it is read again", async () => {
+    const { delay, hold } = holds();
+    const { a4b, check } = await openPending({ delay });
+    expect(said(a4b)).toMatch(/hasn't confirmed/);
+    const release = hold(`${CREATE}/`);
+    fireEvent.click(check);
+    await waitFor(() => expect(said(a4b)).toBe("Please wait…"));
+    release();
+    await waitFor(() => expect(said(a4b)).toMatch(/hasn't confirmed/));
+  });
+
+  it("A3 a retry after couldn't start: the old error isn't left up while it runs", async () => {
+    mock.use("topup:BALANCE_CAP");
+    const { delay, hold } = holds();
+    const { a4b } = await openShort({ delay });
+    fireEvent.click(button(a4b));
+    expect(await within(a4b).findByText(NOT_STARTED)).toBeInTheDocument();
+    const release = hold(CREATE);
+    await tap(a4b);
+    await waitFor(() => expect(said(a4b)).toBe("Please wait…"));
+    release();
+    expect(await within(a4b).findByText(NOT_STARTED)).toBeInTheDocument();
+  });
+
+  it("A5 one live region from A4 to A4b", async () => {
+    mock.db.wallet.balanceSantim = 600;
+    await openDetail();
+    fireEvent.click(await screen.findByRole("button", { name: "Join drop · ETB 10" }));
+    const a4 = await screen.findByRole("dialog", { name: A4 });
+    const region = within(a4).getByRole("status");
+    await pastLatch();
+    fireEvent.click(await within(a4).findByRole("button", { name: PAY }));
+    const a4b = await screen.findByRole("dialog", { name: A4B });
+    expect(within(a4b).getByRole("status")).toBe(region);
+  });
+});
+
+describe("one read where one is enough (F04d review P1)", () => {
+  it("a PAID check reads the wallet once", async () => {
+    const { app, check } = await openPending();
+    await waitFor(() => expect(app.client.isFetching()).toBe(0));
+    const reads = sent(app, "/wallet").length;
+    mock.db.topupPendingPolls = 0;
+    fireEvent.click(check);
+    await screen.findByRole("dialog", { name: A4 });
+    await sleep(100);
+    expect(sent(app, "/wallet")).toHaveLength(reads + 1);
+  });
+});
+
+describe("the app's own limit is a minute (F04d AC 3, review S1)", () => {
+  afterEach(() => void vi.useRealTimers());
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  it.each([
+    ["from the tap, a create", CREATE],
+    ["from the tap, the wallet read", "/wallet"],
+    ["from the tap, the check", `${CREATE}/`],
+  ] as const)("%s without an answer: busy at 58 s, idle by 60 s", async (what, path) => {
+    const { delay, hold } = holds();
+    const checking = what.endsWith("check");
+    const a4b = checking ? (await openPending({ delay })).a4b : (await openShort({ delay })).a4b;
+    await sleep(50);
+    hold(path, never);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(button(a4b));
+    await waitFor(() => expect(isBusy(a4b)).toBe(true));
+    await pass(58_000);
+    expect(isBusy(a4b)).toBe(true);
+    await pass(2_100);
+    await idle(a4b, 1000);
+  });
+
+  it("from the sheet's close, polls without an answer: busy at 58 s, idle by 60 s, the order kept", async () => {
+    mock.db.topupPendingPolls = 100_000;
+    const { delay, hold } = holds();
+    const { bridge, sheets } = manualBridge();
+    const { app, a4b } = await openShort({ bridge, delay }, { pollLimit: 100_000 });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(button(a4b));
+    await waitFor(() => expect(sheets).toHaveLength(1));
+    await pass(90_000); // telebirr's sheet has no limit, and its time isn't the polls'
+    expect(isBusy(a4b)).toBe(true);
+    hold(`${CREATE}/`, never);
+    sheets[0]!("success");
+    await pass(58_000);
+    expect(isBusy(a4b)).toBe(true);
+    await pass(2_100);
+    await idle(a4b, 1000);
+    expect(app.topups.get()).not.toBeNull();
   });
 });

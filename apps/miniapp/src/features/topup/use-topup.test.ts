@@ -396,6 +396,7 @@ describe("runTopup keeps the order telebirr may pay (F04d D1)", () => {
     expect(pending.get()).toEqual({ orderId: order.id, amountSantim: 5000 });
   });
 
+  // 0.5.0 declares only the 200 here; the 404 is contract request 007's.
   it("polls answered 404 keep it: only the owner's check releases on that", async () => {
     const { bridge, pending, run } = tap();
     bridge.pay = async () => {
@@ -406,6 +407,26 @@ describe("runTopup keeps the order telebirr may pay (F04d D1)", () => {
     expect(ops()).toContain("GET /wallet/topups/{orderId}");
     expect(pending.get()).toEqual({ orderId: order.id, amountSantim: 5000 });
   });
+
+  it.each(["success", "cancelled"] as const)(
+    "a status this build doesn't know after a %s sheet never reads as ended (review C6)",
+    async (sheet) => {
+      const unknown = createApiClient({
+        baseUrl: MOCK_BASE_URL,
+        getToken: () => "t",
+        fetch: async (request) => {
+          const response = await globalThis.fetch(request);
+          if (request.method !== "GET") return response;
+          return Response.json({ ...((await response.json()) as object), status: "CLOSING" });
+        },
+      });
+      const { bridge, pending, run } = tap(unknown);
+      bridge.payOutcome = sheet;
+      await run();
+      // Kept, except by G3's own rule after a cancel.
+      expect(pending.get() !== null).toBe(sheet === "success");
+    },
+  );
 
   it("releases only its own order", async () => {
     mock.db.topupPendingPolls = 0;
@@ -503,11 +524,20 @@ describe("runTopup keeps the order telebirr may pay (F04d D1)", () => {
     [401, "UNAUTHENTICATED"],
     [403, "FORBIDDEN"],
     [403, "CONSENT_REQUIRED"],
-    [429, "RATE_LIMITED"],
+    [429, "RATE_LIMITED"], // 0.5.0 limits other routes; the 0.7.0 draft this one too
     [500, "INTERNAL"],
-    [502, "a gateway"],
+    [502, "no body: a gateway"],
+    [503, "INTERNAL with Retry-After: the contract's busy answer"],
   ] as const)("a create answered %s %s keeps its key (R19)", async (status, code) => {
-    const { pending, key, run } = tap(answering(() => problem(status, code)));
+    const answer = () => {
+      if (status === 502) return new Response("", { status });
+      if (status !== 503) return problem(status, code);
+      return Response.json(
+        { type: "about:blank", title: "busy", status, code: "INTERNAL" },
+        { status, headers: { "Content-Type": "application/problem+json", "Retry-After": "1" } },
+      );
+    };
+    const { pending, key, run } = tap(answering(answer));
     await expect(run()).rejects.toBeDefined();
     expect(pending.opening()).toEqual({ key, amountSantim: 5000 });
   });
@@ -566,6 +596,23 @@ describe("runTopup never waits on the server for good (F04d AC 3)", () => {
       expect(options.pending.get() !== null).toBe(sheet === "success");
     },
   );
+
+  it("a poll that hangs doesn't use up the polling: the next one can say PAID (review Q3, P3)", async () => {
+    mock.db.topupPendingPolls = 0;
+    let gets = 0;
+    const firstHangs = createApiClient({
+      baseUrl: MOCK_BASE_URL,
+      getToken: () => "t",
+      fetch: (request) =>
+        request.method === "GET" && ++gets === 1
+          ? new Promise<Response>(() => {})
+          : globalThis.fetch(request),
+    });
+    const options = { ...base(), maxWaitMs: 600, pollAnswerMs: 50 };
+    const result = await runTopup({ ...options, api: firstHangs });
+    expect(result.order.status).toBe("PAID");
+    expect(gets).toBe(2);
+  });
 
   it("the sheet's time doesn't come out of the polls': the limit starts when it closes", async () => {
     mock.db.topupPendingPolls = 2;

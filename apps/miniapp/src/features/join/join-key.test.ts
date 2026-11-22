@@ -72,4 +72,26 @@ describe("the join key store: one Idempotency-Key per join, kept in sessionStora
     expect(all.of(USER).get(DROP)).toBe(key);
     expect(all.of(USER).openSends(DROP)).toEqual(["send-1"]);
   });
+
+  it("a read that fails once forgets no open send and no key (review Q4)", () => {
+    const storage = memoryStorage();
+    const keys = createJoinKeys(() => storage).of(USER);
+    const key = newIdempotencyKey();
+    keys.markSent(DROP, key, "older");
+    const getItem = storage.getItem.bind(storage);
+    let failing = true;
+    storage.getItem = (name) => {
+      if (failing && name.includes(".sent.")) {
+        failing = false;
+        throw new DOMException("denied", "SecurityError");
+      }
+      return getItem(name);
+    };
+    keys.markSent(DROP, key, "newer");
+    expect(keys.openSends(DROP)).toEqual(["older", "newer"]);
+    storage.getItem = () => {
+      throw new DOMException("denied", "SecurityError");
+    };
+    expect(keys.get(DROP)).toBe(key);
+  });
 });

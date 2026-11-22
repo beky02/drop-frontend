@@ -46,7 +46,7 @@ import {
   type PendingTopup,
   type PendingTopups,
 } from "../topup/pending-topup";
-import { TOPUP_MAX_WAIT_MS, checkTopup, useTopup } from "../topup/use-topup";
+import { TOPUP_MAX_WAIT_MS, checkTopup, endsOrder, useTopup } from "../topup/use-topup";
 import { detailCta, type DetailCta } from "./cta";
 import { DetailContent } from "./detail-content";
 import { useShareDrop } from "./use-share";
@@ -359,10 +359,12 @@ function DropDetail({
     } catch (error) {
       if (toProblem(error).code === "NOT_FOUND") status = "gone";
     }
-    if (status && status !== "PENDING") own.release(order.orderId);
-    // Also when this screen is gone: the one now showing reads the new balance and puts the price on its button.
-    if (status === "PAID") void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
-    if (!here()) return;
+    if (status === "gone" || (status && endsOrder(status))) own.release(order.orderId);
+    if (!here()) {
+      // The screen now showing reads the new balance and puts the price on its button. This one reads it below.
+      if (status === "PAID") void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
+      return;
+    }
     if (status === "FAILED" || status === "EXPIRED") {
       setPreparing(null);
       return setView({
@@ -376,7 +378,7 @@ function DropDetail({
     setPreparing(null);
     const covers = fresh ? fresh.balanceSantim >= fee : status === "PAID";
     if (covers) return setView({ view: "pay" });
-    setView({ ...low, note: !fresh && status === "gone" ? "topupError" : undefined });
+    setView({ ...low, note: undefined });
   };
 
   /**

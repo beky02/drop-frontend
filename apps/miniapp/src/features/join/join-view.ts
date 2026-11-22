@@ -7,8 +7,9 @@ export type JoinView =
   /** A4. `note`: why the last tap was refused, said in the sheet. */
   | { view: "pay"; note?: "daily" | "monthly" | "failed" }
   /**
-   * A4b, from the server's `INSUFFICIENT_FUNDS`. `amountSantim` is the chip picked on this screen, never an order's
-   * amount: what the button shows while there is an order comes from the order itself (F04d D2).
+   * A4b, from the server's `INSUFFICIENT_FUNDS`. `amountSantim` is the amount picked on this screen (a chip, or
+   * G4's "Change amount" of this user's failed one). What the button shows while there is an order comes from the
+   * order itself (F04d D2).
    */
   | { view: "low"; shortfallSantim?: number; amountSantim: number; note?: "topupError" }
   /** G4: the top-up of `amountSantim` was `FAILED` or `EXPIRED`. */

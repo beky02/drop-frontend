@@ -750,24 +750,32 @@ describe("the Joined sheet", () => {
     expect(sms).toHaveAttribute("aria-checked", "false");
   });
 
-  it("before /me answers, a join waits and sends nothing: no promise to remind and no switch (review Q6, F04d D5)", async () => {
+  it("before /me answers, no promise to remind and no switch (review Q6)", async () => {
     let holdMe = false;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
     const never = new Promise<void>(() => {});
     mock.db.me.preferences.locale = "en";
     navigation.setUrl(`/drop/?id=${lgTv}`);
     const opened = await renderDetail({
-      delay: (path) => (holdMe && path === "/me" ? never : undefined),
+      delay: (path) =>
+        holdMe && path === "/me" ? never : path === REGISTRATIONS ? held : undefined,
     });
     await screen.findByRole("heading", { level: 1, name: 'LG 55" TV' });
-    // The page's own /me read hasn't answered: drop it from the cache and hold the next one.
+    // The tap needs its owner (F04d D5), so /me goes while the join is out: drop it and hold the next read.
+    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    await waitFor(() =>
+      expect(opened.sent.filter((entry) => entry.path === REGISTRATIONS)).toHaveLength(1),
+    );
     holdMe = true;
     opened.client.removeQueries({ queryKey: ["me"] });
-    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
-    expect(joins()).toEqual([]);
-    expect(screen.queryByRole("dialog", { name: "You're in!" })).toBeNull();
-    expect(screen.queryByText("15 min before")).toBeNull();
-    expect(screen.queryByRole("switch")).toBeNull();
+    release();
+    const joined = await dialog("You're in!");
+    expect(
+      within(joined).getByText(`The drop starts ${addis(mock.db.drops[lgTv]!.startAt)}.`),
+    ).toBeInTheDocument();
+    expect(within(joined).queryByText("15 min before")).toBeNull();
+    expect(within(joined).queryByRole("switch")).toBeNull();
   });
 
   it("with reminders off in /me, no reminder rows and no promise to remind", async () => {

@@ -263,7 +263,10 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
     return;
   }
   await page.waitForTimeout(TAP_LATCH_MS + 100); // A4b's button is A4's: past the double-tap latch
-  await a4b.getByRole("button", { name: copy.join.lowBtn.replace("{amount}", "ETB 50") }).click();
+  // The busy shot orders ETB 200, so it can't pass by showing the preset (F04d review D2).
+  const amount = state === "low-busy" ? "ETB 200" : "ETB 50";
+  if (amount !== "ETB 50") await a4b.getByRole("button", { name: amount, exact: true }).click();
+  await a4b.getByRole("button", { name: copy.join.lowBtn.replace("{amount}", amount) }).click();
   if (state === "low-busy") {
     await expect(a4b.locator('button[aria-busy="true"]')).toBeVisible();
     return;

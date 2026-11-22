@@ -31,19 +31,31 @@ export interface JoinKeys {
 
 export function createJoinKeys(storage: () => Storage | undefined): JoinKeys {
   const tab = createTabStore(storage);
+  /** The last value read or written: a read that fails is "can't say", and mustn't forget an open send or a key. */
+  const known = new Map<string, string | null>();
+  const read = (name: string) => {
+    const value = tab.get(name);
+    if (value === undefined) return known.get(name) ?? null;
+    known.set(name, value);
+    return value;
+  };
+  const write = (name: string, value: string | null) => {
+    known.set(name, value);
+    tab.set(name, value);
+  };
   function of(owner: string): JoinKeyStore {
     const keyName = (dropId: string) => `${PREFIX}${owner}.${dropId}`;
     const sentName = (dropId: string) => `${SENT}${owner}.${dropId}`;
-    const openSends = (dropId: string) =>
-      (tab.get(sentName(dropId)) ?? "").split(",").filter(Boolean);
+    const openSends = (dropId: string) => (read(sentName(dropId)) ?? "").split(",").filter(Boolean);
     const set = (dropId: string, key: IdempotencyKey) => {
-      tab.set(keyName(dropId), key);
+      write(keyName(dropId), key);
     };
     return {
       get(dropId) {
-        const value = tab.get(keyName(dropId));
-        if (value === undefined || value === null) return null;
+        const value = read(keyName(dropId));
+        if (value === null) return null;
         if (isIdempotencyKey(value)) return value;
+        known.delete(keyName(dropId));
         tab.discard(keyName(dropId)); // never send what isn't one of our keys
         return null;
       },
@@ -51,17 +63,17 @@ export function createJoinKeys(storage: () => Storage | undefined): JoinKeys {
       openSends,
       markSent(dropId, key, send) {
         set(dropId, key); // an older send's answer may have cleared it while this one waited for its token
-        tab.set(sentName(dropId), [...openSends(dropId), send].join(","));
+        write(sentName(dropId), [...openSends(dropId), send].join(","));
       },
       unmarkSent(dropId, send) {
         const open = openSends(dropId);
         if (!open.includes(send)) return;
         const others = open.filter((id) => id !== send);
-        tab.set(sentName(dropId), others.join(",") || null);
+        write(sentName(dropId), others.join(",") || null);
       },
       clear(dropId) {
-        tab.set(keyName(dropId), null);
-        tab.set(sentName(dropId), null);
+        write(keyName(dropId), null);
+        write(sentName(dropId), null);
       },
     };
   }

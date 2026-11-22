@@ -3,7 +3,7 @@ import { MOCK_BASE_URL, createApiClient, queryKeys } from "@drop/api";
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { QueryClient } from "@tanstack/react-query";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { actingAs } from "./acting-as";
 import { knownOwner, ownerOf } from "./owner";
 
@@ -79,5 +79,31 @@ describe("the tap's owner (F04d D1, D5)", () => {
     handOver();
     await expect(owner).rejects.toBeDefined();
     expect(client.isFetching()).toBe(1);
+  });
+
+  it("the timeout itself ends a hung read, whatever the phone's clock says then (review Q1)", async () => {
+    const { api, client, as } = world(never);
+    const now = Date.now();
+    // The timer fires with the clock a step behind it.
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      await expect(ownerOf(client, api, as, now + 40)).rejects.toMatchObject({
+        problem: { code: "NETWORK" },
+      });
+      expect(client.isFetching()).toBe(0);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("one tap's deadline doesn't end another's wait (review Q2)", async () => {
+    let give!: (token: string) => void;
+    const token = new Promise<string>((resolve) => (give = resolve));
+    const { api, client, as } = world(() => token);
+    const first = ownerOf(client, api, as, Date.now() + 40);
+    const second = ownerOf(client, api, as, Date.now() + 2000);
+    await expect(first).rejects.toMatchObject({ problem: { code: "NETWORK" } });
+    give("t");
+    expect(await second).toBe(FIXTURE_IDS.user);
   });
 });

@@ -20,6 +20,8 @@ import { isOrderId, type OwnerTopups } from "./pending-topup";
 /** Poll the order every second for at most a minute (F07 spec: 1 s, max 60 s) — by the clock, not by count (perf P3). */
 export const TOPUP_POLL_MS = 1000;
 export const TOPUP_POLL_LIMIT = 60;
+/** The longest wait for one poll, so that one which hangs doesn't use up the others' minute (F04d review Q3). */
+export const TOPUP_POLL_ANSWER_MS = 10_000;
 /** The longest wait for the server: from the tap to the sheet, and again from the sheet's close (F04d D4). */
 export const TOPUP_MAX_WAIT_MS = 60_000;
 
@@ -43,6 +45,15 @@ export interface TopupResult {
   /** What telebirr's sheet said — never whether the money arrived (TDD §2.2). */
   sheet: PayOutcome;
 }
+
+const IS_OVER: Record<Schemas["TopupOrder"]["status"], boolean> = {
+  PENDING: false,
+  PAID: true,
+  FAILED: true,
+  EXPIRED: true,
+};
+/** Whether the server ended the order. A status this build doesn't know hasn't: kept (F04d review C6). */
+export const endsOrder = (status: Schemas["TopupOrder"]["status"]) => IS_OVER[status] === true;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -82,6 +93,7 @@ export async function runTopup({
   pollMs = TOPUP_POLL_MS,
   pollLimit = TOPUP_POLL_LIMIT,
   maxWaitMs = TOPUP_MAX_WAIT_MS,
+  pollAnswerMs = TOPUP_POLL_ANSWER_MS,
   until = Date.now() + maxWaitMs,
 }: TopupVariables & {
   api: ApiClient;
@@ -89,6 +101,7 @@ export async function runTopup({
   pollMs?: number;
   pollLimit?: number;
   maxWaitMs?: number;
+  pollAnswerMs?: number;
 }): Promise<TopupResult> {
   const create = pending.opening();
   if (create?.key !== key || create.amountSantim !== amountSantim) {
@@ -135,14 +148,16 @@ export async function runTopup({
     }
     if (!as.current()) break;
     try {
-      order = await answerBy(deadline, (signal) => checkTopup(api, created.id, as, signal));
+      order = await answerBy(Math.min(deadline, Date.now() + pollAnswerMs), (signal) =>
+        checkTopup(api, created.id, as, signal),
+      );
     } catch {
       continue; // no answer this time: the next tick asks again
     }
-    if (order.status !== "PENDING") break;
+    if (endsOrder(order.status)) break;
   }
   // After a hand-over a cancelled sheet's poll wasn't sent, so the server never said: kept.
-  if (order.status !== "PENDING" || (sheet === "cancelled" && as.current())) {
+  if (endsOrder(order.status) || (sheet === "cancelled" && as.current())) {
     pending.release(created.id);
   }
   return { order, sheet };

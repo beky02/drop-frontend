@@ -1,7 +1,7 @@
 // Whose a kept order, a join key or an open send is (F04d D1, D5): `Me.userId`. The session's identity is only a
 // number of this page load; the user id is what still holds after a hand-over back to the same person, and a reload.
 import { ApiError, meQuery, queryKeys, type ApiClient } from "@drop/api";
-import type { QueryClient } from "@tanstack/react-query";
+import { isCancelledError, type QueryClient } from "@tanstack/react-query";
 import type { Acting } from "./acting-as";
 import { answerBy } from "./answer-by";
 
@@ -23,17 +23,25 @@ export async function ownerOf(
   as: Acting,
   deadline: number,
 ): Promise<string> {
-  if (!as.current()) throw noOwner("the session handed over after the tap");
-  try {
-    const { userId } = await answerBy(deadline, () => queryClient.ensureQueryData(meQuery(api)));
-    if (!as.current()) throw noOwner("the session handed over while /me was read");
-    if (!userId) throw noOwner("/me without a userId");
-    return userId;
-  } catch (error) {
-    // A read that never answers would hold the next tap's too. The next identity's read is left alone.
-    if (as.current() && Date.now() >= deadline) {
-      void queryClient.cancelQueries({ queryKey: queryKeys.me });
+  for (;;) {
+    if (!as.current()) throw noOwner("the session handed over after the tap");
+    try {
+      const { userId } = await answerBy(deadline, (signal) => {
+        // At the timeout itself, not by the clock afterwards (the two can disagree): a read that never answers would
+        // hold every later tap's. The next identity's read is left alone.
+        const giveUp = () => {
+          if (as.current()) void queryClient.cancelQueries({ queryKey: queryKeys.me });
+        };
+        signal.addEventListener("abort", giveUp, { once: true });
+        return queryClient.ensureQueryData(meQuery(api));
+      });
+      if (!as.current()) throw noOwner("the session handed over while /me was read");
+      if (!userId) throw noOwner("/me without a userId");
+      return userId;
+    } catch (error) {
+      // Another tap's deadline cancelled the read they shared: this one still has time, so it reads again.
+      if (isCancelledError(error) && Date.now() < deadline) continue;
+      throw error;
     }
-    throw error;
   }
 }
