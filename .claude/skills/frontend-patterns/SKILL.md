@@ -64,7 +64,9 @@ shared mock through the app's real wiring.
   (`isUserScopedKey`, next to `queryKeys`) and rebuilds the live client. A new key in `queryKeys` gets a row in
   `queries.test.ts`. A key that isn't a spectator's read counts as the user's. A user-scoped read is enabled by
   `useSettledSession().signedIn`, so the same publish re-renders it onto an empty query. Never keep a user's data
-  outside the query cache (a module variable, `localStorage`) where a hand-over can't reach it.
+  outside the query cache (a module variable, `localStorage`) where a hand-over can't reach it. The exception is what
+  money mustn't forget (F04d: a top-up's record, a join's key and open sends): `sessionStorage`, named by `Me.userId`
+  and read only for that user.
 - **On a hand-over the route remounts (F02e).** `SessionGate` keys its route on `identity`, so a screen's own state
   (a finished `useMutation`, refs, an open sheet) starts fresh for the next identity. A component above
   `SessionGate` (in `providers.tsx`) that keeps per-user state must reset it on `identity` itself, as `LocaleSync`
@@ -90,26 +92,26 @@ shared mock through the app's real wiring.
   (`mutate(mutation.variables)`), never a new tap — a new key there can return money twice. Only after a
   definitive answer is the next tap a new action with a new key. Never word G3 as "you weren't charged".
 - Join after a low-balance top-up (A4b → telebirr → back) reuses the original join key. The page may reload
-  on return from telebirr, so keep the pending key in `sessionStorage`, keyed by drop id, restored with
+  on return from telebirr, so keep the pending key in `sessionStorage`, keyed by owner and drop id, restored with
   `isIdempotencyKey()`. Keep it through `NETWORK`, `UNKNOWN`, 429, `INSUFFICIENT_FUNDS`, the top-up and a 401/403
   (the session and consent checks run before the replay, so they don't say the first attempt didn't charge). Keep
-  "may have charged" with the key, from the moment a send leaves (`markSent`, F04c): while it is there a 403 reads as
-  unknown and nothing but a 200/201 clears the key, across taps, Back and reloads. Otherwise clear it on 200/201 or
+  "may have charged" with the key, from the moment a send leaves (`markSent`, F04c): while it is there a 403, a
+  FLAG_OFF or a 404 reads as unknown (F04d) and nothing but a 200/201 clears the key, across taps, Back and reloads. Otherwise clear it on 200/201 or
   any other coded answer (`JOIN_CLOSED` → G5). Whether telebirr reloads or relaunches the WebView is still unconfirmed
   (drop-backend `docs/telebirr.md`): the stored key covers a reload, and a relaunch only if it keeps `sessionStorage`.
 - **Worked example: the join (F04b).** `useJoin` (`apps/miniapp/src/features/join/use-join.ts`) owns the mutation, the
-  key (`join-key.ts`: `sessionStorage["drop.join.<dropId>"]`) and the resends; the page (`features/drop/detail-screen.tsx`)
+  key (`join-key.ts`: `sessionStorage["drop.join.<userId>.<dropId>"]`) and the resends; the page (`features/drop/detail-screen.tsx`)
   owns which sheet or page shows (`JoinView`, from the server's answers via `viewAfterJoinError`), so a sheet can come and
   go without losing the lock or the key. A4b's top-up is `useTopup` (`features/topup/use-topup.ts`) with its own new
   key, then `join()` again — which picks the stored key. `join.test.tsx` is the test pattern: `mock.log` keys, `held`
   requests for the busy state, `join:LOST`/`join:NETWORK` for the replay, a reload as a second render on the same storage.
   `money-actions.test.tsx` is the pattern for Back and a hand-over mid-action (`leave()`/`back()`, `handOver`).
-- **Never two top-ups telebirr may both pay. The A4b stub doesn't guarantee this yet (F04d): don't copy it.** It
-  keeps an order still PENDING when the polling stops (`pendingTopups`, `sessionStorage["drop.topup.pending"]`,
-  wallet-wide), from `mutate()`'s per-call callback, which doesn't run once the screen is gone: Back, a hand-over or a
-  reload forgets it. Before any new order, look at the kept one (`checkTopup`): PAID → go on (the join with its kept
-  key); FAILED/EXPIRED/404 → a new order may start; PENDING or any other error → nothing new ("Check again"). Never
-  treat PENDING as failed. A button without an amount must never start a payment (rule 7).
+- **Never two top-ups telebirr may both pay (F04d).** One record per owner (`pendingTopups.of(userId)`): `begin()`
+  before sending, `open()` before telebirr's sheet; not saved → not sent, no sheet. A button without an amount only
+  checks: it never orders, opens a sheet or joins. Label and amount come from the record or the running create, never
+  component state. PENDING, no answer, 401, 403, 429, 5xx → keep. FAILED, EXPIRED, a cancelled sheet, the owner's 404 →
+  release (contract request 014 asks whether the first three are final).
+- Join keys and open sends are kept per owner and drop: `joinKeys.of(userId)` (F04d).
 - Steps of one flow are one `Sheet` with `step` (A4 → A4b → Joined): focus moves to each new title and never falls to
   the page. Its primary is the same `<Button>` throughout, so its 500 ms tap latch carries over: a double tap on "Pay"
   can't also tap "Top up" or "Go to waiting room" (tests wait `TAP_LATCH_MS` before the next step's tap).

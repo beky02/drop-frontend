@@ -1,0 +1,80 @@
+// F04d D4: one deadline for a money action's waits. A late answer is no answer, and a late request isn't sent.
+import { MOCK_BASE_URL, createApiClient, unwrap } from "@drop/api";
+import { setupMockServer } from "@drop/api/mocks/node";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { answerBy } from "./answer-by";
+
+const mock = setupMockServer();
+beforeAll(() => mock.listen());
+afterEach(() => mock.reset());
+afterAll(() => mock.close());
+
+const never = () => new Promise<never>(() => {});
+
+describe("answerBy (F04d AC 3)", () => {
+  it("an answer in time is the answer", async () => {
+    expect(await answerBy(Date.now() + 1000, async () => 7)).toBe(7);
+  });
+
+  it("a failure in time is that failure", async () => {
+    const error = new Error("refused");
+    await expect(
+      answerBy(Date.now() + 1000, async () => {
+        throw error;
+      }),
+    ).rejects.toBe(error);
+  });
+
+  it("no answer by the deadline reads as NETWORK, and the request is aborted", async () => {
+    let signal!: AbortSignal;
+    const started = Date.now();
+    await expect(
+      answerBy(started + 40, (given) => {
+        signal = given;
+        return never();
+      }),
+    ).rejects.toMatchObject({ problem: { code: "NETWORK" } });
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(signal.aborted).toBe(true);
+  });
+
+  it("past the deadline nothing is started", async () => {
+    const run = vi.fn(async () => 7);
+    await expect(answerBy(Date.now() - 1, run)).rejects.toMatchObject({
+      problem: { code: "NETWORK" },
+    });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("a request still waiting for its token at the deadline is never sent", async () => {
+    let giveToken!: (token: string) => void;
+    const token = new Promise<string>((resolve) => (giveToken = resolve));
+    const reached = vi.fn();
+    const api = createApiClient({
+      baseUrl: MOCK_BASE_URL,
+      getToken: () => token,
+      fetch: async (request) => {
+        const response = await globalThis.fetch(request);
+        reached();
+        return response;
+      },
+    });
+    await expect(
+      answerBy(Date.now() + 40, (signal) => unwrap(api.GET("/wallet", { signal }))),
+    ).rejects.toMatchObject({ problem: { code: "NETWORK" } });
+    giveToken("t");
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(reached).not.toHaveBeenCalled();
+    expect(mock.log).toEqual([]);
+  });
+
+  it("an answer in time leaves no timer behind", async () => {
+    vi.useFakeTimers();
+    try {
+      await answerBy(Date.now() + 1000, async () => 7);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -3,7 +3,6 @@
 import {
   dropQuery,
   meQuery,
-  newIdempotencyKey,
   queryKeys,
   toProblem,
   walletQuery,
@@ -28,21 +27,26 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DropBadge } from "../../components/drop-badge";
 import { GenericError } from "../../components/generic-error";
 import { useActingAs } from "../../lib/acting-as";
+import { answerBy } from "../../lib/answer-by";
 import { api as appApi, session as appSession } from "../../lib/api";
+import { ownerOf } from "../../lib/owner";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
-import type { JoinKeyStore } from "../join/join-key";
+import type { JoinKeys } from "../join/join-key";
 import { JoinSheet } from "../join/join-sheets";
-import { presetFor } from "../join/preset";
 import { viewAfterJoinError, type JoinView } from "../join/join-view";
 import { useJoin, type JoinCallbacks } from "../join/use-join";
 import { useSmsReminders } from "../join/use-sms-reminders";
-import { pendingTopups as appPendingTopups, type PendingTopups } from "../topup/pending-topup";
-import { checkTopup, useTopup } from "../topup/use-topup";
+import {
+  pendingTopups as appPendingTopups,
+  type PendingTopup,
+  type PendingTopups,
+} from "../topup/pending-topup";
+import { TOPUP_MAX_WAIT_MS, checkTopup, endsOrder, useTopup } from "../topup/use-topup";
 import { detailCta, type DetailCta } from "./cta";
 import { DetailContent } from "./detail-content";
 import { useShareDrop } from "./use-share";
@@ -51,13 +55,15 @@ export interface DetailDeps {
   api?: ApiClient;
   session?: Session;
   /** Where the join's key is kept (the app: this tab's sessionStorage). */
-  keys?: JoinKeyStore;
+  keys?: JoinKeys;
   /** Where a top-up telebirr may still pay is kept (the app: this tab's sessionStorage). */
   topups?: PendingTopups;
   loadBridge?: () => Promise<TelebirrBridge>;
   /** The top-up's polling (the app: 1 s × 60). */
   pollMs?: number;
   pollLimit?: number;
+  /** The longest wait for the server before telebirr's sheet, and after it (the app: a minute). */
+  maxWaitMs?: number;
 }
 
 /** The contract's `DropId` is a UUID: anything else is not fetched (it would only answer 422). */
@@ -212,6 +218,13 @@ export function DropDetailScreen({ id, ...deps }: { id: string | null } & Detail
   return <DetailLoading />;
 }
 
+type LowView = Extract<JoinView, { view: "low" }>;
+/** What A4b's button does, or is doing: only look at an order, or top up this amount. */
+interface LowAction {
+  check: boolean;
+  amountSantim: number;
+}
+
 /**
  * One drop and its join (plan decisions 1–12). The join, the top-up and their keys belong to this page, not to a sheet:
  * the button stays busy through a 429's wait, and the same key goes on every resend, "Try again" and the re-join after
@@ -234,6 +247,7 @@ function DropDetail({
     loadBridge,
     pollMs,
     pollLimit,
+    maxWaitMs = TOPUP_MAX_WAIT_MS,
   } = deps;
   const t = useT();
   const router = useRouter();
@@ -242,10 +256,12 @@ function DropDetail({
   const me = useQuery({ ...meQuery(api), enabled: signedIn, staleTime: Infinity });
   const queryClient = useQueryClient();
   const acting = useActingAs(session);
-  const join = useJoin(drop.id, { api, keys, session });
-  const topup = useTopup({ api, loadBridge, pollMs, pollLimit });
+  const join = useJoin(drop.id, { api, keys, session, maxWaitMs });
+  const topup = useTopup({ api, loadBridge, pollMs, pollLimit, maxWaitMs });
   const sms = useSmsReminders({ api, session });
   const mounted = useRef(false);
+  /** A page (G5, the result's loading…) took the sheet's place: no telebirr sheet opens over it (money M5). */
+  const replaced = useRef(false);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -255,7 +271,8 @@ function DropDetail({
   const share = useShareDrop(drop.id, { api, enabled: signedIn });
   const [view, setView] = useState<JoinView>({ view: "none" });
   const [joinClosed, setJoinClosed] = useState(false);
-  const [preparing, setPreparing] = useState(false);
+  /** This screen's check or top-up, before the top-up itself runs. */
+  const [preparing, setPreparing] = useState<LowAction | null>(null);
   const [toast, setToast] = useState<"copied" | "failed" | null>(null);
   // The shared ticker: only so "Joining opens …" turns into the join when the time comes (phone's clock, request 010).
   // It is null only in the exported HTML and the hydration render, which never reach here (a drop has loaded); were it
@@ -282,102 +299,143 @@ function DropDetail({
     onSuccess: () => setView({ view: "joined" }),
     onError: (error) => {
       if (toProblem(error).code === "JOIN_CLOSED") setJoinClosed(true);
-      const next = viewAfterJoinError(error);
       focusPage.current = true;
-      // Back in A4b with an order telebirr may still pay (after a reload too): its button checks that order.
-      const kept = pending.get();
-      setView(
-        next.view === "low" && kept
-          ? { ...next, amountSantim: kept.amountSantim, note: "pending" }
-          : next,
-      );
+      setView(viewAfterJoinError(error));
     },
   };
   const pay = () => join.join(answer);
-  const lowBusy = preparing || topup.isPending || join.isPending;
+
+  // A4b's label, amount and handler come from the order itself, kept or running, never from a copy of it in `view`
+  // (F04d D2), and only its owner's.
+  const owner = signedIn ? me.data?.userId : undefined;
+  const own = owner ? pending.of(owner) : null;
+  const record = useSyncExternalStore(
+    pending.subscribe,
+    () => own?.record() ?? null,
+    () => null,
+  );
+  const kept = record && "orderId" in record ? record : null;
+  // Only a create locks another screen (D3): once there is a sheet, the order is the guard.
+  const creating = record && "key" in record && topup.isSending(record.key) ? record : null;
+  const lowBusy = preparing !== null || topup.isPending || creating !== null || join.isPending;
+  const action: LowAction | null =
+    preparing ??
+    (topup.isPending
+      ? { check: false, amountSantim: topup.variables.amountSantim }
+      : creating
+        ? { check: false, amountSantim: creating.amountSantim }
+        : kept
+          ? { check: true, amountSantim: kept.amountSantim }
+          : null);
+  /** The tap's screen and identity still hold (F04c K4). */
+  const here = () => mounted.current && acting.current();
+
+  /** The wallet as the server says by `until`, else null. */
+  const readWallet = async (until: number) => {
+    try {
+      const fresh = await answerBy(until, async () => {
+        // Never join a read that left before this tap or before a PAID (money M3): a first load isn't replaced by
+        // `refetch` alone.
+        await queryClient.cancelQueries({ queryKey: queryKeys.wallet });
+        return wallet.refetch();
+      });
+      return fresh.isSuccess ? fresh.data : null;
+    } catch {
+      // One that never answers would hold the next tap's read too. The next identity's is left alone.
+      if (here()) void queryClient.cancelQueries({ queryKey: queryKeys.wallet });
+      return null;
+    }
+  };
 
   /**
-   * A4b's button and G4's retry. Never two orders telebirr may both pay (review M1):
-   * 1. An order left PENDING (kept for the whole wallet, across drops and reloads) is looked at first — PAID: the join with its kept key;
-   *    FAILED or EXPIRED: G4, whose retry may start a new one; still PENDING (or no answer): the note again, nothing new.
-   * 2. Otherwise the wallet is read: unreadable → nothing is started (review Q3); it already covers the fee → A4, which
-   *    says what will happen (review M2).
-   * 3. Then a new top-up with its own key; PAID → the join with the join's kept key.
-   *
-   * It is the tap's (F04c K4): after the check and after the wallet read it goes no further if this screen is gone or
-   * the session handed over. What the check said about the kept order is recorded either way.
+   * "Check again", the button without an amount (rule 7): it has no way to order, open telebirr's sheet or join.
+   * PAID → A4 with the price (Q2); FAILED or EXPIRED → G4, whose priced retry may order again (contract request 014);
+   * a 404, not this user's order (request 007) → the priced button (Q1); anything else keeps the order.
+   * What the server said about the order is recorded even if this screen is gone by then.
    */
-  const topUpAndJoin = async (low: Extract<JoinView, { view: "low" }>) => {
-    if (lowBusy) return;
-    const here = () => mounted.current && acting.current();
-    setPreparing(true);
-    let kept = pending.get();
-    // "Check again", but the order it named was released meanwhile, by a check this screen didn't make.
-    const staleNote = !kept && low.note === "pending";
-    let order: Awaited<ReturnType<typeof checkTopup>> | null = null;
-    if (kept) {
-      try {
-        order = await checkTopup(api, kept.orderId, acting);
-        if (order.status === "PAID" || order.status === "FAILED" || order.status === "EXPIRED") {
-          pending.clear();
-        }
-        // Also when this screen is gone: the one now showing reads the new balance and puts the price on its button.
-        if (order.status === "PAID") {
-          void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
-        }
-      } catch (error) {
-        // A 404: not this user's order (contract request 007), so it no longer holds the button. No answer: still pending.
-        if (toProblem(error).code === "NOT_FOUND") {
-          pending.clear();
-          kept = null;
-        }
-      }
-      if (!here()) return;
+  const checkAgain = async (low: LowView, order: PendingTopup) => {
+    if (lowBusy || !own) return;
+    const until = Date.now() + maxWaitMs;
+    setPreparing({ check: true, amountSantim: order.amountSantim });
+    let status: Schemas["TopupOrder"]["status"] | "gone" | null = null;
+    try {
+      const look = await answerBy(until, (signal) =>
+        checkTopup(api, order.orderId, acting, signal),
+      );
+      status = look.status;
+    } catch (error) {
+      if (toProblem(error).code === "NOT_FOUND") status = "gone";
     }
-    if (kept) {
-      if (order?.status === "PAID") {
-        setPreparing(false);
-        return pay();
-      }
-      if (order?.status === "FAILED" || order?.status === "EXPIRED") {
-        setPreparing(false);
-        return setView({
-          view: "paymentFailed",
-          amountSantim: kept.amountSantim,
-          shortfallSantim: low.shortfallSantim,
-        });
-      }
-      const fresh = await wallet.refetch();
-      setPreparing(false);
-      if (fresh.isSuccess && fresh.data.balanceSantim >= fee) return setView({ view: "pay" });
-      return setView({ ...low, amountSantim: kept.amountSantim, note: "pending" });
+    if (status === "gone" || (status && endsOrder(status))) own.release(order.orderId);
+    if (!here()) {
+      // The screen now showing reads the new balance and puts the price on its button. This one reads it below.
+      if (status === "PAID") void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
+      return;
     }
-    const fresh = await wallet.refetch();
+    if (status === "FAILED" || status === "EXPIRED") {
+      setPreparing(null);
+      return setView({
+        view: "paymentFailed",
+        amountSantim: order.amountSantim,
+        shortfallSantim: low.shortfallSantim,
+      });
+    }
+    const fresh = await readWallet(until);
     if (!here()) return;
-    setPreparing(false);
-    if (!fresh.isSuccess) return setView({ ...low, note: "topupError" });
-    if (fresh.data.balanceSantim >= fee) return setView({ view: "pay" });
-    // A button without an amount never starts a payment (rule 7): show the priced one, for a tap of its own.
-    if (staleNote) {
-      return setView({ ...low, amountSantim: presetFor(low.shortfallSantim), note: undefined });
-    }
+    setPreparing(null);
+    const covers = fresh ? fresh.balanceSantim >= fee : status === "PAID";
+    if (covers) return setView({ view: "pay" });
+    setView({ ...low, note: undefined });
+  };
+
+  /**
+   * The priced button, A4b's and G4's retry: a top-up of exactly the amount shown, or nothing.
+   * 1. Whose it is and the balance: unreadable → nothing is started (review Q3); covered → A4 (review M2).
+   * 2. An order kept meanwhile → nothing new: the button now reads "Check again".
+   * 3. The create is written down, or nothing is sent (Q5). Then the top-up; PAID while this screen shows → the join
+   *    with the join's kept key.
+   */
+  const topUpAndJoin = async (low: LowView) => {
+    if (lowBusy) return;
+    const until = Date.now() + maxWaitMs;
+    const { amountSantim } = low;
+    setPreparing({ check: false, amountSantim });
+    const [whose, fresh] = await Promise.all([
+      ownerOf(queryClient, api, acting, until).catch(() => null),
+      readWallet(until),
+    ]);
+    if (!here()) return;
+    setPreparing(null);
+    if (fresh && fresh.balanceSantim >= fee) return setView({ view: "pay" });
+    if (!whose || !fresh) return setView({ ...low, note: "topupError" });
+    const topups = pending.of(whose);
+    if (topups.get()) return setView({ ...low, note: undefined });
+    const sending = topups.opening();
+    if (sending && topup.isSending(sending.key)) return;
+    const key = topups.begin(amountSantim);
+    if (!key) return setView({ ...low, note: "topupError" });
     topup.mutate(
-      { key: newIdempotencyKey(), amountSantim: low.amountSantim, as: acting },
       {
-        onSuccess: ({ order, sheet }) => {
+        key,
+        amountSantim,
+        as: acting,
+        pending: topups,
+        onScreen: () => mounted.current && !replaced.current,
+        until,
+      },
+      {
+        onSuccess: ({ order }) => {
+          if (!here()) return;
           if (order.status === "PAID") return pay();
           if (order.status === "FAILED" || order.status === "EXPIRED") {
             return setView({
               view: "paymentFailed",
-              amountSantim: low.amountSantim,
+              amountSantim,
               shortfallSantim: low.shortfallSantim,
             });
           }
-          // Still PENDING. A cancelled sheet took no PIN: nothing to wait for, a new tap may start a new order. Any
-          // other sheet may yet be paid: keep the order, and the button checks it from now on.
-          if (sheet === "cancelled") return setView({ ...low, note: undefined });
-          pending.set({ orderId: order.id, amountSantim: low.amountSantim });
-          setView({ ...low, note: "pending" });
+          // Still PENDING: kept, and the button checks it. A cancelled sheet released it: the priced button.
+          setView({ ...low, note: undefined });
         },
         onError: () => setView({ ...low, note: "topupError" }),
       },
@@ -427,6 +485,9 @@ function DropDetail({
 
   const pageShown = page !== null;
   useEffect(() => {
+    replaced.current = pageShown;
+  }, [pageShown]);
+  useEffect(() => {
     if (!pageShown || !focusPage.current) return;
     focusPage.current = false;
     // Only when focus was lost with the sheet, never taken from where the user put it (Home's A2 pattern).
@@ -443,9 +504,11 @@ function DropDetail({
   const sheetView =
     covered || view.view === "pay"
       ? { view: "pay" as const, note: view.view === "pay" ? view.note : undefined }
-      : view.view === "low" || view.view === "joined"
-        ? view
-        : null;
+      : view.view === "low"
+        ? { ...view, amountSantim: action?.amountSantim ?? view.amountSantim }
+        : view.view === "joined"
+          ? view
+          : null;
 
   return (
     <Shell
@@ -477,13 +540,25 @@ function DropDetail({
           me={me.data}
           payBusy={join.isPending}
           lowBusy={lowBusy}
+          checkOnly={action?.check === true}
+          // Only this screen's own top-up goes on to join (Q2, Q3).
+          joinsAfter={action?.check !== true && (creating === null || topup.isPending)}
           sms={sms}
-          onPay={pay}
+          onPay={() => {
+            // An auto-covered A4 is A4 from the tap: its sending mustn't flip it back to A4b (M22).
+            if (view.view !== "pay") setView({ view: "pay" });
+            pay();
+          }}
           onLimits={toLimits}
           onAmount={(amountSantim) =>
             view.view === "low" && setView({ ...view, amountSantim, note: undefined })
           }
-          onTopUp={() => view.view === "low" && void topUpAndJoin(view)}
+          onTopUp={() => {
+            // What this render's label said: "Check again" only checks, a priced label orders that amount.
+            if (view.view !== "low") return;
+            if (action?.check && kept) void checkAgain(view, kept);
+            else if (!action) void topUpAndJoin(view);
+          }}
           onWaiting={() => router.push(`/drop/wait/?id=${id}`)}
           onOther={() => router.push("/?tab=upcoming")}
           onClose={close}

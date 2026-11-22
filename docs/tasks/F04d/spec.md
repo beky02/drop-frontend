@@ -1,7 +1,7 @@
 ---
 id: F04d
 title: "Fix: one top-up that telebirr may pay — kept order, lock, honest button"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F04c]
 frames: ["A4b", "G4"]
 touches_money: true # true → money-reviewer (top-up, join after it)
@@ -45,7 +45,14 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 5. `pnpm verify` passes; the money and security reviewers' probes from F04c pass.
 
 ## Notes
-For the user at the plan gate (none decided):
+**Decided by the user at the plan gate, 22 Nov 2026** (plan.md Q1–Q7):
+- The four items below: as proposed. FAILED and EXPIRED keep 0.5.0's meaning until contract request 014 is answered.
+- Storage that can't save the order: no create and no sheet (AC 1 over working without storage).
+- AC 3 covers the top-up's waits. The join's own request stays locked until the server answers (rule 2).
+- AC 5: F04c's probes are re-run with 22 adapted to these decisions and a second user. N2b, X4, N5, N6 and the two
+  join fuzzers are recorded exceptions.
+
+The four items, as they were put:
 - **A 404 on "Check again":** today the same unpriced tap creates a new order and a test expects it. Proposed: it
   switches to the priced button (R1; changes that test).
 - **PAID on "Check again":** today it joins at once from a button with no amount. Proposed: show A4 (R7; changes a

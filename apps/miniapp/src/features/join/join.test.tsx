@@ -475,7 +475,7 @@ describe("A4b: top up the shortfall and join with the same key (AC 3)", () => {
     const storage = memoryStorage();
     const opened = await openShort({ storage });
     const [first] = keysOf(joins());
-    expect(storage.getItem(`drop.join.${lgTv}`)).toBe(first);
+    expect(storage.getItem(`drop.join.${FIXTURE_IDS.user}.${lgTv}`)).toBe(first);
     // telebirr took the user away and the WebView reloaded; the money arrived meanwhile.
     opened.view.unmount();
     mock.db.wallet.balanceSantim += 5000;
@@ -553,11 +553,15 @@ describe("A4b: top up the shortfall and join with the same key (AC 3)", () => {
     expect(joins()).toHaveLength(1);
   });
 
-  it("the pending order turns PAID: Check again joins with the first key, no second order or telebirr sheet", async () => {
+  it("the pending order turns PAID: Check again shows A4, whose Pay joins with the first key; no second order or telebirr sheet", async () => {
     const opened = await leavePending();
     const [first] = keysOf(joins());
     mock.db.topupPendingPolls = 0; // telebirr's notify landed: the next look at the order says PAID
     fireEvent.click(within(opened.a4b).getByRole("button", { name: "Check again" }));
+    const a4 = await dialog("Pay the entry fee to join");
+    expect(joins()).toHaveLength(1); // nothing is charged from a button without an amount (F04d Q2)
+    await pastLatch();
+    fireEvent.click(await within(a4).findByRole("button", { name: "Pay ETB 10 & join" }));
     expect(await dialog("You're in!")).toBeInTheDocument();
     expect(topups()).toHaveLength(1);
     expect(bridgePays(opened.bridge)).toHaveLength(1);
@@ -613,18 +617,20 @@ describe("A4b: top up the shortfall and join with the same key (AC 3)", () => {
     expect(topups()).toHaveLength(1);
   });
 
-  it("a kept order the server doesn't know (404) no longer holds A4b: the tap tops up again", async () => {
+  it("a kept order the server doesn't know (404) no longer holds A4b: the priced button, and that tap creates nothing", async () => {
     const storage = memoryStorage();
     storage.setItem(
-      "drop.topup.pending",
+      `drop.topup.pending.${FIXTURE_IDS.user}`,
       JSON.stringify({ orderId: "f0000000-0000-4000-8000-00000000dead", amountSantim: 5000 }),
     );
     const { a4b } = await openShort({ storage });
     const check = within(a4b).getByRole("button", { name: "Check again" });
     fireEvent.click(check);
-    expect(await dialog("You're in!")).toBeInTheDocument();
-    expect(topups()).toHaveLength(1);
-    expect(storage.getItem("drop.topup.pending")).toBeNull();
+    expect(
+      await within(a4b).findByRole("button", { name: "Top up ETB 50 & join" }),
+    ).toBeInTheDocument();
+    expect(topups()).toEqual([]); // the next tap has the price on it (F04d Q1)
+    expect(storage.getItem(`drop.topup.pending.${FIXTURE_IDS.user}`)).toBeNull();
   });
 
   it("the balance covers the fee by the time of the tap (a late PAID): A4 again with the same key, no order", async () => {
@@ -746,17 +752,24 @@ describe("the Joined sheet", () => {
 
   it("before /me answers, no promise to remind and no switch (review Q6)", async () => {
     let holdMe = false;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
     const never = new Promise<void>(() => {});
     mock.db.me.preferences.locale = "en";
     navigation.setUrl(`/drop/?id=${lgTv}`);
     const opened = await renderDetail({
-      delay: (path) => (holdMe && path === "/me" ? never : undefined),
+      delay: (path) =>
+        holdMe && path === "/me" ? never : path === REGISTRATIONS ? held : undefined,
     });
     await screen.findByRole("heading", { level: 1, name: 'LG 55" TV' });
-    // The page's own /me read hasn't answered: drop it from the cache and hold the next one.
+    // The tap needs its owner (F04d D5), so /me goes while the join is out: drop it and hold the next read.
+    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    await waitFor(() =>
+      expect(opened.sent.filter((entry) => entry.path === REGISTRATIONS)).toHaveLength(1),
+    );
     holdMe = true;
     opened.client.removeQueries({ queryKey: ["me"] });
-    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    release();
     const joined = await dialog("You're in!");
     expect(
       within(joined).getByText(`The drop starts ${addis(mock.db.drops[lgTv]!.startAt)}.`),

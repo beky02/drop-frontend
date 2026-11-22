@@ -64,3 +64,8 @@ Partly answered: 404 `NOT_FOUND` is declared on join, leave, `GET /drops/{dropId
 Idempotency-Key (join, leave, bids). The mocks now answer **422** (not 400) for every malformed request, as the
 backend's validation does. Still undeclared: 404 on `GET …/bids`, result, top-up status, awards and the public log;
 403 on claim and callback.
+
+## F04d (22 Nov 2026): the top-up status 404 now decides money
+On `GET /wallet/topups/{orderId}` please declare the 404 as "no such order of this user" (0.7.0 words it so). Until
+it is synced A4b reads a 404 on the order owner's own "Check again" that way: the kept order is released and the
+priced button shows, with nothing ordered by that tap. A poll's 404 releases nothing.

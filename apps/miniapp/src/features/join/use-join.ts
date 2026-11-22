@@ -20,10 +20,35 @@ import { useCallback } from "react";
 import { useActingAs, type Acting } from "../../lib/acting-as";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
-import { joinKeys as appJoinKeys, type JoinKeyStore } from "./join-key";
+import { knownOwner, ownerOf } from "../../lib/owner";
+import { joinKeys as appJoinKeys, type JoinKeys } from "./join-key";
+
+/** How long a join waits for `/me` (whose key to send). The join's own request has no limit (rule 2, F04d Q6). */
+const OWNER_MAX_WAIT_MS = 60_000;
+
+/**
+ * The join that didn't leave: `/me` didn't say whose it is. Never a refusal, since an earlier send of that owner's may
+ * have charged, and not resent by itself: `/me` was already retried, and waiting again would double the limit.
+ */
+class NotSent extends ApiError {
+  constructor(cause: unknown) {
+    const network = toProblem(cause).code === "NETWORK";
+    super({ code: network ? "NETWORK" : "UNKNOWN" }, { cause });
+  }
+}
+
+/**
+ * The answers shown as "couldn't add you". While another send is open or has just ended the join, none of them says
+ * that nothing was charged (F04c K5, F04d M19 and N7).
+ */
+const SHOWN_AS_REFUSED: ReadonlySet<string> = new Set(["FORBIDDEN", "FLAG_OFF", "NOT_FOUND"]);
 
 export interface JoinVariables {
-  key: IdempotencyKey;
+  /**
+   * The key and whose it is (F04d D5). When `/me` hadn't answered at the tap both are settled once, before the first
+   * send: that owner's kept key, else this one. "Try again" and every resend then have the same.
+   */
+  action: { key: IdempotencyKey; owner: string | null };
   /** Whose tap it was: every resend and "Try again" is sent as that identity, or not at all (F04c K1). */
   as: Acting;
   /**
@@ -37,8 +62,10 @@ export type JoinCallbacks = MutateOptions<Schemas["JoinResult"], Error, JoinVari
 
 export interface JoinDeps {
   api?: ApiClient;
-  keys?: JoinKeyStore;
+  keys?: JoinKeys;
   session?: Session;
+  /** Tests shorten the wait for `/me`; the app uses a minute. */
+  maxWaitMs?: number;
 }
 
 /**
@@ -73,22 +100,41 @@ export function keepsJoinKey(error: unknown): boolean {
  *   stored 201) and once after a 429 of at most 10 s (`Retry-After`). `retry()` is G3's and the generic error's "Try
  *   again": the same variables again, never a new key.
  * - The key is dropped on 200/201 and on a definitive refusal with no send open; kept otherwise ({@link keepsJoinKey}).
- * - It is sent only as the identity of the render that was tapped, resends included (F04c K1).
+ * - It is sent only as the identity of the render that was tapped, resends included (F04c K1), and only with a key
+ *   of that user's (F04d D5): tapped before `/me` answered, it waits for it, and without it sends nothing.
  * - A send is open from the moment it leaves until its own answer says it charged nothing (K5): a coded answer or
- *   the contract's busy 503. The store keeps every open send across taps, Back and a reload. While one is open, a 403
- *   `FORBIDDEN` reads as unknown and a refusal keeps the key. A 200/201 of the identity on screen ends them all; a
+ *   the contract's busy 503. The store keeps every open send across taps, Back and a reload. While one is open, or
+ *   when this send's mark is gone because a 200/201 ended the join meanwhile, a 403 `FORBIDDEN`, a FLAG_OFF or a 404
+ *   reads as unknown. While one is open a refusal keeps the key. A 200/201 of the identity on screen ends them all; a
  *   previous identity's ends the key only if no other send is open.
  * - Whatever the answer, the wallet, every list and this drop are refetched (never patched): the balance, "Joined" and
  *   the count on screen are the server's — also after an unknown outcome, when it may have charged.
  */
 export function useJoin(
   dropId: string,
-  { api = appApi, keys = appJoinKeys, session = appSession }: JoinDeps = {},
+  {
+    api = appApi,
+    keys: allKeys = appJoinKeys,
+    session = appSession,
+    maxWaitMs = OWNER_MAX_WAIT_MS,
+  }: JoinDeps = {},
 ) {
   const acting = useActingAs(session);
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: async ({ key, as, attempts }: JoinVariables) => {
+    mutationFn: async ({ action, as, attempts }: JoinVariables) => {
+      if (!action.owner) {
+        try {
+          action.owner = await ownerOf(queryClient, api, as, Date.now() + maxWaitMs);
+        } catch (error) {
+          throw new NotSent(error);
+        }
+        action.key = allKeys.of(action.owner).get(dropId) ?? action.key;
+        allKeys.of(action.owner).set(dropId, action.key);
+      }
+      const { key } = action;
+      const keys = allKeys.of(action.owner);
+      let marked = false;
       const earlier = attempts.mayHaveCharged;
       const send = newIdempotencyKey(); // each request its own id: only its answer closes it
       try {
@@ -101,6 +147,7 @@ export function useJoin(
                 // After the identity's check: only a request that really leaves is open.
                 onRequest({ request }) {
                   attempts.mayHaveCharged = true;
+                  marked = true;
                   keys.markSent(dropId, key, send);
                   return request;
                 },
@@ -123,17 +170,25 @@ export function useJoin(
         if (mayHaveActed) throw error;
         // This send charged nothing. An open one still may have.
         attempts.mayHaveCharged = earlier;
+        // Marked open and not any more: a 200/201 ended the join meanwhile, and it charged (M19).
+        const endedMeanwhile = marked && !keys.openSends(dropId).includes(send);
         keys.unmarkSent(dropId, send);
-        if (problem.code === "FORBIDDEN" && (earlier || keys.openSends(dropId).length)) {
+        if (
+          SHOWN_AS_REFUSED.has(problem.code) &&
+          (earlier || endedMeanwhile || keys.openSends(dropId).length > 0)
+        ) {
           throw new ApiError({ code: "UNKNOWN" }, { cause: error });
         }
         throw error;
       }
     },
     retry: (failures, error) =>
-      shouldRetryMutation(failures, error) || shouldRetryRateLimited(failures, error),
+      !(error instanceof NotSent) &&
+      (shouldRetryMutation(failures, error) || shouldRetryRateLimited(failures, error)),
     retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
-    onError: (error, { as, attempts }) => {
+    onError: (error, { action, as, attempts }) => {
+      if (!action.owner) return; // nothing was sent
+      const keys = allKeys.of(action.owner);
       if (!as.current() || keepsJoinKey(error) || attempts.mayHaveCharged) return;
       if (keys.openSends(dropId).length === 0) keys.clear(dropId); // no open send needs it
     },
@@ -154,12 +209,16 @@ export function useJoin(
   const join = useCallback(
     (callbacks?: JoinCallbacks) => {
       if (isPending) return;
-      const key = keys.get(dropId) ?? open?.key ?? newIdempotencyKey();
-      keys.set(dropId, key);
-      const attempts = { mayHaveCharged: open?.key === key && open.attempts.mayHaveCharged };
-      mutate({ key, as: acting, attempts }, callbacks);
+      const owner = knownOwner(queryClient, api, acting);
+      const keys = owner ? allKeys.of(owner) : null;
+      const key = keys?.get(dropId) ?? open?.action.key ?? newIdempotencyKey();
+      keys?.set(dropId, key);
+      const attempts = {
+        mayHaveCharged: open?.action.key === key && open.attempts.mayHaveCharged,
+      };
+      mutate({ action: { key, owner }, as: acting, attempts }, callbacks);
     },
-    [acting, dropId, isPending, keys, mutate, open],
+    [acting, allKeys, api, dropId, isPending, mutate, open, queryClient],
   );
 
   const retry = useCallback(

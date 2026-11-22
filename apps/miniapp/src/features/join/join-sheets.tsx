@@ -3,7 +3,7 @@
 import type { Schemas } from "@drop/api";
 import { useFormatDate, useFormatEtb, useT } from "@drop/i18n";
 import { AmountChips, Sheet, SheetRows, Switch, noBreak } from "@drop/ui";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { JoinView } from "./join-view";
 import { A4B_PRESETS_SANTIM } from "./preset";
 
@@ -17,9 +17,12 @@ type LowView = Extract<JoinView, { view: "low" }>;
  */
 function SheetNote({
   children,
+  spoken,
   tone = "info",
 }: {
   children: ReactNode;
+  /** Read out where there is no line to show: the wait, or what the button changed into (F04d review A1, A3). */
+  spoken?: ReactNode;
   tone?: "info" | "warning";
 }) {
   return (
@@ -28,7 +31,11 @@ function SheetNote({
       role="status"
       className={tone === "warning" ? "text-small text-outbid" : "text-small text-text-2"}
     >
-      {children ? <span className="mt-3 block">{children}</span> : null}
+      {children ? (
+        <span className="mt-3 block">{children}</span>
+      ) : spoken ? (
+        <span className="sr-only">{spoken}</span>
+      ) : null}
     </p>
   );
 }
@@ -43,6 +50,10 @@ export interface JoinSheetProps {
   payBusy: boolean;
   /** The top-up or the re-join after it is waiting (A4b's button and chips). */
   lowBusy: boolean;
+  /** An order telebirr may still pay: A4b's button only checks it, and its amount is `view.amountSantim`. */
+  checkOnly: boolean;
+  /** The button's top-up is this screen's, so the join follows it: only then does A4b promise that. */
+  joinsAfter: boolean;
   sms: {
     set: (on: boolean) => void;
     isPending: boolean;
@@ -73,6 +84,11 @@ export function JoinSheet(props: JoinSheetProps) {
   const etb = (santim: number) => noBreak(format(santim));
   const formatDate = useFormatDate();
   const { drop, view } = props;
+  // Whether A4b's button has been held by an order or a wait: what it then turns into is read out (review A1).
+  const [wasHeld, setWasHeld] = useState(false);
+  const held = view.view === "low" && (props.lowBusy || props.checkOnly);
+  if (held && !wasHeld) setWasHeld(true);
+  if (view.view !== "low" && wasHeld) setWasHeld(false);
   const fee = drop.entryFeeSantim;
   const ladder = drop.ladderSantim;
   const first = ladder[0]!;
@@ -162,7 +178,9 @@ export function JoinSheet(props: JoinSheetProps) {
               ? t("join.noteFree", { max: etb(drop.maxSpendSantim) })
               : t("join.note", { fee: etb(fee), max: etb(drop.maxSpendSantim) })}
           </p>
-          <SheetNote tone="warning">{noteText}</SheetNote>
+          <SheetNote key="status" tone="warning">
+            {noteText}
+          </SheetNote>
         </>
       ),
     };
@@ -174,37 +192,48 @@ export function JoinSheet(props: JoinSheetProps) {
    * join", which tops up through telebirr and joins again with the same key. The chips lock while it runs.
    */
   function lowStep(low: LowView) {
-    const pending = low.note === "pending";
+    const pending = props.checkOnly;
+    // The 409's shortfall, only while it still holds for the balance shown beside it. A newer balance never gets an
+    // older "You need", and the app doesn't work out one of its own (money M2).
+    const shortfall =
+      low.shortfallSantim !== undefined &&
+      (!props.wallet || props.wallet.balanceSantim + low.shortfallSantim === fee)
+        ? low.shortfallSantim
+        : undefined;
     const rows = [
       { label: t("join.entry"), value: etb(fee) },
       ...(props.wallet
         ? [{ label: t("join.balance"), value: etb(props.wallet.balanceSantim) }]
         : []),
-      ...(low.shortfallSantim === undefined
+      ...(shortfall === undefined
         ? []
         : [
             {
               label: t("join.need"),
-              value: t("join.needVal", { amount: etb(low.shortfallSantim) }),
+              value: t("join.needVal", { amount: etb(shortfall) }),
               tone: "strong" as const,
             },
           ]),
     ];
-    const noteText =
-      low.note === "pending"
+    const label = pending
+      ? t("join.topupCheck")
+      : t("join.lowBtn", { amount: format(low.amountSantim) });
+    // Empty of the last outcome while it waits, so an outcome that repeats is still a change (review A3).
+    const noteText = props.lowBusy
+      ? null
+      : pending
         ? t("join.topupPending")
         : low.note === "topupError"
           ? t("join.topupError")
           : null;
+    const spoken = props.lowBusy ? t("common.busy") : wasHeld ? label : null;
     return {
       sheet: {
         title: t("join.lowTitle"),
         primary: {
           // While an order telebirr may still pay is pending, the button only checks it (review M1): no price, no
           // second order.
-          label: pending
-            ? t("join.topupCheck")
-            : t("join.lowBtn", { amount: format(low.amountSantim) }),
+          label,
           onClick: props.onTopUp,
           busy: props.lowBusy,
           busyLabel: t("common.busy"),
@@ -227,8 +256,16 @@ export function JoinSheet(props: JoinSheetProps) {
               disabled={props.lowBusy || pending}
             />
           </div>
-          <p className="mt-3 text-small text-text-2">{t("join.lowNote", { fee: etb(fee) })}</p>
-          <SheetNote tone={low.note === "topupError" ? "warning" : "info"}>{noteText}</SheetNote>
+          {props.joinsAfter ? (
+            <p className="mt-3 text-small text-text-2">{t("join.lowNote", { fee: etb(fee) })}</p>
+          ) : null}
+          <SheetNote
+            key="status"
+            spoken={spoken}
+            tone={!pending && low.note === "topupError" ? "warning" : "info"}
+          >
+            {noteText}
+          </SheetNote>
         </>
       ),
     };

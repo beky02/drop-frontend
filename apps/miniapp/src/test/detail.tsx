@@ -1,11 +1,13 @@
 // Test helpers for Detail and the join flow (F04b), never imported by app code: `/drop?id=` as the app mounts it —
 // the app's QueryClient, I18nProvider, its hand-over rule, LocaleSync and SessionGate — against the shared mock API.
+import { FIXTURE_IDS } from "@drop/api/mocks";
 import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
+import type { TelebirrBridge } from "@drop/telebirr";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
 import { Fragment, StrictMode } from "react";
 import { DetailRoute } from "../features/drop/detail-screen";
-import { createJoinKeyStore } from "../features/join/join-key";
+import { createJoinKeys } from "../features/join/join-key";
 import { createPendingTopups } from "../features/topup/pending-topup";
 import { LocaleSync } from "../features/locale/locale-sync";
 import { createAppQueryClient } from "../lib/query-client";
@@ -18,6 +20,10 @@ export interface DetailOptions {
   /** Shorter top-up polling (the app: 1 s × 60). */
   pollMs?: number;
   pollLimit?: number;
+  /** Shorter waits for the server (the app: a minute). */
+  maxWaitMs?: number;
+  /** Instead of `boot.bridge` at once: only the top-up's load, not the sign-in's. */
+  loadBridge?: () => Promise<TelebirrBridge>;
   /** Under React's StrictMode, as `next dev` mounts it: every effect runs twice. */
   strict?: boolean;
 }
@@ -25,7 +31,14 @@ export interface DetailOptions {
 /** One page load of Detail (the caller sets `?id=` in its next/navigation mock first). */
 export async function renderDetail(
   boot: Parameters<typeof bootApp>[0] = {},
-  { locale = "en", pollMs = 5, pollLimit = 60, strict = false }: DetailOptions = {},
+  {
+    locale = "en",
+    pollMs = 5,
+    pollLimit = 60,
+    maxWaitMs,
+    loadBridge,
+    strict = false,
+  }: DetailOptions = {},
 ) {
   const storage = boot.storage ?? memoryStorage();
   const app = bootApp({ ...boot, storage });
@@ -35,7 +48,7 @@ export async function renderDetail(
   // The app retries a read that got no answer twice, with a back-off; here at once, so G3 shows without waiting.
   client.setQueryDefaults(["drop"], { retryDelay: 0 });
   client.setQueryDefaults(["wallet"], { retryDelay: 0 });
-  const keys = createJoinKeyStore(() => storage);
+  const keys = createJoinKeys(() => storage);
   const topups = createPendingTopups(() => storage);
   const Mode = strict ? StrictMode : Fragment;
   const tree = (shown: boolean) => (
@@ -51,9 +64,10 @@ export async function renderDetail(
                   session={app.session}
                   keys={keys}
                   topups={topups}
-                  loadBridge={async () => app.bridge}
+                  loadBridge={loadBridge ?? (async () => app.bridge)}
                   pollMs={pollMs}
                   pollLimit={pollLimit}
+                  maxWaitMs={maxWaitMs}
                 />
               )}
             </SessionGate>
@@ -67,5 +81,16 @@ export async function renderDetail(
   const leave = () => view.rerender(tree(false));
   const back = () => view.rerender(tree(true));
   await act(() => app.session.start());
-  return { ...app, client, keys, topups, view, leave, back };
+  // `keys` and `topups`: the fixture user's. `allKeys`: every owner's.
+  const user = FIXTURE_IDS.user;
+  return {
+    ...app,
+    client,
+    keys: keys.of(user),
+    allKeys: keys,
+    topups: topups.of(user),
+    view,
+    leave,
+    back,
+  };
 }

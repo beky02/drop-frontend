@@ -21,6 +21,13 @@ App-wide plumbing, added by the task that needs it (KICKOFF §3): session (teleb
   has handed over isn't sent and fails `UNKNOWN` (never retried, never shown as a refusal). After an `await`, check
   `current()` before starting anything, and in a callback before changing what the next identity sees (K6: consent,
   language; `createAppQueryClient` skips a late write's `CONSENT_REQUIRED` the same way).
+- `owner.ts` (F04d) — whose a money record is: `Me.userId`, only for an action that still holds the session
+  (`knownOwner` from the cache, `ownerOf` by a deadline). Anything money keeps across a hand-over or a reload is
+  stored per owner, never per drop or tab alone.
+- `tab-store.ts` (F04d) — sessionStorage that says whether a write was saved (written and read back). A refused write
+  lasts until a reload, and "can't say" (`undefined`) is never read as "nothing" (`null`).
+- `answer-by.ts` (F04d) — an answer by a deadline, else NETWORK (the outcome is unknown: release nothing). Pass its
+  signal to the request, so a late one isn't sent.
 - `session-gate.tsx` (F02b) — `useSession()`, and `SessionGate` (in `providers.tsx`): starts the session, sends a user who
   hasn't consented to `/welcome`, shows a failed sign-in (G3's copy offline, the generic error otherwise) with "Try again".
   Its route is keyed on the session's `identity` (F02e): a hand-over remounts it, so no screen keeps the previous

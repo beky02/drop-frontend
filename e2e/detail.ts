@@ -31,6 +31,7 @@ export const JOIN_STATES = [
   "low",
   "low-pending",
   "low-busy",
+  "low-error",
   "payment-failed",
   "joined",
   "joined-sms",
@@ -181,7 +182,7 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
   const setup: Setup =
     state === "free"
       ? "free"
-      : state === "low" || state === "low-pending"
+      : state === "low" || state === "low-pending" || state === "low-error"
         ? "short"
         : state === "low-busy"
           ? "short-pending"
@@ -195,15 +196,18 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
         ? ["join:LIMIT_REACHED_DAILY"]
         : state === "break"
           ? ["join:ON_BREAK"]
-          : [];
+          : state === "low-error"
+            ? ["topup:BALANCE_CAP"]
+            : [];
   if (state === "low-pending") {
-    // A top-up telebirr hasn't confirmed, kept from before (review M1): A4b's button only checks it.
-    await page.addInitScript(() => {
+    // An ETB 200 order telebirr may still pay, kept for this user (F04d D1): A4b's button only checks it, with that
+    // amount's chip picked and locked.
+    await page.addInitScript((user) => {
       window.sessionStorage.setItem(
-        "drop.topup.pending",
-        JSON.stringify({ orderId: "f0000000-0000-4000-8000-000000000099", amountSantim: 5000 }),
+        `drop.topup.pending.${user}`,
+        JSON.stringify({ orderId: "f0000000-0000-4000-8000-000000000099", amountSantim: 20000 }),
       );
-    });
+    }, FIXTURE_IDS.user);
   }
   const sending = state === "sending" ? await holdRequests(page, "/registrations") : null;
   await openDetail(page, locale, { setup, scenarios });
@@ -255,12 +259,20 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
   if (state === "low") return;
   if (state === "low-pending") {
     await expect(a4b.getByRole("button", { name: copy.join.topupCheck })).toBeVisible();
+    await expect(a4b.getByRole("button", { name: "ETB 200", pressed: true })).toBeVisible();
     return;
   }
   await page.waitForTimeout(TAP_LATCH_MS + 100); // A4b's button is A4's: past the double-tap latch
-  await a4b.getByRole("button", { name: copy.join.lowBtn.replace("{amount}", "ETB 50") }).click();
+  // The busy shot orders ETB 200, so it can't pass by showing the preset (F04d review D2).
+  const amount = state === "low-busy" ? "ETB 200" : "ETB 50";
+  if (amount !== "ETB 50") await a4b.getByRole("button", { name: amount, exact: true }).click();
+  await a4b.getByRole("button", { name: copy.join.lowBtn.replace("{amount}", amount) }).click();
   if (state === "low-busy") {
     await expect(a4b.locator('button[aria-busy="true"]')).toBeVisible();
+    return;
+  }
+  if (state === "low-error") {
+    await expect(a4b.getByText(copy.join.topupError)).toBeVisible();
     return;
   }
   await expect(page.getByRole("dialog", { name: copy.states.pfTitle })).toBeVisible();

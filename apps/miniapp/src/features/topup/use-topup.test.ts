@@ -4,9 +4,11 @@ import { MOCK_BASE_URL, createApiClient, newIdempotencyKey } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { TelebirrError } from "@drop/telebirr";
 import { createMockTelebirr } from "@drop/telebirr/mock";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { actingAs } from "../../lib/acting-as";
-import { checkTopup, runTopup } from "./use-topup";
+import { memoryStorage, problem } from "../../test/app";
+import { createPendingTopups, type OwnerTopups } from "./pending-topup";
+import { checkTopup, runTopup as runBegun } from "./use-topup";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
@@ -20,6 +22,20 @@ const fast = {
   as: actingAs({ getSnapshot: () => ({ identity: 0 }) }, 0),
 };
 const ops = () => mock.log.map((entry) => entry.op);
+const USER = "a0000000-0000-4000-8000-000000000042";
+const keptOrders = () => {
+  const storage = memoryStorage();
+  return createPendingTopups(() => storage).of(USER);
+};
+
+/** The priced tap writes the create down, then runs it (F04d D1). A fresh owner's record unless a test gives one. */
+function runTopup({
+  pending = keptOrders(),
+  ...options
+}: Omit<Parameters<typeof runBegun>[0], "pending"> & { pending?: OwnerTopups }) {
+  pending.begin(options.amountSantim, options.key);
+  return runBegun({ ...options, pending });
+}
 
 describe("runTopup", () => {
   it("creates the order with its key and amount, pays with the server's payload as it came, and polls until PAID", async () => {
@@ -251,5 +267,367 @@ describe("runTopup speaks only for the tap's identity (F04c K1)", () => {
       checkTopup(api, "f0000000-0000-4000-8000-00000000aaaa", handedOver),
     ).rejects.toMatchObject({ problem: { code: "UNKNOWN" } });
     expect(ops()).toEqual([]);
+  });
+});
+
+describe("runTopup keeps the order telebirr may pay (F04d D1)", () => {
+  function tap(client = api) {
+    let identity = 0;
+    let shown = true;
+    const pending = keptOrders();
+    const bridge = createMockTelebirr();
+    const as = actingAs({ getSnapshot: () => ({ identity }) }, 0);
+    const key = newIdempotencyKey();
+    const run = (more: Partial<Parameters<typeof runBegun>[0]> = {}) =>
+      runTopup({
+        api: client,
+        bridge,
+        key,
+        amountSantim: 5000,
+        pollMs: 1,
+        pollLimit: 3,
+        as,
+        pending,
+        onScreen: () => shown,
+        ...more,
+      });
+    return {
+      bridge,
+      pending,
+      key,
+      run,
+      handOver: () => (identity = 1),
+      leave: () => (shown = false),
+    };
+  }
+  /** A client whose answers to the create a test makes up (only what the mock can't give). */
+  const answering = (create: () => Response) =>
+    createApiClient({
+      baseUrl: MOCK_BASE_URL,
+      getToken: () => "t",
+      fetch: async (request) => (request.method === "POST" ? create() : globalThis.fetch(request)),
+    });
+  const created = (body: object) => () =>
+    Response.json(
+      {
+        id: "f0000000-0000-4000-8000-00000000c0de",
+        amountSantim: 5000,
+        status: "PENDING",
+        telebirrPayload: { mock: true },
+        ...body,
+      },
+      { status: 201 },
+    );
+
+  it("stores the order before telebirr's sheet opens", async () => {
+    const { bridge, pending, run } = tap();
+    let atPay: unknown;
+    bridge.pay = async (payload) => {
+      atPay = { kept: pending.get(), orderId: payload.orderId };
+      return "success";
+    };
+    const { order } = await run();
+    expect(atPay).toEqual({ kept: { orderId: order.id, amountSantim: 5000 }, orderId: order.id });
+  });
+
+  it("a create that wasn't written down is never sent", async () => {
+    const { bridge, pending, key } = tap();
+    await expect(
+      runBegun({ api, bridge, key, amountSantim: 5000, pending, ...fast }),
+    ).rejects.toBeDefined();
+    expect(ops()).toEqual([]);
+    expect(bridge.calls.pay).toEqual([]);
+  });
+
+  it("the amount sent is the amount written down, or nothing is sent", async () => {
+    const { bridge, pending, key } = tap();
+    pending.begin(20000, key);
+    await expect(
+      runBegun({ api, bridge, key, amountSantim: 5000, pending, ...fast }),
+    ).rejects.toBeDefined();
+    expect(ops()).toEqual([]);
+  });
+
+  it("an order that can't be written down opens no sheet (Q5)", async () => {
+    const storage = memoryStorage();
+    const pending = createPendingTopups(() => storage).of(USER);
+    const setItem = storage.setItem.bind(storage);
+    storage.setItem = (name, value) => {
+      if (value.includes("orderId")) throw new DOMException("full", "QuotaExceededError");
+      setItem(name, value);
+    };
+    const { bridge, key, run } = tap();
+    await expect(run({ pending })).rejects.toBeDefined();
+    expect(bridge.calls.pay).toEqual([]);
+    expect(pending.opening()).toEqual({ key, amountSantim: 5000 });
+  });
+
+  it.each(["PAID", "FAILED", "EXPIRED"] as const)("%s releases it", async (outcome) => {
+    mock.db.topupOutcome = outcome;
+    mock.db.topupPendingPolls = 0;
+    const { pending, run } = tap();
+    await run();
+    expect(pending.record()).toBeNull();
+  });
+
+  it("a cancelled sheet releases it after its one poll (F04b G3)", async () => {
+    mock.db.topupPendingPolls = 1000;
+    const { bridge, pending, run } = tap();
+    bridge.payOutcome = "cancelled";
+    await run();
+    expect(pending.record()).toBeNull();
+  });
+
+  it.each(["success", "failed"] as const)(
+    "still PENDING after a %s sheet keeps it",
+    async (sheet) => {
+      mock.db.topupPendingPolls = 1000;
+      const { bridge, pending, run } = tap();
+      bridge.payOutcome = sheet;
+      const { order } = await run();
+      expect(pending.get()).toEqual({ orderId: order.id, amountSantim: 5000 });
+    },
+  );
+
+  it("polls without an answer keep it", async () => {
+    mock.use("topupStatus:NETWORK");
+    const { pending, run } = tap();
+    const { order } = await run();
+    expect(pending.get()).toEqual({ orderId: order.id, amountSantim: 5000 });
+  });
+
+  // 0.5.0 declares only the 200 here; the 404 is contract request 007's.
+  it("polls answered 404 keep it: only the owner's check releases on that", async () => {
+    const { bridge, pending, run } = tap();
+    bridge.pay = async () => {
+      mock.db.topups = {}; // the mock answers an order it doesn't know 404
+      return "success";
+    };
+    const { order } = await run();
+    expect(ops()).toContain("GET /wallet/topups/{orderId}");
+    expect(pending.get()).toEqual({ orderId: order.id, amountSantim: 5000 });
+  });
+
+  it.each(["success", "cancelled"] as const)(
+    "a status this build doesn't know after a %s sheet never reads as ended (review C6)",
+    async (sheet) => {
+      const unknown = createApiClient({
+        baseUrl: MOCK_BASE_URL,
+        getToken: () => "t",
+        fetch: async (request) => {
+          const response = await globalThis.fetch(request);
+          if (request.method !== "GET") return response;
+          return Response.json({ ...((await response.json()) as object), status: "CLOSING" });
+        },
+      });
+      const { bridge, pending, run } = tap(unknown);
+      bridge.payOutcome = sheet;
+      await run();
+      // Kept, except by G3's own rule after a cancel.
+      expect(pending.get() !== null).toBe(sheet === "success");
+    },
+  );
+
+  it("releases only its own order", async () => {
+    mock.db.topupPendingPolls = 0;
+    const { bridge, pending, run } = tap();
+    const other = "f0000000-0000-4000-8000-00000000aaaa";
+    bridge.pay = async () => {
+      pending.release(pending.get()!.orderId); // another screen's check ended it, and a new tap ordered
+      pending.open(pending.begin(10000)!, other);
+      return "success";
+    };
+    await run();
+    expect(pending.get()).toEqual({ orderId: other, amountSantim: 10000 });
+  });
+
+  it.each(["success", "cancelled"] as const)(
+    "a hand-over while a %s sheet is open keeps it: the server never said",
+    async (sheet) => {
+      mock.db.topupPendingPolls = 1000;
+      const { bridge, pending, run, handOver } = tap();
+      bridge.pay = async () => {
+        handOver();
+        return sheet;
+      };
+      const { order } = await run();
+      expect(pending.get()).toEqual({ orderId: order.id, amountSantim: 5000 });
+    },
+  );
+
+  it.each(["success", "cancelled"] as const)(
+    "a hand-over while the poll after a %s sheet waits for its token keeps it",
+    async (sheet) => {
+      mock.db.topupPendingPolls = 1000;
+      let calls = 0;
+      let move = () => {};
+      const waiting = createApiClient({
+        baseUrl: MOCK_BASE_URL,
+        getToken: () => {
+          calls += 1;
+          if (calls > 1) move();
+          return "t";
+        },
+      });
+      const { bridge, pending, run, handOver } = tap(waiting);
+      move = handOver;
+      bridge.payOutcome = sheet;
+      const { order } = await run();
+      expect(ops()).toEqual(["POST /wallet/topups"]);
+      expect(pending.get()).toEqual({ orderId: order.id, amountSantim: 5000 });
+    },
+  );
+
+  it.each(["Back", "a hand-over"])(
+    "%s during the create: no sheet, no order kept, the key kept for the same amount (Q3)",
+    async (how) => {
+      let move = () => {};
+      const moving = createApiClient({
+        baseUrl: MOCK_BASE_URL,
+        getToken: () => "t",
+        fetch: async (request) => {
+          const response = await globalThis.fetch(request);
+          move();
+          return response;
+        },
+      });
+      const { bridge, pending, key, run, handOver, leave } = tap(moving);
+      move = how === "Back" ? leave : handOver;
+      await expect(run()).rejects.toBeDefined();
+      expect(bridge.calls.pay).toEqual([]);
+      expect(pending.opening()).toEqual({ key, amountSantim: 5000 });
+    },
+  );
+
+  it.each([
+    ["no payload", { telebirrPayload: null }],
+    ["another amount", { amountSantim: 20000 }],
+    ["an id that can't be kept", { id: "order-1" }],
+  ])("an order with %s opens no sheet, and the next tap is a new action", async (_, body) => {
+    const { bridge, pending, run } = tap(answering(created(body)));
+    await expect(run()).rejects.toBeDefined();
+    expect(bridge.calls.pay).toEqual([]);
+    expect(pending.record()).toBeNull();
+  });
+
+  it.each([
+    [409, "BALANCE_CAP"],
+    [409, "FLAG_OFF"],
+    [422, "VALIDATION"],
+  ] as const)("a create refused %s %s ends that action", async (status, code) => {
+    const { pending, run } = tap(answering(() => problem(status, code)));
+    await expect(run()).rejects.toBeDefined();
+    expect(pending.record()).toBeNull();
+  });
+
+  it.each([
+    [401, "UNAUTHENTICATED"],
+    [403, "FORBIDDEN"],
+    [403, "CONSENT_REQUIRED"],
+    [429, "RATE_LIMITED"], // 0.5.0 limits other routes; the 0.7.0 draft this one too
+    [500, "INTERNAL"],
+    [502, "no body: a gateway"],
+    [503, "INTERNAL with Retry-After: the contract's busy answer"],
+  ] as const)("a create answered %s %s keeps its key (R19)", async (status, code) => {
+    const answer = () => {
+      if (status === 502) return new Response("", { status });
+      if (status !== 503) return problem(status, code);
+      return Response.json(
+        { type: "about:blank", title: "busy", status, code: "INTERNAL" },
+        { status, headers: { "Content-Type": "application/problem+json", "Retry-After": "1" } },
+      );
+    };
+    const { pending, key, run } = tap(answering(answer));
+    await expect(run()).rejects.toBeDefined();
+    expect(pending.opening()).toEqual({ key, amountSantim: 5000 });
+  });
+
+  it("a refusal that lands after a hand-over leaves the key: the same person may be sending it now", async () => {
+    let move = () => {};
+    const refusing = answering(() => {
+      move();
+      return problem(409, "BALANCE_CAP");
+    });
+    const { pending, key, run, handOver } = tap(refusing);
+    move = handOver;
+    await expect(run()).rejects.toBeDefined();
+    expect(pending.opening()).toEqual({ key, amountSantim: 5000 });
+  });
+});
+
+describe("runTopup never waits on the server for good (F04d AC 3)", () => {
+  const silent = (path: string) =>
+    createApiClient({
+      baseUrl: MOCK_BASE_URL,
+      getToken: () => "t",
+      fetch: (request) =>
+        `${request.method} ${request.url}`.includes(path)
+          ? new Promise<Response>(() => {})
+          : globalThis.fetch(request),
+    });
+  const base = () => ({
+    bridge: createMockTelebirr(),
+    key: newIdempotencyKey(),
+    amountSantim: 5000,
+    pending: keptOrders(),
+    ...fast,
+  });
+
+  it("a create without an answer ends at the tap's deadline, its key kept", async () => {
+    const options = base();
+    const started = Date.now();
+    await expect(
+      runTopup({ ...options, api: silent("POST "), until: started + 50 }),
+    ).rejects.toMatchObject({ problem: { code: "NETWORK" } });
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(options.pending.opening()).toEqual({ key: options.key, amountSantim: 5000 });
+  });
+
+  it.each(["success", "cancelled"] as const)(
+    "a poll without an answer after a %s sheet ends at the polling's limit",
+    async (sheet) => {
+      const options = base();
+      options.bridge.payOutcome = sheet;
+      const started = Date.now();
+      const result = await runTopup({ ...options, api: silent("GET "), maxWaitMs: 50 });
+      expect(Date.now() - started).toBeLessThan(1000);
+      expect(result.order.status).toBe("PENDING");
+      // Still kept, except after a cancel (G3).
+      expect(options.pending.get() !== null).toBe(sheet === "success");
+    },
+  );
+
+  it("a poll that hangs doesn't use up the polling: the next one can say PAID (review Q3, P3)", async () => {
+    mock.db.topupPendingPolls = 0;
+    let gets = 0;
+    const firstHangs = createApiClient({
+      baseUrl: MOCK_BASE_URL,
+      getToken: () => "t",
+      fetch: (request) =>
+        request.method === "GET" && ++gets === 1
+          ? new Promise<Response>(() => {})
+          : globalThis.fetch(request),
+    });
+    const options = { ...base(), maxWaitMs: 600, pollAnswerMs: 50 };
+    const result = await runTopup({ ...options, api: firstHangs });
+    expect(result.order.status).toBe("PAID");
+    expect(gets).toBe(2);
+  });
+
+  it("the sheet's time doesn't come out of the polls': the limit starts when it closes", async () => {
+    mock.db.topupPendingPolls = 2;
+    const options = base();
+    const now = Date.now();
+    options.bridge.pay = async () => {
+      vi.setSystemTime(now + 120_000);
+      return "success";
+    };
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    try {
+      const result = await runTopup({ ...options, api, until: now + 60_000 });
+      expect(result.order.status).toBe("PAID");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
