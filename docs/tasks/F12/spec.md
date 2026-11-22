@@ -27,3 +27,10 @@ touches_security: true # true → security-reviewer
 1. Budgets met (size-limit + Lighthouse CI report attached).
 2. Zero axe violations; no TODO(am) left.
 3. E2E green against the real backend.
+
+## Notes
+- From F02e's review (22 Nov 2026): a hand-over remounts the route under `SessionGate` (keyed on the session's
+  identity), and focus falls to `body`. Move it to the route's heading after the remount.
+- From F02e's review (SEC-E2): `LocaleSync`'s `useChangeLocale` callbacks sit above `SessionGate`. A previous
+  identity's language PATCH that answers after a hand-over can set the screen's language until the next `/me`
+  change. Ignore answers whose identity is no longer the session's (language only, no data).
