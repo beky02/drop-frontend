@@ -531,6 +531,7 @@ function setupSlow(
   delays: number[],
   getToken: () => string | null | Promise<string | null> = () => null,
   waitForSession?: () => Promise<unknown> | null,
+  onSessionWork?: (began: () => void) => () => void,
 ) {
   const fake = createFakeLive({ validateClient: createSchemaValidator("ClientMessage") });
   const tickets = slowTickets(delays);
@@ -542,6 +543,7 @@ function setupSlow(
     random: () => 0,
     onTicketError,
     waitForSession,
+    onSessionWork,
   });
   clients.push(client);
   const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
@@ -1276,6 +1278,190 @@ describe("the ticket timeout and the session (F05d)", () => {
     expect(vi.getTimerCount()).toBe(0);
     session.settle("resolves");
     await run(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("the ticket timeout is told when session work begins (F05f L1)", () => {
+  /** A session at work in these windows ([from, to) ms from the test's start), which says when each one begins. */
+  function sessionWork(...windows: (readonly [number, number])[]) {
+    let current: Promise<void> | null = null;
+    const listeners = new Set<() => void>();
+    const begin = (ms: number) => {
+      const work = new Promise<void>((resolve) => setTimeout(resolve, ms));
+      current = work;
+      void work.then(() => {
+        if (current === work) current = null;
+      });
+      for (const listener of [...listeners]) listener();
+    };
+    for (const [from, to] of windows) {
+      if (from === 0) begin(to);
+      else setTimeout(() => begin(to - from), from);
+    }
+    return {
+      listeners,
+      waitForSession: () => current,
+      onSessionWork: (began: () => void) => {
+        listeners.add(began);
+        return () => void listeners.delete(began);
+      },
+    };
+  }
+  function attemptWith(delayMs: number, ...windows: (readonly [number, number])[]) {
+    const work = sessionWork(...windows);
+    const made = setupSlow([delayMs], () => "t", work.waitForSession, work.onSessionWork);
+    made.fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [made.story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const drop = follow(made.client);
+    return { ...made, work, drop, aborted: () => made.tickets.sent[0]!.signal.aborted };
+  }
+  async function connects(made: ReturnType<typeof attemptWith>, afterMs: number) {
+    await run(afterMs + 50);
+    expect(made.aborted()).toBe(false);
+    expect(made.drop.views.map(({ view }) => view.connection)).not.toContain("offline");
+    expect(made.drop.view.connection).toBe("live");
+  }
+  async function abortsAt(made: ReturnType<typeof attemptWith>, atMs: number) {
+    await run(atMs - 1);
+    expect(made.aborted()).toBe(false);
+    await run(1);
+    expect(made.aborted()).toBe(true);
+  }
+
+  it.each([1, 300, 900, 7000, 9500, 9999, 13_000])(
+    "work that ends at %i ms, then 9.9 s of network, connects",
+    async (endsAt) => {
+      await connects(attemptWith(endsAt + 9900, [0, endsAt]), endsAt + 9900);
+    },
+  );
+
+  it.each([1, 300, 900, 7000, 9999, 13_000])(
+    "work that ends at %i ms gives the request 10 s from then, no more",
+    async (endsAt) => {
+      await abortsAt(attemptWith(Infinity, [0, endsAt]), endsAt + 10_000);
+    },
+  );
+
+  it.each([
+    [6100, 800, 4000],
+    [9050, 600, 1000],
+    [5200, 700, 5000],
+    [9998, 1, 1000],
+    [6000, 6000, 6000],
+  ])(
+    "a slow 401 (%i ms), a refresh (%i ms) and a slow resend (%i ms) connects",
+    async (first, refresh, resend) => {
+      const total = first + refresh + resend;
+      await connects(attemptWith(total, [first, first + refresh]), total);
+    },
+  );
+
+  it("20 s idle in all, however often unrelated work comes", async () => {
+    // Idle 8 s, 8 s, then the 4 s that are left.
+    await abortsAt(attemptWith(Infinity, [8000, 9000], [17_000, 18_000], [26_000, 27_000]), 22_000);
+  });
+
+  it("work that follows work is waited for to the end of the last", async () => {
+    await abortsAt(attemptWith(Infinity, [0, 5000], [4000, 12_000]), 22_000);
+  });
+
+  it("a hung ticket with no work: 10 s", async () => {
+    await abortsAt(attemptWith(Infinity), 10_000);
+  });
+
+  it("throttled timers don't stretch the 10 s (LC2)", async () => {
+    const schedule = globalThis.setTimeout;
+    const throttled = vi
+      .spyOn(globalThis, "setTimeout")
+      .mockImplementation(((run: () => void, ms = 0) =>
+        schedule(run, Math.ceil(ms / 2000) * 2000)) as typeof setTimeout);
+    await abortsAt(attemptWith(Infinity), 10_000);
+    throttled.mockRestore();
+  });
+
+  it("frozen past the 10 s, a hung ticket ends as the page thaws (LC2)", async () => {
+    const startedAt = Date.now();
+    const schedule = globalThis.setTimeout;
+    // Frozen from 1 s to 25.5 s: what falls due meanwhile fires at the thaw.
+    const frozen = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+      run: () => void,
+      ms = 0,
+    ) => {
+      const at = Date.now() - startedAt;
+      const due = at + ms;
+      return schedule(run, due > 1000 && due < 25_500 ? 25_500 - at : ms);
+    }) as typeof setTimeout);
+    await abortsAt(attemptWith(Infinity), 25_500);
+    frozen.mockRestore();
+  });
+
+  it.each([
+    [14_999, 800, 6000],
+    [25_499, 800, 1000],
+    [25_499, 800, 9900],
+  ])(
+    "a 401 at %i ms handled before the overdue timer, work for %i ms: the resend (%i ms) still has its 10 s (S-1)",
+    async (handledAt, refresh, resend) => {
+      const schedule = globalThis.setTimeout;
+      let first = true;
+      // The attempt's first 10 s timer is late (a frozen or throttled page): the 401's task runs before it.
+      const late = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+        run: () => void,
+        ms = 0,
+      ) => {
+        const overdue = first && ms === 10_000;
+        if (overdue) first = false;
+        return schedule(run, overdue ? 30_000 : ms);
+      }) as typeof setTimeout);
+      const total = handledAt + refresh + resend;
+      await connects(attemptWith(total, [handledAt, handledAt + refresh]), total);
+      late.mockRestore();
+    },
+  );
+
+  it("work announced again while the timer is stopped isn't counted as idle (Q2)", async () => {
+    // Idle 8 s, work to 14 s, then a whole 10 s.
+    await abortsAt(attemptWith(Infinity, [8000, 12_000], [11_000, 14_000]), 24_000);
+  });
+
+  it("without onSessionWork, work is still seen when the timeout fires (Q2)", async () => {
+    const work = sessionWork([6000, 13_000]);
+    const { client, tickets } = setupSlow([Infinity], () => "t", work.waitForSession);
+    client.subscribe(DROP, () => {});
+    await run(22_999);
+    expect(tickets.sent[0]!.signal.aborted).toBe(false);
+    await run(1);
+    expect(tickets.sent[0]!.signal.aborted).toBe(true);
+  });
+
+  it("an answered attempt leaves no timer and no listener (LC8)", async () => {
+    const made = attemptWith(500);
+    await run(200);
+    expect(made.work.listeners.size).toBe(1);
+    await run(500);
+    expect(made.work.listeners.size).toBe(0);
+    made.client.close();
+    await run(100); // the fake socket delivers its close; the ticket's timer would wait until 10 s
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("close() leaves no timer and no listener, during work and without it", async () => {
+    const idle = attemptWith(Infinity);
+    await run(3000);
+    idle.client.close();
+    expect(idle.work.listeners.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+
+    const working = attemptWith(Infinity, [0, 5000]);
+    await run(1000);
+    working.client.close();
+    expect(working.work.listeners.size).toBe(0);
+    await run(4000); // the work ends: nothing is armed
     expect(vi.getTimerCount()).toBe(0);
   });
 });

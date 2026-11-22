@@ -1042,3 +1042,49 @@ describe("a spent token stays out of storage (F05e review)", () => {
     expect(session.getSnapshot().status).toBe("signed-in");
   });
 });
+
+describe("onWork (F05f)", () => {
+  it("a listener that throws can't break the one refresh or move the identity (Q1)", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let releaseWallet = () => {};
+    const walletHeld = new Promise<void>((resolve) => (releaseWallet = resolve));
+    const { api, session, bridge, sent } = boot({
+      delay: (path) =>
+        path === "/auth/refresh" ? held : path === "/wallet" ? walletHeld : undefined,
+    });
+    await session.start();
+    expireSessions();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const stop = session.onWork(() => {
+      throw new TypeError("a listener's bug");
+    });
+    const wallet = api.GET("/wallet").catch(() => undefined); // sent before the refresh, answered during it
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/wallet"));
+    const me = api.GET("/me").catch(() => undefined);
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/auth/refresh"));
+    releaseWallet();
+    await new Promise((resolve) => setTimeout(resolve, 20)); // its 401 arrives while the refresh runs
+    release();
+    await Promise.all([me, wallet]);
+    expect(count("POST /auth/refresh")).toBe(1);
+    expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1);
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
+    expect(logged).toHaveBeenCalledWith("[session] a work listener failed (TypeError)");
+    stop();
+  });
+
+  it("the unsubscribe ends it (Q2)", async () => {
+    const { api, session } = boot();
+    await session.start();
+    const began = vi.fn();
+    const stop = session.onWork(began);
+    expireSessions();
+    await api.GET("/me");
+    expect(began).toHaveBeenCalledTimes(1);
+    stop();
+    expireSessions();
+    await api.GET("/me");
+    expect(began).toHaveBeenCalledTimes(1);
+  });
+});

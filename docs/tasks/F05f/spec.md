@@ -1,14 +1,14 @@
 ---
 id: F05f
 title: "Follow-up to F05e: screen reset after a failed refresh, false offline"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F05e]
 frames: []
-touches_money: true # true → money-reviewer (any change to when the identity changes)
+touches_money: false # true → money-reviewer (narrowed at the plan gate: the identity's timing is not touched)
 touches_live: true # true → live-clock-reviewer (the ticket's timeout)
 touches_ui: false # true → design-match + a11y-i18n (existing states only)
-touches_api: true # true → contract-keeper (Retry-After on refresh and sign-in)
-touches_security: true # true → security-reviewer (refresh tokens, sign-ins)
+touches_api: false # true → contract-keeper (narrowed at the plan gate: no API change)
+touches_security: false # true → security-reviewer (narrowed at the plan gate: no token or sign-in change)
 ---
 # F05f — What F05e's safe core left open
 
@@ -41,4 +41,5 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 4. F05d's status is corrected and F06 is unblocked.
 
 ## Notes
+- 2026-11-22, plan gate: the user accepted L3, SEC4, C4 and CK1 as they are on main; this task builds L1 only.
 - 2026-11-22: created at the user's choice "Safe core" in F05e. Keep it short (the user: "should not take 2 hours").

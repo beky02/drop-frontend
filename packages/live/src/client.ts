@@ -40,6 +40,8 @@ export const LIVE_TIMING = {
    * session spends on a token doesn't count (`waitForSession`, F05d).
    */
   ticketTimeoutMs: 10_000,
+  /** ...but this long without session work in all: unrelated work can't keep a hung request alive (F05f). */
+  ticketIdleTotalMs: 20_000,
   /** A socket still not open after this long → abandoned as a network failure (a stalled handshake). */
   openTimeoutMs: 6000,
   /** The backoff starts again at its first step only after a socket has lived this long past its snapshot. */
@@ -90,10 +92,16 @@ export interface LiveClientOptions {
   allowLoopbackWs?: boolean;
   /**
    * The app's work on a token (a sign-in, a refresh), or null when there is none. A ticket request can sit inside it,
-   * before it is sent or between a 401 and its re-send, so when its timeout fires the client waits for this and then
-   * gives the request a fresh `ticketTimeoutMs`: a slow token isn't a dead network. It must always settle (F05d).
+   * before it is sent or between a 401 and its re-send, so the client waits for this and then gives the request a
+   * fresh `ticketTimeoutMs` (`ticketIdleTotalMs` in all): a slow token isn't a dead network. It must always settle
+   * (F05d).
    */
   waitForSession?: () => Promise<unknown> | null;
+  /**
+   * Calls `began` whenever `waitForSession` has new work, and returns the unsubscribe: the ticket's timeout stops then,
+   * however short the work (F05f L1). Without it, work is seen at the attempt's start and when the timeout fires.
+   */
+  onSessionWork?: (began: () => void) => () => void;
 }
 
 export interface LiveClient {
@@ -161,6 +169,7 @@ export function createLiveClient({
   random = Math.random,
   allowLoopbackWs = false,
   waitForSession,
+  onSessionWork,
 }: LiveClientOptions): LiveClient {
   const sync = createTimeSync();
   const channels = new Map<string, Channel>();
@@ -423,17 +432,46 @@ export function createLiveClient({
     ticketAbort = abort;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
-    const startTimeout = () => {
+    // One timer, never sampled or counted in ticks (a frozen page would stretch it): it runs only while the session is
+    // idle, and the idle time is measured, at most the timeout per stretch: a late timer's delay isn't the network's
+    // (F05f).
+    let idleSince: number | null = null;
+    let idleTotalMs = 0;
+    let waits = 0;
+    const countIdle = () => {
       if (settled || abort.signal.aborted) return; // the attempt ended while the session worked
-      timeout = setTimeout(() => {
-        const work = waitForSession?.();
-        if (work) void work.then(startTimeout, startTimeout);
-        else abort.abort();
-      }, LIVE_TIMING.ticketTimeoutMs);
+      idleSince = performance.now();
+      const left = Math.max(0, LIVE_TIMING.ticketIdleTotalMs - idleTotalMs);
+      timeout = setTimeout(
+        () => {
+          if (!pauseForWork()) abort.abort();
+        },
+        Math.min(LIVE_TIMING.ticketTimeoutMs, left),
+      );
     };
-    startTimeout();
-    // An abort doesn't end a wait for the token, so `finally` may come much later: the timer goes with the abort.
-    abort.signal.addEventListener("abort", () => clearTimeout(timeout));
+    /** Session work: stop the timer until it ends, the latest if several. False: the session is idle. */
+    const pauseForWork = () => {
+      const work = waitForSession?.();
+      if (!work) return false;
+      clearTimeout(timeout);
+      if (idleSince !== null) {
+        idleTotalMs += Math.min(performance.now() - idleSince, LIVE_TIMING.ticketTimeoutMs);
+      }
+      idleSince = null;
+      const wait = ++waits;
+      const resume = () => {
+        if (wait === waits) countIdle();
+      };
+      void work.then(resume, resume);
+      return true;
+    };
+    const unwatch = onSessionWork?.(pauseForWork);
+    if (!pauseForWork()) countIdle();
+    // An abort doesn't end a wait for the token, so `finally` may come much later: timer and listener go with it.
+    abort.signal.addEventListener("abort", () => {
+      clearTimeout(timeout);
+      unwatch?.();
+    });
     let ticket: { ticket: string; url: string } | null = null;
     let failure: unknown;
     try {
@@ -443,6 +481,7 @@ export function createLiveClient({
     } finally {
       settled = true;
       clearTimeout(timeout);
+      unwatch?.();
       if (attemptGen === gen) attemptGen = null;
       if (ticketAbort === abort) ticketAbort = null;
     }

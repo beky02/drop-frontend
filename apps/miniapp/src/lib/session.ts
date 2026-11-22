@@ -53,6 +53,11 @@ export interface Session {
    * 20 s), or 100 s after a refused refresh (20 s more).
    */
   pending(): Promise<void> | null;
+  /**
+   * Calls `began` each time a sign-in or refresh is in flight, when `pending()` already has it; returns the
+   * unsubscribe. It publishes nothing (F05f: the ticket's timeout stops then, however short the work).
+   */
+  onWork(began: () => void): () => void;
   subscribe(listener: () => void): () => void;
   getSnapshot(): SessionSnapshot;
 }
@@ -192,6 +197,7 @@ export function createSession(options: SessionOptions): Session {
   const issued = new Set<string>();
   let snapshot: SessionSnapshot = { status: "idle", consentRequired: false, identity };
   const listeners = new Set<() => void>();
+  const workListeners = new Set<() => void>();
   let starting: Promise<void> | null = null;
   /** The sign-in or refresh in progress: getToken waits for it, and every 401 shares the same refresh. */
   let inFlight: Promise<unknown> | null = null;
@@ -319,6 +325,14 @@ export function createSession(options: SessionOptions): Session {
       if (inFlight === promise) inFlight = null;
     };
     promise.then(done, done);
+    for (const began of workListeners) {
+      try {
+        began();
+      } catch (error) {
+        // Never into track(): renew() wouldn't have its single flight, and the next 401 would hand over.
+        console.error(`[session] a work listener failed (${(error as Error)?.name})`);
+      }
+    }
     return promise;
   };
 
@@ -466,6 +480,11 @@ export function createSession(options: SessionOptions): Session {
           () => undefined,
         ) ?? null
       );
+    },
+
+    onWork(began) {
+      workListeners.add(began);
+      return () => workListeners.delete(began);
     },
 
     subscribe(listener) {
