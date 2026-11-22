@@ -16,6 +16,14 @@ export interface SessionSnapshot {
   consentRequired: boolean;
   /** Why the sign-in failed: `offline` (G3) or anything else (the generic error). Only when `status` is `error`. */
   error?: "offline" | "failed";
+  /**
+   * Whom requests and sockets speak for, as a number (F02d). It changes once when a hand-over to another identity
+   * begins: a refused refresh, or a sign-in after `anonymous` or `error`. It doesn't change through the first sign-in,
+   * a token refresh or consent changes. It is not a user id (the contract's Session has none): any new session that
+   * isn't a refresh may be someone else. The live socket and the user's cached data follow it (live.tsx,
+   * query-client.ts).
+   */
+  identity: number;
 }
 
 export interface Session {
@@ -88,15 +96,30 @@ export function createSession(options: SessionOptions): Session {
   const isAuthRequest = (url: string) => url.startsWith(authBase);
 
   let tokens: Tokens | null = null;
-  let snapshot: SessionSnapshot = { status: "idle", consentRequired: false };
+  let identity = 0;
+  /** The current identity has settled (signed-in, anonymous or error): requests may already speak for it. */
+  let claimed = false;
+  let snapshot: SessionSnapshot = { status: "idle", consentRequired: false, identity };
   const listeners = new Set<() => void>();
   let starting: Promise<void> | null = null;
   /** The sign-in or refresh in progress: getToken waits for it, and every 401 shares the same refresh. */
   let inFlight: Promise<unknown> | null = null;
   let refreshing: Promise<string | null> | null = null;
 
-  const publish = (next: SessionSnapshot) => {
-    snapshot = next;
+  /**
+   * A hand-over to another identity begins (F02d D3): a new number, unless the current one hasn't settled. That covers
+   * the first sign-in, and the later steps of the same hand-over (clear(), then signIn(), then adopt()), so one
+   * hand-over changes it once, at its start: the previous identity's socket and data go while signing in.
+   */
+  const handOver = () => {
+    if (!claimed) return;
+    identity += 1;
+    claimed = false;
+  };
+
+  const publish = (next: Omit<SessionSnapshot, "identity">) => {
+    if (next.status !== "idle" && next.status !== "signing-in") claimed = true;
+    snapshot = { ...next, identity };
     for (const listener of listeners) listener();
   };
 
@@ -110,7 +133,9 @@ export function createSession(options: SessionOptions): Session {
     }
   };
 
-  const adopt = (session: Schemas["Session"] | Stored) => {
+  /** `new`: a sign-in or the stored session (maybe someone else); `refresh`: the same user's new tokens. */
+  const adopt = (session: Schemas["Session"] | Stored, how: "new" | "refresh") => {
+    if (how === "new") handOver();
     tokens = { accessToken: session.accessToken, refreshToken: session.refreshToken };
     const stored: Stored = { ...tokens, consentRequired: session.consentRequired };
     write(stored);
@@ -118,6 +143,7 @@ export function createSession(options: SessionOptions): Session {
   };
 
   const clear = () => {
+    handOver();
     tokens = null;
     write(null);
   };
@@ -127,6 +153,7 @@ export function createSession(options: SessionOptions): Session {
 
   /** A new code for every sign-in (a code is used once); it goes into the request body and nowhere else. */
   async function signIn(): Promise<void> {
+    handOver();
     publish({ status: "signing-in", consentRequired: false });
     let bridge: TelebirrBridge;
     try {
@@ -149,7 +176,7 @@ export function createSession(options: SessionOptions): Session {
       return fail("failed");
     }
     try {
-      adopt(await unwrap(authApi.POST("/auth/telebirr", { body: { authCode } })));
+      adopt(await unwrap(authApi.POST("/auth/telebirr", { body: { authCode } })), "new");
     } catch (error) {
       clear();
       fail(toProblem(error).code === "NETWORK" ? "offline" : "failed");
@@ -186,7 +213,7 @@ export function createSession(options: SessionOptions): Session {
       const next = await unwrap(
         authApi.POST("/auth/refresh", { body: { refreshToken: current.refreshToken } }),
       );
-      adopt(next);
+      adopt(next, "refresh");
       return next.accessToken;
     } catch (error) {
       const problem = toProblem(error);
@@ -205,7 +232,7 @@ export function createSession(options: SessionOptions): Session {
       starting ??= track(
         (async () => {
           const saved = readStored(storage());
-          if (saved) return adopt(saved);
+          if (saved) return adopt(saved, "new");
           write(null); // a malformed value is discarded
           await signIn();
         })(),
