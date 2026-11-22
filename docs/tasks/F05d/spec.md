@@ -1,7 +1,7 @@
 ---
 id: F05d
 title: "Follow-up to F05c: bound the wait for a token — session and live client"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F02e, F05c]
 frames: []
 touches_money: true # true → money-reviewer (what becomes of a join or bid whose refresh got no answer)
