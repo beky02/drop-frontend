@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { session as appSession } from "./api";
 import type { Session, SessionSnapshot } from "./session";
 
-const IDLE: SessionSnapshot = { status: "idle", consentRequired: false };
+const IDLE: SessionSnapshot = { status: "idle", consentRequired: false, identity: 0 };
 
 /** The session's state for a component (re-renders when it changes). */
 export function useSession(session: Session = appSession): SessionSnapshot {

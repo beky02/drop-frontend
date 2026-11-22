@@ -221,7 +221,8 @@ describe("before consent (plan C3)", () => {
     // The session's refresh is refused: it signs in again (still no consent) on the next request.
     mock.db.auth.accessTokensValidFrom = mock.db.counters.session + 1;
     mock.use("refresh:UNAUTHENTICATED", { once: true });
-    await settle(app);
+    // The request that meets the refusal gets its 401 back: it was the previous identity's (F02d).
+    await act(() => app.api.GET("/wallet").then(() => undefined));
     await waitFor(() => expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in" }));
     await settle(app);
     expect(mock.log.filter((e) => e.op === "POST /auth/telebirr")).toHaveLength(2);

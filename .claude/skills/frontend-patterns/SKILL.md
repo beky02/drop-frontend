@@ -44,7 +44,8 @@ shared mock through the app's real wiring.
 
 - `apps/miniapp/src/lib/api.ts` builds `api` and `session` together: every request carries the session's access
   token, and a 401 triggers one shared `POST /auth/refresh` and one re-send of the same request (same
-  Idempotency-Key). Features never read tokens, never call `/auth/*`, never refresh themselves.
+  Idempotency-Key), only for the same identity. After a hand-over (F02d), the 401 comes back and the screen shows its
+  error. Features never read tokens, never call `/auth/*`, never refresh themselves.
 - `useSession()` (`src/lib/session-gate.tsx`) → `{ status, consentRequired }`. `status` is `anonymous` outside
   telebirr (a browser): public reads only. `SessionGate` (in `providers.tsx`) owns consent routing — a first-time
   user goes to `/welcome` (A1), anyone else on `/welcome` goes to `/` — and shows a failed sign-in with a retry.
@@ -57,6 +58,13 @@ shared mock through the app's real wiring.
   `pay(payload)` gets the top-up order's `telebirrPayload` unchanged and returns the sheet's outcome only — then poll
   `GET /wallet/topups/{orderId}` for the money (TDD §2.2).
 - Shared query keys and options live in `packages/api/src/queries.ts` (`queryKeys.me`, `meQuery(api)`).
+- **Whose data (F02d).** `useSession().identity` changes once when the session hands over to another identity: a
+  refused refresh, a fall to `anonymous`, or a sign-in after `anonymous` or an error. It doesn't change on the first
+  sign-in, a refresh or consent. On that change the app removes every query answered for the user's token
+  (`isUserScopedKey`, next to `queryKeys`) and rebuilds the live client. A new key in `queryKeys` gets a row in
+  `queries.test.ts`. A key that isn't a spectator's read counts as the user's. A user-scoped read is enabled by
+  `useSettledSession().signedIn`, so the same publish re-renders it onto an empty query. Never keep a user's data
+  outside the query cache (a module variable, `localStorage`) where a hand-over can't reach it.
 
 ## Writes that charge (join, bid, top-up, return)
 
@@ -111,8 +119,8 @@ shared mock through the app's real wiring.
 - Components read `useLiveDrop(dropId)` (`@drop/live`, F05a — every field in `packages/live/README.md`) under the
   mini-app's `AppLiveProvider` (`src/lib/live.tsx`, F05b); nothing else opens a socket. `useLiveDrop(null)` opens
   nothing. The provider already refetches `GET /drops/{id}/me` and `GET /wallet` after snapshots and on a cancelled or
-  postponed drop (`queryKeys.dropMe`), and swaps the client when the session changes hands: read the user's state
-  from `you` when it is there, else from `dropMeQuery`; never refetch it per message yourself.
+  postponed drop (`queryKeys.dropMe`), and swaps the client when the session's identity changes (F02d): read the
+  user's state from `you` when it is there, else from `dropMeQuery`; never refetch it per message yourself.
 - The clock: `remainingMs(now)` from the hook (core-ts with `serverOffsetMs`, frozen while paused), driven by the
   one shared `useNow(250)` ticker — or `ClockCapsule` with `snapshot.deadlineAt` and `serverOffsetMs`. `remainingMs`
   is a function, so `useLiveDrop` never re-renders on a tick; only the clock capsule and bottom bar do.

@@ -4,9 +4,9 @@ import { I18nProvider } from "@drop/i18n";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { LocaleSync } from "../src/features/locale/locale-sync";
-import { API_MODE, apiReady } from "../src/lib/api";
+import { API_MODE, apiReady, session } from "../src/lib/api";
 import { AppLiveProvider, createMiniappLive } from "../src/lib/live";
-import { createAppQueryClient } from "../src/lib/query-client";
+import { createAppQueryClient, forgetPreviousUser } from "../src/lib/query-client";
 import { SessionGate } from "../src/lib/session-gate";
 
 /** Client-side providers: all data is fetched in the browser (static export, CLAUDE.md rule 1). */
@@ -16,9 +16,11 @@ export function Providers({ children }: { children: ReactNode }) {
   // mutations never retry unless a chargeable action opts in with shouldRetryMutation. A CONSENT_REQUIRED answer
   // anywhere sends the user to A1 (src/lib/query-client.ts, F02c).
   const [queryClient] = useState(() => createAppQueryClient());
-  // The live socket (F05b): one client for the app, rebuilt when the session changes hands; nothing opens until a
-  // screen follows a drop with useLiveDrop (F06, F07).
+  // The live socket (F05b): one client for the app, rebuilt when the session's identity changes; nothing opens until
+  // a screen follows a drop with useLiveDrop (F06, F07).
   const [live] = useState(() => createMiniappLive(queryClient));
+  // On the same signal, every query answered for the previous identity's token leaves the cache (F02d).
+  useEffect(() => forgetPreviousUser(queryClient, session), [queryClient]);
 
   // Mock mode: start the MSW worker now, so it is ready before the first request (F01d). A live build folds this
   // branch away.

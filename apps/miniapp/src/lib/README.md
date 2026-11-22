@@ -11,16 +11,25 @@ App-wide plumbing, added by the task that needs it (KICKOFF §3): session (teleb
   `sessionStorage["drop.session"]` (never `localStorage`, a cookie, the URL or a log), `getToken()` for the client, and its
   `fetch`: a 401 triggers one shared `POST /auth/refresh` and the request is sent once more as it was (same
   Idempotency-Key). A refused refresh signs in again through telebirr; outside telebirr there is no session (`anonymous`).
+  Its snapshot's `identity` (F02d) changes once when a hand-over to another identity begins: a refused refresh, a fall
+  to `anonymous`, or a sign-in after `anonymous` or an error. It doesn't change on the first sign-in, a refresh or
+  consent. It is not a user id (the contract's `Session` has none). A request that got a 401 is sent again only for
+  the identity it was sent for: after a hand-over its 401 comes back, so the previous identity's join or consent never
+  runs for the next sign-in.
 - `session-gate.tsx` (F02b) — `useSession()`, and `SessionGate` (in `providers.tsx`): starts the session, sends a user who
   hasn't consented to `/welcome`, shows a failed sign-in (G3's copy offline, the generic error otherwise) with "Try again".
+- `query-client.ts` (F02c, F02d) — `createAppQueryClient` (a `CONSENT_REQUIRED` answer anywhere asks for consent
+  again) and `forgetPreviousUser`: when the session's `identity` changes it removes every query answered for the
+  previous token (`isUserScopedKey`: everything but the spectator's `drops`/`drop` reads). `providers.tsx` subscribes
+  it in an effect.
 - `mocks.ts` (F01d, F02b) — the only module that imports the mocks (the MSW worker and the mock telebirr bridge, exposed
   as `window.__dropTelebirr`); `api.ts` loads it with `import()` in mock mode only, so a live build has none of it (lint
   enforces the first, `pnpm verify` checks the build output for the second).
 - `live.tsx` (F05b) — the live socket for the whole app (`AppLiveProvider` in `providers.tsx`; screens read
   `useLiveDrop`). `createAppLive` builds the client on the app's `api`, refetches the user's state (invalidates
   `GET /drops/{id}/me` and `GET /wallet`) after a snapshot without a `you` — at most once per 2.5 s per drop, the last
-  one trailing — and at once when a drop is cancelled or postponed, and builds a **new client whenever the session
-  leaves `signed-in`, `anonymous` or `error`** (a socket keeps its ticket's identity; every `useLiveDrop` resubscribes).
+  one trailing — and at once when a drop is cancelled or postponed, and builds a **new client whenever the session's
+  `identity` changes** (F02d; a socket keeps its ticket's identity; every `useLiveDrop` resubscribes).
   A refused ticket is logged by code and status only. Development and mock builds load the contract validator with
   `import()` and accept loopback `ws:` (the local fake live server); a live build has neither (`pnpm build` checks). Mock
   builds also expose `window.__dropLive` (`follow`, `unfollow`, `view`) for Playwright, set in `mocks.ts` through
