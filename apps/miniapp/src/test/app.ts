@@ -72,7 +72,13 @@ export function bootApp({
 export const problem = (status: number, code: string) =>
   Response.json(
     { type: `https://drop.et/problems/${code.toLowerCase()}`, title: code, status, code },
-    { status, headers: { "Content-Type": "application/problem+json" } },
+    {
+      status,
+      headers: {
+        "Content-Type": "application/problem+json",
+        ...(status === 429 && { "Retry-After": "1" }), // the contract's 429 always says when
+      },
+    },
   );
 
 /** Every access token issued so far stops working: the next request answers 401 and the session refreshes. */

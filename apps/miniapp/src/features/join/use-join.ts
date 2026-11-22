@@ -26,8 +26,11 @@ export interface JoinVariables {
   key: IdempotencyKey;
   /** Whose tap it was: every resend and "Try again" is sent as that identity, or not at all (F04c K1). */
   as: Acting;
-  /** This action's attempts so far: `unanswered` once one may have charged (F04c K5). */
-  attempts: { unanswered: boolean };
+  /**
+   * This action's sends (F04c K5): their id in the key's store, and whether one of them, or an earlier send with the
+   * same key, may have charged.
+   */
+  attempts: { id: string; mayHaveCharged: boolean };
 }
 
 export type JoinCallbacks = MutateOptions<Schemas["JoinResult"], Error, JoinVariables>;
@@ -70,8 +73,10 @@ export function keepsJoinKey(error: unknown): boolean {
  *   stored 201) and once after a 429 of at most 10 s (`Retry-After`). `retry()` is G3's and the generic error's "Try
  *   again": the same variables again, never a new key.
  * - The key is dropped on 200/201 and on any definitive refusal; kept otherwise ({@link keepsJoinKey}).
- * - It is sent only as the identity of the render that was tapped, resends included (F04c K1), and a 403 `FORBIDDEN`
- *   after an attempt without an answer reads as unknown: that attempt may have charged (K5).
+ * - It is sent only as the identity of the render that was tapped, resends included (F04c K1).
+ * - From the moment a send leaves until an answer says it charged nothing, it may have charged (K5). The store
+ *   remembers that across taps, Back and a reload. Meanwhile a 403 `FORBIDDEN` reads as unknown, a refusal keeps the
+ *   key, and an older send's answer doesn't clear a newer one's.
  * - Whatever the answer, the wallet, every list and this drop are refetched (never patched): the balance, "Joined" and
  *   the count on screen are the server's — also after an unknown outcome, when it may have charged.
  */
@@ -83,28 +88,48 @@ export function useJoin(
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: async ({ key, as, attempts }: JoinVariables) => {
+      let earlier = attempts.mayHaveCharged;
       try {
         return await unwrap(
           api.POST("/drops/{dropId}/registrations", {
             params: { path: { dropId }, header: idempotencyHeader(key) },
-            middleware: as.middleware,
+            middleware: [
+              ...as.middleware,
+              {
+                // After the identity's check: only a request that really leaves is marked.
+                onRequest({ request }) {
+                  earlier ||= keys.sent(dropId) !== null;
+                  attempts.mayHaveCharged = true;
+                  keys.markSent(dropId, key, attempts.id);
+                  return request;
+                },
+              },
+            ],
           }),
         );
       } catch (error) {
         const { code } = toProblem(error);
-        if (code === "FORBIDDEN" && attempts.unanswered) {
+        if (code === "NETWORK" || code === "UNKNOWN") throw error;
+        // A coded answer: this send charged nothing. An earlier one still may have.
+        if (!earlier) {
+          attempts.mayHaveCharged = false;
+          keys.unmarkSent(dropId, attempts.id);
+        } else if (code === "FORBIDDEN") {
           throw new ApiError({ code: "UNKNOWN" }, { cause: error });
         }
-        if (code === "NETWORK" || code === "UNKNOWN") attempts.unanswered = true;
         throw error;
       }
     },
     retry: (failures, error) =>
       shouldRetryMutation(failures, error) || shouldRetryRateLimited(failures, error),
     retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
-    onSuccess: () => keys.clear(dropId),
-    onError: (error) => {
-      if (!keepsJoinKey(error)) keys.clear(dropId);
+    onSuccess: (_data, { attempts }) => {
+      const last = keys.sent(dropId);
+      if (last === null || last === attempts.id) keys.clear(dropId); // unless a newer send is open
+    },
+    onError: (error, { attempts }) => {
+      if (keepsJoinKey(error) || attempts.mayHaveCharged) return;
+      if (keys.sent(dropId) === null) keys.clear(dropId); // no send that may have charged needs it
     },
     // Fire and forget: TanStack awaits a returned promise before it reports the answer, so returning the refetches
     // would keep the button busy — and G3 or "You're in!" hidden — until they finish, retries and all (review Q1).
@@ -117,16 +142,21 @@ export function useJoin(
 
   const { mutate, isPending, isError, error, variables } = mutation;
   // Where the key lives when storage refuses it: the last attempt's variables, while that join is still open.
-  const openKey = isError && keepsJoinKey(error) ? (variables?.key ?? null) : null;
+  const open =
+    isError && (keepsJoinKey(error) || variables.attempts.mayHaveCharged) ? variables : null;
 
   const join = useCallback(
     (callbacks?: JoinCallbacks) => {
       if (isPending) return;
-      const key = keys.get(dropId) ?? openKey ?? newIdempotencyKey();
+      const key = keys.get(dropId) ?? open?.key ?? newIdempotencyKey();
       keys.set(dropId, key);
-      mutate({ key, as: acting, attempts: { unanswered: false } }, callbacks);
+      const attempts = {
+        id: newIdempotencyKey(),
+        mayHaveCharged: open?.key === key && open.attempts.mayHaveCharged,
+      };
+      mutate({ key, as: acting, attempts }, callbacks);
     },
-    [acting, dropId, isPending, keys, mutate, openKey],
+    [acting, dropId, isPending, keys, mutate, open],
   );
 
   const retry = useCallback(

@@ -309,6 +309,198 @@ describe("a join belongs to the identity that tapped it (F04c AC 1, AC 4)", () =
     expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
     expect(screen.queryByText(REFUSED)).toBeNull();
   });
+
+  it.each(["Back", "a reload"])(
+    "J9 403 on a new tap after an answer without a code and %s: still couldn't confirm",
+    async (how) => {
+      const storage = memoryStorage();
+      let sends = 0;
+      const answer = (path: string) => {
+        if (path !== JOIN) return undefined;
+        sends += 1;
+        return sends === 1 ? new Response("", { status: 502 }) : problem(403, "FORBIDDEN");
+      };
+      let app = await openDetail({ answer, storage });
+      await tapPay();
+      expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
+      const [key] = keysSent(app, JOIN);
+      if (how === "Back") {
+        app.leave();
+        app.back();
+      } else {
+        cleanup();
+        app = await openDetail({ answer, storage });
+      }
+      await tapPay();
+      await waitFor(() => expect(sends).toBe(2));
+      await settled(app);
+      expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
+      expect(screen.queryByText(REFUSED)).toBeNull();
+      expect(keysSent(app, JOIN).at(-1)).toBe(key);
+      expect(app.keys.get(lgTv)).toBe(key);
+    },
+  );
+
+  it("J9 a join that was charged, Back, the account suspended: the new tap isn't shown refused", async () => {
+    mock.use("join:LOST");
+    let sends = 0;
+    const app = await openDetail({
+      answer: (path) => {
+        if (path === `/drops/${lgTv}` && sends > 0) return problem(403, "FORBIDDEN");
+        if (path === JOIN && ++sends > 2) return problem(403, "FORBIDDEN");
+        return undefined;
+      },
+    });
+    await tapPay();
+    await waitFor(() => expect(sends).toBe(2));
+    await settled(app);
+    expect(mock.db.wallet.balanceSantim).toBe(7500);
+    app.leave();
+    app.back();
+    await tapPay();
+    await waitFor(() => expect(sends).toBe(3));
+    await settled(app);
+    expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
+    expect(screen.queryByText(REFUSED)).toBeNull();
+  });
+
+  it("J9 a reload while the join has no answer yet: a 403 on the new tap isn't shown refused", async () => {
+    const storage = memoryStorage();
+    const first = await openDetail({
+      storage,
+      delay: (path) => (path === JOIN ? new Promise<void>(() => {}) : undefined),
+    });
+    await tapPay();
+    await waitFor(() => expect(sent(first, JOIN)).toHaveLength(1));
+    const [key] = keysSent(first, JOIN);
+    cleanup();
+
+    const app = await openDetail({
+      storage,
+      answer: (path) => (path === JOIN ? problem(403, "FORBIDDEN") : undefined),
+    });
+    await tapPay();
+    expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
+    expect(screen.queryByText(REFUSED)).toBeNull();
+    expect(keysSent(app, JOIN)).toEqual([key]);
+  });
+
+  it("J10 403 after a 429, which changed nothing, is a refusal", async () => {
+    let sends = 0;
+    const app = await openDetail({
+      answer: (path) => {
+        if (path !== JOIN) return undefined;
+        sends += 1;
+        return sends === 1 ? problem(429, "RATE_LIMITED") : problem(403, "FORBIDDEN");
+      },
+    });
+    await tapPay();
+    expect(await screen.findByText(REFUSED, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(sent(app, JOIN)).toHaveLength(2);
+  });
+
+  it("J10 403 on the re-join after INSUFFICIENT_FUNDS, which charged nothing, is a refusal", async () => {
+    let sends = 0;
+    const { app, a4b } = await openShort({
+      answer: (path) => (path === JOIN && ++sends === 2 ? problem(403, "FORBIDDEN") : undefined),
+    });
+    fireEvent.click(within(a4b).getByRole("button", { name: TOP_UP }));
+    expect(await screen.findByText(REFUSED, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(sent(app, JOIN)).toHaveLength(2);
+  });
+
+  it.each([
+    ["Back", "409 JOIN_CLOSED"],
+    ["a hand-over", "409 JOIN_CLOSED"],
+    ["a hand-over", "201"],
+  ] as const)(
+    "J11 after %s a late %s to the older send doesn't clear the key of the newer one",
+    async (how, late) => {
+      const { boot, handOver } = world();
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let sends = 0;
+      let answers = 0;
+      const app = await openDetail({
+        delay: (path) => (path === JOIN && ++sends === 1 ? held : undefined),
+        answer: (path) => {
+          if (path !== JOIN) return boot.answer(path);
+          answers += 1;
+          if (answers === 1) return new Response("", { status: 502 }); // the newer send
+          return late === "201" ? undefined : problem(409, "JOIN_CLOSED"); // the older one, late
+        },
+      });
+      await tapPay();
+      await waitFor(() => expect(sends).toBe(1));
+      if (how === "Back") {
+        app.leave();
+        app.back();
+      } else await handOver(app);
+      await tapPay();
+      expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
+      const [key] = keysSent(app, JOIN);
+      expect(app.keys.get(lgTv)).toBe(key);
+      release();
+      await waitFor(() => expect(answers).toBe(2));
+      await settled(app);
+      expect(app.keys.get(lgTv)).toBe(key);
+    },
+  );
+
+  it("J12 a refusal after a send that may have charged keeps the key", async () => {
+    let sends = 0;
+    const app = await openDetail({
+      answer: (path) => {
+        if (path !== JOIN) return undefined;
+        sends += 1;
+        return sends === 1 ? new Response("", { status: 502 }) : problem(409, "JOIN_CLOSED");
+      },
+    });
+    await tapPay();
+    expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
+    const [key] = keysSent(app, JOIN);
+    await pastLatch();
+    fireEvent.click(screen.getByRole("button", { name: "Try again · ETB 10" }));
+    await waitFor(() => expect(sends).toBe(2));
+    await settled(app);
+    expect(app.keys.get(lgTv)).toBe(key);
+  });
+
+  it("J13 the next identity's refusal doesn't clear a key the previous one may have been charged with", async () => {
+    const { boot, handOver } = world();
+    let sends = 0;
+    const app = await openDetail({
+      answer: (path) => {
+        if (path !== JOIN) return boot.answer(path);
+        sends += 1;
+        return sends === 1
+          ? new Response("", { status: 502 })
+          : problem(409, "LIMIT_REACHED_DAILY");
+      },
+    });
+    await tapPay();
+    expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
+    const [key] = keysSent(app, JOIN);
+    await handOver(app);
+    await tapPay();
+    await waitFor(() => expect(sends).toBe(2));
+    await settled(app);
+    expect(app.keys.get(lgTv)).toBe(key);
+  });
+
+  it("J14 storage that refuses: the re-join after the top-up still sends the first key", async () => {
+    const storage = memoryStorage();
+    const setItem = storage.setItem.bind(storage);
+    storage.setItem = (name, value) => {
+      if (name.startsWith("drop.join.")) throw new DOMException("full", "QuotaExceededError");
+      setItem(name, value);
+    };
+    const { app, a4b } = await openShort({ storage });
+    fireEvent.click(within(a4b).getByRole("button", { name: TOP_UP }));
+    await waitFor(() => expect(mock.db.wallet.balanceSantim).toBe(4600));
+    const [first, second] = keysSent(app, JOIN);
+    expect(second).toBe(first);
+  });
 });
 
 describe("a top-up speaks only for who tapped it (F04c AC 1)", () => {
