@@ -86,14 +86,12 @@ export async function runTopup({
   const polls = sheet === "cancelled" ? 1 : pollLimit;
   // A minute from when the sheet closed: on 3G sixty polls a second apart would take two (perf P3).
   const deadline = Date.now() + maxWaitMs;
-  let polled = false;
   for (let poll = 0; poll < polls; poll += 1) {
     if (poll > 0) {
       if (Date.now() >= deadline) break;
       await sleep(pollMs);
     }
     if (!as.current()) break;
-    polled = true;
     try {
       order = await unwrap(
         api.GET("/wallet/topups/{orderId}", {
@@ -106,7 +104,10 @@ export async function runTopup({
     }
     if (order.status !== "PENDING") break;
   }
-  if (order.status !== "PENDING" || (sheet === "cancelled" && polled)) pending.release(created.id);
+  // After a hand-over a cancelled sheet's poll may never have been sent (it can wait for its token): keep the order.
+  if (order.status !== "PENDING" || (sheet === "cancelled" && as.current())) {
+    pending.release(created.id);
+  }
   return { order, sheet };
 }
 

@@ -98,7 +98,14 @@ function world() {
       expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 }),
     );
   }
-  return { boot, hold, handOver };
+  /** The session hands over, and `then` runs before React has rendered that. */
+  async function handOverUnrendered(app: App, then: () => Promise<void>) {
+    await act(async () => {
+      await revocable.handOver(app);
+      await then();
+    });
+  }
+  return { boot, hold, handOver, handOverUnrendered };
 }
 
 async function openDetail(
@@ -281,6 +288,25 @@ describe("a join belongs to the identity that tapped it (F04c AC 1, AC 4)", () =
     await settled(app);
     expect(app.keys.get(lgTv)).toBe(keysSent(app, JOIN)[0]);
   });
+
+  it("J8 403 on Try again after an answer without a code: still couldn't confirm", async () => {
+    let sends = 0;
+    const app = await openDetail({
+      answer: (path) => {
+        if (path !== JOIN) return undefined;
+        sends += 1;
+        return sends === 1 ? new Response("", { status: 502 }) : problem(403, "FORBIDDEN");
+      },
+    });
+    await tapPay();
+    expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
+    await pastLatch();
+    fireEvent.click(screen.getByRole("button", { name: "Try again · ETB 10" }));
+    await waitFor(() => expect(sent(app, JOIN)).toHaveLength(2));
+    await settled(app);
+    expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
+    expect(screen.queryByText(REFUSED)).toBeNull();
+  });
 });
 
 describe("a top-up is one order that telebirr may pay (F04c AC 1, AC 2)", () => {
@@ -411,6 +437,114 @@ describe("a top-up is one order that telebirr may pay (F04c AC 1, AC 2)", () => 
     expect(polls(app)).toBe(0);
     expect(app.topups.get()).toMatchObject({ amountSantim: 5000 });
   });
+
+  it("T11 Check again that still says PENDING keeps the order, for every tap after it", async () => {
+    const { app, check } = await openPending(world().boot);
+    mock.db.topupPendingPolls = 1000;
+    for (let tap = 0; tap < 2; tap += 1) {
+      const before = polls(app);
+      fireEvent.click(check);
+      await waitFor(() => expect(check).not.toHaveAttribute("aria-busy", "true"));
+      await pastLatch();
+      expect(app.topups.get()).toMatchObject({ amountSantim: 5000 });
+      expect(polls(app)).toBe(before + 1);
+    }
+    expect(creates()).toBe(1);
+    expect(sheets(app)).toBe(1);
+  });
+
+  it.each([
+    ["401 UNAUTHENTICATED", 401, "UNAUTHENTICATED"],
+    ["403 FORBIDDEN", 403, "FORBIDDEN"],
+    ["403 CONSENT_REQUIRED", 403, "CONSENT_REQUIRED"],
+    ["429 RATE_LIMITED", 429, "RATE_LIMITED"],
+    ["500 INTERNAL", 500, "INTERNAL"],
+  ] as const)("T13 Check again answered %s keeps the order", async (_, status, code) => {
+    let armed = false;
+    const { app, check } = await openPending({
+      answer: (path) => {
+        if (!armed) return undefined;
+        if (path.startsWith(`${CREATE}/`)) return problem(status, code);
+        if (path === "/auth/refresh") return problem(429, "RATE_LIMITED");
+        return undefined;
+      },
+    });
+    const kept = app.topups.get();
+    const before = polls(app);
+    armed = true;
+    fireEvent.click(check);
+    await waitFor(() => expect(polls(app)).toBeGreaterThan(before));
+    await sleep(100);
+    expect(kept).not.toBeNull();
+    expect(app.topups.get()).toEqual(kept);
+    expect(creates()).toBe(1);
+    expect(sheets(app)).toBe(1);
+  });
+
+  it("T14 Check again without an answer keeps the order", async () => {
+    const { app, check } = await openPending(world().boot);
+    const kept = app.topups.get();
+    mock.use("topupStatus:NETWORK");
+    fireEvent.click(check);
+    await sleep(100);
+    expect(kept).not.toBeNull();
+    expect(app.topups.get()).toEqual(kept);
+    expect(creates()).toBe(1);
+  });
+
+  it.each(["FAILED", "EXPIRED"] as const)(
+    "T15 Check again that answers %s releases the order",
+    async (outcome) => {
+      mock.db.topupOutcome = outcome;
+      const { app, check } = await openPending(world().boot);
+      expect(app.topups.get()).not.toBeNull();
+      fireEvent.click(check);
+      await waitFor(() => expect(app.topups.get()).toBeNull());
+      expect(creates()).toBe(1);
+    },
+  );
+
+  it("T16 a 404 releases the order, also when its screen is gone", async () => {
+    let armed = false;
+    const { boot, hold } = world();
+    const { app, check } = await openPending({
+      ...boot,
+      answer: (path) =>
+        armed && path.startsWith(`${CREATE}/`) ? problem(404, "NOT_FOUND") : undefined,
+    });
+    armed = true;
+    const release = hold(`${CREATE}/`);
+    fireEvent.click(check);
+    await sleep(50);
+    app.leave();
+    release();
+    await waitFor(() => expect(app.topups.get()).toBeNull());
+    expect(creates()).toBe(1);
+  });
+
+  it("T17 under StrictMode's double mount the top-up still runs and joins", async () => {
+    const { app, a4b } = await openShort({}, { strict: true });
+    fireEvent.click(within(a4b).getByRole("button", { name: TOP_UP }));
+    await waitFor(() => expect(mock.db.wallet.balanceSantim).toBe(4600));
+    expect(creates()).toBe(1);
+    expect(sheets(app)).toBe(1);
+  });
+
+  it("T12 a tap that beats the render showing another top-up running starts none", async () => {
+    const { app, a4b } = await openShort();
+    const button = within(a4b).getByRole("button", { name: TOP_UP });
+    const other = app.client.getMutationCache().build(app.client, {
+      mutationKey: ["topup"],
+      mutationFn: () => new Promise<never>(() => {}),
+    });
+    act(() => {
+      void other.execute(undefined);
+      fireEvent.click(button);
+    });
+    await sleep(100);
+    expect(creates()).toBe(0);
+    expect(sheets(app)).toBe(0);
+  });
 });
 
 describe("a screen that is gone starts nothing new (F04c AC 3)", () => {
@@ -459,4 +593,18 @@ describe("a screen that is gone starts nothing new (F04c AC 3)", () => {
       expect(sheets(app)).toBe(0);
     },
   );
+
+  it("T9 a hand-over that isn't rendered yet stops the wallet check too", async () => {
+    const { boot, hold, handOverUnrendered } = world();
+    const { app, a4b } = await openShort(boot);
+    await sleep(50);
+    const release = hold("/wallet");
+    fireEvent.click(within(a4b).getByRole("button", { name: TOP_UP }));
+    await sleep(50);
+    await handOverUnrendered(app, async () => {
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    expect(app.client.getMutationCache().findAll({ mutationKey: ["topup"] })).toEqual([]);
+  });
 });

@@ -324,30 +324,24 @@ function DropDetail({
       }
       if (!here()) return;
     }
-    if (kept) {
-      if (order?.status === "PAID") {
-        setPreparing(false);
-        return pay();
-      }
-      if (order?.status === "FAILED" || order?.status === "EXPIRED") {
-        setPreparing(false);
-        return setView({
-          view: "paymentFailed",
-          amountSantim: kept.amountSantim,
-          shortfallSantim: low.shortfallSantim,
-        });
-      }
-      const fresh = await wallet.refetch();
-      if (!here()) return;
+    if (kept && order?.status === "PAID") {
       setPreparing(false);
-      if (fresh.isSuccess && fresh.data.balanceSantim >= fee) return setView({ view: "pay" });
-      return setView({ ...low, amountSantim: kept.amountSantim, note: "pending" });
+      return pay();
+    }
+    if (kept && (order?.status === "FAILED" || order?.status === "EXPIRED")) {
+      setPreparing(false);
+      return setView({
+        view: "paymentFailed",
+        amountSantim: kept.amountSantim,
+        shortfallSantim: low.shortfallSantim,
+      });
     }
     const fresh = await wallet.refetch();
     if (!here()) return;
     setPreparing(false);
+    if (fresh.isSuccess && fresh.data.balanceSantim >= fee) return setView({ view: "pay" });
+    if (kept) return setView({ ...low, amountSantim: kept.amountSantim, note: "pending" });
     if (!fresh.isSuccess) return setView({ ...low, note: "topupError" });
-    if (fresh.data.balanceSantim >= fee) return setView({ view: "pay" });
     topup.mutate(
       { key: newIdempotencyKey(), amountSantim: low.amountSantim, as: acting },
       {

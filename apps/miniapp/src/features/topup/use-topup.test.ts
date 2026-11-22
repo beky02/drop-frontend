@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { actingAs } from "../../lib/acting-as";
 import { memoryStorage } from "../../test/app";
 import { createPendingTopups } from "./pending-topup";
-import { runTopup } from "./use-topup";
+import { checkTopup, runTopup } from "./use-topup";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
@@ -260,5 +260,44 @@ describe("runTopup keeps the order telebirr may pay (F04c K1, K3)", () => {
     const { order } = await run();
     expect(ops()).toEqual(["POST /wallet/topups"]);
     expect(pending.get()).toEqual({ orderId: order.id, amountSantim: 5000 });
+  });
+
+  it.each(["success", "cancelled"] as const)(
+    "a hand-over while the poll after a %s sheet waits for its token: not sent, and the order kept",
+    async (sheet) => {
+      mock.db.topupPendingPolls = 1000;
+      let identity = 0;
+      let calls = 0;
+      const waiting = createApiClient({
+        baseUrl: MOCK_BASE_URL,
+        getToken: () => {
+          calls += 1;
+          if (calls === 1) return "t"; // the create
+          identity = 1; // the session handed over while this request waited
+          return "t-next";
+        },
+      });
+      const pending = keptOrders();
+      const { order } = await runTopup({
+        api: waiting,
+        bridge: createMockTelebirr({ payOutcome: sheet }),
+        key: newIdempotencyKey(),
+        amountSantim: 5000,
+        pollMs: 1,
+        pollLimit: 3,
+        as: actingAs({ getSnapshot: () => ({ identity }) }, 0),
+        pending,
+      });
+      expect(ops()).toEqual(["POST /wallet/topups"]);
+      expect(pending.get()).toEqual({ orderId: order.id, amountSantim: 5000 });
+    },
+  );
+
+  it("checkTopup after a hand-over sends nothing", async () => {
+    const handedOver = actingAs({ getSnapshot: () => ({ identity: 1 }) }, 0);
+    await expect(
+      checkTopup(api, "f0000000-0000-4000-8000-00000000aaaa", handedOver),
+    ).rejects.toMatchObject({ problem: { code: "UNKNOWN" } });
+    expect(ops()).toEqual([]);
   });
 });
