@@ -13,6 +13,16 @@
   sign-ins.
 - **Not done:** timeouts for other requests, the 429/503 automatic retry, `loadBridge`, the real bridge.
 
+## Automated gate
+| Check | Result | Command |
+| --- | --- | --- |
+| Gate before the review | PASS | `pnpm verify` |
+| Unit tests | 1,571 passed: api 425, ui 427, miniapp 249, core-ts 140 (the golden CSVs), live 138, root 113, config 47, i18n 17, telebirr 15 | `pnpm check` |
+| Static export, live build | OK: no MSW code, no worker file, no live dev tools in `out/` | `pnpm build` |
+| Playwright | 401 passed: live 14, static 165, dev 2, stories 220 | `pnpm e2e` |
+| size-limit (gzip, first load) | `/` 255.27 kB (F05c 255.01), `/drop` 259.37 kB (F05c 259.11), `/welcome` 246.37 kB (F05c 246.11), every other route 242.35–242.53 kB, of 300 kB | `size-limit` |
+| stderr | five "not wrapped in act" warnings, the same as in F05c's run (identity and Sheet tests) | |
+
 ## Self-review
 - **Server is right:** nothing optimistic. A failed refresh fails the request as before.
 - **Money:** no amounts touched. A join whose refresh got no answer isn't sent for the next sign-in (tested).
