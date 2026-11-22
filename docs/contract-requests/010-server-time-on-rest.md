@@ -35,9 +35,9 @@ server's delay (F04a review). Please send `Access-Control-Expose-Headers: Retry-
 or say that the mini-app and the API share an origin in production. drop-backend has no CORS middleware yet.
 
 *Added by F05e (22 Nov 2026, F05d review C2):* on `POST /auth/refresh` the header decides more than a delay. The
-contract leaves the token unused only on a 503 `INTERNAL` **carrying `Retry-After`**. Cross-origin the app can't read
-it, so every briefly-busy refresh spends the token and costs the user a telebirr sign-in and a hand-over (the screen
-resets), and a third one in 15 minutes is the last before the sign-in error. A 429's delay reads as 1 s. Please treat
+contract leaves the token unused after a 429 `RATE_LIMITED`, and after a 503 `INTERNAL` **only if it carries
+`Retry-After`**. Cross-origin the app can't read it, so every briefly-busy 503 spends the token and costs the user a
+telebirr sign-in and a hand-over (the screen resets), and the fourth in 15 minutes is the sign-in error. Please treat
 exposing `Retry-After` on the auth operations as required, or confirm the shared origin.
 
 ## Golden cases

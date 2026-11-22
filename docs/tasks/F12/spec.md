@@ -46,5 +46,4 @@ touches_security: true # true → security-reviewer
     its 60 s. Also whether `getAuthCode()` prompts at all for a user who consented before: a spent refresh token's
     sign-in runs by itself, over a live room.
   - C7: automatic sign-ins behind carrier NAT against `POST /auth/telebirr`'s per-IP limit (3 in 15 minutes per app).
-  - `performance.now()` may stand still while the phone sleeps: the sign-in limit's window and a refresh's
-    `Retry-After` then last longer.
+  - `performance.now()` may stand still while the phone sleeps: the sign-in limit's window then lasts longer.

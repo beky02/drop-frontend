@@ -37,14 +37,9 @@ export const LIVE_TIMING = {
   snapshotWaitMs: 5000,
   /**
    * `POST /live/ticket` unanswered for this long → abandoned as a network failure (a stalled 3G request). Time the
-   * session spends on a token doesn't count (`waitForSession`, F05d): the request gets this long again after it, so
-   * a slow 401 and a slow resend each have their own (F05e L1).
+   * session spends on a token doesn't count (`waitForSession`, F05d).
    */
   ticketTimeoutMs: 10_000,
-  /** ...but this long without session work in all, so unrelated work can't keep a hung request alive (F05e L2). */
-  ticketIdleTotalMs: 20_000,
-  /** The ticket's timeout looks for session work this often: work that ended inside 10 s is seen too (F05e L1). */
-  ticketStepMs: 1000,
   /** A socket still not open after this long → abandoned as a network failure (a stalled handshake). */
   openTimeoutMs: 6000,
   /** The backoff starts again at its first step only after a socket has lived this long past its snapshot. */
@@ -95,9 +90,8 @@ export interface LiveClientOptions {
   allowLoopbackWs?: boolean;
   /**
    * The app's work on a token (a sign-in, a refresh), or null when there is none. A ticket request can sit inside it,
-   * before it is sent or between a 401 and its re-send, so the client looks every `ticketStepMs`, waits for work it
-   * finds without counting it, and then gives the request a fresh `ticketTimeoutMs` (`ticketIdleTotalMs` in all): a
-   * slow token isn't a dead network. It must always settle (F05d, F05e).
+   * before it is sent or between a 401 and its re-send, so when its timeout fires the client waits for this and then
+   * gives the request a fresh `ticketTimeoutMs`: a slow token isn't a dead network. It must always settle (F05d).
    */
   waitForSession?: () => Promise<unknown> | null;
 }
@@ -429,27 +423,15 @@ export function createLiveClient({
     ticketAbort = abort;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
-    // Counted in steps, not read from a clock: only a step that ends with the session idle is the network's.
-    let idleMs = 0;
-    let idleTotalMs = 0;
-    const nextStep = () => {
+    const startTimeout = () => {
       if (settled || abort.signal.aborted) return; // the attempt ended while the session worked
       timeout = setTimeout(() => {
         const work = waitForSession?.();
-        if (work) return void work.then(afterWork, afterWork);
-        idleMs += LIVE_TIMING.ticketStepMs;
-        idleTotalMs += LIVE_TIMING.ticketStepMs;
-        const hung =
-          idleMs >= LIVE_TIMING.ticketTimeoutMs || idleTotalMs >= LIVE_TIMING.ticketIdleTotalMs;
-        if (hung) abort.abort();
-        else nextStep();
-      }, LIVE_TIMING.ticketStepMs);
+        if (work) void work.then(startTimeout, startTimeout);
+        else abort.abort();
+      }, LIVE_TIMING.ticketTimeoutMs);
     };
-    const afterWork = () => {
-      idleMs = 0;
-      nextStep();
-    };
-    nextStep();
+    startTimeout();
     // An abort doesn't end a wait for the token, so `finally` may come much later: the timer goes with the abort.
     abort.signal.addEventListener("abort", () => clearTimeout(timeout));
     let ticket: { ticket: string; url: string } | null = null;

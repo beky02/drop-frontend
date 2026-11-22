@@ -2,7 +2,7 @@
 id: F06
 title: "Live room — every state"
 status: todo # todo → in_progress → planned → verifying → done | blocked
-depends_on: [F03a, F03b, F05, F05e]
+depends_on: [F03a, F03b, F05, F05e, F05f]
 frames: ["C1–C11", "F7"] # LiveRoom.dc.html views
 touches_money: true # true → money-reviewer
 touches_live: true # true → live-clock-reviewer
@@ -13,7 +13,7 @@ touches_security: true # true → security-reviewer
 # F06 — Live room — every state
 
 **Design frames:** C1–C11, F7 (LiveRoom.dc.html views)  
-**Depends on:** F03a F03b F05 (narrowed from F03 at the F03 plan gate) F05e (added at its plan gate)  
+**Depends on:** F03a F03b F05 (narrowed from F03 at the F03 plan gate) F05e (added at its plan gate) F05f (what F05e left open)  
 **Read first:** CLAUDE.md, docs/design/design-spec.md, docs/tdd.md §0/§6/§9, contracts/
 
 ## Scope
@@ -41,15 +41,11 @@ From F04c (22 Nov 2026), before copying the join's retry into bids:
 - A 401/403 on a resend doesn't say the first attempt didn't bid: keep the key, and "may have charged" with it across
   taps and reloads (the join: `markSent`), and show the outcome as unknown.
 
-From F05e (22 Nov 2026), what the room inherits from the session's refresh rules:
-- A refresh without an answer costs one hand-over. The room and socket stay while telebirr signs in (normally seconds,
-  up to 80 s), then the room remounts and reconnects once: `you` is null until its event. Show nothing optimistic.
-- A bid tapped during that sign-in waits for it with the button busy, up to 80 s, and is then not sent or gets its own
-  401: never resent for the next identity. Decide in the plan what the busy button says meanwhile, and show the result
-  as a bid that didn't go, or as unknown if an earlier send may have acted.
-- A bid already sent whose 401 arrives then is not sent again (F02d D9): test it as
-  `features/topup/refresh-handover.test.tsx` does for the join.
-- The fourth automatic sign-in in 15 minutes is the sign-in error in place of the room.
+From F05e (22 Nov 2026), what the room inherits until F05f settles it:
+- A refresh without an answer costs a hand-over about 1 s later (the query's retry): the socket closes and the room
+  has no clock until telebirr signs in, up to 80 s (L3). The fourth automatic sign-in in 15 minutes is the sign-in error.
+- A slow token can still show a false `offline` (L1).
+- Don't keep the identity current during a sign-in to soften this: it allowed a second payable top-up (F05e report).
 
 From F03a's review (20 Nov 2026):
 - `Banner variant="reconnecting"` has no live region of its own (one added with its text isn't read): render it

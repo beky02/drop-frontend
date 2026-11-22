@@ -19,10 +19,9 @@ export interface SessionSnapshot {
   /** Why the sign-in failed: `offline` (G3) or anything else (the generic error). Only when `status` is `error`. */
   error?: "offline" | "failed";
   /**
-   * Whom requests and sockets speak for, as a number (F02d). It changes once per hand-over to another identity:
-   * - when it begins: a refused refresh, the automatic sign-ins' limit, or a sign-in after `anonymous` or `error`;
-   * - when telebirr has answered: the sign-in after a spent refresh token (F05e G1), so the room stays until then.
-   * It doesn't change through the first sign-in, a token refresh or consent changes. It is not a user id (the contract's Session has none): any new session that
+   * Whom requests and sockets speak for, as a number (F02d). It changes once when a hand-over to another identity
+   * begins: a refused refresh, or a sign-in after `anonymous` or `error`. It doesn't change through the first sign-in,
+   * a token refresh or consent changes. It is not a user id (the contract's Session has none): any new session that
    * isn't a refresh may be someone else. The live socket and the user's cached data follow it (live.tsx,
    * query-client.ts).
    */
@@ -100,7 +99,9 @@ const sameSnapshot = (a: SessionSnapshot, b: SessionSnapshot) =>
   SNAPSHOT_FIELDS.every((field) => a[field] === b[field]);
 type Stored = Tokens & { consentRequired: boolean };
 
-const isToken = (value: unknown): value is string => typeof value === "string" && value !== "";
+/** Non-empty visible ASCII: anything else can't be sent as a bearer (F05e review). */
+const isToken = (value: unknown): value is string =>
+  typeof value === "string" && /^[\x21-\x7E]+$/.test(value);
 
 /**
  * What we use and store of a session, or null if `value` isn't one. The stored value and both auth answers pass it
@@ -118,10 +119,10 @@ function sessionOf(value: unknown): Stored | null {
 type SignInAnswer = Stored | "anonymous" | "offline" | "failed";
 
 /** A stored session if it has the shape we write, else null. */
-function readStored(storage: Storage | undefined): Stored | null {
+function readStored(storage: () => Storage | undefined): Stored | null {
   let raw: string | null | undefined;
   try {
-    raw = storage?.getItem(SESSION_STORAGE_KEY);
+    raw = storage()?.getItem(SESSION_STORAGE_KEY); // the getter throws where storage is blocked
   } catch {
     return null;
   }
@@ -159,22 +160,14 @@ async function within<T>(
 const noAnswer = () => new ApiError({ code: "NETWORK" });
 
 /**
- * The wait before the token may be sent again, for the only failed refreshes that didn't use it: the API's own
- * problem+json 429 RATE_LIMITED (1 s when Retry-After can't be read) and 503 INTERNAL with Retry-After (contract
- * Sessions). Null for every other answer: the token may have been used.
+ * The only failed refreshes that didn't use the token, by status, code and media type: the API's own problem+json 429
+ * RATE_LIMITED and 503 INTERNAL with Retry-After (contract Sessions).
  */
-function unusedForMs(problem: ApiProblem, response: Response): number | null {
-  if (!/^application\/problem\+json\b/i.test(response.headers.get("Content-Type") ?? "")) {
-    return null;
-  }
-  if (response.status === 429 && problem.code === "RATE_LIMITED") {
-    return (problem.retryAfterS ?? 1) * 1000;
-  }
-  // `retryAfterS` is only ever on the busy answer (toProblem: 503 INTERNAL).
-  return response.status === 503 && problem.code === "UNKNOWN" && problem.retryAfterS !== undefined
-    ? problem.retryAfterS * 1000
-    : null;
-}
+const refreshNotUsed = (problem: ApiProblem, response: Response) =>
+  /^application\/problem\+json\b/i.test(response.headers.get("Content-Type") ?? "") &&
+  ((response.status === 429 && problem.code === "RATE_LIMITED") ||
+    // `retryAfterS` is only ever on the busy answer (toProblem: 503 INTERNAL).
+    (response.status === 503 && problem.code === "UNKNOWN" && problem.retryAfterS !== undefined));
 
 const bearerOf = (request: Request) =>
   /^Bearer\s+(\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1] ?? null;
@@ -187,16 +180,9 @@ export function createSession(options: SessionOptions): Session {
   let tokens: Tokens | null = null;
   /**
    * The refresh token in `tokens` was sent and may have been used (F05d H2): it is never sent again and never stored,
-   * so a reload can't send it either. The next 401 signs in instead (replaceSpentSession).
+   * so a reload can't send it either. The next 401 signs in instead (signInAgain).
    */
   let refreshSpent = false;
-  /** `performance.now()` before which an unused refresh token isn't sent again (its answer's Retry-After). */
-  let refreshNotBefore = 0;
-  /**
-   * Refreshes, and spent tokens' sign-ins, that failed with the session kept and its token spent: a 401 for a request
-   * sent before one starts nothing (SEC4).
-   */
-  let failedRenewals = 0;
   /** When the session last asked telebirr by itself (`performance.now()`), within AUTO_SIGN_IN's window. */
   let autoSignIns: number[] = [];
   let identity = 0;
@@ -212,10 +198,9 @@ export function createSession(options: SessionOptions): Session {
   let refreshing: Promise<string | null> | null = null;
 
   /**
-   * A hand-over to another identity (F02d D3): a new number, unless the current one hasn't settled. That covers the
-   * first sign-in, and the later steps of the same hand-over (clear(), then signIn(), then adopt()), so one hand-over
-   * changes it once, at its first step: for a refused refresh before telebirr is asked (the previous identity's socket
-   * and data go while signing in), for a spent token once telebirr has answered (F05e G1).
+   * A hand-over to another identity begins (F02d D3): a new number, unless the current one hasn't settled. That covers
+   * the first sign-in, and the later steps of the same hand-over (clear(), then signIn(), then adopt()), so one
+   * hand-over changes it once, at its start: the previous identity's socket and data go while signing in.
    */
   const handOver = () => {
     if (!claimed) return;
@@ -236,8 +221,18 @@ export function createSession(options: SessionOptions): Session {
   const write = (value: Stored | null) => {
     try {
       const target = storage();
-      if (value && !refreshSpent) target?.setItem(SESSION_STORAGE_KEY, JSON.stringify(value));
-      else target?.removeItem(SESSION_STORAGE_KEY);
+      if (!target) return;
+      if (value && !refreshSpent) {
+        target.setItem(SESSION_STORAGE_KEY, JSON.stringify(value));
+        return;
+      }
+      try {
+        target.removeItem(SESSION_STORAGE_KEY);
+      } catch {
+        // Refused alone: overwritten below (as tab-store.ts does).
+      }
+      // Still there: a reload would send a spent token again. An empty value reads as none.
+      if (target.getItem(SESSION_STORAGE_KEY)) target.setItem(SESSION_STORAGE_KEY, "");
     } catch {
       // Blocked storage: the session lives in memory until the page reloads.
     }
@@ -247,7 +242,6 @@ export function createSession(options: SessionOptions): Session {
   const adopt = (session: Stored, how: "new" | "refresh") => {
     if (how === "new") handOver();
     refreshSpent = false;
-    refreshNotBefore = 0;
     tokens = { accessToken: session.accessToken, refreshToken: session.refreshToken };
     issued.add(session.accessToken);
     write(session);
@@ -337,34 +331,16 @@ export function createSession(options: SessionOptions): Session {
     return true;
   }
 
-  /** The limit is reached: this session is over, and "Try again" is the user's. */
-  function stopAtLimit(): null {
+  /**
+   * This session is over (a refused refresh, or a 401 with the refresh token spent). It hands over before telebirr is
+   * asked, never after: money reads "the identity still holds" as "no sign-in has begun" (F04d; F05e's review found a
+   * second payable top-up otherwise). At the limit: the sign-in error, whose "Try again" is the user's.
+   */
+  async function signInAgain(): Promise<string | null> {
     clear();
+    if (mayAutoSignIn()) return signIn();
     fail("failed");
     return null;
-  }
-
-  /** The server refused the refresh: this session is over. Forget it before asking telebirr again (F02d D3). */
-  async function replaceRefusedSession(): Promise<string | null> {
-    if (!mayAutoSignIn()) return stopAtLimit();
-    clear();
-    return signIn();
-  }
-
-  /**
-   * The refresh token is spent, which doesn't end the session (F05e G1): nothing on the screen or the socket changes
-   * while telebirr is asked; requests wait (`inFlight`). Its answer is the hand-over, in one publish, so whatever
-   * waited gets its own 401 (D9, E6). No answer from the exchange is no answer about the session: the request fails
-   * NETWORK (G3 / C10), the token stays spent, and a later request's 401 asks again.
-   */
-  async function replaceSpentSession(): Promise<string | null> {
-    if (!mayAutoSignIn()) return stopAtLimit();
-    const answer = await askTelebirr();
-    if (answer === "offline") {
-      failedRenewals += 1;
-      throw noAnswer();
-    }
-    return settle(answer);
   }
 
   /**
@@ -373,12 +349,10 @@ export function createSession(options: SessionOptions): Session {
    * (the request fails as NETWORK, G3 / C10); any other answer keeps the request's 401. After those two the token is
    * spent unless the answer says it wasn't used (429, 503 with Retry-After), and the next 401 signs in instead of
    * refreshing: that 401 also proves the network is back, so a blip while offline doesn't replace the screen (F05d H2).
-   * That sign-in hands over when telebirr has answered (replaceSpentSession); both are limited (AUTO_SIGN_IN).
+   * Both sign-ins are limited (AUTO_SIGN_IN).
    */
   function renew(used: string): Promise<string | null> {
     if (tokens && tokens.accessToken !== used) return Promise.resolve(tokens.accessToken);
-    // An unused token waits out its Retry-After: until then a 401 comes back as it is.
-    if (!refreshing && performance.now() < refreshNotBefore) return Promise.resolve(null);
     refreshing ??= track(refresh()).finally(() => {
       refreshing = null;
     });
@@ -388,11 +362,7 @@ export function createSession(options: SessionOptions): Session {
   async function refresh(): Promise<string | null> {
     const current = tokens;
     if (!current) return null;
-    if (refreshSpent) return replaceSpentSession();
-    const staysSpent = () => {
-      failedRenewals += 1;
-      return null;
-    };
+    if (refreshSpent) return signInAgain();
     // Spent from the moment it is sent: out of storage first, so a reload meanwhile can't send it again.
     refreshSpent = true;
     write(null);
@@ -406,34 +376,32 @@ export function createSession(options: SessionOptions): Session {
       );
       if (response.ok) {
         const next = sessionOf(data);
-        if (!next) return staysSpent(); // a 2xx without a session may have used it: it stays spent (C1)
+        // A 2xx without a session, or with the single-use token just sent, may have used it: it stays spent (C1).
+        if (!next || next.refreshToken === current.refreshToken) return null;
         adopt(next, "refresh");
         return next.accessToken;
       }
       problem = toProblem(error, response);
-      const waitMs = unusedForMs(problem, response);
-      if (waitMs !== null) {
+      if (refreshNotUsed(problem, response)) {
         refreshSpent = false;
-        refreshNotBefore = performance.now() + waitMs;
         write({ ...current, consentRequired: snapshot.consentRequired });
         return null;
       }
     } catch (error) {
-      const unread = staysSpent(); // it may have been used: no answer, or a body that couldn't be read
-      if (toProblem(error).code === "NETWORK") throw error;
-      return unread;
+      if (toProblem(error).code === "NETWORK") throw error; // it may have been used: it stays spent
+      return null; // a body that couldn't be read: the same
     }
     // The contract's only refusal here is the 401 (expired, revoked or reused): this session is over. Forget it
     // before asking telebirr again. Anything else keeps the session for now, with its refresh token spent.
-    if (!("status" in problem) || problem.status !== 401) return staysSpent();
-    return replaceRefusedSession();
+    if (!("status" in problem) || problem.status !== 401) return null;
+    return signInAgain();
   }
 
   return {
     start() {
       starting ??= track(
         (async () => {
-          const saved = readStored(storage());
+          const saved = readStored(storage);
           if (saved) return adopt(saved, "new");
           write(null); // a malformed value is discarded
           await signIn();
@@ -445,9 +413,8 @@ export function createSession(options: SessionOptions): Session {
     async getToken() {
       await this.start();
       // Whom the request speaks for: the identity whose token is held now (F02e). If a hand-over happens while it
-      // waits (a refused refresh, a spent token's sign-in), it goes out with that token, now refused: its 401 comes
-      // back (D9), and the tap is never sent with the next sign-in's token. A request made with no token (signing in)
-      // waits for whoever signs in.
+      // waits (a refused refresh), it goes out with that token, now refused: its 401 comes back (D9), and the tap is
+      // never sent with the next sign-in's token. A request made with no token (signing in) waits for whoever signs in.
       const owner = tokens ? { identity, accessToken: tokens.accessToken } : null;
       while (inFlight) await inFlight.catch(() => undefined);
       if (owner && owner.identity !== identity) return owner.accessToken;
@@ -459,15 +426,11 @@ export function createSession(options: SessionOptions): Session {
       const used = bearerOf(request);
       if (!used) return send(request); // a spectator's request: nothing to refresh
       const again = request.clone(); // same method, body and Idempotency-Key
-      const failuresBefore = failedRenewals;
       const response = await send(request);
       if (response.status !== 401) return response;
       // Sent again only as the identity it was sent for (F02d): after a hand-over the next sign-in may be someone else,
       // and the request (a join, a bid, consent) was the previous identity's. Its 401 comes back for the screen to show.
       if (!issued.has(used)) return response;
-      // Sent before the refresh failed, so it doesn't prove the network is back: only a later request may start the
-      // spent token's sign-in (SEC4). One that arrives while a refresh runs shares it.
-      if (refreshSpent && !refreshing && failuresBefore !== failedRenewals) return response;
       const token = await renew(used);
       if (!token || !issued.has(used)) return response;
       again.headers.set("Authorization", `Bearer ${token}`);

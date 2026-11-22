@@ -133,10 +133,9 @@ export function createAppLive({
   let identity = session.getSnapshot().identity;
 
   /**
-   * A new identity (session.ts `identity`): the next ticket may be someone else's, so a new client. It changes when
-   * the hand-over begins (a refused refresh, the sign-in limit, a sign-in after anonymous or an error; after a spent
-   * refresh token, when telebirr has answered: until then this client and its socket stay, F05e G1). A ticket asked
-   * for while signing in waits for the sign-in (`getToken`), so the new client's is already the next identity's.
+   * A new identity (session.ts: a refused refresh, a fall to anonymous, a sign-in after anonymous or an error): the
+   * next ticket may be someone else's, so a new client. It changes when the hand-over begins; a ticket asked for
+   * while signing in waits for the sign-in (`getToken`), so the new client's is already the next identity's.
    */
   function follow() {
     const next = session.getSnapshot().identity;

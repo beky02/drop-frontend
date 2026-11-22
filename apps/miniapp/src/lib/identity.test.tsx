@@ -198,48 +198,6 @@ describe("a hand-over to another identity", () => {
     expect(chips.slice(fromChip).map((r) => r.balance)).not.toContain(previous);
   });
 
-  it("a spent token's hand-over never renders the previous balance for the next identity (F05e G1)", async () => {
-    const bridge = createMockTelebirr();
-    const { app, queryClient, renders, chips } = await mount(bridge, { chip: true });
-    const previous = mock.db.wallet.balanceSantim;
-    await screen.findByText(`chip ${previous}`);
-    expireSessions(mock);
-    mock.use("refresh:NETWORK", { once: true });
-    await act(async () => void (await app.api.GET("/me").catch(() => undefined)));
-    let release = () => {};
-    const held = new Promise<void>((resolve) => (release = resolve));
-    const getAuthCode = bridge.getAuthCode.bind(bridge);
-    let asked = false;
-    bridge.getAuthCode = async () => {
-      asked = true;
-      await held;
-      return getAuthCode();
-    };
-    const me = app.api.GET("/me").catch(() => undefined);
-    await waitFor(() => expect(asked).toBe(true));
-    // While telebirr works: the same identity, socket, queries and screen.
-    expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
-    expect(sockets()).toEqual(["open"]);
-    expect(cachedSeeds(queryClient)).toEqual(SEEDED);
-    expect(screen.getByText(`live ${previous}`)).toBeInTheDocument();
-
-    const next = previous + 12_300; // whoever signs in now
-    mock.db.wallet.balanceSantim = next;
-    release();
-    await act(() => me);
-    await screen.findByText(`live ${next}`);
-    await screen.findByText(`chip ${next}`);
-    expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
-    expect(sockets()).toEqual(["closed", "open"]);
-    expect(tickets()).toEqual([true, true]);
-    expect(cachedSeeds(queryClient)).toEqual(PUBLIC);
-    for (const seen of [renders, chips]) {
-      const asNext = seen.filter((r) => r.identity === 1).map((r) => r.balance);
-      expect(asNext.length).toBeGreaterThan(0);
-      expect(asNext).not.toContain(previous);
-    }
-  });
-
   it("a fall to anonymous: the same, and the new socket's ticket has no token", async () => {
     const bridge = createMockTelebirr();
     const { app, queryClient, renders } = await mount(bridge);

@@ -7,6 +7,11 @@ the note on contract request 010 and the skill edit. No push, merge or sync.
 Everything called "measured" ran on `3bde0a6` (main `1f3fed2` plus the spec), or on throwaway copies of it outside
 the repo, with fake timers, a fake network, a fake socket and the mock telebirr. Nothing ran on a device.
 
+> **Amended after the review (22 Nov 2026, the user's choice "Safe core"):** G1 A, SEC4, C4 (X3), L1 and L2 (X2) are
+> undone, because the first three allowed a second payable top-up order and the timer was incomplete and regressed
+> after a freeze. They go to F05f. What stays: C1, G2, SEC6, the review's token and storage fixes, S1, S2, S4, Q3, Q4,
+> Q7 and L5's tests. Where the sections below differ, this note and report.md win.
+
 ## Understanding
 
 F05d stopped a spent refresh token being replayed by signing in again on "the next 401". That 401 is about a second

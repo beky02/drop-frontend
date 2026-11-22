@@ -1228,9 +1228,9 @@ describe("the ticket timeout and the session (F05d)", () => {
       session.settle(how);
       await run(0);
       expect(tickets.sent).toHaveLength(1);
-      await run(9_999);
+      await run(LIVE_TIMING.ticketTimeoutMs - 10);
       expect(tickets.sent[0]!.signal.aborted).toBe(false);
-      await run(1);
+      await run(10);
       expect(tickets.sent[0]!.signal.aborted).toBe(true);
       expect(client.view(DROP).connection).toBe("offline");
     },
@@ -1243,108 +1243,9 @@ describe("the ticket timeout and the session (F05d)", () => {
       () => null,
     );
     client.subscribe(DROP, () => {});
-    await run(9_999);
-    expect(tickets.sent[0]!.signal.aborted).toBe(false);
-    await run(1);
+    await run(LIVE_TIMING.ticketTimeoutMs);
     expect(tickets.sent[0]!.signal.aborted).toBe(true);
     expect(client.view(DROP).connection).toBe("offline");
-  });
-
-  /** A session at work in these windows ([from, to) ms from the test's start). */
-  function workDuring(...windows: (readonly [number, number])[]) {
-    const startedAt = Date.now();
-    return () => {
-      const at = Date.now() - startedAt;
-      const current = windows.find(([from, to]) => at >= from && at < to);
-      return current ? new Promise<void>((resolve) => setTimeout(resolve, current[1] - at)) : null;
-    };
-  }
-
-  it.each([1, 900, 1500, 7000, 9500, 9999, 10_500, 13_000])(
-    "session work that ends at %i ms, then 4 s of network, connects (L1)",
-    async (endsAt) => {
-      const { fake, client, story, tickets } = setupSlow(
-        [endsAt + 4000],
-        () => "t",
-        workDuring([0, endsAt]),
-      );
-      fake.play({
-        name: "a",
-        dropId: DROP,
-        subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
-        steps: [],
-      });
-      const drop = follow(client);
-      await run(endsAt + 4100);
-      expect(drop.views.map(({ view }) => view.connection)).not.toContain("offline");
-      expect(tickets.sent[0]!.signal.aborted).toBe(false);
-      expect(drop.view.connection).toBe("live");
-    },
-  );
-
-  it.each([1500, 7000, 9500, 9999, 10_500, 13_000])(
-    "session work that ends at %i ms gives the request a fresh 10 s, no more (L1)",
-    async (endsAt) => {
-      const { client, tickets } = setupSlow([Infinity], () => "t", workDuring([0, endsAt]));
-      client.subscribe(DROP, () => {});
-      await run(endsAt + 9_999);
-      expect(tickets.sent[0]!.signal.aborted).toBe(false);
-      await run(1);
-      expect(tickets.sent[0]!.signal.aborted).toBe(true);
-    },
-  );
-
-  it.each([
-    [6000, 6000, 6000], // a total of 10 s idle would abort this one at 17 s (plan X2)
-    [2000, 7000, 5000],
-    [5000, 4500, 5000],
-  ])(
-    "a slow 401 (%i ms), refresh (%i ms) and resend (%i ms) connects (L2)",
-    async (first, refresh, resend) => {
-      const { fake, client, story, tickets } = setupSlow(
-        [first + refresh + resend],
-        () => "t",
-        workDuring([first, first + refresh]),
-      );
-      fake.play({
-        name: "a",
-        dropId: DROP,
-        subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
-        steps: [],
-      });
-      const drop = follow(client);
-      await run(first + refresh + resend + 100);
-      expect(drop.views.map(({ view }) => view.connection)).not.toContain("offline");
-      expect(tickets.sent[0]!.signal.aborted).toBe(false);
-      expect(drop.view.connection).toBe("live");
-    },
-  );
-
-  it("20 s idle in all ends an attempt, however often unrelated work comes (L2)", async () => {
-    // 2 s of work every 10 s: idle runs of 7 whole seconds, so each one alone would never time out.
-    const work = Array.from(
-      { length: 20 },
-      (_, i) => [8000 + i * 10_000, 10_000 + i * 10_000] as const,
-    );
-    const { client, tickets } = setupSlow([Infinity], () => "t", workDuring(...work));
-    client.subscribe(DROP, () => {});
-    await run(25_999); // idle 7 s, 7 s, and 6 s
-    expect(tickets.sent[0]!.signal.aborted).toBe(false);
-    await run(1);
-    expect(tickets.sent[0]!.signal.aborted).toBe(true);
-    expect(client.view(DROP).connection).toBe("offline");
-  });
-
-  it("close() between two steps of the timeout leaves no timer", async () => {
-    const { client } = setupSlow(
-      [Infinity],
-      () => new Promise<string | null>(() => {}),
-      () => null,
-    );
-    client.subscribe(DROP, () => {});
-    await run(3500);
-    client.close();
-    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("close() while waiting for the session leaves no timer, and the wait's end arms none", async () => {
