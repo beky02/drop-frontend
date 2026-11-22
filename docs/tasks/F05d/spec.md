@@ -1,7 +1,7 @@
 ---
 id: F05d
 title: "Follow-up to F05c: bound the wait for a token — session and live client"
-status: blocked # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F02e, F05c]
 frames: []
 touches_money: true # true → money-reviewer (what becomes of a join or bid whose refresh got no answer)
@@ -65,3 +65,5 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 - **2026-11-22, after F05e (status corrected, still blocked; true once F05e's branch is merged):** criteria 1, 2 and 4
   are met, 5 is re-decided. **3 is not met (L1)**, and the user hasn't accepted L3. SEC3, C1, SEC6, S1, S2 and S4 are
   fixed. M3 and M4 were fixed by F04c, so the note above that called them open was wrong. What is left is F05f.
+- **2026-11-22, done (resolved by F05e and F05f; true once F05f's branch is merged):** criterion 3 is met (L1 fixed),
+  5 was re-decided. The user accepted L3, SEC4, C4 and CK1 as they are. See docs/tasks/F05f/report.md.
