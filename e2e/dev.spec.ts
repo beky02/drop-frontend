@@ -9,8 +9,8 @@ if (!home) throw new Error("No home route");
 // or reuses one that is already running.
 test("pnpm dev serves the mini-app on :3000 and the admin on :3001", async ({ page, request }) => {
   await page.goto("http://localhost:3000/");
-  await expect(page.locator("html")).toHaveAttribute("lang", "am");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(home, "am"));
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(home, "en"));
 
   // Turbo starts both apps; the admin may still be compiling when the mini-app answers.
   await expect(async () => {

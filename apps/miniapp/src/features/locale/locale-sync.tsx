@@ -12,7 +12,8 @@ import { useChangeLocale } from "./use-change-locale";
 /**
  * Keeps the app's locale on the user's `/me` preference once signed in (the cache only paints the first frame). While
  * consent is pending the user's own choice wins, and when consent arrives a choice that differs from the server's is
- * sent with `PATCH /me/preferences` (F02b plan, C3). Renders nothing.
+ * sent with `PATCH /me/preferences` (F02b plan, C3). With no choice on this phone, a first-time user keeps the
+ * default and a returning one gets their saved language (ADR-F08). Renders nothing.
  */
 export function LocaleSync({
   api = appApi,
@@ -51,6 +52,13 @@ export function LocaleSync({
     if (wasPending.current && !consentRequired) sendChoice.current = true;
     wasPending.current = consentRequired;
   }, [signedIn, consentRequired, identity]);
+
+  // New rules, accepted before in some version: that user's saved language beats the default, which consent would
+  // otherwise save over it. With no version yet the server's locale is only its column's default, so it doesn't.
+  const savedBefore = signedIn && consentRequired && me?.consentVersion ? serverLocale : undefined;
+  useEffect(() => {
+    if (savedBefore && !store.isSet()) store.setLocale(toAppLocale(savedBefore));
+  }, [savedBefore, store]);
 
   useEffect(() => {
     if (!signedIn || !serverLocale || consentRequired) return;

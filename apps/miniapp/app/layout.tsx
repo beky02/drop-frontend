@@ -20,7 +20,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="am" className={inter.variable}>
+    // `DEFAULT_LOCALE`, the exported HTML's language: a literal, as @drop/i18n's provider is client-only.
+    <html lang="en" className={inter.variable}>
       <body className="font-sans antialiased">
         <Providers>{children}</Providers>
       </body>

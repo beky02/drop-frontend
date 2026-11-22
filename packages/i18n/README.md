@@ -1,7 +1,7 @@
 # @drop/i18n
 
-Messages and the locale for both apps. Amharic (`am`) is the default; English (`en`) is the second
-language (CLAUDE.md rule 8, ADR-F05).
+Messages and the locale for both apps. English (`en`) is the default (ADR-F08): what anyone without a saved
+language reads. Amharic (`am`) is the other language, complete; a saved one always wins (CLAUDE.md rule 8, ADR-F05).
 
 | Export | What |
 | --- | --- |
@@ -10,7 +10,7 @@ language (CLAUDE.md rule 8, ADR-F05).
 | `useFormatNumber()` | `num(2140)` → `2,140` in the current locale: a count shown on its own (A3's "Joined" stat, F04b), never money |
 | `useFormatDate()` | `formatDate(iso, "startsAt")` → `Nov 21, 8:00 PM`, `"day"` → `Nov 21`, in the current locale and always in Addis time (F04a); never a countdown |
 | `I18nProvider` | use-intl's provider with the messages, Addis Ababa time and the locale from `localeStore`; keeps `<html lang>` in step. `locale="en"` fixes it (the admin) |
-| `localeStore`, `createLocaleStore` | the app's locale: set only from `/me` and `PATCH /me/preferences` answers (the mini-app's `LocaleSync` and `useChangeLocale`, F02b) — screens use `useChangeLocale`; cached in `localStorage["drop.locale"]` (the locale only) for the next first paint |
+| `localeStore`, `createLocaleStore` | the app's locale: set only from `/me` and `PATCH /me/preferences` answers (the mini-app's `LocaleSync` and `useChangeLocale`, F02b) — screens use `useChangeLocale`; cached in `localStorage["drop.locale.v2"]` (the locale only) for the next first paint; `isSet()` tells a language that was set from the default |
 | `LOCALES`, `LOCALE_NAMES` | the languages with messages, and each one's own name (`አማርኛ`, `English`) for a language switch — code, not messages: the same in every locale, read with `lang` set to that language |
 | `useLocale()` | use-intl's current locale (`am` / `en`) |
 | `toAppLocale(serverLocale)` | the contract's `am` / `en` / `om` → a locale with messages (`om` → `am` until it has its own) |

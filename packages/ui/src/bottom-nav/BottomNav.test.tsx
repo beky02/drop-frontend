@@ -22,7 +22,7 @@ describe("BottomNav", () => {
     expect(screen.getAllByRole("link")).toHaveLength(3);
   });
 
-  it("speaks Amharic by default in the app's language", () => {
+  it("speaks Amharic when that is the app's language", () => {
     renderIntl(<BottomNav current="drops" hrefs={HREFS} />, "am");
     expect(screen.getByRole("link", { name: "ጨረታዎች" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "ዋሌት" })).toBeInTheDocument();

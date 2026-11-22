@@ -1,10 +1,10 @@
-import { I18nProvider, type Locale } from "@drop/i18n";
+import { DEFAULT_LOCALE, I18nProvider, type Locale } from "@drop/i18n";
 import type { Decorator, Preview } from "@storybook/react-vite";
 import "./storybook.css";
 
 /** Every story renders in the chosen language (toolbar), on the page colour, as on a phone. */
 const withLocale: Decorator = (Story, context) => {
-  const locale = (context.globals.locale ?? "am") as Locale;
+  const locale = (context.globals.locale ?? DEFAULT_LOCALE) as Locale;
   // `parameters.bare`: overlays (sheets, toasts, banners) place themselves on the page.
   const bare = context.parameters.bare === true;
   return (
@@ -32,7 +32,7 @@ const preview: Preview = {
       },
     },
   },
-  initialGlobals: { locale: "am" },
+  initialGlobals: { locale: DEFAULT_LOCALE },
   parameters: {
     // The decorator pads the page (none with `bare`); Storybook adds nothing.
     layout: "fullscreen",

@@ -116,7 +116,7 @@ expect(mock.log.map((r) => r.idempotencyKey)).toEqual([key, key]);
 sets `window.__dropMocks` for Playwright: `ready`, `use(name, options)`, `reset()`, `db`, `log`, `unhandled`. A
 test picks scenarios before the page loads with `sessionStorage["drop.mocks"] = JSON.stringify(["drop:NOT_FOUND"])`
 (names, or `[name, options]` pairs) in `addInitScript`, or at runtime with `window.__dropMocks.use(…)`. The user's
-consent and preferences come from `sessionStorage["drop.mocks.user"]` (`{"consentVersion": null}` for a first-time
+consent and preferences come from `sessionStorage["drop.mocks.user.v2"]` (`{"consentVersion": null}` for a first-time
 user, `{"preferences": {"locale": "en"}}`) and are written back there after every change, so they survive a reload
 like a server's (F02b); `reset()` puts back the preset the page started with. An unmocked API request is refused by the worker (a 500 naming it; it never reaches a network) and listed in
 `unhandled`; other requests (the app's files) pass through. Everything else is in memory:

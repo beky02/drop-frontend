@@ -267,6 +267,7 @@ describe("useAcceptConsent (review SEC1)", () => {
 
 describe("A1 — the language switch (AC 2)", () => {
   it("changes the screen at once before consent, and is sent with PATCH /me/preferences right after the 204", async () => {
+    mock.db.me.preferences.locale = "am";
     const { app } = await openWelcome({}, "am");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("እንኳን ወደ DROP በደህና መጡ");
     const group = screen.getByRole("group", { name: "ቋንቋ" });

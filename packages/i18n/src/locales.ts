@@ -1,6 +1,6 @@
 import type { Locale } from "./provider";
 
-/** The languages with messages, Amharic first (CLAUDE.md rule 8). */
+/** The languages with messages, in a language switch's order. Which one is the default: `DEFAULT_LOCALE`. */
 export const LOCALES = ["am", "en"] as const satisfies readonly Locale[];
 
 /**

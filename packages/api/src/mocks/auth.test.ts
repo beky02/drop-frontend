@@ -35,11 +35,11 @@ describe("mock sessions", () => {
     expect(codeOf(await api.GET("/me"))).toEqual([401, "UNAUTHENTICATED"]);
     const write = await api.PATCH("/me/preferences", {
       params: { header: idempotencyHeader(newIdempotencyKey()) },
-      body: { locale: "en" },
+      body: { locale: "am" },
     });
     expect(codeOf(write)).toEqual([401, "UNAUTHENTICATED"]);
     // The server never acted: nothing changed, and the 401 is logged with the request's key.
-    expect(mock.db.me.preferences.locale).toBe("am");
+    expect(mock.db.me.preferences.locale).toBe("en");
     expect(mock.log.at(-1)).toMatchObject({ op: "PATCH /me/preferences", status: 401 });
   });
 
@@ -135,15 +135,15 @@ describe("the mock user's preset and changes", () => {
   it("a preset applies on first use and again after reset(); changes are reported", async () => {
     const onUserChange = vi.fn();
     const mockApi = createMockApi({
-      user: { consentVersion: null, preferences: { locale: "en" } },
+      user: { consentVersion: null, preferences: { locale: "am" } },
       onUserChange,
     });
     expect(mockApi.db.me.consentVersion).toBeNull();
-    expect(mockApi.db.me.preferences).toMatchObject({ locale: "en", showMaskedPhone: false });
+    expect(mockApi.db.me.preferences).toMatchObject({ locale: "am", showMaskedPhone: false });
 
-    mockApi.db.me.preferences.locale = "am";
+    mockApi.db.me.preferences.locale = "en";
     mockApi.reset();
-    expect(mockApi.db.me.preferences.locale).toBe("en");
+    expect(mockApi.db.me.preferences.locale).toBe("am");
     expect(onUserChange).not.toHaveBeenCalled();
   });
 
@@ -159,7 +159,7 @@ describe("the mock user's preset and changes", () => {
       await unwrap(
         client.PATCH("/me/preferences", {
           params: { header: idempotencyHeader(newIdempotencyKey()) },
-          body: { locale: "en" },
+          body: { locale: "am" },
         }),
       );
       await unwrap(
@@ -169,8 +169,8 @@ describe("the mock user's preset and changes", () => {
         }),
       );
       expect(changes).toEqual([
-        { consentVersion: "2026-11-19", preferences: expect.objectContaining({ locale: "en" }) },
-        { consentVersion: "2026-11-19", preferences: expect.objectContaining({ locale: "en" }) },
+        { consentVersion: "2026-11-19", preferences: expect.objectContaining({ locale: "am" }) },
+        { consentVersion: "2026-11-19", preferences: expect.objectContaining({ locale: "am" }) },
       ]);
       expect(Object.keys(changes[0] as object)).toEqual(["consentVersion", "preferences"]);
     } finally {

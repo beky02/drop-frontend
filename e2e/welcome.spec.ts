@@ -32,6 +32,36 @@ async function accept(page: Page, locale: "am" | "en") {
 }
 
 test.describe("A1 welcome and consent", () => {
+  for (const { who, consentVersion, shows } of [
+    { who: "a first-time user reads English", consentVersion: null, shows: "en" },
+    { who: "a returning user keeps their Amharic", consentVersion: "2026-01-01", shows: "am" },
+  ] as const) {
+    test(`with an empty cache and the server on Amharic, ${who}, through consent (ADR-F08)`, async ({
+      page,
+    }) => {
+      await page.addInitScript(
+        (user) => window.sessionStorage.setItem("drop.mocks.user.v2", JSON.stringify(user)),
+        { consentVersion, preferences: { locale: "am" } },
+      );
+      await page.goto("/welcome/");
+      await page.waitForFunction(() =>
+        window.__dropMocks?.log.some((entry) => entry.op === "GET /me" && entry.status === 200),
+      );
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, shows));
+
+      await accept(page, shows);
+      await expect(page).toHaveURL(HOME_URL);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(home, shows));
+      await expect
+        .poll(async () =>
+          (await log(page))
+            .filter((entry) => entry.op === "PATCH /me/preferences")
+            .map((entry) => entry.body),
+        )
+        .toEqual(shows === "en" ? [{ locale: "en" }] : []);
+    });
+  }
+
   test("a first-time user signs in with the mock bridge, lands on /welcome, accepts and lands on /; a reload and /welcome stay on /", async ({
     page,
   }) => {
@@ -98,7 +128,7 @@ test.describe("A1 welcome and consent", () => {
       ]);
 
     // The server now says English: a fresh load (cache set back to Amharic) follows /me.
-    await page.evaluate(() => window.localStorage.setItem("drop.locale", "am"));
+    await page.evaluate(() => window.localStorage.setItem("drop.locale.v2", "am"));
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(home, "en"));
     await expect(page.locator("html")).toHaveAttribute("lang", "en");

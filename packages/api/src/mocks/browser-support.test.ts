@@ -15,7 +15,8 @@ import {
 
 describe("the mock user a Playwright test presets before the page loads (F02b)", () => {
   it(`reads consent and preferences from sessionStorage["${USER_STORAGE_KEY}"]`, () => {
-    expect(USER_STORAGE_KEY).toBe("drop.mocks.user");
+    // Not "drop.mocks.user": tabs still hold users saved there with the old Amharic default (ADR-F08).
+    expect(USER_STORAGE_KEY).toBe("drop.mocks.user.v2");
     expect(parseUserPreset(null)).toBeUndefined();
     expect(parseUserPreset("")).toBeUndefined();
     expect(parseUserPreset('{"consentVersion":null,"preferences":{"locale":"en"}}')).toEqual({

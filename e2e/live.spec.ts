@@ -37,7 +37,7 @@ test.describe("live build", () => {
       await page.goto(urlFor(route));
       // No session outside telebirr, so nobody can consent: /welcome sends the visitor Home (F02c).
       const lands = route.path === "/welcome" ? home : route;
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(lands, "am"));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(lands, "en"));
       await page.waitForLoadState("networkidle");
 
       expect(await page.evaluate(() => "__dropMocks" in window)).toBe(false);
