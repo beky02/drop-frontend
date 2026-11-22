@@ -85,3 +85,23 @@ export const refuseNextRefresh = (mock: MockServer) => {
   expireSessions(mock);
   mock.use("refresh:UNAUTHENTICATED", { once: true });
 };
+
+/**
+ * A hand-over that leaves the old access token working (F04c): an answer already on its way still succeeds, so only
+ * the app can stop what follows it. Boot with `answer`; `handOver` refuses one refresh and signs in again.
+ */
+export function revocableSession(mock: MockServer) {
+  let revoked = false;
+  return {
+    answer: (path: string): Response | undefined => {
+      if (!revoked || path !== "/me") return undefined;
+      revoked = false;
+      return problem(401, "UNAUTHENTICATED");
+    },
+    async handOver(app: Pick<ReturnType<typeof bootApp>, "api">) {
+      revoked = true;
+      mock.use("refresh:UNAUTHENTICATED", { once: true });
+      await app.api.GET("/me");
+    },
+  };
+}

@@ -14,7 +14,7 @@ export type JoinView =
   | { view: "joined" }
   /** G3: no answer (after the automatic resend). */
   | { view: "offline" }
-  /** The generic error: an answer without a code, or a 429 too long to wait for. The outcome is unknown. */
+  /** The generic error: an answer without a code, a 401, or a 429 too long to wait for. The outcome is unknown. */
   | { view: "unknown" }
   /** G6: `ON_BREAK` or `EXCLUDED`. */
   | { view: "onBreak" };
@@ -29,6 +29,7 @@ export function viewAfterJoinError(error: unknown): JoinView {
     case "NETWORK":
       return { view: "offline" };
     case "UNKNOWN":
+    case "UNAUTHENTICATED": // checked before the replay: an earlier attempt may have charged (F04c K5)
     case "RATE_LIMITED":
       return { view: "unknown" };
     case "INSUFFICIENT_FUNDS":

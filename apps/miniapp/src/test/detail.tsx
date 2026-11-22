@@ -34,26 +34,32 @@ export async function renderDetail(
   client.setQueryDefaults(["wallet"], { retryDelay: 0 });
   const keys = createJoinKeyStore(() => storage);
   const topups = createPendingTopups(() => storage);
-  const view = render(
+  const tree = (shown: boolean) => (
     <QueryClientProvider client={client}>
       <I18nProvider store={store}>
         <ForgetPreviousUser client={client} session={app.session}>
           <LocaleSync api={app.api} session={app.session} store={store} />
           <SessionGate session={app.session}>
-            <DetailRoute
-              api={app.api}
-              session={app.session}
-              keys={keys}
-              topups={topups}
-              loadBridge={async () => app.bridge}
-              pollMs={pollMs}
-              pollLimit={pollLimit}
-            />
+            {shown && (
+              <DetailRoute
+                api={app.api}
+                session={app.session}
+                keys={keys}
+                topups={topups}
+                loadBridge={async () => app.bridge}
+                pollMs={pollMs}
+                pollLimit={pollLimit}
+              />
+            )}
           </SessionGate>
         </ForgetPreviousUser>
       </I18nProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(tree(true));
+  /** The app navigates away from the page, and back to it: the same QueryClient and session. */
+  const leave = () => view.rerender(tree(false));
+  const back = () => view.rerender(tree(true));
   await act(() => app.session.start());
-  return { ...app, client, keys, topups, view };
+  return { ...app, client, keys, topups, view, leave, back };
 }

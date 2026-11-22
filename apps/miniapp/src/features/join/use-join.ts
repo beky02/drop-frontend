@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ApiError,
   idempotencyHeader,
   isOutcomeUnknown,
   newIdempotencyKey,
@@ -16,11 +17,17 @@ import {
 } from "@drop/api";
 import { useMutation, useQueryClient, type MutateOptions } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { api as appApi } from "../../lib/api";
+import { useActingAs, type Acting } from "../../lib/acting-as";
+import { api as appApi, session as appSession } from "../../lib/api";
+import type { Session } from "../../lib/session";
 import { joinKeys as appJoinKeys, type JoinKeyStore } from "./join-key";
 
 export interface JoinVariables {
   key: IdempotencyKey;
+  /** Whose tap it was: every resend and "Try again" is sent as that identity, or not at all (F04c K1). */
+  as: Acting;
+  /** This action's attempts so far: `unanswered` once one may have charged (F04c K5). */
+  attempts: { unanswered: boolean };
 }
 
 export type JoinCallbacks = MutateOptions<Schemas["JoinResult"], Error, JoinVariables>;
@@ -28,16 +35,28 @@ export type JoinCallbacks = MutateOptions<Schemas["JoinResult"], Error, JoinVari
 export interface JoinDeps {
   api?: ApiClient;
   keys?: JoinKeyStore;
+  session?: Session;
 }
 
 /**
  * Whether the join is still the same action after this failure, so its key must be kept: the outcome is unknown
- * (NETWORK, UNKNOWN, a final RATE_LIMITED — the server may have joined), or `INSUFFICIENT_FUNDS`, which A4b answers
- * with a top-up and the **same** key (contract: failures aren't stored, so the retry is evaluated again). Any other
- * coded answer is definitive: the next tap is a new join with a new key.
+ * (NETWORK, UNKNOWN, a final RATE_LIMITED — the server may have joined), `INSUFFICIENT_FUNDS`, which A4b answers
+ * with a top-up and the **same** key (contract: failures aren't stored, so the retry is evaluated again), or a 401 / 403
+ * (the session and consent checks run before the replay, so they say nothing about an earlier attempt with this key;
+ * F04c K5). Keys are per user, so keeping one is always safe. Any other coded answer is definitive: the next tap is a
+ * new join with a new key.
  */
 export function keepsJoinKey(error: unknown): boolean {
-  return isOutcomeUnknown(error) || toProblem(error).code === "INSUFFICIENT_FUNDS";
+  if (isOutcomeUnknown(error)) return true;
+  switch (toProblem(error).code) {
+    case "INSUFFICIENT_FUNDS":
+    case "UNAUTHENTICATED":
+    case "CONSENT_REQUIRED":
+    case "FORBIDDEN":
+      return true;
+    default:
+      return false;
+  }
 }
 
 /**
@@ -51,18 +70,35 @@ export function keepsJoinKey(error: unknown): boolean {
  *   stored 201) and once after a 429 of at most 10 s (`Retry-After`). `retry()` is G3's and the generic error's "Try
  *   again": the same variables again, never a new key.
  * - The key is dropped on 200/201 and on any definitive refusal; kept otherwise ({@link keepsJoinKey}).
+ * - It is sent only as the identity of the render that was tapped, resends included (F04c K1), and a 403 `FORBIDDEN`
+ *   after an attempt without an answer reads as unknown: that attempt may have charged (K5).
  * - Whatever the answer, the wallet, every list and this drop are refetched (never patched): the balance, "Joined" and
  *   the count on screen are the server's — also after an unknown outcome, when it may have charged.
  */
-export function useJoin(dropId: string, { api = appApi, keys = appJoinKeys }: JoinDeps = {}) {
+export function useJoin(
+  dropId: string,
+  { api = appApi, keys = appJoinKeys, session = appSession }: JoinDeps = {},
+) {
+  const acting = useActingAs(session);
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: ({ key }: JoinVariables) =>
-      unwrap(
-        api.POST("/drops/{dropId}/registrations", {
-          params: { path: { dropId }, header: idempotencyHeader(key) },
-        }),
-      ),
+    mutationFn: async ({ key, as, attempts }: JoinVariables) => {
+      try {
+        return await unwrap(
+          api.POST("/drops/{dropId}/registrations", {
+            params: { path: { dropId }, header: idempotencyHeader(key) },
+            middleware: as.middleware,
+          }),
+        );
+      } catch (error) {
+        const { code } = toProblem(error);
+        if (code === "FORBIDDEN" && attempts.unanswered) {
+          throw new ApiError({ code: "UNKNOWN" }, { cause: error });
+        }
+        if (code === "NETWORK" || code === "UNKNOWN") attempts.unanswered = true;
+        throw error;
+      }
+    },
     retry: (failures, error) =>
       shouldRetryMutation(failures, error) || shouldRetryRateLimited(failures, error),
     retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
@@ -88,9 +124,9 @@ export function useJoin(dropId: string, { api = appApi, keys = appJoinKeys }: Jo
       if (isPending) return;
       const key = keys.get(dropId) ?? openKey ?? newIdempotencyKey();
       keys.set(dropId, key);
-      mutate({ key }, callbacks);
+      mutate({ key, as: acting, attempts: { unanswered: false } }, callbacks);
     },
-    [dropId, isPending, keys, mutate, openKey],
+    [acting, dropId, isPending, keys, mutate, openKey],
   );
 
   const retry = useCallback(

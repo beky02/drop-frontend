@@ -30,6 +30,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { DropBadge } from "../../components/drop-badge";
 import { GenericError } from "../../components/generic-error";
+import { useActingAs } from "../../lib/acting-as";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
@@ -225,6 +226,7 @@ function DropDetail({
 }) {
   const {
     api = appApi,
+    session = appSession,
     keys,
     topups: pending = appPendingTopups,
     loadBridge,
@@ -236,9 +238,17 @@ function DropDetail({
   const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
   // `/me` changes only through the app's own writes, which invalidate it.
   const me = useQuery({ ...meQuery(api), enabled: signedIn, staleTime: Infinity });
-  const join = useJoin(drop.id, { api, keys });
-  const topup = useTopup({ api, loadBridge, pollMs, pollLimit });
-  const sms = useSmsReminders({ api });
+  const acting = useActingAs(session);
+  const join = useJoin(drop.id, { api, keys, session });
+  const topup = useTopup({ api, loadBridge, pending, pollMs, pollLimit });
+  const sms = useSmsReminders({ api, session });
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const share = useShareDrop(drop.id, { api, enabled: signedIn });
   const [view, setView] = useState<JoinView>({ view: "none" });
   const [joinClosed, setJoinClosed] = useState(false);
@@ -281,7 +291,7 @@ function DropDetail({
     },
   };
   const pay = () => join.join(answer);
-  const lowBusy = preparing || topup.isPending || join.isPending;
+  const lowBusy = preparing || topup.running || join.isPending;
 
   /**
    * A4b's button and G4's retry. Never two orders telebirr may both pay (review M1):
@@ -290,31 +300,36 @@ function DropDetail({
    * 2. Otherwise the wallet is read: unreadable → nothing is started (review Q3); it already covers the fee → A4, which
    *    says what will happen (review M2).
    * 3. Then a new top-up with its own key; PAID → the join with the join's kept key.
+   *
+   * It is the tap's (F04c K2, K4): one top-up at a time in the app, and after each await it stops if this screen is
+   * gone or the session handed over, so no order, sheet or join starts for a screen the user left. What an answer
+   * says about the kept order is still recorded.
    */
   const topUpAndJoin = async (low: Extract<JoinView, { view: "low" }>) => {
-    if (lowBusy) return;
+    if (lowBusy || topup.isRunning()) return;
+    const here = () => mounted.current && acting.current();
     setPreparing(true);
     let kept = pending.get();
     let order: Awaited<ReturnType<typeof checkTopup>> | null = null;
     if (kept) {
       try {
-        order = await checkTopup(api, kept.orderId);
+        order = await checkTopup(api, kept.orderId, acting);
+        if (order.status !== "PENDING") pending.release(kept.orderId);
       } catch (error) {
         // An order the server doesn't know can't be paid: it no longer holds the button. No answer: still pending.
         if (toProblem(error).code === "NOT_FOUND") {
-          pending.clear();
+          pending.release(kept.orderId);
           kept = null;
         }
       }
+      if (!here()) return;
     }
     if (kept) {
       if (order?.status === "PAID") {
-        pending.clear();
         setPreparing(false);
         return pay();
       }
       if (order?.status === "FAILED" || order?.status === "EXPIRED") {
-        pending.clear();
         setPreparing(false);
         return setView({
           view: "paymentFailed",
@@ -323,16 +338,18 @@ function DropDetail({
         });
       }
       const fresh = await wallet.refetch();
+      if (!here()) return;
       setPreparing(false);
       if (fresh.isSuccess && fresh.data.balanceSantim >= fee) return setView({ view: "pay" });
       return setView({ ...low, amountSantim: kept.amountSantim, note: "pending" });
     }
     const fresh = await wallet.refetch();
+    if (!here()) return;
     setPreparing(false);
     if (!fresh.isSuccess) return setView({ ...low, note: "topupError" });
     if (fresh.data.balanceSantim >= fee) return setView({ view: "pay" });
     topup.mutate(
-      { key: newIdempotencyKey(), amountSantim: low.amountSantim },
+      { key: newIdempotencyKey(), amountSantim: low.amountSantim, as: acting },
       {
         onSuccess: ({ order, sheet }) => {
           if (order.status === "PAID") return pay();
@@ -344,9 +361,8 @@ function DropDetail({
             });
           }
           // Still PENDING. A cancelled sheet took no PIN: nothing to wait for, a new tap may start a new order. Any
-          // other sheet may yet be paid: keep the order, and the button checks it from now on.
+          // other sheet may yet be paid: the action kept the order, and the button checks it from now on.
           if (sheet === "cancelled") return setView({ ...low, note: undefined });
-          pending.set({ orderId: order.id, amountSantim: low.amountSantim });
           setView({ ...low, note: "pending" });
         },
         onError: () => setView({ ...low, note: "topupError" }),

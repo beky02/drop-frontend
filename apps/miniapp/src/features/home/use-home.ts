@@ -16,6 +16,7 @@ import {
 } from "@drop/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { useActingAs, type Acting } from "../../lib/acting-as";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
@@ -48,16 +49,19 @@ export function useMe({ api = appApi, session = appSession }: HomeDeps = {}) {
  * G2's "Turn on drop alerts": `PATCH /me/preferences {newDropAlerts: true}`. Each tap is one action with a new
  * Idempotency-Key (the change is the same however often it lands, and nothing is charged). A 429 `RATE_LIMITED`
  * changed nothing: it is sent once more with the same key after `Retry-After` (0.4.0), the button busy throughout.
- * On the answer `/me` is invalidated (never patched); the screen reads `newDropAlerts` from it.
+ * On the answer `/me` is invalidated (never patched); the screen reads `newDropAlerts` from it. Sent only as the
+ * identity that tapped, the resend included (F04c K1).
  */
-export function useDropAlerts({ api = appApi }: HomeDeps = {}) {
+export function useDropAlerts({ api = appApi, session = appSession }: HomeDeps = {}) {
+  const acting = useActingAs(session);
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: ({ key }: { key: IdempotencyKey }) =>
+    mutationFn: ({ key, as }: { key: IdempotencyKey; as: Acting }) =>
       unwrap(
         api.PATCH("/me/preferences", {
           params: { header: idempotencyHeader(key) },
           body: { newDropAlerts: true },
+          middleware: as.middleware,
         }),
       ),
     retry: shouldRetryRateLimited,
@@ -65,7 +69,10 @@ export function useDropAlerts({ api = appApi }: HomeDeps = {}) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.me }),
   });
   const { mutate } = mutation;
-  const turnOn = useCallback(() => mutate({ key: newIdempotencyKey() }), [mutate]);
+  const turnOn = useCallback(
+    () => mutate({ key: newIdempotencyKey(), as: acting }),
+    [acting, mutate],
+  );
   const alerts: DropAlerts = {
     turnOn,
     isPending: mutation.isPending,
