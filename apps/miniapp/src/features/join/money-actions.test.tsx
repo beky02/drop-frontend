@@ -98,14 +98,7 @@ function world() {
       expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 }),
     );
   }
-  /** The session hands over, and `then` runs before React has rendered that. */
-  async function handOverUnrendered(app: App, then: () => Promise<void>) {
-    await act(async () => {
-      await revocable.handOver(app);
-      await then();
-    });
-  }
-  return { boot, hold, handOver, handOverUnrendered };
+  return { boot, hold, handOver };
 }
 
 async function openDetail(
@@ -594,17 +587,24 @@ describe("a screen that is gone starts nothing new (F04c AC 3)", () => {
     },
   );
 
-  it("T9 a hand-over that isn't rendered yet stops the wallet check too", async () => {
-    const { boot, hold, handOverUnrendered } = world();
-    const { app, a4b } = await openShort(boot);
+  it("T9 Check again that answers PAID before a hand-over is rendered doesn't start the join", async () => {
+    const { boot, hold } = world();
+    const { app, check } = await openPending(boot);
+    const release = hold(`${CREATE}/`);
+    fireEvent.click(check);
     await sleep(50);
-    const release = hold("/wallet");
-    fireEvent.click(within(a4b).getByRole("button", { name: TOP_UP }));
-    await sleep(50);
-    await handOverUnrendered(app, async () => {
+    const started = app.client.getMutationCache().getAll().length;
+    // The identity has moved and React hasn't committed that yet: the screen is still mounted.
+    const now = app.session.getSnapshot();
+    const moved = { ...now, identity: now.identity + 1 };
+    const snapshot = vi.spyOn(app.session, "getSnapshot").mockReturnValue(moved);
+    try {
       release();
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    });
-    expect(app.client.getMutationCache().findAll({ mutationKey: ["topup"] })).toEqual([]);
+      await sleep(100);
+      expect(app.client.getMutationCache().getAll()).toHaveLength(started); // not even one that would be refused
+      expect(bearers(app, JOIN)).toEqual([FIRST]);
+    } finally {
+      snapshot.mockRestore();
+    }
   });
 });

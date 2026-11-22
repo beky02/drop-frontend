@@ -293,6 +293,29 @@ describe("runTopup keeps the order telebirr may pay (F04c K1, K3)", () => {
     },
   );
 
+  it("a hand-over ends the polling at once: the next identity's button isn't busy for a minute", async () => {
+    mock.db.topupPendingPolls = 100_000;
+    let identity = 0;
+    const bridge = createMockTelebirr();
+    bridge.pay = async () => {
+      identity = 1;
+      return "success";
+    };
+    const started = Date.now();
+    await runTopup({
+      api,
+      bridge,
+      key: newIdempotencyKey(),
+      amountSantim: 5000,
+      pollMs: 5,
+      pollLimit: 100_000,
+      maxWaitMs: 3000,
+      as: actingAs({ getSnapshot: () => ({ identity }) }, 0),
+      pending: keptOrders(),
+    });
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it("checkTopup after a hand-over sends nothing", async () => {
     const handedOver = actingAs({ getSnapshot: () => ({ identity: 1 }) }, 0);
     await expect(

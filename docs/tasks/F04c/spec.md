@@ -1,7 +1,7 @@
 ---
 id: F04c
 title: "Fix: a money action belongs to its tap — join, top-up, hand-over, Back"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F04b, F02e]
 frames: []
 touches_money: true # true → money-reviewer (join, top-up, idempotency keys)
