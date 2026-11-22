@@ -18,6 +18,8 @@ App-wide plumbing, added by the task that needs it (KICKOFF §3): session (teleb
   runs for the next sign-in.
 - `session-gate.tsx` (F02b) — `useSession()`, and `SessionGate` (in `providers.tsx`): starts the session, sends a user who
   hasn't consented to `/welcome`, shows a failed sign-in (G3's copy offline, the generic error otherwise) with "Try again".
+  Its route is keyed on the session's `identity` (F02e): a hand-over remounts it, so no screen keeps the previous
+  identity's state.
 - `query-client.ts` (F02c, F02d) — `createAppQueryClient` (a `CONSENT_REQUIRED` answer anywhere asks for consent
   again) and `forgetPreviousUser`: when the session's `identity` changes it removes every query answered for the
   previous token (`isUserScopedKey`: everything but the spectator's `drops`/`drop` reads). `providers.tsx` subscribes

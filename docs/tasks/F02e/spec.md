@@ -1,7 +1,7 @@
 ---
 id: F02e
 title: "Follow-up to F02d: hand-over hardening — mounted state and spectator reads"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F02d]
 frames: []
 touches_money: false # true → money-reviewer
