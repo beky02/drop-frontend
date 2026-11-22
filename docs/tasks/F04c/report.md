@@ -47,6 +47,8 @@
   cancels the wallet read by itself; T9 is the test of that check).
 - **Each fix of round 1 was seen failing first:** nine join tests before 70b8f4d, three late-answer tests before
   5286570.
+- **The 13 guards added after round 1, broken alone:** 11 caught at first. The two that weren't matter only when
+  storage refuses the mark; J15 was added and all 13 are caught.
 - **Round 1's lesson:** breaking the author's own list of guards caught all 54 and still missed three blockers. The
   reviewers' own probes are the evidence here.
 

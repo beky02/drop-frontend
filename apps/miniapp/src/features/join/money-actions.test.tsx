@@ -501,6 +501,40 @@ describe("a join belongs to the identity that tapped it (F04c AC 1, AC 4)", () =
     const [first, second] = keysSent(app, JOIN);
     expect(second).toBe(first);
   });
+
+  it.each([
+    ["403 FORBIDDEN", 403, "FORBIDDEN"],
+    ["409 JOIN_CLOSED", 409, "JOIN_CLOSED"],
+  ] as const)(
+    "J15 storage refuses only the mark: %s on Try again still treats the first send as maybe charged",
+    async (_, status, code) => {
+      const storage = memoryStorage();
+      const setItem = storage.setItem.bind(storage);
+      storage.setItem = (name, value) => {
+        if (name.startsWith("drop.join.sent."))
+          throw new DOMException("full", "QuotaExceededError");
+        setItem(name, value);
+      };
+      let sends = 0;
+      const app = await openDetail({
+        storage,
+        answer: (path) => {
+          if (path !== JOIN) return undefined;
+          sends += 1;
+          return sends === 1 ? new Response("", { status: 502 }) : problem(status, code);
+        },
+      });
+      await tapPay();
+      expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
+      const [key] = keysSent(app, JOIN);
+      await pastLatch();
+      fireEvent.click(screen.getByRole("button", { name: "Try again · ETB 10" }));
+      await waitFor(() => expect(sends).toBe(2));
+      await settled(app);
+      expect(app.keys.get(lgTv)).toBe(key);
+      expect(screen.queryByText(REFUSED)).toBeNull();
+    },
+  );
 });
 
 describe("a top-up speaks only for who tapped it (F04c AC 1)", () => {
