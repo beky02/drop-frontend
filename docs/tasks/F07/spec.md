@@ -42,7 +42,8 @@ rather than beside it. Still F07's: custom amounts, the `BALANCE_CAP` message (A
 B4 success screen, and resuming a top-up after the WebView reloads (A4b keeps only the join key in `sessionStorage`, not
 the order id — after a reload the user taps Join again and the same key goes out). *Since F04b's review (M1):* an order
 left PENDING is kept wallet-wide (`features/topup/pending-topup.ts`, `sessionStorage["drop.topup.pending"]`) and checked
-(`checkTopup`) before any new order; A4b's button reads "Check again" meanwhile. B2–B4 must honour the same store.
+(`checkTopup`) before any new order; A4b's button reads "Check again" meanwhile. B2–B4 must honour the same store
+(per owner since F04d: see below).
 *From F02d/F02e's reviews (22 Nov 2026, SEC-N2):* the pending top-up in `sessionStorage` isn't tied to an identity and
 survives a hand-over (a refused refresh that signs in again). Don't clear it on a hand-over, because the usual case is
 the same person and M1's double-pay guard must hold. On `GET /wallet/topups/{orderId}` **only a 404** means "not this
@@ -50,8 +51,7 @@ user's order" and clears it (corrected by F04c: a 401 or 403 says nothing about 
 second payment). Contract 0.5.0 doesn't promise the 404 for another user's order; drop-backend's 0.7.0 draft does.
 
 *From F04c (22 Nov 2026):* each request goes with the tap's `Acting`, and a handler whose screen is gone starts
-nothing new. **F04d comes first:** today an order is forgotten by Back, a hand-over or a reload, so don't build B2–B4
-on the stub before it. Still F07's:
+nothing new. **F04d came first** (Back, a hand-over or a reload forgot the order before it). Still F07's:
 - an app restart (sessionStorage gone) or a second WebView doesn't see a pending order;
 - copy for a top-up or join cut short by a hand-over (today the page just shows "Join drop" again);
 - "cancelled means no PIN was taken" is trusted (F04b G3): confirm it with telebirr;
@@ -59,3 +59,12 @@ on the stub before it. Still F07's:
 - **"Leave drop" clears the join's key and open sends** (`joinKeys.clear`): otherwise a kept key can replay "You're
   in!" on the next join without registering (F04c money M20);
 - returns: the key must live past a remount, and a resend must never go out for the next identity.
+
+*From F04d (22 Nov 2026), B2–B4 build on this:*
+- `pendingTopups.of(userId)` is one record, a create or an order. Call `begin()` before sending and don't send on
+  null. `runTopup` writes the order down before the sheet, and opens none if it can't (the user's decision Q5).
+- A button without an amount only checks. The amount and label come from the record or the running create, never
+  from a copy in component state. The previous user's amount is never shown.
+- FAILED, EXPIRED and a cancelled sheet release the order on 0.5.0's meaning. Contract request 014 asks whether they
+  are final, so G4's "You weren't charged" and its retry wait for that answer.
+- An order whose sheet answer was lost stays "Check again" until the server ends it (up to 24 h in the 0.7.0 draft).
