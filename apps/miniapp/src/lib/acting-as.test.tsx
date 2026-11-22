@@ -21,7 +21,7 @@ import { useJoin } from "../features/join/use-join";
 import { useSmsReminders } from "../features/join/use-sms-reminders";
 import { useChangeLocale } from "../features/locale/use-change-locale";
 import { useAcceptConsent } from "../features/welcome/use-accept-consent";
-import { bootApp, memoryStorage, revocableSession } from "../test/app";
+import { bootApp, memoryStorage, problem, revocableSession } from "../test/app";
 import { actingAs } from "./acting-as";
 import { createAppQueryClient } from "./query-client";
 
@@ -35,8 +35,8 @@ describe("actingAs", () => {
     let identity = 0;
     let release!: (token: string) => void;
     const token = new Promise<string>((resolve) => (release = resolve));
-    const fetch = vi.fn<(request: Request) => Promise<Response>>(async () =>
-      Response.json({ balanceSantim: 8500 }, { status: 200 }),
+    const fetch = vi.fn<(request: Request) => Promise<Response>>(
+      async () => Response.json({}, { status: 200 }), // the body isn't read
     );
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => token, fetch });
     const as = actingAs({ getSnapshot: () => ({ identity }) }, 0);
@@ -74,11 +74,16 @@ async function open<T>(
   {
     consented = true,
     delay,
-  }: { consented?: boolean; delay?: (path: string) => Promise<void> | undefined } = {},
+    answer,
+  }: {
+    consented?: boolean;
+    delay?: (path: string) => Promise<void> | undefined;
+    answer?: (path: string) => Response | undefined;
+  } = {},
 ) {
   if (!consented) mock.db.me.consentVersion = null;
   const revocable = revocableSession(mock);
-  const app = bootApp({ answer: revocable.answer, delay });
+  const app = bootApp({ answer: (path) => answer?.(path) ?? revocable.answer(path), delay });
   await act(() => app.session.start());
   const client = createAppQueryClient(app.session);
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -171,4 +176,54 @@ describe("every write hook", () => {
     expect(mock.log.find((entry) => entry.op === "POST /me/consent")?.status).toBe(204);
     expect(app.session.getSnapshot().consentRequired).toBe(true);
   });
+
+  /** A write held on the wire, with the answer the test gives it. */
+  function late(path: string, answer?: () => Response | undefined) {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    return {
+      release: () => release(),
+      options: {
+        delay: (asked: string) => (asked === path ? held : undefined),
+        answer: (asked: string) => (asked === path ? answer?.() : undefined),
+      },
+    };
+  }
+
+  it("a CONSENT_REQUIRED that lands after a hand-over doesn't send the next identity to A1", async () => {
+    const path = `/drops/${FIXTURE_IDS.lgTv}/registrations`;
+    const { release, options } = late(path, () => problem(403, "CONSENT_REQUIRED"));
+    const { app, client, result, handOver } = await open<() => void>(useJoinTap, options);
+    act(() => result.current());
+    await waitFor(() => expect(app.sent.map((r) => r.path)).toContain(path));
+    await handOver();
+    release();
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    expect(app.session.getSnapshot().consentRequired).toBe(false);
+  });
+
+  it.each([
+    ["200", (): Response | undefined => undefined],
+    ["401", () => problem(401, "UNAUTHENTICATED")],
+  ] as const)(
+    "language: a %s that lands after a hand-over doesn't set the next identity's language",
+    async (_, answer) => {
+      const { release, options } = late("/me/preferences", answer);
+      const store = createLocaleStore(() => memoryStorage());
+      store.setLocale("am");
+      const useTap = (app: App) => {
+        const { changeLocale } = useChangeLocale({ api: app.api, session: app.session, store });
+        // what LocaleSync does when the choice can't be saved: back to that user's language
+        return () => changeLocale("en", { onError: () => store.setLocale("en") });
+      };
+      const { app, client, result, handOver } = await open<() => void>(useTap, options);
+      act(() => result.current());
+      await waitFor(() => expect(app.sent.map((r) => r.path)).toContain("/me/preferences"));
+      await handOver();
+      release();
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0))); // the per-call callback
+      expect(store.getLocale()).toBe("am");
+    },
+  );
 });

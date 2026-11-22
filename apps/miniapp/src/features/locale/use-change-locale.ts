@@ -28,7 +28,7 @@ export interface LocaleDeps {
  * `/me` is invalidated (never patched). Before consent the server refuses writes (drop-backend B04), so the change
  * is local — screen and cache — and LocaleSync sends it right after consent (F02b plan, C3). Without a session
  * (outside telebirr, a failed sign-in) it is local too: there is nothing to save it with. The PATCH is sent only as
- * the identity that chose (F04c K1).
+ * the identity that chose (F04c K1), and an answer that lands after a hand-over changes nothing on the screen (K6).
  */
 export function useChangeLocale({
   api = appApi,
@@ -47,7 +47,9 @@ export function useChangeLocale({
           middleware: as.middleware,
         }),
       ),
-    onSuccess: (preferences) => store.setLocale(toAppLocale(preferences.locale)),
+    onSuccess: (preferences, { as }) => {
+      if (as.current()) store.setLocale(toAppLocale(preferences.locale));
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.me }),
   });
   const { mutate } = mutation;
@@ -58,7 +60,14 @@ export function useChangeLocale({
         store.setLocale(locale);
         return;
       }
-      mutate({ locale, key: newIdempotencyKey(), as: acting }, { onError: options?.onError });
+      mutate(
+        { locale, key: newIdempotencyKey(), as: acting },
+        {
+          onError: () => {
+            if (acting.current()) options?.onError?.();
+          },
+        },
+      );
     },
     [status, consentRequired, acting, mutate, store],
   );
