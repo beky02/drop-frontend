@@ -6,8 +6,9 @@ import { createTelebirrBridge } from "@drop/telebirr";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 import { QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { bootApp, problem } from "../test/app";
+import { bootApp, expireSessions, problem, refuseNextRefresh } from "../test/app";
 import { createAppQueryClient } from "./query-client";
 import { SessionGate } from "./session-gate";
 
@@ -245,5 +246,37 @@ describe("a sign-in that fails", () => {
     fireEvent.click(button);
     await waitFor(() => expect(button).toHaveAttribute("aria-busy", "false"));
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "You're offline" }));
+  });
+});
+
+describe("a hand-over (F02e)", () => {
+  it("a hand-over remounts the route: a screen's own state starts fresh; a refresh keeps it", async () => {
+    function Taps() {
+      const [taps, setTaps] = useState(0);
+      return (
+        <button type="button" onClick={() => setTaps((n) => n + 1)}>
+          taps {taps}
+        </button>
+      );
+    }
+    const app = bootApp();
+    render(
+      <I18nProvider locale="en">
+        <SessionGate session={app.session}>
+          <Taps />
+        </SessionGate>
+      </I18nProvider>,
+    );
+    await signedIn(app);
+    fireEvent.click(screen.getByRole("button", { name: "taps 0" }));
+    expireSessions(mock);
+    await act(() => app.api.GET("/me")); // a refresh: the same identity
+    expect(app.session.getSnapshot().identity).toBe(0);
+    expect(screen.getByRole("button", { name: "taps 1" })).toBeInTheDocument();
+
+    refuseNextRefresh(mock);
+    await act(() => app.api.GET("/me")); // a hand-over
+    expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
+    expect(screen.getByRole("button", { name: "taps 0" })).toBeInTheDocument();
   });
 });

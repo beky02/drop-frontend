@@ -2,7 +2,7 @@
 
 import { useT } from "@drop/i18n";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { session as appSession } from "./api";
 import type { Session, SessionSnapshot } from "./session";
 
@@ -21,7 +21,9 @@ const normalise = (path: string | null) => (path ?? "/").replace(/\/+$/, "") || 
  * Starts the session and owns consent routing: a user who hasn't consented is sent to `/welcome` (A1) from any other
  * route; anyone else on `/welcome` — a consented user, the user whose consent was just recorded, or someone without a
  * session (outside telebirr: nothing to consent with) — is sent Home (F02c). The target is fixed, never taken from the
- * URL. Shows the sign-in error with a retry in place of the route.
+ * URL. Shows the sign-in error with a retry in place of the route. The route is keyed on the session's identity: a
+ * hand-over remounts it, so nothing a screen kept for the previous identity (a finished action, a ref, an open sheet)
+ * reaches the next one (F02e); a refresh keeps it.
  */
 export function SessionGate({
   children,
@@ -30,7 +32,7 @@ export function SessionGate({
   children: ReactNode;
   session?: Session;
 }) {
-  const { status, consentRequired, error } = useSession(session);
+  const { status, consentRequired, error, identity } = useSession(session);
   const pathname = usePathname();
   const router = useRouter();
   /** While "Try again" runs: the error it retries, so the screen stays as it was until the answer. */
@@ -65,7 +67,7 @@ export function SessionGate({
   }
   // On the way to /welcome or Home: the route the user opened never shows (or fetches) meanwhile.
   if (redirect) return null;
-  return children;
+  return <Fragment key={identity}>{children}</Fragment>;
 }
 
 /**

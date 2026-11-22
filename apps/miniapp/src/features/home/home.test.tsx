@@ -1,6 +1,7 @@
 // F04a: Home (A2, G1, G2, G3) against the shared mock API through the app's real wiring — the session, the gate, the
 // locale sync and the app's QueryClient — as Selam_42 (signed in through the mock telebirr bridge) or a browser
 // outside telebirr (anonymous).
+import { queryKeys } from "@drop/api";
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { I18nProvider, TIME_ZONE, createLocaleStore, type Locale } from "@drop/i18n";
@@ -8,11 +9,11 @@ import { createTelebirrBridge } from "@drop/telebirr";
 import { BOTTOM_NAV_SPACE, TAP_LATCH_MS } from "@drop/ui";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAppQueryClient } from "../../lib/query-client";
+import { createAppQueryClient, forgetPreviousUser } from "../../lib/query-client";
 import { SessionGate } from "../../lib/session-gate";
-import { bootApp, memoryStorage, problem } from "../../test/app";
+import { bootApp, memoryStorage, problem, refuseNextRefresh } from "../../test/app";
 import { LocaleSync } from "../locale/locale-sync";
 import { HomeScreen } from "./home-screen";
 
@@ -94,13 +95,20 @@ async function openHome(
   const client = createAppQueryClient(app.session);
   // The app retries a network failure twice with a back-off; here at once, so G3 shows without waiting.
   client.setQueryDefaults(["drops"], { retryDelay: 0 });
+  /** Providers' effect (F02d): a hand-over removes the previous identity's queries. */
+  function Forget({ children }: { children: ReactNode }) {
+    useEffect(() => forgetPreviousUser(client, app.session), []);
+    return children;
+  }
   render(
     <QueryClientProvider client={client}>
       <I18nProvider store={store}>
-        <LocaleSync api={app.api} session={app.session} store={store} />
-        <SessionGate session={app.session}>
-          <HomeScreen api={app.api} session={app.session} />
-        </SessionGate>
+        <Forget>
+          <LocaleSync api={app.api} session={app.session} store={store} />
+          <SessionGate session={app.session}>
+            <HomeScreen api={app.api} session={app.session} />
+          </SessionGate>
+        </Forget>
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -453,6 +461,26 @@ describe("G2 empty and drop alerts (F04a AC 4)", () => {
     expect(new Set(patches().map((entry) => entry.idempotencyKey)).size).toBe(1);
     // The resend waited the server's Retry-After (1 s), not less (money M3).
     expect(sentAt[1]! - sentAt[0]!).toBeGreaterThanOrEqual(950);
+  });
+
+  it("alerts turned on by the previous identity don't carry over a hand-over: the next one sees the button (F02e)", async () => {
+    emptyAll();
+    const { client, session } = await openHome();
+    fireEvent.click(await alertsButton());
+    expect(
+      await screen.findByText("Drop alerts are on. We'll tell you when a new drop opens."),
+    ).toBeInTheDocument();
+    // Whoever signs in next has them off.
+    mock.db.me.preferences.newDropAlerts = false;
+    refuseNextRefresh(mock);
+    await act(() => client.refetchQueries({ queryKey: queryKeys.me }));
+    await waitFor(() =>
+      expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 }),
+    );
+    expect(await alertsButton()).toBeInTheDocument();
+    expect(
+      screen.queryByText("Drop alerts are on. We'll tell you when a new drop opens."),
+    ).toBeNull();
   });
 
   it("a failure keeps the button and says so; the next tap is a new action", async () => {
