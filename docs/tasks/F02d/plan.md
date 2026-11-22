@@ -34,7 +34,8 @@ No conflict between the docs: the PRD, design-spec and TDD have no sign-out or a
   falling to `anonymous` from `signed-in`: a refused refresh, then telebirr isn't there.
 - **D5 — what is user-scoped: every query answered for the user's token.** That is `me`, `wallet`, `dropMe`,
   `share` (it needs a session), and `drops`/`drop` with `signedIn: true` (they carry `isRegistered`). Public queries
-  are the ones answered without a token: `drops`/`drop` with `signedIn: false`. `isUserScopedKey(queryKey)` lives
+  are the ones answered without a token: `drops`/`drop` with `signedIn: false`. Any other key, including one the
+  rule doesn't know, counts as the user's: the safe default. `isUserScopedKey(queryKey)` lives
   next to `queryKeys` in `packages/api`, and a test classifies every `queryKeys` entry, so a key added later must be
   decided there. Including `share` goes beyond the brief: its text isn't personal, but it was answered for the
   token, and a cached error for a suspended account mustn't carry over to the next user.
@@ -83,6 +84,7 @@ None: nothing on screen changes. The integration test records every render of a 
 | `apps/miniapp/src/lib/query-client.ts` | `forgetPreviousUser` (D6, D8) |
 | `apps/miniapp/src/lib/identity.test.tsx` (new) | AC 2 and AC 3 end to end: the real session, the mock API, the query cache, the live store, a mounted reader |
 | `apps/miniapp/app/providers.tsx` | subscribes `forgetPreviousUser` |
+| `apps/miniapp/app/providers.test.tsx` (new) | the wiring: the real Providers forgets the previous user's queries (added in Phase 2: nothing else fails without the subscription) |
 | `packages/api/src/queries.ts`, `queries.test.ts`, `index.ts` | `isUserScopedKey`, and the test that classifies every key (D5) |
 | `apps/miniapp/src/lib/README.md`, `.claude/skills/frontend-patterns/SKILL.md` | the rule: a new user-scoped query is classified in `isUserScopedKey` and gated by `useSettledSession` |
 | `docs/tasks/F02d/*`, `docs/tasks/README.md` | the task's files and status |
@@ -92,8 +94,9 @@ None: nothing on screen changes. The integration test records every render of a 
 | --- | --- | --- |
 | 1 | `session.test.ts` › "identity (F02d)": "the first sign-in, a reload, refreshes and consent changes keep it"; "a refused refresh changes it once, already in the signing-in snapshot"; "a fall to anonymous from signed-in changes it once"; "a sign-in after anonymous or an error changes it once" | the real session against the mock API; records `[status, identity]` for every publish |
 | 2 | `live.test.tsx` › "rebuilt when the identity changes — not on a refresh or a status change alone"; "an identity that changed before start() is caught up"; "AppLiveProvider: … a hand-over closes that socket and resubscribes on a new one" | the fake session moves `identity` and status separately |
-| 2, 3 | `identity.test.tsx` › "a refresh keeps the socket and the cache"; "a refused refresh: the old socket closes, useLiveDrop resubscribes, the user's queries go, and the previous balance never renders again"; "a fall to anonymous: the same, and the new ticket has no token"; "a sign-in after anonymous or an error: the spectator socket is replaced" | the real session + MSW + `createAppQueryClient` + `forgetPreviousUser` + `createAppLive` with the in-memory fake socket; seeded public and user keys; every render's `[identity, balance]` |
-| 3 | `queries.test.ts` › "isUserScopedKey: every queryKeys entry is classified, user-scoped when answered for a token" | a table of every key; a new key without a row fails |
+| 2, 3 | `identity.test.tsx` › "keeps the socket and every cached query" (a refresh); "a refused refresh: the old socket closes, useLiveDrop resubscribes, the user's queries go, and the previous balance never renders again"; "a fall to anonymous: the same, and the new ticket has no token"; "a sign-in after anonymous or an error: the spectator socket is replaced" | the real session + MSW + `createAppQueryClient` + `forgetPreviousUser` + `createAppLive` with the in-memory fake socket; seeded public and user keys; every render's `[identity, balance]` |
+| 3 | `providers.test.tsx` › "a hand-over removes the previous identity's queries from the app's cache, and keeps the spectator's" | the real Providers; ./api's session on the mock API |
+| 3 | `queries.test.ts` › "every queryKeys entry is classified: the user's unless answered without a token"; "a key it doesn't know counts as the user's: a hand-over removes it" | a table of every key (typed `Record<keyof typeof queryKeys, …>`: a new key without a row fails the typecheck and the test) |
 | 4 | `pnpm verify` | the gate; size-limit figures in report.md |
 
 Each new test is proven by breaking what it guards: no bump at `clear()`, a bump on refresh, `follow()` back on

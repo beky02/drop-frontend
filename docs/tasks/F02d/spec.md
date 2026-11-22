@@ -1,7 +1,7 @@
 ---
 id: F02d
 title: "Follow-up to F02b/F05b: the session's identity signal — live rebuild and query cache"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F02b, F05b]
 frames: []
 touches_money: false # true → money-reviewer
