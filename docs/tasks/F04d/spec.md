@@ -1,7 +1,7 @@
 ---
 id: F04d
 title: "Fix: one top-up that telebirr may pay — kept order, lock, honest button"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F04c]
 frames: ["A4b", "G4"]
 touches_money: true # true → money-reviewer (top-up, join after it)
