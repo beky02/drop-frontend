@@ -62,3 +62,6 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
   findings are not fixed, so acceptance criteria 2 and 3 are still not met. Seen on the merge, and not on main
   before it: one failed refresh signs in through telebirr again and resets the screen (L3), and ten failed
   refreshes make ten sign-ins (SEC3). Settle "defer login" with the user before the live room ships (F06).
+- **2026-11-22, after F05e (status corrected, still blocked; true once F05e's branch is merged):** criteria 1, 2 and 4
+  are met, 5 is re-decided. **3 is not met (L1)**, and the user hasn't accepted L3. SEC3, C1, SEC6, S1, S2 and S4 are
+  fixed. M3 and M4 were fixed by F04c, so the note above that called them open was wrong. What is left is F05f.

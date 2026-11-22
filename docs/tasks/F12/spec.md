@@ -39,3 +39,11 @@ touches_security: true # true → security-reviewer
   after a 401 included (tested here in Node and jsdom; the reviewer also tried headless Chromium).
 - From F05d (22 Nov 2026): on real devices, check the session's bounds (`SESSION_TIMING`) while telebirr's permission
   prompt covers the WebView: timers may be paused or late, and 60 s must be enough to answer it.
+- From F05e (22 Nov 2026), what F05d's review left for a device or production:
+  - SEC5 (C6, SEC8): whether telebirr restores or duplicates the document. One restored with an old refresh token in
+    memory sends a used token, which revokes the session: compare with storage before the send if it does.
+  - L4, N2, SEC7: frozen timers, and "Try again" opening a second telebirr prompt while the first is still up after
+    its 60 s. Also whether `getAuthCode()` prompts at all for a user who consented before: a spent refresh token's
+    sign-in runs by itself, over a live room.
+  - C7: automatic sign-ins behind carrier NAT against `POST /auth/telebirr`'s per-IP limit (3 in 15 minutes per app).
+  - `performance.now()` may stand still while the phone sleeps: the sign-in limit's window then lasts longer.

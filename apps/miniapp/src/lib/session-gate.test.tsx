@@ -10,7 +10,6 @@ import { useState } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootApp, expireSessions, problem, refuseNextRefresh } from "../test/app";
 import { createAppQueryClient } from "./query-client";
-import { SESSION_TIMING } from "./session";
 import { SessionGate } from "./session-gate";
 
 const navigation = vi.hoisted(() => ({ pathname: "/wallet/", replace: vi.fn() }));
@@ -299,7 +298,7 @@ describe("a Try again that gets no answer (F05d)", () => {
 
     const button = () => screen.getByRole("button", { name: "Try again" });
     fireEvent.click(button());
-    await run(SESSION_TIMING.authCodeMs - 1);
+    await run(59_999);
     expect(button()).toHaveAttribute("aria-busy", "true");
     await run(1);
     expect(button()).toHaveAttribute("aria-busy", "false");
@@ -307,5 +306,25 @@ describe("a Try again that gets no answer (F05d)", () => {
     fireEvent.click(button());
     await run(0);
     expect(getAuthCode).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the limit on automatic sign-ins (F05e G2)", () => {
+  it("at the limit the sign-in error shows with Try again, which signs in", async () => {
+    const app = renderGate();
+    await signedIn(app);
+    mock.use("refresh:NETWORK");
+    for (let round = 0; round < 4; round += 1) {
+      expireSessions(mock);
+      await act(async () => {
+        await app.api.GET("/me").catch(() => undefined);
+        await app.api.GET("/me").catch(() => undefined);
+      });
+    }
+    const heading = screen.getByRole("heading", { name: "We couldn't sign you in" });
+    expect(heading).toHaveFocus();
+    expect(screen.queryByRole("heading", { name: "Route content" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Route content" })).toBeInTheDocument();
   });
 });

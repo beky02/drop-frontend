@@ -68,6 +68,9 @@ mock that never reaches a live build.
    retries once. One that fails on the network fails the request as `NETWORK` and keeps the session; any other
    answer (429, 5xx) keeps the session and the request keeps its own 401 (review round 1, Q1). A request sent
    without a token (spectator) never refreshes.
+   *Superseded (22 Nov 2026, F05d and F05e):* a refresh token that may have been used is never sent again, and only
+   the contract's 429 and 503 answers leave it unused. A refused refresh's request isn't sent again either (F02d D9).
+   The current rules are in `apps/miniapp/src/lib/README.md`.
 7. **Which bridge in which build (security req 4):** chosen at build time from `API_MODE`, never from
    `isInTelebirr()`. Mock API mode → the mock bridge (`@drop/telebirr/mock`, imported only by
    `src/lib/mocks.ts`, which `api.ts` loads with `import()` in mock mode); live → the real bridge. A live build

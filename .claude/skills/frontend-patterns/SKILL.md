@@ -46,9 +46,12 @@ shared mock through the app's real wiring.
   token, and a 401 triggers one shared `POST /auth/refresh` and one re-send of the same request (same
   Idempotency-Key), only for the same identity. After a hand-over (F02d), the 401 comes back and the screen shows its
   error. Features never read tokens, never call `/auth/*`, never refresh themselves.
-- **The wait for a token is bounded (F05d),** so don't add a timer around it: refresh and sign-in end within 20 s,
-  telebirr's `getAuthCode()` within 60 s (`SESSION_TIMING`). A refresh without a usable answer spends its token, so
-  the next 401 is a telebirr sign-in, which is a hand-over: expect the route to remount.
+- **The wait for a token is bounded (F05d),** so don't add a timer around it: refresh and exchange end within 20 s
+  each, telebirr's `getAuthCode()` within 60 s (`SESSION_TIMING`), so a wait can be 80 s, or 100 s after a refused
+  refresh. A refresh without a usable answer spends its token, so the next 401 is a telebirr sign-in, which is a
+  hand-over as it begins: expect the route to remount. Don't move that hand-over later: money reads "identity still
+  current" as "no sign-in has begun" (a cancelled top-up's release; F05e's review). Automatic sign-ins stop at 3 in 15
+  minutes with the sign-in error (F05e).
 - `useSession()` (`src/lib/session-gate.tsx`) → `{ status, consentRequired }`. `status` is `anonymous` outside
   telebirr (a browser): public reads only. `SessionGate` (in `providers.tsx`) owns consent routing — a first-time
   user goes to `/welcome` (A1), anyone else on `/welcome` goes to `/` — and shows a failed sign-in with a retry.
@@ -62,8 +65,9 @@ shared mock through the app's real wiring.
   `GET /wallet/topups/{orderId}` for the money (TDD §2.2).
 - Shared query keys and options live in `packages/api/src/queries.ts` (`queryKeys.me`, `meQuery(api)`).
 - **Whose data (F02d).** `useSession().identity` changes once when the session hands over to another identity: a
-  refused refresh, a fall to `anonymous`, or a sign-in after `anonymous` or an error. It doesn't change on the first
-  sign-in, a refresh or consent. On that change the app removes every query answered for the user's token
+  refused refresh or a spent refresh token's 401, the automatic sign-ins' limit, a fall to `anonymous`, or a sign-in
+  after `anonymous` or an error. It doesn't change on the first sign-in, a refresh or consent. On that change the app
+  removes every query answered for the user's token
   (`isUserScopedKey`, next to `queryKeys`) and rebuilds the live client. A new key in `queryKeys` gets a row in
   `queries.test.ts`. A key that isn't a spectator's read counts as the user's. A user-scoped read is enabled by
   `useSettledSession().signedIn`, so the same publish re-renders it onto an empty query. Never keep a user's data
