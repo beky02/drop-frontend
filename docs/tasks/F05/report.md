@@ -216,7 +216,8 @@ None in UI (no UI). From the spec: ping every 2 s, not 5 s (plan gate C1, contra
 ## Follow-ups
 
 - **F05b** (next on this split): the `ws` fake server, mini-app wiring, and the review items now in its spec — loopback
-  `ws:` only in mock/dev, `close()` on session changes, validator behind a dynamic import + built-output check,
+  `ws:` only in mock/dev, `close()` on session changes (superseded by F05b D3 and F05c: `close()` is final, rebuild
+  the client), validator behind a dynamic import + built-output check,
   `Retry-After` and 401/403 on the ticket, closing a hidden socket, render batching, timer churn, throttled refetch.
 - **F06**: notes added to its spec (leading vs `leaderHandle`, `you` null during resyncs, events left to the resync
   snapshot, keep `useLiveDrop` out of the room root).

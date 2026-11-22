@@ -34,3 +34,6 @@ touches_security: true # true → security-reviewer
 - From F02e's review (SEC-E2): `LocaleSync`'s `useChangeLocale` callbacks sit above `SessionGate`. A previous
   identity's language PATCH that answers after a hand-over can set the screen's language until the next `/me`
   change. Ignore answers whose identity is no longer the session's (language only, no data).
+- From F05c's review (22 Nov 2026): serve the API over HTTP/2, because an aborted ticket request costs a new TLS
+  handshake on HTTP/1.1. On real devices, check that the WebView honours the abort of a ticket request, its re-send
+  after a 401 included (tested here in Node and jsdom; the reviewer also tried headless Chromium).

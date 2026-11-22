@@ -43,6 +43,10 @@ request aborted after it was sent may still have issued one, which expires unuse
   - `subscribe`: `if (closed) return () => {}`.
   - `view`: unchanged path (`channels` is empty after close, so it is the idle view).
   - `close()`: sets `closed` first, then runs the current teardown, which is already harmless a second time.
+  - `connect()`: the 10 s timer is cleared with the abort, because an abort doesn't end a wait for the token (review
+    P1, L2).
+  - `refresh`: stops calling listeners once one of them closed the client (review L1, S2, Q3).
+  - Followers aren't told of a `close()`: the caller provides the replacement client in the same task (review Q1, L4).
   - `schedulePhase`: `if (closed) return`. A `close()` from inside a callback or listener returns into the frame
     handler, which would otherwise arm the phase timer again (found in Phase 2).
   - The interface doc for `close()` and `subscribe()` says it.
@@ -59,6 +63,9 @@ None.
 | `packages/live/src/client.test.ts` | AC 1, AC 2 (Node, fake timers, a held ticket endpoint); Q3 rewritten as two tests (the conflict above) |
 | `packages/live/src/react.test.tsx` | AC 2 under `useLiveDrop` and the window listeners (jsdom) |
 | `packages/live/README.md` | the lifecycle rule |
+| `apps/miniapp/src/lib/live.test.tsx` | a test only (review L5): a hand-over during a ticket request |
+| `docs/tasks/F05b/spec.md`, `docs/tasks/F05/report.md` | mark the old close-and-reuse advice superseded (review S3, S5) |
+| `docs/tasks/F12/spec.md` | the deployment and device checks from the review (P3, P4) |
 | `docs/tasks/F05c/*`, `docs/tasks/README.md`, `docs/tasks/F02d/report.md` and `docs/tasks/F02e/report.md` (their follow-up rows) | the task's files and status |
 
 ## Acceptance criteria → tests
@@ -70,7 +77,11 @@ None.
 | 2 | `client.test.ts` › "a closed client stays closed: subscribe opens nothing, its stop is safe, view is idle (F05c)" | no ticket request, no socket, the same idle view |
 | 2 | `react.test.tsx` › "useLiveDrop on a closed client opens nothing and adds no window listeners (F05c)" | `window.addEventListener` spy; no ticket, no socket |
 | 1 | `client.test.ts` › "an outdated attempt ending doesn't lose the current one's abort (F05c)" | two attempts waiting for their token; the first ends; close still aborts the second |
-| 2 | `client.test.ts` › "close() from inside onSnapshot or a listener leaves no timer running (F05c)" | in-memory tickets; the timer count is 0 |
+| 2 | `client.test.ts` › "close() from inside onSnapshot or a listener: no timer left, no later listener called (F05c)" | in-memory tickets; the timer count is 0 |
+| 1 | `client.test.ts` › "a token wait that fails after close() is reported to nobody (F05c)" | the outdated-attempt check |
+| 1 | `react.test.tsx` › "hidden for 30 s during a ticket request aborts it; visible again asks for a new one (F05c)" | the `sleep` teardown |
+| 1 | `apps/miniapp/src/lib/live.test.tsx` › "AppLiveProvider: a hand-over during a ticket request aborts it; the new client opens the only socket (F05c)" | the task's case, through the mini-app's store |
+| 2 | `react.test.tsx` › "close() removes the window listeners a followed client added (F05c)" | the three listeners |
 | 2, 3 | `client.test.ts` › "Q3: a late unsubscribe after close() is harmless, and the closed client doesn't come back (F05c)"; "Q3: a late unsubscribe can't take down a drop followed again after its channel was released" | the amended rule; the old test's race coverage |
 | 3 | the existing `client.test.ts`, `react.test.tsx`, `e2e/fake-live-server.test.ts` and the mini-app's `live.test.tsx` / `identity.test.tsx` | unchanged and passing, Q3 excepted |
 | 4 | `pnpm verify` | the gate |

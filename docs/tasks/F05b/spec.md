@@ -52,6 +52,7 @@ From F05a's review (21 Nov 2026) — settle each in this task's plan:
   fake server is `ws://127.0.0.1:<port>`.
 - **Session changes (SEC2):** the socket keeps the identity of the ticket it opened with. Call `live.close()` (or
   rebuild the client) on sign-in, sign-out and a failed refresh, or a later spectator sees the previous user's `you`.
+  *Superseded by this task's plan D3 and by F05c: `close()` is final, so always rebuild the client.*
 - **Validator out of the bundle (SEC4, perf):** load `@drop/live/validate` (45.7 kB gz: ajv + schema) only through a
   dynamic `import()` behind a build-time constant (development / mock); add a check on the built `out/` that fails on
   `ajv`, `ws-events`, `live.fake.test` or `mock-ticket` in a live build, and check the mock build's first load too.
