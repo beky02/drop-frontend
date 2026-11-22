@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | First run, before the review fixes | PASS: 1,534 unit tests (api 425, ui 427, miniapp 228, core-ts 140 with the golden CSVs, live 122, root 113, config 47, i18n 17, telebirr 15), 401 Playwright tests (live 14, static 165, dev 2, stories 220), no retries; the live build has no MSW code and no dev tools | `pnpm verify` |
 | size-limit (first run) | `/` 254.90 kB (F02d 254.69), `/drop` 259.00 kB (F02d 258.78), `/welcome` 246.01 kB, every other route 241.98–242.16 kB, of 300 kB | `size-limit` |
-| Final run, after the review fixes | see the line under this table | `pnpm verify` |
+| Final run, after the review fixes | PASS: 1,535 unit tests (miniapp 229, the rest as above), 401 Playwright tests, no retries; live build clean; size-limit `/` 254.95 kB, `/drop` 259.04 kB, `/welcome` 246.05 kB, every other route 242.03–242.21 kB, of 300 kB | `pnpm verify` |
 
 ## Self-review
 - **Server is right:** nothing optimistic. The remount shows the screen's own loading state, then the server's data.
@@ -72,7 +72,7 @@
 | 2 | MET (see the spec's review note) | `locale.test.tsx`: no PATCH for a next identity that has already consented (waits for its own `/me`). A pending re-sign-in sends the language it consents in, once |
 | 3 | MET | `queries.test.ts`: the spectator variants are `authenticated: false` with no `isRegistered`; the signed-in ones are `true` with it |
 | 4 | MET | `session.test.ts`: a refresh publishes nothing; two overlapping retries make one `POST /auth/telebirr` and one new identity |
-| 5 | MET (final run) | `pnpm verify` PASS; size-limit above |
+| 5 | MET | final `pnpm verify` PASS; `/drop` 259.04 of 300 kB (+0.26 kB over F02d) |
 
 ## Screens
 None: no new screen or state. On a hand-over the route remounts and shows its own loading state.
