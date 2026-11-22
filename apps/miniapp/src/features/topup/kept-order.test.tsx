@@ -651,6 +651,10 @@ describe("a button without an amount never pays, and the amount shown is the amo
     await idle(a4b);
     expect(amountsSent(app)).toEqual([]);
     expect(paysOf(app.bridge)).toEqual([]);
+    // That tap was no failed top-up: once the order is over the priced button comes back without that note.
+    act(() => app.topups.release("f0000000-0000-4000-8000-00000000beef"));
+    await waitFor(() => expect(label(a4b)).toBe(TOP_UP));
+    expect(within(a4b).queryByText(NOT_STARTED)).toBeNull();
   });
 
   it("2h two taps in one batch: one top-up", async () => {
@@ -740,6 +744,19 @@ describe("no busy state outlives the limit while the server doesn't answer (F04d
       await waitFor(() => expect(paysOf(app.bridge)).toHaveLength(1));
     },
   );
+
+  it("3a the balance never loaded and its read hangs: the next tap reads it afresh", async () => {
+    let silent = true;
+    const { app, a4b } = await openShort(
+      { delay: (path) => (silent && path === "/wallet" ? never : undefined) },
+      { maxWaitMs: SHORT_WAIT_MS },
+    );
+    fireEvent.click(button(a4b));
+    expect(await within(a4b).findByText(NOT_STARTED, {}, { timeout: 3000 })).toBeInTheDocument();
+    silent = false;
+    await tap(a4b);
+    await waitFor(() => expect(paysOf(app.bridge)).toHaveLength(1));
+  });
 
   it("3a a poll never answers: Check again by the limit, the order kept", async () => {
     mock.db.topupPendingPolls = 100_000;
@@ -1035,9 +1052,11 @@ describe("join keys and open sends are their owner's (F04d D5)", () => {
       { maxWaitMs: SHORT_WAIT_MS },
     );
     await tapPay();
+    const reads = sent(app, "/me").length;
     expect(
       await screen.findByRole("heading", { name: "You're offline" }, { timeout: 3000 }),
     ).toBeInTheDocument();
+    expect(sent(app, "/me")).toHaveLength(reads); // one wait: not resent by itself for another limit
     expect(screen.getByRole("button", { name: "Try again · ETB 10" })).toBeInTheDocument();
     expect(sent(app, JOIN)).toEqual([]);
   });

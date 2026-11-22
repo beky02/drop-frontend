@@ -63,6 +63,22 @@ describe("pending top-ups: an order telebirr may still pay, kept for its owner's
     }
   });
 
+  it("a read that fails once doesn't let a create replace the order it couldn't see (Q5)", () => {
+    const storage = memoryStorage();
+    const topups = withOrder(storage);
+    const getItem = storage.getItem.bind(storage);
+    let failing = true;
+    storage.getItem = (name) => {
+      if (failing) {
+        failing = false;
+        refuse();
+      }
+      return getItem(name);
+    };
+    expect(topups.begin(20000)).toBeNull();
+    expect(topups.get()).toEqual({ orderId: ORDER, amountSantim: 5000 });
+  });
+
   it.each([
     ["throws", refuse],
     ["drops it silently", () => {}],
