@@ -1,8 +1,9 @@
 # F04c — report
 
 > **Review finished (22 Nov 2026, code `5418d85`):** money and security passed, and spec confirmed both blockers fixed.
-> No blocker or major is open. **AC 2, 4 and 5 aren't met as written**, and AC 4's wording was narrowed without the
-> user's decision: the user decides on all of it at the merge. Main stays unsafe for real top-ups until F04d.
+> No blocker or major of F04c's is open. **AC 2, 4 and 5 aren't met as written. The user accepted all three, the six
+> minor regressions under AC 5 and AC 4's narrowed wording ("Merge, accept them", 22 Nov 2026).** Main stays unsafe for
+> real top-ups until F04d.
 
 ## Review brief
 - **Diff:** `git diff main...HEAD`. It fixes main's wrong-person charge. **Split at the user's decision:** the double
@@ -21,6 +22,7 @@
 | --- | --- | --- |
 | Round 2, `dc34f89` | PASS: 1,593 unit tests (api 425, ui 427, miniapp 287, core-ts 140 with the golden CSVs, live 122, root 113, config 47, i18n 17, telebirr 15), 401 Playwright tests (live 14, static 165, dev 2, stories 220), no retries | `pnpm verify` |
 | Round 3, `5418d85` | PASS: 1,608 unit tests (miniapp 302, the rest as above), 401 Playwright tests, no retries | `pnpm verify` |
+| Final, `99d5a16` (code = `5418d85`) | PASS: 1,608 unit tests, 401 Playwright tests, no retries; largest route `/drop` 259.89 kB | `pnpm verify` |
 | size-limit, `5418d85` | `/drop` 259.89 kB (main 259.04), `/` 255.19 kB (main 254.95), `/welcome` 246.31 kB (main 246.05), every other route 242.24–242.42 kB, of 300 kB | `size-limit` |
 | Round 1's probes, against main | 34 probes (money 22, security crossing 12): worse than main on none; 11 still fail, as on main (all F04d's) | the probe files named by round 1, on an export |
 | Round 2's money probes, against main | 32 fail here, 54 on main; five fail only here (N3, N5, N6, N11, N14; see AC 5) | probe-join, -extra, -hidden, -sweep on an export |
@@ -41,10 +43,10 @@
 | AC | Status | Evidence |
 | --- | --- | --- |
 | 1 | MET | J1, J2, T1, T5, T6, T10; `acting-as.test.tsx`; `use-topup.test.ts` › "runTopup speaks only for the tap's identity (F04c K1)" |
-| 2 | **NOT MET as written** (security SEC7, round 3) | consent, consent-required and language hold (`acting-as.test.tsx`, probes P1, P2). A previous identity's late 201 still deletes the next one's join key when that send has closed (409, 403, 429) or couldn't be marked (storage full). Main does the same; the contract's 200 ALREADY_JOINED prevents a second charge. The user decides at the merge |
+| 2 | **NOT MET as written** (security SEC7, round 3) | consent, consent-required and language hold (`acting-as.test.tsx`, probes P1, P2). A previous identity's late 201 still deletes the next one's join key when that send has closed (409, 403, 429) or couldn't be marked (storage full). Main does the same; the contract's 200 ALREADY_JOINED prevents a second charge. Accepted by the user at the merge |
 | 3 | MET | T6, T7, T8, T9, T17, T18, T19 |
-| 4 | **NOT MET, even as narrowed** (money M19, round 3) | the key is kept, and J3–J22 pass; but with two sends open, if the older's 201 lands first, the newer's 403 shows a refusal although ETB 10 was taken (X3, as on main). AC 4's narrowed wording (spec note) hasn't been agreed by the user |
-| 5 | **NOT MET as written** | no existing assertion changed, and round 1's 34 probes are worse on none. Six later probes fail here and not on main, all minor, none a wrong or second charge: N14, N3 and N6 (a real refusal reads "couldn't confirm"), N5 (a 422 keeps the key), N11 (after a hand-over the label waits for the next wallet read), X4 (a free drop's kept key replays "You're in!" after leaving; no leave button exists yet). The user decides at the merge |
+| 4 | **NOT MET, even as narrowed** (money M19, round 3) | the key is kept, and J3–J22 pass; but with two sends open, if the older's 201 lands first, the newer's 403 shows a refusal although ETB 10 was taken (X3, as on main). AC 4's narrowed wording (spec note) and this exception were accepted by the user at the merge |
+| 5 | **NOT MET as written** | no existing assertion changed, and round 1's 34 probes are worse on none. Six later probes fail here and not on main, all minor, none a wrong or second charge: N14, N3 and N6 (a real refusal reads "couldn't confirm"), N5 (a 422 keeps the key), N11 (after a hand-over the label waits for the next wallet read), X4 (a free drop's kept key replays "You're in!" after leaving; no leave button exists yet). Accepted by the user at the merge |
 | 6 | MET | the gate above |
 
 ## Tests proven

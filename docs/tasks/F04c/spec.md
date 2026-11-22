@@ -1,7 +1,7 @@
 ---
 id: F04c
 title: "Fix: a write belongs to its tap — identity, and a join that may have charged"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F04b, F02e]
 frames: []
 touches_money: true # true → money-reviewer (join, top-up, idempotency keys)
@@ -55,3 +55,5 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
   after the replay, so they do say the earlier send didn't charge, unless two sends race (F04d's note).
 - 2026-11-22: the review of `cf097ca` found regressions and three blockers, all in the top-up half. **The user chose
   "Yes, split":** the identity and join fixes stay here; the top-up half is F04d.
+- 2026-11-22: **done, with exceptions accepted by the user** ("Merge, accept them"): AC 2, 4 and 5 not met as written,
+  AC 4's narrowed wording, and the six minor regressions listed in report.md's AC 5.
