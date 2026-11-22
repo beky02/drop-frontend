@@ -14,7 +14,7 @@ import { createTelebirrBridge } from "@drop/telebirr";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { bootApp, memoryStorage, refuseNextRefresh } from "../../test/app";
+import { bootApp, expireSessions, memoryStorage, refuseNextRefresh } from "../../test/app";
 import { ForgetPreviousUser } from "../../test/providers";
 import { LocaleSync } from "./locale-sync";
 import { useChangeLocale } from "./use-change-locale";
@@ -279,6 +279,36 @@ describe("before consent (plan C3)", () => {
       }),
     );
     await meAnswered(2); // the next identity's own /me: the decision waits for it
+    await settle(app);
+    expect(sentPaths(app)).not.toContain("/me/preferences");
+    await waitFor(() => expect(heading()).toBe("ዋሌት"));
+  });
+
+  it("consent pending for the previous identity isn't the next one's after a spent token (F05e G1)", async () => {
+    const consented = mock.db.me.consentVersion;
+    mock.db.me.consentVersion = null;
+    const { app } = await open();
+    await meAnswered();
+    fireEvent.click(screen.getByRole("button", { name: "en" })); // on A1, consent pending
+    expect(heading()).toBe("Wallet");
+
+    // A refresh without an answer, then a sign-in that publishes the next identity at once, no signing-in between.
+    const statuses: string[] = [];
+    app.session.subscribe(() => statuses.push(app.session.getSnapshot().status));
+    mock.db.me.consentVersion = consented;
+    expireSessions(mock);
+    mock.use("refresh:NETWORK", { once: true });
+    await act(async () => void (await app.api.GET("/wallet").catch(() => undefined)));
+    await act(async () => void (await app.api.GET("/wallet")));
+    await waitFor(() =>
+      expect(app.session.getSnapshot()).toMatchObject({
+        status: "signed-in",
+        identity: 1,
+        consentRequired: false,
+      }),
+    );
+    expect(statuses).not.toContain("signing-in");
+    await meAnswered(2);
     await settle(app);
     expect(sentPaths(app)).not.toContain("/me/preferences");
     await waitFor(() => expect(heading()).toBe("ዋሌት"));

@@ -280,3 +280,78 @@ describe("a failed refresh in a room that is live (F05e AC 1)", () => {
     expect(fake.connections).toHaveLength(1);
   });
 });
+
+describe("a spent token's sign-in in a room that is live (F05e AC 1)", () => {
+  /** A live room whose access token expires and whose refresh got no answer; the next 401 then starts the sign-in. */
+  async function spentInTheRoom(world: World) {
+    let valid = true;
+    const app = await open({
+      refresh: () => Promise.reject(new TypeError("no answer")),
+      answer: (path, bearer) =>
+        !valid && path === "/wallet" && bearer === "Bearer A-login-1"
+          ? problem(401, "UNAUTHENTICATED")
+          : undefined,
+      ...world,
+      exchange: (call) => (call === 1 ? Promise.resolve(issue("login-1")) : world.exchange!(call)),
+    });
+    await run(100);
+    expect(app.shown.at(-1)).toBe("live");
+    valid = false;
+    await app.api.GET("/wallet").catch(() => undefined);
+    app.shown.length = 0;
+    void app.api.GET("/wallet").catch(() => undefined); // its 401 starts the sign-in
+    await run(0);
+    expect(app.codes()).toBe(2);
+    return app;
+  }
+
+  it("a spent token's sign-in keeps the room live until it answers, then hands over once", async () => {
+    const app = await spentInTheRoom({
+      code: (call) => (call === 1 ? Promise.resolve("code") : after(3000, () => "code")),
+      exchange: async () => issue("login-2"),
+    });
+    await run(2999);
+    expect(app.shown.filter((connection) => connection !== "live")).toEqual([]);
+    expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
+    expect(fake.connections.map((c) => c.state)).toEqual(["open"]);
+
+    await run(1);
+    expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
+    await run(100);
+    expect(app.shown.at(-1)).toBe("live");
+    expect(fake.connections.map((c) => c.state)).toEqual(["closed", "open"]);
+    expect(app.sent("/live/ticket").map((r) => r.bearer)).toEqual([
+      "Bearer A-login-1",
+      "Bearer A-login-2",
+    ]);
+  });
+
+  it("a silent telebirr keeps the room until 60 s, then the sign-in error", async () => {
+    const app = await spentInTheRoom({
+      code: (call) => (call === 1 ? Promise.resolve("code") : never<string>()),
+      exchange: async () => issue("never"),
+    });
+    await run(59_999);
+    expect(app.shown.filter((connection) => connection !== "live")).toEqual([]);
+    expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
+    expect(fake.connections.map((c) => c.state)).toEqual(["open"]);
+    await run(1);
+    expect(app.session.getSnapshot()).toMatchObject({
+      status: "error",
+      error: "failed",
+      identity: 1,
+    });
+  });
+
+  it("an exchange that never answers keeps the room through its 20 s and after", async () => {
+    const app = await spentInTheRoom({ exchange: () => never<Response>() });
+    await run(19_999);
+    expect(app.session.pending()).not.toBeNull();
+    await run(1);
+    expect(app.session.pending()).toBeNull();
+    await run(1000);
+    expect(app.shown.filter((connection) => connection !== "live")).toEqual([]);
+    expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
+    expect(fake.connections.map((c) => c.state)).toEqual(["open"]);
+  });
+});

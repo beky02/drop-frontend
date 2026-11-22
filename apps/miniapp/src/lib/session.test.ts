@@ -49,6 +49,20 @@ const raw = (
 /** A problem's body under any status and media type. */
 const coded = (code: string) =>
   JSON.stringify({ type: "about:blank", title: code, status: 429, code });
+/** telebirr's next code waits for the test. */
+function holdTheCode(bridge: MockTelebirr) {
+  let answer = () => {};
+  let wasAsked = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  const asked = new Promise<void>((resolve) => (wasAsked = resolve));
+  const getAuthCode = bridge.getAuthCode.bind(bridge);
+  bridge.getAuthCode = async () => {
+    wasAsked();
+    await held;
+    return getAuthCode();
+  };
+  return { asked, answer };
+}
 /** `performance.now()`, moved by the test. */
 function monotonicClock() {
   let at = 50_000;
@@ -879,20 +893,24 @@ describe("a refresh token that may have been used (F05d; contract: never sent tw
     expect(mock.db.myDrops[dropId]).toBeUndefined();
   });
 
-  it("a request made as the spent token's sign-in begins waits for it", async () => {
-    const { api, session, sent } = boot();
+  it("a request made during the spent token's sign-in waits for it, then gets its own 401 (E6)", async () => {
+    const { api, session, sent, bridge } = boot();
     await session.start();
     loseRefreshAnswer();
     await api.GET("/me").catch(() => undefined);
-    let wallet: Promise<unknown> | undefined;
-    session.subscribe(() => {
-      if (session.getSnapshot().status === "signing-in") wallet = api.GET("/wallet");
-    });
-    await api.GET("/me");
-    await wallet;
+    const telebirr = holdTheCode(bridge as MockTelebirr);
+    const me = api.GET("/me");
+    await telebirr.asked;
+    const wallet = api.GET("/wallet");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(sent.map((r) => r.path)).not.toContain("/wallet"); // it waits
+    telebirr.answer();
+    await me;
+    expect((await wallet).response.status).toBe(401);
     expect(sent.filter((r) => r.path === "/wallet").map((r) => r.authorization)).toEqual([
-      "Bearer mock-access-2",
+      "Bearer mock-access-1",
     ]);
+    expect(count("POST /auth/telebirr")).toBe(2);
   });
 });
 
@@ -1061,5 +1079,135 @@ describe("a 401 already on its way when the refresh failed (F05e SEC4)", () => {
     release();
     expect(await Promise.all([me, wallet])).toEqual(["NETWORK", "NETWORK"]);
     expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1);
+  });
+});
+
+describe("a spent token's sign-in hands over when it has answered (F05e G1)", () => {
+  /** A refresh that got no answer: signed in, the token spent. */
+  async function spent(bridge = createMockTelebirr()) {
+    const app = boot({ bridge });
+    await app.session.start();
+    expireSessions();
+    mock.use("refresh:NETWORK", { once: true });
+    await app.api.GET("/me").catch(() => undefined);
+    const published: string[] = [];
+    app.session.subscribe(() => {
+      const { status, identity } = app.session.getSnapshot();
+      published.push(`${status} ${identity}`);
+    });
+    return { ...app, bridge, published };
+  }
+
+  it("nothing changes while telebirr works; its answer is one hand-over in one publish", async () => {
+    const { api, session, storage, bridge, published } = await spent();
+    const telebirr = holdTheCode(bridge);
+    const me = api.GET("/me");
+    await telebirr.asked;
+
+    expect(published).toEqual([]);
+    expect(session.getSnapshot()).toEqual({
+      status: "signed-in",
+      consentRequired: false,
+      identity: 0,
+    });
+    expect(session.pending()).not.toBeNull(); // the ticket's timeout waits for it
+    expect(stored(storage)).toBeNull();
+
+    telebirr.answer();
+    expect((await me).response.status).toBe(401);
+    expect(published).toEqual(["signed-in 1"]);
+    expect(stored(storage)).toMatchObject({ accessToken: "mock-access-2" });
+  });
+
+  it("the next person's consent state comes with the hand-over, never before it", async () => {
+    const { api, bridge, session } = await spent();
+    mock.db.me.consentVersion = null; // whoever signs in next hasn't consented
+    const seen: string[] = [];
+    session.subscribe(() => {
+      const { identity, consentRequired } = session.getSnapshot();
+      seen.push(`${identity} ${consentRequired}`);
+    });
+    const telebirr = holdTheCode(bridge);
+    const me = api.GET("/me");
+    await telebirr.asked;
+    expect(seen).toEqual([]);
+    telebirr.answer();
+    await me;
+    expect(seen).toEqual(["1 true"]);
+  });
+
+  it("parallel 401s share that one sign-in", async () => {
+    const { api, bridge } = await spent();
+    await Promise.all([api.GET("/me"), api.GET("/wallet"), api.GET("/me")]);
+    expect(bridge.calls.getAuthCode).toBe(2);
+  });
+
+  it("an exchange without an answer keeps the screen and the spent token; the next 401 asks again", async () => {
+    const { api, session, storage, bridge, published } = await spent();
+    mock.use("auth:NETWORK", { once: true });
+    await expect(unwrap(api.GET("/me"))).rejects.toMatchObject({ problem: { code: "NETWORK" } });
+
+    expect(published).toEqual([]);
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
+    await expect(session.getToken()).resolves.toBe("mock-access-1");
+    expect(stored(storage)).toBeNull();
+
+    expect((await api.GET("/me")).response.status).toBe(401);
+    expect(count("POST /auth/refresh")).toBe(1); // the token is never sent again
+    expect(bridge.calls.getAuthCode).toBe(3);
+    expect(published).toEqual(["signed-in 1"]);
+  });
+
+  it("a 401 already on its way when that exchange failed starts no other sign-in", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { api, session, sent, bridge } = boot({
+      delay: (path) => (path === "/wallet" ? held : undefined),
+    });
+    await session.start();
+    expireSessions();
+    mock.use("refresh:NETWORK", { once: true });
+    await api.GET("/me").catch(() => undefined);
+    const wallet = api.GET("/wallet"); // sent after the refresh failed
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/wallet"));
+    mock.use("auth:NETWORK", { once: true });
+    await api.GET("/me").catch(() => undefined); // the sign-in: no answer
+    release();
+    expect((await wallet).response.status).toBe(401);
+    expect((bridge as MockTelebirr).calls.getAuthCode).toBe(2);
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
+  });
+
+  it("exchanges without an answer count to the limit", async () => {
+    const { api, session, bridge } = await spent();
+    mock.use("auth:NETWORK");
+    for (let attempt = 0; attempt < 6; attempt += 1) await api.GET("/me").catch(() => undefined);
+    expect(bridge.calls.getAuthCode).toBe(1 + 3);
+    expect(session.getSnapshot()).toMatchObject({ status: "error", error: "failed", identity: 1 });
+  });
+
+  it.each([
+    ["no telebirr here", (b: MockTelebirr) => (b.isInTelebirr = () => false), "anonymous 1"],
+    ["declined", (b: MockTelebirr) => (b.authOutcome = "cancelled"), "error 1"],
+    ["refused", () => mock.use("auth:UNAUTHENTICATED", { once: true }), "error 1"],
+  ])("%s: the hand-over, once, with the answer", async (_, arrange, expected) => {
+    const { api, session, storage, bridge, published } = await spent();
+    arrange(bridge);
+    expect((await api.GET("/me")).response.status).toBe(401);
+    expect(published).toEqual([expected]);
+    await expect(session.getToken()).resolves.toBeNull();
+    expect(stored(storage)).toBeNull();
+  });
+
+  it("consent recorded during the sign-in never writes the spent token back", async () => {
+    const { api, session, storage, bridge } = await spent();
+    const telebirr = holdTheCode(bridge);
+    const me = api.GET("/me");
+    await telebirr.asked;
+    session.requireConsent();
+    session.markConsented();
+    expect(stored(storage)).toBeNull();
+    telebirr.answer();
+    await me;
   });
 });

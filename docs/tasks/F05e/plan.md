@@ -130,7 +130,8 @@ call, query key, mock field, idempotency key, amount, string or route.
 - `signInAgain()` after a spent token (A):
   - It doesn't publish `signing-in` or hand over first. `pending()` covers it, so requests wait.
   - A session → `adopt(…, "new")`: the hand-over, in one publish. Waiting requests get their 401 (D9, E6).
-  - No answer from the exchange → the screen stays and the token stays spent; a later 401 tries again, counted.
+  - No answer from the exchange → the screen stays and the token stays spent; a later 401 tries again, counted. The
+    request that waited fails NETWORK, as after a refresh without an answer (C10 / G3).
   - No bridge → anonymous. Declined, refused or 60 s without a code → hand over and show the sign-in error.
 - The limit is checked before every automatic sign-in: over it → hand over, clear, the sign-in error.
 - A refused refresh still hands over first.

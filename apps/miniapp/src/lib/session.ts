@@ -19,9 +19,10 @@ export interface SessionSnapshot {
   /** Why the sign-in failed: `offline` (G3) or anything else (the generic error). Only when `status` is `error`. */
   error?: "offline" | "failed";
   /**
-   * Whom requests and sockets speak for, as a number (F02d). It changes once when a hand-over to another identity
-   * begins: a refused refresh, or a sign-in after `anonymous` or `error`. It doesn't change through the first sign-in,
-   * a token refresh or consent changes. It is not a user id (the contract's Session has none): any new session that
+   * Whom requests and sockets speak for, as a number (F02d). It changes once per hand-over to another identity:
+   * - when it begins: a refused refresh, the automatic sign-ins' limit, or a sign-in after `anonymous` or `error`;
+   * - when telebirr has answered: the sign-in after a spent refresh token (F05e G1), so the room stays until then.
+   * It doesn't change through the first sign-in, a token refresh or consent changes. It is not a user id (the contract's Session has none): any new session that
    * isn't a refresh may be someone else. The live socket and the user's cached data follow it (live.tsx,
    * query-client.ts).
    */
@@ -112,6 +113,9 @@ function sessionOf(value: unknown): Stored | null {
     : null;
 }
 
+/** How asking telebirr ended: a session, or why there is none (`offline`: the exchange got no answer). */
+type SignInAnswer = Stored | "anonymous" | "offline" | "failed";
+
 /** A stored session if it has the shape we write, else null. */
 function readStored(storage: Storage | undefined): Stored | null {
   let raw: string | null | undefined;
@@ -187,8 +191,11 @@ export function createSession(options: SessionOptions): Session {
   let refreshSpent = false;
   /** `performance.now()` before which an unused refresh token isn't sent again (its answer's Retry-After). */
   let refreshNotBefore = 0;
-  /** Refreshes that failed and left their token spent: a 401 for a request sent before one starts nothing (SEC4). */
-  let failedRefreshes = 0;
+  /**
+   * Refreshes, and spent tokens' sign-ins, that failed with the session kept and its token spent: a 401 for a request
+   * sent before one starts nothing (SEC4).
+   */
+  let failedRenewals = 0;
   /** When the session last asked telebirr by itself (`performance.now()`), within AUTO_SIGN_IN's window. */
   let autoSignIns: number[] = [];
   let identity = 0;
@@ -254,20 +261,18 @@ export function createSession(options: SessionOptions): Session {
   const fail = (error: SessionSnapshot["error"]) =>
     publish({ status: "error", consentRequired: false, error });
 
-  /** A new code for every sign-in (a code is used once); it goes into the request body and nowhere else. */
-  async function signIn(): Promise<void> {
-    handOver();
-    publish({ status: "signing-in", consentRequired: false });
+  /**
+   * telebirr's code → POST /auth/telebirr, each step bounded; nothing of the session changes here. A new code for
+   * every sign-in (a code is used once); it goes into the request body and nowhere else.
+   */
+  async function askTelebirr(): Promise<SignInAnswer> {
     let bridge: TelebirrBridge;
     try {
       bridge = await loadBridge();
     } catch {
-      return fail("failed");
+      return "failed";
     }
-    if (!bridge.isInTelebirr()) {
-      clear();
-      return publish({ status: "anonymous", consentRequired: false });
-    }
+    if (!bridge.isInTelebirr()) return "anonymous";
     let authCode: string;
     try {
       authCode = await within(
@@ -276,11 +281,9 @@ export function createSession(options: SessionOptions): Session {
         () => new TelebirrError("failed"), // a code that comes later is dropped, never sent
       );
     } catch (error) {
-      if (error instanceof TelebirrError && error.reason === "unavailable") {
-        clear();
-        return publish({ status: "anonymous", consentRequired: false });
-      }
-      return fail("failed");
+      return error instanceof TelebirrError && error.reason === "unavailable"
+        ? "anonymous"
+        : "failed";
     }
     try {
       const answer = await within(
@@ -288,13 +291,29 @@ export function createSession(options: SessionOptions): Session {
         (signal) => unwrap(authApi.POST("/auth/telebirr", { body: { authCode }, signal })),
         noAnswer,
       );
-      const signedIn = sessionOf(answer);
-      if (!signedIn) throw new ApiError({ code: "UNKNOWN" });
-      adopt(signedIn, "new");
+      return sessionOf(answer) ?? "failed"; // a 2xx without a session isn't one (C1)
     } catch (error) {
-      clear();
-      fail(toProblem(error).code === "NETWORK" ? "offline" : "failed");
+      return toProblem(error).code === "NETWORK" ? "offline" : "failed";
     }
+  }
+
+  /** What a sign-in's answer makes of the session: the new identity's, none, or the sign-in error. */
+  function settle(answer: SignInAnswer): string | null {
+    if (typeof answer !== "string") {
+      adopt(answer, "new");
+      return answer.accessToken;
+    }
+    clear();
+    if (answer === "anonymous") publish({ status: "anonymous", consentRequired: false });
+    else fail(answer);
+    return null;
+  }
+
+  /** A sign-in that hands over as it begins: the page's first, "Try again", and after a refused refresh. */
+  async function signIn(): Promise<string | null> {
+    handOver();
+    publish({ status: "signing-in", consentRequired: false });
+    return settle(await askTelebirr());
   }
 
   const track = <T>(promise: Promise<T>): Promise<T> => {
@@ -316,15 +335,34 @@ export function createSession(options: SessionOptions): Session {
     return true;
   }
 
-  /** This session is over: forget it, then ask telebirr again or, at the limit, show the sign-in error. */
-  async function signInAgain(): Promise<string | null> {
+  /** The limit is reached: this session is over, and "Try again" is the user's. */
+  function stopAtLimit(): null {
     clear();
-    if (!mayAutoSignIn()) {
-      fail("failed");
-      return null;
+    fail("failed");
+    return null;
+  }
+
+  /** The server refused the refresh: this session is over. Forget it before asking telebirr again (F02d D3). */
+  async function replaceRefusedSession(): Promise<string | null> {
+    if (!mayAutoSignIn()) return stopAtLimit();
+    clear();
+    return signIn();
+  }
+
+  /**
+   * The refresh token is spent, which doesn't end the session (F05e G1): nothing on the screen or the socket changes
+   * while telebirr is asked; requests wait (`inFlight`). Its answer is the hand-over, in one publish, so whatever
+   * waited gets its own 401 (D9, E6). No answer from the exchange is no answer about the session: the request fails
+   * NETWORK (G3 / C10), the token stays spent, and a later request's 401 asks again.
+   */
+  async function replaceSpentSession(): Promise<string | null> {
+    if (!mayAutoSignIn()) return stopAtLimit();
+    const answer = await askTelebirr();
+    if (answer === "offline") {
+      failedRenewals += 1;
+      throw noAnswer();
     }
-    await signIn();
-    return tokens?.accessToken ?? null;
+    return settle(answer);
   }
 
   /**
@@ -333,6 +371,7 @@ export function createSession(options: SessionOptions): Session {
    * (the request fails as NETWORK, G3 / C10); any other answer keeps the request's 401. After those two the token is
    * spent unless the answer says it wasn't used (429, 503 with Retry-After), and the next 401 signs in instead of
    * refreshing: that 401 also proves the network is back, so a blip while offline doesn't replace the screen (F05d H2).
+   * Both sign-ins are limited (AUTO_SIGN_IN).
    */
   function renew(used: string): Promise<string | null> {
     if (tokens && tokens.accessToken !== used) return Promise.resolve(tokens.accessToken);
@@ -347,9 +386,9 @@ export function createSession(options: SessionOptions): Session {
   async function refresh(): Promise<string | null> {
     const current = tokens;
     if (!current) return null;
-    if (refreshSpent) return signInAgain();
+    if (refreshSpent) return replaceSpentSession();
     const staysSpent = () => {
-      failedRefreshes += 1;
+      failedRenewals += 1;
       return null;
     };
     // Spent from the moment it is sent: out of storage first, so a reload meanwhile can't send it again.
@@ -385,7 +424,7 @@ export function createSession(options: SessionOptions): Session {
     // The contract's only refusal here is the 401 (expired, revoked or reused): this session is over. Forget it
     // before asking telebirr again. Anything else keeps the session for now, with its refresh token spent.
     if (!("status" in problem) || problem.status !== 401) return staysSpent();
-    return signInAgain();
+    return replaceRefusedSession();
   }
 
   return {
@@ -404,7 +443,7 @@ export function createSession(options: SessionOptions): Session {
     async getToken() {
       await this.start();
       // Whom the request speaks for: the identity whose token is held now (F02e). If a hand-over happens while it
-      // waits (a refused refresh), it goes out with that token, now refused: its 401 comes back (D9), and the tap is
+      // waits (a refused refresh, a spent token's sign-in), it goes out with that token, now refused: its 401 comes back (D9), and the tap is
       // never sent with the next sign-in's token. A request made with no token (signing in) waits for whoever signs in.
       const owner = tokens ? { identity, accessToken: tokens.accessToken } : null;
       while (inFlight) await inFlight.catch(() => undefined);
@@ -417,7 +456,7 @@ export function createSession(options: SessionOptions): Session {
       const used = bearerOf(request);
       if (!used) return send(request); // a spectator's request: nothing to refresh
       const again = request.clone(); // same method, body and Idempotency-Key
-      const failuresBefore = failedRefreshes;
+      const failuresBefore = failedRenewals;
       const response = await send(request);
       if (response.status !== 401) return response;
       // Sent again only as the identity it was sent for (F02d): after a hand-over the next sign-in may be someone else,
@@ -425,7 +464,7 @@ export function createSession(options: SessionOptions): Session {
       if (!issued.has(used)) return response;
       // Sent before the refresh failed, so it doesn't prove the network is back: only a later request may start the
       // spent token's sign-in (SEC4). One that arrives while a refresh runs shares it.
-      if (refreshSpent && !refreshing && failuresBefore !== failedRefreshes) return response;
+      if (refreshSpent && !refreshing && failuresBefore !== failedRenewals) return response;
       const token = await renew(used);
       if (!token || !issued.has(used)) return response;
       again.headers.set("Authorization", `Bearer ${token}`);

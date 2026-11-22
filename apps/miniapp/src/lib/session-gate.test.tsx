@@ -329,3 +329,43 @@ describe("the limit on automatic sign-ins (F05e G2)", () => {
     expect(await screen.findByRole("heading", { name: "Route content" })).toBeInTheDocument();
   });
 });
+
+describe("a spent token's sign-in (F05e G1)", () => {
+  it("the route keeps its own state until telebirr answers, then remounts once", async () => {
+    let mounts = 0;
+    function Route() {
+      const [mount] = useState(() => ++mounts);
+      return <h1>mount {mount}</h1>;
+    }
+    const bridge = createMockTelebirr();
+    const app = bootApp({ bridge });
+    render(
+      <I18nProvider locale="en">
+        <SessionGate session={app.session}>
+          <Route />
+        </SessionGate>
+      </I18nProvider>,
+    );
+    await signedIn(app);
+    const before = mounts;
+    expireSessions(mock);
+    mock.use("refresh:NETWORK", { once: true });
+    await act(async () => void (await app.api.GET("/me").catch(() => undefined)));
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const getAuthCode = bridge.getAuthCode.bind(bridge);
+    let asked = false;
+    bridge.getAuthCode = async () => {
+      asked = true;
+      await held;
+      return getAuthCode();
+    };
+    const me = app.api.GET("/me");
+    await waitFor(() => expect(asked).toBe(true));
+    expect(screen.getByRole("heading", { name: `mount ${before}` })).toBeInTheDocument();
+    expect(mounts).toBe(before);
+    release();
+    await act(() => me);
+    expect(await screen.findByRole("heading", { name: `mount ${before + 1}` })).toBeInTheDocument();
+  });
+});
