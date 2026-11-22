@@ -1,7 +1,16 @@
 // The signed-in session (TDD §2.1, F02b): telebirr auth code → POST /auth/telebirr → tokens in memory and one
 // sessionStorage key (never localStorage, a cookie, the URL or a log). Every API request reads the access token from
 // here; a 401 triggers one shared POST /auth/refresh and the request is sent once more, as it was, with the new token.
-import { toProblem, unwrap, type ApiClient, type Schemas } from "@drop/api";
+// Requests wait for a sign-in or refresh in progress, so each of their steps is bounded (SESSION_TIMING), and a refresh
+// token that may have been used is never sent again (the contract's Sessions rule, F05d).
+import {
+  ApiError,
+  toProblem,
+  unwrap,
+  type ApiClient,
+  type ApiProblem,
+  type Schemas,
+} from "@drop/api";
 import { TelebirrError, type TelebirrBridge } from "@drop/telebirr";
 
 /** The one storage key for the session: `{ accessToken, refreshToken, consentRequired }`. */
@@ -45,6 +54,11 @@ export interface Session {
    * rules version, or a session that skipped A1). Stored, so a reload still asks.
    */
   requireConsent(): void;
+  /**
+   * The sign-in or refresh in progress, or null. It always ends (SESSION_TIMING) and never rejects: the live client's
+   * ticket timeout waits for it (F05d H3).
+   */
+  pending(): Promise<void> | null;
   subscribe(listener: () => void): () => void;
   getSnapshot(): SessionSnapshot;
 }
@@ -61,6 +75,17 @@ export interface SessionOptions {
   /** The network: globalThis.fetch. */
   send: (request: Request) => Promise<Response>;
 }
+
+/** How long each step of the session may take (F05d plan H1): a wait for a token always ends. */
+export const SESSION_TIMING = {
+  /**
+   * `POST /auth/refresh` and `POST /auth/telebirr` without an answer, body included → NETWORK. Longer than a ticket's
+   * 10 s: giving up a refresh costs a telebirr sign-in, and the exchange waits for telebirr on the server.
+   */
+  authRequestMs: 20_000,
+  /** telebirr's `getAuthCode()` without an answer → the sign-in error (the user's decision: time to read a prompt). */
+  authCodeMs: 60_000,
+} as const;
 
 type Tokens = { accessToken: string; refreshToken: string };
 
@@ -98,6 +123,36 @@ function readStored(storage: Storage | undefined): Stored | null {
   return null;
 }
 
+/**
+ * `run`'s answer, or `late()` when none came within `ms`: its signal is aborted, and the wait ends even if the step
+ * ignores that (telebirr's bridge can't be cancelled; a body can stall after its headers).
+ */
+async function within<T>(
+  ms: number,
+  run: (signal: AbortSignal) => Promise<T>,
+  late: () => Error,
+): Promise<T> {
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(late()); // first, so the caller gets this rather than the abort's error
+      abort.abort();
+    }, ms);
+  });
+  try {
+    return await Promise.race([run(abort.signal), timedOut]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+const noAnswer = () => new ApiError({ code: "NETWORK" });
+
+/** The only failed refreshes that didn't use the token: the API's own 429, and its 503 with Retry-After (contract). */
+const refreshNotUsed = (problem: ApiProblem) =>
+  problem.code === "RATE_LIMITED" ||
+  ("retryAfterS" in problem && problem.retryAfterS !== undefined);
+
 const bearerOf = (request: Request) =>
   /^Bearer\s+(\S+)$/.exec(request.headers.get("Authorization") ?? "")?.[1] ?? null;
 
@@ -107,6 +162,11 @@ export function createSession(options: SessionOptions): Session {
   const isAuthRequest = (url: string) => url.startsWith(authBase);
 
   let tokens: Tokens | null = null;
+  /**
+   * The refresh token in `tokens` was sent and may have been used (F05d H2): it is never sent again and never stored,
+   * so a reload can't send it either. The next 401 signs in instead.
+   */
+  let refreshSpent = false;
   let identity = 0;
   /** The current identity has settled (signed-in, anonymous or error): requests may already speak for it. */
   let claimed = false;
@@ -143,7 +203,7 @@ export function createSession(options: SessionOptions): Session {
   const write = (value: Stored | null) => {
     try {
       const target = storage();
-      if (value) target?.setItem(SESSION_STORAGE_KEY, JSON.stringify(value));
+      if (value && !refreshSpent) target?.setItem(SESSION_STORAGE_KEY, JSON.stringify(value));
       else target?.removeItem(SESSION_STORAGE_KEY);
     } catch {
       // Blocked storage: the session lives in memory until the page reloads.
@@ -153,6 +213,7 @@ export function createSession(options: SessionOptions): Session {
   /** `new`: a sign-in or the stored session (maybe someone else); `refresh`: the same user's new tokens. */
   const adopt = (session: Schemas["Session"] | Stored, how: "new" | "refresh") => {
     if (how === "new") handOver();
+    refreshSpent = false;
     tokens = { accessToken: session.accessToken, refreshToken: session.refreshToken };
     issued.add(session.accessToken);
     const stored: Stored = { ...tokens, consentRequired: session.consentRequired };
@@ -185,7 +246,11 @@ export function createSession(options: SessionOptions): Session {
     }
     let authCode: string;
     try {
-      authCode = await bridge.getAuthCode();
+      authCode = await within(
+        SESSION_TIMING.authCodeMs,
+        () => bridge.getAuthCode(),
+        () => new TelebirrError("failed"), // a code that comes later is dropped, never sent
+      );
     } catch (error) {
       if (error instanceof TelebirrError && error.reason === "unavailable") {
         clear();
@@ -194,7 +259,12 @@ export function createSession(options: SessionOptions): Session {
       return fail("failed");
     }
     try {
-      adopt(await unwrap(authApi.POST("/auth/telebirr", { body: { authCode } })), "new");
+      const signedIn = await within(
+        SESSION_TIMING.authRequestMs,
+        (signal) => unwrap(authApi.POST("/auth/telebirr", { body: { authCode }, signal })),
+        noAnswer,
+      );
+      adopt(signedIn, "new");
     } catch (error) {
       clear();
       fail(toProblem(error).code === "NETWORK" ? "offline" : "failed");
@@ -214,7 +284,9 @@ export function createSession(options: SessionOptions): Session {
   /**
    * The token to retry with after a 401 for `used`: the current one if a refresh already replaced `used`, else
    * one shared refresh. A refresh refused with a 401 signs in again through telebirr; one that gets no answer throws
-   * (the request fails as NETWORK, G3); any other answer (429, 5xx) keeps the session and the request keeps its 401.
+   * (the request fails as NETWORK, G3 / C10); any other answer keeps the request's 401. After those two the token is
+   * spent unless the answer says it wasn't used (429, 503 with Retry-After), and the next 401 signs in instead of
+   * refreshing: that 401 also proves the network is back, so a blip while offline doesn't replace the screen (F05d H2).
    */
   function renew(used: string): Promise<string | null> {
     if (tokens && tokens.accessToken !== used) return Promise.resolve(tokens.accessToken);
@@ -227,17 +299,35 @@ export function createSession(options: SessionOptions): Session {
   async function refresh(): Promise<string | null> {
     const current = tokens;
     if (!current) return null;
+    if (refreshSpent) {
+      clear();
+      await signIn();
+      return tokens?.accessToken ?? null;
+    }
+    // Spent from the moment it is sent: out of storage first, so a reload meanwhile can't send it again.
+    refreshSpent = true;
+    write(null);
     try {
-      const next = await unwrap(
-        authApi.POST("/auth/refresh", { body: { refreshToken: current.refreshToken } }),
+      const next = await within(
+        SESSION_TIMING.authRequestMs,
+        (signal) =>
+          unwrap(
+            authApi.POST("/auth/refresh", { body: { refreshToken: current.refreshToken }, signal }),
+          ),
+        noAnswer,
       );
       adopt(next, "refresh");
       return next.accessToken;
     } catch (error) {
       const problem = toProblem(error);
-      if (problem.code === "NETWORK") throw error;
+      if (problem.code === "NETWORK") throw error; // it may have been used: it stays spent
+      if (refreshNotUsed(problem)) {
+        refreshSpent = false;
+        write({ ...current, consentRequired: snapshot.consentRequired });
+        return null;
+      }
       // The contract's only refusal here is the 401 (expired, revoked or reused): this session is over. Forget it
-      // before asking telebirr again. Anything else (rate limit, maintenance) says nothing about the session.
+      // before asking telebirr again. Anything else keeps the session for now, with its refresh token spent.
       if (!("status" in problem) || problem.status !== 401) return null;
       clear();
       await signIn();
@@ -305,6 +395,15 @@ export function createSession(options: SessionOptions): Session {
       if (!tokens || snapshot.consentRequired) return;
       write({ ...tokens, consentRequired: true });
       publish({ ...snapshot, consentRequired: true });
+    },
+
+    pending() {
+      return (
+        inFlight?.then(
+          () => undefined,
+          () => undefined,
+        ) ?? null
+      );
     },
 
     subscribe(listener) {

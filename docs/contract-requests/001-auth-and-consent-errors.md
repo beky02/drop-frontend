@@ -66,6 +66,8 @@ Added by F02b (20 Nov 2026): the session is built, and the mocks now answer outs
   The client shares one refresh between parallel 401s, so it never reuses a token itself; a refresh lost on the
   network leaves the old token, whose reuse then signs the user in again through telebirr. Please confirm reuse
   answers 401 `UNAUTHENTICATED` (not 403).
+  *Superseded (22 Nov 2026, F05d): contract 0.2.0 and 0.4.0 forbid that reuse. The client now spends a token when it
+  sends it and signs in again when it may have been used.*
 - `CONSENT_REQUIRED` is still not mocked on writes. The client routes to A1 from `Session.consentRequired`, and a
   locale chosen before consent is sent with `PATCH /me/preferences` right after `POST /me/consent` answers 204. The
   question above — which operations consent gates — decides whether that PATCH may go earlier.

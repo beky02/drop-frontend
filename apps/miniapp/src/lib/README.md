@@ -11,6 +11,11 @@ App-wide plumbing, added by the task that needs it (KICKOFF §3): session (teleb
   `sessionStorage["drop.session"]` (never `localStorage`, a cookie, the URL or a log), `getToken()` for the client, and its
   `fetch`: a 401 triggers one shared `POST /auth/refresh` and the request is sent once more as it was (same
   Idempotency-Key). A refused refresh signs in again through telebirr; outside telebirr there is no session (`anonymous`).
+  **A wait for a token always ends (F05d):** `POST /auth/refresh` and `POST /auth/telebirr` get 20 s (then NETWORK),
+  `getAuthCode()` 60 s (then the sign-in error). `pending()` is that work, which the live client's ticket timeout
+  waits for. **A refresh token is never sent twice if it may have been used** (the contract's Sessions rule): it
+  leaves `sessionStorage` when sent and comes back only with a new session, or after a 429 / a 503 with `Retry-After`.
+  After any other failure the request fails as it is and the next 401 signs in with a new code (a hand-over).
   Its snapshot's `identity` (F02d) changes once when a hand-over to another identity begins: a refused refresh, a fall
   to `anonymous`, or a sign-in after `anonymous` or an error. It doesn't change on the first sign-in, a refresh or
   consent. It is not a user id (the contract's `Session` has none). A request that got a 401 is sent again only for

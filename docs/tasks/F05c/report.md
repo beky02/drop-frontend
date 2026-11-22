@@ -129,6 +129,6 @@ None.
 ## Follow-ups
 - **packages/live and the session, before the live room ships:** bound a wait for the token. Today a sign-in or
   refresh that never answers leaves `connecting` with no retry, and one slower than 10 s shows a false `offline` for
-  about half a second before it connects (L3, P2).
+  about half a second before it connects (L3, P2). Done in F05d.
 - **packages/live, cleanup:** drop `attemptGen` in favour of `ticketAbort` (Q6).
 - **F12:** HTTP/2 for the API host; the abort on real devices (P3, P4).

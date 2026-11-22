@@ -43,7 +43,10 @@ messages and connection changes, never on a tick or an unchanged pong.
 ## Protocol rules (`src/drop-state.ts`, `src/client.ts`)
 
 - **Ticket:** `POST /live/ticket` before **every** attempt (single use, 60 s); no session → a spectator's; abandoned
-  as a network failure after 10 s. Its `url` gets `?ticket=`; only `wss:` opens — `ws:` on localhost / 127.0.0.1 /
+  as a network failure after 10 s, not counting the session's work on a token: when the timer fires during a sign-in
+  or refresh (`waitForSession`, F05d) it waits for that, then gives the request a fresh 10 s. The API client's
+  `getToken` and `waitForSession` must always settle: an abort can't end a wait for a token. Without `waitForSession`
+  the 10 s count from the attempt's start. Its `url` gets `?ticket=`; only `wss:` opens — `ws:` on localhost / 127.0.0.1 /
   [::1] too only with `allowLoopbackWs` (mock mode and development, F05b). A socket not open after 6 s is abandoned.
 - **Order:** `seq` is the drop's last bid sequence when a message was sent, so only `bid` advances it. `bid`: `≤ last`
   duplicate, `last + 1` applied, more → gap. `registered`: always applied, never deduped on `seq` (contract 0.4.0).
@@ -105,6 +108,7 @@ against `ClientMessage`. Examples: `e2e/fake-live-server.test.ts` (the client in
 mock build in Chromium).
 
 **Built in:** F01b (generated types), F05a (client, hook, fake), F05b (callbacks, `Retry-After`, hidden close; the
-real fake server and the mini-app's wiring), F05c (a final `close()`, the aborted ticket request). **Rules:** never imported by `packages/practice`.
+real fake server and the mini-app's wiring), F05c (a final `close()`, the aborted ticket request),
+F05d (the timeout waits for the session). **Rules:** never imported by `packages/practice`.
 `ws-types.ts` is generated — never edit it. The main entry never reaches `testing/` or `validate.ts`
 (`src/entry.test.ts`).
