@@ -232,7 +232,10 @@ describe("A4: pay the entry fee", () => {
     fireEvent.click(pay);
     await waitFor(() => expect(joins().map((entry) => entry.status)).toEqual([429]));
     expect(pay).toHaveAttribute("aria-busy", "true");
-    expect(await dialog("You're in!")).toBeInTheDocument();
+    // The wait itself takes findBy's default second, so it needs longer.
+    expect(
+      await screen.findByRole("dialog", { name: "You're in!" }, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(joins().map((entry) => entry.status)).toEqual([429, 201]);
     expect(new Set(keysOf(joins())).size).toBe(1);
     // It waited the server's Retry-After (1 s), not less (F04a M3).
