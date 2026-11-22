@@ -1,7 +1,7 @@
 // @drop/api/mocks — contract-true MSW mocks for every user-facing operation (F01c). Environment-neutral: the
 // Node server is `@drop/api/mocks/node`, the browser worker `@drop/api/mocks/browser` (F01d). Never imported
 // by @drop/api's main entry (entry.test.ts), so the mini-app's live build can't reach it.
-import type { HttpHandler } from "msw";
+import { getResponse, type HttpHandler } from "msw";
 import { MOCK_BASE_URL } from "../constants";
 import { createHandlers } from "./handlers";
 import type { MockContext } from "./respond";
@@ -22,8 +22,10 @@ export { MOCK_BASE_URL };
  */
 export const MOCK_API_MARKER = "__dropMockApi__";
 
-/** Where the mock's live tickets point until F05's fake WS server sets its own. */
+/** Where the mock's live tickets point by default (Node tests): nothing listens there, so set `liveUrl`. */
 export const MOCK_LIVE_URL = "wss://api.drop.test/v1/live";
+
+export { LOCAL_LIVE_PORT, LOCAL_LIVE_URL } from "./live-url";
 
 export interface MockApiOptions {
   /** Default MOCK_BASE_URL. Point the API client at the same URL. */
@@ -53,6 +55,11 @@ export interface MockApi {
   readonly handlers: HttpHandler[];
   /** The handler that makes an operation answer an error code (or fail as NETWORK). */
   scenario(name: ScenarioName, options?: ScenarioOptions): HttpHandler;
+  /**
+   * Answer one request from the mock without patching the network (MSW's `getResponse`): for a Node process that also
+   * opens real sockets, e.g. F05b's live client on the real fake live server. Unhandled → a 500 naming it.
+   */
+  fetch(request: Request): Promise<Response>;
   /** Back to the sample data, an empty log and no stored Idempotency-Keys. */
   reset(): void;
   readonly baseUrl: string;
@@ -88,6 +95,14 @@ export function createMockApi(options: MockApiOptions = {}): MockApi {
     log,
     handlers,
     scenario: (name, scenarioOptions) => scenarioHandler(ctx, name, scenarioOptions),
+    fetch: async (request) => {
+      const response = await getResponse(handlers, request);
+      if (response) return response;
+      // Loudly (review C4): a wrong base URL or path must not read as a refused answer that a test then waits out.
+      const missing = `No mock answers ${request.method} ${request.url}`;
+      console.error(`[mock] ${missing}`);
+      return new Response(missing, { status: 500 });
+    },
     reset() {
       db = null;
       log.length = 0;

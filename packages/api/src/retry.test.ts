@@ -91,7 +91,7 @@ describe("RATE_LIMITED (contract 0.4.0: nothing was stored, resend after Retry-A
   const limited = (retryAfterS?: number) =>
     error({ code: "RATE_LIMITED", status: 429, ...(retryAfterS ? { retryAfterS } : {}) });
 
-  it("toProblem reads Retry-After (whole seconds, at least 1) onto RATE_LIMITED only", () => {
+  it("toProblem reads Retry-After (whole seconds, at least 1) onto RATE_LIMITED, and no other code (a busy 503: problem.test.ts)", () => {
     const answer = (retryAfter: string | null, code = "RATE_LIMITED") =>
       toProblem(
         { code, status: 429 },

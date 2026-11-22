@@ -10,6 +10,7 @@
     // packages/ui's tokens test checks tokens.css against design-spec §2.
     "docs/design/design-spec.md",
     "scripts/api-mode.mjs",
+    "scripts/first-load.mjs",
     "scripts/check-static-export.mjs"
   ],
   "tasks": {
@@ -27,6 +28,11 @@
       "env": ["NEXT_PUBLIC_*"]
     },
     "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    // The fake live server for mock mode (F05b, e2e/fake-live-server.ts): `pnpm dev` starts it next to the apps.
+    "//#fake-live": {
       "cache": false,
       "persistent": true
     },

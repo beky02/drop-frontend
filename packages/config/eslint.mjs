@@ -39,6 +39,22 @@ const MINIAPP_SERVER_ONLY = [
 const mocksOnlyLazily =
   "The mini-app loads the mocks only in mock mode: msw, @drop/api/mocks* and @drop/telebirr/mock belong in src/lib/mocks.ts, which src/lib/api.ts loads with import() (F01d, F02b). A static import would ship them in a live build.";
 
+const liveDevToolsOnlyLazily =
+  "The live client's dev tools stay out of a live build (F05b): @drop/live/testing (the fake server, scripts) only in tests; @drop/live/validate (ajv + the schema) only in tests, or with import() from src/lib/live.tsx behind the dev-tools constant.";
+/** Every mini-app file: no import() of the mocks (except api.ts's ./mocks) or of the live dev tools (except live.tsx's validator). */
+const MOCKS_IMPORT = {
+  selector: "ImportExpression[source.value=/msw|mocks|telebirr.mock/]",
+  message: mocksOnlyLazily,
+};
+const LIVE_TESTING_IMPORT = {
+  selector: "ImportExpression[source.value=/^@drop\\/live\\/testing/]",
+  message: liveDevToolsOnlyLazily,
+};
+const LIVE_VALIDATE_IMPORT = {
+  selector: "ImportExpression[source.value=/^@drop\\/live\\/validate/]",
+  message: liveDevToolsOnlyLazily,
+};
+
 const testHelpersOnlyInTests =
   "apps/miniapp/src/test holds test helpers that import the mocks: only tests may import them (F02b). Shipping code that did would carry the mock bridge into a live build.";
 
@@ -285,6 +301,10 @@ export default defineConfig([
             },
             { group: ["**/lib/mocks", "./mocks", "@/lib/mocks"], message: mocksOnlyLazily },
             { group: ["**/test/*", "@/test/*"], message: testHelpersOnlyInTests },
+            {
+              group: ["@drop/live/testing", "@drop/live/testing/*", "@drop/live/validate"],
+              message: liveDevToolsOnlyLazily,
+            },
           ],
         },
       ],
@@ -300,18 +320,18 @@ export default defineConfig([
     ],
     rules: { "no-restricted-imports": ["error", { paths: MINIAPP_SERVER_ONLY }] },
   },
-  // …and no import() of them either, except src/lib/api.ts loading ./mocks behind the mode.
+  // …and no import() of them either, except src/lib/api.ts loading ./mocks behind the mode; nor of the live dev
+  // tools, except src/lib/live.tsx loading the validator behind its dev-tools constant (F05b). Tests may.
   {
     files: ["apps/miniapp/**/*.{ts,tsx,mts,js,mjs}"],
+    ignores: ["apps/miniapp/**/*.test.{ts,tsx}", "apps/miniapp/src/test/**"],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector: "ImportExpression[source.value=/msw|mocks|telebirr.mock/]",
-          message: mocksOnlyLazily,
-        },
-      ],
+      "no-restricted-syntax": ["error", MOCKS_IMPORT, LIVE_TESTING_IMPORT, LIVE_VALIDATE_IMPORT],
     },
+  },
+  {
+    files: ["apps/miniapp/**/*.test.{ts,tsx}", "apps/miniapp/src/test/**"],
+    rules: { "no-restricted-syntax": ["error", MOCKS_IMPORT] },
   },
   {
     files: ["apps/miniapp/src/lib/api.ts"],
@@ -323,8 +343,14 @@ export default defineConfig([
             'ImportExpression[source.value=/msw|mocks|telebirr.mock/]:not([source.value="./mocks"])',
           message: mocksOnlyLazily,
         },
+        LIVE_TESTING_IMPORT,
+        LIVE_VALIDATE_IMPORT,
       ],
     },
+  },
+  {
+    files: ["apps/miniapp/src/lib/live.tsx"],
+    rules: { "no-restricted-syntax": ["error", MOCKS_IMPORT, LIVE_TESTING_IMPORT] },
   },
   // packages/live ships in the mini-app: its runtime code never reaches for the mocks (its tests may).
   {

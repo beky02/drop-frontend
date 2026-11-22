@@ -1,7 +1,7 @@
 ---
 id: F05b
 title: "Split from F05: fake live server and mini-app wiring"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F05a]
 frames: []
 touches_money: false # true → money-reviewer

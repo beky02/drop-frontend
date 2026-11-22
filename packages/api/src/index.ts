@@ -20,6 +20,7 @@ export {
   type ErrorCode,
 } from "./problem";
 export {
+  dropMeQuery,
   dropQuery,
   dropsQuery,
   meQuery,

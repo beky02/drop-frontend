@@ -49,6 +49,45 @@ describe("toProblem", () => {
     expect(problem).toEqual({ code: "UNKNOWN", status: 500, rawCode: "INTERNAL" });
   });
 
+  it("a busy 503 INTERNAL carries Retry-After as retryAfterS (the global rule: nothing changed, retry after it); nothing else does", () => {
+    const busy = (header: string | null) =>
+      toProblem(
+        problemBody("INTERNAL", { status: 503 }),
+        new Response(null, {
+          status: 503,
+          headers: header === null ? {} : { "Retry-After": header },
+        }),
+      );
+    expect(busy("5")).toEqual({
+      code: "UNKNOWN",
+      status: 503,
+      rawCode: "INTERNAL",
+      retryAfterS: 5,
+    });
+    // Whole seconds of at least 1 only, as the contract sends it; anything else is dropped.
+    for (const header of [null, "0", "1.5", "Wed, 21 Oct 2026 07:28:00 GMT", "-3"]) {
+      expect(busy(header)).toEqual({ code: "UNKNOWN", status: 503, rawCode: "INTERNAL" });
+    }
+    // Only a 503: a 500 (an unhandled error) or a proxy's 502 never says when to come back.
+    const other = toProblem(
+      problemBody("INTERNAL", { status: 500 }),
+      new Response(null, { status: 500, headers: { "Retry-After": "5" } }),
+    );
+    expect(other).toEqual({ code: "UNKNOWN", status: 500, rawCode: "INTERNAL" });
+    // Only the contract's busy answer (problem+json 503 INTERNAL, which "did not use the token"): a gateway's 503
+    // without a problem body may have acted (the contract's global rules), and neither may a code we don't know.
+    const gateway = toProblem(
+      "<html>",
+      new Response(null, { status: 503, headers: { "Retry-After": "7" } }),
+    );
+    expect(gateway).toEqual({ code: "UNKNOWN", status: 503 });
+    const newer = toProblem(
+      problemBody("MAINTENANCE", { status: 503 }),
+      new Response(null, { status: 503, headers: { "Retry-After": "7" } }),
+    );
+    expect(newer).toEqual({ code: "UNKNOWN", status: 503, rawCode: "MAINTENANCE" });
+  });
+
   it.each([...ANSWER_CODES])("maps the contract error code %s", (code) => {
     const status = STATUS[code] ?? 409;
     const problem = toProblem(problemBody(code, { detail: "More words" }), responseWith(status));

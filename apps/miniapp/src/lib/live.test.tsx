@@ -1,0 +1,406 @@
+// The mini-app's live wiring (F05b): the user's state refetched after snapshots and ends (throttled per drop), a new
+// client whenever the session changes hands (SEC2), refused tickets reported, the validator and loopback ws: only
+// with the dev tools. F05a's in-memory fake server and the shared mock's ticket handler (no interception).
+import { MOCK_BASE_URL, createApiClient, queryKeys } from "@drop/api";
+import { LOCAL_LIVE_URL, createMockApi } from "@drop/api/mocks";
+import { createLiveClient, useLiveDrop, type LiveClientOptions } from "@drop/live";
+import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
+import { createSchemaValidator } from "@drop/live/validate";
+import { QueryClient } from "@tanstack/react-query";
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AppLiveProvider, REFETCH_EVERY_MS, createAppLive, refetchUserState } from "./live";
+import type { SessionSnapshot, SessionStatus } from "./session";
+
+const DROP = "d0000000-0000-4000-8000-0000000a1700";
+const OTHER = "d0000000-0000-4000-8000-000000055000";
+
+/** A session whose status the test moves. */
+function fakeSession(status: SessionStatus = "idle") {
+  const listeners = new Set<() => void>();
+  let snapshot: SessionSnapshot = { status, consentRequired: false };
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getSnapshot: () => snapshot,
+    publish(next: SessionStatus) {
+      snapshot = { status: next, consentRequired: false };
+      act(() => listeners.forEach((listener) => listener()));
+    },
+  };
+}
+
+let fake: FakeLive;
+const stops: (() => void)[] = [];
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(Date.UTC(2026, 10, 21, 17, 36, 40));
+  fake = createFakeLive({ validateClient: createSchemaValidator("ClientMessage") });
+});
+afterEach(() => {
+  for (const stop of stops.splice(0)) stop();
+  vi.useRealTimers();
+});
+
+function setup({
+  devTools = true,
+  liveUrl = FAKE_LIVE_URL,
+  session = fakeSession("signed-in"),
+  ticketFetch,
+}: {
+  devTools?: boolean;
+  liveUrl?: string;
+  session?: ReturnType<typeof fakeSession>;
+  ticketFetch?: (request: Request) => Promise<Response>;
+} = {}) {
+  const mock = createMockApi({ liveUrl });
+  const refetch = vi.fn<(dropId: string) => void>();
+  const made: LiveClientOptions[] = [];
+  const live = createAppLive({
+    api: createApiClient({
+      baseUrl: MOCK_BASE_URL,
+      getToken: () => "t",
+      fetch: ticketFetch ?? mock.fetch,
+    }),
+    session,
+    refetch,
+    devTools,
+    loadValidator: async () => createSchemaValidator(),
+    createClient: (options) => {
+      made.push(options);
+      return createLiveClient({ ...options, WebSocket: fake.WebSocket, random: () => 0 });
+    },
+  });
+  stops.push(live.start(), () => live.getClient().close());
+  const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+  return { live, refetch, made, mock, session, story };
+}
+
+/** Follow a drop on the store's current client, as a mounted useLiveDrop would. */
+function follow(live: ReturnType<typeof createAppLive>, dropId = DROP) {
+  const stop = live.getClient().subscribe(dropId, () => {});
+  stops.push(stop);
+  return () => live.getClient().view(dropId);
+}
+
+const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+/** When `refetch` was called for each drop, in ms after the first call (the first snapshot's arrival). */
+const calls = (refetch: ReturnType<typeof vi.fn>, at: number[], dropId: string) =>
+  refetch.mock.calls.flatMap(([id], i) => (id === dropId ? [at[i]! - at[0]!] : []));
+
+describe("the user's state after the socket says it may be out of date (005, 0.5.0)", () => {
+  it("a snapshot refetches at once, then at most once per 2.5 s per drop, the last one trailing", async () => {
+    const { live, refetch, story } = setup();
+    const at: number[] = [];
+    const start = Date.now();
+    refetch.mockImplementation(() => at.push(Date.now() - start));
+    const other = liveStory({ dropId: OTHER, startedAtMs: story.startedAtMs });
+    fake.play({
+      name: "hot",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.snapshot(3410, 2200)] },
+        { messages: [story.snapshot(3416, 2216)] },
+        { messages: [story.snapshot(3420, 2220)] },
+        { messages: [story.snapshot(3424, 2224)] },
+      ],
+      // Merged bids under load read as gaps (005 #3): a resubscribe and a snapshot each.
+      steps: [
+        { afterMs: 100, do: "send", messages: [story.bid(3415, 2215)] },
+        { afterMs: 400, do: "send", messages: [story.bid(3419, 2219)] },
+        { afterMs: 3000, do: "send", messages: [story.bid(3423, 2223)] },
+      ],
+    });
+    fake.play({
+      name: "calm",
+      dropId: OTHER,
+      subReplies: [{ messages: [other.snapshot(120, 2200)] }],
+      steps: [],
+    });
+    const view = follow(live);
+    await run(150);
+    follow(live, OTHER);
+    await run(6000);
+    expect(view().snapshot?.seq).toBe(3424);
+    expect(fake.subs(DROP)).toBe(4);
+    // Snapshots at ≈0, 100, 500, 3500 ms: the first at once, 100 and 500 in one trailing call at 2.5 s, 3500 at 5 s.
+    expect(REFETCH_EVERY_MS).toBe(2500);
+    expect(calls(refetch, at, DROP)).toEqual([0, 2500, 5000]);
+    // Another drop has its own window: refetched once, as soon as it was followed (150 ms), not held to 2.5 s.
+    const others = calls(refetch, at, OTHER);
+    expect(others).toHaveLength(1);
+    expect(others[0]).toBeGreaterThanOrEqual(140);
+    expect(others[0]).toBeLessThan(200);
+  });
+
+  it("no refetch when a you came after the sub: the server already said", async () => {
+    const { live, refetch, story } = setup();
+    fake.play({
+      name: "you first",
+      dropId: DROP,
+      subReplies: [{ messages: [story.you(3410, 2200), story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const view = follow(live);
+    await run(100);
+    expect(view().you?.seq).toBe(3410);
+    expect(refetch).not.toHaveBeenCalled();
+  });
+
+  it("a cancelled or postponed drop refetches at once, whatever the throttle; a close doesn't", async () => {
+    const { live, refetch, story } = setup();
+    const at: number[] = [];
+    const start = Date.now();
+    refetch.mockImplementation(() => at.push(Date.now() - start));
+    fake.play({
+      name: "cancelled",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [{ afterMs: 100, do: "send", messages: [story.cancelled(3410, 2201)] }],
+    });
+    const other = liveStory({ dropId: OTHER, startedAtMs: story.startedAtMs });
+    fake.play({
+      name: "closed",
+      dropId: OTHER,
+      subReplies: [{ messages: [other.snapshot(120, 2200)] }],
+      steps: [{ afterMs: 3000, do: "send", messages: [other.closed(120, 2203, "Meron_19")] }],
+    });
+    follow(live);
+    follow(live, OTHER);
+    await run(4000);
+    expect(calls(refetch, at, DROP)).toEqual([0, 100]);
+    // The result comes from GET /drops/{id}/result (F08): the end alone refetches nothing.
+    expect(calls(refetch, at, OTHER)).toEqual([0]);
+  });
+
+  it("a postponed drop refetches at once too (review Q4)", async () => {
+    const { live, refetch } = setup();
+    const at: number[] = [];
+    const start = Date.now();
+    refetch.mockImplementation(() => at.push(Date.now() - start));
+    // Before the start (the funding gate runs at T−30 min): a scheduled drop, then postponed.
+    const upcoming = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() + 1_800_000 });
+    const scheduled = {
+      ...upcoming.snapshot(0, 0),
+      serverTime: new Date(fake.serverNow()).toISOString(),
+      status: "SCHEDULED" as const,
+      startedAt: null,
+      deadlineAt: null,
+      phaseIndex: null,
+      resetS: null,
+      nextPhaseAt: null,
+    };
+    fake.play({
+      name: "postponed",
+      dropId: DROP,
+      subReplies: [{ messages: [scheduled] }],
+      steps: [
+        {
+          afterMs: 100,
+          do: "send",
+          messages: [{ ...upcoming.postponed(0, 0), serverTime: scheduled.serverTime }],
+        },
+      ],
+    });
+    const view = follow(live);
+    await run(1000);
+    expect(view().status).toBe("POSTPONED");
+    expect(calls(refetch, at, DROP)).toEqual([0, 100]);
+  });
+
+  it("a cancelled drop known only from a snapshot (its event lost to a resync) refetches at once, you or not (review S1)", async () => {
+    const { live, refetch, story } = setup();
+    const at: number[] = [];
+    const start = Date.now();
+    refetch.mockImplementation(() => at.push(Date.now() - start));
+    fake.play({
+      name: "cancelled during a resync",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.snapshot(3410, 2200)] },
+        // The resync's `you` comes first, then the snapshot: the drop was cancelled meanwhile.
+        {
+          delayMs: 300,
+          messages: [story.you(3415, 2215), story.snapshot(3415, 2215, { status: "CANCELLED" })],
+        },
+      ],
+      steps: [
+        { afterMs: 100, do: "send", messages: [story.bid(3415, 2215)] }, // a gap: resubscribe
+        { afterMs: 100, do: "send", messages: [story.cancelled(3415, 2215)] }, // ignored while resyncing
+      ],
+    });
+    const view = follow(live);
+    await run(1000);
+    expect(view().status).toBe("CANCELLED");
+    expect(view().end).toBeNull(); // the event never applied, so no onEnd
+    // At once (the resync's answer, ≈400 ms), not held to the 2.5 s window, and not skipped for the `you`.
+    const times = calls(refetch, at, DROP);
+    expect(times).toHaveLength(2);
+    expect(times[1]).toBeGreaterThanOrEqual(400);
+    expect(times[1]).toBeLessThan(500);
+  });
+
+  it("refetchUserState invalidates the drop's /me and the wallet — never patches them", () => {
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const set = vi.spyOn(queryClient, "setQueryData");
+    refetchUserState(queryClient)(DROP);
+    expect(invalidate.mock.calls).toEqual([
+      [{ queryKey: queryKeys.dropMe(DROP) }],
+      [{ queryKey: queryKeys.wallet }],
+    ]);
+    expect(set).not.toHaveBeenCalled();
+  });
+});
+
+describe("a new client when the session changes hands (SEC2)", () => {
+  it("rebuilt when the session leaves signed-in, anonymous or error — not on a refresh or the first sign-in", () => {
+    const session = fakeSession("idle");
+    const { live } = setup({ session });
+    const clients = [live.getClient()];
+    const step = (status: SessionStatus) => {
+      session.publish(status);
+      if (live.getClient() !== clients.at(-1)) clients.push(live.getClient());
+      return clients.length;
+    };
+    // The first sign-in: a ticket asked for meanwhile waits for it (getToken), so it is already the user's.
+    expect([step("signing-in"), step("signed-in")]).toEqual([1, 1]);
+    // A token refresh republishes signed-in: the same user.
+    expect(step("signed-in")).toBe(1);
+    // A refused refresh (sign in again), then signed in — maybe someone else.
+    expect([step("signing-in"), step("signed-in")]).toEqual([2, 2]);
+    // Signed out, then a sign-in after browsing anonymously.
+    expect([step("anonymous"), step("signing-in"), step("error")]).toEqual([3, 4, 4]);
+    // "Try again" after a failed sign-in.
+    expect([step("signing-in"), step("signed-in")]).toEqual([5, 5]);
+  });
+
+  it("a status that changed before start() is caught up", () => {
+    const session = fakeSession("signed-in");
+    const live = createAppLive({
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+      session,
+      refetch: () => {},
+      devTools: false,
+      createClient: (options) => createLiveClient({ ...options, WebSocket: fake.WebSocket }),
+    });
+    const first = live.getClient();
+    session.publish("anonymous"); // nobody listens yet
+    stops.push(live.start(), () => live.getClient().close());
+    expect(live.getClient()).not.toBe(first);
+  });
+
+  it("AppLiveProvider: useLiveDrop connects through the app's api; a rebuild closes that socket and resubscribes on a new one", async () => {
+    const session = fakeSession("signed-in");
+    const { live, story, mock } = setup({ session });
+    fake.play({
+      name: "room",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    function Room() {
+      const { connection, snapshot } = useLiveDrop(DROP);
+      return (
+        <p>
+          {connection} {snapshot?.seq ?? "…"}
+        </p>
+      );
+    }
+    render(
+      <AppLiveProvider live={live}>
+        <Room />
+      </AppLiveProvider>,
+    );
+    await run(50);
+    expect(screen.getByText("live 3410")).toBeInTheDocument();
+    expect(mock.log.map((entry) => [entry.op, entry.authenticated])).toEqual([
+      ["POST /live/ticket", true],
+    ]);
+    session.publish("anonymous");
+    await run(50);
+    expect(fake.connections.map((c) => [c.ticket, c.state])).toEqual([
+      ["mock-ticket-1", "closed"],
+      ["mock-ticket-2", "open"],
+    ]);
+    expect(fake.subs(DROP)).toBe(2);
+    expect(screen.getByText("live 3410")).toBeInTheDocument();
+  });
+});
+
+describe("tickets, loopback ws: and the validator", () => {
+  it("the validator starts loading when the store starts (an effect), once, not while the first render runs (review P1)", () => {
+    const loadValidator = vi.fn(async () => createSchemaValidator());
+    const live = createAppLive({
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+      session: fakeSession("anonymous"),
+      refetch: () => {},
+      devTools: true,
+      loadValidator,
+      createClient: (options) => createLiveClient({ ...options, WebSocket: fake.WebSocket }),
+    });
+    expect(loadValidator).not.toHaveBeenCalled();
+    const stop = live.start();
+    stop();
+    stops.push(live.start(), () => live.getClient().close()); // StrictMode: start, stop, start
+    expect(loadValidator).toHaveBeenCalledTimes(1);
+  });
+
+  it("a refused ticket is reported by its code and status only", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { live } = setup({
+      ticketFetch: async () =>
+        Response.json(
+          {
+            type: "about:blank",
+            title: "Suspended",
+            status: 403,
+            code: "FORBIDDEN",
+            detail: "Bearer t",
+          },
+          { status: 403, headers: { "Content-Type": "application/problem+json" } },
+        ),
+    });
+    follow(live);
+    await run(10);
+    expect(warn.mock.calls).toEqual([["[live] ticket refused: FORBIDDEN (403)"]]);
+  });
+
+  it("loopback ws: (the local fake live server) opens only with the dev tools", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const off = setup({ devTools: false, liveUrl: LOCAL_LIVE_URL });
+    expect(off.made[0]).toMatchObject({ allowLoopbackWs: false, validate: undefined });
+    follow(off.live);
+    await run(10);
+    expect(fake.connections).toHaveLength(0);
+    expect(errors).toHaveBeenCalledWith("[live] refused a ticket whose url isn't wss:");
+
+    const on = setup({ devTools: true, liveUrl: LOCAL_LIVE_URL });
+    expect(on.made[0]).toMatchObject({ allowLoopbackWs: true });
+    follow(on.live);
+    await run(10);
+    expect(fake.connections.map((c) => new URL(c.url).origin)).toEqual(["ws://127.0.0.1:4175"]);
+  });
+
+  it("with the dev tools, a message the contract rejects is dropped and logged once the validator loaded", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { live, story } = setup({ devTools: true });
+    fake.play({
+      name: "room",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const view = follow(live);
+    await run(50);
+    const bad = story.bid(3411, 2201);
+    fake.pushRaw(JSON.stringify({ ...bad, bid: { ...bad.bid, extra: 1 } })); // BidRow takes no extra fields
+    await run(10);
+    expect(view().snapshot?.seq).toBe(3410);
+    expect(errors.mock.calls.map(([line]) => String(line).split(" — ")[0])).toEqual([
+      "[live] dropped a message the contract rejects",
+    ]);
+  });
+});

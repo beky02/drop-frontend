@@ -846,3 +846,169 @@ describe("review round 1 — minors", () => {
     expect(errors.mock.calls).toEqual([["[live] onSnapshot failed (TypeError)"]]);
   });
 });
+
+describe("F05b — what the app hears from the client", () => {
+  /** A client whose tickets come from `answers`, one per attempt (the last repeats). */
+  function ticketed(answers: (() => Response | Promise<Response>)[], extra: object = {}) {
+    const fake = createFakeLive();
+    let calls = 0;
+    const at: number[] = [];
+    const client = createLiveClient({
+      api: createApiClient({
+        baseUrl: MOCK_BASE_URL,
+        getToken: () => null,
+        fetch: async () => {
+          at.push(Date.now());
+          return answers[Math.min(calls++, answers.length - 1)]!();
+        },
+      }),
+      WebSocket: fake.WebSocket,
+      random: () => 0,
+      ...extra,
+    });
+    clients.push(client);
+    const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    return { client, at, calls: () => calls };
+  }
+  const ticket = () =>
+    Response.json({
+      ticket: `t-${Math.random()}`,
+      url: FAKE_LIVE_URL,
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+  const problem =
+    (status: number, code: string, headers: Record<string, string> = {}) =>
+    () =>
+      Response.json(
+        { type: "about:blank", title: code, status, code },
+        { status, headers: { "Content-Type": "application/problem+json", ...headers } },
+      );
+
+  it("onSnapshot gets the you held after the snapshot: one that came after the sub, else null", async () => {
+    const fake = createFakeLive();
+    const heard: [string, number, number | null][] = [];
+    const client = createLiveClient({
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+      WebSocket: fake.WebSocket,
+      validate: createSchemaValidator(),
+      random: () => 0,
+      onSnapshot: (dropId, snapshot, you) => heard.push([dropId, snapshot.seq, you?.seq ?? null]),
+    });
+    clients.push(client);
+    const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+    fake.play({
+      name: "you first, then snapshot first",
+      dropId: DROP,
+      subReplies: [
+        // The private channel can overtake the drop channel: its `you` is kept for the snapshot.
+        { messages: [story.you(3410, 2200, { isLeader: true }), story.snapshot(3410, 2200)] },
+        { messages: [story.snapshot(3416, 2216), story.you(3416, 2216)] },
+      ],
+      steps: [{ afterMs: 100, do: "send", messages: [story.bid(3415, 2215)] }],
+    });
+    const drop = follow(client);
+    await run(500);
+    expect(heard).toEqual([
+      [DROP, 3410, 3410],
+      [DROP, 3416, null], // the resync's `you` came after its snapshot
+    ]);
+    expect(drop.view.you?.seq).toBe(3416);
+  });
+
+  it("onEnd fires once for a cancelled or postponed drop, and not again on a repeat", async () => {
+    const fake = createFakeLive();
+    const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+    const ends: [string, string][] = [];
+    const listening = createLiveClient({
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+      WebSocket: fake.WebSocket,
+      validate: createSchemaValidator(),
+      onEnd: (dropId, end) => ends.push([dropId, end.type]),
+    });
+    clients.push(listening);
+    // Before the start (the funding gate runs at T−30 min): nothing has run yet.
+    const upcoming = liveStory({ dropId: OTHER, startedAtMs: fake.serverNow() + 1_800_000 });
+    const scheduled = {
+      ...upcoming.snapshot(0, 0),
+      serverTime: new Date(fake.serverNow()).toISOString(),
+      status: "SCHEDULED" as const,
+      startedAt: null,
+      deadlineAt: null,
+      phaseIndex: null,
+      resetS: null,
+      nextPhaseAt: null,
+    };
+    const postponed = { ...upcoming.postponed(0, 0), serverTime: scheduled.serverTime };
+    fake.play({
+      name: "cancelled",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [
+        { afterMs: 100, do: "send", messages: [story.cancelled(3410, 2201)] },
+        // At least once (0.5.0): a repeat applies again but is the same end.
+        { afterMs: 100, do: "send", messages: [story.cancelled(3410, 2201)] },
+      ],
+    });
+    fake.play({
+      name: "postponed",
+      dropId: OTHER,
+      subReplies: [{ messages: [scheduled] }],
+      steps: [{ afterMs: 300, do: "send", messages: [postponed] }],
+    });
+    const drop = follow(listening, DROP);
+    const other = follow(listening, OTHER);
+    await run(1000);
+    expect(drop.view.status).toBe("CANCELLED");
+    expect(other.view.status).toBe("POSTPONED");
+    expect(ends).toEqual([
+      [DROP, "cancelled"],
+      [OTHER, "postponed"],
+    ]);
+  });
+
+  it("onTicketError gets each refused ticket's problem, never a network failure", async () => {
+    const heard: unknown[] = [];
+    const { client, calls } = ticketed(
+      [
+        problem(403, "FORBIDDEN"),
+        () => Promise.reject(new TypeError("Failed to fetch")),
+        problem(401, "UNAUTHENTICATED"),
+        ticket,
+      ],
+      { onTicketError: (p: unknown) => heard.push(p) },
+    );
+    const drop = follow(client);
+    await run(500 + 1000 + 2000 + 100);
+    expect(calls()).toBe(4);
+    expect(heard).toEqual([
+      { code: "FORBIDDEN", status: 403, title: "FORBIDDEN" },
+      { code: "UNAUTHENTICATED", status: 401, title: "UNAUTHENTICATED" },
+    ]);
+    expect(drop.view.connection).toBe("live");
+  });
+
+  it("a busy 503's Retry-After is the shortest wait before the next ticket (the backoff still applies when longer)", async () => {
+    const { client, at, calls } = ticketed([
+      problem(503, "INTERNAL", { "Retry-After": "5" }),
+      problem(503, "INTERNAL", { "Retry-After": "1" }),
+      ticket,
+    ]);
+    const drop = follow(client);
+    await run(4999);
+    expect(calls()).toBe(1); // not at the first backoff step (0.5 s)
+    await run(1);
+    expect(calls()).toBe(2);
+    await run(1100);
+    expect(calls()).toBe(3);
+    // 5 s (Retry-After beats 0.5 s), then 1 s (the backoff's second step and Retry-After agree).
+    expect([at[1]! - at[0]!, at[2]! - at[1]!]).toEqual([5000, 1000]);
+    await run(50);
+    expect(drop.view.connection).toBe("live");
+  });
+});

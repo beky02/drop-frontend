@@ -16,3 +16,12 @@ App-wide plumbing, added by the task that needs it (KICKOFF §3): session (teleb
 - `mocks.ts` (F01d, F02b) — the only module that imports the mocks (the MSW worker and the mock telebirr bridge, exposed
   as `window.__dropTelebirr`); `api.ts` loads it with `import()` in mock mode only, so a live build has none of it (lint
   enforces the first, `pnpm verify` checks the build output for the second).
+- `live.tsx` (F05b) — the live socket for the whole app (`AppLiveProvider` in `providers.tsx`; screens read
+  `useLiveDrop`). `createAppLive` builds the client on the app's `api`, refetches the user's state (invalidates
+  `GET /drops/{id}/me` and `GET /wallet`) after a snapshot without a `you` — at most once per 2.5 s per drop, the last
+  one trailing — and at once when a drop is cancelled or postponed, and builds a **new client whenever the session
+  leaves `signed-in`, `anonymous` or `error`** (a socket keeps its ticket's identity; every `useLiveDrop` resubscribes).
+  A refused ticket is logged by code and status only. Development and mock builds load the contract validator with
+  `import()` and accept loopback `ws:` (the local fake live server); a live build has neither (`pnpm build` checks). Mock
+  builds also expose `window.__dropLive` (`follow`, `unfollow`, `view`) for Playwright, set in `mocks.ts` through
+  `api.ts`'s `exposeLive`.

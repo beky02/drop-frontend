@@ -88,7 +88,17 @@ export type ApiProblem =
    * contract; `status` and `rawCode` say which), or a failure inside the client itself (no `status`): getToken threw,
    * a 2xx body couldn't be read, a path param was refused.
    */
-  | { code: "UNKNOWN"; status?: number; rawCode?: string };
+  | {
+      code: "UNKNOWN";
+      status?: number;
+      rawCode?: string;
+      /**
+       * The busy answer's `Retry-After` (the contract: any operation may answer a problem+json 503 `INTERNAL` with it
+       * when briefly busy; nothing was changed): whole seconds to wait before resending, at least 1. Only on that
+       * answer, never on a gateway's 503.
+       */
+      retryAfterS?: number;
+    };
 
 /** What a query or mutation throws: TanStack Query sees this, screens read `.problem`; `cause` keeps the original. */
 export class ApiError extends Error {
@@ -132,8 +142,24 @@ export function toProblem(error: unknown, response?: Response): ApiProblem {
   const body: Partial<Record<keyof Problem, unknown>> =
     typeof error === "object" && error !== null ? error : {};
   const code = body.code;
-  if (typeof code !== "string") return { code: "UNKNOWN", status };
-  if (!isErrorCode(code) || isNotAnswer(code)) return { code: "UNKNOWN", status, rawCode: code };
+  /**
+   * No contract code. The contract's busy answer (problem+json 503 `INTERNAL`: nothing was changed) still says when
+   * to come back; a gateway's 503 without a problem body, or a code we don't know, never does (it may have acted).
+   */
+  const unknown = (rawCode?: string): ApiProblem => {
+    const retryAfterS =
+      status === 503 && rawCode === "INTERNAL"
+        ? retryAfter(response.headers.get("Retry-After"))
+        : undefined;
+    return {
+      code: "UNKNOWN",
+      status,
+      ...(rawCode === undefined ? {} : { rawCode }),
+      ...(retryAfterS === undefined ? {} : { retryAfterS }),
+    };
+  };
+  if (typeof code !== "string") return unknown();
+  if (!isErrorCode(code) || isNotAnswer(code)) return unknown(code);
 
   const common = { status, title: text(body.title), detail: text(body.detail) };
   const problem: CodedProblem =

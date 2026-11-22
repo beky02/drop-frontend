@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import { STORYBOOK_DIR, STORYBOOK_URL } from "./e2e/stories";
+import { LOCAL_LIVE_PORT } from "./packages/api/src/mocks/live-url";
 
 const STATIC_URL = "http://127.0.0.1:4173";
 
@@ -44,7 +45,7 @@ export default defineConfig({
     // The static project serves the mock build (`pnpm verify` builds live first, then mock for e2e).
     {
       name: "static",
-      testMatch: /(smoke|a11y|mocks|session|welcome)\.spec\.ts/,
+      testMatch: /(smoke|a11y|mocks|session|welcome|live-socket)\.spec\.ts/,
       use: { ...phone, baseURL: STATIC_URL },
     },
     { name: "screens", testMatch: /\/screens\.spec\.ts$/, use: { ...phone, baseURL: STATIC_URL } },
@@ -68,6 +69,12 @@ export default defineConfig({
     {
       command: `node scripts/serve-static.mjs apps/miniapp/out ${new URL(STATIC_URL).port}`,
       url: `${STATIC_URL}/`,
+      reuseExistingServer: !process.env.CI,
+    },
+    // The fake live server the mock build's tickets point at (F05b); `pnpm dev` runs one too, which is reused.
+    {
+      command: "pnpm fake-live",
+      url: `http://127.0.0.1:${LOCAL_LIVE_PORT}/health`,
       reuseExistingServer: !process.env.CI,
     },
     ...devServer,

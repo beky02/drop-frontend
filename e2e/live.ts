@@ -1,0 +1,82 @@
+// Playwright helpers for the live socket (F05b): a scope of its own on the fake live server (e2e/fake-live-server.ts)
+// for each test, its control API, and the mock build's handle on the app's live client (`window.__dropLive`).
+// F06 and F07 drive their screens the same way, minus `followDrop` (their screens follow the drop).
+import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
+import { LOCAL_LIVE_PORT } from "../packages/api/src/mocks/live-url";
+// Types only: the window handle's declaration and the server's control shapes; nothing runs from them here.
+import type {} from "../apps/miniapp/src/lib/mocks";
+import type { ControlRequest, ScopeState, ScriptName } from "./fake-live-server";
+
+export const FAKE_LIVE_CONTROL = `http://127.0.0.1:${LOCAL_LIVE_PORT}`;
+
+/** A scope name for this test (the server's rule: 1–64 letters, digits, - or _). */
+export const scopeFor = (testInfo: TestInfo) =>
+  `t${testInfo.workerIndex}-${testInfo.testId}-${testInfo.retry}`
+    .replace(/[^\w-]/g, "_")
+    .slice(0, 64);
+
+/** The page's mock tickets point at this scope: call before `page.goto`. */
+export async function useLiveScope(page: Page, scope: string) {
+  await page.addInitScript((name) => window.sessionStorage.setItem("drop.mocks.live", name), scope);
+}
+
+type Operation = ControlRequest extends infer R ? (R extends { do: string } ? R : never) : never;
+type Without<T> = T extends unknown ? Omit<T, "scope"> : never;
+
+/** The fake live server's control API, in one scope. */
+export function fakeLive(request: APIRequestContext, scope: string) {
+  const control = async (operation: Without<Operation>) => {
+    const response = await request.post(`${FAKE_LIVE_CONTROL}/control`, {
+      data: { scope, ...operation },
+    });
+    if (!response.ok()) {
+      throw new Error(
+        `fake live server: ${operation.do} → ${response.status()} ${await response.text()}`,
+      );
+    }
+  };
+  return {
+    play: (script: ScriptName, dropId: string, startedAtMs?: number) =>
+      control({ do: "play", script, dropId, startedAtMs }),
+    pushRaw: (data: string) => control({ do: "pushRaw", data }),
+    drop: () => control({ do: "drop" }),
+    refuse: (ms: number) => control({ do: "refuse", ms }),
+    silence: () => control({ do: "silence" }),
+    reset: () => control({ do: "reset" }),
+    state: async (): Promise<ScopeState> =>
+      (await request.get(`${FAKE_LIVE_CONTROL}/state?scope=${scope}`)).json(),
+  };
+}
+
+/** Follow a drop with the app's live client, as a mounted `useLiveDrop` would (mock builds only). */
+export async function followDrop(page: Page, dropId: string) {
+  await page.waitForFunction(() => window.__dropLive !== undefined);
+  await page.evaluate((id) => window.__dropLive!.follow(id), dropId);
+}
+
+/** The drop's live view as plain data. */
+export const liveView = (page: Page, dropId: string) =>
+  page.evaluate((id) => window.__dropLive!.view(id), dropId);
+
+/**
+ * The page's clock (Date.now(), the same machine as the fake server) when the view first reads `connection`; throws
+ * after `timeoutMs` with the last one it read.
+ */
+export const whenConnection = (
+  page: Page,
+  dropId: string,
+  connection: string,
+  timeoutMs = 10_000,
+) =>
+  page.evaluate(
+    async ({ id, wanted, timeoutMs }) => {
+      const end = Date.now() + timeoutMs;
+      for (;;) {
+        const now = window.__dropLive!.view(id).connection;
+        if (now === wanted) return Date.now();
+        if (Date.now() > end) throw new Error(`never reached ${wanted}; last connection: ${now}`);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+    },
+    { id: dropId, wanted: connection, timeoutMs },
+  );

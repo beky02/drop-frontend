@@ -53,6 +53,27 @@ export function parseScenarioList(raw: string | null): ScenarioEntry[] {
   });
 }
 
+/**
+ * The fake live server's scope a Playwright test picked (F05b): one server serves parallel tests, and each scope has
+ * its own sockets, scripts and network faults. `addInitScript(() => sessionStorage.setItem("drop.mocks.live", id))`.
+ */
+export const LIVE_SCOPE_STORAGE_KEY = "drop.mocks.live";
+
+const LIVE_SCOPE = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** The `url` mock tickets carry: the fake server's, in the stored scope (none stored → its default scope). */
+export function liveTicketUrl(liveUrl: string, rawScope: string | null): string {
+  if (rawScope === null || rawScope === "") return liveUrl;
+  if (!LIVE_SCOPE.test(rawScope)) {
+    throw new Error(
+      `sessionStorage["${LIVE_SCOPE_STORAGE_KEY}"] must be 1–64 letters, digits, - or _; got ${JSON.stringify(rawScope)}.`,
+    );
+  }
+  const url = new URL(liveUrl);
+  url.searchParams.set("scope", rawScope);
+  return url.toString();
+}
+
 /** True for the API's own URLs (the base itself, a path below it, or its query) — not a look-alike prefix. */
 export function isApiRequest(url: string, baseUrl: string): boolean {
   const base = baseUrl.replace(/\/+$/, "");

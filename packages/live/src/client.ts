@@ -5,7 +5,7 @@
 //
 // The server is always right: nothing here guesses. `you` comes only from `you` events and is cleared whenever the
 // client resubscribes (it may have missed one); `onSnapshot` lets the app refetch the user's state meanwhile (005).
-import { toProblem, unwrap, type ApiClient } from "@drop/api";
+import { toProblem, unwrap, type ApiClient, type ApiProblem } from "@drop/api";
 import { remainingMs, serverNowMs } from "@drop/core-ts";
 import {
   advancePhase,
@@ -13,13 +13,14 @@ import {
   clearYou,
   emptyState,
   foldAhead,
+  type DropEnd,
   type DropMessage,
   type DropState,
 } from "./drop-state";
 import { SOCKET_OPEN, type LiveSocket, type LiveSocketConstructor } from "./socket";
 import { createTimeSync } from "./time-sync";
 import { toView, type Connection, type LiveDrop } from "./view";
-import type { ClientMessage, ServerMessage, Snapshot } from "./ws-types";
+import type { ClientMessage, ServerMessage, Snapshot, You } from "./ws-types";
 
 /** `null` for a valid server message, else why not (`@drop/live/validate` makes one from the contract's schema). */
 export type MessageValidator = (message: unknown) => string | null;
@@ -44,6 +45,11 @@ export const LIVE_TIMING = {
   phaseCheckMaxMs: 60_000,
   /** After the last listener leaves a drop, `unsub` waits this long (StrictMode remounts, waiting → live room). */
   lingerMs: 1000,
+  /**
+   * A page hidden this long closes its socket (F05b D5): no pings and no server socket held while the user is in
+   * telebirr or another app. Long enough for the top-up round trip; visible again → a new ticket, socket and `sub`.
+   */
+  hiddenCloseAfterMs: 30_000,
   /** Reconnect delays (spec: 0.5 → 8 s), then the last one again. */
   backoffMs: [500, 1000, 2000, 4000, 8000],
   /** Up to this fraction is added at random, so a gateway restart doesn't bring every socket back at once. */
@@ -57,8 +63,21 @@ export interface LiveClientOptions {
   WebSocket?: LiveSocketConstructor;
   /** Check every server message against the contract (tests; development in F05b): `@drop/live/validate`. */
   validate?: MessageValidator;
-  /** Each snapshot, after it is applied: the app refetches the user's own state (contract request 005). */
-  onSnapshot?: (dropId: string, snapshot: Snapshot) => void;
+  /**
+   * Each snapshot, after it is applied: the app refetches the user's own state (contract request 005). `you` is the
+   * one held after it: one that arrived after the `sub` (the private channel can overtake the drop's), else null.
+   */
+  onSnapshot?: (dropId: string, snapshot: Snapshot, you: You | null) => void;
+  /**
+   * A drop ended: `closed`, `cancelled` or `postponed` applied, once per end (not again on a repeat). On a cancelled
+   * or postponed drop the money moved and no `you` follows: refetch the user's state (contract 0.5.0).
+   */
+  onEnd?: (dropId: string, end: DropEnd) => void;
+  /**
+   * A `POST /live/ticket` attempt that got an answer and no ticket (401, 403, 429, 5xx…), never a network failure.
+   * The client keeps its backoff (and a `Retry-After`); the session layer owns what a refusal means (F05b D4).
+   */
+  onTicketError?: (problem: ApiProblem) => void;
   /** Jitter source in [0, 1). Default Math.random. */
   random?: () => number;
   /**
@@ -121,6 +140,8 @@ export function createLiveClient({
   WebSocket: Socket = globalThis.WebSocket,
   validate,
   onSnapshot,
+  onEnd,
+  onTicketError,
   random = Math.random,
   allowLoopbackWs = false,
 }: LiveClientOptions): LiveClient {
@@ -142,6 +163,9 @@ export function createLiveClient({
   let pingTimer: ReturnType<typeof setInterval> | undefined;
   let replaceTimer: ReturnType<typeof setTimeout> | undefined;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The server asked us to wait (`Retry-After`) until then: no attempt before it, whatever the trigger. */
+  let notBefore = 0;
   let watchingWindow = false;
 
   const deviceOffline = () =>
@@ -274,6 +298,7 @@ export function createLiveClient({
       }
       return;
     }
+    const before = channel.state;
     const { state, outcome } = applyMessage(channel.state, message);
     if (outcome === "gap") {
       if (message.type === "bid") channel.state = foldAhead(channel.state, message);
@@ -289,16 +314,24 @@ export function createLiveClient({
       heard(channel);
       syncedAt ??= Date.now();
       networkFailed = false;
-      try {
-        onSnapshot?.(channel.dropId, message);
-      } catch (error) {
-        // The app's callback: its name only, never what it carried.
-        console.error(
-          `[live] onSnapshot failed (${error instanceof Error ? error.name : typeof error})`,
-        );
-      }
+      tell("onSnapshot", () => onSnapshot?.(channel.dropId, message, channel.state.you));
+    }
+    const end = channel.state.end;
+    if (outcome === "applied" && end !== null && end.type !== before.end?.type) {
+      tell("onEnd", () => onEnd?.(channel.dropId, end));
     }
     schedulePhase(channel);
+  }
+
+  /** Call one of the app's callbacks; if it throws, log its name only, never what it carried. */
+  function tell(name: string, call: () => void) {
+    try {
+      call();
+    } catch (error) {
+      console.error(
+        `[live] ${name} failed (${error instanceof Error ? error.name : typeof error})`,
+      );
+    }
   }
 
   function schedulePhaseForce(channel: Channel) {
@@ -331,8 +364,9 @@ export function createLiveClient({
     retry(network);
   }
 
-  function retry(network: boolean) {
+  function retry(network: boolean, waitAtLeastMs = 0) {
     networkFailed = network;
+    if (waitAtLeastMs > 0) notBefore = Date.now() + waitAtLeastMs;
     // Back to the first step only after a socket that worked for a while (not one that dies after its snapshot).
     if (syncedAt !== null && Date.now() - syncedAt >= LIVE_TIMING.healthyAfterMs) attempt = 0;
     syncedAt = null;
@@ -340,11 +374,14 @@ export function createLiveClient({
     if (channels.size === 0 || reconnectTimer !== undefined) return;
     // Hidden behind telebirr, or offline: no attempts (battery, data); `online` and `visibilitychange` retry at once.
     if (pageHidden() || deviceOffline()) return;
-    const base = LIVE_TIMING.backoffMs[Math.min(attempt, LIVE_TIMING.backoffMs.length - 1)]!;
+    const step = LIVE_TIMING.backoffMs[Math.min(attempt, LIVE_TIMING.backoffMs.length - 1)]!;
+    const base = Math.max(step, notBefore - Date.now());
     attempt += 1;
     const delay = base + Math.floor(base * LIVE_TIMING.jitter * random());
     reconnectTimer = setTimeout(() => {
       reconnectTimer = undefined;
+      // The page went behind telebirr meanwhile: no attempt (review L1); becoming visible retries at once.
+      if (pageHidden()) return;
       void connect();
     }, delay);
   }
@@ -369,7 +406,11 @@ export function createLiveClient({
     // generation), so this one just ends.
     if (gen !== generation) return;
     if (ticket === null) {
-      retry(toProblem(failure).code === "NETWORK");
+      const problem = toProblem(failure);
+      if (problem.code !== "NETWORK") tell("onTicketError", () => onTicketError?.(problem));
+      // A busy 503 (or a 429) says when to come back: never sooner (the contract's Retry-After).
+      const retryAfterS = "retryAfterS" in problem ? (problem.retryAfterS ?? 0) : 0;
+      retry(problem.code === "NETWORK", retryAfterS * 1000);
       return;
     }
     if (channels.size === 0) return;
@@ -392,6 +433,10 @@ export function createLiveClient({
     next.onopen = () => {
       if (gen !== generation) return;
       open = true;
+      // However it opened while hidden, the same 30 s grace as a hide (a backstop for review L1).
+      if (pageHidden() && hiddenTimer === undefined) {
+        hiddenTimer = setTimeout(sleep, LIVE_TIMING.hiddenCloseAfterMs);
+      }
       networkFailed = false;
       clearTimeout(replaceTimer);
       replaceTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.replaceAfterMs);
@@ -419,14 +464,45 @@ export function createLiveClient({
   /** Back online, or the page is visible again: don't wait out the backoff. */
   function retryNow() {
     refreshAll();
-    if (socket !== null || attempting() || channels.size === 0) return;
+    // `online` while hidden (a 3G flap behind telebirr) waits for the page to come back (review L1).
+    if (socket !== null || attempting() || channels.size === 0 || pageHidden()) return;
     clearTimeout(reconnectTimer);
     reconnectTimer = undefined;
     attempt = 0;
-    void connect();
+    connectWhenAllowed();
+  }
+  /** Connect now — or when the server said (Retry-After): not before then, but not a backoff step later either. */
+  function connectWhenAllowed() {
+    const wait = notBefore - Date.now();
+    if (wait <= 0) return void connect();
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = undefined;
+      if (pageHidden()) return;
+      void connect();
+    }, wait);
+  }
+  /** Hidden for `hiddenCloseAfterMs`: let the socket go; nothing retries while hidden (`retry`). */
+  function sleep() {
+    hiddenTimer = undefined;
+    if (!pageHidden() || channels.size === 0) return;
+    clearTimeout(reconnectTimer);
+    reconnectTimer = undefined;
+    const old = teardownSocket();
+    try {
+      old?.close(1000, "hidden");
+    } catch {
+      // already closed
+    }
+    retry(false);
   }
   const onVisibility = () => {
-    if (document.visibilityState !== "visible") return;
+    if (document.visibilityState !== "visible") {
+      clearTimeout(hiddenTimer);
+      hiddenTimer = setTimeout(sleep, LIVE_TIMING.hiddenCloseAfterMs);
+      return;
+    }
+    clearTimeout(hiddenTimer);
+    hiddenTimer = undefined;
     // A socket that slept in the background: ask for a sign of life now rather than at the next (throttled) ping.
     if (open) send({ type: "ping", t0: sync.ping(Date.now()) });
     retryNow();
@@ -471,7 +547,10 @@ export function createLiveClient({
     }
     clearTimeout(reconnectTimer);
     reconnectTimer = undefined;
+    clearTimeout(hiddenTimer);
+    hiddenTimer = undefined;
     attempt = 0;
+    // `notBefore` stays: the server's Retry-After holds for the next follower too (review L3).
     syncedAt = null;
     networkFailed = false;
     watchWindow(false);
@@ -493,8 +572,12 @@ export function createLiveClient({
         channels.set(dropId, channel);
         idle.delete(dropId); // the channel holds that view now
         watchWindow(true);
+        // Followed while already hidden (e.g. a hand-off back from telebirr): the same 30 s grace as a hide.
+        if (pageHidden() && hiddenTimer === undefined) {
+          hiddenTimer = setTimeout(sleep, LIVE_TIMING.hiddenCloseAfterMs);
+        }
         if (open) subscribeChannel(channel);
-        else if (reconnectTimer === undefined) void connect(); // else the backoff's attempt subscribes it
+        else if (reconnectTimer === undefined) connectWhenAllowed(); // else the backoff's attempt subscribes it
       }
       const current = channel;
       clearTimeout(current.lingerTimer);

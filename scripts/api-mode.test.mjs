@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  LIVE_DEV_MARKERS,
   checkApiMode,
+  findLiveDevCode,
   finishBuild,
   findMockCode,
   resolveApiMode,
@@ -31,6 +33,15 @@ const CLEAN = {
   "out/_next/static/chunks/main.js": 'console.log("app");',
 };
 const MOCK_CHUNK = { "out/_next/static/chunks/mocks.js": 'n.postMessage("MOCKING_ENABLED");' };
+/** The validator chunk a mock build loads lazily (F05b): ajv's options and the schema's $id. */
+const VALIDATOR_CHUNK = {
+  "out/_next/static/chunks/validate.js":
+    'new A({strictRequired:!1});var s={$id:"https://drop.et/contracts/ws-events.schema.json"};',
+};
+/** A page and the chunk it loads on first load. */
+const page = (script) => ({
+  "out/wallet/index.html": `<html><script src="/_next/static/chunks/${script}" async=""></script></html>`,
+});
 
 describe("resolveApiMode", () => {
   it("unset is mock for next dev and live for next build", () => {
@@ -95,6 +106,7 @@ describe("findMockCode", () => {
     "__dropTelebirrMock__",
     "__dropTelebirr",
     "test-+251912345142",
+    "__dropLive",
   ])("finds the marker %s in any file but the worker", (marker) => {
     const dir = app({ ...CLEAN, "out/_next/static/chunks/x.js": `var a="${marker}";` });
     expect(findMockCode(join(dir, "out")).markers).toEqual(["_next/static/chunks/x.js"]);
@@ -117,13 +129,14 @@ describe("checkApiMode", () => {
   });
 
   it("--expect mock fails without the worker or without MSW code", () => {
+    const worker = { "out/mockServiceWorker.js": "w" };
     expect(
-      checkApiMode(app({ ...CLEAN, ...MOCK_CHUNK, "out/mockServiceWorker.js": "w" }), "mock"),
+      checkApiMode(app({ ...CLEAN, ...MOCK_CHUNK, ...VALIDATOR_CHUNK, ...worker }), "mock"),
     ).toEqual([]);
-    expect(checkApiMode(app({ ...CLEAN, ...MOCK_CHUNK }), "mock")).toEqual([
+    expect(checkApiMode(app({ ...CLEAN, ...MOCK_CHUNK, ...VALIDATOR_CHUNK }), "mock")).toEqual([
       expect.stringMatching(/worker/),
     ]);
-    expect(checkApiMode(app({ ...CLEAN, "out/mockServiceWorker.js": "w" }), "mock")).toEqual([
+    expect(checkApiMode(app({ ...CLEAN, ...VALIDATOR_CHUNK, ...worker }), "mock")).toEqual([
       expect.stringMatching(/MSW code/),
     ]);
   });
@@ -144,6 +157,53 @@ describe("checkApiMode", () => {
         expect.stringContaining("_next/static/chunks/telebirr.js"),
       ]);
     }
+  });
+
+  it.each(LIVE_DEV_MARKERS)(
+    "--expect live fails on the live client's dev tools (F05b AC 3): %s",
+    (marker) => {
+      const chunk = { "out/_next/static/chunks/live.js": `var u="${marker}";` };
+      expect(checkApiMode(app({ ...CLEAN, ...chunk }), "live")).toEqual([
+        expect.stringMatching(/_next\/static\/chunks\/live\.js: the live client's dev tools/),
+      ]);
+    },
+  );
+
+  it("the dev-tools markers are the validator's, the fake servers' URLs and the mock's tickets", () => {
+    expect(LIVE_DEV_MARKERS).toEqual([
+      "contracts/ws-events.schema.json",
+      "strictRequired",
+      "live.fake.test",
+      "127.0.0.1:4175",
+      "mock-ticket",
+    ]);
+  });
+
+  it("--expect mock fails when a page's first load carries the validator: it must be a lazy chunk (F05b)", () => {
+    const base = { ...CLEAN, ...MOCK_CHUNK, ...VALIDATOR_CHUNK, "out/mockServiceWorker.js": "w" };
+    expect(checkApiMode(app({ ...base, ...page("main.js") }), "mock")).toEqual([]);
+    expect(checkApiMode(app({ ...base, ...page("validate.js") }), "mock")).toEqual([
+      "out/wallet/index.html loads _next/static/chunks/validate.js on first load: the contract validator must stay a lazy chunk (import() in src/lib/live.tsx).",
+    ]);
+  });
+
+  it("--expect mock fails when no file carries the validator (the lazy chunk is gone, or the markers no longer match)", () => {
+    const base = { ...CLEAN, ...MOCK_CHUNK, "out/mockServiceWorker.js": "w" };
+    expect(checkApiMode(app(base), "mock")).toEqual([expect.stringMatching(/no validator/)]);
+  });
+
+  it("findLiveDevCode lists the dev-tools files, the validator's, and the first loads that carry it", () => {
+    const dir = app({
+      ...CLEAN,
+      ...VALIDATOR_CHUNK,
+      "out/_next/static/chunks/tickets.js": 'var t="mock-ticket-"+n;',
+      ...page("validate.js"),
+    });
+    expect(findLiveDevCode(join(dir, "out"))).toEqual({
+      files: ["_next/static/chunks/tickets.js", "_next/static/chunks/validate.js"],
+      validator: ["_next/static/chunks/validate.js"],
+      firstLoad: [{ page: "wallet/index.html", asset: "_next/static/chunks/validate.js" }],
+    });
   });
 
   it("a missing out/ fails either way", () => {
@@ -176,6 +236,14 @@ describe("the worker file follows the code", () => {
       expect(existsSync(join(dir, "out/mockServiceWorker.js"))).toBe(false);
     },
   );
+
+  it("finish-build: a build with the live dev tools fails unless the shell asked for mock (F05b)", () => {
+    const dir = app({ ...CLEAN, ...VALIDATOR_CHUNK });
+    expect(() => finishBuild(dir, { shellMode: undefined })).toThrow(
+      /live client's dev tools.*validate\.js/,
+    );
+    expect(() => finishBuild(dir, { shellMode: "live" })).toThrow(/NEXT_PUBLIC_API_MODE=mock/);
+  });
 
   it("finish-build: removes a stray worker (copied from public/) from a live build", () => {
     const dir = app({ ...CLEAN, "out/mockServiceWorker.js": readFileSync(workerSource(), "utf8") });

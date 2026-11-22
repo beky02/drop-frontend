@@ -7,11 +7,11 @@ The typed client for the DROP API (ADR-F02). Paths, params, bodies and responses
 | --- | --- |
 | `createApiClient({ baseUrl, getToken, fetch? })` | openapi-fetch client; sends `Authorization: Bearer <token>` when `getToken()` returns one (read on every request), nothing for spectators |
 | `unwrap(api.GET(…))` | the response data, or throws an `ApiError` — use it in every `queryFn` / `mutationFn` |
-| `toProblem(error)` | `ApiProblem`: a contract `code` (`shortfallSantim` on `INSUFFICIENT_FUNDS`, `lateByMs` on `TOO_LATE`, `breakUntil` on `ON_BREAK`), `NETWORK` (fetch got no usable answer) or `UNKNOWN` (no contract code: `status`/`rawCode` when the server answered, none when the client itself failed — getToken, an unreadable body). The contract's `INTERNAL` (an unhandled 500, contract 0.1.1) arrives as `UNKNOWN` with `rawCode: "INTERNAL"`: the server may have committed first, so it never ends an action (`ANSWER_CODES` are the codes that do) |
+| `toProblem(error)` | `ApiProblem`: a contract `code` (`shortfallSantim` on `INSUFFICIENT_FUNDS`, `lateByMs` on `TOO_LATE`, `breakUntil` on `ON_BREAK`, `retryAfterS` on `RATE_LIMITED`), `NETWORK` (fetch got no usable answer) or `UNKNOWN` (no contract code: `status`/`rawCode` when the server answered — and `retryAfterS` on a busy 503, the contract's global rule — none when the client itself failed: getToken, an unreadable body). The contract's `INTERNAL` (an unhandled 500, contract 0.1.1) arrives as `UNKNOWN` with `rawCode: "INTERNAL"`: the server may have committed first, so it never ends an action (`ANSWER_CODES` are the codes that do) |
 | `newIdempotencyKey()`, `idempotencyHeader(key)`, `isIdempotencyKey(v)` | one key per user action (CLAUDE.md rule 5); the generated types make the header required on every write |
 | `queryClientConfig()` | the mini-app's `QueryClient` defaults: query retry policy, `networkMode: "always"` (offline fails fast into `NETWORK` instead of pausing) |
 | `shouldRetryQuery`, `shouldRetryMutation`, `isOutcomeUnknown` | queries retry a network failure or 5xx twice; chargeable mutations opt in to one retry on a network failure, which re-sends the same key; after `NETWORK`/`UNKNOWN` the outcome is unknown, so "Try again" re-sends the same variables |
-| `queryKeys`, `meQuery(api)` | shared query keys and options: `["me"]` → `GET /me` (F02b). After a write, invalidate the key, never patch it |
+| `queryKeys`, `meQuery(api)`, `dropMeQuery(api, id)`… | shared query keys and options: `["me"]` → `GET /me` (F02b); `["drop", id, "me"]` → `GET /drops/{id}/me`, under the drop's prefix (F05b: the live socket's snapshots and a cancelled or postponed drop invalidate it). After a write, invalidate the key, never patch it |
 | `paths`, `components`, `operations`, `Schemas` | the generated contract types (`Schemas["DropDetail"]`) |
 
 ```ts
@@ -123,6 +123,13 @@ like a server's (F02b); `reset()` puts back the preset the page started with. An
 every page load starts from the sample data. Only the mini-app's mock mode loads this entry (`apps/miniapp/src/lib`).
 
 `createApiClient({ …, ready })` waits for `ready()` before every request: the mini-app passes its mock-worker start.
+
+**Live tickets (F05b):** the browser mock's `POST /live/ticket` points at the local fake live server,
+`LOCAL_LIVE_URL` = `ws://127.0.0.1:4175/v1/live` (`startMockWorker({ liveUrl })` to change it), in the scope a
+Playwright test put in `sessionStorage["drop.mocks.live"]` (1–64 letters, digits, `-`, `_`; anything else fails the
+start). Node tests keep `MOCK_LIVE_URL` unless they pass `liveUrl`. `mock.fetch(request)` answers one request from the
+mock without patching the network (MSW's `getResponse`), for a Node test that also opens real sockets
+(`e2e/fake-live-server.test.ts`).
 
 **Built in:** F01b (client, generated types), F01c (mocks), F01d (browser entry, `ready`); feature query hooks arrive
 with their tasks.
