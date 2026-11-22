@@ -28,3 +28,25 @@
 - **Privacy:** no token or code is logged. A bad 2xx is never stored.
 - **Copy and screens:** none added. The limit shows the existing sign-in error.
 - **Docs:** the four lists of hand-over triggers, the live README, the plan's files and test names match the code.
+
+## Automated gate
+
+| Check | Result | Command |
+| --- | --- | --- |
+| Gate before the review (`13dc5dc`) | PASS, two flaky e2e tests (Gaps) | `pnpm verify`, exit 0 |
+| Unit tests | 2,036 passed: miniapp 591, ui 427, api 425, live 159, core-ts 140 (the golden CSVs), root 113, config 47, i18n 19, telebirr 15 | `pnpm check` |
+| Static export, live build | OK: no MSW code, no worker file, no live dev tools in `out/` | `pnpm build` |
+| Playwright | 404 passed: live 14, static 170 (2 of them on retry), dev 2, stories 220 | `playwright test` |
+| Static e2e on a fresh fake server, in a copy of the same commit | PASS, 170 of 170, three runs, `--retries=0` | `playwright test --project=static` |
+| size-limit (gzip first load) | `/drop` 262.69 kB (main 262.37), `/` 255.87 (255.55), `/welcome` 246.83 (246.50), every other route 242.96–243.13 (242.64–242.80): about +0.32 kB each, of 300 kB | `pnpm size`, main built from `git archive` |
+| stderr | five "not wrapped in act" warnings, as many as in F05d's run | |
+
+## Gaps
+
+- **Two flaky e2e tests, older than this task (test infrastructure):** `live-socket.spec.ts` › "the mock build's live
+  client connects …" (first error: two connections for one scope, `closed` and `open`) and "a dropped socket shows
+  stale …" (`8530538` ms, so a connection from 19:19). `scopeFor()` repeats between runs, and a long-lived fake live
+  server (`pnpm dev`'s) never forgets a scope. Shown: that server holds 18:51–20:07's connections in the same scopes.
+  In a copy, one server run twice fails exactly these two, and a fresh server passes. Not fixed here (`e2e/` is
+  outside the plan): a follow-up.
+- Nothing ran on a device, in a frozen WebView or against a real telebirr prompt (F12).
