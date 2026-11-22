@@ -51,3 +51,6 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 
 ## Notes
 - 2026-11-22: created from F02d's review follow-ups (session lane). Built on `task/F02d-session-identity`.
+- 2026-11-22 (review): AC 2's first half holds when the next identity has already consented. If its consent is
+  pending too, the language on screen when it consents is sent, as for anyone who consents (C3). The session can't
+  tell the same person signing in again from someone else. Review SEC-E1 added E6 (plan).

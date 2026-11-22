@@ -37,6 +37,13 @@ have no sign-out or account switch. Decisions:
 - **E5 — one sign-in at a time.** `retry()` while the session is `signing-in` returns the sign-in already in flight
   (`inFlight`). It doesn't start another, so overlapping taps can't change the identity twice or waste a telebirr
   code (F02d Q3/L3).
+- **E6 — a request keeps the identity it was made for** (Phase 3, review SEC-E1). This extends F02d's D9, which
+  the user left to the recommendation ("no preference").
+  - A request made while the session holds identity N's token, still waiting in `getToken` when a refused refresh
+    hands over, goes out with N's token, now refused. Its 401 comes back (D9), and it is never sent with N+1's
+    token.
+  - A request made with no token (signing in, "Try again", the new live client's ticket) still waits for whoever
+    signs in.
 - **Branch base.** This branch is built on `task/F02d-session-identity` (stacked on F05b), and neither is merged.
 
 ## Design
@@ -64,7 +71,8 @@ next identity's data. Tests record the screen instead of screenshots.
 | `apps/miniapp/src/lib/session-gate.tsx`, `session-gate.test.tsx` | the keyed route (E1); a test that a child's own state resets on a hand-over and not on a refresh |
 | `apps/miniapp/src/features/home/home.test.tsx` | AC 1 on the real Home: "Alerts on" doesn't carry over (the harness gains `forgetPreviousUser`, as Providers wires it) |
 | `apps/miniapp/src/features/locale/locale-sync.tsx`, `locale.test.tsx` | E2 and AC 2 |
-| `apps/miniapp/src/lib/session.ts`, `session.test.ts` | E4, E5 and AC 4 |
+| `apps/miniapp/src/lib/session.ts`, `session.test.ts` | E4, E5, E6 and AC 4 |
+| `apps/miniapp/src/test/providers.tsx` (new), `src/test/detail.tsx` | `ForgetPreviousUser`: Providers' cache rule, shared by the Home, locale and Detail harnesses (review Q2) |
 | `apps/miniapp/src/lib/README.md`, `.claude/skills/frontend-patterns/SKILL.md` | the remount, and spectator reads never send a token |
 | `docs/tasks/F02e/*`, `docs/tasks/README.md`, `docs/tasks/F02d/report.md` (follow-up rows point here) | the task's files and status |
 
@@ -74,7 +82,8 @@ next identity's data. Tests record the screen instead of screenshots.
 | 1 | `home.test.tsx` › "alerts turned on by the previous identity don't carry over a hand-over: the next one sees the button" | the real Home under SessionGate, refused refresh; the next identity's `/me` says off |
 | 1 | `session-gate.test.tsx` › "a hand-over remounts the route: a screen's own state starts fresh; a refresh keeps it" | a child with local state |
 | 2 | `locale.test.tsx` › "a choice made on A1 under the previous identity is not sent as the next identity's preference" | consent pending for A; refused refresh; B already consented; no PATCH |
-| 2 | `locale.test.tsx` › the existing "a re-sign-in while consent is still pending is not consent: nothing is sent", plus the F02b C3 tests | unchanged behaviour for the same identity |
+| 2 | `locale.test.tsx` › "after a re-sign-in with consent still pending, the choice is sent once that sign-in consents (F02e)"; the existing "a re-sign-in while consent is still pending is not consent: nothing is sent" and the F02b C3 tests | a pending re-sign-in still sends the language it consents in, once (C3); nothing before consent |
+| E6 | `session.test.ts` › "a join tapped while a refused refresh runs is never sent with the next sign-in's token (F02e)" | the refresh held; the join waits for its token; the mock's registrations |
 | 3 | `queries.test.ts` › "the spectator variants of dropsQuery and dropQuery never send a token; the signed-in ones do" | a client whose `getToken` returns a token; the mock log's `authenticated` |
 | 4 | `session.test.ts` › "a token refresh publishes nothing when the snapshot is the same"; "two overlapping retries are one sign-in and one new identity" | publish log, telebirr code count |
 | 5 | `pnpm verify` | the gate; size-limit in report.md |
