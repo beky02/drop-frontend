@@ -1,5 +1,5 @@
 // The mini-app's live wiring (F05b): the user's state refetched after snapshots and ends (throttled per drop), a new
-// client whenever the session changes hands (SEC2), refused tickets reported, the validator and loopback ws: only
+// client whenever the session's identity changes (SEC2, F02d), refused tickets reported, the validator and loopback ws: only
 // with the dev tools. F05a's in-memory fake server and the shared mock's ticket handler (no interception).
 import { MOCK_BASE_URL, createApiClient, queryKeys } from "@drop/api";
 import { LOCAL_LIVE_URL, createMockApi } from "@drop/api/mocks";
@@ -15,18 +15,20 @@ import type { SessionSnapshot, SessionStatus } from "./session";
 const DROP = "d0000000-0000-4000-8000-0000000a1700";
 const OTHER = "d0000000-0000-4000-8000-000000055000";
 
-/** A session whose status the test moves. */
+/** A session whose status and identity the test moves separately. */
 function fakeSession(status: SessionStatus = "idle") {
   const listeners = new Set<() => void>();
-  let snapshot: SessionSnapshot = { status, consentRequired: false };
+  let snapshot: SessionSnapshot = { status, consentRequired: false, identity: 0 };
   return {
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     getSnapshot: () => snapshot,
-    publish(next: SessionStatus) {
-      snapshot = { status: next, consentRequired: false };
+    /** Publishes `next`; `handOver` starts a new identity with it (as session.ts does when a hand-over begins). */
+    publish(next: SessionStatus, { handOver = false } = {}) {
+      const identity = snapshot.identity + (handOver ? 1 : 0);
+      snapshot = { status: next, consentRequired: false, identity };
       act(() => listeners.forEach((listener) => listener()));
     },
   };
@@ -255,29 +257,31 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
   });
 });
 
-describe("a new client when the session changes hands (SEC2)", () => {
-  it("rebuilt when the session leaves signed-in, anonymous or error — not on a refresh or the first sign-in", () => {
+describe("a new client when the session's identity changes (SEC2, F02d)", () => {
+  it("rebuilt when the identity changes — not on a refresh or a status change alone", () => {
     const session = fakeSession("idle");
     const { live } = setup({ session });
     const clients = [live.getClient()];
-    const step = (status: SessionStatus) => {
-      session.publish(status);
+    const step = (status: SessionStatus, handOver = false) => {
+      session.publish(status, { handOver });
       if (live.getClient() !== clients.at(-1)) clients.push(live.getClient());
       return clients.length;
     };
-    // The first sign-in: a ticket asked for meanwhile waits for it (getToken), so it is already the user's.
+    // The first sign-in, then a token refresh (signed-in again): one identity.
+    expect([step("signing-in"), step("signed-in"), step("signed-in")]).toEqual([1, 1, 1]);
+    // The status alone says nothing: only the identity does.
     expect([step("signing-in"), step("signed-in")]).toEqual([1, 1]);
-    // A token refresh republishes signed-in: the same user.
-    expect(step("signed-in")).toBe(1);
-    // A refused refresh (sign in again), then signed in — maybe someone else.
-    expect([step("signing-in"), step("signed-in")]).toEqual([2, 2]);
-    // Signed out, then a sign-in after browsing anonymously.
-    expect([step("anonymous"), step("signing-in"), step("error")]).toEqual([3, 4, 4]);
-    // "Try again" after a failed sign-in.
-    expect([step("signing-in"), step("signed-in")]).toEqual([5, 5]);
+    // A refused refresh: the new identity comes with signing-in, before the new sign-in answers.
+    expect([step("signing-in", true), step("signed-in")]).toEqual([2, 2]);
+    // A fall to anonymous, then a sign-in after browsing anonymously that fails, then "Try again".
+    expect([step("signing-in", true), step("anonymous")]).toEqual([3, 3]);
+    expect([step("signing-in", true), step("error")]).toEqual([4, 4]);
+    expect([step("signing-in", true), step("signed-in")]).toEqual([5, 5]);
+    // A new identity without a status change (a session adopted straight from signed-in).
+    expect(step("signed-in", true)).toBe(6);
   });
 
-  it("a status that changed before start() is caught up", () => {
+  it("an identity that changed before start() is caught up", () => {
     const session = fakeSession("signed-in");
     const live = createAppLive({
       api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
@@ -287,12 +291,12 @@ describe("a new client when the session changes hands (SEC2)", () => {
       createClient: (options) => createLiveClient({ ...options, WebSocket: fake.WebSocket }),
     });
     const first = live.getClient();
-    session.publish("anonymous"); // nobody listens yet
+    session.publish("anonymous", { handOver: true }); // nobody listens yet
     stops.push(live.start(), () => live.getClient().close());
     expect(live.getClient()).not.toBe(first);
   });
 
-  it("AppLiveProvider: useLiveDrop connects through the app's api; a rebuild closes that socket and resubscribes on a new one", async () => {
+  it("AppLiveProvider: useLiveDrop connects through the app's api; a hand-over closes that socket and resubscribes on a new one", async () => {
     const session = fakeSession("signed-in");
     const { live, story, mock } = setup({ session });
     fake.play({
@@ -319,7 +323,7 @@ describe("a new client when the session changes hands (SEC2)", () => {
     expect(mock.log.map((entry) => [entry.op, entry.authenticated])).toEqual([
       ["POST /live/ticket", true],
     ]);
-    session.publish("anonymous");
+    session.publish("anonymous", { handOver: true });
     await run(50);
     expect(fake.connections.map((c) => [c.ticket, c.state])).toEqual([
       ["mock-ticket-1", "closed"],

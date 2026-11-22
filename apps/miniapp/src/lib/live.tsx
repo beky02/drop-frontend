@@ -5,7 +5,8 @@
 // - the user's own state is refetched when the socket says it may be out of date: after a snapshot (no `you` follows
 //   a `sub`, contract request 005) at most once per 2.5 s per drop, and at once when a drop is cancelled or postponed
 //   (the money moved; 0.5.0);
-// - a new client whenever the session changes hands, because a socket keeps the identity of its ticket (SEC2);
+// - a new client whenever the session's identity changes, because a socket keeps the identity of its ticket (SEC2,
+//   F02d);
 // - the contract's validator and loopback `ws:` (the local fake live server) only in development and mock builds.
 import { queryKeys, type ApiClient, type ApiProblem } from "@drop/api";
 import {
@@ -18,7 +19,7 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { api, exposeLive, session } from "./api";
-import type { Session, SessionStatus } from "./session";
+import type { Session } from "./session";
 
 /**
  * Development or a mock build (F05b D1, D2). Both are inlined at build time and compared here, in this module, so a
@@ -34,13 +35,6 @@ const loadValidator = DEV_TOOLS
 
 /** Per drop, at most one refetch of the user's state this often (D8): a hot final phase can resync ~5 times a second. */
 export const REFETCH_EVERY_MS = 2500;
-
-/**
- * The session statuses a socket's identity is fixed in. Leaving one (sign-out, a refused refresh, a sign-in after
- * browsing anonymously, "Try again") means the next ticket may be someone else's: the client is rebuilt. Not from
- * `idle` / `signing-in`: a ticket asked for meanwhile waits for the sign-in (`getToken`), so it is already the user's.
- */
-const SETTLED: ReadonlySet<SessionStatus> = new Set(["signed-in", "anonymous", "error"]);
 
 export interface AppLiveOptions {
   api: ApiClient;
@@ -135,13 +129,17 @@ export function createAppLive({
     });
 
   let client = make();
-  let status = session.getSnapshot().status;
+  let identity = session.getSnapshot().identity;
 
+  /**
+   * A new identity (session.ts: a refused refresh, a fall to anonymous, a sign-in after anonymous or an error): the
+   * next ticket may be someone else's, so a new client. It changes when the hand-over begins; a ticket asked for
+   * while signing in waits for the sign-in (`getToken`), so the new client's is already the next identity's.
+   */
   function follow() {
-    const next = session.getSnapshot().status;
-    const left = next !== status && SETTLED.has(status);
-    status = next;
-    if (!left) return;
+    const next = session.getSnapshot().identity;
+    if (next === identity) return;
+    identity = next;
     const old = client;
     client = make();
     old.close();
