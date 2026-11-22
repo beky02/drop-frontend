@@ -37,9 +37,9 @@
 | AC | Status | Evidence |
 | --- | --- | --- |
 | 1 | MET | J1, J2, T1, T5, T6, T10; `acting-as.test.tsx`; `use-topup.test.ts` › "runTopup speaks only for the tap's identity (F04c K1)" |
-| 2 | MET | `acting-as.test.tsx`'s late-answer tests; J11, J16; probes P1, P2, P4 |
+| 2 | **NOT MET as written** (security SEC7, round 3) | consent, consent-required and language hold (`acting-as.test.tsx`, probes P1, P2). A previous identity's late 201 still deletes the next one's join key when that send has closed (409, 403, 429) or couldn't be marked (storage full). Main does the same; the contract's 200 ALREADY_JOINED prevents a second charge. The user decides at the merge |
 | 3 | MET | T6, T7, T8, T9, T17, T18, T19 |
-| 4 | MET, as narrowed after round 2 (spec note) | J3–J22; probes R7, R8, R14; the join fuzzer finds no lost key and no refusal after a possible charge |
+| 4 | MET as narrowed after round 2 (spec note; the user hasn't yet agreed to the narrowing) | J3–J22; probes R7, R8, R14; with normal storage the join fuzzers find no lost key and no refusal after a possible charge (storage that fills up: see AC 2) |
 | 5 | **NOT MET as written** | no existing assertion changed, and round 1's 34 probes are worse on none. Round 2 wrote five probes that fail only here, all minor and none moving money: N14, N3 and N6 (a real refusal reads "couldn't confirm"), N5 (a 422 keeps the key), N11 (after a hand-over the label waits for the next wallet read). The user decides at the merge |
 | 6 | MET | the gate above |
 
@@ -107,12 +107,20 @@ that commit.
 | R25 | quality Q1 (second path) | note for money | the same after a 404 or FAILED | fixed: the stale-note guard, T18 |
 | R26 | money M12 | MAJOR | a joined key was kept and could replay "You're in!" after leaving a free drop | fixed: every open send stored, J18, J21 |
 | R27 | money M13 | MAJOR | a mark that never cleared hid real refusals | fixed: each send closes itself, J17, J19 |
-| R28 | security SEC7 | MINOR | without a mark, a previous identity's late answer cleared the next one's key | fixed: J16 |
+| R28 | security SEC7 | MINOR | a previous identity's late answer cleared the next one's key | partly fixed (J16): its refusals never clear; its 201 still can, as on main → F04d (owner) |
 | R29 | security SEC6, money M14 | MINOR | the next identity's own 403 reads "couldn't confirm" | F04d (needs the owner) |
 | R30 | money M15 | MINOR | a 422 "key used for a different request" locks the key in that tab | rejected: the reviewer's own fuzzer then found lost and replaced keys with an unknown outcome and a possible charge shown refused; this app never reuses a key for another request (J20) |
 | R31 | money M16 | MINOR | a mark that can't be removed, or a 401 whose refresh got no answer, hides a later refusal | F04d (conservative) |
 | R32 | money M17 | MINOR | after a hand-over the label waits for the next wallet read | F04d (the tap creates nothing) |
 | R33 | money M18 | MINOR | AC 4's wording was wider than the code | fixed: the spec's note |
+
+## Review findings, round 3
+Round 3 ran on `5418d85`. Spec confirmed R1 and R24 fixed. Security passed.
+
+| ID | Reviewers | Severity | Summary | Decision |
+| --- | --- | --- | --- | --- |
+| R34 | security SEC7 | MINOR | R28's rest: a previous identity's 201 can delete the key the next one uses | F04d (owner); the one-line fix would bring R26 back |
+| R35 | security SEC8 | MINOR | when the wallet read fails, a released order's amount becomes the next identity's priced top-up (ETB 200 for ETB 50), as on main | F04d AC 4 |
 
 ## Gaps
 - The mock has one account: "the next identity" is the next sign-in's token. No Playwright run of a hand-over.

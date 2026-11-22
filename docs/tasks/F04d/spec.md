@@ -68,4 +68,8 @@ From F04c's round 2:
   next wallet read; the tap reads it and creates nothing (money M17).
 - Two sends at once: a 404 or FLAG_OFF answering the newer shows a refusal while the older may still charge (money
   N7; contract request 004's open question).
+- **A previous identity's 201 can delete the next one's key** when that one's send closed (409, 403, 429) or couldn't
+  be marked (storage full): security SEC7. Only an owner fixes it; "never clear after a hand-over" keeps a joined key.
+- **A failed wallet read keeps the previous identity's amount** on the priced button after its order was released
+  (security SEC8, AC 4).
 - F04c already stops a "Check again" whose order another screen's check released (T18, T19): keep that.
