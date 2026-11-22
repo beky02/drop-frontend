@@ -39,9 +39,14 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
    the request was still waiting for its token. No retry, socket or `onTicketError` follows.
 2. After `close()`, `subscribe()` opens nothing: no ticket request, no socket and no window listeners. The returned
    stop is safe to call, and `view()` is the idle view. Under `useLiveDrop`, a closed client opens nothing.
-3. A client that is not closed behaves as before. F05a's suites and F05b's fake-server tests pass unchanged.
+3. A client that is not closed behaves as before. F05a's suites and F05b's fake-server tests pass unchanged, except
+   F05a's Q3 test, which asserted that a closed client reconnects (amended 22 Nov 2026 with the user, see Notes). Its
+   late-unsubscribe coverage is kept.
 4. `pnpm verify` passes; size-limit within budget (figure recorded).
 
 ## Notes
 - 2026-11-22: created from F02d's review notes P2, L4 and L5 (live lane). Built on main, which has F05b, F02d and
   F02e.
+- 2026-11-22 (during implementation): a final `close()` reverses a documented and tested F05a rule (`close()` "isn't
+  terminal"), which this spec and the approved plan had missed. The user was asked and chose the final close; AC 3 was
+  amended for the one test that asserted the old rule.

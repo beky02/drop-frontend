@@ -11,7 +11,16 @@ was closed. The mini-app now closes its client on every hand-over (F02d), so bot
 This task makes the teardown abort the ticket request and makes `close()` final.
 
 ## Doc conflicts and decisions
-No conflict: the contract's `POST /live/ticket` is unchanged. A ticket that is never requested costs nothing, and a
+**One conflict, missed at the plan gate** (this section first said "no conflict", and AC 3 said F05a's suites would
+pass unchanged):
+- F05a's `packages/live/README.md` says `close()` "isn't terminal (a later `subscribe` opens again)", and its test Q3
+  asserts it. G2 reverses that.
+- The rule served F05a's SEC2 plan: call `close()` on session changes and reuse the client. F05b D3 replaced that
+  with rebuilding the client.
+- **Asked on 22 Nov 2026 during Phase 2; the user chose the final close.** The README changes, AC 3 is amended, and Q3
+  becomes two tests: the new rule, and the late-unsubscribe race after a release.
+
+The contract's `POST /live/ticket` is unchanged. A ticket that is never requested costs nothing, and a
 request aborted after it was sent may still have issued one, which expires unused (60 s). Decisions:
 
 - **G1 — abort on every teardown of the attempt.** `connect()` keeps its controller in the client (`ticketAbort`).
@@ -45,10 +54,10 @@ None.
 | File | Why |
 | --- | --- |
 | `packages/live/src/client.ts` | G1, G2 |
-| `packages/live/src/client.test.ts` | AC 1, AC 2 (Node, fake timers, the slow-ticket endpoint) |
+| `packages/live/src/client.test.ts` | AC 1, AC 2 (Node, fake timers, a held ticket endpoint); Q3 rewritten as two tests (the conflict above) |
 | `packages/live/src/react.test.tsx` | AC 2 under `useLiveDrop` and the window listeners (jsdom) |
 | `packages/live/README.md` | the lifecycle rule |
-| `docs/tasks/F05c/*`, `docs/tasks/README.md`, `docs/tasks/F02d/report.md` (its follow-up row) | the task's files and status |
+| `docs/tasks/F05c/*`, `docs/tasks/README.md`, `docs/tasks/F02d/report.md` and `docs/tasks/F02e/report.md` (their follow-up rows) | the task's files and status |
 
 ## Acceptance criteria → tests
 | AC | Test | How it proves it |
@@ -58,7 +67,8 @@ None.
 | 1 | `client.test.ts` › "the last follower leaving aborts the ticket request in flight (F05c)" | the linger ends mid-request |
 | 2 | `client.test.ts` › "a closed client stays closed: subscribe opens nothing, its stop is safe, view is idle (F05c)" | no ticket request, no socket, the same idle view |
 | 2 | `react.test.tsx` › "useLiveDrop on a closed client opens nothing and adds no window listeners (F05c)" | `window.addEventListener` spy; no ticket, no socket |
-| 3 | the existing `client.test.ts`, `react.test.tsx`, `e2e/fake-live-server.test.ts` and the mini-app's `live.test.tsx` / `identity.test.tsx` | unchanged and passing |
+| 2, 3 | `client.test.ts` › "Q3: a late unsubscribe after close() is harmless, and the closed client doesn't come back (F05c)"; "Q3: a late unsubscribe can't take down a drop followed again after its channel was released" | the amended rule; the old test's race coverage |
+| 3 | the existing `client.test.ts`, `react.test.tsx`, `e2e/fake-live-server.test.ts` and the mini-app's `live.test.tsx` / `identity.test.tsx` | unchanged and passing, Q3 excepted |
 | 4 | `pnpm verify` | the gate |
 
 ## Risks
