@@ -13,7 +13,7 @@ App-wide plumbing, added by the task that needs it (KICKOFF §3): session (teleb
   Idempotency-Key). A refused refresh signs in again through telebirr; outside telebirr there is no session (`anonymous`).
   **A wait for a token always ends (F05d):** `POST /auth/refresh` and `POST /auth/telebirr` get 20 s each (then
   NETWORK), `getAuthCode()` 60 s (then the sign-in error), so a wait can be 80 s, or 100 s after a refused refresh.
-  `pending()` is that work, which the live client's ticket timeout waits for.
+  `pending()` is that work and `onWork()` says when it begins: the live client's ticket timeout stops for it (F05f).
   **A refresh token is never sent twice if it may have been used** (the contract's Sessions rule): it leaves
   `sessionStorage` when sent and comes back only with a valid session with a new refresh token, or after a
   problem+json 429 `RATE_LIMITED` or 503 `INTERNAL` with `Retry-After`. A 2xx without a session is never adopted or

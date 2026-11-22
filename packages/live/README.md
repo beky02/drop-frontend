@@ -43,8 +43,9 @@ messages and connection changes, never on a tick or an unchanged pong.
 ## Protocol rules (`src/drop-state.ts`, `src/client.ts`)
 
 - **Ticket:** `POST /live/ticket` before **every** attempt (single use, 60 s); no session → a spectator's; abandoned
-  as a network failure after 10 s, not counting the session's work on a token: when the timer fires during a sign-in
-  or refresh (`waitForSession`, F05d) it waits for that, then gives the request a fresh 10 s. The API client's
+  as a network failure after 10 s, not counting the session's work on a token: the timer stops when a sign-in or
+  refresh begins (`onSessionWork`, F05f), waits for it (`waitForSession`, F05d), then gives the request a fresh 10 s,
+  and 20 s without such work in all. The API client's
   `getToken` and `waitForSession` must always settle: an abort can't end a wait for a token. Without `waitForSession`
   the 10 s count from the attempt's start. Its `url` gets `?ticket=`; only `wss:` opens — `ws:` on localhost / 127.0.0.1 /
   [::1] too only with `allowLoopbackWs` (mock mode and development, F05b). A socket not open after 6 s is abandoned.
@@ -109,6 +110,6 @@ mock build in Chromium).
 
 **Built in:** F01b (generated types), F05a (client, hook, fake), F05b (callbacks, `Retry-After`, hidden close; the
 real fake server and the mini-app's wiring), F05c (a final `close()`, the aborted ticket request),
-F05d (the timeout waits for the session). **Rules:** never imported by `packages/practice`.
+F05d (the timeout waits for the session), F05f (and is told when work begins). **Rules:** never imported by `packages/practice`.
 `ws-types.ts` is generated — never edit it. The main entry never reaches `testing/` or `validate.ts`
 (`src/entry.test.ts`).

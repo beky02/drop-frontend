@@ -38,7 +38,7 @@ export const REFETCH_EVERY_MS = 2500;
 
 export interface AppLiveOptions {
   api: ApiClient;
-  session: Pick<Session, "subscribe" | "getSnapshot" | "pending">;
+  session: Pick<Session, "subscribe" | "getSnapshot" | "pending" | "onWork">;
   /** The user's state in a drop may be out of date: refetch it (invalidate; refetchUserState). */
   refetch: (dropId: string) => void;
   /** Development / mock build: the validator (once loaded) and loopback `ws:`. */
@@ -111,6 +111,7 @@ export function createAppLive({
       api,
       allowLoopbackWs: devTools,
       waitForSession: () => session.pending(), // a slow sign-in or refresh isn't a dead network (F05d)
+      onSessionWork: (began) => session.onWork(began), // nor a short one (F05f)
       validate: devTools ? (message) => validator?.(message) ?? null : undefined,
       onSnapshot: (dropId, snapshot, you) => {
         // An end the event didn't bring (it came during a resync): the money moved all the same.

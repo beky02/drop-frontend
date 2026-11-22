@@ -272,6 +272,39 @@ describe("the ticket's timeout through the app (F05e AC 4)", () => {
     expect(app.shown.at(-1)).toBe("offline");
   });
 
+  it.each([
+    [6100, 800, 4000],
+    [9050, 600, 1000],
+    [100, 9400, 4000],
+  ])(
+    "a slow 401 (%i ms), a refresh (%i ms) and a resend (%i ms): live, never offline (F05f L1)",
+    async (first, refresh, resend) => {
+      /** Answers after `ms`, unless aborted first (as fetch does). */
+      const slow = (request: Request, ms: number, value: () => Response) =>
+        Promise.race([hung(request), after(ms, value)]);
+      const app = await open({
+        stored: true,
+        refresh: () => after(refresh, () => issue("refreshed")),
+        answer: (path, bearer, request) =>
+          path !== "/live/ticket"
+            ? undefined
+            : bearer === "Bearer A-old"
+              ? slow(request, first, () => problem(401, "UNAUTHENTICATED"))
+              : slow(request, resend, () =>
+                  Response.json({
+                    ticket: "ticket-late",
+                    url: FAKE_LIVE_URL,
+                    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+                  }),
+                ),
+      });
+      await run(first + refresh + resend + 100);
+      expect(app.shown).not.toContain("offline");
+      expect(app.shown.at(-1)).toBe("live");
+      expect(fake.connections).toHaveLength(1);
+    },
+  );
+
   it("a hung resend is abandoned 10 s after the refresh it waited for", async () => {
     const app = await open({
       stored: true,

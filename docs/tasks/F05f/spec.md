@@ -1,7 +1,7 @@
 ---
 id: F05f
 title: "Follow-up to F05e: screen reset after a failed refresh, false offline"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F05e]
 frames: []
 touches_money: false # true → money-reviewer (narrowed at the plan gate: the identity's timing is not touched)
