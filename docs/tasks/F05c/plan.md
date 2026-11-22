@@ -4,7 +4,7 @@
 
 ## Understanding
 The live client's `close()` tears everything down, but it leaves two things. First, a ticket request already in
-flight runs on: `connect()` keeps its AbortController local and only uses it for the 8 s timeout. The request may be
+flight runs on: `connect()` keeps its AbortController local and only uses it for the 10 s timeout. The request may be
 waiting in the session's `getToken` and go out after a sign-in; the server then issues a single-use ticket that the
 generation check throws away. Second, a later `subscribe()` brings the client back, because nothing records that it
 was closed. The mini-app now closes its client on every hand-over (F02d), so both cost a ticket and a 3G round trip.
@@ -26,7 +26,7 @@ request aborted after it was sent may still have issued one, which expires unuse
 - **G1 — abort on every teardown of the attempt.** `connect()` keeps its controller in the client (`ticketAbort`).
   `teardownSocket()` aborts it. Every teardown calls it: `close()`, the last follower leaving (`shutDown`), hidden for
   30 s (`sleep`), and a replace. A teardown already invalidates the attempt (its generation), so aborting changes
-  nothing a test of behaviour can see except the request itself. The 8 s timeout keeps its own abort, as now.
+  nothing a test of behaviour can see except the request itself. The 10 s timeout keeps its own abort, as now.
 - **G2 — `close()` is final.** A `closed` flag is set by `close()`. After it:
   - `subscribe()` returns a no-op stop, without a channel, window listeners or a connect;
   - `view()` returns the idle view (the same object per drop);
@@ -42,7 +42,9 @@ request aborted after it was sent may still have issued one, which expires unuse
   - `teardownSocket()`: `ticketAbort?.abort(); ticketAbort = null`.
   - `subscribe`: `if (closed) return () => {}`.
   - `view`: unchanged path (`channels` is empty after close, so it is the idle view).
-  - `close()`: sets `closed` first, then runs the current teardown. A second call does nothing.
+  - `close()`: sets `closed` first, then runs the current teardown, which is already harmless a second time.
+  - `schedulePhase`: `if (closed) return`. A `close()` from inside a callback or listener returns into the frame
+    handler, which would otherwise arm the phase timer again (found in Phase 2).
   - The interface doc for `close()` and `subscribe()` says it.
 - **`packages/live/README.md`:** the client's lifecycle.
 - **No UI, copy, money, clock maths, contract or mini-app changes.**
@@ -67,6 +69,8 @@ None.
 | 1 | `client.test.ts` › "the last follower leaving aborts the ticket request in flight (F05c)" | the linger ends mid-request |
 | 2 | `client.test.ts` › "a closed client stays closed: subscribe opens nothing, its stop is safe, view is idle (F05c)" | no ticket request, no socket, the same idle view |
 | 2 | `react.test.tsx` › "useLiveDrop on a closed client opens nothing and adds no window listeners (F05c)" | `window.addEventListener` spy; no ticket, no socket |
+| 1 | `client.test.ts` › "an outdated attempt ending doesn't lose the current one's abort (F05c)" | two attempts waiting for their token; the first ends; close still aborts the second |
+| 2 | `client.test.ts` › "close() from inside onSnapshot or a listener leaves no timer running (F05c)" | in-memory tickets; the timer count is 0 |
 | 2, 3 | `client.test.ts` › "Q3: a late unsubscribe after close() is harmless, and the closed client doesn't come back (F05c)"; "Q3: a late unsubscribe can't take down a drop followed again after its channel was released" | the amended rule; the old test's race coverage |
 | 3 | the existing `client.test.ts`, `react.test.tsx`, `e2e/fake-live-server.test.ts` and the mini-app's `live.test.tsx` / `identity.test.tsx` | unchanged and passing, Q3 excepted |
 | 4 | `pnpm verify` | the gate |

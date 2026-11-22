@@ -785,7 +785,7 @@ describe("review round 1 — minors", () => {
     expect(waits).toEqual([500, 1000, 2000]);
   });
 
-  it("Q3: a late unsubscribe after close() can't take down a drop followed again", async () => {
+  it("Q3: a late unsubscribe after close() is harmless, and the closed client doesn't come back (F05c)", async () => {
     const { fake, client, story } = setup();
     fake.play({
       name: "a",
@@ -798,7 +798,26 @@ describe("review round 1 — minors", () => {
     client.close();
     old.stop();
     old.stop(); // twice: idempotent
+    follow(client); // following again takes a new client (F05c)
+    await run(LIVE_TIMING.lingerMs + 200);
+    expect(fake.connections.map((connection) => connection.state)).toEqual(["closed"]);
+    expect(fake.subs(DROP)).toBe(1); // never subscribed again
+  });
+
+  it("Q3: a late unsubscribe can't take down a drop followed again after its channel was released", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const old = follow(client);
+    await run(50);
+    old.stop();
+    await run(LIVE_TIMING.lingerMs + 10); // released: the socket closed
     const again = follow(client);
+    old.stop(); // late, and twice: idempotent
     await run(LIVE_TIMING.lingerMs + 200);
     expect(again.view.connection).toBe("live");
     expect(fake.connections.at(-1)!.state).toBe("open");
@@ -1010,5 +1029,157 @@ describe("F05b — what the app hears from the client", () => {
     expect([at[1]! - at[0]!, at[2]! - at[1]!]).toEqual([5000, 1000]);
     await run(50);
     expect(drop.view.connection).toBe("live");
+  });
+});
+
+/**
+ * A ticket endpoint that never answers. It keeps each request it gets and whether it was already aborted on arrival:
+ * `fetch` never sends an aborted request, so those never reach the server.
+ */
+function heldTickets() {
+  const arrivals: { request: Request; abortedOnArrival: boolean }[] = [];
+  const fetch = (request: Request) => {
+    arrivals.push({ request, abortedOnArrival: request.signal.aborted });
+    return new Promise<Response>((_resolve, reject) => {
+      const abort = () => reject(new DOMException("The operation was aborted.", "AbortError"));
+      if (request.signal.aborted) return abort();
+      request.signal.addEventListener("abort", abort);
+    });
+  };
+  /** The requests that went out (not aborted before they reached the network). */
+  const sent = () => arrivals.filter((arrival) => !arrival.abortedOnArrival).map((a) => a.request);
+  return { fetch, arrivals, sent };
+}
+
+function setupHeld(getToken: () => string | null | Promise<string | null> = () => null) {
+  const fake = createFakeLive({ validateClient: createSchemaValidator("ClientMessage") });
+  const tickets = heldTickets();
+  const onTicketError = vi.fn();
+  const client = createLiveClient({
+    api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken, fetch: tickets.fetch }),
+    WebSocket: fake.WebSocket,
+    random: () => 0,
+    onTicketError,
+  });
+  clients.push(client);
+  return { fake, client, tickets, onTicketError };
+}
+
+describe("close() is final (F05c)", () => {
+  it("close() aborts a ticket request in flight: no socket, no retry, no onTicketError (F05c)", async () => {
+    const { fake, client, tickets, onTicketError } = setupHeld();
+    client.subscribe(DROP, () => {});
+    await run(100);
+    expect(tickets.sent()).toHaveLength(1);
+    expect(tickets.sent()[0]!.signal.aborted).toBe(false);
+    client.close();
+    expect(tickets.sent()[0]!.signal.aborted).toBe(true);
+    await run(60_000);
+    expect(tickets.arrivals).toHaveLength(1);
+    expect(fake.connections).toHaveLength(0);
+    expect(onTicketError).not.toHaveBeenCalled();
+  });
+
+  it("close() while the ticket request waits for its token: nothing goes out (F05c)", async () => {
+    let release = (_token: string | null) => {};
+    const token = new Promise<string | null>((resolve) => (release = resolve));
+    const { fake, client, tickets } = setupHeld(() => token);
+    client.subscribe(DROP, () => {});
+    await run(100);
+    expect(tickets.arrivals).toHaveLength(0); // waiting for the session (a sign-in, a refresh)
+    client.close();
+    release("next-identity-token");
+    await run(60_000);
+    expect(tickets.sent()).toEqual([]);
+    expect(fake.connections).toHaveLength(0);
+  });
+
+  it("the last follower leaving aborts the ticket request in flight (F05c)", async () => {
+    const { client, tickets } = setupHeld();
+    const stop = client.subscribe(DROP, () => {});
+    await run(100);
+    stop();
+    await run(LIVE_TIMING.lingerMs + 10); // the channel is released mid-request
+    expect(tickets.sent()).toHaveLength(1);
+    expect(tickets.sent()[0]!.signal.aborted).toBe(true);
+  });
+
+  it("a closed client stays closed: subscribe opens nothing, its stop is safe, view is idle (F05c)", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "a",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const before = follow(client);
+    await run(1000);
+    expect(before.view.connection).toBe("live");
+    client.close();
+    const idle = client.view(DROP);
+    const listener = vi.fn();
+    const stop = client.subscribe(DROP, listener);
+    await run(10_000);
+    expect(mock.log.filter((entry) => entry.op === "POST /live/ticket")).toHaveLength(1);
+    expect(fake.connections).toHaveLength(1);
+    expect(listener).not.toHaveBeenCalled();
+    expect(client.view(DROP)).toBe(idle);
+    expect(idle).toMatchObject({ connection: "connecting", snapshot: null });
+    stop();
+    stop();
+    client.close(); // twice: nothing
+  });
+
+  it("close() from inside onSnapshot or a listener leaves no timer running (F05c)", async () => {
+    for (const from of ["onSnapshot", "listener"] as const) {
+      const fake = createFakeLive();
+      const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+      const nextPhaseAt = new Date(fake.serverNow() + 30_000).toISOString();
+      fake.play({
+        name: from,
+        dropId: DROP,
+        subReplies: [{ messages: [story.snapshot(3410, 2200, { nextPhaseAt })] }],
+        steps: [],
+      });
+      const client: LiveClient = createLiveClient({
+        api: createApiClient({
+          baseUrl: MOCK_BASE_URL,
+          getToken: () => null,
+          fetch: slowTickets([0]).fetch, // in memory: a real fetch keeps timers of its own (keep-alive)
+        }),
+        WebSocket: fake.WebSocket,
+        random: () => 0,
+        onSnapshot: () => {
+          if (from === "onSnapshot") client.close();
+        },
+      });
+      clients.push(client);
+      client.subscribe(DROP, () => {
+        if (from === "listener" && client.view(DROP).snapshot !== null) client.close();
+      });
+      await run(1000);
+      expect(fake.connections.map((connection) => connection.state)).toEqual(["closed"]);
+      expect({ from, timers: vi.getTimerCount() }).toEqual({ from, timers: 0 });
+    }
+  });
+
+  it("an outdated attempt ending doesn't lose the current one's abort (F05c)", async () => {
+    const releases: ((token: string | null) => void)[] = [];
+    const { client, tickets } = setupHeld(
+      () => new Promise<string | null>((resolve) => releases.push(resolve)),
+    );
+    const stop = client.subscribe(DROP, () => {});
+    await run(100);
+    stop();
+    await run(LIVE_TIMING.lingerMs + 10); // the first attempt is torn down, still waiting for its token
+    client.subscribe(DROP, () => {}); // the second attempt
+    await run(10);
+    expect(releases).toHaveLength(2);
+    releases[0]!(null); // the first one ends
+    await run(10);
+    client.close();
+    releases[1]!(null);
+    await run(10);
+    expect(tickets.sent()).toEqual([]);
   });
 });

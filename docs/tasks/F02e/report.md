@@ -125,4 +125,4 @@ None.
 - **Session lane:** LocaleSync's `useChangeLocale` callbacks ignore an answer that arrives after a hand-over (SEC-E2).
 - **F12 (a11y):** after a hand-over's remount, move focus to the route's heading.
 - **F07:** the pending top-up in sessionStorage (F02d SEC-N2), unchanged here.
-- **packages/live:** `close()` aborts a ticket in flight and stays closed (the card proposed in F02d).
+- **packages/live:** `close()` aborts a ticket in flight and stays closed (the card proposed in F02d). Done in F05c.

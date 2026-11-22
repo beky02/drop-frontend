@@ -155,6 +155,7 @@ None.
   never hold a user's answer (C1). Done in F02e.
 - **Session lane, cheap:** `publish` skips an unchanged snapshot (P3); `retry()` returns the sign-in in flight (Q3).
   Done in F02e.
-- **packages/live:** `close()` aborts a ticket request in flight and marks the client closed (P2, L4, L5).
+- **packages/live:** `close()` aborts a ticket request in flight and marks the client closed (P2, L4, L5). Done in
+  F05c.
 - **F07 (top-up):** treat a 4xx other than 429 on the pending-top-up check as "not this user's order" and clear it
   (SEC-N2). Possibly a contract request for `NOT_FOUND` on another user's order.

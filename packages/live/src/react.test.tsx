@@ -365,3 +365,16 @@ describe("hydration (Q5)", () => {
     stop();
   });
 });
+
+describe("a closed client (F05c)", () => {
+  it("useLiveDrop on a closed client opens nothing and adds no window listeners (F05c)", async () => {
+    client.close();
+    const added = vi.spyOn(window, "addEventListener");
+    const { result } = renderHook(() => useLiveDrop(DROP), { wrapper });
+    await run(5000);
+    expect(added.mock.calls.map(([type]) => type)).not.toContain("online");
+    expect(mock.log.filter((entry) => entry.op === "POST /live/ticket")).toHaveLength(0);
+    expect(fake.connections).toHaveLength(0);
+    expect(result.current).toMatchObject({ connection: "connecting", snapshot: null });
+  });
+});
