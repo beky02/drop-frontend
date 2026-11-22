@@ -43,7 +43,7 @@ describe("design sample data", () => {
       phoneMasked: "+251 9•• ••• •42",
       freeTokens: 2,
       breakUntil: null,
-      preferences: { locale: "am", showMaskedPhone: false },
+      preferences: { locale: "en", showMaskedPhone: false },
       limits: { dailyLimitSantim: 30000, monthlyLimitSantim: 200000 },
     });
     expect(db.me.consentVersion).not.toBeNull();

@@ -56,9 +56,9 @@ export async function presetLocale(page: Page, locale: Locale, user: object = {}
     ({ locale, user }) => {
       if (window.sessionStorage.getItem("drop.e2e.preset")) return;
       window.sessionStorage.setItem("drop.e2e.preset", "1");
-      window.localStorage.setItem("drop.locale", locale);
+      window.localStorage.setItem("drop.locale.v2", locale);
       window.sessionStorage.setItem(
-        "drop.mocks.user",
+        "drop.mocks.user.v2",
         JSON.stringify({ ...user, preferences: { locale } }),
       );
     },

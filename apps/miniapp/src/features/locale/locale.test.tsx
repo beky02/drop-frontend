@@ -13,7 +13,7 @@ import {
 import { createTelebirrBridge } from "@drop/telebirr";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bootApp, memoryStorage, refuseNextRefresh } from "../../test/app";
 import { ForgetPreviousUser } from "../../test/providers";
 import { LocaleSync } from "./locale-sync";
@@ -23,6 +23,11 @@ const mock = setupMockServer();
 beforeAll(() => mock.listen());
 /** The locale cache (localStorage in the app) for one test: it outlives a "reload". */
 let cache = memoryStorage();
+// Most cases are an Amharic user's, switching to English; the default's own cases start with an empty cache.
+beforeEach(() => {
+  mock.db.me.preferences.locale = "am";
+  cache.setItem(LOCALE_STORAGE_KEY, "am");
+});
 afterEach(() => {
   mock.reset();
   cache = memoryStorage();
@@ -277,6 +282,76 @@ describe("before consent (plan C3)", () => {
     await settle(app);
     expect(sentPaths(app)).not.toContain("/me/preferences");
     await waitFor(() => expect(heading()).toBe("ዋሌት"));
+  });
+});
+
+describe("English is the default (ADR-F08)", () => {
+  beforeEach(() => cache.removeItem(LOCALE_STORAGE_KEY));
+
+  it("with no cache the first paint is English, then a saved Amharic wins", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await open({ delay: (path) => (path === "/me" ? held : undefined) });
+    expect(heading()).toBe("Wallet");
+    release();
+    await waitFor(() => expect(heading()).toBe("ዋሌት"));
+  });
+
+  it("a first-time user reads English though the server's own default is Amharic, and consent saves English", async () => {
+    mock.db.me.consentVersion = null;
+    const { app } = await open();
+    await meAnswered();
+    await settle(app);
+    expect(heading()).toBe("Wallet");
+    expect(patches()).toHaveLength(0);
+
+    act(() => app.session.markConsented());
+    await waitFor(() => expect(mock.db.me.preferences.locale).toBe("en"));
+    await meAnswered(2);
+    await settle(app);
+    expect(heading()).toBe("Wallet");
+    expect(patches()).toHaveLength(1);
+  });
+
+  it("Amharic cached by the old default is neither shown to a first-time user nor saved at consent", async () => {
+    cache.setItem("drop.locale", "am");
+    mock.db.me.preferences.locale = "en";
+    mock.db.me.consentVersion = null;
+    const { app } = await open();
+    await meAnswered();
+    expect(heading()).toBe("Wallet");
+
+    act(() => app.session.markConsented());
+    await settle(app);
+    expect(heading()).toBe("Wallet");
+    expect(sentPaths(app)).not.toContain("/me/preferences");
+  });
+
+  it("new rules don't turn a returning user's saved Amharic into English", async () => {
+    mock.db.me.consentVersion = "2026-01-01";
+    const { app } = await open();
+    await waitFor(() => expect(heading()).toBe("ዋሌት"));
+
+    act(() => app.session.markConsented());
+    await settle(app);
+    expect(sentPaths(app)).not.toContain("/me/preferences");
+    expect(mock.db.me.preferences.locale).toBe("am");
+  });
+
+  it("a returning user's choice on A1 still wins over the saved language", async () => {
+    mock.db.me.consentVersion = "2026-01-01";
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { app } = await open({ delay: (path) => (path === "/me" ? held : undefined) });
+    fireEvent.click(screen.getByRole("button", { name: "en" })); // before /me answers
+    release();
+    await meAnswered();
+    await settle(app);
+    expect(heading()).toBe("Wallet");
+
+    act(() => app.session.markConsented());
+    await waitFor(() => expect(mock.db.me.preferences.locale).toBe("en"));
+    await meAnswered(2);
   });
 });
 

@@ -22,18 +22,7 @@ afterEach(() => {
 });
 
 describe("I18nProvider", () => {
-  it("renders Amharic when nothing is cached", () => {
-    render(
-      <I18nProvider store={createLocaleStore(browserStorage)}>
-        <Title />
-      </I18nProvider>,
-    );
-    expect(screen.getByRole("heading")).toHaveTextContent("ዋሌት");
-    expect(document.documentElement.lang).toBe("am");
-  });
-
-  it("renders the cached locale and sets <html lang> to it", () => {
-    window.localStorage.setItem(LOCALE_STORAGE_KEY, "en");
+  it("renders English when nothing is cached", () => {
     render(
       <I18nProvider store={createLocaleStore(browserStorage)}>
         <Title />
@@ -41,6 +30,17 @@ describe("I18nProvider", () => {
     );
     expect(screen.getByRole("heading")).toHaveTextContent("Wallet");
     expect(document.documentElement.lang).toBe("en");
+  });
+
+  it("renders the cached locale and sets <html lang> to it", () => {
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, "am");
+    render(
+      <I18nProvider store={createLocaleStore(browserStorage)}>
+        <Title />
+      </I18nProvider>,
+    );
+    expect(screen.getByRole("heading")).toHaveTextContent("ዋሌት");
+    expect(document.documentElement.lang).toBe("am");
   });
 
   it("uses a fixed locale over the store", () => {
@@ -60,12 +60,12 @@ describe("I18nProvider", () => {
         <Title />
       </I18nProvider>,
     );
-    expect(screen.getByRole("heading")).toHaveTextContent("ዋሌት");
-
-    act(() => store.setLocale("en"));
     expect(screen.getByRole("heading")).toHaveTextContent("Wallet");
-    expect(document.documentElement.lang).toBe("en");
-    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("en");
+
+    act(() => store.setLocale("am"));
+    expect(screen.getByRole("heading")).toHaveTextContent("ዋሌት");
+    expect(document.documentElement.lang).toBe("am");
+    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("am");
   });
 });
 
@@ -86,21 +86,31 @@ describe("the locale store", () => {
       },
     };
     const store = createLocaleStore(() => blocked);
-    expect(store.getLocale()).toBe("am");
-    store.setLocale("en");
     expect(store.getLocale()).toBe("en");
+    expect(store.isSet()).toBe(false);
+    store.setLocale("am");
+    expect(store.getLocale()).toBe("am");
+    expect(store.isSet()).toBe(true);
+  });
+
+  it("tells a language that was set from the default", () => {
+    expect(createLocaleStore(browserStorage).isSet()).toBe(false);
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, "fr");
+    expect(createLocaleStore(browserStorage).isSet()).toBe(false);
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, "en"); // the default's value, but set
+    expect(createLocaleStore(browserStorage).isSet()).toBe(true);
   });
 
   it("notifies subscribers only when the locale changes", () => {
     const store = createLocaleStore(browserStorage);
     const listener = vi.fn();
     const unsubscribe = store.subscribe(listener);
-    store.setLocale("am");
-    expect(listener).not.toHaveBeenCalled();
     store.setLocale("en");
+    expect(listener).not.toHaveBeenCalled();
+    store.setLocale("am");
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
-    store.setLocale("am");
+    store.setLocale("en");
     expect(listener).toHaveBeenCalledTimes(1);
   });
 });
@@ -115,17 +125,23 @@ describe("toAppLocale", () => {
 
 describe("readCachedLocale", () => {
   it("ignores a value that is not a supported locale", () => {
-    expect(readCachedLocale(() => ({ getItem: () => "fr" }))).toBe("am");
+    expect(readCachedLocale(() => ({ getItem: () => "fr" }))).toBe("en");
   });
 
-  it("falls back to Amharic when storage throws", () => {
+  it("falls back to English when storage throws", () => {
     const getItem = vi.fn(() => {
       throw new DOMException("blocked", "SecurityError");
     });
-    expect(readCachedLocale(() => ({ getItem }))).toBe("am");
+    expect(readCachedLocale(() => ({ getItem }))).toBe("en");
   });
 
-  it("falls back to Amharic when there is no storage", () => {
-    expect(readCachedLocale(() => undefined)).toBe("am");
+  it("ignores what was cached while Amharic was the default: nobody need have chosen it (ADR-F08)", () => {
+    window.localStorage.setItem("drop.locale", "am");
+    expect(readCachedLocale(browserStorage)).toBe("en");
+    expect(createLocaleStore(browserStorage).isSet()).toBe(false);
+  });
+
+  it("falls back to English when there is no storage", () => {
+    expect(readCachedLocale(() => undefined)).toBe("en");
   });
 });

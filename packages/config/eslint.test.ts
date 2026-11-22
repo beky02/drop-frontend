@@ -144,7 +144,7 @@ describe("no I/O where it doesn't belong", () => {
   });
 
   it("lets the i18n provider read the cached locale", async () => {
-    const code = `export const read = () => window.localStorage.getItem("drop.locale");\n`;
+    const code = `export const read = () => window.localStorage.getItem("drop.locale.v2");\n`;
     expect(await ruleIds("packages/i18n/src/provider.tsx", code)).toEqual([]);
   });
 

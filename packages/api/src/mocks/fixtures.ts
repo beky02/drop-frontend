@@ -410,7 +410,7 @@ export function createFixtures(nowDate: Date) {
     consentRequired: false,
     currentConsentVersion: CONSENT_VERSION,
     preferences: {
-      locale: "am",
+      locale: "en",
       showMaskedPhone: false,
       remindersEnabled: true,
       smsReminders: false,

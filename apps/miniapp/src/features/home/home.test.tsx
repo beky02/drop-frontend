@@ -87,7 +87,7 @@ async function openHome(
   locale: Locale = "en",
   url = "/",
 ) {
-  // LocaleSync follows the user's saved language (Selam_42's is Amharic).
+  // LocaleSync follows the user's saved language (the test's own).
   mock.db.me.preferences.locale = locale;
   navigation.setUrl(url);
   const app = bootApp(options);

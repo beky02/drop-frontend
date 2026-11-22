@@ -696,8 +696,8 @@ describe("state-driven answers", () => {
       null,
     ],
     [
-      "ledger: in English",
-      () => void (mock.db.me.preferences.locale = "en"),
+      "ledger: in Amharic",
+      () => void (mock.db.me.preferences.locale = "am"),
       "GET /wallet/ledger",
       REQUESTS["GET /wallet/ledger"],
       200,

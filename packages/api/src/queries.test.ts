@@ -27,7 +27,7 @@ describe("query options", () => {
     expect(options.queryKey).toEqual(["me"]);
     expect(queryKeys.me).toEqual(["me"]);
     const me = await new QueryClient().fetchQuery(options);
-    expect(me).toMatchObject({ handle: "Selam_42", preferences: { locale: "am" } });
+    expect(me).toMatchObject({ handle: "Selam_42", preferences: { locale: "en" } });
     expect(mock.log.map((entry) => entry.op)).toEqual(["GET /me"]);
   });
 

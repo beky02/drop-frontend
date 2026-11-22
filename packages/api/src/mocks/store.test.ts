@@ -205,6 +205,7 @@ describe("bid", () => {
 
 describe("top-up", () => {
   it("is PENDING until polled, then PAID credits the balance once, with a ledger row in the user's locale", async () => {
+    mock.db.me.preferences.locale = "am";
     const order = await unwrap(topUp(10000));
     expect(order).toMatchObject({
       amountSantim: 10000,
@@ -383,6 +384,7 @@ describe("state", () => {
   });
 
   it("the locale preference picks the language of the ledger labels", async () => {
+    mock.db.me.preferences.locale = "am";
     await unwrap(
       api.PATCH("/me/preferences", {
         params: { header: idempotencyHeader(key()) },

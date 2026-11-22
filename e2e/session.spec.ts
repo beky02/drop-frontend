@@ -54,7 +54,7 @@ test.describe("session", () => {
       refreshToken: expect.stringMatching(/^mock-refresh-/),
       consentRequired: false,
     });
-    expect(where.localKeys).toEqual(["drop.locale"]);
+    expect(where.localKeys).toEqual(["drop.locale.v2"]);
     for (const place of [where.local, where.cookie, where.url]) {
       expect(place).not.toMatch(/mock-access|mock-refresh|test-\+251/);
     }
@@ -65,17 +65,17 @@ test.describe("session", () => {
   }) => {
     const first = await browser.newPage();
     await first.addInitScript(() =>
-      window.sessionStorage.setItem("drop.mocks.user", JSON.stringify({ consentVersion: null })),
+      window.sessionStorage.setItem("drop.mocks.user.v2", JSON.stringify({ consentVersion: null })),
     );
     await first.goto("/wallet/");
     await expect(first).toHaveURL(/\/welcome\/$/);
-    await expect(first.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, "am"));
+    await expect(first.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, "en"));
 
     const consented = await browser.newPage();
     await consented.goto("/wallet/");
     await logAfterMe(consented);
     await expect(consented).toHaveURL(/\/wallet\/$/);
-    await expect(consented.getByRole("heading", { level: 1 })).toHaveText(titleFor(wallet, "am"));
+    await expect(consented.getByRole("heading", { level: 1 })).toHaveText(titleFor(wallet, "en"));
   });
 
   test("the user's /me locale wins over the cache, and the server's answer survives a reload", async ({
@@ -85,9 +85,9 @@ test.describe("session", () => {
     await page.addInitScript(() => {
       if (window.sessionStorage.getItem("drop.e2e.preset")) return;
       window.sessionStorage.setItem("drop.e2e.preset", "1");
-      window.localStorage.setItem("drop.locale", "am");
+      window.localStorage.setItem("drop.locale.v2", "am");
       window.sessionStorage.setItem(
-        "drop.mocks.user",
+        "drop.mocks.user.v2",
         JSON.stringify({ preferences: { locale: "en" } }),
       );
     });
@@ -114,6 +114,31 @@ test.describe("session", () => {
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(wallet, "am"));
     await expect(page.locator("html")).toHaveAttribute("lang", "am");
+  });
+
+  test("what the old Amharic default saved never turns Home Amharic, not even for a frame (ADR-F08)", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("drop.locale", "am");
+      window.sessionStorage.setItem(
+        "drop.mocks.user",
+        JSON.stringify({ preferences: { locale: "am" } }),
+      );
+      const shown = new Set<string>();
+      Object.assign(window, { shownLanguages: shown });
+      new MutationObserver(() => {
+        if (document.documentElement?.lang) shown.add(document.documentElement.lang);
+      }).observe(document, { subtree: true, childList: true, attributes: true });
+    });
+    await page.goto("/");
+    await logAfterMe(page);
+    // The locale is cached once /me's has been applied.
+    await page.waitForFunction(() => window.localStorage.getItem("drop.locale.v2") === "en");
+    const shown = await page.evaluate(() => [
+      ...(window as unknown as { shownLanguages: Set<string> }).shownLanguages,
+    ]);
+    expect(shown).toEqual(["en"]);
   });
 
   test("a failed sign-in shows the error, and Try again signs in with a new code", async ({

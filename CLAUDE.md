@@ -16,7 +16,7 @@ Read before any task: `docs/design/design-spec.md` (the UI source of truth), `do
 5. **One idempotency key per user action** (UUID v4). Retries reuse it. Join after a low-balance top-up reuses the original key.
 6. **Practice drop is client-only** (`packages/practice`) and clearly labelled. `packages/practice` must never import `packages/api` or `packages/live`, and apps must never mix practice bots into real drops.
 7. **Price on the button, worst case first.** Every chargeable action shows its ETB amount on the button; the first bid in a drop shows the max-spend sheet (C1).
-8. **Amharic first.** Default locale `am`; all strings in `packages/i18n` messages (no hard-coded copy). Amharic body text ≥ 13 px, line-height ≥ 1.5.
+8. **English by default, Amharic complete.** Default locale `en` (ADR-F08); a saved language always wins; all strings in `packages/i18n` messages in both (no hard-coded copy). Amharic body text ≥ 13 px, line-height ≥ 1.5.
 9. **Privacy.** Never display a full phone number of anyone but the user themself (only on E1/E2). Show `phoneMask` only when the API provides it; otherwise "Verified telebirr user · number hidden".
 10. **Budget.** Mini-app first load < 300 KB gzipped (size-limit in CI). Touch targets ≥ 48 px. Works at 360 × 800 with 3G latency.
 

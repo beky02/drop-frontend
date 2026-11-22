@@ -12,9 +12,10 @@ export type ScenarioEntry = [name: ScenarioName, options: ScenarioOptions];
 /**
  * The mock user's consent and preferences (F02b): a test presets them before load (`{"consentVersion": null}` for a
  * first-time user), and the browser mock writes them back after every change, so they survive a reload like a
- * server's. Everything else starts from the sample data on each load.
+ * server's. Everything else starts from the sample data on each load. `.v2` since the sample user reads English
+ * (ADR-F08): users saved under the old key would keep the tab in Amharic.
  */
-export const USER_STORAGE_KEY = "drop.mocks.user";
+export const USER_STORAGE_KEY = "drop.mocks.user.v2";
 
 /** `{"consentVersion":null}` → a checked MockUser; nothing stored → undefined; anything else throws. */
 export function parseUserPreset(raw: string | null): MockUser | undefined {

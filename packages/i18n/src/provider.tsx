@@ -11,14 +11,16 @@ export type Locale = "am" | "en";
 /** The contract's `Preferences.locale`. */
 export type ServerLocale = "am" | "en" | "om";
 
-/** Amharic first (CLAUDE.md rule 8). */
-export const DEFAULT_LOCALE: Locale = "am";
+/** What anyone without a saved language reads (ADR-F08). A saved one always wins. */
+export const DEFAULT_LOCALE: Locale = "en";
 
 /**
  * Where the last locale is cached for the first paint, before `/me` answers (ADR-F05). It holds the locale and
- * nothing else from `/me` (F02a security review). The only `localStorage` key in the apps (lint).
+ * nothing else from `/me` (F02a security review). The only `localStorage` key in the apps (lint). `.v2` since English
+ * became the default (ADR-F08): `drop.locale` also holds the old default, which would read as the user's choice.
+ * Change the key again if the default changes again.
  */
-export const LOCALE_STORAGE_KEY = "drop.locale";
+export const LOCALE_STORAGE_KEY = "drop.locale.v2";
 
 /** Drops run on Addis Ababa time. */
 export const TIME_ZONE = "Africa/Addis_Ababa";
@@ -33,22 +35,26 @@ export function toAppLocale(locale: ServerLocale): Locale {
 type ReadStorage = Pick<Storage, "getItem">;
 type ReadWriteStorage = Pick<Storage, "getItem" | "setItem">;
 
-/**
- * The cached locale, or the default. Storage can be missing or throw (private mode, blocked site data, the
- * WebView's policies), so any failure falls back to Amharic.
- */
-export function readCachedLocale(getStorage: () => ReadStorage | undefined): Locale {
+/** The cached locale, or null. Storage can be missing or throw (private mode, blocked site data, WebView policies). */
+function readSaved(getStorage: () => ReadStorage | undefined): Locale | null {
   try {
     const value = getStorage()?.getItem(LOCALE_STORAGE_KEY);
-    return value === "am" || value === "en" ? value : DEFAULT_LOCALE;
+    return value === "am" || value === "en" ? value : null;
   } catch {
-    return DEFAULT_LOCALE;
+    return null;
   }
 }
 
+/** The cached locale, or the default when there is none or it can't be read. */
+export function readCachedLocale(getStorage: () => ReadStorage | undefined): Locale {
+  return readSaved(getStorage) ?? DEFAULT_LOCALE;
+}
+
 export interface LocaleStore {
-  /** The current locale: the last one set, else the cache, else Amharic. */
+  /** The current locale: the last one set, else the cache, else the default. */
   getLocale(): Locale;
+  /** Whether a language was set, now or on an earlier load. False means the screen only shows the default. */
+  isSet(): boolean;
   /** Switch the screen and cache the choice for the next first paint. */
   setLocale(locale: Locale): void;
   subscribe(listener: () => void): () => void;
@@ -57,16 +63,19 @@ export interface LocaleStore {
 /** A locale the app sets (from `/me`, a `PATCH /me/preferences` answer) and the provider follows. */
 export function createLocaleStore(getStorage: () => ReadWriteStorage | undefined): LocaleStore {
   let current: Locale | null = null;
+  let wasSet = false; // also when storage can't keep it
   const listeners = new Set<() => void>();
   return {
     getLocale: () => (current ??= readCachedLocale(getStorage)),
+    isSet: () => wasSet || readSaved(getStorage) !== null,
     setLocale(locale) {
       const changed = (current ?? readCachedLocale(getStorage)) !== locale;
       current = locale;
+      wasSet = true;
       try {
         getStorage()?.setItem(LOCALE_STORAGE_KEY, locale);
       } catch {
-        // Blocked storage: the screen still switches; the next first paint is Amharic until /me answers.
+        // Blocked storage: the screen still switches; the next first paint is the default until /me answers.
       }
       if (changed) for (const listener of listeners) listener();
     },
@@ -96,7 +105,7 @@ type I18nProviderProps = {
 };
 
 export function I18nProvider({ children, locale: fixed, store = localeStore }: I18nProviderProps) {
-  // The exported HTML is Amharic (the server snapshot); the cached or chosen locale applies on hydration.
+  // The exported HTML is in the default (the server snapshot); the cached or chosen locale applies on hydration.
   const followed = useSyncExternalStore(store.subscribe, store.getLocale, serverLocale);
   const locale = fixed ?? followed;
 
