@@ -145,7 +145,7 @@ describe("a wait that never ended (F05d AC 1, AC 3)", () => {
     await run(0);
     expect(app.sent("/auth/telebirr")).toEqual([]);
 
-    void app.session.retry();
+    act(() => void app.session.retry()); // publishes at once: the live store rebuilds
     await run(0);
     expect(app.session.getSnapshot().status).toBe("signed-in");
     expect(app.codes()).toBe(2);
@@ -171,7 +171,7 @@ describe("a wait that never ended (F05d AC 1, AC 3)", () => {
       await run(100);
       expect(app.shown.at(-1)).not.toBe("connecting");
 
-      void app.session.retry();
+      act(() => void app.session.retry()); // publishes at once: the live store rebuilds
       await run(0);
       expect(app.session.getSnapshot().status).toBe("signed-in");
       expect(app.codes()).toBe(2);
