@@ -64,7 +64,11 @@ describe("signing in (AC 2)", () => {
       consentRequired: false,
     });
     expect(storage.getItem(SESSION_STORAGE_KEY)).not.toContain(MOCK_AUTH_CODE);
-    expect(session.getSnapshot()).toEqual({ status: "signed-in", consentRequired: false, identity: 0 });
+    expect(session.getSnapshot()).toEqual({
+      status: "signed-in",
+      consentRequired: false,
+      identity: 0,
+    });
   });
 
   it.each([
@@ -87,7 +91,11 @@ describe("signing in (AC 2)", () => {
   it("outside telebirr there is no session and no request, and nothing falls back to the mock", async () => {
     const { api, session, storage, sent } = boot({ bridge: createTelebirrBridge(undefined) });
     await expect(session.getToken()).resolves.toBeNull();
-    expect(session.getSnapshot()).toEqual({ status: "anonymous", consentRequired: false, identity: 0 });
+    expect(session.getSnapshot()).toEqual({
+      status: "anonymous",
+      consentRequired: false,
+      identity: 0,
+    });
     expect(sent).toEqual([]);
 
     await unwrap(api.GET("/drops", { params: { query: { status: "live" } } }));
@@ -101,7 +109,11 @@ describe("signing in (AC 2)", () => {
     mock.db.me.consentVersion = null;
     const { session, storage } = boot();
     await session.start();
-    expect(session.getSnapshot()).toEqual({ status: "signed-in", consentRequired: true, identity: 0 });
+    expect(session.getSnapshot()).toEqual({
+      status: "signed-in",
+      consentRequired: true,
+      identity: 0,
+    });
     expect(stored(storage).consentRequired).toBe(true);
 
     session.markConsented();
@@ -112,12 +124,20 @@ describe("signing in (AC 2)", () => {
   it("requireConsent() stores and publishes consentRequired, so a reload still asks for consent (F02c)", async () => {
     const { session, storage } = boot();
     await session.start();
-    expect(session.getSnapshot()).toEqual({ status: "signed-in", consentRequired: false, identity: 0 });
+    expect(session.getSnapshot()).toEqual({
+      status: "signed-in",
+      consentRequired: false,
+      identity: 0,
+    });
     const seen: boolean[] = [];
     session.subscribe(() => seen.push(session.getSnapshot().consentRequired));
 
     session.requireConsent();
-    expect(session.getSnapshot()).toEqual({ status: "signed-in", consentRequired: true, identity: 0 });
+    expect(session.getSnapshot()).toEqual({
+      status: "signed-in",
+      consentRequired: true,
+      identity: 0,
+    });
     expect(stored(storage).consentRequired).toBe(true);
     expect(seen).toEqual([true]);
 
@@ -129,7 +149,11 @@ describe("signing in (AC 2)", () => {
     const { session, storage } = boot({ bridge: createTelebirrBridge(undefined) });
     await session.start();
     session.requireConsent();
-    expect(session.getSnapshot()).toEqual({ status: "anonymous", consentRequired: false, identity: 0 });
+    expect(session.getSnapshot()).toEqual({
+      status: "anonymous",
+      consentRequired: false,
+      identity: 0,
+    });
     expect(storage.length).toBe(0);
   });
 });
@@ -149,7 +173,11 @@ describe("a sign-in that fails", () => {
 
     await session.retry();
     // A sign-in after the error: maybe someone else (F02d).
-    expect(session.getSnapshot()).toEqual({ status: "signed-in", consentRequired: false, identity: 1 });
+    expect(session.getSnapshot()).toEqual({
+      status: "signed-in",
+      consentRequired: false,
+      identity: 1,
+    });
     expect((bridge as MockTelebirr).calls.getAuthCode).toBe(2);
   });
 
