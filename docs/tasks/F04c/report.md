@@ -4,8 +4,8 @@
 - **Diff:** `git diff main...HEAD`. It fixes main's wrong-person charge. **Split at the user's decision:** the double
   top-up is F04d and is main's behaviour here, unchanged.
 - **K1** `lib/acting-as.ts` and the six writes; the top-up's create, sheet, polls and check follow the tap's identity.
-- **K4** `features/drop/detail-screen.tsx`: main's handler plus `here()` after the check and the wallet read.
-- **K5** `features/join/{use-join,join-key,join-view}.ts`: "may have charged" is stored with the key as the send leaves.
+- **K4** `features/drop/detail-screen.tsx`: main's handler plus `here()`, the wallet refresh on PAID and the stale-note guard.
+- **K5** `features/join/{use-join,join-key,join-view}.ts`: every send still open is stored with the key.
 - **K6** `lib/query-client.ts`, `use-change-locale.ts`, `use-accept-consent.ts`: late answers stay their identity's.
 - **Where the risk is:** K5's clearing and marking (a key lost, a refusal shown, a key kept for good); anything here
   that makes main's open top-up bugs worse.
@@ -16,8 +16,10 @@
 | Check | Result | Command |
 | --- | --- | --- |
 | Round 2, `dc34f89` | PASS: 1,593 unit tests (api 425, ui 427, miniapp 287, core-ts 140 with the golden CSVs, live 122, root 113, config 47, i18n 17, telebirr 15), 401 Playwright tests (live 14, static 165, dev 2, stories 220), no retries | `pnpm verify` |
-| size-limit | `/drop` 259.76 kB (main 259.04), `/` 255.19 kB (main 254.95), `/welcome` 246.31 kB (main 246.05), every other route 242.24–242.42 kB, of 300 kB | `size-limit` |
-| Reviewers' probes, against main | 34 probes (money 22, security crossing 12): worse than main on none, better on 9; the 13 still failing fail with main's own values (all F04d's) | the probe files named by round 1, on an export |
+| Round 3, `5418d85` | PASS: 1,608 unit tests (miniapp 302, the rest as above), 401 Playwright tests, no retries | `pnpm verify` |
+| size-limit, `5418d85` | `/drop` 259.89 kB (main 259.04), `/` 255.19 kB (main 254.95), `/welcome` 246.31 kB (main 246.05), every other route 242.24–242.42 kB, of 300 kB | `size-limit` |
+| Round 1's probes, against main | 34 probes (money 22, security crossing 12): worse than main on none; 11 still fail, as on main (all F04d's) | the probe files named by round 1, on an export |
+| Round 2's money probes, against main | 32 fail here, 54 on main; five fail only here (N3, N5, N6, N11, N14; see AC 5) | probe-join, -extra, -hidden, -sweep on an export |
 
 ## Self-review
 - **Server is right:** nothing optimistic. A 401, or a 403 after a send that may have charged, is shown as unknown.
@@ -35,20 +37,23 @@
 | AC | Status | Evidence |
 | --- | --- | --- |
 | 1 | MET | J1, J2, T1, T5, T6, T10; `acting-as.test.tsx`; `use-topup.test.ts` › "runTopup speaks only for the tap's identity (F04c K1)" |
-| 2 | MET | `acting-as.test.tsx`'s late-answer tests; J11; probes P1, P2, P4 |
-| 3 | MET | T6, T7, T8, T9, T17 |
-| 4 | MET | J3–J14; probes R7, R8, R14 |
-| 5 | MET | the existing suites pass with no assertion changed (one setup argument); the 34 probes against main above |
+| 2 | MET | `acting-as.test.tsx`'s late-answer tests; J11, J16; probes P1, P2, P4 |
+| 3 | MET | T6, T7, T8, T9, T17, T18, T19 |
+| 4 | MET, as narrowed after round 2 (spec note) | J3–J22; probes R7, R8, R14; the join fuzzer finds no lost key and no refusal after a possible charge |
+| 5 | **NOT MET as written** | no existing assertion changed, and round 1's 34 probes are worse on none. Round 2 wrote five probes that fail only here, all minor and none moving money: N14, N3 and N6 (a real refusal reads "couldn't confirm"), N5 (a 422 keeps the key), N11 (after a hand-over the label waits for the next wallet read). The user decides at the merge |
 | 6 | MET | the gate above |
 
 ## Tests proven
-- **On main `f791860`:** 26 of `money-actions.test.tsx`'s 39 tests fail. The 13 that pass guard what main already did
-  and this change could break: J10 (2), J14, T11, T13 (4), T14, T15 (2), T17, and T8's hand-over variant (a hand-over
+- **On main `f791860`:** 35 of `money-actions.test.tsx`'s 54 tests fail. The 19 that pass guard what main already did
+  and this change could break: J10 (2), J14, J17 (2), J18, J19, J21, J22, T11, T13 (4), T14, T15 (2), T17, and T8's hand-over variant (a hand-over
   cancels the wallet read by itself; T9 is the test of that check).
 - **Each fix of round 1 was seen failing first:** nine join tests before 70b8f4d, three late-answer tests before
   5286570.
 - **The 13 guards added after round 1, broken alone:** 11 caught at first. The two that weren't matter only when
   storage refuses the mark; J15 was added and all 13 are caught.
+- **Round 2's fixes, each seen failing first:** T18, T19, J16 (2 each), J17 (2), J18, J19, J21. J22 and J20 guard
+  what the fix could break.
+- **Round 2's 12 guards, broken alone:** all caught.
 - **Round 1's lesson:** breaking the author's own list of guards caught all 54 and still missed three blockers. The
   reviewers' own probes are the evidence here.
 
@@ -91,12 +96,30 @@ Notes:
 - The money reviewer had one command denied by permissions (it named `.env.example` by mistake). It didn't run and
   wasn't retried.
 
+## Review findings, round 2
+Round 2 ran on `3ddf1ff` and `f75b2f8` (the same app code). Security passed. Money failed, and the spec re-check found
+a second path to R1. Quality confirmed R1 fixed and named one more path. All fixes are in `5418d85`; round 3 confirms
+that commit.
+
+| ID | Reviewers | Severity | Summary | Decision |
+| --- | --- | --- | --- | --- |
+| R24 | spec S1 (second path) | BLOCKER | a check answered PAID after Back left an unpriced "Check again" that could order and charge | fixed: the wallet refresh, T19 |
+| R25 | quality Q1 (second path) | note for money | the same after a 404 or FAILED | fixed: the stale-note guard, T18 |
+| R26 | money M12 | MAJOR | a joined key was kept and could replay "You're in!" after leaving a free drop | fixed: every open send stored, J18, J21 |
+| R27 | money M13 | MAJOR | a mark that never cleared hid real refusals | fixed: each send closes itself, J17, J19 |
+| R28 | security SEC7 | MINOR | without a mark, a previous identity's late answer cleared the next one's key | fixed: J16 |
+| R29 | security SEC6, money M14 | MINOR | the next identity's own 403 reads "couldn't confirm" | F04d (needs the owner) |
+| R30 | money M15 | MINOR | a 422 "key used for a different request" locks the key in that tab | rejected: the reviewer's own fuzzer then found lost and replaced keys with an unknown outcome and a possible charge shown refused; this app never reuses a key for another request (J20) |
+| R31 | money M16 | MINOR | a mark that can't be removed, or a 401 whose refresh got no answer, hides a later refusal | F04d (conservative) |
+| R32 | money M17 | MINOR | after a hand-over the label waits for the next wallet read | F04d (the tap creates nothing) |
+| R33 | money M18 | MINOR | AC 4's wording was wider than the code | fixed: the spec's note |
+
 ## Gaps
 - The mock has one account: "the next identity" is the next sign-in's token. No Playwright run of a hand-over.
 - telebirr's real sheet, WebView reloads and relaunches can't be exercised.
 - **Main still isn't safe for real top-ups** (F04d).
-- Conservative by K5: once a send may have charged, a 403 reads "couldn't confirm" in that tab until a 200/201, also
-  for the next identity, which shares the key per drop.
+- Conservative by K5: once a send may have charged, a 403 reads "couldn't confirm" in that tab until
+  that send is answered or a 200/201 ends the join, also for the next identity, which shares the key per drop.
 - A join key doesn't survive refused storage plus a remount (F04d; the contract's 200 ALREADY_JOINED prevents a second
   charge).
 - After a hand-over the polling stops, so a payment that lands later shows on the next wallet read. The top-up button
