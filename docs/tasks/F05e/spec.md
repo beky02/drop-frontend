@@ -1,7 +1,7 @@
 ---
 id: F05e
 title: "Follow-up to F05d: refresh rules, sign-in limit, the ticket's idle timeout"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked
+status: planned # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F02e, F05c, F04c, F04d]
 frames: []
 touches_money: true # true → money-reviewer (one order and one charge through a hand-over)
@@ -60,3 +60,5 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 ## Notes
 - 2026-11-22: created from the user's brief after F05d's merge. Contract stays 0.5.0. One review pass, no new review
   for a bug fix (the user's rule). No push, merge or sync without the user's yes.
+- 2026-11-22, plan gate: the user re-decided "defer login" as "reset after sign-in" (spend the token, keep the screen
+  until the sign-in answers, then hand over), limited automatic sign-ins to 3 in 15 minutes, and approved the plan.
