@@ -57,3 +57,8 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 - **2026-11-22, blocked: do not merge.** The review failed (report.md, "Review findings"). Two money blockers also
   exist on main `f791860`. Waiting for the user: fix main first as its own task, or inside F05d. The "defer login"
   decision is to be put to the user again, because its cost was understated at the plan gate.
+- **2026-11-22, later: merged into local main at the user's request, still blocked.** This replaces "do not merge"
+  above and in report.md. On the merged code M1 and M2 don't reproduce (F04c, F04d): one order, one charge. The other
+  findings are not fixed, so acceptance criteria 2 and 3 are still not met. Seen on the merge, and not on main
+  before it: one failed refresh signs in through telebirr again and resets the screen (L3), and ten failed
+  refreshes make ten sign-ins (SEC3). Settle "defer login" with the user before the live room ships (F06).

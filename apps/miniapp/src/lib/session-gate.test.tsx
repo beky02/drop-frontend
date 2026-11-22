@@ -246,7 +246,10 @@ describe("a sign-in that fails", () => {
     act(() => button.focus());
     fireEvent.click(button);
     await waitFor(() => expect(button).toHaveAttribute("aria-busy", "false"));
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "You're offline" }));
+    // The focus moves in an effect, which can run after the commit that clears aria-busy.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("heading", { name: "You're offline" })),
+    );
   });
 });
 
