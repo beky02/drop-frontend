@@ -44,7 +44,8 @@ shared mock through the app's real wiring.
 
 - `apps/miniapp/src/lib/api.ts` builds `api` and `session` together: every request carries the session's access
   token, and a 401 triggers one shared `POST /auth/refresh` and one re-send of the same request (same
-  Idempotency-Key). Features never read tokens, never call `/auth/*`, never refresh themselves.
+  Idempotency-Key), only for the same identity. After a hand-over (F02d), the 401 comes back and the screen shows its
+  error. Features never read tokens, never call `/auth/*`, never refresh themselves.
 - `useSession()` (`src/lib/session-gate.tsx`) → `{ status, consentRequired }`. `status` is `anonymous` outside
   telebirr (a browser): public reads only. `SessionGate` (in `providers.tsx`) owns consent routing — a first-time
   user goes to `/welcome` (A1), anyone else on `/welcome` goes to `/` — and shows a failed sign-in with a retry.
