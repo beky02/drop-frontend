@@ -1,7 +1,7 @@
 ---
 id: F04c
 title: "Fix: a money action belongs to its tap — join, top-up, hand-over, Back"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: blocked # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F04b, F02e]
 frames: []
 touches_money: true # true → money-reviewer (join, top-up, idempotency keys)
@@ -49,3 +49,5 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 
 ## Notes
 - 2026-11-22: created at the user's decision "Fix main first" after F05d's review. Built from main `f791860`.
+- 2026-11-22: **blocked, do not merge.** The review of `cf097ca` found regressions and three blockers (report.md).
+  Waiting for the user: split the top-up half into F04d, or fix all of it here.

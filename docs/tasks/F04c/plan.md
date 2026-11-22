@@ -3,6 +3,15 @@
 **Plan gate (22 Nov 2026): approved** as written, the three visible changes included. The user's other answer: fix on
 contract 0.5.0; the sync stays its own change, from drop-backend's main.
 
+## Conflicts found by the review (22 Nov 2026, awaiting the user)
+- **K2, K3** add regressions (report R1, R2, R8, R13), and "Stale label: no second order" under Risks is false. "Stuck
+  busy … as today" is false too: on main Back frees the button.
+- **K3's 404 release** forgets another identity's payable order (R3).
+- **K4 and T3** ("a top-up already sent carries on") contradict AC 3 and the approved "nothing new opens" (R6).
+- **Rule 7** contradicts two of F04b's behaviours and their tests: a 404 on "Check again" creates an order, and a PAID
+  on it joins at once (R1, R7).
+- **"Nothing here needs the sync"** is false against drop-backend's unmerged 0.7.0: FAILED and EXPIRED aren't final (R9).
+
 ## Understanding
 A TanStack mutation and an async handler both outlive the screen that started them. F02d and F02e protect each HTTP
 attempt, not the tap: a resend or a continuation is a new attempt, and it speaks for whoever holds the session then.
