@@ -1,7 +1,7 @@
 ---
 id: F05c
 title: "Follow-up to F05a/F02d: the live client's close() aborts its ticket and stays closed"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F05a, F02d]
 frames: []
 touches_money: false # true → money-reviewer
