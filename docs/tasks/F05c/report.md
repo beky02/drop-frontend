@@ -16,11 +16,18 @@
 ## Automated gate
 | Check | Result | Command |
 | --- | --- | --- |
-| Gate before the review | PASS | `pnpm verify` |
+| Gate before the review (this table) | PASS | `pnpm verify` |
 | Unit tests | 1,543 passed: api 425, ui 427, miniapp 229, core-ts 140 (the golden CSVs), live 130, root 113 (the fake-server tests included), config 47, i18n 17, telebirr 15 | `pnpm check` |
 | Static export, live build | OK: no MSW code, no worker file, no live dev tools in `out/` | `pnpm build` |
 | Playwright | 401 passed: live 14, static 165, dev 2, stories 220 | `pnpm e2e` |
 | size-limit (gzip, first load) | `/` 254.99 kB (F02e 254.95), `/drop` 259.08 kB (F02e 259.04), `/welcome` 246.09 kB (F02e 246.05), every other route 242.07–242.25 kB, of 300 kB | `size-limit` |
+
+**Final gate, after the review fixes: `pnpm verify` PASS.**
+- 1,547 unit tests (live 133, miniapp 230, the rest as above) and 401 Playwright tests; the live build is clean.
+- size-limit: `/` 255.01 kB, `/drop` 259.11 kB (+0.07 over F02e), `/welcome` 246.11 kB, every other route
+  242.09–242.27 kB, of 300 kB.
+- A reviewer's mutation harness had written into Vitest's disk cache, so every suite was also run again with
+  `--no-fsModuleCache`: the same 1,547 pass.
 
 ## Self-review
 - **Server is right, money, idempotency:** not touched. `POST /live/ticket` takes no key.
@@ -72,7 +79,7 @@ This didn't cover a ticket request that gets a 401 and is re-sent after a refres
 | 1 | MET | `client.test.ts`: aborted in flight, never sent while waiting for the token, no retry, socket or `onTicketError`. `react.test.tsx`: the 30 s hide. `live.test.tsx`: a hand-over mid-request leaves one socket |
 | 2 | MET | `client.test.ts`: nothing opens, the stop is safe, the view is idle, no timer or later listener after a re-entrant close. `react.test.tsx`: no window listeners added, and all three removed on close |
 | 3 | MET, as amended | No existing test body changed but Q3's. The shared slow-ticket helper now also refuses a request aborted on arrival, as `fetch` does, and the tests using it pass unedited. The fake-server and mini-app suites pass |
-| 4 | Pending the final gate | |
+| 4 | MET | the final gate: PASS; `/drop` 259.11 of 300 kB |
 
 ## Screens
 None.
