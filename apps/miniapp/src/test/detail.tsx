@@ -3,6 +3,7 @@
 import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
+import { Fragment, StrictMode } from "react";
 import { DetailRoute } from "../features/drop/detail-screen";
 import { createJoinKeyStore } from "../features/join/join-key";
 import { createPendingTopups } from "../features/topup/pending-topup";
@@ -17,12 +18,14 @@ export interface DetailOptions {
   /** Shorter top-up polling (the app: 1 s × 60). */
   pollMs?: number;
   pollLimit?: number;
+  /** Under React's StrictMode, as `next dev` mounts it: every effect runs twice. */
+  strict?: boolean;
 }
 
 /** One page load of Detail (the caller sets `?id=` in its next/navigation mock first). */
 export async function renderDetail(
   boot: Parameters<typeof bootApp>[0] = {},
-  { locale = "en", pollMs = 5, pollLimit = 60 }: DetailOptions = {},
+  { locale = "en", pollMs = 5, pollLimit = 60, strict = false }: DetailOptions = {},
 ) {
   const storage = boot.storage ?? memoryStorage();
   const app = bootApp({ ...boot, storage });
@@ -34,26 +37,35 @@ export async function renderDetail(
   client.setQueryDefaults(["wallet"], { retryDelay: 0 });
   const keys = createJoinKeyStore(() => storage);
   const topups = createPendingTopups(() => storage);
-  const view = render(
-    <QueryClientProvider client={client}>
-      <I18nProvider store={store}>
-        <ForgetPreviousUser client={client} session={app.session}>
-          <LocaleSync api={app.api} session={app.session} store={store} />
-          <SessionGate session={app.session}>
-            <DetailRoute
-              api={app.api}
-              session={app.session}
-              keys={keys}
-              topups={topups}
-              loadBridge={async () => app.bridge}
-              pollMs={pollMs}
-              pollLimit={pollLimit}
-            />
-          </SessionGate>
-        </ForgetPreviousUser>
-      </I18nProvider>
-    </QueryClientProvider>,
+  const Mode = strict ? StrictMode : Fragment;
+  const tree = (shown: boolean) => (
+    <Mode>
+      <QueryClientProvider client={client}>
+        <I18nProvider store={store}>
+          <ForgetPreviousUser client={client} session={app.session}>
+            <LocaleSync api={app.api} session={app.session} store={store} />
+            <SessionGate session={app.session}>
+              {shown && (
+                <DetailRoute
+                  api={app.api}
+                  session={app.session}
+                  keys={keys}
+                  topups={topups}
+                  loadBridge={async () => app.bridge}
+                  pollMs={pollMs}
+                  pollLimit={pollLimit}
+                />
+              )}
+            </SessionGate>
+          </ForgetPreviousUser>
+        </I18nProvider>
+      </QueryClientProvider>
+    </Mode>
   );
+  const view = render(tree(true));
+  /** The app navigates away from the page, and back to it: the same QueryClient and session. */
+  const leave = () => view.rerender(tree(false));
+  const back = () => view.rerender(tree(true));
   await act(() => app.session.start());
-  return { ...app, client, keys, topups, view };
+  return { ...app, client, keys, topups, view, leave, back };
 }

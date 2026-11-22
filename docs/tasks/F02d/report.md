@@ -1,5 +1,9 @@
 # F02d — report
 
+> **Corrected by F04c (22 Nov 2026).** Two statements below are wrong. D9 protects one request, not an action: a
+> join's resend was a new request and ran for the next sign-in. And the F07 follow-up mustn't clear a pending order on
+> any 4xx: only a 404 says it isn't this user's, and clearing on a 401 or 403 allows a second payment.
+
 ## Review brief
 - **Diff:** `git diff task/F05b-fake-live-server...HEAD`. F05b is done but not merged, so `main...HEAD` would
   include F05b too. The change is ~1,000 lines, most of it tests and docs.

@@ -4,6 +4,7 @@ import {
   dropQuery,
   meQuery,
   newIdempotencyKey,
+  queryKeys,
   toProblem,
   walletQuery,
   type ApiClient,
@@ -24,17 +25,19 @@ import {
   noBreak,
   useNow,
 } from "@drop/ui";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { DropBadge } from "../../components/drop-badge";
 import { GenericError } from "../../components/generic-error";
+import { useActingAs } from "../../lib/acting-as";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
 import type { JoinKeyStore } from "../join/join-key";
 import { JoinSheet } from "../join/join-sheets";
+import { presetFor } from "../join/preset";
 import { viewAfterJoinError, type JoinView } from "../join/join-view";
 import { useJoin, type JoinCallbacks } from "../join/use-join";
 import { useSmsReminders } from "../join/use-sms-reminders";
@@ -225,6 +228,7 @@ function DropDetail({
 }) {
   const {
     api = appApi,
+    session = appSession,
     keys,
     topups: pending = appPendingTopups,
     loadBridge,
@@ -236,9 +240,18 @@ function DropDetail({
   const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
   // `/me` changes only through the app's own writes, which invalidate it.
   const me = useQuery({ ...meQuery(api), enabled: signedIn, staleTime: Infinity });
-  const join = useJoin(drop.id, { api, keys });
+  const queryClient = useQueryClient();
+  const acting = useActingAs(session);
+  const join = useJoin(drop.id, { api, keys, session });
   const topup = useTopup({ api, loadBridge, pollMs, pollLimit });
-  const sms = useSmsReminders({ api });
+  const sms = useSmsReminders({ api, session });
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const share = useShareDrop(drop.id, { api, enabled: signedIn });
   const [view, setView] = useState<JoinView>({ view: "none" });
   const [joinClosed, setJoinClosed] = useState(false);
@@ -290,31 +303,43 @@ function DropDetail({
    * 2. Otherwise the wallet is read: unreadable → nothing is started (review Q3); it already covers the fee → A4, which
    *    says what will happen (review M2).
    * 3. Then a new top-up with its own key; PAID → the join with the join's kept key.
+   *
+   * It is the tap's (F04c K4): after the check and after the wallet read it goes no further if this screen is gone or
+   * the session handed over. What the check said about the kept order is recorded either way.
    */
   const topUpAndJoin = async (low: Extract<JoinView, { view: "low" }>) => {
     if (lowBusy) return;
+    const here = () => mounted.current && acting.current();
     setPreparing(true);
     let kept = pending.get();
+    // "Check again", but the order it named was released meanwhile, by a check this screen didn't make.
+    const staleNote = !kept && low.note === "pending";
     let order: Awaited<ReturnType<typeof checkTopup>> | null = null;
     if (kept) {
       try {
-        order = await checkTopup(api, kept.orderId);
+        order = await checkTopup(api, kept.orderId, acting);
+        if (order.status === "PAID" || order.status === "FAILED" || order.status === "EXPIRED") {
+          pending.clear();
+        }
+        // Also when this screen is gone: the one now showing reads the new balance and puts the price on its button.
+        if (order.status === "PAID") {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
+        }
       } catch (error) {
-        // An order the server doesn't know can't be paid: it no longer holds the button. No answer: still pending.
+        // A 404: not this user's order (contract request 007), so it no longer holds the button. No answer: still pending.
         if (toProblem(error).code === "NOT_FOUND") {
           pending.clear();
           kept = null;
         }
       }
+      if (!here()) return;
     }
     if (kept) {
       if (order?.status === "PAID") {
-        pending.clear();
         setPreparing(false);
         return pay();
       }
       if (order?.status === "FAILED" || order?.status === "EXPIRED") {
-        pending.clear();
         setPreparing(false);
         return setView({
           view: "paymentFailed",
@@ -328,11 +353,16 @@ function DropDetail({
       return setView({ ...low, amountSantim: kept.amountSantim, note: "pending" });
     }
     const fresh = await wallet.refetch();
+    if (!here()) return;
     setPreparing(false);
     if (!fresh.isSuccess) return setView({ ...low, note: "topupError" });
     if (fresh.data.balanceSantim >= fee) return setView({ view: "pay" });
+    // A button without an amount never starts a payment (rule 7): show the priced one, for a tap of its own.
+    if (staleNote) {
+      return setView({ ...low, amountSantim: presetFor(low.shortfallSantim), note: undefined });
+    }
     topup.mutate(
-      { key: newIdempotencyKey(), amountSantim: low.amountSantim },
+      { key: newIdempotencyKey(), amountSantim: low.amountSantim, as: acting },
       {
         onSuccess: ({ order, sheet }) => {
           if (order.status === "PAID") return pay();

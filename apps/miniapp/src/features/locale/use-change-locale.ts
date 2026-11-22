@@ -11,6 +11,7 @@ import {
 import { localeStore, toAppLocale, type Locale, type LocaleStore } from "@drop/i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { useActingAs, type Acting } from "../../lib/acting-as";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSession } from "../../lib/session-gate";
@@ -26,7 +27,8 @@ export interface LocaleDeps {
  * new Idempotency-Key per change; the screen changes only on the `200`, to the locale the server answered, then
  * `/me` is invalidated (never patched). Before consent the server refuses writes (drop-backend B04), so the change
  * is local — screen and cache — and LocaleSync sends it right after consent (F02b plan, C3). Without a session
- * (outside telebirr, a failed sign-in) it is local too: there is nothing to save it with.
+ * (outside telebirr, a failed sign-in) it is local too: there is nothing to save it with. The PATCH is sent only as
+ * the identity that chose (F04c K1), and an answer that lands after a hand-over changes nothing on the screen (K6).
  */
 export function useChangeLocale({
   api = appApi,
@@ -34,16 +36,20 @@ export function useChangeLocale({
   store = localeStore,
 }: LocaleDeps = {}) {
   const queryClient = useQueryClient();
+  const acting = useActingAs(session);
   const { status, consentRequired } = useSession(session);
   const mutation = useMutation({
-    mutationFn: ({ locale, key }: { locale: Locale; key: IdempotencyKey }) =>
+    mutationFn: ({ locale, key, as }: { locale: Locale; key: IdempotencyKey; as: Acting }) =>
       unwrap(
         api.PATCH("/me/preferences", {
           params: { header: idempotencyHeader(key) },
           body: { locale },
+          middleware: as.middleware,
         }),
       ),
-    onSuccess: (preferences) => store.setLocale(toAppLocale(preferences.locale)),
+    onSuccess: (preferences, { as }) => {
+      if (as.current()) store.setLocale(toAppLocale(preferences.locale));
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.me }),
   });
   const { mutate } = mutation;
@@ -54,9 +60,16 @@ export function useChangeLocale({
         store.setLocale(locale);
         return;
       }
-      mutate({ locale, key: newIdempotencyKey() }, { onError: options?.onError });
+      mutate(
+        { locale, key: newIdempotencyKey(), as: acting },
+        {
+          onError: () => {
+            if (acting.current()) options?.onError?.();
+          },
+        },
+      );
     },
-    [status, consentRequired, mutate, store],
+    [status, consentRequired, acting, mutate, store],
   );
 
   return { changeLocale, isPending: mutation.isPending, error: mutation.error };

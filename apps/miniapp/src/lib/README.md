@@ -14,8 +14,13 @@ App-wide plumbing, added by the task that needs it (KICKOFF §3): session (teleb
   Its snapshot's `identity` (F02d) changes once when a hand-over to another identity begins: a refused refresh, a fall
   to `anonymous`, or a sign-in after `anonymous` or an error. It doesn't change on the first sign-in, a refresh or
   consent. It is not a user id (the contract's `Session` has none). A request that got a 401 is sent again only for
-  the identity it was sent for: after a hand-over its 401 comes back, so the previous identity's join or consent never
-  runs for the next sign-in.
+  the identity it was sent for: after a hand-over its 401 comes back. That covers one request, not the action: a
+  mutation's resend or a continuation is a new request, which `acting-as.ts` checks.
+- `acting-as.ts` (F04c) — `useActingAs(session)`: the identity the render shows, as `current()` and a per-request
+  `middleware`. Every write puts it in its variables at the tap and passes the middleware: a request whose identity
+  has handed over isn't sent and fails `UNKNOWN` (never retried, never shown as a refusal). After an `await`, check
+  `current()` before starting anything, and in a callback before changing what the next identity sees (K6: consent,
+  language; `createAppQueryClient` skips a late write's `CONSENT_REQUIRED` the same way).
 - `session-gate.tsx` (F02b) — `useSession()`, and `SessionGate` (in `providers.tsx`): starts the session, sends a user who
   hasn't consented to `/welcome`, shows a failed sign-in (G3's copy offline, the generic error otherwise) with "Try again".
   Its route is keyed on the session's `identity` (F02e): a hand-over remounts it, so no screen keeps the previous

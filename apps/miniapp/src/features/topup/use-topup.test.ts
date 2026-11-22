@@ -5,7 +5,8 @@ import { setupMockServer } from "@drop/api/mocks/node";
 import { TelebirrError } from "@drop/telebirr";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { runTopup } from "./use-topup";
+import { actingAs } from "../../lib/acting-as";
+import { checkTopup, runTopup } from "./use-topup";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
@@ -13,7 +14,11 @@ afterEach(() => mock.reset());
 afterAll(() => mock.close());
 
 const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
-const fast = { pollMs: 1, pollLimit: 60 };
+const fast = {
+  pollMs: 1,
+  pollLimit: 60,
+  as: actingAs({ getSnapshot: () => ({ identity: 0 }) }, 0),
+};
 const ops = () => mock.log.map((entry) => entry.op);
 
 describe("runTopup", () => {
@@ -64,6 +69,7 @@ describe("runTopup", () => {
       bridge: createMockTelebirr(),
       key: newIdempotencyKey(),
       amountSantim: 5000,
+      ...fast,
       pollMs: 1,
       pollLimit: 5,
     });
@@ -79,6 +85,7 @@ describe("runTopup", () => {
       bridge: createMockTelebirr(),
       key: newIdempotencyKey(),
       amountSantim: 5000,
+      ...fast,
       pollMs: 5,
       pollLimit: 100_000,
       maxWaitMs: 80,
@@ -148,5 +155,101 @@ describe("runTopup", () => {
       runTopup({ api, bridge, key: newIdempotencyKey(), amountSantim: 5000, ...fast }),
     ).rejects.toMatchObject({ problem: { code: "BALANCE_CAP" } });
     expect(bridge.calls.pay).toEqual([]);
+  });
+});
+
+describe("runTopup speaks only for the tap's identity (F04c K1)", () => {
+  function tap() {
+    let identity = 0;
+    const bridge = createMockTelebirr();
+    const as = actingAs({ getSnapshot: () => ({ identity }) }, 0);
+    const run = () =>
+      runTopup({
+        api,
+        bridge,
+        key: newIdempotencyKey(),
+        amountSantim: 5000,
+        pollMs: 1,
+        pollLimit: 3,
+        as,
+      });
+    return { bridge, run, handOver: () => (identity = 1) };
+  }
+
+  it("a hand-over before the create sends nothing", async () => {
+    const { bridge, run, handOver } = tap();
+    handOver();
+    await expect(run()).rejects.toBeDefined();
+    expect(ops()).toEqual([]);
+    expect(bridge.calls.pay).toEqual([]);
+  });
+
+  it("a hand-over while the sheet is open: never polled", async () => {
+    mock.db.topupPendingPolls = 1000;
+    const { bridge, run, handOver } = tap();
+    bridge.pay = async () => {
+      handOver();
+      return "cancelled";
+    };
+    expect((await run()).order.status).toBe("PENDING");
+    expect(ops()).toEqual(["POST /wallet/topups"]);
+  });
+
+  it.each(["success", "cancelled"] as const)(
+    "a hand-over while the poll after a %s sheet waits for its token: not sent",
+    async (sheet) => {
+      mock.db.topupPendingPolls = 1000;
+      let identity = 0;
+      let calls = 0;
+      const waiting = createApiClient({
+        baseUrl: MOCK_BASE_URL,
+        getToken: () => {
+          calls += 1;
+          if (calls === 1) return "t"; // the create
+          identity = 1; // the session handed over while this request waited
+          return "t-next";
+        },
+      });
+      await runTopup({
+        api: waiting,
+        bridge: createMockTelebirr({ payOutcome: sheet }),
+        key: newIdempotencyKey(),
+        amountSantim: 5000,
+        pollMs: 1,
+        pollLimit: 3,
+        as: actingAs({ getSnapshot: () => ({ identity }) }, 0),
+      });
+      expect(ops()).toEqual(["POST /wallet/topups"]);
+    },
+  );
+
+  it("a hand-over ends the polling at once: the next identity's button isn't busy for a minute", async () => {
+    mock.db.topupPendingPolls = 100_000;
+    let identity = 0;
+    const bridge = createMockTelebirr();
+    bridge.pay = async () => {
+      identity = 1;
+      return "success";
+    };
+    const started = Date.now();
+    await runTopup({
+      api,
+      bridge,
+      key: newIdempotencyKey(),
+      amountSantim: 5000,
+      pollMs: 5,
+      pollLimit: 100_000,
+      maxWaitMs: 3000,
+      as: actingAs({ getSnapshot: () => ({ identity }) }, 0),
+    });
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
+  it("checkTopup after a hand-over sends nothing", async () => {
+    const handedOver = actingAs({ getSnapshot: () => ({ identity: 1 }) }, 0);
+    await expect(
+      checkTopup(api, "f0000000-0000-4000-8000-00000000aaaa", handedOver),
+    ).rejects.toMatchObject({ problem: { code: "UNKNOWN" } });
+    expect(ops()).toEqual([]);
   });
 });

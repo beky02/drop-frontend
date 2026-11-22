@@ -2,7 +2,7 @@
 id: F07
 title: "Waiting room, top-up, telebirr hand-off"
 status: todo # todo → in_progress → planned → verifying → done | blocked
-depends_on: [F04]
+depends_on: [F04, F04d]
 frames: ["B1–B4", "G4"]
 touches_money: true # true → money-reviewer
 touches_live: true # true → live-clock-reviewer
@@ -13,7 +13,7 @@ touches_security: true # true → security-reviewer
 # F07 — Waiting room, top-up, telebirr hand-off
 
 **Design frames:** B1–B4, G4  
-**Depends on:** F04  
+**Depends on:** F04, F04d (the top-up it builds on)  
 **Read first:** CLAUDE.md, docs/design/design-spec.md, docs/tdd.md §0/§6/§9, contracts/
 
 ## Scope
@@ -45,5 +45,17 @@ left PENDING is kept wallet-wide (`features/topup/pending-topup.ts`, `sessionSto
 (`checkTopup`) before any new order; A4b's button reads "Check again" meanwhile. B2–B4 must honour the same store.
 *From F02d/F02e's reviews (22 Nov 2026, SEC-N2):* the pending top-up in `sessionStorage` isn't tied to an identity and
 survives a hand-over (a refused refresh that signs in again). Don't clear it on a hand-over, because the usual case is
-the same person and M1's double-pay guard must hold. Treat a 4xx other than 429 on `GET /wallet/topups/{orderId}` as
-"not this user's order" and clear it. Consider a contract request for `NOT_FOUND` on another user's order.
+the same person and M1's double-pay guard must hold. On `GET /wallet/topups/{orderId}` **only a 404** means "not this
+user's order" and clears it (corrected by F04c: a 401 or 403 says nothing about the order, and clearing on it allows a
+second payment). Contract 0.5.0 doesn't promise the 404 for another user's order; drop-backend's 0.7.0 draft does.
+
+*From F04c (22 Nov 2026):* each request goes with the tap's `Acting`, and a handler whose screen is gone starts
+nothing new. **F04d comes first:** today an order is forgotten by Back, a hand-over or a reload, so don't build B2–B4
+on the stub before it. Still F07's:
+- an app restart (sessionStorage gone) or a second WebView doesn't see a pending order;
+- copy for a top-up or join cut short by a hand-over (today the page just shows "Join drop" again);
+- "cancelled means no PIN was taken" is trusted (F04b G3): confirm it with telebirr;
+- a sheet that never answers keeps the button busy until a reload;
+- **"Leave drop" clears the join's key and open sends** (`joinKeys.clear`): otherwise a kept key can replay "You're
+  in!" on the next join without registering (F04c money M20);
+- returns: the key must live past a remount, and a resend must never go out for the next identity.

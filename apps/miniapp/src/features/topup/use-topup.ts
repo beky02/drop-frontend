@@ -10,6 +10,7 @@ import {
 } from "@drop/api";
 import { TelebirrError, type PayOutcome, type TelebirrBridge } from "@drop/telebirr";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { Acting } from "../../lib/acting-as";
 import { api as appApi, loadTelebirr } from "../../lib/api";
 
 /** Poll the order every second for at most a minute (F07 spec: 1 s, max 60 s) — by the clock, not by count (perf P3). */
@@ -21,6 +22,8 @@ export interface TopupVariables {
   /** This top-up's own Idempotency-Key: a new top-up action (G4's "Try again" too) gets a new one. */
   key: IdempotencyKey;
   amountSantim: number;
+  /** Whose tap it was: the create, the sheet and every poll are that identity's, or don't happen (F04c K1). */
+  as: Acting;
 }
 
 export interface TopupResult {
@@ -38,12 +41,15 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * most `maxWaitMs` (and `pollLimit` polls); once only after the user cancelled the sheet (the server may still know better). A poll without
  * an answer is tried again on the next tick. A refused order (or one without a payload) throws before telebirr opens:
  * nothing can have been paid.
+ *
+ * After a hand-over (F04c K1) an order just created opens no sheet, and the polling ends with the last answer it got.
  */
 export async function runTopup({
   api,
   bridge,
   key,
   amountSantim,
+  as,
   pollMs = TOPUP_POLL_MS,
   pollLimit = TOPUP_POLL_LIMIT,
   maxWaitMs = TOPUP_MAX_WAIT_MS,
@@ -58,9 +64,11 @@ export async function runTopup({
     api.POST("/wallet/topups", {
       params: { header: idempotencyHeader(key) },
       body: { amountSantim },
+      middleware: as.middleware,
     }),
   );
   if (!created.telebirrPayload) throw new Error("top-up order without a telebirr payload");
+  if (!as.current()) throw new Error("the session handed over before telebirr's sheet opened");
   let sheet: PayOutcome;
   try {
     sheet = await bridge.pay(created.telebirrPayload);
@@ -76,9 +84,13 @@ export async function runTopup({
       if (Date.now() >= deadline) break;
       await sleep(pollMs);
     }
+    if (!as.current()) break;
     try {
       order = await unwrap(
-        api.GET("/wallet/topups/{orderId}", { params: { path: { orderId: created.id } } }),
+        api.GET("/wallet/topups/{orderId}", {
+          params: { path: { orderId: created.id } },
+          middleware: as.middleware,
+        }),
       );
     } catch {
       continue; // no answer this time: the next tick asks again
@@ -92,8 +104,13 @@ export async function runTopup({
  * One look at an order (`GET /wallet/topups/{orderId}`): before A4b creates another, the one it left PENDING is checked
  * (review M1). Throws like any read (`ApiError`).
  */
-export function checkTopup(api: ApiClient, orderId: string) {
-  return unwrap(api.GET("/wallet/topups/{orderId}", { params: { path: { orderId } } }));
+export function checkTopup(api: ApiClient, orderId: string, as: Acting) {
+  return unwrap(
+    api.GET("/wallet/topups/{orderId}", {
+      params: { path: { orderId } },
+      middleware: as.middleware,
+    }),
+  );
 }
 
 export interface TopupDeps {
