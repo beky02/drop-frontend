@@ -16,7 +16,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { useDropAlerts } from "../features/home/use-home";
-import { createJoinKeyStore } from "../features/join/join-key";
+import { createJoinKeys } from "../features/join/join-key";
 import { useJoin } from "../features/join/use-join";
 import { useSmsReminders } from "../features/join/use-sms-reminders";
 import { useChangeLocale } from "../features/locale/use-change-locale";
@@ -101,7 +101,7 @@ const useJoinTap = (app: App) => {
   const { join: tap } = useJoin(FIXTURE_IDS.lgTv, {
     api: app.api,
     session: app.session,
-    keys: createJoinKeyStore(() => app.storage),
+    keys: createJoinKeys(() => app.storage),
   });
   return () => tap();
 };

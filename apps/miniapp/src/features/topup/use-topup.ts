@@ -2,28 +2,39 @@
 
 import {
   idempotencyHeader,
+  isOutcomeUnknown,
   queryKeys,
+  toProblem,
   unwrap,
   type ApiClient,
   type IdempotencyKey,
   type Schemas,
 } from "@drop/api";
 import { TelebirrError, type PayOutcome, type TelebirrBridge } from "@drop/telebirr";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Acting } from "../../lib/acting-as";
+import { answerBy } from "../../lib/answer-by";
 import { api as appApi, loadTelebirr } from "../../lib/api";
+import { isOrderId, type OwnerTopups } from "./pending-topup";
 
 /** Poll the order every second for at most a minute (F07 spec: 1 s, max 60 s) — by the clock, not by count (perf P3). */
 export const TOPUP_POLL_MS = 1000;
 export const TOPUP_POLL_LIMIT = 60;
+/** The longest wait for the server: from the tap to the sheet, and again from the sheet's close (F04d D4). */
 export const TOPUP_MAX_WAIT_MS = 60_000;
 
 export interface TopupVariables {
-  /** This top-up's own Idempotency-Key: a new top-up action (G4's "Try again" too) gets a new one. */
+  /** This top-up's own Idempotency-Key, as `pending.begin()` answered it. */
   key: IdempotencyKey;
   amountSantim: number;
   /** Whose tap it was: the create, the sheet and every poll are that identity's, or don't happen (F04c K1). */
   as: Acting;
+  /** The owner's record, with this create already written down (F04d D1). */
+  pending: OwnerTopups;
+  /** Whether the tapped screen still shows. Left during the create: no sheet opens (plan Q3). */
+  onScreen?: () => boolean;
+  /** The tap's deadline for everything before the sheet. */
+  until?: number;
 }
 
 export interface TopupResult {
@@ -36,13 +47,29 @@ export interface TopupResult {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
+ * Whether a failed create is over, so that the next tap is a new action. Not without a usable answer, and not on a
+ * 401 or 403: those come before the replay (contract), so an earlier send with this key may have made the order.
+ */
+function endsCreate(error: unknown): boolean {
+  if (isOutcomeUnknown(error)) return false;
+  const { code } = toProblem(error);
+  return code !== "UNAUTHENTICATED" && code !== "FORBIDDEN" && code !== "CONSENT_REQUIRED";
+}
+
+/**
  * One top-up (TDD §2.2): `POST /wallet/topups` with its key, `bridge.pay()` with the server's `telebirrPayload` as it
  * came, then `GET /wallet/topups/{id}` until the server says something other than `PENDING` — every `pollMs`, for at
  * most `maxWaitMs` (and `pollLimit` polls); once only after the user cancelled the sheet (the server may still know better). A poll without
- * an answer is tried again on the next tick. A refused order (or one without a payload) throws before telebirr opens:
- * nothing can have been paid.
+ * an answer is tried again on the next tick.
  *
- * After a hand-over (F04c K1) an order just created opens no sheet, and the polling ends with the last answer it got.
+ * The action keeps the order itself, whatever became of its screen (F04d D1):
+ * - only a create that is written down is sent;
+ * - the order is written down before the sheet opens. If it can't be, or the screen was left or the session handed
+ *   over meanwhile, no sheet opens: an order whose payload never reached telebirr can't be paid;
+ * - it is released on PAID, FAILED or EXPIRED, and after a cancelled sheet's one poll (F04b G3). Contract request
+ *   014 asks whether FAILED, EXPIRED and a cancel are final. Anything else keeps it.
+ *
+ * No wait on the server outlasts `until` before the sheet or `maxWaitMs` after it (D4).
  */
 export async function runTopup({
   api,
@@ -50,9 +77,12 @@ export async function runTopup({
   key,
   amountSantim,
   as,
+  pending,
+  onScreen = () => true,
   pollMs = TOPUP_POLL_MS,
   pollLimit = TOPUP_POLL_LIMIT,
   maxWaitMs = TOPUP_MAX_WAIT_MS,
+  until = Date.now() + maxWaitMs,
 }: TopupVariables & {
   api: ApiClient;
   bridge: TelebirrBridge;
@@ -60,15 +90,34 @@ export async function runTopup({
   pollLimit?: number;
   maxWaitMs?: number;
 }): Promise<TopupResult> {
-  const created = await unwrap(
-    api.POST("/wallet/topups", {
-      params: { header: idempotencyHeader(key) },
-      body: { amountSantim },
-      middleware: as.middleware,
-    }),
-  );
-  if (!created.telebirrPayload) throw new Error("top-up order without a telebirr payload");
+  const create = pending.opening();
+  if (create?.key !== key || create.amountSantim !== amountSantim) {
+    throw new Error("a top-up that isn't written down isn't sent");
+  }
+  let created: Schemas["TopupOrder"];
+  try {
+    created = await answerBy(until, (signal) =>
+      unwrap(
+        api.POST("/wallet/topups", {
+          params: { header: idempotencyHeader(key) },
+          body: { amountSantim },
+          middleware: as.middleware,
+          signal,
+        }),
+      ),
+    );
+  } catch (error) {
+    if (as.current() && endsCreate(error)) pending.abandon(key);
+    throw error;
+  }
   if (!as.current()) throw new Error("the session handed over before telebirr's sheet opened");
+  if (!created.telebirrPayload || created.amountSantim !== amountSantim || !isOrderId(created.id)) {
+    pending.abandon(key); // it will never be payable from here
+    throw new Error("top-up order that can't be paid as tapped");
+  }
+  if (!onScreen()) throw new Error("the screen was left before telebirr's sheet opened");
+  if (!pending.open(key, created.id)) throw new Error("top-up order that couldn't be kept");
+  // Nothing may be awaited between the write above and the sheet.
   let sheet: PayOutcome;
   try {
     sheet = await bridge.pay(created.telebirrPayload);
@@ -86,29 +135,29 @@ export async function runTopup({
     }
     if (!as.current()) break;
     try {
-      order = await unwrap(
-        api.GET("/wallet/topups/{orderId}", {
-          params: { path: { orderId: created.id } },
-          middleware: as.middleware,
-        }),
-      );
+      order = await answerBy(deadline, (signal) => checkTopup(api, created.id, as, signal));
     } catch {
       continue; // no answer this time: the next tick asks again
     }
     if (order.status !== "PENDING") break;
   }
+  // After a hand-over a cancelled sheet's poll wasn't sent, so the server never said: kept.
+  if (order.status !== "PENDING" || (sheet === "cancelled" && as.current())) {
+    pending.release(created.id);
+  }
   return { order, sheet };
 }
 
 /**
- * One look at an order (`GET /wallet/topups/{orderId}`): before A4b creates another, the one it left PENDING is checked
- * (review M1). Throws like any read (`ApiError`).
+ * One look at an order (`GET /wallet/topups/{orderId}`): A4b's "Check again", and each poll. Throws like any read
+ * (`ApiError`).
  */
-export function checkTopup(api: ApiClient, orderId: string, as: Acting) {
+export function checkTopup(api: ApiClient, orderId: string, as: Acting, signal?: AbortSignal) {
   return unwrap(
     api.GET("/wallet/topups/{orderId}", {
       params: { path: { orderId } },
       middleware: as.middleware,
+      signal,
     }),
   );
 }
@@ -119,24 +168,46 @@ export interface TopupDeps {
   /** Tests shorten the polling; the app uses 1 s × 60. */
   pollMs?: number;
   pollLimit?: number;
+  /** Tests shorten the waits for the server; the app uses a minute. */
+  maxWaitMs?: number;
 }
+
+const TOPUP = { mutationKey: ["topup"] } as const;
 
 /**
  * The top-up as one action (F04b's stub for A4b; F07 builds B2–B4 on it): busy from the tap until the server's last
- * answer, then the wallet is refetched — the balance shown is always the server's. Never retried on its own: a failed
- * create paid nothing, and the next tap is a new top-up with a new key.
+ * answer, then the wallet is refetched — the balance shown is always the server's. Never retried on its own.
+ *
+ * `isSending(key)`: that create is on its way for the identity that holds the session, from whichever screen. It is
+ * the only thing that makes another screen's button busy (D3): once there is a sheet the kept order is the guard, so
+ * a sheet or poll that never answers can't lock the app.
  */
 export function useTopup({
   api = appApi,
   loadBridge = loadTelebirr,
   pollMs,
   pollLimit,
+  maxWaitMs = TOPUP_MAX_WAIT_MS,
 }: TopupDeps = {}) {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (variables: TopupVariables) =>
-      runTopup({ api, bridge: await loadBridge(), ...variables, pollMs, pollLimit }),
+  useIsMutating(TOPUP); // renders again when one starts or ends, so `isSending` is current
+  const isSending = (key: IdempotencyKey) =>
+    queryClient
+      .getMutationCache()
+      .findAll({ ...TOPUP, status: "pending" })
+      .some(({ state }) => {
+        const sent = state.variables as TopupVariables | undefined;
+        return sent?.key === key && sent.as.current();
+      });
+  const mutation = useMutation({
+    ...TOPUP,
+    mutationFn: async (variables: TopupVariables) => {
+      const until = variables.until ?? Date.now() + maxWaitMs;
+      const bridge = await answerBy(until, () => loadBridge());
+      return runTopup({ api, bridge, ...variables, until, pollMs, pollLimit, maxWaitMs });
+    },
     // Not awaited: the top-up's outcome must not wait for the balance's refetch (review Q1).
     onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.wallet }),
   });
+  return { ...mutation, isSending };
 }

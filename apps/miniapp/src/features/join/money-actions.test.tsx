@@ -871,8 +871,9 @@ describe("a top-up speaks only for who tapped it (F04c AC 1)", () => {
       const again = await tapToLowBalance(); // "Check again": the order is still kept
       release();
       await waitFor(() => expect(app.topups.get()).toBeNull());
-      fireEvent.click(within(again).getByRole("button", { name: "Check again" }));
+      // F04d D2: the label follows the order, so there is no stale "Check again" to tap.
       expect(await within(again).findByRole("button", { name: TOP_UP })).toBeInTheDocument();
+      expect(within(again).queryByRole("button", { name: "Check again" })).toBeNull();
       await settled(app);
       expect(creates()).toBe(1);
       expect(sheets(app)).toBe(1);

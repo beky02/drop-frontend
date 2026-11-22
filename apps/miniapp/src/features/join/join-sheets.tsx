@@ -43,6 +43,8 @@ export interface JoinSheetProps {
   payBusy: boolean;
   /** The top-up or the re-join after it is waiting (A4b's button and chips). */
   lowBusy: boolean;
+  /** An order telebirr may still pay: A4b's button only checks it, and its amount is `view.amountSantim`. */
+  checkOnly: boolean;
   sms: {
     set: (on: boolean) => void;
     isPending: boolean;
@@ -174,7 +176,7 @@ export function JoinSheet(props: JoinSheetProps) {
    * join", which tops up through telebirr and joins again with the same key. The chips lock while it runs.
    */
   function lowStep(low: LowView) {
-    const pending = low.note === "pending";
+    const pending = props.checkOnly;
     const rows = [
       { label: t("join.entry"), value: etb(fee) },
       ...(props.wallet
@@ -190,12 +192,11 @@ export function JoinSheet(props: JoinSheetProps) {
             },
           ]),
     ];
-    const noteText =
-      low.note === "pending"
-        ? t("join.topupPending")
-        : low.note === "topupError"
-          ? t("join.topupError")
-          : null;
+    const noteText = pending
+      ? t("join.topupPending")
+      : low.note === "topupError"
+        ? t("join.topupError")
+        : null;
     return {
       sheet: {
         title: t("join.lowTitle"),
@@ -228,7 +229,9 @@ export function JoinSheet(props: JoinSheetProps) {
             />
           </div>
           <p className="mt-3 text-small text-text-2">{t("join.lowNote", { fee: etb(fee) })}</p>
-          <SheetNote tone={low.note === "topupError" ? "warning" : "info"}>{noteText}</SheetNote>
+          <SheetNote tone={!pending && low.note === "topupError" ? "warning" : "info"}>
+            {noteText}
+          </SheetNote>
         </>
       ),
     };

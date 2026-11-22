@@ -6,8 +6,11 @@ export type JoinView =
   | { view: "none" }
   /** A4. `note`: why the last tap was refused, said in the sheet. */
   | { view: "pay"; note?: "daily" | "monthly" | "failed" }
-  /** A4b, from the server's `INSUFFICIENT_FUNDS`. `amountSantim` is the chosen top-up. */
-  | { view: "low"; shortfallSantim?: number; amountSantim: number; note?: "pending" | "topupError" }
+  /**
+   * A4b, from the server's `INSUFFICIENT_FUNDS`. `amountSantim` is the chip picked on this screen, never an order's
+   * amount: what the button shows while there is an order comes from the order itself (F04d D2).
+   */
+  | { view: "low"; shortfallSantim?: number; amountSantim: number; note?: "topupError" }
   /** G4: the top-up of `amountSantim` was `FAILED` or `EXPIRED`. */
   | { view: "paymentFailed"; shortfallSantim?: number; amountSantim: number }
   /** The Joined sheet. */

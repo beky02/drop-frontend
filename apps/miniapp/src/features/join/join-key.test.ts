@@ -1,12 +1,16 @@
 import { newIdempotencyKey } from "@drop/api";
 import { describe, expect, it } from "vitest";
 import { memoryStorage } from "../../test/app";
-import { createJoinKeyStore } from "./join-key";
+import { createJoinKeys } from "./join-key";
+
+const USER = "a0000000-0000-4000-8000-000000000042";
+const B_USER = "b0000000-0000-4000-8000-00000000000b";
+const createJoinKeyStore = (storage: () => Storage | undefined) => createJoinKeys(storage).of(USER);
 
 const DROP = "d0000000-0000-4000-8000-000000055000";
 const OTHER = "d0000000-0000-4000-8000-0000000a1700";
 
-describe("the join key store: one Idempotency-Key per join, kept in sessionStorage by drop id", () => {
+describe("the join key store: one Idempotency-Key per join, kept in sessionStorage by owner and drop id", () => {
   it("keeps a key per drop across a reload (a new store on the same storage)", () => {
     const storage = memoryStorage();
     const key = newIdempotencyKey();
@@ -14,7 +18,7 @@ describe("the join key store: one Idempotency-Key per join, kept in sessionStora
     const afterReload = createJoinKeyStore(() => storage);
     expect(afterReload.get(DROP)).toBe(key);
     expect(afterReload.get(OTHER)).toBeNull();
-    expect(storage.getItem(`drop.join.${DROP}`)).toBe(key);
+    expect(storage.getItem(`drop.join.${USER}.${DROP}`)).toBe(key);
   });
 
   it("clear forgets only that drop's key", () => {
@@ -30,16 +34,18 @@ describe("the join key store: one Idempotency-Key per join, kept in sessionStora
 
   it("a stored value that isn't a UUID v4 is never sent: dropped, and read as none", () => {
     const storage = memoryStorage();
-    storage.setItem(`drop.join.${DROP}`, "not-a-key");
+    storage.setItem(`drop.join.${USER}.${DROP}`, "not-a-key");
     const keys = createJoinKeyStore(() => storage);
     expect(keys.get(DROP)).toBeNull();
-    expect(storage.getItem(`drop.join.${DROP}`)).toBeNull();
+    expect(storage.getItem(`drop.join.${USER}.${DROP}`)).toBeNull();
   });
 
-  it("without storage (prerendering, a WebView that refuses it) nothing is kept and nothing throws", () => {
+  it("without storage (prerendering, a WebView that refuses it) a key lasts until a reload and nothing throws", () => {
     const none = createJoinKeyStore(() => undefined);
-    none.set(DROP, newIdempotencyKey());
-    expect(none.get(DROP)).toBeNull();
+    const key = newIdempotencyKey();
+    none.set(DROP, key);
+    expect(none.get(DROP)).toBe(key);
+    expect(createJoinKeyStore(() => undefined).get(DROP)).toBeNull(); // a reload
     const refusing = memoryStorage();
     refusing.setItem = () => {
       throw new DOMException("full", "QuotaExceededError");
@@ -49,7 +55,21 @@ describe("the join key store: one Idempotency-Key per join, kept in sessionStora
     };
     const keys = createJoinKeyStore(() => refusing);
     expect(() => keys.set(DROP, newIdempotencyKey())).not.toThrow();
-    expect(keys.get(DROP)).toBeNull();
+    expect(keys.get(DROP)).not.toBeNull();
     expect(() => keys.clear(DROP)).not.toThrow();
+    expect(keys.get(DROP)).toBeNull();
+  });
+
+  it("is its owner's: another user neither reads, marks nor clears it (F04d D5)", () => {
+    const storage = memoryStorage();
+    const all = createJoinKeys(() => storage);
+    const key = newIdempotencyKey();
+    all.of(USER).markSent(DROP, key, "send-1");
+    expect(all.of(B_USER).get(DROP)).toBeNull();
+    expect(all.of(B_USER).openSends(DROP)).toEqual([]);
+    all.of(B_USER).unmarkSent(DROP, "send-1");
+    all.of(B_USER).clear(DROP);
+    expect(all.of(USER).get(DROP)).toBe(key);
+    expect(all.of(USER).openSends(DROP)).toEqual(["send-1"]);
   });
 });

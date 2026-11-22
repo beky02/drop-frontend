@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { memoryStorage } from "../test/app";
 import { createTabStore } from "./tab-store";
 
-const refuse = () => {
+function refuse(): never {
   throw new DOMException("refused", "SecurityError");
-};
+}
 
 describe("the tab's store (F04d D1)", () => {
   it("says a write is saved, and a reload reads it", () => {
@@ -35,14 +35,12 @@ describe("the tab's store (F04d D1)", () => {
     expect(createTabStore(() => storage).set("a", "1")).toBe(false);
   });
 
-  it.each([
+  const unsayable: [string, () => Storage | undefined][] = [
     ["no storage", () => undefined],
     ["storage that can't be reached", refuse],
-    [
-      "storage that can't be read",
-      () => Object.assign(memoryStorage(), { getItem: refuse }) as Storage,
-    ],
-  ] as const)("%s: can't say, which is not the same as none", (_, storage) => {
+    ["storage that can't be read", () => Object.assign(memoryStorage(), { getItem: refuse })],
+  ];
+  it.each(unsayable)("%s: can't say, which is not the same as none", (_, storage) => {
     const tab = createTabStore(storage);
     expect(tab.get("a")).toBeUndefined();
     expect(tab.set("a", "1")).toBe(false);
