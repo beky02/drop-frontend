@@ -281,6 +281,54 @@ describe("a new client when the session's identity changes (SEC2, F02d)", () => 
     expect(step("signed-in", true)).toBe(6);
   });
 
+  it("a hand-over starts the refetch rules afresh: the next identity's first snapshot refetches at once, and the previous window's trailing call never fires (review L1)", async () => {
+    const session = fakeSession("signed-in");
+    const { live, refetch, story } = setup({ session });
+    const at: number[] = [];
+    const start = Date.now();
+    refetch.mockImplementation(() => at.push(Date.now() - start));
+    fake.play({
+      name: "hand-over",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.snapshot(3410, 2200)] },
+        { messages: [story.snapshot(3416, 2216)] }, // a resync in the window: a trailing call at 2.5 s
+        { messages: [story.snapshot(3420, 2220)] }, // the next identity's client
+      ],
+      steps: [{ afterMs: 100, do: "send", messages: [story.bid(3415, 2215)] }], // a gap: resubscribe
+    });
+    follow(live);
+    await run(1000);
+    session.publish("signing-in", { handOver: true });
+    follow(live); // the new client, as the resubscribed useLiveDrop
+    await run(4000);
+    expect(fake.subs(DROP)).toBe(3);
+    const times = calls(refetch, at, DROP);
+    expect(times).toHaveLength(2);
+    expect(times[0]).toBe(0);
+    expect(times[1]).toBeGreaterThanOrEqual(1000);
+    expect(times[1]).toBeLessThan(1150);
+  });
+
+  it("a hand-over refetches a cancelled drop again for the next identity (review L1)", async () => {
+    const session = fakeSession("signed-in");
+    const { live, refetch, story } = setup({ session });
+    fake.play({
+      name: "cancelled, then a hand-over",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200, { status: "CANCELLED" })] }],
+      steps: [],
+    });
+    follow(live);
+    await run(500);
+    expect(refetch).toHaveBeenCalledTimes(1);
+    session.publish("signing-in", { handOver: true });
+    follow(live);
+    await run(500);
+    expect(fake.subs(DROP)).toBe(2);
+    expect(refetch).toHaveBeenCalledTimes(2);
+  });
+
   it("an identity that changed before start() is caught up", () => {
     const session = fakeSession("signed-in");
     const live = createAppLive({

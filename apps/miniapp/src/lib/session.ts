@@ -99,6 +99,8 @@ export function createSession(options: SessionOptions): Session {
   let identity = 0;
   /** The current identity has settled (signed-in, anonymous or error): requests may already speak for it. */
   let claimed = false;
+  /** The access tokens issued to the current identity (emptied by a hand-over): only their 401s are sent again. */
+  const issued = new Set<string>();
   let snapshot: SessionSnapshot = { status: "idle", consentRequired: false, identity };
   const listeners = new Set<() => void>();
   let starting: Promise<void> | null = null;
@@ -115,6 +117,7 @@ export function createSession(options: SessionOptions): Session {
     if (!claimed) return;
     identity += 1;
     claimed = false;
+    issued.clear();
   };
 
   const publish = (next: Omit<SessionSnapshot, "identity">) => {
@@ -137,6 +140,7 @@ export function createSession(options: SessionOptions): Session {
   const adopt = (session: Schemas["Session"] | Stored, how: "new" | "refresh") => {
     if (how === "new") handOver();
     tokens = { accessToken: session.accessToken, refreshToken: session.refreshToken };
+    issued.add(session.accessToken);
     const stored: Stored = { ...tokens, consentRequired: session.consentRequired };
     write(stored);
     publish({ status: "signed-in", consentRequired: session.consentRequired });
@@ -253,8 +257,11 @@ export function createSession(options: SessionOptions): Session {
       const again = request.clone(); // same method, body and Idempotency-Key
       const response = await send(request);
       if (response.status !== 401) return response;
+      // Sent again only as the identity it was sent for (F02d): after a hand-over the next sign-in may be someone else,
+      // and the request (a join, a bid, consent) was the previous identity's. Its 401 comes back for the screen to show.
+      if (!issued.has(used)) return response;
       const token = await renew(used);
-      if (!token) return response;
+      if (!token || !issued.has(used)) return response;
       again.headers.set("Authorization", `Bearer ${token}`);
       return send(again);
     },

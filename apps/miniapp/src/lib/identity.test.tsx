@@ -9,8 +9,9 @@ import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/l
 import { createMockTelebirr, type MockTelebirr } from "@drop/telebirr/mock";
 import { QueryClientProvider, useQuery, type QueryClient } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
+import { memo, useEffect, type ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { bootApp } from "../test/app";
+import { bootApp, expireSessions, refuseNextRefresh } from "../test/app";
 import { AppLiveProvider, createAppLive, refetchUserState } from "./live";
 import { createAppQueryClient, forgetPreviousUser } from "./query-client";
 import type { Session } from "./session";
@@ -64,6 +65,26 @@ function Screen({
   );
 }
 
+/**
+ * A reader that doesn't follow the session (a memoised balance chip, say): nothing re-renders it on a hand-over but
+ * the cache itself (review Q2). Enabled throughout: its requests wait for a sign-in in progress.
+ */
+const Chip = memo(function Chip({
+  api,
+  session,
+  renders,
+}: {
+  api: ApiClient;
+  session: Session;
+  renders: Render[];
+}) {
+  const wallet = useQuery(walletQuery(api));
+  const balance = wallet.data?.balanceSantim ?? null;
+  const { status, identity } = session.getSnapshot();
+  renders.push({ status, identity, balance });
+  return <span>chip {balance ?? "none"}</span>;
+});
+
 /** The queries a screen may have cached: the first five were answered for the user's token, the last two weren't. */
 const SEEDED = [
   queryKeys.me,
@@ -81,8 +102,11 @@ const seed = (queryClient: QueryClient) => {
 const cachedSeeds = (queryClient: QueryClient) =>
   SEEDED.filter((key) => queryClient.getQueryData(key) !== undefined);
 
-/** The app as Providers wires it, mounted; resolves once the screen is live (and signed in, if it can). */
-async function mount(bridge: MockTelebirr = createMockTelebirr()) {
+/**
+ * The app as Providers wires it, mounted (the cache follows the session from an effect, after the screen's own
+ * listeners); resolves once the screen is live and, when signed in, shows the balance.
+ */
+async function mount(bridge: MockTelebirr = createMockTelebirr(), { chip = false } = {}) {
   const app = bootApp({ bridge });
   const queryClient = createAppQueryClient(app.session);
   const live = createAppLive({
@@ -93,32 +117,34 @@ async function mount(bridge: MockTelebirr = createMockTelebirr()) {
     createClient: (options) =>
       createLiveClient({ ...options, WebSocket: fake.WebSocket, random: () => 0 }),
   });
-  stops.push(forgetPreviousUser(queryClient, app.session), () => live.getClient().close());
+  stops.push(() => live.getClient().close());
   const renders: Render[] = [];
+  const chips: Render[] = [];
+  /** Providers' effect: a parent's, so it subscribes after everything below it, as in the app. */
+  function Root({ children }: { children: ReactNode }) {
+    useEffect(() => forgetPreviousUser(queryClient, app.session), []);
+    return children;
+  }
   render(
     <QueryClientProvider client={queryClient}>
-      <AppLiveProvider live={live}>
-        <Screen api={app.api} session={app.session} renders={renders} />
-      </AppLiveProvider>
+      <Root>
+        <AppLiveProvider live={live}>
+          <Screen api={app.api} session={app.session} renders={renders} />
+          {chip && <Chip api={app.api} session={app.session} renders={chips} />}
+        </AppLiveProvider>
+      </Root>
     </QueryClientProvider>,
   );
   await act(() => app.session.start());
-  await screen.findByText(/^live /);
+  const signedIn = app.session.getSnapshot().status === "signed-in";
+  await screen.findByText(signedIn ? `live ${mock.db.wallet.balanceSantim}` : "live no balance");
   seed(queryClient);
-  return { app, queryClient, renders };
+  return { app, queryClient, live, renders, chips };
 }
 
 const sockets = () => fake.connections.map((connection) => connection.state);
 const tickets = () =>
   mock.log.filter((entry) => entry.op === "POST /live/ticket").map((entry) => entry.authenticated);
-const expireSessions = () => {
-  mock.db.auth.accessTokensValidFrom = mock.db.counters.session + 1;
-};
-/** The next request's refresh is refused: the session signs in again through telebirr. */
-const refuseNextRefresh = () => {
-  expireSessions();
-  mock.use("refresh:UNAUTHENTICATED", { once: true });
-};
 /** The balances shown from the moment the hand-over began (the first render not signed in) after `from`. */
 const shownSinceHandOver = (renders: Render[], from: number) => {
   const since = renders.slice(from);
@@ -134,7 +160,7 @@ describe("a token refresh: the same identity", () => {
   it("keeps the socket and every cached query", async () => {
     const { app, queryClient } = await mount();
     const balance = mock.db.wallet.balanceSantim;
-    expireSessions();
+    expireSessions(mock);
     await request(queryClient);
     expect(mock.log.map((entry) => `${entry.op} ${entry.status}`)).toContain(
       "POST /auth/refresh 200",
@@ -148,12 +174,14 @@ describe("a token refresh: the same identity", () => {
 
 describe("a hand-over to another identity", () => {
   it("a refused refresh: the old socket closes, useLiveDrop resubscribes, the user's queries go, and the previous balance never renders again", async () => {
-    const { app, queryClient, renders } = await mount();
+    const { app, queryClient, renders, chips } = await mount(undefined, { chip: true });
     const previous = mock.db.wallet.balanceSantim;
+    await screen.findByText(`chip ${previous}`);
     const next = previous + 12_300; // whoever signs in now
     mock.db.wallet.balanceSantim = next;
     const from = renders.length;
-    refuseNextRefresh();
+    const fromChip = chips.length;
+    refuseNextRefresh(mock);
     await request(queryClient);
     await screen.findByText(`live ${next}`);
 
@@ -165,6 +193,9 @@ describe("a hand-over to another identity", () => {
     const shown = shownSinceHandOver(renders, from);
     expect(shown).not.toContain(previous);
     expect(shown[0]).toBeNull(); // rendered while signing in, with nothing to show
+    // A reader the session doesn't re-render is told by the cache (review Q2), then reads the next identity's.
+    await screen.findByText(`chip ${next}`);
+    expect(chips.slice(fromChip).map((r) => r.balance)).not.toContain(previous);
   });
 
   it("a fall to anonymous: the same, and the new socket's ticket has no token", async () => {
@@ -172,7 +203,7 @@ describe("a hand-over to another identity", () => {
     const { app, queryClient, renders } = await mount(bridge);
     const previous = mock.db.wallet.balanceSantim;
     const from = renders.length;
-    refuseNextRefresh();
+    refuseNextRefresh(mock);
     bridge.isInTelebirr = () => false;
     await request(queryClient);
     await waitFor(() => expect(sockets()).toEqual(["closed", "open"]));
@@ -188,15 +219,28 @@ describe("a hand-over to another identity", () => {
     ["anonymous", (bridge: MockTelebirr) => (bridge.isInTelebirr = () => false)],
     ["an error", (bridge: MockTelebirr) => (bridge.authOutcome = "failed")],
   ])(
-    "a sign-in after %s: the spectator's socket is replaced by the user's",
+    "a sign-in after %s: the spectator's socket is replaced by the user's, whose ticket waits for the sign-in",
     async (_, unavailable) => {
       const bridge = createMockTelebirr();
       const undo = { isInTelebirr: bridge.isInTelebirr, authOutcome: bridge.authOutcome };
       unavailable(bridge);
-      const { app, queryClient } = await mount(bridge);
+      const { app, queryClient, live } = await mount(bridge);
       expect(tickets()).toEqual([false]);
       Object.assign(bridge, undo);
-      await act(() => app.session.retry());
+      // telebirr takes its time: the new client subscribes and asks for a ticket meanwhile (review L2).
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const getAuthCode = bridge.getAuthCode.bind(bridge);
+      bridge.getAuthCode = async () => {
+        await held;
+        return getAuthCode();
+      };
+      const retried = app.session.retry();
+      await waitFor(() => expect(sockets()).toEqual(["closed"]));
+      await waitFor(() => expect(live.getClient().view(DROP).connection).toBe("connecting"));
+      expect(app.sent.filter((r) => r.path === "/live/ticket")).toHaveLength(1);
+      release();
+      await act(() => retried);
       await screen.findByText(`live ${mock.db.wallet.balanceSantim}`);
 
       expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });

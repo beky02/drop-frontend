@@ -7,6 +7,7 @@ import { QueryClient, useQueryClient } from "@tanstack/react-query";
 import { act, render, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { session } from "../src/lib/api";
+import { refuseNextRefresh } from "../src/test/app";
 import { Providers } from "./providers";
 
 vi.mock("next/navigation", () => ({
@@ -60,8 +61,7 @@ it("a hand-over removes the previous identity's queries from the app's cache, an
   expect(cached()).toEqual([...user, ...spectator]);
 
   // The next request's refresh is refused: the session signs in again through telebirr, maybe as someone else.
-  mock.db.auth.accessTokensValidFrom = mock.db.counters.session + 1;
-  mock.use("refresh:UNAUTHENTICATED", { once: true });
+  refuseNextRefresh(mock);
   await act(() => queryClient!.refetchQueries({ queryKey: queryKeys.me }));
   await waitFor(() =>
     expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 }),

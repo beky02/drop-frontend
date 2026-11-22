@@ -1,6 +1,7 @@
 // Test helpers for the mini-app (never imported by app code, so never shipped): the app as it boots in one page
 // load, against the shared mock API (F02b).
 import { MOCK_BASE_URL } from "@drop/api";
+import type { MockServer } from "@drop/api/mocks/node";
 import type { TelebirrBridge } from "@drop/telebirr";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 import { createAppApi } from "../lib/api";
@@ -73,3 +74,14 @@ export const problem = (status: number, code: string) =>
     { type: `https://drop.et/problems/${code.toLowerCase()}`, title: code, status, code },
     { status, headers: { "Content-Type": "application/problem+json" } },
   );
+
+/** Every access token issued so far stops working: the next request answers 401 and the session refreshes. */
+export const expireSessions = (mock: MockServer) => {
+  mock.db.auth.accessTokensValidFrom = mock.db.counters.session + 1;
+};
+
+/** The next request's refresh is refused: the session signs in again through telebirr (a hand-over, F02d). */
+export const refuseNextRefresh = (mock: MockServer) => {
+  expireSessions(mock);
+  mock.use("refresh:UNAUTHENTICATED", { once: true });
+};

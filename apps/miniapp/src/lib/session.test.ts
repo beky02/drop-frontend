@@ -12,7 +12,14 @@ import { setupMockServer } from "@drop/api/mocks/node";
 import { createTelebirrBridge } from "@drop/telebirr";
 import { MOCK_AUTH_CODE, createMockTelebirr, type MockTelebirr } from "@drop/telebirr/mock";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { bootApp as boot, memoryStorage, problem } from "../test/app";
+import { FIXTURE_IDS } from "@drop/api/mocks";
+import {
+  bootApp as boot,
+  expireSessions as expire,
+  memoryStorage,
+  problem,
+  refuseNextRefresh as refuse,
+} from "../test/app";
 import { SESSION_STORAGE_KEY, type Session } from "./session";
 
 const mock = setupMockServer();
@@ -22,9 +29,7 @@ afterAll(() => mock.close());
 
 const ops = () => mock.log.map((entry) => `${entry.op} ${entry.status}`);
 const count = (op: string) => mock.log.filter((entry) => entry.op === op).length;
-const expireSessions = () => {
-  mock.db.auth.accessTokensValidFrom = mock.db.counters.session + 1;
-};
+const expireSessions = () => expire(mock);
 const stored = (storage: Storage) => JSON.parse(storage.getItem(SESSION_STORAGE_KEY) ?? "null");
 
 describe("signing in (AC 2)", () => {
@@ -269,7 +274,7 @@ describe("expired tokens (AC 3)", () => {
     expect(mock.log.filter((e) => e.op === "GET /wallet").map((e) => e.status)).toEqual([401, 200]);
   });
 
-  it("a failed refresh clears the stored session and signs in again through telebirr, then retries", async () => {
+  it("a failed refresh clears the stored session and signs in again through telebirr; the request isn't sent again for the new sign-in (F02d)", async () => {
     const bridge = createMockTelebirr();
     const { api, session, storage } = boot({ bridge });
     await session.start();
@@ -283,15 +288,16 @@ describe("expired tokens (AC 3)", () => {
       return getAuthCode();
     };
 
-    await expect(unwrap(api.GET("/me"))).resolves.toMatchObject({ handle: "Selam_42" });
+    // The next sign-in may be someone else: the request was the previous identity's, so its 401 comes back.
+    expect((await api.GET("/me")).response.status).toBe(401);
     expect(storedAtSignIn).toEqual([null]);
     expect(ops()).toEqual([
       "POST /auth/telebirr 200",
       "GET /me 401",
       "POST /auth/refresh 401",
       "POST /auth/telebirr 200",
-      "GET /me 200",
     ]);
+    await expect(unwrap(api.GET("/me"))).resolves.toMatchObject({ handle: "Selam_42" });
     expect(bridge.calls.getAuthCode).toBe(2);
   });
 
@@ -418,11 +424,7 @@ describe("identity (F02d): whose session requests and sockets speak for", () => 
     });
     return seen;
   };
-  /** Signed in, then the next request's refresh is refused: the session signs in again through telebirr. */
-  const refuseNextRefresh = () => {
-    expireSessions();
-    mock.use("refresh:UNAUTHENTICATED", { once: true });
-  };
+  const refuseNextRefresh = () => refuse(mock);
 
   it("the first sign-in, a reload, refreshes and consent changes keep it", async () => {
     const first = boot();
@@ -451,12 +453,11 @@ describe("identity (F02d): whose session requests and sockets speak for", () => 
     await session.start();
     const seen = published(session);
     refuseNextRefresh();
-    await unwrap(api.GET("/me"));
+    await api.GET("/me");
     expect(ops().slice(1)).toEqual([
       "GET /me 401",
       "POST /auth/refresh 401",
       "POST /auth/telebirr 200",
-      "GET /me 200",
     ]);
     // The previous user's socket and data go while signing in, before the new sign-in answers.
     expect(seen).toEqual(["signing-in 1", "signed-in 1"]);
@@ -487,5 +488,41 @@ describe("identity (F02d): whose session requests and sockets speak for", () => 
     Object.assign(bridge, undo);
     await session.retry();
     expect(seen).toEqual(["signing-in 1", "signed-in 1"]);
+  });
+
+  it("a join sent with the previous identity's token is never sent for the next sign-in: no registration, its 401 comes back", async () => {
+    const { api, session } = boot();
+    await session.start();
+    const dropId = FIXTURE_IDS.lgTv;
+    const key = newIdempotencyKey();
+    const join = () =>
+      api.POST("/drops/{dropId}/registrations", {
+        params: { path: { dropId }, header: idempotencyHeader(key) },
+      });
+    refuseNextRefresh();
+    expect((await join()).response.status).toBe(401);
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
+    const joins = () =>
+      mock.log.filter((entry) => entry.op === "POST /drops/{dropId}/registrations");
+    expect(joins().map((entry) => entry.status)).toEqual([401]);
+    expect(mock.db.myDrops[dropId]).toBeUndefined();
+    // A tap by whoever is signed in now goes through.
+    expect((await join()).response.status).toBe(201);
+    expect(joins().map((entry) => entry.status)).toEqual([401, 201]);
+  });
+
+  it("a 401 for a token from before a hand-over comes back as it is: no refresh, nothing sent again", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { api, session } = boot({ delay: (path) => (path === "/wallet" ? held : undefined) });
+    await session.start();
+    const wallet = api.GET("/wallet"); // sent with the first identity's token, held on the way
+    refuseNextRefresh();
+    await api.GET("/me"); // the hand-over: a refused refresh, a new sign-in
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
+    release();
+    expect((await wallet).response.status).toBe(401);
+    expect(count("POST /auth/refresh")).toBe(1);
+    expect(mock.log.filter((e) => e.op === "GET /wallet").map((e) => e.status)).toEqual([401]);
   });
 });
