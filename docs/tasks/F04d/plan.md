@@ -86,9 +86,9 @@ The store makes a second order impossible, whatever the screen does:
 | --- | --- |
 | PAID, FAILED, EXPIRED (a poll or a check) | released, also when the screen is gone |
 | 404 on its owner's check | released (contract request 007) |
-| cancelled sheet, then its one poll, same identity | released (F04b G3) |
+| cancelled sheet, then its one poll, same identity | released, whatever that poll got (F04b G3) |
 | cancelled sheet, but a hand-over stopped the poll | kept |
-| PENDING, no answer, 401, 403, 429, 5xx | kept |
+| PENDING, no answer, 401, 403, 429, 5xx, a status this build doesn't know | kept, but for the row above |
 | Back, a hand-over, a reload | kept |
 
 `lib/tab-store.ts` is under both money stores: it reads back each write, keeps a refused write in memory for the page,
@@ -108,7 +108,8 @@ order is the guard and "Check again" stays usable, so a hung poll or sheet can't
 
 ### D4 — deadlines
 60 s from the tap for `/me`, the wallet, the check, the bridge's load and the create together. 60 s from the sheet's
-close for all polls. A late request is aborted and reads as no answer, so nothing is released by it. telebirr's sheet
+close for all polls, each poll's answer within 10 s of them (review). A late request is aborted and reads as no
+answer, so nothing is released by it, except after a cancelled sheet (G3). telebirr's sheet
 isn't the server and has no deadline (F07).
 
 ### D5 — join keys and open sends per owner
@@ -195,7 +196,7 @@ No frames are exported, so design-match compares with the design-spec.
 | `features/join/{join-view.ts,join-sheets.tsx}` | pending is no longer view state |
 | `features/topup/kept-order.test.tsx` (new) | AC 1–4 through the screen |
 | `features/join/{join,money-actions}.test.tsx`, `lib/acting-as.test.tsx` | the changed tests listed below, setup |
-| `test/{detail.tsx,app.ts}` | owner-scoped harness, a second user |
+| `test/detail.tsx` | owner-scoped harness (the second user lives in `kept-order.test.tsx`) |
 | `e2e/detail.ts` | the owner's seed, `join-low-error` |
 | `features/README.md`, `lib/README.md` | what is fixed and what is still assumed |
 | `.claude/skills/frontend-patterns/SKILL.md` | remove "don't copy it", state the rule (asks before editing) |
@@ -260,6 +261,14 @@ are in groups A and B.**
   FAILED order (23, Q4) or a cancelled sheet (20, F04b G3). Unpriced taps that created: 19 → 0. A label that differed
   from the amount ordered: 19 → 0.
 
+## After the review (the user's decisions, 22 Nov 2026)
+- 0.7.0 was merged in drop-backend (partial, not for sync) while Q4 was being answered: FAILED, EXPIRED and a cancel
+  still release here, and real top-ups aren't cleared until request 014 is answered.
+- A4b's "the ETB 10 entry is taken" shows only where this screen's top-up goes on to join.
+- A 12th changed test is accepted: `pending-topup` › keeps the order id and amount…, on begin/open/release.
+- "before /me answers…" has F04b's assertions back, with the join already out when /me goes.
+- No new review for a bug fix: each fix's test fails without it, then the gate runs once.
+
 ## Risks
 
 ### Regressions against main, measured
@@ -300,4 +309,5 @@ payment waits like that. Request 014 asks for what would end the wait safely.
 - Bids (F06), refresh rules (F05d), a deadline on telebirr's sheet.
 
 ## Sub-tasks
-None. Measured on the prototype: about 470 added source lines (220 removed) and 600 of tests, under the 1,500 limit.
+None. Planned at about 470 source lines and 600 of tests. Built at about 700 and 2,400, over the 1,500 guide: not
+split, because the store, the sheet and the button are one invariant, and most of the excess is its tests.

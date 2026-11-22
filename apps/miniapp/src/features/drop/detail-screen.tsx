@@ -524,6 +524,8 @@ function DropDetail({
           payBusy={join.isPending}
           lowBusy={lowBusy}
           checkOnly={action?.check === true}
+          // Only this screen's own top-up goes on to join (Q2, Q3).
+          joinsAfter={action?.check !== true && (creating === null || topup.isPending)}
           sms={sms}
           onPay={() => {
             // An auto-covered A4 is A4 from the tap: its sending mustn't flip it back to A4b (M22).

@@ -8,23 +8,26 @@ contract_version: 0.5.0
 
 ## Why the frontend needs it
 A4b and G4 (and F07's B2–B4) must never leave two top-up orders that telebirr may both take. Since F04d the app keeps
-an order from before telebirr's sheet opens and starts no other until that one is over. 0.5.0 doesn't say what "over"
-is: `TopupOrder.status` is PENDING, PAID, FAILED or EXPIRED, with no word on which are final.
+an order from before telebirr's sheet opens and starts no other until that one is over. 0.5.0, the synced contract,
+doesn't say what "over" is.
 
-What a user can get today:
-- **A second payment.** On FAILED or EXPIRED, G4 says "You weren't charged" and "Try again · ETB 50" makes a new
-  order. drop-backend's unmerged 0.7.0 draft (task/B09) says both can still become PAID when telebirr confirms late.
-  The user is then charged twice and was told they weren't charged.
-- **The same after a cancel.** A cancelled sheet releases the order after one poll (F04b's decision G3, "a cancel
-  took no PIN"). Nothing in the contract or from telebirr confirms that such an order can't be paid.
-- **A long wait for nothing.** An order whose sheet's answer was lost (a reload, a hand-over) stays "Check again"
-  while it is PENDING. The 0.7.0 draft allows up to 24 hours of that for an order nobody paid.
+drop-backend's 0.7.0 is on its main since 22 Nov 2026 (`3345470`, partial, "don't sync to drop-frontend yet" until
+B09e). It answers part of this:
+- FAILED and EXPIRED can still become PAID (by notify, by query for 24 hours, later by the daily settlement), and G4
+  mustn't promise that no money was taken.
+- The sheet can be paid until `payableUntil` (15 minutes). No exception is made for a cancelled one.
+- PENDING can last up to 24 hours unpaid, and until finance settles a payment that needs a look, with no limit.
+- B09e's guidance (C2-2) will say to reopen a pending order's sheet rather than create another.
 
-`payableUntil` in the 0.7.0 draft doesn't answer it: it says when the sheet stops taking a payment, not whether a
-payment taken before then can still be confirmed.
+What it leaves open is what the app needs to start a new top-up safely: **when is an order certain never to be paid?**
+Meanwhile a user can get:
+- **A second payment:** after FAILED, EXPIRED or a cancel, the next tap makes a new order while the first may still
+  be paid or confirmed.
+- **A long wait for nothing:** an order whose sheet's answer was lost (a reload, a hand-over) reads "Check again"
+  while it is PENDING, for a day or longer.
 
 ## Proposed change
-Additive, one optional field on `TopupOrder`. For example, the ETB 50 order of A4b (balance ETB 6, entry ETB 10):
+Additive, one field on `TopupOrder`. For example, the ETB 50 order of A4b (balance ETB 6, entry ETB 10):
 
 ```yaml
     TopupOrder:
@@ -33,9 +36,10 @@ Additive, one optional field on `TopupOrder`. For example, the ETB 50 order of A
           type: boolean
           description: >-
             True while telebirr may still take a payment for this order, or confirm one it already took. False is
-            final: this order will not become PAID, or already is, so a new top-up can't be a second payment for it.
-            A client starts a new top-up after this order only when this is false. FAILED and EXPIRED alone don't
-            say that.
+            final and never turns true again: a new top-up can't then be a second payment for it. PAID is always
+            false, also when it wasn't credited (`notCreditedReason`). PENDING is true. FAILED and EXPIRED are true
+            until the backend is certain. Only `GET /wallet/topups/{orderId}` is authoritative: a replayed create
+            returns the value as stored. Absent means true.
           example: true
 ```
 
@@ -43,16 +47,15 @@ Additive, one optional field on `TopupOrder`. For example, the ETB 50 order of A
 { "id": "f0000000-0000-4000-8000-000000000001", "amountSantim": 5000, "status": "FAILED", "mayStillBePaid": true }
 ```
 
-If the backend can always know this from the status, a sentence on `status` saying which values are final answers the
-request as well, and no field is needed.
+Please send it on every `TopupOrder` once implemented: the client starts a new top-up only on false, so an absent
+value would block for good.
 
-Questions for drop-backend to answer with it (some only with Ethio Telecom):
-1. Can a FAILED or EXPIRED order become PAID, and until when?
-2. After the user cancels telebirr's sheet, can that order's payload still be paid? Can a payment already be on its
-   way when the bridge reports "cancelled"?
-3. How soon can an order that was never paid stop being PENDING? If the app can't know the sheet's outcome, is there
-   a safe way to end such an order sooner, for example closing it at telebirr before a new one is created?
-4. After a late PAID, what may the user be told instead of "You weren't charged"? (The copy is the product owner's.)
+Still to answer (some only with Ethio Telecom):
+1. How long after FAILED or EXPIRED can a payment still be confirmed, at most?
+2. Can a payment be on its way when the bridge reports "cancelled"? Can a cancelled sheet's payload be paid without
+   being shown again?
+3. Is there a safe way to end an unpaid order sooner, for example closing it at telebirr before a new one is created?
+4. What may the user be told instead of "You weren't charged"? (The copy is the product owner's.)
 
 ## Golden cases
 None.
@@ -61,6 +64,11 @@ None.
 Mini-app: A4b and G4 (F04d), B2–B4 (F07), C9a (F06).
 
 ## Until it lands
-The user's decision at F04d's plan gate (22 Nov 2026): follow 0.5.0. FAILED and EXPIRED release the order and G4's
-retry stays, as does G3's release after a cancelled sheet. PENDING, or no answer, never releases. This is an open
-risk: the app isn't safe against a second payment on those two paths until this request is answered.
+The user's decisions of 22 Nov 2026 (F04d's plan gate, confirmed after 0.7.0 was merged): stay on 0.5.0. The app
+releases an order, and lets a new one start, on:
+- FAILED or EXPIRED;
+- a cancelled sheet after its one poll, whatever that poll got: PENDING, an error or no answer (F04b G3);
+- a 404 on the owner's "Check again" (request 007).
+
+After any other sheet, PENDING, an error or no answer keeps it. **Real top-ups aren't cleared until this is
+answered:** under 0.7.0 the first two can be second payments.

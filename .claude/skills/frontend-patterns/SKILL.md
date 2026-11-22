@@ -64,7 +64,9 @@ shared mock through the app's real wiring.
   (`isUserScopedKey`, next to `queryKeys`) and rebuilds the live client. A new key in `queryKeys` gets a row in
   `queries.test.ts`. A key that isn't a spectator's read counts as the user's. A user-scoped read is enabled by
   `useSettledSession().signedIn`, so the same publish re-renders it onto an empty query. Never keep a user's data
-  outside the query cache (a module variable, `localStorage`) where a hand-over can't reach it.
+  outside the query cache (a module variable, `localStorage`) where a hand-over can't reach it. The exception is what
+  money mustn't forget (F04d: a top-up's record, a join's key and open sends): `sessionStorage`, named by `Me.userId`
+  and read only for that user.
 - **On a hand-over the route remounts (F02e).** `SessionGate` keys its route on `identity`, so a screen's own state
   (a finished `useMutation`, refs, an open sheet) starts fresh for the next identity. A component above
   `SessionGate` (in `providers.tsx`) that keeps per-user state must reset it on `identity` itself, as `LocaleSync`
@@ -93,8 +95,8 @@ shared mock through the app's real wiring.
   on return from telebirr, so keep the pending key in `sessionStorage`, keyed by owner and drop id, restored with
   `isIdempotencyKey()`. Keep it through `NETWORK`, `UNKNOWN`, 429, `INSUFFICIENT_FUNDS`, the top-up and a 401/403
   (the session and consent checks run before the replay, so they don't say the first attempt didn't charge). Keep
-  "may have charged" with the key, from the moment a send leaves (`markSent`, F04c): while it is there a 403 reads as
-  unknown and nothing but a 200/201 clears the key, across taps, Back and reloads. Otherwise clear it on 200/201 or
+  "may have charged" with the key, from the moment a send leaves (`markSent`, F04c): while it is there a 403, a
+  FLAG_OFF or a 404 reads as unknown (F04d) and nothing but a 200/201 clears the key, across taps, Back and reloads. Otherwise clear it on 200/201 or
   any other coded answer (`JOIN_CLOSED` → G5). Whether telebirr reloads or relaunches the WebView is still unconfirmed
   (drop-backend `docs/telebirr.md`): the stored key covers a reload, and a relaunch only if it keeps `sessionStorage`.
 - **Worked example: the join (F04b).** `useJoin` (`apps/miniapp/src/features/join/use-join.ts`) owns the mutation, the

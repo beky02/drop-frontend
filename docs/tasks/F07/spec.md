@@ -39,12 +39,12 @@ From F04b (21 Nov 2026): A4b already tops up through a stub — `apps/miniapp/sr
 (`runTopup`: create with its own key → `bridge.pay(telebirrPayload)` → poll 1 s × 60, once after a cancel; G4 on `FAILED`
 or `EXPIRED`, plan gate G3) and re-joins with the join's kept key (`features/join/join-key.ts`). Build B2–B4 on that hook
 rather than beside it. Still F07's: custom amounts, the `BALANCE_CAP` message (A4b shows `join.topupError` for now), the
-B4 success screen, and resuming a top-up after the WebView reloads (A4b keeps only the join key in `sessionStorage`, not
-the order id — after a reload the user taps Join again and the same key goes out). *Since F04b's review (M1):* an order
-left PENDING is kept wallet-wide (`features/topup/pending-topup.ts`, `sessionStorage["drop.topup.pending"]`) and checked
+B4 success screen, and resuming a top-up after the WebView reloads (since F04d the order is kept too: A4b reads "Check
+again"). *Since F04b's review (M1):* an order
+left PENDING is kept wallet-wide (`features/topup/pending-topup.ts`, `sessionStorage["drop.topup.pending.<userId>"]`) and checked
 (`checkTopup`) before any new order; A4b's button reads "Check again" meanwhile. B2–B4 must honour the same store
 (per owner since F04d: see below).
-*From F02d/F02e's reviews (22 Nov 2026, SEC-N2):* the pending top-up in `sessionStorage` isn't tied to an identity and
+*From F02d/F02e's reviews (22 Nov 2026, SEC-N2):* the pending top-up in `sessionStorage` is tied to its user (F04d; it was to nobody) and
 survives a hand-over (a refused refresh that signs in again). Don't clear it on a hand-over, because the usual case is
 the same person and M1's double-pay guard must hold. On `GET /wallet/topups/{orderId}` **only a 404** means "not this
 user's order" and clears it (corrected by F04c: a 401 or 403 says nothing about the order, and clearing on it allows a
@@ -55,7 +55,8 @@ nothing new. **F04d came first** (Back, a hand-over or a reload forgot the order
 - an app restart (sessionStorage gone) or a second WebView doesn't see a pending order;
 - copy for a top-up or join cut short by a hand-over (today the page just shows "Join drop" again);
 - "cancelled means no PIN was taken" is trusted (F04b G3): confirm it with telebirr;
-- a sheet that never answers keeps the button busy until a reload;
+- a sheet that never answers keeps that screen busy until Back, then "Check again" (F04d);
+- pausing the polls while the page is hidden, and ending them once the order was released elsewhere (F04b, F04d P4);
 - **"Leave drop" clears the join's key and open sends** (`joinKeys.clear`): otherwise a kept key can replay "You're
   in!" on the next join without registering (F04c money M20);
 - returns: the key must live past a remount, and a resend must never go out for the next identity.

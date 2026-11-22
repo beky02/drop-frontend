@@ -52,6 +52,8 @@ export interface JoinSheetProps {
   lowBusy: boolean;
   /** An order telebirr may still pay: A4b's button only checks it, and its amount is `view.amountSantim`. */
   checkOnly: boolean;
+  /** The button's top-up is this screen's, so the join follows it: only then does A4b promise that. */
+  joinsAfter: boolean;
   sms: {
     set: (on: boolean) => void;
     isPending: boolean;
@@ -247,7 +249,9 @@ export function JoinSheet(props: JoinSheetProps) {
               disabled={props.lowBusy || pending}
             />
           </div>
-          <p className="mt-3 text-small text-text-2">{t("join.lowNote", { fee: etb(fee) })}</p>
+          {props.joinsAfter ? (
+            <p className="mt-3 text-small text-text-2">{t("join.lowNote", { fee: etb(fee) })}</p>
+          ) : null}
           <SheetNote
             key="status"
             spoken={spoken}

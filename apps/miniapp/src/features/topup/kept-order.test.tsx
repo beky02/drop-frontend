@@ -1247,3 +1247,34 @@ describe("the app's own limit is a minute (F04d AC 3, review S1)", () => {
     expect(app.topups.get()).not.toBeNull();
   });
 });
+
+describe("no promise to join where nothing will (design D1, a11y A2, the user's decision)", () => {
+  const promise = /the ETB 10 entry is taken/;
+  const says = (sheet: HTMLElement) => promise.test((sheet.textContent ?? "").replace(/\s/g, " "));
+
+  it("the promise is beside the priced button, gone beside Check again, back with the price", async () => {
+    mock.db.topupPendingPolls = 100_000;
+    const { a4b, app } = await openShort({}, { pollLimit: 2 });
+    expect(says(a4b)).toBe(true);
+    fireEvent.click(button(a4b));
+    await within(a4b).findByRole("button", { name: CHECK });
+    await idle(a4b);
+    expect(says(a4b)).toBe(false);
+    act(() => app.topups.release(app.topups.get()!.orderId));
+    await waitFor(() => expect(says(a4b)).toBe(true));
+  });
+
+  it("the promise stays while this screen's own top-up runs, not beside another screen's create", async () => {
+    const { delay, hold } = holds();
+    const { app, a4b } = await openShort({ delay });
+    const release = hold(CREATE);
+    fireEvent.click(button(a4b));
+    await waitFor(() => expect(sent(app, CREATE)).toHaveLength(1));
+    expect(says(a4b)).toBe(true); // it joins when this one is paid
+    app.leave();
+    app.back();
+    expect(says(await toA4b())).toBe(false);
+    release();
+    await settled(app);
+  });
+});
