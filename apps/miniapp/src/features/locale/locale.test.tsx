@@ -14,7 +14,7 @@ import { createTelebirrBridge } from "@drop/telebirr";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { bootApp, memoryStorage } from "../../test/app";
+import { bootApp, memoryStorage, refuseNextRefresh } from "../../test/app";
 import { LocaleSync } from "./locale-sync";
 import { useChangeLocale } from "./use-change-locale";
 
@@ -229,6 +229,50 @@ describe("before consent (plan C3)", () => {
     expect(app.session.getSnapshot().consentRequired).toBe(true);
     expect(sentPaths(app)).not.toContain("/me/preferences");
     expect(heading()).toBe("Wallet");
+  });
+
+  it("after a re-sign-in with consent still pending, the choice is sent once that sign-in consents (F02e)", async () => {
+    mock.db.me.consentVersion = null;
+    const { app } = await open();
+    await meAnswered();
+    fireEvent.click(screen.getByRole("button", { name: "en" }));
+    refuseNextRefresh(mock);
+    await act(() => app.api.GET("/wallet").then(() => undefined));
+    await waitFor(() =>
+      expect(app.session.getSnapshot()).toMatchObject({
+        status: "signed-in",
+        identity: 1,
+        consentRequired: true,
+      }),
+    );
+    expect(sentPaths(app)).not.toContain("/me/preferences");
+    act(() => app.session.markConsented());
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    expect(patches()[0]?.body).toEqual({ locale: "en" });
+  });
+
+  it("a choice made on A1 under the previous identity is not sent as the next identity's preference (F02e)", async () => {
+    const consented = mock.db.me.consentVersion;
+    mock.db.me.consentVersion = null;
+    const { app } = await open();
+    await meAnswered();
+    fireEvent.click(screen.getByRole("button", { name: "en" })); // on A1, consent pending
+    expect(heading()).toBe("Wallet");
+
+    // Whoever signs in next has consented already (in Amharic): a refused refresh, a new sign-in.
+    mock.db.me.consentVersion = consented;
+    refuseNextRefresh(mock);
+    await act(() => app.api.GET("/wallet").then(() => undefined));
+    await waitFor(() =>
+      expect(app.session.getSnapshot()).toMatchObject({
+        status: "signed-in",
+        identity: 1,
+        consentRequired: false,
+      }),
+    );
+    await settle(app);
+    expect(sentPaths(app)).not.toContain("/me/preferences");
+    await waitFor(() => expect(heading()).toBe("ዋሌት"));
   });
 });
 
