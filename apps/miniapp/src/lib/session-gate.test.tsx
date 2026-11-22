@@ -309,3 +309,23 @@ describe("a Try again that gets no answer (F05d)", () => {
     expect(getAuthCode).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("the limit on automatic sign-ins (F05e G2)", () => {
+  it("at the limit the sign-in error shows with Try again, which signs in", async () => {
+    const app = renderGate();
+    await signedIn(app);
+    mock.use("refresh:NETWORK");
+    for (let round = 0; round < 4; round += 1) {
+      expireSessions(mock);
+      await act(async () => {
+        await app.api.GET("/me").catch(() => undefined);
+        await app.api.GET("/me").catch(() => undefined);
+      });
+    }
+    const heading = screen.getByRole("heading", { name: "We couldn't sign you in" });
+    expect(heading).toHaveFocus();
+    expect(screen.queryByRole("heading", { name: "Route content" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Route content" })).toBeInTheDocument();
+  });
+});

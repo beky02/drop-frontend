@@ -80,6 +80,13 @@ export const SESSION_TIMING = {
   authCodeMs: 60_000,
 } as const;
 
+/**
+ * How often the session may ask telebirr by itself (F05e G2, the user's decision): after a spent token or a refused
+ * refresh, at most `max` times in any `windowMs` (one access token's lifetime). Past that: the sign-in error, whose
+ * "Try again" is the user's. That one and the page's first sign-in don't count, and nothing but time clears the count.
+ */
+const AUTO_SIGN_IN = { max: 3, windowMs: 15 * 60_000 } as const;
+
 type Tokens = { accessToken: string; refreshToken: string };
 
 /** Every field of a snapshot: a new field must be listed here, or `publish` would drop a change to it (F02e). */
@@ -180,6 +187,10 @@ export function createSession(options: SessionOptions): Session {
   let refreshSpent = false;
   /** `performance.now()` before which an unused refresh token isn't sent again (its answer's Retry-After). */
   let refreshNotBefore = 0;
+  /** Refreshes that failed and left their token spent: a 401 for a request sent before one starts nothing (SEC4). */
+  let failedRefreshes = 0;
+  /** When the session last asked telebirr by itself (`performance.now()`), within AUTO_SIGN_IN's window. */
+  let autoSignIns: number[] = [];
   let identity = 0;
   /** The current identity has settled (signed-in, anonymous or error): requests may already speak for it. */
   let claimed = false;
@@ -296,6 +307,26 @@ export function createSession(options: SessionOptions): Session {
     return promise;
   };
 
+  /** Counts an automatic sign-in if the limit allows one more (G2). */
+  function mayAutoSignIn(): boolean {
+    const now = performance.now();
+    autoSignIns = autoSignIns.filter((at) => now - at < AUTO_SIGN_IN.windowMs);
+    if (autoSignIns.length >= AUTO_SIGN_IN.max) return false;
+    autoSignIns.push(now);
+    return true;
+  }
+
+  /** This session is over: forget it, then ask telebirr again or, at the limit, show the sign-in error. */
+  async function signInAgain(): Promise<string | null> {
+    clear();
+    if (!mayAutoSignIn()) {
+      fail("failed");
+      return null;
+    }
+    await signIn();
+    return tokens?.accessToken ?? null;
+  }
+
   /**
    * The token to retry with after a 401 for `used`: the current one if a refresh already replaced `used`, else
    * one shared refresh. A refresh refused with a 401 signs in again through telebirr; one that gets no answer throws
@@ -316,11 +347,11 @@ export function createSession(options: SessionOptions): Session {
   async function refresh(): Promise<string | null> {
     const current = tokens;
     if (!current) return null;
-    if (refreshSpent) {
-      clear();
-      await signIn();
-      return tokens?.accessToken ?? null;
-    }
+    if (refreshSpent) return signInAgain();
+    const staysSpent = () => {
+      failedRefreshes += 1;
+      return null;
+    };
     // Spent from the moment it is sent: out of storage first, so a reload meanwhile can't send it again.
     refreshSpent = true;
     write(null);
@@ -334,7 +365,7 @@ export function createSession(options: SessionOptions): Session {
       );
       if (response.ok) {
         const next = sessionOf(data);
-        if (!next) return null; // a 2xx without a session may have used it: it stays spent (C1)
+        if (!next) return staysSpent(); // a 2xx without a session may have used it: it stays spent (C1)
         adopt(next, "refresh");
         return next.accessToken;
       }
@@ -347,15 +378,14 @@ export function createSession(options: SessionOptions): Session {
         return null;
       }
     } catch (error) {
-      if (toProblem(error).code === "NETWORK") throw error; // it may have been used: it stays spent
-      return null; // a body that couldn't be read: the same
+      const unread = staysSpent(); // it may have been used: no answer, or a body that couldn't be read
+      if (toProblem(error).code === "NETWORK") throw error;
+      return unread;
     }
     // The contract's only refusal here is the 401 (expired, revoked or reused): this session is over. Forget it
     // before asking telebirr again. Anything else keeps the session for now, with its refresh token spent.
-    if (!("status" in problem) || problem.status !== 401) return null;
-    clear();
-    await signIn();
-    return tokens?.accessToken ?? null;
+    if (!("status" in problem) || problem.status !== 401) return staysSpent();
+    return signInAgain();
   }
 
   return {
@@ -387,11 +417,15 @@ export function createSession(options: SessionOptions): Session {
       const used = bearerOf(request);
       if (!used) return send(request); // a spectator's request: nothing to refresh
       const again = request.clone(); // same method, body and Idempotency-Key
+      const failuresBefore = failedRefreshes;
       const response = await send(request);
       if (response.status !== 401) return response;
       // Sent again only as the identity it was sent for (F02d): after a hand-over the next sign-in may be someone else,
       // and the request (a join, a bid, consent) was the previous identity's. Its 401 comes back for the screen to show.
       if (!issued.has(used)) return response;
+      // Sent before the refresh failed, so it doesn't prove the network is back: only a later request may start the
+      // spent token's sign-in (SEC4). One that arrives while a refresh runs shares it.
+      if (refreshSpent && !refreshing && failuresBefore !== failedRefreshes) return response;
       const token = await renew(used);
       if (!token || !issued.has(used)) return response;
       again.headers.set("Authorization", `Bearer ${token}`);

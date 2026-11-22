@@ -48,6 +48,8 @@ interface World {
   code?: (call: number) => Promise<string>;
   exchange?: (call: number) => Promise<Response>;
   refresh?: () => Promise<Response>;
+  /** Any other request, answered here instead. */
+  answer?: (path: string, bearer: string | null) => Response | Promise<Response> | undefined;
 }
 
 /** The app at a cold start, with a screen following a drop unless `follow` is false. */
@@ -67,6 +69,8 @@ async function open(world: World, { follow = true } = {}) {
     requests.push({ path, bearer, request });
     if (path === "/auth/refresh") return world.refresh?.() ?? issue("refreshed");
     if (path === "/auth/telebirr") return world.exchange?.(++exchanges) ?? issue("login");
+    const answered = world.answer?.(path, bearer);
+    if (answered) return answered;
     if (bearer === "Bearer A-old") return problem(401, "UNAUTHENTICATED");
     if (path !== "/live/ticket") return Response.json({});
     const expiresAt = new Date(Date.now() + 60_000).toISOString();
@@ -237,6 +241,42 @@ describe("a slow token isn't a dead network (F05d AC 3)", () => {
       "Bearer A-old",
       "Bearer A-refreshed",
     ]);
+    expect(fake.connections).toHaveLength(1);
+  });
+});
+
+describe("a failed refresh in a room that is live (F05e AC 1)", () => {
+  it("a 401 already on its way starts no sign-in: the room stays live", async () => {
+    let offline = false;
+    let expired = false;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const app = await open({
+      refresh: () => {
+        offline = true;
+        return Promise.reject(new TypeError("no answer"));
+      },
+      exchange: () =>
+        offline ? Promise.reject(new TypeError("offline")) : Promise.resolve(issue("login")),
+      answer: (path) =>
+        path === "/me"
+          ? held.then(() => problem(401, "UNAUTHENTICATED"))
+          : expired && path === "/wallet"
+            ? problem(401, "UNAUTHENTICATED")
+            : undefined,
+    });
+    await run(100);
+    expect(app.shown.at(-1)).toBe("live");
+    const me = app.api.GET("/me").catch(() => undefined); // on its way
+    await run(0);
+    expired = true;
+    await app.api.GET("/wallet").catch(() => undefined); // its refresh: no answer, and now offline
+    release();
+    await run(0);
+    await me;
+    expect(app.codes()).toBe(1);
+    expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
+    expect(app.shown.at(-1)).toBe("live");
     expect(fake.connections).toHaveLength(1);
   });
 });

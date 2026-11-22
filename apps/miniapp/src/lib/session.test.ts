@@ -895,3 +895,171 @@ describe("a refresh token that may have been used (F05d; contract: never sent tw
     ]);
   });
 });
+
+describe("automatic sign-ins are limited (F05e G2): 3 in any 15 minutes", () => {
+  const MIN = 60_000;
+  /** The access token expires; a request's refresh fails; the next request's 401 finds the token spent. */
+  async function failingRound(api: ReturnType<typeof boot>["api"]) {
+    expireSessions();
+    await api.GET("/me").catch(() => undefined);
+    await api.GET("/me").catch(() => undefined);
+  }
+
+  it.each([
+    ["gets no answer", () => void mock.use("refresh:NETWORK")],
+    ["is refused", () => void mock.use("refresh:UNAUTHENTICATED")],
+    ["answers without a session", () => undefined],
+  ])(
+    "ten refreshes in a row, each %s: three sign-ins, then the sign-in error",
+    async (how, arrange) => {
+      const { api, session, storage, bridge } = boot({
+        answer: (path) =>
+          how === "answers without a session" && path === "/auth/refresh"
+            ? new Response(null, { status: 204 })
+            : undefined,
+      });
+      await session.start();
+      arrange();
+      for (let round = 0; round < 10; round += 1) await failingRound(api);
+
+      expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1 + 3); // the page's own, then three
+      expect(session.getSnapshot()).toEqual({
+        status: "error",
+        consentRequired: false,
+        error: "failed",
+        identity: 4,
+      });
+      await expect(session.getToken()).resolves.toBeNull();
+      expect(stored(storage)).toBeNull();
+    },
+  );
+
+  it.each([
+    ["1 ms before the first is 15 minutes old: none", 15 * MIN - 1, 4, "error"],
+    ["when the first is 15 minutes old: one more", 15 * MIN, 5, "signed-in"],
+  ])("the window slides (%s)", async (_, atMs, codes, status) => {
+    const clock = monotonicClock();
+    const { api, session, bridge } = boot();
+    await session.start();
+    let now = 0;
+    const until = (ms: number) => {
+      clock.advance(ms - now);
+      now = ms;
+    };
+    mock.use("refresh:NETWORK");
+    for (const at of [0, 5 * MIN, 10 * MIN]) {
+      until(at);
+      await failingRound(api);
+    }
+    until(atMs);
+    await failingRound(api);
+    expect((bridge as MockTelebirr).calls.getAuthCode).toBe(codes);
+    expect(session.getSnapshot().status).toBe(status);
+
+    if (status !== "signed-in") return;
+    await failingRound(api); // only the first had left the window
+    expect((bridge as MockTelebirr).calls.getAuthCode).toBe(codes);
+    expect(session.getSnapshot().status).toBe("error");
+  });
+
+  it("a refresh that works doesn't clear the count", async () => {
+    const { api, session, bridge } = boot();
+    await session.start();
+    for (let round = 0; round < 4; round += 1) {
+      expireSessions();
+      await unwrap(api.GET("/me")); // refreshed
+      mock.use("refresh:NETWORK", { once: true });
+      await failingRound(api);
+    }
+    expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1 + 3);
+    expect(session.getSnapshot().status).toBe("error");
+  });
+
+  it("Try again is the user's: it always asks telebirr, and it doesn't clear the count", async () => {
+    const { api, session, bridge } = boot();
+    await session.start();
+    mock.use("refresh:NETWORK");
+    for (let round = 0; round < 4; round += 1) await failingRound(api);
+    expect(session.getSnapshot().status).toBe("error");
+
+    await session.retry();
+    expect(session.getSnapshot().status).toBe("signed-in");
+    expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1 + 3 + 1);
+    await failingRound(api);
+    expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1 + 3 + 1);
+    expect(session.getSnapshot().status).toBe("error");
+  });
+
+  it("the page's first sign-in and Try again don't count", async () => {
+    const bridge = createMockTelebirr({ authOutcome: "failed" });
+    const { api, session } = boot({ bridge });
+    await session.start();
+    await session.retry();
+    await session.retry();
+    bridge.authOutcome = null;
+    await session.retry();
+    const before = bridge.calls.getAuthCode;
+    mock.use("refresh:NETWORK");
+    for (let round = 0; round < 3; round += 1) await failingRound(api);
+    expect(bridge.calls.getAuthCode).toBe(before + 3);
+    expect(session.getSnapshot().status).toBe("signed-in");
+  });
+});
+
+describe("a 401 already on its way when the refresh failed (F05e SEC4)", () => {
+  it.each([
+    ["gets no answer", () => void mock.use("refresh:NETWORK", { once: true })],
+    ["answers 422", () => void mock.use("refresh:VALIDATION", { once: true })],
+    ["answers without a session", () => undefined],
+  ])(
+    "a refresh that %s: it comes back as it is; only a later request's 401 signs in",
+    async (how, arrange) => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const { api, session, bridge, sent } = boot({
+        delay: (path) => (path === "/wallet" ? held : undefined),
+        answer: (path) =>
+          how === "answers without a session" && path === "/auth/refresh"
+            ? new Response(null, { status: 204 })
+            : undefined,
+      });
+      await session.start();
+      expireSessions();
+      const wallet = api.GET("/wallet"); // sent, its 401 still on the way
+      await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/wallet"));
+      arrange();
+      await api.GET("/me").catch(() => undefined);
+      release();
+
+      expect((await wallet).response.status).toBe(401);
+      expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1);
+      expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
+      await api.GET("/me"); // sent after the failure: its 401 proves the network is back
+      expect((bridge as MockTelebirr).calls.getAuthCode).toBe(2);
+    },
+  );
+
+  it("a 401 that arrives while the refresh runs shares it, and no sign-in follows", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let releaseWallet = () => {};
+    const heldWallet = new Promise<void>((resolve) => (releaseWallet = resolve));
+    const { api, session, bridge, sent } = boot({
+      delay: (path) =>
+        path === "/auth/refresh" ? held : path === "/wallet" ? heldWallet : undefined,
+    });
+    await session.start();
+    expireSessions();
+    mock.use("refresh:NETWORK", { once: true });
+    const wallet = api.GET("/wallet").catch((error: unknown) => toProblem(error).code);
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/wallet"));
+    const me = api.GET("/me").catch((error: unknown) => toProblem(error).code);
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/auth/refresh"));
+    releaseWallet();
+    await vi.waitFor(() => expect(count("GET /wallet")).toBe(1));
+    await new Promise((resolve) => setTimeout(resolve, 10)); // its 401 reached the session
+    release();
+    expect(await Promise.all([me, wallet])).toEqual(["NETWORK", "NETWORK"]);
+    expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1);
+  });
+});
