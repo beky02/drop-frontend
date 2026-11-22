@@ -49,8 +49,9 @@ export interface Session {
    */
   requireConsent(): void;
   /**
-   * The sign-in or refresh in progress, or null. It always ends (SESSION_TIMING) and never rejects: the live client's
-   * ticket timeout waits for it (F05d H3).
+   * The sign-in or refresh in progress, or null. It always ends and never rejects: the live client's ticket timeout
+   * waits for it (F05d H3). Each step has its bound (SESSION_TIMING), so one can take 80 s (code 60 s + exchange
+   * 20 s), or 100 s after a refused refresh (20 s more).
    */
   pending(): Promise<void> | null;
   subscribe(listener: () => void): () => void;
@@ -186,7 +187,7 @@ export function createSession(options: SessionOptions): Session {
   let tokens: Tokens | null = null;
   /**
    * The refresh token in `tokens` was sent and may have been used (F05d H2): it is never sent again and never stored,
-   * so a reload can't send it either. The next 401 signs in instead.
+   * so a reload can't send it either. The next 401 signs in instead (replaceSpentSession).
    */
   let refreshSpent = false;
   /** `performance.now()` before which an unused refresh token isn't sent again (its answer's Retry-After). */

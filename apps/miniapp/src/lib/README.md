@@ -11,13 +11,21 @@ App-wide plumbing, added by the task that needs it (KICKOFF §3): session (teleb
   `sessionStorage["drop.session"]` (never `localStorage`, a cookie, the URL or a log), `getToken()` for the client, and its
   `fetch`: a 401 triggers one shared `POST /auth/refresh` and the request is sent once more as it was (same
   Idempotency-Key). A refused refresh signs in again through telebirr; outside telebirr there is no session (`anonymous`).
-  **A wait for a token always ends (F05d):** `POST /auth/refresh` and `POST /auth/telebirr` get 20 s (then NETWORK),
-  `getAuthCode()` 60 s (then the sign-in error). `pending()` is that work, which the live client's ticket timeout
-  waits for. **A refresh token is never sent twice if it may have been used** (the contract's Sessions rule): it
-  leaves `sessionStorage` when sent and comes back only with a new session, or after a 429 / a 503 with `Retry-After`.
-  After any other failure the request fails as it is and the next 401 signs in with a new code (a hand-over).
-  Its snapshot's `identity` (F02d) changes once when a hand-over to another identity begins: a refused refresh, a fall
-  to `anonymous`, or a sign-in after `anonymous` or an error. It doesn't change on the first sign-in, a refresh or
+  **A wait for a token always ends (F05d):** `POST /auth/refresh` and `POST /auth/telebirr` get 20 s each (then
+  NETWORK), `getAuthCode()` 60 s (then the sign-in error), so a wait can be 80 s, or 100 s after a refused refresh.
+  `pending()` is that work, which the live client's ticket timeout waits for.
+  **A refresh token is never sent twice if it may have been used** (the contract's Sessions rule): it leaves
+  `sessionStorage` when sent and comes back only with a valid session, or after a problem+json 429 `RATE_LIMITED` or
+  503 `INTERNAL` with `Retry-After`, and then it isn't sent again before that delay (F05e). A 2xx without a session is
+  never adopted or stored.
+  **After a spent token (F05e G1):** the request fails as it is, and a later request's 401 asks telebirr for a new
+  code (a 401 already on its way when the refresh failed doesn't). The screen, socket and identity stay while telebirr
+  works; its answer is the hand-over. No answer from the exchange fails that request NETWORK and keeps the screen.
+  **Automatic sign-ins are limited (F05e G2):** 3 in any 15 minutes, after a spent token or a refused refresh; then
+  the sign-in error. The first sign-in and "Try again" don't count.
+  Its snapshot's `identity` (F02d) changes once per hand-over to another identity: as it begins for a refused refresh,
+  the sign-in limit, or a sign-in after `anonymous` or an error; when telebirr has answered for a spent refresh token
+  (a fall to `anonymous` included). It doesn't change on the first sign-in, a refresh or
   consent. It is not a user id (the contract's `Session` has none). A request that got a 401 is sent again only for
   the identity it was sent for: after a hand-over its 401 comes back. That covers one request, not the action: a
   mutation's resend or a continuation is a new request, which `acting-as.ts` checks.
