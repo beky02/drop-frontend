@@ -122,6 +122,15 @@ export function createSession(options: SessionOptions): Session {
 
   const publish = (next: Omit<SessionSnapshot, "identity">) => {
     if (next.status !== "idle" && next.status !== "signing-in") claimed = true;
+    // Nothing a reader sees changed (a token refresh): no new snapshot, nobody re-renders (F02e).
+    if (
+      next.status === snapshot.status &&
+      next.consentRequired === snapshot.consentRequired &&
+      next.error === snapshot.error &&
+      identity === snapshot.identity
+    ) {
+      return;
+    }
     snapshot = { ...next, identity };
     for (const listener of listeners) listener();
   };
@@ -267,6 +276,14 @@ export function createSession(options: SessionOptions): Session {
     },
 
     retry() {
+      // One sign-in at a time (F02e): a retry while one runs is that sign-in, never a second telebirr code or a
+      // second new identity.
+      if (snapshot.status === "signing-in" && inFlight) {
+        return inFlight.then(
+          () => undefined,
+          () => undefined,
+        );
+      }
       return track(signIn());
     },
 

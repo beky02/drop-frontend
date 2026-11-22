@@ -437,10 +437,9 @@ describe("identity (F02d): whose session requests and sockets speak for", () => 
     expect(count("POST /auth/refresh")).toBe(1);
     expect(seen).toEqual([
       "signing-in 0",
-      "signed-in 0", // the first sign-in
-      "signed-in 0", // the refresh: the same user
-      "signed-in 0",
-      "signed-in 0",
+      "signed-in 0", // the first sign-in; the refresh changed nothing on the snapshot, so nothing is published (F02e)
+      "signed-in 0", // consent required
+      "signed-in 0", // consented
     ]);
 
     const reloaded = boot({ storage: first.storage });
@@ -487,6 +486,38 @@ describe("identity (F02d): whose session requests and sockets speak for", () => 
     const seen = published(session);
     Object.assign(bridge, undo);
     await session.retry();
+    expect(seen).toEqual(["signing-in 1", "signed-in 1"]);
+  });
+
+  it("a token refresh publishes nothing when the snapshot is the same (F02e)", async () => {
+    const { api, session } = boot();
+    await session.start();
+    const seen = published(session);
+    expireSessions();
+    await unwrap(api.GET("/me"));
+    expect(count("POST /auth/refresh")).toBe(1);
+    expect(seen).toEqual([]);
+  });
+
+  it("two overlapping retries are one sign-in and one new identity (F02e)", async () => {
+    const bridge = createMockTelebirr({ authOutcome: "failed" });
+    const { session } = boot({ bridge });
+    await session.start();
+    expect(session.getSnapshot().status).toBe("error");
+    bridge.authOutcome = null;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const getAuthCode = bridge.getAuthCode.bind(bridge);
+    bridge.getAuthCode = async () => {
+      await held;
+      return getAuthCode();
+    };
+    const seen = published(session);
+    const first = session.retry();
+    const second = session.retry(); // a second tap while the first sign-in runs
+    release();
+    await Promise.all([first, second]);
+    expect(count("POST /auth/telebirr")).toBe(1);
     expect(seen).toEqual(["signing-in 1", "signed-in 1"]);
   });
 
