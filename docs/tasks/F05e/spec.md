@@ -1,7 +1,7 @@
 ---
 id: F05e
-title: "Follow-up to F05d: refresh rules, sign-in limit, the ticket's idle timeout"
-status: blocked # todo → in_progress → planned → verifying → done | blocked
+title: "Follow-up to F05d: refresh rules and sign-in limit (safe core)"
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F02e, F05c, F04c, F04d]
 frames: []
 touches_money: true # true → money-reviewer (one order and one charge through a hand-over)
@@ -63,3 +63,5 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 - 2026-11-22, plan gate: the user re-decided "defer login" as "reset after sign-in" (spend the token, keep the screen
   until the sign-in answers, then hand over), limited automatic sign-ins to 3 in 15 minutes, and approved the plan.
 - 2026-11-22, review: **blocked, do not merge** (a second payable top-up order; see report.md). Waiting for the user's scope.
+- 2026-11-22, the user chose **"Safe core"**: the blocker is fixed by undoing "reset after sign-in", SEC4, C4 and the
+  timer change. AC 1 and AC 4's L1 move to F05f, which F06 waits for. Done in that scope; see report.md.

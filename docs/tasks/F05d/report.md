@@ -1,5 +1,8 @@
 # F05d — report
 
+**Later (22 Nov 2026): merged while blocked, then partly fixed by F05e. See spec.md's last note and
+[F05e's report](../F05e/report.md); L1 and L3 are in F05f.**
+
 **BLOCKED, do not merge (22 Nov 2026).** Six of the seven reviewers failed this branch, and two blockers exist on main
 too. The gate and "Tests proven" below are true as run, and not enough: see "Review findings".
 
