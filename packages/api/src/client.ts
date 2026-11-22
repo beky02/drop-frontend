@@ -1,6 +1,6 @@
 // The one typed client for the DROP API (ADR-F02): paths, params, bodies and responses come from the
 // generated contract types. Every request goes through it; no hand-written fetch or DTOs.
-import createClient, { defaultPathSerializer, type Client } from "openapi-fetch";
+import createClient, { defaultPathSerializer, type Client, type Middleware } from "openapi-fetch";
 import { ApiError } from "./problem";
 import type { paths } from "./schema";
 
@@ -21,6 +21,19 @@ export interface ApiClientOptions {
    */
   ready?: () => Promise<void>;
 }
+
+/**
+ * A request as a spectator (F02e): no Authorization header, whatever the session holds. Pass it as a request's
+ * `middleware`; it runs after the client's own, which has set the token. The contract calls a request anonymous by
+ * the header it lacks (`GET /drops`, `GET /drops/{dropId}`: "requests without an Authorization header"), so an
+ * answer cached for spectators is never one user's.
+ */
+export const asSpectator: Middleware = {
+  onRequest({ request }) {
+    request.headers.delete("Authorization");
+    return request;
+  },
+};
 
 /** A path param must stay one segment: `..`, `.` or empty would send the request to another endpoint. */
 function safePathSerializer(pathname: string, pathParams: Record<string, unknown>) {

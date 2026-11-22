@@ -2,7 +2,7 @@
 // drops and the wallet, F04b/F07/F10 too). Keys hold every input; after a write, invalidate the key, never patch the
 // cache.
 import { queryOptions } from "@tanstack/react-query";
-import type { ApiClient } from "./client";
+import { asSpectator, type ApiClient } from "./client";
 import { unwrap } from "./problem";
 import type { paths } from "./schema";
 
@@ -69,27 +69,41 @@ export const DROPS_STALE_MS = 30_000;
 
 /**
  * The first page (20) of one Home tab. `signedIn` must say whether `api` sends a bearer token now: pass the session's
- * state, and enable the query only once the session has settled. Fresh for {@link DROPS_STALE_MS}; after that a
+ * state, and enable the query only once the session has settled. With `signedIn: false` the request never carries a
+ * token (`asSpectator`), so the spectator's key never holds one user's answer (F02e). Fresh for {@link DROPS_STALE_MS}; after that a
  * focus or a remount refetches it (a "Live" badge is corrected then). A join invalidates it at once.
  */
 export function dropsQuery(api: ApiClient, tab: DropsTab, signedIn: boolean) {
   return queryOptions({
     queryKey: queryKeys.drops(tab, signedIn),
     staleTime: DROPS_STALE_MS,
-    queryFn: () => unwrap(api.GET("/drops", { params: { query: { status: tab } } })),
+    queryFn: () =>
+      unwrap(
+        api.GET("/drops", {
+          params: { query: { status: tab } },
+          middleware: signedIn ? [] : [asSpectator],
+        }),
+      ),
   });
 }
 
 /**
  * A3's drop (`GET /drops/{dropId}`): product, ladder, phases, max spend, the registration window and, with a session,
  * `isRegistered`. `signedIn` must say whether `api` sends a bearer token now; enable it once the session has settled.
+ * With `signedIn: false` the request never carries a token (`asSpectator`, F02e).
  */
 export function dropQuery(api: ApiClient, id: string, signedIn: boolean) {
   return queryOptions({
     queryKey: queryKeys.drop(id, signedIn),
     // Coming back from telebirr's sheet or the share sheet doesn't refetch it on 3G (perf P2); a join invalidates it.
     staleTime: DROPS_STALE_MS,
-    queryFn: () => unwrap(api.GET("/drops/{dropId}", { params: { path: { dropId: id } } })),
+    queryFn: () =>
+      unwrap(
+        api.GET("/drops/{dropId}", {
+          params: { path: { dropId: id } },
+          middleware: signedIn ? [] : [asSpectator],
+        }),
+      ),
   });
 }
 
