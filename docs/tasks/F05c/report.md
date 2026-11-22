@@ -13,6 +13,15 @@
   (StrictMode); work re-armed after a re-entrant close.
 - **Not done:** the mini-app's live store, the session and the contract are untouched.
 
+## Automated gate
+| Check | Result | Command |
+| --- | --- | --- |
+| Gate before the review | PASS | `pnpm verify` |
+| Unit tests | 1,543 passed: api 425, ui 427, miniapp 229, core-ts 140 (the golden CSVs), live 130, root 113 (the fake-server tests included), config 47, i18n 17, telebirr 15 | `pnpm check` |
+| Static export, live build | OK: no MSW code, no worker file, no live dev tools in `out/` | `pnpm build` |
+| Playwright | 401 passed: live 14, static 165, dev 2, stories 220 | `pnpm e2e` |
+| size-limit (gzip, first load) | `/` 254.99 kB (F02e 254.95), `/drop` 259.08 kB (F02e 259.04), `/welcome` 246.09 kB (F02e 246.05), every other route 242.07–242.25 kB, of 300 kB | `size-limit` |
+
 ## Self-review
 - **Server is right, money, idempotency:** not touched. `POST /live/ticket` takes no key.
 - **Clock:** no clock maths changed. The guard in `schedulePhase` only acts on a closed client.
