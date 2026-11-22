@@ -37,3 +37,5 @@ touches_security: true # true → security-reviewer
 - From F05c's review (22 Nov 2026): serve the API over HTTP/2, because an aborted ticket request costs a new TLS
   handshake on HTTP/1.1. On real devices, check that the WebView honours the abort of a ticket request, its re-send
   after a 401 included (tested here in Node and jsdom; the reviewer also tried headless Chromium).
+- From F05d (22 Nov 2026): on real devices, check the session's bounds (`SESSION_TIMING`) while telebirr's permission
+  prompt covers the WebView: timers may be paused or late, and 60 s must be enough to answer it.

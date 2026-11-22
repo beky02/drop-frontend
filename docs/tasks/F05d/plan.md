@@ -67,7 +67,7 @@ Assumption: timers keep running, possibly late, while a telebirr prompt covers t
 ## Design
 - **`apps/miniapp/src/lib/session.ts`:**
   - `SESSION_TIMING = { authRequestMs: 20_000, authCodeMs: 60_000 }` and a `within(ms, run, late)` helper;
-  - a `spent` flag: `write` never stores a spent token, `adopt` and `clear` reset it, `refresh` signs in when it is
+  - a `spent` flag: `write` never stores a spent token, `adopt` resets it (`clear` needn't: with no tokens nothing refreshes or stores), `refresh` signs in when it is
     already set;
   - `pending()`.
 - **`packages/live/src/client.ts`:** `waitForSession`; the ticket timer re-arms after the wait, never once the
@@ -97,14 +97,18 @@ refresh. Tests assert them in place of screenshots.
 ## Acceptance criteria → tests
 | AC | Test | How it proves it |
 | --- | --- | --- |
-| 1 | `token-wait.test.tsx` › "telebirr never answers: …", "the exchange never answers: …", "the refresh never answers: …" | cases 1a–1c: pending at the bound − 1 ms, settled at the bound |
-| 1 | `session-gate.test.tsx` › "a Try again that never answers ends: …" | the button is usable again, a second code is asked for |
-| 2 | `session.test.ts` › "a refresh whose answer was lost is never sent again: …" | case 3: one refresh, one new code |
-| 2 | `session.test.ts` › "a reload during a refresh, or after a lost one, signs in: …" | a second boot on the same storage sends no refresh |
-| 2 | `session.test.ts` › "a refresh answered 429, or 503 with Retry-After, keeps the token" | stored again, sent on the next 401 |
-| 3 | `token-wait.test.tsx` › "a sign-in that takes 13 s: …", "a refresh that takes 12 s: …" | cases 2a, 2b: one live socket, never `offline` |
-| 3, 4 | `client.test.ts` › "the ticket timeout waits for the session …", "… no wait: abandoned after 10 s", "close() while waiting for the session leaves no timer" | H3 in the package |
-| 4 | `session.test.ts` › "a join whose refresh got no answer is never sent for the next sign-in" | no registration; a 401 after the hand-over |
+| 1 | `token-wait.test.tsx` › "telebirr never answers: the sign-in error at 60 s, requests settle, and a late code is never sent"; `it.each` "the exchange never answers: %s → the offline error at 20 s, and Try again works"; "the refresh never answers: offline at 20 s, then a new sign-in, live on its token; a late answer is ignored" | cases 1a–1c: pending at the bound − 1 ms, settled at the bound |
+| 1 | `token-wait.test.tsx` › "auth steps that answer leave no timer behind" | the bounds' timers |
+| 1 | `session-gate.test.tsx` › "a Try again that never answers ends: after 60 s the button works and asks for a new code" | the button |
+| 2 | `session.test.ts` › "a refresh whose answer was lost is never sent again: the next 401 signs in with a new code" | case 3: one refresh, one new code |
+| 2 | `session.test.ts` › `it.each` "a reload %s refresh signs in and never sends that token again" | a second boot on the same storage |
+| 2 | `session.test.ts` › `it.each` "a refresh answered %s keeps the session and the token (not used); the request gets its own 401" | 429, 503 with Retry-After |
+| 2 | `session.test.ts` › `it.each` "a refresh answered %s: the request gets its own 401 and the token is spent; the next 401 signs in (F05d)" | every other answer |
+| 2 | `session.test.ts` › "a consent change never writes a spent token back; one that wasn't used is stored with it" | storage |
+| 3 | `token-wait.test.tsx` › "a sign-in that takes 13 s: live when it arrives, never offline, one ticket with its token"; "a refresh that takes 12 s: live when it arrives, never offline, the ticket sent again with its token" | cases 2a, 2b |
+| 3 | `client.test.ts` › `it.each` "the ticket timeout waits for the session, then gives the request 10 s (the wait %s)"; "a session with nothing to wait for: abandoned after 10 s" | H3 in the package |
+| 4 | `client.test.ts` › "close() while waiting for the session leaves no timer, and the wait's end arms none"; "an attempt that ended during the wait isn't timed again when the wait ends" | teardown |
+| 4 | `session.test.ts` › "a join whose refresh got no answer is never sent for the next sign-in"; "a request made as the spent token's sign-in begins waits for it" | no registration; the waiting request's token |
 | 5 | all existing suites, `pnpm verify` | unchanged but the two below |
 
 **The existing tests that change** (measured with the prototype: 2 of the mini-app's 230 fail; live's 133 and the
