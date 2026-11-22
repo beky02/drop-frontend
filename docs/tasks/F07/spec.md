@@ -2,7 +2,7 @@
 id: F07
 title: "Waiting room, top-up, telebirr hand-off"
 status: todo # todo → in_progress → planned → verifying → done | blocked
-depends_on: [F04]
+depends_on: [F04, F04d]
 frames: ["B1–B4", "G4"]
 touches_money: true # true → money-reviewer
 touches_live: true # true → live-clock-reviewer
@@ -13,7 +13,7 @@ touches_security: true # true → security-reviewer
 # F07 — Waiting room, top-up, telebirr hand-off
 
 **Design frames:** B1–B4, G4  
-**Depends on:** F04  
+**Depends on:** F04, F04d (the top-up it builds on)  
 **Read first:** CLAUDE.md, docs/design/design-spec.md, docs/tdd.md §0/§6/§9, contracts/
 
 ## Scope
