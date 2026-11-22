@@ -13,6 +13,14 @@
 - **Not done:** B2–B4 and app restart (F07), a contract sync, copy, refresh rules (F05d), a deadline on telebirr's sheet.
 - **Reviewers:** money and security write probes of their own. The author's broken-guard list is not evidence of completeness.
 
+## Automated gate
+| Check | Result | Command |
+| --- | --- | --- |
+| Baseline, main `308fa65` | PASS | `pnpm check` |
+| Before the review, `bce8627` (later commits: report only) | PASS: 1,746 unit tests (api 425, miniapp 440, ui 427, core-ts 140 with the golden CSVs, live 122, root 113, config 47, i18n 17, telebirr 15), 403 Playwright tests (live 14, static 167, dev 2, stories 220) | `pnpm verify` |
+| size-limit, `bce8627` | `/drop` 261.7 kB gzipped (main 259.89, +1.81) of 300 kB | `pnpm size` |
+| Dev project | that run reused the main checkout's server on :3000: see the branch's own run below | `playwright --project=dev` |
+
 ## Self-review
 - **Server is right:** nothing optimistic. The balance is refetched, PAID never patches it, and a join waits for its 201.
 - **Money:** santim integers from the API and the preset table. No division, float, literal fee or amount in the diff.
