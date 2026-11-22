@@ -3,7 +3,8 @@
 > **Corrected by F04c (22 Nov 2026).** The M1 fix ("telebirr is never asked to take money twice") didn't hold: the
 > order was stored only when the polling ended on a mounted page, so Back, a hand-over or a reload during the sheet
 > or the polling allowed a second order. Clearing the join's key on a 401/403 and showing it as refused was also
-> unsafe (the contract runs those checks before the replay). See [F04c's report](../F04c/report.md).
+> unsafe (the contract runs those checks before the replay). See [F04c's report](../F04c/report.md): the join is fixed
+> there, the top-up is still open (F04d).
 
 ## Review brief
 

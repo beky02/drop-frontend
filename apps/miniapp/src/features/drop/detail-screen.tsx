@@ -315,7 +315,7 @@ function DropDetail({
         order = await checkTopup(api, kept.orderId, acting);
         if (order.status !== "PENDING") pending.clear();
       } catch (error) {
-        // An order the server doesn't know can't be paid: it no longer holds the button. No answer: still pending.
+        // A 404: not this user's order (contract request 007), so it no longer holds the button. No answer: still pending.
         if (toProblem(error).code === "NOT_FOUND") {
           pending.clear();
           kept = null;

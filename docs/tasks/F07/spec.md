@@ -39,8 +39,8 @@ From F04b (21 Nov 2026): A4b already tops up through a stub — `apps/miniapp/sr
 (`runTopup`: create with its own key → `bridge.pay(telebirrPayload)` → poll 1 s × 60, once after a cancel; G4 on `FAILED`
 or `EXPIRED`, plan gate G3) and re-joins with the join's kept key (`features/join/join-key.ts`). Build B2–B4 on that hook
 rather than beside it. Still F07's: custom amounts, the `BALANCE_CAP` message (A4b shows `join.topupError` for now), the
-B4 success screen, and resuming a top-up's follow-up after the WebView reloads (since F04c A4b keeps the order id and the join key in
-`sessionStorage`: after a reload the order is checked on the next tap, but nothing joins by itself). *Since F04b's review (M1):* an order
+B4 success screen, and resuming a top-up after the WebView reloads (A4b keeps only the join key in `sessionStorage`, not
+the order id — after a reload the user taps Join again and the same key goes out). *Since F04b's review (M1):* an order
 left PENDING is kept wallet-wide (`features/topup/pending-topup.ts`, `sessionStorage["drop.topup.pending"]`) and checked
 (`checkTopup`) before any new order; A4b's button reads "Check again" meanwhile. B2–B4 must honour the same store.
 *From F02d/F02e's reviews (22 Nov 2026, SEC-N2):* the pending top-up in `sessionStorage` isn't tied to an identity and
@@ -49,8 +49,9 @@ the same person and M1's double-pay guard must hold. On `GET /wallet/topups/{ord
 user's order" and clears it (corrected by F04c: a 401 or 403 says nothing about the order, and clearing on it allows a
 second payment). Contract 0.5.0 doesn't promise the 404 for another user's order; drop-backend's 0.7.0 draft does.
 
-*From F04c (22 Nov 2026):* build on its rules: the order stored before `pay()`, one top-up at a time
-(`useTopup().running`), each request with the tap's `Acting`, nothing started by a screen that is gone. Still F07's:
+*From F04c (22 Nov 2026):* each request goes with the tap's `Acting`, and a handler whose screen is gone starts
+nothing new. **F04d comes first:** today an order is forgotten by Back, a hand-over or a reload, so don't build B2–B4
+on the stub before it. Still F07's:
 - an app restart (sessionStorage gone) or a second WebView doesn't see a pending order;
 - copy for a top-up or join cut short by a hand-over (today the page just shows "Join drop" again);
 - "cancelled means no PIN was taken" is trusted (F04b G3): confirm it with telebirr;

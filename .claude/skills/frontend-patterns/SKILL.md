@@ -91,11 +91,12 @@ shared mock through the app's real wiring.
   definitive answer is the next tap a new action with a new key. Never word G3 as "you weren't charged".
 - Join after a low-balance top-up (A4b → telebirr → back) reuses the original join key. The page may reload
   on return from telebirr, so keep the pending key in `sessionStorage`, keyed by drop id, restored with
-  `isIdempotencyKey()`. Keep it through `INSUFFICIENT_FUNDS`, the top-up and a 401/403 (the session and consent
-  checks run before the replay, so they don't say the first attempt didn't charge: never show one on a resend as a
-  refusal, F04c); clear it on 200/201 or any other coded answer (`JOIN_CLOSED` → G5). Whether telebirr reloads or
-  relaunches the WebView is still unconfirmed (drop-backend `docs/telebirr.md`): the stored key covers a reload, and a
-  relaunch only if it keeps `sessionStorage`.
+  `isIdempotencyKey()`. Keep it through `NETWORK`, `UNKNOWN`, 429, `INSUFFICIENT_FUNDS`, the top-up and a 401/403
+  (the session and consent checks run before the replay, so they don't say the first attempt didn't charge). Keep
+  "may have charged" with the key, from the moment a send leaves (`markSent`, F04c): while it is there a 403 reads as
+  unknown and nothing but a 200/201 clears the key, across taps, Back and reloads. Otherwise clear it on 200/201 or
+  any other coded answer (`JOIN_CLOSED` → G5). Whether telebirr reloads or relaunches the WebView is still unconfirmed
+  (drop-backend `docs/telebirr.md`): the stored key covers a reload, and a relaunch only if it keeps `sessionStorage`.
 - **Worked example: the join (F04b).** `useJoin` (`apps/miniapp/src/features/join/use-join.ts`) owns the mutation, the
   key (`join-key.ts`: `sessionStorage["drop.join.<dropId>"]`) and the resends; the page (`features/drop/detail-screen.tsx`)
   owns which sheet or page shows (`JoinView`, from the server's answers via `viewAfterJoinError`), so a sheet can come and
@@ -103,12 +104,12 @@ shared mock through the app's real wiring.
   key, then `join()` again — which picks the stored key. `join.test.tsx` is the test pattern: `mock.log` keys, `held`
   requests for the busy state, `join:LOST`/`join:NETWORK` for the replay, a reload as a second render on the same storage.
   `money-actions.test.tsx` is the pattern for Back and a hand-over mid-action (`leave()`/`back()`, `handOver`).
-- **Never two top-ups telebirr may both pay (F04c).** The action, not the screen, keeps the order: stored before
-  `bridge.pay` (`pendingTopups`, `sessionStorage["drop.topup.pending"]`, wallet-wide), released on PAID/FAILED/EXPIRED
-  or a cancelled sheet after its poll. Never store it in `mutate()`'s per-call callbacks: they don't run once the
-  screen is gone. One top-up at a time in the app (`useTopup().running`, not `isPending`). Before any new order, look
-  at the kept one (`checkTopup`): PAID → go on (the join with its kept key); FAILED/EXPIRED/404 → a new order may
-  start; PENDING or any other error → nothing new ("Check again"). Never treat PENDING as failed.
+- **Never two top-ups telebirr may both pay. The A4b stub doesn't guarantee this yet (F04d): don't copy it.** It
+  keeps an order still PENDING when the polling stops (`pendingTopups`, `sessionStorage["drop.topup.pending"]`,
+  wallet-wide), from `mutate()`'s per-call callback, which doesn't run once the screen is gone: Back, a hand-over or a
+  reload forgets it. Before any new order, look at the kept one (`checkTopup`): PAID → go on (the join with its kept
+  key); FAILED/EXPIRED/404 → a new order may start; PENDING or any other error → nothing new ("Check again"). Never
+  treat PENDING as failed. A button without an amount must never start a payment (rule 7).
 - Steps of one flow are one `Sheet` with `step` (A4 → A4b → Joined): focus moves to each new title and never falls to
   the page. Its primary is the same `<Button>` throughout, so its 500 ms tap latch carries over: a double tap on "Pay"
   can't also tap "Top up" or "Go to waiting room" (tests wait `TAP_LATCH_MS` before the next step's tap).

@@ -19,7 +19,8 @@ App-wide plumbing, added by the task that needs it (KICKOFF §3): session (teleb
 - `acting-as.ts` (F04c) — `useActingAs(session)`: the identity the render shows, as `current()` and a per-request
   `middleware`. Every write puts it in its variables at the tap and passes the middleware: a request whose identity
   has handed over isn't sent and fails `UNKNOWN` (never retried, never shown as a refusal). After an `await`, check
-  `current()` before starting anything.
+  `current()` before starting anything, and in a callback before changing what the next identity sees (K6: consent,
+  language; `createAppQueryClient` skips a late write's `CONSENT_REQUIRED` the same way).
 - `session-gate.tsx` (F02b) — `useSession()`, and `SessionGate` (in `providers.tsx`): starts the session, sends a user who
   hasn't consented to `/welcome`, shows a failed sign-in (G3's copy offline, the generic error otherwise) with "Try again".
   Its route is keyed on the session's `identity` (F02e): a hand-over remounts it, so no screen keeps the previous
