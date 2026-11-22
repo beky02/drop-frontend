@@ -15,3 +15,11 @@
 - **Clock:** no countdown. A timeout, with idle time from `performance.now()`.
 - **Async tests:** literal times, 1 ms either side of each bound; fake timers, no sleeps.
 - **Export, boundaries, copy, privacy:** no import, route, string, log or storage change.
+
+## Automated gate
+
+| Check on `5cd1823` | Result |
+| --- | --- |
+| `pnpm verify` in the repo | **FAIL, exit 1:** the two `live-socket.spec.ts` tests, on both attempts. They read connections 3.5 h and 1.6 h old from the long-running fake live server on :4175 (`scopeFor()` repeats between runs; F05e's report) |
+| `pnpm verify` in a throwaway copy of the commit, only port literals changed (4175 → 4185, 4173 → 4183), fresh server | **PASS, exit 0:** 1,931 unit tests (miniapp 580, live 165, the rest as F05e's), 406 browser tests and axe, no retries |
+| size-limit (300 kB) | `/drop` 262.72 kB (main 262.59), `/` 255.90 (255.76), `/welcome` 246.85 (246.72) |
