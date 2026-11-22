@@ -15,6 +15,7 @@ import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { bootApp, memoryStorage, refuseNextRefresh } from "../../test/app";
+import { ForgetPreviousUser } from "../../test/providers";
 import { LocaleSync } from "./locale-sync";
 import { useChangeLocale } from "./use-change-locale";
 
@@ -62,8 +63,10 @@ async function open(options: Parameters<typeof bootApp>[0] = {}) {
   const view = render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider store={store}>
-        <LocaleSync api={app.api} session={app.session} store={store} />
-        <Screen app={app} store={store} />
+        <ForgetPreviousUser client={queryClient} session={app.session}>
+          <LocaleSync api={app.api} session={app.session} store={store} />
+          <Screen app={app} store={store} />
+        </ForgetPreviousUser>
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -270,6 +273,7 @@ describe("before consent (plan C3)", () => {
         consentRequired: false,
       }),
     );
+    await meAnswered(2); // the next identity's own /me: the decision waits for it
     await settle(app);
     expect(sentPaths(app)).not.toContain("/me/preferences");
     await waitFor(() => expect(heading()).toBe("ዋሌት"));

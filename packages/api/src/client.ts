@@ -24,7 +24,8 @@ export interface ApiClientOptions {
 
 /**
  * A request as a spectator (F02e): no Authorization header, whatever the session holds. Pass it as a request's
- * `middleware`; it runs after the client's own, which has set the token. The contract calls a request anonymous by
+ * `middleware`; it runs after the client's own, which has set the token. Internal to the package: only a query
+ * factory whose key says `signedIn: false` uses it (queries.ts), so the key and the header always agree. The contract calls a request anonymous by
  * the header it lacks (`GET /drops`, `GET /drops/{dropId}`: "requests without an Authorization header"), so an
  * answer cached for spectators is never one user's.
  */

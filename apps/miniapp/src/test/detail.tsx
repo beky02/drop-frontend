@@ -1,5 +1,5 @@
 // Test helpers for Detail and the join flow (F04b), never imported by app code: `/drop?id=` as the app mounts it —
-// the app's QueryClient, I18nProvider, LocaleSync and SessionGate — against the shared mock API.
+// the app's QueryClient, I18nProvider, its hand-over rule, LocaleSync and SessionGate — against the shared mock API.
 import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
@@ -10,6 +10,7 @@ import { LocaleSync } from "../features/locale/locale-sync";
 import { createAppQueryClient } from "../lib/query-client";
 import { SessionGate } from "../lib/session-gate";
 import { bootApp, memoryStorage } from "./app";
+import { ForgetPreviousUser } from "./providers";
 
 export interface DetailOptions {
   locale?: Locale;
@@ -36,18 +37,20 @@ export async function renderDetail(
   const view = render(
     <QueryClientProvider client={client}>
       <I18nProvider store={store}>
-        <LocaleSync api={app.api} session={app.session} store={store} />
-        <SessionGate session={app.session}>
-          <DetailRoute
-            api={app.api}
-            session={app.session}
-            keys={keys}
-            topups={topups}
-            loadBridge={async () => app.bridge}
-            pollMs={pollMs}
-            pollLimit={pollLimit}
-          />
-        </SessionGate>
+        <ForgetPreviousUser client={client} session={app.session}>
+          <LocaleSync api={app.api} session={app.session} store={store} />
+          <SessionGate session={app.session}>
+            <DetailRoute
+              api={app.api}
+              session={app.session}
+              keys={keys}
+              topups={topups}
+              loadBridge={async () => app.bridge}
+              pollMs={pollMs}
+              pollLimit={pollLimit}
+            />
+          </SessionGate>
+        </ForgetPreviousUser>
       </I18nProvider>
     </QueryClientProvider>,
   );

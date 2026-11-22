@@ -1,6 +1,6 @@
 // @drop/api — the typed DROP API client (F01b). Query hooks arrive with their feature tasks; the MSW mocks are
 // the separate `@drop/api/mocks*` entries (F01c, F01d), never imported from here. See README.md.
-export { asSpectator, createApiClient, type ApiClient, type ApiClientOptions } from "./client";
+export { createApiClient, type ApiClient, type ApiClientOptions } from "./client";
 export { MOCK_BASE_URL } from "./constants";
 export {
   idempotencyHeader,

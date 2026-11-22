@@ -127,10 +127,20 @@ describe("spectator reads (F02e)", () => {
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
     const client = new QueryClient();
     const id = FIXTURE_IDS.lgTv;
-    await client.fetchQuery(dropsQuery(api, "live", false));
-    await client.fetchQuery(dropsQuery(api, "live", true));
-    await client.fetchQuery(dropQuery(api, id, false));
-    await client.fetchQuery(dropQuery(api, id, true));
+    const lists = [
+      await client.fetchQuery(dropsQuery(api, "live", false)),
+      await client.fetchQuery(dropsQuery(api, "live", true)),
+    ];
+    const details = [
+      await client.fetchQuery(dropQuery(api, id, false)),
+      await client.fetchQuery(dropQuery(api, id, true)),
+    ];
+    // Only the signed-in answers carry the per-user field (`isRegistered`, contract: "only with a bearer token").
+    expect(lists.map((list) => list.items.some((item) => "isRegistered" in item))).toEqual([
+      false,
+      true,
+    ]);
+    expect(details.map((drop) => "isRegistered" in drop)).toEqual([false, true]);
     expect(mock.log.map((entry) => [entry.op, entry.authenticated])).toEqual([
       ["GET /drops", false],
       ["GET /drops", true],

@@ -9,11 +9,12 @@ import { createTelebirrBridge } from "@drop/telebirr";
 import { BOTTOM_NAV_SPACE, TAP_LATCH_MS } from "@drop/ui";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAppQueryClient, forgetPreviousUser } from "../../lib/query-client";
+import { createAppQueryClient } from "../../lib/query-client";
 import { SessionGate } from "../../lib/session-gate";
 import { bootApp, memoryStorage, problem, refuseNextRefresh } from "../../test/app";
+import { ForgetPreviousUser } from "../../test/providers";
 import { LocaleSync } from "../locale/locale-sync";
 import { HomeScreen } from "./home-screen";
 
@@ -95,20 +96,15 @@ async function openHome(
   const client = createAppQueryClient(app.session);
   // The app retries a network failure twice with a back-off; here at once, so G3 shows without waiting.
   client.setQueryDefaults(["drops"], { retryDelay: 0 });
-  /** Providers' effect (F02d): a hand-over removes the previous identity's queries. */
-  function Forget({ children }: { children: ReactNode }) {
-    useEffect(() => forgetPreviousUser(client, app.session), []);
-    return children;
-  }
   render(
     <QueryClientProvider client={client}>
       <I18nProvider store={store}>
-        <Forget>
+        <ForgetPreviousUser client={client} session={app.session}>
           <LocaleSync api={app.api} session={app.session} store={store} />
           <SessionGate session={app.session}>
             <HomeScreen api={app.api} session={app.session} />
           </SessionGate>
-        </Forget>
+        </ForgetPreviousUser>
       </I18nProvider>
     </QueryClientProvider>,
   );
@@ -477,10 +473,20 @@ describe("G2 empty and drop alerts (F04a AC 4)", () => {
     await waitFor(() =>
       expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 }),
     );
-    expect(await alertsButton()).toBeInTheDocument();
     expect(
       screen.queryByText("Drop alerts are on. We'll tell you when a new drop opens."),
     ).toBeNull();
+    // The next identity turns them on for itself: a new action, with its own token.
+    await act(() => new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50)));
+    fireEvent.click(await alertsButton());
+    expect(
+      await screen.findByText("Drop alerts are on. We'll tell you when a new drop opens."),
+    ).toBeInTheDocument();
+    expect(patches().map((entry) => [entry.status, entry.authenticated, entry.body])).toEqual([
+      [200, true, { newDropAlerts: true }],
+      [200, true, { newDropAlerts: true }],
+    ]);
+    expect(new Set(patches().map((entry) => entry.idempotencyKey)).size).toBe(2);
   });
 
   it("a failure keeps the button and says so; the next tap is a new action", async () => {

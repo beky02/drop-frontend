@@ -36,7 +36,8 @@ export function LocaleSync({
 
   // Consent arrived: pending while signed in, then not pending while signed in. A re-sign-in in between publishes
   // `consentRequired: false` while it runs; that is not consent. Both belong to one identity: after a hand-over the
-  // next one starts with neither (F02e), so a choice made on A1 is never sent as someone else's preference.
+  // next one starts with neither (F02e). If its consent is pending too, the language on screen when it consents is
+  // sent, as for anyone who consents (C3); the session can't tell the same person signing in again from another.
   const wasPending = useRef(false);
   const sendChoice = useRef(false);
   const owner = useRef(identity);
