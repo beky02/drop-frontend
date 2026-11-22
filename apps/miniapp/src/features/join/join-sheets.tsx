@@ -193,17 +193,24 @@ export function JoinSheet(props: JoinSheetProps) {
    */
   function lowStep(low: LowView) {
     const pending = props.checkOnly;
+    // The 409's shortfall, only while it still holds for the balance shown beside it. A newer balance never gets an
+    // older "You need", and the app doesn't work out one of its own (money M2).
+    const shortfall =
+      low.shortfallSantim !== undefined &&
+      (!props.wallet || props.wallet.balanceSantim + low.shortfallSantim === fee)
+        ? low.shortfallSantim
+        : undefined;
     const rows = [
       { label: t("join.entry"), value: etb(fee) },
       ...(props.wallet
         ? [{ label: t("join.balance"), value: etb(props.wallet.balanceSantim) }]
         : []),
-      ...(low.shortfallSantim === undefined
+      ...(shortfall === undefined
         ? []
         : [
             {
               label: t("join.need"),
-              value: t("join.needVal", { amount: etb(low.shortfallSantim) }),
+              value: t("join.needVal", { amount: etb(shortfall) }),
               tone: "strong" as const,
             },
           ]),

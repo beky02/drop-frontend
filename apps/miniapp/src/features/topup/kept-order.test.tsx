@@ -1278,3 +1278,148 @@ describe("no promise to join where nothing will (design D1, a11y A2, the user's 
     await settled(app);
   });
 });
+
+describe("the money review's findings (F04d M1, M2, M3, M5, M6)", () => {
+  const plain = (sheet: HTMLElement) => (sheet.textContent ?? "").replace(/\s/g, " ");
+  const shortWallet = (balanceSantim: number) =>
+    Response.json({
+      balanceSantim,
+      balanceCapSantim: 100000,
+      freeTokens: 0,
+      todaySpentSantim: 0,
+      dailyLimitSantim: 30000,
+    });
+
+  it.each([
+    ["a poll", "PROCESSING"],
+    ["a poll", "pending"],
+    ["a poll", null],
+    ["a poll", undefined],
+    ["Check again", "PROCESSING"],
+    ["Check again", "pending"],
+    ["Check again", null],
+    ["Check again", undefined],
+  ] as const)(
+    "M1 %s answered the status %s: kept, no second order or sheet",
+    async (when, status) => {
+      let odd = false;
+      const answer = (path: string) => {
+        if (!odd || !path.startsWith(`${CREATE}/`)) return undefined;
+        return Response.json({ id: path.split("/").pop(), amountSantim: 5000, status });
+      };
+      let app: App;
+      let a4b: HTMLElement;
+      if (when === "a poll") {
+        odd = true;
+        ({ app, a4b } = await openShort({ answer }, { pollLimit: 2 }));
+        fireEvent.click(button(a4b));
+        await waitFor(() => expect(paysOf(app.bridge)).toHaveLength(1));
+      } else {
+        ({ app, a4b } = await openPending({ answer }));
+        odd = true;
+        const before = polled(app).length;
+        fireEvent.click(button(a4b));
+        await waitFor(() => expect(polled(app).length).toBeGreaterThan(before));
+      }
+      await settled(app);
+      await idle(a4b);
+      expect(label(a4b)).toBe(CHECK);
+      expect(amountsSent(app)).toEqual([5000]);
+      expect(paysOf(app.bridge)).toHaveLength(1);
+    },
+  );
+
+  it.each(["PAID", "PENDING"] as const)(
+    "M2 Check again answered %s and the balance fell to ETB 3: never beside ETB 4 more",
+    async (status) => {
+      let spent = false;
+      const { a4b, check, app } = await openPending({
+        answer: (path) => (spent && path === "/wallet" ? shortWallet(300) : undefined),
+      });
+      expect(plain(a4b)).toContain("ETB 4 more");
+      if (status === "PAID") mock.db.topupPendingPolls = 0;
+      spent = true;
+      const before = polled(app).length;
+      fireEvent.click(check);
+      await waitFor(() => expect(polled(app).length).toBeGreaterThan(before));
+      await waitFor(() => expect(plain(a4b)).toMatch(/Your balance\s*ETB 3/));
+      expect(plain(a4b)).not.toContain("ETB 4 more");
+    },
+  );
+
+  it("M2 the balance refreshed lower under an open A4b: never beside the older shortfall", async () => {
+    const { app, a4b } = await openShort();
+    mock.db.wallet.balanceSantim = 300;
+    await act(() => app.client.invalidateQueries({ queryKey: ["wallet"] }));
+    await waitFor(() => expect(plain(a4b)).toMatch(/Your balance\s*ETB 3/));
+    expect(plain(a4b)).not.toContain("ETB 4 more");
+  });
+
+  it("M3 PAID while the first wallet read is still out: A4 from a read made after PAID", async () => {
+    const storage = memoryStorage();
+    await openPending({ storage });
+    cleanup();
+
+    const firstRead = deferred();
+    let reads = 0;
+    let stale = false;
+    const { app, a4b } = await openShort({
+      storage,
+      delay: (path) => (path === "/wallet" && ++reads === 1 ? firstRead.wait : undefined),
+      answer: (path) => {
+        if (!stale || path !== "/wallet") return undefined;
+        stale = false;
+        return shortWallet(600); // what the server said before the credit
+      },
+    });
+    mock.db.topupPendingPolls = 0;
+    fireEvent.click(button(a4b));
+    await waitFor(() => expect(polled(app)).toHaveLength(1));
+    await sleep(150);
+    stale = true;
+    firstRead.release();
+    expect(await screen.findByRole("dialog", { name: A4 }, { timeout: 2000 })).toBeInTheDocument();
+    expect(amountsSent(app)).toEqual([]);
+  });
+
+  it("M5 joining closes during the create and G5 replaces the sheet: no telebirr sheet", async () => {
+    const { delay, hold } = holds();
+    const { app, a4b } = await openShort({ delay });
+    const release = hold(CREATE);
+    fireEvent.click(button(a4b));
+    await waitFor(() => expect(sent(app, CREATE)).toHaveLength(1));
+    mock.db.drops[lgTv]!.status = "LIVE";
+    await act(() => app.client.invalidateQueries({ queryKey: ["drop"] }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: A4B })).toBeNull());
+    release();
+    await settled(app);
+    expect(paysOf(app.bridge)).toEqual([]);
+  });
+
+  it("M6 ETB 100 without an answer, Back, the limit, then ETB 50: each busy label is its order's, one sheet", async () => {
+    mock.db.topupPendingPolls = 100_000;
+    const gate = deferred();
+    let creates = 0;
+    const { app, a4b } = await openShort(
+      { delay: (path) => (path === CREATE && ++creates === 1 ? gate.wait : undefined) },
+      { pollLimit: 2, maxWaitMs: 1500 },
+    );
+    fireEvent.click(within(a4b).getByRole("button", { name: "ETB 100" }));
+    fireEvent.click(await within(a4b).findByRole("button", { name: "Top up ETB 100 & join" }));
+    await waitFor(() => expect(creates).toBe(1));
+    app.leave();
+    app.back();
+    const again = await screen
+      .findByRole("button", { name: "Join drop · ETB 10" })
+      .then(() => toA4b());
+    if (isBusy(again)) expect(label(again)).toBe("Top up ETB 100 & join");
+    await idle(again, 3000);
+    expect(label(again)).toBe(TOP_UP);
+    await tap(again);
+    await waitFor(() => expect(paysOf(app.bridge)).toHaveLength(1));
+    gate.release();
+    await settled(app);
+    expect(paysOf(app.bridge).map((pay) => pay.amountSantim)).toEqual([5000]);
+    expect(app.topups.get()).toMatchObject({ amountSantim: 5000 });
+  });
+});

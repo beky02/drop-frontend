@@ -260,6 +260,8 @@ function DropDetail({
   const topup = useTopup({ api, loadBridge, pollMs, pollLimit, maxWaitMs });
   const sms = useSmsReminders({ api, session });
   const mounted = useRef(false);
+  /** A page (G5, the result's loading…) took the sheet's place: no telebirr sheet opens over it (money M5). */
+  const replaced = useRef(false);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -331,7 +333,12 @@ function DropDetail({
   /** The wallet as the server says by `until`, else null. */
   const readWallet = async (until: number) => {
     try {
-      const fresh = await answerBy(until, () => wallet.refetch());
+      const fresh = await answerBy(until, async () => {
+        // Never join a read that left before this tap or before a PAID (money M3): a first load isn't replaced by
+        // `refetch` alone.
+        await queryClient.cancelQueries({ queryKey: queryKeys.wallet });
+        return wallet.refetch();
+      });
       return fresh.isSuccess ? fresh.data : null;
     } catch {
       // One that never answers would hold the next tap's read too. The next identity's is left alone.
@@ -408,7 +415,14 @@ function DropDetail({
     const key = topups.begin(amountSantim);
     if (!key) return setView({ ...low, note: "topupError" });
     topup.mutate(
-      { key, amountSantim, as: acting, pending: topups, onScreen: () => mounted.current, until },
+      {
+        key,
+        amountSantim,
+        as: acting,
+        pending: topups,
+        onScreen: () => mounted.current && !replaced.current,
+        until,
+      },
       {
         onSuccess: ({ order }) => {
           if (!here()) return;
@@ -470,6 +484,9 @@ function DropDetail({
     ) : null;
 
   const pageShown = page !== null;
+  useEffect(() => {
+    replaced.current = pageShown;
+  }, [pageShown]);
   useEffect(() => {
     if (!pageShown || !focusPage.current) return;
     focusPage.current = false;
