@@ -24,7 +24,10 @@ import { SESSION_STORAGE_KEY, type Session } from "./session";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
-afterEach(() => mock.reset());
+afterEach(() => {
+  mock.reset();
+  vi.restoreAllMocks();
+});
 afterAll(() => mock.close());
 
 const ops = () => mock.log.map((entry) => `${entry.op} ${entry.status}`);
@@ -36,6 +39,41 @@ const busy = () =>
     { type: "https://drop.et/problems/internal", title: "INTERNAL", status: 503, code: "INTERNAL" },
     { status: 503, headers: { "Content-Type": "application/problem+json", "Retry-After": "2" } },
   );
+/** An answer the mock can't give: any status, body and media type. */
+const raw = (
+  status: number,
+  body: string | null,
+  contentType = "application/json",
+  headers: Record<string, string> = {},
+) => new Response(body, { status, headers: { "Content-Type": contentType, ...headers } });
+/** A problem's body under any status and media type. */
+const coded = (code: string) =>
+  JSON.stringify({ type: "about:blank", title: code, status: 429, code });
+/** `performance.now()`, moved by the test. */
+function monotonicClock() {
+  let at = 50_000;
+  vi.spyOn(performance, "now").mockImplementation(() => at);
+  return { advance: (ms: number) => (at += ms) };
+}
+const session200 = { accessToken: "a", refreshToken: "r", expiresIn: 900, consentRequired: false };
+/** 2xx bodies that aren't a session (C1). */
+const NOT_A_SESSION: [string, () => Response][] = [
+  ["204", () => new Response(null, { status: 204 })],
+  ["with an empty body", () => raw(200, "")],
+  ["with Content-Length 0", () => raw(200, "", "application/json", { "Content-Length": "0" })],
+  ["null", () => raw(200, "null")],
+  ["{}", () => raw(200, "{}")],
+  ["a string", () => raw(200, '"ok"')],
+  ["an array", () => raw(200, "[]")],
+  ["that isn't JSON", () => raw(200, "<html>")],
+  ["without an access token", () => Response.json({ ...session200, accessToken: undefined })],
+  ["with a numeric access token", () => Response.json({ ...session200, accessToken: 1 })],
+  ["with an empty refresh token", () => Response.json({ ...session200, refreshToken: "" })],
+  [
+    "with consentRequired as text",
+    () => Response.json({ ...session200, consentRequired: "false" }),
+  ],
+];
 const stored = (storage: Storage) => JSON.parse(storage.getItem(SESSION_STORAGE_KEY) ?? "null");
 
 describe("signing in (AC 2)", () => {
@@ -191,6 +229,24 @@ describe("a sign-in that fails", () => {
     });
     expect((bridge as MockTelebirr).calls.getAuthCode).toBe(2);
   });
+
+  it.each(NOT_A_SESSION)(
+    "an exchange answered 2xx %s is the sign-in error: nothing is stored (C1)",
+    async (_, answer) => {
+      const { session, storage } = boot({
+        answer: (path) => (path === "/auth/telebirr" ? answer() : undefined),
+      });
+      await session.start();
+      expect(session.getSnapshot()).toEqual({
+        status: "error",
+        consentRequired: false,
+        error: "failed",
+        identity: 0,
+      });
+      expect(storage.length).toBe(0);
+      await expect(session.getToken()).resolves.toBeNull();
+    },
+  );
 
   it("on the network is the offline error", async () => {
     mock.use("auth:NETWORK", { once: true });
@@ -374,11 +430,22 @@ describe("expired tokens (AC 3)", () => {
   });
 
   it.each([
-    ["429 RATE_LIMITED", () => problem(429, "RATE_LIMITED")],
-    ["503 INTERNAL with Retry-After", () => busy()],
+    ["429 RATE_LIMITED", () => problem(429, "RATE_LIMITED"), 1000],
+    [
+      "429 RATE_LIMITED without a readable Retry-After",
+      () => raw(429, coded("RATE_LIMITED"), "application/problem+json"),
+      1000, // the default wait, as rateLimitDelayMs's
+    ],
+    [
+      "429 RATE_LIMITED with Retry-After 30",
+      () => raw(429, coded("RATE_LIMITED"), "application/problem+json", { "Retry-After": "30" }),
+      30_000,
+    ],
+    ["503 INTERNAL with Retry-After", () => busy(), 2000],
   ])(
-    "a refresh answered %s keeps the session and the token (not used); the request gets its own 401",
-    async (_, refused) => {
+    "a refresh answered %s keeps the session and the token (not used), never resent before Retry-After",
+    async (_, refused, waitMs) => {
+      const clock = monotonicClock();
       const { api, session, storage, bridge, sent } = boot({
         answer: (path) => (path === "/auth/refresh" ? refused() : undefined),
       });
@@ -395,20 +462,39 @@ describe("expired tokens (AC 3)", () => {
       expect(stored(storage)).toMatchObject({ accessToken: "mock-access-1" });
       expect(session.getSnapshot().status).toBe("signed-in");
 
-      await api.GET("/me"); // the next 401 may send that same token again
-      const refreshes = sent.filter((r) => r.path === "/auth/refresh").map((r) => r.body);
-      expect(refreshes).toHaveLength(2);
-      expect(refreshes[1]).toBe(refreshes[0]);
+      const refreshes = () => sent.filter((r) => r.path === "/auth/refresh").map((r) => r.body);
+      for (const round of [1, 2]) {
+        clock.advance(waitMs - 1);
+        expect((await api.GET("/me")).response.status).toBe(401); // too early: its 401, nothing sent
+        expect(refreshes()).toHaveLength(round);
+        clock.advance(1);
+        await api.GET("/me"); // the delay is over: that same token again, once
+        expect(refreshes()).toHaveLength(round + 1);
+      }
+      expect(new Set(refreshes()).size).toBe(1);
       expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1);
     },
   );
 
-  it.each([
+  it.each<[string, () => Response]>([
     ["a bare 500", () => new Response("Bad gateway", { status: 500 })],
     ["500 INTERNAL", () => problem(500, "INTERNAL")],
     ["503 INTERNAL without Retry-After", () => problem(503, "INTERNAL")],
     ["a gateway's 429 (no problem body)", () => new Response("Slow down", { status: 429 })],
     ["422 VALIDATION", () => problem(422, "VALIDATION")],
+    // Only the contract's two answers leave a token unused: status, code and media type (SEC6).
+    ["500 RATE_LIMITED", () => problem(500, "RATE_LIMITED")],
+    ["503 RATE_LIMITED", () => problem(503, "RATE_LIMITED")],
+    ["429 INTERNAL with Retry-After", () => problem(429, "INTERNAL")],
+    [
+      "429 RATE_LIMITED as application/json",
+      () => raw(429, coded("RATE_LIMITED"), "application/json", { "Retry-After": "2" }),
+    ],
+    [
+      "503 INTERNAL with Retry-After as text",
+      () => raw(503, coded("INTERNAL"), "text/plain", { "Retry-After": "2" }),
+    ],
+    ...NOT_A_SESSION.map(([name, answer]): [string, () => Response] => [`2xx ${name}`, answer]),
   ])(
     "a refresh answered %s: the request gets its own 401 and the token is spent; the next 401 signs in (F05d)",
     async (_, failed) => {
@@ -418,13 +504,37 @@ describe("expired tokens (AC 3)", () => {
       await session.start();
       expireSessions();
 
-      expect((await api.GET("/me")).response.status).toBe(401);
-      expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
+      const result = await api.GET("/me");
+      expect([result.response.status, toProblem(result.error, result.response).code]).toEqual([
+        401,
+        "UNAUTHENTICATED",
+      ]);
+      // One send of the request, one of the token: nothing is sent again (S4).
+      expect(sent.map((r) => r.path)).toEqual(["/auth/telebirr", "/me", "/auth/refresh"]);
+      expect(session.getSnapshot()).toEqual({
+        status: "signed-in",
+        consentRequired: false,
+        identity: 0,
+      });
+      await expect(session.getToken()).resolves.toBe("mock-access-1");
       expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1);
       expect(stored(storage)).toBeNull();
+      session.requireConsent();
+      session.markConsented();
+      expect(stored(storage)).toBeNull(); // still spent: nothing writes it back
 
-      expect((await api.GET("/me")).response.status).toBe(401); // it was the previous identity's (F02d D9)
-      expect(sent.filter((r) => r.path === "/auth/refresh")).toHaveLength(1);
+      const next = await api.GET("/me"); // it was the previous identity's (F02d D9)
+      expect([next.response.status, toProblem(next.error, next.response).code]).toEqual([
+        401,
+        "UNAUTHENTICATED",
+      ]);
+      expect(sent.map((r) => r.path)).toEqual([
+        "/auth/telebirr",
+        "/me",
+        "/auth/refresh",
+        "/me",
+        "/auth/telebirr",
+      ]);
       expect((bridge as MockTelebirr).calls.getAuthCode).toBe(2);
       expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
     },
@@ -687,6 +797,67 @@ describe("a refresh token that may have been used (F05d; contract: never sent tw
     release();
     await request;
     expect(stored(limited.storage)).toMatchObject({ consentRequired: true });
+  });
+
+  it.each(NOT_A_SESSION)(
+    "a refresh answered 2xx %s: a reload signs in and never sends that token again (C1)",
+    async (_, answer) => {
+      const first = boot({ answer: (path) => (path === "/auth/refresh" ? answer() : undefined) });
+      await first.session.start();
+      expireSessions();
+      await first.api.GET("/me").catch(() => undefined);
+      first.session.requireConsent(); // a write after the bad answer
+      first.session.markConsented();
+
+      const reloaded = boot({ storage: first.storage });
+      await reloaded.session.start();
+      expect(reloaded.sent.map((r) => r.path)).toEqual(["/auth/telebirr"]);
+      expect(reloaded.session.getSnapshot().status).toBe("signed-in");
+    },
+  );
+
+  it.each([
+    ["telebirr fails", (bridge: MockTelebirr) => (bridge.authOutcome = "failed")],
+    ["the exchange refuses", () => mock.use("auth:UNAUTHENTICATED", { once: true })],
+  ])(
+    "a spent token's sign-in that fails (%s): the sign-in error, no token, nothing stored",
+    async (_, failing) => {
+      const bridge = createMockTelebirr();
+      const { api, session, storage } = boot({ bridge });
+      await session.start();
+      loseRefreshAnswer();
+      await api.GET("/me").catch(() => undefined);
+      failing(bridge);
+
+      expect((await api.GET("/me")).response.status).toBe(401);
+      expect(session.getSnapshot()).toEqual({
+        status: "error",
+        consentRequired: false,
+        error: "failed",
+        identity: 1,
+      });
+      await expect(session.getToken()).resolves.toBeNull();
+      expect(stored(storage)).toBeNull();
+    },
+  );
+
+  it("pending() never rejects, also when the refresh does, and is null with nothing in flight", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { api, session, sent } = boot({
+      delay: (path) => (path === "/auth/refresh" ? held : undefined),
+    });
+    await session.start();
+    expect(session.pending()).toBeNull();
+    loseRefreshAnswer();
+    const request = api.GET("/me").catch((error: unknown) => toProblem(error).code);
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/auth/refresh"));
+    const work = session.pending();
+    expect(work).not.toBeNull();
+    release();
+    await expect(work).resolves.toBeUndefined();
+    expect(await request).toBe("NETWORK");
+    expect(session.pending()).toBeNull();
   });
 
   it("a join whose refresh got no answer is never sent for the next sign-in", async () => {
