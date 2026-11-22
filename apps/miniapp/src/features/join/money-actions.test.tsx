@@ -535,6 +535,184 @@ describe("a join belongs to the identity that tapped it (F04c AC 1, AC 4)", () =
       expect(screen.queryByText(REFUSED)).toBeNull();
     },
   );
+
+  it.each(["409 JOIN_CLOSED", "201"] as const)(
+    "J16 storage refuses the mark: a late %s of the previous identity doesn't clear the next one's key",
+    async (late) => {
+      const storage = memoryStorage();
+      const setItem = storage.setItem.bind(storage);
+      storage.setItem = (name, value) => {
+        if (name.startsWith("drop.join.sent."))
+          throw new DOMException("full", "QuotaExceededError");
+        setItem(name, value);
+      };
+      const { boot, handOver } = world();
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let sends = 0;
+      let answers = 0;
+      const app = await openDetail({
+        storage,
+        delay: (path) => (path === JOIN && ++sends === 1 ? held : undefined),
+        answer: (path) => {
+          if (path !== JOIN) return boot.answer(path);
+          answers += 1;
+          if (answers === 1) return new Response("", { status: 502 }); // the next identity's send
+          return late === "201" ? undefined : problem(409, "JOIN_CLOSED"); // the previous one's, late
+        },
+      });
+      await tapPay();
+      await waitFor(() => expect(sends).toBe(1));
+      await handOver(app);
+      await tapPay();
+      expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
+      const [key] = keysSent(app, JOIN);
+      release();
+      await waitFor(() => expect(answers).toBe(2));
+      await settled(app);
+      expect(app.keys.get(lgTv)).toBe(key);
+    },
+  );
+
+  it.each(["the older", "the newer"] as const)(
+    "J17 two sends open, both refused, %s answered first: the key is done, and a later 403 is a refusal",
+    async (first) => {
+      const releases: (() => void)[] = [];
+      let suspended = false;
+      const app = await openDetail({
+        delay: (path) =>
+          path === JOIN && !suspended
+            ? new Promise<void>((resolve) => releases.push(resolve))
+            : undefined,
+        answer: (path) => {
+          if (path !== JOIN) return undefined;
+          return suspended ? problem(403, "FORBIDDEN") : problem(409, "LIMIT_REACHED_DAILY");
+        },
+      });
+      await tapPay();
+      await waitFor(() => expect(releases).toHaveLength(1));
+      app.leave();
+      app.back();
+      await tapPay();
+      await waitFor(() => expect(releases).toHaveLength(2));
+      const order = first === "the older" ? [0, 1] : [1, 0];
+      for (const [done, index] of order.entries()) {
+        releases[index]!();
+        await waitFor(() => expect(app.client.isMutating()).toBe(1 - done));
+      }
+      expect(app.keys.get(lgTv)).toBeNull();
+
+      suspended = true;
+      app.leave();
+      app.back();
+      await tapPay();
+      expect(await screen.findByText(REFUSED)).toBeInTheDocument();
+    },
+  );
+
+  it("J18 the older send's 201, after the newer got no answer, ends the join's key", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let sends = 0;
+    let answers = 0;
+    const app = await openDetail({
+      delay: (path) => (path === JOIN && ++sends === 1 ? held : undefined),
+      answer: (path) =>
+        path === JOIN && ++answers === 1 ? new Response("", { status: 502 }) : undefined,
+    });
+    await tapPay();
+    await waitFor(() => expect(sends).toBe(1));
+    app.leave();
+    app.back();
+    await tapPay();
+    expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
+    release();
+    await waitFor(() => expect(mock.db.wallet.balanceSantim).toBe(7500));
+    await settled(app);
+    expect(app.keys.get(lgTv)).toBeNull();
+  });
+
+  it("J19 a busy 503 changed nothing: a 403 on Try again is a refusal", async () => {
+    let sends = 0;
+    const app = await openDetail({
+      answer: (path) => {
+        if (path !== JOIN) return undefined;
+        sends += 1;
+        if (sends > 1) return problem(403, "FORBIDDEN");
+        return Response.json(
+          { type: "about:blank", title: "busy", status: 503, code: "INTERNAL" },
+          {
+            status: 503,
+            headers: { "Content-Type": "application/problem+json", "Retry-After": "1" },
+          },
+        );
+      },
+    });
+    await tapPay();
+    expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
+    await pastLatch();
+    fireEvent.click(screen.getByRole("button", { name: "Try again · ETB 10" }));
+    await waitFor(() => expect(sends).toBe(2));
+    await settled(app);
+    expect(await screen.findByText(REFUSED)).toBeInTheDocument();
+  });
+
+  it("J20 a 422 while a send is open keeps the key: that send may have charged", async () => {
+    let sends = 0;
+    const app = await openDetail({
+      answer: (path) => {
+        if (path !== JOIN) return undefined;
+        sends += 1;
+        return sends === 1 ? new Response("", { status: 502 }) : problem(422, "VALIDATION");
+      },
+    });
+    await tapPay();
+    expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
+    const [key] = keysSent(app, JOIN);
+    await pastLatch();
+    fireEvent.click(screen.getByRole("button", { name: "Try again · ETB 10" }));
+    await waitFor(() => expect(sends).toBe(2));
+    await settled(app);
+    expect(app.keys.get(lgTv)).toBe(key);
+  });
+
+  it("J21 storage that filled up after the mark: a confirmed join still ends the key", async () => {
+    const storage = memoryStorage();
+    const setItem = storage.setItem.bind(storage);
+    let full = false;
+    storage.setItem = (name, value) => {
+      if (full) throw new DOMException("full", "QuotaExceededError");
+      setItem(name, value);
+    };
+    let sends = 0;
+    const app = await openDetail({
+      storage,
+      answer: (path) =>
+        path === JOIN && ++sends === 1 ? new Response("", { status: 502 }) : undefined,
+    });
+    await tapPay();
+    expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
+    full = true;
+    app.leave();
+    app.back();
+    await tapPay();
+    await waitFor(() => expect(mock.db.wallet.balanceSantim).toBe(7500));
+    await settled(app);
+    expect(app.keys.get(lgTv)).toBeNull();
+  });
+
+  it("J22 a 201 after a hand-over, with nobody's send since: the key is done", async () => {
+    const { boot, hold, handOver } = world();
+    const app = await openDetail(boot);
+    const release = hold(JOIN);
+    await tapPay();
+    await waitFor(() => expect(sent(app, JOIN)).toHaveLength(1));
+    await handOver(app);
+    release();
+    await waitFor(() => expect(mock.db.wallet.balanceSantim).toBe(7500));
+    await settled(app);
+    expect(app.keys.get(lgTv)).toBeNull();
+  });
 });
 
 describe("a top-up speaks only for who tapped it (F04c AC 1)", () => {
@@ -671,6 +849,58 @@ describe("a top-up speaks only for who tapped it (F04c AC 1)", () => {
     await waitFor(() => expect(app.topups.get()).toBeNull());
     expect(creates()).toBe(1);
   });
+
+  it.each(["404", "FAILED"] as const)(
+    "T18 a check that answers %s after Back leaves no button without an amount that can pay",
+    async (late) => {
+      if (late === "FAILED") mock.db.topupOutcome = "FAILED";
+      let armed = false;
+      const { boot, hold } = world();
+      const { app, check } = await openPending({
+        ...boot,
+        answer: (path) =>
+          armed && late === "404" && path.startsWith(`${CREATE}/`)
+            ? problem(404, "NOT_FOUND")
+            : undefined,
+      });
+      armed = true;
+      const release = hold(`${CREATE}/`);
+      await tapCheck(app, check);
+      app.leave();
+      app.back();
+      const again = await tapToLowBalance(); // "Check again": the order is still kept
+      release();
+      await waitFor(() => expect(app.topups.get()).toBeNull());
+      fireEvent.click(within(again).getByRole("button", { name: "Check again" }));
+      expect(await within(again).findByRole("button", { name: TOP_UP })).toBeInTheDocument();
+      await settled(app);
+      expect(creates()).toBe(1);
+      expect(sheets(app)).toBe(1);
+      expect(sent(app, JOIN)).toHaveLength(2); // the two taps
+    },
+  );
+
+  it.each(["Back", "a hand-over"])(
+    "T19 a check that answers PAID after %s turns the next screen's button into the priced one",
+    async (how) => {
+      const { boot, hold, handOver } = world();
+      const { app, check } = await openPending(boot);
+      const release = hold(`${CREATE}/`);
+      await tapCheck(app, check);
+      if (how === "Back") {
+        app.leave();
+        app.back();
+      } else await handOver(app);
+      await tapToLowBalance(); // "Check again": the order is still kept
+      release();
+      await waitFor(() => expect(app.topups.get()).toBeNull()); // PAID
+      expect(await screen.findByRole("button", { name: PAY })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+      await settled(app);
+      expect(creates()).toBe(1);
+      expect(sent(app, JOIN)).toHaveLength(2); // the two taps
+    },
+  );
 
   it("T17 under StrictMode's double mount the top-up still runs and joins", async () => {
     const { app, a4b } = await openShort({}, { strict: true });

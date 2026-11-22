@@ -44,10 +44,12 @@ Decisions:
   wallet read when unmounted or handed over. What the check said about the kept order is still recorded, as on main.
 - **K5 — unknown stays unknown.**
   - The key is also kept on 401 and 403. `UNAUTHENTICATED` shows "couldn't confirm".
-  - The key's store also keeps the last send that may have charged, written as the request leaves. It is removed only
-    by that send's own answer saying nothing was charged, when no earlier send is open.
-  - While that mark is there, a 403 `FORBIDDEN` reads as unknown and a refusal doesn't clear the key. An answer to an
-    older send doesn't clear it either. A first 403, or one after only 409s or 429s, is still a refusal.
+  - The key's store also keeps every open send: its id is written as the request leaves and removed by that send's
+    own coded answer or the contract's busy 503 (round 2: keeping only the last one left marks stuck and hid
+    refusals).
+  - While a send is open, a 403 `FORBIDDEN` reads as unknown and a refusal, a 422 included, doesn't clear the key. A
+    200/201 of the identity on screen ends them all; a previous identity's ends the key only if no other send is open.
+    A first 403, or one after only 409s, 429s or busy 503s, is still a refusal.
 - **K6 — late answers belong to their identity:** a consent 204, a `CONSENT_REQUIRED` and a language answer that land
   after a hand-over change nothing for the next identity.
 - **K7 — no copy, no new state, no contract or package API change.**
@@ -61,8 +63,10 @@ What the user will see differently (approved at the first gate):
 ## Design
 - `lib/acting-as.ts`; the six write hooks put `as` in their variables.
 - `use-topup.ts`: main's, plus `as` on the create, before the sheet and on each poll and check.
-- `detail-screen.tsx`: main's, plus the session, `as` and the `here()` checks.
-- `join-key.ts`: `sent` and `markSent`, next to the key (`drop.join.sent.<dropId>`). The key's own format is
+- `detail-screen.tsx`: main's, plus the session, `as` and the `here()` checks, and two rules K4 makes necessary (round
+  2): a PAID check refreshes the wallet even when its screen is gone, and a "Check again" whose order was released
+  meanwhile only shows the priced button.
+- `join-key.ts`: `openSends`, `markSent`, `unmarkSent`, next to the key (`drop.join.sent.<dropId>`). The key's own format is
   unchanged.
 - `use-join.ts`, `join-view.ts`: K5. `lib/query-client.ts`, `use-change-locale.ts`: K6.
 
@@ -89,8 +93,8 @@ Existing only: A3, A4, A4b, the generic join error. The component tests record t
 | --- | --- | --- |
 | 1 | `money-actions.test.tsx` J1, J2, T1, T5, T6, T10; `acting-as.test.tsx`; `use-topup.test.ts` › "runTopup speaks only for the tap's identity (F04c K1)" | every request's bearer and count, the sheet count |
 | 2 | `acting-as.test.tsx` › the late-answer tests; `money-actions.test.tsx` J11 | what the next identity has afterwards |
-| 3 | T6, T7, T8, T9, T17 | no join, order or sheet |
-| 4 | J3–J10 | the key, the copy, one charge |
+| 3 | T6, T7, T8, T9, T17, T18, T19 | no join, order or sheet, and no unpriced button left that can pay |
+| 4 | J3–J22 | the key, the copy, one charge |
 | 5 | all existing suites; T11, T13–T16; the 34 probes on main and here | compared failure by failure |
 | 6 | `pnpm verify` | the gate |
 

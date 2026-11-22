@@ -42,13 +42,16 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
    clear the key of a join it has sent.
 3. A handler whose screen is gone, or whose identity handed over, doesn't go on to a new order or a join. (A create
    already sent may still open its sheet after Back, as on main: F04d.)
-4. A join whose outcome may be a charge keeps its key and is never shown as refused: on a resend, on "Try again", and
-   on a new tap after Back or a reload.
+4. A join whose outcome may be a charge keeps its key, and an answer that says nothing about it (the contract's 401
+   and 403, which run before the replay) is never shown as a refusal: on a resend, on "Try again", and on a new tap
+   after Back or a reload.
 5. No regression against main: the existing suites pass with no assertion changed, and the reviewers' money and
    security probes are worse than main on none.
 6. `pnpm verify` passes; size-limit within budget (figure recorded).
 
 ## Notes
 - 2026-11-22: created at the user's decision "Fix main first" after F05d's review. Built from main `f791860`.
+- 2026-11-22: AC 4's wording narrowed to the contract's replay rule after round 2 (money M18): the other refusals run
+  after the replay, so they do say the earlier send didn't charge, unless two sends race (F04d's note).
 - 2026-11-22: the review of `cf097ca` found regressions and three blockers, all in the top-up half. **The user chose
   "Yes, split":** the identity and join fixes stay here; the top-up half is F04d.

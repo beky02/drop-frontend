@@ -4,6 +4,7 @@ import {
   dropQuery,
   meQuery,
   newIdempotencyKey,
+  queryKeys,
   toProblem,
   walletQuery,
   type ApiClient,
@@ -24,7 +25,7 @@ import {
   noBreak,
   useNow,
 } from "@drop/ui";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
@@ -36,6 +37,7 @@ import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
 import type { JoinKeyStore } from "../join/join-key";
 import { JoinSheet } from "../join/join-sheets";
+import { presetFor } from "../join/preset";
 import { viewAfterJoinError, type JoinView } from "../join/join-view";
 import { useJoin, type JoinCallbacks } from "../join/use-join";
 import { useSmsReminders } from "../join/use-sms-reminders";
@@ -238,6 +240,7 @@ function DropDetail({
   const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
   // `/me` changes only through the app's own writes, which invalidate it.
   const me = useQuery({ ...meQuery(api), enabled: signedIn, staleTime: Infinity });
+  const queryClient = useQueryClient();
   const acting = useActingAs(session);
   const join = useJoin(drop.id, { api, keys, session });
   const topup = useTopup({ api, loadBridge, pollMs, pollLimit });
@@ -309,11 +312,19 @@ function DropDetail({
     const here = () => mounted.current && acting.current();
     setPreparing(true);
     let kept = pending.get();
+    // "Check again", but the order it named was released meanwhile, by a check this screen didn't make.
+    const staleNote = !kept && low.note === "pending";
     let order: Awaited<ReturnType<typeof checkTopup>> | null = null;
     if (kept) {
       try {
         order = await checkTopup(api, kept.orderId, acting);
-        if (order.status !== "PENDING") pending.clear();
+        if (order.status === "PAID" || order.status === "FAILED" || order.status === "EXPIRED") {
+          pending.clear();
+        }
+        // Also when this screen is gone: the one now showing reads the new balance and puts the price on its button.
+        if (order.status === "PAID") {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
+        }
       } catch (error) {
         // A 404: not this user's order (contract request 007), so it no longer holds the button. No answer: still pending.
         if (toProblem(error).code === "NOT_FOUND") {
@@ -346,6 +357,10 @@ function DropDetail({
     setPreparing(false);
     if (!fresh.isSuccess) return setView({ ...low, note: "topupError" });
     if (fresh.data.balanceSantim >= fee) return setView({ view: "pay" });
+    // A button without an amount never starts a payment (rule 7): show the priced one, for a tap of its own.
+    if (staleNote) {
+      return setView({ ...low, amountSantim: presetFor(low.shortfallSantim), note: undefined });
+    }
     topup.mutate(
       { key: newIdempotencyKey(), amountSantim: low.amountSantim, as: acting },
       {

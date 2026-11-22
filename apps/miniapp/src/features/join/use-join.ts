@@ -27,10 +27,10 @@ export interface JoinVariables {
   /** Whose tap it was: every resend and "Try again" is sent as that identity, or not at all (F04c K1). */
   as: Acting;
   /**
-   * This action's sends (F04c K5): their id in the key's store, and whether one of them, or an earlier send with the
-   * same key, may have charged.
+   * Whether one of this action's sends may have charged (F04c K5). The store keeps the same across actions; this is
+   * what holds when storage refuses.
    */
-  attempts: { id: string; mayHaveCharged: boolean };
+  attempts: { mayHaveCharged: boolean };
 }
 
 export type JoinCallbacks = MutateOptions<Schemas["JoinResult"], Error, JoinVariables>;
@@ -72,11 +72,12 @@ export function keepsJoinKey(error: unknown): boolean {
  * - Resends with the same variables: once after a lost answer (NETWORK, `shouldRetryMutation`; the server replays its
  *   stored 201) and once after a 429 of at most 10 s (`Retry-After`). `retry()` is G3's and the generic error's "Try
  *   again": the same variables again, never a new key.
- * - The key is dropped on 200/201 and on any definitive refusal; kept otherwise ({@link keepsJoinKey}).
+ * - The key is dropped on 200/201 and on a definitive refusal with no send open; kept otherwise ({@link keepsJoinKey}).
  * - It is sent only as the identity of the render that was tapped, resends included (F04c K1).
- * - From the moment a send leaves until an answer says it charged nothing, it may have charged (K5). The store
- *   remembers that across taps, Back and a reload. Meanwhile a 403 `FORBIDDEN` reads as unknown, a refusal keeps the
- *   key, and an older send's answer doesn't clear a newer one's.
+ * - A send is open from the moment it leaves until its own answer says it charged nothing (K5): a coded answer or
+ *   the contract's busy 503. The store keeps every open send across taps, Back and a reload. While one is open, a 403
+ *   `FORBIDDEN` reads as unknown and a refusal keeps the key. A 200/201 of the identity on screen ends them all; a
+ *   previous identity's ends the key only if no other send is open.
  * - Whatever the answer, the wallet, every list and this drop are refetched (never patched): the balance, "Joined" and
  *   the count on screen are the server's — also after an unknown outcome, when it may have charged.
  */
@@ -88,33 +89,42 @@ export function useJoin(
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: async ({ key, as, attempts }: JoinVariables) => {
-      let earlier = attempts.mayHaveCharged;
+      const earlier = attempts.mayHaveCharged;
+      const send = newIdempotencyKey(); // each request its own id: only its answer closes it
       try {
-        return await unwrap(
+        const joined = await unwrap(
           api.POST("/drops/{dropId}/registrations", {
             params: { path: { dropId }, header: idempotencyHeader(key) },
             middleware: [
               ...as.middleware,
               {
-                // After the identity's check: only a request that really leaves is marked.
+                // After the identity's check: only a request that really leaves is open.
                 onRequest({ request }) {
-                  earlier ||= keys.sent(dropId) !== null;
                   attempts.mayHaveCharged = true;
-                  keys.markSent(dropId, key, attempts.id);
+                  keys.markSent(dropId, key, send);
                   return request;
                 },
               },
             ],
           }),
         );
+        const ends = as.current()
+          ? (keys.get(dropId) ?? key) === key
+          : keys.openSends(dropId).join() === send; // else the next identity's send may need it
+        if (ends) keys.clear(dropId);
+        else keys.unmarkSent(dropId, send);
+        return joined;
       } catch (error) {
-        const { code } = toProblem(error);
-        if (code === "NETWORK" || code === "UNKNOWN") throw error;
-        // A coded answer: this send charged nothing. An earlier one still may have.
-        if (!earlier) {
-          attempts.mayHaveCharged = false;
-          keys.unmarkSent(dropId, attempts.id);
-        } else if (code === "FORBIDDEN") {
+        const problem = toProblem(error);
+        // UNKNOWN with a Retry-After is the contract's busy 503: nothing was changed.
+        const mayHaveActed =
+          problem.code === "NETWORK" ||
+          (problem.code === "UNKNOWN" && problem.retryAfterS === undefined);
+        if (mayHaveActed) throw error;
+        // This send charged nothing. An open one still may have.
+        attempts.mayHaveCharged = earlier;
+        keys.unmarkSent(dropId, send);
+        if (problem.code === "FORBIDDEN" && (earlier || keys.openSends(dropId).length)) {
           throw new ApiError({ code: "UNKNOWN" }, { cause: error });
         }
         throw error;
@@ -123,13 +133,9 @@ export function useJoin(
     retry: (failures, error) =>
       shouldRetryMutation(failures, error) || shouldRetryRateLimited(failures, error),
     retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
-    onSuccess: (_data, { attempts }) => {
-      const last = keys.sent(dropId);
-      if (last === null || last === attempts.id) keys.clear(dropId); // unless a newer send is open
-    },
-    onError: (error, { attempts }) => {
-      if (keepsJoinKey(error) || attempts.mayHaveCharged) return;
-      if (keys.sent(dropId) === null) keys.clear(dropId); // no send that may have charged needs it
+    onError: (error, { as, attempts }) => {
+      if (!as.current() || keepsJoinKey(error) || attempts.mayHaveCharged) return;
+      if (keys.openSends(dropId).length === 0) keys.clear(dropId); // no open send needs it
     },
     // Fire and forget: TanStack awaits a returned promise before it reports the answer, so returning the refetches
     // would keep the button busy — and G3 or "You're in!" hidden — until they finish, retries and all (review Q1).
@@ -150,10 +156,7 @@ export function useJoin(
       if (isPending) return;
       const key = keys.get(dropId) ?? open?.key ?? newIdempotencyKey();
       keys.set(dropId, key);
-      const attempts = {
-        id: newIdempotencyKey(),
-        mayHaveCharged: open?.key === key && open.attempts.mayHaveCharged,
-      };
+      const attempts = { mayHaveCharged: open?.key === key && open.attempts.mayHaveCharged };
       mutate({ key, as: acting, attempts }, callbacks);
     },
     [acting, dropId, isPending, keys, mutate, open],

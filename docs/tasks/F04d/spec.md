@@ -58,3 +58,14 @@ Also from F04c's review: a failed create with an unknown outcome gets a new key 
 user's order" (R14, contract request 007); join keys are per drop, not per owner, so the next identity's own success
 clears the previous one's key, and refused storage loses a key on a remount (R5's rest, R13; the contract's 200
 ALREADY_JOINED still prevents a second charge).
+
+From F04c's round 2:
+- **The join's open sends need the owner too** (security SEC6, money M14): after one person's unknown send, the next
+  person's own first 403 reads "couldn't confirm" and their refusal keeps the key.
+- A mark that can't be removed (storage refuses `removeItem`), or a 401 whose refresh got no answer, hides a later
+  refusal as "couldn't confirm" (money M16).
+- After a hand-over the polling stops, so a payment that lands then leaves "Top up" on a covered balance until the
+  next wallet read; the tap reads it and creates nothing (money M17).
+- Two sends at once: a 404 or FLAG_OFF answering the newer shows a refusal while the older may still charge (money
+  N7; contract request 004's open question).
+- F04c already stops a "Check again" whose order another screen's check released (T18, T19): keep that.
