@@ -1,7 +1,7 @@
 ---
 id: F05d
 title: "Follow-up to F05c: bound the wait for a token — session and live client"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: blocked # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F02e, F05c]
 frames: []
 touches_money: true # true → money-reviewer (what becomes of a join or bid whose refresh got no answer)
@@ -54,3 +54,6 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 
 ## Notes
 - 2026-11-22: created from F05c's review (L3, P2). Built on `task/F05c-live-close`.
+- **2026-11-22, blocked: do not merge.** The review failed (report.md, "Review findings"). Two money blockers also
+  exist on main `f791860`. Waiting for the user: fix main first as its own task, or inside F05d. The "defer login"
+  decision is to be put to the user again, because its cost was understated at the plan gate.
