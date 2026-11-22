@@ -121,6 +121,35 @@ describe("query options", () => {
   });
 });
 
+describe("spectator reads (F02e)", () => {
+  it("the spectator variants of dropsQuery and dropQuery never send a token; the signed-in ones do", async () => {
+    // A session that has a token, as after a sign-in that landed while a spectator's read was waiting to retry.
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+    const client = new QueryClient();
+    const id = FIXTURE_IDS.lgTv;
+    const lists = [
+      await client.fetchQuery(dropsQuery(api, "live", false)),
+      await client.fetchQuery(dropsQuery(api, "live", true)),
+    ];
+    const details = [
+      await client.fetchQuery(dropQuery(api, id, false)),
+      await client.fetchQuery(dropQuery(api, id, true)),
+    ];
+    // Only the signed-in answers carry the per-user field (`isRegistered`, contract: "only with a bearer token").
+    expect(lists.map((list) => list.items.some((item) => "isRegistered" in item))).toEqual([
+      false,
+      true,
+    ]);
+    expect(details.map((drop) => "isRegistered" in drop)).toEqual([false, true]);
+    expect(mock.log.map((entry) => [entry.op, entry.authenticated])).toEqual([
+      ["GET /drops", false],
+      ["GET /drops", true],
+      ["GET /drops/{dropId}", false],
+      ["GET /drops/{dropId}", true],
+    ]);
+  });
+});
+
 describe("isUserScopedKey (F02d): what a hand-over to another identity removes from the cache", () => {
   const id = FIXTURE_IDS.lgTv;
   /** Every queryKeys entry: the keys it makes, and whether each holds one user's data. */

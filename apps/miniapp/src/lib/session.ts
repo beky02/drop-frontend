@@ -33,7 +33,10 @@ export interface Session {
   getToken(): Promise<string | null>;
   /** The API client's fetch: on a 401, one shared refresh, then the same request once more with the new token. */
   fetch(request: Request): Promise<Response>;
-  /** After a failed sign-in ("Try again"): sign in again with a new code. */
+  /**
+   * After a failed sign-in ("Try again"): sign in again with a new code. While a sign-in runs it is that one: no second
+   * code (F02e). Never rejects.
+   */
   retry(): Promise<void>;
   /** After `POST /me/consent` answers 204 (F02c). */
   markConsented(): void;
@@ -60,6 +63,14 @@ export interface SessionOptions {
 }
 
 type Tokens = { accessToken: string; refreshToken: string };
+
+/** Every field of a snapshot: a new field must be listed here, or `publish` would drop a change to it (F02e). */
+const SNAPSHOT_FIELDS = ["status", "consentRequired", "error", "identity"] as const;
+type Unlisted = Exclude<keyof SessionSnapshot, (typeof SNAPSHOT_FIELDS)[number]>;
+const allListed: [Unlisted] extends [never] ? true : Unlisted = true;
+void allListed;
+const sameSnapshot = (a: SessionSnapshot, b: SessionSnapshot) =>
+  SNAPSHOT_FIELDS.every((field) => a[field] === b[field]);
 type Stored = Tokens & { consentRequired: boolean };
 
 const isToken = (value: unknown): value is string => typeof value === "string" && value !== "";
@@ -122,7 +133,10 @@ export function createSession(options: SessionOptions): Session {
 
   const publish = (next: Omit<SessionSnapshot, "identity">) => {
     if (next.status !== "idle" && next.status !== "signing-in") claimed = true;
-    snapshot = { ...next, identity };
+    // Nothing a reader sees changed (a token refresh): no new snapshot, nobody re-renders (F02e).
+    const candidate: SessionSnapshot = { ...next, identity };
+    if (sameSnapshot(candidate, snapshot)) return;
+    snapshot = candidate;
     for (const listener of listeners) listener();
   };
 
@@ -246,7 +260,12 @@ export function createSession(options: SessionOptions): Session {
 
     async getToken() {
       await this.start();
+      // Whom the request speaks for: the identity whose token is held now (F02e). If a hand-over happens while it
+      // waits (a refused refresh), it goes out with that token, now refused: its 401 comes back (D9), and the tap is
+      // never sent with the next sign-in's token. A request made with no token (signing in) waits for whoever signs in.
+      const owner = tokens ? { identity, accessToken: tokens.accessToken } : null;
       while (inFlight) await inFlight.catch(() => undefined);
+      if (owner && owner.identity !== identity) return owner.accessToken;
       return tokens?.accessToken ?? null;
     },
 
@@ -267,7 +286,13 @@ export function createSession(options: SessionOptions): Session {
     },
 
     retry() {
-      return track(signIn());
+      // One sign-in at a time (F02e): a retry while one runs is that sign-in, never a second telebirr code or a
+      // second new identity.
+      const attempt = snapshot.status === "signing-in" && inFlight ? inFlight : track(signIn());
+      return attempt.then(
+        () => undefined,
+        () => undefined,
+      );
     },
 
     markConsented() {

@@ -437,10 +437,9 @@ describe("identity (F02d): whose session requests and sockets speak for", () => 
     expect(count("POST /auth/refresh")).toBe(1);
     expect(seen).toEqual([
       "signing-in 0",
-      "signed-in 0", // the first sign-in
-      "signed-in 0", // the refresh: the same user
-      "signed-in 0",
-      "signed-in 0",
+      "signed-in 0", // the first sign-in; the refresh changed nothing on the snapshot, so nothing is published (F02e)
+      "signed-in 0", // consent required
+      "signed-in 0", // consented
     ]);
 
     const reloaded = boot({ storage: first.storage });
@@ -490,6 +489,30 @@ describe("identity (F02d): whose session requests and sockets speak for", () => 
     expect(seen).toEqual(["signing-in 1", "signed-in 1"]);
   });
 
+  it("a token refresh publishes nothing when the snapshot is the same (F02e)", async () => {
+    const { api, session } = boot();
+    await session.start();
+    const seen = published(session);
+    expireSessions();
+    await unwrap(api.GET("/me"));
+    expect(count("POST /auth/refresh")).toBe(1);
+    expect(seen).toEqual([]);
+  });
+
+  it("two overlapping retries are one sign-in and one new identity (F02e)", async () => {
+    const bridge = createMockTelebirr({ authOutcome: "failed" });
+    const { session } = boot({ bridge });
+    await session.start();
+    expect(session.getSnapshot().status).toBe("error");
+    bridge.authOutcome = null;
+    const seen = published(session);
+    const first = session.retry();
+    const second = session.retry(); // a second tap: the first sign-in is already running (signing-in)
+    await Promise.all([first, second]);
+    expect(count("POST /auth/telebirr")).toBe(1);
+    expect(seen).toEqual(["signing-in 1", "signed-in 1"]);
+  });
+
   it("a join sent with the previous identity's token is never sent for the next sign-in: no registration, its 401 comes back", async () => {
     const { api, session } = boot();
     await session.start();
@@ -509,6 +532,31 @@ describe("identity (F02d): whose session requests and sockets speak for", () => 
     // A tap by whoever is signed in now goes through.
     expect((await join()).response.status).toBe(201);
     expect(joins().map((entry) => entry.status)).toEqual([401, 201]);
+  });
+
+  it("a join tapped while a refused refresh runs is never sent with the next sign-in's token (F02e)", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { api, session } = boot({
+      delay: (path) => (path === "/auth/refresh" ? held : undefined),
+    });
+    await session.start();
+    refuseNextRefresh();
+    const me = api.GET("/me"); // a 401: the refresh starts, held on the way
+    await vi.waitFor(() => expect(count("GET /me")).toBe(1));
+    const dropId = FIXTURE_IDS.lgTv;
+    // The tap, while the refresh runs: its request waits for the token.
+    const join = api.POST("/drops/{dropId}/registrations", {
+      params: { path: { dropId }, header: idempotencyHeader(newIdempotencyKey()) },
+    });
+    release();
+    await me;
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
+    expect((await join).response.status).toBe(401);
+    expect(
+      mock.log.filter((e) => e.op === "POST /drops/{dropId}/registrations").map((e) => e.status),
+    ).toEqual([401]);
+    expect(mock.db.myDrops[dropId]).toBeUndefined();
   });
 
   it("a 401 for a token from before a hand-over comes back as it is: no refresh, nothing sent again", async () => {

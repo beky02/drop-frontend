@@ -65,6 +65,16 @@ shared mock through the app's real wiring.
   `queries.test.ts`. A key that isn't a spectator's read counts as the user's. A user-scoped read is enabled by
   `useSettledSession().signedIn`, so the same publish re-renders it onto an empty query. Never keep a user's data
   outside the query cache (a module variable, `localStorage`) where a hand-over can't reach it.
+- **On a hand-over the route remounts (F02e).** `SessionGate` keys its route on `identity`, so a screen's own state
+  (a finished `useMutation`, refs, an open sheet) starts fresh for the next identity. A component above
+  `SessionGate` (in `providers.tsx`) that keeps per-user state must reset it on `identity` itself, as `LocaleSync`
+  does.
+- **Spectator reads send no token (F02e).** A query whose key says `signedIn: false` is a factory in
+  `packages/api/src/queries.ts` that strips the token (`asSpectator`, internal to the package), as `dropsQuery` and
+  `dropQuery` do. The answer cached for spectators is then never one user's, even when a retry lands after a sign-in.
+- **A tap is its identity's (F02d D9, F02e).** A request is never sent with another identity's token. If a hand-over
+  happens after it went out, or while it waits for its token, it gets its 401 back. The screen shows its error, and
+  the user taps again as themself.
 
 ## Writes that charge (join, bid, top-up, return)
 
