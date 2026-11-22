@@ -28,7 +28,7 @@
 | --- | --- | --- |
 | First run | FAIL: `prettier --check` on `apps/miniapp/src/lib/session.test.ts` (edited by a script, which skipped the format-on-edit hook); everything before it passed | `pnpm verify` |
 | Second run, before the review fixes | PASS | `pnpm verify` |
-| Final run, after the review fixes | see the line under this table | `pnpm verify` |
+| Final run, after the review fixes | PASS: 1,527 unit tests (miniapp 222, the rest as below), 401 Playwright (live 14, static 165, dev 2, stories 220), no retries; live build clean; size-limit `/` 254.69 kB, `/drop` 258.78 kB, `/welcome` 245.79 kB, every other route 241.77–241.95 kB, of 300 kB | `pnpm verify` |
 | Unit tests (second run) | 1,523 passed: api 424, ui 427, miniapp 218, core-ts 140 (the golden CSVs), live 122, root 113, config 47, i18n 17, telebirr 15 | `pnpm check` |
 | Static export, live build | OK: no MSW code, no worker file, no live dev tools in `out/` | `pnpm build` |
 | Playwright (second run) | 401 passed (live 14, static 165, dev 2, stories 220); no retries, no failures | `pnpm e2e` |
@@ -88,7 +88,7 @@ Two guards aren't isolated by a test:
 | 1 | MET | `session.test.ts` › "identity (F02d)", 7 tests pass. The exact publish sequences: `signing-in 0, signed-in 0 ×4` through a sign-in, refresh and consent; `signing-in 1, signed-in 1` for a refused refresh; `signing-in 1, anonymous 1`; `signing-in 1, signed-in 1` after anonymous or an error |
 | 2 | MET | `live.test.tsx`, 5 rebuild tests pass: client counts against the identity, the catch-up, the socket swap under `AppLiveProvider`, and the throttle reset. `identity.test.tsx`: a refresh keeps `["open"]`; each hand-over gives `["closed","open"]`, a second sub, and tickets `[true,true]`, `[true,false]` or `[false,true]`; a ticket asked for during "Try again" waits for the sign-in |
 | 3 | MET | `identity.test.tsx`: all 7 seeded keys survive a refresh; only the 2 spectator keys survive each hand-over. The screen and a memoised chip never show the previous balance once the hand-over begins. `providers.test.tsx`: the real Providers does the same. `queries.test.ts`: every key classified |
-| 4 | MET (final run) | `pnpm verify` PASS; size-limit figures above |
+| 4 | MET | final `pnpm verify` PASS; `/drop` 258.78 of 300 kB (+0.17 kB over F05b) |
 
 ## Screens
 None: no new screen or state. While a hand-over is signing in, Home and Detail show their existing no-data state,
