@@ -1,5 +1,9 @@
 # F04c — report
 
+> **Review finished (22 Nov 2026, code `5418d85`):** money and security passed, and spec confirmed both blockers fixed.
+> No blocker or major is open. **AC 2, 4 and 5 aren't met as written**, and AC 4's wording was narrowed without the
+> user's decision: the user decides on all of it at the merge. Main stays unsafe for real top-ups until F04d.
+
 ## Review brief
 - **Diff:** `git diff main...HEAD`. It fixes main's wrong-person charge. **Split at the user's decision:** the double
   top-up is F04d and is main's behaviour here, unchanged.
@@ -39,8 +43,8 @@
 | 1 | MET | J1, J2, T1, T5, T6, T10; `acting-as.test.tsx`; `use-topup.test.ts` › "runTopup speaks only for the tap's identity (F04c K1)" |
 | 2 | **NOT MET as written** (security SEC7, round 3) | consent, consent-required and language hold (`acting-as.test.tsx`, probes P1, P2). A previous identity's late 201 still deletes the next one's join key when that send has closed (409, 403, 429) or couldn't be marked (storage full). Main does the same; the contract's 200 ALREADY_JOINED prevents a second charge. The user decides at the merge |
 | 3 | MET | T6, T7, T8, T9, T17, T18, T19 |
-| 4 | MET as narrowed after round 2 (spec note; the user hasn't yet agreed to the narrowing) | J3–J22; probes R7, R8, R14; with normal storage the join fuzzers find no lost key and no refusal after a possible charge (storage that fills up: see AC 2) |
-| 5 | **NOT MET as written** | no existing assertion changed, and round 1's 34 probes are worse on none. Round 2 wrote five probes that fail only here, all minor and none moving money: N14, N3 and N6 (a real refusal reads "couldn't confirm"), N5 (a 422 keeps the key), N11 (after a hand-over the label waits for the next wallet read). The user decides at the merge |
+| 4 | **NOT MET, even as narrowed** (money M19, round 3) | the key is kept, and J3–J22 pass; but with two sends open, if the older's 201 lands first, the newer's 403 shows a refusal although ETB 10 was taken (X3, as on main). AC 4's narrowed wording (spec note) hasn't been agreed by the user |
+| 5 | **NOT MET as written** | no existing assertion changed, and round 1's 34 probes are worse on none. Six later probes fail here and not on main, all minor, none a wrong or second charge: N14, N3 and N6 (a real refusal reads "couldn't confirm"), N5 (a 422 keeps the key), N11 (after a hand-over the label waits for the next wallet read), X4 (a free drop's kept key replays "You're in!" after leaving; no leave button exists yet). The user decides at the merge |
 | 6 | MET | the gate above |
 
 ## Tests proven
@@ -115,12 +119,16 @@ that commit.
 | R33 | money M18 | MINOR | AC 4's wording was wider than the code | fixed: the spec's note |
 
 ## Review findings, round 3
-Round 3 ran on `5418d85`. Spec confirmed R1 and R24 fixed. Security passed.
+Round 3 ran on `5418d85`. Spec confirmed R1 and R24 fixed. Security and money passed. Money agreed with R30's rejection.
 
 | ID | Reviewers | Severity | Summary | Decision |
 | --- | --- | --- | --- | --- |
 | R34 | security SEC7 | MINOR | R28's rest: a previous identity's 201 can delete the key the next one uses | F04d (owner); the one-line fix would bring R26 back |
 | R35 | security SEC8 | MINOR | when the wallet read fails, a released order's amount becomes the next identity's priced top-up (ETB 200 for ETB 50), as on main | F04d AC 4 |
+| R36 | money M19 | MINOR | two sends open: the older's 201 lands first, then the newer's 403 shows a refusal after a known charge | F04d (as on main; tried fix in the reviewer's scratch) |
+| R37 | money M20 | MINOR | after a hand-over a finished free join's key can replay after leaving (worse than main) | F07's "Leave drop" must clear the key and the sends |
+| R38 | money M21 | MINOR | the same as R34, seen by money | F04d (owner) |
+| R39 | money M22 | MINOR | while an auto-covered A4's Pay is sending, the sheet flips back to a busy A4b | F04d (as on main) |
 
 ## Gaps
 - The mock has one account: "the next identity" is the next sign-in's token. No Playwright run of a hand-over.
@@ -136,8 +144,9 @@ Round 3 ran on `5418d85`. Spec confirmed R1 and R24 fixed. Security passed.
 ## What changed
 - Every write is sent only as the identity that tapped, resends, polls and continuations included.
 - A handler whose screen is gone, or whose identity handed over, doesn't go on to order or join.
-- A join that may have charged keeps its key and isn't shown as refused, across taps, Back and reloads.
-- A previous identity's late answer doesn't change the next one's consent, language or open join.
+- A join that may have charged keeps its key and isn't shown as refused, across taps, Back and reloads (but see R36).
+- A previous identity's late answer doesn't change the next one's consent or language, and its refusal doesn't clear
+  the next one's join key (its 201 still can: R34).
 
 ## Deviations from the design
 None.

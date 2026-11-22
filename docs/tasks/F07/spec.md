@@ -56,4 +56,6 @@ on the stub before it. Still F07's:
 - copy for a top-up or join cut short by a hand-over (today the page just shows "Join drop" again);
 - "cancelled means no PIN was taken" is trusted (F04b G3): confirm it with telebirr;
 - a sheet that never answers keeps the button busy until a reload;
+- **"Leave drop" clears the join's key and open sends** (`joinKeys.clear`): otherwise a kept key can replay "You're
+  in!" on the next join without registering (F04c money M20);
 - returns: the key must live past a remount, and a resend must never go out for the next identity.

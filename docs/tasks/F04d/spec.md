@@ -72,4 +72,10 @@ From F04c's round 2:
   be marked (storage full): security SEC7. Only an owner fixes it; "never clear after a hand-over" keeps a joined key.
 - **A failed wallet read keeps the previous identity's amount** on the priced button after its order was released
   (security SEC8, AC 4).
+- **Two sends open** (money M19): the older's 201 clears both, then the newer's 403 reads as a refusal after a charge.
+  Remember that a send was stored as open; if it is gone when its 403 arrives, read unknown.
+- **A 422 keeps the key for the tab** while a send is open (money N5, the safe side), and storage that refuses
+  `setItem` with two sends open hides a later refusal like `removeItem` does (money M16).
+- **An auto-covered A4 flips back to a busy A4b while its Pay is sending** (money M22): `join.isPending` mustn't undo
+  `covered`.
 - F04c already stops a "Check again" whose order another screen's check released (T18, T19): keep that.
