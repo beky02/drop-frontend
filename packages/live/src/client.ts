@@ -97,7 +97,8 @@ export interface LiveClient {
   view(dropId: string): LiveDrop;
   /**
    * Close the socket and every channel now, abort a ticket request in flight, and stay closed: following again takes
-   * a new client (F05c; the mini-app makes one on every hand-over).
+   * a new client (F05c; the mini-app makes one on every hand-over). Followers aren't told, and `view` turns idle:
+   * provide the replacement client in the same task as closing this one.
    */
   close(): void;
 }
@@ -204,7 +205,10 @@ export function createLiveClient({
       view.end === channel.state.end;
     if (same) return;
     channel.view = toView(channel.state, connection, sync.offsetMs, channel.view);
-    for (const listener of [...channel.listeners]) listener();
+    for (const listener of [...channel.listeners]) {
+      if (closed) return; // an earlier listener closed the client: the others aren't called (F05c)
+      listener();
+    }
   }
 
   const refreshAll = () => channels.forEach(refresh);
@@ -408,6 +412,8 @@ export function createLiveClient({
     const abort = new AbortController();
     ticketAbort = abort;
     const timeout = setTimeout(() => abort.abort(), LIVE_TIMING.ticketTimeoutMs);
+    // An abort doesn't end a wait for the token, so `finally` may come much later: the timer goes with the abort.
+    abort.signal.addEventListener("abort", () => clearTimeout(timeout));
     let ticket: { ticket: string; url: string } | null = null;
     let failure: unknown;
     try {
@@ -545,7 +551,7 @@ export function createLiveClient({
   }
 
   function release(channel: Channel) {
-    // A late unsubscribe of a channel that was closed and made again must not take the new one down.
+    // A late unsubscribe of a channel that was released and made again must not take the new one down.
     if (channel.listeners.size > 0 || channels.get(channel.dropId) !== channel) return;
     channels.delete(channel.dropId);
     for (const timer of [channel.staleTimer, channel.snapshotTimer, channel.phaseTimer]) {

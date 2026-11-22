@@ -369,12 +369,62 @@ describe("hydration (Q5)", () => {
 describe("a closed client (F05c)", () => {
   it("useLiveDrop on a closed client opens nothing and adds no window listeners (F05c)", async () => {
     client.close();
-    const added = vi.spyOn(window, "addEventListener");
+    const onWindow = vi.spyOn(window, "addEventListener");
+    const onDocument = vi.spyOn(document, "addEventListener");
     const { result } = renderHook(() => useLiveDrop(DROP), { wrapper });
     await run(5000);
-    expect(added.mock.calls.map(([type]) => type)).not.toContain("online");
+    const added = [...onWindow.mock.calls, ...onDocument.mock.calls].map(([type]) => type);
+    for (const type of ["online", "offline", "visibilitychange"]) expect(added).not.toContain(type);
     expect(mock.log.filter((entry) => entry.op === "POST /live/ticket")).toHaveLength(0);
     expect(fake.connections).toHaveLength(0);
     expect(result.current).toMatchObject({ connection: "connecting", snapshot: null });
+    onWindow.mockRestore();
+    onDocument.mockRestore();
+  });
+
+  it("close() removes the window listeners a followed client added (F05c)", async () => {
+    renderHook(() => useLiveDrop(DROP), { wrapper });
+    await run(50);
+    const onWindow = vi.spyOn(window, "removeEventListener");
+    const onDocument = vi.spyOn(document, "removeEventListener");
+    client.close();
+    const removed = [...onWindow.mock.calls, ...onDocument.mock.calls].map(([type]) => type);
+    expect(removed).toEqual(expect.arrayContaining(["online", "offline", "visibilitychange"]));
+    onWindow.mockRestore();
+    onDocument.mockRestore();
+  });
+
+  it("hidden for 30 s during a ticket request aborts it; visible again asks for a new one (F05c)", async () => {
+    const requests: Request[] = [];
+    client = createLiveClient({
+      api: createApiClient({
+        baseUrl: MOCK_BASE_URL,
+        getToken: () => null,
+        fetch: (request) =>
+          new Promise<Response>((_resolve, reject) => {
+            requests.push(request);
+            request.signal.addEventListener("abort", () =>
+              reject(new DOMException("The operation was aborted.", "AbortError")),
+            );
+          }),
+      }),
+      WebSocket: fake.WebSocket,
+      random: () => 0,
+    });
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    client.subscribe(DROP, () => {}); // followed while hidden: 30 s of grace
+    await run(25_000); // the first request timed out at 10 s, and nothing retries while hidden
+    expect(requests).toHaveLength(1);
+    client.subscribe("d0000000-0000-4000-8000-000000055000", () => {}); // a second drop: a new request
+    await run(4990);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]!.signal.aborted).toBe(false);
+    await run(20); // 30 s hidden, well before this request's own timeout
+    expect(requests[1]!.signal.aborted).toBe(true);
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await run(20);
+    expect(requests).toHaveLength(3);
+    visibility.mockRestore();
   });
 });

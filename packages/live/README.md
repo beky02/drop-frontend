@@ -75,7 +75,9 @@ messages and connection changes, never on a tick or an unchanged pong.
   leaves (StrictMode remounts and the waiting room → live room keep it); no channel → the socket closes and a ticket
   request in flight is aborted (one still waiting for its token is never sent). **`close()` is final** (F05c): it
   stops everything now, a later `subscribe` opens nothing and `view` is the idle one. Never close a client you will
-  follow with again, e.g. in an effect's cleanup (StrictMode runs it and mounts again): make a new client. The socket
+  follow with again, e.g. in an effect's cleanup (StrictMode runs it and mounts again): make a new client. `close()`
+  doesn't tell followers (a mounted `useLiveDrop` would keep showing its last view, `live` included): provide the new
+  client in the same task as closing the old one, as the mini-app's `live.tsx` does. The socket
   keeps the identity of the ticket it opened with, so when the session changes hands the mini-app provides a new
   client, closes the old one and every `useLiveDrop` resubscribes (F05b D3, F02d). Timings: `LIVE_TIMING`.
 - **Validation:** `validate` (from `@drop/live/validate`, ajv against `contracts/ws-events.schema.json`) drops and
