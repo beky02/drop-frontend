@@ -433,7 +433,8 @@ export function createLiveClient({
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
     // One timer, never sampled or counted in ticks (a frozen page would stretch it): it runs only while the session is
-    // idle, and the idle time is measured (F05f).
+    // idle, and the idle time is measured, at most the timeout per stretch: a late timer's delay isn't the network's
+    // (F05f).
     let idleSince: number | null = null;
     let idleTotalMs = 0;
     let waits = 0;
@@ -453,7 +454,9 @@ export function createLiveClient({
       const work = waitForSession?.();
       if (!work) return false;
       clearTimeout(timeout);
-      if (idleSince !== null) idleTotalMs += performance.now() - idleSince;
+      if (idleSince !== null) {
+        idleTotalMs += Math.min(performance.now() - idleSince, LIVE_TIMING.ticketTimeoutMs);
+      }
       idleSince = null;
       const wait = ++waits;
       const resume = () => {

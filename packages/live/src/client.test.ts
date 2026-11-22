@@ -1400,6 +1400,45 @@ describe("the ticket timeout is told when session work begins (F05f L1)", () => 
     frozen.mockRestore();
   });
 
+  it.each([
+    [14_999, 800, 6000],
+    [25_499, 800, 1000],
+    [25_499, 800, 9900],
+  ])(
+    "a 401 at %i ms handled before the overdue timer, work for %i ms: the resend (%i ms) still has its 10 s (S-1)",
+    async (handledAt, refresh, resend) => {
+      const schedule = globalThis.setTimeout;
+      let first = true;
+      // The attempt's first 10 s timer is late (a frozen or throttled page): the 401's task runs before it.
+      const late = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+        run: () => void,
+        ms = 0,
+      ) => {
+        const overdue = first && ms === 10_000;
+        if (overdue) first = false;
+        return schedule(run, overdue ? 30_000 : ms);
+      }) as typeof setTimeout);
+      const total = handledAt + refresh + resend;
+      await connects(attemptWith(total, [handledAt, handledAt + refresh]), total);
+      late.mockRestore();
+    },
+  );
+
+  it("work announced again while the timer is stopped isn't counted as idle (Q2)", async () => {
+    // Idle 8 s, work to 14 s, then a whole 10 s.
+    await abortsAt(attemptWith(Infinity, [8000, 12_000], [11_000, 14_000]), 24_000);
+  });
+
+  it("without onSessionWork, work is still seen when the timeout fires (Q2)", async () => {
+    const work = sessionWork([6000, 13_000]);
+    const { client, tickets } = setupSlow([Infinity], () => "t", work.waitForSession);
+    client.subscribe(DROP, () => {});
+    await run(22_999);
+    expect(tickets.sent[0]!.signal.aborted).toBe(false);
+    await run(1);
+    expect(tickets.sent[0]!.signal.aborted).toBe(true);
+  });
+
   it("an answered attempt leaves no timer and no listener (LC8)", async () => {
     const made = attemptWith(500);
     await run(200);

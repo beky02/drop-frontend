@@ -325,7 +325,14 @@ export function createSession(options: SessionOptions): Session {
       if (inFlight === promise) inFlight = null;
     };
     promise.then(done, done);
-    for (const began of workListeners) began();
+    for (const began of workListeners) {
+      try {
+        began();
+      } catch (error) {
+        // Never into track(): renew() wouldn't have its single flight, and the next 401 would hand over.
+        console.error(`[session] a work listener failed (${(error as Error)?.name})`);
+      }
+    }
     return promise;
   };
 

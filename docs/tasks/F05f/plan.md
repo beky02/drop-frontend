@@ -26,7 +26,8 @@ When the identity changes, and all money code, stay exactly as they are.
 - `client.ts` `connect()`: one timer of `min(10 s, 20 s − idle so far)`. Work at the start, or a call from
   `onSessionWork`, stops the timer and banks the idle time (`performance.now()`). When the latest work ends, it is
   armed again. No sampling and no counting of timer fires. The subscription ends with the attempt and with an abort.
-- Without `onSessionWork` the client behaves as today.
+- Without `onSessionWork`, work is seen at the attempt's start and when the timer fires, and the 20 s total still
+  applies (corrected after the review, S-2).
 
 ## Screens and states
 
