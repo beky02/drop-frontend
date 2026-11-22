@@ -1,5 +1,11 @@
 # F02e — report
 
+> **Corrected by F04c (22 Nov 2026).** Three claims below were false. E6 and D9 protect one request, not a tap: a
+> join's resend was a new request and went out with the next sign-in's token (reproduced, ETB 10 charged). "Money:
+> not touched" was wrong: the remount dropped a top-up still being polled, so a second order and sheet could open. And
+> "the next tap … gets a new key, which is right" didn't hold for money already in flight. See
+> [F04c's report](../F04c/report.md).
+
 ## Review brief
 - **Diff:** `git diff task/F02d-session-identity...HEAD`. F02d (and F05b under it) isn't merged, so don't review
   `main...HEAD`.

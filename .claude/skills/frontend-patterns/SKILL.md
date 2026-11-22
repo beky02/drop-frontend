@@ -72,9 +72,11 @@ shared mock through the app's real wiring.
 - **Spectator reads send no token (F02e).** A query whose key says `signedIn: false` is a factory in
   `packages/api/src/queries.ts` that strips the token (`asSpectator`, internal to the package), as `dropsQuery` and
   `dropQuery` do. The answer cached for spectators is then never one user's, even when a retry lands after a sign-in.
-- **A tap is its identity's (F02d D9, F02e).** A request is never sent with another identity's token. If a hand-over
-  happens after it went out, or while it waits for its token, it gets its 401 back. The screen shows its error, and
-  the user taps again as themself.
+- **A tap is its identity's (F04c).** The session protects one request: after a hand-over its 401 comes back (F02d
+  D9, F02e E6). It can't protect the action: a retry, a poll or the step after an `await` is a new request and takes
+  whoever is signed in then. So every write does it itself: `const acting = useActingAs(session)` at render
+  (`src/lib/acting-as.ts`), `as: acting` in the mutation's variables, `middleware: as.middleware` on each request.
+  Before starting anything after an `await`, check that the screen is still mounted and `acting.current()`.
 
 ## Writes that charge (join, bid, top-up, return)
 
@@ -89,19 +91,24 @@ shared mock through the app's real wiring.
   definitive answer is the next tap a new action with a new key. Never word G3 as "you weren't charged".
 - Join after a low-balance top-up (A4b → telebirr → back) reuses the original join key. The page may reload
   on return from telebirr, so keep the pending key in `sessionStorage`, keyed by drop id, restored with
-  `isIdempotencyKey()`. Keep it through `INSUFFICIENT_FUNDS` and the top-up; clear it on 200/201 or any other
-  coded answer (`JOIN_CLOSED` → G5). Whether telebirr reloads or relaunches the WebView is still unconfirmed
-  (drop-backend `docs/telebirr.md`); the stored key covers both.
+  `isIdempotencyKey()`. Keep it through `INSUFFICIENT_FUNDS`, the top-up and a 401/403 (the session and consent
+  checks run before the replay, so they don't say the first attempt didn't charge: never show one on a resend as a
+  refusal, F04c); clear it on 200/201 or any other coded answer (`JOIN_CLOSED` → G5). Whether telebirr reloads or
+  relaunches the WebView is still unconfirmed (drop-backend `docs/telebirr.md`): the stored key covers a reload, and a
+  relaunch only if it keeps `sessionStorage`.
 - **Worked example: the join (F04b).** `useJoin` (`apps/miniapp/src/features/join/use-join.ts`) owns the mutation, the
   key (`join-key.ts`: `sessionStorage["drop.join.<dropId>"]`) and the resends; the page (`features/drop/detail-screen.tsx`)
   owns which sheet or page shows (`JoinView`, from the server's answers via `viewAfterJoinError`), so a sheet can come and
   go without losing the lock or the key. A4b's top-up is `useTopup` (`features/topup/use-topup.ts`) with its own new
   key, then `join()` again — which picks the stored key. `join.test.tsx` is the test pattern: `mock.log` keys, `held`
   requests for the busy state, `join:LOST`/`join:NETWORK` for the replay, a reload as a second render on the same storage.
-- **Never two top-ups telebirr may both pay.** An order the server still calls PENDING when the polling stops is kept
-  for the whole wallet (`pendingTopups`, `sessionStorage["drop.topup.pending"]`); before any new order, look at it
-  (`checkTopup`): PAID → go on (the join with its kept key); FAILED/EXPIRED/unknown → a new order may start; still
-  PENDING → nothing new ("Check again"). A sheet the user cancelled keeps nothing. Never treat PENDING as failed.
+  `money-actions.test.tsx` is the pattern for Back and a hand-over mid-action (`leave()`/`back()`, `handOver`).
+- **Never two top-ups telebirr may both pay (F04c).** The action, not the screen, keeps the order: stored before
+  `bridge.pay` (`pendingTopups`, `sessionStorage["drop.topup.pending"]`, wallet-wide), released on PAID/FAILED/EXPIRED
+  or a cancelled sheet after its poll. Never store it in `mutate()`'s per-call callbacks: they don't run once the
+  screen is gone. One top-up at a time in the app (`useTopup().running`, not `isPending`). Before any new order, look
+  at the kept one (`checkTopup`): PAID → go on (the join with its kept key); FAILED/EXPIRED/404 → a new order may
+  start; PENDING or any other error → nothing new ("Check again"). Never treat PENDING as failed.
 - Steps of one flow are one `Sheet` with `step` (A4 → A4b → Joined): focus moves to each new title and never falls to
   the page. Its primary is the same `<Button>` throughout, so its 500 ms tap latch carries over: a double tap on "Pay"
   can't also tap "Top up" or "Go to waiting room" (tests wait `TAP_LATCH_MS` before the next step's tap).
@@ -117,7 +124,8 @@ shared mock through the app's real wiring.
   `aria-busy="true"` until the server answers. It can't fire twice: `<Button busy={mutation.isPending}>` (F03a)
   ignores taps while busy and latches a double tap until `busy` changes; a `Sheet`'s `primary.busy` also stops
   Escape and the scrim from hiding the answer. The `QueryClient` runs with
-  `networkMode: "always"` (`queryClientConfig()`), so an offline tap fails fast instead of firing later.
+  `networkMode: "always"` (`queryClientConfig()`), so an offline tap fails fast. A retry still pauses while the page
+  is hidden and is sent when it shows, so it can fire late: that is why it carries its tap's `Acting`.
 - No optimistic update. On `201`, invalidate the affected queries (me/wallet, the drop, registrations) —
   and on an unknown outcome too (`onSettled`), since the server may have charged; in the live room the `you`
   event is the truth.

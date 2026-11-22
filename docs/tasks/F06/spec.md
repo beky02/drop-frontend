@@ -32,6 +32,14 @@ touches_security: true # true → security-reviewer
 4. Countdown matches `deadlineAt − serverNow` within 250 ms.
 
 ## Notes
+From F04c (22 Nov 2026), before copying the join's retry into bids:
+- A bid is its tap's identity's: `useActingAs(session)` at render, `as` in the variables, `as.middleware` on every
+  send. A resend never crosses a hand-over.
+- Mutations outlive the room: Back or a hand-over remounts it while a bid runs. Keep the key and the lock where a
+  remount finds them (the join: `join-key.ts`; the top-up: `useIsMutating`), or a second tap bids again with a new key.
+- A retry pauses while the page is hidden and is sent when it shows: decide in the plan whether a bid that late may go.
+- A 401/403 on a resend doesn't say the first attempt didn't bid: keep the key and show the outcome as unknown.
+
 From F03a's review (20 Nov 2026):
 - `Banner variant="reconnecting"` has no live region of its own (one added with its text isn't read): render it
   inside the room's always-mounted region (like `ToastSlot`) so "Reconnecting…" is announced (a11y A3).

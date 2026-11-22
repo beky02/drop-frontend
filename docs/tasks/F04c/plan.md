@@ -78,9 +78,11 @@ What the user will see differently (for approval):
 - `apps/miniapp/src/lib/acting-as.ts`: `actingAs(session, identity)` → `{ current(), middleware }`,
   `useActingAs(session)`.
 - The six write hooks put `as` in their variables and pass `as.middleware`.
-- `use-topup.ts`: `runTopup` takes `as` and `pending` (K1, K3); `useTopup` takes `pending` and returns `running` (K2).
+- `use-topup.ts`: `runTopup` takes `as` and `pending` (K1, K3); `useTopup` takes `pending` and returns `running` (K2),
+  and `isRunning()` for the tap itself, which can come before the render that shows it busy.
 - `detail-screen.tsx`: passes the session and store; `running` in the busy state; the `here()` checks (K4).
-- `use-join.ts`, `join-view.ts`: K5. `pending-topup.ts`: the memory fallback.
+- `use-join.ts`, `join-view.ts`: K5. `pending-topup.ts`: the memory fallback, and `release(orderId)`, so a late answer
+  about one order can't forget a newer one.
 - Amounts, formatting and fee code are untouched. Keys are created where they are today.
 
 ## Screens and states
@@ -90,14 +92,13 @@ re-runs the existing screens.
 ## Files
 | File (`apps/miniapp/src/` unless rooted) | Why |
 | --- | --- |
-| `lib/acting-as.ts`, `lib/acting-as.test.ts` (new) | K1 |
+| `lib/acting-as.ts`, `lib/acting-as.test.tsx` (new) | K1, and K6 and the other writes through their hooks (one suite, not an edit to each feature's) |
 | `features/join/{use-join,join-view}.ts` | K1, K5 |
 | `features/topup/{use-topup,pending-topup}.ts` and their tests | K1–K3 |
 | `features/drop/detail-screen.tsx` | K2, K4 |
 | `features/home/use-home.ts`, `features/join/use-sms-reminders.ts`, `features/locale/use-change-locale.ts`, `features/welcome/use-accept-consent.ts` | K1, K6 |
-| `features/join/money-actions.test.tsx` (new), `test/detail.tsx` (`leave`, `back`) | the 12 paths |
-| `features/{home/home,welcome/welcome,locale/locale}.test.tsx` | K1, K6 in those writes |
-| `packages/api/src/query-client.ts` | the false comment (comment only) |
+| `features/join/money-actions.test.tsx` (new), `test/detail.tsx` (`leave`, `back`), `test/app.ts` (`revocableSession`) | the 12 paths |
+| `packages/api/src/query-client.ts`, `packages/api/README.md` | the false comment and its README row (words only) |
 | `features/README.md`, `lib/README.md`, `.claude/skills/frontend-patterns/SKILL.md` | the rule for every write |
 | `docs/tasks/{F06,F07}/spec.md`, `docs/tasks/{F02e,F04b}/report.md` | the bid and return notes, the corrected claims |
 | `docs/tasks/F04c/*`, `docs/tasks/README.md` | the task's files and status |
@@ -105,17 +106,20 @@ re-runs the existing screens.
 ## Acceptance criteria → tests
 | AC | Test | How it proves it |
 | --- | --- | --- |
-| 1 | `money-actions.test.tsx` J1, J2, T1, T5, T6 | every request's bearer and count, the balance, the sheet count |
-| 1 | `acting-as.test.ts`; a test in the Home, SMS, consent and language suites | a write whose identity moved isn't sent; a late 204 marks nobody |
-| 2 | T1, T2, T3, T4, each ending with a second tap; `use-topup.test.ts` per release rule; `pending-topup.test.ts` fallback | one create, one sheet |
-| 3 | T7, T8 | no join, order or sheet after leaving |
-| 4 | J3, J4, the FORBIDDEN-after-no-answer variant | the key, the copy, one charge |
+| 1 | `money-actions.test.tsx` › "J1 a join waiting out a 429 is never sent for the next identity"; "J2 a join resend paused while hidden is never sent for the next identity"; "T1 a hand-over while polling keeps the order, stops polling, and the next tap only checks it"; "T5 an order answered after a hand-over opens no sheet and isn't kept"; "T10 a hand-over while telebirr's sheet is open: the order is kept and never polled for the next identity"; "T6 Check again that answers PAID after a hand-over doesn't join" | every request's bearer and count, the balance, the sheet count |
+| 1 | `acting-as.test.tsx` › the two `actingAs` tests; "%s: a tap on the previous identity's screen sends nothing" (join, both switches, consent, language); "%s: a resend after a 429 never goes out for the next identity"; "consent: a 204 that lands after a hand-over doesn't mark the next identity consented" | a write whose identity moved isn't sent; a late 204 marks nobody |
+| 2 | T1, "T2 Back while polling: the order is kept, the button busy, then Pay joins with the first key"; "T3 Back while the order is being created: the button stays busy, one create, one sheet"; "T4 a reload while telebirr's sheet is open: Check again, one order, no second sheet"; `use-topup.test.ts` › "runTopup keeps the order telebirr may pay (F04c K1, K3)"; `pending-topup.test.ts` › "without storage (or one that throws) the order is kept until a reload, and nothing throws (F04c K3)" | one create, one sheet, each release rule |
+| 3 | T6, "T7 Check again that answers PAID after Back doesn't join by itself"; "T8 %s during the wallet check opens no order or sheet later" | no join, order or sheet after leaving |
+| 4 | "J3 a re-join that 401s after the top-up keeps its key: nothing joins by itself, the next tap sends it"; "J4 a join that was charged and whose resend gets %s: couldn't confirm, the same key, one charge"; "J5 a first answer of 401 says couldn't confirm, with the price, and keeps the key"; "J6 a first answer of 403 FORBIDDEN is still a refusal, and keeps the key"; "J7 403 CONSENT_REQUIRED after a lost answer goes to A1 and keeps the key" | the key, the copy, one charge |
 | 5 | all existing suites | unchanged but the one below |
 | 6 | `pnpm verify` | the gate |
 
 **The existing test that changes** (measured: 1 of the mini-app's 229): `pending-topup.test.ts` › "without storage
 (or one that throws) nothing is kept and nothing throws". It asserts that refused storage keeps nothing; with K3 the
 order is kept in memory until a reload. Playwright wasn't run on the prototype.
+
+While implementing, the first suite of `use-topup.test.ts` needed the two new required arguments (`as`, `pending`) in
+its shared setup and in the two cases that don't use it. No assertion or title changed.
 
 Tests use literals (amounts, counts), each is seen failing on main first, and each guard is broken alone afterwards.
 The reviewers are asked to write their own breaks, not to trust that list.
