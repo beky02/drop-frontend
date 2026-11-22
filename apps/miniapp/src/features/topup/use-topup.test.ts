@@ -6,8 +6,6 @@ import { TelebirrError } from "@drop/telebirr";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { actingAs } from "../../lib/acting-as";
-import { memoryStorage } from "../../test/app";
-import { createPendingTopups } from "./pending-topup";
 import { checkTopup, runTopup } from "./use-topup";
 
 const mock = setupMockServer();
@@ -16,15 +14,10 @@ afterEach(() => mock.reset());
 afterAll(() => mock.close());
 
 const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
-const keptOrders = () => {
-  const storage = memoryStorage();
-  return createPendingTopups(() => storage);
-};
 const fast = {
   pollMs: 1,
   pollLimit: 60,
   as: actingAs({ getSnapshot: () => ({ identity: 0 }) }, 0),
-  pending: keptOrders(),
 };
 const ops = () => mock.log.map((entry) => entry.op);
 
@@ -165,10 +158,9 @@ describe("runTopup", () => {
   });
 });
 
-describe("runTopup keeps the order telebirr may pay (F04c K1, K3)", () => {
+describe("runTopup speaks only for the tap's identity (F04c K1)", () => {
   function tap() {
     let identity = 0;
-    const pending = keptOrders();
     const bridge = createMockTelebirr();
     const as = actingAs({ getSnapshot: () => ({ identity }) }, 0);
     const run = () =>
@@ -180,67 +172,9 @@ describe("runTopup keeps the order telebirr may pay (F04c K1, K3)", () => {
         pollMs: 1,
         pollLimit: 3,
         as,
-        pending,
       });
-    return { bridge, pending, run, handOver: () => (identity = 1) };
+    return { bridge, run, handOver: () => (identity = 1) };
   }
-
-  it("stores the order before telebirr's sheet opens", async () => {
-    const { bridge, pending, run } = tap();
-    let atPay: unknown;
-    bridge.pay = async (payload) => {
-      atPay = { kept: pending.get(), orderId: payload.orderId };
-      return "success";
-    };
-    const { order } = await run();
-    expect(atPay).toEqual({ kept: { orderId: order.id, amountSantim: 5000 }, orderId: order.id });
-  });
-
-  it.each(["PAID", "FAILED", "EXPIRED"] as const)("%s releases it", async (outcome) => {
-    mock.db.topupOutcome = outcome;
-    mock.db.topupPendingPolls = 0;
-    const { pending, run } = tap();
-    await run();
-    expect(pending.get()).toBeNull();
-  });
-
-  it("a cancelled sheet releases it after its one poll (F04b G3)", async () => {
-    mock.db.topupPendingPolls = 1000;
-    const { bridge, pending, run } = tap();
-    bridge.payOutcome = "cancelled";
-    await run();
-    expect(pending.get()).toBeNull();
-  });
-
-  it.each(["success", "failed"] as const)(
-    "still PENDING after a %s sheet keeps it",
-    async (sheet) => {
-      mock.db.topupPendingPolls = 1000;
-      const { bridge, pending, run } = tap();
-      bridge.payOutcome = sheet;
-      const { order } = await run();
-      expect(pending.get()).toEqual({ orderId: order.id, amountSantim: 5000 });
-    },
-  );
-
-  it("polls without an answer keep it", async () => {
-    mock.use("topupStatus:NETWORK");
-    const { pending, run } = tap();
-    const { order } = await run();
-    expect(pending.get()).toEqual({ orderId: order.id, amountSantim: 5000 });
-  });
-
-  it("releases only its own order", async () => {
-    mock.db.topupPendingPolls = 0;
-    const { bridge, pending, run } = tap();
-    const other = { orderId: "f0000000-0000-4000-8000-00000000aaaa", amountSantim: 10000 };
-    bridge.pay = async () => {
-      pending.set(other);
-      return "success";
-    };
-    await run();
-    expect(pending.get()).toEqual(other);
-  });
 
   it("a hand-over before the create sends nothing", async () => {
     const { bridge, run, handOver } = tap();
@@ -250,20 +184,19 @@ describe("runTopup keeps the order telebirr may pay (F04c K1, K3)", () => {
     expect(bridge.calls.pay).toEqual([]);
   });
 
-  it("a hand-over while the sheet is cancelled keeps it: its one poll never ran", async () => {
+  it("a hand-over while the sheet is open: never polled", async () => {
     mock.db.topupPendingPolls = 1000;
-    const { bridge, pending, run, handOver } = tap();
+    const { bridge, run, handOver } = tap();
     bridge.pay = async () => {
       handOver();
       return "cancelled";
     };
-    const { order } = await run();
+    expect((await run()).order.status).toBe("PENDING");
     expect(ops()).toEqual(["POST /wallet/topups"]);
-    expect(pending.get()).toEqual({ orderId: order.id, amountSantim: 5000 });
   });
 
   it.each(["success", "cancelled"] as const)(
-    "a hand-over while the poll after a %s sheet waits for its token: not sent, and the order kept",
+    "a hand-over while the poll after a %s sheet waits for its token: not sent",
     async (sheet) => {
       mock.db.topupPendingPolls = 1000;
       let identity = 0;
@@ -277,8 +210,7 @@ describe("runTopup keeps the order telebirr may pay (F04c K1, K3)", () => {
           return "t-next";
         },
       });
-      const pending = keptOrders();
-      const { order } = await runTopup({
+      await runTopup({
         api: waiting,
         bridge: createMockTelebirr({ payOutcome: sheet }),
         key: newIdempotencyKey(),
@@ -286,10 +218,8 @@ describe("runTopup keeps the order telebirr may pay (F04c K1, K3)", () => {
         pollMs: 1,
         pollLimit: 3,
         as: actingAs({ getSnapshot: () => ({ identity }) }, 0),
-        pending,
       });
       expect(ops()).toEqual(["POST /wallet/topups"]);
-      expect(pending.get()).toEqual({ orderId: order.id, amountSantim: 5000 });
     },
   );
 
@@ -311,7 +241,6 @@ describe("runTopup keeps the order telebirr may pay (F04c K1, K3)", () => {
       pollLimit: 100_000,
       maxWaitMs: 3000,
       as: actingAs({ getSnapshot: () => ({ identity }) }, 0),
-      pending: keptOrders(),
     });
     expect(Date.now() - started).toBeLessThan(1000);
   });

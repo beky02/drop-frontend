@@ -2,25 +2,22 @@
 const KEY = "drop.topup.pending";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** A top-up order telebirr may still pay: kept from before its sheet opens (F04c K3). */
+/** A top-up order telebirr may still pay: the server said PENDING when the polling stopped. */
 export interface PendingTopup {
   orderId: string;
   amountSantim: number;
 }
 
 /**
- * The order telebirr may still pay, kept for the whole wallet (not per drop: every drop pays from the same balance) so a second
+ * The order A4b left PENDING, kept for the whole wallet (not per drop: every drop pays from the same balance) so a second
  * tap — on this drop or another, or after a reload — checks it instead of paying a second order (review M1):
  * `GET /wallet/topups/{orderId}` first; only FAILED, EXPIRED or an unknown order allows a new one. Only the id and the
- * amount are kept, never the payload. Storage that refuses never throws: the order then lives in memory, until a
- * reload (F04c K3).
+ * amount are kept, never the payload. Storage that refuses keeps nothing and never throws.
  */
 export interface PendingTopups {
   get(): PendingTopup | null;
   set(topup: PendingTopup): void;
   clear(): void;
-  /** Forget this order, and only it: a late answer about it mustn't forget a newer one. */
-  release(orderId: string): void;
 }
 
 function parse(raw: string): PendingTopup | null {
@@ -52,33 +49,19 @@ export function createPendingTopups(storage: () => Storage | undefined): Pending
       return undefined;
     }
   };
-  /** The last order set, and whether storage took it. */
-  let last: { topup: PendingTopup; stored: boolean } | null = null;
-  const get = () => {
-    if (last && !last.stored) return last.topup; // what storage holds, if anything, is older
-    const raw = attempt((store) => store.getItem(KEY));
-    if (raw === undefined) return last?.topup ?? null; // unreadable
-    if (raw === null) return null;
-    const topup = parse(raw);
-    if (!topup) attempt((store) => store.removeItem(KEY));
-    return topup;
-  };
-  const clear = () => {
-    last = null;
-    attempt((store) => store.removeItem(KEY));
-  };
   return {
-    get,
-    set(topup) {
-      const stored = attempt((store) => {
-        store.setItem(KEY, JSON.stringify(topup));
-        return true;
-      });
-      last = { topup, stored: stored === true };
+    get() {
+      const raw = attempt((store) => store.getItem(KEY));
+      if (raw === undefined || raw === null) return null;
+      const topup = parse(raw);
+      if (!topup) attempt((store) => store.removeItem(KEY));
+      return topup;
     },
-    clear,
-    release(orderId) {
-      if (get()?.orderId === orderId) clear();
+    set(topup) {
+      attempt((store) => store.setItem(KEY, JSON.stringify(topup)));
+    },
+    clear() {
+      attempt((store) => store.removeItem(KEY));
     },
   };
 }

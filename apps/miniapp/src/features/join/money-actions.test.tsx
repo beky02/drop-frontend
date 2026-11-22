@@ -49,6 +49,8 @@ vi.mock("next/link", () => ({
   },
 }));
 
+// Real time: each step waits out the sheet's 500 ms tap latch, so a test takes 2–3 s.
+vi.setConfig({ testTimeout: 15_000 });
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
 afterEach(() => mock.reset());
@@ -151,6 +153,13 @@ async function openPending(boot: Parameters<typeof renderDetail>[0]) {
   return { app, check };
 }
 
+/** "Check again" was tapped and the check has gone out. */
+async function tapCheck(app: App, check: HTMLElement) {
+  const before = polls(app);
+  fireEvent.click(check);
+  await waitFor(() => expect(polls(app)).toBe(before + 1));
+}
+
 const settled = (app: App) =>
   waitFor(() => expect(app.client.isMutating()).toBe(0), { timeout: 4000 });
 
@@ -163,7 +172,7 @@ describe("a join belongs to the identity that tapped it (F04c AC 1, AC 4)", () =
     await waitFor(() => expect(sent(app, JOIN)).toHaveLength(1));
     await sleep(50);
     await handOver(app);
-    await sleep(1400);
+    await settled(app);
     expect(bearers(app, JOIN)).toEqual([FIRST]);
     expect(mock.db.wallet.balanceSantim).toBe(8500);
   });
@@ -179,7 +188,7 @@ describe("a join belongs to the identity that tapped it (F04c AC 1, AC 4)", () =
       await sleep(50);
       await handOver(app);
       act(() => focusManager.setFocused(true));
-      await sleep(200);
+      await settled(app);
     } finally {
       focusManager.setFocused(undefined);
     }
@@ -302,99 +311,20 @@ describe("a join belongs to the identity that tapped it (F04c AC 1, AC 4)", () =
   });
 });
 
-describe("a top-up is one order that telebirr may pay (F04c AC 1, AC 2)", () => {
-  it("T1 a hand-over while polling keeps the order, stops polling, and the next tap only checks it", async () => {
-    mock.db.topupPendingPolls = 1000;
+describe("a top-up speaks only for who tapped it (F04c AC 1)", () => {
+  it("T1 a hand-over while polling ends the polling: none goes out for the next identity", async () => {
+    mock.db.topupPendingPolls = 100_000;
     const { boot, handOver } = world();
-    const { app, a4b } = await openShort(boot, { pollLimit: 200 });
+    const { app, a4b } = await openShort(boot, { pollLimit: 100_000 });
     fireEvent.click(within(a4b).getByRole("button", { name: TOP_UP }));
     await waitFor(() => expect(polls(app)).toBeGreaterThan(0));
     await handOver(app);
-    await sleep(50);
-    const polled = polls(app);
-    await sleep(100);
-    expect(polls(app)).toBe(polled);
+    await settled(app); // it would poll for a minute
     for (const request of app.sent.filter((r) => r.path.startsWith(`${CREATE}/`))) {
       expect(request.authorization).toBe(FIRST);
     }
-    expect(app.topups.get()).toMatchObject({ amountSantim: 5000 });
-
-    const again = await tapToLowBalance();
-    fireEvent.click(within(again).getByRole("button", { name: "Check again" }));
-    await waitFor(() => expect(polls(app)).toBe(polled + 1));
-    await settled(app);
     expect(creates()).toBe(1);
     expect(sheets(app)).toBe(1);
-  });
-
-  it("T2 Back while polling: the order is kept, the button busy, then Pay joins with the first key", async () => {
-    mock.db.topupPendingPolls = 1000;
-    const { app, a4b } = await openShort({}, { pollLimit: 500 });
-    const [key] = keysSent(app, JOIN);
-    fireEvent.click(within(a4b).getByRole("button", { name: TOP_UP }));
-    await waitFor(() => expect(polls(app)).toBeGreaterThan(0));
-    app.leave();
-    expect(app.topups.get()).toMatchObject({ amountSantim: 5000 });
-    app.back();
-    const again = await tapToLowBalance();
-    const check = within(again).getByRole("button", { name: /^Check again/ });
-    expect(check).toHaveAttribute("aria-busy", "true");
-    fireEvent.click(check);
-
-    mock.db.topupPendingPolls = 0; // PAID
-    await settled(app);
-    const a4 = await screen.findByRole("dialog", { name: "Pay the entry fee to join" });
-    expect(sent(app, JOIN)).toHaveLength(2); // only the two taps so far
-    expect(app.topups.get()).toBeNull();
-    await pastLatch();
-    fireEvent.click(within(a4).getByRole("button", { name: PAY }));
-    await waitFor(() => expect(mock.db.wallet.balanceSantim).toBe(4600));
-    expect(keysSent(app, JOIN)).toEqual([key, key, key]);
-    expect(creates()).toBe(1);
-    expect(sheets(app)).toBe(1);
-  });
-
-  it("T3 Back while the order is being created: the button stays busy, one create, one sheet", async () => {
-    const { boot, hold } = world();
-    const { app, a4b } = await openShort(boot);
-    const release = hold(CREATE);
-    fireEvent.click(within(a4b).getByRole("button", { name: TOP_UP }));
-    await waitFor(() => expect(sent(app, CREATE)).toHaveLength(1));
-    app.leave();
-    app.back();
-    const again = await tapToLowBalance();
-    // a busy button's name goes on with "Please wait…"
-    const button = within(again).getByRole("button", { name: new RegExp(`^${TOP_UP}`) });
-    expect(button).toHaveAttribute("aria-busy", "true");
-    fireEvent.click(button);
-    await sleep(50);
-    expect(sent(app, CREATE)).toHaveLength(1);
-    release();
-    await waitFor(() => expect(sheets(app)).toBe(1));
-    await settled(app);
-    expect(creates()).toBe(1);
-  });
-
-  it("T4 a reload while telebirr's sheet is open: Check again, one order, no second sheet", async () => {
-    mock.db.topupPendingPolls = 1000;
-    const storage = memoryStorage();
-    const bridge = createMockTelebirr();
-    let opened = 0;
-    bridge.pay = () => {
-      opened += 1;
-      return new Promise(() => {});
-    };
-    const { app, a4b } = await openShort({ storage, bridge });
-    fireEvent.click(within(a4b).getByRole("button", { name: TOP_UP }));
-    await waitFor(() => expect(opened).toBe(1));
-    expect(app.topups.get()).toMatchObject({ amountSantim: 5000 }); // before the sheet answers
-    cleanup();
-
-    const { app: reloaded, a4b: after } = await openShort({ storage });
-    fireEvent.click(within(after).getByRole("button", { name: "Check again" }));
-    await waitFor(() => expect(polls(reloaded)).toBe(1));
-    expect(creates()).toBe(1);
-    expect(sheets(reloaded)).toBe(0);
   });
 
   it("T5 an order answered after a hand-over opens no sheet and isn't kept", async () => {
@@ -411,7 +341,7 @@ describe("a top-up is one order that telebirr may pay (F04c AC 1, AC 2)", () => 
     expect(app.topups.get()).toBeNull();
   });
 
-  it("T10 a hand-over while telebirr's sheet is open: the order is kept and never polled for the next identity", async () => {
+  it("T10 a hand-over while telebirr's sheet is open: never polled for the next identity", async () => {
     mock.db.topupPendingPolls = 1000;
     const { boot, handOver } = world();
     const bridge = createMockTelebirr();
@@ -428,7 +358,6 @@ describe("a top-up is one order that telebirr may pay (F04c AC 1, AC 2)", () => 
     close();
     await settled(app);
     expect(polls(app)).toBe(0);
-    expect(app.topups.get()).toMatchObject({ amountSantim: 5000 });
   });
 
   it("T11 Check again that still says PENDING keeps the order, for every tap after it", async () => {
@@ -447,28 +376,27 @@ describe("a top-up is one order that telebirr may pay (F04c AC 1, AC 2)", () => 
   });
 
   it.each([
-    ["401 UNAUTHENTICATED", 401, "UNAUTHENTICATED"],
-    ["403 FORBIDDEN", 403, "FORBIDDEN"],
-    ["403 CONSENT_REQUIRED", 403, "CONSENT_REQUIRED"],
-    ["429 RATE_LIMITED", 429, "RATE_LIMITED"],
-    ["500 INTERNAL", 500, "INTERNAL"],
-  ] as const)("T13 Check again answered %s keeps the order", async (_, status, code) => {
+    ["401 UNAUTHENTICATED", () => problem(401, "UNAUTHENTICATED")],
+    ["403 FORBIDDEN", () => problem(403, "FORBIDDEN")],
+    ["503 INTERNAL", () => problem(503, "INTERNAL")],
+    ["a bare 502", () => new Response("", { status: 502 })],
+  ] as const)("T13 Check again answered %s keeps the order", async (_, response) => {
     let armed = false;
     const { app, check } = await openPending({
       answer: (path) => {
         if (!armed) return undefined;
-        if (path.startsWith(`${CREATE}/`)) return problem(status, code);
+        if (path.startsWith(`${CREATE}/`)) return response();
         if (path === "/auth/refresh") return problem(429, "RATE_LIMITED");
         return undefined;
       },
     });
     const kept = app.topups.get();
+    expect(kept).not.toBeNull();
     const before = polls(app);
     armed = true;
     fireEvent.click(check);
     await waitFor(() => expect(polls(app)).toBeGreaterThan(before));
-    await sleep(100);
-    expect(kept).not.toBeNull();
+    await waitFor(() => expect(check).not.toHaveAttribute("aria-busy", "true"));
     expect(app.topups.get()).toEqual(kept);
     expect(creates()).toBe(1);
     expect(sheets(app)).toBe(1);
@@ -477,16 +405,16 @@ describe("a top-up is one order that telebirr may pay (F04c AC 1, AC 2)", () => 
   it("T14 Check again without an answer keeps the order", async () => {
     const { app, check } = await openPending(world().boot);
     const kept = app.topups.get();
-    mock.use("topupStatus:NETWORK");
-    fireEvent.click(check);
-    await sleep(100);
     expect(kept).not.toBeNull();
+    mock.use("topupStatus:NETWORK");
+    await tapCheck(app, check);
+    await waitFor(() => expect(check).not.toHaveAttribute("aria-busy", "true"));
     expect(app.topups.get()).toEqual(kept);
     expect(creates()).toBe(1);
   });
 
   it.each(["FAILED", "EXPIRED"] as const)(
-    "T15 Check again that answers %s releases the order",
+    "T15 Check again that answers %s releases the order, and G4's Try again can pay",
     async (outcome) => {
       mock.db.topupOutcome = outcome;
       const { app, check } = await openPending(world().boot);
@@ -494,6 +422,10 @@ describe("a top-up is one order that telebirr may pay (F04c AC 1, AC 2)", () => 
       fireEvent.click(check);
       await waitFor(() => expect(app.topups.get()).toBeNull());
       expect(creates()).toBe(1);
+      const again = await screen.findByRole("button", { name: "Try again · ETB 50" });
+      await pastLatch();
+      fireEvent.click(again);
+      await waitFor(() => expect(creates()).toBe(2));
     },
   );
 
@@ -507,8 +439,7 @@ describe("a top-up is one order that telebirr may pay (F04c AC 1, AC 2)", () => 
     });
     armed = true;
     const release = hold(`${CREATE}/`);
-    fireEvent.click(check);
-    await sleep(50);
+    await tapCheck(app, check);
     app.leave();
     release();
     await waitFor(() => expect(app.topups.get()).toBeNull());
@@ -522,22 +453,6 @@ describe("a top-up is one order that telebirr may pay (F04c AC 1, AC 2)", () => 
     expect(creates()).toBe(1);
     expect(sheets(app)).toBe(1);
   });
-
-  it("T12 a tap that beats the render showing another top-up running starts none", async () => {
-    const { app, a4b } = await openShort();
-    const button = within(a4b).getByRole("button", { name: TOP_UP });
-    const other = app.client.getMutationCache().build(app.client, {
-      mutationKey: ["topup"],
-      mutationFn: () => new Promise<never>(() => {}),
-    });
-    act(() => {
-      void other.execute(undefined);
-      fireEvent.click(button);
-    });
-    await sleep(100);
-    expect(creates()).toBe(0);
-    expect(sheets(app)).toBe(0);
-  });
 });
 
 describe("a screen that is gone starts nothing new (F04c AC 3)", () => {
@@ -545,11 +460,11 @@ describe("a screen that is gone starts nothing new (F04c AC 3)", () => {
     const { boot, hold, handOver } = world();
     const { app, check } = await openPending(boot);
     const release = hold(`${CREATE}/`);
-    fireEvent.click(check);
-    await sleep(50);
+    await tapCheck(app, check);
     await handOver(app);
     release();
-    await sleep(150);
+    await waitFor(() => expect(app.topups.get()).toBeNull()); // the answer arrived
+    await settled(app);
     expect(bearers(app, JOIN)).toEqual([FIRST]);
     expect(mock.db.wallet.balanceSantim).toBe(5600);
     expect(app.topups.get()).toBeNull(); // PAID: it no longer holds the button
@@ -559,11 +474,11 @@ describe("a screen that is gone starts nothing new (F04c AC 3)", () => {
     const { boot, hold } = world();
     const { app, check } = await openPending(boot);
     const release = hold(`${CREATE}/`);
-    fireEvent.click(check);
-    await sleep(50);
+    await tapCheck(app, check);
     app.leave();
     release();
-    await sleep(150);
+    await waitFor(() => expect(app.topups.get()).toBeNull()); // the answer arrived
+    await settled(app);
     expect(sent(app, JOIN)).toHaveLength(1);
     expect(mock.db.wallet.balanceSantim).toBe(5600);
     expect(app.topups.get()).toBeNull();
@@ -576,12 +491,14 @@ describe("a screen that is gone starts nothing new (F04c AC 3)", () => {
       const { app, a4b } = await openShort(boot);
       await sleep(50);
       const release = hold("/wallet");
+      const reads = sent(app, "/wallet").length;
       fireEvent.click(within(a4b).getByRole("button", { name: TOP_UP }));
-      await sleep(50);
+      await waitFor(() => expect(sent(app, "/wallet").length).toBeGreaterThan(reads));
       if (how === "Back") app.leave();
       else await handOver(app);
       release();
-      await sleep(150);
+      await waitFor(() => expect(app.client.isFetching()).toBe(0)); // the read ended
+      await settled(app);
       expect(sent(app, CREATE)).toEqual([]);
       expect(sheets(app)).toBe(0);
     },
@@ -591,8 +508,7 @@ describe("a screen that is gone starts nothing new (F04c AC 3)", () => {
     const { boot, hold } = world();
     const { app, check } = await openPending(boot);
     const release = hold(`${CREATE}/`);
-    fireEvent.click(check);
-    await sleep(50);
+    await tapCheck(app, check);
     const started = app.client.getMutationCache().getAll().length;
     // The identity has moved and React hasn't committed that yet: the screen is still mounted.
     const now = app.session.getSnapshot();
@@ -600,7 +516,7 @@ describe("a screen that is gone starts nothing new (F04c AC 3)", () => {
     const snapshot = vi.spyOn(app.session, "getSnapshot").mockReturnValue(moved);
     try {
       release();
-      await sleep(100);
+      await waitFor(() => expect(app.topups.get()).toBeNull()); // the answer arrived
       expect(app.client.getMutationCache().getAll()).toHaveLength(started); // not even one that would be refused
       expect(bearers(app, JOIN)).toEqual([FIRST]);
     } finally {

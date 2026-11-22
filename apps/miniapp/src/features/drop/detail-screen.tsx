@@ -240,7 +240,7 @@ function DropDetail({
   const me = useQuery({ ...meQuery(api), enabled: signedIn, staleTime: Infinity });
   const acting = useActingAs(session);
   const join = useJoin(drop.id, { api, keys, session });
-  const topup = useTopup({ api, loadBridge, pending, pollMs, pollLimit });
+  const topup = useTopup({ api, loadBridge, pollMs, pollLimit });
   const sms = useSmsReminders({ api, session });
   const mounted = useRef(false);
   useEffect(() => {
@@ -291,7 +291,7 @@ function DropDetail({
     },
   };
   const pay = () => join.join(answer);
-  const lowBusy = preparing || topup.running || join.isPending;
+  const lowBusy = preparing || topup.isPending || join.isPending;
 
   /**
    * A4b's button and G4's retry. Never two orders telebirr may both pay (review M1):
@@ -301,12 +301,11 @@ function DropDetail({
    *    says what will happen (review M2).
    * 3. Then a new top-up with its own key; PAID → the join with the join's kept key.
    *
-   * It is the tap's (F04c K2, K4): one top-up at a time in the app, and after each await it stops if this screen is
-   * gone or the session handed over, so no order, sheet or join starts for a screen the user left. What an answer
-   * says about the kept order is still recorded.
+   * It is the tap's (F04c K4): after the check and after the wallet read it goes no further if this screen is gone or
+   * the session handed over. What the check said about the kept order is recorded either way.
    */
   const topUpAndJoin = async (low: Extract<JoinView, { view: "low" }>) => {
-    if (lowBusy || topup.isRunning()) return;
+    if (lowBusy) return;
     const here = () => mounted.current && acting.current();
     setPreparing(true);
     let kept = pending.get();
@@ -314,34 +313,39 @@ function DropDetail({
     if (kept) {
       try {
         order = await checkTopup(api, kept.orderId, acting);
-        if (order.status !== "PENDING") pending.release(kept.orderId);
+        if (order.status !== "PENDING") pending.clear();
       } catch (error) {
         // An order the server doesn't know can't be paid: it no longer holds the button. No answer: still pending.
         if (toProblem(error).code === "NOT_FOUND") {
-          pending.release(kept.orderId);
+          pending.clear();
           kept = null;
         }
       }
       if (!here()) return;
     }
-    if (kept && order?.status === "PAID") {
+    if (kept) {
+      if (order?.status === "PAID") {
+        setPreparing(false);
+        return pay();
+      }
+      if (order?.status === "FAILED" || order?.status === "EXPIRED") {
+        setPreparing(false);
+        return setView({
+          view: "paymentFailed",
+          amountSantim: kept.amountSantim,
+          shortfallSantim: low.shortfallSantim,
+        });
+      }
+      const fresh = await wallet.refetch();
       setPreparing(false);
-      return pay();
-    }
-    if (kept && (order?.status === "FAILED" || order?.status === "EXPIRED")) {
-      setPreparing(false);
-      return setView({
-        view: "paymentFailed",
-        amountSantim: kept.amountSantim,
-        shortfallSantim: low.shortfallSantim,
-      });
+      if (fresh.isSuccess && fresh.data.balanceSantim >= fee) return setView({ view: "pay" });
+      return setView({ ...low, amountSantim: kept.amountSantim, note: "pending" });
     }
     const fresh = await wallet.refetch();
     if (!here()) return;
     setPreparing(false);
-    if (fresh.isSuccess && fresh.data.balanceSantim >= fee) return setView({ view: "pay" });
-    if (kept) return setView({ ...low, amountSantim: kept.amountSantim, note: "pending" });
     if (!fresh.isSuccess) return setView({ ...low, note: "topupError" });
+    if (fresh.data.balanceSantim >= fee) return setView({ view: "pay" });
     topup.mutate(
       { key: newIdempotencyKey(), amountSantim: low.amountSantim, as: acting },
       {
@@ -355,8 +359,9 @@ function DropDetail({
             });
           }
           // Still PENDING. A cancelled sheet took no PIN: nothing to wait for, a new tap may start a new order. Any
-          // other sheet may yet be paid: the action kept the order, and the button checks it from now on.
+          // other sheet may yet be paid: keep the order, and the button checks it from now on.
           if (sheet === "cancelled") return setView({ ...low, note: undefined });
+          pending.set({ orderId: order.id, amountSantim: low.amountSantim });
           setView({ ...low, note: "pending" });
         },
         onError: () => setView({ ...low, note: "topupError" }),

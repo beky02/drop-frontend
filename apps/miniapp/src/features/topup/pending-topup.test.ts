@@ -29,27 +29,14 @@ describe("pending top-ups: an order telebirr may still pay, kept for the whole w
     }
   });
 
-  it("without storage (or one that throws) the order is kept until a reload, and nothing throws (F04c K3)", () => {
-    const order = { orderId: ORDER, amountSantim: 5000 };
-    const unreadable = memoryStorage();
-    unreadable.getItem = () => {
+  it("without storage (or one that throws) nothing is kept and nothing throws", () => {
+    const none = createPendingTopups(() => undefined);
+    none.set({ orderId: ORDER, amountSantim: 5000 });
+    expect(none.get()).toBeNull();
+    const refusing = memoryStorage();
+    refusing.getItem = () => {
       throw new DOMException("denied", "SecurityError");
     };
-    const unwritable = memoryStorage();
-    unwritable.setItem("drop.topup.pending", JSON.stringify({ ...order, amountSantim: 10000 })); // an older one
-    unwritable.setItem = () => {
-      throw new DOMException("full", "QuotaExceededError");
-    };
-    for (const storage of [() => undefined, () => unreadable, () => unwritable]) {
-      const pending = createPendingTopups(storage);
-      expect(() => pending.get()).not.toThrow();
-      pending.set(order);
-      expect(pending.get()).toEqual(order);
-    }
-    const none = createPendingTopups(() => undefined);
-    none.set(order);
-    expect(createPendingTopups(() => undefined).get()).toBeNull(); // a reload
-    none.clear();
-    expect(none.get()).toBeNull();
+    expect(() => createPendingTopups(() => refusing).get()).not.toThrow();
   });
 });

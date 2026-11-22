@@ -9,10 +9,9 @@ import {
   type Schemas,
 } from "@drop/api";
 import { TelebirrError, type PayOutcome, type TelebirrBridge } from "@drop/telebirr";
-import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Acting } from "../../lib/acting-as";
 import { api as appApi, loadTelebirr } from "../../lib/api";
-import { pendingTopups as appPendingTopups, type PendingTopups } from "./pending-topup";
 
 /** Poll the order every second for at most a minute (F07 spec: 1 s, max 60 s) — by the clock, not by count (perf P3). */
 export const TOPUP_POLL_MS = 1000;
@@ -43,10 +42,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * an answer is tried again on the next tick. A refused order (or one without a payload) throws before telebirr opens:
  * nothing can have been paid.
  *
- * The action keeps the order itself, whatever became of its screen (F04c K3): stored before the sheet opens; released
- * on PAID, FAILED, EXPIRED, or a cancelled sheet after its one poll. After a hand-over an order just created opens no
- * sheet (without the payload it can't be paid, so it isn't stored either), and one being polled is left stored: it is
- * never polled with the next identity's token.
+ * After a hand-over (F04c K1) an order just created opens no sheet, and the polling ends with the last answer it got.
  */
 export async function runTopup({
   api,
@@ -54,14 +50,12 @@ export async function runTopup({
   key,
   amountSantim,
   as,
-  pending,
   pollMs = TOPUP_POLL_MS,
   pollLimit = TOPUP_POLL_LIMIT,
   maxWaitMs = TOPUP_MAX_WAIT_MS,
 }: TopupVariables & {
   api: ApiClient;
   bridge: TelebirrBridge;
-  pending: PendingTopups;
   pollMs?: number;
   pollLimit?: number;
   maxWaitMs?: number;
@@ -75,7 +69,6 @@ export async function runTopup({
   );
   if (!created.telebirrPayload) throw new Error("top-up order without a telebirr payload");
   if (!as.current()) throw new Error("the session handed over before telebirr's sheet opened");
-  pending.set({ orderId: created.id, amountSantim });
   let sheet: PayOutcome;
   try {
     sheet = await bridge.pay(created.telebirrPayload);
@@ -104,10 +97,6 @@ export async function runTopup({
     }
     if (order.status !== "PENDING") break;
   }
-  // After a hand-over a cancelled sheet's poll may never have been sent (it can wait for its token): keep the order.
-  if (order.status !== "PENDING" || (sheet === "cancelled" && as.current())) {
-    pending.release(created.id);
-  }
   return { order, sheet };
 }
 
@@ -130,36 +119,24 @@ export interface TopupDeps {
   /** Tests shorten the polling; the app uses 1 s × 60. */
   pollMs?: number;
   pollLimit?: number;
-  /** Where the order telebirr may pay is kept (the app: this tab's sessionStorage). */
-  pending?: PendingTopups;
 }
-
-const TOPUP_MUTATION = { mutationKey: ["topup"] } as const;
 
 /**
  * The top-up as one action (F04b's stub for A4b; F07 builds B2–B4 on it): busy from the tap until the server's last
  * answer, then the wallet is refetched — the balance shown is always the server's. Never retried on its own: a failed
  * create paid nothing, and the next tap is a new top-up with a new key.
- *
- * One runs at a time in the app (F04c K2): `running` is true while any does, also one whose screen is gone (Back, a
- * hand-over); `isRunning()` reads the same at once, before a render.
  */
 export function useTopup({
   api = appApi,
   loadBridge = loadTelebirr,
   pollMs,
   pollLimit,
-  pending = appPendingTopups,
 }: TopupDeps = {}) {
   const queryClient = useQueryClient();
-  const running = useIsMutating(TOPUP_MUTATION) > 0;
-  const isRunning = () => queryClient.isMutating(TOPUP_MUTATION) > 0;
-  const mutation = useMutation({
-    ...TOPUP_MUTATION,
+  return useMutation({
     mutationFn: async (variables: TopupVariables) =>
-      runTopup({ api, bridge: await loadBridge(), ...variables, pending, pollMs, pollLimit }),
+      runTopup({ api, bridge: await loadBridge(), ...variables, pollMs, pollLimit }),
     // Not awaited: the top-up's outcome must not wait for the balance's refetch (review Q1).
     onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.wallet }),
   });
-  return { ...mutation, running, isRunning };
 }
