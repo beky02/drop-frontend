@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryStorage, problem } from "../test/app";
 import { createAppApi } from "./api";
 import { AppLiveProvider, createAppLive } from "./live";
-import { SESSION_STORAGE_KEY, SESSION_TIMING } from "./session";
+import { SESSION_STORAGE_KEY } from "./session";
 
 const DROP = "d0000000-0000-4000-8000-0000000a1700";
 
@@ -35,6 +35,19 @@ const issue = (name: string) =>
     expiresIn: 900,
     consentRequired: false,
   });
+const ticket = () =>
+  Response.json({
+    ticket: "ticket-late",
+    url: FAKE_LIVE_URL,
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+  });
+/** No answer on the network: like fetch, it ends only with its abort. */
+const hung = (request: Request) =>
+  new Promise<Response>((_, reject) =>
+    request.signal.addEventListener("abort", () =>
+      reject(new DOMException("The operation was aborted.", "AbortError")),
+    ),
+  );
 /** An answer whose headers arrive and whose body never ends. */
 const stalledBody = () =>
   new Response(new ReadableStream({ start() {} }), {
@@ -49,7 +62,11 @@ interface World {
   exchange?: (call: number) => Promise<Response>;
   refresh?: () => Promise<Response>;
   /** Any other request, answered here instead. */
-  answer?: (path: string, bearer: string | null) => Response | Promise<Response> | undefined;
+  answer?: (
+    path: string,
+    bearer: string | null,
+    request: Request,
+  ) => Response | Promise<Response> | undefined;
 }
 
 /** The app at a cold start, with a screen following a drop unless `follow` is false. */
@@ -69,7 +86,7 @@ async function open(world: World, { follow = true } = {}) {
     requests.push({ path, bearer, request });
     if (path === "/auth/refresh") return world.refresh?.() ?? issue("refreshed");
     if (path === "/auth/telebirr") return world.exchange?.(++exchanges) ?? issue("login");
-    const answered = world.answer?.(path, bearer);
+    const answered = world.answer?.(path, bearer, request);
     if (answered) return answered;
     if (bearer === "Bearer A-old") return problem(401, "UNAUTHENTICATED");
     if (path !== "/live/ticket") return Response.json({});
@@ -135,7 +152,7 @@ describe("a wait that never ended (F05d AC 1, AC 3)", () => {
     const wallet = vi.fn();
     void app.api.GET("/wallet").then(wallet, wallet);
 
-    await run(SESSION_TIMING.authCodeMs - 1);
+    await run(59_999);
     expect(app.session.getSnapshot().status).toBe("signing-in");
     expect(wallet).not.toHaveBeenCalled();
     expect(app.shown).not.toContain("offline");
@@ -143,7 +160,8 @@ describe("a wait that never ended (F05d AC 1, AC 3)", () => {
     expect(app.session.getSnapshot()).toMatchObject({ status: "error", error: "failed" });
     expect(wallet).toHaveBeenCalled();
     await run(100);
-    expect(app.shown.at(-1)).not.toBe("connecting");
+    expect(app.shown.at(-1)).toBe("live"); // as a spectator
+    expect(app.sent("/live/ticket").map((r) => r.bearer)).toEqual([null]);
 
     lateCode("too-late");
     await run(0);
@@ -165,7 +183,7 @@ describe("a wait that never ended (F05d AC 1, AC 3)", () => {
       const wallet = vi.fn();
       void app.api.GET("/wallet").then(wallet, wallet);
 
-      await run(SESSION_TIMING.authRequestMs - 1);
+      await run(19_999);
       expect(app.session.getSnapshot().status).toBe("signing-in");
       expect(wallet).not.toHaveBeenCalled();
       await run(1);
@@ -173,7 +191,8 @@ describe("a wait that never ended (F05d AC 1, AC 3)", () => {
       expect(app.sent("/auth/telebirr")[0]!.request.signal.aborted).toBe(true);
       expect(wallet).toHaveBeenCalled();
       await run(100);
-      expect(app.shown.at(-1)).not.toBe("connecting");
+      expect(app.shown.at(-1)).toBe("live"); // as a spectator
+      expect(app.sent("/live/ticket").map((r) => r.bearer)).toEqual([null]);
 
       act(() => void app.session.retry()); // publishes at once: the live store rebuilds
       await run(0);
@@ -188,7 +207,7 @@ describe("a wait that never ended (F05d AC 1, AC 3)", () => {
       stored: true,
       refresh: () => new Promise<Response>((resolve) => (lateAnswer = resolve)),
     });
-    await run(SESSION_TIMING.authRequestMs - 1);
+    await run(19_999);
     expect(app.shown.at(-1)).toBe("connecting");
     await run(1);
     expect(app.sent("/auth/refresh")[0]!.request.signal.aborted).toBe(true);
@@ -243,6 +262,52 @@ describe("a slow token isn't a dead network (F05d AC 3)", () => {
     ]);
     expect(fake.connections).toHaveLength(1);
   });
+});
+
+describe("the ticket's timeout through the app (F05e AC 4)", () => {
+  it("a hung ticket is abandoned at 10 s through the app (S2)", async () => {
+    const app = await open({
+      answer: (path, _bearer, request) => (path === "/live/ticket" ? hung(request) : undefined),
+    });
+    await run(9_999);
+    const first = app.sent("/live/ticket")[0]!;
+    expect(first.request.signal.aborted).toBe(false);
+    expect(app.shown).not.toContain("offline");
+    await run(1);
+    expect(first.request.signal.aborted).toBe(true);
+    expect(app.shown.at(-1)).toBe("offline");
+  });
+
+  it("a hung resend is abandoned 10 s after the refresh it waited for", async () => {
+    const app = await open({
+      stored: true,
+      refresh: () => after(12_000, () => issue("refreshed")),
+      answer: (path, bearer, request) =>
+        path === "/live/ticket" && bearer === "Bearer A-refreshed" ? hung(request) : undefined,
+    });
+    await run(21_999);
+    expect(app.shown).not.toContain("offline");
+    await run(1);
+    expect(app.shown.at(-1)).toBe("offline");
+  });
+
+  it.each([7000, 9500, 9999])(
+    "a refresh that ends at %i ms, then 4 s of network: live, never offline (L1)",
+    async (endsAt) => {
+      const app = await open({
+        stored: true,
+        refresh: () => after(endsAt, () => issue("refreshed")),
+        answer: (path, bearer, request) =>
+          path === "/live/ticket" && bearer === "Bearer A-refreshed"
+            ? Promise.race([hung(request), after(4000, ticket)]) // 4 s, or the abort
+            : undefined,
+      });
+      await run(endsAt + 4100);
+      expect(app.shown).not.toContain("offline");
+      expect(app.shown.at(-1)).toBe("live");
+      expect(fake.connections).toHaveLength(1);
+    },
+  );
 });
 
 describe("a failed refresh in a room that is live (F05e AC 1)", () => {

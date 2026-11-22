@@ -10,7 +10,6 @@ import { useState } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bootApp, expireSessions, problem, refuseNextRefresh } from "../test/app";
 import { createAppQueryClient } from "./query-client";
-import { SESSION_TIMING } from "./session";
 import { SessionGate } from "./session-gate";
 
 const navigation = vi.hoisted(() => ({ pathname: "/wallet/", replace: vi.fn() }));
@@ -299,7 +298,7 @@ describe("a Try again that gets no answer (F05d)", () => {
 
     const button = () => screen.getByRole("button", { name: "Try again" });
     fireEvent.click(button());
-    await run(SESSION_TIMING.authCodeMs - 1);
+    await run(59_999);
     expect(button()).toHaveAttribute("aria-busy", "true");
     await run(1);
     expect(button()).toHaveAttribute("aria-busy", "false");

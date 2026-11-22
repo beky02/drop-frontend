@@ -174,7 +174,8 @@ No new state or copy, so no screenshots (`touches_ui: false`).
 | `apps/miniapp/src/lib/identity.test.tsx` | A: the previous balance never renders for the next identity |
 | `apps/miniapp/src/features/locale/locale.test.tsx` | A: F02e's consent rule without a `signing-in` publish |
 | `apps/miniapp/src/features/topup/refresh-handover.test.tsx` (new) | the merge probe's money cases as regression tests |
-| `packages/live/src/client.ts`, `client.test.ts`, `README.md` | L1, L2, L5 |
+| `packages/live/src/client.ts`, `client.test.ts`, `README.md` | L1, L2 |
+| `packages/live/src/react.test.tsx` | L5 (added while implementing: `hidden` and `online` need jsdom, and `client.test.ts` runs in Node) |
 | `apps/miniapp/src/lib/live.tsx`, `README.md` | comments and docs of the triggers (S5) |
 | `.claude/skills/frontend-patterns/SKILL.md` | Q5, S5, the limit |
 | `docs/contract-requests/010-server-time-on-rest.md` | C2 |
@@ -213,7 +214,7 @@ Each is written first, seen failing on this code, and broken once after it is gr
 | 3 | `session` › "a spent token's failed sign-in stores nothing and has no token"; "pending() never rejects" | Q3, Q7 |
 | 4 | `client` › it.each "session work that ends at %i ms, then 4 s of network, connects" | 1, 7, 9.5, 9.999, 10.5, 13 s |
 | 4 | `client` › "a slow 401, refresh and resend connects"; "20 s idle in all ends an attempt" | X2 |
-| 4 | `client` › "hidden, then online, during a session wait: one attempt, no timer left" | L5 |
+| 4 | `react` › "hidden, then online, during a session wait: one attempt, and it connects"; "hidden for 30 s during a session wait …" | L5 |
 | 4 | `token-wait` › "a hung ticket is abandoned at 10 s through the app" | S2: not at 9,999 ms; yes at 10,000 |
 | 5 | `token-wait`, `session-gate` › the bound tests with 19,999 / 20,000 and 59,999 / 60,000 | S1 |
 | 5 | `session` › "a refresh answered %s: … spent" | S4: sends, code, no resend |

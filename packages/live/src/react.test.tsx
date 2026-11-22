@@ -428,3 +428,78 @@ describe("a closed client (F05c)", () => {
     visibility.mockRestore();
   });
 });
+
+describe("hidden or back online while the session works on a token (F05d L5)", () => {
+  /** A client whose ticket waits for a token until the test settles it. */
+  function waitingForToken() {
+    client.close();
+    let settle = () => {};
+    let working = true;
+    const work = new Promise<void>((resolve) => {
+      settle = () => {
+        working = false;
+        resolve();
+      };
+    });
+    const counts = { attempts: 0, sent: 0 };
+    client = createLiveClient({
+      api: createApiClient({
+        baseUrl: MOCK_BASE_URL,
+        getToken: async () => {
+          counts.attempts += 1;
+          await work;
+          return "t";
+        },
+        fetch: async (request) => {
+          if (request.signal.aborted) throw new DOMException("aborted", "AbortError");
+          counts.sent += 1;
+          return Response.json({
+            ticket: `t-${counts.sent}`,
+            url: FAKE_LIVE_URL,
+            expiresAt: new Date(Date.now() + 60_000).toISOString(),
+          });
+        },
+      }),
+      WebSocket: fake.WebSocket,
+      random: () => 0,
+      waitForSession: () => (working ? work : null),
+    });
+    return { counts, settle };
+  }
+
+  it("hidden, then online, during a session wait: one attempt, and it connects", async () => {
+    const { counts, settle } = waitingForToken();
+    const { result } = renderHook(() => useLiveDrop(DROP), { wrapper });
+    await run(5000);
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("online"));
+    await run(3000);
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("online"));
+    await run(5000);
+    expect(counts).toEqual({ attempts: 1, sent: 0 });
+    expect(result.current.connection).toBe("connecting");
+    settle();
+    await run(50);
+    expect(counts).toEqual({ attempts: 1, sent: 1 });
+    expect(result.current.connection).toBe("live");
+    visibility.mockRestore();
+  });
+
+  it("hidden for 30 s during a session wait: the attempt ends, and the wait's end sends and times nothing", async () => {
+    const { counts, settle } = waitingForToken();
+    client.subscribe(DROP, () => {});
+    await run(5000);
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await run(30_000);
+    expect(vi.getTimerCount()).toBe(0);
+    settle();
+    await run(0);
+    expect(counts.sent).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    visibility.mockRestore();
+  });
+});
