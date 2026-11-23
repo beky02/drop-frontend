@@ -9,6 +9,7 @@ import {
   type FakeLive,
   type LiveStory,
 } from "@drop/live/testing";
+import { TAP_LATCH_MS } from "@drop/ui";
 import { focusManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -603,6 +604,8 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       const room = await open({ you: { ...C5, freeTokens: 2 }, freeTokens: 0 });
       expect(text(bar())).toBe("Bid back · free bid");
       await tap();
+      act(() => fireEvent.click(screen.getByRole("button", { name: "Yes, use free bids" }))); // F06d
+      await run(10);
       expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: true });
       expect(spoken(toast())).toBe("Bid #5 placed.ETB 10 · you're leading");
       expect(room.mock.db.wallet.balanceSantim).toBe(8500 - 1000);
@@ -617,9 +620,166 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
         }),
       ).toBeInTheDocument();
       await tap();
+      act(() => fireEvent.click(screen.getByRole("button", { name: "Yes, use free bids" }))); // F06d
+      await run(10);
       expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: true });
       expect(spoken(toast())).toBe("Bid #5 placed.Free bid · you're leading");
       expect(room.mock.db.wallet.balanceSantim).toBe(8500); // a token bid moves no money
+    });
+  });
+
+  describe("Use free bids first? once per user and drop (F06d)", () => {
+    const ASK = "Use free bids first?";
+    const C5_FREE = { ...C5, freeTokens: 2 };
+    const FIRST_FREE = {
+      bidsUsed: 0,
+      spentSantim: 1000,
+      nextBidNumber: 1,
+      nextFeeSantim: 200,
+      freeTokens: 2,
+    };
+    const firstBidMock = () => {
+      const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+      mock.db.myDrops[DROP]!.bidsUsed = 0;
+      mock.db.myDrops[DROP]!.spentSantim = 1000;
+      return mock;
+    };
+    const answer = (dialog: HTMLElement, name: string) =>
+      act(() => fireEvent.click(within(dialog).getByRole("button", { name })));
+
+    it("a later bid: asked once; No sends nothing, the button shows the fee, its tap sends false (AC 1)", async () => {
+      const room = await open({ you: C5_FREE, freeTokens: 2 });
+      expect(text(bar())).toBe("Bid back · free bid"); // the default, before an answer, is yes
+      await tap();
+      const ask = screen.getByRole("dialog", { name: ASK });
+      expect(text(ask)).toContain(
+        "You have 2 free bids. A free bid works like a paid one and costs nothing.",
+      );
+      expect(bids(room)).toHaveLength(0);
+
+      answer(ask, "No, pay from my balance");
+      await run(600);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(bids(room)).toHaveLength(0); // the button without a price never pays (D1)
+      expect(text(bar())).toBe("Bid back · ETB 10");
+
+      await tap();
+      expect(screen.queryByRole("dialog")).toBeNull(); // once: not asked again
+      expect(bids(room)).toHaveLength(1);
+      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: false });
+      expect(room.mock.db.wallet.balanceSantim).toBe(8500 - 1000);
+      expect(room.mock.db.me.freeTokens).toBe(2); // kept, as chosen
+      room.view.unmount();
+
+      // A reload on the same tab: the answer holds.
+      fake = createFakeLive();
+      story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - AT * 1000 });
+      const reloaded = await open({
+        you: C5_FREE,
+        freeTokens: 2,
+        mock: room.mock,
+        storage: room.storage,
+      });
+      expect(text(bar())).toBe("Bid back · ETB 10");
+      await tap();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(bids(reloaded).at(-1)!.body).toEqual({ expectedBidNumber: 5, useFreeToken: false });
+    });
+
+    it("a later bid: Yes sends the free bid at once, with true, and the token pays (AC 1)", async () => {
+      const room = await open({ you: C5_FREE, freeTokens: 2 });
+      await tap();
+      answer(screen.getByRole("dialog", { name: ASK }), "Yes, use free bids");
+      await run(10);
+      expect(bids(room)).toHaveLength(1);
+      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: true });
+      expect(spoken(toast())).toBe("Bid #5 placed.Free bid · you're leading");
+      expect(room.mock.db.wallet.balanceSantim).toBe(8500); // a token bid moves no money
+      await run(600);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("a first bid: the ask, then C1 in the same sheet with the matching button; dismissing either sends nothing (AC 2)", async () => {
+      const room = await open({ you: FIRST_FREE, freeTokens: 2, mock: firstBidMock() });
+      expect(text(bar())).toBe("Bid · free bid");
+      await tap();
+      const ask = screen.getByRole("dialog", { name: ASK }); // before C1
+      act(() => fireEvent(ask, new Event("cancel", { cancelable: true }))); // Escape
+      await run(600);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(bids(room)).toHaveLength(0);
+
+      await tap();
+      const again = screen.getByRole("dialog", { name: ASK }); // nothing was kept: asked again
+      answer(again, "No, pay from my balance");
+      await run(10);
+      const c1 = screen.getByRole("dialog", { name: "Before your first bid" });
+      expect(c1).toBe(again); // one dialog throughout
+      expect(document.activeElement).toHaveTextContent("Before your first bid"); // the new step is read
+      expect(within(c1).getByRole("button", { name: "Got it, bid ETB 2" })).toBeInTheDocument();
+      expect(bids(room)).toHaveLength(0);
+
+      await run(TAP_LATCH_MS); // the step's buttons are the ask's: a tap latches them for a moment
+      answer(c1, "Not now");
+      await run(600);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(bids(room)).toHaveLength(0);
+      expect(text(bar())).toBe("Bid · ETB 2");
+
+      await tap(); // the answer is kept: C1 straight away
+      const c1Again = screen.getByRole("dialog", { name: "Before your first bid" });
+      answer(c1Again, "Got it, bid ETB 2");
+      await run(0);
+      expect(bids(room)).toHaveLength(1);
+      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 1, useFreeToken: false });
+    });
+
+    it("a first bid: Yes → C1's 'Got it, use a free bid' → true; a double tap on Yes doesn't confirm C1 (AC 2)", async () => {
+      const room = await open({ you: FIRST_FREE, freeTokens: 2, mock: firstBidMock() });
+      await tap();
+      answer(screen.getByRole("dialog", { name: ASK }), "Yes, use free bids");
+      await run(10);
+      const c1 = screen.getByRole("dialog", { name: "Before your first bid" });
+      answer(c1, "Got it, use a free bid"); // the second tap of a double tap lands on C1's button
+      await run(10);
+      expect(bids(room)).toHaveLength(0);
+      expect(screen.getByRole("dialog", { name: "Before your first bid" })).toBe(c1);
+      await run(TAP_LATCH_MS);
+      answer(c1, "Got it, use a free bid");
+      await run(0);
+      expect(bids(room)).toHaveLength(1);
+      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 1, useFreeToken: true });
+    });
+
+    it("the state changes under the ask (reconnecting, the tokens gone): it closes, and opens only on a tap (D5)", async () => {
+      const room = await open({ you: C5_FREE, freeTokens: 2 });
+      await tap();
+      expect(screen.getByRole("dialog", { name: ASK })).toBeInTheDocument();
+      act(() => fake.push(story.you(3411, AT + 1, { ...C5, freeTokens: 0 })));
+      await run(600);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(text(bar())).toBe("Bid back · ETB 10");
+      act(() => fake.push(story.you(3411, AT + 2, C5_FREE)));
+      await run(600);
+      expect(screen.queryByRole("dialog")).toBeNull();
+
+      await tap();
+      expect(screen.getByRole("dialog", { name: ASK })).toBeInTheDocument();
+      act(() => fake.silence());
+      await run(3_100);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(text(bar())).toBe("Reconnecting…");
+      await run(20_000);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(bids(room)).toHaveLength(0);
+    });
+
+    it("Amharic: the ask is translated", async () => {
+      await open({ you: C5_FREE, freeTokens: 2, locale: "am" });
+      await tap();
+      const ask = screen.getByRole("dialog", { name: "መጀመሪያ ነፃ ቢዶችን ይጠቀሙ?" });
+      expect(text(ask)).toContain("2 ነፃ ቢዶች አሉዎት።");
+      expect(within(ask).getByRole("button", { name: "አይ፣ ከቀሪ ሂሳቤ ልክፈል" })).toBeInTheDocument();
     });
   });
 
