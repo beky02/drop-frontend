@@ -181,27 +181,34 @@ All at 360 × 800 in am and en, `e2e/screenshots/wait-<state>-<am|en>.png`. The 
 - `e2e/wait-room.ts` — `WAIT_STATES`, `reachWaitState` (screens and axe).
 - `e2e/wait-room.spec.ts` — `started` → the live room in Chromium, once, with no waiting room after it.
 - `e2e/screens.spec.ts`, `e2e/a11y.spec.ts` — loop over `WAIT_STATES`.
+- `playwright.config.ts` — *added while implementing:* the static project's `testMatch` runs `wait-room.spec.ts`.
 - `docs/tasks/F07a/*`, `docs/tasks/README.md`, `docs/tasks/BACKLOG.md` (the re-`sub` row ticked),
   `.claude/skills/frontend-patterns/SKILL.md` (the countdown rule: a screen with the socket counts down).
 
 ## Acceptance criteria → tests
 
+(Names as built.)
+
 | AC | Test file + name | How it proves it |
 | --- | --- | --- |
-| 1 | `features/wait/readiness.test.ts` › "matches core-ts over every ladder length and balance" | For ladders 1–10 bids (golden default ladder, prefixes, entry 0 and 1000) and balances around each running total, `remaining`, `covered` and `needed` equal what `maxSpend`, `cumulativeSpend` give, as literals for the fixture rows (ETB 158, 7 of 10, ETB 83). |
-| 1 | `features/wait/wait-room.test.tsx` › "the card shows core-ts's numbers from `you`, then from REST" | The rendered card reads "covers 7 of 10 bids … ETB 83 more", rows ETB 75 / ETB 158, waiting for the `you`; a later `you` (balance ETB 200) turns it to "covers all 10 bids". |
-| 1 | `wait-room.test.tsx` › "no number before the user's state answers" | `/wallet` held: "Checking your balance…", no ETB amount. |
-| 2 | `wait-room.test.tsx` › "started routes to the live room once" | `started` pushed twice plus ticks: `router.replace` called exactly once with `/drop/live/?id=`. |
-| 2 | `wait-room.test.tsx` › "after started the waiting room never shows again, and the live room doesn't send it back" | Wait → live on one app (the test router swaps routes on `replace`): from the `started` on, no `[data-waiting]` in the DOM at any step; the live room renders and never replaces to `/drop/wait`. |
-| 2 | `e2e/wait-room.spec.ts` › "started opens the live room once, with no waiting room after it" | Chromium on the mock build: a `MutationObserver` records the waiting room appearing after `started`; the URL ends on `/drop/live/`, the room's heading shows, the record is empty. |
-| 2 | `features/wait/leave-for.test.ts` | Every status and end → its target (live, result, detail, stay). |
-| 3 | `e2e/screens.spec.ts` (`wait-*`) + `pnpm screens --grep wait` | Every row of Screens and states in am and en at 360 × 800, checked against design-spec B1 in report.md. |
-| 3 | `e2e/a11y.spec.ts` (`wait-*`) | axe on each state, both locales. |
-| — | `wait-room.test.tsx` › "joined count follows registered events" | 2,140 → `registered(2141)` → "2,141 joined". |
-| — | `wait-room.test.tsx` › "the countdown is the server's" | offset −90 s: digits equal `formatCountdown(remainingMs(startAt, now, offset))`; before the first pong the date shows. |
-| — | `wait-room.test.tsx` › "not registered → Detail; disagreeing sources ask the socket once" | D4 and D5: snapshot false + REST true → one extra `sub` (fake `subs` = 2), the fresh `you` fills the card, no third `sub`; both false → `replace("/drop/?id=")`. |
-| — | `packages/live` `client.test.ts` › "resync sends one sub on the open socket" | `sub` count, `you` cleared until the reply, nothing while one is waiting or with no socket. |
-| — | `StartCountdown.test.tsx` | days, `0:00` "Starting now…", no offset → the date, exported HTML → `–:––`, `role="timer"`. |
+| 1 | `features/wait/readiness.test.ts` › "the fixture rows: ETB 75 covers 7 of 10 bids, ETB 83 more for all of them (ETB 158)" and the exact / one-short / none / free-entry rows | Literals against the golden default ladder (fee_ladder_cases.csv). |
+| 1 | `readiness.test.ts` › "matches core-ts for every ladder length, entry, bids used and balance around each running total" | > 1,000 cases: `remaining`, `covered`, `needed` equal what core-ts `maxSpend` and `cumulativeSpend` give. |
+| 1 | `features/wait/wait-room.test.tsx` › "the product, the countdown on the server's clock, 2,140 joined and the card (AC 1)" | The rendered card: "covers 7 of 10 bids … ETB 83 more", rows ETB 75 / ETB 158, from the socket's `you`. |
+| 1 | `wait-room.test.tsx` › "a later you moves the card: ETB 200 covers all 10 bids; ETB 1 covers none" | Each new `you` re-renders the card from core-ts. |
+| 1 | `wait-room.test.tsx` › "no number before the user's state answers; then REST's when no you comes (AC 1)" | `/wallet` held: "Checking your balance…" with no ETB; then REST's numbers. |
+| 2 | `wait-room.test.tsx` › "started (twice: delivery is at least once) replaces the page once, with the live room" | `router.replace` exactly once with `/drop/live/?id=`; no `[data-waiting]` from the `started` on, even after a late SCHEDULED snapshot. |
+| 2 | `wait-room.test.tsx` › "wait → live on one app: from started on, never the waiting room; the live room doesn't send it back" | A test router swaps routes on `replace`; a `MutationObserver` records no waiting room added; the live room renders on the same channel. |
+| 2 | `e2e/wait-room.spec.ts` › "started opens the live room once, with no waiting room after it" | Chromium, mock build: URL ends on `/drop/live/`, the room's heading and clock show, no waiting room added after `started`, paths `/drop/wait/` → `/drop/live/` only, history not grown (replaced). |
+| 2 | `features/wait/leave-for.test.ts` (4 tests) | Every status and end → its target. |
+| 3 | `e2e/screens.spec.ts` (`wait-*`, 14 states × am/en) + `pnpm screens --grep "wait-\|StartCountdown"` | Checked against design-spec B1 in report.md. |
+| 3 | `e2e/a11y.spec.ts` › "waiting room <state> has no axe violations in <locale>" | axe on each state, both locales. |
+| — | `wait-room.test.tsx` › "the joined count follows registered events" | 2,140 → `registered(2141)` → "2,141 joined". |
+| — | `wait-room.test.tsx` › "no socket yet: the page from REST, the start's date and no countdown from the phone's clock" | D1 and D2 without a socket. |
+| — | `wait-room.test.tsx` › "the start has come and the server hasn't said started: 0:00, Starting now…, no leaving" | D2, D3: no leave on the phone's clock. |
+| — | `wait-room.test.tsx` › registration (plan D4, D5): 4 tests | Not registered on both → Detail; a cached pre-join answer doesn't send a joined user away; spectator vs joined → one more `sub`, the fresh `you`; once per visit. |
+| — | `wait-room.test.tsx` › "shows /me's value and asks the server, with a new key per tap"; edge states (3 tests) | D8, D11, G3, not available. |
+| — | `packages/live` `client.test.ts` › "resync: …" (3 tests); `react.test.tsx` › "useLiveResync (F07a)" | One `sub` on the open socket, nothing while one waits, with no socket, for no drop or on a closed client. |
+| — | `packages/ui` `StartCountdown.test.tsx` (7 tests) + 4 stories | Offset, days, `0:00` "Starting now…", no offset → the date, exported HTML → `–:––`, `role="timer"`, Amharic. |
 
 ## Risks
 
