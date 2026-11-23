@@ -1,6 +1,7 @@
 // The bid (F06b) on the app's real wiring: the session, the QueryClient and its mutation cache, the live store on
 // F05a's in-memory fake live server, and the shared mock API (its POST /bids: ladder fee, free tokens, the stored
 // 201/409 replayed to a repeated key). Fake timers drive the socket, the retries and the toasts.
+import { isIdempotencyKey } from "@drop/api";
 import { FIXTURE_IDS, createMockApi, type MockApi } from "@drop/api/mocks";
 import {
   FAKE_LIVE_URL,
@@ -15,7 +16,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderLiveRoom, serve } from "../../test/live-room";
-import { BID_TOAST_MS } from "./use-bid";
+import { BID_SETTLE_MS, BID_TOAST_MS } from "./use-bid";
 
 const navigation = vi.hoisted(() => {
   let search = new URLSearchParams();
@@ -79,6 +80,10 @@ const tap = async () => {
   await run(10);
 };
 const statusLine = () => document.querySelector("[data-status] > p");
+/** The app bar's line under "Live drop": "Live · 1,284 joined", or "Ended · …" (F06f). */
+const header = () => text(document.querySelector("main > header p"));
+/** The access token the mock issues to the identity after one hand-over (the harness's `handOver`). */
+const BEARER_AFTER_HAND_OVER = "Bearer mock-access-2";
 /** The toast region above the bar (always mounted, polite). */
 const toast = () => document.querySelector(".bottom-full[role='status']");
 /** What a screen reader reads of a node: its text without the `aria-hidden` parts. */
@@ -347,10 +352,12 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       await tap();
       expect(bids(room)).toHaveLength(0);
       expect(text(bar())).toBe("Drop ended");
+      expect(header()).toBe("Ended · 1,284 joined"); // the header with the bar (F06f D6)
       // A bid accepted just before the deadline arrives before the next tick: its reset reopens the room (L1).
       act(() => fake.push(story.bid(3412, AT + 60, { handle: "Abel_77" })));
       await run(300);
       expect(text(bar())).toBe("Bid back · ETB 10");
+      expect(header()).toBe("Live · 1,284 joined"); // and back with it (F06f review Q4)
       expect(document.querySelector("[data-digits]")?.textContent).not.toBe("0:00");
     });
 
@@ -900,8 +907,12 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
     expect(bar()).toHaveAttribute("data-state", "sending");
     hold.release();
     await run(10);
-    expect(spoken(toast())).toContain("Bid #5 placed.");
-    await run(BID_TOAST_MS);
+    // The fee, and no "you're leading": a stopped socket says nothing about newer bids (review M1).
+    expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
+    await run(BID_TOAST_MS - 200);
+    // Nothing reconnects after 4409: no "Reconnecting…" banner while the toast is read (review A1).
+    expect(screen.queryByText("Reconnecting… your bids are safe")).toBeNull();
+    await run(200);
     expect(document.activeElement).toBe(
       screen.getByRole("heading", { name: "Something went wrong" }),
     );
@@ -938,7 +949,9 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
     await tap(); // their own tap: their token, a new key
     const [tapper, theirs] = bidsSent(room);
     expect(bidsSent(room)).toHaveLength(2);
-    expect(theirs!.authorization).not.toBe(tapper!.authorization);
+    expect(tapper!.authorization).toBe("Bearer mock-access-1");
+    expect(theirs!.authorization).toBe(BEARER_AFTER_HAND_OVER);
+    expect(isIdempotencyKey(theirs!.idempotencyKey)).toBe(true);
     expect(theirs!.idempotencyKey).not.toBe(tapper!.idempotencyKey);
   });
 
@@ -980,7 +993,7 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
     room.use("bid:TOO_LATE", { once: true });
     await tap();
     expect(text(bar())).toBe("Drop ended");
-    expect(text(document.querySelector("main > header p"))).toBe("Ended · 1,284 joined");
+    expect(header()).toBe("Ended · 1,284 joined");
     expect(screen.queryByText("Hot · 1:00")).toBeNull();
   });
 
@@ -996,7 +1009,30 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
     expect(bar()).toHaveAttribute("data-state", "sending");
     hold.release();
     await run(10);
-    expect(spoken(toast())).toContain("Bid #5 placed.");
+    expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
+    await run(BID_TOAST_MS);
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "This drop isn't available" }),
+    );
+  });
+
+  it("L2: the room kept up for the answer is locked: no bid on a stopped socket (review L1)", async () => {
+    const hold = holdBids();
+    const room = await open({ delay: hold.delay });
+    await tap();
+    act(() =>
+      fake.push({ type: "error", code: "NOT_FOUND", dropId: DROP, serverTime: story.at(AT) }),
+    );
+    await run(50);
+    hold.release();
+    await run(10);
+    await run(BID_SETTLE_MS + 100); // the 201 counted: the bar no longer `sending`, the toast still up
+    expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
+    expect(bar()).toHaveAttribute("data-state", "off");
+    expect(screen.queryByText("Reconnecting… your bids are safe")).toBeNull();
+    act(() => fireEvent.click(bar()));
+    await run(10);
+    expect(bids(room)).toHaveLength(1); // no second bid from a room the socket stopped following
     await run(BID_TOAST_MS);
     expect(document.activeElement).toBe(
       screen.getByRole("heading", { name: "This drop isn't available" }),
@@ -1025,6 +1061,7 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
       freeTokens: 2,
       mock: firstBidMock(),
     });
+    act(() => bar().focus()); // a tap focuses the button in a browser; jsdom's click doesn't
     await tap();
     await run(TAP_LATCH_MS);
     press(screen.getByRole("dialog", { name: "Use free bids first?" }), "Yes, use free bids");
@@ -1039,6 +1076,7 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(bids(room)).toHaveLength(0);
     expect(text(bar())).toBe("Bid · ETB 2");
+    expect(bar()).toHaveFocus(); // the sheet gives focus back to the button that opened it (review A2)
 
     await run(TAP_LATCH_MS);
     await tap(); // a new tap: C1 again, naming the fee this time
@@ -1047,6 +1085,19 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
     await run(0);
     expect(bids(room)).toHaveLength(1);
     expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 1, useFreeToken: false });
+  });
+
+  it("C1 closes when the fee it named changes under it (review M2)", async () => {
+    const room = await open({ you: FIRST, mock: firstBidMock() });
+    await tap();
+    await run(TAP_LATCH_MS);
+    const c1 = screen.getByRole("dialog", { name: "Before your first bid" });
+    expect(within(c1).getByRole("button", { name: "Got it, bid ETB 2" })).toBeInTheDocument();
+    act(() => fake.push(story.you(3411, AT + 1, { ...FIRST, nextFeeSantim: 300 })));
+    await run(10);
+    expect(screen.queryByRole("button", { name: "Got it, bid ETB 3" })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(bids(room)).toHaveLength(0);
   });
 
   it("a double tap on the bar's first bid doesn't confirm the C1 it opened (F06d)", async () => {

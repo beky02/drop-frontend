@@ -64,5 +64,5 @@ before its second tap).
 | size-limit | PASS | `pnpm size` |
 | Playwright: live build 14, static (mock, e2e + axe) 242, dev 2, stories 234 | PASS, first run, no retries | `pnpm verify` |
 
-`pnpm verify` on `808b7c1`: exit 0. Size: `/drop/live` 266.89 kB gz (F05g: 266.57), `/` 265.84, `/drop` 257.88,
+`pnpm verify` on `808b7c1`: exit 0. Size: `/drop/live` 266.89 kB gz (F05g: 266.57), `/drop` 265.84, `/` 257.88,
 others ≤ 244.91; budget 300 kB.

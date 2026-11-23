@@ -46,7 +46,7 @@ wrapping to two lines, and the ended room's header still saying "Live".
   the one the user read. The ask needs no change: its Yes on a later bid sends what the bar named, and on a first
   bid it leads to C1.
 - D3 **The double tap onto C1.** A tap on the bar that opens a sheet (C1 or the ask) hushes the sheet's answers for
-  the tap latch (`TAP_LATCH_MS`, 500 ms), as F06d did for the ask (L4): "Got it" does nothing in that time. Two
+  the tap latch (`TAP_LATCH_MS`, 500 ms), as F06d did for the ask (L4): "Got it" does nothing in that time. Three
   existing tests tap "Got it" 10 ms after opening C1 from the bar; they now wait out the latch first (the rule they
   test is unchanged). Playwright's C1 steps are checked for the same.
 - D4 **The app bar on one line of subtitle.** The bar becomes a grid: back (both rows), the title and the phase
@@ -104,7 +104,7 @@ after it are `live-replaced` and `live-not-found-socket`.
 ## Files
 - `apps/miniapp/src/features/live/live-room-screen.tsx` — L2 (gate), C1 (`c1Free`, hush, quiet confirm), the
   header (ended, grid).
-- `apps/miniapp/src/features/live/bid.test.tsx` — L2, SEC1 and C1 tests; two C1 tests wait out the latch (D3).
+- `apps/miniapp/src/features/live/bid.test.tsx` — L2, SEC1 and C1 tests; three C1 tests wait out the latch (D3).
 - `apps/miniapp/src/features/live/live-room.test.tsx` — the ended header.
 - `apps/miniapp/src/test/live-room.tsx` — `handOver()` and `sent` for SEC1.
 - `packages/ui/src/feed-row/FeedRow.tsx` — the age wraps before the handle is cut.
@@ -133,8 +133,8 @@ after it are `live-replaced` and `live-not-found-socket`.
   D3 only drops taps. Tests: the double tap sends nothing; the relabel closes C1. No amount added.
 - **Live/clock:** the gate keeps a room whose socket is gone for ≤ 15 s + 8 s. Its clock is the snapshot's
   (`clockOf` with a non-`live` connection: the offline look), the bar `sending`/C10: nothing biddable is offered on
-  a stopped socket that isn't already locked. The header's `EndWatch` is on the shared ticker (no new interval) and
-  re-renders only when "over" flips.
+  a stopped socket that isn't already locked. The header takes the bar's "over" (D6; the bar's one `EndWatch` on the
+  shared ticker, no new interval): the room re-renders only when it flips.
 - **Privacy/security:** the hand-over tests are the point of SEC1; no new storage, no phone numbers.
 - **Accessibility:** the stopped screens still take focus when they show (existing tests). The ended header is
   text. The feed row's wrap keeps the reading order (handle, you, #seq, age).
