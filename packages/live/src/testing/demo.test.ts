@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { createSchemaValidator } from "../validate";
+import {
+  DEMO_EVENTS,
+  DEMO_HOT_S,
+  DEMO_ROOMS,
+  DEMO_USER,
+  demoEvent,
+  demoRoom,
+  type DemoRoomName,
+} from "./demo";
+
+const DROP = "d0000000-0000-4000-8000-0000000a1700";
+const NOW = Date.parse("2026-11-23T10:00:00Z");
+const check = createSchemaValidator();
+
+describe("F06e — the live room's demo states and events", () => {
+  it.each(DEMO_ROOMS)("%s: contract messages for the drop, snapshot first", (name) => {
+    const room = demoRoom(name, { dropId: DROP, nowMs: NOW });
+    expect(room.messages.map(check).filter(Boolean)).toEqual([]);
+    expect(room.messages[0]!.type).toBe("snapshot");
+    expect(room.messages.every((message) => message.dropId === DROP)).toBe(true);
+    expect(room.seq).toBe(room.messages[0]!.seq);
+    // The snapshot's server time is now: the story continues from `startedAtMs`.
+    expect(Date.parse(room.messages[0]!.serverTime)).toBe(NOW);
+  });
+
+  it("the user pays for bids in every room but free-bid (the frames)", () => {
+    const tokens = (name: DemoRoomName) =>
+      demoRoom(name, { dropId: DROP, nowMs: NOW }).messages.flatMap((message) =>
+        message.type === "you" ? [message.freeTokens] : [],
+      );
+    for (const name of DEMO_ROOMS) {
+      expect(tokens(name), name).toEqual(name === "free-bid" ? [2] : [0]);
+    }
+  });
+
+  it.each(DEMO_EVENTS)(
+    "%s: contract messages at the room's seq (a bid is the next one)",
+    (name) => {
+      const room = demoRoom("outbid", { dropId: DROP, nowMs: NOW });
+      const event = demoEvent(name, {
+        dropId: DROP,
+        nowMs: NOW + 5000,
+        startedAtMs: room.startedAtMs,
+        seq: room.seq,
+      });
+      if (name === "silence") return expect(event).toBe("silence");
+      if (event === "silence") throw new Error("not silence");
+      expect(event.map(check).filter(Boolean)).toEqual([]);
+      const isBid = name === "bid" || name.startsWith("accepted");
+      expect(event.map((message) => message.seq)).toEqual(
+        event.map(() => (isBid ? room.seq + 1 : room.seq)),
+      );
+      // Time goes on from the room's start.
+      expect(Date.parse(event[0]!.serverTime)).toBe(NOW + 5000);
+    },
+  );
+
+  it("someone else bids in `bid`; the user in `accepted*`", () => {
+    const at = { dropId: DROP, nowMs: NOW, seq: 311 };
+    const bidderOf = (messages: ReturnType<typeof demoEvent>) =>
+      messages !== "silence" && messages[0]!.type === "bid" ? messages[0]!.bid.handle : null;
+    expect(bidderOf(demoEvent("bid", at))).toBe("Meron_19");
+    expect(bidderOf(demoEvent("bid", { ...at, bidder: "Abel_77" }))).toBe("Abel_77");
+    expect(bidderOf(demoEvent("accepted", at))).toBe(DEMO_USER);
+    expect(bidderOf(demoEvent("accepted-first", at))).toBe(DEMO_USER);
+  });
+
+  it("the CLI's defaults send the seqs it sent before F06e (AC 3)", () => {
+    const seqs = Object.fromEntries(
+      DEMO_EVENTS.map((name) => {
+        const event = demoEvent(name, { dropId: DROP, nowMs: NOW });
+        return [name, event === "silence" ? event : event.map((m) => `${m.type} ${m.seq}`)];
+      }),
+    );
+    expect(seqs).toEqual({
+      bid: ["bid 313"],
+      accepted: ["bid 312", "you 312"],
+      "accepted-first": ["bid 312", "you 312"],
+      phase: ["phase.soon 313"],
+      silence: "silence",
+      closed: ["closed 313"],
+      cancelled: ["cancelled 313"],
+    });
+    // …in phase 3, 2,200 s in, as the CLI always assumed.
+    const [bid] = demoEvent("bid", { dropId: DROP, nowMs: NOW });
+    expect(bid).toMatchObject({ type: "bid", phaseIndex: 2 });
+    expect(DEMO_HOT_S).toBe(2200);
+  });
+});
