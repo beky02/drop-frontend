@@ -174,9 +174,11 @@ const Room = memo(function Room({
   backFromBreak,
 }: { dropId: string; backFromBreak: boolean } & Deps) {
   const t = useT("live");
+  // The bar's "over" (0:00 on the tick or at a tap, or the server's TOO_LATE): the header says Ended with it (D4).
+  const [barOver, setBarOver] = useState(false);
   return (
     <main className="mx-auto flex h-dvh max-w-md flex-col bg-paper">
-      <RoomHeader dropId={dropId} focusTitle={backFromBreak} />
+      <RoomHeader dropId={dropId} focusTitle={backFromBreak} barOver={barOver} />
       <RoomNotices dropId={dropId} />
       {/* Rows aren't focusable: the scroll area itself takes focus so a keyboard can scroll it (axe). */}
       <div
@@ -190,7 +192,13 @@ const Room = memo(function Room({
         </RoomBoundary>
       </div>
       <RoomBoundary>
-        <RoomBar dropId={dropId} api={api} session={session} prompts={prompts} />
+        <RoomBar
+          dropId={dropId}
+          api={api}
+          session={session}
+          prompts={prompts}
+          onOver={setBarOver}
+        />
       </RoomBoundary>
     </main>
   );
@@ -238,42 +246,58 @@ function RoomBreak({
   );
 }
 
-/** The app bar (52 px): back to the drop, "Live drop", "Live · 1,284 joined" with the red dot, the phase badge. */
-function RoomHeader({ dropId, focusTitle }: { dropId: string; focusTitle: boolean }) {
+/**
+ * The app bar (52 px): back to the drop, "Live drop" with the phase badge beside it, and under both "Live · 1,284
+ * joined" with the red dot, across the bar's width so Amharic stays on one line at 360 px (F06b D4). Once the drop is
+ * over (as the bar's clock: `barOver`, or a status that isn't running), "Ended · 1,284 joined" with a grey dot, and no
+ * badge.
+ */
+function RoomHeader({
+  dropId,
+  focusTitle,
+  barOver,
+}: {
+  dropId: string;
+  focusTitle: boolean;
+  barOver: boolean;
+}) {
   const t = useT();
   const live = useLiveDrop(dropId);
   const snapshot = live.snapshot!;
   const count = useFormatNumber()(snapshot.registeredCount);
+  const over = barOver || !RUNNING.has(snapshot.status) || snapshot.deadlineAt === null;
   // Back from G6, which had focus: the room's title takes it, never the page (a11y A5).
   const title = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (focusTitle) title.current?.focus({ preventScroll: true });
   }, [focusTitle]);
   return (
-    <header className="flex min-h-13 shrink-0 items-center gap-2 px-4">
-      <BackLink dropId={dropId} />
-      <div className="min-w-0 flex-1">
-        <h1
-          ref={title}
-          tabIndex={focusTitle ? -1 : undefined}
-          className="text-body font-bold text-indigo outline-none"
-        >
-          {t("live.roomTitle")}
-        </h1>
-        <p className="text-small text-text-2">
-          {/* Inline, so a wrapped line (Amharic at 360 px) flows under the dot instead of centring it. */}
-          <span
-            aria-hidden="true"
-            className="mr-1.5 inline-block size-2 rounded-full bg-phase-4 align-middle"
-          />
-          {t("live.liveSub", { count })}
-        </p>
+    <header className="grid min-h-13 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 px-4">
+      <div className="row-span-2">
+        <BackLink dropId={dropId} />
       </div>
-      {live.phase ? (
-        <RoomBoundary fallback={null}>
-          <PhaseBadge phaseIndex={live.phase.index} resetS={live.phase.resetS} />
-        </RoomBoundary>
+      <h1
+        ref={title}
+        tabIndex={focusTitle ? -1 : undefined}
+        className="col-start-2 text-body font-bold text-indigo outline-none"
+      >
+        {t("live.roomTitle")}
+      </h1>
+      {live.phase && !over ? (
+        <div className="col-start-3 row-start-1">
+          <RoomBoundary fallback={null}>
+            <PhaseBadge phaseIndex={live.phase.index} resetS={live.phase.resetS} />
+          </RoomBoundary>
+        </div>
       ) : null}
+      <p className="col-span-2 col-start-2 text-small text-text-2">
+        {/* Inline, so a wrapped line (a long count) flows under the dot instead of centring it. */}
+        <span
+          aria-hidden="true"
+          className={`mr-1.5 inline-block size-2 rounded-full align-middle ${over ? "bg-offline" : "bg-phase-4"}`}
+        />
+        {over ? t("live.endedSub", { count }) : t("live.liveSub", { count })}
+      </p>
     </header>
   );
 }
@@ -500,7 +524,13 @@ function useOutbidHaptic(leading: boolean, otherLeads: boolean) {
  * spend and today, the bid button (one place for every state), its hint and "See my limits". A spectator gets the
  * clock and "Joining closed — watching live", no button.
  */
-function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
+function RoomBar({
+  dropId,
+  api,
+  session,
+  prompts,
+  onOver,
+}: { dropId: string; onOver: (over: boolean) => void } & Deps) {
   const t = useT("live");
   const live = useLiveDrop(dropId);
   const snapshot = live.snapshot!;
@@ -533,6 +563,7 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
     ended ||
     (tapEndedFor !== null && tapEndedFor === snapshot.deadlineAt) ||
     bidding.last?.answer.kind === "tooLate";
+  useEffect(() => onOver(over), [over, onOver]);
   // Subscribed, so any write of the answer relabels the button and changes what it sends (review Q2).
   const { owner } = bidding;
   const freeFirst = useSyncExternalStore(

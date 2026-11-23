@@ -57,9 +57,11 @@ wrapping to two lines, and the ended room's header still saying "Live".
   the age don't fit on one line, the age goes under them (right-aligned) and the handle shows whole. The handle is
   cut only when it alone is wider than the row. English at 360 px is unchanged (one line); an Amharic row that
   wraps is ~18 px taller.
-- D6 **The ended header knows "over"** from the same two sources as the bar's clock: the status, and the shared
-  250 ms tick reaching 0:00 (`EndWatch`, reused). A TOO_LATE answer the tick hasn't reached yet (< 1 s) leaves the
-  header on "Live" for that moment.
+- D6 **The ended header knows "over" from the bar** (its clock's rule: 0:00 on the shared tick or at a tap, or the
+  server's TOO_LATE), reported up to `Room`, plus the status (not LIVE/PAUSED) or no deadline. Changed while
+  implementing: the first version watched the tick itself, and the `c8-too-late` screenshot showed "Live" and the
+  badge over a 0:00 clock after TOO_LATE (the phone's clock behind the server's). Test: "TOO_LATE before the
+  phone's clock reaches 0:00: the header says Ended too".
 
 ## Design
 No new API call, query, MSW handler, fixture or idempotency key. Changes, by scope:
@@ -73,8 +75,9 @@ No new API call, query, MSW handler, fixture or idempotency key. Changes, by sco
 - **C1** — `RoomBar`: `c1Free` (what C1's button named when it opened), set on the first render that shows C1 and
   cleared when it closes; `sheetFits` for C1 adds `c1Free === free`; `BidSheet free={c1Free ?? free}`. `onBid`
   hushes on any step but `send`; `onConfirm` does nothing while `quiet`.
-- **Header** — `RoomHeader`: an `EndWatch` sets `ended`; `over = ended || !RUNNING.has(status) || deadlineAt === null`;
-  subtitle `live.endedSub` + grey dot, no `PhaseBadge`, when over. Grid layout (D4).
+- **Header** — `RoomBar` reports its `over` (`onOver`) to `Room`, which passes it to `RoomHeader`:
+  `over = barOver || !RUNNING.has(status) || deadlineAt === null`; subtitle `live.endedSub` + grey dot, no
+  `PhaseBadge`, when over. Grid layout (D4).
 - **FeedRow** (`packages/ui`) — the top line `flex-wrap justify-end`; the handle's group `flex-auto min-w-0`, so its
   width is its content's and the age wraps first.
 
@@ -122,7 +125,7 @@ after it are `live-replaced` and `live-not-found-socket`.
 | 1 (SEC1) | `bid.test.tsx` › "SEC1: a hand-over back to the same person keeps the lock and the answer" | same `userId`: after `/me` answers the bar is `sending` again; release → "Bid #5 placed.". Proven by removing the owner filter. |
 | 1 (C1) | `bid.test.tsx` › "C1 closes when the free bid it named stops being free under it (F06d M2/L3)" | Yes → C1 "Got it, use a free bid"; a `you` with 0 tokens → C1 closed, nothing sent, never "Got it, bid ETB 2" on it. Fails on main. |
 | 1 (C1) | `bid.test.tsx` › "a double tap on the bar's first bid doesn't confirm the C1 it opened" | tap the bar, "Got it" 10 ms later → nothing sent, C1 still open; after the latch "Got it" sends one bid. Fails on main. |
-| 2 | `live-room.test.tsx` › "C8: the ended room's header says Ended, without the phase badge" + screens `live-c5-outbid`, `live-c8-ended`, `live-c8-too-late` (am, en) | the header text and no badge after 0:00 (fails on main); the screenshots for the layout. |
+| 2 | `live-room.test.tsx` › "C8: the ended room's header says Ended, without the phase badge (F06b D4)", "Amharic: the ended header is translated"; `bid.test.tsx` › "TOO_LATE before the phone's clock reaches 0:00: the header says Ended too (F06b D4)"; screens `live-c5-outbid`, `live-c8-ended`, `live-c8-too-late` (am, en) | the header text and no badge after 0:00 or TOO_LATE (fail on main); the screenshots for the layout. |
 | 3 | `pnpm verify` | exit 0 (report). |
 
 ## Risks

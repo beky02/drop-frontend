@@ -975,6 +975,15 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
     expect(bidsSent(room)).toHaveLength(1);
   });
 
+  it("TOO_LATE before the phone's clock reaches 0:00: the header says Ended too (F06b D4)", async () => {
+    const room = await open();
+    room.use("bid:TOO_LATE", { once: true });
+    await tap();
+    expect(text(bar())).toBe("Drop ended");
+    expect(text(document.querySelector("main > header p"))).toBe("Ended · 1,284 joined");
+    expect(screen.queryByText("Hot · 1:00")).toBeNull();
+  });
+
   it("L2: the socket's NOT_FOUND while a bid is in flight: its answer first, then not found", async () => {
     const hold = holdBids();
     await open({ delay: hold.delay });

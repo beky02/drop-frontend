@@ -449,3 +449,29 @@ describe("contract 0.6.0–0.10.0 (F05g)", () => {
     expect(digits()).toBe(formatCountdown(52_000));
   });
 });
+
+describe("live-room polish (F06f)", () => {
+  /** The app bar's line under "Live drop". */
+  const subtitle = () => text(document.querySelector("main > header p"));
+
+  it("C8: the ended room's header says Ended, without the phase badge (F06b D4)", async () => {
+    world();
+    const deadlineAt = new Date(fake.serverNow() + 2_000).toISOString();
+    serve(fake, DROP, [story.snapshot(3412, AT, { deadlineAt }), you(3412, AT)]);
+    await open();
+    expect(subtitle()).toBe("Live · 1,284 joined");
+    expect(screen.getByText("Hot · 1:00")).toBeInTheDocument();
+
+    await run(2_300); // 0:00 on the shared tick, before the server's `closed`
+    expect(digits()).toBe("0:00");
+    expect(subtitle()).toBe("Ended · 1,284 joined");
+    expect(screen.queryByText("Hot · 1:00")).toBeNull();
+  });
+
+  it("Amharic: the ended header is translated", async () => {
+    world();
+    serve(fake, DROP, [story.snapshot(3412, AT, { deadlineAt: story.at(AT - 1) }), you(3412, AT)]);
+    await open({ locale: "am" });
+    expect(subtitle()).toBe("አልቋል · 1,284 ተቀላቅለዋል");
+  });
+});

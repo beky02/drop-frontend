@@ -53,9 +53,11 @@ export const FeedRow = memo(function FeedRow(props: FeedRowProps) {
     >
       <Avatar handle={handle} />
       <div className="min-w-0 flex-1">
-        {/* `#seq` and the age share the handle's line, so the phone line below gets the row's whole width. */}
-        <div className="flex items-baseline gap-2">
-          <p className="flex min-w-0 flex-1 items-baseline gap-1.5 text-small font-bold text-indigo">
+        {/* `#seq` and the age share the handle's line, so the phone line below gets the row's whole width. When they
+            don't all fit (Amharic at 360 px), the age wraps under them before the handle is cut: the handle's width is
+            its own (`flex-auto`), and it is cut only when it alone is wider than the row (F06b D4). */}
+        <div className="flex flex-wrap items-baseline justify-end gap-x-2">
+          <p className="flex min-w-0 flex-auto items-baseline gap-1.5 text-small font-bold text-indigo">
             <span className="truncate">{handle}</span>
             {you ? <span className="shrink-0 font-normal text-indigo-2">{t("you")}</span> : null}
           </p>

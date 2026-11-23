@@ -68,7 +68,9 @@ F06d ("Use free bids first?", English approved at F06b's plan gate, Q2; Amharic 
 `live.freeAskBody` (plural; Amharic `other` only, with the singular noun after the number as `home.freeBids`),
 `live.freeAskYes`, `live.freeAskNo` (money: "pay from my balance"). F06b's own drafts (`live.bidFree`, `live.hintFree`,
 `live.sheetOkFree`, `live.placedFree`, `live.freeBid`, `live.unknown*`, `live.flagOff*`, `live.failedTitle`,
-`live.toastBodyNoTime`, `live.feeChanged`) are listed in `docs/tasks/F06b/report.md`.
+`live.toastBodyNoTime`, `live.feeChanged`) are listed in `docs/tasks/F06b/report.md`. F06f (the ended room's app
+bar, English approved at the F06f plan gate, G2; Amharic built from `home.endedOn` and `live.liveSub`):
+`live.endedSub`.
 
 **Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale
 store, the key check); F02c (`welcome.*`, `LOCALE_NAMES`); F04a (`useFormatDate`: dates in Addis time, the Home copy); F04b (`useFormatNumber`, the Detail and join copy).
