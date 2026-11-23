@@ -33,6 +33,7 @@ const base: RoomInput = {
   user,
   myHandle: "Selam_42",
   freeTokensFirst: true,
+  sending: false,
 };
 const room = (input: Partial<RoomInput> = {}, you: Partial<UserState> = {}) =>
   roomState({ ...base, ...input, user: input.user === null ? null : { ...user, ...you } });
@@ -174,6 +175,46 @@ describe("roomState (F06 plan D3)", () => {
     });
     it("a usable free token pays the bid: no top-up", () => {
       expect(player(room({}, { balanceSantim: 400, freeTokens: 2 })).button.state).toBe("back");
+    });
+  });
+
+  describe("a free bid token pays the next bid (F06b B14)", () => {
+    it("the free label, the tokens left and the fee the balance pays without one", () => {
+      const state = player(room({}, { freeTokens: 2 }));
+      expect(state.button).toEqual({ state: "back", feeSantim: 1000, bidNumber: 5, free: true });
+      expect(state.hint).toEqual({ key: "hintFree", count: 2, feeSantim: 1000 });
+      expect(player(room({}, { freeTokens: 1, bidsUsed: 0, nextBidNumber: 1, nextFeeSantim: 200 })).button).toEqual(
+        { state: "ready", feeSantim: 200, bidNumber: 1, free: true },
+      );
+    });
+    it("paid when the user chose not to use free bids first, or holds none", () => {
+      expect(player(room({ freeTokensFirst: false }, { freeTokens: 2 })).button).toEqual({
+        state: "back",
+        feeSantim: 1000,
+        bidNumber: 5,
+      });
+      expect(player(room({}, { freeTokens: 0 })).hint).toEqual({
+        key: "next",
+        feeSantim: 1000,
+        thenSantim: 1500,
+      });
+    });
+  });
+
+  describe("C2: a bid in flight (F06b B5, B6)", () => {
+    it("sending, 'stays locked until we confirm', the status line as it was", () => {
+      const state = player(room({ sending: true }));
+      expect(state.button).toEqual({ state: "sending" });
+      expect(state.hint).toEqual({ key: "hintLoading" });
+      expect(state.status).toEqual({ status: "outbid", by: "Meron_19" });
+    });
+    it("wins over every other state until the answer (F03b): leading, off, ended, no user state", () => {
+      expect(player(room({ sending: true }, { isLeader: true, nextBidNumber: 6 })).button.state).toBe(
+        "sending",
+      );
+      expect(player(room({ sending: true, connection: "stale" })).button.state).toBe("sending");
+      expect(player(room({ sending: true, remainingMs: 0 })).button.state).toBe("sending");
+      expect(player(room({ sending: true, user: null })).button.state).toBe("sending");
     });
   });
 
