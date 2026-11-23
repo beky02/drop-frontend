@@ -26,6 +26,7 @@ touch. Proposed for F12. Not decided yet.
 | F06e | `1e79324` | all PASS (minors only) | `81e7e61` |
 | F05g | `51917d7` | — | `deeee13` |
 | contracts 0.10.0 sync | never reviewed | — | `5c7ae76` (`fromSeq` gap rule, wallet mocks) |
+| F07a | `bd5fd3a` | money FAIL (blocker M1, fixed and confirmed), quality, live-clock, design FAIL (majors) | `3e4ef23`: Q1 (REST only after a successful answer since mount), L1 (a bid on SCHEDULED is a gap, in `packages/live`), D1, D2 and the minors |
 
 ## 2. Waiting on someone outside this repo
 
@@ -79,6 +80,20 @@ Not in its spec yet:
 - [x] Re-`sub` after joining while watching (0.10.0 audit). **F07a:** `LiveClient.resync` / `useLiveResync`, called once per visit by the waiting room when the socket says spectator and REST says joined.
 - [ ] From F04e part A, because F07b rewrites the same code: A3 (`bridge.pay` "unavailable"), A6 (polls for a released
   order, a 404 asked every second).
+
+### From F07a — the waiting room (23 Nov 2026)
+- [ ] Copywriter: am `wait.title` / `join.toWaiting` ("መጠባበቂያ ክፍል" may read "reserve room") and `one` plural branches
+  for a one-bid ladder in `wait.*` (`F07a A1`, `A2`).
+- [ ] Product: should B1's readiness card say when the daily or monthly limit, not the balance, is what stops the user
+  (`F07a M4`)?
+- [ ] Design: the card's shortfall colour, a skeleton holding its space while checking, a start-aligned text button, and
+  whether B1 shows a lost socket (`F07a D3`, `D4`, `D6`, `Q6`).
+- [ ] Kit: `Switch` takes an error id for `aria-describedby` (`F07a A4`; F04b's join sheet has the same gap).
+- [ ] One `isDropId` in `src/lib/` instead of four UUID regex copies (Detail, live room, top-up, waiting room;
+  `F07a Q8`).
+- [ ] A waiting-room test for the anonymous way out, with an outside-telebirr session in the harness (`F07a Q5`).
+- [ ] Load only the active locale's messages: both ship on every route (~11 kB gz each; `F07a P4`).
+- [ ] A `pnpm dev` fake-live script for the LG TV so B1's countdown reaches `started` in dev.
 
 ### F06c — C9a top-up and F7
 - [ ] The chip amounts also capped at `topupRoomSantim` (as in F07b).

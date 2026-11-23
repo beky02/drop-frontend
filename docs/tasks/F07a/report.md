@@ -36,6 +36,11 @@ gate reused its fake live server, scoped per test).
 
 No test passed only on a retry.
 
+**Final run after round 1** (`ee9f753` + docs): `pnpm verify` PASS. Vitest: api 444, core-ts 140, config 57, telebirr
+15, i18n 19, ui 466, live 222, miniapp 820, scripts/e2e 118 = 2,301. Playwright: live 14, static 272, dev 2, stories
+242; no retries. size-limit: `/drop/wait` **258.84 kB** gz (+0.22 for the fixes), `/drop/live` 267.79, `/drop` 266.65,
+`/` 258.42, all under 300 kB. Screens re-shot: 28 `wait-*` and 8 `DesignSystem-StartCountdown-*`.
+
 ## Acceptance criteria
 
 | AC | Status | Evidence |
@@ -147,6 +152,10 @@ fixes are in `3e4ef23` ("F07a: review fixes…").
 | S1 | spec (+ a11y note) | MINOR | The plan's i18n table didn't match the built keys | fixed |
 | S2 | spec | MINOR | Report sections missing | fixed (this report) |
 
+**Re-check (BLOCKER only):** money-reviewer CONFIRMED M1 fixed in `3e4ef23`: the card takes the socket's `you`, or
+REST's state only once both reads answered successfully since mount and say joined; the test shows ETB 83 / ETB 158
+where the old code showed ETB 93 / ETB 168.
+
 Notes: contract-keeper confirmed every field against 0.10.0 and that no contract request is needed. spec-verifier
 confirmed the gate decisions, D1–D11 and the scope. The date formatter's "ከሰዓት" for 10:48 PM (design note) is the
 shared `useFormatDate`, not this task's.
@@ -188,3 +197,42 @@ shared `useFormatDate`, not this task's.
 - **Found in this review and fixed (test first):** a cached `GET /drops/{id}/me` from before the join could send a just-
   joined user to Detail before the snapshot came. Now only an answer fetched after this page mounted counts (row in
   Tests proven). Polish: the SMS error moved inside its card (an empty status line left a double gap).
+
+## What changed
+
+- **B1 waiting room** (`/drop/wait?id=`, `features/wait/`): the product, a countdown to the start on the server's clock,
+  the joined count from `registered` events, the readiness card (core-ts `maxSpend − spent` against the balance, the
+  bids it covers; no Top up per plan gate Q2), the SMS switch, and a single `router.replace` to the live room on
+  `started` (prefetched while waiting), never showing the waiting room again on the way.
+- **Who it trusts:** the socket's snapshot and `you` first; REST only once it answered for this page
+  (`useAnsweredHere`). Not registered (every source that answered, once the status is known) → Detail.
+- **`packages/live`:** `resync()` / `useLiveResync` (re-`sub` after joining while watching, once per visit), a bid on a
+  SCHEDULED drop is a gap (a missed `started` heals in the live room too), `liveStory().scheduled`.
+- **`packages/ui`:** `StartCountdown` (days + `h:mm:ss`, "Starting now…", the date or the placeholder before the first
+  pong). **`packages/i18n`:** `wait.*` in en and am.
+- **Tests:** 38 screen tests, 7 readiness, 4 leave-for, 9 countdown, 4 live client + 1 drop-state; e2e: 14 states ×
+  am/en screenshots and axe, and the started → live flow in Chromium.
+
+## Deviations from the design
+
+- No Top up on the readiness card (plan gate Q2; design-spec §4 B1 shows "top up ETB 100"). F07b adds it.
+- The card's example numbers ("covers 6 of 10") follow the API and core-ts instead (design-spec §8.5).
+- No "Leave drop" (PRD S3): out of F07a's scope; it must also clear the join's key (F07 notes).
+- Before the first pong B1 shows the start's date once, in the product line, and `–:––` in the countdown (a11y A6).
+
+## Contract requests
+
+None: everything B1 reads is in contract 0.10.0 (contract-keeper confirmed). The 0.10.2 sync stays its own chore.
+
+## Follow-ups
+
+- Copywriter: am `wait.title` ("መጠባበቂያ ክፍል" may read "reserve room"; the design's `join.toWaiting` uses it too) and
+  `one` branches for a one-bid ladder (A1, A2).
+- Product: should the readiness card warn when the daily or monthly limit, not the balance, is what stops the user (M4)?
+- Design: the shortfall's colour (D3), a skeleton holding the card's space while checking (D4), a start-aligned text
+  button in the kit (D6), and whether B1 shows a lost socket (Q6).
+- Kit: `Switch` taking an error id for `aria-describedby` (A4).
+- One `isDropId` in `src/lib/` for the four UUID regex copies (Q8).
+- A waiting-room test for the anonymous way out (the harness needs an outside-telebirr session) (Q5).
+- Load only the active locale's messages (perf P4, app-wide).
+- A `pnpm dev` fake-live script for the LG TV so `started` can be seen in dev.
