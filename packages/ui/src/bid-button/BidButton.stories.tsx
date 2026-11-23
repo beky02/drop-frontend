@@ -85,6 +85,15 @@ export const Daily: Story = {
   ),
 };
 
+/** C9c for the monthly limit (F06a Q1). */
+export const Monthly: Story = {
+  render: () => (
+    <Bar>
+      <BidButton state="monthly" />
+    </Bar>
+  ),
+};
+
 /** C10: reconnecting. */
 export const Off: Story = {
   render: () => (

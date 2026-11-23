@@ -73,6 +73,7 @@ const COVERAGE: Record<string, string[]> = {
     "TopupPaused",
     "AllUsed",
     "Daily",
+    "Monthly",
     "Off",
     "Syncing",
     "Paused",
@@ -269,6 +270,7 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
   "DesignSystem/BidButton › Ended": (page) => bidButton(page, "locked"),
   "DesignSystem/BidButton › Syncing": (page) => bidButton(page, "busy", /^Checking|በማረጋገጥ/),
   "DesignSystem/BidButton › Paused": (page) => bidButton(page, "locked"),
+  "DesignSystem/BidButton › Monthly": (page) => bidButton(page, "locked"),
   "DesignSystem/BidButton › Practice": (page) => {
     bidButton(page, "tap");
     expect(page.querySelector("button")?.textContent).not.toContain("ETB");

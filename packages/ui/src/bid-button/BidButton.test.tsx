@@ -90,6 +90,7 @@ describe("BidButton", () => {
     [{ state: "off" }, "Reconnecting…", "bg-line"],
     [{ state: "ended" }, "Drop ended", "bg-line"],
     [{ state: "paused" }, "Bidding is paused", "bg-line"],
+    [{ state: "monthly" }, "Monthly limit reached", "bg-line"],
   ];
   for (const [props, label, look] of locked) {
     it(`${props.state}${"paused" in props ? " (paused)" : ""}: "${label}", locked, focusable, no ETB`, () => {

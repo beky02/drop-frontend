@@ -21,6 +21,8 @@ export type BidButtonProps =
   | { state: "allused"; maxBids: number }
   /** The daily limit is reached (C9c). */
   | { state: "daily" }
+  /** The monthly limit is reached (C9c's look; F06a Q1). */
+  | { state: "monthly" }
   /** The socket is stale (C10). */
   | { state: "off" }
   /**
@@ -99,6 +101,10 @@ export function BidButton(props: BidButtonProps) {
       break;
     case "daily":
       label = t("dailyBtn");
+      icon = <LockIcon />;
+      break;
+    case "monthly":
+      label = t("monthlyBtn");
       icon = <LockIcon />;
       break;
     case "off":

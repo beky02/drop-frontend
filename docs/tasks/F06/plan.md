@@ -47,7 +47,8 @@ message, close codes) are F05's to absorb at the next sync, not F06's. *(decisio
   `you.isLeader`; `dropMe` doesn't, hence the handle check). Becoming outbid → `haptic("outbid")` once. Source: spec
   notes (F05a review), CLAUDE.md rule 2.
 - D3 **State order** (first that applies): ended (status over, or `remainingMs ≤ 0`) → off (`stale`/`offline`) →
-  paused → syncing → allused (`nextBidNumber` null) → leading → daily / monthly (`limitCheck` on the next fee, skipped
+  paused → syncing → leading → allused (`nextBidNumber` null; a leader with every bid used still reads leading,
+  changed while implementing) → daily / monthly (`limitCheck` on the next fee, skipped
   while a usable free token pays: token bids don't count toward limits, contract `POST /bids`) → topup (balance <
   next fee and no free token) → back (bids used > 0) → ready.
 - D4 **C9b hint.** `live.hintAll` ("the ETB 168 max") only when `spentSantim === maxSpendSantim`; with a token used the
@@ -73,7 +74,8 @@ message, close codes) are F05's to absorb at the next sync, not F06's. *(decisio
   `walletQuery` — the user's three only when `useSettledSession().signedIn`. No new query keys; the app store already
   invalidates `dropMe` and `wallet` after a snapshot. No API writes in F06a, so no idempotency key and no MSW change.
 - **Feature module `apps/miniapp/src/features/live/`:**
-  - `user-state.ts` — `userStateOf(you, rest)` → one `UserState` (D1), `source: "you" | "rest" | null`.
+  - `user-state.ts` — `userStateOf({ you, last, rest })` → one `UserState` (D1) or null: the live `you`, else the
+    newer of the last `you` and the REST answer (no flicker back after a resubscribe).
   - `room-state.ts` — pure `roomState(input)` → `{ button, status, hint, today, spectator }` (D3): the props for
     `BidButton`, `StatusLine`, the hint and `SpendBar`. Every amount is santim from the server or the ladder
     (`feeFor` for the hint's "then"); no literal.
@@ -85,7 +87,7 @@ message, close codes) are F05's to absorb at the next sync, not F06's. *(decisio
   - `room-boundary.tsx` — an error boundary each around the feed and the bar: a bad row or a `RangeError` from the kit
     shows the generic error with "Try again" in that part only.
   - `use-outbid-haptic.ts` — `haptic("outbid")` on the leading → outbid edge only.
-- **`packages/ui`:** `BidButton` gains `syncing` and `paused`; `StatusLine` gains `paused` and `monthly` (Q1, Q2), each
+- **`packages/ui`:** `BidButton` gains `syncing`, `paused` and `monthly`; `StatusLine` gains `paused` and `monthly` (Q1, Q2), each
   with a story, `COVERAGE` entry and test.
 - **The C9a button** shows "Top up ETB 50 to bid" (`presetFor(nextFee − balance)`, `features/join/preset.ts`); its tap
   is F06c's (until then it does nothing — listed under Gaps).
