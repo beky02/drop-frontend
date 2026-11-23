@@ -43,3 +43,14 @@ the server hasn't sent.
 
 ## Notes
 Split from F06 at its plan gate (23 Nov 2026).
+
+From F06a's review (23 Nov 2026):
+- **Hold above the gate (Q9):** the room's gate unmounts the bar as soon as it navigates; the bid mutation, the hold
+  and the C8 toast must live above it, or the toast is lost.
+- **Free bids (M2):** add the typed free-bid button state before the tap is wired. The REST fallback reads
+  `wallet.freeTokens`, which the contract doesn't call "usable" (only `you.freeTokens`).
+- **D3 order (M5):** C9c is shown before C9a on purpose; an INSUFFICIENT_FUNDS answer must not switch a user at a
+  limit to C9a.
+- **Breaks (money note):** `you.breakUntil` / `me.excludedUntil` aren't read in F06a; ON_BREAK / EXCLUDED → G6 here.
+- **One owner for the user's state (Q5):** `useRoomUser` runs in the feed and the bar, each with its own last `you`.
+- **0:00 (Q7):** `EndWatch` sets `ended` one commit after the tick; the tap must check a fresh `remainingMs`.

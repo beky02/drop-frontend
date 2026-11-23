@@ -37,6 +37,9 @@ message, close codes) are F05's to absorb at the next sync, not F06's. *(decisio
   "Checking your bids…" (grey, spinner, locked), shown only until the first user state; later resyncs keep showing
   the last state (no flicker; a stale fee is refused `FEE_CHANGED`, never charged).
 
+**Found while verifying (needs the user's yes):** C10's 55 % opacity (design-spec §5) takes the feed's text under
+WCAG AA contrast (axe failed in `pnpm verify`). Implemented: greyscale instead, at full contrast (report, Deviations).
+
 **Decided (no product rule involved), each with its source:**
 - D1 **Whose state wins.** `you` when present, else the REST fallback: `dropMe` (bids, spent, next number and fee,
   isLeader, isRegistered) + `wallet` (balance, free tokens, today/daily) + `me.limits` (month/monthly). The fee on the
@@ -50,7 +53,8 @@ message, close codes) are F05's to absorb at the next sync, not F06's. *(decisio
   paused → syncing → leading → allused (`nextBidNumber` null; a leader with every bid used still reads leading,
   changed while implementing) → daily / monthly (`limitCheck` on the next fee, skipped
   while a usable free token pays: token bids don't count toward limits, contract `POST /bids`) → topup (balance <
-  next fee and no free token) → back (bids used > 0) → ready.
+  next fee and no free token) → back (bids used > 0) → ready. Limits come before the top-up on purpose (no top-up the user couldn't spend), though
+  the server checks INSUFFICIENT_FUNDS first (money review M5).
 - D4 **C9b hint.** `live.hintAll` ("the ETB 168 max") only when `spentSantim === maxSpendSantim`; with a token used the
   hint is left out (F03b note). No new copy.
 - D5 **Navigation.** CLOSED / AWARDED / NO_WINNER / CANCELLED (status or end event) → `router.replace` to
@@ -86,7 +90,7 @@ message, close codes) are F05's to absorb at the next sync, not F06's. *(decisio
     limits"). Spectator: the bar keeps the clock and shows "Joining closed — watching live", no button.
   - `room-boundary.tsx` — an error boundary each around the feed and the bar: a bad row or a `RangeError` from the kit
     shows the generic error with "Try again" in that part only.
-  - `use-outbid-haptic.ts` — `haptic("outbid")` on the leading → outbid edge only.
+  - `useOutbidHaptic` (inline in the screen) — `haptic("outbid")` on the leading → outbid edge only.
 - **`packages/ui`:** `BidButton` gains `syncing`, `paused` and `monthly`; `StatusLine` gains `paused` and `monthly` (Q1, Q2), each
   with a story, `COVERAGE` entry and test.
 - **The C9a button** shows "Top up ETB 50 to bid" (`presetFor(nextFee − balance)`, `features/join/preset.ts`); its tap
@@ -117,7 +121,7 @@ message, close codes) are F05's to absorb at the next sync, not F06's. *(decisio
 | C9c | /drop/live | monthly limit (Q1) | month at its limit | `live-c9c-monthly` |
 | C10 | /drop/live | reconnecting | `silence` (stale after 3 s) | `live-c10-reconnecting` |
 | C11 | /drop/live | near the daily limit | today 24,600 / 30,000 | `live-c11-near-limit` |
-| Spectator | /drop/live | watching | snapshot isRegistered false, signed out | `live-spectator` |
+| Spectator | /drop/live | watching | snapshot and `you` isRegistered false (signed out: room-state test only) | `live-spectator` |
 | — | /drop/live | paused (Q2a) | snapshot PAUSED + `paused` | `live-paused` |
 | — | /drop/live | checking your bids (Q2b) | snapshot, `drops/me` held | `live-syncing` |
 | G1 | /drop/live | loading | no `reply` (no snapshot) | `live-loading` |
@@ -129,7 +133,6 @@ message, close codes) are F05's to absorb at the next sync, not F06's. *(decisio
 - `apps/miniapp/src/features/live/room-state.ts` (+ `.test.ts`) — D3, every C-state's props.
 - `apps/miniapp/src/features/live/live-room-screen.tsx` — gate, header, feed, bar.
 - `apps/miniapp/src/features/live/room-boundary.tsx` — error boundaries.
-- `apps/miniapp/src/features/live/use-outbid-haptic.ts` — D2's haptic.
 - `apps/miniapp/src/features/live/live-room.test.tsx` — the screen on the in-memory fake live + shared MSW mock.
 - `apps/miniapp/src/routes.ts` — `headingKey` for /drop/live (its placeholder screenshot goes).
 - `packages/ui/src/bid-button/*`, `packages/ui/src/status-line/*`, `packages/ui/src/stories.test.tsx`,
@@ -144,8 +147,8 @@ message, close codes) are F05's to absorb at the next sync, not F06's. *(decisio
   example was `live.finalTopupPaused`, now translated (added while implementing).
 - `e2e/live-room.ts` — `LIVE_STATES`, `reachLiveState()`; `e2e/screens.spec.ts`, `e2e/a11y.spec.ts` — the states.
 - `e2e/live-room.spec.ts` — AC 1 transitions (C4 → C5 → C6, C10 and back), AC 5 navigation on the real socket.
-- `docs/tasks/F06/*`, `docs/tasks/F06{a,b,c}/spec.md`, `docs/tasks/README.md`; `.claude/skills/frontend-patterns`
-  live-room section points at the room (asks first: `.claude/`).
+- `docs/tasks/F06/*`, `docs/tasks/F06{a,b,c}/spec.md`, `docs/tasks/README.md`. (The frontend-patterns skill's
+  live-room section: not done — `.claude/` asks first; a follow-up.)
 
 ## Acceptance criteria → tests (F06a)
 | AC | Test | How it proves it |

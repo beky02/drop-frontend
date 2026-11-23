@@ -1,7 +1,7 @@
 ---
 id: F06a
 title: "Split from F06: the live room and every state the server's state produces"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F03a, F03b, F05, F05e, F05f]
 frames: ["C1", "C4–C11", "Spectator", "G1", "G3"] # LiveRoom.dc.html views; C1 without its sheet, C8 without its toast
 touches_money: true # true → money-reviewer (the button's price is what F06b sends)
@@ -40,7 +40,8 @@ Out (do not build here): the bid send and its answers, the C1 sheet, free-token 
 3. The countdown matches `deadlineAt − serverNow` within 250 ms (fake live with a server offset).
 4. A spectator gets no bid bar.
 5. Closed or cancelled → `/drop/result?id=`; postponed → `/drop?id=`; scheduled → `/drop/wait?id=`.
-6. The button's fee and the bid number F06b will send come from one server object; the hint's fees from the ladder.
+6. The button's fee and the bid number F06b will send come from one server object; the hint's "then" fee from the
+   ladder (its "next" is the button's fee).
 7. A malformed feed row doesn't take the clock and the button down.
 8. "Reconnecting…" is read in the room's always-mounted live region; two `phase.soon` within 3 s each show 3 s.
 
