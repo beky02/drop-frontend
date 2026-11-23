@@ -108,7 +108,13 @@ describe("the result screen (F08a)", () => {
       "href",
       `/claim/?id=${WON}`,
     );
-    expect(document.querySelector('[data-confetti][aria-hidden="true"]')).not.toBeNull();
+    // Over the product's photo, never over the headline (design-match D2).
+    const confetti = document.querySelector('[data-confetti][aria-hidden="true"]');
+    expect(
+      confetti?.closest("[data-celebrate]")?.querySelector("img, [data-confetti]"),
+    ).not.toBeNull();
+    expect(document.querySelector("[data-outcome]")?.contains(confetti!)).toBe(false);
+    expect(confetti?.parentElement?.hasAttribute("data-celebrate")).toBe(true);
     // One job: no next drop, no other button.
     expect(screen.queryByText("Next drop")).toBeNull();
     expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/?tab=results");
@@ -154,9 +160,18 @@ describe("the result screen (F08a)", () => {
     expect(document.querySelector("[data-confetti]")).toBeNull();
   });
 
-  it("D2 for someone who wasn't in the drop: only the drop's total, none of theirs", async () => {
+  it("D2 for someone who wasn't in the drop: only the drop's total, none of theirs, and no thanks for taking part", async () => {
     const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
     mock.db.results[LOST]!.mine = null;
+    await open(LOST, mock);
+    expect(headline()).toHaveTextContent('Abel_77 won the LG 55" TV');
+    expect(rows()).toEqual([["Bids in this drop", "412"]]);
+    expect(screen.queryByText("Thanks for taking part.")).toBeNull();
+  });
+
+  it("only the amounts the API sends: mine without spentSantim shows no spend row", async () => {
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    mock.db.results[LOST]!.mine = { won: false };
     await open(LOST, mock);
     expect(headline()).toHaveTextContent('Abel_77 won the LG 55" TV');
     expect(rows()).toEqual([["Bids in this drop", "412"]]);
@@ -200,9 +215,7 @@ describe("the result screen (F08a)", () => {
     await open(CANCELLED, mock);
     expect(headline()).toHaveTextContent("This drop was cancelled");
     expect(rows()).toEqual([["Reason", "[CANCEL REASON]"]]);
-    expect(text(document.querySelector("[data-refund]"))).toBe(
-      "ETB 15 is back in your balance: your entry fee and bids.",
-    );
+    expect(text(document.querySelector("[data-refund]"))).toBe("ETB 15 is back in your balance.");
     expect(screen.getByRole("link", { name: "See upcoming drops" })).toHaveAttribute(
       "href",
       "/?tab=upcoming",
@@ -236,9 +249,7 @@ describe("the result screen (F08a)", () => {
     await open(CANCELLED, mock);
     expect(headline()).toHaveTextContent("This drop was postponed");
     expect(screen.getByText("It won't take place as planned.")).toBeInTheDocument();
-    expect(text(document.querySelector("[data-refund]"))).toBe(
-      "ETB 10 is back in your balance: your entry fee.",
-    );
+    expect(text(document.querySelector("[data-refund]"))).toBe("ETB 10 is back in your balance.");
   });
 
   it("D4: no winner, with the user's own bids and spend when they were in it", async () => {
@@ -294,6 +305,18 @@ describe("the result screen (F08a)", () => {
     const settled = resultReads(mock);
     await run(10_000);
     expect(resultReads(mock)).toBe(settled);
+  });
+
+  it("a paused drop's result is asked again too (the same rule as the copy: not final, running)", async () => {
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    const galaxy = FIXTURE_IDS.galaxy;
+    mock.db.drops[galaxy]!.status = "PAUSED";
+    await open(galaxy, mock);
+    expect(headline()).toHaveTextContent("The result isn't in yet");
+    expect(screen.getByText("It shows here as soon as the drop ends.")).toBeInTheDocument();
+    const before = resultReads(mock);
+    await run(3_000);
+    expect(resultReads(mock)).toBe(before + 1);
   });
 
   it("a scheduled drop's result says it hasn't started and isn't fetched again", async () => {

@@ -33,6 +33,9 @@ A result that isn't final yet says so and asks again until it is.
   agrees). D2 labels it "You spent" (the total, entry included) and never splits it. *Assumption A2.*
 - **C4 — TDD §9 `/drop/:id/result`** → `/drop/result?id=` (ADR-F01, settled). PRD "joining is free / ETB 158" → amounts
   from the API (design-spec §8.5).
+- **C6 — the final hash (found at review, S1).** TDD §8.1 says the final hash is shown on the result screen and the
+  contract sends `finalHash`; design-spec §4 D1–D4 doesn't show it. Not shown in F08a; it goes with the bid log to
+  F10's Fairness screen (F4), as gate Q2 decided for the log (follow-up).
 - **C5 — the result operation declares only a 200.** The mock answers 404 for an unknown drop; the screen handles
   `NOT_FOUND`/`VALIDATION`/`NETWORK`/anything else as Detail and B1 do. A doc-only contract request asks for the
   errors, `mine.spentSantim`'s meaning and when `refundedSantim` is set (*A3*, after the gate).
@@ -91,7 +94,7 @@ A result that isn't final yet says so and asks again until it is.
 | --- | --- |
 | Contract | `GET /drops/{dropId}/result` → `DropResult`; `GET /drops/{dropId}` → `DropDetail`; `GET /drops?status=upcoming` |
 | `packages/api` | `queryKeys.result`, `resultQuery(api, id, signedIn)` (`asSpectator` when `signedIn` is false), `isUserScopedKey` row |
-| MSW | no handler change: the mock already serves D1–D4 (`FIXTURE_IDS.won/lost/cancelled/noWinner`) and the live Galaxy as not ended. States only one feature needs are set on `mock.db` (a refund, a postponed drop, FULFILLED) |
+| MSW | one handler change: a result read without a token gets `mine: null`, `refundedSantim: null` ("for the caller"). The mock already serves D1–D4 (`FIXTURE_IDS.won/lost/cancelled/noWinner`) and the live Galaxy as not ended. States only one feature needs are set on `mock.db` (a refund, a postponed drop, FULFILLED) |
 | Feature | `apps/miniapp/src/features/result/result-view.ts` (pure), `result-screen.tsx` (`ResultRoute`, `ResultScreen`) |
 | UI | `packages/ui/src/confetti/Confetti.tsx` (+ story, test); reuse `ProductPhoto`, `ProductRow`, `SheetRows`, `DropCard`, `States`, `buttonClass`, `noBreak` |
 | Route | `apps/miniapp/app/drop/result/page.tsx` → `<ResultRoute />`; `useSearchParams` inside `<Suspense>` with the loading shell as fallback |
@@ -102,7 +105,7 @@ A result that isn't final yet says so and asks again until it is.
   its card (Home's `DropCard`). Each through `useFormatEtb()` and `noBreak()` inside text.
 - **i18n keys (am + en), all new under `result`:** `title`, `wonTitle`, `wonBody`, `claim`, `lostTitle`, `lostBody`,
   `yourBids`, `spent`, `totalBids`, `nextTitle`, `cancelledTitle`, `reason`, `refunded`, `postponedTitle`,
-  `postponedBody`, `postponedRefund`, `noWinnerTitle`, `noWinnerBody`, `pendingTitle`, `pendingLive`,
+  `postponedBody`, `noWinnerTitle`, `noWinnerBody`, `pendingTitle`, `pendingLive`,
   `pendingScheduled`. Reused: `claim.status`, `states.watch`, `states.nextDrops`,
   `home.details`, `detail.notFound`, `common.back`.
 
@@ -117,9 +120,8 @@ Draft English copy (gate question 3):
 | `lostBody` | Thanks for taking part. |
 | `yourBids` / `spent` / `totalBids` | Your bids / You spent / Bids in this drop |
 | `cancelledTitle` / `reason` | This drop was cancelled / Reason |
-| `refunded` | {amount} is back in your balance: your entry fee and bids. |
+| `refunded` | {amount} is back in your balance. *(review M1: was "…: your entry fee and bids."; PRD S5's sentence, no breakdown)* |
 | `postponedTitle` / `postponedBody` | This drop was postponed / It won't take place as planned. |
-| `postponedRefund` | {amount} is back in your balance: your entry fee. |
 | `noWinnerTitle` / `noWinnerBody` | No winner this time / Nobody bid in this drop, so nobody won it. The product goes to a later drop. |
 | `pendingTitle` | The result isn't in yet |
 | `pendingLive` / `pendingScheduled` | It shows here as soon as the drop ends. / This drop hasn't started yet. |
@@ -142,7 +144,8 @@ No D frames are exported: each is checked against design-spec §4 and PRD S5.
 | — | same | not final yet (live) | `FIXTURE_IDS.galaxy` (LIVE) | `result-pending-{am,en}` |
 | G3 | same | offline | scenario `result:NETWORK` | `result-offline-{am,en}` |
 | — | same | not available | `?id=demo-drop` | `result-not-found-{am,en}` |
-| G1 | same | loading | unit test (held request); the exported HTML in e2e smoke | — |
+| D4 | same | no winner, with the user's own rows | `mock.db`: `mine` on the no-winner result | `result-no-winner-mine-{am,en}` |
+| G1 | same | loading | the result's read held (e2e), a held request (unit), the exported HTML (smoke) | `result-loading-{am,en}` |
 
 ## Files
 

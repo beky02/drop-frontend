@@ -44,7 +44,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BACK = "/?tab=results";
 const UPCOMING = "/?tab=upcoming";
 /** How often a result that isn't final is asked again while its drop runs (plan D3). */
-export const PENDING_REFETCH_MS = 3_000;
+const PENDING_REFETCH_MS = 3_000;
 
 /**
  * `/drop/result?id=` (static export: the id is a query param, read with `useSearchParams` inside `<Suspense>`). The
@@ -65,7 +65,7 @@ function ResultFromUrl(deps: ResultDeps) {
 }
 
 /** D1–D4 (design-spec §4, plan D1–D7): what the server says happened. Nothing on it charges or decides. */
-export function ResultScreen({
+function ResultScreen({
   dropId,
   api = appApi,
   session = appSession,
@@ -87,9 +87,11 @@ function ResultGate({ dropId, api, session }: { dropId: string } & Deps) {
     ...resultQuery(api, dropId, signedIn),
     enabled: settled,
     // Not decided while the drop runs: ask again until the server says how it ended (plan D3, AC 5).
+    // The same rule as the copy and the link (`resultView`'s `running`), so the two can't drift (review Q1).
     refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      return status === "LIVE" || status === "PAUSED" ? PENDING_REFETCH_MS : false;
+      const data = query.state.data;
+      const shown = data ? resultView(data) : null;
+      return shown?.kind === "pending" && shown.running ? PENDING_REFETCH_MS : false;
     },
   });
   // The product's name and photo: the result has neither.
@@ -135,7 +137,6 @@ function ResultGate({ dropId, api, session }: { dropId: string } & Deps) {
           <OutcomeHeadline view={view} product={drop.data.product.name} />
         ) : null
       }
-      celebrate={view?.kind === "won" && view.next === "claim"}
     >
       {body}
     </Shell>
@@ -145,21 +146,13 @@ function ResultGate({ dropId, api, session }: { dropId: string } & Deps) {
 /**
  * The page around every state: Back, the visible `h1` (the exported HTML's too), and the outcome's headline in a
  * polite live region that is there from the first render, so the outcome is read when it replaces the skeleton
- * (TDD §9: announce the result). `celebrate` lays D1's confetti over the top of the page.
+ * (TDD §9: announce the result; polite, not assertive: it is this page's own content after a navigation, report
+ * Deviations).
  */
-function Shell({
-  headline,
-  celebrate = false,
-  children,
-}: {
-  headline?: ReactNode;
-  celebrate?: boolean;
-  children: ReactNode;
-}) {
+function Shell({ headline, children }: { headline?: ReactNode; children: ReactNode }) {
   const t = useT();
   return (
-    <main className="relative mx-auto flex min-h-dvh max-w-md flex-col bg-paper px-4 pb-6">
-      {celebrate ? <Confetti /> : null}
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper px-4 pb-6">
       <header className="grid min-h-14 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2">
         <Link
           href={BACK}
@@ -253,7 +246,11 @@ function OutcomeBody({
     case "won":
       return (
         <>
-          <ProductPhoto imageUrl={drop.product.image} />
+          {/* D1's confetti falls over the photo only, never over the headline (review D2). */}
+          <div data-celebrate className="relative">
+            <ProductPhoto imageUrl={drop.product.image} />
+            {view.next === "claim" ? <Confetti /> : null}
+          </div>
           {view.next === "claim" ? <p className="text-body text-text-3">{t("wonBody")}</p> : null}
           <Link
             href={`/claim/?id=${id}`}
@@ -268,7 +265,8 @@ function OutcomeBody({
       return (
         <>
           {row}
-          <p className="text-body text-text-3">{t("lostBody")}</p>
+          {/* Only for someone who took part: a watcher has nothing to be thanked for (review D1). */}
+          {result.mine ? <p className="text-body text-text-3">{t("lostBody")}</p> : null}
           <Rows mine={result.mine ?? null} totalBids={result.totalBids} />
           <NextDrop api={api} signedIn={signedIn} />
         </>
@@ -285,7 +283,7 @@ function OutcomeBody({
               </dd>
             </dl>
           ) : null}
-          <Refund santim={view.refundedSantim} copy="refunded" />
+          <Refund santim={view.refundedSantim} />
           <UpcomingLink />
         </>
       );
@@ -294,7 +292,7 @@ function OutcomeBody({
         <>
           {row}
           <p className="text-body text-text-3">{t("postponedBody")}</p>
-          <Refund santim={view.refundedSantim} copy="postponedRefund" />
+          <Refund santim={view.refundedSantim} />
           <UpcomingLink />
         </>
       );
@@ -393,14 +391,18 @@ function Rows({
   );
 }
 
-/** What came back to the balance, only when the API says something did (plan A1). */
-function Refund({ santim, copy }: { santim: number | null; copy: "refunded" | "postponedRefund" }) {
+/**
+ * What came back to the balance, only when the API says something did (plan A1). PRD S5's sentence, with no breakdown:
+ * the result doesn't say what the amount is made of (a free entry, token bids, a drop cancelled before it started),
+ * so naming "entry fee and bids" could be false (review M1).
+ */
+function Refund({ santim }: { santim: number | null }) {
   const t = useT("result");
   const etb = useFormatEtb();
   if (santim === null || santim <= 0) return null;
   return (
     <p data-refund className="rounded-card bg-leading-bg px-4 py-3 text-body text-leading">
-      {t(copy, { amount: noBreak(etb(santim)) })}
+      {t("refunded", { amount: noBreak(etb(santim)) })}
     </p>
   );
 }

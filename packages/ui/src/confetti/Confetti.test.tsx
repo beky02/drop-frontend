@@ -21,6 +21,13 @@ describe("Confetti (D1's restrained celebration)", () => {
       expect(piece).toHaveClass("motion-safe:animate-confetti");
   });
 
+  it("uses no token kept for one meaning: not the tag's yellow, not the Final phase's red (design-spec §2)", () => {
+    const { container } = render(<Confetti />);
+    const classes = [...pieces(container)].flatMap((piece) => [...piece.classList]);
+    expect(classes.filter((name) => /^bg-(tag|phase-4|final-bg)$/.test(name))).toEqual([]);
+    expect(classes.filter((name) => name.includes("["))).toEqual([]);
+  });
+
   it("plays once: gone after every piece has fallen, and a re-render doesn't start it again", () => {
     const { container, rerender } = render(<Confetti />);
     const all = [...pieces(container)];

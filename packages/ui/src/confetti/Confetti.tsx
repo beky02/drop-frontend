@@ -5,18 +5,19 @@ import { cx } from "../cx";
 import { useReducedMotion } from "../hooks/use-reduced-motion";
 
 /**
- * The pieces: where each starts across the layer (%), when it sets off (ms), its size and token colour. Fixed, not
- * random, so the server-rendered HTML, the first client render and every screenshot agree.
+ * The pieces: where each starts across the layer (%), when it sets off (ms), its size and token colour (never the tag's
+ * yellow or the Final phase's red: each has one meaning, design-spec §2). Fixed, not random, so the server-rendered
+ * HTML, the first client render and every screenshot agree.
  */
 const PIECES: readonly { left: number; delayMs: number; size: string; color: string }[] = [
   { left: 6, delayMs: 0, size: "h-2.5 w-1.5", color: "bg-mint" },
-  { left: 14, delayMs: 220, size: "h-2 w-2", color: "bg-tag" },
+  { left: 14, delayMs: 220, size: "h-2 w-2", color: "bg-phase-2" },
   { left: 22, delayMs: 90, size: "h-3 w-1.5", color: "bg-phase-3" },
   { left: 31, delayMs: 300, size: "h-2 w-1.5", color: "bg-indigo-2" },
   { left: 39, delayMs: 40, size: "h-2.5 w-2", color: "bg-phase-1" },
   { left: 47, delayMs: 260, size: "h-2 w-1.5", color: "bg-mint" },
-  { left: 55, delayMs: 140, size: "h-3 w-1.5", color: "bg-tag" },
-  { left: 63, delayMs: 0, size: "h-2 w-2", color: "bg-phase-4" },
+  { left: 55, delayMs: 140, size: "h-3 w-1.5", color: "bg-phase-2" },
+  { left: 63, delayMs: 0, size: "h-2 w-2", color: "bg-mint" },
   { left: 71, delayMs: 200, size: "h-2.5 w-1.5", color: "bg-phase-1" },
   { left: 79, delayMs: 60, size: "h-2 w-1.5", color: "bg-indigo-2" },
   { left: 87, delayMs: 280, size: "h-3 w-1.5", color: "bg-mint" },
@@ -62,7 +63,7 @@ export function Confetti() {
         <span
           key={piece.left}
           className={cx(
-            "absolute top-0 block rounded-[1px] opacity-0 motion-safe:animate-confetti",
+            "absolute top-0 block opacity-0 motion-safe:animate-confetti",
             piece.size,
             piece.color,
           )}

@@ -18,9 +18,11 @@ export const RESULT_STATES = [
   "cancelled-watcher",
   "postponed",
   "no-winner",
+  "no-winner-mine",
   "pending",
   "offline",
   "not-found",
+  "loading",
 ] as const;
 export type ResultState = (typeof RESULT_STATES)[number];
 
@@ -92,6 +94,17 @@ const SETUPS: Record<ResultState, Setup> = {
     heading: (c) => c.result.postponedTitle,
   },
   "no-winner": { id: (ids) => ids.noWinner, heading: (c) => c.result.noWinnerTitle },
+  "no-winner-mine": {
+    id: (ids) => ids.noWinner,
+    db: (ids) => {
+      window.__dropMocks!.db.results[ids.noWinner]!.mine = {
+        won: false,
+        bidsUsed: 0,
+        spentSantim: 1000,
+      };
+    },
+    heading: (c) => c.result.noWinnerTitle,
+  },
   pending: { id: (ids) => ids.galaxy, heading: (c) => c.result.pendingTitle },
   offline: {
     id: (ids) => ids.lost,
@@ -99,6 +112,8 @@ const SETUPS: Record<ResultState, Setup> = {
     heading: (c) => c.states.offTitle,
   },
   "not-found": { id: () => "demo-drop", heading: (c) => c.detail.notFound },
+  // G1: the result's read held for good; the page's h1 over the skeleton.
+  loading: { id: (ids) => ids.lost, heading: (c) => c.result.title },
 };
 
 /** Every photo in the viewport has loaded (they come from the mock worker). */
@@ -120,8 +135,14 @@ export async function reachResultState(page: Page, locale: Locale, state: Result
       setup.scenarios,
     );
   }
-  const held = setup.db ? await holdRequests(page, "/result") : null;
+  const held = setup.db || state === "loading" ? await holdRequests(page, "/result") : null;
   await page.goto(`/drop/result/?id=${setup.id(FIXTURE_IDS)}`);
+  if (state === "loading") {
+    await held!.held();
+    await expect(page.getByRole("heading", { level: 1, name: copy.result.title })).toBeVisible();
+    await expect(page.locator("[data-outcome]")).toBeEmpty();
+    return;
+  }
   if (held && setup.db) {
     await held.held();
     await page.waitForFunction(() => window.__dropMocks?.ready === true);

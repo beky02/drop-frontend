@@ -90,7 +90,7 @@ describe("resultView: the server's status and mine.won → D1–D4 (plan D2)", (
     ).toEqual({ kind: "postponed", refundedSantim: 1000 });
   });
 
-  it("not final yet: live or paused is asked again, scheduled isn't", () => {
+  it("not final yet: live or paused is running (its copy, its link and the screen's re-read), scheduled isn't", () => {
     expect(resultView(result({ status: "LIVE", winnerHandle: null }))).toEqual({
       kind: "pending",
       running: true,

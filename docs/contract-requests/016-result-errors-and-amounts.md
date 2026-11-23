@@ -11,24 +11,36 @@ D1–D4, the result screen (`/drop/result?id=`, F08a), is drawn from `GET /drops
 what the user spent, what came back to their balance. Doc only: nothing new is asked for, but four things the
 screen relies on aren't written down, and two of them are money shown to the user.
 
-1. **The operation declares only a `200`.** The mock answers `404 NOT_FOUND` for an unknown drop, and every other
-   drop operation declares `404`, `422 VALIDATION` (not a UUID), `429` and `503`. F08a shows "This drop isn't
-   available" for `NOT_FOUND` and `VALIDATION`, G3 offline for no answer, the generic error otherwise.
+1. **The operation declares only a `200`.** The mock answers `404 NOT_FOUND` for an unknown drop, and the other drop
+   reads (`GET /drops/{dropId}`, `…/share`) declare `401`, `403`, `404` and `422 VALIDATION` (not a UUID). F08a shows
+   "This drop isn't available" for `NOT_FOUND` and `VALIDATION`, G3 offline for no answer, the generic error
+   otherwise.
 2. **`DropResult.mine` has no `required` and `mine.spentSantim` no description.** D2 and D4 show it as "You spent
    ETB 22". `DropMe.spentSantim` is "entry fee + bid fees paid from the balance (token bids cost nothing)"; F08a assumes
    the same here (the mock agrees: Selam_42's D2 is ETB 20 entry + ETB 2 bid).
-3. **`refundedSantim` is "for the caller, when cancelled/postponed".** D3 says "ETB 15 is back in your balance: your
-   entry fee and bids", and the postponed variant "…: your entry fee". Unclear: does it include the entry fee (the
+3. **`refundedSantim` is "for the caller, when cancelled/postponed".** D3 and its postponed variant show it as
+   "ETB 15 is back in your balance." (F08a first drafted "…: your entry fee and bids", and dropped the breakdown at
+   review because the contract doesn't say what the amount is made of). Unclear: does it include the entry fee (the
    `cancelled` event says every entry and bid fee comes back), is it balance money only (used free tokens are given
    back, not refunded), and is it `null` until the refund lands (PRD §4.6: within 1 hour) or already the amount being
-   refunded? F08a shows no line while it is `null` or `0`, so a refund still on its way is not mentioned.
+   refunded? Does `spentSantim` net out a fee later refunded through a dispute (`DISPUTE_REFUND`; the backend keeps
+   `spent_santim` from going down)? F08a shows no refund line while it is `null` or `0`, so a refund still on its way
+   is not mentioned, and the line names no breakdown ("ETB 15 is back in your balance.", PRD S5) until this is
+   answered.
 4. **Without a token**, F08a expects `mine: null` and `refundedSantim: null` (the result is `security: []`, and both
    are the caller's). And **before the drop is final** (SCHEDULED, LIVE, PAUSED), F08a expects the status as it is,
    `winnerHandle: null`, and asks again every 3 s while LIVE/PAUSED (the live room hands over to the result on the
    socket's `closed`, which may reach the phone before this read says AWARDED).
 
+5. **`cancelReason` has no language.** It is the admin's one free-text string, shown as-is on the Amharic and the
+   English page (and read with the page's voice). A reason per locale, or a reason code the app translates, would let
+   D3 say it in the user's language. F08a shows the text as sent.
+
 ## Proposed change
-Additive, descriptions and declared errors only; no field or status changes.
+Additive for clients, but not wording only: it makes the bearer token optional on this read (today `security: []`,
+so a backend could ignore it and `mine` would always be null), makes `mine`'s three fields required when `mine` is
+there, declares the errors the other drop reads declare, and describes `refundedSantim`. No field or status is
+added or removed. Item 5 is a question; no YAML is proposed for it.
 
 ```yaml
   /drops/{dropId}/result:
@@ -47,17 +59,16 @@ Additive, descriptions and declared errors only; no field or status changes.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DropResult" }
-              example:
-                dropId: d0000000-0000-4000-8000-0000000000d2
-                status: AWARDED
-                winnerHandle: Abel_77
-                closedAt: "2026-11-21T19:11:00Z"
-                totalBids: 412
-                finalHash: "…"
-                cancelReason: null
-                refundedSantim: null
-                mine: { won: false, bidsUsed: 1, spentSantim: 2200 }
-        "401": { $ref: "#/components/responses/Problem" }
+        "401":
+          description: UNAUTHENTICATED (a bearer token was sent but is invalid, expired or revoked; omit it or refresh)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "403":
+          description: FORBIDDEN (a token was sent for a suspended or closed account)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
         "404":
           description: NOT_FOUND (no such drop, or not published yet)
           content:
@@ -68,8 +79,6 @@ Additive, descriptions and declared errors only; no field or status changes.
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
-        "429": { $ref: "#/components/responses/RateLimited" }
-        "503": { $ref: "#/components/responses/Busy" }
 
 components:
   schemas:

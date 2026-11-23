@@ -8,7 +8,7 @@ touches_money: true # true → money-reviewer (spent and refunded amounts, the c
 touches_live: false # true → live-clock-reviewer (no socket, no clock: the result is read over REST)
 touches_ui: true # true → design-match + a11y-i18n
 touches_api: true # true → contract-keeper (GET /drops/{id}/result, a new query key)
-touches_security: false # true → security-reviewer
+touches_security: true # true → security-reviewer (a user-scoped query key and a spectator read; set at review)
 ---
 # F08a — The result screen
 
