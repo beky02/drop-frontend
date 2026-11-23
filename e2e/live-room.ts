@@ -40,6 +40,10 @@ export const LIVE_STATES = [
   "on-break",
   "fee-changed",
   "bid-unknown",
+  // F06d: "Use free bids first?"
+  "free-ask",
+  "free-ask-no",
+  "c1-free",
 ] as const;
 export type LiveState = (typeof LIVE_STATES)[number];
 
@@ -350,6 +354,52 @@ export async function reachLiveState(
       const opened = await reachLiveState(page, request, testInfo, locale, "c1-not-yet");
       await alignMock(page, { bidsUsed: 0, freeTokens: 0 });
       await page.locator('button[data-state="ready"]').click();
+      await expect(
+        page.getByRole("dialog", { name: MESSAGES[locale].live.sheetTitle }),
+      ).toBeVisible();
+      return opened;
+    }
+    case "free-ask": {
+      // C5 with the stories' 2 free bids: a later bid, so the ask alone (F06d D1).
+      const opened = await c5Room(room, page, { tokens: true });
+      await page.locator('button[data-state="back"]').click();
+      await expect(
+        page.getByRole("dialog", { name: MESSAGES[locale].live.freeAskTitle }),
+      ).toBeVisible();
+      return opened;
+    }
+    case "free-ask-no": {
+      // After No on a later bid: the ask closed, the bar's button shows the fee, the free bids kept (F06d D1).
+      const opened = await reachLiveState(page, request, testInfo, locale, "free-ask");
+      const sheet = page.getByRole("dialog", { name: MESSAGES[locale].live.freeAskTitle });
+      await page.waitForTimeout(600); // the ask answers nothing for its first 500 ms (review L4)
+      await sheet.getByRole("button", { name: MESSAGES[locale].live.freeAskNo }).click();
+      await expect(sheet).toBeHidden();
+      await button(page, "back");
+      return opened;
+    }
+    case "c1-free": {
+      // A first bid with 2 free bids: the ask, Yes, then C1 with the free bid's button (F06d AC 2).
+      const opened = await room({
+        tokens: true,
+        messages: (s) => {
+          const snapshot = s.snapshot(3411, AT);
+          return [
+            { ...snapshot, recentBids: othersOnly(snapshot.recentBids), leaderHandle: "Meron_19" },
+            s.you(3411, AT, {
+              bidsUsed: 0,
+              spentSantim: 1000,
+              nextBidNumber: 1,
+              nextFeeSantim: 200,
+            }),
+          ];
+        },
+      });
+      await alignMock(page, { bidsUsed: 0, freeTokens: 2 });
+      await page.locator('button[data-state="ready"]').click();
+      const sheet = page.getByRole("dialog", { name: MESSAGES[locale].live.freeAskTitle });
+      await page.waitForTimeout(600); // the ask answers nothing for its first 500 ms (review L4)
+      await sheet.getByRole("button", { name: MESSAGES[locale].live.freeAskYes }).click();
       await expect(
         page.getByRole("dialog", { name: MESSAGES[locale].live.sheetTitle }),
       ).toBeVisible();

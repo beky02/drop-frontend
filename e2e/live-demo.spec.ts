@@ -139,6 +139,9 @@ test("a bid after choosing a state is answered as chosen; accepted brings the se
   await expect(bid).toHaveText(/free bid/);
   const freeSeq = (await mockState(page)).lastSeq!;
   await bid.click();
+  // F06d: asked once per drop; Yes sends the free bid (after the 500 ms in which the ask answers nothing, review L4).
+  await page.waitForTimeout(600);
+  await page.getByRole("button", { name: "Yes, use free bids" }).click();
   await expect(toast(page)).toContainText(/free bid/i);
   expect(await mockState(page)).toMatchObject({ freeTokens: 1, lastSeq: freeSeq + 1 });
 });
