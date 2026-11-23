@@ -78,3 +78,52 @@ error, the paused capsule). Fixes are in `deeee13`; each is proven by its test f
 Notes: after 4409, "Try again" reloads and may close the user's other connection in turn (two screens taking turns);
 that is the contract's rule for more than 5 connections. A hand-over after 4409 builds a new client, which connects:
 a user action (sign-in), not an automatic retry.
+
+## Automated gate
+| Check | Result | Command |
+| --- | --- | --- |
+| typecheck, lint (boundaries), unit (live 217, miniapp 755…), golden, i18n keys, contract types, format, static export | PASS | `pnpm check` (in `pnpm verify`) |
+| static export build (live and mock) | PASS | `pnpm build`, `pnpm build:mock` |
+| size-limit | PASS | `pnpm size` |
+| Playwright: live build 14, static (mock, e2e + axe) 242, dev 2, stories 234 | PASS, first run, no retries | `pnpm verify` |
+
+`pnpm verify` on `9bc2934` (after the review fixes, with a fresh fake live server): exit 0. Size: `/drop/live` 266.57 kB
+gz (F06d: 266.22), `/drop` 265.73, `/` 257.76, others ≤ 244.8; budget 300 kB.
+
+## Acceptance criteria
+| AC | Status | Evidence |
+| --- | --- | --- |
+| 1 R1 | met | drop-state.test "R1: a snapshot's rows show newest first in either order…"; samples oldest first |
+| 2 R2 | met | client.test "R2: NOT_FOUND stops the sub…"; live-room.test "R2: the socket's NOT_FOUND shows…" (title focused); screens `live-not-found-socket-{am,en}` |
+| 3 R3 | met | client.test "R3: after close 4409 no ticket and no socket…" + the each-test for 7 other codes; react.test "R3: … neither online nor the page coming back…"; live-room.test "R3: close 4409 shows the generic error…" (title focused, Try again reloads only online); screens `live-replaced-{am,en}` |
+| 4 R4 | met | view.test "R4: a PAUSED snapshot with pausedAt…" and "R4: after a resume, a second pause…"; live-room.test "R4: …"; screens `live-paused-snapshot-{am,en}` (0:52) |
+| 5 R5 | met | live.test "R5: a cancel refetches once after a random 0–2 s, and a hand-over drops the wait" |
+| 6 | met | `pnpm verify` exit 0 |
+
+## Screens
+| frame | state | am | en | matches? |
+| --- | --- | --- | --- | --- |
+| C7 | paused, from the snapshot's `pausedAt` | live-paused-snapshot-am.png | live-paused-snapshot-en.png | yes: 0:52 frozen, feed newest first |
+| — | not found (socket) | live-not-found-socket-am.png | live-not-found-socket-en.png | yes: the existing not-found state |
+| — | replaced (4409) | live-replaced-am.png | live-replaced-en.png | yes: the existing generic error (the user's gate choice) |
+
+## What changed
+- The feed shows bids newest first whatever order a snapshot sends (0.6.0 sends oldest first).
+- The server's `error` NOT_FOUND stops asking for that drop; the room shows "This drop isn't available".
+- Close 4409 stops every automatic reconnect; the room shows the generic error, and "Try again" reloads.
+- A paused clock reads the snapshot's `pausedAt`; the fold keeps it only while PAUSED.
+- The refetch after a cancel or postpone waits a random 0–2 s.
+
+## Deviations from the design
+None: existing states only.
+
+## Contract requests
+None.
+
+## Gaps
+- The real backend wasn't used: the fakes send the contract's messages and close codes (schema-validated).
+- The review fixes weren't re-reviewed (the user's rule).
+
+## Follow-ups
+The MINOR rows marked follow-up above. Most worth doing: L2 (honour the bid hold before the stopped screens) and a
+`contracts: sync 0.10.1` PR (wording only).
