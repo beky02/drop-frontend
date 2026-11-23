@@ -209,6 +209,7 @@ export async function reachLiveState(
           spentSantim: 3800,
           nextBidNumber: 6,
           nextFeeSantim: 1500,
+          freeTokens: 0, // the frames' user pays (see `paying`)
         }),
       );
       await button(page, "back");
