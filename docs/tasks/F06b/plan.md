@@ -148,7 +148,9 @@ cache, above the room, so Back, a hand-over or the navigation to the result can'
 - `apps/miniapp/src/features/live/live-room-screen.tsx` — tap, toast, G6, the hold.
 - `apps/miniapp/src/features/live/room-state.ts` (+ `.test.ts`) — free bid (B14).
 - `apps/miniapp/src/features/live/bid.test.tsx` — the bid on the app's wiring (fake live + shared MSW mock).
-- `apps/miniapp/src/test/live-room.tsx` — `remount()`, the tab's storage, holding a request.
+- `apps/miniapp/src/test/live-room.tsx` — `remount()`, the tab's storage, mock scenarios (`use`).
+- `apps/miniapp/src/features/live/live-room.test.tsx` — F06a's room tests: their user pays (`freeTokens: 0`), as in
+  the frames, now that a held token shows "free bid" (added while implementing).
 - `packages/ui/src/bid-button/*`, `packages/ui/src/stories.test.tsx`, `packages/ui/README.md` — `free`.
 - `packages/i18n/src/messages/{en,am}.json` — Q2's keys.
 - `e2e/live-room.ts`, `e2e/screens.spec.ts`, `e2e/a11y.spec.ts` — the states above; `e2e/live-room.spec.ts` — C1 →
