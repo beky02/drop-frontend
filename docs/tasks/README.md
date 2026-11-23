@@ -45,8 +45,9 @@ F11 → F12 (KICKOFF §6).
 | [F05f](F05f/spec.md) | Follow-up to F05e: screen reset after a failed refresh, false offline | — | F05e | done |
 | [F06](F06/spec.md) | Live room — every state | C1–C11, F7 | F03a, F03b, F05, F05e, F05f | in_progress |
 | [F06a](F06a/spec.md) | Split from F06: the live room and every state the server's state produces | C1, C4–C11 | F03a, F03b, F05, F05e, F05f | done |
-| [F06b](F06b/spec.md) | Split from F06: the bid — one tap, one key, the server's answer | C1–C3, C8 | F06a | todo |
+| [F06b](F06b/spec.md) | Split from F06: the bid — one tap, one key, the server's answer | C1–C3, C8 | F06a | planned |
 | [F06c](F06c/spec.md) | Split from F06: C9a's top-up and F7's reality check | C9a, F7 | F06b, F07 | todo |
+| [F06d](F06d/spec.md) | Follow-up to F06b: "Use free bids first?" once per drop | — | F06b | todo |
 | [F07](F07/spec.md) | Waiting room, top-up, telebirr hand-off | B1–B4, G4 | F04, F04d | todo |
 | [F08](F08/spec.md) | Results + Practice drop | D1–D4, A5a–c | F06 | todo |
 | [F09](F09/spec.md) | Claim flow | E1–E3, G7 | F08 | todo |

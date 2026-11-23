@@ -1,7 +1,7 @@
 ---
 id: F06b
 title: "Split from F06: the bid — one tap, one key, the server's answer"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: planned # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F06a]
 frames: ["C1", "C2", "C3", "C8"] # LiveRoom.dc.html views: the C1 sheet, sending, accepted, the too-late toast
 touches_money: true # true → money-reviewer
