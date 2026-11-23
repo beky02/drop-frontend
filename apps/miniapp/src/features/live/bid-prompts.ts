@@ -16,6 +16,8 @@ export interface BidPrompts {
   freeFirst(owner: string | null, dropId: string): boolean | undefined;
   /** Keeps the answer. Without a user id nothing is kept (no ask is shown then: `bidStep`). */
   chooseFree(owner: string | null, dropId: string, yes: boolean): void;
+  /** Called after every write, so a screen reading an answer shows the new one (`useSyncExternalStore`). */
+  subscribe(listener: () => void): () => void;
 }
 
 export function createBidPrompts(storage: () => Storage | undefined): BidPrompts {
@@ -36,6 +38,7 @@ export function createBidPrompts(storage: () => Storage | undefined): BidPrompts
     chooseFree(owner, dropId, yes) {
       if (owner !== null) tab.set(name(FREE, owner, dropId), yes ? "1" : "0");
     },
+    subscribe: (listener) => tab.subscribe(listener),
   };
 }
 

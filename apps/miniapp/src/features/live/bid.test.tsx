@@ -604,6 +604,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       const room = await open({ you: { ...C5, freeTokens: 2 }, freeTokens: 0 });
       expect(text(bar())).toBe("Bid back · free bid");
       await tap();
+      await run(TAP_LATCH_MS);
       act(() => fireEvent.click(screen.getByRole("button", { name: "Yes, use free bids" }))); // F06d
       await run(10);
       expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: true });
@@ -620,6 +621,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
         }),
       ).toBeInTheDocument();
       await tap();
+      await run(TAP_LATCH_MS);
       act(() => fireEvent.click(screen.getByRole("button", { name: "Yes, use free bids" }))); // F06d
       await run(10);
       expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: true });
@@ -651,10 +653,13 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       const room = await open({ you: C5_FREE, freeTokens: 2 });
       expect(text(bar())).toBe("Bid back · free bid"); // the default, before an answer, is yes
       await tap();
+      await run(TAP_LATCH_MS); // the user reads the ask (review L4: the first moment answers nothing)
       const ask = screen.getByRole("dialog", { name: ASK });
       expect(text(ask)).toContain(
         "You have 2 free bids. A free bid works like a paid one and costs nothing.",
       );
+      // The worst case before Yes sends (review M1): with no usable token the balance pays the fee.
+      expect(text(ask)).toContain("2 free bids left · otherwise ETB 10");
       expect(bids(room)).toHaveLength(0);
 
       answer(ask, "No, pay from my balance");
@@ -702,9 +707,54 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: false });
     });
 
+    it("a double tap on the bar: its second tap on the ask that just opened answers nothing (review L4)", async () => {
+      const room = await open({ you: C5_FREE, freeTokens: 2 });
+      await tap();
+      const ask = screen.getByRole("dialog", { name: ASK });
+      answer(ask, "No, pay from my balance"); // ~10 ms after the tap: where the bid button was
+      await run(100);
+      expect(screen.getByRole("dialog", { name: ASK })).toBe(ask); // still asking
+      expect(room.prompts.freeFirst(FIXTURE_IDS.user, DROP)).toBeUndefined();
+      expect(text(bar())).toBe("Bid back · free bid");
+      await run(TAP_LATCH_MS);
+      answer(ask, "No, pay from my balance");
+      await run(600);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(room.prompts.freeFirst(FIXTURE_IDS.user, DROP)).toBe(false);
+      expect(bids(room)).toHaveLength(0);
+    });
+
+    it("the deadline passes while the ask is open: Yes sends nothing and shows ended (review L1, B9)", async () => {
+      const room = await open({ you: C5_FREE, freeTokens: 2 });
+      await tap();
+      await run(TAP_LATCH_MS);
+      const ask = screen.getByRole("dialog", { name: ASK });
+      act(() => vi.setSystemTime(Date.now() + 60_000)); // between two ticks of the shared ticker
+      answer(ask, "Yes, use free bids");
+      expect(bids(room)).toHaveLength(0);
+      expect(text(bar())).toBe("Drop ended");
+      await run(600);
+      expect(bids(room)).toHaveLength(0);
+    });
+
+    it("a first bid, the deadline passed while the ask was open: the answer is kept, no C1 (review L1, L2)", async () => {
+      const room = await open({ you: FIRST_FREE, freeTokens: 2, mock: firstBidMock() });
+      await tap();
+      await run(TAP_LATCH_MS);
+      const ask = screen.getByRole("dialog", { name: ASK });
+      act(() => vi.setSystemTime(Date.now() + 60_000));
+      answer(ask, "Yes, use free bids");
+      expect(screen.queryByRole("dialog", { name: "Before your first bid" })).toBeNull();
+      expect(text(bar())).toBe("Drop ended");
+      expect(room.prompts.freeFirst(FIXTURE_IDS.user, DROP)).toBe(true); // D3: kept on the answer
+      await run(600);
+      expect(bids(room)).toHaveLength(0);
+    });
+
     it("a later bid: Yes sends the free bid at once, with true, and the token pays (AC 1)", async () => {
       const room = await open({ you: C5_FREE, freeTokens: 2 });
       await tap();
+      await run(TAP_LATCH_MS);
       answer(screen.getByRole("dialog", { name: ASK }), "Yes, use free bids");
       await run(10);
       expect(bids(room)).toHaveLength(1);
@@ -713,6 +763,20 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       expect(room.mock.db.wallet.balanceSantim).toBe(8500); // a token bid moves no money
       await run(600);
       expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("a later bid: a double tap on Yes sends one bid with one key (review M3)", async () => {
+      const room = await open({ you: C5_FREE, freeTokens: 2 });
+      await tap();
+      await run(2_000);
+      answer(screen.getByRole("dialog", { name: ASK }), "Yes, use free bids");
+      await run(100);
+      await tap(); // the second tap lands on the bar, now sending
+      await run(1_000);
+      expect(bids(room)).toHaveLength(1);
+      expect(bids(room)[0]!.idempotencyKey).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
     });
 
     it("a first bid: the ask, then C1 in the same sheet with the matching button; dismissing either sends nothing (AC 2)", async () => {
@@ -726,6 +790,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       expect(bids(room)).toHaveLength(0);
 
       await tap();
+      await run(TAP_LATCH_MS);
       const again = screen.getByRole("dialog", { name: ASK }); // nothing was kept: asked again
       answer(again, "No, pay from my balance");
       await run(10);
@@ -753,6 +818,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     it("a first bid: Yes → C1's 'Got it, use a free bid' → true; a double tap on Yes doesn't confirm C1 (AC 2)", async () => {
       const room = await open({ you: FIRST_FREE, freeTokens: 2, mock: firstBidMock() });
       await tap();
+      await run(TAP_LATCH_MS);
       answer(screen.getByRole("dialog", { name: ASK }), "Yes, use free bids");
       await run(10);
       const c1 = screen.getByRole("dialog", { name: "Before your first bid" });
@@ -786,15 +852,26 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(text(bar())).toBe("Reconnecting…");
       await run(20_000);
-      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(text(bar())).toBe("Bid back · free bid"); // back live, biddable again (review Q3)
+      expect(screen.queryByRole("dialog")).toBeNull(); // and the ask still waits for a tap
       expect(bids(room)).toHaveLength(0);
+    });
+
+    it("the button follows the stored answer whoever writes it (review Q2)", async () => {
+      const room = await open({ you: C5_FREE, freeTokens: 2 });
+      expect(text(bar())).toBe("Bid back · free bid");
+      act(() => room.prompts.chooseFree(FIXTURE_IDS.user, DROP, false));
+      expect(text(bar())).toBe("Bid back · ETB 10");
+      await tap();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: false });
     });
 
     it("Amharic: the ask is translated", async () => {
       await open({ you: C5_FREE, freeTokens: 2, locale: "am" });
       await tap();
       const ask = screen.getByRole("dialog", { name: "መጀመሪያ ነፃ ቢዶችን ይጠቀሙ?" });
-      expect(text(ask)).toContain("2 ነፃ ቢዶች አሉዎት።");
+      expect(text(ask)).toContain("2 ነፃ ቢድ አለዎት።");
       expect(within(ask).getByRole("button", { name: "አይ፣ ከቀሪ ሂሳቤ ልክፈል" })).toBeInTheDocument();
     });
   });

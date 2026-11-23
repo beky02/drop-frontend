@@ -42,6 +42,7 @@ export const LIVE_STATES = [
   "bid-unknown",
   // F06d: "Use free bids first?"
   "free-ask",
+  "free-ask-no",
   "c1-free",
 ] as const;
 export type LiveState = (typeof LIVE_STATES)[number];
@@ -367,6 +368,16 @@ export async function reachLiveState(
       ).toBeVisible();
       return opened;
     }
+    case "free-ask-no": {
+      // After No on a later bid: the ask closed, the bar's button shows the fee, the free bids kept (F06d D1).
+      const opened = await reachLiveState(page, request, testInfo, locale, "free-ask");
+      const sheet = page.getByRole("dialog", { name: MESSAGES[locale].live.freeAskTitle });
+      await page.waitForTimeout(600); // the ask answers nothing for its first 500 ms (review L4)
+      await sheet.getByRole("button", { name: MESSAGES[locale].live.freeAskNo }).click();
+      await expect(sheet).toBeHidden();
+      await button(page, "back");
+      return opened;
+    }
     case "c1-free": {
       // A first bid with 2 free bids: the ask, Yes, then C1 with the free bid's button (F06d AC 2).
       const opened = await room({
@@ -387,6 +398,7 @@ export async function reachLiveState(
       await alignMock(page, { bidsUsed: 0, freeTokens: 2 });
       await page.locator('button[data-state="ready"]').click();
       const sheet = page.getByRole("dialog", { name: MESSAGES[locale].live.freeAskTitle });
+      await page.waitForTimeout(600); // the ask answers nothing for its first 500 ms (review L4)
       await sheet.getByRole("button", { name: MESSAGES[locale].live.freeAskYes }).click();
       await expect(
         page.getByRole("dialog", { name: MESSAGES[locale].live.sheetTitle }),

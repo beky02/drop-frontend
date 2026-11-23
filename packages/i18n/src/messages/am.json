@@ -226,7 +226,7 @@
     "hintFree": "{count, plural, other {# ነፃ ቢዶች ቀርተዋል}} · ካልሆነ {fee}",
     "sheetOkFree": "ገባኝ፣ ነፃ ቢድ ልጠቀም",
     "freeAskTitle": "መጀመሪያ ነፃ ቢዶችን ይጠቀሙ?",
-    "freeAskBody": "{count, plural, other {# ነፃ ቢዶች አሉዎት።}} ነፃ ቢድ እንደ ተከፈለበት ቢድ ይሰራል፤ ምንም አያስከፍልም።",
+    "freeAskBody": "{count, plural, other {# ነፃ ቢድ አለዎት።}} ነፃ ቢድ እንደ ተከፈለበት ቢድ ይሰራል፤ ምንም አያስከፍልም።",
     "freeAskYes": "አዎ፣ ነፃ ቢዶችን ልጠቀም",
     "freeAskNo": "አይ፣ ከቀሪ ሂሳቤ ልክፈል",
     "placedFree": "ነፃ ቢድ · እየመሩ ነው",

@@ -64,6 +64,11 @@ amounts, a11y A7), `join.balanceAfter` ("{before} → {after}" with the arrow hi
 `<sr>` read in its place, A7), `join.inBodyNoReminders`, `join.monthlyStatus` (mirrors `live.dailyStatus`),
 `join.limitFallback`, `join.failed`, `join.errorBody`, `join.topupPending`, `join.topupError`, `home.postponed`,
 `home.details`. Changed: `detail.rules.4` takes `{first}` and `{last}` from the drop's phases (it said "5:00 → 0:30").
+F06d ("Use free bids first?", English approved at F06b's plan gate, Q2; Amharic drafted): `live.freeAskTitle`,
+`live.freeAskBody` (plural; Amharic `other` only, with the singular noun after the number as `home.freeBids`),
+`live.freeAskYes`, `live.freeAskNo` (money: "pay from my balance"). F06b's own drafts (`live.bidFree`, `live.hintFree`,
+`live.sheetOkFree`, `live.placedFree`, `live.freeBid`, `live.unknown*`, `live.flagOff*`, `live.failedTitle`,
+`live.toastBodyNoTime`, `live.feeChanged`) are listed in `docs/tasks/F06b/report.md`.
 
 **Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale
 store, the key check); F02c (`welcome.*`, `LOCALE_NAMES`); F04a (`useFormatDate`: dates in Addis time, the Home copy); F04b (`useFormatNumber`, the Detail and join copy).

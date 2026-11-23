@@ -38,6 +38,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { api as appApi, session as appSession } from "../../lib/api";
@@ -499,16 +500,18 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
   /** The bid's sheet: "Use free bids first?" (F06d), then C1 on a first bid (F06b B13). */
   const [sheet, setSheet] = useState<"ask" | "c1" | null>(null);
   /**
-   * After No closes the ask, the bid button is where the sheet's buttons were: a double tap's second tap would pay
-   * from it (review A1). Taps on it do nothing for as long as a button's own latch (`TAP_LATCH_MS`).
+   * The bid button and the ask's buttons share the bottom of the screen, so a double tap's second tap lands on the
+   * other one: on the ask that just opened (it would store an answer for the whole drop, review L4), or on the bid
+   * button after No closed the ask (it would pay, review A1). For as long as a button's own latch (`TAP_LATCH_MS`)
+   * after either, both do nothing. A count, not a ref: the taps read it, and a second hush inside the first's time
+   * keeps it quiet to the end of its own.
    */
-  const quiet = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (quiet.current !== null) clearTimeout(quiet.current);
-    },
-    [],
-  );
+  const [hushes, setHushes] = useState(0);
+  const quiet = hushes > 0;
+  const hush = () => {
+    setHushes((n) => n + 1);
+    setTimeout(() => setHushes((n) => n - 1), TAP_LATCH_MS);
+  };
   // After a 201, still locked until the user's state counts that bid, at most 3 s (B6).
   const settling =
     bidding.settling !== null && (user === null || user.bidsUsed < bidding.settling.bidNumber);
@@ -518,6 +521,13 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
     ended ||
     (tapEndedFor !== null && tapEndedFor === snapshot.deadlineAt) ||
     bidding.last?.answer.kind === "tooLate";
+  // Subscribed, so any write of the answer relabels the button and changes what it sends (review Q2).
+  const { owner } = bidding;
+  const freeFirst = useSyncExternalStore(
+    prompts.subscribe,
+    () => prompts.freeFirst(owner, dropId),
+    () => undefined,
+  );
   const state = roomState({
     status: snapshot.status,
     connection: live.connection,
@@ -531,7 +541,7 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
     user,
     myHandle,
     // The user's answer to "Use free bids first?" in this drop; yes until they answer (PRD §6, F06d D4).
-    freeTokensFirst: prompts.freeFirst(bidding.owner, dropId) ?? true,
+    freeTokensFirst: freeFirst ?? true,
     sending: bidding.pending || settling,
   });
   const leading = isLeading(user, snapshot.leaderHandle, myHandle);
@@ -558,11 +568,12 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
   const stepFor = (button: BiddableButton) =>
     bidStep(prompts, { owner: bidding.owner, dropId, first: button.state === "ready", freeTokens });
   const onBid = (button: BiddableButton) => {
-    if (quiet.current !== null || atZero()) return;
+    if (quiet || atZero()) return;
     // "Use free bids first?" once per user and drop (F06d), then C1 on a first bid (B13); else the bid goes.
     const step = stepFor(button);
-    if (step === "send") send(button);
-    else setSheet(step);
+    if (step === "send") return send(button);
+    if (step === "ask") hush();
+    setSheet(step);
   };
   const biddable =
     state.kind === "player" && (state.button.state === "ready" || state.button.state === "back")
@@ -574,21 +585,18 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
    * (CLAUDE.md rule 7).
    */
   const answer = (yes: boolean) => {
-    if (!biddable) return;
+    if (!biddable || quiet) return;
     prompts.chooseFree(bidding.owner, dropId, yes);
     const step = stepFor(biddable);
-    setSheet(step === "c1" ? "c1" : null);
+    // C1 only while the clock runs: past 0:00 the answer is kept and the room shows ended (B9, review L2).
+    setSheet(step === "c1" && !atZero() ? "c1" : null);
     if (step !== "send") return;
-    if (yes) {
-      send(biddable);
-      return;
-    }
-    quiet.current = setTimeout(() => {
-      quiet.current = null;
-    }, TAP_LATCH_MS);
+    if (yes) send(biddable);
+    else hush();
   };
-  // The server changed the state under the sheet (reconnecting, someone's bid, the tokens gone…): closed, and it opens
-  // again only on a tap (F06b Q3, F06d D5). The ask needs free bids; C1 a first bid.
+  // The server changed the state under the sheet so that it no longer fits (reconnecting, paused, ended, the user's
+  // bid counted elsewhere, the tokens gone…): closed, and it opens again only on a tap (F06b Q3, F06d D5). The ask needs
+  // a biddable button and free bids; C1 a first bid. Someone else's bid changes neither.
   const sheetFits =
     sheet === "ask" ? biddable !== null && freeTokens > 0 : biddable?.state === "ready";
   if (sheet !== null && !sheetFits) setSheet(null);
