@@ -183,8 +183,9 @@ export const DEMO_EVENTS = [
 export type DemoEventName = (typeof DEMO_EVENTS)[number];
 
 /**
- * The room seq each event assumes when the caller doesn't know it (the stateless CLI): the seqs e2e/live-demo.ts sent
- * before F06e — `bid` 313, `accepted*` 312 (the user's bid after the outbid room's 311), the others 313.
+ * The room seq each event assumes when the caller doesn't know it (the stateless CLI), so it sends what e2e/live-demo.ts
+ * sent before F06e: `bid` and `accepted*` go at this seq + 1 (313, and 312: the user's bid after the outbid room's
+ * 311), the others at this seq (313).
  */
 export const DEMO_EVENT_CLI_SEQ: Record<DemoEventName, number> = {
   bid: 312,

@@ -212,6 +212,14 @@ test("every next-bid answer from the panel answers the next tap, once (AC 1)", a
   await answered(1);
   expect(await bids(page)).toEqual([expect.objectContaining({ status: 201, scenario: null })]);
 
+  // So does another answer, without a room: the mock's real clearScenarios (review Q5).
+  await chooseDemoRoom(page, live, "outbid");
+  await demo(page, "FEE_CHANGED");
+  await demo(page, "Placed (default)");
+  await tap();
+  await answered(1);
+  expect(await bids(page)).toEqual([expect.objectContaining({ status: 201, scenario: null })]);
+
   for (const code of LAST) {
     await page.reload(); // the last answer is kept for the page's life (F06b Q1)
     await chooseDemoRoom(page, live, "outbid");
@@ -246,6 +254,7 @@ test("every event from the panel reaches the room, at the room's seq (AC 1)", as
   await demo(page, "Silence (C10)");
   await button(page, "off");
   await status(page, "outbid"); // back on reconnect, as chosen (above the pushed bid)
+  await expect(page.getByText("Abel_77")).toHaveCount(0); // the room as chosen, on the page too (review L5)
   expect(await mockState(page)).toMatchObject({ leader: "Meron_19", lastSeq: roomSeq + 2 });
 
   await demo(page, "Closed");
@@ -284,7 +293,6 @@ test("collapsed, the pill never covers the bid button or its toast at 360 × 800
     await chooseDemoRoom(page, live, room);
     await SHOWS[room](page);
     await apart(room, bid);
-    expect(await pill.boundingBox()).toMatchObject({ height: expect.any(Number) });
     expect((await pill.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   }
   await chooseDemoRoom(page, live, "outbid");

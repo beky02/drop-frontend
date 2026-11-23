@@ -83,7 +83,8 @@ export function alignMock(
         drop.deadlineAt = message.deadlineAt;
         break;
       case "closed":
-        drop.status = "CLOSED";
+        // CLOSED is reserved (contract DropStatus): an end with a winner is AWARDED, without one NO_WINNER.
+        drop.status = message.winnerHandle === null ? "NO_WINNER" : "AWARDED";
         drop.winnerHandle = message.winnerHandle;
         drop.bidCount = message.totalBids;
         break;

@@ -356,6 +356,21 @@ describe("the live room's demo panel only in mock mode (F06e)", () => {
     expect(await ruleIds(file, code)).toContain("no-restricted-imports");
   });
 
+  it("…nor from a sibling folder (../live-demo), and no import() with a computed path outside api.ts (review SEC1)", async () => {
+    const code = `import { createLiveDemo } from "../live-demo/demo";${use("createLiveDemo")}`;
+    expect(await ruleIds("apps/miniapp/src/lib/sub/probe.tsx", code)).toContain(
+      "no-restricted-imports",
+    );
+    const computed = "export const load = () => import(`./live-demo/panel`);\n";
+    expect(await ruleIds("apps/miniapp/src/lib/probe.ts", computed)).toContain(
+      "no-restricted-syntax",
+    );
+    const fromName = "export const load = (name: string) => import(name);\n";
+    expect(await ruleIds("apps/miniapp/src/features/probe.ts", fromName)).toContain(
+      "no-restricted-syntax",
+    );
+  });
+
   it("only src/lib/api.ts loads it, with import() of ./live-demo/panel", async () => {
     const lazy = (specifier: string) => `export const load = () => import("${specifier}");\n`;
     expect(await ruleIds("apps/miniapp/src/lib/api.ts", lazy("./live-demo/panel"))).toEqual([]);

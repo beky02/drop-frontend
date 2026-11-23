@@ -114,6 +114,7 @@ for (const locale of LOCALES) {
       await expect(page.locator('[data-status="outbid"]')).toBeVisible();
       if (state === "open") {
         await page.getByRole("button", { name: "Live room demo (mock mode)" }).click();
+        await expect(page.getByRole("dialog", { name: "Live room demo" })).toBeVisible();
       }
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });

@@ -19,7 +19,9 @@ type Sent = { scope?: string; do: string; messages?: { type: string; seq: number
   unknown
 >;
 let sent: Sent[];
-let refuse: number | null;
+let refuse: number | "network" | null;
+/** The mock as the fake server's first `reset` found it (the panel aligns the mock first). */
+let atFirstReset: { resets: number; bidsUsed: number | undefined } | null;
 let mocks: Omit<MockControls, "use" | "clearScenarios"> & {
   use: Mock<MockControls["use"]>;
   clearScenarios: Mock<MockControls["clearScenarios"]>;
@@ -30,6 +32,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   sent = [];
   refuse = null;
+  atFirstReset = null;
   resets = 0;
   const api = createMockApi();
   mocks = {
@@ -53,7 +56,12 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
       expect(url).toBe("http://127.0.0.1:4175/control");
-      sent.push(JSON.parse(String(init.body)));
+      if (refuse === "network") throw new TypeError("Failed to fetch");
+      const body = JSON.parse(String(init.body)) as Sent;
+      if (body.do === "reset" && !atFirstReset) {
+        atFirstReset = { resets, bidsUsed: mocks.db.myDrops[DROP]?.bidsUsed };
+      }
+      sent.push(body);
       return refuse ? new Response("nope", { status: refuse }) : Response.json({ ok: true });
     }),
   );
@@ -90,7 +98,9 @@ describe("F06e — the live room's demo panel", () => {
       </QueryClientProvider>,
     );
     expect(container.querySelector(`[data-drop-demo="${DEMO_MARKER}"]`)).not.toBeNull();
-    expect(pill().className).toMatch(/min-h-12/);
+    expect(pill().style.minHeight).toBe("48px");
+    // No Tailwind class: the folder is kept out of Tailwind's scan (the live build's CSS has nothing of it).
+    expect(container.querySelector("[class]")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(pill());
     const dialog = screen.getByRole("dialog", { name: "Live room demo" });
@@ -108,6 +118,8 @@ describe("F06e — the live room's demo panel", () => {
     const { invalidated } = renderPanel();
     mocks.db.myDrops[DROP]!.bidsUsed = 9; // something the reset must undo
     await choose("outbid");
+    // The mock was reset and aligned before the fake server's reset (its REST reads after the reconnect agree).
+    expect(atFirstReset).toEqual({ resets: 1, bidsUsed: 4 });
     expect(resets).toBe(1);
     const room = demoRoom("outbid", { dropId: DROP, nowMs: NOW });
     expect(sent.map((s) => s.do)).toEqual(["reset", "reply"]);
@@ -143,7 +155,7 @@ describe("F06e — the live room's demo panel", () => {
     ]);
     expect(sent[0]).toMatchObject({ messages: [{ bid: { handle: "Abel_77" } }] });
     // …and the mock moved with the room.
-    expect(mocks.db.drops[DROP]).toMatchObject({ status: "CLOSED", bidCount: 313 });
+    expect(mocks.db.drops[DROP]).toMatchObject({ status: "AWARDED", bidCount: 313 });
     expect(mocks.db.myDrops[DROP]).toMatchObject({ bidsUsed: 5 });
   });
 
@@ -223,12 +235,70 @@ describe("F06e — the live room's demo panel", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("next bid: placed (TOO_LATE used)");
   });
 
-  it("a refusal from the fake server shows, and the panel stays open", async () => {
+  it("silence keeps the armed answer: the room comes back with it", async () => {
     renderPanel();
-    refuse = 403;
     await choose("outbid");
+    await choose("No answer (twice)");
+    mocks.use.mockClear();
+    await choose("Silence (C10)");
+    expect(mocks.use.mock.calls).toEqual([
+      ["bid:NETWORK", { once: true }],
+      ["bid:NETWORK", { once: true }],
+    ]);
+    fireEvent.click(pill());
+    expect(screen.getByRole("dialog")).toHaveTextContent("next bid: No answer (twice)");
+  });
+
+  it("ON_BREAK: the server's /me says so too, until another answer", async () => {
+    renderPanel();
+    await choose("outbid");
+    await choose("ON_BREAK");
+    expect(mocks.db.me.breakUntil).toBe(new Date(NOW + DEMO_BREAK_MS).toISOString());
+    await choose("Placed (default)");
+    expect(mocks.db.me.breakUntil).toBeNull();
+  });
+
+  it("someone's bid waits until a placed bid of the user's reached the room (D5: push Accepted first)", async () => {
+    renderPanel();
+    await choose("outbid");
+    (mocks.log as LoggedRequest[]).push({
+      op: "POST /drops/{dropId}/bids",
+      status: 201,
+    } as LoggedRequest);
+    sent = [];
+    await choose("Someone bids");
+    expect(sent).toEqual([]);
+    expect(screen.getByRole("status")).toHaveTextContent(/push Accepted first/);
+    await choose("Accepted (your bid 5)");
+    await choose("Someone bids");
+    expect(sent.map((s) => s.messages?.map((m) => `${m.type} ${m.seq}`))).toEqual([
+      ["bid 312", "you 312"],
+      ["bid 313"],
+    ]);
+  });
+
+  it("a refusal from the fake server shows, the panel stays open, and the room stays as it was", async () => {
+    renderPanel();
+    await choose("outbid");
+    refuse = 403;
+    await choose("leading");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("fake live server: reset → 403 nope");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Room not changed: fake live server: reset → 403 nope",
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent("Room: outbid · seq 311");
+    expect(mocks.db.leaders[DROP]).toBe("Meron_19"); // the mock back as outbid's server
+    expect(mocks.db.myDrops[DROP]).toMatchObject({ bidsUsed: 4 });
+  });
+
+  it("a fake server that doesn't answer is named, with how to start it", async () => {
+    renderPanel();
+    refuse = "network";
+    await choose("outbid");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /127\.0\.0\.1:4175 didn't answer.*pnpm fake-live/,
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent("Room: as it opened");
   });
 
   it("a page whose ?id= the mock doesn't have says so and sends nothing", async () => {

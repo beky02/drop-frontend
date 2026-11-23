@@ -29,6 +29,19 @@ export const DEMO_BREAK_MS = 60_000;
 /** The slow answer's Retry-After: the bid's one resend goes 3 s later (F06b: a 429 of ≤ 10 s is resent). */
 export const DEMO_SLOW_RETRY_S = 3;
 
+/**
+ * In every mock build's panel chunk (the panel's `data-drop-demo`, this module's errors); a live build containing it
+ * fails (scripts/api-mode.mjs), so this module can't ship without the panel's marker either.
+ */
+export const DEMO_MARKER = "__dropLiveDemo__";
+
+/** What the panel shows when an action fails. */
+export class DemoError extends Error {
+  override name = DEMO_MARKER;
+}
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
 export type FakeLiveControl = (operation: {
   do: string;
   [field: string]: unknown;
@@ -40,13 +53,21 @@ export function fakeLiveControl(
   base = `http://127.0.0.1:${LOCAL_LIVE_PORT}`,
 ): FakeLiveControl {
   return async (operation) => {
-    const response = await fetch(`${base}/control`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(scope === null ? operation : { scope, ...operation }),
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${base}/control`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(scope === null ? operation : { scope, ...operation }),
+      });
+    } catch {
+      // Not running, the port taken by something else, or (before F06e) a server without CORS: say what to do.
+      throw new DemoError(
+        `The fake live server at ${new URL(base).host} didn't answer: is it running? \`pnpm dev\` starts it, or \`pnpm fake-live\` (restart it after pulling F06e).`,
+      );
+    }
     if (!response.ok) {
-      throw new Error(
+      throw new DemoError(
         `fake live server: ${operation.do} → ${response.status} ${await response.text()}`,
       );
     }
@@ -93,6 +114,10 @@ export function createLiveDemo({
   let answer: BidAnswer = "placed";
   /** The mock's log length when the answer was armed: a bid after it used the answer. */
   let armedAt = 0;
+  /** The mock's log length when the room last heard from the panel: a 201 after it hasn't reached the room (D5). */
+  let heardAt = 0;
+  const bidsSince = (index: number) =>
+    mocks.log.slice(index).filter((entry) => entry.op === "POST /drops/{dropId}/bids");
 
   /** The mock as the chosen room's server: fixtures again (no armed answer, empty log), then the room's state. */
   const realign = (chosen: DemoRoom) => {
@@ -101,6 +126,7 @@ export function createLiveDemo({
     seq = chosen.seq;
     answer = "placed";
     armedAt = 0;
+    heardAt = 0;
   };
 
   /** The room, above every seq sent so far, and the mock as its server. */
@@ -111,25 +137,79 @@ export function createLiveDemo({
     return chosen;
   };
 
+  const answerUsed = () => answer !== "placed" && bidsSince(armedAt).length > 0;
+
+  const arm = (next: BidAnswer) => {
+    mocks.clearScenarios();
+    if (answer === "EXCLUDED") mocks.db.me.excludedUntil = null;
+    if (answer === "ON_BREAK") mocks.db.me.breakUntil = null;
+    answer = next;
+    armedAt = mocks.log.length;
+    const once = (name: ScenarioName, options = {}) => mocks.use(name, { once: true, ...options });
+    // The server's /me says so too while it lasts (contract Me.breakUntil / excludedUntil).
+    const until = () => new Date(now() + DEMO_BREAK_MS).toISOString();
+    switch (next) {
+      case "placed":
+        return;
+      case "no-answer": // the send and its one resend
+        once("bid:NETWORK");
+        once("bid:NETWORK");
+        return;
+      case "lost":
+        return once("bid:LOST");
+      case "slow":
+        return once("bid:RATE_LIMITED", { retryAfterS: DEMO_SLOW_RETRY_S });
+      case "ON_BREAK": {
+        const breakUntil = until();
+        mocks.db.me.breakUntil = breakUntil;
+        return once("bid:ON_BREAK", { breakUntil });
+      }
+      case "EXCLUDED":
+        mocks.db.me.excludedUntil = until();
+        return once("bid:EXCLUDED");
+      default:
+        return once(`bid:${next}`);
+    }
+  };
+
   return {
     get state() {
-      const answerUsed =
-        answer !== "placed" &&
-        mocks.log.slice(armedAt).some((entry) => entry.op === "POST /drops/{dropId}/bids");
-      return { room: room?.name ?? null, seq, answer, answerUsed };
+      return { room: room?.name ?? null, seq, answer, answerUsed: answerUsed() };
     },
 
     // Mock first, so the REST reads after the reconnect agree; then the CLI's order: reset (cuts the sockets, the room
     // reconnects and subscribes again), then the reply every `sub` gets.
     async chooseRoom(name) {
+      const before = room;
+      const beforeSeq = seq;
       const chosen = place(name);
-      await control({ do: "reset" });
-      await control({ do: "reply", dropId, messages: chosen.messages });
+      try {
+        await control({ do: "reset" });
+        await control({ do: "reply", dropId, messages: chosen.messages });
+      } catch (error) {
+        // The page didn't get it: the panel and the mock go back to the room it has (review Q1, L3).
+        room = before;
+        if (before) {
+          realign(before);
+          seq = beforeSeq;
+        } else {
+          seq = null;
+        }
+        throw new DemoError(`Room not changed: ${messageOf(error)}`);
+      }
       sent(chosen.messages);
     },
 
     async pushEvent(name) {
-      if (!room || seq === null) throw new Error("Choose a room first: events continue its story.");
+      if (!room || seq === null) {
+        throw new DemoError("Choose a room first: events continue its story.");
+      }
+      // A server sends the user's accepted bid before anyone's next one; the panel doesn't echo it (D5).
+      if (name === "bid" && bidsSince(heardAt).some((entry) => entry.status === 201)) {
+        throw new DemoError(
+          "Your placed bid hasn't reached the room yet: push Accepted first (a server sends it before anyone else's bid).",
+        );
+      }
       const event = demoEvent(name, {
         dropId,
         nowMs: now(),
@@ -139,47 +219,24 @@ export function createLiveDemo({
       });
       if (event === "silence") {
         // The quiet socket goes stale, the client reconnects, and the reply brings the chosen room back (plan D3):
-        // the room again, above what was pushed since.
+        // the room again, above what was pushed since, with the answer still armed (review Q3).
+        const keep = answerUsed() ? "placed" : answer;
         const again = place(room.name);
         await control({ do: "reply", dropId, messages: again.messages });
         sent(again.messages);
         await control({ do: "silence" });
+        if (keep !== "placed") arm(keep);
         return;
       }
       await control({ do: "push", messages: event });
       sent(event);
       alignMock(mocks.db, dropId, event, new Date(now()));
+      heardAt = mocks.log.length;
       seq = Math.max(seq, ...event.filter(isBid).map((message) => message.seq));
     },
 
     armAnswer(next) {
-      mocks.clearScenarios();
-      if (answer === "EXCLUDED") mocks.db.me.excludedUntil = null;
-      answer = next;
-      armedAt = mocks.log.length;
-      const once = (name: ScenarioName, options = {}) =>
-        mocks.use(name, { once: true, ...options });
-      const breakUntil = () => new Date(now() + DEMO_BREAK_MS).toISOString();
-      switch (next) {
-        case "placed":
-          return;
-        case "no-answer": // the send and its one resend
-          once("bid:NETWORK");
-          once("bid:NETWORK");
-          return;
-        case "lost":
-          return once("bid:LOST");
-        case "slow":
-          return once("bid:RATE_LIMITED", { retryAfterS: DEMO_SLOW_RETRY_S });
-        case "ON_BREAK":
-          return once("bid:ON_BREAK", { breakUntil: breakUntil() });
-        case "EXCLUDED":
-          // The server's /me says so too (G6 counts down to it).
-          mocks.db.me.excludedUntil = breakUntil();
-          return once("bid:EXCLUDED");
-        default:
-          return once(`bid:${next}`);
-      }
+      arm(next);
     },
   };
 }

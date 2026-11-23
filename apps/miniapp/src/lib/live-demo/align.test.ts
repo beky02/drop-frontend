@@ -139,11 +139,17 @@ describe("F06e — the browser mock kept in step with the demo room (plan D1)", 
 
     const closed = aligned("leading");
     closed.apply(demoEvent("closed", { ...at, seq: closed.room.seq }) as DropMessage[]);
+    // CLOSED is reserved (contract DropStatus): a winner → AWARDED, none → NO_WINNER.
     expect(closed.mock.db.drops[DROP]).toMatchObject({
-      status: "CLOSED",
+      status: "AWARDED",
       winnerHandle: "Meron_19",
     });
     expect((await closed.bid()).code).toBe("NOT_LIVE");
+
+    const noWinner = aligned("outbid");
+    const [ending] = demoEvent("closed", { ...at, seq: room.seq }) as DropMessage[];
+    noWinner.apply([{ ...ending!, winnerHandle: null } as DropMessage]);
+    expect(noWinner.mock.db.drops[DROP]).toMatchObject({ status: "NO_WINNER", winnerHandle: null });
 
     const cancelled = aligned("outbid");
     cancelled.apply(demoEvent("cancelled", { ...at, seq: room.seq }) as DropMessage[]);

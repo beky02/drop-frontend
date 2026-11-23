@@ -57,6 +57,12 @@ const LIVE_VALIDATE_IMPORT = {
 
 const demoOnlyLazily =
   "The live room's demo panel (src/lib/live-demo, F06e) ships only in a mock build: src/lib/api.ts loads ./live-demo/panel with import() behind the mode (loadLiveDemo); nothing imports it statically.";
+/** Every shipping mini-app file: import() only of a literal path, so the rules above can see what it loads (F06e). */
+const COMPUTED_IMPORT = {
+  selector: 'ImportExpression[source.type!="Literal"]',
+  message:
+    "import() takes a literal path in the mini-app: lint must see what it loads (the mocks and the demo panel only in mock mode).",
+};
 /** Every mini-app file but src/lib/api.ts: no import() of the demo panel. */
 const DEMO_IMPORT = {
   selector: "ImportExpression[source.value=/live-demo\\//]",
@@ -314,7 +320,7 @@ export default defineConfig([
               message: liveDevToolsOnlyLazily,
             },
             {
-              group: ["**/lib/live-demo/*", "./live-demo/*", "@/lib/live-demo/*"],
+              group: ["**/live-demo", "**/live-demo/*", "@/lib/live-demo", "@/lib/live-demo/*"],
               message: demoOnlyLazily,
             },
           ],
@@ -347,6 +353,7 @@ export default defineConfig([
         LIVE_TESTING_IMPORT,
         LIVE_VALIDATE_IMPORT,
         DEMO_IMPORT,
+        COMPUTED_IMPORT,
       ],
     },
   },
@@ -371,12 +378,21 @@ export default defineConfig([
             'ImportExpression[source.value=/live-demo\\//]:not([source.value="./live-demo/panel"])',
           message: demoOnlyLazily,
         },
+        COMPUTED_IMPORT,
       ],
     },
   },
   {
     files: ["apps/miniapp/src/lib/live.tsx"],
-    rules: { "no-restricted-syntax": ["error", MOCKS_IMPORT, LIVE_TESTING_IMPORT, DEMO_IMPORT] },
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        MOCKS_IMPORT,
+        LIVE_TESTING_IMPORT,
+        DEMO_IMPORT,
+        COMPUTED_IMPORT,
+      ],
+    },
   },
   // packages/live ships in the mini-app: its runtime code never reaches for the mocks (its tests may).
   {

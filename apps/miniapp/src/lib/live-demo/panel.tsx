@@ -4,12 +4,17 @@
 // into any state, push live events and choose the next bid's answer, with the browser mock kept in step (./demo.ts).
 // Only src/lib/api.ts loads it, with import() behind the mode (loadLiveDemo), so it never reaches a live build
 // (scripts/api-mode.mjs looks for DEMO_MARKER). English only: dev tooling, not user copy (plan).
+// Styled inline with the theme's variables, never with Tailwind classes: app/globals.css keeps this folder out of
+// Tailwind's scan, so the live build's stylesheet has nothing of it (review P1).
+import type { MockControls } from "@drop/api/mocks/browser";
 import { DEMO_EVENTS, DEMO_ROOMS, type DemoEventName } from "@drop/live/testing";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { apiReady } from "../api";
 import {
   BID_ANSWERS,
+  DEMO_MARKER,
+  DemoError,
   createLiveDemo,
   fakeLiveControl,
   type BidAnswer,
@@ -17,8 +22,7 @@ import {
   type LiveDemoState,
 } from "./demo";
 
-/** In the panel's chunk of every mock build; a live build containing it fails (scripts/api-mode.mjs). */
-export const DEMO_MARKER = "__dropLiveDemo__";
+export { DEMO_MARKER };
 
 const EVENT_LABELS: Record<DemoEventName, string> = {
   bid: "Someone bids",
@@ -40,6 +44,76 @@ const answerLabel = (answer: BidAnswer) =>
 
 const INITIAL: LiveDemoState = { room: null, seq: null, answer: "placed", answerUsed: false };
 
+/**
+ * Per mock (the page's) and drop: what the page was sent outlives the panel's mount, as the app's live client does
+ * (review L2), until a reload brings a new mock.
+ */
+const demosByMock = new WeakMap<MockControls, Map<string, LiveDemo>>();
+
+const SMALL: CSSProperties = { fontSize: 13, lineHeight: "var(--lh-small, 1.5)" };
+const MUTED: CSSProperties = { ...SMALL, color: "var(--c-text-2)" };
+const STYLES = {
+  pill: {
+    position: "fixed",
+    top: 208,
+    right: 12,
+    zIndex: 50,
+    minHeight: 48,
+    minWidth: 48,
+    padding: "0 16px",
+    border: 0,
+    borderRadius: 9999,
+    background: "var(--c-indigo)",
+    color: "var(--c-surface)",
+    fontSize: 13,
+    fontWeight: 700,
+    opacity: 0.9,
+    boxShadow: "0 4px 12px rgb(0 0 0 / 0.25)",
+  },
+  dialog: {
+    position: "fixed",
+    inset: 8,
+    zIndex: 50,
+    margin: "0 auto",
+    maxWidth: 480,
+    overflowY: "auto",
+    padding: 16,
+    border: "1px solid var(--c-line)",
+    borderRadius: 20,
+    background: "var(--c-surface)",
+    color: "var(--c-indigo)",
+    boxShadow: "0 12px 32px rgb(0 0 0 / 0.3)",
+  },
+  header: { display: "flex", alignItems: "center", gap: 8 },
+  title: { flex: 1, margin: 0, fontSize: 18, lineHeight: "24px", fontWeight: 700 },
+  close: {
+    minHeight: 48,
+    minWidth: 48,
+    padding: "0 12px",
+    border: "1px solid var(--c-line)",
+    borderRadius: 16,
+    background: "transparent",
+    color: "inherit",
+    ...SMALL,
+  },
+  section: { marginTop: 16 },
+  sectionTitle: { margin: 0, fontSize: 15, lineHeight: "24px", fontWeight: 700 },
+  grid: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 },
+} satisfies Record<string, CSSProperties>;
+
+const choiceStyle = (pressed: boolean, disabled: boolean): CSSProperties => ({
+  minHeight: 48,
+  padding: "0 12px",
+  border: `1px solid ${pressed ? "var(--c-indigo)" : "var(--c-line)"}`,
+  borderRadius: 16,
+  background: pressed ? "var(--c-tag)" : "transparent",
+  color: "inherit",
+  textAlign: "left",
+  overflowWrap: "anywhere",
+  opacity: disabled ? 0.5 : 1,
+  ...SMALL,
+});
+
 export function LiveDemoPanel() {
   const queryClient = useQueryClient();
   const titleId = useId();
@@ -47,7 +121,6 @@ export function LiveDemoPanel() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [state, setState] = useState<LiveDemoState>(INITIAL);
-  const demos = useRef(new Map<string, LiveDemo>());
   const pill = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -56,13 +129,17 @@ export function LiveDemoPanel() {
   const demoFor = async (): Promise<LiveDemo> => {
     await apiReady();
     const mocks = window.__dropMocks;
-    if (!mocks) throw new Error("The browser mock isn't running.");
+    if (!mocks) throw new DemoError("The browser mock isn't running.");
     const dropId = new URLSearchParams(window.location.search).get("id") ?? "";
-    if (!mocks.db.drops[dropId]) throw new Error("No drop in the mock for this ?id=.");
-    let demo = demos.current.get(dropId);
+    if (!Object.hasOwn(mocks.db.drops, dropId)) {
+      throw new DemoError("No drop in the mock for this ?id=.");
+    }
+    let demos = demosByMock.get(mocks);
+    if (!demos) demosByMock.set(mocks, (demos = new Map()));
+    let demo = demos.get(dropId);
     if (!demo) {
       demo = createLiveDemo({ mocks, control: fakeLiveControl(mocks.liveScope), dropId });
-      demos.current.set(dropId, demo);
+      demos.set(dropId, demo);
     }
     return demo;
   };
@@ -74,7 +151,7 @@ export function LiveDemoPanel() {
     try {
       demo = await demoFor();
       await action(demo);
-      // The room's REST reads (/me, /wallet, /drops/{id}/me) again, from the mock as it is now.
+      // The room's REST reads again (/me, /wallet, /drops/{id}/me, the drop), from the mock as it is now.
       void queryClient.invalidateQueries();
       setNote(done);
       setOpen(false);
@@ -117,31 +194,22 @@ export function LiveDemoPanel() {
           aria-expanded={false}
           aria-label="Live room demo (mock mode)"
           onClick={() => toggle(true)}
-          className="fixed top-52 right-3 z-50 min-h-12 min-w-12 rounded-full bg-indigo px-4 text-small font-bold text-surface opacity-90 shadow-lg"
+          style={STYLES.pill}
         >
           Demo
         </button>
       )}
       {open && (
-        <section
-          role="dialog"
-          aria-labelledby={titleId}
-          className="fixed inset-2 z-50 mx-auto max-w-[480px] overflow-y-auto rounded-card border border-line bg-surface p-4 text-indigo shadow-xl"
-        >
-          <div className="flex items-center gap-2">
-            <h2 id={titleId} className="flex-1 text-title">
+        <section role="dialog" aria-labelledby={titleId} style={STYLES.dialog}>
+          <div style={STYLES.header}>
+            <h2 id={titleId} style={STYLES.title}>
               Live room demo
             </h2>
-            <button
-              ref={close}
-              type="button"
-              onClick={() => setOpen(false)}
-              className="min-h-12 min-w-12 rounded-btn border border-line px-3 text-small"
-            >
+            <button ref={close} type="button" onClick={() => setOpen(false)} style={STYLES.close}>
               Close
             </button>
           </div>
-          <p className="mt-1 text-small text-text-2">
+          <p style={{ ...MUTED, margin: "4px 0 0" }}>
             Mock mode only. Room: <b>{state.room ?? "as it opened"}</b>
             {state.seq !== null && ` · seq ${state.seq}`} · next bid:{" "}
             <b>
@@ -150,14 +218,14 @@ export function LiveDemoPanel() {
             </b>
           </p>
           {note && (
-            <p role="status" className="mt-2 text-small">
+            <p role="status" style={{ ...SMALL, margin: "8px 0 0" }}>
               {note}
             </p>
           )}
 
           <Section
             title="Room state"
-            hint="Resets the mock to this room. The page reconnects (slower if you switch quickly)."
+            hint="Resets the mock to this room. The page reconnects (slower if you switch quickly). A reconnect the panel didn't cause (the tab hidden, the network) brings back the room as chosen: choose it again."
           >
             {DEMO_ROOMS.map((name) => (
               <Choice
@@ -176,7 +244,7 @@ export function LiveDemoPanel() {
             hint={
               state.room === null
                 ? "Choose a room first: events continue its story."
-                : "After a bid placed from outbid, push Accepted (your bid 5); from not-yet, Accepted (your first bid)."
+                : "After a bid placed from outbid, push Accepted (your bid 5); from not-yet, Accepted (your first bid). Cancelled doesn't refund the mock's balance."
             }
           >
             {DEMO_EVENTS.map((name) => (
@@ -215,10 +283,10 @@ export function LiveDemoPanel() {
 
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
-    <div className="mt-4">
-      <h3 className="text-body font-bold">{title}</h3>
-      <p className="text-small text-text-2">{hint}</p>
-      <div className="mt-2 grid grid-cols-2 gap-2">{children}</div>
+    <div style={STYLES.section}>
+      <h3 style={STYLES.sectionTitle}>{title}</h3>
+      <p style={{ ...MUTED, margin: 0 }}>{hint}</p>
+      <div style={STYLES.grid}>{children}</div>
     </div>
   );
 }
@@ -240,7 +308,7 @@ function Choice({
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
-      className="min-h-12 rounded-btn border border-line px-3 text-left text-small break-words disabled:opacity-50 aria-pressed:border-indigo aria-pressed:bg-tag"
+      style={choiceStyle(pressed ?? false, disabled)}
     >
       {children}
     </button>

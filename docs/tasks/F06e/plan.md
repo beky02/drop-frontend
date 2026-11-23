@@ -61,6 +61,19 @@ No conflict between sources: dev tooling, no frame, no product rule, no contract
   bids", above the bottom bar, which starts at ≈ 478 px at 360 × 800). Open: a scrollable panel over the room with a
   close button; a choice closes it so the room shows the result.
 
+- **D10 — Rooms never go back in seq (added while implementing; the e2e found it).** The live client ignores a `you`
+  older than the last one it applied, across reconnects too (drop-state.ts), so *leading* (312) → *not-yet* (311) kept
+  the old `you`. `demoRoom(name, { after })` renumbers a room above the highest seq the page was sent (snapshot seq,
+  `bidCount`, `recentBids`, `you`; who bid stays the same); the panel tracks that seq per page (per mock, for the
+  page's life). Seen in the room: its bid count goes up with each room switch. D3 changes with it: silence sets the
+  room again (above what was pushed) as the next reply, keeps an armed answer, then quiets the socket.
+- **D11 — Review fixes (one pass, not re-reviewed):** a failed room change leaves the panel and the mock on the page's
+  room; a fake server that doesn't answer is named with how to start it; `closed` makes the mock's drop AWARDED or
+  NO_WINNER (CLOSED is reserved); `ON_BREAK` sets `/me.breakUntil` too; "Someone bids" waits until a placed bid was
+  pushed as Accepted (D5); the panel is styled inline and its folder is kept out of Tailwind's scan, and the slot is
+  `() => null` in a live build, so the live build is the size it was; the lint fence covers `../live-demo` and
+  computed `import()`.
+
 Assumptions: the panel shows on `/drop/live` only; it uses the page's `?id=` (the Galaxy A17 in the fixtures); a
 drop the mock doesn't know shows "No drop in the mock for this ?id=".
 
@@ -126,8 +139,8 @@ Changed:
 ## Acceptance criteria → tests
 | AC | Test | How it proves it |
 |---|---|---|
-| 1 | `e2e/live-demo.spec.ts` › "every room state from the panel: the room shows it, the mock agrees" | Each of the 14 rooms chosen in the panel; the room's `data-state`/`data-status` (or text) for it; `/drops/{id}/me` from the page's mock equals the room's `you` |
-| 1 | `e2e/live-demo.spec.ts` › "a bid after choosing a state is answered as chosen" | outbid → Bid → 201 with seq = room seq + 1 and fee ETB 10 in the mock's log; not-yet → first bid (C1) → 201 seq + 1; leading → ALREADY_LEADING (the server's answer); free-bid → `paidWith: FREE_TOKEN` |
+| 1 | `e2e/live-demo.spec.ts` › "every room state from the panel: the room shows it, the mock agrees" | Each of the 14 rooms chosen in the panel; the room's `data-state`/`data-status` (or text) for it; the page's mock has the room's bids used and free bids, and its feed is above the last room's (D10). The mock's whole `/drops/{id}/me` is `align.test.ts`' |
+| 1 | `e2e/live-demo.spec.ts` › "a bid after choosing a state is answered as chosen…" | not-yet → first bid (C1) → "Bid #1 placed.", the mock's feed at room seq + 1, Accepted (first) → leading; outbid → "Bid back · ETB 10" → 201 at seq + 1, Accepted → leading; free-bid → a free bid (the mock's free bids 2 → 1). ALREADY_LEADING, the fee and `paidWith` per room are `align.test.ts`' (below) |
 | 1 | `e2e/live-demo.spec.ts` › "every next-bid answer from the panel" | Each 409 code, no answer, lost, slow: armed in the panel, one tap, the mock's log shows that answer (the scenario, status, the resend with the same key for NETWORK/LOST/429 3 s) |
 | 1 | `e2e/live-demo.spec.ts` › "every event from the panel reaches the room" | bid → leader Meron_19 and seq + 1; accepted / accepted-first → "You're leading"; phase → the fake server sent it; silence → C10 then the room back; closed → the result; cancelled → its state |
 | 1 | `align.test.ts` › "<room>: the mock answers as the room's server" (14) and "events move the mock" | `GET /drops/{id}/me`, `/wallet`, a `POST /bids` against `createMockApi` after `alignMock` |
@@ -151,7 +164,8 @@ Changed:
 ## Out of scope
 - Any change to the bid, the room or their copy; a panel on other screens.
 - Echoing a placed bid to the socket automatically (D5).
-- Keeping the fake server's `reply` in step after events (a reconnect brings the chosen room back, D3).
+- Keeping the fake server's `reply` in step after events: only the panel's own silence re-sends the room (D10); any
+  other reconnect brings back the room as chosen (follow-up, review L1).
 
 ## Sub-tasks
 None: ≈ 900 changed lines, one area (dev tooling around the live room).
