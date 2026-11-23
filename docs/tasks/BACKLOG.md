@@ -30,8 +30,8 @@ touch. Proposed for F12. Not decided yet.
 ## 2. Waiting on someone outside this repo
 
 - [ ] **drop-backend, request 014** (top-up final status): blocks F04e part B, which blocks real top-ups.
-- [ ] **drop-backend, the F7 reality-check field:** no request written yet. Write it at F07b's start so it can land
-  before F06c (`F06c` scope).
+- [ ] **drop-backend, the F7 reality-check field:** request
+  [015](../contract-requests/015-reality-check-flag.md), written 23 Nov 2026, so it can land before F06c (`F06c` scope).
 - [ ] **The user: the `FLAG_OFF` contract request** (which flag is off; a token holder can't pay while free tokens are
   off) (`F06b C3`).
 - [ ] **The user / drop-backend: F02's golden rows** for `validate_ladder`'s check order, whole-ETB fees,
@@ -87,10 +87,12 @@ Not in its spec yet:
 ### F04e — top-up and join leftovers
 Its spec holds its list (part A: A1–A14, part B: B1–B5). Take A3, A6 and A12 in F07b (above). The rest stays here.
 
-### Live room polish (no task yet: a short F06f before F08, which reuses the room)
-- [ ] **L2, worth doing first:** a 4409 or not-found while a bid is in flight replaces the room before its 201/409
+### Live room polish
+[F06f](F06f/spec.md) takes L2, SEC1, C1's label and the Amharic layout. The other rows wait for a task that touches
+their code.
+- [ ] **F06f — L2:** a 4409 or not-found while a bid is in flight replaces the room before its 201/409
   toast. Honour F06b's `hold` before the stopped screens (`F05g L2`).
-- [ ] C1 closes, or keeps its label, when the free bid it named stops being free under it (`F06d M2/L3`). A double
+- [ ] **F06f —** C1 closes, or keeps its label, when the free bid it named stops being free under it (`F06d M2/L3`). A double
   tap on the first-bid bar can land on C1's "Got it" (`F06d`).
 - [ ] G6 before a tap, from `you.breakUntil` / `/me.excludedUntil` (`F06b`).
 - [ ] A fresh `you` after a 409 the state doesn't show, or rely on 0.10.0's unasked snapshots (`F06b`).
@@ -101,9 +103,10 @@ Its spec holds its list (part A: A1–A14, part B: B1–B5). Take A3, A6 and A12
 - [ ] `/me` not refetched for the month line (`F06a M3`).
 - [ ] The paused + stale look, the banner keyed on the raw `at` (`F06a L3`, `L4`). `useUntil` shows an old toast for
   one render when its deadline jumps into the past (`F06b L4`).
-- [ ] Amharic layout: the feed handle cut, the app bar subtitle wrapping, the ended room's header still "Live"
+- [ ] **F06f —** Amharic layout: the feed handle cut, the app bar subtitle wrapping, the ended room's header still "Live"
   (`F06b D4`, `F06d`).
-- [ ] Tests: a hand-over mid-bid (`F06b SEC1`); `sending` over C10 while settling (`F06b L5`); the banner offset and
+- [ ] **F06f —** a test for a hand-over mid-bid (`F06b SEC1`).
+- [ ] Tests: `sending` over C10 while settling (`F06b L5`); the banner offset and
   the fake server's resubscribe (`F06a L5`, `L6`); exact-string room tests (`F06a M4`); R5's two scenarios in one
   `it` (`F05g Q7/S3`).
 - [ ] Clean-ups: `BidSheet` props as a union on `step` (`F06d Q4`); one owner for the pause-time rule (`F05g Q2`);

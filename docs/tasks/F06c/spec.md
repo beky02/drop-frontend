@@ -33,4 +33,6 @@ over ETB 100 the server's reality check is shown.
 3. F7 shows when the server's flag says so (after the contract request lands), in am and en.
 
 ## Notes
-Split from F06 at its plan gate (23 Nov 2026).
+Split from F06 at its plan gate (23 Nov 2026). Later the same day it left F06 (now done) for the deferred money
+path: it runs after F07b. Its F7 contract request is written ahead of it:
+[015](../../contract-requests/015-reality-check-flag.md).

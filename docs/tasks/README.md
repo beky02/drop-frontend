@@ -12,16 +12,16 @@ Each folder here is one unit of work for the `/task` workflow (`.claude/skills/t
   [Backlog](#backlog)).
 
 Status: `todo` → `in_progress` → `planned` → `verifying` → `done`, or `blocked`. `/task` keeps the spec's
-frontmatter and this table in step. A parent task (F06, F07) stays `in_progress` until its last split is done. Original
+frontmatter and this table in step. A parent task (F07) stays `in_progress` until its last split is done. Original
 order: F01 → F02 → F03 → (F04 ∥ F05) → F06 → F07 → F08 → F09 → F10 → F11 → F12 (KICKOFF §6). What comes next is
 under [Next up](#next-up).
 
 ## Next up
 
-Set on 23 Nov 2026 (main `b896ace`). F01–F05 are done. F06 is done except F06c. The user's call the same day: the
+Set on 23 Nov 2026 (main `b896ace`). F01–F06 are done (F06c left F06 for the money path). The user's call the same day: the
 wallet stays, but the top-up and the telebirr hand-off wait, so work that doesn't touch them comes first.
 
-1. **F06f** (to be written from the backlog) — live-room polish, L2 first, before F08 reuses the room.
+1. **F06f** — live-room polish, L2 first, before F08 reuses the room.
 2. **F07a** — the waiting room (B1), without a new top-up.
 3. **F08 → F09** — results and practice, then the claim.
 4. **F12's non-money parts** — bundle, a11y, timers, deploy checks (backlog §4).
@@ -72,12 +72,13 @@ review of every fix nobody re-reviewed (backlog §1). Real telebirr top-ups also
 | [F05e](F05e/spec.md) | Follow-up to F05d: refresh rules and sign-in limit (safe core) | — | F02e, F05c, F04c, F04d | done |
 | [F05f](F05f/spec.md) | Follow-up to F05e: screen reset after a failed refresh, false offline | — | F05e | done |
 | [F05g](F05g/spec.md) | Follow-up to F05: the live rules contract 0.6.0–0.10.0 added (feed order, error, 4409, pausedAt, refetch jitter) | — | F05f, F06b | done |
-| [F06](F06/spec.md) | Live room — every state | C1–C11, F7 | F03a, F03b, F05, F05e, F05f | in_progress |
+| [F06](F06/spec.md) | Live room — every state | C1–C11, F7 | F03a, F03b, F05, F05e, F05f | done |
 | [F06a](F06a/spec.md) | Split from F06: the live room and every state the server's state produces | C1, C4–C11 | F03a, F03b, F05, F05e, F05f | done |
 | [F06b](F06b/spec.md) | Split from F06: the bid — one tap, one key, the server's answer | C1–C3, C8 | F06a | done |
 | [F06c](F06c/spec.md) | Split from F06: C9a's top-up and F7's reality check | C9a, F7 | F06b, F07b | todo |
 | [F06d](F06d/spec.md) | Follow-up to F06b: "Use free bids first?" once per drop | — | F06b | done |
 | [F06e](F06e/spec.md) | Follow-up to F06b: an in-page demo panel for the live room in pnpm dev | — | F06b | done |
+| [F06f](F06f/spec.md) | Follow-up to F06: live-room polish — the bid answer before a stopped room, hand-over and C1 tests, Amharic layout | C1, C4–C11 | F06b, F05g | todo |
 | [F07](F07/spec.md) | Waiting room, top-up, telebirr hand-off | B1–B4, G4 | F04, F04d | in_progress |
 | [F07a](F07a/spec.md) | Split from F07: the waiting room (B1) | B1 | F04, F05 | todo |
 | [F07b](F07b/spec.md) | Split from F07: the top-up sheet and the telebirr hand-off (deferred) | B2–B4, G4 | F04d, F07a | todo |
