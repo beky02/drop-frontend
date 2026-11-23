@@ -38,6 +38,10 @@ holds tokens and hasn't answered, before C1 on a first bid. The answer is kept p
   (F06b Q3), and opens again only on a tap.
 - D6 **"No" with a balance short of the fee:** the bar shows C9a's top-up; the tokens are kept, as chosen. No way to
   change the answer in this drop (spec: once per drop; a new tab asks again).
+- D8 **Added after review (one pass, 23 Nov 2026):** the ask shows the bar's own approved hint `live.hintFree`
+  ("2 free bids left · otherwise ETB 10"), so the worst case is on screen when Yes sends (money M1, rule 7; no new
+  copy). For `TAP_LATCH_MS` after the ask opens its answers do nothing, and after No closes it the bid button does
+  nothing (a double tap's second tap, review L4 and A1). Past 0:00 an answer is kept and C1 doesn't open (L2).
 - D7 **Storage:** `sessionStorage["drop.bid.free.<userId>.<dropId>"]` = `"1"` / `"0"` through `createTabStore`
   (a refused write is kept in memory for the page). Anything else reads as no answer. No amount, no token.
 
@@ -68,6 +72,7 @@ holds tokens and hasn't answered, before C1 on a first bid. The answer is kept p
 | Frame | Route or sheet | State | How a test reaches it | Screenshot |
 | --- | --- | --- | --- | --- |
 | — (C1 flow) | /drop/live · bid sheet | the ask on a later bid (C5, 2 free bids, a tap) | fake WS C5 + `you.freeTokens 2`, mock aligned | `live-free-ask-{am,en}` |
+| — (C1 flow) | /drop/live · bar | after No on a later bid: "Bid back · ETB 10", tokens kept (review D1) | free-ask, No | `live-free-ask-no-{am,en}` |
 | — (C1 flow) | /drop/live · bid sheet | C1 after Yes on a first bid ("Got it, use a free bid") | c1-not-yet + 2 free bids, tap, Yes | `live-c1-free-{am,en}` |
 
 C1 after No is F06b's `live-c1-sheet` (same rows and button).
@@ -77,6 +82,8 @@ C1 after No is F06b's `live-c1-sheet` (same rows and button).
 - `apps/miniapp/src/features/live/bid-sheet.tsx` — one sheet, the ask and C1 as steps.
 - `apps/miniapp/src/features/live/live-room-screen.tsx` — `RoomBar`: the step, `freeTokensFirst` from the answer.
 - `apps/miniapp/src/features/live/bid.test.tsx` — F06d's tests; B14's two tests answer the ask.
+- `apps/miniapp/src/test/live-room.tsx` — returns the room's `prompts` (review Q2's test writes an answer).
+- `packages/i18n/README.md` — the four Amharic drafts listed for the native copywriter (review A3).
 - `packages/i18n/src/messages/{en,am}.json` — the four keys.
 - `e2e/live-room.ts` — the `free-ask` and `c1-free` states (screens and axe).
 - `e2e/live-demo.spec.ts` — the free-bid room's tap answers the ask.
