@@ -1,7 +1,7 @@
 ---
 id: F06a
 title: "Split from F06: the live room and every state the server's state produces"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F03a, F03b, F05, F05e, F05f]
 frames: ["C1", "C4–C11", "Spectator", "G1", "G3"] # LiveRoom.dc.html views; C1 without its sheet, C8 without its toast
 touches_money: true # true → money-reviewer (the button's price is what F06b sends)
