@@ -30,6 +30,15 @@ export const LIVE_STATES = [
   "syncing",
   "loading",
   "offline",
+  // F06b: the bid.
+  "c1-sheet",
+  "c2-sending",
+  "c3-accepted",
+  "c8-too-late",
+  "free-bid",
+  "on-break",
+  "fee-changed",
+  "bid-unknown",
 ] as const;
 export type LiveState = (typeof LIVE_STATES)[number];
 
@@ -48,6 +57,13 @@ export interface LiveRoom {
   live: ReturnType<typeof fakeLive>;
 }
 
+/**
+ * The frames' user pays for their bids: the stories' Selam_42 holds 2 free bids, which F06b's button names instead
+ * ("Bid · free bid", its own state).
+ */
+const paying = (messages: DropMessage[]) =>
+  messages.map((message) => (message.type === "you" ? { ...message, freeTokens: 0 } : message));
+
 /** The room as the user opens it: the fake live server answers every `sub` of the drop with `messages(story)`. */
 export async function openRoom(
   page: Page,
@@ -58,10 +74,13 @@ export async function openRoom(
     at = AT,
     messages,
     before,
+    tokens = false,
   }: {
     at?: number;
     messages?: (story: LiveStory) => DropMessage[];
     before?: (live: ReturnType<typeof fakeLive>) => Promise<void>;
+    /** Keep the stories' 2 free bids (F06b's free-bid state); otherwise the user pays. */
+    tokens?: boolean;
   } = {},
 ): Promise<LiveRoom> {
   await presetLocale(page, locale);
@@ -70,11 +89,57 @@ export async function openRoom(
   const live = fakeLive(request, scope);
   await live.reset();
   const story = liveStory({ dropId: LIVE_DROP, startedAtMs: Date.now() - at * 1000 });
-  if (messages) await live.reply(LIVE_DROP, messages(story));
+  if (messages) {
+    const sent = messages(story);
+    await live.reply(LIVE_DROP, tokens ? sent : paying(sent));
+  }
   await before?.(live);
   await page.goto(`/drop/live/?id=${LIVE_DROP}`);
   return { story, live };
 }
+
+/**
+ * The browser mock as the room's server state has it (one server in production): the user's bids in the Galaxy A17,
+ * their free bids, Meron_19 leading, and the next bid's seq after the room's 3411.
+ */
+async function alignMock(
+  page: Page,
+  { bidsUsed, freeTokens }: { bidsUsed: number; freeTokens: number },
+) {
+  await page.waitForFunction(() => window.__dropMocks?.ready === true);
+  await page.evaluate(
+    ({ drop, bidsUsed, freeTokens }) => {
+      const db = window.__dropMocks!.db;
+      db.me.freeTokens = freeTokens;
+      db.myDrops[drop]!.bidsUsed = bidsUsed;
+      db.leaders[drop] = "Meron_19";
+      db.bids[drop] = [];
+      db.drops[drop]!.bidCount = 3411;
+    },
+    { drop: LIVE_DROP, bidsUsed, freeTokens },
+  );
+}
+
+/** C5's room (bid 5 at ETB 10, Meron_19 leading) with the mock aligned to it. */
+async function c5Room(
+  room: (options: Parameters<typeof openRoom>[4]) => Promise<LiveRoom>,
+  page: Page,
+  { tokens = false }: { tokens?: boolean } = {},
+) {
+  const opened = await room({
+    tokens,
+    messages: (s) => [
+      s.snapshot(3411, AT),
+      s.you(3411, AT, { bidsUsed: 4, spentSantim: 2800, nextBidNumber: 5, nextFeeSantim: 1000 }),
+    ],
+  });
+  await alignMock(page, { bidsUsed: 4, freeTokens: tokens ? 2 : 0 });
+  await button(page, "back");
+  return opened;
+}
+
+const toast = (page: Page, text: RegExp) =>
+  expect(page.locator(".bottom-full[role='status']")).toContainText(text);
 
 const button = (page: Page, state: string) =>
   expect(page.locator(`button[data-state="${state}"]`)).toBeVisible();
@@ -275,6 +340,81 @@ export async function reachLiveState(
       await expect(
         page.getByRole("heading", { name: MESSAGES[locale].states.offTitle }),
       ).toBeVisible({ timeout: 15_000 });
+      return opened;
+    }
+    case "c1-sheet": {
+      const opened = await reachLiveState(page, request, testInfo, locale, "c1-not-yet");
+      await alignMock(page, { bidsUsed: 0, freeTokens: 0 });
+      await page.locator('button[data-state="ready"]').click();
+      await expect(
+        page.getByRole("dialog", { name: MESSAGES[locale].live.sheetTitle }),
+      ).toBeVisible();
+      return opened;
+    }
+    case "c2-sending": {
+      await holdRequests(page, `/drops/${LIVE_DROP}/bids`);
+      const opened = await c5Room(room, page);
+      await page.locator('button[data-state="back"]').click();
+      await button(page, "sending");
+      return opened;
+    }
+    case "c3-accepted": {
+      const opened = await c5Room(room, page);
+      await page.locator('button[data-state="back"]').click();
+      await toast(page, /#5/);
+      // The user's own `you` after their bid: the state is the server's, not the 201's (rule 2).
+      const { story, live } = opened;
+      const bidAt = (Date.now() - story.startedAtMs) / 1000;
+      await live.push(
+        story.bid(3412, bidAt),
+        story.you(3412, bidAt, {
+          isLeader: true,
+          bidsUsed: 5,
+          spentSantim: 3800,
+          nextBidNumber: 6,
+          nextFeeSantim: 1500,
+          freeTokens: 0,
+        }),
+      );
+      await button(page, "leading");
+      await status(page, "leading");
+      return opened;
+    }
+    case "c8-too-late": {
+      const opened = await c5Room(room, page);
+      await page.evaluate(() => window.__dropMocks!.use("bid:TOO_LATE", { once: true }));
+      await page.locator('button[data-state="back"]').click();
+      await button(page, "ended");
+      await toast(page, /0\.4/);
+      return opened;
+    }
+    case "free-bid":
+      return c5Room(room, page, { tokens: true });
+    case "on-break": {
+      const opened = await c5Room(room, page);
+      await page.evaluate(() => window.__dropMocks!.use("bid:ON_BREAK", { once: true }));
+      await page.locator('button[data-state="back"]').click();
+      await expect(
+        page.getByRole("heading", { name: MESSAGES[locale].states.breakTitle }),
+      ).toBeVisible();
+      return opened;
+    }
+    case "fee-changed": {
+      const opened = await c5Room(room, page);
+      await page.evaluate(() => window.__dropMocks!.use("bid:FEE_CHANGED", { once: true }));
+      await page.locator('button[data-state="back"]').click();
+      await toast(page, new RegExp(MESSAGES[locale].live.feeChanged.slice(0, 6)));
+      return opened;
+    }
+    case "bid-unknown": {
+      const opened = await c5Room(room, page);
+      // No answer to the tap nor to its resend.
+      await page.evaluate(() => {
+        window.__dropMocks!.use("bid:NETWORK", { once: true });
+        window.__dropMocks!.use("bid:NETWORK", { once: true });
+      });
+      await page.locator('button[data-state="back"]').click();
+      await toast(page, new RegExp(MESSAGES[locale].live.unknownTitle.slice(0, 6)));
       return opened;
     }
   }

@@ -472,12 +472,13 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
   // After a 201, still locked until the user's state counts that bid, at most 3 s (B6).
   const settling =
     bidding.settling !== null && (user === null || user.bidsUsed < bidding.settling.bidNumber);
-  // The server says the clock hit zero (B9).
-  const tooLate = bidding.last?.answer.kind === "tooLate";
+  // At 0:00 on the shared tick or at the tap, or the server's TOO_LATE says its clock did (B9): the clock and the
+  // button both.
+  const over = ended || bidding.last?.answer.kind === "tooLate";
   const state = roomState({
     status: snapshot.status,
     connection: live.connection,
-    remainingMs: ended || tooLate ? 0 : null,
+    remainingMs: over ? 0 : null,
     isRegisteredOnSocket: snapshot.isRegistered,
     leaderHandle: snapshot.leaderHandle,
     ladderSantim: snapshot.ladderSantim,
@@ -587,7 +588,7 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
       <div className="flex flex-col gap-3">
         <div className="flex flex-col items-center gap-2">
           <RoomBoundary fallback={null}>
-            <ClockCapsule {...clockOf(live, ended)} />
+            <ClockCapsule {...clockOf(live, over)} />
           </RoomBoundary>
           {live.phase ? (
             <div className="w-full max-w-60">

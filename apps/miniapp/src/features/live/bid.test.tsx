@@ -190,6 +190,9 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     );
     expect(text(bar())).toBe("Drop ended");
     expect(text(statusLine())).toBe("Drop ended · result coming");
+    // The server's clock hit zero, whatever the phone's said: C8's grey 0:00.
+    expect(document.querySelector("[data-digits]")?.textContent).toBe("0:00");
+    expect(document.querySelector("[data-look]")).not.toHaveAttribute("data-look", "live");
 
     act(() => fake.push(story.closed(3411, AT + 1, "Meron_19")));
     await run(1_000);
