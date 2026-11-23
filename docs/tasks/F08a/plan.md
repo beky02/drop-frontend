@@ -130,17 +130,18 @@ No D frames are exported: each is checked against design-spec §4 and PRD S5.
 
 | Frame | Route | State | How a test reaches it | Screenshot |
 | --- | --- | --- | --- | --- |
-| D1 | `/drop/result?id=` | won (AWARDED) | `FIXTURE_IDS.won` | `drop-result-won-{am,en}` |
-| D1 | same | won, prize delivered (FULFILLED) | `mock.db`: the won result's status FULFILLED | `drop-result-delivered-{am,en}` |
-| D2 | same | lost, with the user's bids and next drop | `FIXTURE_IDS.lost` | `drop-result-lost-{am,en}` |
-| D2 | same | lost, user not in the drop | `mock.db`: `mine` null on the lost result | `drop-result-lost-watcher-{am,en}` |
-| D3 | same | cancelled, refunded | `mock.db`: refund + `mine` on the cancelled result | `drop-result-cancelled-{am,en}` |
-| D3 | same | cancelled, user not in it | `FIXTURE_IDS.cancelled` | `drop-result-cancelled-watcher-{am,en}` |
-| D3 | same | postponed, entry refunded | `mock.db`: cancelled drop and result set to POSTPONED | `drop-result-postponed-{am,en}` |
-| D4 | same | no winner | `FIXTURE_IDS.noWinner` | `drop-result-no-winner-{am,en}` |
-| — | same | not final yet (live) | `FIXTURE_IDS.galaxy` (LIVE) | `drop-result-pending-{am,en}` |
-| G3 | same | offline | scenario `result:NETWORK` | `drop-result-offline-{am,en}` |
-| — | same | not available | `?id=demo-drop` | `drop-result-not-found-{am,en}` |
+| D1 | `/drop/result?id=` | won (AWARDED) | `FIXTURE_IDS.won` | `result-won-{am,en}` |
+| D1 | same | won, confetti held mid-fall (0.9 s) | `FIXTURE_IDS.won`, animations paused | `result-celebration-{am,en}` |
+| D1 | same | won, prize delivered (FULFILLED) | `mock.db`: the won result's status FULFILLED | `result-delivered-{am,en}` |
+| D2 | same | lost, with the user's bids and next drop | `FIXTURE_IDS.lost` | `result-lost-{am,en}` |
+| D2 | same | lost, user not in the drop | `mock.db`: `mine` null on the lost result | `result-lost-watcher-{am,en}` |
+| D3 | same | cancelled, refunded | `mock.db`: refund + `mine` on the cancelled result | `result-cancelled-{am,en}` |
+| D3 | same | cancelled, user not in it | `FIXTURE_IDS.cancelled` | `result-cancelled-watcher-{am,en}` |
+| D3 | same | postponed, entry refunded | `mock.db`: cancelled drop and result set to POSTPONED | `result-postponed-{am,en}` |
+| D4 | same | no winner | `FIXTURE_IDS.noWinner` | `result-no-winner-{am,en}` |
+| — | same | not final yet (live) | `FIXTURE_IDS.galaxy` (LIVE) | `result-pending-{am,en}` |
+| G3 | same | offline | scenario `result:NETWORK` | `result-offline-{am,en}` |
+| — | same | not available | `?id=demo-drop` | `result-not-found-{am,en}` |
 | G1 | same | loading | unit test (held request); the exported HTML in e2e smoke | — |
 
 ## Files
@@ -161,7 +162,10 @@ No D frames are exported: each is checked against design-spec §4 and PRD S5.
 - `apps/miniapp/app/drop/result/page.tsx` — mounts `ResultRoute`.
 - `apps/miniapp/src/routes.ts` — `headingKey: "result.title"`, task F08a.
 - `apps/miniapp/src/features/README.md` — the result feature's line.
-- `e2e/result.ts`, `e2e/screens.spec.ts` — D1–D4 states at 360 × 800 in am and en.
+- `e2e/result.ts`, `e2e/screens.spec.ts`, `e2e/a11y.spec.ts` — D1–D4 states at 360 × 800 in am and en, and axe on each.
+- `packages/api/src/index.ts` — export `resultQuery`.
+- `packages/api/src/mocks/handlers.ts` — a result read without a token gets no `mine`/`refundedSantim` ("for the caller").
+- `packages/ui/src/stories.test.tsx` — the Confetti story's coverage and state rows.
 - `docs/contract-requests/016-result-errors-and-amounts.md` — A3 (doc only), if the gate agrees.
 - `docs/tasks/BACKLOG.md` — tick F08's rows, add F08a's follow-ups at finish.
 
@@ -182,7 +186,7 @@ No D frames are exported: each is checked against design-spec §4 and PRD S5.
 | 4 | `result.test.tsx` › "D1 under reduced motion has no confetti" | the page with reduce |
 | 5 | `result.test.tsx` › "a result that isn't final says so and is fetched again until it is" | LIVE → "isn't in yet"; db set AWARDED; advance 3 s → D2 |
 | 5 | `result.test.tsx` › "a scheduled drop's result isn't fetched again" | SCHEDULED → no second request after 10 s |
-| 6 | `e2e/screens.spec.ts` › `drop-result-*` | every row of Screens and states, am and en, looked at |
+| 6 | `e2e/screens.spec.ts` › `result-*` | every row of Screens and states, am and en, looked at |
 | — | `result.test.tsx` › "offline shows G3 and Try again reads both again"; "an unknown id shows not available"; "a 5xx shows the generic error" | D6 |
 | — | `queries.test.ts` › result key rows, spectator read without a token | D7 |
 
