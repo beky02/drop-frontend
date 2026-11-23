@@ -7,7 +7,7 @@ import { LOCAL_LIVE_PORT } from "../packages/api/src/mocks/live-url";
 import type {} from "../apps/miniapp/src/lib/mocks";
 import type { ControlRequest, ScopeState, ScriptName } from "./fake-live-server";
 import type { DropMessage } from "../packages/live/src/drop-state";
-import type { ServerMessage } from "../packages/live/src/ws-types";
+import type { Error as ChannelError, ServerMessage } from "../packages/live/src/ws-types";
 
 export const FAKE_LIVE_CONTROL = `http://127.0.0.1:${LOCAL_LIVE_PORT}`;
 
@@ -42,9 +42,11 @@ export function fakeLive(request: APIRequestContext, scope: string) {
       control({ do: "play", script, dropId, startedAtMs }),
     push: (...messages: ServerMessage[]) => control({ do: "push", messages }),
     /** Every `sub` of `dropId` gets these messages: the room's starting point (F06a). */
-    reply: (dropId: string, messages: DropMessage[]) => control({ do: "reply", dropId, messages }),
+    reply: (dropId: string, messages: (DropMessage | ChannelError)[]) =>
+      control({ do: "reply", dropId, messages }),
     pushRaw: (data: string) => control({ do: "pushRaw", data }),
-    drop: () => control({ do: "drop" }),
+    /** Cut every socket (1006), or close it with an application `code` (4409). */
+    drop: (code?: number) => control({ do: "drop", code }),
     refuse: (ms: number) => control({ do: "refuse", ms }),
     silence: () => control({ do: "silence" }),
     reset: () => control({ do: "reset" }),

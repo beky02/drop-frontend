@@ -3,7 +3,7 @@ import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import type { DropMessage } from "../packages/live/src/drop-state";
 import { LIVE_TIMING } from "../packages/live/src/client";
 import { liveStory, type LiveStory } from "../packages/live/src/testing/index";
-import type { BidRow } from "../packages/live/src/ws-types";
+import type { BidRow, Error as ChannelError } from "../packages/live/src/ws-types";
 import { fakeLive, scopeFor, useLiveScope } from "./live";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
@@ -31,6 +31,10 @@ export const LIVE_STATES = [
   "syncing",
   "loading",
   "offline",
+  // F05g: the socket's own answers (contract 0.6.0).
+  "paused-snapshot",
+  "not-found-socket",
+  "replaced",
   // F06b: the bid.
   "c1-sheet",
   "c2-sending",
@@ -70,7 +74,7 @@ export interface LiveRoom {
  * The frames' user pays for their bids: the stories' Selam_42 holds 2 free bids, which F06b's button names instead
  * ("Bid · free bid", its own state).
  */
-const paying = (messages: DropMessage[]) =>
+const paying = (messages: (DropMessage | ChannelError)[]) =>
   messages.map((message) => (message.type === "you" ? { ...message, freeTokens: 0 } : message));
 
 /** The room as the user opens it: the fake live server answers every `sub` of the drop with `messages(story)`. */
@@ -86,7 +90,7 @@ export async function openRoom(
     tokens = false,
   }: {
     at?: number;
-    messages?: (story: LiveStory) => DropMessage[];
+    messages?: (story: LiveStory) => (DropMessage | ChannelError)[];
     before?: (live: ReturnType<typeof fakeLive>) => Promise<void>;
     /** Keep the stories' 2 free bids (F06b's free-bid state); otherwise the user pays. */
     tokens?: boolean;
@@ -352,6 +356,42 @@ export async function reachLiveState(
       await expect(
         page.getByRole("heading", { name: MESSAGES[locale].states.offTitle }),
       ).toBeVisible({ timeout: 15_000 });
+      return opened;
+    }
+    case "paused-snapshot": {
+      // Paused 15 s before the snapshot with 0:52 left, and no `paused` event: the snapshot's `pausedAt` (R4).
+      const opened = await room({
+        messages: (s) => [
+          s.snapshot(3412, AT, {
+            status: "PAUSED",
+            deadlineAt: s.at(AT + 37),
+            pausedAt: s.at(AT - 15),
+          }),
+          s.you(3412, AT),
+        ],
+      });
+      await button(page, "paused");
+      await expect(page.locator("[data-digits]")).toHaveText("0:52");
+      return opened;
+    }
+    case "not-found-socket": {
+      const opened = await room({
+        messages: (s) => [
+          { type: "error", code: "NOT_FOUND", dropId: LIVE_DROP, serverTime: s.at(AT) },
+        ],
+      });
+      await expect(
+        page.getByRole("heading", { name: MESSAGES[locale].detail.notFound }),
+      ).toBeVisible();
+      return opened;
+    }
+    case "replaced": {
+      const opened = await room({ messages: (s) => [s.snapshot(3412, AT), s.you(3412, AT)] });
+      await expect(page.getByRole("list")).toBeVisible(); // the room, live
+      await opened.live.drop(4409);
+      await expect(
+        page.getByRole("heading", { name: MESSAGES[locale].common.errorTitle }),
+      ).toBeVisible();
       return opened;
     }
     case "c1-sheet": {

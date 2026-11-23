@@ -1,7 +1,7 @@
 ---
 id: F05g
 title: "Follow-up to F05: the live rules contract 0.6.0–0.10.0 added (feed order, error, 4409, pausedAt, refetch jitter)"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F05f, F06b]
 frames: [] # existing states only: C4/C5 feed, C7 paused clock, the room's not-found and generic error
 touches_money: false # the cancelled/postponed refetch moves by at most 2 s; no amount, key or write changes
