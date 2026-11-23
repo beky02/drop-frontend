@@ -2,7 +2,7 @@
 
 import { useFormatEtb, useT } from "@drop/i18n";
 import { AlertIcon, Button } from "@drop/ui";
-import { useId, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 
 /**
  * Any failure but the network (a 5xx, a refused session, a suspended account, an answer that never came): say so,
@@ -14,16 +14,23 @@ export function GenericError({
   busy,
   body,
   retryAmountSantim,
+  focusTitle = false,
 }: {
   onRetry: () => void;
   busy: boolean;
   /** What failed, when it isn't a read ("We couldn't load this…" by default). */
   body?: ReactNode;
   retryAmountSantim?: number;
+  /** Take focus on the title when mounted: it replaced what had focus (the live room after 4409), so it is read. */
+  focusTitle?: boolean;
 }) {
   const t = useT();
   const etb = useFormatEtb();
   const titleId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (focusTitle) heading.current?.focus({ preventScroll: true });
+  }, [focusTitle]);
   return (
     <section aria-labelledby={titleId} className="flex flex-col items-center py-8 text-center">
       <span
@@ -32,7 +39,12 @@ export function GenericError({
       >
         <AlertIcon className="size-8" />
       </span>
-      <h2 id={titleId} className="mt-4 text-title text-indigo">
+      <h2
+        id={titleId}
+        ref={heading}
+        tabIndex={focusTitle ? -1 : undefined}
+        className="mt-4 text-title text-indigo outline-none"
+      >
         {t("common.errorTitle")}
       </h2>
       <p className="mt-2 text-body text-balance text-text-2">{body ?? t("common.errorBody")}</p>

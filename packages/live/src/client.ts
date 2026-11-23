@@ -18,7 +18,7 @@ import {
 } from "./drop-state";
 import { SOCKET_OPEN, type LiveSocket, type LiveSocketConstructor } from "./socket";
 import { createTimeSync } from "./time-sync";
-import { toView, type Connection, type LiveDrop } from "./view";
+import { toView, type Connection, type LiveDrop, type Stopped } from "./view";
 import type { ClientMessage, ServerMessage, Snapshot, You } from "./ws-types";
 
 /** `null` for a valid server message, else why not (`@drop/live/validate` makes one from the contract's schema). */
@@ -130,6 +130,8 @@ interface Channel {
   syncedOn: number;
   /** No sign of life for `staleAfterMs`. */
   quiet: boolean;
+  /** The server answered its `sub` with NOT_FOUND: never subscribed again (F05g R2). */
+  notFound: boolean;
   staleTimer?: ReturnType<typeof setTimeout>;
   snapshotTimer?: ReturnType<typeof setTimeout>;
   lingerTimer?: ReturnType<typeof setTimeout>;
@@ -196,6 +198,11 @@ export function createLiveClient({
   let ticketAbort: AbortController | null = null;
   /** `close()` was called: nothing opens again (F05c). */
   let closed = false;
+  /**
+   * The server closed this connection with 4409 (the user's oldest of too many): no ticket, socket or retry again,
+   * on any trigger (the contract: don't reconnect automatically). The app makes a new client to follow again (F05g).
+   */
+  let replaced = false;
 
   const deviceOffline = () =>
     typeof navigator !== "undefined" && (navigator as { onLine?: boolean }).onLine === false;
@@ -210,11 +217,16 @@ export function createLiveClient({
     return networkFailed ? "offline" : "connecting";
   }
 
+  const stoppedOf = (channel: Channel): Stopped =>
+    channel.notFound ? "notFound" : replaced ? "replaced" : null;
+
   function refresh(channel: Channel) {
     const connection = connectionOf(channel);
+    const stopped = stoppedOf(channel);
     const { view } = channel;
     const same =
       view.connection === connection &&
+      view.stopped === stopped &&
       view.serverOffsetMs === sync.offsetMs &&
       view.snapshot === channel.state.snapshot &&
       view.you === channel.state.you &&
@@ -222,7 +234,7 @@ export function createLiveClient({
       view.pause === channel.state.pause &&
       view.end === channel.state.end;
     if (same) return;
-    channel.view = toView(channel.state, connection, sync.offsetMs, channel.view);
+    channel.view = toView(channel.state, connection, sync.offsetMs, channel.view, stopped);
     for (const listener of [...channel.listeners]) {
       if (closed) return; // an earlier listener closed the client: the others aren't called (F05c)
       listener();
@@ -251,6 +263,7 @@ export function createLiveClient({
 
   /** Ask for a fresh snapshot (first `sub`, a gap, a new socket): the `you` held may be out of date. */
   function subscribeChannel(channel: Channel) {
+    if (channel.notFound) return; // the server doesn't know it: asking again only counts toward its 1008 (R2)
     channel.awaiting = true;
     channel.state = clearYou(channel.state);
     clearTimeout(channel.snapshotTimer);
@@ -321,9 +334,7 @@ export function createLiveClient({
       if (sync.offsetMs !== before) channels.forEach(schedulePhaseForce);
       return;
     }
-    // Contract 0.6.0's `error` (NOT_FOUND, TOO_MANY_SUBSCRIPTIONS) isn't acted on yet: it is dropped, as before the
-    // sync. The snapshot wait then replaces the socket (a follow-up task handles it).
-    if (message.type === "error") return;
+    if (message.type === "error") return refused(message.code, message.dropId);
     const channel = channels.get(message.dropId);
     if (!channel) return;
     // Resyncing: drop events are in the snapshot that answers the `sub` — but a newer bid's clock and leader show now.
@@ -357,6 +368,23 @@ export function createLiveClient({
       tell("onEnd", () => onEnd?.(channel.dropId, end));
     }
     schedulePhase(channel);
+  }
+
+  /**
+   * 0.6.0's `error`: a `sub` the server can't serve. NOT_FOUND: no such drop — stop asking (after 5 on one connection
+   * the server closes it with 1008). TOO_MANY_SUBSCRIPTIONS: this connection follows too many drops; the mini-app
+   * follows one or two, so it is logged, and the snapshot wait's new socket starts with none (F05g, out of scope).
+   */
+  function refused(code: string, dropId: string) {
+    if (code !== "NOT_FOUND") {
+      console.error(`[live] the server refused a sub: ${code}`);
+      return;
+    }
+    const channel = channels.get(dropId);
+    if (!channel) return;
+    channel.notFound = true;
+    channel.awaiting = false;
+    clearTimeout(channel.snapshotTimer);
   }
 
   /** Call one of the app's callbacks; if it throws, log its name only, never what it carried. */
@@ -427,7 +455,7 @@ export function createLiveClient({
   }
 
   async function connect() {
-    if (attempting() || socket !== null || channels.size === 0) return;
+    if (replaced || attempting() || socket !== null || channels.size === 0) return;
     const gen = ++generation;
     attemptGen = gen;
     const abort = new AbortController();
@@ -538,10 +566,12 @@ export function createLiveClient({
     next.onerror = () => {
       // The close event follows; it decides.
     };
-    next.onclose = () => {
+    next.onclose = (event) => {
       if (gen !== generation) return;
       const wasOpen = open;
       teardownSocket();
+      // 4409: the same user has more than 5 connections on one server and this, their oldest, was closed (R3).
+      if (event.code === 4409) replaced = true;
       retry(!wasOpen);
     };
   }
@@ -655,6 +685,7 @@ export function createLiveClient({
           awaiting: false,
           syncedOn: -1,
           quiet: true,
+          notFound: false,
         };
         channels.set(dropId, channel);
         idle.delete(dropId); // the channel holds that view now
@@ -663,7 +694,9 @@ export function createLiveClient({
         if (pageHidden() && hiddenTimer === undefined) {
           hiddenTimer = setTimeout(sleep, LIVE_TIMING.hiddenCloseAfterMs);
         }
-        if (open) subscribeChannel(channel);
+        if (replaced)
+          refresh(channel); // 4409: it shows why nothing connects (R3)
+        else if (open) subscribeChannel(channel);
         else if (reconnectTimer === undefined) connectWhenAllowed(); // else the backoff's attempt subscribes it
       }
       const current = channel;

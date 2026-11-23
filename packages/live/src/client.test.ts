@@ -1465,3 +1465,107 @@ describe("the ticket timeout is told when session work begins (F05f L1)", () => 
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe("contract 0.6.0–0.10.0 (F05g)", () => {
+  const notFound = (dropId: string) => ({
+    type: "error" as const,
+    code: "NOT_FOUND" as const,
+    dropId,
+    serverTime: new Date(Date.now()).toISOString(),
+  });
+
+  it("R2: NOT_FOUND stops the sub for that drop: no resub, no replace, on this socket or the next", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "unknown",
+      dropId: DROP,
+      subReplies: [{ messages: [notFound(DROP)] }],
+      steps: [],
+    });
+    const other = liveStory({ dropId: OTHER, startedAtMs: story.startedAtMs });
+    fake.play({
+      name: "other",
+      dropId: OTHER,
+      subReplies: [{ messages: [other.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const unknown = follow(client);
+    const known = follow(client, OTHER);
+    await run(50);
+    expect(unknown.view.stopped).toBe("notFound");
+    expect(known.view.stopped).toBeNull();
+    await run(30_000); // the snapshot wait (5 s) would have replaced the socket and sent sub again
+    expect(fake.subs(DROP)).toBe(1);
+    expect(fake.connections).toHaveLength(1);
+    fake.drop(); // a new socket subscribes the drops it can serve only
+    await run(LIVE_TIMING.backoffMs[0] + 50);
+    expect(fake.connections).toHaveLength(2);
+    expect(fake.subs(OTHER)).toBe(2);
+    expect(fake.subs(DROP)).toBe(1);
+    expect(unknown.view.stopped).toBe("notFound");
+    expect(known.view.connection).toBe("live");
+  });
+
+  it("R2: TOO_MANY_SUBSCRIPTIONS is logged by its code, and the drop isn't marked not found", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { fake, client } = setup();
+    fake.play({
+      name: "full",
+      dropId: DROP,
+      subReplies: [{ messages: [{ ...notFound(DROP), code: "TOO_MANY_SUBSCRIPTIONS" }] }],
+      steps: [],
+    });
+    const drop = follow(client);
+    await run(50);
+    expect(drop.view.stopped).toBeNull();
+    expect(error).toHaveBeenCalledWith("[live] the server refused a sub: TOO_MANY_SUBSCRIPTIONS");
+  });
+
+  it("R3: after close 4409 no ticket and no socket, whatever the wait; the view says replaced", async () => {
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null });
+    const post = vi.spyOn(api, "POST");
+    const fake = createFakeLive();
+    const client = createLiveClient({ api, WebSocket: fake.WebSocket, random: () => 0 });
+    clients.push(client);
+    const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
+    fake.play({
+      name: "room",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    const drop = follow(client);
+    await run(50);
+    expect(drop.view.connection).toBe("live");
+    fake.drop(4409);
+    await run(120_000);
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(fake.connections).toHaveLength(1);
+    expect(drop.view.stopped).toBe("replaced");
+    // Another drop followed on this client doesn't connect either.
+    const other = follow(client, OTHER);
+    await run(10_000);
+    expect(fake.connections).toHaveLength(1);
+    expect(other.view.stopped).toBe("replaced");
+  });
+
+  it.each([1000, 1006, 1008, 1011, 1012, 1013, 4401])(
+    "R3: after close %i it reconnects with a new ticket (only 4409 stops it)",
+    async (code) => {
+      const { fake, client, story } = setup();
+      fake.play({
+        name: "room",
+        dropId: DROP,
+        subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+        steps: [],
+      });
+      const drop = follow(client);
+      await run(50);
+      fake.drop(code);
+      await run(LIVE_TIMING.backoffMs[0] + 50);
+      expect(fake.connections).toHaveLength(2);
+      expect(drop.view.connection).toBe("live");
+      expect(drop.view.stopped).toBeNull();
+    },
+  );
+});

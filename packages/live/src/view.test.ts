@@ -57,6 +57,33 @@ describe("toView", () => {
     expect(view.remainingMs(client(2400))).toBe(37_000);
   });
 
+  it("R4: a PAUSED snapshot with pausedAt is frozen at deadlineAt − pausedAt, without a paused event (F05g)", () => {
+    // Paused at 2,215 s with 0:52 left on the clock (deadline 2,267 s); the snapshot is read at 2,230 s.
+    const snapshot = story.snapshot(3412, 2230, {
+      status: "PAUSED",
+      deadlineAt: story.at(2267),
+      pausedAt: story.at(2215),
+    });
+    const view = toView(state(snapshot), "live", OFFSET);
+    expect(view.pause).toBeNull();
+    expect(view.remainingMs(client(2230))).toBe(52_000);
+    expect(view.remainingMs(client(2400))).toBe(52_000);
+  });
+
+  it("R4: after a resume, a second pause freezes at its own time, not the snapshot's old pausedAt (review C1)", () => {
+    // Paused at 2,215 s (snapshot), resumed at 2,240 s with the deadline at 2,292 s, paused again at 2,250 s.
+    const snapshot = story.snapshot(3412, 2230, {
+      status: "PAUSED",
+      deadlineAt: story.at(2267),
+      pausedAt: story.at(2215),
+    });
+    const resumed = story.resumed(3412, 2240, 25_000, 2292);
+    const live = state(snapshot, resumed);
+    expect(live.snapshot?.pausedAt ?? null).toBeNull(); // set only while PAUSED (the contract)
+    const view = toView(state(snapshot, resumed, story.paused(3412, 2250)), "live", OFFSET);
+    expect(view.remainingMs(client(2260))).toBe(42_000); // 2,292 − 2,250
+  });
+
   it("has no countdown for a PAUSED snapshot without a pause time (contract request 005)", () => {
     const view = toView(state(story.snapshot(3412, 2200, { status: "PAUSED" })), "live", OFFSET);
     expect(view.pause).toBeNull();

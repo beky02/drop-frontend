@@ -45,6 +45,7 @@ import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { GenericError } from "../../components/generic-error";
+import { reloadPage } from "../../lib/reload";
 import { lateSeconds } from "./bid-answer";
 import { bidPrompts as appBidPrompts, bidStep, type BidPrompts } from "./bid-prompts";
 import { BidSheet } from "./bid-sheet";
@@ -138,6 +139,9 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
   }, [leave, router]);
 
   if (leave) return <RoomLoading />;
+  // The socket's own answers (contract 0.6.0, F05g): no such drop, or this connection was replaced (4409).
+  if (live.stopped === "notFound") return <RoomNotFound focusTitle />;
+  if (live.stopped === "replaced") return <RoomReplaced />;
   if (live.snapshot === null || live.serverOffsetMs === null) {
     // G3 only when nothing was ever shown: once there is a snapshot, a lost socket is C10 in the room.
     if (live.connection === "offline") return <RoomOffline />;
@@ -416,7 +420,12 @@ function clockOf(live: LiveDrop, ended: boolean): ClockCapsuleProps {
   const { deadlineAt } = snapshot;
   if (ended || !RUNNING.has(snapshot.status) || deadlineAt === null) return { mode: "ended" };
   if (snapshot.status === "PAUSED") {
-    return { mode: "paused", pausedAt: live.pause?.serverTime ?? null, deadlineAt };
+    // The snapshot's pause time (0.6.0), else the `paused` event's.
+    return {
+      mode: "paused",
+      pausedAt: snapshot.pausedAt ?? live.pause?.serverTime ?? null,
+      deadlineAt,
+    };
   }
   if (live.connection !== "live") return { mode: "offline", deadlineAt, serverOffsetMs };
   return { mode: "live", phaseIndex: live.phase?.index ?? 0, deadlineAt, serverOffsetMs };
@@ -783,13 +792,44 @@ function RoomOffline() {
   );
 }
 
-function RoomNotFound() {
+/**
+ * The server closed this connection (4409: the same user opened too many, this was the oldest) and the contract says
+ * not to reconnect by itself. "Try again" is the user's own tap: a reload, only when online (as RoomOffline, Q3).
+ */
+function RoomReplaced() {
   const t = useT();
   return (
     <RoomShell>
       <h1 className="sr-only">{t("live.roomTitle")}</h1>
+      <GenericError
+        busy={false}
+        focusTitle
+        onRetry={() => {
+          if (navigator.onLine) reloadPage();
+        }}
+      />
+    </RoomShell>
+  );
+}
+
+/** `focusTitle`: it replaced the loading screen after the socket's NOT_FOUND, so its title takes focus (review A2). */
+function RoomNotFound({ focusTitle = false }: { focusTitle?: boolean }) {
+  const t = useT();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (focusTitle) heading.current?.focus({ preventScroll: true });
+  }, [focusTitle]);
+  return (
+    <RoomShell>
+      <h1 className="sr-only">{t("live.roomTitle")}</h1>
       <section className="flex flex-col items-center gap-6 py-8 text-center">
-        <h2 className="text-title text-indigo">{t("detail.notFound")}</h2>
+        <h2
+          ref={heading}
+          tabIndex={focusTitle ? -1 : undefined}
+          className="text-title text-indigo outline-none"
+        >
+          {t("detail.notFound")}
+        </h2>
         <Link
           href="/?tab=live"
           prefetch={false}

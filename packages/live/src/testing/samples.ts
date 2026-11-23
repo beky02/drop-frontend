@@ -99,10 +99,10 @@ export function liveStory({
         registeredCount: 1284,
         leaderHandle: seq > 0 ? handleOf(seq) : null,
         leaderPhoneMask: null,
-        // Newest first, a bid every 8 s before this one.
+        // Oldest first, as the server sends them (0.6.0), a bid every 8 s up to this one.
         recentBids: Array.from({ length: Math.min(5, seq) }, (_, i) =>
           row(seq - i, atS - 8 - i * 8),
-        ),
+        ).reverse(),
         isRegistered: true,
         ...overrides,
       };

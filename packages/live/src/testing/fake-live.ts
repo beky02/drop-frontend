@@ -48,7 +48,8 @@ export interface FakeLive {
   push(...messages: ServerMessage[]): void;
   /** Send a raw text frame to every open socket. */
   pushRaw(data: string): void;
-  drop(): void;
+  /** Close every socket: a lost connection (1006), or the server's close `code` (4409, 1013…). */
+  drop(code?: number): void;
   refuse(ms: number): void;
   /** New connections hang in CONNECTING for `ms` (a stalled handshake): they never open or close by themselves. */
   hang(ms: number): void;
@@ -183,7 +184,7 @@ export function createFakeLive({
           case "send":
             return fake.push(...step.messages);
           case "drop":
-            return fake.drop();
+            return fake.drop(step.code);
           case "refuse":
             return fake.refuse(step.ms);
           case "silence":
@@ -258,8 +259,8 @@ export function createFakeLive({
     pushRaw(data) {
       for (const connection of connections) deliver(connection, data);
     },
-    drop() {
-      for (const connection of connections) closeConnection(connection, 1006);
+    drop(code = 1006) {
+      for (const connection of connections) closeConnection(connection, code);
     },
     hang(ms) {
       hangUntil = Date.now() + ms;

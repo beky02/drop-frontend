@@ -45,7 +45,10 @@ export interface PhaseAnnouncement {
 
 export interface DropState {
   readonly dropId: string;
-  /** The latest snapshot with every applied event folded in; `seq` is the last applied bid's. */
+  /**
+   * The latest snapshot with every applied event folded in; `seq` is the last applied bid's. Its `recentBids` are
+   * newest first (the server sends a snapshot's oldest first).
+   */
   readonly snapshot: Snapshot | null;
   /** The user's own state; cleared when the client resubscribes (it may have missed some), until the next `you`. */
   readonly you: You | null;
@@ -191,7 +194,9 @@ export function applyMessage(
     return result(state, "gap");
   }
 
-  const base = { ...snapshot, seq: message.seq, serverTime: message.serverTime };
+  // `pausedAt` is set only while PAUSED (0.6.0): every lifecycle event but `paused` clears it, `paused` sets its own
+  // time, so a snapshot's old pause time never outlives its pause (review C1/S1).
+  const base = { ...snapshot, seq: message.seq, serverTime: message.serverTime, pausedAt: null };
   switch (message.type) {
     case "started": {
       const started: Snapshot = {
@@ -231,7 +236,11 @@ export function applyMessage(
         phaseSoon: { index: message.nextPhaseIndex, at: message.at, resetS: message.newResetS },
       });
     case "paused":
-      return applied({ ...state, snapshot: { ...base, status: "PAUSED" }, pause: message });
+      return applied({
+        ...state,
+        snapshot: { ...base, status: "PAUSED", pausedAt: message.serverTime },
+        pause: message,
+      });
     case "resumed": {
       const resumed: Snapshot = {
         ...base,
@@ -267,7 +276,8 @@ export function applyMessage(
 /** A snapshot replaces the drop's state; what it can't carry is kept only while it still describes the same thing. */
 function fromSnapshot(state: DropState, snapshot: Snapshot): DropState {
   const prior = state.snapshot;
-  // The same pause, still running: a PAUSED snapshot has no pause time (005), the `paused` event we saw has one.
+  // The same pause, still running: keep the `paused` event we saw (its reason). The time itself is the snapshot's
+  // `pausedAt` since 0.6.0 (view.ts reads it first); before 0.6.0 a PAUSED snapshot had none (005).
   const samePause =
     snapshot.status === "PAUSED" &&
     prior?.status === "PAUSED" &&
@@ -284,9 +294,12 @@ function fromSnapshot(state: DropState, snapshot: Snapshot): DropState {
     sameTime(snapshot.nextPhaseAt, soon.at)
       ? soon
       : null;
+  // 0.6.0: the server sends its last 20 rows oldest first; the feed holds them newest first, the order bids are
+  // added in (sorted on seq, so either order shows right). A copy: the message itself isn't changed.
+  const recentBids = [...snapshot.recentBids].sort((a, b) => b.seq - a.seq);
   return {
     ...state,
-    snapshot,
+    snapshot: { ...snapshot, recentBids },
     phaseSoon,
     pause: samePause ? state.pause : null,
     end,

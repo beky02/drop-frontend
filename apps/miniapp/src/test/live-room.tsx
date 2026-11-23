@@ -10,7 +10,7 @@ import {
   type ScenarioOptions,
 } from "@drop/api/mocks";
 import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
-import { createLiveClient, type DropMessage } from "@drop/live";
+import { createLiveClient, type ChannelError, type DropMessage } from "@drop/live";
 import type { FakeLive } from "@drop/live/testing";
 import { FAKE_LIVE_URL } from "@drop/live/testing";
 import { createSchemaValidator } from "@drop/live/validate";
@@ -67,6 +67,7 @@ export async function renderLiveRoom(
     refetch: refetchUserState(client),
     devTools,
     loadValidator: async () => createSchemaValidator(),
+    random: () => 0, // the ended refetch at once (its jitter is tested in lib/live.test.tsx)
     createClient: (options) =>
       createLiveClient({ ...options, WebSocket: fake.WebSocket, random: () => 0 }),
   });
@@ -112,6 +113,6 @@ export async function renderLiveRoom(
 }
 
 /** Every `sub` of the drop gets these messages (a snapshot, a `you`…): the room's starting point. */
-export function serve(fake: FakeLive, dropId: string, messages: DropMessage[]) {
+export function serve(fake: FakeLive, dropId: string, messages: (DropMessage | ChannelError)[]) {
   fake.play({ name: "room", dropId, subReplies: [{ messages }], steps: [] });
 }

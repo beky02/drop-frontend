@@ -31,6 +31,8 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
   useSearchParams: () => navigation.search(),
 }));
+const reload = vi.hoisted(() => vi.fn());
+vi.mock("../../lib/reload", () => ({ reloadPage: reload }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
     const attributes: Record<string, unknown> = { ...rest };
@@ -389,5 +391,61 @@ describe("the live room from the server's state (F06a)", () => {
     await open({ locale: "am" });
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("ቀጥታ ጨረታ");
     expect(text(statusLine())).toBe("በMeron_19 ተበልጠዋል");
+  });
+});
+
+describe("contract 0.6.0–0.10.0 (F05g)", () => {
+  it("R2: the socket's NOT_FOUND shows the room's not-found state", async () => {
+    world();
+    serve(fake, DROP, [
+      { type: "error", code: "NOT_FOUND", dropId: DROP, serverTime: story.at(AT) },
+    ]);
+    await open();
+    // It replaces the loading screen: its title takes focus, so it is read (review A2).
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "This drop isn't available" }),
+    );
+    await run(30_000);
+    expect(fake.subs(DROP)).toBe(1);
+  });
+
+  it("R3: close 4409 shows the generic error, and nothing reconnects", async () => {
+    world();
+    serve(fake, DROP, [story.snapshot(3412, AT), you(3412, AT)]);
+    await open();
+    expect(screen.getByRole("list")).toBeInTheDocument();
+    act(() => fake.drop(4409));
+    await run(50);
+    // It replaces the room under the user's focus: its title takes focus, so it is read (review A1).
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Something went wrong" }),
+    );
+    await run(60_000);
+    expect(fake.connections).toHaveLength(1);
+    // "Try again" is the user's own tap: a reload (a new client), only when online (review S2).
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    act(() => screen.getByRole("button", { name: "Try again" }).click());
+    expect(reload).not.toHaveBeenCalled();
+    await run(1000); // past the button's tap latch
+    online.mockReturnValue(true);
+    act(() => screen.getByRole("button", { name: "Try again" }).click());
+    expect(reload).toHaveBeenCalledTimes(1);
+    online.mockRestore();
+  });
+
+  it("R4: a PAUSED snapshot with pausedAt shows the time left at the pause, frozen", async () => {
+    world();
+    serve(fake, DROP, [
+      story.snapshot(3412, AT, {
+        status: "PAUSED",
+        deadlineAt: story.at(AT + 37),
+        pausedAt: story.at(AT - 15),
+      }),
+      you(3412, AT),
+    ]);
+    await open();
+    expect(digits()).toBe(formatCountdown(52_000));
+    await run(10_000);
+    expect(digits()).toBe(formatCountdown(52_000));
   });
 });
