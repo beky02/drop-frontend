@@ -183,9 +183,10 @@ describe("roomState (F06 plan D3)", () => {
       const state = player(room({}, { freeTokens: 2 }));
       expect(state.button).toEqual({ state: "back", feeSantim: 1000, bidNumber: 5, free: true });
       expect(state.hint).toEqual({ key: "hintFree", count: 2, feeSantim: 1000 });
-      expect(player(room({}, { freeTokens: 1, bidsUsed: 0, nextBidNumber: 1, nextFeeSantim: 200 })).button).toEqual(
-        { state: "ready", feeSantim: 200, bidNumber: 1, free: true },
-      );
+      expect(
+        player(room({}, { freeTokens: 1, bidsUsed: 0, nextBidNumber: 1, nextFeeSantim: 200 }))
+          .button,
+      ).toEqual({ state: "ready", feeSantim: 200, bidNumber: 1, free: true });
     });
     it("paid when the user chose not to use free bids first, or holds none", () => {
       expect(player(room({ freeTokensFirst: false }, { freeTokens: 2 })).button).toEqual({
@@ -209,9 +210,9 @@ describe("roomState (F06 plan D3)", () => {
       expect(state.status).toEqual({ status: "outbid", by: "Meron_19" });
     });
     it("wins over every other state until the answer (F03b): leading, off, ended, no user state", () => {
-      expect(player(room({ sending: true }, { isLeader: true, nextBidNumber: 6 })).button.state).toBe(
-        "sending",
-      );
+      expect(
+        player(room({ sending: true }, { isLeader: true, nextBidNumber: 6 })).button.state,
+      ).toBe("sending");
       expect(player(room({ sending: true, connection: "stale" })).button.state).toBe("sending");
       expect(player(room({ sending: true, remainingMs: 0 })).button.state).toBe("sending");
       expect(player(room({ sending: true, user: null })).button.state).toBe("sending");

@@ -128,9 +128,7 @@ describe("the live room from the server's state (F06a)", () => {
     expect(vibrate).toHaveBeenCalledTimes(1);
 
     // The `you` that follows changes nothing more: one haptic.
-    act(() =>
-      fake.push(you(3413, AT + 4, { bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 })),
-    );
+    act(() => fake.push(you(3413, AT + 4, { bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 })));
     await run(0);
     expect(vibrate).toHaveBeenCalledTimes(1);
   });

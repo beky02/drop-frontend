@@ -3,7 +3,12 @@
 // fake live server, I18nProvider and SessionGate — against the shared mock API, called directly (no interception, so
 // fake timers drive everything).
 import { MOCK_BASE_URL } from "@drop/api";
-import { createMockApi, type MockApi, type ScenarioName, type ScenarioOptions } from "@drop/api/mocks";
+import {
+  createMockApi,
+  type MockApi,
+  type ScenarioName,
+  type ScenarioOptions,
+} from "@drop/api/mocks";
 import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
 import { createLiveClient, type DropMessage } from "@drop/live";
 import type { FakeLive } from "@drop/live/testing";
