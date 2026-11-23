@@ -104,9 +104,9 @@ describe("F06e — the live room's demo panel", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(pill());
     const dialog = screen.getByRole("dialog", { name: "Live room demo" });
-    // 14 rooms + 7 events + (placed + 12 codes + 3) answers + Close.
+    // 3 simulated-drop controls (F06g) + 14 rooms + 7 events + (placed + 12 codes + 3) answers + Close.
     expect(within(dialog).getAllByRole("button")).toHaveLength(
-      14 + 7 + 1 + BID_CODES.length + 3 + 1,
+      3 + 14 + 7 + 1 + BID_CODES.length + 3 + 1,
     );
     // Escape closes it, and focus goes back to the pill.
     fireEvent.keyDown(window, { key: "Escape" });
@@ -307,5 +307,38 @@ describe("F06e — the live room's demo panel", () => {
     await choose("outbid");
     expect(sent).toEqual([]);
     expect(screen.getByRole("status")).toHaveTextContent("No drop in the mock for this ?id=.");
+  });
+});
+
+describe("F06g — the simulated drop from the panel", () => {
+  const status = () => screen.getByRole("dialog").querySelector("[data-sim-status]");
+
+  it("Fast drop: the mock reset to a fresh live drop, then the fake server reset and its reply; Stop ends it", async () => {
+    renderPanel();
+    mocks.db.myDrops[DROP]!.bidsUsed = 9; // something the start must undo
+    await choose("Fast drop (~2 min)");
+    expect(screen.queryByRole("dialog")).toBeNull(); // closed, so the room can be played
+    expect(resets).toBe(1);
+    expect(atFirstReset).toEqual({ resets: 1, bidsUsed: 0 });
+    expect(sent.map((s) => s.do)).toEqual(["reset", "reply"]);
+    expect(sent.every((s) => s.scope === "t1")).toBe(true);
+    expect(sent[1]!.messages!.map((m) => m.type)).toEqual(["snapshot", "you"]);
+    expect(mocks.db.drops[DROP]!.status).toBe("LIVE");
+
+    fireEvent.click(pill());
+    expect(status()).toHaveTextContent("Simulated drop running (fast) · Warm-up · 0 bids");
+    await choose("Stop");
+    expect(screen.getByRole("status")).toHaveTextContent("Simulated drop stopped");
+    expect(status()).toBeNull();
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Stop" })).toBeDisabled();
+  });
+
+  it("a demo room stops the simulated drop: one server at a time", async () => {
+    renderPanel();
+    await choose("Fast drop (~2 min)");
+    await choose("outbid");
+    fireEvent.click(pill());
+    expect(status()).toBeNull();
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Stop" })).toBeDisabled();
   });
 });

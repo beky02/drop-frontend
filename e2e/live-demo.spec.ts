@@ -304,3 +304,35 @@ test("collapsed, the pill never covers the bid button or its toast at 360 × 800
   await expect(toast(page)).toContainText("Bid #5 placed.");
   await apart("the toast", toast(page));
 });
+
+// F06g: the simulated drop. A fast drop runs by itself; the user plays it through the mock's own answers.
+test("a fast simulated drop end to end: bid, outbid, bid back, the result when it closes (F06g AC 2)", async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(240_000); // a fast drop lasts about 1½–2 minutes, decided by its bots
+  const live = await openDemoRoom(page, request, testInfo, "en", "outbid");
+  await chooseDemoRoom(page, live, "Fast drop (~2 min)");
+  const bid = page.locator("button[data-state]");
+  const sheet = page.getByRole("dialog");
+
+  // A fresh drop the user joined: no bid yet. The mock's user holds 2 free bids: asked once, then C1.
+  await status(page, "notYet");
+  await expect(bid).toHaveText("Bid · free bid");
+  await bid.click();
+  await page.waitForTimeout(600); // the sheet opened where the button was (a tap inside the latch is a double tap)
+  await sheet.getByRole("button", { name: "Yes, use free bids" }).click();
+  await page.waitForTimeout(600);
+  await sheet.getByRole("button", { name: "Got it, use a free bid" }).click();
+  await expect(toast(page)).toContainText("Bid #1 placed.");
+  await status(page, "leading");
+
+  // A bot answers within the reset (at most 90 % of 20 s), and the user bids back.
+  await expect(page.locator('[data-status="outbid"]')).toBeVisible({ timeout: 30_000 });
+  await expect(bid).toHaveText("Bid back · free bid");
+  await bid.click();
+  await expect(toast(page)).toContainText("Bid #2 placed.");
+
+  // The bots fade out in the final phase; at 0:00 the room goes to the result.
+  await page.waitForURL(new RegExp(`/drop/result/\\?id=${LIVE_DROP}`), { timeout: 200_000 });
+});

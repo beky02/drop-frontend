@@ -43,8 +43,11 @@ It is mock-mode dev tooling: nothing in the live build, no change to the room, t
 - D5 **End:** a timer at the deadline (re-armed on every bid) sends `closed` (winner: the leader, or null with no bid)
   and stops the bots. The mock follows (`alignMock`: AWARDED / NO_WINNER), so a late bid gets NOT_LIVE.
 - D6 **Start, stop, restart:** "Run a drop" resets the mock and the fake server's scope (as choosing a room does), then
-  replies with the fresh snapshot + `you`. Choosing a demo room or stopping ends the driver (every timer cleared).
-  Starting again begins a new drop above every seq sent (the client ignores an older `you`).
+  replies with the fresh snapshot + `you`. A demo room or event, or Stop, ends the driver (every timer cleared). Like
+  the demo's state (F06e review L2), the driver is kept per page mock and drop, so the drop goes on while the panel
+  is closed or the user is on another screen, until a reload (changed while implementing: the plan said unmount stops
+  it). A new drop starts above every seq the room may hold — the driver's own and the demo room's the mock was aligned
+  to — since the client ignores an older `you` (found by the e2e run: the room kept the demo room's state).
 - D7 **Panel:** a "Run a drop" group at the top of the panel: "Fast drop", "Real-time drop", "Stop", and a status line
   ("Running · Heating · 14 bids · leader Meron_19", "Closed · Meron_19 won"). English only, inline styles (F06e's
   rules for this folder).
@@ -71,7 +74,8 @@ live room (C1–C8 states), seen in the e2e run (AC 2).
 ## Files
 - `apps/miniapp/src/lib/live-demo/sim.ts` — the driver.
 - `apps/miniapp/src/lib/live-demo/sim.test.ts` — AC 1 (fake timers, a scripted `random`).
-- `apps/miniapp/src/lib/live-demo/panel.tsx`, `panel.test.tsx` — the group, start/stop wiring.
+- `apps/miniapp/src/lib/live-demo/panel.tsx`, `panel.test.tsx` — the group, start/stop wiring (the F06e test counting
+  the panel's buttons counts the 3 new ones).
 - `e2e/live-demo.spec.ts` — AC 2: a fast drop end to end in the mock build.
 - `docs/tasks/F06g/{spec,plan,report}.md`, `docs/tasks/README.md`.
 
