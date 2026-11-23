@@ -89,6 +89,23 @@ describe("events", () => {
     expect(new Set(feed.map((row) => row.seq)).size).toBe(20);
   });
 
+  it("R1: a snapshot's rows show newest first in either order, and later bids go on top (F05g)", () => {
+    const sent = story.snapshot(3412, 2200);
+    const seqs = (rows: { seq: number }[] | undefined) => rows?.map((row) => row.seq);
+    // The contract's order (0.6.0: oldest first), and the reverse: the feed is newest first either way.
+    for (const recentBids of [sent.recentBids, [...sent.recentBids].reverse()]) {
+      const snapshot = { ...sent, recentBids };
+      const state = applyMessage(emptyState(DROP), snapshot).state;
+      expect(seqs(state.snapshot?.recentBids)).toEqual([3412, 3411, 3410, 3409, 3408]);
+      expect(seqs(applyMessage(state, story.bid(3413, 2210)).state.snapshot?.recentBids)).toEqual([
+        3413, 3412, 3411, 3410, 3409, 3408,
+      ]);
+      expect(snapshot.recentBids).toBe(recentBids); // the message isn't changed
+    }
+    // The samples send rows as the server does.
+    expect(seqs(sent.recentBids)).toEqual([3408, 3409, 3410, 3411, 3412]);
+  });
+
   it("a bid without an opted-in number leaves the leader's mask null", () => {
     const withMask = apply(story.bid(3413, 2210, { phoneMask: "+251 9•• ••• •19" }));
     const next = applyMessage(withMask, story.bid(3414, 2211)).state;
@@ -219,7 +236,8 @@ describe("snapshots", () => {
     const before = apply(story.bid(3413, 2210), story.you(3413, 2210, { isLeader: false }));
     const fresh = story.snapshot(3420, 2230);
     const after = applyMessage(before, fresh).state;
-    expect(after.snapshot).toBe(fresh);
+    // The snapshot as sent, its feed newest first (R1).
+    expect(after.snapshot).toEqual({ ...fresh, recentBids: [...fresh.recentBids].reverse() });
     expect(after.you).toBe(before.you);
   });
 

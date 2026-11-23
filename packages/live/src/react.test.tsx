@@ -126,6 +126,19 @@ describe("the window's signals", () => {
     expect(result.current.connection).toBe("live");
   });
 
+  it("R3: after close 4409 neither online nor the page coming back reconnects (F05g)", async () => {
+    const { result } = renderHook(() => useLiveDrop(DROP), { wrapper });
+    await run(50);
+    fake.drop(4409);
+    await run(50);
+    expect(result.current.stopped).toBe("replaced");
+    window.dispatchEvent(new Event("online"));
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await run(60_000);
+    expect(fake.connections).toHaveLength(1);
+  });
+
   it("the page coming back to the front reconnects at once too", async () => {
     fake.refuse(60_000);
     renderHook(() => useLiveDrop(DROP), { wrapper });

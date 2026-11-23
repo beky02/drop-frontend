@@ -24,7 +24,11 @@ import {
 } from "../packages/live/src/testing/index";
 import { createSchemaValidator } from "../packages/live/src/validate";
 import type { DropMessage } from "../packages/live/src/drop-state";
-import type { ClientMessage, ServerMessage } from "../packages/live/src/ws-types";
+import type {
+  Error as ChannelError,
+  ClientMessage,
+  ServerMessage,
+} from "../packages/live/src/ws-types";
 
 export const SCRIPTS = {
   gap: gapScript,
@@ -55,9 +59,10 @@ export type ControlRequest = { scope?: string } & (
    * Every `sub` of the drop is answered with these contract-valid messages (a snapshot, a `you`…), until the next
    * `play` or `reply` for it: how a screen test sets its room up (F06a).
    */
-  | { do: "reply"; dropId: string; messages: DropMessage[] }
+  | { do: "reply"; dropId: string; messages: (DropMessage | ChannelError)[] }
   | { do: "pushRaw"; data: string }
-  | { do: "drop" }
+  /** Close every socket: cut (the client sees 1006), or closed by the server with an application `code` (4409). */
+  | { do: "drop"; code?: number }
   | { do: "refuse"; ms: number }
   | { do: "hang"; ms: number }
   | { do: "silence" }
@@ -209,7 +214,13 @@ export async function startFakeLiveServer({
         fake.pushRaw(request.data);
         return;
       case "drop":
-        fake.drop();
+        if (
+          request.code !== undefined &&
+          !(Number.isInteger(request.code) && request.code >= 1000)
+        ) {
+          throw new ControlError("code must be a close code");
+        }
+        fake.drop(request.code);
         return;
       case "refuse":
       case "hang":
@@ -328,9 +339,11 @@ export async function startFakeLiveServer({
         });
       });
     };
-    peer.onclose = () => {
+    peer.onclose = (event) => {
       // Refused before it opened (or the client is gone already: then this does nothing).
       if (client === null) return refuse(socket, 503);
+      // The server closed it with an application code (4409, 4401): a close carrying that code. Others are a cut.
+      if (event.code !== 1006 && event.code >= 3000) return client.close(event.code);
       // The server dropped it (a lost connection): cut the TCP socket, so the client sees 1006.
       client.terminate();
     };

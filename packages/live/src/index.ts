@@ -12,7 +12,7 @@ export {
 export type { DropEnd, DropMessage, PhaseAnnouncement } from "./drop-state";
 export { LiveProvider, useLiveDrop } from "./react";
 export type { LiveSocket, LiveSocketConstructor } from "./socket";
-export type { Connection, LiveDrop, LivePhase } from "./view";
+export type { Connection, LiveDrop, LivePhase, Stopped } from "./view";
 
 export type {
   Base,
@@ -21,6 +21,7 @@ export type {
   Cancelled,
   ClientMessage,
   Closed,
+  Error as ChannelError,
   Paused,
   Phase,
   PhaseSoon,

@@ -54,8 +54,12 @@ const AT = 2200;
 const FINAL_AT = 2750;
 
 /** C1's feed: other people's bids only (the stories' even seqs are the user's). */
+// Oldest first (as the server sends them): the newest row, the last, is the leader's.
 const othersOnly = (rows: BidRow[]) =>
-  rows.map((row, i) => ({ ...row, handle: ["Meron_19", "Abel_77", "Hana_8"][i % 3]! }));
+  rows.map((row, i) => ({
+    ...row,
+    handle: ["Meron_19", "Abel_77", "Hana_8"][(rows.length - 1 - i) % 3]!,
+  }));
 
 export interface LiveRoom {
   story: LiveStory;

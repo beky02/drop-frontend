@@ -2,19 +2,20 @@
 // same story. Each `sub` gets the next reply (the last one repeats); the steps run after the first reply, each
 // `afterMs` after the one before.
 import type { DropMessage } from "../drop-state";
-import type { ServerMessage } from "../ws-types";
+import type { Error as ChannelError, ServerMessage } from "../ws-types";
 import type { LiveStory } from "./samples";
 
 export interface SubReply {
   /** How long the server takes to answer this `sub` (default 0). */
   readonly delayMs?: number;
-  readonly messages: readonly DropMessage[];
+  /** The drop's messages, or the channel's `error` (0.6.0: a `sub` it can't serve). */
+  readonly messages: readonly (DropMessage | ChannelError)[];
 }
 
 export type ScriptStep =
   | { readonly afterMs: number; readonly do: "send"; readonly messages: readonly ServerMessage[] }
-  /** Close every socket, as a lost connection (code 1006). */
-  | { readonly afterMs: number; readonly do: "drop" }
+  /** Close every socket: a lost connection (1006), or the server's close `code` (4409, 1013…). */
+  | { readonly afterMs: number; readonly do: "drop"; readonly code?: number }
   /** New connections fail (before they open) for `ms`. */
   | { readonly afterMs: number; readonly do: "refuse"; readonly ms: number }
   /** The open sockets go quiet: nothing reaches the client any more, pongs included (a half-open connection). */

@@ -138,6 +138,9 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
   }, [leave, router]);
 
   if (leave) return <RoomLoading />;
+  // The socket's own answers (contract 0.6.0, F05g): no such drop, or this connection was replaced (4409).
+  if (live.stopped === "notFound") return <RoomNotFound />;
+  if (live.stopped === "replaced") return <RoomReplaced />;
   if (live.snapshot === null || live.serverOffsetMs === null) {
     // G3 only when nothing was ever shown: once there is a snapshot, a lost socket is C10 in the room.
     if (live.connection === "offline") return <RoomOffline />;
@@ -416,7 +419,12 @@ function clockOf(live: LiveDrop, ended: boolean): ClockCapsuleProps {
   const { deadlineAt } = snapshot;
   if (ended || !RUNNING.has(snapshot.status) || deadlineAt === null) return { mode: "ended" };
   if (snapshot.status === "PAUSED") {
-    return { mode: "paused", pausedAt: live.pause?.serverTime ?? null, deadlineAt };
+    // The snapshot's pause time (0.6.0), else the `paused` event's.
+    return {
+      mode: "paused",
+      pausedAt: snapshot.pausedAt ?? live.pause?.serverTime ?? null,
+      deadlineAt,
+    };
   }
   if (live.connection !== "live") return { mode: "offline", deadlineAt, serverOffsetMs };
   return { mode: "live", phaseIndex: live.phase?.index ?? 0, deadlineAt, serverOffsetMs };
@@ -775,6 +783,25 @@ function RoomOffline() {
           the WebView's own error page, outside the mini-app (Q3), so "Try again" reloads only when online. */}
       <States
         state="offline"
+        onRetry={() => {
+          if (navigator.onLine) window.location.reload();
+        }}
+      />
+    </RoomShell>
+  );
+}
+
+/**
+ * The server closed this connection (4409: the same user opened too many, this was the oldest) and the contract says
+ * not to reconnect by itself. "Try again" is the user's own tap: a reload, only when online (as RoomOffline, Q3).
+ */
+function RoomReplaced() {
+  const t = useT();
+  return (
+    <RoomShell>
+      <h1 className="sr-only">{t("live.roomTitle")}</h1>
+      <GenericError
+        busy={false}
         onRetry={() => {
           if (navigator.onLine) window.location.reload();
         }}

@@ -3,8 +3,8 @@
 // The mini-app's live socket (F05b, packages/live README). One live client for the app:
 // - tickets go through the app's API client (the session's token; spectators get none);
 // - the user's own state is refetched when the socket says it may be out of date: after a snapshot (no `you` follows
-//   a `sub`, contract request 005) at most once per 2.5 s per drop, and at once when a drop is cancelled or postponed
-//   (the money moved; 0.5.0);
+//   a `sub`, contract request 005) at most once per 2.5 s per drop, and when a drop is cancelled or postponed (the
+//   money moved; 0.5.0) after a random 0–2 s, so thousands of rooms don't refetch in the same instant (0.6.0, F05g);
 // - a new client whenever the session's identity changes, because a socket keeps the identity of its ticket (SEC2,
 //   F02d);
 // - the contract's validator and loopback `ws:` (the local fake live server) only in development and mock builds.
@@ -36,6 +36,9 @@ const loadValidator = DEV_TOOLS
 /** Per drop, at most one refetch of the user's state this often (D8): a hot final phase can resync ~5 times a second. */
 export const REFETCH_EVERY_MS = 2500;
 
+/** After a cancel or postpone, the refetch waits a random delay below this (contract 0.6.0: 0–2 s). */
+export const ENDED_REFETCH_SPREAD_MS = 2000;
+
 export interface AppLiveOptions {
   api: ApiClient;
   session: Pick<Session, "subscribe" | "getSnapshot" | "pending" | "onWork">;
@@ -46,6 +49,8 @@ export interface AppLiveOptions {
   loadValidator?: () => Promise<MessageValidator>;
   /** Default createLiveClient; tests hand it a fake WebSocket. */
   createClient?: (options: LiveClientOptions) => LiveClient;
+  /** The ended refetch's jitter source in [0, 1). Default Math.random. */
+  random?: () => number;
 }
 
 export interface AppLive {
@@ -63,6 +68,7 @@ export function createAppLive({
   devTools,
   loadValidator,
   createClient = createLiveClient,
+  random = Math.random,
 }: AppLiveOptions): AppLive {
   const listeners = new Set<() => void>();
   const lastRefetch = new Map<string, number>();
@@ -76,10 +82,18 @@ export function createAppLive({
   }
   /** Drops whose cancel or postpone has been refetched: once each, however the client learnt of it. */
   const ended = new Set<string>();
+  /** The ended refetches still waiting out their jitter; a hand-over drops them (the next identity refetches its own). */
+  const endedTimers = new Set<ReturnType<typeof setTimeout>>();
   function refetchEnded(dropId: string) {
     if (ended.has(dropId)) return;
     ended.add(dropId);
-    refetchNow(dropId);
+    const delayMs = Math.floor(random() * ENDED_REFETCH_SPREAD_MS);
+    if (delayMs <= 0) return refetchNow(dropId);
+    const timer = setTimeout(() => {
+      endedTimers.delete(timer);
+      refetchNow(dropId);
+    }, delayMs);
+    endedTimers.add(timer);
   }
   /** The first at once; within the window, one more at its end (the latest state), never more. */
   function refetchSoon(dropId: string) {
@@ -147,6 +161,8 @@ export function createAppLive({
     old.close();
     for (const timer of trailing.values()) clearTimeout(timer);
     trailing.clear();
+    for (const timer of endedTimers) clearTimeout(timer);
+    endedTimers.clear();
     lastRefetch.clear();
     ended.clear();
     for (const listener of [...listeners]) listener();

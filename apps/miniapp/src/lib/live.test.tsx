@@ -53,11 +53,14 @@ function setup({
   liveUrl = FAKE_LIVE_URL,
   session = fakeSession("signed-in"),
   ticketFetch,
+  random = () => 0,
 }: {
   devTools?: boolean;
   liveUrl?: string;
   session?: ReturnType<typeof fakeSession>;
   ticketFetch?: (request: Request) => Promise<Response>;
+  /** The refetch jitter's source after a cancel (F05g R5); 0: at once. */
+  random?: () => number;
 } = {}) {
   const mock = createMockApi({ liveUrl });
   const refetch = vi.fn<(dropId: string) => void>();
@@ -71,6 +74,7 @@ function setup({
     session,
     refetch,
     devTools,
+    random,
     loadValidator: async () => createSchemaValidator(),
     createClient: (options) => {
       made.push(options);
@@ -177,6 +181,47 @@ describe("the user's state after the socket says it may be out of date (005, 0.5
     expect(calls(refetch, at, DROP)).toEqual([0, 100]);
     // The result comes from GET /drops/{id}/result (F08): the end alone refetches nothing.
     expect(calls(refetch, at, OTHER)).toEqual([0]);
+  });
+
+  it("R5: a cancel refetches once after a random 0–2 s, and a hand-over drops the wait (F05g)", async () => {
+    const session = fakeSession("signed-in");
+    const { live, refetch, story } = setup({ session, random: () => 0.9995 });
+    const at: number[] = [];
+    const start = Date.now();
+    refetch.mockImplementation(() => at.push(Date.now() - start));
+    fake.play({
+      name: "cancelled",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [{ afterMs: 100, do: "send", messages: [story.cancelled(3410, 2201)] }],
+    });
+    follow(live);
+    await run(2000);
+    expect(calls(refetch, at, DROP)).toEqual([0]); // the snapshot's at once; the cancel's (at 100 ms) waits 1,999 ms
+    await run(5000);
+    const [, cancel] = calls(refetch, at, DROP);
+    expect(refetch).toHaveBeenCalledTimes(2);
+    expect(cancel).toBeGreaterThanOrEqual(2099);
+    expect(cancel).toBeLessThan(2150);
+
+    // Again, with a hand-over while the cancel's refetch waits: the old identity's is dropped.
+    const second = setup({ session: fakeSession("signed-in"), random: () => 0.9995 });
+    const times: number[] = [];
+    const from = Date.now();
+    second.refetch.mockImplementation(() => times.push(Date.now() - from));
+    const other = liveStory({ dropId: OTHER, startedAtMs: second.story.startedAtMs });
+    fake.play({
+      name: "cancelled again",
+      dropId: OTHER,
+      subReplies: [{ messages: [other.snapshot(3410, 2200)] }],
+      steps: [{ afterMs: 100, do: "send", messages: [other.cancelled(3410, 2201)] }],
+    });
+    follow(second.live, OTHER);
+    await run(500);
+    second.session.publish("signing-in", { handOver: true });
+    await run(5000);
+    // Only the first snapshot's refetch: the cancel's, due at 2.1 s, went with the old identity.
+    expect(calls(second.refetch, times, OTHER)).toEqual([0]);
   });
 
   it("a postponed drop refetches at once too (review Q4)", async () => {

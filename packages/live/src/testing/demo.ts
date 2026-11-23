@@ -39,7 +39,11 @@ const ROOMS = {
         {
           ...snapshot,
           leaderHandle: "Meron_19",
-          recentBids: snapshot.recentBids.map((row, i) => ({ ...row, handle: others[i % 3]! })),
+          // Oldest first: the newest row (the last) is the leader's.
+          recentBids: snapshot.recentBids.map((row, i, rows) => ({
+            ...row,
+            handle: others[(rows.length - 1 - i) % 3]!,
+          })),
         },
         s.you(311, DEMO_HOT_S, {
           bidsUsed: 0,

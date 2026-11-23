@@ -391,3 +391,45 @@ describe("the live room from the server's state (F06a)", () => {
     expect(text(statusLine())).toBe("በMeron_19 ተበልጠዋል");
   });
 });
+
+describe("contract 0.6.0–0.10.0 (F05g)", () => {
+  it("R2: the socket's NOT_FOUND shows the room's not-found state", async () => {
+    world();
+    serve(fake, DROP, [
+      { type: "error", code: "NOT_FOUND", dropId: DROP, serverTime: story.at(AT) },
+    ]);
+    await open();
+    expect(screen.getByRole("heading", { name: "This drop isn't available" })).toBeInTheDocument();
+    await run(30_000);
+    expect(fake.subs(DROP)).toBe(1);
+  });
+
+  it("R3: close 4409 shows the generic error, and nothing reconnects", async () => {
+    world();
+    serve(fake, DROP, [story.snapshot(3412, AT), you(3412, AT)]);
+    await open();
+    expect(screen.getByRole("list")).toBeInTheDocument();
+    act(() => fake.drop(4409));
+    await run(50);
+    expect(screen.getByRole("heading", { name: "Something went wrong" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    await run(60_000);
+    expect(fake.connections).toHaveLength(1);
+  });
+
+  it("R4: a PAUSED snapshot with pausedAt shows the time left at the pause, frozen", async () => {
+    world();
+    serve(fake, DROP, [
+      story.snapshot(3412, AT, {
+        status: "PAUSED",
+        deadlineAt: story.at(AT + 37),
+        pausedAt: story.at(AT - 15),
+      }),
+      you(3412, AT),
+    ]);
+    await open();
+    expect(digits()).toBe(formatCountdown(52_000));
+    await run(10_000);
+    expect(digits()).toBe(formatCountdown(52_000));
+  });
+});

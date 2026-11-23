@@ -45,7 +45,10 @@ export interface PhaseAnnouncement {
 
 export interface DropState {
   readonly dropId: string;
-  /** The latest snapshot with every applied event folded in; `seq` is the last applied bid's. */
+  /**
+   * The latest snapshot with every applied event folded in; `seq` is the last applied bid's. Its `recentBids` are
+   * newest first (the server sends a snapshot's oldest first).
+   */
   readonly snapshot: Snapshot | null;
   /** The user's own state; cleared when the client resubscribes (it may have missed some), until the next `you`. */
   readonly you: You | null;
@@ -284,9 +287,12 @@ function fromSnapshot(state: DropState, snapshot: Snapshot): DropState {
     sameTime(snapshot.nextPhaseAt, soon.at)
       ? soon
       : null;
+  // 0.6.0: the server sends its last 20 rows oldest first; the feed holds them newest first, the order bids are
+  // added in (sorted on seq, so either order shows right). A copy: the message itself isn't changed.
+  const recentBids = [...snapshot.recentBids].sort((a, b) => b.seq - a.seq);
   return {
     ...state,
-    snapshot,
+    snapshot: { ...snapshot, recentBids },
     phaseSoon,
     pause: samePause ? state.pause : null,
     end,
