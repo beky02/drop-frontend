@@ -38,5 +38,7 @@ Out (do not build here):
 3. am and en screenshots of the step.
 
 ## Notes
-Split from F06b at its plan gate (23 Nov 2026): until this lands F06b always sends `useFreeToken: true` (the PRD's
-default).
+Split from F06b at its plan gate (23 Nov 2026): until this lands free bids are always used first (the PRD's default):
+F06b sends `useFreeToken: true` whenever the user state shows a usable token, else `false` (F06b plan B14).
+From F06b's review: `FLAG_OFF` doesn't say which flag is off — with free tokens off and a token held, every tap is
+refused until the user can choose to pay (contract request pending the user's decision, F06b report).

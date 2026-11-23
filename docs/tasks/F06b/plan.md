@@ -1,7 +1,8 @@
 # F06b — The bid — plan
 
 Plan gate (23 Nov 2026): **approved** by the user — Q1 sync 0.10.0 after F06b (own PR), Q2 the drafted copy,
-Q3 "Use free bids first?" is the follow-up F06d (F06b always sends `useFreeToken: true`, the PRD default).
+Q3 "Use free bids first?" is the follow-up F06d (until then free bids are always used first, the PRD default: see
+B14 for when `useFreeToken` is sent).
 
 ## Understanding
 F06a built the room from the server's state; its bid button does nothing. F06b makes the tap a bid: one tap → the
@@ -92,14 +93,19 @@ cache, above the room, so Back, a hand-over or the navigation to the result can'
 - B12 **409 → state** (design-spec §6): `TOO_LATE` → C8 toast + ended; `FEE_CHANGED` → toast + refetch;
   `ALREADY_LEADING` → C4, `NO_BIDS_LEFT` → C9b, `INSUFFICIENT_FUNDS` → C9a, `LIMIT_REACHED_DAILY/MONTHLY` → C9c,
   `NOT_LIVE` → paused/ended/result, `NOT_REGISTERED` → spectator: each by refetching the state the room already
-  derives (F06a D3 order kept: C9c before C9a, M5), no toast; `ON_BREAK` → G6 with the problem's `breakUntil`,
+  derives (F06a D3 order kept: C9c before C9a, M5), and the approved "We couldn't place your bid. You weren't
+  charged." toast — a live `you` outranks the refetch until the server's next `you`, so the room may not change and a
+  tap must never go unanswered (amended while verifying: spec S1); `ON_BREAK` → G6 with the problem's `breakUntil`,
   `EXCLUDED` → G6 with `me.excludedUntil` (refetched), shown in place of the room until its countdown ends or the
   user leaves; `FLAG_OFF` → toast; 403 `CONSENT_REQUIRED` → A1 (the app's QueryClient already does it).
 - B13 **C1 sheet** before a tap when `user.bidsUsed === 0` and C1 wasn't confirmed for this user and drop:
   `sessionStorage["drop.bid.c1.<userId>.<dropId>"]` (`createTabStore`), set on "Got it" only, so "Not now" asks again
   next tap. Without a `userId` yet it shows and isn't saved. The sheet's "Got it" sends with the key made then.
-- B14 **Free bid** (`roomState`): when `useFreeToken` and `user.freeTokens > 0`, `ready`/`back` carry `free: true`
-  (BidButton's typed label) and the free hint; the limit and top-up checks already skip a token-paid bid (F06a).
+- B14 **Free bid** (`roomState`): when the user state shows a usable token (`user.freeTokens > 0`), `ready`/`back`
+  carry `free: true` (BidButton's typed label) and the free hint, and the bid is sent with `useFreeToken: true`;
+  otherwise `false`, so a paid bid is never refused `FLAG_OFF` because free tokens are switched off (contract) and the
+  charge always matches the button. The limit and top-up checks already skip a token-paid bid (F06a). (Corrected
+  while verifying: the gate text said "always true"; money M3, spec S2.)
 
 ## Design
 - **Contract → API:** `POST /drops/{dropId}/bids` through `api.POST(…, { params: { path, header:
@@ -162,16 +168,16 @@ cache, above the room, so Back, a hand-over or the navigation to the result can'
 | AC | Test | How it proves it |
 |---|---|---|
 | 1 | `bid.test.tsx` › "a delayed 201: sending until it lands, then the toast; leading only from the server's you" | request held: `sending` + `aria-busy`, no "You're leading" anywhere; released: the toast; status and button leading only after the pushed `you` |
-| 1 | `room-state.test.ts` › "a free bid: free label, the fallback fee in the hint, never leading from it" | B14 |
-| 2 | `bid.test.tsx` › "TOO_LATE: Too late., 0.4 s from lateByMs, ended"; `bid-answer.test.ts` › "lateSeconds rounds up to 0.1" | the toast's seconds from the problem; 1250 → 1.3; no `lateByMs` → the no-time body |
-| 3 | `bid.test.tsx` › "one key per tap, the same key on its resend" (NETWORK once, 429 1 s, busy 503) | `mock.log` keys: two taps → two keys; a tap + resend → one key twice |
-| 3 | `bid.test.tsx` › "bid:LOST: the resend gets the stored 201, one bid placed" | `mock.db` bidsUsed +1, `replayed` |
-| 3 | `bid.test.tsx` › "a remount mid-bid stays sending and a tap sends nothing" | unmount + render on the same QueryClient while held: `sending`, one POST |
-| 3 | `bid.test.tsx` › "a resend after 15 s hidden isn't sent: couldn't confirm" | B3 |
-| 3 | `bid.test.tsx` › "a tap at 0:00 sends nothing and shows ended" | B9, no POST in `mock.log` |
+| 1 | `room-state.test.ts` › "a free bid token pays the next bid (F06b B14)" › "the free label, the tokens left and the fee the balance pays without one" | B14 |
+| 2 | `bid.test.tsx` › "TOO_LATE: 'Too late.' with the seconds from lateByMs, ended, and the result waits for the toast (AC 2)"; `bid-answer.test.ts` › "lateSeconds (B10)" › "one decimal, rounded up, at least 0.1" | the toast's seconds from the problem; 1210 → 1.3; no `lateByMs` → the no-time body (unit) |
+| 3 | `bid.test.tsx` › "one key per tap (AC 3)" › "two taps, two keys…", "no answer (NETWORK)…", "a 429 with Retry-After 1…", "the busy 503 with Retry-After 1…", "no answer: the resend is the same request and the button stays locked until it answers" | `mock.log` keys: two taps → two keys; a tap + resend → one key twice |
+| 3 | `bid.test.tsx` › "bid:LOST: the resend gets the stored 201 back, one bid placed and charged once"; "no answer twice: 'couldn't confirm'; the next tap is a new key the server can't charge twice (B4)" | `mock.db` bidsUsed +1 once, `replayed` |
+| 3 | `bid.test.tsx` › "a remount mid-bid (Back and forward) stays sending, and a tap there sends nothing" | remount on the same QueryClient while held: `sending`, one POST |
+| 3 | `bid.test.tsx` › "a resend TanStack held while the page was hidden isn't sent 15 s after the tap (B3)"; "no answer within the tap's 15 s: 'couldn't confirm', and the result doesn't wait on it (Q2)" | B3 |
+| 3 | `bid.test.tsx` › "a tap at 0:00 sends nothing and shows ended, before the tick does (B9)" | B9, no POST; a reset reopens the room (L1) |
 | 4 | `bid-answer.test.ts` › "every 409 code of the contract has an answer" | table over the contract's bid 409 codes (`OPERATIONS`), so a new code fails |
-| 4 | `bid.test.tsx` › "FEE_CHANGED toast and refetch", "ON_BREAK → G6", "FLAG_OFF toast", "INSUFFICIENT_FUNDS → refetch, C9a from the state" | the screen per code |
-| 4 | `bid.test.tsx` › "C1 once per user and drop: amounts from the snapshot, Not now asks again, Got it sends" | B13, §8.5 |
+| 4 | `bid.test.tsx` › "every answer to its state (AC 4)": FEE_CHANGED, ON_BREAK (G6, focus), EXCLUDED (G6 past 5 min), FLAG_OFF, FORBIDDEN, each state-answered 409 ("couldn't place"), "INSUFFICIENT_FUNDS / NO_BIDS_LEFT / LIMIT_REACHED_DAILY with the REST state (no you): the room lands on its state (§6)" | the screen per code |
+| 4 | `bid.test.tsx` › "C1: the first bid in a drop (B13, §8.5)" › "the max from the API before the first bid…", "once per user and drop…", "an entry-free drop: no entry row (§8.5)", "the server changes the state under C1…" | B13, §8.5 |
 | 4 | `e2e/screens.spec.ts` › `live-c1-sheet`, `live-c2-sending`, `live-c3-accepted`, `live-c8-too-late` (+ rows above), am and en | the frames |
 
 ## Risks
