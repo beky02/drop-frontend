@@ -55,6 +55,14 @@ const LIVE_VALIDATE_IMPORT = {
   message: liveDevToolsOnlyLazily,
 };
 
+const demoOnlyLazily =
+  "The live room's demo panel (src/lib/live-demo, F06e) ships only in a mock build: src/lib/api.ts loads ./live-demo/panel with import() behind the mode (loadLiveDemo); nothing imports it statically.";
+/** Every mini-app file but src/lib/api.ts: no import() of the demo panel. */
+const DEMO_IMPORT = {
+  selector: "ImportExpression[source.value=/live-demo\\//]",
+  message: demoOnlyLazily,
+};
+
 const testHelpersOnlyInTests =
   "apps/miniapp/src/test holds test helpers that import the mocks: only tests may import them (F02b). Shipping code that did would carry the mock bridge into a live build.";
 
@@ -305,6 +313,10 @@ export default defineConfig([
               group: ["@drop/live/testing", "@drop/live/testing/*", "@drop/live/validate"],
               message: liveDevToolsOnlyLazily,
             },
+            {
+              group: ["**/lib/live-demo/*", "./live-demo/*", "@/lib/live-demo/*"],
+              message: demoOnlyLazily,
+            },
           ],
         },
       ],
@@ -312,9 +324,12 @@ export default defineConfig([
   },
   // src/lib/mocks.ts, and the mini-app's tests and test helpers (they never ship, F02b), may import the mocks; still
   // nothing server-only.
+  // F06e: so may the live room's demo panel (src/lib/live-demo), which only src/lib/api.ts loads, lazily — and it may
+  // import the live dev tools' room states (@drop/live/testing).
   {
     files: [
       "apps/miniapp/src/lib/mocks.ts",
+      "apps/miniapp/src/lib/live-demo/**",
       "apps/miniapp/**/*.test.{ts,tsx}",
       "apps/miniapp/src/test/**",
     ],
@@ -326,7 +341,13 @@ export default defineConfig([
     files: ["apps/miniapp/**/*.{ts,tsx,mts,js,mjs}"],
     ignores: ["apps/miniapp/**/*.test.{ts,tsx}", "apps/miniapp/src/test/**"],
     rules: {
-      "no-restricted-syntax": ["error", MOCKS_IMPORT, LIVE_TESTING_IMPORT, LIVE_VALIDATE_IMPORT],
+      "no-restricted-syntax": [
+        "error",
+        MOCKS_IMPORT,
+        LIVE_TESTING_IMPORT,
+        LIVE_VALIDATE_IMPORT,
+        DEMO_IMPORT,
+      ],
     },
   },
   {
@@ -345,12 +366,17 @@ export default defineConfig([
         },
         LIVE_TESTING_IMPORT,
         LIVE_VALIDATE_IMPORT,
+        {
+          selector:
+            'ImportExpression[source.value=/live-demo\\//]:not([source.value="./live-demo/panel"])',
+          message: demoOnlyLazily,
+        },
       ],
     },
   },
   {
     files: ["apps/miniapp/src/lib/live.tsx"],
-    rules: { "no-restricted-syntax": ["error", MOCKS_IMPORT, LIVE_TESTING_IMPORT] },
+    rules: { "no-restricted-syntax": ["error", MOCKS_IMPORT, LIVE_TESTING_IMPORT, DEMO_IMPORT] },
   },
   // packages/live ships in the mini-app: its runtime code never reaches for the mocks (its tests may).
   {

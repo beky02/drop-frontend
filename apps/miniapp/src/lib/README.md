@@ -46,7 +46,7 @@ App-wide plumbing, added by the task that needs it (KICKOFF §3): session (teleb
   again) and `forgetPreviousUser`: when the session's `identity` changes it removes every query answered for the
   previous token (`isUserScopedKey`: everything but the spectator's `drops`/`drop` reads). `providers.tsx` subscribes
   it in an effect.
-- `mocks.ts` (F01d, F02b) — the only module that imports the mocks (the MSW worker and the mock telebirr bridge, exposed
+- `mocks.ts` (F01d, F02b) — the module that imports the mocks (the MSW worker and the mock telebirr bridge, exposed
   as `window.__dropTelebirr`); `api.ts` loads it with `import()` in mock mode only, so a live build has none of it (lint
   enforces the first, `pnpm verify` checks the build output for the second).
 - `live.tsx` (F05b) — the live socket for the whole app (`AppLiveProvider` in `providers.tsx`; screens read
@@ -58,3 +58,11 @@ App-wide plumbing, added by the task that needs it (KICKOFF §3): session (teleb
   `import()` and accept loopback `ws:` (the local fake live server); a live build has neither (`pnpm build` checks). Mock
   builds also expose `window.__dropLive` (`follow`, `unfollow`, `view`) for Playwright, set in `mocks.ts` through
   `api.ts`'s `exposeLive`.
+- `live-demo/` + `live-demo-slot.tsx` (F06e) — the live room's demo panel for `pnpm dev`: on `/drop/live` in mock mode,
+  a "Demo" pill opens a panel that puts the room into any state, pushes live events and sets the next bid's answer
+  (`once` mock scenarios), on the fake live server (its `/control`, CORS for this machine's pages) and the browser mock
+  together: every message sent to the room is applied to the mock too (`align.ts`), so a bid is answered as the
+  room's server would. The room states and events are `@drop/live/testing`'s `demoRoom`/`demoEvent`, shared with
+  `pnpm exec jiti e2e/live-demo.ts <state>`. Besides `mocks.ts`, the only module that may import the mocks and
+  `@drop/live/testing`; only `api.ts` loads it (`loadLiveDemo`, `import()` behind the mode), so a live build has none of
+  it (`pnpm build` checks its marker `__dropLiveDemo__`). English only: dev tooling, not user copy.

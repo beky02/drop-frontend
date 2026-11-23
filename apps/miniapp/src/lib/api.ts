@@ -104,6 +104,13 @@ export const exposeLive: ((live: LiveHandle) => () => void) | null =
       }
     : null;
 
+/**
+ * Mock builds only (F06e): the live room's demo panel (src/lib/live-demo), for src/lib/live-demo-slot.tsx. Null in a
+ * live build, which drops the panel with this branch (scripts/api-mode.mjs checks the output for its marker).
+ */
+export const loadLiveDemo: (() => Promise<typeof import("./live-demo/panel")>) | null =
+  API_MODE === "mock" ? () => import("./live-demo/panel") : null;
+
 const app = createAppApi(
   API_MODE === "mock"
     ? {
