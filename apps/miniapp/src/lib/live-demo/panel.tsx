@@ -21,6 +21,7 @@ import {
   type LiveDemo,
   type LiveDemoState,
 } from "./demo";
+import { createSimulatedDrop, type SimState, type SimulatedDrop } from "./sim";
 
 export { DEMO_MARKER };
 
@@ -49,6 +50,27 @@ const INITIAL: LiveDemoState = { room: null, seq: null, answer: "placed", answer
  * (review L2), until a reload brings a new mock.
  */
 const demosByMock = new WeakMap<MockControls, Map<string, LiveDemo>>();
+/**
+ * The simulated drops (F06g), kept the same way: a drop goes on while the panel is closed or the user is on another
+ * screen, as a server's would, until Stop, a demo room, or a reload.
+ */
+const simsByMock = new WeakMap<MockControls, Map<string, SimulatedDrop>>();
+/** The mounted panels, told when a simulated drop changes (it outlives each panel's mount). */
+const simListeners = new Set<() => void>();
+const PHASE_LABELS = ["Warm-up", "Heating", "Hot", "Final"];
+
+/** The panel's line about the simulated drop, if one ran on this page. */
+function simLine(sim: SimState): string | null {
+  if (sim.error) return `Simulated drop: ${sim.error}`;
+  if (sim.running) {
+    const phase = sim.phaseIndex === null ? "" : ` · ${PHASE_LABELS[sim.phaseIndex] ?? ""}`;
+    return `Simulated drop running (${sim.speed})${phase} · ${sim.bids} bids · leader ${sim.leader ?? "none yet"}`;
+  }
+  if (sim.winner !== undefined) {
+    return `Simulated drop closed · ${sim.winner === null ? "no winner" : `${sim.winner} won`}`;
+  }
+  return null;
+}
 
 const SMALL: CSSProperties = { fontSize: 13, lineHeight: "var(--lh-small, 1.5)" };
 const MUTED: CSSProperties = { ...SMALL, color: "var(--c-text-2)" };
@@ -114,6 +136,37 @@ const choiceStyle = (pressed: boolean, disabled: boolean): CSSProperties => ({
   ...SMALL,
 });
 
+// The page's mock and drop (its `?id=`, read at each use: the panel outlives a navigation between drops).
+const pageDrop = async () => {
+  await apiReady();
+  const mocks = window.__dropMocks;
+  if (!mocks) throw new DemoError("The browser mock isn't running.");
+  const dropId = new URLSearchParams(window.location.search).get("id") ?? "";
+  if (!Object.hasOwn(mocks.db.drops, dropId)) {
+    throw new DemoError("No drop in the mock for this ?id=.");
+  }
+  return { mocks, dropId };
+};
+
+const simFor = async (): Promise<SimulatedDrop> => {
+  const { mocks, dropId } = await pageDrop();
+  let sims = simsByMock.get(mocks);
+  if (!sims) simsByMock.set(mocks, (sims = new Map()));
+  let drop = sims.get(dropId);
+  if (!drop) {
+    drop = createSimulatedDrop({
+      mocks,
+      control: fakeLiveControl(mocks.liveScope),
+      dropId,
+      onChange: () => simListeners.forEach((listener) => listener()),
+    });
+    sims.set(dropId, drop);
+  }
+  return drop;
+};
+/** A demo room or event takes over the room: the simulated drop stops (one server at a time). */
+const stopSim = async () => (await simFor()).stop();
+
 export function LiveDemoPanel() {
   const queryClient = useQueryClient();
   const titleId = useId();
@@ -121,24 +174,25 @@ export function LiveDemoPanel() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [state, setState] = useState<LiveDemoState>(INITIAL);
+  const [sim, setSim] = useState<SimState | null>(null);
+  const simText = sim ? simLine(sim) : null;
   const pill = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
 
-  // The page's drop (its `?id=`, read at each use: the panel outlives a navigation between drops).
   const demoFor = async (): Promise<LiveDemo> => {
-    await apiReady();
-    const mocks = window.__dropMocks;
-    if (!mocks) throw new DemoError("The browser mock isn't running.");
-    const dropId = new URLSearchParams(window.location.search).get("id") ?? "";
-    if (!Object.hasOwn(mocks.db.drops, dropId)) {
-      throw new DemoError("No drop in the mock for this ?id=.");
-    }
+    const { mocks, dropId } = await pageDrop();
     let demos = demosByMock.get(mocks);
     if (!demos) demosByMock.set(mocks, (demos = new Map()));
     let demo = demos.get(dropId);
     if (!demo) {
-      demo = createLiveDemo({ mocks, control: fakeLiveControl(mocks.liveScope), dropId });
+      demo = createLiveDemo({
+        mocks,
+        control: fakeLiveControl(mocks.liveScope),
+        dropId,
+        // Above the simulated drop's seqs, or the room ignores the room's `you` (F06g review L1).
+        seqFloor: () => simsByMock.get(mocks)?.get(dropId)?.highestSeq ?? 0,
+      });
       demos.set(dropId, demo);
     }
     return demo;
@@ -164,13 +218,48 @@ export function LiveDemoPanel() {
   };
 
   const toggle = (next: boolean) => {
-    if (next)
+    if (next) {
       void demoFor().then(
         (demo) => setState(demo.state),
         () => {},
       );
+      void simFor().then(
+        (drop) => setSim(drop.state),
+        () => {},
+      );
+    }
     setOpen(next);
   };
+
+  /** Start or stop the simulated drop; the panel closes on a start so the room can be played. */
+  const runSim = async (done: string, action: (drop: SimulatedDrop) => Promise<void> | void) => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const drop = await simFor();
+      await action(drop);
+      void queryClient.invalidateQueries();
+      setSim(drop.state);
+      setNote(done);
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Each change of a running drop (a bid, a phase, the close) re-reads its line while the panel is mounted.
+  useEffect(() => {
+    const listener = () =>
+      void simFor().then(
+        (drop) => setSim(drop.state),
+        () => {},
+      );
+    simListeners.add(listener);
+    return () => {
+      simListeners.delete(listener);
+    };
+  }, []);
 
   // Focus into the panel when it opens, back to the pill when it closes; Escape closes it.
   useEffect(() => {
@@ -224,6 +313,41 @@ export function LiveDemoPanel() {
           )}
 
           <Section
+            title="Run a drop"
+            hint="A whole drop by itself: bots bid, the phases come, it closes at 0:00 and the room goes to the result. Your taps are answered by the mock. Stop freezes the drop where it is (no close comes): run a new one or choose a room. A demo room or event below stops it; a reload ends it. Keep the tab in front: a hidden tab slows its timers."
+          >
+            <Choice
+              disabled={busy}
+              onClick={() => {
+                setOpen(false);
+                void runSim("Simulated drop started (fast)", (drop) => drop.start("fast"));
+              }}
+            >
+              Fast drop (~2 min)
+            </Choice>
+            <Choice
+              disabled={busy}
+              onClick={() => {
+                setOpen(false);
+                void runSim("Simulated drop started (real time)", (drop) => drop.start("real"));
+              }}
+            >
+              Real-time drop
+            </Choice>
+            <Choice
+              disabled={busy || !sim?.running}
+              onClick={() => void runSim("Simulated drop stopped", (drop) => drop.stop())}
+            >
+              Stop
+            </Choice>
+          </Section>
+          {simText && (
+            <p style={{ ...MUTED, margin: "8px 0 0" }} data-sim-status>
+              {simText}
+            </p>
+          )}
+
+          <Section
             title="Room state"
             hint="Resets the mock to this room. The page reconnects (slower if you switch quickly). A reconnect the panel didn't cause (the tab hidden, the network) brings back the room as chosen: choose it again."
           >
@@ -232,7 +356,12 @@ export function LiveDemoPanel() {
                 key={name}
                 pressed={state.room === name}
                 disabled={busy}
-                onClick={() => run(`Room → ${name}`, (demo) => demo.chooseRoom(name))}
+                onClick={() =>
+                  run(`Room → ${name}`, async (demo) => {
+                    await stopSim();
+                    await demo.chooseRoom(name);
+                  })
+                }
               >
                 {name}
               </Choice>
@@ -251,7 +380,12 @@ export function LiveDemoPanel() {
               <Choice
                 key={name}
                 disabled={busy || state.room === null}
-                onClick={() => run(`Pushed: ${EVENT_LABELS[name]}`, (demo) => demo.pushEvent(name))}
+                onClick={() =>
+                  run(`Pushed: ${EVENT_LABELS[name]}`, async (demo) => {
+                    await stopSim();
+                    await demo.pushEvent(name);
+                  })
+                }
               >
                 {EVENT_LABELS[name]}
               </Choice>
