@@ -10,6 +10,7 @@ import { createApiClient } from "../packages/api/src/client";
 import { MOCK_BASE_URL } from "../packages/api/src/constants";
 import { createMockApi } from "../packages/api/src/mocks/index";
 import { createLiveClient, type LiveClient } from "../packages/live/src/client";
+import { liveStory } from "../packages/live/src/testing/index";
 import { createSchemaValidator } from "../packages/live/src/validate";
 import type { LiveDrop } from "../packages/live/src/view";
 import { startFakeLiveServer, type FakeLiveServer } from "./fake-live-server";
@@ -71,6 +72,25 @@ async function until<T>(what: string, read: () => T, timeoutMs = 5000): Promise<
     await sleep(10);
   }
 }
+
+describe("F06a — reply: every sub of a drop gets the test's messages", () => {
+  it("answers the first sub and a resubscribe with the same snapshot and you", async () => {
+    const { scope, client, state } = connect();
+    const story = liveStory({ dropId: DROP, startedAtMs: Date.now() - 2_200_000 });
+    server.control({
+      scope,
+      do: "reply",
+      dropId: DROP,
+      messages: [story.snapshot(3412, 2200), story.you(3412, 2200, { isLeader: true })],
+    });
+    const drop = follow(client);
+    await until("the reply's you", () => drop.view.you?.seq === 3412);
+    expect(drop.view.snapshot).toMatchObject({ seq: 3412, leaderHandle: "Selam_42" });
+    expect(drop.view.you).toMatchObject({ isLeader: true });
+    expect(state().subs).toEqual({ [DROP]: 1 });
+    expect(state().violations).toEqual([]);
+  });
+});
 
 describe("AC 1 — the F05a client on the real fake live server", () => {
   it("the gap script sends one resubscribe and ends on the fresh snapshot plus bid 3417", async () => {
@@ -208,6 +228,8 @@ describe("the fake live server", () => {
       { do: "play", script: "nope", dropId: DROP },
       { do: "play", script: "gap", dropId: "not-a-uuid" },
       { do: "push", messages: [{ type: "bid", dropId: DROP }] },
+      { do: "reply", dropId: DROP, messages: [{ type: "snapshot", dropId: DROP }] },
+      { do: "reply", dropId: "not-a-uuid", messages: [] },
       { do: "refuse", ms: -1 },
       { scope: "a b", do: "drop" },
       { do: "explode" },

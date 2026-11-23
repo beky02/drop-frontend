@@ -6,6 +6,8 @@ import { LOCAL_LIVE_PORT } from "../packages/api/src/mocks/live-url";
 // Types only: the window handle's declaration and the server's control shapes; nothing runs from them here.
 import type {} from "../apps/miniapp/src/lib/mocks";
 import type { ControlRequest, ScopeState, ScriptName } from "./fake-live-server";
+import type { DropMessage } from "../packages/live/src/drop-state";
+import type { ServerMessage } from "../packages/live/src/ws-types";
 
 export const FAKE_LIVE_CONTROL = `http://127.0.0.1:${LOCAL_LIVE_PORT}`;
 
@@ -38,6 +40,9 @@ export function fakeLive(request: APIRequestContext, scope: string) {
   return {
     play: (script: ScriptName, dropId: string, startedAtMs?: number) =>
       control({ do: "play", script, dropId, startedAtMs }),
+    push: (...messages: ServerMessage[]) => control({ do: "push", messages }),
+    /** Every `sub` of `dropId` gets these messages: the room's starting point (F06a). */
+    reply: (dropId: string, messages: DropMessage[]) => control({ do: "reply", dropId, messages }),
     pushRaw: (data: string) => control({ do: "pushRaw", data }),
     drop: () => control({ do: "drop" }),
     refuse: (ms: number) => control({ do: "refuse", ms }),

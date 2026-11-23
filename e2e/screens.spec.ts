@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { LOCALES, MESSAGES, ROUTES, presetLocale, slugFor, titleFor, urlFor } from "./routes";
 import { DETAIL_STATES, JOIN_STATES, reachDetailState, reachJoinState } from "./detail";
 import { HOME_STATES, reachHomeState } from "./home";
+import { LIVE_STATES, reachLiveState } from "./live-room";
 import { A1_STATES, reachA1State } from "./welcome";
 
 // `pnpm screens [--grep <name>]` → e2e/screenshots/<screen>-<state>-<am|en>.png at 360 × 800.
@@ -87,6 +88,18 @@ for (const locale of LOCALES) {
       await reachJoinState(page, locale, state);
       await page.evaluate(() => document.fonts.ready);
       // A sheet slides in for 240 ms: shoot it where it comes to rest.
+      await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });
+    });
+  }
+}
+
+// F06a: the live room — every row of F06's plan, Screens and states.
+for (const locale of LOCALES) {
+  for (const state of LIVE_STATES) {
+    const name = `live-${state}-${locale}`;
+    test(name, async ({ page, request }, testInfo) => {
+      await reachLiveState(page, request, testInfo, locale, state);
+      await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });
     });
   }

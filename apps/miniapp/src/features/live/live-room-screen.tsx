@@ -150,8 +150,12 @@ function RoomHeader({ dropId }: { dropId: string }) {
       <BackLink dropId={dropId} />
       <div className="min-w-0 flex-1">
         <h1 className="text-body font-bold text-indigo">{t("live.roomTitle")}</h1>
-        <p className="flex items-center gap-1.5 text-small text-text-2">
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-phase-4" />
+        <p className="text-small text-text-2">
+          {/* Inline, so a wrapped line (Amharic at 360 px) flows under the dot instead of centring it. */}
+          <span
+            aria-hidden="true"
+            className="mr-1.5 inline-block size-2 rounded-full bg-phase-4 align-middle"
+          />
           {t("live.liveSub", { count })}
         </p>
       </div>

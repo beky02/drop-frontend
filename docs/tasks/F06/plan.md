@@ -135,7 +135,13 @@ message, close codes) are F05's to absorb at the next sync, not F06's. *(decisio
 - `packages/ui/src/bid-button/*`, `packages/ui/src/status-line/*`, `packages/ui/src/stories.test.tsx`,
   `packages/ui/README.md` — the new states (Q1, Q2).
 - `packages/i18n/src/messages/{en,am}.json` — keys above.
-- `e2e/fake-live-server.ts`, `e2e/live.ts` — `reply`.
+- `e2e/fake-live-server.ts`, `e2e/live.ts` — `reply`; `e2e/fake-live-server.test.ts` — its test (added while implementing).
+- `packages/ui/src/product-row/*`, `packages/ui/src/index.ts` — the 72 px product row: its photo must go through the kit's
+  safe-photo check (added while implementing).
+- `apps/miniapp/src/features/live/use-room-user.ts`, `apps/miniapp/src/test/live-room.tsx` — the user-state hook and the
+  room's test harness (added while implementing).
+- `playwright.config.ts` — `live-room.spec.ts` in the static project; `scripts/check-i18n.test.mjs` — its TODO(am)
+  example was `live.finalTopupPaused`, now translated (added while implementing).
 - `e2e/live-room.ts` — `LIVE_STATES`, `reachLiveState()`; `e2e/screens.spec.ts`, `e2e/a11y.spec.ts` — the states.
 - `e2e/live-room.spec.ts` — AC 1 transitions (C4 → C5 → C6, C10 and back), AC 5 navigation on the real socket.
 - `docs/tasks/F06/*`, `docs/tasks/F06{a,b,c}/spec.md`, `docs/tasks/README.md`; `.claude/skills/frontend-patterns`
