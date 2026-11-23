@@ -7,8 +7,11 @@ import { cx } from "../cx";
 import { CheckIcon, LockIcon, PauseIcon, PlusIcon, RefreshIcon, Spinner } from "../icons";
 
 export type BidButtonProps =
-  /** "Bid · ETB 2" / outbid "Bid back · ETB 10": the next bid's fee (`you.nextFeeSantim`). */
-  | { state: "ready" | "back"; feeSantim: number; onBid: () => void }
+  /**
+   * "Bid · ETB 2" / outbid "Bid back · ETB 10": the next bid's fee (`you.nextFeeSantim`). `free`: a free bid token
+   * pays it — "Bid · free bid", never "ETB 0" (the caller's hint names the fee the balance pays without one).
+   */
+  | { state: "ready" | "back"; feeSantim: number; free?: boolean; onBid: () => void }
   /** Waiting for the `201`/`409`: locked, spinner, "Placing bid…" (C2). */
   | { state: "sending" }
   /** The server says you lead (`you.isLeader`): locked — no outbidding yourself. */
@@ -66,7 +69,12 @@ export function BidButton(props: BidButtonProps) {
     case "ready":
     case "back":
       look = "mint";
-      label = t(props.state === "ready" ? "bid" : "bidBack", { fee: etb(props.feeSantim) });
+      {
+        // Formatted either way: a fee that isn't integer santim throws, free or not.
+        const fee = etb(props.feeSantim);
+        if (props.free) label = t(props.state === "ready" ? "bidFree" : "bidBackFree");
+        else label = t(props.state === "ready" ? "bid" : "bidBack", { fee });
+      }
       action = props.onBid;
       break;
     case "practice":

@@ -220,7 +220,19 @@
     "pausedBtn": "Bidding is paused",
     "pausedStatus": "The drop is paused. The clock stands still.",
     "monthlyStatus": "You've reached your monthly limit ({limit})",
-    "monthlyBtn": "Monthly limit reached"
+    "monthlyBtn": "Monthly limit reached",
+    "bidFree": "Bid · free bid",
+    "bidBackFree": "Bid back · free bid",
+    "hintFree": "{count, plural, one {# free bid left} other {# free bids left}} · otherwise {fee}",
+    "sheetOkFree": "Got it, use a free bid",
+    "placedFree": "Free bid · you're leading",
+    "freeBid": "Free bid",
+    "toastBodyNoTime": "The clock hit zero before your bid arrived. You weren't charged.",
+    "unknownTitle": "We couldn't confirm your bid.",
+    "unknownBody": "If it went through, it shows in the latest bids. Tapping again can't charge you twice for it.",
+    "flagOffTitle": "Bidding is switched off right now.",
+    "failedTitle": "We couldn't place your bid.",
+    "notCharged": "You weren't charged."
   },
   "claim": {
     "title": "We'll call you",

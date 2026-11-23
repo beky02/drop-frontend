@@ -34,6 +34,20 @@ describe("BidButton", () => {
     expect(button().textContent).toBe("መልሰው ይጫረቱ · ETB 10");
   });
 
+  it("a free bid says so, never 'ETB 0', and is tapped like a paid one (F06b B14)", () => {
+    const onBid = vi.fn();
+    const { rerender } = renderIntl(<BidButton state="ready" feeSantim={200} free onBid={onBid} />);
+    expect(button().textContent).toBe("Bid · free bid");
+    expect(button()).toHaveClass("bg-mint");
+    rerender(<BidButton state="back" feeSantim={1000} free onBid={onBid} />);
+    expect(button().textContent).toBe("Bid back · free bid");
+    expect(button().textContent).not.toContain("ETB");
+    fireEvent.click(button());
+    expect(onBid).toHaveBeenCalledTimes(1);
+    rerender(<BidButton state="back" feeSantim={1000} free={false} onBid={onBid} />);
+    expect(button().textContent).toBe("Bid back · ETB 10");
+  });
+
   it("practice says practice and no ETB: nothing is charged", () => {
     const onBid = vi.fn();
     renderIntl(<BidButton state="practice" onBid={onBid} />);

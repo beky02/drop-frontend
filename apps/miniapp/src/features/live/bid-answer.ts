@@ -1,0 +1,89 @@
+// What the live room shows after a bid's answer (design-spec §6, F06b plan B4, B10, B12). Pure: no React, no clock.
+import { ApiError, toProblem, type Schemas } from "@drop/api";
+
+export type BidAnswer =
+  /** 201: "Bid #5 placed. ETB 10 · you're leading" (C3). */
+  | { kind: "placed"; bidNumber: number; feeSantim: number; free: boolean; seq: number }
+  /** C8's toast, with the seconds when the server sent `lateByMs` (optional in the contract). */
+  | { kind: "tooLate"; lateByMs: number | null }
+  /** "Price updated — tap again", and the state refetched. */
+  | { kind: "feeChanged" }
+  /** Paid bidding (or free tokens) switched off: "never charged" (a 409). */
+  | { kind: "flagOff" }
+  /** G6 until `breakUntil` (the problem's). */
+  | { kind: "onBreak"; breakUntil: string | null }
+  /** G6 until `me.excludedUntil`. */
+  | { kind: "excluded" }
+  /** Refused, and nothing says an earlier send of this tap got through: not placed, never charged. */
+  | { kind: "failed" }
+  /** The bid may or may not have gone: "We couldn't confirm your bid." */
+  | { kind: "unknown" }
+  /** The room's own state says it once refetched (C4, C9a–c, ended, spectator) or the app does (A1): no toast. */
+  | { kind: "quiet" };
+
+export type BidOutcome =
+  | { ok: true; accepted: Schemas["BidAccepted"] }
+  | {
+      ok: false;
+      error: unknown;
+      /** One of this tap's sends left and got no answer (NETWORK, a 5xx without `Retry-After`): it may have bid. */
+      unanswered: boolean;
+    };
+
+/** Answered from the room's state, which the app refetches after every answer (B12). */
+const QUIET = new Set<string>([
+  "NOT_LIVE",
+  "ALREADY_LEADING",
+  "NOT_REGISTERED",
+  "NO_BIDS_LEFT",
+  "INSUFFICIENT_FUNDS",
+  "LIMIT_REACHED_DAILY",
+  "LIMIT_REACHED_MONTHLY",
+  "CONSENT_REQUIRED",
+]);
+
+/**
+ * A bid's answer as the room shows it. A 409 is the key's first decision (contract: final, replayed to a resend,
+ * never charged), so it is shown whatever came before — except `FLAG_OFF`, which may answer before the replay. Any
+ * other refusal is evaluated again on every send (401, 403, 404, 422, 429, 503), so after a send that got no answer
+ * it doesn't say that one didn't bid (B4).
+ */
+export function bidAnswerOf(outcome: BidOutcome): BidAnswer {
+  if (outcome.ok) {
+    const { bidNumber, feeSantim, paidWith, seq } = outcome.accepted;
+    return { kind: "placed", bidNumber, feeSantim, free: paidWith === "FREE_TOKEN", seq };
+  }
+  const { error, unanswered } = outcome;
+  if (!(error instanceof ApiError)) return { kind: "unknown" }; // a bug: can't say
+  const problem = toProblem(error);
+  switch (problem.code) {
+    case "NETWORK":
+      return { kind: "unknown" };
+    case "TOO_LATE":
+      return { kind: "tooLate", lateByMs: problem.lateByMs ?? null };
+    case "FEE_CHANGED":
+      return { kind: "feeChanged" };
+    case "ON_BREAK":
+      return { kind: "onBreak", breakUntil: problem.breakUntil ?? null };
+    case "EXCLUDED":
+      return { kind: "excluded" };
+    case "FLAG_OFF":
+      return unanswered ? { kind: "unknown" } : { kind: "flagOff" };
+    case "UNKNOWN":
+      // Without Retry-After a 5xx may have committed the bid; with it (the busy 503) or with no status (refused
+      // inside the client) nothing was sent or changed by this attempt.
+      if (problem.status !== undefined && problem.retryAfterS === undefined)
+        return { kind: "unknown" };
+      return unanswered ? { kind: "unknown" } : { kind: "failed" };
+    default:
+      if (problem.status === 409 || QUIET.has(problem.code)) {
+        return QUIET.has(problem.code) ? { kind: "quiet" } : { kind: "failed" };
+      }
+      return unanswered ? { kind: "unknown" } : { kind: "failed" };
+  }
+}
+
+/** "0.4 s": one decimal, rounded up (never "0 s" for a bid that was late), for display only (B10). */
+export function lateSeconds(lateByMs: number): number {
+  return Math.max(1, Math.ceil(lateByMs / 100)) / 10;
+}
