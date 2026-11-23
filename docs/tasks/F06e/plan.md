@@ -107,10 +107,16 @@ Changed:
 - `e2e/live-demo.ts` — a thin CLI over the module; `FAKE_LIVE_CONTROL`.
 - `e2e/fake-live-server.ts`, `e2e/fake-live-server.test.ts` — CORS on `/control` (D7).
 - `packages/live/src/testing/index.ts` — export the module.
-- `packages/api/src/mocks/browser.ts` — `clearScenarios()`.
+- `packages/api/src/mocks/browser.ts` — `clearScenarios()`, and `liveScope` (the scope the mock's tickets use, so the
+  panel drives the same one; added while implementing).
 - `apps/miniapp/src/lib/api.ts` — `loadLiveDemo`.
 - `apps/miniapp/app/drop/live/page.tsx` — the slot.
-- `packages/config/eslint.mjs` — the folder's import rules (D8).
+- `packages/config/eslint.mjs`, `packages/config/eslint.test.ts` — the folder's import rules (D8), tested like the
+  mocks' rules.
+- `apps/miniapp/src/lib/mocks.ts` — its header no longer says it is the only module importing the mocks (comment).
+- `e2e/live-room.ts` — `openDemoRoom`, `chooseDemoRoom`, `demo` helpers; `openRoom` sets
+  `sessionStorage["drop.mocks.demo"] = "off"` so the room's own screenshots and axe runs stay without the pill
+  (added while implementing: every F06a/F06b screen would otherwise show it).
 - `scripts/api-mode.mjs`, `scripts/api-mode.test.mjs` — the panel's marker (D8).
 - `playwright.config.ts` — `live-demo` in the static project.
 - `e2e/screens.spec.ts` — the two panel screens.
