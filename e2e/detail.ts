@@ -93,7 +93,6 @@ async function openDetail(
         tv.status = "POSTPONED";
       } else if (setup.startsWith("short")) {
         db.wallet.balanceSantim = 600;
-        db.wallet.refundableSantim = 600;
         if (setup === "short-pending") db.topupPendingPolls = 1000;
         if (setup === "short-failed") db.topupOutcome = "FAILED";
       }

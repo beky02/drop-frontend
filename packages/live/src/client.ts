@@ -14,7 +14,6 @@ import {
   emptyState,
   foldAhead,
   type DropEnd,
-  type DropMessage,
   type DropState,
 } from "./drop-state";
 import { SOCKET_OPEN, type LiveSocket, type LiveSocketConstructor } from "./socket";
@@ -322,7 +321,10 @@ export function createLiveClient({
       if (sync.offsetMs !== before) channels.forEach(schedulePhaseForce);
       return;
     }
-    const channel = channels.get((message as DropMessage).dropId);
+    // Contract 0.6.0's `error` (NOT_FOUND, TOO_MANY_SUBSCRIPTIONS) isn't acted on yet: it is dropped, as before the
+    // sync. The snapshot wait then replaces the socket (a follow-up task handles it).
+    if (message.type === "error") return;
+    const channel = channels.get(message.dropId);
     if (!channel) return;
     // Resyncing: drop events are in the snapshot that answers the `sub` — but a newer bid's clock and leader show now.
     if (channel.awaiting && message.type !== "snapshot" && message.type !== "you") {

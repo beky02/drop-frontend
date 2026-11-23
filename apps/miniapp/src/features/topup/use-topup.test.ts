@@ -52,7 +52,7 @@ describe("runTopup", () => {
     expect(create).toMatchObject({ op: "POST /wallet/topups", idempotencyKey: key });
     expect(create.body).toEqual({ amountSantim: 5000 });
     expect(bridge.calls.pay).toEqual([
-      { mock: true, orderId: result.order.id, amountSantim: 5000 },
+      { mock: "true", orderId: result.order.id, amountSantim: "5000" },
     ]);
     // The mock answers PENDING once, then PAID: two polls, and the balance moved once, on the server.
     expect(ops()).toEqual([
@@ -313,7 +313,7 @@ describe("runTopup keeps the order telebirr may pay (F04d D1)", () => {
         id: "f0000000-0000-4000-8000-00000000c0de",
         amountSantim: 5000,
         status: "PENDING",
-        telebirrPayload: { mock: true },
+        telebirrPayload: { mock: "true" },
         ...body,
       },
       { status: 201 },

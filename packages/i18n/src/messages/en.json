@@ -256,8 +256,7 @@
     "bidRow": "Bid #{n} · {product}",
     "entryRow": "Entry fee · {product}",
     "topupRow": "Top-up · telebirr",
-    "credit": "+{amount}",
-    "returnBtn": "Return unused balance to telebirr"
+    "credit": "+{amount}"
   },
   "settings": {
     "title": "Settings",

@@ -135,7 +135,6 @@ async function openShort(
   options: Parameters<typeof renderDetail>[1] = {},
 ) {
   mock.db.wallet.balanceSantim = 600;
-  mock.db.wallet.refundableSantim = 600;
   const app = await openDetail(boot, options);
   const a4b = await tapToLowBalance();
   return { app, a4b };

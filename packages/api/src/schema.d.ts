@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.5.0) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.10.0) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -426,7 +426,7 @@ export interface paths {
         put?: never;
         /**
          * Take a break or self-exclude (F5)
-         * @description 24h, 7d and 30d are breaks; 6m is the 6-month self-exclusion (6 calendar months, Addis time). A break never shortens an existing one (`breakUntil` is the later of the two) and can't be ended early. While it lasts, join and bid return 409 `ON_BREAK` with `breakUntil`.
+         * @description 24h, 7d and 30d are breaks; 6m is the 6-month self-exclusion (6 calendar months, Addis time). A break never shortens an existing one (`breakUntil` is the later of the two) and can't be ended early. While it lasts, join, bid and a new top-up return 409 `ON_BREAK` with `breakUntil`, and a replayed top-up hands out no payment sheet.
          */
         post: {
             parameters: {
@@ -650,7 +650,7 @@ export interface paths {
         put?: never;
         /**
          * Join the drop and pay the entry fee from DROP balance (A4)
-         * @description Open from `registrationOpensAt` until `registrationClosesAt` (the start) while the drop is SCHEDULED. The entry fee is charged once and counts toward the daily and monthly limits. After a 409 INSUFFICIENT_FUNDS, top up and call again with the **same** Idempotency-Key (A4b): failures are not stored, so the retry is evaluated again and the user can never be charged twice.
+         * @description Open from `registrationOpensAt` until `registrationClosesAt` (the start) while the drop is SCHEDULED. The entry fee is charged once and counts toward the daily and monthly limits. After a 409 INSUFFICIENT_FUNDS (A4b): top up at least max(100, shortfallSantim) and at most `Wallet.topupRoomSantim` (a preset never above that room) with that top-up's **own** key. If the room is less than that minimum, don't offer a new top-up: reopen a pending one with its key, or say what fills the room. Wait until the order is PAID with `notCreditedReason` null, then call again with this join's **original** Idempotency-Key. Failures are not stored, so the retry is evaluated again and the user can never be charged twice. The top-up can itself be refused (e.g. TOPUP_CLOSED_FINAL_PHASE, if the user is in another drop's final phase).
          */
         post: {
             parameters: {
@@ -963,7 +963,16 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
-                503: components["responses"]["Busy"];
+                /** @description INTERNAL: briefly busy, a lock didn't come free in time. Nothing was changed or stored: retry after `Retry-After` with the same Idempotency-Key. The causes include a busy drop (other bids, the engine, an admin command) and the bidder's own wallet held by something else: one of their top-ups being settled or credited, their bid or join in another drop, the refunds of a cancelled or postponed drop (which hold each refunded participant's wallet until all of them commit), or telebirr's report of a refund being recorded. A bid waits for that wallet while it holds the drop, so the drop's other bids wait too: up to about 50 ms per lock wait, and longer in total when several operations queue for that wallet. */
+                503: {
+                    headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1113,6 +1122,16 @@ export interface paths {
                         "application/json": components["schemas"]["Wallet"];
                     };
                 };
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         put?: never;
@@ -1130,7 +1149,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** History in plain language */
+        /**
+         * History in plain language
+         * @description The caller's own entries, newest first, 50 a page. Omit `cursor` for the first page and pass `nextCursor` back unchanged for the next (treat it as opaque); entries added meanwhile never shift the pages. `label` is in the user's saved locale (am, en; om gets English for now). A top-up waiting for room appears only when it is credited (`Wallet.waitingTopupSantim` until then).
+         */
         get: {
             parameters: {
                 query?: {
@@ -1150,8 +1172,27 @@ export interface paths {
                     content: {
                         "application/json": {
                             items: components["schemas"]["LedgerEntry"][];
-                            nextCursor?: string | null;
+                            nextCursor: string | null;
                         };
+                    };
+                };
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (a malformed or empty cursor; omit it for the first page) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
             };
@@ -1173,7 +1214,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create a telebirr top-up order (B2/B3) */
+        /**
+         * Create a telebirr top-up order (B2/B3)
+         * @description Creates an order and returns the payload for the telebirr payment sheet. We ask telebirr to take no payment after `payableUntil` (15 minutes after the order was created). **A top-up can't be returned to telebirr:** say so before the sheet opens. Nothing is credited here and the client never decides success: after the sheet closes, poll `GET /wallet/topups/{orderId}`. **Crediting:** the balance is credited when telebirr confirms a payment of the order's amount that can be applied and it fits, unless telebirr reported the order refunded: a refund notify, whatever status it carries, or a settlement refund row (see Cap). telebirr's notify says so, or the server finds out by asking. It asks from about 2 minutes after the order was created until it has processed telebirr's answer to a query sent once the order is 24 hours old. A query that failed, or whose answer it couldn't read or process, is repeated at any age. It stops earlier when the order is PAID, or when a fresh notify or an answer reports a payment that can't be applied (another amount, a trade number another PAID order has), or an answer reports a pending order failed or expired with another amount. It starts asking again at any age, also after it stopped, if the order isn't PAID and either a payment notify that the server processes (not a later copy: see the webhook's Copies) comes with an old, future-dated or unreadable `notifyTime`, or the daily settlement check (the last three days) lists a payment of the order's amount. That check never credits by itself. A credit usually takes a few minutes but has no time bound (longer under load or in a telebirr outage), so don't promise one. There is no live event: refetch `GET /wallet`, and send `sub` again in a live drop to refresh `you`. **Cap:** the amount must fit `Wallet.topupRoomSantim`. An open order holds its amount of that room until it is no longer PENDING or is 20 minutes old (5 minutes after `payableUntil`: it may still be paid later), so after a failed attempt to open the sheet retry with the same key instead of creating another. A payment that doesn't fit when it arrives (for example, a drop's refund came in meanwhile) waits: PAID with `notCreditedReason`, and it is credited automatically once the balance has room. A payment for an order that telebirr reported refunded from its side (as above) before it was credited waits too, also if it fits, and is never credited: finance has to settle it (no tool does that yet: show "contact support"). **Final phase:** while the user is registered in a drop that is LIVE or PAUSED in the last of its `phases` (the whole drop if it has one), every new top-up of that user is refused, on any screen, and a replay hands out no payload. An order created earlier is still credited.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1191,7 +1235,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Order created; pass `telebirrPayload` to the JS bridge */
+                /** @description Order created, or this key's order continued. Open the sheet only if `telebirrPayload` is not null: it is null when a retry continued an order that is already paid, closed or past `payableUntil`. **A retry with the same Idempotency-Key** returns this stored response again (201, same order), with every field as it was except `telebirrPayload`: that is returned only if the order is still PENDING, before `payableUntil` and passes the checks listed under 409 now. Otherwise it is null, still 201 and with no reason, and it can come back if the top-up becomes allowed again before `payableUntil`. The other fields of a replay can be old (`status` still PENDING after the payment): poll the order. **To reopen a sheet, send this POST again with the same key** and open only what it returns: not a payload you kept. If you compare `payableUntil`, do it on server time (`pong.serverTime` of the live socket), never on the device's clock. A new attempt (also after FAILED or EXPIRED) takes a new key. */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -1200,7 +1244,54 @@ export interface paths {
                         "application/json": components["schemas"]["TopupOrder"];
                     };
                 };
-                409: components["responses"]["Problem"];
+                401: components["responses"]["Problem"];
+                /** @description CONSENT_REQUIRED | FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description FLAG_OFF (top-ups are switched off) | EXCLUDED | ON_BREAK (with breakUntil) | TOPUP_CLOSED_FINAL_PHASE (registered in a drop that is in its final phase) | BALANCE_CAP (more than `Wallet.topupRoomSantim`, which open orders use up too). Checked for a new order and for a retry that continues a payable order, before and again after the call to telebirr (a retry doesn't count its own order). A replay of a stored 201 never answers these: its payload is null instead. This answer moved no money and holds no payload. An order may already be recorded for the key (a check failed after the call, or this is a retry): it keeps the key and holds its room as Cap says, so retry with the same key. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (amountSantim outside 100..100000, or the Idempotency-Key rules) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                /** @description INTERNAL (telebirr could not be reached or refused the order). This answer moved no money and holds no payload. The order is recorded: it keeps the key, and holds its room as Cap says. Retry with the **same** Idempotency-Key: it continues the same order, so there can never be two. */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INTERNAL (briefly busy). This answer moved no money and holds no payload. An order may already be recorded for the key, and then holds its room as Cap says. Retry after `Retry-After` with the same Idempotency-Key: that order is continued. */
+                503: {
+                    headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1239,60 +1330,38 @@ export interface paths {
                         "application/json": components["schemas"]["TopupOrder"];
                     };
                 };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/wallet/returns": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Return unused balance to telebirr (refunds newest top-ups first) */
-        post: {
-            parameters: {
-                query?: never;
-                header: {
-                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        amountSantim: number;
-                    };
-                };
-            };
-            responses: {
-                /** @description Accepted; processed within 24 h */
-                202: {
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (account suspended or closed) */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            /** Format: uuid */
-                            returnId: string;
-                            /** @enum {string} */
-                            status: "PENDING" | "DONE" | "FAILED";
-                        };
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                409: components["responses"]["Problem"];
+                /** @description NOT_FOUND (no such order of this user) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (orderId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1491,8 +1560,16 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * One-time WebSocket ticket (60 s). Connect to wss://…/v1/live?ticket=…
-         * @description Spectators may connect without a session by calling with no Authorization header.
+         * One-time WebSocket ticket (60 s). Open its url (wss://…/v1/live?ticket=…)
+         * @description Get one ticket per connection, right before connecting: it works once, within 60 s
+         *     (`ws-events.schema.json` has the messages and close codes).
+         *     - No Authorization header → a spectator ticket: public messages only.
+         *     - With a session → a ticket bound to it. The connection also gets your own `you` messages for drops you
+         *       are registered in, and is closed (4401) when the session ends or the account stops being active.
+         *       Consent isn't needed. An Authorization header that doesn't verify → 401 (call without one to watch
+         *       as a spectator).
+         *     - No Idempotency-Key: every call returns a new ticket. Rate limited per user (without a session, per
+         *       client IP).
          */
         post: {
             parameters: {
@@ -1510,13 +1587,38 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            /** @description The one-time ticket alone */
                             ticket: string;
+                            /** @description The URL to open, ticket included (`wss://…/v1/live?ticket=…`) */
                             url: string;
-                            /** Format: date-time */
+                            /**
+                             * Format: date-time
+                             * @description Connect before this time
+                             */
                             expiresAt: string;
                         };
                     };
                 };
+                /** @description UNAUTHENTICATED: an Authorization header was sent but doesn't verify (missing, expired or revoked session). Call without one to watch as a spectator. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description FORBIDDEN (the account is suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
             };
         };
         delete?: never;
@@ -1621,7 +1723,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** telebirr payment notify (signature verified, stored raw, idempotent) */
+        /**
+         * telebirr payment notify (signature checked, credited at most once)
+         * @description Called by telebirr, not by clients: no session, consent or Idempotency-Key. An order is credited at most once, however often a message comes. **Verified** means: signed by telebirr, within the size limit (8 KiB by default; a larger body is never verified), for this merchant, and a payment or refund notify. Any other body that arrived counts as unverified: over the rate limit it is answered 429 and not stored, else its first KiB is stored, with its size and hash if it was within the size limit, and it is answered 400. **Copies** (the same signed fields): a verified message is stored as received for its first 3 copies, and each of those is processed. So is a later copy while none has been processed. Later copies of one that was processed are answered its 200 again without being processed. **A payment notify** decides only if its `notifyTime` is fresh (at most 24 hours old and 5 minutes ahead). One with an older, future-dated or unreadable `notifyTime` only makes the server ask telebirr if it names an order of ours that isn't PAID (an unknown order is flagged, below), and that answer decides: the notify's amount isn't judged. If the order is PAID, nothing is asked and the notify is compared with the payment (see below). One without a `notifyTime` field is malformed. **Flagged to finance and answered 200:** an unknown order; another amount, in a fresh notify or about a PAID order; a fresh notify that would make the order PAID with a trade number another PAID order has (not credited); a message that contradicts a PAID order; a payment that has to wait for room; a fresh notify timed after `payableUntil` that makes the order PAID (credited or waiting all the same). **Answered 400:** a verified message that is malformed is stored and flagged. A refund notify is never applied as a payment (DROP makes no refunds): it is stored and flagged, and if it names an order of ours that isn't credited yet, it holds that credit.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1637,66 +1742,41 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Processed (only after commit) */
+                /** @description Taken in, only after commit: applied, flagged, left for a query to telebirr, changing nothing, or a copy of one that was processed. Empty body. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content?: never;
                 };
-                /** @description Bad signature (stored, not processed) */
+                /** @description VALIDATION: unverified, verified but malformed, a refund notify, or the body didn't arrive within a few seconds. No payment is applied, but a verified one can still open cases and hold a credit (see above). Stored if it arrived: an unverified one in part, a verified one for its first 3 copies. */
                 400: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/webhooks/telebirr/refund": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** telebirr refund notify */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-            };
-            responses: {
-                /** @description Processed */
-                200: {
+                /** @description RATE_LIMITED: too many unverified bodies (from this address, its network or overall). The body isn't stored. A verified message (as defined above) is never limited. */
+                429: {
                     headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
                 };
-                /** @description Bad signature */
-                400: {
+                /** @description INTERNAL: briefly busy. The message may have been stored, and applied in part or in full (credited or flagged): send it again. A repeat never credits twice. */
+                503: {
                     headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
                 };
             };
         };
@@ -1881,7 +1961,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description INVALID_STATE (the drop's status, its start time, its deadline or its product doesn't allow this command, e.g. not a DRAFT, the start is less than 30 minutes away, the deadline has passed or the product has no image; or you already have a request for this command pending; or the approval has expired, was already used, or was set aside because another request for the command was applied; `detail` says why) | NEEDS_APPROVAL (another admin must approve it: you made this request, or you created the drop you are cancelling) */
+                /** @description INVALID_STATE (the drop's status, its start time, its deadline or its product doesn't allow this command, e.g. not a DRAFT, the start is less than 30 minutes away, the deadline has passed or the product has no image; or you already have a request for this command pending; or the approval has expired, was already used, or was set aside because another request for the command was applied; `detail` says why) | NEEDS_APPROVAL (another admin must approve it: you made this request, or you created the drop you are cancelling) | BALANCE_CAP (cancel only, rare: one participant's refund would take their balance over the 200000 hard ceiling. Nothing was cancelled or refunded, and the request stays PENDING until its `expiresAt`: approve it again with the same approvalId once that balance has room, or make a new request after it expired. No admin route or tool makes room yet (the user's own paid join or bid in another drop can): escalate to finance. Meanwhile a LIVE drop can be paused before its deadline and cancelled from PAUSED later; a SCHEDULED one can't be paused) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2057,7 +2137,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ErrorCode: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION" | "RATE_LIMITED" | "FLAG_OFF" | "NOT_LIVE" | "TOO_LATE" | "NOT_REGISTERED" | "ALREADY_LEADING" | "NO_BIDS_LEFT" | "INSUFFICIENT_FUNDS" | "LIMIT_REACHED_DAILY" | "LIMIT_REACHED_MONTHLY" | "ON_BREAK" | "EXCLUDED" | "FEE_CHANGED" | "JOIN_CLOSED" | "ALREADY_JOINED" | "CANNOT_LEAVE_PAID" | "BALANCE_CAP" | "INSUFFICIENT_REFUNDABLE" | "LADDER_INVALID" | "NEEDS_APPROVAL" | "CONSENT_REQUIRED" | "AGE_RESTRICTED" | "INVALID_STATE" | "INTERNAL";
+        ErrorCode: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION" | "RATE_LIMITED" | "FLAG_OFF" | "NOT_LIVE" | "TOO_LATE" | "NOT_REGISTERED" | "ALREADY_LEADING" | "NO_BIDS_LEFT" | "INSUFFICIENT_FUNDS" | "LIMIT_REACHED_DAILY" | "LIMIT_REACHED_MONTHLY" | "ON_BREAK" | "EXCLUDED" | "FEE_CHANGED" | "JOIN_CLOSED" | "ALREADY_JOINED" | "CANNOT_LEAVE_PAID" | "BALANCE_CAP" | "TOPUP_CLOSED_FINAL_PHASE" | "LADDER_INVALID" | "NEEDS_APPROVAL" | "CONSENT_REQUIRED" | "AGE_RESTRICTED" | "INVALID_STATE" | "INTERNAL";
         Problem: {
             /** @example https://drop.et/problems/too-late */
             type: string;
@@ -2141,12 +2221,12 @@ export interface components {
             limits: components["schemas"]["Limits"];
             /**
              * Format: date-time
-             * @description End of a break or of the 6-month self-exclusion (both from POST /me/break), while in the future. Join and bid answer 409 ON_BREAK until then.
+             * @description End of a break or of the 6-month self-exclusion (both from POST /me/break), while in the future. Join, bid and a new top-up answer 409 ON_BREAK until then, and a replayed top-up has no payment sheet.
              */
             breakUntil: string | null;
             /**
              * Format: date-time
-             * @description End of an exclusion set by DROP operations (never by POST /me/break), while in the future. Join and bid answer 409 EXCLUDED until then.
+             * @description End of an exclusion set by DROP operations (never by POST /me/break), while in the future. Join, new top-up and bid answer 409 EXCLUDED until then, and a replayed top-up has no payment sheet.
              */
             excludedUntil: string | null;
             freeTokens: number;
@@ -2302,20 +2382,23 @@ export interface components {
         Wallet: {
             balanceSantim: number;
             /**
-             * @description Cap on new money (top-ups, admin credits). Refunds and reversals of money the user already had may push balanceSantim above it (hard ceiling 200000), so never assume balanceSantim <= cap: clamp progress bars and treat a negative "cap - balance" top-up room as 0.
+             * @description Cap on new money (top-ups, admin credits). Refunds of money the user already had may push balanceSantim above it (hard ceiling 200000), so never assume balanceSantim <= cap: clamp progress bars. The room for a top-up is `topupRoomSantim`, not "cap - balance".
              * @example 100000
              */
             balanceCapSantim: number;
             freeTokens: number;
             todaySpentSantim: number;
             dailyLimitSantim: number;
-            refundableSantim?: number;
+            /** @description Paid top-ups waiting for room under the cap (`TopupOrder.notCreditedReason`). Not in balanceSantim and can't be spent yet: show it as "paid, waiting". Each is added whole, automatically, normally within about 10 seconds of the balance having room for it, longer under load: don't promise a time. One that telebirr reported refunded from its side is never added: it takes up no room, but still shows here until finance settles it (no tool does that yet: show "contact support"). */
+            waitingTopupSantim: number;
+            /** @description The most a new top-up may be as far as the cap goes: the cap minus the balance, minus waiting payments that will still be added, and minus open top-ups (PENDING and under 20 minutes old), never below 0. The flag, a break, an exclusion, the final phase and the order limits can still refuse it, and the room can change before the create. Don't compute it from the other fields. Top-ups start at 100: below that, hide them. */
+            topupRoomSantim: number;
         };
         LedgerEntry: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            type: "TOPUP_CREDIT" | "ENTRY_FEE_DEBIT" | "ENTRY_FEE_REFUND" | "BID_DEBIT" | "DROP_CANCEL_REFUND" | "DISPUTE_REFUND" | "RETURN_TO_TELEBIRR_DEBIT" | "RETURN_REVERSAL" | "ADMIN_ADJUSTMENT" | "TEST_CREDIT";
+            type: "TOPUP_CREDIT" | "ENTRY_FEE_DEBIT" | "ENTRY_FEE_REFUND" | "BID_DEBIT" | "DROP_CANCEL_REFUND" | "DISPUTE_REFUND" | "ADMIN_ADJUSTMENT" | "TEST_CREDIT";
             /** @description Signed */
             amountSantim: number;
             balanceAfterSantim: number;
@@ -2323,20 +2406,37 @@ export interface components {
             createdAt: string;
             /** @description Localised plain-language label, e.g. "Bid #3 · Galaxy A17" */
             label: string;
-            /** Format: uuid */
-            dropId?: string | null;
+            /**
+             * Format: uuid
+             * @description The drop of a BID_DEBIT, ENTRY_FEE_DEBIT, DROP_CANCEL_REFUND or ENTRY_FEE_REFUND; null for every other type
+             */
+            dropId: string | null;
         };
         TopupOrder: {
             /** Format: uuid */
             id: string;
             amountSantim: number;
-            /** @enum {string} */
+            /**
+             * @description PAID is final. FAILED and EXPIRED can still become PAID (telebirr may confirm late): then credited, or waiting (`notCreditedReason`). A PENDING order becomes FAILED or EXPIRED when a fresh notify or an answer says so for the order's amount, or EXPIRED when a query sent once it is 24 hours old is answered pending or no such order, unless a message about the order came in meanwhile. So PENDING can last longer than 24 hours. A payment that can't be applied (another amount, a trade number another PAID order has) in a fresh notify or an answer is flagged and doesn't change the status by itself. A later valid notify or answer can still change it, as above. So FAILED or EXPIRED doesn't prove that no money was taken. No tool lets finance settle one yet. Poll with backoff for a few minutes, then stop without saying it failed, and offer "contact support".
+             * @enum {string}
+             */
             status: "PENDING" | "PAID" | "FAILED" | "EXPIRED";
-            /** @description Opaque payload for the telebirr JS bridge (only on create) */
-            telebirrPayload?: {
-                [key: string]: unknown;
+            /**
+             * Format: date-time
+             * @description Don't open or reopen the payment sheet after this, on the server's clock. We ask telebirr to refuse a payment after it (not yet confirmed by telebirr). One made later anyway is handled like any other payment. It is flagged to finance as late only if the message that made the order PAID has a time after this: the `paidAt` of telebirr's answer, or a fresh notify's `notifyTime` (when it was sent, so a payment made in time can be flagged too).
+             */
+            payableUntil: string;
+            /** @description Opaque payload for the telebirr JS bridge. Only in an answer of `POST /wallet/topups`, replays included, and only if the sheet was payable and allowed at that moment. Always null from `GET /wallet/topups/{orderId}`. */
+            telebirrPayload: {
+                [key: string]: string;
             } | null;
-            balanceAfterSantim?: number | null;
+            /** @description The balance right after this top-up was credited; null until then, also while it waits for room */
+            balanceAfterSantim: number | null;
+            /**
+             * @description Set only on a PAID order that isn't credited. It waits for room under the cap and is credited automatically, whole, once the balance has room: then this becomes null. DROP never sends it back to telebirr. The exception: one telebirr reported refunded from its side is never credited, also with room. It stays set until finance settles it (no tool does that yet: show "contact support").
+             * @enum {string|null}
+             */
+            notCreditedReason: "BALANCE_CAP" | null;
         };
         Claim: {
             /** Format: uuid */
@@ -2454,7 +2554,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description INTERNAL: the server is briefly busy (e.g. a lock wait timed out). Nothing was changed; retry after `Retry-After` with the same Idempotency-Key. */
+        /** @description INTERNAL: the server is briefly busy (e.g. a lock wait timed out). Nothing was changed; retry after `Retry-After` (with the same Idempotency-Key where the route takes one). */
         Busy: {
             headers: {
                 "Retry-After": components["headers"]["RetryAfter"];

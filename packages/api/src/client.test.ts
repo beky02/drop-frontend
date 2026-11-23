@@ -47,6 +47,8 @@ const wallet = {
   freeTokens: 2,
   todaySpentSantim: 0,
   dailyLimitSantim: 30000,
+  waitingTopupSantim: 0,
+  topupRoomSantim: 91500,
 } satisfies Schemas["Wallet"];
 const joined = {
   dropId: DROP_ID,

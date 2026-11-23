@@ -142,7 +142,6 @@ async function toA4b() {
 
 async function openShort(boot: Boot) {
   mock.db.wallet.balanceSantim = 600;
-  mock.db.wallet.refundableSantim = 600;
   const app = await openDetail(boot);
   return { app, a4b: await toA4b() };
 }

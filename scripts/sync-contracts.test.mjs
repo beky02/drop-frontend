@@ -142,7 +142,7 @@ describe("pnpm contract:sync", () => {
           `^// Generated from contracts/ws-events\\.schema\\.json \\(contract VERSION ${literally(NEXT)}\\)`,
         ),
       );
-      expect(ws).toMatch(/export type ServerMessage =[\s|]+Snapshot \| Registered/);
+      expect(ws).toMatch(/export type ServerMessage =[\s|]+Snapshot[\s|]+Registered/);
       expect(ws).toContain("recentBids: BidRow[];"); // not a union of 21 tuples
       expect(ws).not.toContain("[k: string]: unknown"); // no index signatures
       expect(run.out).toContain(`${CURRENT} → ${NEXT}`);

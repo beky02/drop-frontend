@@ -17,7 +17,7 @@ touches_security: true # true → security-reviewer
 **Read first:** CLAUDE.md, docs/design/design-spec.md, docs/tdd.md §0/§6/§9, contracts/
 
 ## Scope
-- `/wallet`: balance, free bids, top-up, today vs limit, ledger (`GET /wallet/ledger`, localised labels from API), **Return unused balance** (`POST /wallet/returns`, confirm sheet with amount).
+- `/wallet`: balance, free bids, top-up, today vs limit, ledger (`GET /wallet/ledger`, localised labels from API), `waitingTopupSantim` as "paid, waiting" (not spendable; never promise a time). No return to telebirr: contract 0.8.0 removed `POST /wallet/returns` (drop-backend ADR-016), so design-spec §8's F1 item and the copy's `wallet.returnBtn` no longer apply.
 - `/settings` (F2) with language, reminders, show-my-number (default OFF), help; `/settings/how` (F3), `/settings/fairness` (F4: pledge, link to public log CSV and daily hash), `/settings/limits` (F5: `PUT /me/limits`, `POST /me/break`, self-exclusion caution sheet), `/settings/help` (F6: FAQ + `POST /support/cases`).
 - G6 "On a break" screen with live countdown to `breakUntil`, shown wherever join/bid is attempted.
 

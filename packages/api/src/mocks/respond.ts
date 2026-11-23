@@ -65,7 +65,6 @@ export const WRITES: ReadonlySet<UserOperation> = new Set<WriteOperation>([
   "DELETE /drops/{dropId}/registrations",
   "POST /drops/{dropId}/bids",
   "POST /wallet/topups",
-  "POST /wallet/returns",
   "POST /awards/{dropId}/claim",
   "POST /awards/{dropId}/callback",
   "POST /support/cases",

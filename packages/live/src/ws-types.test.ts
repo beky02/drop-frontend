@@ -106,6 +106,8 @@ const server = {
   },
   // The client sent the ping 150 ms before 2,200 s by its own clock: a realistic offset, not a year.
   pong: { type: "pong", t0: START + 2_200_000 - 150, serverTime: at(2200) },
+  // 0.6.0: a `sub` the channel can't serve; no seq.
+  error: { type: "error", code: "NOT_FOUND", dropId: DROP, serverTime: at(2200) },
 } satisfies { [T in ServerMessage["type"]]: Extract<ServerMessage, { type: T }> };
 
 const client = {

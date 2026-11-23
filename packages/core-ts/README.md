@@ -26,7 +26,7 @@ every amount match the server. Integer ms and santim only.
 
 **Built in:** F02a. Tests: `src/*.test.ts`, parametrised over the five golden CSVs the frontend needs (every row,
 every column: `test/golden.ts` fails when the header changes, a data line isn't parsed, or a test never reads a checked column) plus seeded property tests (`test/random.ts`).
-`refund_alloc_cases.csv` and `hash_chain_cases.csv` are backend-only for now.
+`hash_chain_cases.csv` is backend-only for now (contract 0.8.0 removed `refund_alloc_cases.csv`).
 
 **Clock inputs:** every `nowMs` is server time (`serverNowMs`), all integer ms — round the offset estimate (half
 an RTT can be `.5`). While a drop is PAUSED its clock stands still and `pausedTotalMs` counts only ended pauses:

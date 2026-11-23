@@ -64,7 +64,6 @@ export function alignMock(
         }
         db.me.freeTokens = message.freeTokens;
         db.wallet.balanceSantim = message.balanceSantim;
-        db.wallet.refundableSantim = Math.min(db.wallet.refundableSantim, message.balanceSantim);
         Object.assign(db.me.limits, {
           todaySpentSantim: message.todaySpentSantim,
           dailyLimitSantim: message.dailyLimitSantim,
