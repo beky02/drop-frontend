@@ -64,7 +64,7 @@ It is mock-mode dev tooling: nothing in the live build, no change to the room, t
   that state (typed from `@drop/live`). Timers: the next bot bid, the deadline, the next `phase.soon`, the 100 ms feed
   watch.
 - `panel.tsx` — the "Run a drop" group; the driver made with the panel's `mocks`, `control` and drop id; `chooseRoom`
-  stops it; unmount stops it.
+  stops it; it outlives the panel's mount (D6).
 - No new API call, query, MSW handler or fixture. The fake server is unchanged (its `push`, `reply`, `reset`).
 
 ## Screens and states
@@ -86,7 +86,7 @@ live room (C1–C8 states), seen in the e2e run (AC 2).
 | 1 | `sim.test.ts` › "bots bid within the reset and push the deadline by the phase's reset" | scripted `random`; each `bid`'s seq +1, deadline = core-ts `newDeadline` |
 | 1 | `sim.test.ts` › "phase.soon before each phase change, and bids after it carry the new phase" | timings in fast mode |
 | 1 | `sim.test.ts` › "the user's 201 reaches the room as bid then you, before the next bot bid" | a mock 201 in between |
-| 1 | `sim.test.ts` › "at 0:00 closed with the leader as winner; the mock says AWARDED" | and NO_WINNER with no bid |
+| 1 | `sim.test.ts` › "at 0:00 closed with the leader as winner; the mock says AWARDED" | the winner and the mock's AWARDED (a drop never closes with no bid: bots open it, so NO_WINNER is unreachable here) |
 | 1 | `sim.test.ts` › "stop and restart leave no timer behind; a new drop starts above the sent seqs" | `vi.getTimerCount()` |
 | 2 | `e2e/live-demo.spec.ts` › "a fast drop end to end: bid, outbid, bid back, the result when it closes" | mock build, real fake server |
 | 3 | `pnpm verify` (incl. the mock-free live build check) | exit 0 |

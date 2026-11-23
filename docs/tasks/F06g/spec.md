@@ -1,7 +1,7 @@
 ---
 id: F06g
 title: "Follow-up to F06e: a simulated drop that runs by itself in pnpm dev (mock mode)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F06e, F06f]
 frames: [] # dev tooling: no design frame
 touches_money: false # true → money-reviewer (the mock answers bids; the app's bid code is unchanged)
