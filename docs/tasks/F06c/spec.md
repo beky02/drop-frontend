@@ -1,0 +1,36 @@
+---
+id: F06c
+title: "Split from F06: C9a's top-up and F7's reality check"
+status: todo # todo → in_progress → planned → verifying → done | blocked
+depends_on: [F06b, F07]
+frames: ["C9a", "F7"] # LiveRoom.dc.html views
+touches_money: true # true → money-reviewer
+touches_live: true # true → live-clock-reviewer
+touches_ui: true # true → design-match + a11y-i18n
+touches_api: true # true → contract-keeper
+touches_security: false # true → security-reviewer
+---
+# F06c — C9a's top-up and F7's reality check
+
+**Design frames:** C9a, F7  
+**Depends on:** F06b, F07 (the top-up sheet)  
+**Read first:** CLAUDE.md, design-spec §5, §8.6, PRD §7.2 (reality check), `docs/tasks/F06/plan.md`
+
+## Goal
+A user short of the next fee tops up from the room without leaving it and comes back to bid; after three lost drops
+over ETB 100 the server's reality check is shown.
+
+## Scope
+- C9a quick top-up chips and the button open F07's top-up sheet; the room comes back after telebirr; hidden in phase
+  4 (design-spec §8.6). Amount: the shortfall rounded up to a preset, at most what the wallet allows.
+- F7 reality-check sheet when the server flags it: no field in contract 0.5.0 (nor drop-backend 0.9.1) — write the
+  contract request first (`/contract-request`), build when it lands.
+
+## Acceptance criteria
+1. C9a's chips and button open the top-up sheet with the chosen amount; after a credited top-up the room shows the
+   new balance from the server and the bid button is ready.
+2. No chips in phase 4: "Top-ups are paused in the final phase".
+3. F7 shows when the server's flag says so (after the contract request lands), in am and en.
+
+## Notes
+Split from F06 at its plan gate (23 Nov 2026).
