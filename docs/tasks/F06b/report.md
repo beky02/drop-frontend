@@ -1,5 +1,16 @@
 # F06b — The bid — report
 
+## What changed
+- The live room's bid: one tap → `sending` → `POST /drops/{id}/bids` with a key made at the tap, one resend with it,
+  nothing sent or awaited past 15 s from the tap; the lock and the answer survive Back, a hand-over back to the same
+  user and the result's navigation (`use-bid.ts`, TanStack's mutation cache).
+- Every answer to what shows (`bid-answer.ts`): C3's placed toast + haptic, C8's "Too late." with `lateByMs` and a
+  grey 0:00, "Price updated", G6 for a break (focus on its title), "couldn't place" / "couldn't confirm" / "switched
+  off"; the state refetched, never patched; the result waits for the toast.
+- C1 before the first bid in a drop, once per user and drop (`bid-sheet.tsx`, `bid-prompts.ts`); a tap at 0:00 sends
+  nothing.
+- A typed free-bid button and hint (`BidButton` `free`, `room-state.ts`); `States` G6 `focusTitle`; 12 copy keys.
+
 ## Review brief
 - **The bid** — `apps/miniapp/src/features/live/use-bid.ts`: `POST /drops/{id}/bids` as a TanStack mutation keyed
   `["bid", dropId]` in the app's QueryClient, so Back, a hand-over or the result's navigation remount the room and
@@ -55,6 +66,9 @@ Unit tests: api 425, config 47, core-ts 140 (golden), telebirr 15, i18n 19, ui 4
 
 **Size-limit (gzipped, budget 300 kB):** `/drop/live` 265.23 kB (F06a: 260.75 kB, +4.5 kB), `/drop` 265.24 kB, `/`
 257.28 kB, `/welcome` 248.23 kB, other routes ≈ 244.2–244.4 kB.
+
+**Final run, after the review fixes (`fe39cdc`):** `pnpm verify` exit 0, no test passed on retry. ui 449, miniapp 690,
+the others as above; Playwright live 14, static 225, dev 2, stories 234. `/drop/live` 265.47 kB, `/` 257.33 kB.
 
 ## Acceptance criteria
 | AC | Status | Evidence |
@@ -170,6 +184,18 @@ number; security found no identity, storage or privacy issue; perf: `/drop/live`
 None written. One proposed, waiting for the user (review C3): on a bid's 409 `FLAG_OFF`, say which flag is off
 (paid bidding or free tokens), or state that `you.freeTokens` is 0 while free tokens are off. Optional (C2): state
 that `bidCount` equals the last bid's seq.
+
+## Follow-ups
+- **F06d** — "Use free bids first?" (and, with the contract request below, paying when free tokens are off).
+- **Contract** — `contracts: sync 0.10.0` as its own PR (plan Q1); the `FLAG_OFF` contract request if the user agrees.
+- **F06a polish (D4)** — the Amharic feed handle shrinking first, the app bar's subtitle on one line, the ended room's
+  header still "Live".
+- **Room tests** — a hand-over mid-bid (SEC1); `sending` over C10 while settling (L5).
+- **`useUntil`** — no one-render toast when its deadline jumps into the past (L4).
+- **G6 before a tap** — from `you.breakUntil` / `/me.excludedUntil`, without a refused tap first.
+- **`resync`** — ask the server for a fresh `you` after a 409 the state doesn't show (or rely on 0.10.0's unasked
+  snapshots).
+- **Native copywriter** — the 12 drafted Amharic strings (a11y notes `hintFree`'s plural noun for 1).
 
 ## Gaps
 - No exported frames: screens compared with design-spec §5 only.
