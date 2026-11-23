@@ -37,7 +37,7 @@ message, close codes) are F05's to absorb at the next sync, not F06's. *(decisio
   "Checking your bids…" (grey, spinner, locked), shown only until the first user state; later resyncs keep showing
   the last state (no flicker; a stale fee is refused `FEE_CHANGED`, never charged).
 
-**Found while verifying (needs the user's yes):** C10's 55 % opacity (design-spec §5) takes the feed's text under
+**Found while verifying (accepted by the user, 23 Nov 2026):** C10's 55 % opacity (design-spec §5) takes the feed's text under
 WCAG AA contrast (axe failed in `pnpm verify`). Implemented: greyscale instead, at full contrast (report, Deviations).
 
 **Decided (no product rule involved), each with its source:**

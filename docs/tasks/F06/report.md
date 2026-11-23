@@ -127,7 +127,7 @@ while the first gate ran. Fixes were not re-reviewed (user's rule): each is prov
 
 | Id | Reviewer | Severity | Summary | Decision |
 |---|---|---|---|---|
-| A1 / S2 | a11y-i18n, spec-verifier | BLOCKER (axe) / MAJOR | C10's 55 % opacity puts the feed's text under WCAG contrast; greyscale instead is a design deviation | fixed in `4e1000a` (greyscale); the deviation is **for the user to accept** (Deviations) |
+| A1 / S2 | a11y-i18n, spec-verifier | BLOCKER (axe) / MAJOR | C10's 55 % opacity puts the feed's text under WCAG contrast; greyscale instead is a design deviation | fixed in `4e1000a` (greyscale); the deviation accepted by the user (Deviations) |
 | A2 | a11y-i18n | MAJOR | the C6 alert's time ticked: re-read every second | fixed in `448305a`: the time is taken when it appears |
 | A3 | a11y-i18n (+ live-clock note, spec note) | MAJOR | outbid `you` before the public `bid`: no announcement, no haptic | fixed in `448305a`: `StatusLine status="none"` keeps the region; the haptic keeps "led" through the interim |
 | Q1 | quality | MAJOR | a failed REST read left "Checking your bids…" for good | fixed in `448305a`: the error with Try again |
@@ -181,7 +181,7 @@ could loop with F07 if the waiting room moved on its own clock (it should wait f
 
 ## Deviations from the design
 - **C10:** the stale feed is greyscale, not 55 % opacity (design-spec §5): 55 % took its text under WCAG AA contrast
-  (axe in `pnpm verify`; 2.45:1 for text-2). **Waiting for the user's yes** (CLAUDE.md: a design conflict is asked).
+  (axe in `pnpm verify`; 2.45:1 for text-2). **Accepted by the user** (23 Nov 2026).
 - **C6:** "The clock drops to 0:30." instead of "30 sec." — the reset as m:ss like the phase badge (plan D6, approved).
 - **"Full bid log" link** left out: no screen for it (plan D7).
 - The scroll area is a focusable named region (axe: a scrollable region needs keyboard access).
