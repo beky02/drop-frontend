@@ -256,8 +256,7 @@
     "bidRow": "ቢድ #{n} · {product}",
     "entryRow": "የመግቢያ ክፍያ · {product}",
     "topupRow": "ሙሌት · telebirr",
-    "credit": "+{amount}",
-    "returnBtn": "TODO(am): Return unused balance to telebirr"
+    "credit": "+{amount}"
   },
   "settings": {
     "title": "ቅንብሮች",

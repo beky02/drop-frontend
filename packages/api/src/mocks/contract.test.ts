@@ -231,8 +231,6 @@ const REQUESTS: Record<UserOperation, (client: ApiClient) => Promise<unknown>> =
     );
     return c.GET("/wallet/topups/{orderId}", { params: { path: { orderId: order.id } } });
   },
-  "POST /wallet/returns": (c) =>
-    c.POST("/wallet/returns", { params: { header: key() }, body: { amountSantim: 5000 } }),
   "GET /awards/{dropId}": (c) => c.GET("/awards/{dropId}", drop(won)),
   "POST /awards/{dropId}/claim": (c) =>
     c.POST("/awards/{dropId}/claim", {
@@ -273,7 +271,8 @@ const contractOperations = () =>
 describe("coverage", () => {
   it("every user-facing operation in openapi.yaml has a handler, and no other", () => {
     const userFacing = contractOperations().filter((op) => !/ \/(admin|webhooks)\//.test(op));
-    expect(userFacing).toHaveLength(28);
+    // 28 until 0.8.0 removed POST /wallet/returns (its GET status route was never built here).
+    expect(userFacing).toHaveLength(27);
     expect([...USER_OPERATIONS].sort()).toEqual([...userFacing].sort());
     const handled = mock.handlers.map((handler) => {
       const { method, path } = handler.info as { method: string; path: string };
@@ -334,12 +333,16 @@ describe("coverage", () => {
     // auth, refresh, consent, preferences, limits, break, join, leave (8); refresh 503; drops 401, 403, 422; drop
     // 401, 403, 422; join 401, 403 ×2, 404, 422; leave 401, 403 ×2, 404, 422, JOIN_CLOSED; myDrop 401, 403, 404, 422;
     // bid 401, 403 ×2, 404, 422, 503; share 401, 403, 404, 422. auth's 503 INTERNAL is `auth:INTERNAL` with
-    // `{ status: 503 }` (the same code as its 502).
-    expect(coded).toHaveLength(89);
+    // `{ status: 503 }` (the same code as its 502). 0.7.0–0.8.0: minus return's INSUFFICIENT_REFUNDABLE, plus 23: wallet
+    // 401, 403; ledger 401, 403, 422; topup 401, 403 ×2, 409 ×4 more (FLAG_OFF, EXCLUDED, ON_BREAK,
+    // TOPUP_CLOSED_FINAL_PHASE), 422, 429, INTERNAL (502, and 503 as `{ status: 503 }`); topupStatus 401, 403, 404, 422;
+    // liveTicket 401, 403, 429, 503.
+    expect(coded).toHaveLength(111);
     expect(SCENARIOS["auth:INTERNAL"].statuses).toEqual([502, 503]);
+    expect(SCENARIOS["topup:INTERNAL"].statuses).toEqual([502, 503]);
     const network = USER_OPERATIONS.map((op) => `${OPERATIONS[op].alias}:NETWORK`);
     const lost = [...WRITES].map((op) => `${OPERATIONS[op].alias}:LOST`);
-    expect(lost).toHaveLength(12);
+    expect(lost).toHaveLength(11);
     expect([...SCENARIO_NAMES].sort()).toEqual([...coded, ...network, ...lost].sort());
   });
 });
@@ -596,14 +599,6 @@ describe("state-driven answers", () => {
       null,
     ],
     [
-      "return: more than is refundable",
-      () => {},
-      "POST /wallet/returns",
-      (c) => c.POST("/wallet/returns", { params: { header: key() }, body: { amountSantim: 8600 } }),
-      409,
-      "INSUFFICIENT_REFUNDABLE",
-    ],
-    [
       "award: not the winner",
       () => {},
       "GET /awards/{dropId}",
@@ -754,7 +749,6 @@ describe("state-driven answers", () => {
         "POST /me/break": { duration: "24h" },
         "POST /drops/{dropId}/bids": { expectedBidNumber: 1, useFreeToken: false },
         "POST /wallet/topups": { amountSantim: 10000 },
-        "POST /wallet/returns": { amountSantim: 5000 },
         "POST /awards/{dropId}/claim": { contactPhone: "+251912345142" },
         "POST /support/cases": { category: "OTHER", message: "Hello" },
       })[op as string];
@@ -819,8 +813,9 @@ describe("state-driven answers", () => {
         "VALIDATION",
       ],
     ];
-    // 0.3.0 declares 404 on join, leave, myDrop, bid and share; these seven still don't (contract request 007).
-    expect(withUnknownId).toHaveLength(7);
+    // 0.3.0 declares 404 on join, leave, myDrop, bid and share, and 0.7.0 on topupStatus; these six still don't
+    // (contract request 007): bidLog, result, award, claim, callback, logCsv.
+    expect(withUnknownId).toHaveLength(6);
     for (const [name, request, status, code] of outside) {
       const response = await request();
       expect(response.status, name).toBe(status);

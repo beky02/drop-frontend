@@ -20,7 +20,8 @@ const wallet = {
   freeTokens: 1,
   todaySpentSantim: 2000,
   dailyLimitSantim: 30000,
-  refundableSantim: 0,
+  waitingTopupSantim: 0,
+  topupRoomSantim: 94000,
 } satisfies Schemas["Wallet"];
 const limits: Schemas["Limits"] = {
   dailyLimitSantim: 30000,

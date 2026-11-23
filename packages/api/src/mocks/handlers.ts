@@ -40,10 +40,14 @@ const unknownDrop = () => problemResponse(404, "NOT_FOUND");
  * as santim, a float from `19.99 * 100`) is refused before it moves money with 422 VALIDATION, as the backend
  * refuses a malformed body (0.2.0 conventions).
  */
-const badAmount = (value: unknown, minimum: number) =>
-  value !== undefined && !(Number.isSafeInteger(value) && (value as number) >= minimum)
+const badAmount = (value: unknown, minimum: number, maximum = Number.MAX_SAFE_INTEGER) =>
+  value !== undefined &&
+  !(Number.isSafeInteger(value) && (value as number) >= minimum && (value as number) <= maximum)
     ? problemResponse(422, "VALIDATION", {
-        detail: `Amounts are integer santim, at least ${minimum}.`,
+        detail:
+          maximum === Number.MAX_SAFE_INTEGER
+            ? `Amounts are integer santim, at least ${minimum}.`
+            : `Amounts are integer santim, ${minimum} to ${maximum}.`,
       })
     : null;
 
@@ -102,18 +106,17 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
       freeTokens: me.freeTokens,
       todaySpentSantim: me.limits.todaySpentSantim,
       dailyLimitSantim: me.limits.dailyLimitSantim,
-      // An accepted return holds what it returns until it is processed (no debit timing is invented).
-      refundableSantim: Math.max(
+      waitingTopupSantim: wallet.waitingTopupSantim,
+      // 0.8.0: the cap minus the balance, the waiting payments and the open orders, never below 0.
+      topupRoomSantim: Math.max(
         0,
-        Math.min(wallet.refundableSantim, wallet.balanceSantim) - pendingReturns(),
+        wallet.balanceCapSantim -
+          wallet.balanceSantim -
+          wallet.waitingTopupSantim -
+          pendingTopups(),
       ),
     };
   };
-
-  const pendingReturns = () =>
-    Object.values(db().returns)
-      .filter((ret) => ret.status === "PENDING")
-      .reduce((total, ret) => total + ret.amountSantim, 0);
 
   const pendingTopups = () =>
     Object.values(db().topups)
@@ -501,14 +504,11 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
     "POST /wallet/topups": http.post("/wallet/topups", (info) =>
       serve(ctx, "POST /wallet/topups", info, async () => {
         const { amountSantim } = await info.request.json();
-        const invalid = badAmount(amountSantim, 100);
+        const invalid = badAmount(amountSantim, 100, 100_000);
         if (invalid) return invalid;
         const state = db();
-        // Pending orders count: two ETB 500 orders from ETB 85 would pass the ETB 1,000 cap once both are paid.
-        if (
-          state.wallet.balanceSantim + pendingTopups() + amountSantim >
-          state.wallet.balanceCapSantim
-        ) {
+        // The room counts open orders: two ETB 500 orders from ETB 85 would pass the ETB 1,000 cap once both are paid.
+        if (amountSantim > wallet().topupRoomSantim) {
           return info.response(409).json(problemBody(409, "BALANCE_CAP"), PROBLEM_INIT);
         }
         const id = mockUuid("f", ++state.counters.order);
@@ -516,13 +516,17 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
           id,
           amountSantim,
           status: "PENDING",
+          payableUntil: at(15 * 60_000),
+          telebirrPayload: null,
           balanceAfterSantim: null,
+          notCreditedReason: null,
         };
-        state.topups[id] = { order: { ...order, telebirrPayload: null }, polls: 0 };
-        // Opaque to the app: F02's telebirr bridge mock passes it back.
-        return info
-          .response(201)
-          .json({ ...order, telebirrPayload: { mock: true, orderId: id, amountSantim } });
+        state.topups[id] = { order, polls: 0 };
+        // Opaque to the app (string values, 0.9.0): F02's telebirr bridge mock passes it back.
+        return info.response(201).json({
+          ...order,
+          telebirrPayload: { mock: "true", orderId: id, amountSantim: String(amountSantim) },
+        });
       }),
     ),
 
@@ -537,27 +541,10 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
           order.status = state.topupOutcome;
           if (order.status === "PAID") {
             book(state, now(), "TOPUP_CREDIT", order.amountSantim, { kind: "topup" });
-            state.wallet.refundableSantim += order.amountSantim;
             order.balanceAfterSantim = state.wallet.balanceSantim;
           }
         }
         return info.response(200).json(order);
-      }),
-    ),
-
-    // Accepted, processed within 24 h: the balance is left as it is (F10 settles it with drop-backend).
-    "POST /wallet/returns": http.post("/wallet/returns", (info) =>
-      serve(ctx, "POST /wallet/returns", info, async () => {
-        const { amountSantim } = await info.request.json();
-        const invalid = badAmount(amountSantim, 100);
-        if (invalid) return invalid;
-        const state = db();
-        if (amountSantim > wallet().refundableSantim!) {
-          return info.response(409).json(problemBody(409, "INSUFFICIENT_REFUNDABLE"), PROBLEM_INIT);
-        }
-        const returnId = mockUuid("9", Object.keys(state.returns).length + 1);
-        state.returns[returnId] = { amountSantim, status: "PENDING" };
-        return info.response(202).json({ returnId, status: "PENDING" });
       }),
     ),
 

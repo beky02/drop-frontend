@@ -108,7 +108,7 @@ const amountsSent = (app: App) =>
 const paysOf = (bridge: unknown) =>
   (bridge as MockTelebirr).calls.pay as unknown as readonly {
     orderId: string;
-    amountSantim: number;
+    amountSantim: string;
   }[];
 /** The orders telebirr may take: PENDING, and their payload reached the sheet. */
 const payable = (bridge: unknown) =>
@@ -229,7 +229,6 @@ async function toA4b() {
 
 async function openShort(boot: Boot = {}, options: Options = {}) {
   mock.db.wallet.balanceSantim = 600;
-  mock.db.wallet.refundableSantim = 600;
   const app = await openDetail(boot, options);
   return { app, a4b: await toA4b() };
 }
@@ -435,7 +434,7 @@ describe("at most one order telebirr may pay (F04d AC 1)", () => {
     const keys = keysSent(app, CREATE);
     expect(keys[1]).not.toBe(keys[0]);
     expect(amountsSent(app)).toEqual([5000, 20000]);
-    expect(paysOf(app.bridge).map((pay) => pay.amountSantim)).toEqual([20000]);
+    expect(paysOf(app.bridge).map((pay) => pay.amountSantim)).toEqual(["20000"]);
   });
 
   it("1h a hand-over during the create, the same person taps again: the same key, one sheet", async () => {
@@ -683,7 +682,7 @@ describe("a button without an amount never pays, and the amount shown is the amo
       await tap(a4b);
       await waitFor(() => expect(paysOf(app.bridge)).toHaveLength(1));
       expect(amountsSent(app)).toEqual([santim]);
-      expect(paysOf(app.bridge)[0]!.amountSantim).toBe(santim);
+      expect(paysOf(app.bridge)[0]!.amountSantim).toBe(String(santim)); // payload values are strings (0.9.0)
       await settled(app);
     },
   );
@@ -1419,7 +1418,7 @@ describe("the money review's findings (F04d M1, M2, M3, M5, M6)", () => {
     await waitFor(() => expect(paysOf(app.bridge)).toHaveLength(1));
     gate.release();
     await settled(app);
-    expect(paysOf(app.bridge).map((pay) => pay.amountSantim)).toEqual([5000]);
+    expect(paysOf(app.bridge).map((pay) => pay.amountSantim)).toEqual(["5000"]);
     expect(app.topups.get()).toMatchObject({ amountSantim: 5000 });
   });
 });

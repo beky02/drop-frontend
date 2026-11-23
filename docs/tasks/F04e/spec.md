@@ -14,6 +14,9 @@ touches_security: true # true → security-reviewer (the resend after a deadline
 
 **Design frames:** A4b, G3, G4  
 **Depends on:** F04d. Part B also waits for drop-backend (request 014, B09e) and a contract sync.  
+**Contract:** synced to 0.10.0 on 23 Nov 2026 (`contracts: sync 0.10.0`): read its changelog 0.7.0–0.9.1 for part B —
+FAILED and EXPIRED aren't final, a replayed create's `telebirrPayload` can be null (today the app abandons that
+key), `payableUntil` is server time, `notCreditedReason: BALANCE_CAP` means waiting.  
 **Read first:** CLAUDE.md rules 2, 5 and 7, docs/tasks/F04d/report.md (Review findings: the ids below are its ids),
 docs/tasks/F04d/plan.md (Q1–Q7, W1–W10), docs/contract-requests/014-topup-final-status.md
 

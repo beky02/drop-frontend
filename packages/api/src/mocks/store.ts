@@ -46,7 +46,6 @@ export function createMockDb(now: Date) {
     topupPendingPolls: 1,
     /** How a top-up ends: PAID credits the balance; FAILED/EXPIRED never do (G4). */
     topupOutcome: "PAID" as TopupOutcome,
-    returns: {} as Record<string, { amountSantim: number; status: "PENDING" | "DONE" | "FAILED" }>,
     supportCases: [] as { caseId: string; body: unknown }[],
     /** Sequence numbers for ids the mock hands out (sessions, orders, tickets, cases). */
     counters: { session: 0, order: 0, ticket: 0, case: 0, bid: 0, ledger: fixtures.ledger.length },
@@ -180,7 +179,6 @@ export function book(
   if (amountSantim < 0) {
     db.me.limits.todaySpentSantim -= amountSantim;
     db.me.limits.monthSpentSantim -= amountSantim;
-    db.wallet.refundableSantim = Math.min(db.wallet.refundableSantim, db.wallet.balanceSantim);
   }
   db.counters.ledger += 1;
   db.ledger.unshift({

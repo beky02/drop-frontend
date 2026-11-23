@@ -2,7 +2,9 @@
 // TDD §6.2), plus the user's private `you`. Pure: the client (client.ts) decides what to do with each outcome.
 //
 // `seq` is the drop's last bid sequence when a message was sent, so only a `bid` advances it:
-// - `bid`: `seq ≤ last` is a duplicate, `last + 1` applies, anything higher means bids were missed — a gap.
+// - `bid`: `seq ≤ last` is a duplicate, `last + 1` applies, anything higher means bids were missed — a gap. Since
+//   0.6.0 one message can stand for bids `fromSeq`..`seq`: a gap only if `fromSeq > last + 1`; its rows at or
+//   below `last` (it can overlap a snapshot) aren't added again.
 // - `registered` (before the start, `seq` 0): always applied, never deduped on `seq` (contract 0.4.0's note).
 // - `you` (the private channel): in order among themselves, so one older than the last `you` is ignored; never a gap.
 // - every other (lifecycle) event: applied at the last bid's seq — it carries the seq of the bid before it, so it is
@@ -19,6 +21,7 @@ import type {
   Bid,
   Cancelled,
   Closed,
+  Error as ChannelError,
   Paused,
   Pong,
   Postponed,
@@ -27,8 +30,11 @@ import type {
   You,
 } from "./ws-types";
 
-/** Every server message about a drop: all carry `dropId`, `seq` and `serverTime` (Base); `pong` doesn't. */
-export type DropMessage = Exclude<ServerMessage, Pong>;
+/**
+ * Every server message about a drop: all carry `dropId`, `seq` and `serverTime` (Base). `pong` doesn't, and
+ * `error` (0.6.0: a `sub` the channel can't serve) has no `seq`: neither changes a drop's state.
+ */
+export type DropMessage = Exclude<ServerMessage, Pong | ChannelError>;
 
 /** A `phase.soon` announcement: phase `index` (0-based) starts `at`, with bids resetting the clock to `resetS`. */
 export interface PhaseAnnouncement {
@@ -178,7 +184,8 @@ export function applyMessage(
   }
   if (message.type === "bid") {
     if (message.seq <= last) return result(state, "duplicate");
-    if (message.seq > last + 1) return result(state, "gap");
+    // 0.6.0: one message can stand for bids fromSeq..seq; it is a gap only if its first bid isn't the next one.
+    if ((message.fromSeq ?? message.seq) > last + 1) return result(state, "gap");
   } else if (message.seq !== last) {
     // Ahead: bids were missed. Behind: out of order — never deduped (0.5.0), the snapshot decides.
     return result(state, "gap");
@@ -203,11 +210,13 @@ export function applyMessage(
       });
     }
     case "bid": {
+      // A coalesced message's rows come oldest first and can overlap what we hold: only those above `last`, newest
+      // first, 20 at most; an older seq never gets here (duplicate), so no row repeats.
+      const rows = (message.recentBids ?? [message.bid]).filter((row) => row.seq > last).reverse();
       const next = withBid(snapshot, message, {
         seq: message.seq,
         serverTime: message.serverTime,
-        // Newest first, 20 at most; an older seq never gets here (duplicate), so no row repeats.
-        recentBids: [message.bid, ...snapshot.recentBids.slice(0, 19)],
+        recentBids: [...rows, ...snapshot.recentBids].slice(0, 20),
       });
       return applied({
         ...state,

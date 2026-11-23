@@ -359,3 +359,59 @@ describe("review round 1", () => {
     expect(applyMessage(ahead, story.snapshot(3416, 2216)).state.aheadSeq).toBeNull();
   });
 });
+
+describe("contract 0.6.0: a bid message can stand for several bids (fromSeq to seq)", () => {
+  /** One `bid` message for bids `from`..`to`, as the server coalesces them: the last 5 rows, oldest first. */
+  const coalesced = (from: number, to: number, atS: number): DropMessage => {
+    const last = story.bid(to, atS);
+    const rows = Array.from({ length: to - from + 1 }, (_, i) => story.bid(from + i, atS).bid);
+    return { ...last, fromSeq: from, recentBids: rows.slice(-5) };
+  };
+
+  it.each<[string, DropMessage, string]>([
+    ["one that starts at the next bid", coalesced(3413, 3416, 2216), "applied"],
+    [
+      "one that overlaps what we hold (right after a snapshot)",
+      coalesced(3410, 3415, 2215),
+      "applied",
+    ],
+    ["one that starts after a missing bid", coalesced(3414, 3416, 2216), "gap"],
+    ["one whose bids are all applied", coalesced(3409, 3412, 2200), "duplicate"],
+  ])("%s → %s", (_name, message, outcome) => {
+    expect(applyMessage(live(), message).outcome).toBe(outcome);
+  });
+
+  it("takes the last bid's clock, leader and count, and adds only the rows above the last seq, newest first", () => {
+    const { snapshot } = apply(coalesced(3410, 3415, 2215));
+    expect(snapshot).toMatchObject({
+      seq: 3415,
+      bidCount: 3415,
+      leaderHandle: story.bid(3415, 2215).leaderHandle,
+      deadlineAt: story.at(2275),
+    });
+    expect(snapshot?.recentBids.map((row) => row.seq).slice(0, 6)).toEqual([
+      3415, 3414, 3413, 3412, 3411, 3410,
+    ]);
+    expect(new Set(snapshot?.recentBids.map((row) => row.seq)).size).toBe(
+      snapshot?.recentBids.length,
+    );
+  });
+
+  it("covering more than its 5 rows: the feed gets those 5, and the next single bid applies", () => {
+    const state = apply(coalesced(3413, 3420, 2220));
+    expect(state.snapshot?.recentBids.map((row) => row.seq).slice(0, 6)).toEqual([
+      3420, 3419, 3418, 3417, 3416, 3412,
+    ]);
+    expect(applyMessage(state, story.bid(3421, 2221)).outcome).toBe("applied");
+  });
+
+  it("a you of the user's own bid that came before the message covering it keeps saying leading", () => {
+    const early = apply(story.you(3416, 2216, { isLeader: true }));
+    expect(early.you?.isLeader).toBe(true);
+    const covered = applyMessage(early, coalesced(3413, 3416, 2216)).state;
+    expect(covered.you?.isLeader).toBe(true);
+    // Bids after the user's own in the same message: not leading.
+    const passed = applyMessage(early, coalesced(3413, 3418, 2218)).state;
+    expect(passed.you?.isLeader).toBe(false);
+  });
+});

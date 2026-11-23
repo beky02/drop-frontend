@@ -433,7 +433,7 @@ export function createFixtures(nowDate: Date) {
   return {
     me,
     /** freeTokens and today's spend live on `me`; the wallet answer is assembled from both. */
-    wallet: { balanceSantim: balance, balanceCapSantim: ETB(1000), refundableSantim: balance },
+    wallet: { balanceSantim: balance, balanceCapSantim: ETB(1000), waitingTopupSantim: 0 },
     drops,
     results,
     myDrops,

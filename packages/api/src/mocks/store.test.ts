@@ -463,8 +463,6 @@ async function raw(method: string, path: string, init: { key?: string; body?: st
   const response = await fetch(`${MOCK_BASE_URL}${path}`, { method, headers, body: init.body });
   return { status: response.status, body: (await response.json()) as Record<string, unknown> };
 }
-const returnMoney = (amountSantim: number, k = key()) =>
-  api.POST("/wallet/returns", { params: { header: idempotencyHeader(k) }, body: { amountSantim } });
 
 describe("clock", () => {
   // The default clock, created at import time like the README's setup: the sample data must still be built at
@@ -506,22 +504,12 @@ describe("lost answers", () => {
   });
 });
 
-describe("returns", () => {
-  it("an accepted return holds what it returns: returning the same ETB 85 again is refused", async () => {
-    expect((await returnMoney(8500)).response.status).toBe(202);
-    expect((await wallet()).refundableSantim).toBe(0);
-    const again = await returnMoney(8500);
-    expect(again.response.status).toBe(409);
-    expect(codeOf(again)).toBe("INSUFFICIENT_REFUNDABLE");
-  });
-});
-
 describe("money inputs", () => {
-  it("amounts must be integer santim at the contract's minimum (422 VALIDATION), and nothing moves", async () => {
+  it("amounts must be integer santim within the contract's range (422 VALIDATION), and nothing moves", async () => {
     const cases: [string, string, unknown][] = [
       ["POST", "/wallet/topups", { amountSantim: 1998.9999999999998 }],
       ["POST", "/wallet/topups", { amountSantim: 50 }],
-      ["POST", "/wallet/returns", { amountSantim: 99 }],
+      ["POST", "/wallet/topups", { amountSantim: 100001 }],
       ["PUT", "/me/limits", { dailyLimitSantim: -1 }],
       ["PUT", "/me/limits", { monthlyLimitSantim: 100.5 }],
     ];
@@ -544,11 +532,20 @@ describe("money inputs", () => {
     expect(mock.log.map((entry) => entry.status)).toEqual([422, 422, 422]);
   });
 
-  it("the balance cap counts top-ups that are still pending", async () => {
+  it("the balance cap counts top-ups that are still pending, and so does topupRoomSantim (0.8.0)", async () => {
+    expect((await wallet()).topupRoomSantim).toBe(91500);
     expect((await topUp(50000)).response.status).toBe(201);
+    expect((await wallet()).topupRoomSantim).toBe(41500);
     const second = await topUp(50000); // 8500 + 50000 + 50000 > 100000
     expect(second.response.status).toBe(409);
     expect(codeOf(second)).toBe("BALANCE_CAP");
+  });
+
+  it("topupRoomSantim leaves out paid top-ups that wait for room, and never goes below 0", async () => {
+    mock.db.wallet.waitingTopupSantim = 1500;
+    expect(await wallet()).toMatchObject({ waitingTopupSantim: 1500, topupRoomSantim: 90000 });
+    mock.db.wallet.balanceSantim = 120000; // refunds can push the balance above the cap
+    expect((await wallet()).topupRoomSantim).toBe(0);
   });
 });
 

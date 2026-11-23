@@ -416,7 +416,6 @@ describe("A4b: top up the shortfall and join with the same key (AC 3)", () => {
   /** ETB 6: the pay sheet's answer is INSUFFICIENT_FUNDS with ETB 4 short. */
   async function openShort(boot: Parameters<typeof renderDetail>[0] = {}, options = {}) {
     mock.db.wallet.balanceSantim = 600;
-    mock.db.wallet.refundableSantim = 600;
     const opened = await openLgTv(boot, options);
     const a4 = await openA4();
     await waitFor(() => expect(rows(a4)[1]).toEqual(["From your balance", "ETB 6"]));
@@ -453,7 +452,7 @@ describe("A4b: top up the shortfall and join with the same key (AC 3)", () => {
     expect(topups()[0]!.idempotencyKey).not.toBe(first); // the top-up is its own action
     // telebirr got the server's payload for that order, as it came, once (review Q2).
     expect(bridgePays(bridge)).toEqual([
-      { mock: true, orderId: expect.stringMatching(UUID_V4_LIKE), amountSantim: 5000 },
+      { mock: "true", orderId: expect.stringMatching(UUID_V4_LIKE), amountSantim: "5000" },
     ]);
     const created = mock.log.indexOf(topups()[0]!);
     const paid = mock.log.findIndex(
