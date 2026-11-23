@@ -139,10 +139,13 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
   }, [leave, router]);
 
   if (leave) return <RoomLoading />;
-  // The socket's own answers (contract 0.6.0, F05g): no such drop, or this connection was replaced (4409).
-  if (live.stopped === "notFound") return <RoomNotFound focusTitle />;
-  if (live.stopped === "replaced") return <RoomReplaced />;
-  if (live.snapshot === null || live.serverOffsetMs === null) {
+  const shown = live.snapshot !== null && live.serverOffsetMs !== null;
+  // The socket's own answers (contract 0.6.0, F05g): no such drop, or this connection was replaced (4409). Like the
+  // way out, they wait for the bid's answer and its toast when the room is there to show them (F05g L2).
+  const stopped = hold && shown ? null : live.stopped;
+  if (stopped === "notFound") return <RoomNotFound focusTitle />;
+  if (stopped === "replaced") return <RoomReplaced />;
+  if (!shown) {
     // G3 only when nothing was ever shown: once there is a snapshot, a lost socket is C10 in the room.
     if (live.connection === "offline") return <RoomOffline />;
     return <RoomLoading />;
@@ -581,7 +584,8 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
     // "Use free bids first?" once per user and drop (F06d), then C1 on a first bid (B13); else the bid goes.
     const step = stepFor(button);
     if (step === "send") return send(button);
-    if (step === "ask") hush();
+    // The sheet opens where the button was: a double tap's second tap must not answer it, nor confirm C1.
+    hush();
     setSheet(step);
   };
   const biddable =
@@ -606,8 +610,16 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
   // The server changed the state under the sheet so that it no longer fits (reconnecting, paused, ended, the user's
   // bid counted elsewhere, the tokens gone…): closed, and it opens again only on a tap (F06b Q3, F06d D5). The ask needs
   // a biddable button and free bids; C1 a first bid. Someone else's bid changes neither.
+  // C1's button names the bid the user agrees to: a free bid or its fee, as when it opened. If the room's button stops
+  // matching (a `you` takes the tokens away, or brings one), C1 closes rather than relabel under the finger (F06d M2).
+  const free = biddable?.free === true;
+  const [c1Free, setC1Free] = useState<boolean | null>(null);
+  if (sheet !== "c1" && c1Free !== null) setC1Free(null);
+  if (sheet === "c1" && c1Free === null && biddable) setC1Free(free);
   const sheetFits =
-    sheet === "ask" ? biddable !== null && freeTokens > 0 : biddable?.state === "ready";
+    sheet === "ask"
+      ? biddable !== null && freeTokens > 0
+      : biddable?.state === "ready" && (c1Free === null || c1Free === free);
   if (sheet !== null && !sheetFits) setSheet(null);
 
   let body: ReactNode;
@@ -670,8 +682,9 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
           ladderSantim={snapshot.ladderSantim}
           maxSpendSantim={snapshot.maxSpendSantim}
           feeSantim={biddable.feeSantim}
-          free={biddable.free === true}
+          free={c1Free ?? free}
           onConfirm={() => {
+            if (quiet) return;
             prompts.confirm(bidding.owner, dropId);
             setSheet(null);
             send(biddable);
