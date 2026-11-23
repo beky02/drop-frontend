@@ -39,9 +39,21 @@ Branch `task/F08a-results` from main `4ad1e11`. Plan: [`plan.md`](plan.md).
 
 No test passed only on a retry.
 
+**Final run after round 1** (`9f3f6dd` + docs): `pnpm verify` PASS. Vitest: api 446, core-ts 140, config 57, telebirr
+15, i18n 19, ui 472, live 222, miniapp 846, scripts/e2e 118 = 2,335. Playwright: live 14, static 299 (**1 flaky**, see
+Gaps), dev 2, stories 244. size-limit: `/drop/result` **259.59 kB** gz, `/drop/live` 268.70, `/drop` 267.60,
+`/drop/wait` 259.74, `/` 259.36, all under 300 kB. Screens re-shot: 28 `result-*`.
+
 ## Acceptance criteria
 
-_Filled after the gate._
+| AC | Status | Evidence |
+| --- | --- | --- |
+| 1. Each final status shows its screen | MET | `result-view.test.ts` "maps every status" (all 11 `DropStatus` values); `result.test.tsx` D1 (claim link `/claim/?id=…`), D1 delivered, D2 (rows 1 · ETB 22 · 412, the next drop "Join · ETB 10"), D2 watcher, D2 without an upcoming drop, D3 (reason, "ETB 15 is back in your balance."), postponed, D4 with and without the user's rows: pass. Screens `result-*`. |
+| 2. "You won" and the claim entry only from `mine.won` | MET | `result.test.tsx` "won only from mine.won: …" and `result-view.test.ts` "never reads the handle: …": the user's own handle as winner without `mine.won` → D2, no claim link, no confetti; `mine.won` with Abel_77 → D1. Pass. |
+| 3. Amounts are the API's santim via `formatEtb()`; no line when absent | MET | `result.test.tsx` "amounts only as the API sends them: no refund line without a refund (null or 0)" and "only the amounts the API sends: mine without spentSantim shows no spend row"; exact "ETB 22", "ETB 15", "ETB 10". Self-review greps: no arithmetic, no literal. |
+| 4. The celebration plays once and not under reduced motion | MET | `Confetti.test.tsx` (4 tests: once, reduced motion incl. switched on while falling, decoration only, no single-meaning token); `result.test.tsx` "D1 under reduced motion has no confetti". Screens `result-celebration-*` (held at 0.9 s, over the photo). |
+| 5. A result that isn't final says so and is fetched again until it is | MET | `result.test.tsx` "a result that isn't final says so and is fetched again until it is" (LIVE → one read per 3 s → AWARDED → D2 → no more reads), "a paused drop's result is asked again too …", "a scheduled drop's result says it hasn't started and isn't fetched again". Pass. |
+| 6. D1–D4 match design-spec in am and en at 360 × 800 | MET (against design-spec text and PRD S5; no frame exported) | 14 states × am/en `e2e/screenshots/result-*`, looked at after the fixes; axe on every state (28 runs). design-match's one MAJOR (D1) fixed. |
 
 ## Tests proven
 
@@ -72,6 +84,18 @@ Each new test was green, then failed against the break, then green again once re
 | R › "any other refusal (a 403 on the drop's read): the generic error with Try again" | every non-network code shown as not available |
 | R › "the outcome is announced: …" | the loading state rendered its own `Shell` (the region remounted) |
 
+**Round 1 (review fixes, `9f3f6dd`).** Each test failed before its fix (or against the break, where the code already
+held) and passed after it:
+
+| Finding | Test | Before → after |
+| --- | --- | --- |
+| D1 | R › "D2 for someone who wasn't in the drop: only the drop's total, none of theirs, and no thanks for taking part" | failed (the thanks line was there) → passes |
+| M1 | R › "D3: cancelled shows the reason and the refund, entry fee included"; "D3: postponed shows its own title and the entry fee's refund" (now "ETB 15 / ETB 10 is back in your balance.") | failed (the old breakdown) → pass |
+| D2 | R › "D1: won shows the product, the celebration and Claim my prize to /claim" (confetti inside the photo's wrapper, outside the headline's region) | failed (layer over `<main>`) → passes |
+| D3 | C › "uses no token kept for one meaning: not the tag's yellow, not the Final phase's red" | failed (`bg-tag`, `bg-phase-4`, `rounded-[1px]`) → passes |
+| Q1 | R › "a paused drop's result is asked again too (the same rule as the copy: not final, running)" | passed on the old code; failed when the interval skipped PAUSED while the view still said running; passes with the interval derived from `resultView` |
+| S4 | R › "only the amounts the API sends: mine without spentSantim shows no spend row" | passed (the guard held); failed with the guard removed; restored |
+
 ## Self-review
 
 - **Server is right:** read-only page; won only from `mine.won`; nothing optimistic; no cache patching. PASS
@@ -97,23 +121,64 @@ is exported).
 | Frame | State | am | en | Matches? |
 | --- | --- | --- | --- | --- |
 | D1 | won | ✓ | ✓ | yes: product photo, "You won the Galaxy A17!", the line, "Claim my prize" |
-| D1 | celebration (confetti held at 0.9 s) | ✓ | ✓ | yes: a dozen small pieces over the top of the page, not over the button |
+| D1 | celebration (confetti held at 0.9 s) | ✓ | ✓ | yes: a dozen small pieces over the photo (round 1: was over the headline) |
 | D1 | delivered | ✓ | ✓ | yes: "See prize status", no confetti, no call line |
 | D2 | lost | ✓ | ✓ | yes: winner, rows (1 · ETB 22 · 412), "Next drop" card with "Join · ETB 10", all within 800 px |
-| D2 | lost, watcher | ✓ | ✓ | yes: only the drop's total |
-| D3 | cancelled, refunded | ✓ | ✓ | yes: reason card, green refund line "ETB 15 is back…" |
+| D2 | lost, watcher | ✓ | ✓ | yes: only the drop's total, no thanks line (round 1) |
+| D3 | cancelled, refunded | ✓ | ✓ | yes: reason card, green refund line "ETB 15 is back in your balance." |
 | D3 | cancelled, watcher | ✓ | ✓ | yes: no refund line |
-| D3 | postponed | ✓ | ✓ | yes: own title and the entry refund |
+| D3 | postponed | ✓ | ✓ | yes: own title and the refund |
 | D4 | no winner | ✓ | ✓ | yes |
 | — | pending (live) | ✓ | ✓ | yes: "The result isn't in yet", "Watch live" |
 | G3 | offline | ✓ | ✓ | yes |
 | — | not found | ✓ | ✓ | yes |
+| D4 | no winner, with the user's rows (round 1) | ✓ | ✓ | yes: "Your bids 0 · You spent ETB 10" |
+| G1 | loading (round 1) | ✓ | ✓ | yes: the h1 over the skeleton |
+
+After round 1 the 28 PNGs were re-shot (`pnpm screens --grep "result-"`, 30 passed): the confetti now falls over the
+photo only, D2's watcher has no thanks line, D3's refund line reads "ETB 15 is back in your balance."
 
 ## Review findings
 
-_Filled after the panel._
+| ID | Reviewer | Severity | Summary | Decision |
+| --- | --- | --- | --- | --- |
+| D1 | design-match (security noted it too) | MAJOR | D2 thanked a watcher ("Thanks for taking part" with no `mine`) | Fixed in `9f3f6dd`: the line only with `mine` |
+| M1 | money (spec S3, contract-keeper's note) | MINOR | The refund line's "your entry fee and bids" can be false (a scheduled drop cancelled, a free entry, token bids) | Fixed in `9f3f6dd`: PRD S5's sentence, no breakdown ("{amount} is back in your balance."); `postponedRefund` removed. A change to the copy approved at gate Q3: told to the user at finish |
+| Q1 | quality | MINOR | The 3 s re-read decided apart from the view's `running`; PAUSED untested | Fixed in `9f3f6dd`: the interval from `resultView`; a PAUSED screen test |
+| D2 | design-match (quality noted it) | MINOR | Confetti over the headline and top bar | Fixed in `9f3f6dd`: inside a `relative` wrapper around the photo |
+| D3 | design-match | MINOR | Confetti used the tag's yellow and the Final red; an arbitrary radius | Fixed in `9f3f6dd`: mint, phase-1–3, indigo-2; no radius |
+| S4 | spec | MINOR | `mine` without `spentSantim` untested | Fixed in `9f3f6dd`: a test |
+| Q3 | quality | MINOR | Unused exports (`PENDING_REFETCH_MS`, `ResultScreen`, `CONFETTI_PIECES` from the index) | Fixed in `9f3f6dd` |
+| D6 | design-match | MINOR | G1 and D4-with-`mine` had no screenshot | Fixed in `9f3f6dd`: `result-loading-*`, `result-no-winner-mine-*` (and their axe runs) |
+| S5 | spec | MINOR | The plan's MSW row said "no handler change" | Fixed: plan Design table |
+| S1 | spec | MINOR | TDD §8.1's final hash on the result screen, not listed | Recorded as plan C6; follow-up with the bid log (F10's Fairness, F4) |
+| S2 / A2 | spec, a11y-i18n | MINOR | `aria-live="polite"` where TDD §9 says assertive | Kept polite (the result is the page's own content after a navigation; assertive would cut off the route's announcement): Deviations, and a comment in `Shell` |
+| C1–C4 | contract-keeper | MINOR | 016: wrong claim about other reads' errors, 401/403 not copied, summary undersold the `security`/`required` changes, a response-level example | Fixed: 016 rewritten |
+| M3 | money | MINOR | 016: does `spentSantim` net out dispute refunds? | Added to 016 |
+| A3 | a11y-i18n | MINOR | `cancelReason` has no language | Added to 016 (item 5) |
+| A1 | a11y-i18n | MINOR | Focus falls to the body when Try again or the re-read swaps the body | Follow-up (Home's pattern, review A2 there) |
+| P1 | perf-budget | MINOR | D2's upcoming read waits for the other two | Follow-up |
+| P2 | perf-budget | MINOR | The 3 s re-read never backs off while a drop runs | Follow-up |
+| M2 | money | MINOR | D1's "It's yours, free" next to delivery (free only in Addis, PRD §4.5) | Follow-up for the copywriter (copy approved at Q3) |
+| Q2 | quality | MINOR | A 5th UUID regex, a 3rd local not-available state | Already in the backlog (`isDropId`, F07a Q8); the not-available state added to it |
+| D4 | design-match | MINOR | "LG 55" TV" wraps inside D2's English headline | Rejected: a long product name in a 26 px headline wraps at 360 px; `noBreak` on any product name could overflow |
+| D5 | design-match | MINOR | G3's "Wi-Fi" breaks at the hyphen (en) | Follow-up: main's shared G3 copy, not this diff |
+
+Notes (no decision needed): security PASS with no findings; perf-budget PASS (the ~1 kB per route is the known both-
+catalogues item); contract-keeper confirms drop-backend has no result route yet (F08a runs on the mock for this read);
+quality notes the confetti plays again on every visit to an AWARDED result (once per mount, as AC 4 reads); CLOSED with
+no winner's handle stays D4 (the contract reserves CLOSED).
+
+**Verdicts were on `1e4cd4d`:** seven PASS, design-match FAIL (D1). The round-1 fixes (`9f3f6dd`) were not
+re-reviewed (the user's rule: one review pass, each fix proven by its test).
 
 ## Gaps
+
+- **Flaky in the final run:** `e2e/live-socket.spec.ts` › "the mock build's live client connects with a mock ticket,
+  subscribes and goes live" failed once and passed on retry. First error: `state.connections` held two connections on
+  `mock-ticket-1` (one closed, one open) where one was expected (line 66). F08a touches no live code; this matches the
+  backlog's open chore (a run id in `scopeFor()`, e2e/live.ts: the user's `pnpm dev` fake live server on :4175 shares
+  scopes with the gate). The first full run passed with no retry.
 
 - No D1–D4 frame is exported: the screens follow design-spec §4 and PRD S5 only.
 - Whether `refundedSantim` is null until the refund lands, and `mine.spentSantim`'s meaning, are assumptions until
@@ -122,11 +187,30 @@ _Filled after the panel._
 
 ## What changed
 
-_Filled at finish._
+- `/drop/result?id=` is built: D1 won (confetti over the photo, "Claim my prize" → `/claim?id=`; "See prize status" once
+  delivered or forfeited), D2 lost (winner, the user's bids and spend, total bids, the next upcoming drop), D3 cancelled
+  (reason, refund) and postponed, D4 no winner, "isn't in yet" (asked again every 3 s while live or paused), G1, G3,
+  not available, the generic error. A win only from `mine.won`; every amount as the API sends it.
+- `resultQuery` in `packages/api` (spectator read without a token; the result key is public only without a session);
+  the mock gives a tokenless read no caller's part.
+- `Confetti` in `packages/ui`: a dozen fixed pieces, one fall, nothing under reduced motion.
+- `result.*` copy in en and am (drafted; the refund line reduced to PRD S5's sentence at review).
+- F08 split into F08a (this) and F08b (the practice drop, next); contract request 016 for drop-backend.
 
 ## Deviations from the design
 
-_Filled at finish._
+- **No bid-log link on D2** (design-spec §4, PRD S5): no bid-log screen or frame exists. Gate Q2: left out; F10's
+  Fairness screen (F4) owns bid logs.
+- **No final hash** (TDD §8.1; not in design-spec §4): goes with the bid log (plan C6).
+- **No share card** (PRD S5, optional): out of scope.
+- **The live region is polite**, where TDD §9 says assertive: the result is this page's own content right after a
+  navigation; assertive would cut off the route's announcement (spec S2, a11y A2).
+- **The refund line names no breakdown** ("ETB 15 is back in your balance.", PRD S5) where design-spec §4 says
+  "refunded amount incl. entry": the contract doesn't say what `refundedSantim` is made of, so naming it could be
+  false (money M1). This changes the copy approved at gate Q3; the user can ask for the breakdown back once 016 is
+  answered.
+- **D3 has a postponed variant and D1 a delivered/forfeited variant**, which the design doesn't draw: both are final
+  statuses the result can return.
 
 ## Contract requests
 
@@ -135,4 +219,12 @@ _Filled at finish._
 
 ## Follow-ups
 
-_Filled at finish._
+- a11y A1: focus to the content after Try again or a re-read swaps the body (Home's pattern, its review A2).
+- perf P1: start D2's upcoming read with the result's (it waits for the drop's read today).
+- perf P2: back off the 3 s re-read after ~30 s, with jitter.
+- money M2: copywriter — D1's "It's yours, free" next to "delivery" (free delivery only in Addis, PRD §4.5); also the
+  Amharic drafts of `result.*`.
+- spec S1 / plan C6: the final hash and the bid log on F10's Fairness screen (F4).
+- design D5: G3's "Wi-Fi" breaks at the hyphen in English (main's shared copy; a non-breaking hyphen).
+- quality Q2: one shared not-available state beside the backlog's `isDropId` (F07a Q8).
+- Contract request 016: raise it in drop-backend; when answered, sync and revisit the refund line and "You spent".

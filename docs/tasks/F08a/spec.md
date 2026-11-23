@@ -1,7 +1,7 @@
 ---
 id: F08a
 title: "Split from F08: the result screen (D1–D4)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F06a, F06b]
 frames: ["D1–D4"]
 touches_money: true # true → money-reviewer (spent and refunded amounts, the claim entry)
