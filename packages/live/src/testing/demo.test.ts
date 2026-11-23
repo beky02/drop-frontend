@@ -34,7 +34,8 @@ describe("F06e — the live room's demo states and events", () => {
     expect(moved.messages.map(check).filter(Boolean)).toEqual([]);
     const [snapshot] = moved.messages;
     const [before] = plain.messages;
-    if (snapshot?.type !== "snapshot" || before?.type !== "snapshot") throw new Error("no snapshot");
+    if (snapshot?.type !== "snapshot" || before?.type !== "snapshot")
+      throw new Error("no snapshot");
     expect(snapshot.bidCount).toBe(313);
     expect(snapshot.recentBids.map((row) => row.seq)).toEqual(
       before.recentBids.map((row) => row.seq + 2),
