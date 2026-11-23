@@ -61,7 +61,15 @@ export const ROUTES = [
     task: "F06",
     needsId: true,
   },
-  { path: "/drop/result", titleKey: "result", frames: ["D1–D4"], task: "F08", needsId: true },
+  {
+    path: "/drop/result",
+    titleKey: "result",
+    // The visible h1 in every state, the exported HTML's included (F08a).
+    headingKey: "result.title",
+    frames: ["D1–D4"],
+    task: "F08a",
+    needsId: true,
+  },
   { path: "/practice", titleKey: "practice", frames: ["A5a–c"], task: "F08", needsId: false },
   { path: "/claim", titleKey: "claim", frames: ["E1–E3", "G7"], task: "F09", needsId: true },
   { path: "/wallet", titleKey: "wallet", frames: ["F1"], task: "F10", needsId: false },
