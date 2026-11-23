@@ -25,6 +25,28 @@ describe("F06e — the live room's demo states and events", () => {
     expect(Date.parse(room.messages[0]!.serverTime)).toBe(NOW);
   });
 
+  it("after: a room's seqs start above what the page was sent, and who bid stays the same", () => {
+    const plain = demoRoom("not-yet", { dropId: DROP, nowMs: NOW });
+    expect(demoRoom("not-yet", { dropId: DROP, nowMs: NOW, after: 200 })).toEqual(plain);
+    const moved = demoRoom("not-yet", { dropId: DROP, nowMs: NOW, after: 312 });
+    expect(moved.seq).toBe(313);
+    expect(moved.messages.map((m) => m.seq)).toEqual([313, 313]);
+    expect(moved.messages.map(check).filter(Boolean)).toEqual([]);
+    const [snapshot] = moved.messages;
+    const [before] = plain.messages;
+    if (snapshot?.type !== "snapshot" || before?.type !== "snapshot") throw new Error("no snapshot");
+    expect(snapshot.bidCount).toBe(313);
+    expect(snapshot.recentBids.map((row) => row.seq)).toEqual(
+      before.recentBids.map((row) => row.seq + 2),
+    );
+    expect(snapshot.recentBids.map((row) => row.handle)).toEqual(
+      before.recentBids.map((row) => row.handle),
+    );
+    expect(snapshot.leaderHandle).toBe(before.leaderHandle);
+    // Equal counts as seen: the same room again moves up by one.
+    expect(demoRoom("not-yet", { dropId: DROP, nowMs: NOW, after: 311 }).seq).toBe(312);
+  });
+
   it("the user pays for bids in every room but free-bid (the frames)", () => {
     const tokens = (name: DemoRoomName) =>
       demoRoom(name, { dropId: DROP, nowMs: NOW }).messages.flatMap((message) =>

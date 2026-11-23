@@ -142,17 +142,33 @@ export interface DemoRoom {
   seq: number;
 }
 
-/** A room as the user opens (or reconnects) into it. The user pays for bids except in `free-bid`, as in the frames. */
+/**
+ * A room as the user opens (or reconnects) into it. The user pays for bids except in `free-bid`, as in the frames.
+ * `after`: the highest seq the page has been sent. The room's seqs then start above it, since the client ignores a
+ * `you` older than the last one it applied, across reconnects too (drop-state.ts); who bid stays as in the room.
+ */
 export function demoRoom(
   name: DemoRoomName,
-  { dropId, nowMs }: { dropId: string; nowMs: number },
+  { dropId, nowMs, after }: { dropId: string; nowMs: number; after?: number },
 ): DemoRoom {
   const [atS, build] = ROOMS[name];
   const startedAtMs = nowMs - atS * 1000;
   const built = build(liveStory({ dropId, startedAtMs }));
-  const messages = name === "free-bid" ? built : paying(built);
-  const snapshot = messages.find((message) => message.type === "snapshot")!;
-  return { messages, startedAtMs, seq: snapshot.seq };
+  const paid = name === "free-bid" ? built : paying(built);
+  const base = paid.find((message) => message.type === "snapshot")!.seq;
+  const by = after !== undefined && after >= base ? after + 1 - base : 0;
+  const messages = by === 0 ? paid : paid.map((message) => shiftSeq(message, by));
+  return { messages, startedAtMs, seq: base + by };
+}
+
+function shiftSeq(message: DropMessage, by: number): DropMessage {
+  if (message.type !== "snapshot") return { ...message, seq: message.seq + by };
+  return {
+    ...message,
+    seq: message.seq + by,
+    bidCount: message.bidCount + by,
+    recentBids: message.recentBids.map((row) => ({ ...row, seq: row.seq + by })),
+  };
 }
 
 export const DEMO_EVENTS = [

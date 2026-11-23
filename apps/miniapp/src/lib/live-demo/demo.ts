@@ -85,6 +85,11 @@ export function createLiveDemo({
 }): LiveDemo {
   let room: (DemoRoom & { name: DemoRoomName }) | null = null;
   let seq: number | null = null;
+  /** The highest seq sent to the page: a room starts above it (the client ignores an older `you`). */
+  let sentSeq: number | undefined;
+  const sent = (messages: readonly DropMessage[]) => {
+    sentSeq = Math.max(sentSeq ?? 0, ...messages.map((message) => message.seq));
+  };
   let answer: BidAnswer = "placed";
   /** The mock's log length when the answer was armed: a bid after it used the answer. */
   let armedAt = 0;
@@ -98,6 +103,14 @@ export function createLiveDemo({
     armedAt = 0;
   };
 
+  /** The room, above every seq sent so far, and the mock as its server. */
+  const place = (name: DemoRoomName) => {
+    const chosen = { name, ...demoRoom(name, { dropId, nowMs: now(), after: sentSeq }) };
+    room = chosen;
+    realign(chosen);
+    return chosen;
+  };
+
   return {
     get state() {
       const answerUsed =
@@ -109,11 +122,10 @@ export function createLiveDemo({
     // Mock first, so the REST reads after the reconnect agree; then the CLI's order: reset (cuts the sockets, the room
     // reconnects and subscribes again), then the reply every `sub` gets.
     async chooseRoom(name) {
-      const chosen = { name, ...demoRoom(name, { dropId, nowMs: now() }) };
-      room = chosen;
-      realign(chosen);
+      const chosen = place(name);
       await control({ do: "reset" });
       await control({ do: "reply", dropId, messages: chosen.messages });
+      sent(chosen.messages);
     },
 
     async pushEvent(name) {
@@ -126,12 +138,16 @@ export function createLiveDemo({
         bidder: mocks.db.leaders[dropId] === "Meron_19" ? "Abel_77" : "Meron_19",
       });
       if (event === "silence") {
-        // The quiet socket goes stale, the client reconnects, and the reply brings the chosen room back (plan D3).
+        // The quiet socket goes stale, the client reconnects, and the reply brings the chosen room back (plan D3):
+        // the room again, above what was pushed since.
+        const again = place(room.name);
+        await control({ do: "reply", dropId, messages: again.messages });
+        sent(again.messages);
         await control({ do: "silence" });
-        realign(room);
         return;
       }
       await control({ do: "push", messages: event });
+      sent(event);
       alignMock(mocks.db, dropId, event, new Date(now()));
       seq = Math.max(seq, ...event.filter(isBid).map((message) => message.seq));
     },

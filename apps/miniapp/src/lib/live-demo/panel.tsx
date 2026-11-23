@@ -155,7 +155,10 @@ export function LiveDemoPanel() {
             </p>
           )}
 
-          <Section title="Room state" hint="Resets the mock to this room. The page reconnects.">
+          <Section
+            title="Room state"
+            hint="Resets the mock to this room. The page reconnects (slower if you switch quickly)."
+          >
             {DEMO_ROOMS.map((name) => (
               <Choice
                 key={name}
@@ -189,7 +192,7 @@ export function LiveDemoPanel() {
 
           <Section
             title="Next bid's answer"
-            hint="One bid only, then placed again. Choosing a room clears it."
+            hint="One bid only, then placed again; choosing a room clears it. TOO_LATE ends the room and ON_BREAK / EXCLUDED show G6 (for a minute) for this page, as after a real one: reload to start again."
           >
             {BID_ANSWERS.map((answer) => (
               <Choice

@@ -24,7 +24,7 @@ const SHOWS: Record<DemoRoomName, (page: Page) => Promise<void>> = {
   "not-yet": (page) => status(page, "notYet"),
   outbid: (page) => status(page, "outbid"),
   "free-bid": (page) => expect(page.locator("button[data-state]")).toHaveText(/free bid/),
-  final: (page) => expect(page.locator('[data-look="final"]')).toBeVisible(),
+  final: (page) => expect(page.getByText(/^Final · /)).toBeVisible(), // the phase badge
   ended: (page) => button(page, "ended"),
   topup: (page) => button(page, "topup"),
   "topup-final": (page) => expect(page.getByText(MESSAGES.en.live.finalTopupPaused)).toBeVisible(),
@@ -78,16 +78,20 @@ test("every room state from the panel: the room shows it, the mock agrees (AC 1)
 }, testInfo) => {
   test.setTimeout(120_000);
   const live = await openDemoRoom(page, request, testInfo, "en", "outbid");
+  let lastSeq = (await mockState(page)).lastSeq!;
   for (const name of DEMO_ROOMS) {
     await chooseDemoRoom(page, live, name);
     await SHOWS[name](page);
     const room = demoRoom(name, { dropId: LIVE_DROP, nowMs: Date.now() });
     const you = room.messages.find((message) => message.type === "you")!;
-    expect(await mockState(page), name).toMatchObject({
+    const mock = await mockState(page);
+    expect(mock, name).toMatchObject({
       bidsUsed: you.isRegistered ? you.bidsUsed : null,
       freeTokens: you.freeTokens,
-      lastSeq: room.seq,
     });
+    // Each room above the last (the client ignores an older `you`); the next 201 follows it.
+    expect(mock.lastSeq!, name).toBeGreaterThan(lastSeq);
+    lastSeq = mock.lastSeq!;
   }
 });
 
@@ -100,6 +104,7 @@ test("a bid after choosing a state is answered as chosen; accepted brings the se
 
   // not-yet: the first bid in the drop (C1), placed at seq + 1; accepted-first → leading.
   await expect(bid).toHaveText("Bid · ETB 2");
+  const notYetSeq = (await mockState(page)).lastSeq!;
   await bid.click();
   await page
     .getByRole("dialog", { name: "Before your first bid" })
@@ -108,7 +113,7 @@ test("a bid after choosing a state is answered as chosen; accepted brings the se
   await expect(toast(page)).toContainText("Bid #1 placed.");
   expect(await mockState(page)).toMatchObject({
     bidsUsed: 1,
-    lastSeq: 312,
+    lastSeq: notYetSeq + 1,
     lastHandle: "Selam_42",
   });
   await demo(page, "Accepted (your first bid)");
@@ -117,11 +122,12 @@ test("a bid after choosing a state is answered as chosen; accepted brings the se
   // outbid: bid 5 at ETB 10, seq + 1; accepted → leading.
   await chooseDemoRoom(page, live, "outbid");
   await expect(bid).toHaveText("Bid back · ETB 10");
+  const outbidSeq = (await mockState(page)).lastSeq!;
   await bid.click();
   await expect(toast(page)).toContainText("Bid #5 placed.");
   expect(await mockState(page)).toMatchObject({
     bidsUsed: 5,
-    lastSeq: 312,
+    lastSeq: outbidSeq + 1,
     lastHandle: "Selam_42",
   });
   expect(await bids(page)).toEqual([expect.objectContaining({ status: 201, scenario: null })]);
@@ -131,9 +137,10 @@ test("a bid after choosing a state is answered as chosen; accepted brings the se
   // free-bid: paid with a free bid.
   await chooseDemoRoom(page, live, "free-bid");
   await expect(bid).toHaveText(/free bid/);
+  const freeSeq = (await mockState(page)).lastSeq!;
   await bid.click();
   await expect(toast(page)).toContainText(/free bid/i);
-  expect(await mockState(page)).toMatchObject({ freeTokens: 1, lastSeq: 312 });
+  expect(await mockState(page)).toMatchObject({ freeTokens: 1, lastSeq: freeSeq + 1 });
 });
 
 test("every next-bid answer from the panel answers the next tap, once (AC 1)", async ({
@@ -150,8 +157,9 @@ test("every next-bid answer from the panel answers the next tap, once (AC 1)", a
   const answered = (count: number) =>
     expect.poll(async () => (await bids(page)).length, { timeout: 10_000 }).toBe(count);
 
-  // ON_BREAK and EXCLUDED last: G6 stays up for its minute.
-  for (const code of BID_CODES.filter((c) => c !== "ON_BREAK" && c !== "EXCLUDED")) {
+  // TOO_LATE, ON_BREAK and EXCLUDED last: the room stays ended, or on G6 for its minute, for the page's life (F06b).
+  const LAST: readonly string[] = ["TOO_LATE", "ON_BREAK", "EXCLUDED"];
+  for (const code of BID_CODES.filter((c) => !LAST.includes(c))) {
     await chooseDemoRoom(page, live, "outbid");
     await demo(page, code);
     await tap();
@@ -196,22 +204,24 @@ test("every next-bid answer from the panel answers the next tap, once (AC 1)", a
   ]);
   expect(slow[1]!.key).toBe(slow[0]!.key);
 
-  // Used once: the next bid is placed again.
+  // A room clears an armed answer: the next bid is placed.
   await chooseDemoRoom(page, live, "outbid");
-  await demo(page, "TOO_LATE");
-  await tap();
-  await answered(1);
-  await chooseDemoRoom(page, live, "outbid"); // a room clears what's left
+  await demo(page, "FEE_CHANGED");
+  await chooseDemoRoom(page, live, "outbid");
   await tap();
   await answered(1);
   expect(await bids(page)).toEqual([expect.objectContaining({ status: 201, scenario: null })]);
 
-  for (const code of ["ON_BREAK", "EXCLUDED"]) {
-    await page.reload(); // G6 lasts the page's life until its minute is up (F06b Q1)
+  for (const code of LAST) {
+    await page.reload(); // the last answer is kept for the page's life (F06b Q1)
     await chooseDemoRoom(page, live, "outbid");
     await demo(page, code);
     await tap();
-    await expect(page.getByRole("heading", { name: MESSAGES.en.states.breakTitle })).toBeVisible();
+    if (code === "TOO_LATE") await button(page, "ended");
+    else
+      await expect(
+        page.getByRole("heading", { name: MESSAGES.en.states.breakTitle }),
+      ).toBeVisible();
     expect(await bids(page)).toEqual([
       expect.objectContaining({ status: 409, scenario: `bid:${code}` }),
     ]);
@@ -225,17 +235,18 @@ test("every event from the panel reaches the room, at the room's seq (AC 1)", as
   const live = await openDemoRoom(page, request, testInfo, "en", "outbid");
   await status(page, "outbid");
 
+  const roomSeq = (await mockState(page)).lastSeq!;
   await demo(page, "Someone bids"); // Meron_19 leads, so Abel_77
   await expect(page.getByText("Abel_77").first()).toBeVisible();
-  expect(await mockState(page)).toMatchObject({ leader: "Abel_77", lastSeq: 312 });
+  expect(await mockState(page)).toMatchObject({ leader: "Abel_77", lastSeq: roomSeq + 1 });
 
   await demo(page, "Final phase in 1:00");
   await expect(page.locator('[role="alert"].bg-phase-3')).toBeVisible();
 
   await demo(page, "Silence (C10)");
   await button(page, "off");
-  await status(page, "outbid"); // back on reconnect, as chosen
-  expect(await mockState(page)).toMatchObject({ leader: "Meron_19", lastSeq: 311 });
+  await status(page, "outbid"); // back on reconnect, as chosen (above the pushed bid)
+  expect(await mockState(page)).toMatchObject({ leader: "Meron_19", lastSeq: roomSeq + 2 });
 
   await demo(page, "Closed");
   await expect(page).toHaveURL(/\/drop\/result\//);
@@ -253,6 +264,7 @@ test("collapsed, the pill never covers the bid button or its toast at 360 × 800
   page,
   request,
 }, testInfo) => {
+  test.setTimeout(90_000);
   await skipC1(page);
   const live = await openDemoRoom(page, request, testInfo, "en", "outbid");
   const pill = page.getByRole("button", { name: PILL });

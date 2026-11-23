@@ -154,11 +154,25 @@ describe("F06e — the live room's demo panel", () => {
     expect(mocks.db.leaders[DROP]).toBe("Meron_19");
     sent = [];
     await choose("Silence (C10)");
-    expect(sent).toEqual([{ scope: "t1", do: "silence" }]);
+    // The room again, above the pushed bid (313), as the next sub's reply; then the quiet socket.
+    expect(sent.map((s) => [s.do, s.messages?.map((m) => `${m.type} ${m.seq}`)])).toEqual([
+      ["reply", ["snapshot 314", "you 314"]],
+      ["silence", undefined],
+    ]);
     expect(resets).toBe(2);
     expect(mocks.db.leaders[DROP]).toBe("Selam_42");
+    expect(mocks.db.bids[DROP]!.at(-1)!.seq).toBe(314);
     fireEvent.click(pill());
-    expect(screen.getByRole("dialog")).toHaveTextContent("seq 312");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Room: leading · seq 314");
+  });
+
+  it("a room never goes back in seq: the client would ignore its you (drop-state.ts)", async () => {
+    renderPanel();
+    await choose("leading"); // 312
+    await choose("not-yet"); // 311 in the stories
+    const reply = sent.at(-1)!;
+    expect(reply.messages!.map((m) => `${m.type} ${m.seq}`)).toEqual(["snapshot 313", "you 313"]);
+    expect(mocks.db.bids[DROP]!.at(-1)!.seq).toBe(313);
   });
 
   it("each answer arms its scenario for one bid only; a room clears it", async () => {

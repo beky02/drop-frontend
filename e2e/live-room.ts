@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import type { DropMessage } from "../packages/live/src/drop-state";
+import { LIVE_TIMING } from "../packages/live/src/client";
 import { liveStory, type LiveStory } from "../packages/live/src/testing/index";
 import type { BidRow } from "../packages/live/src/ws-types";
 import { fakeLive, scopeFor, useLiveScope } from "./live";
@@ -446,13 +447,17 @@ export async function demo(page: Page, choice: string) {
   }
   await panel.getByRole("button", { name: choice, exact: true }).click();
   // A choice closes the panel; a refusal keeps it open with the reason.
-  await expect(
-    panel,
-    (await panel
-      .getByRole("status")
-      .textContent()
-      .catch(() => "")) ?? "",
-  ).toBeHidden();
+  await expect(panel)
+    .toBeHidden({ timeout: 10_000 })
+    .catch(async (error: unknown) => {
+      const note = await panel
+        .getByRole("status")
+        .textContent({ timeout: 1000 })
+        .catch(() => null);
+      throw new Error(`demo "${choice}": the panel stayed open${note ? `: ${note}` : ""}`, {
+        cause: error,
+      });
+    });
 }
 
 /**
@@ -476,8 +481,14 @@ export async function openDemoRoom(
   return live;
 }
 
-/** Choose a room in the panel and wait for the page's new subscription (the reset forgot the scope's old ones). */
+/**
+ * Choose a room in the panel and wait for the page's new subscription (the reset forgot the scope's old ones), then
+ * for the socket to count as healthy, so the next reset reconnects at the backoff's first step, not up to 8 s later.
+ */
 export async function chooseDemoRoom(page: Page, live: ReturnType<typeof fakeLive>, room: string) {
   await demo(page, room);
-  await expect.poll(async () => (await live.state()).subs[LIVE_DROP] ?? 0).toBeGreaterThan(0);
+  await expect
+    .poll(async () => (await live.state()).subs[LIVE_DROP] ?? 0, { timeout: 15_000 })
+    .toBeGreaterThan(0);
+  await page.waitForTimeout(LIVE_TIMING.healthyAfterMs + 200);
 }
