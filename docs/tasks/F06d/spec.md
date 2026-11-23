@@ -1,7 +1,7 @@
 ---
 id: F06d
 title: "Follow-up to F06b: \"Use free bids first?\" once per drop"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F06b]
 frames: [] # no designed frame: a step of the C1 sheet flow (F06b's Sheet)
 touches_money: true # true → money-reviewer (which pays the bid: a token or the balance)

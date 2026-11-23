@@ -37,12 +37,14 @@
 | size-limit | PASS | `pnpm size` |
 | Playwright: live build 14, static (mock, e2e + axe) 234, dev 2, stories 234 | PASS, no retries | `pnpm verify` |
 
-`pnpm verify` on `db72709`: exit 0, first run, no flaky test. Unit: mini-app 745, ui 449, api 444, live 203, core-ts
-140 (golden rows included), config 57, i18n 19, telebirr 15, scripts 118.
+`pnpm verify` on `db72709` (before review): exit 0, first run, no flaky test. **Final, on `88088c2` (after the
+review fixes): exit 0, first run, no flaky test.** Unit: mini-app 751, ui 449, api 444, live 203, core-ts 140 (golden
+rows included), config 57, i18n 19, telebirr 15, scripts 118. Playwright: live 14, static 236 (the new screen states
+under axe), dev 2, stories 234.
 
-**Size-limit (gzipped, budget 300 kB):** `/drop/live` 266.08 kB (F06e final 265.53: +0.55, of which the 0.10.0
-sync's `packages/live` change is part — it was merged into main before this branch), `/drop` 265.47, `/` 257.5,
-`/welcome` 248.4, every other route 244.4–244.57.
+**Size-limit (gzipped, budget 300 kB), final:** `/drop/live` 266.22 kB (F06e final 265.53: +0.69, part of it the
+0.10.0 sync's `packages/live` change merged into main before this branch; 266.08 before the review fixes), `/drop`
+265.47, `/` 257.5, `/welcome` 248.4, every other route 244.4–244.57.
 
 ## Self-review
 - **Server is right:** nothing new is shown before the server answers; the bid's lock, 201/409 handling and
