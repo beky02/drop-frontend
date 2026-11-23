@@ -1,7 +1,7 @@
 ---
 id: F06e
 title: "Follow-up to F06b: an in-page demo panel for the live room in pnpm dev (mock mode)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F06b]
 frames: [] # dev tooling: no design frame
 touches_money: false # true → money-reviewer (it only sets up mock answers; the bid code is unchanged)
