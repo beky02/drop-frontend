@@ -686,6 +686,22 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       expect(bids(reloaded).at(-1)!.body).toEqual({ expectedBidNumber: 5, useFreeToken: false });
     });
 
+    it("a later bid: a double tap on No doesn't pay through the bar's button under it (review A1)", async () => {
+      const room = await open({ you: C5_FREE, freeTokens: 2 });
+      await tap();
+      await run(2_000); // the user reads the ask: the tap that opened it latches nothing any more
+      answer(screen.getByRole("dialog", { name: ASK }), "No, pay from my balance");
+      await run(100); // the second tap of the double tap lands where the sheet was: the bid button
+      expect(text(bar())).toBe("Bid back · ETB 10");
+      await tap();
+      expect(bids(room)).toHaveLength(0);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await run(TAP_LATCH_MS);
+      await tap();
+      expect(bids(room)).toHaveLength(1);
+      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: false });
+    });
+
     it("a later bid: Yes sends the free bid at once, with true, and the token pays (AC 1)", async () => {
       const room = await open({ you: C5_FREE, freeTokens: 2 });
       await tap();

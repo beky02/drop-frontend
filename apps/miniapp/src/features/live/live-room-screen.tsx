@@ -17,6 +17,7 @@ import {
   SpendBar,
   States,
   StatusLine,
+  TAP_LATCH_MS,
   Toast,
   ToastSlot,
   haptic,
@@ -497,6 +498,17 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
   const [tapEndedFor, setTapEndedFor] = useState<string | null>(null);
   /** The bid's sheet: "Use free bids first?" (F06d), then C1 on a first bid (F06b B13). */
   const [sheet, setSheet] = useState<"ask" | "c1" | null>(null);
+  /**
+   * After No closes the ask, the bid button is where the sheet's buttons were: a double tap's second tap would pay
+   * from it (review A1). Taps on it do nothing for as long as a button's own latch (`TAP_LATCH_MS`).
+   */
+  const quiet = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (quiet.current !== null) clearTimeout(quiet.current);
+    },
+    [],
+  );
   // After a 201, still locked until the user's state counts that bid, at most 3 s (B6).
   const settling =
     bidding.settling !== null && (user === null || user.bidsUsed < bidding.settling.bidNumber);
@@ -546,7 +558,7 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
   const stepFor = (button: BiddableButton) =>
     bidStep(prompts, { owner: bidding.owner, dropId, first: button.state === "ready", freeTokens });
   const onBid = (button: BiddableButton) => {
-    if (atZero()) return;
+    if (quiet.current !== null || atZero()) return;
     // "Use free bids first?" once per user and drop (F06d), then C1 on a first bid (B13); else the bid goes.
     const step = stepFor(button);
     if (step === "send") send(button);
@@ -566,7 +578,14 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
     prompts.chooseFree(bidding.owner, dropId, yes);
     const step = stepFor(biddable);
     setSheet(step === "c1" ? "c1" : null);
-    if (step === "send" && yes) send(biddable);
+    if (step !== "send") return;
+    if (yes) {
+      send(biddable);
+      return;
+    }
+    quiet.current = setTimeout(() => {
+      quiet.current = null;
+    }, TAP_LATCH_MS);
   };
   // The server changed the state under the sheet (reconnecting, someone's bid, the tokens gone…): closed, and it opens
   // again only on a tap (F06b Q3, F06d D5). The ask needs free bids; C1 a first bid.
