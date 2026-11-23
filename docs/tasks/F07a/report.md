@@ -106,7 +106,7 @@ Each test was seen failing against the break, then passing once restored.
 
 Panel: spec-verifier (PASS), quality-reviewer (FAIL: 1 MAJOR), money-reviewer (FAIL: 1 BLOCKER), live-clock-reviewer
 (FAIL: 1 MAJOR), design-match (FAIL: 2 MAJOR), a11y-i18n (PASS), perf-budget (PASS), contract-keeper (PASS). Round 1
-fixes are in `5dd5227` ("F07a: review fixes…").
+fixes are in `3e4ef23` ("F07a: review fixes…").
 
 | ID | Reviewer | Severity | Summary | Decision |
 | --- | --- | --- | --- | --- |
