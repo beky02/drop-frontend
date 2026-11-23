@@ -117,7 +117,7 @@ export function LiveDemoPanel() {
           aria-expanded={false}
           aria-label="Live room demo (mock mode)"
           onClick={() => toggle(true)}
-          className="fixed top-54 right-3 z-50 min-h-12 min-w-12 rounded-full bg-indigo px-4 text-small font-bold text-surface opacity-90 shadow-lg"
+          className="fixed top-52 right-3 z-50 min-h-12 min-w-12 rounded-full bg-indigo px-4 text-small font-bold text-surface opacity-90 shadow-lg"
         >
           Demo
         </button>

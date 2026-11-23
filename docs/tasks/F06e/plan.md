@@ -57,7 +57,7 @@ No conflict between sources: dev tooling, no frame, no product rule, no contract
   live build. Lint: the folder may import the mocks and `@drop/live/testing`; nothing else may import it statically,
   and only `api.ts` may `import()` it. `scripts/api-mode.mjs` gets the panel's marker `__dropLiveDemo__`: a live
   build fails if it's in `out/`, and a mock build fails if it isn't (so the marker is proven to survive minification).
-- **D9 — Placement.** Collapsed: a 48 px "Demo" pill fixed at the right edge, 216 px from the top (beside "Latest
+- **D9 — Placement.** Collapsed: a 48 px "Demo" pill fixed at the right edge, 208 px from the top (beside "Latest
   bids", above the bottom bar, which starts at ≈ 478 px at 360 × 800). Open: a scrollable panel over the room with a
   close button; a choice closes it so the room shows the result.
 
