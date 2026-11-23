@@ -98,11 +98,14 @@ export function createLiveDemo({
   control,
   dropId,
   now = () => Date.now(),
+  seqFloor = () => 0,
 }: {
   mocks: DemoMocks;
   control: FakeLiveControl;
   dropId: string;
   now?: () => number;
+  /** The highest seq something else sent the page (F06g's simulated drop): a room starts above it too. */
+  seqFloor?: () => number;
 }): LiveDemo {
   let room: (DemoRoom & { name: DemoRoomName }) | null = null;
   let seq: number | null = null;
@@ -131,7 +134,10 @@ export function createLiveDemo({
 
   /** The room, above every seq sent so far, and the mock as its server. */
   const place = (name: DemoRoomName) => {
-    const chosen = { name, ...demoRoom(name, { dropId, nowMs: now(), after: sentSeq }) };
+    const chosen = {
+      name,
+      ...demoRoom(name, { dropId, nowMs: now(), after: Math.max(sentSeq ?? 0, seqFloor()) }),
+    };
     room = chosen;
     realign(chosen);
     return chosen;

@@ -25,6 +25,10 @@ export const SIM_PHASES: Record<SimSpeed, readonly Phase[]> = {
 /** The hard stop (contract `maxDurationS`): far past where the bots give up. Real keeps the mock drop's own. */
 const FAST_MAX_DURATION_S = 600;
 /** How long before a phase starts its `phase.soon` goes out. */
+/**
+ * How long before a phase starts its `phase.soon` goes out. The contract says 60 s; the fast drop's phases are 20–30 s
+ * apart, so it announces 10 s ahead (a dev-only difference, review C3: nothing may rely on it).
+ */
 const SOON_S: Record<SimSpeed, number> = { fast: 10, real: 60 };
 /** The demo rooms' other bidders. */
 export const SIM_BOTS = ["Meron_19", "Abel_77", "Hana_8"] as const;
@@ -48,10 +52,13 @@ export interface SimState {
 
 export interface SimulatedDrop {
   readonly state: SimState;
+  /** The highest seq this driver sent the page: a demo room chosen after it starts above it (review L1). */
+  readonly highestSeq: number;
   /** A new drop from 0:00 of its first phase (stops the one running). */
   start(speed: SimSpeed): Promise<void>;
   /** Every timer cleared; the room keeps what it was sent. */
-  stop(): void;
+  /** Every timer cleared; resolves once the sends already queued are done (review Q1). */
+  stop(): Promise<void>;
 }
 
 interface Run {
@@ -67,6 +74,8 @@ interface Run {
   /** Bot bids in the final phase so far: each makes the next answer likelier to be skipped. */
   finalBotBids: number;
   closed: boolean;
+  /** When it closed: the frozen snapshot's deadline (contract: AWARDED / NO_WINNER, deadlineAt = the close time). */
+  closedAtMs: number | null;
   winner: string | null | undefined;
 }
 
@@ -142,20 +151,21 @@ export function createSimulatedDrop({
       startAt: iso(r.startedAtMs),
       startedAt: iso(r.startedAtMs),
       pausedTotalMs: 0,
-      deadlineAt: iso(r.deadlineMs),
+      deadlineAt: iso(r.closedAtMs ?? r.deadlineMs),
       phaseIndex: index,
       resetS: resetSeconds(elapsed(r, nowMs), r.phases),
-      nextPhaseAt: next === null ? null : iso(next),
+      nextPhaseAt: next === null || r.closed ? null : iso(next),
       phases: r.phases.map((phase) => ({ ...phase })),
       ladderSantim: [...drop.ladderSantim],
       entryFeeSantim: drop.entryFeeSantim,
       maxSpendSantim: drop.maxSpendSantim,
-      bidCount: r.seq,
+      // This drop's bids: the seqs start above what the room held before (review Q3/C2).
+      bidCount: r.seq - r.base,
       registeredCount: drop.registeredCount,
       leaderHandle: r.leader,
       leaderPhoneMask: null,
       // Oldest first, as the server sends them (0.6.0).
-      recentBids: (db().bids[dropId] ?? []).slice(-5).map((row) => ({
+      recentBids: (db().bids[dropId] ?? []).slice(-20).map((row) => ({
         seq: row.seq,
         handle: row.handle,
         phoneMask: row.phoneMask,
@@ -197,7 +207,7 @@ export function createSimulatedDrop({
       bid: { seq: r.seq, handle, phoneMask, at: iso(nowMs) },
       deadlineAt: iso(r.deadlineMs),
       leaderHandle: handle,
-      bidCount: r.seq,
+      bidCount: r.seq - r.base,
       phaseIndex: phaseIndex(elapsed(r, nowMs), r.phases),
       resetS: resetSeconds(elapsed(r, nowMs), r.phases),
     };
@@ -209,7 +219,9 @@ export function createSimulatedDrop({
       .then(() => control(operation))
       .then(
         () => {
+          if (error === null) return;
           error = null;
+          onChange();
         },
         (failure: unknown) => {
           error = failure instanceof Error ? failure.message : String(failure);
@@ -238,12 +250,13 @@ export function createSimulatedDrop({
     if (r.deadlineMs > nowMs) return armDeadline(r); // the user's bid just moved it
     r.closed = true;
     r.winner = r.leader;
+    r.closedAtMs = nowMs;
     const message: Closed = {
       ...base(r, nowMs),
       type: "closed",
       closedAt: iso(nowMs),
       winnerHandle: r.leader,
-      totalBids: r.seq,
+      totalBids: r.seq - r.base,
       finalHash: `sim-${r.startedAtMs}-${r.seq}`,
     };
     alignMock(db(), dropId, [message], new Date(nowMs));
@@ -297,6 +310,8 @@ export function createSimulatedDrop({
     );
     if (rows.length === 0) return;
     const nowMs = now();
+    // Two accepted bids in one look (rare: the button locks until each answer) both get the mock's latest deadline and
+    // the user's latest figures; the last pair is right, as the server's next messages would be (review L3).
     for (const row of rows) {
       r.seq = row.seq;
       r.leader = row.handle;
@@ -379,6 +394,7 @@ export function createSimulatedDrop({
         leader: null,
         finalBotBids: 0,
         closed: false,
+        closedAtMs: null,
         winner: undefined,
       };
       Object.assign(drop, {
@@ -399,13 +415,27 @@ export function createSimulatedDrop({
         spentSantim: drop.entryFeeSantim,
       };
       run = r;
-      // As choosing a demo room: cut the sockets (the room subscribes again), then the reply every `sub` gets.
-      await call({ do: "reset" });
-      await call({
-        do: "reply",
-        dropId,
-        messages: [snapshot(r, startedAtMs), you(r, startedAtMs)],
+      // As choosing a demo room: cut the sockets (the room subscribes again), then the reply every `sub` gets. A
+      // refusal (the fake server not running) means no drop: it rejects, and no timer is armed (review Q4).
+      const starting = queue.then(async () => {
+        await control({ do: "reset" });
+        await control({
+          do: "reply",
+          dropId,
+          messages: [snapshot(r, startedAtMs), you(r, startedAtMs)],
+        });
       });
+      queue = starting.catch(() => {});
+      try {
+        await starting;
+        sentSeq = Math.max(sentSeq, r.seq);
+        error = null;
+      } catch (failure) {
+        if (run === r) run = null;
+        error = failure instanceof Error ? failure.message : String(failure);
+        onChange();
+        throw failure;
+      }
       onChange();
       if (run !== r) return; // stopped or restarted meanwhile
       armDeadline(r);
@@ -414,11 +444,16 @@ export function createSimulatedDrop({
       watch(r);
     },
 
+    get highestSeq() {
+      return sentSeq;
+    },
+
     stop() {
       clearAll();
       if (run && !run.closed) run.closed = true;
       run = null;
       onChange();
+      return queue;
     },
   };
 }

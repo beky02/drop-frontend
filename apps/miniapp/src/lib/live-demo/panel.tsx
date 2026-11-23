@@ -175,6 +175,7 @@ export function LiveDemoPanel() {
   const [note, setNote] = useState<string | null>(null);
   const [state, setState] = useState<LiveDemoState>(INITIAL);
   const [sim, setSim] = useState<SimState | null>(null);
+  const simText = sim ? simLine(sim) : null;
   const pill = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -185,7 +186,13 @@ export function LiveDemoPanel() {
     if (!demos) demosByMock.set(mocks, (demos = new Map()));
     let demo = demos.get(dropId);
     if (!demo) {
-      demo = createLiveDemo({ mocks, control: fakeLiveControl(mocks.liveScope), dropId });
+      demo = createLiveDemo({
+        mocks,
+        control: fakeLiveControl(mocks.liveScope),
+        dropId,
+        // Above the simulated drop's seqs, or the room ignores the room's `you` (F06g review L1).
+        seqFloor: () => simsByMock.get(mocks)?.get(dropId)?.highestSeq ?? 0,
+      });
       demos.set(dropId, demo);
     }
     return demo;
@@ -307,7 +314,7 @@ export function LiveDemoPanel() {
 
           <Section
             title="Run a drop"
-            hint="A whole drop by itself: bots bid, the phases come, it closes at 0:00 and the room goes to the result. Your taps are answered by the mock. A demo room or event below stops it; a reload ends it."
+            hint="A whole drop by itself: bots bid, the phases come, it closes at 0:00 and the room goes to the result. Your taps are answered by the mock. Stop freezes the drop where it is (no close comes): run a new one or choose a room. A demo room or event below stops it; a reload ends it. Keep the tab in front: a hidden tab slows its timers."
           >
             <Choice
               disabled={busy}
@@ -334,9 +341,9 @@ export function LiveDemoPanel() {
               Stop
             </Choice>
           </Section>
-          {sim && simLine(sim) && (
+          {simText && (
             <p style={{ ...MUTED, margin: "8px 0 0" }} data-sim-status>
-              {simLine(sim)}
+              {simText}
             </p>
           )}
 

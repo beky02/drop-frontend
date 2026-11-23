@@ -98,7 +98,7 @@ describe("the simulated drop (F06g)", () => {
     const [first] = ofType("bid");
     expect(first!.bid.handle).not.toBe(mock.db.me.handle);
     expect(first!.deadlineAt).toBe(at(31)); // 11 s + 20 s
-    expect(first).toMatchObject({ phaseIndex: 0, resetS: 20, bidCount: first!.seq });
+    expect(first).toMatchObject({ phaseIndex: 0, resetS: 20, bidCount: 1 }); // this drop's first bid
     expect(mock.db.leaders[DROP]).toBe(first!.bid.handle);
     await run(11_000);
     const [, second] = ofType("bid");
@@ -170,7 +170,7 @@ describe("the simulated drop (F06g)", () => {
     expect(closed).toMatchObject({
       seq: bids.at(-1)!.seq,
       winnerHandle: bids.at(-1)!.bid.handle,
-      totalBids: bids.at(-1)!.seq,
+      totalBids: bids.length, // this drop's bids, not the carried-over seq
     });
     expect(Date.parse(closed!.closedAt)).toBeGreaterThanOrEqual(
       Date.parse(bids.at(-1)!.deadlineAt),
@@ -195,11 +195,11 @@ describe("the simulated drop (F06g)", () => {
     await start();
     await run(25_000);
     const highest = Math.max(...pushed().map((message) => message.seq));
-    sim.stop();
+    await sim.stop();
     expect(vi.getTimerCount()).toBe(0);
-    await run(60_000);
     const count = pushed().length;
-    expect(pushed()).toHaveLength(count);
+    await run(60_000);
+    expect(pushed()).toHaveLength(count); // nothing sent after Stop (review S1/Q2)
     await sim.start("fast");
     const [snapshot, you] = lastReply();
     expect(snapshot!.seq).toBeGreaterThanOrEqual(highest);
@@ -213,7 +213,67 @@ describe("the simulated drop (F06g)", () => {
     const [snapshot, you] = lastReply();
     expect(snapshot!.seq).toBe(3411);
     expect(you!.seq).toBe(3411); // not older than the room's last `you`: the client applies it
+    expect(snapshot).toMatchObject({ bidCount: 0, leaderHandle: null }); // this drop's bids (review Q3/C2)
     await run(11_000);
-    expect(ofType("bid")[0]!.seq).toBe(3412);
+    expect(ofType("bid")[0]).toMatchObject({ seq: 3412, bidCount: 1 });
+  });
+
+  it("every phase.soon goes 10 s before its phase (review S3)", async () => {
+    await start();
+    await run(75_000);
+    expect(ofType("phase.soon").map((m) => [m.nextPhaseIndex, m.at, m.serverTime])).toEqual([
+      [1, at(30), at(20)],
+      [2, at(60), at(50)],
+      [3, at(80), at(70)],
+    ]);
+  });
+
+  it("after the close the reply is frozen at the close: deadlineAt = closedAt, no next phase (review C1/L4)", async () => {
+    await start();
+    await run(240_000);
+    const [closed] = ofType("closed");
+    const [snapshot] = lastReply();
+    expect(snapshot).toMatchObject({
+      status: "AWARDED",
+      deadlineAt: closed!.closedAt,
+      nextPhaseAt: null,
+      bidCount: closed!.totalBids,
+    });
+  });
+
+  it("Stop waits for the sends already queued (review Q1)", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    sim = createSimulatedDrop({
+      mocks: mock,
+      control: async (operation) => {
+        operations.push(operation as Operation);
+        if (operation.do === "push") await held;
+      },
+      dropId: DROP,
+      random: () => 0.5,
+    });
+    await sim.start("fast");
+    await run(11_000); // a bot bids: its push waits
+    let stopped = false;
+    void sim.stop().then(() => (stopped = true));
+    await run(0);
+    expect(stopped).toBe(false);
+    release();
+    await run(0);
+    expect(stopped).toBe(true);
+  });
+
+  it("a start the fake server refuses doesn't start: it rejects, no timer runs (review Q4)", async () => {
+    sim = createSimulatedDrop({
+      mocks: mock,
+      control: async () => {
+        throw new Error("fake live server down");
+      },
+      dropId: DROP,
+    });
+    await expect(sim.start("fast")).rejects.toThrow("fake live server down");
+    expect(vi.getTimerCount()).toBe(0);
+    expect(sim.state.running).toBe(false);
   });
 });

@@ -341,4 +341,15 @@ describe("F06g — the simulated drop from the panel", () => {
     expect(status()).toBeNull();
     expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Stop" })).toBeDisabled();
   });
+
+  it("a demo room after a simulated drop starts above its seqs: the room applies its you (review L1)", async () => {
+    renderPanel();
+    await choose("Fast drop (~2 min)");
+    const simSeq = sent[1]!.messages![0]!.seq; // the drop's start, above the fixture's feed
+    await choose("Stop");
+    sent = [];
+    await choose("outbid");
+    const reply = sent.find((s) => s.do === "reply")!.messages!;
+    expect(reply.find((m) => m.type === "you")!.seq).toBeGreaterThanOrEqual(simSeq);
+  });
 });
