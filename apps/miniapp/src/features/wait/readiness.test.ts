@@ -98,8 +98,13 @@ describe("readiness (AC 1)", () => {
     expect(cases).toBeGreaterThan(1000);
   });
 
-  it("a spend above the drop's maximum is no card, never a made-up number", () => {
+  it("a spend that isn't the ladder's (above the maximum, or not the entry before any bid) is no card", () => {
     expect(readiness({ ...joined, spentSantim: 16801, balanceSantim: 7500 })).toBeNull();
+    // A pre-join answer (nothing spent) against a paid entry: "All 10 bids" would read ETB 168 (money M2).
+    expect(readiness({ ...joined, spentSantim: 0, balanceSantim: 7500 })).toBeNull();
+    expect(
+      readiness({ ...joined, bidsUsed: 2, spentSantim: 1000, balanceSantim: 7500 }),
+    ).toBeNull();
   });
 
   it("input the contract doesn't allow throws, as core-ts does", () => {

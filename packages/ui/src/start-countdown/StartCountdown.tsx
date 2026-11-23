@@ -13,6 +13,11 @@ export interface StartCountdownProps {
    * then the start's date and time in Addis, never a countdown from the phone's own clock (TDD §6.3).
    */
   serverOffsetMs: number | null;
+  /**
+   * Before the first pong: the start's date (default), or — when the caller already shows it (B1's product line) — the
+   * placeholder under "Starts in", so the date isn't read twice.
+   */
+  showDate?: boolean;
 }
 
 /**
@@ -21,17 +26,21 @@ export interface StartCountdownProps {
  * from the start until the caller leaves for the live room (the server says when). A `timer` named by its label that
  * never announces its ticks (TDD §9); `–:––` in the exported HTML. Only the digits re-render on a tick.
  */
-export function StartCountdown({ startAt, serverOffsetMs }: StartCountdownProps) {
+export function StartCountdown({ startAt, serverOffsetMs, showDate = true }: StartCountdownProps) {
   const t = useT("wait");
   const formatDate = useFormatDate();
+  const startMs = Date.parse(startAt);
+  // A start that isn't a date can't be counted down to (core-ts would throw mid-render): the placeholder.
+  if (!Number.isSafeInteger(startMs)) return <Face days={0} clock={null} starting={false} />;
   if (serverOffsetMs === null) {
+    if (!showDate) return <Face days={0} clock={null} starting={false} />;
     return (
-      <p data-countdown="date" className="text-title text-indigo">
+      <p data-countdown="date" className="text-center text-title text-indigo">
         {t("startsAt", { time: formatDate(startAt, "startsAt") })}
       </p>
     );
   }
-  return <Ticking startMs={Date.parse(startAt)} serverOffsetMs={serverOffsetMs} />;
+  return <Ticking startMs={startMs} serverOffsetMs={serverOffsetMs} />;
 }
 
 function Ticking({ startMs, serverOffsetMs }: { startMs: number; serverOffsetMs: number }) {
@@ -73,9 +82,11 @@ const Face = memo(function Face({
         ) : (
           <>
             {days > 0 ? (
-              <span data-days className="text-title">
-                {t("days", { days })}
-              </span>
+              <>
+                <span data-days className="text-title">
+                  {t("days", { days })}
+                </span>{" "}
+              </>
             ) : null}
             <span data-digits className="text-clock tabular-nums">
               {clock}

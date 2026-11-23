@@ -46,7 +46,8 @@ describe("StartCountdown (B1)", () => {
     renderIntl(<StartCountdown startAt={iso(NOW + 2 * 24 * HOUR + 5 * HOUR)} serverOffsetMs={0} />);
     expect(timer().querySelector("[data-days]")?.textContent).toBe("2 days");
     expect(digits()).toBe("5:00:00");
-    expect(timer().textContent).toBe("2 days5:00:00");
+    // A space between them: a reader that flattens the timer's text hears "2 days 5:00:00" (a11y A5).
+    expect(timer().textContent).toBe("2 days 5:00:00");
   });
 
   it("at the start: 0:00 and Starting now…, never below zero", () => {
@@ -65,6 +66,21 @@ describe("StartCountdown (B1)", () => {
     expect(screen.queryByRole("timer")).toBeNull();
     expect(screen.getByText("Starts Nov 24, 1:00 AM")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/\d:\d\d:\d\d/);
+  });
+
+  it("no server clock yet, showDate off (the caller shows the date): the placeholder, still no countdown", () => {
+    renderIntl(
+      <StartCountdown startAt={iso(NOW + 5 * HOUR)} serverOffsetMs={null} showDate={false} />,
+    );
+    expect(screen.queryByText(/Starts Nov/)).toBeNull();
+    expect(screen.getByText("Starts in")).toBeInTheDocument();
+    expect(document.body.textContent).toContain(NO_TIME);
+    expect(document.body.textContent).not.toMatch(/\d:\d\d/);
+  });
+
+  it("a start that isn't a date: the placeholder, never a thrown render (live-clock L5)", () => {
+    renderIntl(<StartCountdown startAt="soon" serverOffsetMs={0} />);
+    expect(document.body.textContent).toContain(NO_TIME);
   });
 
   it("the exported HTML shows the placeholder, not a countdown from 0", () => {

@@ -1,7 +1,7 @@
 // B1, the waiting room (F07a), on the app's real wiring: the session, the QueryClient, the live store and its refetch
 // after snapshots, F05a's in-memory fake live server and the shared mock API. Fake timers drive the socket and the
 // ticker. The user (Selam_42) joined the LG 55" TV, which starts 5:14:30 after the test's clock.
-import { queryKeys } from "@drop/api";
+import { MOCK_BASE_URL, queryKeys } from "@drop/api";
 import { FIXTURE_IDS, createMockApi, type MockApi } from "@drop/api/mocks";
 import { formatCountdown, remainingMs } from "@drop/core-ts";
 import {
@@ -11,7 +11,7 @@ import {
   type FakeLive,
   type LiveStory,
 } from "@drop/live/testing";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveRoute } from "../live/live-room-screen";
@@ -24,6 +24,7 @@ const navigation = vi.hoisted(() => {
   return {
     push: vi.fn(),
     replace: vi.fn(),
+    prefetch: vi.fn(),
     search: () => url.searchParams,
     path: () => url.pathname,
     setUrl(href: string) {
@@ -38,7 +39,11 @@ const navigation = vi.hoisted(() => {
 });
 vi.mock("next/navigation", () => ({
   usePathname: () => navigation.path(),
-  useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
+  useRouter: () => ({
+    push: navigation.push,
+    replace: navigation.replace,
+    prefetch: navigation.prefetch,
+  }),
   useSearchParams: () => navigation.search(),
 }));
 const reload = vi.hoisted(() => vi.fn());
@@ -78,7 +83,7 @@ function world(serverOffsetMs = 0) {
 }
 /** Now, as seconds from the start on the server's clock (negative: before it). */
 const nowS = () => Math.round((fake.serverNow() - story.startedAtMs) / 1000);
-/** The user's private state before the start: entry paid, no bids, paying from the balance. */
+/** The user's private state before the start: entry paid, no bids, ETB 75, the sample user's 2 free bids (as e2e). */
 const youBefore = (overrides: Parameters<LiveStory["you"]>[2] = {}) =>
   story.you(0, nowS(), {
     bidsUsed: 0,
@@ -86,9 +91,9 @@ const youBefore = (overrides: Parameters<LiveStory["you"]>[2] = {}) =>
     nextBidNumber: 1,
     nextFeeSantim: 200,
     balanceSantim: 7500,
-    freeTokens: 0,
     isLeader: false,
-    todaySpentSantim: 1000,
+    todaySpentSantim: 3800,
+    monthSpentSantim: 7500,
     ...overrides,
   });
 
@@ -104,9 +109,29 @@ function joinedMock({ registered = true }: { registered?: boolean } = {}): MockA
     };
   }
   mock.db.wallet.balanceSantim = 7500;
-  mock.db.me.freeTokens = 0;
+  mock.db.me.limits.todaySpentSantim += 1000;
+  mock.db.me.limits.monthSpentSantim += 1000;
   return mock;
 }
+
+/** `GET /drops/{id}/me` as the cache held it before the join (the live room's, watching). */
+const PRE_JOIN = {
+  isRegistered: false,
+  entryPaidSantim: 0,
+  bidsUsed: 0,
+  spentSantim: 0,
+  nextBidNumber: 1,
+  nextFeeSantim: 200,
+  isLeader: false,
+};
+const MOCK_BASE = `${MOCK_BASE_URL}`;
+
+/** The drop started, `atS` seconds in, at bid `seq`: the first phase's clock from the start (no bid moved it yet). */
+const liveRoom = (seq: number, atS: number) =>
+  story.snapshot(seq, atS, {
+    registeredCount: 2140,
+    deadlineAt: story.at(seq === 0 ? 300 : atS + 300),
+  });
 
 const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 /** A string with the no-break spaces that keep amounts whole read as spaces. */
@@ -198,15 +223,55 @@ describe("B1 — the waiting room from the server's state", () => {
     );
   });
 
-  it("the card's reads failing with no you: We couldn't check your balance, and Try again", async () => {
+  it("the card's reads failing with no you: We couldn't check your balance; Try again reads them again", async () => {
     world();
     serve(fake, TV, [story.scheduled(nowS())]);
     const mock = joinedMock();
-    mock.handlers.unshift(mock.scenario("wallet:FORBIDDEN"));
+    mock.handlers.unshift(mock.scenario("wallet:NETWORK"));
     await open({ mock });
-    await run(5000);
+    await run(10_000); // the query's own two retries
     expect(cardLine()).toBe("We couldn't check your balance.");
-    expect(card()?.querySelector("button")).toHaveTextContent("Try again");
+    expect(text(card())).not.toContain("ETB");
+    mock.handlers.shift(); // the network is back
+    fireEvent.click(within(card() as HTMLElement).getByRole("button", { name: "Try again" }));
+    await run(100);
+    expect(cardLine()).toBe(
+      "Your balance covers 7 of 10 bids. You need ETB 83 more to be ready for all 10.",
+    );
+  });
+
+  it("before the user's REST state answers for this page, a cached pre-join one shows no number (money M1)", async () => {
+    world();
+    // The socket follows the drop but no `you` has come (a spectator's channel, or not yet).
+    serve(fake, TV, [story.scheduled(nowS())]);
+    navigation.setUrl("/");
+    navigation.replace.mockImplementation((href: string) => navigation.setUrl(href));
+    function Router(deps: RouteDeps) {
+      const path = useSyncExternalStore(navigation.subscribe, navigation.path);
+      return path.startsWith("/drop/wait") ? <WaitRoute {...deps} /> : null;
+    }
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const app = await open({
+      route: (deps) => <Router {...deps} />,
+      delay: (path) => (path === `/drops/${TV}/me` ? held : undefined),
+    });
+    // What the cache held from before the join: not registered, nothing spent, the ETB 85 before the entry fee.
+    app.client.setQueryData(queryKeys.dropMe(TV), PRE_JOIN);
+    app.client.setQueryData(queryKeys.wallet, {
+      ...(await app.mock.fetch(new Request(`${MOCK_BASE}/wallet`)).then((r) => r.json())),
+      balanceSantim: 8500,
+    });
+    act(() => navigation.setUrl(`/drop/wait/?id=${TV}`));
+    await run(50);
+    expect(cardLine()).toBe("Checking your balance…");
+    expect(text(card())).not.toContain("ETB");
+    release();
+    await run(100);
+    expect(cardLine()).toBe(
+      "Your balance covers 7 of 10 bids. You need ETB 83 more to be ready for all 10.",
+    );
+    expect(rows()).toEqual(["Your balance ETB 75", "All 10 bids ETB 158"]);
   });
 
   it("the joined count follows registered events", async () => {
@@ -219,15 +284,14 @@ describe("B1 — the waiting room from the server's state", () => {
     expect(screen.getByText("2,141 joined")).toBeInTheDocument();
   });
 
-  it("no socket yet: the page from REST, the start's date and no countdown from the phone's clock", async () => {
+  it("no socket yet: the page from REST, the start's date once, and no countdown from the phone's clock", async () => {
     world();
     fake.refuse(60_000);
     await open();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Waiting room");
-    expect(screen.queryByRole("timer")).toBeNull();
-    expect(
-      screen.getByText("Starts Nov 24, 1:51 AM", { selector: "[data-countdown]" }),
-    ).toBeInTheDocument();
+    // The product line has the date; the countdown waits for the server's clock without repeating it (a11y A6).
+    expect(screen.getAllByText("Starts Nov 24, 1:51 AM")).toHaveLength(1);
+    expect(document.querySelector("[data-digits]")).toBeNull();
     expect(screen.getByText("2,140 joined")).toBeInTheDocument();
     expect(cardLine()).toContain("covers 7 of 10 bids");
   });
@@ -305,6 +369,44 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
     expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?id=${TV}`]]);
   });
 
+  it("a started missed before the snapshot: the first bid asks again; the live snapshot sends the user on once (L1)", async () => {
+    world();
+    vi.setSystemTime(story.startedAtMs - 1_000);
+    fake.play({
+      name: "started missed",
+      dropId: TV,
+      subReplies: [
+        // Read just before the start; the `started` never reaches this socket.
+        { messages: [story.scheduled(-1), youBefore()] },
+        { messages: [liveRoom(1, 2), youBefore()] },
+      ],
+      steps: [{ afterMs: 2_000, do: "send", messages: [story.bid(1, 2)] }],
+    });
+    await open();
+    expect(document.querySelector("[data-waiting]")).not.toBeNull();
+    await run(3_000);
+    expect(fake.subs(TV)).toBe(2);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?id=${TV}`]]);
+  });
+
+  it("the socket lost across the start: the reconnect's LIVE snapshot sends the user on once (L4)", async () => {
+    world();
+    vi.setSystemTime(story.startedAtMs - 1_000);
+    fake.play({
+      name: "lost across the start",
+      dropId: TV,
+      subReplies: [
+        { messages: [story.scheduled(-1), youBefore()] },
+        { messages: [liveRoom(0, 2), youBefore()] },
+      ],
+      steps: [{ afterMs: 500, do: "drop" }],
+    });
+    await open();
+    expect(document.querySelector("[data-waiting]")).not.toBeNull();
+    await run(5_000);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?id=${TV}`]]);
+  });
+
   it("an end before the start: postponed → the drop's page, once", async () => {
     world();
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
@@ -341,19 +443,30 @@ describe("registration (plan D4, D5)", () => {
       delay: (path) => (path === `/drops/${TV}/me` ? held : undefined),
     });
     // What the live room (watching, before the join) left in the cache; the join's refetch is still on its way.
-    app.client.setQueryData(queryKeys.dropMe(TV), {
-      isRegistered: false,
-      entryPaidSantim: 0,
-      bidsUsed: 0,
-      spentSantim: 0,
-      nextBidNumber: 1,
-      nextFeeSantim: 200,
-      isLeader: false,
-    });
+    app.client.setQueryData(queryKeys.dropMe(TV), PRE_JOIN);
     act(() => navigation.setUrl(`/drop/wait/?id=${TV}`));
     await run(50);
     release();
     await run(100);
+    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(document.querySelector("[data-waiting]")).not.toBeNull();
+  });
+
+  it("a cached not-registered answer whose refetch fails, offline after the join: no way out (quality Q1)", async () => {
+    world();
+    fake.refuse(60_000); // offline: no ticket, no snapshot
+    navigation.setUrl("/");
+    navigation.replace.mockImplementation((href: string) => navigation.setUrl(href));
+    function Router(deps: RouteDeps) {
+      const path = useSyncExternalStore(navigation.subscribe, navigation.path);
+      return path.startsWith("/drop/wait") ? <WaitRoute {...deps} /> : null;
+    }
+    const mock = joinedMock();
+    const app = await open({ mock, route: (deps) => <Router {...deps} /> });
+    app.client.setQueryData(queryKeys.dropMe(TV), PRE_JOIN);
+    mock.handlers.unshift(mock.scenario("myDrop:NETWORK"));
+    act(() => navigation.setUrl(`/drop/wait/?id=${TV}`));
+    await run(10_000); // the refetch and its retries all fail
     expect(navigation.replace).not.toHaveBeenCalled();
     expect(document.querySelector("[data-waiting]")).not.toBeNull();
   });
@@ -381,14 +494,88 @@ describe("registration (plan D4, D5)", () => {
     expect(navigation.replace).not.toHaveBeenCalled();
   });
 
-  it("asks once per visit, however long the socket and REST disagree", async () => {
+  it("asks once per visit, even when the disagreement comes back", async () => {
     world();
-    serve(fake, TV, [story.scheduled(nowS(), { isRegistered: false })]);
+    fake.play({
+      name: "spectator, joined, spectator again",
+      dropId: TV,
+      subReplies: [
+        { messages: [story.scheduled(nowS(), { isRegistered: false })] },
+        { messages: [story.scheduled(nowS()), youBefore()] },
+      ],
+      // A snapshot nobody asked for (the server lost its feed) that says spectator again.
+      steps: [
+        {
+          afterMs: 3000,
+          do: "send",
+          messages: [story.scheduled(nowS() + 3, { isRegistered: false })],
+        },
+      ],
+    });
     await open();
+    await run(1000);
+    expect(fake.subs(TV)).toBe(2);
     await run(15_000);
     expect(fake.subs(TV)).toBe(2);
-    // REST says joined: the page stays, its card from REST.
+    // REST says joined: the page stays.
     expect(navigation.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("round 1 fixes", () => {
+  it("a started drop's room comes before the not-registered way out (live-clock L2)", async () => {
+    world();
+    fake.refuse(60_000); // no socket: REST alone
+    const mock = joinedMock({ registered: false });
+    mock.db.drops[TV]!.status = "LIVE";
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await open({ mock, delay: (path) => (path === `/drops/${TV}` ? held : undefined) });
+    await run(100); // `/drops/{id}/me` said not registered; the drop's status isn't known yet
+    expect(navigation.replace).not.toHaveBeenCalled();
+    release();
+    await run(100);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?id=${TV}`]]);
+  });
+
+  it("the live room's page is prefetched while the user waits (perf P1)", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    await open();
+    expect(navigation.prefetch).toHaveBeenCalledWith(`/drop/live/?id=${TV}`);
+  });
+
+  it("the wallet is read alongside the drop, not after it (perf P3)", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS())]);
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const app = await open({ delay: (path) => (path === `/drops/${TV}` ? held : undefined) });
+    expect(app.sent.some((request) => request.path === "/wallet")).toBe(true);
+    release();
+    await run(50);
+  });
+
+  it("the card's Try again: the wait is read out by the card's status line, then the numbers (a11y A3)", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS())]);
+    const mock = joinedMock();
+    mock.handlers.unshift(mock.scenario("wallet:NETWORK"));
+    let hold = false;
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await open({ mock, delay: (path) => (hold && path === "/wallet" ? held : undefined) });
+    await run(10_000);
+    mock.handlers.shift();
+    hold = true;
+    const line = card()!.querySelector('[role="status"]');
+    fireEvent.click(within(card() as HTMLElement).getByRole("button", { name: "Try again" }));
+    await run(10);
+    // The same polite region says it is checking again (a wallet that never answered is pending again).
+    expect(card()!.querySelector('[role="status"]')).toBe(line);
+    expect(cardLine()).toBe("Checking your balance…");
+    release();
+    await run(50);
     expect(cardLine()).toContain("covers 7 of 10 bids");
   });
 });
@@ -401,11 +588,18 @@ describe("the SMS reminder switch", () => {
     const sms = screen.getByRole("switch", { name: "Also remind me by SMS" });
     expect(sms).toHaveAttribute("aria-checked", "false");
     fireEvent.click(sms);
-    await run(50);
+    await run(600); // the answer, and the tap latch
     expect(sms).toHaveAttribute("aria-checked", "true");
-    const patches = app.sent.filter((request) => request.path === "/me/preferences");
-    expect(patches).toHaveLength(1);
-    expect(patches[0]!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
+    fireEvent.click(sms);
+    await run(600);
+    expect(sms).toHaveAttribute("aria-checked", "false");
+    const keys = app.sent
+      .filter((request) => request.path === "/me/preferences")
+      .map((request) => request.idempotencyKey);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(keys[1]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(keys[0]).not.toBe(keys[1]);
   });
 });
 
@@ -417,6 +611,18 @@ describe("edge states", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Waiting room");
     expect(screen.getByText("This drop isn't available")).toBeInTheDocument();
     expect(fake.connections).toHaveLength(0);
+  });
+
+  it("the socket's NOT_FOUND: not available, its title focused", async () => {
+    world();
+    serve(fake, TV, [
+      { type: "error", code: "NOT_FOUND", dropId: TV, serverTime: story.at(nowS()) },
+    ]);
+    await open();
+    await run(100);
+    const title = screen.getByRole("heading", { level: 2, name: "This drop isn't available" });
+    expect(title).toHaveFocus();
+    expect(document.querySelector("[data-waiting]")).toBeNull();
   });
 
   it("the drop can't be read: G3 offline", async () => {

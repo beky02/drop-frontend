@@ -115,24 +115,27 @@ tap, the same on its 429 resend). No chargeable action on the page.
 - "All 10 bids" row — `remainingSantim` (`maxSpend − spent`).
 No amount is a literal; no button carries a price because no button charges.
 
-**i18n keys added** (en / am, ICU):
+**i18n keys added** (en / am, ICU; as built — the singular branches only show on a one-bid ladder, and for 2+ bids
+the text is the copy approved at gate Q3):
 | Key | en |
 | --- | --- |
 | `wait.title` | Waiting room |
 | `wait.startsIn` | Starts in |
-| `wait.left` | `{days, plural, =0 {{clock}} one {# day · {clock}} other {# days · {clock}}}` |
+| `wait.days` | `{days, plural, one {# day} other {# days}}` (its own line over the `h:mm:ss` digits) |
 | `wait.starting` | Starting now… |
 | `wait.startsAt` | Starts {time} |
 | `wait.readyTitle` | Ready to bid? |
-| `wait.readyAll` | Your balance covers all {total, plural, one {# bid} other {# bids}}. |
+| `wait.readyAll` | Your balance covers `{total, plural, one {your # bid} other {all # bids}}`. |
 | `wait.readySome` | Your balance covers {covered} of {total} bids. You need {amount} more to be ready for all {total}. |
-| `wait.readyNone` | Your balance doesn't cover a bid yet. You need {amount} more to be ready for all {total}. |
+| `wait.readyNone` | Your balance doesn't cover a bid yet. You need {amount} more to be ready for `{total, plural, one {it} other {all #}}`. |
 | `wait.balance` | Your balance |
 | `wait.allBids` | `{total, plural, one {The bid} other {All # bids}}` |
 | `wait.readyChecking` | Checking your balance… |
 | `wait.readyError` | We couldn't check your balance. |
 | `wait.note` | We'll take you to the live room when it starts. |
-| `wait.notFound` → reuse `detail.notFound` | |
+
+Reused: `join.sms`, `join.smsError`, `home.joined`, `common.back`, `common.tryAgain`, `common.busy`, `detail.notFound`,
+`states.nextDrops`, `live.roomTitle` (the way out's sr-only heading).
 
 ## Screens and states
 
@@ -147,11 +150,11 @@ All at 360 × 800 in am and en, `e2e/screenshots/wait-<state>-<am|en>.png`. The 
 | B1 | " | start days away | snapshot `startAt` + 2 d 5 h | `wait-days` |
 | B1 | " | starting now (0:00) | SCHEDULED snapshot with `startAt` passed | `wait-starting` |
 | B1 | " | card checking | no `you`, `/wallet` held | `wait-checking` |
-| B1 | " | card error | no `you`, `wallet:NETWORK` | `wait-ready-error` |
+| B1 | " | card error | no `you`, `wallet:NETWORK` (after the query's retries) | `wait-ready-error` |
 | B1 | " | SMS on | mock `/me` `smsReminders: true` | `wait-sms-on` |
 | B1 | " | SMS save failed | `preferences:NETWORK` after a tap | `wait-sms-error` |
 | B1 | " | no server clock yet (date) | Vitest (pong held) + story `DesignSystem-StartCountdown-noOffset` | story screenshots |
-| G1 | " | loading | `/drops/{id}` held | `wait-loading` |
+| G1 | " | loading | joined; `/drops/{id}` never answers | `wait-loading` |
 | G3 | " | offline | `drop:NETWORK` | `wait-offline` |
 | — | " | not available | `?id=demo-drop` | `wait-not-found` |
 | — | " | generic error | `drop:FORBIDDEN` | `wait-error` |

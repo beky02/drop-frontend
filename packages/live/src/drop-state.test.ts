@@ -37,6 +37,17 @@ describe("seq rules", () => {
     expect(applyMessage(live(), message).outcome).toBe(outcome);
   });
 
+  it("a bid on a drop held as not started is a gap: the started was missed (F07a review L1)", () => {
+    // A `started` dropped while a `sub` waited, answered by a snapshot read just before the start: bids must not pile
+    // onto SCHEDULED (the waiting room would show 0:00 for the whole drop). The snapshot decides.
+    const scheduled = applyMessage(emptyState(DROP), story.scheduled(-1)).state;
+    expect(applyMessage(scheduled, story.bid(1, 2)).outcome).toBe("gap");
+    expect(applyMessage(scheduled, story.bid(1, 2)).state).toBe(scheduled);
+    // Once it started, the same bid applies.
+    const started = applyMessage(scheduled, story.started()).state;
+    expect(applyMessage(started, story.bid(1, 2)).outcome).toBe("applied");
+  });
+
   it("a duplicate, a gap or an ignored message leaves the state as it was", () => {
     const state = live();
     for (const message of [

@@ -4,7 +4,9 @@ import {
   dropMeQuery,
   dropQuery,
   meQuery,
+  queryKeys,
   toProblem,
+  walletQuery,
   type ApiClient,
   type Schemas,
 } from "@drop/api";
@@ -18,9 +20,10 @@ import {
   StartCountdown,
   States,
   Switch,
+  buttonClass,
   noBreak,
 } from "@drop/ui";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -85,6 +88,16 @@ export function WaitScreen({
 }
 
 /**
+ * Whether the query had a successful answer since this component mounted: its `dataUpdateCount` grew. A failed fetch
+ * doesn't count (TanStack keeps the old data on an error), nor does what the cache held before.
+ */
+function useAnsweredHere(queryKey: QueryKey): boolean {
+  const client = useQueryClient();
+  const [atMount] = useState(() => client.getQueryState(queryKey)?.dataUpdateCount ?? 0);
+  return (client.getQueryState(queryKey)?.dataUpdateCount ?? 0) > atMount;
+}
+
+/**
  * Decides what shows: the waiting room, a read state, or nothing but the way out (plan D3, D4). Once it leaves it
  * never shows the waiting room again, whatever arrives before the next page (AC 2).
  */
@@ -93,20 +106,33 @@ function WaitGate({ dropId, api, session }: { dropId: string } & Deps) {
   const { settled, signedIn } = useSettledSession(session);
   const drop = useQuery({ ...dropQuery(api, dropId, signedIn), enabled: settled });
   const dropMe = useQuery({ ...dropMeQuery(api, dropId), enabled: signedIn });
+  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
   const live = useLiveDrop(dropId);
   const resync = useLiveResync(dropId);
+  // Started here, not in the waiting room below: `/wallet` and `/me` go out with the drop's read, not after it (perf P3).
+  const room = useRoomUser(dropId, live, { api, session });
+  // REST's word only once it answered *for this page*: a cached answer can be from before the join (the live room's,
+  // watching), the join's refetch may still be on its way, and a failed refetch keeps the old data (money M1, quality Q1).
+  const dropMeHere = useAnsweredHere(queryKeys.dropMe(dropId));
+  const walletHere = useAnsweredHere(queryKeys.wallet);
 
   const snapshot = live.snapshot;
   const status = live.status ?? drop.data?.status ?? null;
-  // REST's word on the registration only once it answered for this page: a cached answer can be from before the join
-  // (the live room's, watching), and the join's refetch may still be on its way.
-  const registeredNow = dropMe.isFetchedAfterMount ? dropMe.data?.isRegistered : undefined;
-  // D4: not registered only when every source that answered says so (outside telebirr nobody is).
+  const registeredNow = dropMeHere ? dropMe.data?.isRegistered : undefined;
+  // D4: not registered only when every source that answered says so (outside telebirr nobody is), and only once the
+  // drop's status is known, so a started drop's room comes first (live-clock L2).
   const restSaysNot = signedIn ? registeredNow === false : settled;
-  const notRegistered = restSaysNot && (snapshot === null || !snapshot.isRegistered);
+  const notRegistered =
+    status !== null && restSaysNot && (snapshot === null || !snapshot.isRegistered);
   const target =
     waitLeaveFor({ status, end: live.end }, dropId) ??
     (notRegistered ? `/drop/?id=${dropId}` : null);
+  // The card's user: the socket's `you`, or REST's once both its reads answered for this page and say joined.
+  const user = room.user;
+  const cardUser =
+    user !== null && user.isRegistered && (user.source === "you" || (dropMeHere && walletHere))
+      ? user
+      : null;
 
   // Sticky: from the render that decides to leave, the waiting room is gone for good (AC 2's "no flash").
   const [leaving, setLeaving] = useState<string | null>(null);
@@ -149,8 +175,21 @@ function WaitGate({ dropId, api, session }: { dropId: string } & Deps) {
       </Shell>
     );
   }
-  if (drop.data)
-    return <WaitingRoom drop={drop.data} live={live} dropId={dropId} api={api} session={session} />;
+  if (drop.data) {
+    return (
+      <WaitingRoom
+        drop={drop.data}
+        live={live}
+        dropId={dropId}
+        user={cardUser}
+        userFailed={room.failed}
+        onUserRetry={room.retry}
+        userRetrying={room.retrying}
+        api={api}
+        session={session}
+      />
+    );
+  }
   if (drop.isError) {
     const code = toProblem(drop.error).code;
     const retry = () => void drop.refetch();
@@ -230,7 +269,7 @@ function NotFound({ focusTitle = false }: { focusTitle?: boolean }) {
       >
         {t("detail.notFound")}
       </h2>
-      <Link href={BACK} prefetch={false} className="text-body font-bold text-link underline">
+      <Link href={BACK} prefetch={false} className={buttonClass({ variant: "text", size: "md" })}>
         {t("states.nextDrops")}
       </Link>
     </section>
@@ -242,10 +281,24 @@ function WaitingRoom({
   drop,
   live,
   dropId,
+  user,
+  userFailed,
+  onUserRetry,
+  userRetrying,
   api,
   session,
-}: { drop: Schemas["DropDetail"]; live: LiveDrop; dropId: string } & Deps) {
+}: {
+  drop: Schemas["DropDetail"];
+  live: LiveDrop;
+  dropId: string;
+  /** The user's state for the card, from the server for this page (WaitGate), or null while it isn't. */
+  user: UserState | null;
+  userFailed: boolean;
+  onUserRetry: () => void;
+  userRetrying: boolean;
+} & Deps) {
   const t = useT();
+  const router = useRouter();
   const formatDate = useFormatDate();
   const { signedIn } = useSettledSession(session);
   // The socket's state wins where it has one (plan D1): the count moves with `registered`.
@@ -253,11 +306,13 @@ function WaitingRoom({
   const startAt = snapshot?.startAt ?? drop.startAt;
   const count = snapshot?.registeredCount ?? drop.registeredCount;
   const rules = snapshot ?? drop;
-  const room = useRoomUser(dropId, live, { api, session });
-  // `/me` changes only through the app's own writes, which invalidate it.
-  const me = useQuery({ ...meQuery(api), enabled: signedIn, staleTime: Infinity });
+  const me = useQuery({ ...meQuery(api), enabled: signedIn });
   const sms = useSmsReminders({ api, session });
   const smsOn = sms.saved ?? me.data?.preferences.smsReminders;
+  // The user waits here for minutes: have the live room's page ready, so the start isn't a fetch on 3G (perf P1).
+  useEffect(() => {
+    router.prefetch(`/drop/live/?id=${dropId}`);
+  }, [router, dropId]);
 
   return (
     <Shell>
@@ -268,17 +323,18 @@ function WaitingRoom({
           sub={t("wait.startsAt", { time: formatDate(startAt, "startsAt") })}
         />
         <section className="rounded-card bg-white px-4 py-6">
-          <StartCountdown startAt={startAt} serverOffsetMs={live.serverOffsetMs} />
+          {/* The product line has the date: no second one here before the server's clock (a11y A6). */}
+          <StartCountdown startAt={startAt} serverOffsetMs={live.serverOffsetMs} showDate={false} />
           <p className="mt-2 text-center text-small text-text-2">{t("home.joined", { count })}</p>
         </section>
         <RoomBoundary>
           <ReadinessCard
             ladderSantim={rules.ladderSantim}
             entryFeeSantim={rules.entryFeeSantim}
-            user={room.user}
-            failed={room.failed}
-            onRetry={room.retry}
-            retrying={room.retrying}
+            user={user}
+            failed={userFailed}
+            onRetry={onUserRetry}
+            retrying={userRetrying}
           />
         </RoomBoundary>
         {smsOn === undefined ? null : (
@@ -367,7 +423,14 @@ function ReadinessCard({
           />
         </div>
       ) : failed ? (
-        <Button variant="text" size="md" onClick={onRetry} busy={retrying} className="mt-2">
+        <Button
+          variant="text"
+          size="md"
+          onClick={onRetry}
+          busy={retrying}
+          busyLabel={tc("busy")}
+          className="mt-2"
+        >
           {tc("tryAgain")}
         </Button>
       ) : null}

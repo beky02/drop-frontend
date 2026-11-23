@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { MESSAGES } from "./routes";
+import { SAMPLE_PHASES } from "../packages/live/src/testing/index";
 import { WAIT_DROP, openWait, youBefore } from "./wait-room";
 
 declare global {
@@ -24,7 +25,8 @@ test("started opens the live room once, with no waiting room after it", async ({
   await expect(page.locator("[data-waiting]")).toBeVisible();
   // Any later `sub` (a new socket on the live room) gets the started drop, as the server would send it.
   await live.reply(WAIT_DROP, [
-    story.snapshot(0, 1, { registeredCount: 2140 }),
+    // As the server reads it a second in: no bid yet, the first phase's clock from the start (review C1).
+    story.snapshot(0, 1, { registeredCount: 2140, deadlineAt: story.at(SAMPLE_PHASES[0].resetS) }),
     youBefore(story, 1),
   ]);
   const entries = await page.evaluate(() => {
@@ -51,9 +53,11 @@ test("started opens the live room once, with no waiting room after it", async ({
   await expect(page).toHaveURL(new RegExp(`/drop/live/\\?id=${WAIT_DROP}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.live.roomTitle);
   await expect(page.locator("[data-digits]")).toBeVisible();
-  // At least once: the repeat changes nothing. Then give a bounce back time to happen.
+  // At least once: the repeat changes nothing. A bid after it, on the same socket, shows in the room's feed only once
+  // the client has applied everything before it: a bounce back would have begun by then (review Q7: no sleep).
   await live.push(story.started());
-  await page.waitForTimeout(1_500);
+  await live.push(story.bid(1, 2));
+  await expect(page.getByText("#1", { exact: true })).toBeVisible();
 
   await expect(page).toHaveURL(new RegExp(`/drop/live/\\?id=${WAIT_DROP}$`));
   const seen = await page.evaluate(() => ({

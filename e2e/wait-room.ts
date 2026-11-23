@@ -40,7 +40,10 @@ export interface WaitRoom {
   live: ReturnType<typeof fakeLive>;
 }
 
-/** The user's private state before the start: entry paid, no bids, paying from the balance (ETB 75 by default). */
+/**
+ * The user's private state before the start: entry paid, no bids, ETB 75 by default, the sample user's 2 free bids.
+ * Today's and the month's spend agree with REST's (the mock's ETB 28 today and ETB 65 this month, plus this entry).
+ */
 export const youBefore = (story: LiveStory, atS: number, overrides: Partial<You> = {}): You =>
   story.you(0, atS, {
     bidsUsed: 0,
@@ -48,9 +51,9 @@ export const youBefore = (story: LiveStory, atS: number, overrides: Partial<You>
     nextBidNumber: 1,
     nextFeeSantim: 200,
     balanceSantim: 7500,
-    freeTokens: 0,
     isLeader: false,
-    todaySpentSantim: 1000,
+    todaySpentSantim: 3800,
+    monthSpentSantim: 7500,
     ...overrides,
   });
 
@@ -128,7 +131,9 @@ export async function openWait(
         spentSantim: 1000,
       };
       db.wallet.balanceSantim = 7500;
-      db.me.freeTokens = 0;
+      // The entry counts toward today's and the month's spend, as `youBefore` says.
+      db.me.limits.todaySpentSantim += 1000;
+      db.me.limits.monthSpentSantim += 1000;
       db.me.preferences.smsReminders = smsOn;
       const tv = db.drops[id]!;
       tv.startAt = startAt;
@@ -161,7 +166,9 @@ export async function reachWaitState(
   const copy = MESSAGES[locale];
   const open = (options: Parameters<typeof openWait>[4] = {}) =>
     openWait(page, request, testInfo, locale, options);
-  const heading = () => expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.wait.title);
+  // The visible title: the way out's sr-only heading doesn't count (review D1).
+  const heading = () =>
+    expect(page.getByRole("heading", { level: 1, name: copy.wait.title })).toBeVisible();
   const ready = async () => {
     await heading();
     await expect(page.locator("[data-readiness] dl")).toBeVisible();
@@ -214,7 +221,7 @@ export async function reachWaitState(
     case "ready-error": {
       const opened = await open({
         messages: room(TO_START_MS, false),
-        scenarios: ["wallet:FORBIDDEN"],
+        scenarios: ["wallet:NETWORK"],
       });
       await heading();
       await expect(cardLine(page)).toHaveText(copy.wait.readyError);
@@ -229,8 +236,10 @@ export async function reachWaitState(
       return opened;
     }
     case "loading": {
-      const opened = await open({ hold: `/drops/${WAIT_DROP}` });
+      // The user joined (set while `/me` is held); the drop's own read never answers: B1's loading state (review D1).
+      const opened = await open({ stall: `/drops/${WAIT_DROP}` });
       await heading();
+      await expect(page.getByRole("link", { name: copy.common.back })).toBeVisible();
       await expect(page.locator("[data-waiting]")).toHaveCount(0);
       return opened;
     }
@@ -249,6 +258,10 @@ export async function reachWaitState(
       await page.goto("/drop/wait/?id=demo-drop");
       await heading();
       await expect(page.getByRole("heading", { name: copy.detail.notFound })).toBeVisible();
+      // The way out is a 48 px target (review D2).
+      expect(
+        (await page.getByRole("link", { name: copy.states.nextDrops }).boundingBox())!.height,
+      ).toBeGreaterThanOrEqual(48);
       return null;
     case "replaced": {
       const opened = await open();
