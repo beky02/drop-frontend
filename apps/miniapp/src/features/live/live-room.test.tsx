@@ -1,9 +1,15 @@
 // The live room (F06a) on the app's real wiring: the session, the QueryClient, the live store and its refetch after
 // snapshots, F05a's in-memory fake live server and the shared mock API. Fake timers drive the socket, the ticker and
 // the 3 s rules.
-import { FIXTURE_IDS } from "@drop/api/mocks";
+import { FIXTURE_IDS, createMockApi } from "@drop/api/mocks";
 import { formatCountdown, remainingMs } from "@drop/core-ts";
-import { createFakeLive, liveStory, type FakeLive, type LiveStory } from "@drop/live/testing";
+import {
+  FAKE_LIVE_URL,
+  createFakeLive,
+  liveStory,
+  type FakeLive,
+  type LiveStory,
+} from "@drop/live/testing";
 import { act, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -60,6 +66,11 @@ function world(serverOffsetMs = 0) {
   fake = createFakeLive({ serverOffsetMs });
   story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - AT * 1000 });
 }
+/**
+ * The frames' user pays for their bids: the stories' Selam_42 holds 2 free bids, which F06b's button names instead
+ * ("Bid · free bid", its own tests in bid.test.tsx).
+ */
+const you: LiveStory["you"] = (seq, at, over) => story.you(seq, at, { freeTokens: 0, ...over });
 const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 /** A string with the no-break spaces that keep amounts whole read as spaces. */
 const text = (node: Element | null | undefined) => node?.textContent?.replaceAll(" ", " ") ?? null;
@@ -69,7 +80,9 @@ const statusLine = () => document.querySelector("[data-status] > p");
 const digits = () => document.querySelector("[data-digits]")?.textContent ?? null;
 
 async function open(options: Parameters<typeof renderLiveRoom>[1] = {}) {
-  const room = await renderLiveRoom(fake, options);
+  const mock = options.mock ?? createMockApi({ liveUrl: FAKE_LIVE_URL });
+  mock.db.me.freeTokens = 0; // the REST state's user pays too
+  const room = await renderLiveRoom(fake, { ...options, mock });
   await run(50); // ticket, socket, sub, the reply, the first pong
   return room;
 }
@@ -79,7 +92,7 @@ describe("the live room from the server's state (F06a)", () => {
     world();
     serve(fake, DROP, [
       story.snapshot(3411, AT),
-      story.you(3411, AT, { bidsUsed: 4, nextBidNumber: 5, nextFeeSantim: 1000 }),
+      you(3411, AT, { bidsUsed: 4, nextBidNumber: 5, nextFeeSantim: 1000 }),
     ]);
     await open();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Live drop");
@@ -100,7 +113,7 @@ describe("the live room from the server's state (F06a)", () => {
     world();
     serve(fake, DROP, [
       story.snapshot(3412, AT),
-      story.you(3412, AT, { isLeader: true, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 }),
+      you(3412, AT, { isLeader: true, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 }),
     ]);
     await open();
     expect(text(statusLine())).toBe("You're leading");
@@ -115,9 +128,7 @@ describe("the live room from the server's state (F06a)", () => {
     expect(vibrate).toHaveBeenCalledTimes(1);
 
     // The `you` that follows changes nothing more: one haptic.
-    act(() =>
-      fake.push(story.you(3413, AT + 4, { bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 })),
-    );
+    act(() => fake.push(you(3413, AT + 4, { bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 })));
     await run(0);
     expect(vibrate).toHaveBeenCalledTimes(1);
   });
@@ -126,12 +137,12 @@ describe("the live room from the server's state (F06a)", () => {
     world();
     serve(fake, DROP, [
       story.snapshot(3412, AT),
-      story.you(3412, AT, { isLeader: true, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 }),
+      you(3412, AT, { isLeader: true, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 }),
     ]);
     await open();
     expect(text(statusLine())).toBe("You're leading");
     const outbid = { bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 };
-    act(() => fake.push(story.you(3413, AT + 4, outbid)));
+    act(() => fake.push(you(3413, AT + 4, outbid)));
     await run(0);
     act(() => fake.push(story.bid(3413, AT + 4)));
     await run(0);
@@ -144,7 +155,7 @@ describe("the live room from the server's state (F06a)", () => {
   it("the clock reads deadlineAt − serverNow within 250 ms, on the server's clock (AC 3)", async () => {
     world(7_340); // the phone is 7.34 s behind the server
     const deadlineAt = new Date(fake.serverNow() + 52_300).toISOString();
-    serve(fake, DROP, [story.snapshot(3412, AT, { deadlineAt }), story.you(3412, AT)]);
+    serve(fake, DROP, [story.snapshot(3412, AT, { deadlineAt }), you(3412, AT)]);
     await open();
     const deadlineMs = Date.parse(deadlineAt);
     for (const step of [0, 90, 180, 370, 610, 1_000, 4_130, 9_999, 20_250]) {
@@ -160,7 +171,7 @@ describe("the live room from the server's state (F06a)", () => {
     world();
     serve(fake, DROP, [
       story.snapshot(3412, AT, { isRegistered: false }),
-      story.you(3412, AT, { isRegistered: false }),
+      you(3412, AT, { isRegistered: false }),
     ]);
     await open();
     expect(screen.getByText("Joining closed — watching live")).toBeInTheDocument();
@@ -171,7 +182,7 @@ describe("the live room from the server's state (F06a)", () => {
   describe("where the room sends the user (AC 5)", () => {
     it("closed → the result", async () => {
       world();
-      serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+      serve(fake, DROP, [story.snapshot(3412, AT), you(3412, AT)]);
       await open();
       expect(navigation.replace).not.toHaveBeenCalled();
       act(() => fake.push(story.closed(3412, AT + 52, "Selam_42")));
@@ -180,7 +191,7 @@ describe("the live room from the server's state (F06a)", () => {
     });
     it("cancelled → the result", async () => {
       world();
-      serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+      serve(fake, DROP, [story.snapshot(3412, AT), you(3412, AT)]);
       await open();
       act(() => fake.push(story.cancelled(3412, AT + 5)));
       await run(0);
@@ -196,7 +207,7 @@ describe("the live room from the server's state (F06a)", () => {
     }
     it("the postponed event → the drop's detail", async () => {
       world();
-      serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+      serve(fake, DROP, [story.snapshot(3412, AT), you(3412, AT)]);
       await open();
       act(() => fake.push(story.postponed(3412, AT + 1)));
       await run(0);
@@ -238,7 +249,7 @@ describe("the live room from the server's state (F06a)", () => {
     const recentBids = snapshot.recentBids.map((row, i) =>
       i === 1 ? { ...row, at: "yesterday" } : row,
     );
-    serve(fake, DROP, [{ ...snapshot, recentBids }, story.you(3412, AT)]);
+    serve(fake, DROP, [{ ...snapshot, recentBids }, you(3412, AT)]);
     await open({ devTools: false }); // a live build: no validator in front of the room
     expect(screen.getByRole("heading", { name: "Something went wrong" })).toBeInTheDocument();
     expect(screen.queryByRole("list")).toBeNull();
@@ -248,7 +259,7 @@ describe("the live room from the server's state (F06a)", () => {
 
   it("'Reconnecting…' is read in the room's always-mounted live region (AC 8)", async () => {
     world();
-    serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+    serve(fake, DROP, [story.snapshot(3412, AT), you(3412, AT)]);
     await open();
     const regions = [...document.querySelectorAll('[role="status"][aria-live="polite"]')];
     expect(regions.some((r) => r.textContent?.includes("Reconnecting"))).toBe(false);
@@ -264,7 +275,7 @@ describe("the live room from the server's state (F06a)", () => {
 
   it("two phase.soon within 3 s each show 3 s (AC 8)", async () => {
     world();
-    serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+    serve(fake, DROP, [story.snapshot(3412, AT), you(3412, AT)]);
     await open();
     // Sent 60 s before the final phase (contract `phase.soon`).
     act(() => fake.push({ ...story.phaseSoon(3412, AT, 3), at: story.at(AT + 60) }));
@@ -302,7 +313,7 @@ describe("the live room from the server's state (F06a)", () => {
   it("after a resubscribe (no `you`), the last `you` stays until both refetches are newer (Q4, M1)", async () => {
     world();
     // The user is short of the next fee (C9a); the mock's wallet says ETB 85.
-    const short = story.you(3411, AT, { balanceSantim: 400, freeTokens: 0 });
+    const short = you(3411, AT, { balanceSantim: 400, freeTokens: 0 });
     fake.play({
       name: "resync",
       dropId: DROP,
@@ -349,7 +360,7 @@ describe("the live room from the server's state (F06a)", () => {
 
   it("a malformed phase.soon loses the banner, not the room (Q2)", async () => {
     world();
-    serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+    serve(fake, DROP, [story.snapshot(3412, AT), you(3412, AT)]);
     await open({ devTools: false }); // a live build: no validator
     act(() => fake.push({ ...story.phaseSoon(3412, AT, 3), at: "soon" }));
     await run(0);
@@ -362,7 +373,7 @@ describe("the live room from the server's state (F06a)", () => {
     world();
     serve(fake, DROP, [
       story.snapshot(3411, AT),
-      story.you(3411, AT, { todaySpentSantim: 29_500, freeTokens: 0 }),
+      you(3411, AT, { todaySpentSantim: 29_500, freeTokens: 0 }),
     ]);
     await open();
     expect(text(bar())).toBe("Daily limit reached");
@@ -374,7 +385,7 @@ describe("the live room from the server's state (F06a)", () => {
 
   it("Amharic: the room's copy is translated", async () => {
     world();
-    serve(fake, DROP, [story.snapshot(3411, AT), story.you(3411, AT)]);
+    serve(fake, DROP, [story.snapshot(3411, AT), you(3411, AT)]);
     await open({ locale: "am" });
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("ቀጥታ ጨረታ");
     expect(text(statusLine())).toBe("በMeron_19 ተበልጠዋል");

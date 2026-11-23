@@ -3,7 +3,12 @@
 // fake live server, I18nProvider and SessionGate — against the shared mock API, called directly (no interception, so
 // fake timers drive everything).
 import { MOCK_BASE_URL } from "@drop/api";
-import { createMockApi, type MockApi } from "@drop/api/mocks";
+import {
+  createMockApi,
+  type MockApi,
+  type ScenarioName,
+  type ScenarioOptions,
+} from "@drop/api/mocks";
 import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
 import { createLiveClient, type DropMessage } from "@drop/live";
 import type { FakeLive } from "@drop/live/testing";
@@ -12,6 +17,7 @@ import { createSchemaValidator } from "@drop/live/validate";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
+import { createBidPrompts } from "../features/live/bid-prompts";
 import { LiveRoute } from "../features/live/live-room-screen";
 import { createAppApi } from "../lib/api";
 import { AppLiveProvider, createAppLive, refetchUserState } from "../lib/live";
@@ -27,6 +33,8 @@ export interface LiveRoomOptions {
   delay?: (path: string) => Promise<void> | undefined;
   /** The mock API to answer with (default: a new one with the fake live server's ticket URL). */
   mock?: MockApi;
+  /** This tab's sessionStorage (default: a new one): pass the same one again for a reload. */
+  storage?: Storage;
 }
 
 /** One page load of the room (the caller sets `?id=` in its next/navigation mock first). */
@@ -37,16 +45,19 @@ export async function renderLiveRoom(
     devTools = true,
     delay,
     mock = createMockApi({ liveUrl: FAKE_LIVE_URL }),
+    storage = memoryStorage(),
   }: LiveRoomOptions = {},
 ) {
-  const storage = memoryStorage();
   const app = createAppApi({
     baseUrl: MOCK_BASE_URL,
     loadBridge: async () => createMockTelebirr(),
     storage: () => storage,
     send: async (request) => {
       await delay?.(new URL(request.url).pathname.replace("/v1", ""));
-      return mock.fetch(request);
+      const response = await mock.fetch(request);
+      // `Response.error()` (a NETWORK or LOST scenario) is what a failed fetch rejects with.
+      if (response.type === "error") throw new TypeError("Failed to fetch");
+      return response;
     },
   });
   const client = createAppQueryClient(app.session);
@@ -61,19 +72,41 @@ export async function renderLiveRoom(
   });
   const store = createLocaleStore(() => memoryStorage());
   store.setLocale(locale);
-  const view = render(
+  const prompts = createBidPrompts(() => storage);
+  /** Each mount of the route: a new `n` unmounts the room and mounts it again (Back and forward). */
+  const tree = (n: number) => (
     <QueryClientProvider client={client}>
       <I18nProvider store={store}>
         <AppLiveProvider live={live}>
           <SessionGate session={app.session}>
-            <LiveRoute api={app.api} session={app.session} />
+            <LiveRoute key={n} api={app.api} session={app.session} prompts={prompts} />
           </SessionGate>
         </AppLiveProvider>
       </I18nProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  let mounts = 0;
+  const view = render(tree(mounts));
   await act(() => app.session.start());
-  return { ...app, mock, client, live, view };
+  return {
+    ...app,
+    mock,
+    client,
+    live,
+    view,
+    storage,
+    /**
+     * Answer through a mock scenario (`bid:TOO_LATE`, `bid:NETWORK`…): in front of the mock's own handlers, as
+     * `server.use()` prepends it, so a LOST scenario falls through to the mock server.
+     */
+    use(name: ScenarioName, options?: ScenarioOptions) {
+      mock.handlers.unshift(mock.scenario(name, options));
+    },
+    /** The room unmounted and mounted again on the same app: Back and forward, a hand-over's remount. */
+    remount() {
+      view.rerender(tree(++mounts));
+    },
+  };
 }
 
 /** Every `sub` of the drop gets these messages (a snapshot, a `you`…): the room's starting point. */

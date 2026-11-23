@@ -1,6 +1,6 @@
 "use client";
 
-import { dropQuery, type ApiClient } from "@drop/api";
+import { dropQuery, meQuery, type ApiClient } from "@drop/api";
 import { formatCountdown, remainingMs } from "@drop/core-ts";
 import { useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
 import { useLiveDrop, type LiveDrop, type Snapshot } from "@drop/live";
@@ -17,6 +17,7 @@ import {
   SpendBar,
   States,
   StatusLine,
+  Toast,
   ToastSlot,
   haptic,
   noBreak,
@@ -27,18 +28,34 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, memo, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  Suspense,
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { GenericError } from "../../components/generic-error";
+import { lateSeconds } from "./bid-answer";
+import { bidPrompts as appBidPrompts, type BidPrompts } from "./bid-prompts";
+import { FirstBidSheet } from "./bid-sheet";
 import { RoomBoundary } from "./room-boundary";
 import { isLeading, roomState, type RoomButton, type RoomHint } from "./room-state";
+import { useBid, useBidRoom, type LastBid } from "./use-bid";
 import { useRoomUser } from "./use-room-user";
 
 export interface LiveRoomDeps {
   api?: ApiClient;
   session?: Session;
+  /** C1 once per user and drop (F06b B13): this tab's sessionStorage. */
+  prompts?: BidPrompts;
 }
 type Deps = Required<LiveRoomDeps>;
 
@@ -75,9 +92,10 @@ export function LiveRoomScreen({
   dropId,
   api = appApi,
   session = appSession,
+  prompts = appBidPrompts,
 }: { dropId: string | null } & LiveRoomDeps) {
   if (dropId === null || !UUID.test(dropId)) return <RoomNotFound />;
-  return <RoomGate dropId={dropId} api={api} session={session} />;
+  return <RoomGate dropId={dropId} api={api} session={session} prompts={prompts} />;
 }
 
 /** Where the room sends the user once the drop isn't one to play here (plan D5). */
@@ -103,12 +121,16 @@ function leaveFor(drop: Pick<LiveDrop, "status" | "end">, dropId: string): strin
 /**
  * Reads only what decides which screen shows (loading, offline, the room, a way out). It re-renders on every message,
  * but the room below it is memoised on the drop id: the header, the feed and the bar each read the socket themselves
- * (plan D9).
+ * (plan D9). The way out waits while a bid of this user is in flight or its toast shows (F06b B8): C8's "Too late."
+ * is seen before the result.
  */
 function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
   const live = useLiveDrop(dropId);
   const router = useRouter();
-  const leave = leaveFor(live, dropId);
+  const { hold, onBreak } = useBidRoom(dropId, deps);
+  // The G6 whose countdown ended: the room again (a remount shows G6 again only while the break lasts).
+  const [breakOver, setBreakOver] = useState<number | null>(null);
+  const leave = hold ? null : leaveFor(live, dropId);
   useEffect(() => {
     if (leave) router.replace(leave);
   }, [leave, router]);
@@ -119,14 +141,33 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
     if (live.connection === "offline") return <RoomOffline />;
     return <RoomLoading />;
   }
-  return <Room dropId={dropId} {...deps} />;
+  // The server said the user is on a break (or self-excluded): G6 in place of the room (design-spec §6, B12).
+  if (onBreak && onBreak.answeredAt !== breakOver) {
+    return (
+      <RoomBreak
+        dropId={dropId}
+        last={onBreak}
+        serverOffsetMs={live.serverOffsetMs}
+        api={deps.api}
+        session={deps.session}
+        onEnded={() => setBreakOver(onBreak.answeredAt)}
+      />
+    );
+  }
+  return <Room dropId={dropId} {...deps} backFromBreak={breakOver !== null} />;
 }
 
-const Room = memo(function Room({ dropId, api, session }: { dropId: string } & Deps) {
+const Room = memo(function Room({
+  dropId,
+  api,
+  session,
+  prompts,
+  backFromBreak,
+}: { dropId: string; backFromBreak: boolean } & Deps) {
   const t = useT("live");
   return (
     <main className="mx-auto flex h-dvh max-w-md flex-col bg-paper">
-      <RoomHeader dropId={dropId} />
+      <RoomHeader dropId={dropId} focusTitle={backFromBreak} />
       <RoomNotices dropId={dropId} />
       {/* Rows aren't focusable: the scroll area itself takes focus so a keyboard can scroll it (axe). */}
       <div
@@ -140,23 +181,76 @@ const Room = memo(function Room({ dropId, api, session }: { dropId: string } & D
         </RoomBoundary>
       </div>
       <RoomBoundary>
-        <RoomBar dropId={dropId} api={api} session={session} />
+        <RoomBar dropId={dropId} api={api} session={session} prompts={prompts} />
       </RoomBoundary>
     </main>
   );
 });
 
+/**
+ * G6 after `ON_BREAK` (its `breakUntil`) or `EXCLUDED` (`/me.excludedUntil`, refetched after the answer), counted down
+ * on the server's clock. When it ends, the room again.
+ */
+function RoomBreak({
+  dropId,
+  last,
+  serverOffsetMs,
+  api,
+  session,
+  onEnded,
+}: {
+  dropId: string;
+  last: LastBid;
+  serverOffsetMs: number;
+  onEnded: () => void;
+} & Pick<Deps, "api" | "session">) {
+  const t = useT();
+  const router = useRouter();
+  const { signedIn } = useSettledSession(session);
+  const me = useQuery({ ...meQuery(api), enabled: signedIn });
+  const { answer } = last;
+  const breakUntil =
+    answer.kind === "onBreak"
+      ? (answer.breakUntil ?? me.data?.breakUntil ?? null)
+      : (me.data?.excludedUntil ?? null);
+  return (
+    <RoomShell dropId={dropId}>
+      <h1 className="sr-only">{t("live.roomTitle")}</h1>
+      {/* It replaced the room and the button that had focus: its title takes focus, so the refusal is read (A1). */}
+      <States
+        state="onBreak"
+        breakUntil={breakUntil}
+        serverOffsetMs={serverOffsetMs}
+        onLimits={() => router.push("/settings/limits/")}
+        onEnded={onEnded}
+        focusTitle
+      />
+    </RoomShell>
+  );
+}
+
 /** The app bar (52 px): back to the drop, "Live drop", "Live · 1,284 joined" with the red dot, the phase badge. */
-function RoomHeader({ dropId }: { dropId: string }) {
+function RoomHeader({ dropId, focusTitle }: { dropId: string; focusTitle: boolean }) {
   const t = useT();
   const live = useLiveDrop(dropId);
   const snapshot = live.snapshot!;
   const count = useFormatNumber()(snapshot.registeredCount);
+  // Back from G6, which had focus: the room's title takes it, never the page (a11y A5).
+  const title = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (focusTitle) title.current?.focus({ preventScroll: true });
+  }, [focusTitle]);
   return (
     <header className="flex min-h-13 shrink-0 items-center gap-2 px-4">
       <BackLink dropId={dropId} />
       <div className="min-w-0 flex-1">
-        <h1 className="text-body font-bold text-indigo">{t("live.roomTitle")}</h1>
+        <h1
+          ref={title}
+          tabIndex={focusTitle ? -1 : undefined}
+          className="text-body font-bold text-indigo outline-none"
+        >
+          {t("live.roomTitle")}
+        </h1>
         <p className="text-small text-text-2">
           {/* Inline, so a wrapped line (Amharic at 360 px) flows under the dot instead of centring it. */}
           <span
@@ -253,7 +347,7 @@ function PhaseSoonBanner({
 }
 
 /** The scroll area: the product, who leads, the last five bids (C10 dims it to 55 %). */
-function RoomFeed({ dropId, api, session }: { dropId: string } & Deps) {
+function RoomFeed({ dropId, api, session }: { dropId: string } & Pick<Deps, "api" | "session">) {
   const t = useT();
   const live = useLiveDrop(dropId);
   const snapshot = live.snapshot!;
@@ -326,14 +420,21 @@ function clockOf(live: LiveDrop, ended: boolean): ClockCapsuleProps {
   return { mode: "live", phaseIndex: live.phase?.index ?? 0, deadlineAt, serverOffsetMs };
 }
 
-/** F06b sends the bid; F06c opens the top-up. Until then the taps do nothing (F06a report, Gaps). */
+/** F06c opens the top-up. Until then its tap does nothing (F06a report, Gaps). */
 const notYet = () => {};
 
-function buttonProps(button: RoomButton): BidButtonProps {
+type BiddableButton = Extract<RoomButton, { state: "ready" | "back" }>;
+
+function buttonProps(button: RoomButton, onBid: (button: BiddableButton) => void): BidButtonProps {
   switch (button.state) {
     case "ready":
     case "back":
-      return { state: button.state, feeSantim: button.feeSantim, onBid: notYet };
+      return {
+        state: button.state,
+        feeSantim: button.feeSantim,
+        free: button.free === true,
+        onBid: () => onBid(button),
+      };
     case "topup":
       return "paused" in button
         ? { state: "topup", paused: true }
@@ -357,6 +458,9 @@ function Hint({ hint }: { hint: RoomHint }) {
       break;
     case "hintAll":
       text = t("hintAll", { max: etb(hint.maxSpendSantim) });
+      break;
+    case "hintFree":
+      text = t("hintFree", { count: hint.count, fee: etb(hint.feeSantim) });
       break;
     default:
       text = t(hint.key);
@@ -382,16 +486,29 @@ function useOutbidHaptic(leading: boolean, otherLeads: boolean) {
  * spend and today, the bid button (one place for every state), its hint and "See my limits". A spectator gets the
  * clock and "Joining closed — watching live", no button.
  */
-function RoomBar({ dropId, api, session }: { dropId: string } & Deps) {
+function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
   const t = useT("live");
   const live = useLiveDrop(dropId);
   const snapshot = live.snapshot!;
   const { user, myHandle, failed, retry, retrying } = useRoomUser(dropId, live, { api, session });
+  const bidding = useBid(dropId, { api, session });
   const [ended, setEnded] = useState(false);
+  /** The deadline a tap found passed (B9): a reset since (a bid accepted just before) reopens the room (L1). */
+  const [tapEndedFor, setTapEndedFor] = useState<string | null>(null);
+  const [firstBid, setFirstBid] = useState(false);
+  // After a 201, still locked until the user's state counts that bid, at most 3 s (B6).
+  const settling =
+    bidding.settling !== null && (user === null || user.bidsUsed < bidding.settling.bidNumber);
+  // At 0:00 on the shared tick or at the tap, or the server's TOO_LATE says its clock did (B9): the clock and the
+  // button both.
+  const over =
+    ended ||
+    (tapEndedFor !== null && tapEndedFor === snapshot.deadlineAt) ||
+    bidding.last?.answer.kind === "tooLate";
   const state = roomState({
     status: snapshot.status,
     connection: live.connection,
-    remainingMs: ended ? 0 : null,
+    remainingMs: over ? 0 : null,
     isRegisteredOnSocket: snapshot.isRegistered,
     leaderHandle: snapshot.leaderHandle,
     ladderSantim: snapshot.ladderSantim,
@@ -400,7 +517,8 @@ function RoomBar({ dropId, api, session }: { dropId: string } & Deps) {
     phaseCount: snapshot.phases.length,
     user,
     myHandle,
-    freeTokensFirst: true, // F06b asks "Use free bids first?" (PRD §7: default yes)
+    freeTokensFirst: true, // F06d asks "Use free bids first?" (PRD §7: default yes)
+    sending: bidding.pending || settling,
   });
   const leading = isLeading(user, snapshot.leaderHandle, myHandle);
   useOutbidHaptic(
@@ -408,6 +526,33 @@ function RoomBar({ dropId, api, session }: { dropId: string } & Deps) {
     snapshot.leaderHandle !== null && myHandle !== null && snapshot.leaderHandle !== myHandle,
   );
   const off = live.connection !== "live";
+
+  /** The clock on a fresh `Date.now()`, not the last tick (F03b note, Q7): at 0:00 nothing is sent (B9). */
+  const { remainingMs: leftAt } = live;
+  const { deadlineAt } = snapshot;
+  const atZero = useCallback(() => {
+    const left = leftAt(Date.now());
+    if (left === null || left > 0) return false;
+    setTapEndedFor(deadlineAt);
+    return true;
+  }, [leftAt, deadlineAt]);
+  const send = (button: BiddableButton) => {
+    if (atZero()) return;
+    bidding.bid({ expectedBidNumber: button.bidNumber, useFreeToken: button.free === true });
+  };
+  const onBid = (button: BiddableButton) => {
+    if (atZero()) return;
+    // The first bid in a drop: C1 first, once per user and drop (B13).
+    if (button.state === "ready" && !prompts.confirmed(bidding.owner, dropId)) {
+      setFirstBid(true);
+      return;
+    }
+    send(button);
+  };
+  const sheetButton =
+    state.kind === "player" && state.button.state === "ready" ? state.button : null;
+  // The server changed the state under C1 (reconnecting, someone's bid…): closed, and it opens again only on a tap.
+  if (firstBid && !sheetButton) setFirstBid(false);
 
   let body: ReactNode;
   if (state.kind === "spectator") {
@@ -428,7 +573,7 @@ function RoomBar({ dropId, api, session }: { dropId: string } & Deps) {
             today={state.spend.today}
           />
         ) : null}
-        <BidButton {...buttonProps(state.button)} />
+        <BidButton {...buttonProps(state.button, onBid)} />
         {state.hint ? <Hint hint={state.hint} /> : null}
         {state.limitsLink ? (
           <Link
@@ -446,14 +591,38 @@ function RoomBar({ dropId, api, session }: { dropId: string } & Deps) {
   return (
     <section className="relative shrink-0 rounded-t-sheet bg-white px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-sheet">
       <EndWatch live={live} onChange={setEnded} />
-      {/* F06b's toasts: always mounted, above the bar. */}
+      {/* The bid's answers: always mounted, above the bar, so each new toast is read once (B7). */}
       <ToastSlot className="pointer-events-none absolute inset-x-4 bottom-full mb-3">
-        {null}
+        {bidding.toast ? (
+          <BidToast
+            key={bidding.toast.answeredAt}
+            last={bidding.toast}
+            newestSeq={Math.max(snapshot.seq, snapshot.bidCount)}
+            connected={live.connection === "live"}
+          />
+        ) : null}
       </ToastSlot>
+      {sheetButton ? (
+        // Open only while the next bid is still the first one: a state the server changed closes it.
+        <FirstBidSheet
+          open={firstBid}
+          entryFeeSantim={snapshot.entryFeeSantim}
+          ladderSantim={snapshot.ladderSantim}
+          maxSpendSantim={snapshot.maxSpendSantim}
+          feeSantim={sheetButton.feeSantim}
+          free={sheetButton.free === true}
+          onConfirm={() => {
+            prompts.confirm(bidding.owner, dropId);
+            setFirstBid(false);
+            send(sheetButton);
+          }}
+          onClose={() => setFirstBid(false)}
+        />
+      ) : null}
       <div className="flex flex-col gap-3">
         <div className="flex flex-col items-center gap-2">
           <RoomBoundary fallback={null}>
-            <ClockCapsule {...clockOf(live, ended)} />
+            <ClockCapsule {...clockOf(live, over)} />
           </RoomBoundary>
           {live.phase ? (
             <div className="w-full max-w-60">
@@ -467,6 +636,71 @@ function RoomBar({ dropId, api, session }: { dropId: string } & Deps) {
       </div>
     </section>
   );
+}
+
+/**
+ * The toast for a bid's answer (design-spec §3, §5 C3, C8; F06b Q2). "· you're leading" only while no newer bid is
+ * known than the one the server just accepted: the status line and the button follow `you` (rule 2).
+ */
+function BidToast({
+  last,
+  newestSeq,
+  connected,
+}: {
+  last: LastBid;
+  newestSeq: number;
+  connected: boolean;
+}) {
+  const t = useT("live");
+  const formatEtb = useFormatEtb();
+  const formatNumber = useFormatNumber();
+  const { answer } = last;
+  const placed = answer.kind === "placed" ? answer : null;
+  // On a live socket only: a stale one hasn't said whether someone bid since (L3).
+  const leading = placed !== null && connected && newestSeq <= placed.seq;
+  // What the region reads stays as it was when the toast came: a change inside a polite region is read again (A2).
+  const [spokenLeading] = useState(leading);
+  switch (answer.kind) {
+    case "placed": {
+      const fee = formatEtb(answer.feeSantim);
+      const bodyOf = (lead: boolean) =>
+        answer.free ? t(lead ? "placedFree" : "freeBid") : lead ? t("placedBody", { fee }) : fee;
+      return (
+        <Toast
+          tone="success"
+          title={t("placedTitle", { n: answer.bidNumber })}
+          body={
+            <>
+              <span aria-hidden="true">{bodyOf(leading)}</span>
+              <span className="sr-only">{bodyOf(spokenLeading)}</span>
+            </>
+          }
+        />
+      );
+    }
+    case "tooLate":
+      return (
+        <Toast
+          tone="info"
+          title={t("toastTitle")}
+          body={
+            answer.lateByMs === null
+              ? t("toastBodyNoTime")
+              : t("toastBody", { seconds: formatNumber(lateSeconds(answer.lateByMs)) })
+          }
+        />
+      );
+    case "feeChanged":
+      return <Toast tone="info" title={t("feeChanged")} />;
+    case "flagOff":
+      return <Toast tone="info" title={t("flagOffTitle")} body={t("notCharged")} />;
+    case "failed":
+      return <Toast tone="info" title={t("failedTitle")} body={t("notCharged")} />;
+    case "unknown":
+      return <Toast tone="info" title={t("unknownTitle")} body={t("unknownBody")} />;
+    default:
+      return null;
+  }
 }
 
 /** The loading state (G1) with the room's heading: the exported HTML, and while the socket brings the snapshot. */
@@ -517,11 +751,11 @@ function RoomNotFound() {
   );
 }
 
-function RoomShell({ children }: { children: ReactNode }) {
+function RoomShell({ children, dropId = null }: { children: ReactNode; dropId?: string | null }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper px-4 pb-6">
       <header className="flex min-h-13 items-center">
-        <BackLink dropId={null} />
+        <BackLink dropId={dropId} />
       </header>
       {children}
     </main>

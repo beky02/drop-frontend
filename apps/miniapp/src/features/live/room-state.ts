@@ -21,13 +21,19 @@ export interface RoomInput {
   readonly user: UserState | null;
   /** The user's handle from `GET /me`; null until it answers. */
   readonly myHandle: string | null;
-  /** "Use free bids first?" (PRD §7: default yes; F06b asks). */
+  /** "Use free bids first?" (PRD §7: default yes; F06d asks). */
   readonly freeTokensFirst: boolean;
+  /** One of this user's bids is in flight, or its 201 isn't in the user state yet (F06b B5, B6). */
+  readonly sending: boolean;
 }
 
-/** The bid button's state without its callbacks. `ready` / `back` carry the bid number sent with that fee (AC 6). */
+/**
+ * The bid button's state without its callbacks. `ready` / `back` carry the bid number sent with that fee (AC 6), and
+ * `free` when a free bid token pays it (F06b B14).
+ */
 export type RoomButton =
-  | { state: "ready" | "back"; feeSantim: number; bidNumber: number }
+  | { state: "ready" | "back"; feeSantim: number; bidNumber: number; free?: true }
+  | { state: "sending" }
   | { state: "topup"; amountSantim: number }
   | { state: "topup"; paused: true }
   | { state: "allused"; maxBids: number }
@@ -38,7 +44,9 @@ export type RoomHint =
   | { key: "next"; feeSantim: number; thenSantim: number }
   | { key: "nextLast"; feeSantim: number }
   | { key: "hintAll"; maxSpendSantim: number }
-  | { key: "hintLeading" | "hintTopup" | "finalTopupPaused" | "hintOff" };
+  /** "2 free bids left · otherwise ETB 10": the fee the balance pays when no token is usable (contract). */
+  | { key: "hintFree"; count: number; feeSantim: number }
+  | { key: "hintLeading" | "hintTopup" | "finalTopupPaused" | "hintOff" | "hintLoading" };
 
 export interface RoomSpend {
   readonly bidsLeft: number;
@@ -74,7 +82,17 @@ export function isLeading(
   return user !== null && user.isLeader && myHandle !== null && leaderHandle === myHandle;
 }
 
+/**
+ * C2: while a bid is in flight `sending` wins over every other state until the server answers (F03b note), with the
+ * status line as it was and "The button stays locked until we confirm".
+ */
 export function roomState(input: RoomInput): RoomState {
+  const state = stateOf(input);
+  if (!input.sending || state.kind !== "player") return state;
+  return { ...state, button: { state: "sending" }, hint: { key: "hintLoading" } };
+}
+
+function stateOf(input: RoomInput): RoomState {
   const { user, ladderSantim } = input;
   if (user ? !user.isRegistered : !input.isRegisteredOnSocket) return { kind: "spectator" };
 
@@ -157,15 +175,19 @@ export function roomState(input: RoomInput): RoomState {
   }
 
   const thenSantim = feeFor(bidNumber + 1, ladderSantim);
-  const hint: RoomHint =
-    thenSantim === null ? { key: "nextLast", feeSantim } : { key: "next", feeSantim, thenSantim };
+  const hint: RoomHint = tokenPays
+    ? { key: "hintFree", count: user.freeTokens, feeSantim }
+    : thenSantim === null
+      ? { key: "nextLast", feeSantim }
+      : { key: "next", feeSantim, thenSantim };
+  const free = tokenPays ? { free: true as const } : {};
   if (user.bidsUsed === 0) {
-    return play({ state: "ready", feeSantim, bidNumber }, { status: "notYet" }, hint);
+    return play({ state: "ready", feeSantim, bidNumber, ...free }, { status: "notYet" }, hint);
   }
   const other =
     input.leaderHandle !== null && input.myHandle !== null && input.leaderHandle !== input.myHandle;
   return play(
-    { state: "back", feeSantim, bidNumber },
+    { state: "back", feeSantim, bidNumber, ...free },
     other ? { status: "outbid", by: input.leaderHandle! } : null,
     hint,
   );

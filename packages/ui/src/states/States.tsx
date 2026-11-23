@@ -75,6 +75,11 @@ export type StatesProps =
       serverOffsetMs: number;
       onLimits?: () => void;
       onEnded?: () => void;
+      /**
+       * Focus the title when G6 mounts: for a caller that shows it in place of what the user was on (the live room
+       * after a refused bid, F06b), where focus would otherwise fall to the page and nothing would be read.
+       */
+      focusTitle?: boolean;
     }
   /**
    * G7: the claim team couldn't reach the winner. `phoneMasked` is the user's **own masked** number —
@@ -139,6 +144,7 @@ function StateLayout({
   body,
   children,
   actions,
+  focusTitle = false,
 }: {
   icon: ReactNode;
   tone: keyof typeof TONES;
@@ -146,12 +152,23 @@ function StateLayout({
   body: ReactNode;
   children?: ReactNode;
   actions?: ReactNode;
+  /** Take focus on the title when mounted (a state that replaces what had focus). */
+  focusTitle?: boolean;
 }) {
   const titleId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (focusTitle) heading.current?.focus({ preventScroll: true });
+  }, [focusTitle]);
   return (
     <section aria-labelledby={titleId} className="flex flex-col items-center py-8 text-center">
       <StateIcon tone={tone}>{icon}</StateIcon>
-      <h2 id={titleId} className="mt-4 text-title text-indigo">
+      <h2
+        id={titleId}
+        ref={heading}
+        tabIndex={focusTitle ? -1 : undefined}
+        className="mt-4 text-title text-indigo outline-none"
+      >
         {title}
       </h2>
       <p className="mt-2 text-body text-balance text-text-2">{body}</p>
@@ -322,7 +339,7 @@ function JoinClosed({ onWatch, onUpcoming }: Props<"joinClosed">) {
 }
 
 /** G6 — the state itself; only its countdown ticks. */
-function OnBreak({ breakUntil, serverOffsetMs, onLimits, onEnded }: Props<"onBreak">) {
+function OnBreak({ breakUntil, serverOffsetMs, onLimits, onEnded, focusTitle }: Props<"onBreak">) {
   const t = useT();
   const deadlineMs = breakUntil ? Date.parse(breakUntil) : Number.NaN;
   return (
@@ -331,6 +348,7 @@ function OnBreak({ breakUntil, serverOffsetMs, onLimits, onEnded }: Props<"onBre
       tone="pause"
       title={t("states.breakTitle")}
       body={t("states.breakBody")}
+      focusTitle={focusTitle}
       actions={
         onLimits ? (
           <Button variant="text" size="md" onClick={onLimits}>

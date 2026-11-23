@@ -68,6 +68,7 @@ const COVERAGE: Record<string, string[]> = {
   "DesignSystem/BidButton": [
     "Ready",
     "Back",
+    "Free",
     "Sending",
     "Leading",
     "Topup",
@@ -265,6 +266,7 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
     ).toEqual(["5:00", "3:00", "1:00", "0:30"]),
   "DesignSystem/BidButton › Ready": (page) => bidButton(page, "tap", / · ETB 2$/),
   "DesignSystem/BidButton › Back": (page) => bidButton(page, "tap", / · ETB 10$/),
+  "DesignSystem/BidButton › Free": (page) => bidButton(page, "tap", / · (free bid|ነፃ ቢድ)$/),
   "DesignSystem/BidButton › Sending": (page) => bidButton(page, "busy"),
   "DesignSystem/BidButton › Leading": (page) => bidButton(page, "locked"),
   "DesignSystem/BidButton › Topup": (page) => bidButton(page, "tap", /ETB 100/),
