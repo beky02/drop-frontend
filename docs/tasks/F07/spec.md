@@ -1,7 +1,7 @@
 ---
 id: F07
 title: "Waiting room, top-up, telebirr hand-off"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F04, F04d]
 frames: ["B1–B4", "G4"]
 touches_money: true # true → money-reviewer
@@ -11,6 +11,9 @@ touches_api: true # true → contract-keeper
 touches_security: true # true → security-reviewer
 ---
 # F07 — Waiting room, top-up, telebirr hand-off
+
+> **Split on 23 Nov 2026** into [F07a](../F07a/spec.md) (the waiting room, B1, next) and [F07b](../F07b/spec.md)
+> (the top-up sheet and the telebirr hand-off, B2–B4 and G4, deferred). This spec stays the source of both.
 
 **Design frames:** B1–B4, G4  
 **Depends on:** F04, F04d (the top-up it builds on)  

@@ -2,7 +2,7 @@
 id: F08
 title: "Results + Practice drop"
 status: todo # todo → in_progress → planned → verifying → done | blocked
-depends_on: [F06]
+depends_on: [F06a, F06b]
 frames: ["D1–D4", "A5a–c"]
 touches_money: true # true → money-reviewer
 touches_live: true # true → live-clock-reviewer
@@ -13,7 +13,7 @@ touches_security: false # true → security-reviewer
 # F08 — Results + Practice drop
 
 **Design frames:** D1–D4, A5a–c  
-**Depends on:** F06  
+**Depends on:** F06a, F06b (narrowed from F06 on 23 Nov 2026: F06c waits for the deferred top-up)  
 **Read first:** CLAUDE.md, docs/design/design-spec.md, docs/tdd.md §0/§6/§9, contracts/
 
 ## Scope

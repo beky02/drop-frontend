@@ -1,7 +1,7 @@
 ---
 id: F06
 title: "Live room — every state"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F03a, F03b, F05, F05e, F05f]
 frames: ["C1–C11", "F7"] # LiveRoom.dc.html views
 touches_money: true # true → money-reviewer
@@ -11,6 +11,9 @@ touches_api: true # true → contract-keeper
 touches_security: true # true → security-reviewer
 ---
 # F06 — Live room — every state
+
+> **Done on 23 Nov 2026** through its splits F06a, F06b, F06d and F06e. F06c (C9a's top-up and F7) left this parent
+> for the deferred money path, after F07b; the live room's polish is [F06f](../F06f/spec.md).
 
 **Design frames:** C1–C11, F7 (LiveRoom.dc.html views)  
 **Depends on:** F03a F03b F05 (narrowed from F03 at the F03 plan gate) F05e (added at its plan gate) F05f (what F05e left open)  
