@@ -38,7 +38,22 @@
 - Docs: plan Files list + `live-room.test.tsx` (F06a's tests: their user now pays, `freeTokens: 0`). ✓
 
 ## Automated gate
-(pending)
+| Check | Result | Command |
+|---|---|---|
+| typecheck, lint (boundaries), unit tests, golden, i18n keys, contract types, format, static export (source) | PASS | `pnpm check` (inside `pnpm verify`) |
+| live build (static export) | PASS | `pnpm run build` |
+| size-limit | PASS | `pnpm run size` |
+| Playwright live build | PASS (14) | `playwright test --project=live` |
+| Playwright mock build: screens' states, axe on every live state, specs | PASS (225) | `playwright test --project=static` |
+| Playwright dev | PASS (2) | `E2E_DEV=1 playwright test --project=dev` |
+| Storybook stories | PASS (234) | `E2E_STORIES=1 playwright test --project=stories` |
+
+`pnpm verify`, attempt 2: exit 0. Attempt 1 failed in `pnpm check`'s root tests: `scripts/check-i18n.test.mjs` named
+`live.feeChanged` as a real `TODO(am)` key, which F06b translated (fixed: `45d0a01`, `3a064e9`). No test passed on retry.
+Unit tests: api 425, config 47, core-ts 140 (golden), telebirr 15, i18n 19, ui 448, live 170, miniapp 680, scripts 114.
+
+**Size-limit (gzipped, budget 300 kB):** `/drop/live` 265.23 kB (F06a: 260.75 kB, +4.5 kB), `/drop` 265.24 kB, `/`
+257.28 kB, `/welcome` 248.23 kB, other routes ≈ 244.2–244.4 kB.
 
 ## Acceptance criteria
 | AC | Status | Evidence |
@@ -91,7 +106,8 @@ No frames are exported (`docs/design/frames/` missing): compared with design-spe
 - `TOO_LATE` without `lateByMs` is unit-tested only: the mock's scenario always adds the design's 0.4 s.
 - A hand-over mid-bid isn't tested in the room (the `Acting` guard has its own tests; the owner filter that keeps
   a same-person hand-over's lock is untested).
-- `kept-order.test.tsx` › "M5 joining closes…" (top-up, untouched) timed out once (20 s) in the full parallel
-  `pnpm check`; it passes alone and its file passes alone (≈ 170 s, the suite's longest).
+- `kept-order.test.tsx` › "M5 joining closes…" (top-up, untouched) timed out once (20 s) in a full parallel
+  `pnpm check` while implementing; it passed alone, its file passed alone (≈ 170 s, the suite's longest), and both
+  `pnpm verify` runs passed it. Watch it: the suite is near its time limits under load.
 - A stale `you` that disagrees with the server (e.g. `INSUFFICIENT_FUNDS` while `you` says the balance is enough)
   stays until the server's next `you`; each tap meanwhile is refused, never charged (no `resync`, plan).
