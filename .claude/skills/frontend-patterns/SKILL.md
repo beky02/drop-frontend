@@ -153,8 +153,10 @@ shared mock through the app's real wiring.
   one shared `useNow(250)` ticker — or `ClockCapsule` with `snapshot.deadlineAt` and `serverOffsetMs`. `remainingMs`
   is a function, so `useLiveDrop` never re-renders on a tick; only the clock capsule and bottom bar do.
   `serverOffsetMs` is `null` until the first pong: show the placeholder, never a countdown from the phone's clock.
-  Outside the live room there is no server clock yet (contract request 010): show a date and time in Addis with
-  `useFormatDate()` (`@drop/i18n`: "Starts Nov 21, 8:00 PM"), never a countdown (F04 plan Q1).
+  A screen that doesn't follow the drop's socket has no server clock (contract request 010): show a date and time in
+  Addis with `useFormatDate()` (`@drop/i18n`: "Starts Nov 21, 8:00 PM"), never a countdown (F04 plan Q1). The waiting
+  room follows it, so it counts down to `startAt` with `StartCountdown` (`@drop/ui`, F07a) and the socket's
+  `serverOffsetMs`, showing the date until the first pong.
 - `connection`: `stale` (nothing for 3 s) → C10, bid button `off`; `offline` with no snapshot → G3; `connecting` → G1.
   `0:00` greys the button, but the server's `TOO_LATE` (with `lateByMs`) is still shown when it comes.
 - `bidsUsed`, `spent`, `nextFee`, `balance`, `isLeader`, `todaySpent`/`dailyLimit` come from `you` (the private

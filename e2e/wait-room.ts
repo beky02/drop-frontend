@@ -76,6 +76,7 @@ export async function openWait(
     scenarios = [],
     smsOn = false,
     hold = "/me",
+    stall,
   }: {
     startInMs?: number;
     messages?: (story: LiveStory) => (DropMessage | ChannelError)[];
@@ -83,6 +84,8 @@ export async function openWait(
     smsOn?: boolean;
     /** The request held while the mock is set up (`/me`: the session's and the drop's); another leaves it as is. */
     hold?: string;
+    /** Requests to this path never get an answer (the screen's wait for it). */
+    stall?: string;
   } = {},
 ): Promise<WaitRoom> {
   await presetLocale(page, locale);
@@ -100,6 +103,16 @@ export async function openWait(
   await live.reset();
   const story = liveStory({ dropId: WAIT_DROP, startedAtMs: Date.now() + startInMs });
   await live.reply(WAIT_DROP, messages(story));
+  if (stall) {
+    await page.addInitScript((path) => {
+      const send = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const request = new Request(input, init);
+        if (new URL(request.url).pathname.endsWith(path)) return new Promise<Response>(() => {});
+        return send(request);
+      };
+    }, stall);
+  }
   const held = await holdRequests(page, hold);
   await page.goto(`/drop/wait/?id=${WAIT_DROP}`);
   if (hold !== "/me") return { story, live };
@@ -192,7 +205,7 @@ export async function reachWaitState(
     }
     case "checking": {
       // No `you`, and the wallet's answer held: the card says it is checking, with no number.
-      const opened = await open({ messages: room(TO_START_MS, false), hold: "/wallet" });
+      const opened = await open({ messages: room(TO_START_MS, false), stall: "/wallet" });
       await heading();
       await expect(cardLine(page)).toHaveText(copy.wait.readyChecking);
       await photosLoaded(page);

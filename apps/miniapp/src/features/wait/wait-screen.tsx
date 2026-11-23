@@ -284,11 +284,12 @@ function WaitingRoom({
         {smsOn === undefined ? null : (
           <div className="rounded-card bg-white px-4">
             <Switch label={t("join.sms")} checked={smsOn} onChange={sms.set} busy={sms.isPending} />
+            {/* Always in the tree, so a failed save is read out; the switch still shows the server's value. */}
+            <p role="status" className="text-small text-outbid">
+              {sms.isError ? <span className="block pb-3">{t("join.smsError")}</span> : null}
+            </p>
           </div>
         )}
-        <p role="status" className="text-small text-outbid">
-          {sms.isError ? t("join.smsError") : null}
-        </p>
         <p className="text-center text-small text-text-2">{t("wait.note")}</p>
       </div>
     </Shell>

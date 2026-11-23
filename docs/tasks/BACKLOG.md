@@ -76,7 +76,7 @@ Not in its spec yet:
 - [ ] Cap the chips at `topupRoomSantim` (`F04b C4`; 0.10.0 audit: uncovered today).
 - [ ] A 409 on a top-up shouldn't always drop its key (0.10.0 audit: uncovered today).
 - [ ] Opt the top-up into `shouldRetryMutation` only where the contract documents replay (`F01b M4`).
-- [ ] Re-`sub` after joining while watching (0.10.0 audit).
+- [x] Re-`sub` after joining while watching (0.10.0 audit). **F07a:** `LiveClient.resync` / `useLiveResync`, called once per visit by the waiting room when the socket says spectator and REST says joined.
 - [ ] From F04e part A, because F07b rewrites the same code: A3 (`bridge.pay` "unavailable"), A6 (polls for a released
   order, a 404 asked every second).
 
