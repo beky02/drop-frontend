@@ -3,7 +3,7 @@
 import { dropQuery, meQuery, type ApiClient } from "@drop/api";
 import { formatCountdown, remainingMs } from "@drop/core-ts";
 import { useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
-import { useLiveDrop, type LiveDrop, type Snapshot } from "@drop/live";
+import { useLiveDrop, type Connection, type LiveDrop, type Snapshot } from "@drop/live";
 import {
   Banner,
   BidButton,
@@ -101,6 +101,15 @@ export function LiveRoomScreen({
   return <RoomGate dropId={dropId} api={api} session={session} prompts={prompts} />;
 }
 
+/**
+ * The connection as the room shows it. Once the socket stopped following the drop (4409, NOT_FOUND) it says nothing
+ * more about it, however long the bid's hold keeps the room up: dimmed, locked and never "you're leading" (F06f
+ * review L1), whatever the client's own reading.
+ */
+function shownConnection(live: LiveDrop): Connection {
+  return live.stopped === null ? live.connection : "stale";
+}
+
 /** Where the room sends the user once the drop isn't one to play here (plan D5). */
 function leaveFor(drop: Pick<LiveDrop, "status" | "end">, dropId: string): string | null {
   const end = drop.end?.type;
@@ -139,10 +148,13 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
   }, [leave, router]);
 
   if (leave) return <RoomLoading />;
-  // The socket's own answers (contract 0.6.0, F05g): no such drop, or this connection was replaced (4409).
-  if (live.stopped === "notFound") return <RoomNotFound focusTitle />;
-  if (live.stopped === "replaced") return <RoomReplaced />;
-  if (live.snapshot === null || live.serverOffsetMs === null) {
+  const shown = live.snapshot !== null && live.serverOffsetMs !== null;
+  // The socket's own answers (contract 0.6.0, F05g): no such drop, or this connection was replaced (4409). Like the
+  // way out, they wait for the bid's answer and its toast when the room is there to show them (F05g L2).
+  const stopped = hold && shown ? null : live.stopped;
+  if (stopped === "notFound") return <RoomNotFound focusTitle />;
+  if (stopped === "replaced") return <RoomReplaced />;
+  if (!shown) {
     // G3 only when nothing was ever shown: once there is a snapshot, a lost socket is C10 in the room.
     if (live.connection === "offline") return <RoomOffline />;
     return <RoomLoading />;
@@ -171,9 +183,11 @@ const Room = memo(function Room({
   backFromBreak,
 }: { dropId: string; backFromBreak: boolean } & Deps) {
   const t = useT("live");
+  // The bar's "over" (0:00 on the tick or at a tap, or the server's TOO_LATE): the header says Ended with it (D4).
+  const [barOver, setBarOver] = useState(false);
   return (
     <main className="mx-auto flex h-dvh max-w-md flex-col bg-paper">
-      <RoomHeader dropId={dropId} focusTitle={backFromBreak} />
+      <RoomHeader dropId={dropId} focusTitle={backFromBreak} barOver={barOver} />
       <RoomNotices dropId={dropId} />
       {/* Rows aren't focusable: the scroll area itself takes focus so a keyboard can scroll it (axe). */}
       <div
@@ -187,7 +201,13 @@ const Room = memo(function Room({
         </RoomBoundary>
       </div>
       <RoomBoundary>
-        <RoomBar dropId={dropId} api={api} session={session} prompts={prompts} />
+        <RoomBar
+          dropId={dropId}
+          api={api}
+          session={session}
+          prompts={prompts}
+          onOver={setBarOver}
+        />
       </RoomBoundary>
     </main>
   );
@@ -235,42 +255,58 @@ function RoomBreak({
   );
 }
 
-/** The app bar (52 px): back to the drop, "Live drop", "Live · 1,284 joined" with the red dot, the phase badge. */
-function RoomHeader({ dropId, focusTitle }: { dropId: string; focusTitle: boolean }) {
+/**
+ * The app bar (52 px): back to the drop, "Live drop" with the phase badge beside it, and under both "Live · 1,284
+ * joined" with the red dot, across the bar's width so Amharic stays on one line at 360 px (F06b D4). Once the drop is
+ * over (as the bar's clock: `barOver`, or a status that isn't running), "Ended · 1,284 joined" with a grey dot, and no
+ * badge.
+ */
+function RoomHeader({
+  dropId,
+  focusTitle,
+  barOver,
+}: {
+  dropId: string;
+  focusTitle: boolean;
+  barOver: boolean;
+}) {
   const t = useT();
   const live = useLiveDrop(dropId);
   const snapshot = live.snapshot!;
   const count = useFormatNumber()(snapshot.registeredCount);
+  const over = isOver(snapshot, barOver);
   // Back from G6, which had focus: the room's title takes it, never the page (a11y A5).
   const title = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     if (focusTitle) title.current?.focus({ preventScroll: true });
   }, [focusTitle]);
   return (
-    <header className="flex min-h-13 shrink-0 items-center gap-2 px-4">
-      <BackLink dropId={dropId} />
-      <div className="min-w-0 flex-1">
-        <h1
-          ref={title}
-          tabIndex={focusTitle ? -1 : undefined}
-          className="text-body font-bold text-indigo outline-none"
-        >
-          {t("live.roomTitle")}
-        </h1>
-        <p className="text-small text-text-2">
-          {/* Inline, so a wrapped line (Amharic at 360 px) flows under the dot instead of centring it. */}
-          <span
-            aria-hidden="true"
-            className="mr-1.5 inline-block size-2 rounded-full bg-phase-4 align-middle"
-          />
-          {t("live.liveSub", { count })}
-        </p>
+    <header className="grid min-h-13 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 px-4 pt-1">
+      <div className="row-span-2">
+        <BackLink dropId={dropId} />
       </div>
-      {live.phase ? (
-        <RoomBoundary fallback={null}>
-          <PhaseBadge phaseIndex={live.phase.index} resetS={live.phase.resetS} />
-        </RoomBoundary>
+      <h1
+        ref={title}
+        tabIndex={focusTitle ? -1 : undefined}
+        className="col-start-2 text-body font-bold text-indigo outline-none"
+      >
+        {t("live.roomTitle")}
+      </h1>
+      {live.phase && !over ? (
+        <div className="col-start-3 row-start-1">
+          <RoomBoundary fallback={null}>
+            <PhaseBadge phaseIndex={live.phase.index} resetS={live.phase.resetS} />
+          </RoomBoundary>
+        </div>
       ) : null}
+      <p className="col-span-2 col-start-2 text-small text-text-2">
+        {/* Inline, so a wrapped line (a long count) flows under the dot instead of centring it. */}
+        <span
+          aria-hidden="true"
+          className={`mr-1.5 inline-block size-2 rounded-full align-middle ${over ? "bg-offline" : "bg-phase-4"}`}
+        />
+        {over ? t("live.endedSub", { count }) : t("live.liveSub", { count })}
+      </p>
     </header>
   );
 }
@@ -295,7 +331,9 @@ function BackLink({ dropId }: { dropId: string | null }) {
  */
 function RoomNotices({ dropId }: { dropId: string }) {
   const live = useLiveDrop(dropId);
-  const off = live.connection === "stale" || live.connection === "offline";
+  // Not once the socket stopped: nothing reconnects (F06f review A1), and the stopped screen follows the bid's toast.
+  const off =
+    live.stopped === null && (live.connection === "stale" || live.connection === "offline");
   const soon = live.phaseSoon;
   const soonKey = soon ? `${soon.index}@${soon.at}` : null;
   const [doneKey, setDoneKey] = useState<string | null>(null);
@@ -362,7 +400,7 @@ function RoomFeed({ dropId, api, session }: { dropId: string } & Pick<Deps, "api
   const drop = useQuery({ ...dropQuery(api, dropId, signedIn), enabled: settled });
   const { user, myHandle } = useRoomUser(dropId, live, { api, session });
   const leading = isLeading(user, snapshot.leaderHandle, myHandle);
-  const off = live.connection === "stale" || live.connection === "offline";
+  const off = shownConnection(live) !== "live";
   const titleId = useId();
   const product = drop.data?.product;
   const registered = user ? user.isRegistered : snapshot.isRegistered;
@@ -414,11 +452,16 @@ function EndWatch({ live, onChange }: { live: LiveDrop; onChange: (ended: boolea
   return null;
 }
 
+/** The drop is over for the room: the bar's 0:00 (`ended`), or a status that isn't running. The clock and the header. */
+function isOver(snapshot: Snapshot, ended: boolean): boolean {
+  return ended || !RUNNING.has(snapshot.status) || snapshot.deadlineAt === null;
+}
+
 function clockOf(live: LiveDrop, ended: boolean): ClockCapsuleProps {
   const snapshot = live.snapshot!;
   const serverOffsetMs = live.serverOffsetMs!;
   const { deadlineAt } = snapshot;
-  if (ended || !RUNNING.has(snapshot.status) || deadlineAt === null) return { mode: "ended" };
+  if (isOver(snapshot, ended) || deadlineAt === null) return { mode: "ended" };
   if (snapshot.status === "PAUSED") {
     // The snapshot's pause time (0.6.0), else the `paused` event's.
     return {
@@ -427,7 +470,7 @@ function clockOf(live: LiveDrop, ended: boolean): ClockCapsuleProps {
       deadlineAt,
     };
   }
-  if (live.connection !== "live") return { mode: "offline", deadlineAt, serverOffsetMs };
+  if (shownConnection(live) !== "live") return { mode: "offline", deadlineAt, serverOffsetMs };
   return { mode: "live", phaseIndex: live.phase?.index ?? 0, deadlineAt, serverOffsetMs };
 }
 
@@ -497,7 +540,13 @@ function useOutbidHaptic(leading: boolean, otherLeads: boolean) {
  * spend and today, the bid button (one place for every state), its hint and "See my limits". A spectator gets the
  * clock and "Joining closed — watching live", no button.
  */
-function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
+function RoomBar({
+  dropId,
+  api,
+  session,
+  prompts,
+  onOver,
+}: { dropId: string; onOver: (over: boolean) => void } & Deps) {
   const t = useT("live");
   const live = useLiveDrop(dropId);
   const snapshot = live.snapshot!;
@@ -511,8 +560,9 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
   /**
    * The bid button and the ask's buttons share the bottom of the screen, so a double tap's second tap lands on the
    * other one: on the ask that just opened (it would store an answer for the whole drop, review L4), or on the bid
-   * button after No closed the ask (it would pay, review A1). For as long as a button's own latch (`TAP_LATCH_MS`)
-   * after either, both do nothing. A count, not a ref: the taps read it, and a second hush inside the first's time
+   * button after No closed the ask (it would pay, review A1), or on C1's "Got it" that the bar's tap just opened (it
+   * would confirm the first bid unread, F06f D3). For as long as a button's own latch (`TAP_LATCH_MS`) after either,
+   * both do nothing. A count, not a ref: the taps read it, and a second hush inside the first's time
    * keeps it quiet to the end of its own.
    */
   const [hushes, setHushes] = useState(0);
@@ -530,6 +580,8 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
     ended ||
     (tapEndedFor !== null && tapEndedFor === snapshot.deadlineAt) ||
     bidding.last?.answer.kind === "tooLate";
+  // Before paint, so the header and the clock change in the same frame (review L3).
+  useLayoutEffect(() => onOver(over), [over, onOver]);
   // Subscribed, so any write of the answer relabels the button and changes what it sends (review Q2).
   const { owner } = bidding;
   const freeFirst = useSyncExternalStore(
@@ -539,7 +591,7 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
   );
   const state = roomState({
     status: snapshot.status,
-    connection: live.connection,
+    connection: shownConnection(live),
     remainingMs: over ? 0 : null,
     isRegisteredOnSocket: snapshot.isRegistered,
     leaderHandle: snapshot.leaderHandle,
@@ -558,7 +610,7 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
     leading,
     snapshot.leaderHandle !== null && myHandle !== null && snapshot.leaderHandle !== myHandle,
   );
-  const off = live.connection !== "live";
+  const off = shownConnection(live) !== "live";
 
   /** The clock on a fresh `Date.now()`, not the last tick (F03b note, Q7): at 0:00 nothing is sent (B9). */
   const { remainingMs: leftAt } = live;
@@ -581,7 +633,8 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
     // "Use free bids first?" once per user and drop (F06d), then C1 on a first bid (B13); else the bid goes.
     const step = stepFor(button);
     if (step === "send") return send(button);
-    if (step === "ask") hush();
+    // The sheet opens where the button was: a double tap's second tap must not answer it, nor confirm C1.
+    hush();
     setSheet(step);
   };
   const biddable =
@@ -606,8 +659,17 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
   // The server changed the state under the sheet so that it no longer fits (reconnecting, paused, ended, the user's
   // bid counted elsewhere, the tokens gone…): closed, and it opens again only on a tap (F06b Q3, F06d D5). The ask needs
   // a biddable button and free bids; C1 a first bid. Someone else's bid changes neither.
+  // C1's button names the bid the user agrees to: a free bid, or its fee. If the room's button stops naming the same
+  // one (a `you` takes the tokens away or brings one, or the fee differs), C1 closes in the same render: its label
+  // never changes on screen under the finger (F06d M2, F06f reviews M2/Q5).
+  const named = biddable ? (biddable.free === true ? "free" : `fee:${biddable.feeSantim}`) : null;
+  const [c1Named, setC1Named] = useState<string | null>(null);
+  if (sheet !== "c1" && c1Named !== null) setC1Named(null);
+  if (sheet === "c1" && c1Named === null && named !== null) setC1Named(named);
   const sheetFits =
-    sheet === "ask" ? biddable !== null && freeTokens > 0 : biddable?.state === "ready";
+    sheet === "ask"
+      ? biddable !== null && freeTokens > 0
+      : biddable?.state === "ready" && (c1Named === null || c1Named === named);
   if (sheet !== null && !sheetFits) setSheet(null);
 
   let body: ReactNode;
@@ -654,7 +716,7 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
             key={bidding.toast.answeredAt}
             last={bidding.toast}
             newestSeq={Math.max(snapshot.seq, snapshot.bidCount)}
-            connected={live.connection === "live"}
+            connected={shownConnection(live) === "live"}
           />
         ) : null}
       </ToastSlot>
@@ -672,6 +734,7 @@ function RoomBar({ dropId, api, session, prompts }: { dropId: string } & Deps) {
           feeSantim={biddable.feeSantim}
           free={biddable.free === true}
           onConfirm={() => {
+            if (quiet) return;
             prompts.confirm(bidding.owner, dropId);
             setSheet(null);
             send(biddable);

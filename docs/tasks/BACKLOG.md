@@ -90,9 +90,9 @@ Its spec holds its list (part A: A1–A14, part B: B1–B5). Take A3, A6 and A12
 ### Live room polish
 [F06f](F06f/spec.md) takes L2, SEC1, C1's label and the Amharic layout. The other rows wait for a task that touches
 their code.
-- [ ] **F06f — L2:** a 4409 or not-found while a bid is in flight replaces the room before its 201/409
+- [x] **F06f — L2:** a 4409 or not-found while a bid is in flight replaces the room before its 201/409
   toast. Honour F06b's `hold` before the stopped screens (`F05g L2`).
-- [ ] **F06f —** C1 closes, or keeps its label, when the free bid it named stops being free under it (`F06d M2/L3`). A double
+- [x] **F06f —** C1 closes, or keeps its label, when the free bid it named stops being free under it (`F06d M2/L3`). A double
   tap on the first-bid bar can land on C1's "Got it" (`F06d`).
 - [ ] G6 before a tap, from `you.breakUntil` / `/me.excludedUntil` (`F06b`).
 - [ ] A fresh `you` after a 409 the state doesn't show, or rely on 0.10.0's unasked snapshots (`F06b`).
@@ -103,15 +103,19 @@ their code.
 - [ ] `/me` not refetched for the month line (`F06a M3`).
 - [ ] The paused + stale look, the banner keyed on the raw `at` (`F06a L3`, `L4`). `useUntil` shows an old toast for
   one render when its deadline jumps into the past (`F06b L4`).
-- [ ] **F06f —** Amharic layout: the feed handle cut, the app bar subtitle wrapping, the ended room's header still "Live"
+- [x] **F06f —** Amharic layout: the feed handle cut, the app bar subtitle wrapping, the ended room's header still "Live"
   (`F06b D4`, `F06d`).
-- [ ] **F06f —** a test for a hand-over mid-bid (`F06b SEC1`).
+- [x] **F06f —** a test for a hand-over mid-bid (`F06b SEC1`).
 - [ ] Tests: `sending` over C10 while settling (`F06b L5`); the banner offset and
   the fake server's resubscribe (`F06a L5`, `L6`); exact-string room tests (`F06a M4`); R5's two scenarios in one
   `it` (`F05g Q7/S3`).
 - [ ] Clean-ups: `BidSheet` props as a union on `step` (`F06d Q4`); one owner for the pause-time rule (`F05g Q2`);
   `connection` documented as meaningless once `stopped` (`F05g Q4`); `TOO_MANY_SUBSCRIPTIONS` replacing the socket
   at 5 s (`F05g Q6`).
+- [ ] From F06f's review: one owner for the room's "over" in `Room`, without the effect hop (`F06f Q1/P1`); a stopped
+  room's own hint while the bid's toast shows, new copy (`F06f L4`); a short Amharic feed age so the user's rows stay
+  on two lines, copywriter (`F06f D2`); "Leading now" over an ended drop (`F06f D4`); an ended app-bar title, if
+  wanted, copy (`F06f D3`).
 
 ### F08 — results and practice
 - [ ] Settle the live-room polish above first, since practice reuses the room.

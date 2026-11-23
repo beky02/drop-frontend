@@ -143,6 +143,7 @@
   "live": {
     "roomTitle": "Live drop",
     "liveSub": "Live · {count} joined",
+    "endedSub": "Ended · {count} joined",
     "practiceBanner": "Practice drop · no money, no prize",
     "prodSub": "Winner takes it home · entry paid",
     "prodSubPractice": "Practice · bots are bidding",

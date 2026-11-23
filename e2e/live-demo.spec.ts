@@ -106,6 +106,7 @@ test("a bid after choosing a state is answered as chosen; accepted brings the se
   await expect(bid).toHaveText("Bid · ETB 2");
   const notYetSeq = (await mockState(page)).lastSeq!;
   await bid.click();
+  await page.waitForTimeout(600); // C1 opened where the button was: a tap inside its latch is a double tap (F06f)
   await page
     .getByRole("dialog", { name: "Before your first bid" })
     .getByRole("button", { name: "Got it, bid ETB 2" })

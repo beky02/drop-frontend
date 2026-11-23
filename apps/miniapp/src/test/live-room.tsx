@@ -23,7 +23,7 @@ import { createAppApi } from "../lib/api";
 import { AppLiveProvider, createAppLive, refetchUserState } from "../lib/live";
 import { createAppQueryClient } from "../lib/query-client";
 import { SessionGate } from "../lib/session-gate";
-import { memoryStorage } from "./app";
+import { memoryStorage, problem } from "./app";
 
 export interface LiveRoomOptions {
   locale?: Locale;
@@ -48,12 +48,26 @@ export async function renderLiveRoom(
     storage = memoryStorage(),
   }: LiveRoomOptions = {},
 ) {
+  /** Every request that left the app, in order: whose token it carried and its key (F06f SEC1). */
+  const sent: { path: string; authorization: string | null; idempotencyKey: string | null }[] = [];
+  /** The next `/me` answers 401 once: the start of a hand-over (`handOver`). */
+  let refuseMe = false;
   const app = createAppApi({
     baseUrl: MOCK_BASE_URL,
     loadBridge: async () => createMockTelebirr(),
     storage: () => storage,
     send: async (request) => {
-      await delay?.(new URL(request.url).pathname.replace("/v1", ""));
+      const path = new URL(request.url).pathname.replace("/v1", "");
+      sent.push({
+        path,
+        authorization: request.headers.get("Authorization"),
+        idempotencyKey: request.headers.get("Idempotency-Key"),
+      });
+      await delay?.(path);
+      if (refuseMe && path === "/me") {
+        refuseMe = false;
+        return problem(401, "UNAUTHENTICATED");
+      }
       const response = await mock.fetch(request);
       // `Response.error()` (a NETWORK or LOST scenario) is what a failed fetch rejects with.
       if (response.type === "error") throw new TypeError("Failed to fetch");
@@ -105,9 +119,22 @@ export async function renderLiveRoom(
     use(name: ScenarioName, options?: ScenarioOptions) {
       mock.handlers.unshift(mock.scenario(name, options));
     },
+    sent,
     /** The room unmounted and mounted again on the same app: Back and forward, a hand-over's remount. */
     remount() {
       view.rerender(tree(++mounts));
+    },
+    /**
+     * A hand-over (F02d): `/me` answers 401 once, the refresh is refused, and the session signs in again through
+     * the mock telebirr as a new identity — as `userId` when given (another person), else the same user. The old
+     * access token keeps working, so a request already on its way still lands (as `revocableSession` in app.ts).
+     * Returns the request that starts it; the caller runs the timers until it settles.
+     */
+    handOver({ userId }: { userId?: string } = {}) {
+      if (userId) mock.db.me.userId = userId;
+      refuseMe = true;
+      mock.handlers.unshift(mock.scenario("refresh:UNAUTHENTICATED", { once: true }));
+      return app.api.GET("/me");
     },
   };
 }

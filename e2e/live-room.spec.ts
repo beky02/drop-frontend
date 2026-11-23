@@ -102,6 +102,7 @@ test("the first bid: C1's max, Got it → Placing bid… until the 201 → the t
   await expect(button).toBeFocused();
   await page.waitForTimeout(600); // past the first tap's 500 ms latch (a second tap inside it is a double tap)
   await button.click();
+  await page.waitForTimeout(600); // C1 opened where the button was: a tap inside its latch is a double tap (F06f)
   await sheet.getByRole("button", { name: "Got it, bid ETB 2" }).click();
   await expect(button).toBeFocused();
 

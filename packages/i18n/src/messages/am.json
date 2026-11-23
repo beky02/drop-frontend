@@ -143,6 +143,7 @@
   "live": {
     "roomTitle": "ቀጥታ ጨረታ",
     "liveSub": "ቀጥታ · {count} ተቀላቅለዋል",
+    "endedSub": "አልቋል · {count} ተቀላቅለዋል",
     "practiceBanner": "የልምምድ ጨረታ · ገንዘብም ሽልማትም የለም",
     "prodSub": "አሸናፊው ይወስደዋል · መግቢያ ተከፍሏል",
     "prodSubPractice": "ልምምድ · ቦቶች እየተጫረቱ ነው",
