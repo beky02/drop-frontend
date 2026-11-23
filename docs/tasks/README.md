@@ -84,7 +84,7 @@ review of every fix nobody re-reviewed (backlog §1). Real telebirr top-ups also
 | [F07a](F07a/spec.md) | Split from F07: the waiting room (B1) | B1 | F04, F05 | done |
 | [F07b](F07b/spec.md) | Split from F07: the top-up sheet and the telebirr hand-off (deferred) | B2–B4, G4 | F04d, F07a | todo |
 | [F08](F08/spec.md) | Results + Practice drop | D1–D4, A5a–c | F06a, F06b | in_progress |
-| [F08a](F08a/spec.md) | Split from F08: the result screen (D1–D4) | D1–D4 | F06a, F06b | planned |
+| [F08a](F08a/spec.md) | Split from F08: the result screen (D1–D4) | D1–D4 | F06a, F06b | verifying |
 | [F08b](F08b/spec.md) | Split from F08: the practice drop (A5a–c) | A5a–c | F06a, F06b, F06f | todo |
 | [F09](F09/spec.md) | Claim flow | E1–E3, G7 | F08 | todo |
 | [F10](F10/spec.md) | Wallet, Settings, limits, help | F1–F6, G6 | F04 | todo |

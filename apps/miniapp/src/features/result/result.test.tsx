@@ -349,6 +349,15 @@ describe("the result screen (F08a)", () => {
     expect(screen.queryByRole("link", { name: "Claim my prize" })).toBeNull();
   });
 
+  it("any other refusal (a 403 on the drop's read): the generic error with Try again", async () => {
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    mock.handlers.unshift(mock.scenario("drop:FORBIDDEN"));
+    await open(WON, mock);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Something went wrong");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Claim my prize" })).toBeNull();
+  });
+
   it("the outcome is announced: the headline lands in a polite live region that was there while loading", async () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));

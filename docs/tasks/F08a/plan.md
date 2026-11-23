@@ -171,24 +171,28 @@ No D frames are exported: each is checked against design-spec §4 and PRD S5.
 
 ## Acceptance criteria → tests
 
+Test files: `result-view.test.ts` (RV), `result.test.tsx` (R), `Confetti.test.tsx` (C), `queries.test.ts` (Q).
+
 | AC | Test | How it proves it |
 | --- | --- | --- |
-| 1 | `result-view.test.ts` › "maps every status" | every `DropStatus` × `mine` → its view, exhaustively |
-| 1 | `result.test.tsx` › "D1: won shows the product and Claim my prize to /claim" | `FIXTURE_IDS.won`: headline with the product, link `href` `/claim/?id=…` |
-| 1 | `result.test.tsx` › "D2: lost shows the winner, the user's bids and spend, total bids and the next drop" | `FIXTURE_IDS.lost`: Abel_77, 1 bid, ETB 22, 412, the LG/Galaxy upcoming card |
-| 1 | `result.test.tsx` › "D3: cancelled shows the reason and the refund" | `mock.db` refund 1,500 santim → "ETB 15 is back…"; reason text |
-| 1 | `result.test.tsx` › "D3: postponed shows its own title and the entry refund" | POSTPONED + refund |
-| 1 | `result.test.tsx` › "D4: no winner" | `FIXTURE_IDS.noWinner` |
-| 2 | `result.test.tsx` › "won only from mine.won: the user's own handle as winner without mine.won is D2" | `winnerHandle: "Selam_42"` + `mine.won: false` → D2, no claim link; `mine.won: true` with another handle → D1 |
-| 2 | `result-view.test.ts` › "never reads the handle" | same mapping at the unit level |
-| 3 | `result.test.tsx` › "amounts are the API's santim: no refund line without a refund" | refund null and 0 → no "back in your balance"; spent exact "ETB 22" |
-| 4 | `Confetti.test.tsx` › "renders pieces once, nothing under reduced motion" | `matchMedia` reduce → no element |
-| 4 | `result.test.tsx` › "D1 under reduced motion has no confetti" | the page with reduce |
-| 5 | `result.test.tsx` › "a result that isn't final says so and is fetched again until it is" | LIVE → "isn't in yet"; db set AWARDED; advance 3 s → D2 |
-| 5 | `result.test.tsx` › "a scheduled drop's result isn't fetched again" | SCHEDULED → no second request after 10 s |
-| 6 | `e2e/screens.spec.ts` › `result-*` | every row of Screens and states, am and en, looked at |
-| — | `result.test.tsx` › "offline shows G3 and Try again reads both again"; "an unknown id shows not available"; "a 5xx shows the generic error" | D6 |
-| — | `queries.test.ts` › result key rows, spectator read without a token | D7 |
+| 1 | RV › "maps every status" | every `DropStatus` → its view, exhaustively |
+| 1 | R › "D1: won shows the product, the celebration and Claim my prize to /claim" | `FIXTURE_IDS.won`: headline with the product, link `href` `/claim/?id=…`, confetti, Back to Results |
+| 1 | R › "D1 once the prize was delivered: See prize status, no celebration, no call line" | FULFILLED on `mock.db` |
+| 1 | R › "D2: lost shows the winner, the user's bids and spend, total bids and the next drop" | `FIXTURE_IDS.lost`: Abel_77, rows 1 / ETB 22 / 412, the LG 55" TV card "Join · ETB 10" |
+| 1 | R › "D2 for someone who wasn't in the drop: only the drop's total, none of theirs"; "D2 with no upcoming drop: See upcoming drops instead of a card" | `mine` null; empty upcoming list |
+| 1 | R › "D3: cancelled shows the reason and the refund, entry fee included" | refund 1,500 santim → "ETB 15 is back…", reason row |
+| 1 | R › "D3: postponed shows its own title and the entry fee's refund" | POSTPONED + 1,000 santim |
+| 1 | R › "D4: no winner, with the user's own bids and spend when they were in it" | `FIXTURE_IDS.noWinner`; then `mine` set |
+| 2 | R › "won only from mine.won: the user's own handle as winner without mine.won is D2, and mine.won with another's is D1" | `winnerHandle: "Selam_42"` + no win → D2, no claim; `mine.won` with Abel_77 → D1 |
+| 2 | RV › "never reads the handle: the user's own handle as winner without mine.won is a loss, another's with it a win"; "won only from mine.won: claim while AWARDED (or CLOSED), the prize's status once it is delivered or forfeited" | the same at the unit level |
+| 3 | R › "amounts only as the API sends them: no refund line without a refund (null or 0)" | refund null and 0 → no line; D2's "ETB 22" exact |
+| 4 | C › "plays once: gone after every piece has fallen, and a re-render doesn't start it again"; "renders nothing under prefers-reduced-motion, also when it is switched on while shown"; "is decoration only: …" | |
+| 4 | R › "D1 under reduced motion has no confetti" | the page with reduce |
+| 5 | R › "a result that isn't final says so and is fetched again until it is" | LIVE → "isn't in yet", one read per 3 s; db AWARDED → D2; then no more reads |
+| 5 | R › "a scheduled drop's result says it hasn't started and isn't fetched again" | one read in 10 s |
+| 6 | `e2e/screens.spec.ts` › `result-*`; `e2e/a11y.spec.ts` › "result … has no axe violations in …" | every row of Screens and states, am and en, looked at; axe on each |
+| — | R › "offline: G3, and Try again reads the result again"; "an id that isn't a drop's, or a drop that doesn't exist: …"; "the drop's detail can't be read: G3 rather than a headline without the product"; "any other refusal (a 403 on the drop's read): the generic error with Try again"; "the outcome is announced: the headline lands in a polite live region that was there while loading" | D5, D6 |
+| — | Q › "resultQuery (F08a) › reads GET /drops/{dropId}/result, …"; "the spectator's read sends no token and gets no caller's part …"; `isUserScopedKey` table | D7 |
 
 ## Risks
 
