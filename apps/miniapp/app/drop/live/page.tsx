@@ -1,5 +1,5 @@
-import { IdRoute } from "@/components/IdRoute";
+import { LiveRoute } from "@/features/live/live-room-screen";
 
 export default function Page() {
-  return <IdRoute path="/drop/live" />;
+  return <LiveRoute />;
 }

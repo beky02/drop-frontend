@@ -44,7 +44,15 @@ export const ROUTES = [
     needsId: true,
   },
   { path: "/drop/wait", titleKey: "waiting", frames: ["B1"], task: "F07", needsId: true },
-  { path: "/drop/live", titleKey: "live", frames: ["C1–C11", "F7"], task: "F06", needsId: true },
+  {
+    path: "/drop/live",
+    titleKey: "live",
+    // The room's h1 is "Live drop" in every state (the app bar's title; F06a).
+    headingKey: "live.roomTitle",
+    frames: ["C1–C11", "F7"],
+    task: "F06",
+    needsId: true,
+  },
   { path: "/drop/result", titleKey: "result", frames: ["D1–D4"], task: "F08", needsId: true },
   { path: "/practice", titleKey: "practice", frames: ["A5a–c"], task: "F08", needsId: false },
   { path: "/claim", titleKey: "claim", frames: ["E1–E3", "G7"], task: "F09", needsId: true },

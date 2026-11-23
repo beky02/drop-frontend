@@ -1,0 +1,493 @@
+"use client";
+
+import { dropQuery, type ApiClient } from "@drop/api";
+import { formatCountdown, remainingMs } from "@drop/core-ts";
+import { useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
+import { useLiveDrop, type LiveDrop, type Snapshot } from "@drop/live";
+import {
+  Banner,
+  BidButton,
+  ChevronLeftIcon,
+  ClockCapsule,
+  FeedRow,
+  LeaderRow,
+  NO_TIME,
+  PhaseBadge,
+  PhaseBar,
+  ProductRow,
+  SpendBar,
+  States,
+  StatusLine,
+  ToastSlot,
+  haptic,
+  noBreak,
+  useNow,
+  type BidButtonProps,
+  type ClockCapsuleProps,
+} from "@drop/ui";
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, memo, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { api as appApi, session as appSession } from "../../lib/api";
+import type { Session } from "../../lib/session";
+import { useSettledSession } from "../../lib/use-settled-session";
+import { RoomBoundary } from "./room-boundary";
+import { isLeading, roomState, type RoomButton, type RoomHint } from "./room-state";
+import { useRoomUser } from "./use-room-user";
+
+export interface LiveRoomDeps {
+  api?: ApiClient;
+  session?: Session;
+}
+type Deps = Required<LiveRoomDeps>;
+
+/** The contract's `DropId` is a UUID: anything else is not followed (the server would answer NOT_FOUND). */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RUNNING = new Set<Snapshot["status"]>(["LIVE", "PAUSED"]);
+const PHASE_KEYS = ["phases.0", "phases.1", "phases.2", "phases.3"] as const;
+/** How many of the snapshot's recent bids the room lists (design-spec §5). */
+const FEED_ROWS = 5;
+
+/**
+ * `/drop/live?id=` (static export: the id is a query param, read with `useSearchParams` inside `<Suspense>`). The
+ * exported HTML shows the room's loading state with its heading until the script runs.
+ */
+export function LiveRoute(deps: LiveRoomDeps) {
+  return (
+    <Suspense fallback={<RoomLoading />}>
+      <LiveFromUrl {...deps} />
+    </Suspense>
+  );
+}
+
+function LiveFromUrl(deps: LiveRoomDeps) {
+  const id = useSearchParams().get("id");
+  // Another drop is another room: nothing of this one's state carries over.
+  return <LiveRoomScreen key={id ?? ""} dropId={id} {...deps} />;
+}
+
+/**
+ * C1–C11 (design-spec §5): every state from the server — the snapshot and `you` from `useLiveDrop`, the REST fallback
+ * while there is no `you` (F06 plan D1). Nothing here comes from a tap; F06b adds the bid.
+ */
+export function LiveRoomScreen({
+  dropId,
+  api = appApi,
+  session = appSession,
+}: { dropId: string | null } & LiveRoomDeps) {
+  if (dropId === null || !UUID.test(dropId)) return <RoomNotFound />;
+  return <RoomGate dropId={dropId} api={api} session={session} />;
+}
+
+/** Where the room sends the user once the drop isn't one to play here (plan D5). */
+function leaveFor(drop: Pick<LiveDrop, "status" | "end">, dropId: string): string | null {
+  const end = drop.end?.type;
+  if (end === "closed" || end === "cancelled") return `/drop/result/?id=${dropId}`;
+  if (end === "postponed") return `/drop/?id=${dropId}`;
+  switch (drop.status) {
+    case "CLOSED":
+    case "AWARDED":
+    case "NO_WINNER":
+    case "CANCELLED":
+      return `/drop/result/?id=${dropId}`;
+    case "POSTPONED":
+      return `/drop/?id=${dropId}`;
+    case "SCHEDULED":
+      return `/drop/wait/?id=${dropId}`;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Reads only what decides which screen shows (loading, offline, the room, a way out). It re-renders on every message,
+ * but the room below it is memoised on the drop id: the header, the feed and the bar each read the socket themselves
+ * (plan D9).
+ */
+function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
+  const live = useLiveDrop(dropId);
+  const router = useRouter();
+  const leave = leaveFor(live, dropId);
+  useEffect(() => {
+    if (leave) router.replace(leave);
+  }, [leave, router]);
+
+  if (leave) return <RoomLoading />;
+  if (live.snapshot === null || live.serverOffsetMs === null) {
+    // G3 only when nothing was ever shown: once there is a snapshot, a lost socket is C10 in the room.
+    if (live.connection === "offline") return <RoomOffline />;
+    return <RoomLoading />;
+  }
+  return <Room dropId={dropId} {...deps} />;
+}
+
+const Room = memo(function Room({ dropId, api, session }: { dropId: string } & Deps) {
+  return (
+    <main className="mx-auto flex h-dvh max-w-md flex-col bg-paper">
+      <RoomHeader dropId={dropId} />
+      <RoomNotices dropId={dropId} />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <RoomBoundary>
+          <RoomFeed dropId={dropId} api={api} session={session} />
+        </RoomBoundary>
+      </div>
+      <RoomBoundary>
+        <RoomBar dropId={dropId} api={api} session={session} />
+      </RoomBoundary>
+    </main>
+  );
+});
+
+/** The app bar (52 px): back to the drop, "Live drop", "Live · 1,284 joined" with the red dot, the phase badge. */
+function RoomHeader({ dropId }: { dropId: string }) {
+  const t = useT();
+  const live = useLiveDrop(dropId);
+  const snapshot = live.snapshot!;
+  const count = useFormatNumber()(snapshot.registeredCount);
+  return (
+    <header className="flex min-h-13 shrink-0 items-center gap-2 px-4">
+      <BackLink dropId={dropId} />
+      <div className="min-w-0 flex-1">
+        <h1 className="text-body font-bold text-indigo">{t("live.roomTitle")}</h1>
+        <p className="flex items-center gap-1.5 text-small text-text-2">
+          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-phase-4" />
+          {t("live.liveSub", { count })}
+        </p>
+      </div>
+      {live.phase ? <PhaseBadge phaseIndex={live.phase.index} resetS={live.phase.resetS} /> : null}
+    </header>
+  );
+}
+
+function BackLink({ dropId }: { dropId: string | null }) {
+  const t = useT();
+  return (
+    <Link
+      href={dropId ? `/drop/?id=${dropId}` : "/?tab=live"}
+      prefetch={false}
+      aria-label={t("common.back")}
+      className="-ml-3 flex size-12 shrink-0 items-center justify-center rounded-full text-indigo focus-visible:outline-2 focus-visible:outline-indigo"
+    >
+      <ChevronLeftIcon className="size-6" />
+    </Link>
+  );
+}
+
+/**
+ * The banners under the app bar. "Reconnecting…" sits in a region that is always mounted, so it is read when it
+ * appears (F03a review A3); the phase banner is its own alert, one per announcement (keyed), for 3 s (L4).
+ */
+function RoomNotices({ dropId }: { dropId: string }) {
+  const live = useLiveDrop(dropId);
+  const off = live.connection === "stale" || live.connection === "offline";
+  const soon = live.phaseSoon;
+  const soonKey = soon ? `${soon.index}@${soon.at}` : null;
+  const [doneKey, setDoneKey] = useState<string | null>(null);
+  return (
+    <div className="shrink-0 px-4 empty:hidden">
+      <ToastSlot className="empty:hidden">
+        {off ? <Banner variant="reconnecting" /> : null}
+      </ToastSlot>
+      {soon && soonKey !== doneKey && soon.index < PHASE_KEYS.length ? (
+        <PhaseSoonBanner
+          key={soonKey}
+          index={soon.index}
+          at={soon.at}
+          resetS={soon.resetS}
+          serverOffsetMs={live.serverOffsetMs!}
+          onTimeout={() => setDoneKey(soonKey)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** C6: "Final phase in 1:00. The clock drops to 0:30." — the time to the phase on the server's clock (plan D6). */
+function PhaseSoonBanner({
+  index,
+  at,
+  resetS,
+  serverOffsetMs,
+  onTimeout,
+}: {
+  index: number;
+  at: string;
+  resetS: number;
+  serverOffsetMs: number;
+  onTimeout: () => void;
+}) {
+  const t = useT("live");
+  const names = useT("detail");
+  const now = useNow(250);
+  const time =
+    now === null
+      ? NO_TIME
+      : formatCountdown(
+          remainingMs({ deadlineMs: Date.parse(at), clientNowMs: now, serverOffsetMs }),
+        );
+  return (
+    <Banner variant="phase" onTimeout={onTimeout}>
+      {t("phaseBanner", {
+        phase: names(PHASE_KEYS[index]!),
+        time,
+        reset: formatCountdown(resetS * 1000),
+      })}
+    </Banner>
+  );
+}
+
+/** The scroll area: the product, who leads, the last five bids (C10 dims it to 55 %). */
+function RoomFeed({ dropId, api, session }: { dropId: string } & Deps) {
+  const t = useT();
+  const live = useLiveDrop(dropId);
+  const snapshot = live.snapshot!;
+  const serverOffsetMs = live.serverOffsetMs!;
+  const { signedIn, settled } = useSettledSession(session);
+  const drop = useQuery({ ...dropQuery(api, dropId, signedIn), enabled: settled });
+  const { user, myHandle } = useRoomUser(dropId, live, { api, session });
+  const leading = isLeading(user, snapshot.leaderHandle, myHandle);
+  const off = live.connection === "stale" || live.connection === "offline";
+  const titleId = useId();
+  const product = drop.data?.product;
+  const registered = user ? user.isRegistered : snapshot.isRegistered;
+  return (
+    <div className={`flex flex-col gap-3 px-4 py-3 ${off ? "opacity-55" : ""}`}>
+      {product ? (
+        <ProductRow
+          imageUrl={product.image}
+          name={product.name}
+          sub={registered && snapshot.entryFeeSantim > 0 ? t("live.prodSub") : t("detail.tag")}
+        />
+      ) : (
+        <div aria-hidden="true" className="min-h-18 rounded-card bg-surface" />
+      )}
+      {snapshot.leaderHandle !== null && snapshot.bidCount > 0 ? (
+        <LeaderRow handle={snapshot.leaderHandle} bidCount={snapshot.bidCount} you={leading} />
+      ) : null}
+      <section aria-labelledby={titleId}>
+        <h2 id={titleId} className="px-1 pb-1 text-small font-bold text-text-2">
+          {t("live.feedTitle")}
+        </h2>
+        <ul className="flex flex-col gap-1">
+          {snapshot.recentBids.slice(0, FEED_ROWS).map((row) => (
+            <FeedRow
+              key={row.seq}
+              kind="bidder"
+              handle={row.handle}
+              seq={row.seq}
+              at={row.at}
+              phoneMask={row.phoneMask ?? null}
+              you={myHandle !== null && row.handle === myHandle}
+              serverOffsetMs={serverOffsetMs}
+            />
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+/** Reports when the clock reaches 0:00 on the shared ticker, so the bar re-renders on that change, not every tick. */
+function EndWatch({ live, onChange }: { live: LiveDrop; onChange: (ended: boolean) => void }) {
+  const now = useNow(250);
+  const left = now === null ? null : live.remainingMs(now);
+  const ended = left !== null && left <= 0;
+  useEffect(() => onChange(ended), [ended, onChange]);
+  return null;
+}
+
+function clockOf(live: LiveDrop, ended: boolean): ClockCapsuleProps {
+  const snapshot = live.snapshot!;
+  const serverOffsetMs = live.serverOffsetMs!;
+  const { deadlineAt } = snapshot;
+  if (ended || !RUNNING.has(snapshot.status) || deadlineAt === null) return { mode: "ended" };
+  if (snapshot.status === "PAUSED") {
+    return { mode: "paused", pausedAt: live.pause?.serverTime ?? null, deadlineAt };
+  }
+  if (live.connection !== "live") return { mode: "offline", deadlineAt, serverOffsetMs };
+  return { mode: "live", phaseIndex: live.phase?.index ?? 0, deadlineAt, serverOffsetMs };
+}
+
+/** F06b sends the bid; F06c opens the top-up. Until then the taps do nothing (F06a report, Gaps). */
+const notYet = () => {};
+
+function buttonProps(button: RoomButton): BidButtonProps {
+  switch (button.state) {
+    case "ready":
+    case "back":
+      return { state: button.state, feeSantim: button.feeSantim, onBid: notYet };
+    case "topup":
+      return "paused" in button
+        ? { state: "topup", paused: true }
+        : { state: "topup", amountSantim: button.amountSantim, onTopup: notYet };
+    default:
+      return button;
+  }
+}
+
+function Hint({ hint }: { hint: RoomHint }) {
+  const t = useT("live");
+  const formatEtb = useFormatEtb();
+  const etb = (santim: number) => noBreak(formatEtb(santim));
+  let text: string;
+  switch (hint.key) {
+    case "next":
+      text = t("next", { fee: etb(hint.feeSantim), then: etb(hint.thenSantim) });
+      break;
+    case "nextLast":
+      text = t("nextLast", { fee: etb(hint.feeSantim) });
+      break;
+    case "hintAll":
+      text = t("hintAll", { max: etb(hint.maxSpendSantim) });
+      break;
+    default:
+      text = t(hint.key);
+  }
+  return <p className="text-center text-small text-text-2">{text}</p>;
+}
+
+/** Becoming outbid, once: the user led, and now someone else does (plan D2). */
+function useOutbidHaptic(leading: boolean, otherLeads: boolean) {
+  const led = useRef(leading);
+  useEffect(() => {
+    if (led.current && !leading && otherLeads) haptic("outbid");
+    led.current = leading;
+  }, [leading, otherLeads]);
+}
+
+/**
+ * The pinned bottom bar (design-spec §5): the toast slot above it, the clock and the phase bar, where the user stands,
+ * spend and today, the bid button (one place for every state), its hint and "See my limits". A spectator gets the
+ * clock and "Joining closed — watching live", no button.
+ */
+function RoomBar({ dropId, api, session }: { dropId: string } & Deps) {
+  const t = useT("live");
+  const live = useLiveDrop(dropId);
+  const snapshot = live.snapshot!;
+  const { user, myHandle } = useRoomUser(dropId, live, { api, session });
+  const [ended, setEnded] = useState(false);
+  const state = roomState({
+    status: snapshot.status,
+    connection: live.connection,
+    remainingMs: ended ? 0 : null,
+    isRegisteredOnSocket: snapshot.isRegistered,
+    leaderHandle: snapshot.leaderHandle,
+    ladderSantim: snapshot.ladderSantim,
+    maxSpendSantim: snapshot.maxSpendSantim,
+    phaseIndex: live.phase?.index ?? null,
+    phaseCount: snapshot.phases.length,
+    user,
+    myHandle,
+    freeTokensFirst: true, // F06b asks "Use free bids first?" (PRD §7: default yes)
+  });
+  const leading = isLeading(user, snapshot.leaderHandle, myHandle);
+  useOutbidHaptic(
+    leading,
+    snapshot.leaderHandle !== null && myHandle !== null && snapshot.leaderHandle !== myHandle,
+  );
+  const off = live.connection !== "live";
+
+  let body: ReactNode;
+  if (state.kind === "spectator") {
+    body = <p className="text-center text-body font-bold text-text-2">{t("spectator")}</p>;
+  } else {
+    body = (
+      <>
+        {state.status ? <StatusLine {...state.status} /> : null}
+        {state.spend ? (
+          <SpendBar
+            bidsLeft={state.spend.bidsLeft}
+            spentSantim={state.spend.spentSantim}
+            maxSpendSantim={state.spend.maxSpendSantim}
+            today={state.spend.today}
+          />
+        ) : null}
+        <BidButton {...buttonProps(state.button)} />
+        {state.hint ? <Hint hint={state.hint} /> : null}
+        {state.limitsLink ? (
+          <Link
+            href="/settings/limits/"
+            prefetch={false}
+            className="flex min-h-12 items-center justify-center text-body font-bold text-link underline"
+          >
+            {t("dailyLink")}
+          </Link>
+        ) : null}
+      </>
+    );
+  }
+
+  return (
+    <section className="relative shrink-0 rounded-t-sheet bg-white px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-sheet">
+      <EndWatch live={live} onChange={setEnded} />
+      {/* F06b's toasts: always mounted, above the bar. */}
+      <ToastSlot className="pointer-events-none absolute inset-x-4 bottom-full mb-3 empty:hidden">
+        {null}
+      </ToastSlot>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col items-center gap-2">
+          <ClockCapsule {...clockOf(live, ended)} />
+          {live.phase ? (
+            <div className="w-full max-w-60">
+              <PhaseBar count={live.phase.count} current={live.phase.index} offline={off} />
+            </div>
+          ) : null}
+        </div>
+        {body}
+      </div>
+    </section>
+  );
+}
+
+/** The loading state (G1) with the room's heading: the exported HTML, and while the socket brings the snapshot. */
+function RoomLoading() {
+  const t = useT();
+  return (
+    <RoomShell>
+      <h1 className="sr-only">{t("live.roomTitle")}</h1>
+      <States state="loading" count={1} />
+    </RoomShell>
+  );
+}
+
+/** G3: no snapshot and no network. The socket retries by itself; "Try again" loads the room again. */
+function RoomOffline() {
+  const t = useT();
+  return (
+    <RoomShell>
+      <h1 className="sr-only">{t("live.roomTitle")}</h1>
+      <States state="offline" onRetry={() => window.location.reload()} />
+    </RoomShell>
+  );
+}
+
+function RoomNotFound() {
+  const t = useT();
+  return (
+    <RoomShell>
+      <h1 className="sr-only">{t("live.roomTitle")}</h1>
+      <section className="flex flex-col items-center gap-6 py-8 text-center">
+        <h2 className="text-title text-indigo">{t("detail.notFound")}</h2>
+        <Link
+          href="/?tab=live"
+          prefetch={false}
+          className="text-body font-bold text-link underline"
+        >
+          {t("states.nextDrops")}
+        </Link>
+      </section>
+    </RoomShell>
+  );
+}
+
+function RoomShell({ children }: { children: ReactNode }) {
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper px-4 pb-6">
+      <header className="flex min-h-13 items-center">
+        <BackLink dropId={null} />
+      </header>
+      {children}
+    </main>
+  );
+}

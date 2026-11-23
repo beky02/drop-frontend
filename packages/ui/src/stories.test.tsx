@@ -34,6 +34,7 @@ const COVERAGE: Record<string, string[]> = {
   ],
   // F04a
   "DesignSystem/WinnerRow": ["Recent"],
+  "DesignSystem/ProductRow": ["Live"],
   "DesignSystem/LedgerRow": ["History"],
   "DesignSystem/Stepper": ["First", "Middle", "Done"],
   "DesignSystem/States": [
@@ -173,6 +174,10 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
   "DesignSystem/ActionBar › Join": (page) =>
     expect(page.querySelector("[data-action-bar] button")?.textContent).toMatch(/ · ETB 10$/),
   "DesignSystem/ProductPhoto › WithTag": (page) => expect(page.querySelector("img")).not.toBeNull(),
+  "DesignSystem/ProductRow › Live": (page) => {
+    expect(page.querySelector("img")?.getAttribute("referrerpolicy")).toBe("no-referrer");
+    expect(page.textContent).toContain("Galaxy A17");
+  },
   "DesignSystem/WinnerRow › Recent": (page) =>
     expect([...page.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
       "Selam_42Galaxy A17",

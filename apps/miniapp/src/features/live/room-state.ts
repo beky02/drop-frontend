@@ -62,6 +62,18 @@ export type RoomState =
 
 const RUNNING = new Set<Snapshot["status"]>(["LIVE", "PAUSED"]);
 
+/**
+ * Leading only when both server answers agree: the user state says so and the snapshot's leader is the user (plan
+ * D2). The status line, the button and the leader row all read this.
+ */
+export function isLeading(
+  user: Pick<UserState, "isLeader"> | null,
+  leaderHandle: string | null,
+  myHandle: string | null,
+): boolean {
+  return user !== null && user.isLeader && myHandle !== null && leaderHandle === myHandle;
+}
+
 export function roomState(input: RoomInput): RoomState {
   const { user, ladderSantim } = input;
   if (user ? !user.isRegistered : !input.isRegisteredOnSocket) return { kind: "spectator" };
@@ -89,8 +101,7 @@ export function roomState(input: RoomInput): RoomState {
   if (input.status === "PAUSED") return play({ state: "paused" }, { status: "paused" });
   if (!user) return play({ state: "syncing" }, null);
 
-  // Leading only when both server answers agree: the user state says so and the snapshot's leader is the user (D2).
-  const leading = user.isLeader && input.myHandle !== null && input.leaderHandle === input.myHandle;
+  const leading = isLeading(user, input.leaderHandle, input.myHandle);
   if (leading) return play({ state: "leading" }, { status: "leading" }, { key: "hintLeading" });
 
   const { nextBidNumber: bidNumber, nextFeeSantim: feeSantim } = user;
