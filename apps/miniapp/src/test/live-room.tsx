@@ -17,13 +17,24 @@ import { createSchemaValidator } from "@drop/live/validate";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
+import { Fragment, type ReactNode } from "react";
 import { createBidPrompts } from "../features/live/bid-prompts";
 import { LiveRoute } from "../features/live/live-room-screen";
 import { createAppApi } from "../lib/api";
 import { AppLiveProvider, createAppLive, refetchUserState } from "../lib/live";
 import { createAppQueryClient } from "../lib/query-client";
+import type { Session } from "../lib/session";
 import { SessionGate } from "../lib/session-gate";
+import type { ApiClient } from "@drop/api";
+import type { BidPrompts } from "../features/live/bid-prompts";
 import { memoryStorage, problem } from "./app";
+
+/** What a route under test is mounted with: the app's API client, session and the room's bid prompts. */
+export interface RouteDeps {
+  api: ApiClient;
+  session: Session;
+  prompts: BidPrompts;
+}
 
 export interface LiveRoomOptions {
   locale?: Locale;
@@ -35,6 +46,8 @@ export interface LiveRoomOptions {
   mock?: MockApi;
   /** This tab's sessionStorage (default: a new one): pass the same one again for a reload. */
   storage?: Storage;
+  /** The route to mount (default `/drop/live`): the waiting room (F07a), or a test router over several. */
+  route?: (deps: RouteDeps) => ReactNode;
 }
 
 /** One page load of the room (the caller sets `?id=` in its next/navigation mock first). */
@@ -46,6 +59,7 @@ export async function renderLiveRoom(
     delay,
     mock = createMockApi({ liveUrl: FAKE_LIVE_URL }),
     storage = memoryStorage(),
+    route = (deps) => <LiveRoute {...deps} />,
   }: LiveRoomOptions = {},
 ) {
   /** Every request that left the app, in order: whose token it carried and its key (F06f SEC1). */
@@ -94,7 +108,7 @@ export async function renderLiveRoom(
       <I18nProvider store={store}>
         <AppLiveProvider live={live}>
           <SessionGate session={app.session}>
-            <LiveRoute key={n} api={app.api} session={app.session} prompts={prompts} />
+            <Fragment key={n}>{route({ api: app.api, session: app.session, prompts })}</Fragment>
           </SessionGate>
         </AppLiveProvider>
       </I18nProvider>

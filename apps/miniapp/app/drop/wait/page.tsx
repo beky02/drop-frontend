@@ -1,5 +1,5 @@
-import { IdRoute } from "@/components/IdRoute";
+import { WaitRoute } from "@/features/wait/wait-screen";
 
 export default function Page() {
-  return <IdRoute path="/drop/wait" />;
+  return <WaitRoute />;
 }

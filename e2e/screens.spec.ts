@@ -3,6 +3,7 @@ import { LOCALES, MESSAGES, ROUTES, presetLocale, slugFor, titleFor, urlFor } fr
 import { DETAIL_STATES, JOIN_STATES, reachDetailState, reachJoinState } from "./detail";
 import { HOME_STATES, reachHomeState } from "./home";
 import { LIVE_STATES, openDemoRoom, reachLiveState } from "./live-room";
+import { WAIT_STATES, reachWaitState } from "./wait-room";
 import { A1_STATES, reachA1State } from "./welcome";
 
 // `pnpm screens [--grep <name>]` → e2e/screenshots/<screen>-<state>-<am|en>.png at 360 × 800.
@@ -116,6 +117,18 @@ for (const locale of LOCALES) {
         await page.getByRole("button", { name: "Live room demo (mock mode)" }).click();
         await expect(page.getByRole("dialog", { name: "Live room demo" })).toBeVisible();
       }
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });
+    });
+  }
+}
+
+// F07a: B1, the waiting room — every row of the plan's Screens and states.
+for (const locale of LOCALES) {
+  for (const state of WAIT_STATES) {
+    const name = `wait-${state}-${locale}`;
+    test(name, async ({ page, request }, testInfo) => {
+      await reachWaitState(page, request, testInfo, locale, state);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });
     });
