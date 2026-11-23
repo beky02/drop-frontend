@@ -78,7 +78,7 @@ review of every fix nobody re-reviewed (backlog §1). Real telebirr top-ups also
 | [F06c](F06c/spec.md) | Split from F06: C9a's top-up and F7's reality check | C9a, F7 | F06b, F07b | todo |
 | [F06d](F06d/spec.md) | Follow-up to F06b: "Use free bids first?" once per drop | — | F06b | done |
 | [F06e](F06e/spec.md) | Follow-up to F06b: an in-page demo panel for the live room in pnpm dev | — | F06b | done |
-| [F06f](F06f/spec.md) | Follow-up to F06: live-room polish — the bid answer before a stopped room, hand-over and C1 tests, Amharic layout | C1, C4–C11 | F06b, F05g | planned |
+| [F06f](F06f/spec.md) | Follow-up to F06: live-room polish — the bid answer before a stopped room, hand-over and C1 tests, Amharic layout | C1, C4–C11 | F06b, F05g | verifying |
 | [F07](F07/spec.md) | Waiting room, top-up, telebirr hand-off | B1–B4, G4 | F04, F04d | in_progress |
 | [F07a](F07a/spec.md) | Split from F07: the waiting room (B1) | B1 | F04, F05 | todo |
 | [F07b](F07b/spec.md) | Split from F07: the top-up sheet and the telebirr hand-off (deferred) | B2–B4, G4 | F04d, F07a | todo |
