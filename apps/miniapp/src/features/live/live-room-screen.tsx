@@ -45,6 +45,7 @@ import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { GenericError } from "../../components/generic-error";
+import { reloadPage } from "../../lib/reload";
 import { lateSeconds } from "./bid-answer";
 import { bidPrompts as appBidPrompts, bidStep, type BidPrompts } from "./bid-prompts";
 import { BidSheet } from "./bid-sheet";
@@ -139,7 +140,7 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
 
   if (leave) return <RoomLoading />;
   // The socket's own answers (contract 0.6.0, F05g): no such drop, or this connection was replaced (4409).
-  if (live.stopped === "notFound") return <RoomNotFound />;
+  if (live.stopped === "notFound") return <RoomNotFound focusTitle />;
   if (live.stopped === "replaced") return <RoomReplaced />;
   if (live.snapshot === null || live.serverOffsetMs === null) {
     // G3 only when nothing was ever shown: once there is a snapshot, a lost socket is C10 in the room.
@@ -802,21 +803,33 @@ function RoomReplaced() {
       <h1 className="sr-only">{t("live.roomTitle")}</h1>
       <GenericError
         busy={false}
+        focusTitle
         onRetry={() => {
-          if (navigator.onLine) window.location.reload();
+          if (navigator.onLine) reloadPage();
         }}
       />
     </RoomShell>
   );
 }
 
-function RoomNotFound() {
+/** `focusTitle`: it replaced the loading screen after the socket's NOT_FOUND, so its title takes focus (review A2). */
+function RoomNotFound({ focusTitle = false }: { focusTitle?: boolean }) {
   const t = useT();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (focusTitle) heading.current?.focus({ preventScroll: true });
+  }, [focusTitle]);
   return (
     <RoomShell>
       <h1 className="sr-only">{t("live.roomTitle")}</h1>
       <section className="flex flex-col items-center gap-6 py-8 text-center">
-        <h2 className="text-title text-indigo">{t("detail.notFound")}</h2>
+        <h2
+          ref={heading}
+          tabIndex={focusTitle ? -1 : undefined}
+          className="text-title text-indigo outline-none"
+        >
+          {t("detail.notFound")}
+        </h2>
         <Link
           href="/?tab=live"
           prefetch={false}

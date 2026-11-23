@@ -216,9 +216,11 @@ export async function startFakeLiveServer({
       case "drop":
         if (
           request.code !== undefined &&
-          !(Number.isInteger(request.code) && request.code >= 1000)
+          !(Number.isInteger(request.code) && request.code >= 3000 && request.code <= 4999)
         ) {
-          throw new ControlError("code must be a close code");
+          // Only application codes reach the client as sent (ws refuses most 1xxx ones): anything else would quietly
+          // become a 1006 cut (review C2/Q5). Omit `code` for a cut.
+          throw new ControlError("code must be an application close code (3000–4999)");
         }
         fake.drop(request.code);
         return;
