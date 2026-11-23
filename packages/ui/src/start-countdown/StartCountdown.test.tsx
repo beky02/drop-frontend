@@ -1,0 +1,88 @@
+import { act, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { I18nProvider } from "@drop/i18n";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NO_TIME } from "../hooks/use-now";
+import { renderIntl } from "../test/render";
+import { StartCountdown } from "./StartCountdown";
+
+const NOW = Date.UTC(2026, 10, 23, 17, 0, 0); // the fake phone clock: 8:00 PM in Addis
+const iso = (ms: number) => new Date(ms).toISOString();
+const HOUR = 3_600_000;
+
+const timer = () => screen.getByRole("timer");
+const digits = () => timer().querySelector("[data-digits]")?.textContent;
+const tick = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+describe("StartCountdown (B1)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("counts down to the start on the server's clock: the offset is applied", () => {
+    // The server is 90 s ahead of this phone: 5:14:30 to the start on the phone's clock is 5:13:00 on the server's.
+    renderIntl(
+      <StartCountdown
+        startAt={iso(NOW + 5 * HOUR + 14 * 60_000 + 30_000)}
+        serverOffsetMs={90_000}
+      />,
+    );
+    expect(digits()).toBe("5:13:00");
+    tick(1_000);
+    expect(digits()).toBe("5:12:59");
+  });
+
+  it("is a timer named Starts in that doesn't announce its ticks", () => {
+    renderIntl(<StartCountdown startAt={iso(NOW + 52_000)} serverOffsetMs={0} />);
+    expect(timer()).toHaveAttribute("aria-live", "off");
+    expect(timer()).toHaveAccessibleName("Starts in");
+    expect(digits()).toBe("0:52");
+  });
+
+  it("days ahead: the days on their own line, then h:mm:ss", () => {
+    renderIntl(<StartCountdown startAt={iso(NOW + 2 * 24 * HOUR + 5 * HOUR)} serverOffsetMs={0} />);
+    expect(timer().querySelector("[data-days]")?.textContent).toBe("2 days");
+    expect(digits()).toBe("5:00:00");
+    expect(timer().textContent).toBe("2 days5:00:00");
+  });
+
+  it("at the start: 0:00 and Starting now…, never below zero", () => {
+    renderIntl(<StartCountdown startAt={iso(NOW + 400)} serverOffsetMs={0} />);
+    expect(digits()).toBe("0:01");
+    expect(timer()).toHaveAccessibleName("Starts in");
+    tick(500);
+    expect(digits()).toBe("0:00");
+    expect(timer()).toHaveAccessibleName("Starting now…");
+    tick(5_000);
+    expect(digits()).toBe("0:00");
+  });
+
+  it("no server clock yet (before the first pong): the date in Addis, never a countdown from the phone", () => {
+    renderIntl(<StartCountdown startAt={iso(NOW + 5 * HOUR)} serverOffsetMs={null} />);
+    expect(screen.queryByRole("timer")).toBeNull();
+    expect(screen.getByText("Starts Nov 24, 1:00 AM")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\d:\d\d:\d\d/);
+  });
+
+  it("the exported HTML shows the placeholder, not a countdown from 0", () => {
+    const html = renderToString(
+      <I18nProvider locale="en">
+        <StartCountdown startAt={iso(NOW + 52_000)} serverOffsetMs={0} />
+      </I18nProvider>,
+    );
+    expect(html).toContain(NO_TIME);
+    expect(html).not.toContain("0:52");
+  });
+
+  it("Amharic: the label and days are translated", () => {
+    renderIntl(
+      <StartCountdown startAt={iso(NOW + 2 * 24 * HOUR + 5 * HOUR)} serverOffsetMs={0} />,
+      "am",
+    );
+    expect(timer()).toHaveAccessibleName("ለመጀመር");
+    expect(timer().querySelector("[data-days]")?.textContent).toBe("2 ቀን");
+  });
+});

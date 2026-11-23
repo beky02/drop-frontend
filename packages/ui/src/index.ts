@@ -50,6 +50,7 @@ export { noBreak } from "./no-break";
 export { shownMask } from "./phone-mask";
 export { Sheet, SheetRows } from "./sheet/Sheet";
 export { SpendBar, type SpendBarProps } from "./spend-bar/SpendBar";
+export { StartCountdown, type StartCountdownProps } from "./start-countdown/StartCountdown";
 export { States, type StatesProps } from "./states/States";
 export { ANNOUNCE_MS, StatusLine, type StatusLineProps } from "./status-line/StatusLine";
 export { Stepper } from "./stepper/Stepper";
