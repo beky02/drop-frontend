@@ -81,7 +81,7 @@ review of every fix nobody re-reviewed (backlog §1). Real telebirr top-ups also
 | [F06f](F06f/spec.md) | Follow-up to F06: live-room polish — the bid answer before a stopped room, hand-over and C1 tests, Amharic layout | C1, C4–C11 | F06b, F05g | done |
 | [F06g](F06g/spec.md) | Follow-up to F06e: a simulated drop that runs by itself in pnpm dev (mock mode) | — | F06e, F06f | done |
 | [F07](F07/spec.md) | Waiting room, top-up, telebirr hand-off | B1–B4, G4 | F04, F04d | in_progress |
-| [F07a](F07a/spec.md) | Split from F07: the waiting room (B1) | B1 | F04, F05 | todo |
+| [F07a](F07a/spec.md) | Split from F07: the waiting room (B1) | B1 | F04, F05 | planned |
 | [F07b](F07b/spec.md) | Split from F07: the top-up sheet and the telebirr hand-off (deferred) | B2–B4, G4 | F04d, F07a | todo |
 | [F08](F08/spec.md) | Results + Practice drop | D1–D4, A5a–c | F06a, F06b | todo |
 | [F09](F09/spec.md) | Claim flow | E1–E3, G7 | F08 | todo |

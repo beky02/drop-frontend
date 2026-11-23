@@ -1,7 +1,7 @@
 ---
 id: F07a
 title: "Split from F07: the waiting room (B1)"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: planned # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F04, F05]
 frames: ["B1"]
 touches_money: true # true → money-reviewer (the readiness card's numbers)
