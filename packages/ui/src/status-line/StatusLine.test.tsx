@@ -29,6 +29,11 @@ describe("StatusLine", () => {
     [{ status: "daily", limitSantim: 30000 }, nb("You've reached your daily limit (ETB 300)")],
     [{ status: "ended" }, "Drop ended · result coming"],
     [{ status: "offline" }, "Connection lost"],
+    [{ status: "paused" }, "The drop is paused. The clock stands still."],
+    [
+      { status: "monthly", limitSantim: 200000 },
+      nb("You've reached your monthly limit (ETB 2,000)"),
+    ],
   ];
   for (const [props, text] of copy) {
     it(`${props.status}: "${text}"`, () => {
@@ -107,6 +112,15 @@ describe("StatusLine", () => {
     rerender(<StatusLine status="leading" />);
     rerender(<StatusLine status="outbid" by="Abel_77" />);
     expect(region().textContent).toBe("You've been outbid by Abel_77");
+  });
+
+  it("none (the room's server answers disagree for a moment, F06a A3): no line, the region stays; none → outbid is announced", () => {
+    const { rerender } = renderIntl(<StatusLine status="leading" />);
+    rerender(<StatusLine status="none" />);
+    expect(document.querySelector("[data-status] > p")).toBeNull();
+    expect(region().textContent).toBe("");
+    rerender(<StatusLine status="outbid" by="Meron_19" />);
+    expect(region().textContent).toBe("You've been outbid by Meron_19");
   });
 
   it("mounted already outbid (a reload) announces nothing", () => {

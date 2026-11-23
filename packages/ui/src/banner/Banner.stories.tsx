@@ -9,7 +9,13 @@ type Story = StoryObj;
 export const Phase: Story = {
   render: function Phase() {
     const t = useT("live");
-    return <Banner variant="phase">{t("phaseBanner")}</Banner>;
+    const names = useT("detail");
+    // C6: what the room shows 60 s before the final phase (F06a D6).
+    return (
+      <Banner variant="phase">
+        {t("phaseBanner", { phase: names("phases.3"), time: "1:00", reset: "0:30" })}
+      </Banner>
+    );
   },
 };
 

@@ -176,7 +176,7 @@
     "offStatus": "Connection lost",
     "offBtn": "Reconnecting…",
     "offBanner": "Reconnecting… your bids are safe",
-    "phaseBanner": "Final phase in 1:00. The clock drops to 30 sec.",
+    "phaseBanner": "{phase} phase in {time}. The clock drops to {reset}.",
     "toastTitle": "Too late.",
     "toastBody": "The clock hit zero {seconds} s before your bid arrived. You weren't charged.",
     "placedTitle": "Bid #{n} placed.",
@@ -215,7 +215,12 @@
     "spentOf": "{spent} / {max}",
     "seq": "#{seq}",
     "agoMin": "{n} min ago",
-    "topupAmountBtn": "Top up {amount} to bid"
+    "topupAmountBtn": "Top up {amount} to bid",
+    "syncing": "Checking your bids…",
+    "pausedBtn": "Bidding is paused",
+    "pausedStatus": "The drop is paused. The clock stands still.",
+    "monthlyStatus": "You've reached your monthly limit ({limit})",
+    "monthlyBtn": "Monthly limit reached"
   },
   "claim": {
     "title": "We'll call you",

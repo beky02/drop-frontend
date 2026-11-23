@@ -1,7 +1,7 @@
 ---
 id: F06
 title: "Live room — every state"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F03a, F03b, F05, F05e, F05f]
 frames: ["C1–C11", "F7"] # LiveRoom.dc.html views
 touches_money: true # true → money-reviewer

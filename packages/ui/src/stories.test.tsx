@@ -34,6 +34,7 @@ const COVERAGE: Record<string, string[]> = {
   ],
   // F04a
   "DesignSystem/WinnerRow": ["Recent"],
+  "DesignSystem/ProductRow": ["Live"],
   "DesignSystem/LedgerRow": ["History"],
   "DesignSystem/Stepper": ["First", "Middle", "Done"],
   "DesignSystem/States": [
@@ -73,7 +74,10 @@ const COVERAGE: Record<string, string[]> = {
     "TopupPaused",
     "AllUsed",
     "Daily",
+    "Monthly",
     "Off",
+    "Syncing",
+    "Paused",
     "Ended",
     "Practice",
   ],
@@ -85,6 +89,8 @@ const COVERAGE: Record<string, string[]> = {
     "Topup",
     "AllUsed",
     "Daily",
+    "Monthly",
+    "Paused",
     "Ended",
     "Offline",
   ],
@@ -168,6 +174,10 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
   "DesignSystem/ActionBar › Join": (page) =>
     expect(page.querySelector("[data-action-bar] button")?.textContent).toMatch(/ · ETB 10$/),
   "DesignSystem/ProductPhoto › WithTag": (page) => expect(page.querySelector("img")).not.toBeNull(),
+  "DesignSystem/ProductRow › Live": (page) => {
+    expect(page.querySelector("img")?.getAttribute("referrerpolicy")).toBe("no-referrer");
+    expect(page.textContent).toContain("Galaxy A17");
+  },
   "DesignSystem/WinnerRow › Recent": (page) =>
     expect([...page.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
       "Selam_42Galaxy A17",
@@ -263,6 +273,9 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
   "DesignSystem/BidButton › Daily": (page) => bidButton(page, "locked"),
   "DesignSystem/BidButton › Off": (page) => bidButton(page, "locked"),
   "DesignSystem/BidButton › Ended": (page) => bidButton(page, "locked"),
+  "DesignSystem/BidButton › Syncing": (page) => bidButton(page, "busy", /^Checking|በማረጋገጥ/),
+  "DesignSystem/BidButton › Paused": (page) => bidButton(page, "locked"),
+  "DesignSystem/BidButton › Monthly": (page) => bidButton(page, "locked"),
   "DesignSystem/BidButton › Practice": (page) => {
     bidButton(page, "tap");
     expect(page.querySelector("button")?.textContent).not.toContain("ETB");
@@ -280,6 +293,8 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
     expect(page.querySelector("[data-status] > p")?.textContent).toMatch(/ETB\s4 · .*ETB\s10$/),
   "DesignSystem/StatusLine › Daily": (page) =>
     expect(page.querySelector("[data-status] > p")?.textContent).toMatch(/ETB\s300/),
+  "DesignSystem/StatusLine › Monthly": (page) =>
+    expect(page.querySelector("[data-status] > p")?.textContent).toMatch(/ETB\s2,000/),
   "DesignSystem/StatusLine › Offline": (page) =>
     expect(page.querySelector('[data-status="offline"] svg')).toHaveClass("text-offline"),
   "DesignSystem/SpendBar › Start": (page) => spendBar(page, "bg-indigo", null),

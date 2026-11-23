@@ -4,7 +4,7 @@ import { useFormatEtb, useT } from "@drop/i18n";
 import type { ReactNode } from "react";
 import { useTapLatch } from "../button/use-tap-latch";
 import { cx } from "../cx";
-import { CheckIcon, LockIcon, PlusIcon, RefreshIcon, Spinner } from "../icons";
+import { CheckIcon, LockIcon, PauseIcon, PlusIcon, RefreshIcon, Spinner } from "../icons";
 
 export type BidButtonProps =
   /** "Bid · ETB 2" / outbid "Bid back · ETB 10": the next bid's fee (`you.nextFeeSantim`). */
@@ -21,8 +21,17 @@ export type BidButtonProps =
   | { state: "allused"; maxBids: number }
   /** The daily limit is reached (C9c). */
   | { state: "daily" }
+  /** The monthly limit is reached (C9c's look; F06a Q1). */
+  | { state: "monthly" }
   /** The socket is stale (C10). */
   | { state: "off" }
+  /**
+   * A snapshot has come but not the user's own state yet (`you` or `GET /drops/{id}/me`): locked, spinner, "Checking
+   * your bids…" — never "Placing bid…", since nothing is in flight (F06a Q2). Only until the first user state.
+   */
+  | { state: "syncing" }
+  /** The drop is PAUSED by DROP: bids are refused (`NOT_LIVE`) until it resumes (F06a Q2). */
+  | { state: "paused" }
   /** The clock hit zero or the drop closed (C8). */
   | { state: "ended" }
   /** The practice drop (A5b): nothing is charged, so no amount. */
@@ -94,9 +103,21 @@ export function BidButton(props: BidButtonProps) {
       label = t("dailyBtn");
       icon = <LockIcon />;
       break;
+    case "monthly":
+      label = t("monthlyBtn");
+      icon = <LockIcon />;
+      break;
     case "off":
       label = t("offBtn");
       icon = <RefreshIcon />;
+      break;
+    case "syncing":
+      label = t("syncing");
+      icon = <Spinner />;
+      break;
+    case "paused":
+      label = t("pausedBtn");
+      icon = <PauseIcon />;
       break;
     case "ended":
       label = t("ended");
@@ -108,7 +129,7 @@ export function BidButton(props: BidButtonProps) {
     }
   }
 
-  const busy = props.state === "sending";
+  const busy = props.state === "sending" || props.state === "syncing";
   const blocked = action === undefined;
   const tap = useTapLatch(action, blocked);
 

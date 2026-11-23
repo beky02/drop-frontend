@@ -23,6 +23,7 @@ import {
   type FakeLive,
 } from "../packages/live/src/testing/index";
 import { createSchemaValidator } from "../packages/live/src/validate";
+import type { DropMessage } from "../packages/live/src/drop-state";
 import type { ClientMessage, ServerMessage } from "../packages/live/src/ws-types";
 
 export const SCRIPTS = {
@@ -50,6 +51,11 @@ export type ControlRequest = { scope?: string } & (
     }
   /** Contract-valid messages only (400 otherwise); `pushRaw` sends anything, to test the client's validator. */
   | { do: "push"; messages: ServerMessage[] }
+  /**
+   * Every `sub` of the drop is answered with these contract-valid messages (a snapshot, a `you`…), until the next
+   * `play` or `reply` for it: how a screen test sets its room up (F06a).
+   */
+  | { do: "reply"; dropId: string; messages: DropMessage[] }
   | { do: "pushRaw"; data: string }
   | { do: "drop" }
   | { do: "refuse"; ms: number }
@@ -181,6 +187,21 @@ export async function startFakeLiveServer({
         if (invalid.length > 0)
           throw new ControlError(`not contract messages: ${invalid.join("; ")}`);
         fake.push(...request.messages);
+        return;
+      }
+      case "reply": {
+        if (typeof request.dropId !== "string" || !UUID.test(request.dropId)) {
+          throw new ControlError("dropId must be a UUID (the contract's)");
+        }
+        if (!Array.isArray(request.messages)) throw new ControlError("messages must be an array");
+        const invalid = request.messages.map(checkServer).filter((why) => why !== null);
+        if (invalid.length > 0)
+          throw new ControlError(`not contract messages: ${invalid.join("; ")}`);
+        if (request.messages.some((m) => m.type === "pong" || m.dropId !== request.dropId)) {
+          throw new ControlError("a reply holds the drop's own messages only");
+        }
+        const messages = request.messages;
+        fake.play({ name: "reply", dropId: request.dropId, subReplies: [{ messages }], steps: [] });
         return;
       }
       case "pushRaw":

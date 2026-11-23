@@ -85,11 +85,38 @@ export const Daily: Story = {
   ),
 };
 
+/** C9c for the monthly limit (F06a Q1). */
+export const Monthly: Story = {
+  render: () => (
+    <Bar>
+      <BidButton state="monthly" />
+    </Bar>
+  ),
+};
+
 /** C10: reconnecting. */
 export const Off: Story = {
   render: () => (
     <Bar>
       <BidButton state="off" />
+    </Bar>
+  ),
+};
+
+/** F06a Q2: a snapshot, but the user's own state hasn't come yet. */
+export const Syncing: Story = {
+  render: () => (
+    <Bar>
+      <BidButton state="syncing" />
+    </Bar>
+  ),
+};
+
+/** F06a Q2: DROP paused the drop. */
+export const Paused: Story = {
+  render: () => (
+    <Bar>
+      <BidButton state="paused" />
     </Bar>
   ),
 };
