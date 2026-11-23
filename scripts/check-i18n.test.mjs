@@ -32,7 +32,7 @@ describe("the am/en key check (pnpm check, F02b AC 1)", () => {
   it("passes the real messages and lists their TODO(am) keys", () => {
     const { code, output } = run();
     expect(code).toBe(0);
-    expect(output).toContain("live.feeChanged");
+    expect(output).toContain("wallet.returnBtn");
     expect(output).toContain("wallet.returnBtn");
     expect(output).toMatch(/TODO\(am\)/);
   });

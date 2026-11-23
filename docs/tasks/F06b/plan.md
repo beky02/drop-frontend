@@ -153,6 +153,7 @@ cache, above the room, so Back, a hand-over or the navigation to the result can'
   the frames, now that a held token shows "free bid" (added while implementing).
 - `packages/ui/src/bid-button/*`, `packages/ui/src/stories.test.tsx`, `packages/ui/README.md` — `free`.
 - `packages/i18n/src/messages/{en,am}.json` — Q2's keys.
+- `scripts/check-i18n.test.mjs` — its real-messages example was `live.feeChanged`, now translated (added while verifying).
 - `e2e/live-room.ts`, `e2e/screens.spec.ts`, `e2e/a11y.spec.ts` — the states above; `e2e/live-room.spec.ts` — C1 →
   C2 → C3 on the real fake server.
 - `docs/tasks/F06b/*`, `docs/tasks/README.md`.
