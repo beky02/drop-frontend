@@ -36,6 +36,11 @@ export interface LiveStory {
   phaseAt(s: number): { phaseIndex: number; resetS: number };
   /** A LIVE snapshot at bid `seq`, `atS` seconds in: 0:52 left, the last five bids, 1,284 joined. */
   snapshot(seq: number, atS: number, overrides?: Partial<Snapshot>): Snapshot;
+  /**
+   * A SCHEDULED snapshot `atS` seconds from the start (negative: before it; F07a's waiting room): no running clock, no
+   * bids, 2,140 joined, the user registered. Its `you` is `you(0, atS, { bidsUsed: 0, … })`.
+   */
+  scheduled(atS: number, overrides?: Partial<Snapshot>): Snapshot;
   /** Bid `seq` at `atS` seconds: the clock resets to the phase's reset from then. Even seqs Selam_42, odd Meron_19. */
   bid(seq: number, atS: number, overrides?: Partial<BidRow>): Bid;
   you(seq: number, atS: number, overrides?: Partial<You>): You;
@@ -103,6 +108,31 @@ export function liveStory({
         recentBids: Array.from({ length: Math.min(5, seq) }, (_, i) =>
           row(seq - i, atS - 8 - i * 8),
         ).reverse(),
+        isRegistered: true,
+        ...overrides,
+      };
+    },
+    scheduled(atS, overrides = {}) {
+      return {
+        ...base(0, atS),
+        type: "snapshot",
+        status: "SCHEDULED",
+        startAt: at(0),
+        startedAt: null,
+        pausedTotalMs: 0,
+        deadlineAt: null,
+        phaseIndex: null,
+        resetS: null,
+        nextPhaseAt: null,
+        phases: [...SAMPLE_PHASES],
+        ladderSantim: [...SAMPLE_LADDER_SANTIM],
+        entryFeeSantim: 1000,
+        maxSpendSantim: 16800,
+        bidCount: 0,
+        registeredCount: 2140,
+        leaderHandle: null,
+        leaderPhoneMask: null,
+        recentBids: [],
         isRegistered: true,
         ...overrides,
       };

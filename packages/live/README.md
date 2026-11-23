@@ -37,6 +37,13 @@ const left = now === null ? null : remainingMs(now);
 | `end` | `closed` / `cancelled` / `postponed` (`DropEnd`) | the event itself; on `cancelled` and `postponed` refetch `GET /drops/{id}/me` and the wallet (no `you` follows) |
 | `remainingMs(clientNowMs)` | core-ts `remainingMs` with the offset | frozen at the pause while PAUSED, `0` once ended, `null` with nothing to count (before the start, no offset, a PAUSED snapshot); the same function while the snapshot, pause and offset are |
 
+**Asking again (F07a):** `useLiveResync(dropId)` returns `() => client.resync(dropId)`: one more `sub` on the open
+socket for a fresh snapshot and the user's `you`, as after a gap — for a user who joined while the channel was a
+spectator's (contract: "After joining while watching, send sub again to get yours"). Nothing when the drop isn't
+followed, its `sub` is still waiting, the server doesn't know it, no socket is open (the next one subscribes anyway) or
+the client is closed. Every `sub` counts toward the server's 1008 limit (30 messages in 10 s): the waiting room asks at
+most once per mount.
+
 The view is a new frozen object on every change and the same object otherwise: `useLiveDrop` re-renders on
 messages and connection changes, never on a tick or an unchanged pong.
 
@@ -97,7 +104,8 @@ per direction). It answers `ping` from its own clock, records `received` frames 
 `at`, `closedAt`, `state`), and `push`/`pushRaw`/`drop`/`refuse(ms)`/`hang(ms)`/`silence` change the network;
 `validateClient: createSchemaValidator("ClientMessage")` fails the test on a frame the contract rejects. `play(script)`
 replays a scripted sequence — `gapScript`, `duplicateScript`, `disconnectScript`, `silentScript` — built with
-`liveStory({ dropId, startedAtMs })`, the Galaxy A17 room of `ws-types.test.ts`. Worked examples: `src/client.test.ts`,
+`liveStory({ dropId, startedAtMs })`, the Galaxy A17 room of `ws-types.test.ts` (`scheduled(atS)`: the same drop
+before its start, F07a). Worked examples: `src/client.test.ts`,
 `src/react.test.tsx`.
 
 **On a real socket (F05b):** `e2e/fake-live-server.ts` puts one of these fakes per scope behind a `ws` server on
@@ -110,6 +118,7 @@ mock build in Chromium).
 
 **Built in:** F01b (generated types), F05a (client, hook, fake), F05b (callbacks, `Retry-After`, hidden close; the
 real fake server and the mini-app's wiring), F05c (a final `close()`, the aborted ticket request),
-F05d (the timeout waits for the session), F05f (and is told when work begins). **Rules:** never imported by `packages/practice`.
+F05d (the timeout waits for the session), F05f (and is told when work begins), F07a (`resync`, `useLiveResync`,
+`liveStory().scheduled`). **Rules:** never imported by `packages/practice`.
 `ws-types.ts` is generated — never edit it. The main entry never reaches `testing/` or `validate.ts`
 (`src/entry.test.ts`).
