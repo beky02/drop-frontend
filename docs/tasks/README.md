@@ -8,10 +8,36 @@ Each folder here is one unit of work for the `/task` workflow (`.claude/skills/t
 - `<ID>/plan.md` — written in Phase 1: decisions, conflicts, screens and states, files, AC → tests.
 - `<ID>/report.md` — written in Phase 3–4: review brief, gate results, AC evidence, tests proven,
   screenshots, review findings, deviations, contract requests, follow-ups.
+- [`BACKLOG.md`](BACKLOG.md) — every open follow-up across tasks, by the task that should take it (see
+  [Backlog](#backlog)).
 
 Status: `todo` → `in_progress` → `planned` → `verifying` → `done`, or `blocked`. `/task` keeps the spec's
-frontmatter and this table in step. Order: F01 → F02 → F03 → (F04 ∥ F05) → F06 → F07 → F08 → F09 → F10 →
-F11 → F12 (KICKOFF §6).
+frontmatter and this table in step. A parent task (F06) stays `in_progress` until its last split is done. Original
+order: F01 → F02 → F03 → (F04 ∥ F05) → F06 → F07 → F08 → F09 → F10 → F11 → F12 (KICKOFF §6). What comes next is
+under [Next up](#next-up).
+
+## Next up
+
+Set on 23 Nov 2026 (main `b7ce59e`). F01–F05 are done. F06 is done except F06c.
+
+1. **F07** — waiting room, top-up, telebirr hand-off. Unblocked, and on the path to real top-ups. Take F04e A3, A6
+   and A12 with it, since F07 rewrites that code, plus its rows in the backlog. At its start, write the F7
+   reality-check contract request so drop-backend has time before F06c.
+2. **F06c** — C9a's top-up and F7, after F07. When it's done, F06 is done.
+3. **F04e** — the rest of part A as one short task. Part B once request 014 is answered and synced.
+4. **F06f** (to be written from the backlog) — live-room polish, L2 first, before F08 reuses the room.
+5. **F08 → F09** — results and practice, then the claim.
+6. **F12** — hardening, with the combined review of every fix nobody re-reviewed (backlog §1).
+
+**Can run alongside**, each in its own session and worktree:
+- **F11**, the admin app. A separate app, so no file overlap with the mini-app.
+- **F10**, wallet and settings. It depends only on F04, but it shares the i18n catalogues and navigation with F07.
+  Expect merge conflicts in `packages/i18n` messages.
+
+**Small chores, any time:** `contracts: sync 0.10.2` (its own PR, wording only), the run id in `scopeFor()` (so
+`pnpm verify` stays green beside `pnpm dev`), and updating the contract requests' statuses.
+
+## All tasks
 
 | ID | Title | Frames | Depends on | Status |
 | --- | --- | --- | --- | --- |
@@ -56,3 +82,14 @@ F11 → F12 (KICKOFF §6).
 | [F10](F10/spec.md) | Wallet, Settings, limits, help | F1–F6, G6 | F04 | todo |
 | [F11](F11/spec.md) | Admin app | — | F01, F03a | todo |
 | [F12](F12/spec.md) | Hardening | all | all | todo |
+
+## Backlog
+
+[`BACKLOG.md`](BACKLOG.md) holds every open follow-up, so none stays buried in an old report.
+- **At a plan gate:** read the backlog rows for this task. Take each one into the plan, or leave it with a reason.
+- **At finish:** copy the report's new follow-ups into the backlog under the task that should take them. The report
+  keeps its own list.
+- **Fold, don't spawn:** a small follow-up goes into the next task that touches the same files. Write a new follow-up
+  task (`F0Xx`) only for a MAJOR, a money or live bug, or work that can't wait for that task.
+- **Done:** tick the row with the task that did it. Remove ticked rows when that task merges; git keeps the history.
+- **Unreviewed fixes:** add a row to the backlog's §1 whenever a task merges fixes that weren't re-reviewed.
