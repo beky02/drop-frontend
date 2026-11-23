@@ -1569,3 +1569,74 @@ describe("contract 0.6.0–0.10.0 (F05g)", () => {
     },
   );
 });
+
+describe("resync: the user's state again after joining while watching (F07a)", () => {
+  /** A scheduled drop the user watched before joining: the first `sub` says spectator, the next says registered. */
+  function joinedWhileWatching() {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "joined while watching",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.scheduled(-600, { isRegistered: false })] },
+        {
+          messages: [
+            story.scheduled(-599),
+            story.you(0, -599, {
+              bidsUsed: 0,
+              spentSantim: 1000,
+              nextBidNumber: 1,
+              nextFeeSantim: 200,
+              balanceSantim: 7500,
+            }),
+          ],
+        },
+      ],
+      steps: [],
+    });
+    return { fake, client, story };
+  }
+
+  it("one more sub on the open socket: the fresh snapshot and the user's you", async () => {
+    const { fake, client } = joinedWhileWatching();
+    const drop = follow(client);
+    await run(300);
+    expect(fake.subs(DROP)).toBe(1);
+    expect(drop.view.snapshot).toMatchObject({ status: "SCHEDULED", isRegistered: false });
+    expect(drop.view.you).toBeNull();
+
+    client.resync(DROP);
+    client.resync(DROP); // its sub is still waiting: nothing more goes out
+    await run(300);
+    expect(fake.subs(DROP)).toBe(2);
+    expect(drop.view.snapshot).toMatchObject({ status: "SCHEDULED", isRegistered: true });
+    expect(drop.view.you).toMatchObject({ isRegistered: true, balanceSantim: 7500 });
+    expect(drop.view.connection).toBe("live");
+  });
+
+  it("nothing for a drop nobody follows, before a socket is open, or on a closed client", async () => {
+    const { fake, client } = joinedWhileWatching();
+    client.resync(DROP); // not followed
+    follow(client);
+    client.resync(DROP); // the ticket is still on its way: the socket's own sub will ask
+    await run(300);
+    expect(fake.subs(DROP)).toBe(1);
+    client.resync(OTHER);
+    await run(300);
+    expect(fake.subs(OTHER)).toBe(0);
+    expect(fake.subs(DROP)).toBe(1);
+    client.close();
+    client.resync(DROP);
+    await run(300);
+    expect(fake.subs(DROP)).toBe(1);
+  });
+
+  it("the scheduled story's messages are valid against the contract", () => {
+    const validate = createSchemaValidator();
+    const story = liveStory({ dropId: DROP, startedAtMs: CLIENT_NOW + 600_000 });
+    expect(validate(story.scheduled(-600))).toBeNull();
+    expect(
+      validate(story.scheduled(-600, { isRegistered: false, registeredCount: 2141 })),
+    ).toBeNull();
+  });
+});

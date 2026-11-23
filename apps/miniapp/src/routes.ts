@@ -43,7 +43,15 @@ export const ROUTES = [
     task: "F04b",
     needsId: true,
   },
-  { path: "/drop/wait", titleKey: "waiting", frames: ["B1"], task: "F07", needsId: true },
+  {
+    path: "/drop/wait",
+    titleKey: "waiting",
+    // The visible h1 in every state, the exported HTML's included (F07a).
+    headingKey: "wait.title",
+    frames: ["B1"],
+    task: "F07a",
+    needsId: true,
+  },
   {
     path: "/drop/live",
     titleKey: "live",

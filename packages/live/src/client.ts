@@ -112,6 +112,14 @@ export interface LiveClient {
   /** The drop's current view: the same object until something changes. */
   view(dropId: string): LiveDrop;
   /**
+   * Ask for the drop's state again — a fresh snapshot and, for a registered user, their `you`: one more `sub` on the
+   * open socket, as after a gap. For a user who joined while the channel was a spectator's (contract: "After joining
+   * while watching, send sub again to get yours"; F07a). Nothing when the drop isn't followed, its `sub` is still
+   * waiting, the server doesn't know it, no socket is open (the next one subscribes every followed drop anyway) or the
+   * client is closed. The caller bounds how often it asks: every `sub` counts toward the server's 1008 limit.
+   */
+  resync(dropId: string): void;
+  /**
    * Close the socket and every channel now, abort a ticket request in flight, and stay closed: following again takes
    * a new client (F05c; the mini-app makes one on every hand-over). Followers aren't told, and `view` turns idle:
    * provide the replacement client in the same task as closing this one.
@@ -710,6 +718,11 @@ export function createLiveClient({
     },
     view(dropId) {
       return channels.get(dropId)?.view ?? idleView(dropId);
+    },
+    resync(dropId) {
+      const channel = channels.get(dropId);
+      if (closed || !open || !channel || channel.awaiting) return;
+      subscribeChannel(channel);
     },
     close() {
       closed = true;

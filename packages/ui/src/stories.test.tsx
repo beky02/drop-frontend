@@ -64,6 +64,8 @@ const COVERAGE: Record<string, string[]> = {
     "Ended",
   ],
   "DesignSystem/PhaseBar": ["WarmUp", "Heating", "Hot", "Final", "Offline"],
+  // F07a
+  "DesignSystem/StartCountdown": ["Counting", "Days", "Starting", "NoOffset"],
   "DesignSystem/PhaseBadge": ["All"],
   "DesignSystem/BidButton": [
     "Ready",
@@ -252,6 +254,21 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
     expect(page.querySelector('[role="timer"]')?.textContent).not.toMatch(/\d/);
   },
   "DesignSystem/ClockCapsule › Ended": (page) => clock(page, "grey", /^0:00$/),
+  // F07a
+  "DesignSystem/StartCountdown › Counting": (page) => {
+    expect(page.querySelector("[data-digits]")?.textContent).toMatch(/^5:1[34]:\d\d$/);
+    expect(page.querySelector("[data-days]")).toBeNull();
+  },
+  "DesignSystem/StartCountdown › Days": (page) => {
+    expect(page.querySelector("[data-days]")?.textContent).toMatch(/^2 (days|ቀን)$/);
+    expect(page.querySelector("[data-digits]")?.textContent).toMatch(/^[45]:\d\d:\d\d$/);
+  },
+  "DesignSystem/StartCountdown › Starting": (page) =>
+    expect(page.querySelector("[data-digits]")?.textContent).toBe("0:00"),
+  "DesignSystem/StartCountdown › NoOffset": (page) => {
+    expect(page.querySelector('[role="timer"]')).toBeNull();
+    expect(page.querySelector('[data-countdown="date"]')?.textContent).toMatch(/\d/);
+  },
   "DesignSystem/PhaseBar › WarmUp": (page) => phaseBar(page, ["current", "next", "next", "next"]),
   "DesignSystem/PhaseBar › Heating": (page) => phaseBar(page, ["past", "current", "next", "next"]),
   "DesignSystem/PhaseBar › Hot": (page) => phaseBar(page, ["past", "past", "current", "next"]),

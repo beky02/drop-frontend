@@ -48,3 +48,16 @@ export function useLiveDrop(dropId: string | null): LiveDrop {
   const serverView = useCallback(() => prerendered, [prerendered]);
   return useSyncExternalStore(subscribe, view, serverView);
 }
+
+/**
+ * Ask the server for the drop's state again (`LiveClient.resync`): a fresh snapshot and the user's `you`, e.g. after
+ * joining while the channel was a spectator's (F07a). The same function while the client and drop are; nothing for
+ * no drop. The caller bounds how often it asks.
+ */
+export function useLiveResync(dropId: string | null): () => void {
+  const client = useContext(LiveContext);
+  if (client === null) throw new Error("useLiveResync needs a <LiveProvider client={…}> above it");
+  return useCallback(() => {
+    if (dropId !== null) client.resync(dropId);
+  }, [client, dropId]);
+}

@@ -10,7 +10,7 @@ export {
   type MessageValidator,
 } from "./client";
 export type { DropEnd, DropMessage, PhaseAnnouncement } from "./drop-state";
-export { LiveProvider, useLiveDrop } from "./react";
+export { LiveProvider, useLiveDrop, useLiveResync } from "./react";
 export type { LiveSocket, LiveSocketConstructor } from "./socket";
 export type { Connection, LiveDrop, LivePhase, Stopped } from "./view";
 

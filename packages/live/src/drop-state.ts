@@ -6,6 +6,7 @@
 //   0.6.0 one message can stand for bids `fromSeq`..`seq`: a gap only if `fromSeq > last + 1`; its rows at or
 //   below `last` (it can overlap a snapshot) aren't added again.
 // - `registered` (before the start, `seq` 0): always applied, never deduped on `seq` (contract 0.4.0's note).
+// - a `bid` on a SCHEDULED drop: a gap (its `started` was missed; F07a).
 // - `you` (the private channel): in order among themselves, so one older than the last `you` is ignored; never a gap.
 // - every other (lifecycle) event: applied at the last bid's seq — it carries the seq of the bid before it, so it is
 //   never deduped on seq, and a repeat applies again (0.5.0: delivery is at least once). `seq > last` means bids were
@@ -187,6 +188,10 @@ export function applyMessage(
   }
   if (message.type === "bid") {
     if (message.seq <= last) return result(state, "duplicate");
+    // A bid only follows `started`. One on a drop held as SCHEDULED means it was missed (dropped while a `sub` waited,
+    // answered by a snapshot read just before the start): the snapshot decides, or bids would pile onto a drop that
+    // never starts here (F07a review L1). At most one `sub` per snapshot wait: bids during it are folded ahead.
+    if (snapshot.status === "SCHEDULED") return result(state, "gap");
     // 0.6.0: one message can stand for bids fromSeq..seq; it is a gap only if its first bid isn't the next one.
     if ((message.fromSeq ?? message.seq) > last + 1) return result(state, "gap");
   } else if (message.seq !== last) {

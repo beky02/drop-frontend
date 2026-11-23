@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLiveClient, type LiveClient } from "./client";
-import { LiveProvider, useLiveDrop } from "./react";
+import { LiveProvider, useLiveDrop, useLiveResync } from "./react";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "./testing";
 import { createSchemaValidator } from "./validate";
 
@@ -514,5 +514,26 @@ describe("hidden or back online while the session works on a token (F05d L5)", (
     expect(counts.sent).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
     visibility.mockRestore();
+  });
+});
+
+describe("useLiveResync (F07a)", () => {
+  it("asks the followed drop's channel for a fresh snapshot: one more sub; stable; nothing for no drop", async () => {
+    const { result, rerender } = renderHook(
+      () => ({ live: useLiveDrop(DROP), resync: useLiveResync(DROP), none: useLiveResync(null) }),
+      { wrapper },
+    );
+    await run(50);
+    expect(fake.subs(DROP)).toBe(1);
+    const first = result.current.resync;
+    rerender();
+    expect(result.current.resync).toBe(first);
+    act(() => result.current.none());
+    await run(50);
+    expect(fake.subs(DROP)).toBe(1);
+    act(() => result.current.resync());
+    await run(50);
+    expect(fake.subs(DROP)).toBe(2);
+    expect(result.current.live.snapshot?.seq).toBe(3410);
   });
 });
