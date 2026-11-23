@@ -83,16 +83,19 @@ C1 after No is F06b's `live-c1-sheet` (same rows and button).
 - `docs/tasks/F06d/{plan,report}.md`, `spec.md` status, `docs/tasks/README.md`.
 
 ## Acceptance criteria → tests
+`bid.test.tsx` › "the bid: one tap, one key, the server's answer (F06b)" › "Use free bids first? once per user and drop
+(F06d)" › …; `bid-prompts.test.ts` › its two F06d describes.
+
 | AC | Test | How it proves it |
 | --- | --- | --- |
-| 1 | `bid.test.tsx` › "Use free bids first? (F06d)" › "a later bid: asked once; No sends nothing, the button shows the fee, its tap sends false" | ask shown, 0 bids after No, "Bid back · ETB 10", body `useFreeToken: false`, no ask on the next tap or a reload |
-| 1 | … › "a later bid: the default is yes; Yes sends the free bid at once" | "Bid back · free bid" before; after Yes one bid with `true`, the token pays (balance unchanged) |
-| 1 | `bid-prompts.test.ts` › "the answer per user and drop" | per owner and drop, none without an owner, garbage reads as none |
-| 1 | `bid-prompts.test.ts` › "bidStep" | ask only with tokens, an owner and no answer; C1 on a first bid; else send |
-| 2 | `bid.test.tsx` › … › "a first bid: the ask, then C1 in the same sheet with the matching button; dismissing either sends nothing" | Escape on the ask: 0 bids, asks again; No → C1 "Got it, bid ETB 2", dismissed: 0 bids; next tap C1 directly; Got it → `false` |
-| 2 | … › "a first bid: Yes → C1 'Got it, use a free bid' → true" | the matching C1 button and body `true` |
-| 2 | … › "the state changes under the ask: it closes, and opens again only on a tap" | reconnecting closes it, 0 bids |
-| 3 | `pnpm screens --grep "free-ask\|c1-free"` | `live-free-ask-{am,en}.png`, `live-c1-free-{am,en}.png` |
+| 1 | `bid.test.tsx` › "a later bid: asked once; No sends nothing, the button shows the fee, its tap sends false (AC 1)" | ask shown, 0 bids after No, "Bid back · ETB 10", body `useFreeToken: false`, tokens kept, no ask on the next tap or after a reload |
+| 1 | `bid.test.tsx` › "a later bid: Yes sends the free bid at once, with true, and the token pays (AC 1)" | one bid with `true`, "Free bid · you're leading", balance unchanged; "Bid back · free bid" before an answer (the default) is in the first test |
+| 1 | `bid-prompts.test.ts` › "the answer for that user and that drop only, kept across a reload; nothing before an answer", "without a user id nothing is read or kept; a value it didn't write reads as no answer", "storage that refuses: the answer holds for the rest of this page (No can't loop), never throws" | per owner and drop; none without an owner; garbage reads as none |
+| 1 | `bid-prompts.test.ts` › "bidStep: …" › "asks while free bids are held and this user hasn't answered for this drop", "once answered: C1 on a first bid until it is confirmed, otherwise the bid goes", "no user id yet: no ask, the default (yes) applies; C1 still shows on a first bid" | D2, D4, B13 order |
+| 2 | `bid.test.tsx` › "a first bid: the ask, then C1 in the same sheet with the matching button; dismissing either sends nothing (AC 2)" | Escape on the ask: 0 bids, asked again; No → C1 in the same dialog, focus on its title, "Got it, bid ETB 2"; Not now: 0 bids; next tap C1 directly; Got it → `false` |
+| 2 | `bid.test.tsx` › "a first bid: Yes → C1's 'Got it, use a free bid' → true; a double tap on Yes doesn't confirm C1 (AC 2)" | the matching C1 button, the latch, body `true` |
+| 2 | `bid.test.tsx` › "the state changes under the ask (reconnecting, the tokens gone): it closes, and opens only on a tap (D5)" | a `you` with 0 tokens closes it, tokens back don't reopen it; reconnecting closes it; 0 bids |
+| 3 | `bid.test.tsx` › "Amharic: the ask is translated"; `pnpm screens --grep "live-(free-ask\|c1-free)-"` | `live-free-ask-{am,en}.png`, `live-c1-free-{am,en}.png` |
 
 ## Risks
 - **Money:** a paid bid only from a button that shows its fee (D1); `useFreeToken` from the same `roomState` button
