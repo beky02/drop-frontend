@@ -433,7 +433,6 @@ export function createLiveClient({
   }
 
   function retry(network: boolean, waitAtLeastMs = 0) {
-    if (replaced) return refreshAll(); // 4409: no reconnect by itself (R3)
     networkFailed = network;
     if (waitAtLeastMs > 0) notBefore = Date.now() + waitAtLeastMs;
     // Back to the first step only after a socket that worked for a while (not one that dies after its snapshot).
@@ -581,7 +580,7 @@ export function createLiveClient({
   function retryNow() {
     refreshAll();
     // `online` while hidden (a 3G flap behind telebirr) waits for the page to come back (review L1).
-    if (replaced || socket !== null || attempting() || channels.size === 0 || pageHidden()) return;
+    if (socket !== null || attempting() || channels.size === 0 || pageHidden()) return;
     clearTimeout(reconnectTimer);
     reconnectTimer = undefined;
     attempt = 0;
