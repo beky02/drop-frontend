@@ -30,7 +30,7 @@ touch. Proposed for F12. Not decided yet.
 ## 2. Waiting on someone outside this repo
 
 - [ ] **drop-backend, request 014** (top-up final status): blocks F04e part B, which blocks real top-ups.
-- [ ] **drop-backend, the F7 reality-check field:** no request written yet. Write it at F07's start so it can land
+- [ ] **drop-backend, the F7 reality-check field:** no request written yet. Write it at F07b's start so it can land
   before F06c (`F06c` scope).
 - [ ] **The user: the `FLAG_OFF` contract request** (which flag is off; a token holder can't pay while free tokens are
   off) (`F06b C3`).
@@ -66,7 +66,8 @@ touch. Proposed for F12. Not decided yet.
 
 ## 4. Open follow-ups by the task that should take them
 
-### F07 — waiting room and top-up (next)
+### F07b — top-up sheet and telebirr hand-off (deferred)
+F07 was split on 23 Nov 2026: these rows are F07b's. F07a (the waiting room) takes only the re-`sub` row.
 Already in its spec: chips locked during a top-up, the 1.3× font row, G4 only on `FAILED`, building on `use-topup.ts`
 and the pending store, the app restart, pausing polls while hidden, "Leave drop" clearing the join's key.
 Not in its spec yet:
@@ -76,15 +77,15 @@ Not in its spec yet:
 - [ ] A 409 on a top-up shouldn't always drop its key (0.10.0 audit: uncovered today).
 - [ ] Opt the top-up into `shouldRetryMutation` only where the contract documents replay (`F01b M4`).
 - [ ] Re-`sub` after joining while watching (0.10.0 audit).
-- [ ] From F04e part A, because F07 rewrites the same code: A3 (`bridge.pay` "unavailable"), A6 (polls for a released
+- [ ] From F04e part A, because F07b rewrites the same code: A3 (`bridge.pay` "unavailable"), A6 (polls for a released
   order, a 404 asked every second).
 
 ### F06c — C9a top-up and F7
-- [ ] The chip amounts also capped at `topupRoomSantim` (as in F07).
+- [ ] The chip amounts also capped at `topupRoomSantim` (as in F07b).
 - [ ] The F7 contract request first (section 2).
 
 ### F04e — top-up and join leftovers
-Its spec holds its list (part A: A1–A14, part B: B1–B5). Take A3, A6 and A12 in F07 (above). The rest stays here.
+Its spec holds its list (part A: A1–A14, part B: B1–B5). Take A3, A6 and A12 in F07b (above). The rest stays here.
 
 ### Live room polish (no task yet: a short F06f before F08, which reuses the room)
 - [ ] **L2, worth doing first:** a 4409 or not-found while a bid is in flight replaces the room before its 201/409

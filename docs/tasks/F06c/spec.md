@@ -2,7 +2,7 @@
 id: F06c
 title: "Split from F06: C9a's top-up and F7's reality check"
 status: todo # todo → in_progress → planned → verifying → done | blocked
-depends_on: [F06b, F07]
+depends_on: [F06b, F07b]
 frames: ["C9a", "F7"] # LiveRoom.dc.html views
 touches_money: true # true → money-reviewer
 touches_live: true # true → live-clock-reviewer
@@ -13,7 +13,7 @@ touches_security: false # true → security-reviewer
 # F06c — C9a's top-up and F7's reality check
 
 **Design frames:** C9a, F7  
-**Depends on:** F06b, F07 (the top-up sheet)  
+**Depends on:** F06b, F07b (the top-up sheet)  
 **Read first:** CLAUDE.md, design-spec §5, §8.6, PRD §7.2 (reality check), `docs/tasks/F06/plan.md`
 
 ## Goal
