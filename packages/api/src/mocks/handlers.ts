@@ -456,10 +456,16 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
         const { dropId } = info.params;
         const drop = db().drops[dropId];
         if (!drop) return unknownDrop();
+        // `mine` and `refundedSantim` are "for the caller": a request without a token is nobody's.
+        const signedIn = isSignedIn(info.request);
         const result = db().results[dropId];
-        if (result) return info.response(200).json(result);
+        if (result) {
+          return info
+            .response(200)
+            .json(signedIn ? result : { ...result, refundedSantim: null, mine: null });
+        }
         // Not ended yet: the status as it is, nothing decided.
-        const mine = db().myDrops[dropId];
+        const mine = signedIn ? db().myDrops[dropId] : undefined;
         return info.response(200).json({
           dropId,
           status: drop.status,

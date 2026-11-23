@@ -26,6 +26,7 @@ export {
   isUserScopedKey,
   meQuery,
   queryKeys,
+  resultQuery,
   shareQuery,
   walletQuery,
   type DropsTab,

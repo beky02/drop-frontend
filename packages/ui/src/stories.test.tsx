@@ -104,6 +104,8 @@ const COVERAGE: Record<string, string[]> = {
   "DesignSystem/FeeTable": ["Priced", "Free"],
   "DesignSystem/ActionBar": ["Join"],
   "DesignSystem/ProductPhoto": ["WithTag"],
+  // F08a
+  "DesignSystem/Confetti": ["Celebrate"],
 };
 
 /**
@@ -177,6 +179,11 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
   "DesignSystem/ActionBar › Join": (page) =>
     expect(page.querySelector("[data-action-bar] button")?.textContent).toMatch(/ · ETB 10$/),
   "DesignSystem/ProductPhoto › WithTag": (page) => expect(page.querySelector("img")).not.toBeNull(),
+  // F08a: the falling pieces, hidden from assistive tech.
+  "DesignSystem/Confetti › Celebrate": (page) => {
+    expect(page.querySelector('[data-confetti][aria-hidden="true"]')).not.toBeNull();
+    expect(page.querySelectorAll("[data-confetti] > span").length).toBeGreaterThan(0);
+  },
   "DesignSystem/ProductRow › Live": (page) => {
     expect(page.querySelector("img")?.getAttribute("referrerpolicy")).toBe("no-referrer");
     expect(page.textContent).toContain("Galaxy A17");
@@ -394,6 +401,8 @@ function currentLink(page: HTMLElement, n: number) {
 /** Stories that show no text by design (their `STATE` check proves what they do show). */
 const NO_TEXT = new Set([
   "DesignSystem/States › G1Loading",
+  // Decoration over a photo: no text, nothing to read.
+  "DesignSystem/Confetti › Celebrate",
   // An image named by its phase (aria-label), no text of its own.
   ...["WarmUp", "Heating", "Hot", "Final", "Offline"].map((s) => `DesignSystem/PhaseBar › ${s}`),
 ]);

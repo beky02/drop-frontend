@@ -31,6 +31,11 @@ export const queryKeys = {
    * socket's snapshots and a cancelled or postponed drop invalidate it too (F05b, contract request 005).
    */
   dropMe: (id: string) => ["drop", id, "me"] as const,
+  /**
+   * `GET /drops/{dropId}/result` (D1–D4, F08a). `signedIn` is part of the key because a bearer token adds the caller's
+   * part (`mine`, `refundedSantim`): an anonymous answer is never served to a signed-in user, nor the reverse.
+   */
+  result: (id: string, signedIn: boolean) => ["result", id, signedIn] as const,
   /** `GET /drops/{dropId}/share`: its text is in the user's language, so the locale is part of the key. */
   share: (id: string, locale: string) => ["share", id, locale] as const,
 };
@@ -38,12 +43,12 @@ export const queryKeys = {
 /**
  * Whether a query holds one user's data (F02d): every query answered for the user's token. The mini-app removes them
  * all when the session hands over to another identity, so the next user never sees the previous one's. The only
- * public ones are the spectator's reads, `drops`/`drop` with `signedIn: false`; any other key, including one this
+ * public ones are the spectator's reads, `drops`/`drop`/`result` with `signedIn: false`; any other key, including one this
  * doesn't know, counts as the user's. A new key in `queryKeys` gets a row in queries.test.ts.
  */
 export function isUserScopedKey(queryKey: readonly unknown[]): boolean {
   const [root, , signedIn] = queryKey;
-  return !((root === "drops" || root === "drop") && signedIn === false);
+  return !((root === "drops" || root === "drop" || root === "result") && signedIn === false);
 }
 
 /** `GET /me`: profile, limits, today's spend, preferences (the locale), break status. */
@@ -116,5 +121,25 @@ export function shareQuery(api: ApiClient, id: string, locale: string) {
     queryKey: queryKeys.share(id, locale),
     staleTime: Infinity,
     queryFn: () => unwrap(api.GET("/drops/{dropId}/share", { params: { path: { dropId: id } } })),
+  });
+}
+
+/**
+ * D1–D4's result (`GET /drops/{dropId}/result`): the status, the winner's handle, the total bids, the cancel reason and,
+ * with a session, the caller's part (`mine`, `refundedSantim`). `signedIn` must say whether `api` sends a bearer token
+ * now; enable it once the session has settled. With `signedIn: false` the request never carries a token (`asSpectator`,
+ * F02e). Fresh for {@link DROPS_STALE_MS}: an ended result only changes when its prize is delivered or forfeited.
+ */
+export function resultQuery(api: ApiClient, id: string, signedIn: boolean) {
+  return queryOptions({
+    queryKey: queryKeys.result(id, signedIn),
+    staleTime: DROPS_STALE_MS,
+    queryFn: () =>
+      unwrap(
+        api.GET("/drops/{dropId}/result", {
+          params: { path: { dropId: id } },
+          middleware: signedIn ? [] : [asSpectator],
+        }),
+      ),
   });
 }

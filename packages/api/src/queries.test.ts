@@ -11,6 +11,7 @@ import {
   isUserScopedKey,
   meQuery,
   queryKeys,
+  resultQuery,
   shareQuery,
   walletQuery,
 } from "./queries";
@@ -121,6 +122,44 @@ describe("query options", () => {
   });
 });
 
+describe("resultQuery (F08a)", () => {
+  it("reads GET /drops/{dropId}/result, keyed by the id and whether a session sent it, fresh for 30 s", async () => {
+    const signedIn = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+    const id = FIXTURE_IDS.lost;
+    expect(resultQuery(signedIn, id, true).queryKey).toEqual(["result", id, true]);
+    expect(queryKeys.result(id, false)).toEqual(["result", id, false]);
+    expect(resultQuery(signedIn, id, true).staleTime).toBe(30_000);
+    const result = await new QueryClient().fetchQuery(resultQuery(signedIn, id, true));
+    expect(result).toMatchObject({
+      status: "AWARDED",
+      winnerHandle: "Abel_77",
+      totalBids: 412,
+      mine: { won: false, bidsUsed: 1, spentSantim: 2200 },
+    });
+    expect(mock.log.map((entry) => [entry.op, entry.authenticated])).toEqual([
+      ["GET /drops/{dropId}/result", true],
+    ]);
+  });
+
+  it("the spectator's read sends no token and gets no caller's part (mine, refundedSantim: \"for the caller\")", async () => {
+    // A session that has a token, as after a sign-in that landed while a spectator's read was waiting to retry.
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+    const client = new QueryClient();
+    mock.db.results[FIXTURE_IDS.cancelled]!.refundedSantim = 1500;
+    const watcher = await client.fetchQuery(resultQuery(api, FIXTURE_IDS.cancelled, false));
+    const user = await client.fetchQuery(resultQuery(api, FIXTURE_IDS.cancelled, true));
+    expect([watcher.refundedSantim, watcher.mine ?? null]).toEqual([null, null]);
+    expect(user.refundedSantim).toBe(1500);
+    const won = await client.fetchQuery(resultQuery(api, FIXTURE_IDS.won, false));
+    expect(won.mine ?? null).toBeNull();
+    expect(mock.log.map((entry) => [entry.op, entry.authenticated])).toEqual([
+      ["GET /drops/{dropId}/result", false],
+      ["GET /drops/{dropId}/result", true],
+      ["GET /drops/{dropId}/result", false],
+    ]);
+  });
+});
+
 describe("spectator reads (F02e)", () => {
   it("the spectator variants of dropsQuery and dropQuery never send a token; the signed-in ones do", async () => {
     // A session that has a token, as after a sign-in that landed while a spectator's read was waiting to retry.
@@ -168,6 +207,11 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
       [queryKeys.drop(id, false), false],
     ],
     dropMe: [[queryKeys.dropMe(id), true]],
+    // `mine` and `refundedSantim` are the caller's: only the spectator's answer is nobody's.
+    result: [
+      [queryKeys.result(id, true), true],
+      [queryKeys.result(id, false), false],
+    ],
     // Not personal text, but answered for the token (a suspended account's error too).
     share: [[queryKeys.share(id, "am"), true]],
   };

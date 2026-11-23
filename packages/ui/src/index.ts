@@ -13,6 +13,7 @@ export { Button, TAP_LATCH_MS, buttonClass, type ButtonProps } from "./button/Bu
 export { Checkbox } from "./checkbox/Checkbox";
 export { AmountChips, BalanceChip, FreeBidsChip, TagChip } from "./chip/Chip";
 export { ClockCapsule, FINAL_MS, type ClockCapsuleProps } from "./clock-capsule/ClockCapsule";
+export { CONFETTI_PIECES, Confetti } from "./confetti/Confetti";
 export { DropCard, type CardLinkProps } from "./drop-card/DropCard";
 export { FeeTable } from "./fee-table/FeeTable";
 export { FeedRow, type FeedRowProps } from "./feed-row/FeedRow";
