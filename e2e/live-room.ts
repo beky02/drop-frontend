@@ -152,7 +152,10 @@ export async function reachLiveState(
       // 60 s before the final phase (contract `phase.soon`).
       const now = (Date.now() - story.startedAtMs) / 1000;
       await live.push({ ...story.phaseSoon(3413, now, 3), at: story.at(now + 60) });
-      await expect(page.locator('[role="alert"].bg-phase-3')).toBeVisible();
+      const banner = page.locator('[role="alert"].bg-phase-3');
+      await expect(banner).toBeVisible();
+      // It slides in: check it where it comes to rest (axe read it mid-fade as low contrast).
+      await banner.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
       return opened;
     }
     case "c7-final": {

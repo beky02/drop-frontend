@@ -123,11 +123,18 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
 }
 
 const Room = memo(function Room({ dropId, api, session }: { dropId: string } & Deps) {
+  const t = useT("live");
   return (
     <main className="mx-auto flex h-dvh max-w-md flex-col bg-paper">
       <RoomHeader dropId={dropId} />
       <RoomNotices dropId={dropId} />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {/* Rows aren't focusable: the scroll area itself takes focus so a keyboard can scroll it (axe). */}
+      <div
+        role="region"
+        aria-label={t("feedTitle")}
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo"
+      >
         <RoomBoundary>
           <RoomFeed dropId={dropId} api={api} session={session} />
         </RoomBoundary>
@@ -256,7 +263,9 @@ function RoomFeed({ dropId, api, session }: { dropId: string } & Deps) {
   const product = drop.data?.product;
   const registered = user ? user.isRegistered : snapshot.isRegistered;
   return (
-    <div className={`flex flex-col gap-3 px-4 py-3 ${off ? "opacity-55" : ""}`}>
+    // C10 greys the stale feed out; design-spec §5's 55 % opacity took its text under WCAG contrast (axe), so grey
+    // it with a filter instead (report, Deviations).
+    <div className={`flex flex-col gap-3 px-4 py-3 ${off ? "grayscale" : ""}`}>
       {product ? (
         <ProductRow
           imageUrl={product.image}
