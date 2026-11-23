@@ -38,12 +38,14 @@ wrapping to two lines, and the ended room's header still saying "Live".
 - D1 **L2: the room stays up while the bid holds**, only when it has something to show (a snapshot and the server
   offset). The stopped screens wait for `hold` exactly as `leaveFor` does: the bid in flight (at most the tap's 15 s),
   then its toast (4 s, or 8 s for "couldn't confirm"/"not charged"). Without a snapshot (a new mount whose first
-  `sub` is NOT_FOUND) the stopped screen shows at once. During the hold the socket is gone, so the bar may read
-  C10's "Reconnecting…" for those seconds; the stopped screen follows the toast, and its title takes focus as today.
+  `sub` is NOT_FOUND) the stopped screen shows at once. During the hold the room shows as not live
+  (`shownConnection`: stale once `stopped`, added after review L1): the bar locked ("Reconnecting…" on the button),
+  the feed dimmed, no "you're leading", and no C10 banner (nothing reconnects, review A1). The stopped screen follows
+  the toast, and its title takes focus as today.
 - D2 **C1 closes when the bid it named changes.** C1 keeps what its button named when it opened (a free bid or the
-  fee). If the room's button stops matching (a `you` takes the tokens away, or brings one), C1 closes, sends
-  nothing and opens again only on a tap, like every other change under it (F06b Q3). Until it closes, its label stays
-  the one the user read. The ask needs no change: its Yes on a later bid sends what the bar named, and on a first
+  fee). If the room's button stops matching (a `you` takes the tokens away or brings one, or the fee differs —
+  review M2), C1 closes in the same render, sends nothing and opens again only on a tap, like every other change
+  under it (F06b Q3): its label never changes on screen. The ask needs no change: its Yes on a later bid sends what the bar named, and on a first
   bid it leads to C1.
 - D3 **The double tap onto C1.** A tap on the bar that opens a sheet (C1 or the ask) hushes the sheet's answers for
   the tap latch (`TAP_LATCH_MS`, 500 ms), as F06d did for the ask (L4): "Got it" does nothing in that time. Three
@@ -72,9 +74,9 @@ No new API call, query, MSW handler, fixture or idempotency key. Changes, by sco
   `userId` makes `/me` answer as someone else (`mock.db.me.userId`). The old access token keeps working, so a bid
   already on its way still lands (as `revocableSession` in `test/app.ts`). `sent` lists each request that left
   (path, bearer, idempotency key).
-- **C1** — `RoomBar`: `c1Free` (what C1's button named when it opened), set on the first render that shows C1 and
-  cleared when it closes; `sheetFits` for C1 adds `c1Free === free`; `BidSheet free={c1Free ?? free}`. `onBid`
-  hushes on any step but `send`; `onConfirm` does nothing while `quiet`.
+- **C1** — `RoomBar`: `c1Named` ("free" or `fee:<santim>`, what C1's button named when it opened), set on the first
+  render that shows C1 and cleared when it closes; `sheetFits` for C1 adds `c1Named === named`. `onBid` hushes on
+  any step but `send`; `onConfirm` does nothing while `quiet`.
 - **Header** — `RoomBar` reports its `over` (`onOver`) to `Room`, which passes it to `RoomHeader`:
   `over = barOver || !RUNNING.has(status) || deadlineAt === null`; subtitle `live.endedSub` + grey dot, no
   `PhaseBadge`, when over. Grid layout (D4).

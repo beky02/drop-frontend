@@ -1,7 +1,7 @@
 ---
 id: F06f
 title: "Follow-up to F06: live-room polish before F08 reuses the room"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F06b, F05g]
 frames: ["C1", "C4–C11"] # LiveRoom.dc.html views
 touches_money: true # true → money-reviewer (C1's price on the button)

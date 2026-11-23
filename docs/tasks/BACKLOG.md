@@ -112,6 +112,10 @@ their code.
 - [ ] Clean-ups: `BidSheet` props as a union on `step` (`F06d Q4`); one owner for the pause-time rule (`F05g Q2`);
   `connection` documented as meaningless once `stopped` (`F05g Q4`); `TOO_MANY_SUBSCRIPTIONS` replacing the socket
   at 5 s (`F05g Q6`).
+- [ ] From F06f's review: one owner for the room's "over" in `Room`, without the effect hop (`F06f Q1/P1`); a stopped
+  room's own hint while the bid's toast shows, new copy (`F06f L4`); a short Amharic feed age so the user's rows stay
+  on two lines, copywriter (`F06f D2`); "Leading now" over an ended drop (`F06f D4`); an ended app-bar title, if
+  wanted, copy (`F06f D3`).
 
 ### F08 — results and practice
 - [ ] Settle the live-room polish above first, since practice reuses the room.
