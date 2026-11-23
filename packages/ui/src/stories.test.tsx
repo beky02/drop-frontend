@@ -74,6 +74,8 @@ const COVERAGE: Record<string, string[]> = {
     "AllUsed",
     "Daily",
     "Off",
+    "Syncing",
+    "Paused",
     "Ended",
     "Practice",
   ],
@@ -85,6 +87,8 @@ const COVERAGE: Record<string, string[]> = {
     "Topup",
     "AllUsed",
     "Daily",
+    "Monthly",
+    "Paused",
     "Ended",
     "Offline",
   ],
@@ -263,6 +267,8 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
   "DesignSystem/BidButton › Daily": (page) => bidButton(page, "locked"),
   "DesignSystem/BidButton › Off": (page) => bidButton(page, "locked"),
   "DesignSystem/BidButton › Ended": (page) => bidButton(page, "locked"),
+  "DesignSystem/BidButton › Syncing": (page) => bidButton(page, "busy", /^Checking|በማረጋገጥ/),
+  "DesignSystem/BidButton › Paused": (page) => bidButton(page, "locked"),
   "DesignSystem/BidButton › Practice": (page) => {
     bidButton(page, "tap");
     expect(page.querySelector("button")?.textContent).not.toContain("ETB");
@@ -280,6 +286,8 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
     expect(page.querySelector("[data-status] > p")?.textContent).toMatch(/ETB\s4 · .*ETB\s10$/),
   "DesignSystem/StatusLine › Daily": (page) =>
     expect(page.querySelector("[data-status] > p")?.textContent).toMatch(/ETB\s300/),
+  "DesignSystem/StatusLine › Monthly": (page) =>
+    expect(page.querySelector("[data-status] > p")?.textContent).toMatch(/ETB\s2,000/),
   "DesignSystem/StatusLine › Offline": (page) =>
     expect(page.querySelector('[data-status="offline"] svg')).toHaveClass("text-offline"),
   "DesignSystem/SpendBar › Start": (page) => spendBar(page, "bg-indigo", null),

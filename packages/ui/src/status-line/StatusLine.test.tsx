@@ -29,6 +29,11 @@ describe("StatusLine", () => {
     [{ status: "daily", limitSantim: 30000 }, nb("You've reached your daily limit (ETB 300)")],
     [{ status: "ended" }, "Drop ended · result coming"],
     [{ status: "offline" }, "Connection lost"],
+    [{ status: "paused" }, "The drop is paused. The clock stands still."],
+    [
+      { status: "monthly", limitSantim: 200000 },
+      nb("You've reached your monthly limit (ETB 2,000)"),
+    ],
   ];
   for (const [props, text] of copy) {
     it(`${props.status}: "${text}"`, () => {

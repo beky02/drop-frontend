@@ -89,6 +89,7 @@ describe("BidButton", () => {
     [{ state: "daily" }, "Daily limit reached", "bg-line"],
     [{ state: "off" }, "Reconnecting…", "bg-line"],
     [{ state: "ended" }, "Drop ended", "bg-line"],
+    [{ state: "paused" }, "Bidding is paused", "bg-line"],
   ];
   for (const [props, label, look] of locked) {
     it(`${props.state}${"paused" in props ? " (paused)" : ""}: "${label}", locked, focusable, no ETB`, () => {
@@ -106,6 +107,21 @@ describe("BidButton", () => {
       expect(button().textContent).not.toContain("ETB");
     });
   }
+
+  it("syncing (no user state yet, F06a Q2): aria-busy, locked, keeps focus, says Checking your bids…, no ETB", () => {
+    const onBid = vi.fn();
+    const { rerender } = renderIntl(<BidButton state="ready" feeSantim={200} onBid={onBid} />);
+    rerender(<BidButton state="syncing" />);
+    act(() => vi.advanceTimersByTime(TAP_LATCH_MS));
+    button().focus();
+    fireEvent.click(button());
+    expect(onBid).not.toHaveBeenCalled();
+    expect(button().textContent).toBe("Checking your bids…");
+    expect(button()).toHaveAttribute("aria-busy", "true");
+    expect(button()).toHaveAttribute("aria-disabled", "true");
+    expect(button()).toHaveFocus();
+    expect(button()).toHaveClass("bg-line");
+  });
 
   it("all used counts the drop's own ladder, not a literal 10 — and one bid is singular", () => {
     const { rerender } = renderIntl(<BidButton state="allused" maxBids={6} />);

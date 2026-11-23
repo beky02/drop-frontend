@@ -3,14 +3,15 @@
 import { useFormatEtb, useT } from "@drop/i18n";
 import { useEffect, useState, type ReactNode } from "react";
 import { cx } from "../cx";
-import { ArrowUpIcon, CheckIcon, InfoIcon, WifiOffIcon } from "../icons";
+import { ArrowUpIcon, CheckIcon, InfoIcon, PauseIcon, WifiOffIcon } from "../icons";
 import { noBreak } from "../no-break";
 
 /** How long the outbid announcement stays in its region before it clears (it is spoken by then). */
 export const ANNOUNCE_MS = 3_000;
 
 export type StatusLineProps =
-  | { status: "notYet" | "practice" | "leading" | "ended" | "offline" }
+  /** `paused`: DROP paused the drop (F06a Q2). */
+  | { status: "notYet" | "practice" | "leading" | "ended" | "offline" | "paused" }
   /** Someone else leads now: their handle (`leaderHandle`). */
   | { status: "outbid"; by: string }
   /** C9a: the balance and the next bid's fee, both from `you`. */
@@ -18,7 +19,9 @@ export type StatusLineProps =
   /** C9b: `maxBids` is the drop's ladder length. */
   | { status: "allUsed"; maxBids: number }
   /** C9c: the user's daily limit (`you.dailyLimitSantim`). */
-  | { status: "daily"; limitSantim: number };
+  | { status: "daily"; limitSantim: number }
+  /** C9c for the monthly limit (`you.monthlyLimitSantim`; F06a Q1). */
+  | { status: "monthly"; limitSantim: number };
 
 type Status = StatusLineProps["status"];
 
@@ -71,8 +74,15 @@ export function StatusLine(props: StatusLineProps) {
     case "daily":
       text = t("dailyStatus", { limit: etb(props.limitSantim) });
       break;
+    case "monthly":
+      text = t("monthlyStatus", { limit: etb(props.limitSantim) });
+      break;
     case "ended":
       text = t("endedStatus");
+      break;
+    case "paused":
+      icon = <PauseIcon />;
+      text = t("pausedStatus");
       break;
     case "offline":
       // The offline grey is for icons only (3.3:1): the text stays text-2.

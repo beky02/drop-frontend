@@ -74,6 +74,24 @@ export const Daily: Story = {
   ),
 };
 
+/** C9c for the monthly limit (F06a Q1). */
+export const Monthly: Story = {
+  render: () => (
+    <Bar>
+      <StatusLine status="monthly" limitSantim={200000} />
+    </Bar>
+  ),
+};
+
+/** F06a Q2: DROP paused the drop. */
+export const Paused: Story = {
+  render: () => (
+    <Bar>
+      <StatusLine status="paused" />
+    </Bar>
+  ),
+};
+
 /** C8. */
 export const Ended: Story = {
   render: () => (

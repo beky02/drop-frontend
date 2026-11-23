@@ -176,7 +176,7 @@
     "offStatus": "ግንኙነት ተቋርጧል",
     "offBtn": "በመገናኘት ላይ…",
     "offBanner": "እንደገና በመገናኘት ላይ… ቢዶችዎ ደህና ናቸው",
-    "phaseBanner": "የመጨረሻው ምዕራፍ በ1:00 ይጀምራል። ሰዓቱ ወደ 30 ሰከንድ ያጥራል።",
+    "phaseBanner": "{phase} ምዕራፍ በ{time} ይጀምራል። ሰዓቱ ወደ {reset} ያጥራል።",
     "toastTitle": "ዘግይቷል።",
     "toastBody": "ሰዓቱ ቢድዎ ከመድረሱ {seconds} ሰከንድ በፊት ዜሮ ደርሷል። አልተከፈለዎትም።",
     "placedTitle": "ቢድ #{n} ገብቷል።",
@@ -207,15 +207,20 @@
       "2": "ደንቦቹ እንደ እውነተኛው ጨረታ ናቸው"
     },
     "introGo": "ልምምዱን ጀምር",
-    "finalTopupPaused": "TODO(am): Top-ups are paused in the final phase",
-    "spectator": "TODO(am): Joining closed — watching live",
+    "finalTopupPaused": "በመጨረሻው ምዕራፍ መሙላት ለጊዜው ቆሟል",
+    "spectator": "መቀላቀል ተዘግቷል — በቀጥታ እየተመለከቱ ነው",
     "feeChanged": "TODO(am): Price updated — tap again",
     "clockLabel": "የቀረው ጊዜ",
     "phaseBadge": "{phase} · {reset}",
     "spentOf": "{spent} / {max}",
     "seq": "#{seq}",
     "agoMin": "ከ{n} ደቂቃ በፊት",
-    "topupAmountBtn": "ለመጫረት {amount} ይሙሉ"
+    "topupAmountBtn": "ለመጫረት {amount} ይሙሉ",
+    "syncing": "ቢዶችዎን በማረጋገጥ ላይ…",
+    "pausedBtn": "መጫረት ለጊዜው ቆሟል",
+    "pausedStatus": "ጨረታው ለጊዜው ቆሟል። ሰዓቱ አይቆጥርም።",
+    "monthlyStatus": "የወር ገደብዎ ({limit}) ላይ ደርሰዋል",
+    "monthlyBtn": "የወር ገደብ ደርሷል"
   },
   "claim": {
     "title": "እንደውልልዎታለን",

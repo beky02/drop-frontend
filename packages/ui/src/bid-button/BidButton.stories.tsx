@@ -94,6 +94,24 @@ export const Off: Story = {
   ),
 };
 
+/** F06a Q2: a snapshot, but the user's own state hasn't come yet. */
+export const Syncing: Story = {
+  render: () => (
+    <Bar>
+      <BidButton state="syncing" />
+    </Bar>
+  ),
+};
+
+/** F06a Q2: DROP paused the drop. */
+export const Paused: Story = {
+  render: () => (
+    <Bar>
+      <BidButton state="paused" />
+    </Bar>
+  ),
+};
+
 /** C8: the clock hit zero. */
 export const Ended: Story = {
   render: () => (
