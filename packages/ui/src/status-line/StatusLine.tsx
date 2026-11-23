@@ -12,6 +12,11 @@ export const ANNOUNCE_MS = 3_000;
 export type StatusLineProps =
   /** `paused`: DROP paused the drop (F06a Q2). */
   | { status: "notYet" | "practice" | "leading" | "ended" | "offline" | "paused" }
+  /**
+   * No line, but the announcement region stays mounted (F06a A3): the room has nothing to say for a moment (no user
+   * state yet, or the server's two answers disagree), and becoming outbid next must still be announced.
+   */
+  | { status: "none" }
   /** Someone else leads now: their handle (`leaderHandle`). */
   | { status: "outbid"; by: string }
   /** C9a: the balance and the next bid's fee, both from `you`. */
@@ -44,8 +49,10 @@ export function StatusLine(props: StatusLineProps) {
 
   let tone: keyof typeof TONE = "neutral";
   let icon: ReactNode = <InfoIcon />;
-  let text: string;
+  let text = "";
   switch (props.status) {
+    case "none":
+      break;
     case "notYet":
       text = t("notYet");
       break;
@@ -94,15 +101,17 @@ export function StatusLine(props: StatusLineProps) {
 
   return (
     <div data-status={props.status}>
-      <p
-        className={cx(
-          "flex items-center gap-2 rounded-chip px-3 py-2 text-body font-bold",
-          TONE[tone],
-        )}
-      >
-        {icon}
-        <span>{text}</span>
-      </p>
+      {props.status === "none" ? null : (
+        <p
+          className={cx(
+            "flex items-center gap-2 rounded-chip px-3 py-2 text-body font-bold",
+            TONE[tone],
+          )}
+        >
+          {icon}
+          <span>{text}</span>
+        </p>
+      )}
       <span className="sr-only" aria-live="assertive" aria-atomic="true">
         {announcement}
       </span>

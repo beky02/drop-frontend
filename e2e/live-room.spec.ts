@@ -36,6 +36,16 @@ test("C4 → C5 → C6 → C10 → live again after the reconnect, from the serv
   await expect(banner).toHaveText(/^Final phase in (1:00|0:59)\. The clock drops to 0:30\.$/);
   await expect(banner).toBeHidden({ timeout: 4_000 });
 
+  // The region "Reconnecting…" will be read in is already there and displayed while empty (S1): one that appears
+  // together with its text isn't read.
+  const displayed = await page.evaluate(() =>
+    [...document.querySelectorAll('[role="status"][aria-live="polite"]')].map(
+      (region) => getComputedStyle(region).display,
+    ),
+  );
+  expect(displayed.length).toBeGreaterThan(0);
+  expect(displayed).not.toContain("none");
+
   // C10: the socket goes quiet — stale after 3 s, then replaced; the new one's snapshot is the server's again.
   await live.silence();
   await expect(button).toHaveAttribute("data-state", "off", { timeout: 5_000 });

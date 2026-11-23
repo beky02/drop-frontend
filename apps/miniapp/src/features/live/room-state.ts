@@ -99,7 +99,9 @@ export function roomState(input: RoomInput): RoomState {
     return play({ state: "off" }, { status: "offline" }, { key: "hintOff" });
   }
   if (input.status === "PAUSED") return play({ state: "paused" }, { status: "paused" });
-  if (!user) return play({ state: "syncing" }, null);
+  // Without the user's handle (GET /me) the leader can't be told from someone else: wait for it, never "outbid by"
+  // the user's own handle (L1).
+  if (!user || (user.isLeader && input.myHandle === null)) return play({ state: "syncing" }, null);
 
   const leading = isLeading(user, input.leaderHandle, input.myHandle);
   if (leading) return play({ state: "leading" }, { status: "leading" }, { key: "hintLeading" });
@@ -160,7 +162,8 @@ export function roomState(input: RoomInput): RoomState {
   if (user.bidsUsed === 0) {
     return play({ state: "ready", feeSantim, bidNumber }, { status: "notYet" }, hint);
   }
-  const other = input.leaderHandle !== null && input.leaderHandle !== input.myHandle;
+  const other =
+    input.leaderHandle !== null && input.myHandle !== null && input.leaderHandle !== input.myHandle;
   return play(
     { state: "back", feeSantim, bidNumber },
     other ? { status: "outbid", by: input.leaderHandle! } : null,

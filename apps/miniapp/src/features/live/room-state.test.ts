@@ -91,9 +91,13 @@ describe("roomState (F06 plan D3)", () => {
       expect(state.button).toEqual({ state: "back", feeSantim: 1000, bidNumber: 5 });
       expect(state.status).toBeNull();
     });
-    it("no handle known yet (GET /me): not leading", () => {
+    it("no handle known yet (GET /me): not leading, and never 'outbid by' the user's own handle (L1)", () => {
       const state = player(room({ leaderHandle: "Selam_42", myHandle: null }, { isLeader: true }));
-      expect(state.button.state).not.toBe("leading");
+      expect(state.button).toEqual({ state: "syncing" });
+      expect(state.status).toBeNull();
+      // Not the leader by the server's word: someone else's handle isn't "outbid by" until we know ours.
+      const notLeader = player(room({ leaderHandle: "Meron_19", myHandle: null }));
+      expect(notLeader.status).toBeNull();
     });
   });
 

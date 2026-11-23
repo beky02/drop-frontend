@@ -190,6 +190,14 @@ export async function reachLiveState(
       });
       await button(page, "topup");
       await status(page, "topup");
+      if (state === "c9a-final") {
+        // Phase 4 reached: locked, no amount, the paused line (design-spec §8.6).
+        await expect(page.getByText(MESSAGES[locale].live.finalTopupPaused)).toBeVisible();
+        await expect(page.locator('button[data-state="topup"]')).toHaveAttribute(
+          "aria-disabled",
+          "true",
+        );
+      }
       return opened;
     }
     case "c9b-all-used": {

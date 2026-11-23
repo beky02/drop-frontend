@@ -11,7 +11,6 @@ import {
   ClockCapsule,
   FeedRow,
   LeaderRow,
-  NO_TIME,
   PhaseBadge,
   PhaseBar,
   ProductRow,
@@ -32,6 +31,7 @@ import { Suspense, memo, useEffect, useId, useRef, useState, type ReactNode } fr
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
+import { GenericError } from "../../components/generic-error";
 import { RoomBoundary } from "./room-boundary";
 import { isLeading, roomState, type RoomButton, type RoomHint } from "./room-state";
 import { useRoomUser } from "./use-room-user";
@@ -166,7 +166,11 @@ function RoomHeader({ dropId }: { dropId: string }) {
           {t("live.liveSub", { count })}
         </p>
       </div>
-      {live.phase ? <PhaseBadge phaseIndex={live.phase.index} resetS={live.phase.resetS} /> : null}
+      {live.phase ? (
+        <RoomBoundary fallback={null}>
+          <PhaseBadge phaseIndex={live.phase.index} resetS={live.phase.resetS} />
+        </RoomBoundary>
+      ) : null}
     </header>
   );
 }
@@ -196,19 +200,20 @@ function RoomNotices({ dropId }: { dropId: string }) {
   const soonKey = soon ? `${soon.index}@${soon.at}` : null;
   const [doneKey, setDoneKey] = useState<string | null>(null);
   return (
-    <div className="shrink-0 px-4 empty:hidden">
-      <ToastSlot className="empty:hidden">
-        {off ? <Banner variant="reconnecting" /> : null}
-      </ToastSlot>
+    <div className="shrink-0 px-4">
+      {/* Never hidden while empty: a region out of the accessibility tree isn't read when its text comes (S1). */}
+      <ToastSlot>{off ? <Banner variant="reconnecting" /> : null}</ToastSlot>
       {soon && soonKey !== doneKey && soon.index < PHASE_KEYS.length ? (
-        <PhaseSoonBanner
-          key={soonKey}
-          index={soon.index}
-          at={soon.at}
-          resetS={soon.resetS}
-          serverOffsetMs={live.serverOffsetMs!}
-          onTimeout={() => setDoneKey(soonKey)}
-        />
+        // A malformed announcement (no validator in a live build) loses the banner, not the room (Q2).
+        <RoomBoundary key={soonKey} fallback={null}>
+          <PhaseSoonBanner
+            index={soon.index}
+            at={soon.at}
+            resetS={soon.resetS}
+            serverOffsetMs={live.serverOffsetMs!}
+            onTimeout={() => setDoneKey(soonKey)}
+          />
+        </RoomBoundary>
       ) : null}
     </div>
   );
@@ -230,13 +235,12 @@ function PhaseSoonBanner({
 }) {
   const t = useT("live");
   const names = useT("detail");
-  const now = useNow(250);
-  const time =
-    now === null
-      ? NO_TIME
-      : formatCountdown(
-          remainingMs({ deadlineMs: Date.parse(at), clientNowMs: now, serverOffsetMs }),
-        );
+  // The time when it appears, on the server's clock. It doesn't tick: an assertive alert is read again on every
+  // change, and the phase change is announced once (TDD §9; A2). It shows for 3 s only.
+  const [shownAt] = useState(() => Date.now());
+  const time = formatCountdown(
+    remainingMs({ deadlineMs: Date.parse(at), clientNowMs: shownAt, serverOffsetMs }),
+  );
   return (
     <Banner variant="phase" onTimeout={onTimeout}>
       {t("phaseBanner", {
@@ -360,12 +364,16 @@ function Hint({ hint }: { hint: RoomHint }) {
   return <p className="text-center text-small text-text-2">{text}</p>;
 }
 
-/** Becoming outbid, once: the user led, and now someone else does (plan D2). */
+/**
+ * Becoming outbid, once: the user led, and now someone else does (plan D2). While the server's two answers disagree
+ * (the outbid `you` came before the public `bid`: neither leading nor someone else) the user still counts as having
+ * led, so the bid that follows buzzes (A3).
+ */
 function useOutbidHaptic(leading: boolean, otherLeads: boolean) {
   const led = useRef(leading);
   useEffect(() => {
-    if (led.current && !leading && otherLeads) haptic("outbid");
-    led.current = leading;
+    if (led.current && otherLeads) haptic("outbid");
+    if (leading || otherLeads) led.current = leading;
   }, [leading, otherLeads]);
 }
 
@@ -378,7 +386,7 @@ function RoomBar({ dropId, api, session }: { dropId: string } & Deps) {
   const t = useT("live");
   const live = useLiveDrop(dropId);
   const snapshot = live.snapshot!;
-  const { user, myHandle } = useRoomUser(dropId, live, { api, session });
+  const { user, myHandle, failed, retry, retrying } = useRoomUser(dropId, live, { api, session });
   const [ended, setEnded] = useState(false);
   const state = roomState({
     status: snapshot.status,
@@ -404,10 +412,14 @@ function RoomBar({ dropId, api, session }: { dropId: string } & Deps) {
   let body: ReactNode;
   if (state.kind === "spectator") {
     body = <p className="text-center text-body font-bold text-text-2">{t("spectator")}</p>;
+  } else if (state.button.state === "syncing" && failed) {
+    // The user's state couldn't be read and no `you` came: say so and offer to read it again (Q1).
+    body = <GenericError onRetry={retry} busy={retrying} />;
   } else {
     body = (
       <>
-        {state.status ? <StatusLine {...state.status} /> : null}
+        {/* Always mounted, so becoming outbid is announced whatever came first (A3). */}
+        <StatusLine {...(state.status ?? { status: "none" })} />
         {state.spend ? (
           <SpendBar
             bidsLeft={state.spend.bidsLeft}
@@ -435,15 +447,19 @@ function RoomBar({ dropId, api, session }: { dropId: string } & Deps) {
     <section className="relative shrink-0 rounded-t-sheet bg-white px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-sheet">
       <EndWatch live={live} onChange={setEnded} />
       {/* F06b's toasts: always mounted, above the bar. */}
-      <ToastSlot className="pointer-events-none absolute inset-x-4 bottom-full mb-3 empty:hidden">
+      <ToastSlot className="pointer-events-none absolute inset-x-4 bottom-full mb-3">
         {null}
       </ToastSlot>
       <div className="flex flex-col gap-3">
         <div className="flex flex-col items-center gap-2">
-          <ClockCapsule {...clockOf(live, ended)} />
+          <RoomBoundary fallback={null}>
+            <ClockCapsule {...clockOf(live, ended)} />
+          </RoomBoundary>
           {live.phase ? (
             <div className="w-full max-w-60">
-              <PhaseBar count={live.phase.count} current={live.phase.index} offline={off} />
+              <RoomBoundary fallback={null}>
+                <PhaseBar count={live.phase.count} current={live.phase.index} offline={off} />
+              </RoomBoundary>
             </div>
           ) : null}
         </div>
@@ -470,7 +486,14 @@ function RoomOffline() {
   return (
     <RoomShell>
       <h1 className="sr-only">{t("live.roomTitle")}</h1>
-      <States state="offline" onRetry={() => window.location.reload()} />
+      {/* The socket retries by itself, at once when the device is back online. A reload while offline would land on
+          the WebView's own error page, outside the mini-app (Q3), so "Try again" reloads only when online. */}
+      <States
+        state="offline"
+        onRetry={() => {
+          if (navigator.onLine) window.location.reload();
+        }}
+      />
     </RoomShell>
   );
 }

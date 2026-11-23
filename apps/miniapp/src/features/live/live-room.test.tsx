@@ -122,6 +122,25 @@ describe("the live room from the server's state (F06a)", () => {
     expect(vibrate).toHaveBeenCalledTimes(1);
   });
 
+  it("the outbid `you` before the public bid (contract: either order): still announced, still one haptic (A3)", async () => {
+    world();
+    serve(fake, DROP, [
+      story.snapshot(3412, AT),
+      story.you(3412, AT, { isLeader: true, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 }),
+    ]);
+    await open();
+    expect(text(statusLine())).toBe("You're leading");
+    const outbid = { bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 };
+    act(() => fake.push(story.you(3413, AT + 4, outbid)));
+    await run(0);
+    act(() => fake.push(story.bid(3413, AT + 4)));
+    await run(0);
+    expect(text(statusLine())).toBe("You've been outbid by Meron_19");
+    const assertive = document.querySelector('[data-status] [aria-live="assertive"]');
+    expect(assertive?.textContent).toBe("You've been outbid by Meron_19");
+    expect(vibrate).toHaveBeenCalledTimes(1);
+  });
+
   it("the clock reads deadlineAt − serverNow within 250 ms, on the server's clock (AC 3)", async () => {
     world(7_340); // the phone is 7.34 s behind the server
     const deadlineAt = new Date(fake.serverNow() + 52_300).toISOString();
@@ -167,7 +186,23 @@ describe("the live room from the server's state (F06a)", () => {
       await run(0);
       expect(navigation.replace).toHaveBeenCalledWith(`/drop/result/?id=${DROP}`);
     });
-    it("a postponed drop → its detail; one not started → the waiting room", async () => {
+    for (const status of ["CLOSED", "AWARDED", "NO_WINNER", "CANCELLED"] as const) {
+      it(`opened on a ${status} drop → the result`, async () => {
+        world();
+        serve(fake, DROP, [story.snapshot(3412, AT, { status })]);
+        await open();
+        expect(navigation.replace).toHaveBeenCalledWith(`/drop/result/?id=${DROP}`);
+      });
+    }
+    it("the postponed event → the drop's detail", async () => {
+      world();
+      serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+      await open();
+      act(() => fake.push(story.postponed(3412, AT + 1)));
+      await run(0);
+      expect(navigation.replace).toHaveBeenCalledWith(`/drop/?id=${DROP}`);
+    });
+    it("opened on a postponed drop → its detail", async () => {
       world();
       serve(fake, DROP, [
         story.snapshot(0, AT, {
@@ -234,9 +269,11 @@ describe("the live room from the server's state (F06a)", () => {
     // Sent 60 s before the final phase (contract `phase.soon`).
     act(() => fake.push({ ...story.phaseSoon(3412, AT, 3), at: story.at(AT + 60) }));
     await run(0);
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Final phase in 1:00. The clock drops to 0:30.",
-    );
+    const announced = "Final phase in 1:00. The clock drops to 0:30.";
+    expect(screen.getByRole("alert")).toHaveTextContent(announced);
+    // An assertive alert is read again on every change: its time stays as it was announced (A2).
+    await run(1_500);
+    expect(screen.getByRole("alert")).toHaveTextContent(announced);
     await run(2_000);
     // A pause moved the boundary: a new announcement, its own 3 s.
     act(() => fake.push({ ...story.phaseSoon(3412, AT + 2, 3), at: story.at(AT + 80) }));
@@ -260,6 +297,65 @@ describe("the live room from the server's state (F06a)", () => {
     // The mock's Galaxy A17: 4 bids, ETB 28, bid 5 at ETB 10, Meron_19 leading.
     expect(text(bar())).toBe("Bid back · ETB 10");
     expect(text(statusLine())).toBe("You've been outbid by Meron_19");
+  });
+
+  it("after a resubscribe (no `you`), the last `you` stays until both refetches are newer (Q4, M1)", async () => {
+    world();
+    // The user is short of the next fee (C9a); the mock's wallet says ETB 85.
+    const short = story.you(3411, AT, { balanceSantim: 400, freeTokens: 0 });
+    fake.play({
+      name: "resync",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.snapshot(3411, AT), short] },
+        { messages: [story.snapshot(3413, AT + 2)] }, // the resync's snapshot: no `you` (005)
+      ],
+      steps: [],
+    });
+    let holding = false;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await open({ delay: (path) => (holding && path === "/wallet" ? held : undefined) });
+    await run(3_000); // the refetch after the first snapshot has answered
+    expect(text(bar())).toBe("Top up ETB 50 to bid");
+    holding = true;
+    act(() => fake.push(story.bid(3413, AT + 2))); // 3412 never came: a gap, a resubscribe
+    await run(3_000); // the snapshot, and its refetch: /drops/{id}/me answers, /wallet is held
+    expect(text(bar())).toBe("Top up ETB 50 to bid");
+    act(() => release());
+    await run(100);
+    // Both newer now, and the REST state has seen the user's bids: the server's wallet (ETB 85) wins.
+    expect(text(bar())).toBe("Bid back · ETB 10");
+  });
+
+  it("a failed read of the user's state, with no `you`: the error and Try again, not 'Checking…' for good (Q1)", async () => {
+    world();
+    serve(fake, DROP, [story.snapshot(3411, AT)]);
+    let failing = true;
+    await open({
+      delay: (path) =>
+        failing && path === "/wallet"
+          ? Promise.reject(new TypeError("Failed to fetch"))
+          : undefined,
+    });
+    await run(30_000); // the QueryClient's retries
+    expect(screen.getByRole("heading", { name: "Something went wrong" })).toBeInTheDocument();
+    expect(digits()).not.toBeNull();
+    failing = false;
+    act(() => screen.getByRole("button", { name: "Try again" }).click());
+    await run(100);
+    expect(text(bar())).toBe("Bid back · ETB 10");
+  });
+
+  it("a malformed phase.soon loses the banner, not the room (Q2)", async () => {
+    world();
+    serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+    await open({ devTools: false }); // a live build: no validator
+    act(() => fake.push({ ...story.phaseSoon(3412, AT, 3), at: "soon" }));
+    await run(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(digits()).toMatch(/^0:5\d$/);
+    expect(text(bar())).toBe("Bid back · ETB 10");
   });
 
   it("C9c: the daily limit locks the button and links to My limits", async () => {

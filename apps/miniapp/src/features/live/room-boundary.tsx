@@ -9,7 +9,14 @@ import { GenericError } from "../../components/generic-error";
  * and the button down. "Try again" renders the part again with what the socket has then. A class: React has no hook
  * for this.
  */
-export class RoomBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class RoomBoundary extends Component<
+  {
+    children: ReactNode;
+    /** What shows instead (default: the generic error with "Try again"); `null` for a part the room can do without. */
+    fallback?: ReactNode;
+  },
+  { failed: boolean }
+> {
   override state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -22,6 +29,7 @@ export class RoomBoundary extends Component<{ children: ReactNode }, { failed: b
 
   override render() {
     if (!this.state.failed) return this.props.children;
+    if (this.props.fallback !== undefined) return this.props.fallback;
     return <GenericError busy={false} onRetry={() => this.setState({ failed: false })} />;
   }
 }

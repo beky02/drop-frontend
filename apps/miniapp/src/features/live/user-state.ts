@@ -89,6 +89,11 @@ export function userStateOf({
   rest: RestUserState | null;
 }): UserState | null {
   if (you) return fromYou(you);
-  if (last && (!rest || last.at >= rest.at)) return fromYou(last.you);
+  // A REST answer wins over the last `you` only when it came later and counts at least its bids: an answer that was
+  // already on its way when the `you` came can be from before the bid that `you` reports (L2). Bids only go up in a
+  // drop that is still played (a refund ends it).
+  const restIsNewer =
+    rest !== null && (!last || (rest.at > last.at && rest.dropMe.bidsUsed >= last.you.bidsUsed));
+  if (last && !restIsNewer) return fromYou(last.you);
   return rest ? fromRest(rest) : null;
 }

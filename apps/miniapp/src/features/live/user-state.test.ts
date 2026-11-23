@@ -93,10 +93,30 @@ describe("userStateOf (F06a D1)", () => {
     const last = { you: story.you(3412, 2200), at: 10_000 };
     // The REST answer is older than the last `you`: keep showing the `you`.
     expect(userStateOf({ you: null, last, rest: rest(9_000) })?.nextBidNumber).toBe(5);
-    // The refetch after the snapshot answered later: it is the newest.
-    expect(userStateOf({ you: null, last, rest: rest(11_000) })?.nextBidNumber).toBe(4);
+    // The refetch after the snapshot answered later and has seen the same bids: it is the newest (here: outbid since).
+    const later = rest(11_000, {
+      dropMe: { ...dropMe, bidsUsed: 4, nextBidNumber: 5, nextFeeSantim: 1000 },
+    });
+    expect(userStateOf({ you: null, last, rest: later })?.source).toBe("rest");
     // No REST answer yet: the last `you`.
     expect(userStateOf({ you: null, last, rest: null })?.source).toBe("you");
+  });
+
+  it("a REST answer that came later but counts fewer bids (it was on its way before the bid) doesn't win (L2)", () => {
+    const last = {
+      you: story.you(3412, 2200, { bidsUsed: 6, nextBidNumber: 7, nextFeeSantim: 2000 }),
+      at: 10_000,
+    };
+    // GET /drops/{id}/me answered after the `you`, with the state from before the user's bid 6.
+    const older = rest(11_000, {
+      dropMe: { ...dropMe, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 },
+    });
+    expect(userStateOf({ you: null, last, rest: older })?.nextBidNumber).toBe(7);
+    // One that has seen the bid wins.
+    const seen = rest(11_000, {
+      dropMe: { ...dropMe, bidsUsed: 6, nextBidNumber: 7, nextFeeSantim: 2000 },
+    });
+    expect(userStateOf({ you: null, last, rest: seen })?.source).toBe("rest");
   });
 
   it("nothing known yet (no `you`, a REST read still missing): null — the button shows syncing", () => {
