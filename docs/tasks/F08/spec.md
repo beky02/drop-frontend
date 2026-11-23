@@ -1,7 +1,7 @@
 ---
 id: F08
 title: "Results + Practice drop"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F06a, F06b]
 frames: ["D1–D4", "A5a–c"]
 touches_money: true # true → money-reviewer
@@ -11,6 +11,9 @@ touches_api: true # true → contract-keeper
 touches_security: false # true → security-reviewer
 ---
 # F08 — Results + Practice drop
+
+> **Split on 23 Nov 2026** at its plan into [F08a](../F08a/spec.md) (the result screen, D1–D4, first) and
+> [F08b](../F08b/spec.md) (the practice drop, A5a–c). This spec stays the source of both; it is done when both are.
 
 **Design frames:** D1–D4, A5a–c  
 **Depends on:** F06a, F06b (narrowed from F06 on 23 Nov 2026: F06c waits for the deferred top-up)  
