@@ -285,6 +285,21 @@ describe("States", () => {
       shows("5:14:00");
     });
 
+    it("focusTitle: the title takes focus when G6 replaces what the user was on (F06b A1); otherwise it doesn't", () => {
+      const { unmount } = renderIntl(
+        <States state="onBreak" breakUntil={iso(NOW + DAY)} serverOffsetMs={0} focusTitle />,
+      );
+      const title = screen.getByRole("heading", { name: "You're on a break" });
+      expect(document.activeElement).toBe(title);
+      expect(title).toHaveAttribute("tabindex", "-1");
+      unmount();
+      renderIntl(<States state="onBreak" breakUntil={iso(NOW + DAY)} serverOffsetMs={0} />);
+      expect(document.activeElement).toBe(document.body);
+      expect(screen.getByRole("heading", { name: "You're on a break" })).not.toHaveAttribute(
+        "tabindex",
+      );
+    });
+
     it("runs on the live clock's 250 ms ticker, so it never lags a second", () => {
       const set = vi.spyOn(globalThis, "setInterval");
       renderIntl(<States state="onBreak" breakUntil={iso(NOW + DAY)} serverOffsetMs={0} />);

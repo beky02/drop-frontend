@@ -21,17 +21,17 @@ const accepted: Schemas["BidAccepted"] = {
 
 /** design-spec §6 for the bid's every 409 (F06b plan B12). */
 const EXPECTED_409: Record<string, BidAnswer["kind"]> = {
-  NOT_LIVE: "quiet",
+  NOT_LIVE: "failed",
   TOO_LATE: "tooLate",
-  ALREADY_LEADING: "quiet",
-  NOT_REGISTERED: "quiet",
-  NO_BIDS_LEFT: "quiet",
+  ALREADY_LEADING: "failed",
+  NOT_REGISTERED: "failed",
+  NO_BIDS_LEFT: "failed",
   FEE_CHANGED: "feeChanged",
   EXCLUDED: "excluded",
   ON_BREAK: "onBreak",
-  INSUFFICIENT_FUNDS: "quiet",
-  LIMIT_REACHED_DAILY: "quiet",
-  LIMIT_REACHED_MONTHLY: "quiet",
+  INSUFFICIENT_FUNDS: "failed",
+  LIMIT_REACHED_DAILY: "failed",
+  LIMIT_REACHED_MONTHLY: "failed",
   FLAG_OFF: "flagOff",
 };
 
@@ -117,8 +117,9 @@ describe("bidAnswerOf (F06b plan B4, B12)", () => {
     expect(refused(coded("FEE_CHANGED", 409), true).kind).toBe("feeChanged");
   });
 
-  it("CONSENT_REQUIRED is the app's (A1): nothing for the room to show", () => {
+  it("CONSENT_REQUIRED is the app's (A1): nothing for the room to show — unless an earlier send got no answer", () => {
     expect(refused(coded("CONSENT_REQUIRED", 403)).kind).toBe("quiet");
+    expect(refused(coded("CONSENT_REQUIRED", 403), true).kind).toBe("unknown");
   });
 });
 

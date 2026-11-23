@@ -27,14 +27,20 @@ import {
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { useActingAs, type Acting } from "../../lib/acting-as";
+import { answerBy } from "../../lib/answer-by";
 import { knownOwner } from "../../lib/owner";
 import type { Session } from "../../lib/session";
 import { bidAnswerOf, type BidAnswer } from "./bid-answer";
 
-/** A resend leaves only this soon after its tap (B3): later, TanStack's resume after a hidden page doesn't send it. */
+/**
+ * A tap's whole life (B3): a send leaves only this soon after the tap (TanStack's resume after a hidden page doesn't
+ * send it late), and one that has no answer by then reads as unanswered (no hung "Placing bid…" or held result).
+ */
 export const BID_RESEND_WINDOW_MS = 15_000;
 /** How long an answer's toast shows (B7). */
 export const BID_TOAST_MS = 4_000;
+/** The toasts that say what to do about money ("can't charge you twice", "you weren't charged") stay longer (a11y A3). */
+export const BID_LONG_TOAST_MS = 8_000;
 /** After a 201, the longest the button waits for the user's state to count the bid (B6). */
 export const BID_SETTLE_MS = 3_000;
 
@@ -92,14 +98,15 @@ export interface LastBid {
   answeredAt: number;
 }
 
-const TOASTS = new Set<BidAnswer["kind"]>([
-  "placed",
-  "tooLate",
-  "feeChanged",
-  "flagOff",
-  "failed",
-  "unknown",
-]);
+/** How long each answer's toast shows; none for the rest (A1 shows G6, quiet is the app's). */
+const TOAST_MS: Partial<Record<BidAnswer["kind"], number>> = {
+  placed: BID_TOAST_MS,
+  tooLate: BID_TOAST_MS,
+  feeChanged: BID_TOAST_MS,
+  flagOff: BID_LONG_TOAST_MS,
+  failed: BID_LONG_TOAST_MS,
+  unknown: BID_LONG_TOAST_MS,
+};
 
 function lastOf(state: BidState): LastBid | null {
   if (state.status === "success" && state.data) {
@@ -163,9 +170,8 @@ function useMyBids(dropId: string, { api, session }: BidDeps) {
     .sort((a, b) => a.submittedAt - b.submittedAt)
     .at(-1);
   const last = settled ? lastOf(settled) : null;
-  const toastShows = useUntil(
-    last && TOASTS.has(last.answer.kind) ? last.answeredAt + BID_TOAST_MS : null,
-  );
+  const toastMs = last ? TOAST_MS[last.answer.kind] : undefined;
+  const toastShows = useUntil(last && toastMs ? last.answeredAt + toastMs : null);
   return { acting, owner, queryClient, pending, last, toast: toastShows ? last : null };
 }
 
@@ -187,6 +193,9 @@ export function useBid(dropId: string, deps: BidDeps) {
 
   const { mutate } = useMutation({
     mutationKey: bidMutationKey(dropId),
+    // Kept for the page's life, not TanStack's 5 minutes after the bar unmounts: G6 is this answer, and the bar
+    // isn't mounted while G6 shows (review Q1). A drop has at most a few dozen taps.
+    gcTime: Infinity,
     mutationFn: async ({
       key,
       expectedBidNumber,
@@ -197,27 +206,31 @@ export function useBid(dropId: string, deps: BidDeps) {
     }: BidVariables): Promise<BidResult> => {
       let left = false;
       try {
-        const accepted = await unwrap(
-          api.POST("/drops/{dropId}/bids", {
-            params: { path: { dropId }, header: idempotencyHeader(key) },
-            body: { expectedBidNumber, useFreeToken },
-            middleware: [
-              ...as.middleware,
-              {
-                onRequest({ request }) {
-                  // After the identity's check and the token: only a request that really leaves counts as sent.
-                  if (Date.now() - tappedAt > BID_RESEND_WINDOW_MS) {
-                    throw new ApiError(
-                      { code: "UNKNOWN" },
-                      { cause: new Error("not sent: too long after the tap") },
-                    );
-                  }
-                  left = true;
-                  return request;
+        // No answer by the end of the tap's window: NETWORK, so unanswered once it left (review Q2, L2).
+        const accepted = await answerBy(tappedAt + BID_RESEND_WINDOW_MS, (signal) =>
+          unwrap(
+            api.POST("/drops/{dropId}/bids", {
+              params: { path: { dropId }, header: idempotencyHeader(key) },
+              body: { expectedBidNumber, useFreeToken },
+              signal,
+              middleware: [
+                ...as.middleware,
+                {
+                  onRequest({ request }) {
+                    // After the identity's check and the token: only a request that really leaves counts as sent.
+                    if (Date.now() - tappedAt > BID_RESEND_WINDOW_MS) {
+                      throw new ApiError(
+                        { code: "UNKNOWN" },
+                        { cause: new Error("not sent: too long after the tap") },
+                      );
+                    }
+                    left = true;
+                    return request;
+                  },
                 },
-              },
-            ],
-          }),
+              ],
+            }),
+          ),
         );
         return { accepted, answeredAt: Date.now() };
       } catch (error) {
@@ -226,7 +239,12 @@ export function useBid(dropId: string, deps: BidDeps) {
           problem.code === "NETWORK" ||
           (problem.code === "UNKNOWN" && problem.retryAfterS === undefined);
         if (left && mayHaveBid) attempts.unanswered = true;
-        throw new BidFailure(error, Date.now());
+        // Out of time before it left (waiting for a token): not sent, so not a glitch to resend.
+        const notSent =
+          !left && problem.code === "NETWORK"
+            ? new ApiError({ code: "UNKNOWN" }, { cause: error })
+            : error;
+        throw new BidFailure(notSent, Date.now());
       }
     },
     retry: retryBid,
@@ -268,14 +286,17 @@ export function useBid(dropId: string, deps: BidDeps) {
   };
 }
 
-/** For the room's gate (B8): hold the navigation while a bid of this user is in flight or its toast shows. */
-export function useBidHold(dropId: string, deps: BidDeps): boolean {
-  const { pending, toast } = useMyBids(dropId, deps);
-  return pending || toast !== null;
-}
-
-/** For the room: the last answer, when it is G6's (`ON_BREAK`, `EXCLUDED`). */
-export function useBidBreak(dropId: string, deps: BidDeps): LastBid | null {
-  const { last } = useMyBids(dropId, deps);
-  return last && (last.answer.kind === "onBreak" || last.answer.kind === "excluded") ? last : null;
+/**
+ * For the room's gate, which already re-renders on every message (so the memoised room doesn't on a bid; review Q4):
+ * `hold` the navigation while a bid of this user is in flight (at most the tap's 15 s) or its toast shows (B8), and
+ * the last answer when it is G6's (`ON_BREAK`, `EXCLUDED`).
+ */
+export function useBidRoom(
+  dropId: string,
+  deps: BidDeps,
+): { hold: boolean; onBreak: LastBid | null } {
+  const { pending, toast, last } = useMyBids(dropId, deps);
+  const onBreak =
+    last && (last.answer.kind === "onBreak" || last.answer.kind === "excluded") ? last : null;
+  return { hold: pending || toast !== null, onBreak };
 }

@@ -14,11 +14,15 @@ export type BidAnswer =
   | { kind: "onBreak"; breakUntil: string | null }
   /** G6 until `me.excludedUntil`. */
   | { kind: "excluded" }
-  /** Refused, and nothing says an earlier send of this tap got through: not placed, never charged. */
+  /**
+   * Refused, and nothing says an earlier send of this tap got through: not placed, never charged. Also the 409s the
+   * room's state answers (C4, C9a–c, ended, spectator): a live `you` outranks the refetch until the next one, so the
+   * room may not change, and a tap must never go unanswered (review S1).
+   */
   | { kind: "failed" }
   /** The bid may or may not have gone: "We couldn't confirm your bid." */
   | { kind: "unknown" }
-  /** The room's own state says it once refetched (C4, C9a–c, ended, spectator) or the app does (A1): no toast. */
+  /** The app answers it (A1, `CONSENT_REQUIRED`): no toast. */
   | { kind: "quiet" };
 
 export type BidOutcome =
@@ -29,18 +33,6 @@ export type BidOutcome =
       /** One of this tap's sends left and got no answer (NETWORK, a 5xx without `Retry-After`): it may have bid. */
       unanswered: boolean;
     };
-
-/** Answered from the room's state, which the app refetches after every answer (B12). */
-const QUIET = new Set<string>([
-  "NOT_LIVE",
-  "ALREADY_LEADING",
-  "NOT_REGISTERED",
-  "NO_BIDS_LEFT",
-  "INSUFFICIENT_FUNDS",
-  "LIMIT_REACHED_DAILY",
-  "LIMIT_REACHED_MONTHLY",
-  "CONSENT_REQUIRED",
-]);
 
 /**
  * A bid's answer as the room shows it. A 409 is the key's first decision (contract: final, replayed to a resend,
@@ -75,10 +67,12 @@ export function bidAnswerOf(outcome: BidOutcome): BidAnswer {
       if (problem.status !== undefined && problem.retryAfterS === undefined)
         return { kind: "unknown" };
       return unanswered ? { kind: "unknown" } : { kind: "failed" };
+    case "CONSENT_REQUIRED":
+      // A1 opens (the app's QueryClient); a 403 isn't stored, so after an unanswered send it may have bid (C1).
+      return unanswered ? { kind: "unknown" } : { kind: "quiet" };
     default:
-      if (problem.status === 409 || QUIET.has(problem.code)) {
-        return QUIET.has(problem.code) ? { kind: "quiet" } : { kind: "failed" };
-      }
+      // Any other 409 is the key's first decision (C4, C9a–c, ended, spectator: the room's state shows it too).
+      if (problem.status === 409) return { kind: "failed" };
       return unanswered ? { kind: "unknown" } : { kind: "failed" };
   }
 }

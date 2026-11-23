@@ -404,6 +404,21 @@ export async function reachLiveState(
       await page.evaluate(() => window.__dropMocks!.use("bid:FEE_CHANGED", { once: true }));
       await page.locator('button[data-state="back"]').click();
       await toast(page, new RegExp(MESSAGES[locale].live.feeChanged.slice(0, 6)));
+      // Why the fee changed: the user's bid 5 from another device; the server's next `you` has bid 6's price.
+      const { story, live } = opened;
+      const bidAt = (Date.now() - story.startedAtMs) / 1000;
+      await live.push(
+        story.bid(3412, bidAt),
+        story.bid(3413, bidAt + 1),
+        story.you(3413, bidAt + 1, {
+          bidsUsed: 5,
+          spentSantim: 3800,
+          nextBidNumber: 6,
+          nextFeeSantim: 1500,
+          freeTokens: 0,
+        }),
+      );
+      await expect(page.locator('button[data-state="back"]')).toContainText("15");
       return opened;
     }
     case "bid-unknown": {

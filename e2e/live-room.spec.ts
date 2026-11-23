@@ -96,7 +96,14 @@ test("the first bid: C1's max, Got it → Placing bid… until the 201 → the t
   const sheet = page.getByRole("dialog", { name: "Before your first bid" });
   await expect(sheet).toContainText("Most this drop can cost");
   await expect(sheet).toContainText("ETB 168");
+  // Not now: nothing sent, focus back on the bid button (a11y A4).
+  await sheet.getByRole("button", { name: "Not now" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(button).toBeFocused();
+  await page.waitForTimeout(600); // past the first tap's 500 ms latch (a second tap inside it is a double tap)
+  await button.click();
   await sheet.getByRole("button", { name: "Got it, bid ETB 2" }).click();
+  await expect(button).toBeFocused();
 
   await held.held();
   await expect(button).toHaveAttribute("data-state", "sending");
@@ -104,9 +111,9 @@ test("the first bid: C1's max, Got it → Placing bid… until the 201 → the t
   await expect(page.getByText(/you're leading/i)).toHaveCount(0);
 
   await held.release();
-  await expect(page.locator(".bottom-full[role='status']")).toHaveText(
-    "Bid #1 placed.ETB 2 · you're leading",
-  );
+  const toast = page.locator(".bottom-full[role='status']");
+  await expect(toast).toContainText("Bid #1 placed.");
+  await expect(toast.locator(".sr-only")).toHaveText("ETB 2 · you're leading");
   const bidAt = (Date.now() - story.startedAtMs) / 1000;
   await live.push(
     story.bid(3412, bidAt),
