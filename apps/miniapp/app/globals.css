@@ -1,1 +1,4 @@
 @import "@drop/ui/styles.css";
+/* F06e: the live room's demo panel ships only in mock builds and is styled inline; its folder stays out of Tailwind's
+   scan so the live build's stylesheet has nothing of it. */
+@source not "../src/lib/live-demo";

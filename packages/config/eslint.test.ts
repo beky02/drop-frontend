@@ -333,3 +333,72 @@ describe("the live dev tools stay out of a live build (F05b)", () => {
     ).toContain("no-restricted-syntax");
   });
 });
+
+describe("the live room's demo panel only in mock mode (F06e)", () => {
+  it.each(["@drop/api/mocks", "@drop/api/mocks/browser", "@drop/live/testing"])(
+    "src/lib/live-demo may import %s (it ships only in a mock build); the rest of the app may not",
+    async (specifier) => {
+      const code = `import * as tools from "${specifier}";${use("tools")}`;
+      expect(await ruleIds("apps/miniapp/src/lib/live-demo/demo.ts", code)).toEqual([]);
+      expect(await ruleIds("apps/miniapp/src/lib/live-demo-slot.tsx", code)).toContain(
+        "no-restricted-imports",
+      );
+    },
+  );
+
+  it.each([
+    ["apps/miniapp/src/lib/api.ts", "./live-demo/panel"],
+    ["apps/miniapp/src/lib/live-demo-slot.tsx", "./live-demo/panel"],
+    ["apps/miniapp/app/drop/live/page.tsx", "@/lib/live-demo/panel"],
+    ["apps/miniapp/app/drop/live/page.tsx", "../../../src/lib/live-demo/panel"],
+  ])("%s never imports %s statically", async (file, specifier) => {
+    const code = `import { LiveDemoPanel } from "${specifier}";${use("LiveDemoPanel")}`;
+    expect(await ruleIds(file, code)).toContain("no-restricted-imports");
+  });
+
+  it("…nor from a sibling folder (../live-demo), and no import() with a computed path outside api.ts (review SEC1)", async () => {
+    const code = `import { createLiveDemo } from "../live-demo/demo";${use("createLiveDemo")}`;
+    expect(await ruleIds("apps/miniapp/src/lib/sub/probe.tsx", code)).toContain(
+      "no-restricted-imports",
+    );
+    const computed = "export const load = () => import(`./live-demo/panel`);\n";
+    expect(await ruleIds("apps/miniapp/src/lib/probe.ts", computed)).toContain(
+      "no-restricted-syntax",
+    );
+    const fromName = "export const load = (name: string) => import(name);\n";
+    expect(await ruleIds("apps/miniapp/src/features/probe.ts", fromName)).toContain(
+      "no-restricted-syntax",
+    );
+  });
+
+  it("only src/lib/api.ts loads it, with import() of ./live-demo/panel", async () => {
+    const lazy = (specifier: string) => `export const load = () => import("${specifier}");\n`;
+    expect(await ruleIds("apps/miniapp/src/lib/api.ts", lazy("./live-demo/panel"))).toEqual([]);
+    expect(await ruleIds("apps/miniapp/src/lib/api.ts", lazy("./live-demo/demo"))).toContain(
+      "no-restricted-syntax",
+    );
+    for (const file of [
+      "apps/miniapp/src/lib/live-demo-slot.tsx",
+      "apps/miniapp/app/drop/live/page.tsx",
+      "apps/miniapp/src/lib/live.tsx",
+    ]) {
+      expect(await ruleIds(file, lazy("@/lib/live-demo/panel")), file).toContain(
+        "no-restricted-syntax",
+      );
+    }
+    // The mocks rule still holds in api.ts.
+    expect(await ruleIds("apps/miniapp/src/lib/api.ts", lazy("msw"))).toContain(
+      "no-restricted-syntax",
+    );
+  });
+
+  it("src/lib/live-demo still may not import next/headers or load the mocks with import()", async () => {
+    const file = "apps/miniapp/src/lib/live-demo/panel.tsx";
+    expect(
+      await ruleIds(file, `import { headers } from "next/headers";${use("headers")}`),
+    ).toContain("no-restricted-imports");
+    expect(await ruleIds(file, `export const load = () => import("msw");\n`)).toContain(
+      "no-restricted-syntax",
+    );
+  });
+});

@@ -29,8 +29,12 @@ export interface MockControls {
   readonly log: MockApi["log"];
   /** API requests no handler answered (refused with a 500 by the worker; they never reached a network). */
   readonly unhandled: readonly string[];
+  /** The fake live server's scope the mock's tickets point at (`sessionStorage["drop.mocks.live"]`); null: its default. */
+  readonly liveScope: string | null;
   /** Apply a scenario on top of the mock server, e.g. `use("bid:TOO_LATE")`. */
   use(name: ScenarioName, options?: ScenarioOptions): void;
+  /** Drop the scenarios added with use(), keeping the state: back to those the page started with (F06e). */
+  clearScenarios(): void;
   /**
    * Drop runtime scenarios: back to the sample data, an empty log, and the scenarios and user (consent,
    * preferences) the page started with.
@@ -69,9 +73,10 @@ export async function startMockWorker({
     if (user) sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
     else sessionStorage.removeItem(USER_STORAGE_KEY);
   };
+  const liveScope = sessionStorage.getItem(LIVE_SCOPE_STORAGE_KEY) || null;
   const api = createMockApi({
     baseUrl,
-    liveUrl: liveTicketUrl(liveUrl, sessionStorage.getItem(LIVE_SCOPE_STORAGE_KEY)),
+    liveUrl: liveTicketUrl(liveUrl, liveScope),
     user: startingUser,
     onUserChange: saveUser,
   });
@@ -111,14 +116,18 @@ export async function startMockWorker({
       },
       log: api.log,
       unhandled,
+      liveScope,
       use: (name, options) => worker.use(api.scenario(name, options)),
+      clearScenarios() {
+        worker.resetHandlers();
+        worker.use(...startingScenarios());
+      },
       // Back to the sample data, an empty log and the scenarios the page started with.
       reset() {
-        worker.resetHandlers();
         api.reset();
         saveUser(startingUser);
         unhandled.length = 0;
-        worker.use(...startingScenarios());
+        controls.clearScenarios();
       },
     };
   } catch (error) {

@@ -45,7 +45,7 @@ export default defineConfig({
     // The static project serves the mock build (`pnpm verify` builds live first, then mock for e2e).
     {
       name: "static",
-      testMatch: /(smoke|a11y|mocks|session|welcome|live-socket|live-room)\.spec\.ts/,
+      testMatch: /(smoke|a11y|mocks|session|welcome|live-socket|live-room|live-demo)\.spec\.ts/,
       use: { ...phone, baseURL: STATIC_URL },
     },
     { name: "screens", testMatch: /\/screens\.spec\.ts$/, use: { ...phone, baseURL: STATIC_URL } },

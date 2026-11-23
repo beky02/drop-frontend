@@ -285,6 +285,67 @@ describe("the fake live server", () => {
     expect(await status(`localhost:${server.port}`)).toBe(200);
   });
 
+  it("a page on this machine may use /control (CORS, F06e's demo panel); a page elsewhere may not", async () => {
+    /** One raw request (Node sends any Origin): its status and the CORS headers it got back. */
+    const call = (method: string, headers: Record<string, string>, body?: string) =>
+      new Promise<{ status: number; headers: Record<string, unknown> }>((resolve, reject) => {
+        const request = httpRequest(
+          { host: "127.0.0.1", port: server.port, path: "/control", method, headers },
+          (response) => {
+            response.resume();
+            resolve({ status: response.statusCode ?? 0, headers: response.headers });
+          },
+        );
+        request.on("error", reject);
+        request.end(body);
+      });
+    const preflight = (origin: string) =>
+      call("OPTIONS", {
+        Origin: origin,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type",
+      });
+    const post = (headers: Record<string, string>) =>
+      call(
+        "POST",
+        { "Content-Type": "application/json", ...headers },
+        JSON.stringify({ scope: "cors", do: "silence" }),
+      );
+
+    for (const origin of ["http://localhost:3000", "http://127.0.0.1:4173", "http://[::1]:3000"]) {
+      const ok = await preflight(origin);
+      expect(ok.status, origin).toBe(204);
+      expect(ok.headers).toMatchObject({
+        "access-control-allow-origin": origin,
+        "access-control-allow-methods": "POST",
+        "access-control-allow-headers": "Content-Type",
+        vary: "Origin",
+      });
+      const posted = await post({ Origin: origin });
+      expect(posted.status).toBe(200);
+      expect(posted.headers["access-control-allow-origin"]).toBe(origin);
+    }
+    for (const origin of ["https://evil.example", "http://localhost.evil.example", "null"]) {
+      const refused = await preflight(origin);
+      expect(refused.status, origin).toBe(403);
+      expect(refused.headers["access-control-allow-origin"]).toBeUndefined();
+      expect((await post({ Origin: origin })).status).toBe(403);
+    }
+    // Tools without an Origin (the CLI, Playwright's request) as before, and no CORS headers for them.
+    const tool = await post({});
+    expect(tool.status).toBe(200);
+    expect(tool.headers["access-control-allow-origin"]).toBeUndefined();
+    // DNS rebinding still loses first, whatever the Origin says.
+    expect(
+      (
+        await call("OPTIONS", {
+          Host: `attacker.example:${server.port}`,
+          Origin: "http://localhost:3000",
+        })
+      ).status,
+    ).toBe(403);
+  });
+
   it("a hung handshake the client gives up on, half-closes or resets is closed, never fatal; close() still resolves (review Q1)", async () => {
     const local = await startFakeLiveServer({ port: 0 });
     local.control({ scope: "hang", do: "hang", ms: 60_000 });

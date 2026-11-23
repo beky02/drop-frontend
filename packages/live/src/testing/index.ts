@@ -17,3 +17,17 @@ export {
   type ScriptStep,
   type SubReply,
 } from "./scripts";
+export {
+  DEMO_EVENTS,
+  DEMO_EVENT_CLI_SEQ,
+  DEMO_FINAL_S,
+  DEMO_HOT_S,
+  DEMO_ROOMS,
+  DEMO_USER,
+  demoEvent,
+  demoRoom,
+  type DemoEventName,
+  type DemoEventOptions,
+  type DemoRoom,
+  type DemoRoomName,
+} from "./demo";

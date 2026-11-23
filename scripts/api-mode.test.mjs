@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  DEMO_MARKER,
   LIVE_DEV_MARKERS,
+  MOCK_MARKERS,
   checkApiMode,
   findLiveDevCode,
   finishBuild,
@@ -37,6 +39,10 @@ const MOCK_CHUNK = { "out/_next/static/chunks/mocks.js": 'n.postMessage("MOCKING
 const VALIDATOR_CHUNK = {
   "out/_next/static/chunks/validate.js":
     'new A({strictRequired:!1});var s={$id:"https://drop.et/contracts/ws-events.schema.json"};',
+};
+/** The live room's demo panel (F06e), a lazy chunk of mock builds only. */
+const DEMO_CHUNK = {
+  "out/_next/static/chunks/demo.js": 'e.jsx("div",{"data-drop-demo":"__dropLiveDemo__"});',
 };
 /** A page and the chunk it loads on first load. */
 const page = (script) => ({
@@ -130,14 +136,12 @@ describe("checkApiMode", () => {
 
   it("--expect mock fails without the worker or without MSW code", () => {
     const worker = { "out/mockServiceWorker.js": "w" };
-    expect(
-      checkApiMode(app({ ...CLEAN, ...MOCK_CHUNK, ...VALIDATOR_CHUNK, ...worker }), "mock"),
-    ).toEqual([]);
-    expect(checkApiMode(app({ ...CLEAN, ...MOCK_CHUNK, ...VALIDATOR_CHUNK }), "mock")).toEqual([
-      expect.stringMatching(/worker/),
-    ]);
+    const all = { ...CLEAN, ...MOCK_CHUNK, ...VALIDATOR_CHUNK, ...DEMO_CHUNK };
+    expect(checkApiMode(app({ ...all, ...worker }), "mock")).toEqual([]);
+    expect(checkApiMode(app(all), "mock")).toEqual([expect.stringMatching(/worker/)]);
     expect(checkApiMode(app({ ...CLEAN, ...VALIDATOR_CHUNK, ...worker }), "mock")).toEqual([
       expect.stringMatching(/MSW code/),
+      expect.stringMatching(/no demo panel/),
     ]);
   });
 
@@ -180,7 +184,13 @@ describe("checkApiMode", () => {
   });
 
   it("--expect mock fails when a page's first load carries the validator: it must be a lazy chunk (F05b)", () => {
-    const base = { ...CLEAN, ...MOCK_CHUNK, ...VALIDATOR_CHUNK, "out/mockServiceWorker.js": "w" };
+    const base = {
+      ...CLEAN,
+      ...MOCK_CHUNK,
+      ...VALIDATOR_CHUNK,
+      ...DEMO_CHUNK,
+      "out/mockServiceWorker.js": "w",
+    };
     expect(checkApiMode(app({ ...base, ...page("main.js") }), "mock")).toEqual([]);
     expect(checkApiMode(app({ ...base, ...page("validate.js") }), "mock")).toEqual([
       "out/wallet/index.html loads _next/static/chunks/validate.js on first load: the contract validator must stay a lazy chunk (import() in src/lib/live.tsx).",
@@ -188,7 +198,7 @@ describe("checkApiMode", () => {
   });
 
   it("--expect mock fails when no file carries the validator (the lazy chunk is gone, or the markers no longer match)", () => {
-    const base = { ...CLEAN, ...MOCK_CHUNK, "out/mockServiceWorker.js": "w" };
+    const base = { ...CLEAN, ...MOCK_CHUNK, ...DEMO_CHUNK, "out/mockServiceWorker.js": "w" };
     expect(checkApiMode(app(base), "mock")).toEqual([expect.stringMatching(/no validator/)]);
   });
 
@@ -204,6 +214,16 @@ describe("checkApiMode", () => {
       validator: ["_next/static/chunks/validate.js"],
       firstLoad: [{ page: "wallet/index.html", asset: "_next/static/chunks/validate.js" }],
     });
+  });
+
+  it("the demo panel (F06e): its marker in a live build fails it, and a mock build must have it", () => {
+    expect(MOCK_MARKERS).toContain(DEMO_MARKER);
+    expect(checkApiMode(app({ ...CLEAN, ...DEMO_CHUNK }), "live")).toEqual([
+      expect.stringContaining("out/_next/static/chunks/demo.js: MSW or mock code"),
+    ]);
+    const mock = { ...CLEAN, ...MOCK_CHUNK, ...VALIDATOR_CHUNK, "out/mockServiceWorker.js": "w" };
+    expect(checkApiMode(app(mock), "mock")).toEqual([expect.stringMatching(/no demo panel/)]);
+    expect(checkApiMode(app({ ...mock, ...DEMO_CHUNK }), "mock")).toEqual([]);
   });
 
   it("a missing out/ fails either way", () => {

@@ -5,7 +5,7 @@
 // bundled, and the live build is checked for its URL (scripts/api-mode.mjs).
 //
 //   pnpm fake-live                     # 127.0.0.1:4175 — `pnpm dev` and Playwright's webServer start it
-//   POST /control  {"scope":"t1","do":"play","script":"gap","dropId":"…"}   (JSON only)
+//   POST /control  {"scope":"t1","do":"play","script":"gap","dropId":"…"}   (JSON only; CORS for this machine's pages)
 //   GET  /state?scope=t1               connections, client frames, subs, contract violations
 //   GET  /health
 import { STATUS_CODES, createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -338,10 +338,11 @@ export async function startFakeLiveServer({
 
   async function onRequest(request: IncomingMessage, response: ServerResponse) {
     const url = new URL(request.url ?? "/", `http://${host}`);
-    const reply = (status: number, body: unknown) => {
+    const reply = (status: number, body: unknown, headers: Record<string, string> = {}) => {
       response.writeHead(status, {
         "Content-Type": "application/json",
         "Cache-Control": "no-store",
+        ...headers,
       });
       response.end(JSON.stringify(body));
     };
@@ -352,28 +353,52 @@ export async function startFakeLiveServer({
       if (request.method === "GET" && url.pathname === "/state") {
         return reply(200, state(url.searchParams.get("scope") ?? undefined));
       }
-      if (request.method === "POST" && url.pathname === "/control") {
-        // JSON only: a web page can't send it cross-site without a CORS preflight, which this server never answers.
+      if (
+        url.pathname === "/control" &&
+        (request.method === "POST" || request.method === "OPTIONS")
+      ) {
+        // A page on this machine may drive it (F06e: the live room's demo panel in `pnpm dev`, on another port, so
+        // cross-origin): its preflight is answered and its POST may be read. A page elsewhere is refused; tools send
+        // no Origin and get no CORS headers.
+        const origin = request.headers.origin;
+        if (!originOk(origin)) return reply(403, { error: "this machine's pages only" });
+        const cors: Record<string, string> =
+          origin === undefined ? {} : { "Access-Control-Allow-Origin": origin, Vary: "Origin" };
+        if (request.method === "OPTIONS") {
+          response.writeHead(204, {
+            ...cors,
+            "Access-Control-Allow-Methods": "POST",
+            "Access-Control-Allow-Headers": "Content-Type",
+            "Access-Control-Max-Age": "600",
+          });
+          return response.end();
+        }
+        // JSON only: a web page can't send it without a CORS preflight, which only this machine's pages pass.
         if (!/^application\/json\b/.test(request.headers["content-type"] ?? "")) {
-          return reply(415, { error: "Content-Type must be application/json" });
+          return reply(415, { error: "Content-Type must be application/json" }, cors);
         }
         let size = 0;
         const chunks: Buffer[] = [];
         for await (const chunk of request) {
           size += (chunk as Buffer).length;
-          if (size > MAX_BODY_BYTES) return reply(413, { error: "too large" });
+          if (size > MAX_BODY_BYTES) return reply(413, { error: "too large" }, cors);
           chunks.push(chunk as Buffer);
         }
         let body: unknown;
         try {
           body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
         } catch {
-          return reply(400, { error: "the body isn't JSON" });
+          return reply(400, { error: "the body isn't JSON" }, cors);
         }
         if (typeof body !== "object" || body === null)
-          return reply(400, { error: "expected an object" });
-        control(body as ControlRequest);
-        return reply(200, { ok: true });
+          return reply(400, { error: "expected an object" }, cors);
+        try {
+          control(body as ControlRequest);
+        } catch (error) {
+          if (error instanceof ControlError) return reply(400, { error: error.message }, cors);
+          throw error;
+        }
+        return reply(200, { ok: true }, cors);
       }
       return reply(404, { error: "not found" });
     } catch (error) {

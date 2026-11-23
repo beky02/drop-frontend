@@ -27,6 +27,12 @@ const MODES = ["mock", "live"];
 export const WORKER = "mockServiceWorker.js";
 
 /**
+ * The live room's demo panel's marker (F06e: its `data-drop-demo`): a mock build must contain it, so the live check
+ * for it isn't vacuous.
+ */
+export const DEMO_MARKER = "__dropLiveDemo__";
+
+/**
  * Strings that survive minification in MSW's browser code (its messages to the worker and its default worker
  * URL) and in ours (the Playwright handle). A live build may contain none of them.
  */
@@ -45,6 +51,8 @@ export const MOCK_MARKERS = [
   "test-+251",
   // The live client's handle for Playwright (F05b, src/lib/mocks.ts).
   "__dropLive",
+  // The live room's demo panel (F06e, src/lib/live-demo/panel.tsx).
+  DEMO_MARKER,
 ];
 
 /**
@@ -159,6 +167,15 @@ export function checkApiMode(appDir, expected) {
       "no MSW code found: the mock build didn't include the mocks, or the markers no longer match MSW.",
     );
   }
+  const demo = files(out).some(
+    (file) =>
+      /\.(js|mjs)$/.test(file) && readFileSync(join(out, file), "utf8").includes(DEMO_MARKER),
+  );
+  if (!demo) {
+    problems.push(
+      `no demo panel found (${DEMO_MARKER}): the mock build should load src/lib/live-demo lazily (loadLiveDemo in src/lib/api.ts), or its marker no longer survives the build.`,
+    );
+  }
   return problems;
 }
 
@@ -215,7 +232,7 @@ function report(label, problems, okMessage) {
 
 const OK = {
   live: "no MSW code, no worker file and no live dev tools in out/.",
-  mock: "out/ has the MSW worker and the mocks; the contract validator is a lazy chunk.",
+  mock: "out/ has the MSW worker, the mocks and the demo panel; the contract validator is a lazy chunk.",
 };
 
 /** Clean build of the mini-app in a mode (live builds every app), then the static-export and api-mode checks. */

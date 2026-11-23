@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import type { DropMessage } from "../packages/live/src/drop-state";
+import { LIVE_TIMING } from "../packages/live/src/client";
 import { liveStory, type LiveStory } from "../packages/live/src/testing/index";
 import type { BidRow } from "../packages/live/src/ws-types";
 import { fakeLive, scopeFor, useLiveScope } from "./live";
@@ -84,6 +85,8 @@ export async function openRoom(
   } = {},
 ): Promise<LiveRoom> {
   await presetLocale(page, locale);
+  // The room as users see it: without the mock build's demo panel (F06e, e2e/live-demo.spec.ts has its own).
+  await page.addInitScript(() => window.sessionStorage.setItem("drop.mocks.demo", "off"));
   const scope = scopeFor(testInfo);
   await useLiveScope(page, scope);
   const live = fakeLive(request, scope);
@@ -434,4 +437,58 @@ export async function reachLiveState(
       return opened;
     }
   }
+}
+
+/** F06e: the mock build's demo panel — open it, make one choice, and wait for it to close (or fail with its note). */
+export async function demo(page: Page, choice: string) {
+  const panel = page.getByRole("dialog", { name: "Live room demo" });
+  if (!(await panel.isVisible())) {
+    await page.getByRole("button", { name: "Live room demo (mock mode)" }).click();
+  }
+  await panel.getByRole("button", { name: choice, exact: true }).click();
+  // A choice closes the panel; a refusal keeps it open with the reason.
+  await expect(panel)
+    .toBeHidden({ timeout: 10_000 })
+    .catch(async (error: unknown) => {
+      const note = await panel
+        .getByRole("status")
+        .textContent({ timeout: 1000 })
+        .catch(() => null);
+      throw new Error(`demo "${choice}": the panel stayed open${note ? `: ${note}` : ""}`, {
+        cause: error,
+      });
+    });
+}
+
+/**
+ * F06e: the room opened with its demo panel (no `reply` set up front), then put into a demo room through the panel;
+ * returns once the page has subscribed again (the panel's reset cut its socket) and shows the room.
+ */
+export async function openDemoRoom(
+  page: Page,
+  request: APIRequestContext,
+  testInfo: TestInfo,
+  locale: Locale,
+  room = "outbid",
+) {
+  await presetLocale(page, locale);
+  const scope = scopeFor(testInfo);
+  await useLiveScope(page, scope);
+  const live = fakeLive(request, scope);
+  await live.reset();
+  await page.goto(`/drop/live/?id=${LIVE_DROP}`);
+  await chooseDemoRoom(page, live, room);
+  return live;
+}
+
+/**
+ * Choose a room in the panel and wait for the page's new subscription (the reset forgot the scope's old ones), then
+ * for the socket to count as healthy, so the next reset reconnects at the backoff's first step, not up to 8 s later.
+ */
+export async function chooseDemoRoom(page: Page, live: ReturnType<typeof fakeLive>, room: string) {
+  await demo(page, room);
+  await expect
+    .poll(async () => (await live.state()).subs[LIVE_DROP] ?? 0, { timeout: 15_000 })
+    .toBeGreaterThan(0);
+  await page.waitForTimeout(LIVE_TIMING.healthyAfterMs + 200);
 }
