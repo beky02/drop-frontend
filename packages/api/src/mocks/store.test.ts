@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createApiClient } from "../client";
 import { idempotencyHeader, newIdempotencyKey, type IdempotencyKey } from "../idempotency";
 import { toProblem, unwrap } from "../problem";
-import { FIXTURE_IDS, MOCK_BASE_URL, createMockApi } from "./index";
+import { FIXTURE_IDS, MOCK_BASE_URL, closeDrop, createMockApi } from "./index";
 import { createHash } from "node:crypto";
 import { mockHash } from "./chain";
 import { setupMockServer } from "./node";
@@ -506,6 +506,70 @@ describe("lists and claims", () => {
     const other = await api.GET("/awards/{dropId}", { params: { path: { dropId: lost } } });
     expect(other.response.status).toBe(403);
     expect(codeOf(other)).toBe("FORBIDDEN");
+  });
+});
+
+describe("the close (F06h)", () => {
+  const CLOSED_AT = new Date(NOW.getTime() - 5_000).toISOString();
+  const tab = async (status: "live" | "results") =>
+    (await unwrap(api.GET("/drops", { params: { query: { status } } }))).items.map((d) => d.id);
+  const result = () =>
+    unwrap(api.GET("/drops/{dropId}/result", { params: { path: { dropId: galaxy } } }));
+  const award = () => api.GET("/awards/{dropId}", { params: { path: { dropId: galaxy } } });
+  const close = (winnerHandle: string | null, totalBids = 7) =>
+    closeDrop(mock.db, galaxy, {
+      closedAt: CLOSED_AT,
+      winnerHandle,
+      totalBids,
+      finalHash: mockHash(319),
+    });
+
+  it("closeDrop: the user's win is AWARDED with their result and a new unclaimed award; the drop moves to Results", async () => {
+    // Selam_42 joined the live Galaxy A17 with 4 bids (ETB 10 + 2 + 3 + 5 + 8).
+    close("Selam_42");
+    expect(await result()).toEqual({
+      dropId: galaxy,
+      status: "AWARDED",
+      winnerHandle: "Selam_42",
+      closedAt: CLOSED_AT,
+      totalBids: 7,
+      finalHash: mockHash(319),
+      cancelReason: null,
+      refundedSantim: null,
+      mine: { won: true, bidsUsed: 4, spentSantim: 2800 },
+    });
+    const claim = await unwrap(award());
+    expect(claim).toMatchObject({
+      dropId: galaxy,
+      status: "UNCLAIMED",
+      recipientName: "Selam Tesfaye",
+      attempts: 0,
+      claimDeadline: new Date(Date.parse(CLOSED_AT) + 14 * 24 * 3600_000).toISOString(),
+    });
+    const drop = await unwrap(api.GET("/drops/{dropId}", { params: { path: { dropId: galaxy } } }));
+    expect(drop).toMatchObject({ status: "AWARDED", winnerHandle: "Selam_42", deadlineAt: CLOSED_AT });
+    expect(await tab("live")).not.toContain(galaxy);
+    expect((await tab("results"))[0]).toBe(galaxy); // the newest close first
+    expect((await myState(galaxy)).nextBidNumber).toBeNull();
+  });
+
+  it("closeDrop: someone else won — mine has the user's bids and spend, and no award", async () => {
+    close("Meron_19");
+    expect(await result()).toMatchObject({
+      status: "AWARDED",
+      winnerHandle: "Meron_19",
+      mine: { won: false, bidsUsed: 4, spentSantim: 2800 },
+    });
+    expect((await award()).response.status).toBe(403);
+  });
+
+  it("closeDrop: a spectator's result has mine null; no bid at all is NO_WINNER", async () => {
+    delete mock.db.myDrops[galaxy];
+    close("Abel_77");
+    expect((await result()).mine).toBeNull();
+    close(null, 0);
+    expect(await result()).toMatchObject({ status: "NO_WINNER", winnerHandle: null, mine: null });
+    expect((await award()).response.status).toBe(403);
   });
 });
 

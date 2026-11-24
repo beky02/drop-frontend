@@ -10,7 +10,7 @@ import { parse } from "yaml";
 import { createApiClient, type ApiClient } from "../client";
 import { idempotencyHeader, newIdempotencyKey } from "../idempotency";
 import { ERROR_CODES, toProblem, unwrap, type ErrorCode } from "../problem";
-import { FIXTURE_IDS, MOCK_BASE_URL, createMockApi } from "./index";
+import { FIXTURE_IDS, MOCK_BASE_URL, closeDrop, createMockApi, mockHash } from "./index";
 import { setupMockServer } from "./node";
 import {
   OPERATIONS,
@@ -432,6 +432,15 @@ describe("state-driven answers", () => {
     (c: ApiClient) =>
       c.POST("/drops/{dropId}/registrations", { params: { path: { dropId }, header } });
 
+  /** The live Galaxy A17 closed now, as the simulated drop closes it (F06h). */
+  const closeLive = (winnerHandle: string) =>
+    closeDrop(mock.db, galaxy, {
+      closedAt: new Date().toISOString(),
+      winnerHandle,
+      totalBids: 3,
+      finalHash: mockHash(315),
+    });
+
   /** [name, set up, op, request, expected status, expected code] */
   const CASES: [
     string,
@@ -441,6 +450,30 @@ describe("state-driven answers", () => {
     number,
     ErrorCode | null,
   ][] = [
+    [
+      "result: a drop the user won, closed by closeDrop (F06h)",
+      () => closeLive("Selam_42"),
+      "GET /drops/{dropId}/result",
+      (c) => c.GET("/drops/{dropId}/result", { params: { path: { dropId: galaxy } } }),
+      200,
+      null,
+    ],
+    [
+      "result: someone else won it (F06h)",
+      () => closeLive("Abel_77"),
+      "GET /drops/{dropId}/result",
+      (c) => c.GET("/drops/{dropId}/result", { params: { path: { dropId: galaxy } } }),
+      200,
+      null,
+    ],
+    [
+      "award: the user's new award after that close (F06h)",
+      () => closeLive("Selam_42"),
+      "GET /awards/{dropId}",
+      (c) => c.GET("/awards/{dropId}", { params: { path: { dropId: galaxy } } }),
+      200,
+      null,
+    ],
     [
       "join: short of the entry fee",
       () => void (mock.db.wallet.balanceSantim = 600),
