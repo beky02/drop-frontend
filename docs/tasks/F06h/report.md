@@ -47,7 +47,11 @@
 | size-limit (300 kB) | PASS: `/` 264.98, `/drop/live` 273.64 | `pnpm size` |
 | Playwright: live 14, static 395 (incl. the two F06h e2e: journey 2.3 min, reload 1.1 min), dev 2, stories 256 | PASS, first run, no retries | `pnpm verify` |
 
-`pnpm verify` on `beec3e3`: exit 0. Size-limit, F13 → F06h (gzipped first load, live build): `/` 264.92 → 264.98
+`pnpm verify` on `beec3e3`: exit 0.
+
+**Final gate:** `pnpm verify` on `f7624bc` (after the review fixes): exit 0, first run, no retries. Unit: api 1,254,
+live 221, miniapp 994; Playwright: live 14, static 395 (both F06h e2e green; the journey through D1 → E1), dev 2,
+stories 256. Size-limit: `/` 264.98, `/drop/live` 273.65 (+0.02 vs F13: the e2e seam), every other route as above. Size-limit, F13 → F06h (gzipped first load, live build): `/` 264.92 → 264.98
 (+0.06: Home's slot reference), `/drop/live` 273.63 → 273.64, `/drop` 273.2, `/drop/wait` 265.3, `/drop/result` 265.27,
 `/claim` 264.93, `/settings/fairness` 264.86, `/settings/limits` 263.9, `/settings` 263.22, `/settings/how` 257.7,
 `/welcome` 255.76, `/settings/help` 251.83, `/practice` 251.81, `/wallet` 251.8 (all as F13).
@@ -160,3 +164,37 @@ the mock is written before the push leaves either way. The test is proven with t
 | sim › "a bid in the last 100 ms…" (bounded loop, review Q5) | — (no behaviour change: the loop now fails an assertion) | — |
 | e2e › the journey (deterministic D1 → Claim → E1, exact spend, B1's card, the keys; Q1/S1, M2–M4, Q2, Q6) | the award and the claim link for a fresh close | mock build without the award write: red at E1 ("Confirm your details" not found, line 376); green on `219b66d` (2.3 min, D1 every run) |
 | e2e › "collapsed, the tab never covers the bid button, its toast or the leader row…" (S4) | the tab off the leader row | the same build with F06e's pill (top 208, right 12, 48 px): red ("outbid: the leader row" overlaps); green on `219b66d` |
+
+## What changed
+- `pnpm dev` (mock mode): "Run a drop" on Home's demo panel schedules the Galaxy A17; the product owner finds it under
+  Upcoming, joins through A4, waits in B1, enters the room at the start, bids against bots and lands on this drop's
+  result (D1 with Claim → E1, or D2), then finds it under Results with the balance lower by what they paid.
+- The simulated drop is the drop's one owner: each step goes to the browser mock and the fake live server together;
+  the close writes the result and the award (`closeDrop`, also behind the panel's Closed event).
+- A reload (or a fresh fake live server) puts both back to the fixture: no skeleton, no room ↔ result loop.
+- The panel is on Home too ("Run a drop" only) and collapses to a 16 × 64 px tab in the right gutter.
+
+## Deviations from the design
+None: no app screen changed (no frame for dev tooling). Dev-only differences kept from F06g: seqs start above the
+page's floor, the fast drop's `phase.soon` 10 s ahead. The collapsed tab is narrower than the 48 px rule (gate G3).
+
+## Contract requests
+None.
+
+## Gaps
+- D2 on screen after a simulated close is now covered by unit tests (store, contract, align) and by the journey's
+  earlier runs on `beec3e3` and `43ad1f2` (both went through D2); the journey itself is now deterministic (D1).
+- After "Run a drop" the ledger still lists the fixture's earlier Galaxy rows (M1); nothing shows the ledger yet.
+- Under `pnpm dev` one tab at a time: every page load resets the fake live server's default scope (L5).
+- The mock's bid handler has no clock rule (F06e C4 / L3): a tap in the ~100 ms after 0:00 is accepted.
+- The review fixes (`219b66d`) were not re-reviewed (the user's rule); each is proven by its test.
+- Contract drift: drop-backend moved to 0.12.1 (descriptions only) during the task; not synced here.
+
+## Follow-ups
+- `contracts: sync 0.12.1` (its own PR; descriptions only).
+- `scripts/api-mode.mjs`: add `drop.mocks.sim` to the live-build markers (SEC1).
+- The mock's bid handler: a seq base apart from `bidCount` (C4) and the clock/limit rules (F06e C4, L3).
+- After "Run a drop", drop the fixture's earlier Galaxy ledger rows (M1), with F10c's wallet screen.
+- Pass the query client to the simulated drop at creation (Q7); a test folding the sim's messages through
+  `applyMessage` (L6); abort the boot's timed-out calls (L4); run `checkJoin` on the join's own write (L2).
+- F06e C2 (refund on `cancelled` in the mock), still open.
