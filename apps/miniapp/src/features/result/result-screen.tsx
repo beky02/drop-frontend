@@ -27,6 +27,7 @@ import { Suspense, useId, type ReactNode } from "react";
 import { DropBadge } from "../../components/drop-badge";
 import { GenericError } from "../../components/generic-error";
 import { api as appApi, session as appSession } from "../../lib/api";
+import { isDropId } from "../../lib/drop-id";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { cardAction } from "../home/card-action";
@@ -38,8 +39,6 @@ export interface ResultDeps {
 }
 type Deps = Required<ResultDeps>;
 
-/** The contract's `DropId` is a UUID: anything else is neither fetched nor shown. */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Back goes to Home's Results tab, where ended drops are listed. */
 const BACK = "/?tab=results";
 const UPCOMING = "/?tab=upcoming";
@@ -70,7 +69,8 @@ function ResultScreen({
   api = appApi,
   session = appSession,
 }: { dropId: string | null } & ResultDeps) {
-  if (dropId === null || !UUID.test(dropId)) {
+  // The contract's `DropId` is a UUID: anything else is neither fetched nor shown.
+  if (!isDropId(dropId)) {
     return (
       <Shell>
         <NotFound />
@@ -262,6 +262,7 @@ function OutcomeBody({
           >
             {view.next === "claim" ? t("claim") : <ClaimStatusLabel />}
           </Link>
+          <BidLogLink result={result} />
         </>
       );
     case "lost":
@@ -271,6 +272,7 @@ function OutcomeBody({
           {/* Only for someone who took part: a watcher has nothing to be thanked for (review D1). */}
           {result?.mine ? <p className="text-body text-text-3">{t("lostBody")}</p> : null}
           <Rows mine={result?.mine ?? null} totalBids={result?.totalBids ?? 0} />
+          <BidLogLink result={result} />
           <NextDrop api={api} signedIn={signedIn} />
         </>
       );
@@ -287,6 +289,7 @@ function OutcomeBody({
             </dl>
           ) : null}
           <Refund santim={view.refundedSantim} />
+          <BidLogLink result={result} />
           <UpcomingLink />
         </>
       );
@@ -305,6 +308,7 @@ function OutcomeBody({
           {row}
           <p className="text-body text-text-3">{t("noWinnerBody")}</p>
           <Rows mine={result?.mine ?? null} totalBids={null} />
+          <BidLogLink result={result} />
           <UpcomingLink />
         </>
       );
@@ -411,6 +415,24 @@ function Refund({ santim }: { santim: number | null }) {
     <p data-refund className="rounded-card bg-leading-bg px-4 py-3 text-body text-leading">
       {t("refunded", { amount: noBreak(etb(santim)) })}
     </p>
+  );
+}
+
+/**
+ * "See the bid log" (design-spec D2, PRD S5 and §7.1.4; F10b D9): every drop with a chain has a public log, shown on
+ * the fairness page with its final hash. A drop that never started has none.
+ */
+function BidLogLink({ result }: { result: Schemas["DropResult"] | null }) {
+  const t = useT("result");
+  if (!result?.finalHash || !isDropId(result.dropId)) return null;
+  return (
+    <Link
+      href={`/settings/fairness/?id=${encodeURIComponent(result.dropId)}`}
+      prefetch={false}
+      className={buttonClass({ variant: "text", className: "w-full" })}
+    >
+      {t("bidLog")}
+    </Link>
   );
 }
 

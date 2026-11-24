@@ -1,5 +1,5 @@
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { FairnessRoute } from "@/features/fairness/fairness-screen";
 
 export default function Page() {
-  return <RoutePlaceholder path="/settings/fairness" />;
+  return <FairnessRoute />;
 }
