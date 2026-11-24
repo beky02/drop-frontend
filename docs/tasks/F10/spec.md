@@ -1,7 +1,7 @@
 ---
 id: F10
 title: "Wallet, Settings, limits, help"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F04]
 frames: ["F1–F6", "G6"]
 touches_money: true # true → money-reviewer
@@ -32,3 +32,8 @@ request); 0 trusts the phone's clock (live-clock L3). Refetch `/me` from G6's `o
 break overflows it). `EXCLUDED` → `breakUntil={me.excludedUntil}` (the problem has no end time; `null` shows G6
 without a countdown) — design-spec §6 says "G6 with breakUntil" for both: list that conflict; G6's copy for an
 operations exclusion and the 6-month self-exclusion is still open.
+
+## Notes
+- **Split on 24 Nov 2026** (F10a's plan): **F10a** Settings, My limits and G6 (F2, F5, G6); **F10b** How it works,
+  Fairness and Help (F3, F4, F6), after `contracts: sync 0.12.0`; **F10c** the wallet (F1), deferred after F07b. F10
+  stays `in_progress` until all three are done.
