@@ -21,18 +21,16 @@ export interface RoomInput {
   readonly user: UserState | null;
   /** The user's handle from `GET /me`; null until it answers. */
   readonly myHandle: string | null;
-  /** "Use free bids first?" (PRD §7: default yes; F06d asks). */
-  readonly freeTokensFirst: boolean;
   /** One of this user's bids is in flight, or its 201 isn't in the user state yet (F06b B5, B6). */
   readonly sending: boolean;
 }
 
 /**
- * The bid button's state without its callbacks. `ready` / `back` carry the bid number sent with that fee (AC 6), and
- * `free` when a free bid token pays it (F06b B14).
+ * The bid button's state without its callbacks. `ready` / `back` carry the bid number sent with that fee (AC 6); the
+ * balance pays every bid (ADR-F09).
  */
 export type RoomButton =
-  | { state: "ready" | "back"; feeSantim: number; bidNumber: number; free?: true }
+  | { state: "ready" | "back"; feeSantim: number; bidNumber: number }
   | { state: "sending" }
   | { state: "topup"; amountSantim: number }
   | { state: "topup"; paused: true }
@@ -44,8 +42,6 @@ export type RoomHint =
   | { key: "next"; feeSantim: number; thenSantim: number }
   | { key: "nextLast"; feeSantim: number }
   | { key: "hintAll"; maxSpendSantim: number }
-  /** "2 free bids left · otherwise ETB 10": the fee the balance pays when no token is usable (contract). */
-  | { key: "hintFree"; count: number; feeSantim: number }
   | { key: "hintLeading" | "hintTopup" | "finalTopupPaused" | "hintOff" | "hintLoading" };
 
 export interface RoomSpend {
@@ -130,21 +126,20 @@ function stateOf(input: RoomInput): RoomState {
     return play(
       { state: "allused", maxBids },
       { status: "allUsed", maxBids },
-      // "the ETB 168 max" only when it is the max: a token bid leaves the spend under it (D4).
+      // "the ETB 168 max" only when the server's spend is the max, never assumed (D4).
       user.spentSantim === input.maxSpendSantim
         ? { key: "hintAll", maxSpendSantim: input.maxSpendSantim }
         : null,
     );
   }
 
-  // A usable free token pays the bid: it moves no money and counts toward no limit (contract POST /bids).
-  const tokenPays = input.freeTokensFirst && user.freeTokens > 0;
+  // The balance pays every bid (ADR-F09), so the fee counts toward the limits.
   const limit = limitCheck({
     dailyLimitSantim: user.dailyLimitSantim,
     todaySpentSantim: user.todaySpentSantim,
     monthlyLimitSantim: user.monthlyLimitSantim,
     monthSpentSantim: user.monthSpentSantim,
-    chargeSantim: tokenPays ? 0 : feeSantim,
+    chargeSantim: feeSantim,
   });
   if (limit === "LIMIT_REACHED_DAILY") {
     return play(
@@ -163,7 +158,7 @@ function stateOf(input: RoomInput): RoomState {
     );
   }
 
-  if (!tokenPays && user.balanceSantim < feeSantim) {
+  if (user.balanceSantim < feeSantim) {
     const finalPhase = input.phaseIndex !== null && input.phaseIndex === input.phaseCount - 1;
     return play(
       finalPhase
@@ -175,19 +170,15 @@ function stateOf(input: RoomInput): RoomState {
   }
 
   const thenSantim = feeFor(bidNumber + 1, ladderSantim);
-  const hint: RoomHint = tokenPays
-    ? { key: "hintFree", count: user.freeTokens, feeSantim }
-    : thenSantim === null
-      ? { key: "nextLast", feeSantim }
-      : { key: "next", feeSantim, thenSantim };
-  const free = tokenPays ? { free: true as const } : {};
+  const hint: RoomHint =
+    thenSantim === null ? { key: "nextLast", feeSantim } : { key: "next", feeSantim, thenSantim };
   if (user.bidsUsed === 0) {
-    return play({ state: "ready", feeSantim, bidNumber, ...free }, { status: "notYet" }, hint);
+    return play({ state: "ready", feeSantim, bidNumber }, { status: "notYet" }, hint);
   }
   const other =
     input.leaderHandle !== null && input.myHandle !== null && input.leaderHandle !== input.myHandle;
   return play(
-    { state: "back", feeSantim, bidNumber, ...free },
+    { state: "back", feeSantim, bidNumber },
     other ? { status: "outbid", by: input.leaderHandle! } : null,
     hint,
   );

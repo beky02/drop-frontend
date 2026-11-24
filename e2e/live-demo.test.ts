@@ -60,7 +60,7 @@ describe("AC 3 — e2e/live-demo.ts from the shared definitions", () => {
     const { stdout } = (await run.catch((error: { stdout: string }) => error)) as {
       stdout: string;
     };
-    expect(stdout).toContain("rooms: leading, not-yet, outbid, free-bid");
+    expect(stdout).toContain("rooms: leading, not-yet, outbid, final");
     expect(stdout).toContain("events: bid, accepted, accepted-first, phase, silence");
   });
 });

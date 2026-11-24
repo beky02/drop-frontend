@@ -1,4 +1,5 @@
-// The user's own state in a live drop, from one server answer at a time (F06 plan D1).
+// The user's own state in a live drop, from one server answer at a time (F06 plan D1). Paid bids only (ADR-F09): the
+// server's `freeTokens` is never read.
 import type { Schemas } from "@drop/api";
 import type { You } from "@drop/live";
 
@@ -8,13 +9,12 @@ export interface UserState {
   readonly source: "you" | "rest";
   readonly isRegistered: boolean;
   readonly bidsUsed: number;
-  /** Entry fee + bid fees paid from the balance (token bids cost nothing). */
+  /** Entry fee + bid fees paid from the balance. */
   readonly spentSantim: number;
   /** The bid number F06b sends as `expectedBidNumber`, with `nextFeeSantim` from the same object. */
   readonly nextBidNumber: number | null;
   readonly nextFeeSantim: number | null;
   readonly balanceSantim: number;
-  readonly freeTokens: number;
   /** The server's word only; the room also checks the snapshot's leader (plan D2). */
   readonly isLeader: boolean;
   readonly todaySpentSantim: number;
@@ -46,7 +46,6 @@ function fromYou(you: You): UserState {
     nextBidNumber: you.nextBidNumber,
     nextFeeSantim: you.nextFeeSantim,
     balanceSantim: you.balanceSantim,
-    freeTokens: you.freeTokens,
     isLeader: you.isLeader,
     todaySpentSantim: you.todaySpentSantim,
     dailyLimitSantim: you.dailyLimitSantim,
@@ -66,7 +65,6 @@ function fromRest({ dropMe, wallet, limits }: RestUserState): UserState {
     nextFeeSantim: dropMe.nextFeeSantim,
     isLeader: dropMe.isLeader,
     balanceSantim: wallet.balanceSantim,
-    freeTokens: wallet.freeTokens,
     todaySpentSantim: wallet.todaySpentSantim,
     dailyLimitSantim: wallet.dailyLimitSantim,
     monthSpentSantim: limits.monthSpentSantim,

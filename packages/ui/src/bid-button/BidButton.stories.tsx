@@ -31,15 +31,6 @@ export const Back: Story = {
   ),
 };
 
-/** A free bid token pays the next bid (F06b): no "ETB 0". */
-export const Free: Story = {
-  render: () => (
-    <Bar>
-      <BidButton state="back" feeSantim={1000} free onBid={noop} />
-    </Bar>
-  ),
-};
-
 /** C2: locked until the server answers. */
 export const Sending: Story = {
   render: () => (

@@ -1,6 +1,6 @@
 // The mock server's starting state: the design's sample data (design-spec §4, §5, §8; PRD §5, §9), typed by
 // the contract and built from an injected `now`, so every countdown is relative to the test's clock.
-// Money is integer santim. Amounts the design shows: balance ETB 85, 2 free bids, entry ETB 10, the default
+// Money is integer santim. Amounts the design shows: balance ETB 85, entry ETB 10, the default
 // ladder ETB 2–40 (= contracts/golden/fee_ladder_cases.csv), max spend ETB 168, limits ETB 300 / 2,000.
 import type { components } from "../schema";
 import { mockHash, mockTagHash, publicBid } from "./chain";
@@ -520,12 +520,13 @@ export function createFixtures(nowDate: Date) {
     },
     breakUntil: null,
     excludedUntil: null,
-    freeTokens: 2,
+    // Paid bids only (ADR-F09): no tokens. The contract still requires the field (request 018).
+    freeTokens: 0,
   };
 
   return {
     me,
-    /** freeTokens and today's spend live on `me`; the wallet answer is assembled from both. */
+    /** freeTokens (always 0) and today's spend live on `me`; the wallet answer is assembled from both. */
     wallet: { balanceSantim: balance, balanceCapSantim: ETB(1000), waitingTopupSantim: 0 },
     drops,
     results,

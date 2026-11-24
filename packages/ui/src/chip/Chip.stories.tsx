@@ -1,7 +1,7 @@
 import { useT } from "@drop/i18n";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { AmountChips, BalanceChip, FreeBidsChip, TagChip } from "./Chip";
+import { AmountChips, BalanceChip, TagChip } from "./Chip";
 
 const meta = { title: "DesignSystem/Chip" } satisfies Meta;
 export default meta;
@@ -19,8 +19,6 @@ export const Balance: Story = {
     </div>
   ),
 };
-
-export const FreeBids: Story = { render: () => <FreeBidsChip count={2} /> };
 
 export const Tag: Story = { render: () => <TagChip /> };
 

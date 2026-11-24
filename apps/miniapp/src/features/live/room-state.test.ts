@@ -13,7 +13,6 @@ const user: UserState = {
   nextBidNumber: 5,
   nextFeeSantim: 1000,
   balanceSantim: 8500,
-  freeTokens: 0,
   isLeader: false,
   todaySpentSantim: 2800,
   dailyLimitSantim: 30000,
@@ -32,7 +31,6 @@ const base: RoomInput = {
   phaseCount: 4,
   user,
   myHandle: "Selam_42",
-  freeTokensFirst: true,
   sending: false,
 };
 const room = (input: Partial<RoomInput> = {}, you: Partial<UserState> = {}) =>
@@ -148,17 +146,6 @@ describe("roomState (F06 plan D3)", () => {
       expect(state.status).toEqual({ status: "monthly", limitSantim: 200000 });
       expect(state.limitsLink).toBe(true);
     });
-    it("a usable free token pays: token bids don't count toward the limits (contract POST /bids)", () => {
-      expect(player(room({}, { todaySpentSantim: 29_500, freeTokens: 1 })).button.state).toBe(
-        "back",
-      );
-    });
-    it("…unless the user chose not to use free bids first", () => {
-      expect(
-        player(room({ freeTokensFirst: false }, { todaySpentSantim: 29_500, freeTokens: 1 })).button
-          .state,
-      ).toBe("daily");
-    });
   });
 
   describe("C9a top up", () => {
@@ -173,32 +160,20 @@ describe("roomState (F06 plan D3)", () => {
       expect(state.button).toEqual({ state: "topup", paused: true });
       expect(state.hint).toEqual({ key: "finalTopupPaused" });
     });
-    it("a usable free token pays the bid: no top-up", () => {
-      expect(player(room({}, { balanceSantim: 400, freeTokens: 2 })).button.state).toBe("back");
-    });
   });
 
-  describe("a free bid token pays the next bid (F06b B14)", () => {
-    it("the free label, the tokens left and the fee the balance pays without one", () => {
-      const state = player(room({}, { freeTokens: 2 }));
-      expect(state.button).toEqual({ state: "back", feeSantim: 1000, bidNumber: 5, free: true });
-      expect(state.hint).toEqual({ key: "hintFree", count: 2, feeSantim: 1000 });
+  describe("paid bids only (F13, ADR-F09): the balance pays every bid", () => {
+    it("the button names the fee and its bid number, the hint the next fees: no other kind of bid", () => {
+      expect(player(room()).button).toEqual({ state: "back", feeSantim: 1000, bidNumber: 5 });
       expect(
-        player(room({}, { freeTokens: 1, bidsUsed: 0, nextBidNumber: 1, nextFeeSantim: 200 }))
-          .button,
-      ).toEqual({ state: "ready", feeSantim: 200, bidNumber: 1, free: true });
+        player(room({}, { bidsUsed: 0, nextBidNumber: 1, nextFeeSantim: 200 })).button,
+      ).toEqual({ state: "ready", feeSantim: 200, bidNumber: 1 });
+      expect(player(room()).hint).toEqual({ key: "next", feeSantim: 1000, thenSantim: 1500 });
     });
-    it("paid when the user chose not to use free bids first, or holds none", () => {
-      expect(player(room({ freeTokensFirst: false }, { freeTokens: 2 })).button).toEqual({
-        state: "back",
-        feeSantim: 1000,
-        bidNumber: 5,
-      });
-      expect(player(room({}, { freeTokens: 0 })).hint).toEqual({
-        key: "next",
-        feeSantim: 1000,
-        thenSantim: 1500,
-      });
+    it("the fee counts toward the daily limit, and a balance short of it tops up", () => {
+      expect(player(room({}, { todaySpentSantim: 29_500 })).button.state).toBe("daily");
+      expect(player(room({}, { balanceSantim: 999 })).button.state).toBe("topup");
+      expect(player(room({}, { balanceSantim: 1000 })).button.state).toBe("back");
     });
   });
 

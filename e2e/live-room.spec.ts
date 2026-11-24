@@ -85,7 +85,6 @@ test("the first bid: C1's max, Got it → Placing bid… until the 201 → the t
   await page.evaluate((drop) => {
     const db = window.__dropMocks!.db;
     Object.assign(db.myDrops[drop]!, { bidsUsed: 0, spentSantim: 1000 });
-    db.me.freeTokens = 0;
     db.bids[drop] = [];
     db.drops[drop]!.bidCount = 3411;
   }, LIVE_DROP);
@@ -124,7 +123,6 @@ test("the first bid: C1's max, Got it → Placing bid… until the 201 → the t
       spentSantim: 1200,
       nextBidNumber: 2,
       nextFeeSantim: 300,
-      freeTokens: 0,
     }),
   );
   await expect(button).toHaveAttribute("data-state", "leading");

@@ -45,7 +45,6 @@
     "joinFree": "Join · Free",
     "enter": "Enter live",
     "joinedBtn": "Joined",
-    "freeBids": "{count, plural, one {# free bid} other {# free bids}}",
     "balanceChip": "Balance {amount}",
     "title": "Drops",
     "startsAt": "Starts {time}",
@@ -238,16 +237,6 @@
     "pausedStatus": "The drop is paused. The clock stands still.",
     "monthlyStatus": "You've reached your monthly limit ({limit})",
     "monthlyBtn": "Monthly limit reached",
-    "bidFree": "Bid · free bid",
-    "bidBackFree": "Bid back · free bid",
-    "hintFree": "{count, plural, one {# free bid left} other {# free bids left}} · otherwise {fee}",
-    "sheetOkFree": "Got it, use a free bid",
-    "freeAskTitle": "Use free bids first?",
-    "freeAskBody": "{count, plural, one {You have # free bid.} other {You have # free bids.}} A free bid works like a paid one and costs nothing.",
-    "freeAskYes": "Yes, use free bids",
-    "freeAskNo": "No, pay from my balance",
-    "placedFree": "Free bid · you're leading",
-    "freeBid": "Free bid",
     "toastBodyNoTime": "The clock hit zero before your bid arrived. You weren't charged.",
     "unknownTitle": "We couldn't confirm your bid.",
     "unknownBody": "If it went through, it shows in the latest bids. Tapping again can't charge you twice for it.",
@@ -319,7 +308,6 @@
   "wallet": {
     "title": "Wallet",
     "balance": "Balance",
-    "free": "+ {count} free bids",
     "topup": "Top up with telebirr",
     "today": "Spent today",
     "limits": "My limits",
@@ -414,8 +402,7 @@
       "1": "Each bid costs a bit more than your last one. The price is always on the bid button.",
       "2": "You have up to 10 bids in a drop. Each drop's page shows every bid's price and the most you can spend.",
       "3": "You can't bid while you're leading.",
-      "4": "Free bids work like paid bids: the same clock reset and the same bid limit.",
-      "5": "Bid fees aren't refunded, unless the drop is cancelled."
+      "4": "Bid fees aren't refunded, unless the drop is cancelled."
     },
     "clockTitle": "The clock",
     "clock": {
@@ -431,7 +418,7 @@
     },
     "cancelTitle": "If a drop is cancelled",
     "cancel": {
-      "0": "Everything you paid in that drop comes back to your DROP balance, and your free bids come back too."
+      "0": "Everything you paid in that drop comes back to your DROP balance."
     },
     "moreTitle": "More",
     "fairLink": "Fairness",

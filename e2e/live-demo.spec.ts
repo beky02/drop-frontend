@@ -23,7 +23,6 @@ const SHOWS: Record<DemoRoomName, (page: Page) => Promise<void>> = {
   leading: (page) => button(page, "leading"),
   "not-yet": (page) => status(page, "notYet"),
   outbid: (page) => status(page, "outbid"),
-  "free-bid": (page) => expect(page.locator("button[data-state]")).toHaveText(/free bid/),
   final: (page) => expect(page.getByText(/^Final · /)).toBeVisible(), // the phase badge
   ended: (page) => button(page, "ended"),
   topup: (page) => button(page, "topup"),
@@ -45,7 +44,6 @@ const mockState = (page: Page) =>
     const db = window.__dropMocks!.db;
     return {
       bidsUsed: db.myDrops[drop]?.bidsUsed ?? null,
-      freeTokens: db.me.freeTokens,
       leader: db.leaders[drop] ?? null,
       lastSeq: db.bids[drop]?.at(-1)?.seq ?? null,
       lastHandle: db.bids[drop]?.at(-1)?.handle ?? null,
@@ -85,10 +83,7 @@ test("every room state from the panel: the room shows it, the mock agrees (AC 1)
     const room = demoRoom(name, { dropId: LIVE_DROP, nowMs: Date.now() });
     const you = room.messages.find((message) => message.type === "you")!;
     const mock = await mockState(page);
-    expect(mock, name).toMatchObject({
-      bidsUsed: you.isRegistered ? you.bidsUsed : null,
-      freeTokens: you.freeTokens,
-    });
+    expect(mock, name).toMatchObject({ bidsUsed: you.isRegistered ? you.bidsUsed : null });
     // Each room above the last (the client ignores an older `you`); the next 201 follows it.
     expect(mock.lastSeq!, name).toBeGreaterThan(lastSeq);
     lastSeq = mock.lastSeq!;
@@ -134,17 +129,6 @@ test("a bid after choosing a state is answered as chosen; accepted brings the se
   expect(await bids(page)).toEqual([expect.objectContaining({ status: 201, scenario: null })]);
   await demo(page, "Accepted (your bid 5)");
   await button(page, "leading");
-
-  // free-bid: paid with a free bid.
-  await chooseDemoRoom(page, live, "free-bid");
-  await expect(bid).toHaveText(/free bid/);
-  const freeSeq = (await mockState(page)).lastSeq!;
-  await bid.click();
-  // F06d: asked once per drop; Yes sends the free bid (after the 500 ms in which the ask answers nothing, review L4).
-  await page.waitForTimeout(600);
-  await page.getByRole("button", { name: "Yes, use free bids" }).click();
-  await expect(toast(page)).toContainText(/free bid/i);
-  expect(await mockState(page)).toMatchObject({ freeTokens: 1, lastSeq: freeSeq + 1 });
 });
 
 test("every next-bid answer from the panel answers the next tap, once (AC 1)", async ({
@@ -297,7 +281,7 @@ test("collapsed, the pill never covers the bid button or its toast at 360 × 800
   };
   expect(page.viewportSize()).toEqual({ width: 360, height: 800 });
   const bid = page.locator("button[data-state]");
-  for (const room of ["outbid", "not-yet", "topup", "free-bid", "all-used"] as const) {
+  for (const room of ["outbid", "not-yet", "topup", "all-used"] as const) {
     await chooseDemoRoom(page, live, room);
     await SHOWS[room](page);
     await apart(room, bid);
@@ -320,20 +304,19 @@ test("a fast simulated drop end to end: bid, outbid, bid back, the result when i
   const bid = page.locator("button[data-state]");
   const sheet = page.getByRole("dialog");
 
-  // A fresh drop the user joined: no bid yet. The mock's user holds 2 free bids: asked once, then C1.
+  // A fresh drop the user joined: no bid yet. Paid bids only (F13): the fee on the button, then C1.
   await status(page, "notYet");
-  await expect(bid).toHaveText("Bid · free bid");
+  await expect(bid).toHaveText("Bid · ETB 2");
   await bid.click();
   await page.waitForTimeout(600); // the sheet opened where the button was (a tap inside the latch is a double tap)
-  await sheet.getByRole("button", { name: "Yes, use free bids" }).click();
-  await page.waitForTimeout(600);
-  await sheet.getByRole("button", { name: "Got it, use a free bid" }).click();
+  await sheet.getByRole("button", { name: "Got it, bid ETB 2" }).click();
   await expect(toast(page)).toContainText("Bid #1 placed.");
+  await expect(toast(page)).toContainText("ETB 2");
   await status(page, "leading");
 
-  // A bot answers within the reset (at most 90 % of 20 s), and the user bids back.
+  // A bot answers within the reset (at most 90 % of 20 s), and the user bids back at bid 2's fee.
   await expect(page.locator('[data-status="outbid"]')).toBeVisible({ timeout: 30_000 });
-  await expect(bid).toHaveText("Bid back · free bid");
+  await expect(bid).toHaveText("Bid back · ETB 3");
   await bid.click();
   await expect(toast(page)).toContainText("Bid #2 placed.");
 

@@ -83,7 +83,7 @@ function world(serverOffsetMs = 0) {
 }
 /** Now, as seconds from the start on the server's clock (negative: before it). */
 const nowS = () => Math.round((fake.serverNow() - story.startedAtMs) / 1000);
-/** The user's private state before the start: entry paid, no bids, ETB 75, the sample user's 2 free bids (as e2e). */
+/** The user's private state before the start: entry paid, no bids, ETB 75 (as e2e). */
 const youBefore = (overrides: Parameters<LiveStory["you"]>[2] = {}) =>
   story.you(0, nowS(), {
     bidsUsed: 0,

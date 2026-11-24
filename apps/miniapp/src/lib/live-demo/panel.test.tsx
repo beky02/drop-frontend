@@ -104,9 +104,9 @@ describe("F06e — the live room's demo panel", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(pill());
     const dialog = screen.getByRole("dialog", { name: "Live room demo" });
-    // 3 simulated-drop controls (F06g) + 14 rooms + 7 events + (placed + 12 codes + 3) answers + Close.
+    // 3 simulated-drop controls (F06g) + 13 rooms + 7 events + (placed + 12 codes + 3) answers + Close.
     expect(within(dialog).getAllByRole("button")).toHaveLength(
-      3 + 14 + 7 + 1 + BID_CODES.length + 3 + 1,
+      3 + 13 + 7 + 1 + BID_CODES.length + 3 + 1,
     );
     // Escape closes it, and focus goes back to the pill.
     fireEvent.keyDown(window, { key: "Escape" });
@@ -128,7 +128,6 @@ describe("F06e — the live room's demo panel", () => {
     expect(mocks.db.myDrops[DROP]).toMatchObject({ bidsUsed: 4 });
     expect(mocks.db.leaders[DROP]).toBe("Meron_19");
     expect(mocks.db.bids[DROP]!.at(-1)!.seq).toBe(311);
-    expect(mocks.db.me.freeTokens).toBe(0);
     expect(invalidated).toHaveBeenCalled();
     // Closed, so the room shows; the pill says nothing more, the panel says what happened.
     expect(screen.queryByRole("dialog")).toBeNull();

@@ -37,11 +37,11 @@ const MS = { s: 1000, min: 60_000, h: 3_600_000 };
 const offset = (iso: string | null | undefined) => Date.parse(iso ?? "") - NOW.getTime();
 
 describe("design sample data", () => {
-  it("Selam_42: ETB 85, 2 free bids, limits ETB 300 / 2,000, number hidden (design-spec §8.3, §8.4)", () => {
+  it("Selam_42: ETB 85, no tokens (ADR-F09), limits ETB 300 / 2,000, number hidden (design-spec §8.3, §8.4)", () => {
     expect(db.me).toMatchObject({
       handle: "Selam_42",
       phoneMasked: "+251 9•• ••• •42",
-      freeTokens: 2,
+      freeTokens: 0,
       breakUntil: null,
       preferences: { locale: "en", showMaskedPhone: false },
       limits: { dailyLimitSantim: 30000, monthlyLimitSantim: 200000 },

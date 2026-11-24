@@ -124,7 +124,7 @@ export async function renderLiveRoom(
     live,
     view,
     storage,
-    /** The room's bid prompts (C1, "Use free bids first?"), on `storage`. */
+    /** The room's bid prompts (C1), on `storage`. */
     prompts,
     /**
      * Answer through a mock scenario (`bid:TOO_LATE`, `bid:NETWORK`…): in front of the mock's own handlers, as

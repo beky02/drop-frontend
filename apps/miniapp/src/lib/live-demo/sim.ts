@@ -190,7 +190,7 @@ export function createSimulatedDrop({
       nextBidNumber: left ? mine.bidsUsed + 1 : null,
       nextFeeSantim: left ? drop.ladderSantim[mine.bidsUsed]! : null,
       balanceSantim: state.wallet.balanceSantim,
-      freeTokens: state.me.freeTokens,
+      freeTokens: 0, // paid bids only (ADR-F09); the contract still requires the field
       isLeader: r.leader === state.me.handle,
       todaySpentSantim: state.me.limits.todaySpentSantim,
       dailyLimitSantim: state.me.limits.dailyLimitSantim,

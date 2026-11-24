@@ -11,7 +11,7 @@ export {
 } from "./bottom-nav/BottomNav";
 export { Button, TAP_LATCH_MS, buttonClass, type ButtonProps } from "./button/Button";
 export { Checkbox } from "./checkbox/Checkbox";
-export { AmountChips, BalanceChip, FreeBidsChip, TagChip } from "./chip/Chip";
+export { AmountChips, BalanceChip, TagChip } from "./chip/Chip";
 export { ClockCapsule, FINAL_MS, type ClockCapsuleProps } from "./clock-capsule/ClockCapsule";
 export { Confetti } from "./confetti/Confetti";
 export { DropCard, type CardLinkProps } from "./drop-card/DropCard";
@@ -39,7 +39,6 @@ export {
   SettingsIcon,
   ShareIcon,
   Spinner,
-  TicketIcon,
   WalletIcon,
   WifiOffIcon,
 } from "./icons";

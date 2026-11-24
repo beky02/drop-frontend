@@ -280,21 +280,15 @@ describe("free entry (F04a AC 2, F04 AC 4)", () => {
 });
 
 describe("header chips (F04a AC 6)", () => {
-  it("show the server's balance and free bids; the balance goes to the wallet", async () => {
+  it("the server's balance goes to the wallet; no free-bids chip, even when the server reports some (F13 AC 3)", async () => {
     mock.db.wallet.balanceSantim = 125050;
-    mock.db.me.freeTokens = 3;
+    mock.db.me.freeTokens = 3; // contract 0.12.0 still carries the field (request 018): never shown (ADR-F09)
     await openHome();
     const balance = await screen.findByRole("button", { name: "Balance ETB 1,250.50" });
-    expect(screen.getByText("3 free bids")).toBeInTheDocument();
+    expect(balance.parentElement!.children).toHaveLength(1); // the balance chip alone in the header's chip row
+    expect(screen.queryByText(/free bid/i)).toBeNull();
     fireEvent.click(balance);
     expect(navigation.push).toHaveBeenCalledWith("/wallet/");
-  });
-
-  it("no free-bids chip when the user has none (plan decision 5; review S3)", async () => {
-    mock.db.me.freeTokens = 0;
-    await openHome();
-    expect(await screen.findByRole("button", { name: "Balance ETB 85" })).toBeInTheDocument();
-    expect(screen.queryByText(/free bid/)).toBeNull();
   });
 
   it("outside telebirr: the public lists only — no chips, no wallet or /me request, no isRegistered", async () => {
@@ -302,7 +296,6 @@ describe("header chips (F04a AC 6)", () => {
     expect(await screen.findByRole("article", { name: "Galaxy A17" })).toBeInTheDocument();
     await waitFor(() => expect(requests()).toContain("GET /drops results"));
     expect(screen.queryByRole("button", { name: /Balance/ })).toBeNull();
-    expect(screen.queryByText(/free bid/)).toBeNull();
     expect(requests().filter((r) => !r.startsWith("GET /drops"))).toEqual([]);
     expect(mock.log.every((entry) => !entry.authenticated)).toBe(true);
   });

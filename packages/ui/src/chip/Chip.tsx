@@ -2,10 +2,10 @@
 
 import { useFormatEtb, useT } from "@drop/i18n";
 import { cx } from "../cx";
-import { TicketIcon, WalletIcon } from "../icons";
+import { WalletIcon } from "../icons";
 
-// design-spec §3 Chip: balance chip (wallet icon) · free bids chip (ticket icon) · tag (yellow) · amount chips
-// (selected = indigo 2 px border). Amounts arrive in santim and are formatted here, at render (rule 3).
+// design-spec §3 Chip: balance chip (wallet icon) · tag (yellow) · amount chips (selected = indigo 2 px border).
+// No free-bids chip: paid bids only (§8.7, ADR-F09). Amounts arrive in santim and are formatted here, at render (rule 3).
 
 const CHIP = "inline-flex items-center gap-1.5 rounded-chip font-bold";
 
@@ -41,17 +41,6 @@ export function BalanceChip({ balanceSantim, onClick }: BalanceChipProps) {
     >
       {content}
     </button>
-  );
-}
-
-/** "2 free bids" with a ticket icon. */
-export function FreeBidsChip({ count }: { count: number }) {
-  const t = useT("home");
-  return (
-    <span className={cx(CHIP, "min-h-10 border border-line bg-white px-3 text-small text-indigo")}>
-      <TicketIcon className="size-4 text-link" />
-      {t("freeBids", { count })}
-    </span>
   );
 }
 

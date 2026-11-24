@@ -48,13 +48,13 @@ describe("F06e — the live room's demo states and events", () => {
     expect(demoRoom("not-yet", { dropId: DROP, nowMs: NOW, after: 311 }).seq).toBe(312);
   });
 
-  it("the user pays for bids in every room but free-bid (the frames)", () => {
+  it("the user holds no free bids in any room: every bid is paid (ADR-F09)", () => {
     const tokens = (name: DemoRoomName) =>
       demoRoom(name, { dropId: DROP, nowMs: NOW }).messages.flatMap((message) =>
         message.type === "you" ? [message.freeTokens] : [],
       );
     for (const name of DEMO_ROOMS) {
-      expect(tokens(name), name).toEqual(name === "free-bid" ? [2] : [0]);
+      expect(tokens(name), name).toEqual([0]);
     }
   });
 

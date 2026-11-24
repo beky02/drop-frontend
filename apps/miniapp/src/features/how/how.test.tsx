@@ -41,7 +41,13 @@ describe("F3 How it works", () => {
       "More",
     ]);
     const bidding = screen.getByRole("region", { name: "Bidding" });
-    expect(within(bidding).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(bidding).getAllByRole("listitem")).toHaveLength(5);
+    // Paid bids only (ADR-F09, F13): no rule about free bids, here or in the cancel section.
+    expect(document.body).not.toHaveTextContent(/free bid/i);
+    expect(within(bidding).getByText(/Bid fees aren't refunded/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Everything you paid in that drop comes back to your DROP balance."),
+    ).toBeInTheDocument();
     expect(
       within(bidding).getByText(/The price is always on the bid button\./),
     ).toBeInTheDocument();

@@ -41,7 +41,7 @@ export interface WaitRoom {
 }
 
 /**
- * The user's private state before the start: entry paid, no bids, ETB 75 by default, the sample user's 2 free bids.
+ * The user's private state before the start: entry paid, no bids, ETB 75 by default.
  * Today's and the month's spend agree with REST's (the mock's ETB 28 today and ETB 65 this month, plus this entry).
  */
 export const youBefore = (story: LiveStory, atS: number, overrides: Partial<You> = {}): You =>

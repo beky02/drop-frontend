@@ -44,8 +44,8 @@ no translation (the key check allows a message of only a sign and placeholders).
 F03b: `live.clockLabel` ("Time left", the clock's spoken name), `live.agoMin` ("{n} min ago", from `live.ago`'s words),
 `live.topupAmountBtn` ("Top up {amount} to bid", C9a with its price — approved at the F03b plan gate), and
 `live.allUsedBtn`, `live.allUsedStatus`, `live.sheetBids` and `live.bidsLabel` as `{count, plural, …}` (the ladder can
-have 1–10 bids; "10ሩንም" carries a suffix that depends on the number; English has a `one` form, Amharic `other` only, as
-`home.freeBids`; `allUsedBtn` now uses the accusative ሁሉንም, review A4). `live.phaseBadge`, `live.spentOf` and `live.seq` have no
+have 1–10 bids; "10ሩንም" carries a suffix that depends on the number; English has a `one` form, Amharic `other` only;
+`allUsedBtn` now uses the accusative ሁሉንም, review A4). `live.phaseBadge`, `live.spentOf` and `live.seq` have no
 words. F02c: all of `welcome.*` (A1: English and Amharic drafted
 without a design frame and approved at the F02c plan gate; `welcome.rules.1–5` repeat `detail.rules.1–5`). F04a (Home, drafted without a frame, approved at the F04 plan gate):
 `home.title`, `home.startsAt` ("Starts {time}", a date and time), `home.live`, `home.paused`, `home.endedOn`,
@@ -64,11 +64,10 @@ amounts, a11y A7), `join.balanceAfter` ("{before} → {after}" with the arrow hi
 `<sr>` read in its place, A7), `join.inBodyNoReminders`, `join.monthlyStatus` (mirrors `live.dailyStatus`),
 `join.limitFallback`, `join.failed`, `join.errorBody`, `join.topupPending`, `join.topupError`, `home.postponed`,
 `home.details`. Changed: `detail.rules.4` takes `{first}` and `{last}` from the drop's phases (it said "5:00 → 0:30").
-F06d ("Use free bids first?", English approved at F06b's plan gate, Q2; Amharic drafted): `live.freeAskTitle`,
-`live.freeAskBody` (plural; Amharic `other` only, with the singular noun after the number as `home.freeBids`),
-`live.freeAskYes`, `live.freeAskNo` (money: "pay from my balance"). F06b's own drafts (`live.bidFree`, `live.hintFree`,
-`live.sheetOkFree`, `live.placedFree`, `live.freeBid`, `live.unknown*`, `live.flagOff*`, `live.failedTitle`,
-`live.toastBodyNoTime`, `live.feeChanged`) are listed in `docs/tasks/F06b/report.md`. F06f (the ended room's app
+F06b's own drafts (`live.unknown*`, `live.flagOff*`, `live.failedTitle`, `live.toastBodyNoTime`, `live.feeChanged`)
+are listed in `docs/tasks/F06b/report.md`. F13 (paid bids only, ADR-F09, 24 Nov 2026) deleted every key about bid tokens in both
+catalogues (the list is in `docs/tasks/F13/plan.md`, Design), the old rule `how.bidding.4` (the next one renumbered)
+and the token clause of `how.cancel.0` (deletions approved at the F13 plan gate). The free-*entry* keys stay (§8.5). F06f (the ended room's app
 bar, English approved at the F06f plan gate, G2; Amharic built from `home.endedOn` and `live.liveSub`):
 `live.endedSub`. F08a (D1–D4, drafted without a frame; English approved at the F08a plan gate, Q3, money lines
 included; Amharic drafted, the winner's line built as "the {product}'s winner: {handle}" so it needs no gender): all

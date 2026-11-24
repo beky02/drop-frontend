@@ -11,7 +11,7 @@ const SECTIONS = [
   { title: "beforeTitle", lines: ["before.0", "before.1", "before.2"] },
   {
     title: "biddingTitle",
-    lines: ["bidding.0", "bidding.1", "bidding.2", "bidding.3", "bidding.4", "bidding.5"],
+    lines: ["bidding.0", "bidding.1", "bidding.2", "bidding.3", "bidding.4"],
   },
   { title: "clockTitle", lines: ["clock.0", "clock.1", "clock.2"] },
   { title: "zeroTitle", lines: ["zero.0", "zero.1", "zero.2"] },
