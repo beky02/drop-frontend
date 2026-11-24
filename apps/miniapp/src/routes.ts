@@ -95,8 +95,10 @@ export const ROUTES = [
   {
     path: "/settings/limits",
     titleKey: "limits",
+    // The visible h1 in every state, the exported HTML's included (F10a).
+    headingKey: "limits.title",
     frames: ["F5", "G6"],
-    task: "F10",
+    task: "F10a",
     needsId: false,
   },
   { path: "/settings/help", titleKey: "help", frames: ["F6"], task: "F10", needsId: false },

@@ -17,3 +17,9 @@
 | `settings.test.tsx` › "OFF for a new user…", "ON when the server says so…" | the switch's `checked` inverted from the server's value |
 | `settings.test.tsx` › "no switch before /me has answered…" | defaults (`showMaskedPhone: false`…) shown while `/me` loads |
 | `settings.test.tsx` › "a save that fails leaves the server's value and says so" | the switch's failure left out of the alert |
+| `limit-input.test.ts` › "is the contract's maximum for each limit" | the monthly maximum changed to 300 000 |
+| `limit-input.test.ts` › "with a pending raise: … at most the pending one keeps its time" | `≤ pending` changed to `< pending` |
+| `limit-input.test.ts` › "\"2.5\" is not a whole amount" | decimals let through the parser |
+| `limits.test.tsx` › "a raise shows the pending value and when it takes effect; the limit stays until then" | the pending raise shown as the limit in force |
+| `limits.test.tsx` › "nothing changes before the server answers and /me is read again" | `onSettled` not waiting for the re-read (the sheet closed on the answer) |
+| `limits.test.tsx` › "no answer: … the same key …" and "a break is taken only from its sheet, with one key (the same on Try again)…" | a new key on every confirm |

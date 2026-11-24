@@ -361,8 +361,6 @@
     "monthlyUsed": "{spent} of {limit} this month",
     "pending": "Rises to {amount} on {time}",
     "change": "Change",
-    "changeDaily": "Change daily limit",
-    "changeMonthly": "Change monthly limit",
     "sheetDaily": "Change your daily limit",
     "sheetMonthly": "Change your monthly limit",
     "inputLabel": "New limit",

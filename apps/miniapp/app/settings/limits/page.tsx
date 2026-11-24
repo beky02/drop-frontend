@@ -1,5 +1,5 @@
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { LimitsScreen } from "@/features/limits/limits-screen";
 
 export default function Page() {
-  return <RoutePlaceholder path="/settings/limits" />;
+  return <LimitsScreen />;
 }

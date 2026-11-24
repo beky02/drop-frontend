@@ -361,8 +361,6 @@
     "monthlyUsed": "በዚህ ወር {spent} ከ{limit}",
     "pending": "{time} ወደ {amount} ከፍ ይላል",
     "change": "ይቀይሩ",
-    "changeDaily": "የዕለት ገደብ ይቀይሩ",
-    "changeMonthly": "የወር ገደብ ይቀይሩ",
     "sheetDaily": "የዕለት ገደብዎን ይቀይሩ",
     "sheetMonthly": "የወር ገደብዎን ይቀይሩ",
     "inputLabel": "አዲስ ገደብ",

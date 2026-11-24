@@ -7,6 +7,8 @@ import { cx } from "../cx";
 type LimitBarProps = {
   /** "Daily limit" / "Monthly limit": the card's `h2`. */
   title: ReactNode;
+  /** The `h2`'s id, for the action to name what it acts on (`describedBy`). */
+  titleId?: string;
   /** Which spend this is: today's (`todaySpentSantim`) or this month's (`monthSpentSantim`). */
   period: "day" | "month";
   spentSantim: number;
@@ -24,6 +26,7 @@ type LimitBarProps = {
  */
 export function LimitBar({
   title,
+  titleId,
   period,
   spentSantim,
   limitSantim,
@@ -41,7 +44,9 @@ export function LimitBar({
     <section className="rounded-card bg-white p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-small font-bold text-text-2">{title}</h2>
+          <h2 id={titleId} className="text-small font-bold text-text-2">
+            {title}
+          </h2>
           <p className="text-display text-indigo tabular-nums">{etb(limitSantim)}</p>
         </div>
         {action}
