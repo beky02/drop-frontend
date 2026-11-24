@@ -38,4 +38,5 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 3. A5a–c match design-spec in am and en at 360 × 800.
 
 ## Notes
+Deferred to a later phase on 24 Nov 2026 at the user's request (after F09); not started.
 Split from F08 on 23 Nov 2026 at F08's plan. The backlog's "settle the live-room polish first" is done (F06f).

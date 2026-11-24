@@ -23,15 +23,17 @@ wallet stays, but the top-up and the telebirr hand-off wait, so work that doesn'
 
 1. **F06f** — live-room polish, L2 first, before F08 reuses the room.
 2. **F07a** — the waiting room (B1), without a new top-up. *Done 23 Nov 2026 (branch `task/F07a-waiting-room`).*
-3. **F08 → F09** — results and practice, then the claim. F08 was split: **F08a** (the result screen) *done 24 Nov 2026
-   (branch `task/F08a-results`)*, **F08b** (the practice drop) next. Sync contract 0.11.0 before F09 (its claim
-   endpoints).
+3. **F08a → contracts 0.11.0 → F09** — the result screen, then the claim. **F08a** *done 24 Nov 2026 (branch
+   `task/F08a-results`)*. Next: sync contract 0.11.0 (its own PR; F09's claim endpoints), then **F09**.
 4. **F12's non-money parts** — bundle, a11y, timers, deploy checks (backlog §4).
 
 **Can run alongside**, each in its own session and worktree:
 - **F11**, the admin app. A separate app, so no file overlap with the mini-app.
 - **F10's settings, limits and help** (F2–F6, G6). Its wallet screen (F1) waits with the top-up. It shares the i18n
   catalogues and navigation with the mini-app tasks, so expect merge conflicts in `packages/i18n` messages.
+
+**Deferred: the practice drop.** **F08b** (A5a–c) moved to a later phase on 24 Nov 2026 at the user's request. F08 stays
+`in_progress` until it is done; F09 depends on F08a only.
 
 **Deferred: the money path**, in this order once the above is done: **F07b** (top-up sheet and telebirr hand-off) →
 **F06c** (C9a and F7) → **F04e** (part A, then part B once request 014 is answered) → F10's wallet → F12's combined
@@ -89,7 +91,7 @@ call desk — needed by F09), the run id in `scopeFor()` (so
 | [F08](F08/spec.md) | Results + Practice drop | D1–D4, A5a–c | F06a, F06b | in_progress |
 | [F08a](F08a/spec.md) | Split from F08: the result screen (D1–D4) | D1–D4 | F06a, F06b | done |
 | [F08b](F08b/spec.md) | Split from F08: the practice drop (A5a–c) | A5a–c | F06a, F06b, F06f | todo |
-| [F09](F09/spec.md) | Claim flow | E1–E3, G7 | F08 | todo |
+| [F09](F09/spec.md) | Claim flow | E1–E3, G7 | F08a | todo |
 | [F10](F10/spec.md) | Wallet, Settings, limits, help | F1–F6, G6 | F04 | todo |
 | [F11](F11/spec.md) | Admin app | — | F01, F03a | todo |
 | [F12](F12/spec.md) | Hardening | all | all | todo |
