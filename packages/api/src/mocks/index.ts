@@ -124,5 +124,5 @@ export {
   type ScenarioOptions,
 } from "./scenarios";
 export { mockHash, publicBid } from "./chain";
-export { checkMockUser } from "./store";
-export type { LoggedRequest, MockDb, MockUser, TopupOutcome } from "./store";
+export { checkMockUser, closeDrop } from "./store";
+export type { DropClose, LoggedRequest, MockDb, MockUser, TopupOutcome } from "./store";

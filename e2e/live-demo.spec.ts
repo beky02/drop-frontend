@@ -1,12 +1,13 @@
 // F06e: the live room's demo panel in a mock build — every room state, event and next-bid answer set from the page,
 // with the browser mock in step (AC 1), and the collapsed pill never over the bid button (AC 4). The panel drives the
 // fake live server from the page (CORS) in the test's scope.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { DEMO_ROOMS, demoRoom, type DemoRoomName } from "../packages/live/src/testing/index";
 import { OPERATIONS } from "../packages/api/src/mocks/operations";
-import { LIVE_DROP, chooseDemoRoom, demo, openDemoRoom } from "./live-room";
-import { MESSAGES } from "./routes";
+import { LIVE_DROP, chooseDemoRoom, demo, demoOn, openDemoRoom } from "./live-room";
+import { fakeLive, scopeFor, useLiveScope } from "./live";
+import { MESSAGES, presetLocale } from "./routes";
 
 const PILL = "Live room demo (mock mode)";
 /** The panel's list: every 409 of the bid in the mock's copy of the contract. */
@@ -261,7 +262,7 @@ test("every event from the panel reaches the room, at the room's seq (AC 1)", as
   expect((await live.state()).violations).toEqual([]);
 });
 
-test("collapsed, the pill never covers the bid button or its toast at 360 × 800 (AC 4)", async ({
+test("collapsed, the tab never covers the bid button, its toast or the leader row at 360 × 800 (F06e AC 4, F06h)", async ({
   page,
   request,
 }, testInfo) => {
@@ -285,6 +286,8 @@ test("collapsed, the pill never covers the bid button or its toast at 360 × 800
     await chooseDemoRoom(page, live, room);
     await SHOWS[room](page);
     await apart(room, bid);
+    // F06h: no longer over the leader row and its bid count (LeaderRow: the label's grandparent).
+    await apart(`${room}: the leader row`, page.getByText("Leading now").locator("xpath=../.."));
     expect((await pill.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   }
   await chooseDemoRoom(page, live, "outbid");
@@ -293,33 +296,189 @@ test("collapsed, the pill never covers the bid button or its toast at 360 × 800
   await apart("the toast", toast(page));
 });
 
-// F06g: the simulated drop. A fast drop runs by itself; the user plays it through the mock's own answers.
-test("a fast simulated drop end to end: bid, outbid, bid back, the result when it closes (F06g AC 2)", async ({
+// F06h: the connected demo drop. "Run a drop" from Home's panel schedules the Galaxy A17; the user finds it under
+// Upcoming, joins it, waits, plays it against the bots (paid from the mock's balance) and reads its result, with the
+// browser mock and the fake live server agreeing at every step. A fast drop: about 45 s to the start, 1½–2 min live.
+test("the demo journey: Home → join → waiting room → live → result → Home (F06h AC 1–4)", async ({
   page,
   request,
 }, testInfo) => {
-  test.setTimeout(240_000); // a fast drop lasts about 1½–2 minutes, decided by its bots
-  const live = await openDemoRoom(page, request, testInfo, "en", "outbid");
-  await chooseDemoRoom(page, live, "Fast drop (~2 min)");
-  const bid = page.locator("button[data-state]");
-  const sheet = page.getByRole("dialog");
+  test.setTimeout(300_000);
+  // The bots' randomness fixed (review Q1): bots answer after 27 % of the reset and give up at their first answer in
+  // the final phase, so the user who bids there wins — D1 and its Claim, every run.
+  await page.addInitScript(() => window.sessionStorage.setItem("drop.mocks.sim.random", "0.1"));
+  const live = await openHome(page, request, testInfo);
+  await demo(page, "Fast drop (~2 min)");
 
-  // A fresh drop the user joined: no bid yet. Paid bids only (F13): the fee on the button, then C1.
+  // A2 Upcoming → A3 → A4: the entry fee from the mock's balance.
+  await page.getByRole("tab", { name: "Upcoming" }).click();
+  await galaxyCard(page).getByRole("link", { name: "Join · ETB 10" }).click();
+  await expect(page).toHaveURL(new RegExp(`/drop/\\?id=${LIVE_DROP}`));
+  await page.getByRole("button", { name: "Join drop · ETB 10" }).click();
+  const a4 = page.getByRole("dialog", { name: "Pay the entry fee to join" });
+  await a4.getByRole("button", { name: "Pay ETB 10 & join" }).click();
+  const joined = page.getByRole("dialog", { name: "You're in!" });
+  await expect(joined).toBeVisible();
+  await page.waitForTimeout(600); // the sheet's opening latch: a tap inside it is a double tap (F06f)
+  await joined.getByRole("button", { name: "Go to waiting room" }).click();
+
+  // B1 counts down to the start; its readiness card shows the balance after the fee (ETB 85 − 10).
+  await expect(page).toHaveURL(new RegExp(`/drop/wait/\\?id=${LIVE_DROP}`));
+  await expect(page.getByRole("heading", { level: 1, name: "Waiting room" })).toBeVisible();
+  await expect(page.locator("[data-readiness]")).toContainText(/ETB\s75(?!\d)/); // B1's readiness card
+  expect(await walletSantim(page)).toBe(7500);
+
+  // At the start the waiting room's own move takes the user into the room: no bid yet, C1 on the first tap.
+  await page.waitForURL(new RegExp(`/drop/live/\\?id=${LIVE_DROP}`), { timeout: 60_000 });
+  const bid = page.locator("button[data-state]");
   await status(page, "notYet");
   await expect(bid).toHaveText("Bid · ETB 2");
   await bid.click();
   await page.waitForTimeout(600); // the sheet opened where the button was (a tap inside the latch is a double tap)
-  await sheet.getByRole("button", { name: "Got it, bid ETB 2" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Got it, bid ETB 2" }).click();
   await expect(toast(page)).toContainText("Bid #1 placed.");
-  await expect(toast(page)).toContainText("ETB 2");
-  await status(page, "leading");
-
-  // A bot answers within the reset (at most 90 % of 20 s), and the user bids back at bid 2's fee.
+  // A bot answers within the reset (27 % of 20 s); the user bids back at bid 2's fee.
   await expect(page.locator('[data-status="outbid"]')).toBeVisible({ timeout: 30_000 });
   await expect(bid).toHaveText("Bid back · ETB 3");
   await bid.click();
   await expect(toast(page)).toContainText("Bid #2 placed.");
 
-  // The bots fade out in the final phase; at 0:00 the room goes to the result.
-  await page.waitForURL(new RegExp(`/drop/result/\\?id=${LIVE_DROP}`), { timeout: 200_000 });
+  // The final phase (80 s in): the user bids back until no bot answers (a bot timer armed before it may answer once).
+  await expect(page.getByText(/^Final · /)).toBeVisible({ timeout: 120_000 });
+  let bids = 2;
+  while (bids < 5) {
+    await expect(bid).toHaveText(/^Bid back · ETB \d+$/);
+    await bid.click();
+    bids += 1;
+    await expect(toast(page)).toContainText(`Bid #${bids} placed.`);
+    await page.waitForTimeout(3_000); // longer than that bot timer (27 % of the 10 s reset)
+    if (page.url().includes("/drop/result/")) break;
+    if (await page.locator('[data-status="leading"]').isVisible()) break;
+  }
+
+  // At 0:00 the room goes to this drop's result: D1, its Claim opening E1 for this drop — never "not in yet".
+  await page.waitForURL(new RegExp(`/drop/result/\\?id=${LIVE_DROP}`), { timeout: 30_000 });
+  // What the user paid, from the ladder (ETB 2, 3, 5, 8, 10), not from the mock's own figures (money review M2).
+  const spent = 1000 + [200, 300, 500, 800, 1000].slice(0, bids).reduce((sum, fee) => sum + fee, 0);
+  const result = await page.evaluate((drop) => window.__dropMocks!.db.results[drop]!, LIVE_DROP);
+  expect(result).toMatchObject({
+    dropId: LIVE_DROP,
+    status: "AWARDED",
+    winnerHandle: "Selam_42",
+    mine: { won: true, bidsUsed: bids, spentSantim: spent },
+  });
+  await expect(page.getByRole("heading", { name: "You won the Galaxy A17!" })).toBeVisible();
+  await expect(page.getByText("The result isn't in yet")).toHaveCount(0);
+  await page.waitForTimeout(3_000); // no bounce back to the room
+  await expect(page).toHaveURL(new RegExp(`/drop/result/\\?id=${LIVE_DROP}`));
+  await page.getByRole("link", { name: "Claim my prize" }).click();
+  await expect(page).toHaveURL(new RegExp(`/claim/\\?id=${LIVE_DROP}`));
+  await expect(page.getByRole("heading", { name: "Confirm your details" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "You won the Galaxy A17!" })).toBeVisible();
+
+  // Every charge once, each with its own key (money review M4): the join and each bid, none replayed.
+  const charges = await page.evaluate(() =>
+    window
+      .__dropMocks!.log.filter(
+        (entry) =>
+          entry.op === "POST /drops/{dropId}/registrations" ||
+          entry.op === "POST /drops/{dropId}/bids",
+      )
+      .map(({ op, status, idempotencyKey, replayed }) => ({
+        op,
+        status,
+        idempotencyKey,
+        replayed,
+      })),
+  );
+  expect(charges.map(({ op, status, replayed }) => [op, status, replayed])).toEqual([
+    ["POST /drops/{dropId}/registrations", 201, false],
+    ...Array.from({ length: bids }, () => ["POST /drops/{dropId}/bids", 201, false]),
+  ]);
+  const keys = charges.map((charge) => charge.idempotencyKey);
+  expect(new Set(keys).size).toBe(keys.length);
+  for (const key of keys) {
+    expect(key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  }
+
+  // Back to Home, in-app: under Results (first), not Live now; the balance is ETB 85 less what the user paid.
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Drops" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Balance/ })).toContainText(
+    new RegExp(`ETB\\s${(8500 - spent) / 100}(?!\\d)`),
+  );
+  expect(await walletSantim(page)).toBe(8500 - spent);
+  await page.getByRole("tab", { name: "Live now" }).click();
+  await expect(galaxyCard(page)).toHaveCount(0);
+  await page.getByRole("tab", { name: "Results" }).click();
+  await expect(page.getByRole("list").getByRole("listitem").first()).toContainText("Galaxy A17");
+  await galaxyCard(page).first().getByRole("link", { name: "See result" }).click();
+  await expect(page).toHaveURL(new RegExp(`/drop/result/\\?id=${LIVE_DROP}`));
+  await expect(page.getByText("The result isn't in yet")).toHaveCount(0);
+  expect((await live.state()).violations).toEqual([]);
 });
+
+test("a reload mid-drop and a fresh fake live server: the room shows the drop, never a skeleton or a loop; Home's panel runs a new drop (F06h AC 5)", async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(150_000);
+  const fake = await openHome(page, request, testInfo);
+  await demo(page, "Fast drop (~2 min)");
+  // A spectator this time: into the room from Live now once it starts (Home's lists follow the start).
+  await page.getByRole("tab", { name: "Live now" }).click();
+  await galaxyCard(page).getByRole("link", { name: "Enter live" }).click({ timeout: 60_000 });
+  await expect(page.locator('[data-look="live"]')).toBeVisible();
+  await expect(page.getByText(/^(Meron_19|Abel_77|Hana_8)$/).first()).toBeVisible({
+    timeout: 30_000,
+  });
+
+  // A reload mid-drop: the mock is back to its fixture, and so is the fake server (the tab's alignment).
+  const roomShowsTheFixture = async () => {
+    await expect(page.locator('[data-look="live"]')).toBeVisible();
+    // The fixture's room (Meron_19 leading after 312 bids), not the simulated drop's last reply (a few bids).
+    await expect(page.getByText("Leading now")).toBeVisible();
+    await expect(page.getByText("312", { exact: true })).toBeVisible();
+    expect(
+      await page.evaluate((drop) => window.__dropMocks!.db.drops[drop]!.status, LIVE_DROP),
+    ).toBe("LIVE");
+    await page.waitForTimeout(3_000);
+    await expect(page).toHaveURL(new RegExp(`/drop/live/\\?id=${LIVE_DROP}`)); // no bounce
+  };
+  await page.reload();
+  await roomShowsTheFixture();
+  // A fresh fake live server (nothing held for the scope): the same.
+  await fake.reset();
+  await page.reload();
+  await roomShowsTheFixture();
+
+  // Home's panel starts a new drop.
+  await page.goto("/");
+  await demo(page, "Fast drop (~2 min)");
+  await page.getByRole("tab", { name: "Upcoming" }).click();
+  await expect(galaxyCard(page).getByRole("link", { name: "Join · ETB 10" })).toBeVisible();
+  expect((await fake.state()).violations).toEqual([]);
+});
+
+/** Home with the demo panel, in the test's own fake live scope (fresh). */
+async function openHome(page: Page, request: APIRequestContext, testInfo: TestInfo) {
+  await presetLocale(page, "en");
+  await demoOn(page);
+  const scope = scopeFor(testInfo);
+  await useLiveScope(page, scope);
+  const fake = fakeLive(request, scope);
+  await fake.reset();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Drops" })).toBeVisible();
+  return fake;
+}
+
+/** The Galaxy A17's card in Home's list (not its row under Recent winners). */
+const galaxyCard = (page: Page) =>
+  page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { level: 2, name: "Galaxy A17" }) });
+
+const walletSantim = (page: Page) =>
+  page.evaluate(() => window.__dropMocks!.db.wallet.balanceSantim);

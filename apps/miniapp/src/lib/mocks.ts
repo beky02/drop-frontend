@@ -5,6 +5,8 @@ import { startMockWorker } from "@drop/api/mocks/browser";
 import type { LiveDrop } from "@drop/live";
 import { createMockTelebirr, type MockTelebirr } from "@drop/telebirr/mock";
 import type { LiveHandle } from "./api";
+import { bootPage } from "./live-demo/boot";
+import { simFlagOn } from "./live-demo/flag";
 
 /** Playwright's handle on the app's live client (F05b): what a mounted `useLiveDrop` would do. */
 export interface LiveControls {
@@ -24,9 +26,14 @@ declare global {
   }
 }
 
-/** Registers MSW's worker (`/mockServiceWorker.js`) and answers the app's API from F01c's mocks. */
+/**
+ * Registers MSW's worker (`/mockServiceWorker.js`) and answers the app's API from F01c's mocks. Then, when the
+ * simulated drop owns the fake live server in this tab (`pnpm dev`, or after "Run a drop"), tells it the mock's drop
+ * before any request is answered, so before the socket's ticket (F06h plan D1: a reload puts both back to the fixture).
+ */
 export async function startMocks(): Promise<void> {
-  await startMockWorker({ baseUrl: MOCK_BASE_URL });
+  const mocks = await startMockWorker({ baseUrl: MOCK_BASE_URL });
+  if (simFlagOn()) await bootPage(mocks);
 }
 
 let telebirr: MockTelebirr | undefined;

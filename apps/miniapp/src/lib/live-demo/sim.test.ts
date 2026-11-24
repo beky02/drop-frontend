@@ -1,15 +1,24 @@
-// The simulated drop (F06g) on fake timers: the shared mock's own bid handler answers the user, a recorder stands in
-// for the fake live server's control API, and every pushed or replied message is checked against the contract.
-import { MOCK_BASE_URL, createApiClient, idempotencyHeader, newIdempotencyKey } from "@drop/api";
-import { FIXTURE_IDS, createMockApi, type MockApi } from "@drop/api/mocks";
+// The simulated drop (F06g, F06h) on fake timers: the shared mock's own join and bid handlers answer the user, a
+// recorder stands in for the fake live server's control API, and every pushed or replied message is checked against
+// the contract.
+import {
+  MOCK_BASE_URL,
+  createApiClient,
+  idempotencyHeader,
+  newIdempotencyKey,
+  unwrap,
+} from "@drop/api";
+import { FIXTURE_IDS, createMockApi, mockHash, type MockApi } from "@drop/api/mocks";
 import { newDeadline } from "@drop/core-ts";
 import type { DropMessage } from "@drop/live";
 import { createSchemaValidator } from "@drop/live/validate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SIM_PHASES, createSimulatedDrop, type SimulatedDrop } from "./sim";
+import { SIM_LEAD_S, SIM_PHASES, createSimulatedDrop, type SimulatedDrop } from "./sim";
 
 const DROP = FIXTURE_IDS.galaxy;
+/** The fast drop's start: "Run a drop" is tapped the lead before it. */
 const T0 = Date.UTC(2026, 10, 23, 18, 0, 0);
+const LEAD_MS = SIM_LEAD_S.fast * 1000;
 const checkServer = createSchemaValidator("ServerMessage");
 
 type Operation = { do: string; messages?: DropMessage[]; dropId?: string };
@@ -17,29 +26,46 @@ type Operation = { do: string; messages?: DropMessage[]; dropId?: string };
 let mock: MockApi;
 let operations: Operation[];
 let sim: SimulatedDrop;
+/** The mock's result and award when `closed` was pushed (the result page reads them right after it). */
+let atClosed: { result: unknown; claim: unknown } | null;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.setSystemTime(T0);
+  vi.setSystemTime(T0 - LEAD_MS);
   mock = createMockApi();
   operations = [];
+  atClosed = null;
 });
 afterEach(() => {
   sim?.stop();
   vi.useRealTimers();
 });
 
-/** `random` always 0.5: a bot answers after 55 % of the reset (20 % + 0.5 × 70 %). */
-function start(random: () => number = () => 0.5) {
-  sim = createSimulatedDrop({
-    mocks: mock,
-    control: async (operation) => {
-      operations.push(operation as Operation);
-    },
-    dropId: DROP,
-    random,
-  });
+/** The fake live server's control API: every call recorded. */
+const record = async (operation: { do: string }) => {
+  operations.push(operation as Operation);
+  const messages = (operation as Operation).messages ?? [];
+  if (operation.do === "push" && messages.some((message) => message.type === "closed")) {
+    atClosed = {
+      result: structuredClone(mock.db.results[DROP]),
+      claim: structuredClone(mock.db.claims[DROP]),
+    };
+  }
+};
+
+/** "Run a drop" (fast), the lead before T0. `random` 0.5: a bot answers after 55 % of the reset (20 % + 0.5 × 70 %). */
+function schedule(random: () => number = () => 0.5) {
+  sim = createSimulatedDrop({ mocks: mock, control: record, dropId: DROP, random });
   return sim.start("fast");
+}
+
+/** Scheduled, joined through the mock, and started at T0 (F06g's tests start here); the log starts at the start. */
+async function start(random: () => number = () => 0.5) {
+  await schedule(random);
+  expect(await userJoins()).toBe(201);
+  await run(LEAD_MS);
+  expect(mock.db.drops[DROP]!.status).toBe("LIVE");
+  operations.length = 0;
 }
 const run = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 const pushed = () => operations.filter((op) => op.do === "push").flatMap((op) => op.messages!);
@@ -48,13 +74,20 @@ const ofType = <T extends DropMessage["type"]>(type: T) =>
 const lastReply = () => operations.filter((op) => op.do === "reply").at(-1)!.messages!;
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
 
+const client = () =>
+  createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1", fetch: mock.fetch });
+
+/** A4's confirm, answered by the mock's own join handler (the entry fee, the count). */
+async function userJoins() {
+  const { response } = await client().POST("/drops/{dropId}/registrations", {
+    params: { path: { dropId: DROP }, header: idempotencyHeader(newIdempotencyKey()) },
+  });
+  return response.status;
+}
+
 /** The user's tap, answered by the mock's own handler (its ladder, balance and feed). */
 async function userBids() {
-  const api = createApiClient({
-    baseUrl: MOCK_BASE_URL,
-    getToken: () => "mock-access-1",
-    fetch: mock.fetch,
-  });
+  const api = client();
   const mine = mock.db.myDrops[DROP]!;
   const { response } = await api.POST("/drops/{dropId}/bids", {
     params: { path: { dropId: DROP }, header: idempotencyHeader(newIdempotencyKey()) },
@@ -63,31 +96,142 @@ async function userBids() {
   return response.status;
 }
 
-describe("the simulated drop (F06g)", () => {
-  it("a fast drop starts live: the snapshot and you, the mock aligned", async () => {
-    await start();
+describe("the simulated drop (F06g, F06h)", () => {
+  it("Run a drop schedules the Galaxy A17: SCHEDULED in the mock and the reply, the user not in it (F06h)", async () => {
+    await schedule();
     expect(operations.map((op) => op.do)).toEqual(["reset", "reply"]);
+    const reply = lastReply();
+    expect(reply).toHaveLength(1); // a spectator gets no `you` (contract)
+    expect(reply[0]).toMatchObject({
+      type: "snapshot",
+      status: "SCHEDULED",
+      startAt: at(0),
+      startedAt: null,
+      deadlineAt: null,
+      phaseIndex: null,
+      resetS: null,
+      nextPhaseAt: null,
+      phases: SIM_PHASES.fast,
+      bidCount: 0,
+      registeredCount: 1284,
+      leaderHandle: null,
+      recentBids: [],
+      isRegistered: false,
+    });
+    expect(reply.map(checkServer)).toEqual([null]);
+    expect(mock.db.drops[DROP]).toMatchObject({
+      status: "SCHEDULED",
+      startAt: at(0),
+      registrationClosesAt: at(0),
+      deadlineAt: null,
+      winnerHandle: null,
+    });
+    expect(mock.db.myDrops[DROP]).toBeUndefined();
+    expect(mock.db.results[DROP]).toBeUndefined();
+    // Home: first under Upcoming (it starts before the LG TV), gone from Live now.
+    const tab = async (status: "live" | "upcoming") =>
+      (await unwrap(client().GET("/drops", { params: { query: { status } } }))).items.map(
+        (d) => d.id,
+      );
+    expect((await tab("upcoming"))[0]).toBe(DROP);
+    expect(await tab("live")).not.toContain(DROP);
+    // Nothing happens before the start: no bot, no clock.
+    await run(LEAD_MS - 100);
+    expect(pushed()).toEqual([]);
+    expect(sim.state).toMatchObject({
+      running: true,
+      stage: "scheduled",
+      startAt: at(0),
+      phaseIndex: null,
+    });
+  });
+
+  it("a join through the mock is pushed as registered, and the reply gets the user's you (F06h)", async () => {
+    await schedule();
+    const [scheduled] = lastReply();
+    expect(await userJoins()).toBe(201);
+    await run(100);
+    expect(pushed()).toEqual([
+      expect.objectContaining({ type: "registered", registeredCount: 1285, seq: scheduled!.seq }),
+    ]);
     const [snapshot, you] = lastReply();
     expect(snapshot).toMatchObject({
-      type: "snapshot",
+      status: "SCHEDULED",
+      isRegistered: true,
+      registeredCount: 1285,
+    });
+    expect(you).toMatchObject({
+      type: "you",
+      seq: snapshot!.seq,
+      isRegistered: true,
+      entryPaidSantim: 1000,
+      bidsUsed: 0,
+      spentSantim: 1000,
+      nextBidNumber: 1,
+      nextFeeSantim: 200,
+      balanceSantim: 7500, // ETB 85 − the ETB 10 entry fee, booked by the mock
+      isLeader: false,
+    });
+    expect([...pushed(), ...lastReply()].map(checkServer).every((why) => why === null)).toBe(true);
+    await run(1_000);
+    expect(ofType("registered")).toHaveLength(1); // once per change
+  });
+
+  it("at startAt the drop goes LIVE: started at the snapshot's seq, the LIVE reply, then the bots (F06h)", async () => {
+    await schedule();
+    const [scheduled] = lastReply();
+    expect(await userJoins()).toBe(201);
+    await run(LEAD_MS);
+    const [started] = ofType("started");
+    expect(started).toMatchObject({
+      seq: scheduled!.seq, // the client applies a lifecycle event only at the seq it holds
+      startedAt: at(0),
+      deadlineAt: at(20),
+      resetS: 20,
+    });
+    expect(checkServer(started!)).toBeNull();
+    expect(mock.db.drops[DROP]).toMatchObject({ status: "LIVE", deadlineAt: at(20) });
+    const [snapshot, you] = lastReply();
+    expect(snapshot).toMatchObject({
       status: "LIVE",
       startedAt: at(0),
       deadlineAt: at(20),
       phaseIndex: 0,
       resetS: 20,
       nextPhaseAt: at(30),
-      phases: SIM_PHASES.fast,
-      leaderHandle: null,
-      recentBids: [],
       isRegistered: true,
     });
-    expect(you).toMatchObject({ type: "you", bidsUsed: 0, nextBidNumber: 1, nextFeeSantim: 200 });
-    expect(lastReply().map(checkServer)).toEqual([null, null]);
-    const drop = mock.db.drops[DROP]!;
-    expect(drop.status).toBe("LIVE");
-    expect(drop.phases).toEqual(SIM_PHASES.fast);
-    expect(mock.db.myDrops[DROP]).toMatchObject({ bidsUsed: 0 });
-    expect(mock.db.leaders[DROP]).toBeNull();
+    expect(you).toMatchObject({ bidsUsed: 0, nextBidNumber: 1, nextFeeSantim: 200 });
+    expect(ofType("bid")).toHaveLength(0);
+    await run(11_000);
+    expect(ofType("bid")).toHaveLength(1);
+  });
+
+  it("money agrees: the join and each accepted bid lower the one balance the room's you, /wallet and /drops/{id}/me read (F06h AC 3)", async () => {
+    await start();
+    await run(2_000);
+    expect(await userBids()).toBe(201); // bid 1, ETB 2
+    await run(11_100); // a bot outbids
+    expect(await userBids()).toBe(201); // bid 2, ETB 3
+    await run(100);
+    const you = ofType("you").at(-1)!;
+    const wallet = await unwrap(client().GET("/wallet"));
+    const mine = await unwrap(
+      client().GET("/drops/{dropId}/me", { params: { path: { dropId: DROP } } }),
+    );
+    expect(you).toMatchObject({ bidsUsed: 2, spentSantim: 1500, balanceSantim: 7000 });
+    expect(wallet.balanceSantim).toBe(you.balanceSantim); // ETB 85 − 10 − 2 − 3
+    expect(mine).toMatchObject({ bidsUsed: you.bidsUsed, spentSantim: you.spentSantim });
+  });
+
+  it("a user who didn't join watches: the drop starts and closes, their result has mine null (F06h)", async () => {
+    await schedule();
+    await run(LEAD_MS + 240_000);
+    expect(ofType("closed")).toHaveLength(1);
+    const replies = operations.filter((op) => op.do === "reply").map((op) => op.messages!);
+    expect(replies.every((messages) => messages.every((m) => m.type !== "you"))).toBe(true);
+    expect(mock.db.results[DROP]).toMatchObject({ status: "AWARDED", mine: null });
+    expect(mock.db.claims[DROP]).toBeUndefined();
   });
 
   it("bots bid within the reset and push the deadline by the phase's reset", async () => {
@@ -176,6 +320,14 @@ describe("the simulated drop (F06g)", () => {
       Date.parse(bids.at(-1)!.deadlineAt),
     );
     expect(mock.db.drops[DROP]!.status).toBe("AWARDED");
+    // F06h: the result D2 reads — a bot won; the user joined with no bid.
+    expect(mock.db.results[DROP]).toMatchObject({
+      status: "AWARDED",
+      winnerHandle: closed!.winnerHandle,
+      totalBids: closed!.totalBids,
+      mine: { won: false, bidsUsed: 0, spentSantim: 1000 },
+    });
+    expect(mock.db.claims[DROP]).toBeUndefined();
     expect(vi.getTimerCount()).toBe(0); // nothing runs after the end
     expect(sim.state).toMatchObject({ running: false, winner: bids.at(-1)!.bid.handle });
   });
@@ -187,8 +339,82 @@ describe("the simulated drop (F06g)", () => {
     expect(ofType("closed")).toHaveLength(0);
     expect(await userBids()).toBe(201);
     await run(30_000);
-    expect(ofType("closed")[0]).toMatchObject({ winnerHandle: mock.db.me.handle });
+    const [closed] = ofType("closed");
+    expect(closed).toMatchObject({ winnerHandle: mock.db.me.handle });
     expect(mock.db.drops[DROP]!.winnerHandle).toBe(mock.db.me.handle);
+    // F06h AC 1: the result and the award were in the mock before `closed` went out (the room then reads them).
+    const feed = mock.db.bids[DROP]!;
+    expect(closed!.finalHash).toBe(feed.at(-1)!.hash); // the head of the chain, as log.csv ends
+    expect(closed!.finalHash).toBe(mockHash(closed!.seq));
+    expect(atClosed!.result).toEqual({
+      dropId: DROP,
+      status: "AWARDED",
+      winnerHandle: mock.db.me.handle,
+      closedAt: closed!.closedAt,
+      totalBids: closed!.totalBids,
+      finalHash: closed!.finalHash,
+      cancelReason: null,
+      refundedSantim: null,
+      mine: { won: true, bidsUsed: 1, spentSantim: 1200 },
+    });
+    expect(atClosed!.claim).toMatchObject({ dropId: DROP, status: "UNCLAIMED" });
+  });
+
+  it("each send sets the reply before its push: a sub the push causes (a gap) gets the new state (review L1)", async () => {
+    await start();
+    await run(11_000); // a bot bids
+    const ops = operations.map((op) => [op.do, op.messages?.[0]?.seq]);
+    const push = ops.findIndex(([kind]) => kind === "push");
+    expect(push).toBeGreaterThan(0);
+    expect(ops[push - 1]).toEqual(["reply", ops[push]![1]]); // the reply at the bid's seq, first
+  });
+
+  it("closedAt is the last deadline, also when the timer fires late (a hidden tab; review C2)", async () => {
+    // 0.1: the first bot bid in the final phase is the last (the next answer is skipped).
+    await start(() => 0.1);
+    await run(80_000);
+    const finalBid = () => ofType("bid").find((message) => message.phaseIndex === 3);
+    for (let i = 0; i < 100 && !finalBid(); i += 1) await run(100);
+    const deadline = Date.parse(finalBid()!.deadlineAt);
+    expect(ofType("bid").at(-1)).toBe(finalBid());
+    const timerNow = Date.now();
+    vi.setSystemTime(timerNow + 5_000); // the clock runs 5 s ahead of the timers: the deadline timer fires late
+    await run(deadline - timerNow + 100);
+    const [closed] = ofType("closed");
+    expect(closed!.closedAt).toBe(new Date(deadline).toISOString());
+    expect(mock.db.results[DROP]!.closedAt).toBe(closed!.closedAt);
+    expect(lastReply()[0]).toMatchObject({ deadlineAt: closed!.closedAt });
+  });
+
+  it("a bot's turn sends the user's bid the watch hasn't seen yet first (F06g review L6)", async () => {
+    // A bot answers 11.05 s after the start (20 % + 0.5036 × 70 % of 20 s): between two looks of the watch.
+    await start(() => 0.5035714285714286);
+    await run(11_020); // just after the watch's look at 11.0 s
+    expect(await userBids()).toBe(201);
+    await run(30); // the bot's turn, before the watch's next look
+    const [userBid, userYou, botBid, outbid] = pushed();
+    expect(userBid).toMatchObject({ type: "bid", bid: { handle: mock.db.me.handle } });
+    expect(userYou).toMatchObject({ type: "you", seq: userBid!.seq, isLeader: true });
+    expect(botBid).toMatchObject({ type: "bid", seq: userBid!.seq + 1 });
+    expect(botBid).not.toMatchObject({ bid: { handle: mock.db.me.handle } });
+    expect(outbid).toMatchObject({ type: "you", seq: botBid!.seq, isLeader: false });
+  });
+
+  it("a bid in the last 100 ms before 0:00 moves the deadline instead of closing (F06g review L6)", async () => {
+    // 0.5: bots bid twice in the final phase, then give up (their skip chance passes 0.5 at the third answer).
+    await start();
+    await run(80_000);
+    const finalBids = () => ofType("bid").filter((message) => message.phaseIndex === 3);
+    for (let i = 0; i < 200 && finalBids().length < 2; i += 1) await run(100);
+    expect(finalBids()).toHaveLength(2); // bounded: a regression fails here, not on the test's timeout
+    const lastDeadline = Date.parse(finalBids().at(-1)!.deadlineAt);
+    await run(lastDeadline - 30 - Date.now()); // 30 ms before 0:00, after the watch's last look
+    expect(await userBids()).toBe(201);
+    await run(40); // 0:00 passes: the deadline timer finds the bid
+    expect(ofType("closed")).toHaveLength(0);
+    expect(ofType("bid").at(-1)).toMatchObject({ bid: { handle: mock.db.me.handle } });
+    await run(6_100); // the final phase's reset, with no bot left
+    expect(ofType("closed")[0]).toMatchObject({ winnerHandle: mock.db.me.handle });
   });
 
   it("stop and restart leave no timer behind; a new drop starts above the sent seqs", async () => {
@@ -203,17 +429,23 @@ describe("the simulated drop (F06g)", () => {
     await sim.start("fast");
     const [snapshot, you] = lastReply();
     expect(snapshot!.seq).toBeGreaterThanOrEqual(highest);
-    expect(you!.seq).toBe(snapshot!.seq);
-    expect(mock.db.myDrops[DROP]).toMatchObject({ bidsUsed: 0 });
+    expect(snapshot).toMatchObject({ status: "SCHEDULED", bidCount: 0 });
+    expect(you).toBeUndefined(); // a new drop: not joined yet
+    expect(mock.db.myDrops[DROP]).toBeUndefined();
   });
 
   it("a new drop starts above the seq the room was shown before (a demo room the mock was aligned to)", async () => {
     mock.db.drops[DROP]!.bidCount = 3411; // a room above the fixture's feed, as alignMock left the mock
-    await start();
+    await schedule();
+    expect(lastReply()[0]).toMatchObject({ seq: 3411, bidCount: 0, leaderHandle: null }); // review Q3/C2
+    expect(await userJoins()).toBe(201);
+    await run(100);
     const [snapshot, you] = lastReply();
     expect(snapshot!.seq).toBe(3411);
     expect(you!.seq).toBe(3411); // not older than the room's last `you`: the client applies it
-    expect(snapshot).toMatchObject({ bidCount: 0, leaderHandle: null }); // this drop's bids (review Q3/C2)
+    expect(ofType("registered")[0]!.seq).toBe(3411);
+    await run(LEAD_MS - 100);
+    expect(ofType("started")[0]!.seq).toBe(3411);
     await run(11_000);
     expect(ofType("bid")[0]).toMatchObject({ seq: 3412, bidCount: 1 });
   });
@@ -254,7 +486,7 @@ describe("the simulated drop (F06g)", () => {
       random: () => 0.5,
     });
     await sim.start("fast");
-    await run(11_000); // a bot bids: its push waits
+    await run(LEAD_MS); // the start: its push waits
     let stopped = false;
     void sim.stop().then(() => (stopped = true));
     await run(0);
@@ -275,5 +507,8 @@ describe("the simulated drop (F06g)", () => {
     await expect(sim.start("fast")).rejects.toThrow("fake live server down");
     expect(vi.getTimerCount()).toBe(0);
     expect(sim.state.running).toBe(false);
+    // The mock as the page had it (the fixture's live drop), not a scheduled drop that never starts (review Q4).
+    expect(mock.db.drops[DROP]!.status).toBe("LIVE");
+    expect(mock.db.myDrops[DROP]).toMatchObject({ bidsUsed: 4 });
   });
 });

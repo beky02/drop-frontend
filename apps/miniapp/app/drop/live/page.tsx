@@ -6,7 +6,7 @@ export default function Page() {
     <>
       <LiveRoute />
       {/* Mock mode only (F06e): the demo panel; nothing in a live build. */}
-      <LiveDemoSlot />
+      <LiveDemoSlot room />
     </>
   );
 }

@@ -2,8 +2,11 @@
 // server (127.0.0.1:4175, `pnpm fake-live` or `pnpm dev`) in its default scope, for the mock's Galaxy A17. The page's
 // own "Demo" panel (F06e, mock mode only) does the same and keeps the browser mock in step; this is the terminal way.
 //
-//   pnpm exec jiti e2e/live-demo.ts <state>
-//   then open http://localhost:3000/drop/live/?id=d0000000-0000-4000-8000-0000000a1700
+//   open http://localhost:3000/drop/live/?id=d0000000-0000-4000-8000-0000000a1700
+//   then pnpm exec jiti e2e/live-demo.ts <state>
+//
+// In that order under `pnpm dev`: each page load tells the fake live server the browser mock's drop (F06h plan D1:
+// a reset, then the fixture's reply), which replaces a state set before it. The page reconnects and gets this one.
 //
 // Room states (the page reconnects and gets them): leading, not-yet, outbid, final, ended, topup, topup-final,
 // all-used, daily, monthly, near-limit, spectator, paused. The user pays for every bid (ADR-F09).

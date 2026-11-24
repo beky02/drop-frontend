@@ -2,7 +2,7 @@
 // applied to the mock's state too, so the mock answers a bid as the server behind that room would — bids used, spent,
 // balance and limits, registration, the leader, the drop's status and clock, and the feed (the next 201's
 // seq is the room's seq + 1). The room is the source of truth here: whatever it is told, the mock follows.
-import { publicBid, type MockDb } from "@drop/api/mocks";
+import { closeDrop, publicBid, type MockDb } from "@drop/api/mocks";
 import type { DropMessage } from "@drop/live";
 
 export function alignMock(
@@ -89,10 +89,9 @@ export function alignMock(
         drop.deadlineAt = message.deadlineAt;
         break;
       case "closed":
-        // CLOSED is reserved (contract DropStatus): an end with a winner is AWARDED, without one NO_WINNER.
-        drop.status = message.winnerHandle === null ? "NO_WINNER" : "AWARDED";
-        drop.winnerHandle = message.winnerHandle;
-        drop.bidCount = message.totalBids;
+        // AWARDED or NO_WINNER (CLOSED is reserved), with the result and the winner's award the result page reads
+        // (F06h plan D5).
+        closeDrop(db, dropId, message);
         break;
       case "cancelled":
         drop.status = "CANCELLED";

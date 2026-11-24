@@ -72,15 +72,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderPanel() {
+/** The live room's panel (`room`), or Home's (F06h: "Run a drop" only). */
+function renderPanel(room = true) {
   const client = new QueryClient();
   const invalidated = vi.spyOn(client, "invalidateQueries");
-  render(
+  const { unmount } = render(
     <QueryClientProvider client={client}>
-      <LiveDemoPanel />
+      <LiveDemoPanel room={room} />
     </QueryClientProvider>,
   );
-  return { invalidated };
+  return { invalidated, unmount };
 }
 
 const pill = () => screen.getByRole("button", { name: "Live room demo (mock mode)" });
@@ -91,14 +92,15 @@ async function choose(name: string) {
 }
 
 describe("F06e — the live room's demo panel", () => {
-  it("collapsed: one pill (48 px) with the marker; open: every room, event and answer", () => {
+  it("collapsed: one tab on the right edge (16 × 64 px, the side gutter) with the marker; open: every room, event and answer", () => {
     const { container } = render(
       <QueryClientProvider client={new QueryClient()}>
-        <LiveDemoPanel />
+        <LiveDemoPanel room />
       </QueryClientProvider>,
     );
     expect(container.querySelector(`[data-drop-demo="${DEMO_MARKER}"]`)).not.toBeNull();
-    expect(pill().style.minHeight).toBe("48px");
+    // F06h plan G3: in the 16 px gutter, never over the room's content.
+    expect(pill().style).toMatchObject({ right: "0px", width: "16px", height: "64px" });
     // No Tailwind class: the folder is kept out of Tailwind's scan (the live build's CSS has nothing of it).
     expect(container.querySelector("[class]")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -312,20 +314,23 @@ describe("F06e — the live room's demo panel", () => {
 describe("F06g — the simulated drop from the panel", () => {
   const status = () => screen.getByRole("dialog").querySelector("[data-sim-status]");
 
-  it("Fast drop: the mock reset to a fresh live drop, then the fake server reset and its reply; Stop ends it", async () => {
+  it("Fast drop: the mock reset to a fresh scheduled drop, then the fake server reset and its reply; Stop ends it", async () => {
     renderPanel();
     mocks.db.myDrops[DROP]!.bidsUsed = 9; // something the start must undo
     await choose("Fast drop (~2 min)");
     expect(screen.queryByRole("dialog")).toBeNull(); // closed, so the room can be played
     expect(resets).toBe(1);
-    expect(atFirstReset).toEqual({ resets: 1, bidsUsed: 0 });
+    // F06h: scheduled, the user not in it yet (they join through A4).
+    expect(atFirstReset).toEqual({ resets: 1, bidsUsed: undefined });
     expect(sent.map((s) => s.do)).toEqual(["reset", "reply"]);
     expect(sent.every((s) => s.scope === "t1")).toBe(true);
-    expect(sent[1]!.messages!.map((m) => m.type)).toEqual(["snapshot", "you"]);
-    expect(mocks.db.drops[DROP]!.status).toBe("LIVE");
+    expect(sent[1]!.messages!.map((m) => m.type)).toEqual(["snapshot"]);
+    expect(mocks.db.drops[DROP]!.status).toBe("SCHEDULED");
 
     fireEvent.click(pill());
-    expect(status()).toHaveTextContent("Simulated drop running (fast) · Warm-up · 0 bids");
+    expect(status()).toHaveTextContent(
+      /^Simulated drop scheduled \(fast\) · Galaxy A17 under Upcoming · starts at \d\d:\d\d:\d\d$/,
+    );
     await choose("Stop");
     expect(screen.getByRole("status")).toHaveTextContent("Simulated drop stopped");
     expect(status()).toBeNull();
@@ -350,5 +355,48 @@ describe("F06g — the simulated drop from the panel", () => {
     await choose("outbid");
     const reply = sent.find((s) => s.do === "reply")!.messages!;
     expect(reply.find((m) => m.type === "you")!.seq).toBeGreaterThanOrEqual(simSeq);
+  });
+});
+
+describe("F06h — the panel on Home and the simulated drop across screens", () => {
+  const status = () => screen.getByRole("dialog").querySelector("[data-sim-status]");
+  beforeEach(() => {
+    window.history.replaceState({}, "", "/");
+    window.sessionStorage.clear();
+  });
+
+  it("on Home: only Run a drop; Fast drop schedules the Galaxy A17 and turns the reload alignment on", async () => {
+    renderPanel(false);
+    fireEvent.click(pill());
+    const dialog = screen.getByRole("dialog", { name: "Live room demo" });
+    // Fast, Real-time, Stop + Close: no room, event or answer outside the room.
+    expect(within(dialog).getAllByRole("button")).toHaveLength(4);
+    await choose("Fast drop (~2 min)");
+    expect(mocks.db.drops[DROP]).toMatchObject({ status: "SCHEDULED" });
+    expect(mocks.db.myDrops[DROP]).toBeUndefined();
+    expect(sent.map((s) => s.do)).toEqual(["reset", "reply"]);
+    expect(window.sessionStorage.getItem("drop.mocks.sim")).toBe("on");
+    fireEvent.click(pill());
+    expect(status()).toHaveTextContent("Simulated drop scheduled (fast)");
+    await choose("Stop");
+    expect(status()).toBeNull();
+  });
+
+  it("the app's queries go stale when the drop changes stage — not on each bid — on whichever screen the user is", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const { invalidated, unmount } = renderPanel(false);
+    await choose("Fast drop (~2 min)");
+    const scheduled = invalidated.mock.calls.length;
+    expect(scheduled).toBeGreaterThan(0);
+    await act(() => vi.advanceTimersByTimeAsync(45_100)); // the start
+    expect(mocks.db.drops[DROP]!.status).toBe("LIVE");
+    expect(invalidated).toHaveBeenCalledTimes(scheduled + 1);
+    await act(() => vi.advanceTimersByTimeAsync(30_000)); // bots bid
+    expect(mocks.db.bids[DROP]!.length).toBeGreaterThan(0);
+    expect(invalidated).toHaveBeenCalledTimes(scheduled + 1);
+    unmount(); // the user went on to another screen
+    await act(() => vi.advanceTimersByTimeAsync(300_000)); // the bots fade out: the close
+    expect(mocks.db.drops[DROP]!.status).toMatch(/^(AWARDED|NO_WINNER)$/);
+    expect(invalidated).toHaveBeenCalledTimes(scheduled + 2);
   });
 });

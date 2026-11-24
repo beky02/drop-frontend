@@ -141,6 +141,15 @@ describe("F06e — the browser mock kept in step with the demo room (plan D1)", 
       winnerHandle: "Meron_19",
     });
     expect((await closed.bid()).code).toBe("NOT_LIVE");
+    // F06h: the close leaves the result D1/D2 read (the room's user is registered, someone else won).
+    const result = await closed.api.GET("/drops/{dropId}/result", {
+      params: { path: { dropId: DROP } },
+    });
+    expect(result.data).toMatchObject({
+      status: "AWARDED",
+      winnerHandle: "Meron_19",
+      mine: { won: false },
+    });
 
     const noWinner = aligned("outbid");
     const [ending] = demoEvent("closed", { ...at, seq: room.seq }) as DropMessage[];
