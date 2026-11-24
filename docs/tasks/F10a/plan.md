@@ -64,6 +64,21 @@ raise becomes the server's pending value, in effect 24 h later. Breaks and the 6
   and `newDropAlerts` on G2. Neither is on F2.
 
 ## Design
+**As built (review S2, D8; where this differs from the text below, this wins):**
+- No separate "Try again" button: `useKeyedWrite` (`features/limits/use-limits.ts`) keeps the key after an unknown
+  outcome, and confirming the same action again ("Lower to ETB 200", "Start my break") sends it again; a definitive
+  answer ends the action. The page renders from `/me`'s data before its error, so a failed re-read keeps the sheet
+  and the kept key (review Q1).
+- Keys: `limits.savedDaily`/`savedMonthly`/`savedRaiseDaily`/`savedRaiseMonthly`, `enterAmount`, `invalid`,
+  `nowRange` (one key for the hint, A3), the exclusion's confirm reuses `excludeBtn`, failures use
+  `settings.saveFailed`; also `states.excludedEnds` (the live room's countdown label).
+- The Detail screenshots are `join-break-*` and `join-excluded-*` (the join loop), plus `limits-break-taken-*`
+  (focus on G6 after a break, A1). `Sheet` gained `focusOnClose` for it.
+- F2's save failure sits under the switches and scrolls above the nav (D1); the profile shows the number and
+  "signed in with telebirr" on two lines (A4, D7).
+- Extra files: `e2e/live-demo.spec.ts` (EXCLUDED now reads "Your account is paused"), `packages/ui/src/stories.test.tsx`
+  (the new stories), `packages/ui/src/sheet/Sheet.tsx` and its test (`focusOnClose`).
+
 - **Reads:** `meQuery(api)` (`queryKeys.me`, user-scoped), enabled by `useSettledSession().signedIn`, on both pages.
   F2 reads `handle`, `phoneMasked`, `preferences`, `limits.dailyLimitSantim` and `limits.monthlyLimitSantim`. F5 reads
   `limits.*`, `breakUntil` and `excludedUntil`. Anonymous (outside telebirr): F2 shows the Play rows, the language
@@ -170,24 +185,25 @@ raise becomes the server's pending value, in effect 24 h later. Breaks and the 6
 ## Acceptance criteria → tests
 | AC | Test | How it proves it |
 | --- | --- | --- |
-| 1 | `limits.test.tsx` › "a raise shows the pending value and when it takes effect; the limit stays until then" | PUT body `{dailyLimitSantim: 30000}`; the card keeps "ETB 200", shows "Rises to ETB 300 on …" only after the 200 and the re-read |
-| 1 | › "the sheet says 'Takes effect in 24 h' before a raise and 'Applies now' before a lower" | the notes for each typed value |
-| 1 | › "lowering applies at once and clears a pending raise" | the card reads the new value; no pending line |
-| 1 | › "nothing changes before the server answers" | held PUT: busy button, the card unchanged |
-| 1 | › "a raise at most the pending one says its time; a raise restarts the other's wait" | D5's notes |
-| 1 | `store.test.ts` › "PUT /me/limits keeps the time for a raise ≤ the pending one; 422 above the maximum" | the mock follows the contract |
-| 1 | `limit-input.test.ts` › "whole birr to santim, no floats", "the maximums match the contract" | parse cases; openapi.yaml read |
-| 2 | `settings.test.tsx` › "show my number reflects the server: OFF for a new user, ON when saved" | `aria-checked` from `db.me` |
-| 2 | › "a tap saves with a key and moves only on the server's answer" | held PATCH: OFF + `aria-busy`; after the 200 + re-read ON; `mock.log` body and key |
-| 2 | › "a failed save leaves the server's value and says so" | `preferences:NETWORK` → OFF, the alert |
-| 3 | `limits.test.tsx` › "a break is taken from its sheet with one key; Try again reuses it" | `break:NETWORK` then retry: same key in `mock.log`; G6 after the 200 |
-| 3 | › "the self-exclusion asks first (caution sheet), then 6m" | body `{duration: "6m"}` only after the confirm |
-| 3 | `store.test.ts` › "POST /me/break never shortens a break" | mock rule |
-| 4 | `States.test.tsx` › "G6 without a server clock shows the end as a date in Addis, no timer" | no `role=timer`; "Nov 25, 8:00 PM" |
-| 4 | › "G6 for an exclusion says the account is paused; no end without excludedUntil" | copy, end line absent |
-| 4 | `detail` join test › "ON_BREAK shows G6 with the problem's breakUntil; EXCLUDED with /me.excludedUntil" | through the real join |
-| 4 | `limits.test.tsx` › "on a break or excluded, G6 at the top with the end" | `db.me.breakUntil` / `excludedUntil` |
-| 5 | `pnpm screens --grep "settings|limits|detail-on|detail-excluded"` + design-match | the table above, am and en |
+| 1 | `limits.test.tsx` › "a raise shows the pending value and when it takes effect; the limit stays until then" | PUT body `{dailyLimitSantim: 30000}`; "Takes effect in 24 h…" before; the card keeps ETB 200 and shows "Rises to ETB 300 on …" after the answer and the re-read |
+| 1 | › "lowering applies at once: the sheet says so, and the page shows the server's new limit" | "Applies now."; the card reads ETB 200 |
+| 1 | › "lowering while a raise is pending applies at once and cancels the raise" | the pending line and value gone |
+| 1 | › "nothing changes before the server answers and /me is read again" | held PUT and `/me`: busy, the card unchanged |
+| 1 | › "a raise at most the pending one says that one's time; a new raise says it restarts the other's wait" | D5's notes |
+| 1 | › "no answer…", "the server's 422 says the range, and ends the action…", "no answer and a failed re-read of /me…" | the key's reuse rules (Q1, Q2) |
+| 1 | `store.test.ts` › "a raise at or below the pending one keeps its time…", "amounts must be integer santim…" | the mock follows the contract |
+| 1 | `limit-input.test.ts` › `wholeEtbToSantim`, "is the contract's maximum for each limit", `limitChange` | parse cases; openapi.yaml read; the rules |
+| 2 | `settings.test.tsx` › "OFF for a new user…", "ON when the server says so…", "no switch before /me has answered…" | `aria-checked` from `db.me` only |
+| 2 | › "a tap saves with a new key and the switch moves only once the server answered and /me was read again" | held PATCH and `/me`; `mock.log` body and keys |
+| 2 | › "a save that fails leaves the server's value and says so", "a save and the re-read of /me both fail…" | OFF, the alert |
+| 3 | `limits.test.tsx` › "a break is taken only from its sheet, with one key (the same on Try again); then G6 with the server's end" | same key in `mock.log`; G6 with the end; focus on its title (queued close event) |
+| 3 | › "the self-exclusion asks first in a caution sheet; Not now sends nothing; the confirm sends 6m" | body `{duration: "6m"}` only after the confirm |
+| 3 | `store.test.ts` › "a break never shortens the one already running"; e2e `limits-break-taken` | mock rule; focus in Chromium |
+| 4 | `States.test.tsx` › "without a server clock: the end as a date and time in Addis…", "an exclusion by DROP…" | no `role=timer`; the copy |
+| 4 | `join.test.tsx` › "ON_BREAK shows G6 with the problem's breakUntil as a date…", "EXCLUDED shows the paused account…", "EXCLUDED without an end time…" | through the real join |
+| 4 | `bid.test.tsx` › "EXCLUDED: G6 for a paused account, counted down to /me.excludedUntil" | the live room's countdown |
+| 4 | `limits.test.tsx` › "on a break: G6 at the top…", "excluded by DROP: G6 for a paused account with its end" | `db.me.breakUntil` / `excludedUntil` |
+| 5 | `pnpm screens` (settings-*, limits-*, join-break-*, join-excluded-*, story States G6) + axe in `pnpm verify` + design-match | the Screens table, am and en |
 
 ## Risks
 - **Money:** limits decide what a user can spend. Covered by: server-only values (no optimistic limit), integer
