@@ -280,7 +280,7 @@ function Command({ children }: { children: string }) {
     <pre
       lang="en"
       translate="no"
-      className="rounded-chip bg-surface p-2 font-mono text-small break-all whitespace-pre-wrap text-text-3"
+      className="rounded-chip bg-surface p-2 font-mono text-small wrap-anywhere whitespace-pre-wrap text-text-3"
     >
       <code>{children}</code>
     </pre>
@@ -324,9 +324,10 @@ function Bids({ dropId, api }: { dropId: string; api: ApiClient }) {
               <span className="font-bold break-all text-indigo">{bid.handle}</span>
               <span className="text-text-3">{t("detail.feeBid", { n: bid.bidNumber })}</span>
             </p>
-            <p className="flex flex-wrap gap-x-2 text-small text-text-2">
-              <span>{formatDate(bid.acceptedAt, "time")}</span>
-              <span>{noBreak(shownMask(bid.phoneMask) ?? t("live.verified"))}</span>
+            {/* Two lines in every row, so a short mask doesn't jump up beside the time. */}
+            <p className="text-small text-text-2">{formatDate(bid.acceptedAt, "time")}</p>
+            <p className="text-small text-text-2">
+              {noBreak(shownMask(bid.phoneMask) ?? t("live.verified"))}
             </p>
           </li>
         ))}

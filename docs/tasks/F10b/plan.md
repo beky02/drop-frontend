@@ -122,6 +122,7 @@ No exported frames: design-spec §4 F3/F4 and the copy below are the reference.
 | --- | --- | --- | --- | --- |
 | F3 | `/settings/how` | default | plain load | `how-default-{am,en}` |
 | F4 | `/settings/fairness` | general, recent drops | plain load (fixture results D1–D4) | `fairness-general-{am,en}` |
+| F4 | `/settings/fairness` | general, scrolled to recent drops | plain load, scroll | `fairness-recent-{am,en}` |
 | F4 | `/settings/fairness` | general, list offline | `drops:NETWORK` | `fairness-listOffline-{am,en}` |
 | F4 | `/settings/fairness` | general, no ended drops | `mock.db` results tab emptied | `fairness-listEmpty-{am,en}` |
 | F4 | `?id=<D2 lost>` | drop ended, day hash found | fixture D2 | `fairness-drop-{am,en}` |
@@ -130,7 +131,8 @@ No exported frames: design-spec §4 F3/F4 and the copy below are the reference.
 | F4 | `?id=<D3 cancelled>` | day unknown | fixture D3 (D10) | `fairness-dayUnknown-{am,en}` |
 | F4 | `?id=<D4 no winner>` | no bids, genesis hash | fixture D4 | `fairness-noBids-{am,en}` |
 | F4 | `?id=<live Galaxy>` | not over, log so far | `result:INVALID_STATE` on the live drop | `fairness-notOver-{am,en}` |
-| F4 | `?id=<upcoming TV>` | never started | upcoming drop (`finalHash` null; POSTPONED fixture if none) | `fairness-neverStarted-{am,en}` |
+| F4 | `?id=<upcoming TV>` | hasn't started (409, SCHEDULED) | upcoming fixture | `fairness-upcoming-{am,en}` |
+| F4 | `?id=<TV made POSTPONED>` | never started (`finalHash` null) | `mock.db` while `/result` is held | `fairness-neverStarted-{am,en}` |
 | F4 | `?id=not-a-uuid` | not available | bad id | `fairness-notFound-{am,en}` |
 | F4 | `?id=<D2>` | offline | `result:NETWORK` | `fairness-offline-{am,en}` |
 | D1–D4 | `/drop/result` | "See the bid log" link | existing result states | existing `result-*` re-shot |
@@ -152,10 +154,12 @@ results: a unit test of `rootState` and a component test cover it; no screenshot
 - `apps/miniapp/src/components/back-header.tsx` — back link + title bar for How and Fairness.
 - `apps/miniapp/src/features/result/result-screen.tsx`, `result.test.tsx` — "See the bid log" (D9); `isDropId`.
 - `apps/miniapp/src/routes.ts` — `headingKey` and task F10b for `/settings/how` and `/settings/fairness`.
-- `packages/api/src/queries.ts`, `queries.test.ts`, `index.ts` — `bidLogQuery`, `dailyRootQuery`, their keys.
+- `packages/api/src/queries.ts`, `queries.test.ts`, `index.ts` — `bidLogQuery`, `dailyRootQuery`, their keys, the
+  `DailyRoot` type (the contract has it inline).
 - `packages/api/src/mocks/fixtures.ts`, `handlers.ts`, `fixtures.test.ts`, `store.test.ts` — D10 (logs for D1/D2,
   D3 per contract, the genesis row for D4).
-- `packages/i18n/src/messages/en.json`, `am.json` — `how.*`, `fair.*`, `result.bidLog`.
+- `packages/i18n/src/messages/en.json`, `am.json` — `how.*`, `fairness.*`, `result.bidLog`.
+- `packages/i18n/src/format.ts` — a `time` format ("8:41:02 PM") for the bid rows (added while building).
 - `packages/core-ts/README.md` — `daily_root_cases.csv` backend-only until a screen recomputes a root (D3).
 - `e2e/screens.spec.ts`, `e2e/fairness.ts` — every row of the table above.
 - `docs/tasks/F10b/*`, `docs/tasks/F10d/spec.md`, `docs/tasks/F10b/spec.md` (AC 1 → F10d), `docs/tasks/README.md`,
@@ -167,7 +171,6 @@ results: a unit test of `rootState` and a component test cover it; no screenshot
 | 1 | → F10d (D1) | Report a problem moves with F6. |
 | 2 | `fairness.test.tsx` › "links the log CSV, the terms and the day hash to the API with the result's dropId and its Addis day" | hrefs equal `${MOCK_BASE_URL}/public/drops/<D2>/log.csv`, `/drops/<D2>`, `/public/hash/daily/<day of closedAt>` |
 | 2 | `fairness.test.tsx` › "an id that isn't a UUID reads nothing and links nothing" | no request in `mock.log`, no `<a>` to the API |
-| 2 | `fairness.test.tsx` › "the link's id is the API's, not the page's" | page `?id=` in upper case → href has the result body's lowercase `dropId` |
 | 2 | `public-links.test.ts` › "refuses an id or a date the contract wouldn't take" | `../x`, `%2e%2e`, `2026-1-1` throw; no link is built |
 | 2 | `fairness-view.test.ts` › "the Addis day of a time: 20:59:59.999Z and 21:00:00.000Z" | B11's midnight boundary |
 | 2 | `fairness-view.test.ts` › "rootState: found only for the same dropId and finalHash" | missing when the hash or the id differs |

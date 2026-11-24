@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { LOCALES, MESSAGES, ROUTES, presetLocale, slugFor, titleFor, urlFor } from "./routes";
 import { CLAIM_STATES, reachClaimState } from "./claim";
 import { DETAIL_STATES, JOIN_STATES, reachDetailState, reachJoinState } from "./detail";
+import { FAIRNESS_STATES, reachFairnessState, reachHow } from "./fairness";
 import { HOME_STATES, reachHomeState } from "./home";
 import { LIVE_STATES, openDemoRoom, reachLiveState } from "./live-room";
 import { RESULT_STATES, reachResultState } from "./result";
@@ -180,6 +181,24 @@ for (const locale of LOCALES) {
     const name = `limits-${state}-${locale}`;
     test(name, async ({ page }) => {
       await reachLimitsState(page, locale, state);
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });
+    });
+  }
+}
+
+// F10b: F3 How it works and F4 Fairness — every row of the plan's Screens and states.
+for (const locale of LOCALES) {
+  const how = `how-default-${locale}`;
+  test(how, async ({ page }) => {
+    await reachHow(page, locale);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: `e2e/screenshots/${how}.png`, animations: "disabled" });
+  });
+  for (const state of FAIRNESS_STATES) {
+    const name = `fairness-${state}-${locale}`;
+    test(name, async ({ page }) => {
+      await reachFairnessState(page, locale, state);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });
     });
