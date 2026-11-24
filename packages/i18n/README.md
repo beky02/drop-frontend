@@ -72,7 +72,9 @@ F06d ("Use free bids first?", English approved at F06b's plan gate, Q2; Amharic 
 bar, English approved at the F06f plan gate, G2; Amharic built from `home.endedOn` and `live.liveSub`):
 `live.endedSub`. F08a (D1–D4, drafted without a frame; English approved at the F08a plan gate, Q3, money lines
 included; Amharic drafted, the winner's line built as "the {product}'s winner: {handle}" so it needs no gender): all
-of `result.*`.
+of `result.*`. F09 (E1, E3, the forfeited and "only the winner" states, drafted without a frame; English approved at
+the F09 plan gate, Q2; Amharic drafted, drops called ጨረታዎች as on Home): every `claim.*` key but E2's `title`, `body`,
+`s1`–`s3`, `from`, `never`, `status` and `editPhone` (the design's).
 
 **Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale
 store, the key check); F02c (`welcome.*`, `LOCALE_NAMES`); F04a (`useFormatDate`: dates in Addis time, the Home copy); F04b (`useFormatNumber`, the Detail and join copy).

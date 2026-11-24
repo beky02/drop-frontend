@@ -5,6 +5,7 @@ import { MOCK_BASE_URL } from "./constants";
 import { setupMockServer } from "./mocks/node";
 import { FIXTURE_IDS } from "./mocks/fixtures";
 import {
+  awardQuery,
   dropMeQuery,
   dropQuery,
   dropsQuery,
@@ -189,6 +190,24 @@ describe("spectator reads (F02e)", () => {
   });
 });
 
+describe("awardQuery (F09)", () => {
+  it('reads GET /awards/{dropId} under ["award", id], the winner\'s claim', async () => {
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+    const id = FIXTURE_IDS.won;
+    expect(awardQuery(api, id).queryKey).toEqual(["award", id]);
+    expect(queryKeys.award(id)).toEqual(["award", id]);
+    const claim = await new QueryClient().fetchQuery(awardQuery(api, id));
+    expect(claim).toMatchObject({
+      dropId: id,
+      status: "UNCLAIMED",
+      recipientName: "Selam Tesfaye",
+    });
+    expect(mock.log.map((entry) => [entry.op, entry.path, entry.authenticated])).toEqual([
+      ["GET /awards/{dropId}", `/awards/${id}`, true],
+    ]);
+  });
+});
+
 describe("isUserScopedKey (F02d): what a hand-over to another identity removes from the cache", () => {
   const id = FIXTURE_IDS.lgTv;
   /** Every queryKeys entry: the keys it makes, and whether each holds one user's data. */
@@ -214,6 +233,8 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
     ],
     // Not personal text, but answered for the token (a suspended account's error too).
     share: [[queryKeys.share(id, "am"), true]],
+    // The winner's claim: their name and contact phone.
+    award: [[queryKeys.award(id), true]],
   };
 
   it("every queryKeys entry is classified: the user's unless answered without a token", () => {

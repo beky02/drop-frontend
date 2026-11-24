@@ -412,6 +412,24 @@ describe("States", () => {
       ).toBeInTheDocument();
     });
 
+    it.each([
+      ["no number (null: none to mask, or deleted)", null],
+      ["an empty string", ""],
+    ])("%s reads the copy that names no number", (_label, phoneMasked) => {
+      const { container } = renderIntl(
+        <States
+          state="unreachable"
+          phoneMasked={phoneMasked}
+          onCallAgain={() => {}}
+          onChangePhone={() => {}}
+        />,
+      );
+      expect(
+        screen.getByText("We tried calling you twice. Check the number or ask us to call again."),
+      ).toBeInTheDocument();
+      expect(container.textContent).not.toContain("calling  twice");
+    });
+
     it("keeps the number on one line (no-break spaces), in Amharic too", () => {
       renderIntl(
         <States

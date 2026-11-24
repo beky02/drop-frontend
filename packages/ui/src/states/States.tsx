@@ -84,14 +84,17 @@ export type StatesProps =
   /**
    * G7: the claim team couldn't reach the winner. `phoneMasked` is the user's **own masked** number —
    * `maskMsisdn(claim.contactPhone)`, the number that was called — shown exactly as given (rule 9: G7 is not E1/E2).
-   * A string with more digits than a masked number has is never shown: the message then names no number.
+   * `null` (no number to mask, or it was deleted), an empty string, or a string with more digits than a masked number
+   * has is never shown: the message then names no number.
    */
   | {
       state: "unreachable";
-      phoneMasked: string;
+      phoneMasked: string | null;
       onCallAgain: () => void;
       callBusy?: boolean;
       onChangePhone: () => void;
+      /** Take focus on the title when mounted: it replaced another screen (a claim's write or poll, F09). */
+      focusTitle?: boolean;
     };
 
 export function States(props: StatesProps) {
@@ -418,7 +421,11 @@ function BreakCountdown({
 
 /** A masked number keeps 6 digits: the country code, the first national digit and the last two (`+251 9•• ••• •42`). */
 const MASKED_DIGITS = 6;
-const looksMasked = (text: string) => text.replace(/\D/g, "").length <= MASKED_DIGITS;
+/** A masked number has some digits (the country code, the first and the last two), never more than a mask keeps. */
+const looksMasked = (text: string | null): text is string => {
+  const digits = text?.replace(/\D/g, "").length ?? 0;
+  return digits > 0 && digits <= MASKED_DIGITS;
+};
 
 /** No-break spaces: the number never splits across two lines at 360 px. The characters shown are the caller's. */
 const keepTogether = (text: string) => text.replace(/ /g, "\u00a0");
@@ -428,6 +435,7 @@ function Unreachable({
   onCallAgain,
   callBusy = false,
   onChangePhone,
+  focusTitle,
 }: Props<"unreachable">) {
   const t = useT();
   return (
@@ -435,6 +443,7 @@ function Unreachable({
       icon={<PhoneMissedIcon className={BIG_ICON} />}
       tone="warning"
       title={t("states.urTitle")}
+      focusTitle={focusTitle}
       body={
         looksMasked(phoneMasked)
           ? t("states.urBody", { phone: keepTogether(phoneMasked) })

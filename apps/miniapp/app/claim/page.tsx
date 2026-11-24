@@ -1,5 +1,5 @@
-import { IdRoute } from "@/components/IdRoute";
+import { ClaimRoute } from "@/features/claim/claim-screen";
 
 export default function Page() {
-  return <IdRoute path="/claim" />;
+  return <ClaimRoute />;
 }

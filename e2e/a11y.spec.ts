@@ -4,6 +4,7 @@ import { LOCALES, MESSAGES, ROUTES, WCAG, presetLocale, titleFor, urlFor, userFo
 import { DETAIL_STATES, JOIN_STATES, reachDetailState, reachJoinState } from "./detail";
 import { LIVE_STATES, reachLiveState } from "./live-room";
 import { HOME_STATES, reachHomeState } from "./home";
+import { CLAIM_STATES, reachClaimState } from "./claim";
 import { RESULT_STATES, reachResultState } from "./result";
 import { WAIT_STATES, reachWaitState } from "./wait-room";
 import { A1_STATES, reachA1State } from "./welcome";
@@ -85,6 +86,17 @@ test.describe("accessibility (axe)", () => {
     for (const state of RESULT_STATES) {
       test(`result ${state} has no axe violations in ${locale}`, async ({ page }) => {
         await reachResultState(page, locale, state);
+        const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+        expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+      });
+    }
+  }
+
+  // F09: every claim state, reached as for the screenshots.
+  for (const locale of LOCALES) {
+    for (const state of CLAIM_STATES) {
+      test(`claim ${state} has no axe violations in ${locale}`, async ({ page }) => {
+        await reachClaimState(page, locale, state);
         const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
         expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
       });
