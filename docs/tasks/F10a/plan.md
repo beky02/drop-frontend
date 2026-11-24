@@ -127,7 +127,7 @@ raise becomes the server's pending value, in effect 24 h later. Breaks and the 6
 | F2 | `/settings` | show my number ON | `db.me.preferences.showMaskedPhone = true` | `settings-number-on` |
 | F2 | `/settings` | saving (switch busy) | tap; `PATCH /me/preferences` held | `settings-saving` |
 | F2 | `/settings` | save failed | `preferences:NETWORK` | `settings-save-failed` |
-| F2 | `/settings` | outside telebirr (no session) | anonymous build mode | `settings-anonymous` |
+| F2 | `/settings` | outside telebirr (no session) | unit test only: a mock build always signs in | — |
 | F2 | `/settings` | `/me` offline (G3) | `me:NETWORK` | `settings-offline` |
 | F5 | `/settings/limits` | default | default mock | `limits-default` |
 | F5 | `/settings/limits` | near and at limit (amber / red) | `db.me.limits.todaySpentSantim` 24600 / 30000 | `limits-near`, `limits-at` |
@@ -158,7 +158,12 @@ raise becomes the server's pending value, in effect 24 h later. Breaks and the 6
   `.stories.tsx`, `.test.tsx`; `packages/ui/src/index.ts`: the new components.
 - `packages/api/src/mocks/handlers.ts`, `store.test.ts`: the limits and break rules.
 - `packages/i18n/src/messages/en.json`, `am.json`, `packages/i18n/README.md`: keys and the drafts list.
-- `e2e/settings.ts`, `e2e/limits.ts`, `e2e/screens.spec.ts`, `e2e/a11y.spec.ts`, `e2e/detail.ts`: the states.
+- `e2e/settings.ts` (Settings and My limits states), `e2e/screens.spec.ts`, `e2e/a11y.spec.ts`, `e2e/detail.ts`
+  (`break` with its end, `excluded`): the states.
+- `apps/miniapp/src/test/screen.tsx` (implementation note): one page load of a screen on the app's real wiring, and
+  requests held by path, for `settings.test.tsx` and `limits.test.tsx`.
+- `packages/ui/src/icons.tsx`: `ChevronRightIcon` for the settings rows.
+- `packages/api/src/mocks/contract.test.ts`: its raise case lowers first (the maximums are the defaults).
 - `.claude/skills/frontend-patterns/SKILL.md`: G6 without a server clock (one line).
 - `docs/tasks/F10/spec.md`, `F10a–c/spec.md`, `docs/tasks/README.md`, `docs/tasks/BACKLOG.md`: split and rows.
 

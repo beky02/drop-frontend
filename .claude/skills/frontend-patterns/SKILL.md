@@ -220,7 +220,8 @@ handle `undefined`.
   `packages/ui/README.md`). Compose screens from `@drop/ui` (`Button`, `Sheet` + `SheetRows`, chips, `Switch`,
   `Toast` in a `ToastSlot`, `Banner`, `Tabs`, `BottomNav` with `next/link` as its `Link`, `DropCard`, `LedgerRow`,
   `Stepper`) before styling anything by hand. Every edge state is `<States state=…>` (G1 `loading`, G2 `empty`,
-  G3 `offline`, G4 `paymentFailed`, G5 `joinClosed`, G6 `onBreak` with a real `serverOffsetMs`, G7 `unreachable`
+  G3 `offline`, G4 `paymentFailed`, G5 `joinClosed`, G6 `onBreak` with the live room's real `serverOffsetMs` or `null`
+  elsewhere (its end as a date in Addis, F10a D2) and `excluded` for `EXCLUDED` (`/me.excludedUntil`), G7 `unreachable`
   with the user's own masked number): its buttons are callbacks and its `…Busy` flags come from the mutation. Amharic ≥ 13 px, line-height ≥ 1.5
   (`text-small`/`text-micro` switch to 13/20 under `lang="am"`). Touch targets ≥ 48 px; check 360 × 800.
 

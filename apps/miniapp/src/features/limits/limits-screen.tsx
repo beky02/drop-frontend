@@ -183,7 +183,7 @@ function Limits({ me, api, session }: { me: Schemas["Me"]; api: ApiClient; sessi
           {t("breakTitle")}
         </h2>
         <p className="mt-1 text-small text-text-2">{t("breakBody")}</p>
-        <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className="mt-3 flex flex-col gap-2">
           {BREAKS.map(({ duration, label }) => (
             <Button
               key={duration}

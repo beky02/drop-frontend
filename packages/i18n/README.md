@@ -74,7 +74,10 @@ bar, English approved at the F06f plan gate, G2; Amharic built from `home.endedO
 included; Amharic drafted, the winner's line built as "the {product}'s winner: {handle}" so it needs no gender): all
 of `result.*`. F09 (E1, E3, the forfeited and "only the winner" states, drafted without a frame; English approved at
 the F09 plan gate, Q2; Amharic drafted, drops called ጨረታዎች as on Home): every `claim.*` key but E2's `title`, `body`,
-`s1`–`s3`, `from`, `never`, `status` and `editPhone` (the design's).
+`s1`–`s3`, `from`, `never`, `status` and `editPhone` (the design's). F10a (F2, F5, G6, drafted without a frame; English approved at the
+F10a plan gate, Q3, the limit and break lines included; Amharic drafted): all of `limits.*`, `settings.showPhoneSubOff`,
+`settings.saveFailed`, `settings.signedOut`, `states.breakEndsAt`, `states.excludedTitle`, `states.excludedBody`,
+`states.excludedEnds`, `states.excludedEndsAt` (G6 for an exclusion by DROP's operations: "Your account is paused").
 
 **Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale
 store, the key check); F02c (`welcome.*`, `LOCALE_NAMES`); F04a (`useFormatDate`: dates in Addis time, the Home copy); F04b (`useFormatNumber`, the Detail and join copy).
