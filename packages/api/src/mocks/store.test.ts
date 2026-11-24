@@ -547,7 +547,11 @@ describe("the close (F06h)", () => {
       claimDeadline: new Date(Date.parse(CLOSED_AT) + 14 * 24 * 3600_000).toISOString(),
     });
     const drop = await unwrap(api.GET("/drops/{dropId}", { params: { path: { dropId: galaxy } } }));
-    expect(drop).toMatchObject({ status: "AWARDED", winnerHandle: "Selam_42", deadlineAt: CLOSED_AT });
+    expect(drop).toMatchObject({
+      status: "AWARDED",
+      winnerHandle: "Selam_42",
+      deadlineAt: CLOSED_AT,
+    });
     expect(await tab("live")).not.toContain(galaxy);
     expect((await tab("results"))[0]).toBe(galaxy); // the newest close first
     expect((await myState(galaxy)).nextBidNumber).toBeNull();

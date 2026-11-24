@@ -312,20 +312,21 @@ describe("F06e — the live room's demo panel", () => {
 describe("F06g — the simulated drop from the panel", () => {
   const status = () => screen.getByRole("dialog").querySelector("[data-sim-status]");
 
-  it("Fast drop: the mock reset to a fresh live drop, then the fake server reset and its reply; Stop ends it", async () => {
+  it("Fast drop: the mock reset to a fresh scheduled drop, then the fake server reset and its reply; Stop ends it", async () => {
     renderPanel();
     mocks.db.myDrops[DROP]!.bidsUsed = 9; // something the start must undo
     await choose("Fast drop (~2 min)");
     expect(screen.queryByRole("dialog")).toBeNull(); // closed, so the room can be played
     expect(resets).toBe(1);
-    expect(atFirstReset).toEqual({ resets: 1, bidsUsed: 0 });
+    // F06h: scheduled, the user not in it yet (they join through A4).
+    expect(atFirstReset).toEqual({ resets: 1, bidsUsed: undefined });
     expect(sent.map((s) => s.do)).toEqual(["reset", "reply"]);
     expect(sent.every((s) => s.scope === "t1")).toBe(true);
-    expect(sent[1]!.messages!.map((m) => m.type)).toEqual(["snapshot", "you"]);
-    expect(mocks.db.drops[DROP]!.status).toBe("LIVE");
+    expect(sent[1]!.messages!.map((m) => m.type)).toEqual(["snapshot"]);
+    expect(mocks.db.drops[DROP]!.status).toBe("SCHEDULED");
 
     fireEvent.click(pill());
-    expect(status()).toHaveTextContent("Simulated drop running (fast) · Warm-up · 0 bids");
+    expect(status()).toHaveTextContent("Simulated drop running (fast) · 0 bids");
     await choose("Stop");
     expect(screen.getByRole("status")).toHaveTextContent("Simulated drop stopped");
     expect(status()).toBeNull();
