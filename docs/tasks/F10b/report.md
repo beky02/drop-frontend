@@ -31,6 +31,75 @@ Panel: spec-verifier, quality-reviewer, security-reviewer, design-match, a11y-i1
 Not run: money-reviewer (no amount added or changed: the result screen gains a link only, F3/F4 show none, a test
 asserts it) and live-clock-reviewer (no live, clock or bid code touched).
 
+## Acceptance criteria
+| AC | Status | Evidence |
+| --- | --- | --- |
+| 1 | Moved to F10d | Gate Q1 (plan D1); `docs/tasks/F10d/spec.md`; receipts in request 017 |
+| 2 | Met | `fairness.test.tsx` › "links the log CSV, the terms and the day hash to the API with the result's dropId and its Addis day (AC 2)", "an id that isn't a UUID reads nothing and links nothing", "the links carry the drop id the API answered with, not the page's", "the day's hash not published yet …" (no day link); `public-links.test.ts`; `fairness-view.test.ts` (Addis day boundary): all PASS |
+| 3 | Met for F3/F4 | `how.test.tsx`, `fairness.test.tsx` (23), `result.test.tsx` (bid-log link); every Screens row in am and en (below); axe over every F3/F4 state in `e2e/a11y.spec.ts`; design-match PASS |
+
+## Screens
+No exported frames: compared with design-spec §4 F3/F4 and the plan's Copy. All in `e2e/screenshots/`, 360 × 800.
+| Frame | State | am | en | Matches? |
+| --- | --- | --- | --- | --- |
+| F3 | default, more (scrolled) | `how-{default,more}-am` | `how-{default,more}-en` | yes |
+| F4 | general, recent, listOffline, listEmpty | `fairness-…-am` | `fairness-…-en` | yes |
+| F4 | drop, dropLog, dayPending, dayUnknown, noBids | `fairness-…-am` | `fairness-…-en` | yes |
+| F4 | notOver, upcoming, neverStarted, notFound, offline | `fairness-…-am` | `fairness-…-en` | yes |
+| D1–D4 | "See the bid log" | `result-*-am` | `result-*-en` | yes (text button under the primary) |
+
+## Review findings
+One pass on `b9f8f2d`. Verdicts: design-match PASS, security PASS, perf-budget PASS, contract-keeper PASS,
+spec-verifier FAIL (S1), quality FAIL (Q1, Q2), a11y-i18n FAIL (A1). Fixes in `c895e08`, each proven by a test that
+fails without it (Tests proven, below); **not re-reviewed** (no re-review for fixes, the user's standing rule).
+| ID | Reviewer | Severity | Summary | Decision |
+| --- | --- | --- | --- | --- |
+| S1 | spec | MAJOR | F3 said the entry fee comes back only if cancelled; TDD §0 and the contract refund it when postponed too | fixed in c895e08 after the user's yes ("cancelled or postponed") |
+| Q1 | quality | MAJOR | a failed background re-read of the result replaced the cached page with G3 | fixed in c895e08 (data first) |
+| Q2 | quality (S3 spec) | MAJOR | no test for day hash failing, Show more failing, the result's generic error, "not in that day's hash"; plan and e2e comments claimed one | fixed in c895e08 (4 component tests; comments corrected) |
+| A1 | a11y | MAJOR | focus fell to `<body>` when the last Show more removed the button | fixed in c895e08 (focus to the first new row) |
+| SEC1 | security | MINOR | an unchecked `finalHash` went into a shell command | fixed in c895e08 (64-hex only) |
+| C2 | contract (D4 design) | MINOR | `--final` filled from the result even when no published root anchors it; the day's link shown before the day is published | fixed in c895e08 (commands and day link only when the published day lists the drop; `--final` from that line) |
+| P1 | perf (Q3 quality) | MINOR | the bid log re-read every page on each focus | fixed in c895e08 (ended: read once; running: 30 s) |
+| Q4 | quality | MINOR | no result and a failed drop read showed "hasn't ended" | fixed in c895e08 (G3 / generic) |
+| S4 | spec | MINOR | "10 bids" though ladders are 1–10 | fixed in c895e08 after the user's yes ("up to 10") |
+| A4 | a11y (D6 design) | MINOR | the bid list had no heading of its own | fixed in c895e08 ("Bids", user approved) |
+| D5 | design (A8 a11y) | MINOR | not-available link read "Fairness", as the h1 | fixed in c895e08 ("See recent drops", user approved) |
+| D3 | design | MINOR | "run the verifiers:" with no command after it | fixed in c895e08 ("The commands appear once …", user approved) |
+| D1 | design | MINOR | the underline ran through Ethiopic glyphs | fixed in c895e08 (`underline-offset-4`) |
+| A3 | a11y | MINOR | a second Show more failure wasn't announced | fixed in c895e08 (`key={errorUpdateCount}`) |
+| A5 | a11y | MINOR | lists without `role="list"` (VoiceOver drops it) | fixed in c895e08 |
+| A6 | a11y | MINOR | `--final`/`OK` read as Amharic | fixed in c895e08 (`<code lang="en">`) |
+| A7 | a11y | MINOR | axe ran only on first paint | fixed in c895e08 (axe over every F3/F4 state) |
+| Q6 | quality | MINOR | a second hard-coded time zone | fixed in c895e08 (`TIME_ZONE`) |
+| Q7 | quality | MINOR | a magic id shared by two components | fixed in c895e08 (`useId`, the list's own heading) |
+| Q9 | quality | MINOR | loose assertions (final hash, running drop rows) | fixed in c895e08 |
+| S2 | spec | MINOR | the AC 2 test couldn't tell the API's id from the page's | fixed in c895e08 (a test with a different body id) |
+| D2/S5 | design, spec | MINOR | copy differed from or was added to the approved Copy | recorded in plan Copy; "these files" approved |
+| S6 | spec | MINOR | plan Files list wrong; backlog rows not ticked | plan corrected; backlog at finish |
+| SEC2 | security | MINOR | `http:` base accepted in a live build | follow-up (already backlog F12: require https, F01d Q8/SEC4) |
+| Q5 | quality | MINOR | `publicLinks` throws in render on a misconfigured base | follow-up (with SEC2, F12) |
+| Q8 | quality | MINOR | limits screen keeps its own copy of BackHeader | follow-up |
+| P2 | perf | MINOR | the bid log waits for the result (one 3G round trip) | follow-up |
+| P3 | perf | MINOR | rows not memoised; DOM grows with each page | follow-up |
+| P4 | perf | MINOR | both locales on every route (+3.29 kB) | follow-up (already backlog F10a P1) |
+| C1 | contract | MINOR | the mock puts a cancelled-after-start drop in no day's root | follow-up (mock; with request 017) |
+| C3 | contract | MINOR | the mock's log.csv has no genesis for a live drop with no bids | follow-up (mock) |
+| A2 | a11y | MINOR | no announcement of the rows Show more adds | covered by A1's focus move |
+
+Notes: the WebView leaves the app on a file link (plan D11; reviewers asked to check telebirr's Back) · a CLOSED drop's
+result is 409 so F4 says "hasn't ended" briefly · the bid times show no date if a drop crosses midnight · a live drop's
+log grows only on re-read · Amharic notes from a11y-i18n for the copywriter (Follow-ups) · "Wi-Fi" breaks at the hyphen
+in G3 (backlog F08a D5).
+
+## Gaps
+- "This drop isn't in that day's hash" has no screenshot: the mock's root is built from the same results (component
+  test only).
+- The file links aren't followed in mock builds (MSW doesn't answer navigations) and nobody has tried them in telebirr's
+  WebView (download or raw text, and Back).
+- No hash is recomputed on the phone (gate Q2): the page shows what the server published; the verifiers are the check.
+- A cancelled drop's day hash can't be shown until request 017 (`endedAt`).
+
 ## Self-review
 - Server is right: no writes in F10b; every value shown is an API answer (result, root, log), nothing patched.
 - Money: no amount anywhere on F3/F4 (a test asserts no "ETB" on F3); no santim maths, no literals.
@@ -66,6 +135,16 @@ Each test below failed against the break named, then passed once restored.
 | `fairness.test.tsx` › "the bid log pages on from the last seq" | Show more never rendered |
 | `result.test.tsx` › "D1–D4: See the bid log …" | run before the link existed: 4 failed |
 | `result.test.tsx` › "a drop that never started has no chain, so no bid log link" | the `finalHash` condition removed |
+| `fairness.test.tsx` › "a failed re-read keeps what the page already showed" (Q1) | `isError` checked before the data |
+| `fairness.test.tsx` › "no result yet and the drop can't be read: G3" (Q4) | the drop's failure ignored |
+| `fairness.test.tsx` › "the bid log pages on …" focus assertions (A1) | no focus move after Show more |
+| `fairness.test.tsx` › "a final hash that isn't 64 hex characters is never put in a command" (SEC1) | the hex check removed |
+| `fairness.test.tsx` › "the day's hash not published yet …" (D4) | the day's link shown before publication |
+| `fairness.test.tsx` › pending, failed and missing day tests (C2) | the commands shown with an unanchored hash |
+| `fairness.test.tsx` › "an ended drop's log is read once" (P1) | `staleTime: 0` for an ended drop |
+| `fairness.test.tsx` › "the day's hash can't be read …" (Q2) | a failed day read shown as loading |
+| `fairness.test.tsx` › "Show more fails …" (Q2) | the failure alert never rendered |
+| `fairness.test.tsx` › "the links carry the drop id the API answered with" (S2) | the links built from the page's `?id=` |
 
 ## Contract requests
 - [017 — the caller's bid receipts, and when a drop ended](../../contract-requests/017-my-bid-receipts-and-ended-at.md)

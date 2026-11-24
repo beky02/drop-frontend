@@ -4,7 +4,10 @@ Split from F10 (24 Nov 2026). **Plan gate (24 Nov 2026), the user's answers:** Q
 F10b keeps How it works (F3) and Fairness (F4); Help (F6) and "Report a problem" move to **F10d** · Q2 no recompute
 on the phone, membership only (D3) · Q3 the drafted English copy as written (Amharic drafted, listed for the
 copywriter) · Q4 contract request 017 for the caller's receipts and a cancelled drop's end (D2, D6); F10d sends the
-drop without receipts until it is answered.
+drop without receipts until it is answered. **At review (24 Nov 2026), the user's answers:** How it works says the entry
+fee comes back if a drop is cancelled *or postponed* (TDD §0, spec S1) and "up to 10 bids" (ladders are 1–10, S4);
+three new F4 strings ("Bids", "See recent drops", "The commands appear once that day's hash is published.") and "save
+these files" (not "the three files": some drops have two) — see Copy.
 
 ## Understanding
 F10b gives the player two read-only pages under Settings. **How it works** (F3) explains the rules in plain words:
@@ -138,7 +141,8 @@ No exported frames: design-spec §4 F3/F4 and the copy below are the reference.
 | D1–D4 | `/drop/result` | "See the bid log" link | existing result states | existing `result-*` re-shot |
 
 "Day hash missing" (this drop not in its day's list) can't be reached on the mock, whose root is built from the same
-results: a unit test of `rootState` and a component test cover it; no screenshot (Gaps).
+results: a unit test of `rootState` and a component test ("a published day that doesn't list this drop") cover it; no
+screenshot (Gaps).
 
 ## Files
 - `apps/miniapp/app/settings/how/page.tsx` — the How it works screen instead of the placeholder.
@@ -156,12 +160,13 @@ results: a unit test of `rootState` and a component test cover it; no screenshot
 - `apps/miniapp/src/routes.ts` — `headingKey` and task F10b for `/settings/how` and `/settings/fairness`.
 - `packages/api/src/queries.ts`, `queries.test.ts`, `index.ts` — `bidLogQuery`, `dailyRootQuery`, their keys, the
   `DailyRoot` type (the contract has it inline).
-- `packages/api/src/mocks/fixtures.ts`, `handlers.ts`, `fixtures.test.ts`, `store.test.ts` — D10 (logs for D1/D2,
-  D3 per contract, the genesis row for D4).
+- `packages/api/src/mocks/fixtures.ts`, `handlers.ts`, `store.test.ts` — D10 (logs for D1/D2, D3 per contract, the
+  genesis row for D4); `index.ts` also exports `DROPS_STALE_MS` (review P1).
 - `packages/i18n/src/messages/en.json`, `am.json` — `how.*`, `fairness.*`, `result.bidLog`.
 - `packages/i18n/src/format.ts` — a `time` format ("8:41:02 PM") for the bid rows (added while building).
 - `packages/core-ts/README.md` — `daily_root_cases.csv` backend-only until a screen recomputes a root (D3).
-- `e2e/screens.spec.ts`, `e2e/fairness.ts` — every row of the table above.
+- `e2e/screens.spec.ts`, `e2e/fairness.ts`, `e2e/a11y.spec.ts` — every row of the table above, in screenshots and
+  axe (review A7).
 - `docs/tasks/F10b/*`, `docs/tasks/F10d/spec.md`, `docs/tasks/F10b/spec.md` (AC 1 → F10d), `docs/tasks/README.md`,
   `docs/tasks/BACKLOG.md`; `docs/contract-requests/017-*.md` if the gate agrees (D2, D6).
 
@@ -209,11 +214,11 @@ approves D1.
 **F3 How it works** — intro "A drop is a live sale of one product. When the clock reaches zero, the last bidder takes
 it home, free."
 - *Before the drop:* "Join before the drop starts." · "Each drop shows its entry fee on its page and on the Join
-  button." · "The entry fee isn't refunded, unless the drop is cancelled."
+  button." · "The entry fee isn't refunded, unless the drop is cancelled or postponed." *(review S1)*
 - *Bidding:* "Each bid restarts the clock." · "Each bid costs a bit more than your last one. The price is always on
-  the bid button." · "You have 10 bids in a drop. Each drop's page shows every bid's price and the most you can spend."
-  · "You can't bid while you're leading." · "Free bids work like paid bids: the same clock reset and the same 10-bid
-  limit." · "Bid fees aren't refunded, unless the drop is cancelled."
+  the bid button." · "You have up to 10 bids in a drop. Each drop's page shows every bid's price and the most you can
+  spend." *(S4)* · "You can't bid while you're leading." · "Free bids work like paid bids: the same clock reset and the
+  same bid limit." *(S4)* · "Bid fees aren't refunded, unless the drop is cancelled."
 - *The clock:* "After each bid the clock resets. The reset gets shorter as the drop goes on: Warm-up, Heating, Hot,
   Final. Each drop's page shows its times." · "A new phase never cuts a running clock short: the shorter reset starts
   with the next bid." · "The server's clock decides. A bid that arrives after zero isn't charged, and we show you how
@@ -223,7 +228,8 @@ it home, free."
   ready that matches your telebirr name."
 - *If a drop is cancelled:* "Everything you paid in that drop comes back to your DROP balance, and your free bids come
   back too."
-- Links: "Fairness: how we keep drops fair" · "My limits: spend limits and breaks".
+- Links, under "More" *(added while building)*: "Fairness: how we keep drops fair" · "My limits: spend limits and
+  breaks".
 
 **F4 Fairness** — intro "Every drop runs on the same rules for everyone, and anyone can check what happened."
 - *Our pledge:* "No house bidding. DROP's staff, contractors, suppliers and their households can't join or bid. We
@@ -236,14 +242,17 @@ it home, free."
   covers the one before it, so changing any bid would change every hash after it." · "After midnight we publish one
   hash for all the drops that ended that day. Once published, it never changes."
 - *Recent drops:* "Recent drops" · row sub-lines "Winner: {handle}" · "No winner" · "Cancelled" · "Postponed" ·
-  "No ended drops yet."
-- *A drop's log:* h2 "Bid log · {product}" · "{count, plural, one {# bid} other {# bids}}" · "Final hash" · "The
+  "Ended" *(added while building, for CLOSED)* · "No ended drops yet."
+- *A drop's log:* h2 "Bid log · {product}" (or "Bid log" before the name arrives, *added*) · "{count, plural, one {# bid} other {# bids}}" · "Final hash" · "The
   hash of {date}" · found "This drop is in that day's hash." · missing "This drop isn't in that day's hash." ·
   pending "That day's hash is published after midnight, Addis time." · unknown "This drop was cancelled. Its day's
   hash can't be shown here yet." · failed "We couldn't load that day's hash." · never started "This drop never
   started, so it has no bid log." · not over "This drop hasn't ended. Here is the log so far." · no bids "Nobody bid
-  in this drop." · row "#{seq} · {handle} · Bid {n} · {time}" · "Show more" · links "Bid log (CSV)" · "Drop terms
-  (JSON)" · "Day's hash (JSON)".
-- *Check it yourself:* "On a computer, save the three files and run DROP's open-source verifiers:" · the two commands
-  with this drop's values · "Always pass --final. Without it, an OK isn't tied to the published hash."
+  in this drop." · h3 "Bids" *(review A4)* · row "#{seq} · {handle} · Bid {n} · {time}" · "Show more" · "We couldn't
+  load more of the log." *(added)* · links "Bid log (CSV)" · "Drop terms (JSON)" · "Day's hash (JSON)" · not available:
+  "See recent drops" *(review D5/A8)*.
+- *Check it yourself:* "On a computer, save these files and run DROP's open-source verifiers:" *(review: some drops
+  have two files)* · the two commands, only once the day is published and lists this drop, `--final` from that line ·
+  "Always pass --final. Without it, an OK isn't tied to the published hash." · otherwise "The commands appear once that
+  day's hash is published." *(review D3/C2)*
 - Result screen: "See the bid log".
