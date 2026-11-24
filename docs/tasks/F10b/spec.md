@@ -1,7 +1,7 @@
 ---
 id: F10b
 title: "Split from F10: How it works, Fairness and Help"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F10a]
 frames: ["F3", "F4", "F6"]
 touches_money: false # true → money-reviewer (the rules' amounts come from a drop or the API, never literals)

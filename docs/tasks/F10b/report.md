@@ -27,6 +27,12 @@ Size-limit, live build, gzipped first load (budget 300 kB; compare F10a's run #2
 `/settings/limits` 264.29, `/settings` 263.61, `/settings/how` 258.12, `/welcome` 256.14, `/settings/help` 252.14,
 `/practice` 252.12, `/wallet` 252.1. Every route +~3.4 kB: the new strings (both locales on every route, F10a P1).
 
+| `pnpm verify` #2 (after the review fixes) | 7684c80 | PASS: unit 3,339 (miniapp 999), live 14, static 401 (e2e + axe over every F3/F4 state), dev 2, stories 260. **1 flaky:** "Fairness listOffline has no axe violations in en" passed on retry; its first error was `ENOSPC: no space left on device` writing a Playwright trace (the disk is at 100 %, 1.4 GB free), not an axe violation |
+
+Size-limit after the fixes (run #2): `/drop/live` 274.81, `/drop` 273.76, `/drop/result` 265.83, `/drop/wait` 265.83,
+`/` 265.5, `/claim` 265.44, `/settings/fairness` 265.37, `/settings/limits` 264.41, `/settings` 263.73,
+`/settings/how` 258.26, `/welcome` 256.27, `/settings/help` 252.27, `/practice` 252.25, `/wallet` 252.23.
+
 Panel: spec-verifier, quality-reviewer, security-reviewer, design-match, a11y-i18n, perf-budget, contract-keeper.
 Not run: money-reviewer (no amount added or changed: the result screen gains a link only, F3/F4 show none, a test
 asserts it) and live-clock-reviewer (no live, clock or bid code touched).
@@ -146,7 +152,31 @@ Each test below failed against the break named, then passed once restored.
 | `fairness.test.tsx` › "Show more fails …" (Q2) | the failure alert never rendered |
 | `fairness.test.tsx` › "the links carry the drop id the API answered with" (S2) | the links built from the page's `?id=` |
 
+## What changed
+- `/settings/how` (F3): the rules in plain words, no amounts; "refunded if cancelled or postponed", "up to 10 bids".
+- `/settings/fairness` (F4): pledge, winner, log, recent drops; with `?id=` the drop's final hash, its day hash
+  (membership check), the bid log 100 rows a page, the CSV/terms/day files and the verifier commands with `--final`
+  only when that day is published and lists the drop.
+- `bidLogQuery`, `dailyRootQuery` (public, no token); `publicLinks` from the API base and API values only.
+- D1–D4: "See the bid log"; mock: logs for the ended drops, D3 per 0.12.0.
+- Help (F6) split to F10d; contract request 017 written.
+
+## Deviations from the design
+- No frames exist for F3/F4: the layout follows design-spec §4 and the card pattern of F2/F5 (design-match PASS).
+- F4 "winners" without delivery photos: the recent drops' winner handles (plan D8, request 011).
+- No link to the verifier scripts: no public address yet (plan D7, B11 follow-up 9).
+- A cancelled drop shows no day hash (plan D6, request 017).
+- The approved F3 copy changed at review with the user's yes (S1 postponed, S4 "up to 10"), and three F4 strings were
+  added (plan Copy).
+
 ## Contract requests
 - [017 — the caller's bid receipts, and when a drop ended](../../contract-requests/017-my-bid-receipts-and-ended-at.md)
   (proposed): `MyDropState.bids` for F10d's receipts, `DropResult.endedAt` for a cancelled drop's day hash. Needs a
   drop-backend task; then `pnpm contract:sync` as its own PR.
+
+## Follow-ups
+Copied to `docs/tasks/BACKLOG.md` ("From F10b", F12, §1, §2): P2/P3 (the bid log's first read and long lists), Q8
+(limits header), C1/C3 (mocks), SEC2/Q5 (an https base, links built at start), the WebView's handling of the file
+links, CLOSED/midnight/live-log notes, the Amharic copywriter notes, request 017, the verifiers' public address, and
+§1's row for the fixes nobody re-reviewed. **Free disk space:** the machine has 1.4 GB left; the next `pnpm verify`
+may fail on writing traces or builds.
