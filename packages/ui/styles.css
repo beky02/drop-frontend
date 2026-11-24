@@ -50,6 +50,8 @@
   --animate-banner-in: banner-in 220ms ease-out;
   /* The clock in the last 10 s (design-spec §3): 1 → 1.06 and back, each second. */
   --animate-clock-pulse: clock-pulse 1s ease-in-out infinite;
+  /* D1's confetti (F08a): each piece falls once and fades; `both` keeps it out of sight before and after. */
+  --animate-confetti: confetti-fall 1600ms ease-in both;
 
   @keyframes sheet-in {
     from {
@@ -65,6 +67,19 @@
   @keyframes clock-pulse {
     50% {
       transform: scale(1.06);
+    }
+  }
+  @keyframes confetti-fall {
+    from {
+      transform: translateY(-1rem) rotate(0deg);
+      opacity: 1;
+    }
+    80% {
+      opacity: 1;
+    }
+    to {
+      transform: translateY(16rem) rotate(540deg);
+      opacity: 0;
     }
   }
 }

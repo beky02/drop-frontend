@@ -3,6 +3,7 @@ import { LOCALES, MESSAGES, ROUTES, presetLocale, slugFor, titleFor, urlFor } fr
 import { DETAIL_STATES, JOIN_STATES, reachDetailState, reachJoinState } from "./detail";
 import { HOME_STATES, reachHomeState } from "./home";
 import { LIVE_STATES, openDemoRoom, reachLiveState } from "./live-room";
+import { RESULT_STATES, reachResultState } from "./result";
 import { WAIT_STATES, reachWaitState } from "./wait-room";
 import { A1_STATES, reachA1State } from "./welcome";
 
@@ -131,6 +132,22 @@ for (const locale of LOCALES) {
       await reachWaitState(page, request, testInfo, locale, state);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });
+    });
+  }
+}
+
+// F08a: D1–D4, the result screen — every row of the plan's Screens and states. "celebration" is D1 with its confetti
+// held mid-fall (the others finish their animations first, so the confetti has gone).
+for (const locale of LOCALES) {
+  for (const state of RESULT_STATES) {
+    const name = `result-${state}-${locale}`;
+    test(name, async ({ page }) => {
+      await reachResultState(page, locale, state);
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({
+        path: `e2e/screenshots/${name}.png`,
+        animations: state === "celebration" ? "allow" : "disabled",
+      });
     });
   }
 }

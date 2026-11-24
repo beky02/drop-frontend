@@ -22,7 +22,7 @@ removes Tailwind's default palette, so only token colours exist (`bg-slate-900` 
 | Type | `text-display` 26/34/700 · `text-title` 18/24/700 · `text-body` 15/24 · `text-small` 13/18 (Amharic 13/20) · `text-micro` timestamps 12/16 (Amharic 13/20) · `text-clock` 56/800/−1 px (+ `tabular-nums`) |
 | Shape | `rounded-chip` 12 · `rounded-btn` 16 · `rounded-card` 20 · `rounded-sheet` 24 · `min-h-14` (56, the big button) / `min-h-13` (52) / `min-h-12` (48, the minimum target) |
 | Elevation | `shadow-sheet` (sheets, the bottom bar) · `shadow-toast` |
-| Motion | `motion-safe:animate-sheet-in` · `motion-safe:animate-banner-in` · `motion-safe:animate-clock-pulse` (1 → 1.06 each second) — always behind `motion-safe:` |
+| Motion | `motion-safe:animate-sheet-in` · `motion-safe:animate-banner-in` · `motion-safe:animate-clock-pulse` (1 → 1.06 each second) · `motion-safe:animate-confetti` (one fall, F08a) — always behind `motion-safe:` |
 
 Contrast: `offline` is for icons, bars and the large clock only (3.3:1); offline text is `text-2`. Mint buttons
 carry `indigo` text.
@@ -44,6 +44,7 @@ carry `indigo` text.
 | `DropCard` | photo + time badge (`badge` is the caller's node; `live` adds the red dot), name, "2,140 joined", one action: `join` "Join · ETB 10" from `entryFeeSantim` ("Join · Free" at 0) · `enter` "Enter live" · `joined` "Joined" · `result` "See result" (F04a) · `details` "See details" (a postponed drop, F04b; `joined`, `result` and `details` quiet); a button (`onAction`, `busy` announced) or, when it navigates, a link styled as the button (`href`, an internal path only, + the app's `Link`; a11y A6, F04a); the action is described by the name; only `https:`/`data:` photos load, with no referrer; `priority` for the first card; a ticking badge must be its own component |
 | `FeeTable` | A3's "What it can cost (max ETB 168)" (F04b): the entry fee (left out at 0, §8.5) and each bid of the API's ladder with the running total (core-ts `cumulativeSpend`), the last total red; a real `<table>` (caption, column headers, row headers); amounts in santim |
 | `ActionBar`, `ACTION_BAR_SPACE` | the pinned white bottom bar (24 px top radius, sheet shadow, safe-area padding) for a screen's one big button and its line (A3's sticky join; F04b); give the page `ACTION_BAR_SPACE` |
+| `Confetti` | D1's celebration (F08a): a dozen fixed pieces in token colours fall once over the `relative` parent (`motion-safe:animate-confetti`, 1.6 s), then the layer removes itself; `aria-hidden`, no pointer events; nothing at all under `prefers-reduced-motion` |
 | `ProductPhoto` | A3's image well (F04b): the product photo loaded at once (https/data only, no referrer, decorative), the yellow tag in its corner with `tag` |
 | `ProductRow` | the live room's product row (F06a, 72 px): a small photo (https/data only, no referrer), the name, the caller's line under it |
 | `WinnerRow` | an `<li>` of Home's recent winners (F04a): the product photo (https/data only, no referrer), the handle, the product — no phone line, no amount |

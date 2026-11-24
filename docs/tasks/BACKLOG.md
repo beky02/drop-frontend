@@ -27,6 +27,7 @@ touch. Proposed for F12. Not decided yet.
 | F05g | `51917d7` | — | `deeee13` |
 | contracts 0.10.0 sync | never reviewed | — | `5c7ae76` (`fromSeq` gap rule, wallet mocks) |
 | F07a | `bd5fd3a` | money FAIL (blocker M1, fixed and confirmed), quality, live-clock, design FAIL (majors) | `3e4ef23`: Q1 (REST only after a successful answer since mount), L1 (a bid on SCHEDULED is a gap, in `packages/live`), D1, D2 and the minors |
+| F08a | `1e4cd4d` | seven PASS; design FAIL (major D1, fixed) | `9f3f6dd`: D1 (no thanks for a watcher), M1 (the refund line without a breakdown), Q1, D2, D3, S4, Q3, D6 |
 
 ## 2. Waiting on someone outside this repo
 
@@ -89,8 +90,8 @@ Not in its spec yet:
 - [ ] Design: the card's shortfall colour, a skeleton holding its space while checking, a start-aligned text button, and
   whether B1 shows a lost socket (`F07a D3`, `D4`, `D6`, `Q6`).
 - [ ] Kit: `Switch` takes an error id for `aria-describedby` (`F07a A4`; F04b's join sheet has the same gap).
-- [ ] One `isDropId` in `src/lib/` instead of four UUID regex copies (Detail, live room, top-up, waiting room;
-  `F07a Q8`).
+- [ ] One `isDropId` in `src/lib/` instead of five UUID regex copies (Detail, live room, top-up, waiting room, result;
+  `F07a Q8`, `F08a Q2`), and one shared "not available" state (three local copies).
 - [ ] A waiting-room test for the anonymous way out, with an outside-telebirr session in the harness (`F07a Q5`).
 - [ ] Load only the active locale's messages: both ship on every route (~11 kB gz each; `F07a P4`).
 - [ ] A `pnpm dev` fake-live script for the LG TV so B1's countdown reaches `started` in dev.
@@ -133,11 +134,24 @@ their code.
   wanted, copy (`F06f D3`).
 
 ### F08 — results and practice
-- [ ] Settle the live-room polish above first, since practice reuses the room.
-- [ ] D3's refund ledger label (section 2).
+F08 was split on 23 Nov 2026: F08a (the result screen, done) and F08b (the practice drop, next).
+- [x] Settle the live-room polish above first, since practice reuses the room. **F06f.**
+- [ ] D3's refund ledger label (section 2): the wallet's history row for a cancelled drop's refund, not the result
+  screen (F08a shows `refundedSantim`). Moved to F10's wallet.
+
+### From F08a — the result screen (24 Nov 2026)
+- [ ] Focus to the content after Try again or a re-read swaps the body (Home's pattern; `F08a A1`).
+- [ ] Start D2's upcoming read with the result's; back off the 3 s re-read after ~30 s, with jitter (`F08a P1`, `P2`).
+- [ ] Copywriter: D1's "It's yours, free" beside "delivery" (free delivery only in Addis, PRD §4.5) and the Amharic
+  drafts of `result.*` (`F08a M2`).
+- [ ] The final hash and a bid-log page on F10's Fairness screen, F4 (`F08a` gate Q2, `S1`).
+- [ ] G3's "Wi-Fi" breaks at the hyphen in English: a non-breaking hyphen in `states.offBody` (`F08a D5`).
+- [ ] drop-backend: contract request 016 (the result's errors, `mine`, `refundedSantim`, `cancelReason`'s language);
+  then sync and revisit the refund line and "You spent".
 
 ### F10 — wallet and settings
 Already in its spec: G6's server offset, `EXCLUDED` → `excludedUntil`, no returns (0.8.0).
+- [ ] D3's refund ledger label: the history row for a cancelled drop's refund (`F01c M8`, moved from F08).
 - [ ] The language row: `ToggleGroup` with full names against design-spec F2's "አማ/EN". Update one of them; the
   design-spec asks first (`F02c`).
 - [ ] Terms and Privacy links once request 009 gives URLs (`F02c`).
