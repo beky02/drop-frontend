@@ -10,3 +10,6 @@
 | `States.test.tsx` › "an exclusion by DROP: the account is paused, its end or none" | the break's title shown for `excluded` |
 | `LimitBar.test.tsx` › "amber from 80 % of the limit, red at it…" | `≥ 80 %` changed to `> 80 %` |
 | `SettingsRow.test.tsx` › "a link named by its label, described by its subtitle…" | `aria-labelledby` removed (the name then includes the subtitle) |
+| `join.test.tsx` › "ON_BREAK shows G6 with the problem's breakUntil as a date in Addis…" | the problem's `breakUntil` ignored (only `/me.breakUntil`, null) |
+| `join.test.tsx` › "EXCLUDED shows the paused account with /me.excludedUntil, read again after the answer" (+ "without an end time") | the `/me` invalidation after `ON_BREAK` / `EXCLUDED` removed |
+| `bid.test.tsx` › "EXCLUDED: G6 for a paused account, counted down to /me.excludedUntil" | `excluded={false}` in the live room |

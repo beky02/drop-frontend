@@ -689,7 +689,11 @@ describe("state-driven answers", () => {
     [
       "limits: raised (pending)",
       // Lowered first: the maximums are the defaults, so only a lowered limit can be raised.
-      () => Object.assign(mock.db.me.limits, { dailyLimitSantim: 20000, monthlyLimitSantim: 150000 }),
+      () =>
+        void Object.assign(mock.db.me.limits, {
+          dailyLimitSantim: 20000,
+          monthlyLimitSantim: 150000,
+        }),
       "PUT /me/limits",
       (c) =>
         c.PUT("/me/limits", {

@@ -442,17 +442,20 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Live drop" }));
     });
 
-    it("EXCLUDED: G6 until /me.excludedUntil", async () => {
+    it("EXCLUDED: G6 for a paused account, counted down to /me.excludedUntil (F10a D3, D4)", async () => {
       const room = await open();
       room.mock.db.me.excludedUntil = new Date(Date.now() + 3_600_000).toISOString();
       room.use("bid:EXCLUDED", { once: true });
       await tap();
       await run(100);
-      expect(screen.getByRole("heading", { name: "You're on a break" })).toBeInTheDocument();
-      expect(document.body.textContent).toContain("1:00:00");
+      const paused = { name: "Your account is paused" };
+      expect(screen.getByRole("heading", paused)).toBeInTheDocument();
+      expect(screen.getByRole("timer", { name: "Time left in the pause" }).textContent).toBe(
+        "1:00:00",
+      );
       // Still there after TanStack's 5 minutes for a mutation nobody observes (Q1).
       await run(5 * 60_000 + 1_000);
-      expect(screen.getByRole("heading", { name: "You're on a break" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", paused)).toBeInTheDocument();
     });
 
     it("FLAG_OFF: switched off, not charged", async () => {

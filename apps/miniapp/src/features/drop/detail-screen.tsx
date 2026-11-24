@@ -298,7 +298,11 @@ function DropDetail({
   const answer: JoinCallbacks = {
     onSuccess: () => setView({ view: "joined" }),
     onError: (error) => {
-      if (toProblem(error).code === "JOIN_CLOSED") setJoinClosed(true);
+      const { code } = toProblem(error);
+      if (code === "JOIN_CLOSED") setJoinClosed(true);
+      // G6 reads the break's or the exclusion's end from `/me` too, which a refused join may have outdated.
+      if (code === "ON_BREAK" || code === "EXCLUDED")
+        void queryClient.invalidateQueries({ queryKey: queryKeys.me });
       focusPage.current = true;
       setView(viewAfterJoinError(error));
     },
@@ -471,8 +475,18 @@ function DropDetail({
         retryAmountSantim={fee}
       />
     ) : view.view === "onBreak" ? (
-      // No server clock outside the live room: G6 without its countdown (contract request 010).
-      <States state="onBreak" breakUntil={null} serverOffsetMs={0} onLimits={toLimits} />
+      // No server clock outside the live room: G6's end as a date and time in Addis (contract request 010, F10a D2).
+      <States
+        state="onBreak"
+        breakUntil={
+          view.excluded
+            ? (me.data?.excludedUntil ?? null)
+            : (view.breakUntil ?? me.data?.breakUntil ?? null)
+        }
+        excluded={view.excluded}
+        serverOffsetMs={null}
+        onLimits={toLimits}
+      />
     ) : cta.kind === "closed" ? (
       <States
         state="joinClosed"
