@@ -10,6 +10,7 @@ import { useSearchParams } from "next/navigation";
 import {
   Suspense,
   useId,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -85,34 +86,61 @@ function ClaimGate({ dropId, api, session }: { dropId: string } & Deps) {
   const award = useQuery({
     ...awardQuery(api, dropId),
     enabled,
-    // While the page is open the screen follows the call desk (AC 2); TanStack pauses it while the page is hidden.
-    refetchInterval: (query) => (query.state.data ? claimPollMs(query.state.data.status) : false),
+    // While the page is open the screen follows the call desk (AC 2); TanStack pauses it while the page is hidden. A
+    // 403 is final, and so are DELIVERED and FORFEITED: nothing more to ask (review P2, Q4).
+    refetchInterval: (query) =>
+      toProblem(query.state.error).code === "FORBIDDEN" || !query.state.data
+        ? false
+        : claimPollMs(query.state.data.status),
+    staleTime: (query) =>
+      query.state.data && claimPollMs(query.state.data.status) === false ? Infinity : 0,
   });
-  // The product's name (E1, E2, forfeited): the claim has none. The result page has it cached.
-  const drop = useQuery({ ...dropQuery(api, dropId, true), enabled });
+  // The product's name (E1, E2, forfeited): the claim has none, and it never changes (review P1). The result page has it
+  // cached.
+  const drop = useQuery({ ...dropQuery(api, dropId, true), enabled, staleTime: Infinity });
 
   // Only the winner gets an answer: a 403 (also from a later read) and no session both mean "not yours".
-  if (settled && !signedIn) return <NotYours />;
-  if (award.isError && toProblem(award.error).code === "FORBIDDEN") return <NotYours />;
-  if (award.data && drop.data) {
+  const forbidden =
+    (settled && !signedIn) ||
+    (award.isError && toProblem(award.error).code === "FORBIDDEN") ||
+    (!award.data && award.isError && toProblem(award.error).code === "VALIDATION");
+  const failed = award.data ? null : award.isError ? award.error : drop.isError ? drop.error : null;
+  const kind = forbidden
+    ? "notYours"
+    : award.data && drop.data
+      ? "claim"
+      : failed !== null
+        ? "failed"
+        : "loading";
+
+  // What replaces a state the user was on (G3's "Try again" landing, a later 403) takes focus, so it never falls to the
+  // page (review A5). Not what replaces the first skeleton: the page's own load.
+  const [shownKind, setShownKind] = useState(kind);
+  const [replaced, setReplaced] = useState(false);
+  if (shownKind !== kind) {
+    setShownKind(kind);
+    setReplaced(shownKind !== "loading");
+  }
+
+  if (kind === "notYours") return <NotYours focus={replaced} />;
+  if (kind === "claim" && award.data && drop.data) {
     return (
       <ClaimBody
         claim={award.data}
         product={drop.data.product.name}
+        updatedAt={award.dataUpdatedAt}
+        focusFirst={replaced}
         {...{ api, session, dropId }}
       />
     );
   }
-  const failed = award.isError ? award.error : drop.isError ? drop.error : null;
   if (failed !== null) {
-    const code = toProblem(failed).code;
     const busy = award.isFetching || drop.isFetching;
     const retry = () => {
       if (award.isError) void award.refetch();
       if (drop.isError) void drop.refetch();
     };
-    if (code === "VALIDATION") return <NotYours />;
-    return code === "NETWORK" ? (
+    return toProblem(failed).code === "NETWORK" ? (
       <States state="offline" onRetry={retry} retryBusy={busy} />
     ) : (
       <GenericError onRetry={retry} busy={busy} />
@@ -149,38 +177,55 @@ type Screen = ReturnType<typeof claimView>["screen"] | "edit";
 function ClaimBody({
   claim,
   product,
+  updatedAt,
+  focusFirst,
   api,
   session,
   dropId,
-}: { claim: Claim; product: string; dropId: string } & Deps) {
-  const t = useT("claim");
+}: {
+  claim: Claim;
+  product: string;
+  /** When this claim was read (`dataUpdatedAt`). */
+  updatedAt: number;
+  focusFirst: boolean;
+  dropId: string;
+} & Deps) {
   const writes = useClaimWrites({ api, session, dropId });
   const view = claimView(claim.status);
   const [editing, setEditing] = useState(false);
-  // A form opened from E2 or G7 closes by itself once the claim has moved past a change (a poll, a 409).
+  // A saved form closes once a read newer than the one it was saved on is on screen: the re-read reaches React a tick
+  // after the write's answer, and closing on the answer would show the old screen for a frame (focus would land twice).
+  const [closeAfter, setCloseAfter] = useState<number | null>(null);
+  const formOpen = editing && !(closeAfter !== null && updatedAt > closeAfter);
+  // A form opened from E2 or G7 also closes by itself once the claim has moved past a change (a poll, a 409).
   const screen: Screen =
-    view.screen !== "confirm" && editing && canChangePhone(claim.status) ? "edit" : view.screen;
+    view.screen !== "confirm" && formOpen && canChangePhone(claim.status) ? "edit" : view.screen;
 
   // Focus goes to the new screen's title when the screen changes under it (a write, a poll), so it never falls to the
-  // page and the change is read. Not on the first screen: the page's own load.
+  // page and the change is read. Not on the first screen (the page's own load) unless it replaced G3 or an error.
   const [shown, setShown] = useState(screen);
-  const [moved, setMoved] = useState(false);
+  const [moved, setMoved] = useState(focusFirst);
   if (shown !== screen) {
     setShown(screen);
     setMoved(true);
+    // A form a poll closed stays closed, even if the claim comes back to a status that allows a change (review Q7).
+    if (screen !== "edit" && editing) {
+      setEditing(false);
+      setCloseAfter(null);
+    }
   }
 
-  const invalidState =
-    toProblem(writes.claimError).code === "INVALID_STATE" ||
-    toProblem(writes.callbackError).code === "INVALID_STATE";
-  const notice = invalidState ? (
-    <p role="status" className="rounded-card bg-outbid-bg p-4 text-body text-outbid">
-      {t("invalidState")}
-    </p>
-  ) : null;
+  // A new status settles an action whose answer never came (review Q1).
+  const { forgetOpen } = writes;
+  useEffect(() => forgetOpen(), [claim.status, forgetOpen]);
+
+  // The 409 notice (review A1): after each screen's title, which points at it.
+  const noticeId = useId();
+  const notice = <Notice id={noticeId} show={writes.invalidState} />;
 
   const openForm = () => {
     writes.clear();
+    setCloseAfter(null);
     setEditing(true);
   };
 
@@ -196,57 +241,101 @@ function ClaimBody({
           writes={writes}
           focus={moved}
           notice={notice}
-          onDone={() => setEditing(false)}
+          noticeId={noticeId}
+          onSaved={() => setCloseAfter(updatedAt)}
+          onCancel={() => setEditing(false)}
         />
       );
     case "weCall":
       return (
-        <>
-          {notice}
-          <WeCall claim={claim} product={product} focus={moved} onChangePhone={openForm} />
-        </>
+        <WeCall
+          claim={claim}
+          product={product}
+          focus={moved}
+          notice={notice}
+          noticeId={noticeId}
+          onChangePhone={openForm}
+        />
       );
     case "status":
       return (
-        <>
-          {notice}
-          <StatusTimeline
-            claim={claim}
-            step={view.screen === "status" ? view.step : 0}
-            focus={moved}
-          />
-        </>
+        <StatusTimeline
+          claim={claim}
+          step={view.screen === "status" ? view.step : 0}
+          focus={moved}
+          notice={notice}
+          noticeId={noticeId}
+        />
       );
     case "unreachable":
       return (
         <>
-          {notice}
           <States
             state="unreachable"
             phoneMasked={claim.contactPhone === null ? null : maskMsisdn(claim.contactPhone)}
-            onCallAgain={() => void writes.callAgain()}
+            onCallAgain={() => void writes.callAgain(claim.status)}
             callBusy={writes.callbackPending}
             onChangePhone={openForm}
             focusTitle={moved}
           />
+          {notice}
           <WriteFailure error={writes.callbackError} />
         </>
       );
     case "forfeited":
-      return <Forfeited claim={claim} product={product} focus={moved} />;
+      return (
+        <Forfeited
+          claim={claim}
+          product={product}
+          focus={moved}
+          notice={notice}
+          noticeId={noticeId}
+        />
+      );
   }
 }
 
-/** A screen's `h2`: it takes focus when it replaced another screen (`focus`). */
-function Title({ focus, children }: { focus: boolean; children: ReactNode }) {
-  const heading = useRef<HTMLHeadingElement>(null);
+/**
+ * "This can't be changed in the app any more" after a 409 (review A1). A status region that each screen keeps mounted
+ * after its title: filled while it is on the page, it is announced; and the title points at it (`aria-describedby`), so
+ * a title that takes focus is read with it. Empty, it takes no room (its margin cancels the column's gap).
+ */
+function Notice({ id, show }: { id: string; show: boolean }) {
+  const t = useT("claim");
+  return (
+    <div id={id} role="status" className={show ? undefined : "-mt-4"}>
+      {show ? (
+        <p className="rounded-card bg-outbid-bg p-4 text-body text-outbid">{t("invalidState")}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Takes focus on mount when `focus`: the element replaced what had it. */
+function useFocusOnMount<T extends HTMLElement>(focus: boolean) {
+  const ref = useRef<T>(null);
   useLayoutEffect(() => {
-    if (focus) heading.current?.focus({ preventScroll: true });
+    if (focus) ref.current?.focus({ preventScroll: true });
   }, [focus]);
+  return ref;
+}
+
+/** A screen's `h2`: it takes focus when it replaced another screen (`focus`), and is described by the 409 notice. */
+function Title({
+  focus,
+  describedBy,
+  children,
+}: {
+  focus: boolean;
+  describedBy: string;
+  children: ReactNode;
+}) {
+  const heading = useFocusOnMount<HTMLHeadingElement>(focus);
   return (
     <h2
       ref={heading}
       tabIndex={focus ? -1 : undefined}
+      aria-describedby={describedBy}
       className="pt-2 text-display break-words text-indigo outline-none"
     >
       {children}
@@ -254,9 +343,9 @@ function Title({ focus, children }: { focus: boolean; children: ReactNode }) {
   );
 }
 
-/** The user's own number as E1/E2 show it (rule 9: only there), in groups: `+251 91 234 5678`, never split. */
+/** The user's own number as E2 shows it (rule 9: E1/E2 only), grouped as the mask is: `+251 912 345 142`, never split. */
 function spaced(e164: string) {
-  const parts = /^\+251(\d{2})(\d{3})(\d{4})$/.exec(e164);
+  const parts = /^\+251(\d{3})(\d{3})(\d{3})$/.exec(e164);
   return noBreak(parts ? `+251 ${parts[1]} ${parts[2]} ${parts[3]}` : e164);
 }
 
@@ -271,7 +360,9 @@ function PhoneForm({
   writes,
   focus,
   notice,
-  onDone,
+  noticeId,
+  onSaved,
+  onCancel,
 }: {
   mode: "confirm" | "edit";
   claim: Claim;
@@ -279,7 +370,10 @@ function PhoneForm({
   writes: ClaimWrites;
   focus: boolean;
   notice: ReactNode;
-  onDone: () => void;
+  noticeId: string;
+  /** The number was saved (the form closes with the re-read). */
+  onSaved: () => void;
+  onCancel: () => void;
 }) {
   const t = useT("claim");
   const formatDate = useFormatDate();
@@ -288,6 +382,7 @@ function PhoneForm({
   const errorId = useId();
   const [typed, setTyped] = useState(claim.contactPhone ?? "");
   const [invalid, setInvalid] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
   const serverRefused = toProblem(writes.claimError).code === "VALIDATION";
   const showInvalid = invalid || serverRefused;
 
@@ -297,20 +392,25 @@ function PhoneForm({
     const contactPhone = normalizeMsisdn(typed);
     if (contactPhone === null) {
       setInvalid(true);
+      // The field reads its error: a second refusal would announce nothing from the button (review A3).
+      field.current?.focus();
       return;
     }
-    void writes.confirm(contactPhone).then((outcome) => {
-      if (outcome !== "failed") onDone();
+    // A 409 keeps the form, with the notice and Save blocked: it closes by itself once the status allows no change.
+    void writes.confirm(contactPhone, claim.status).then((outcome) => {
+      if (outcome === "done") onSaved();
     });
   };
 
   return (
     <>
-      <Title focus={focus}>{mode === "confirm" ? t("confirmTitle") : t("editPhone")}</Title>
+      <Title focus={focus} describedBy={noticeId}>
+        {mode === "confirm" ? t("confirmTitle") : t("editPhone")}
+      </Title>
+      {notice}
       {mode === "confirm" ? (
         <p className="text-body text-text-3">{t("confirmBody", { product })}</p>
       ) : null}
-      {notice}
       <dl className="rounded-card bg-white p-4">
         <dt className="text-small text-text-2">{t("nameLabel")}</dt>
         <dd className="mt-1 flex items-center gap-2 text-body font-bold break-words text-indigo">
@@ -325,6 +425,7 @@ function PhoneForm({
             {t("phoneLabel")}
           </label>
           <input
+            ref={field}
             id={phoneId}
             type="tel"
             inputMode="tel"
@@ -333,10 +434,12 @@ function PhoneForm({
             onChange={(event) => {
               setTyped(event.target.value);
               setInvalid(false);
+              // The server's 422 was about the number as it was (review A4).
+              if (serverRefused) writes.clear();
             }}
             aria-invalid={showInvalid || undefined}
             aria-describedby={showInvalid ? `${errorId} ${noteId}` : noteId}
-            className="rounded-button min-h-12 border-2 border-line bg-white px-4 text-title text-indigo focus-visible:border-indigo focus-visible:outline-none aria-invalid:border-outbid"
+            className="min-h-12 rounded-btn border-2 border-text-2 bg-white px-4 text-title text-indigo focus-visible:border-indigo focus-visible:outline-none aria-invalid:border-outbid"
           />
           {showInvalid ? (
             <p id={errorId} role="alert" className="text-small text-outbid">
@@ -352,8 +455,14 @@ function PhoneForm({
             {t("deadline", { date: formatDate(claim.claimDeadline, "day") })}
           </p>
         ) : null}
-        <WriteFailure error={writes.claimError} />
-        <Button type="submit" busy={writes.claimPending} busyLabel={<BusyLabel />}>
+        <WriteFailure error={writes.claimError} fieldShowsValidation />
+        {/* After a 409 another tap can only be refused again (review Q3). */}
+        <Button
+          type="submit"
+          busy={writes.claimPending}
+          busyLabel={<BusyLabel />}
+          disabled={writes.invalidState}
+        >
           {mode === "confirm" ? t("confirm") : t("save")}
         </Button>
         {mode === "edit" ? (
@@ -362,7 +471,7 @@ function PhoneForm({
             size="md"
             onClick={() => {
               writes.clear();
-              onDone();
+              onCancel();
             }}
             disabled={writes.claimPending}
           >
@@ -383,15 +492,22 @@ function BusyLabel() {
  * button stays; its next tap of the same action sends the same key. The codes the screen handles otherwise show
  * nothing here.
  */
-function WriteFailure({ error }: { error: unknown }) {
+function WriteFailure({
+  error,
+  fieldShowsValidation = false,
+}: {
+  error: unknown;
+  /** The phone field shows a 422 itself (the claim); elsewhere (the callback) it is a failure like any other. */
+  fieldShowsValidation?: boolean;
+}) {
   const t = useT("claim");
   if (error === null || error === undefined) return null;
   const { code } = toProblem(error);
   if (
     code === "INVALID_STATE" ||
-    code === "VALIDATION" ||
     code === "FORBIDDEN" ||
-    code === "CONSENT_REQUIRED"
+    code === "CONSENT_REQUIRED" ||
+    (code === "VALIDATION" && fieldShowsValidation)
   ) {
     return null;
   }
@@ -407,17 +523,24 @@ function WeCall({
   claim,
   product,
   focus,
+  notice,
+  noticeId,
   onChangePhone,
 }: {
   claim: Claim;
   product: string;
   focus: boolean;
+  notice: ReactNode;
+  noticeId: string;
   onChangePhone: () => void;
 }) {
   const t = useT("claim");
   return (
     <>
-      <Title focus={focus}>{t("title")}</Title>
+      <Title focus={focus} describedBy={noticeId}>
+        {t("title")}
+      </Title>
+      {notice}
       <p className="text-body text-text-3">{t("body", { name: claim.recipientName, product })}</p>
       {claim.contactPhone !== null ? (
         <p className="rounded-card bg-white p-4 text-title text-indigo">
@@ -427,7 +550,7 @@ function WeCall({
       <div className="rounded-card bg-white p-4">
         <Stepper steps={[{ label: t("s1") }, { label: t("s2") }, { label: t("s3") }]} current={0} />
       </div>
-      <SupportLine number={claim.supportNumber} label={t("from")} />
+      <SupportLine number={claim.supportNumber} message="from" />
       <p className="text-small text-text-2">{t("never")}</p>
       <Button variant="secondary" onClick={onChangePhone}>
         {t("editPhone")}
@@ -443,38 +566,60 @@ function WeCall({
   );
 }
 
-/** "Calls come from …": the DROP support line, as the API sends it; nothing when it is empty (outside production). */
-function SupportLine({ number, label }: { number: string; label: string }) {
+/**
+ * The DROP support line in one message (review A2: Amharic puts words on both sides of it): "Calls come from …" while a
+ * call is coming, "Questions? Call …" once nothing more is (`help`). The number as the API sends it, never split; nothing
+ * when it is empty (outside production).
+ */
+function SupportLine({ number, message }: { number: string; message: "from" | "help" }) {
+  const t = useT("claim");
   if (number.trim() === "") return null;
   return (
     <p className="text-small text-text-2">
-      {label} <span className="font-bold text-indigo">{noBreak(number)}</span>
+      {t.rich(message, {
+        phone: noBreak(number),
+        b: (chunks) => <span className="font-bold text-indigo">{chunks}</span>,
+      })}
     </p>
   );
 }
 
-/** "Questions? Call …": the support line once nothing more is coming; nothing when it is empty. */
-function HelpLine({ number }: { number: string }) {
-  const t = useT("claim");
-  if (number.trim() === "") return null;
-  return <p className="text-small text-text-2">{t("help", { phone: noBreak(number) })}</p>;
-}
-
 /** E3: where the claim stands on the timeline (plan D2), with the agreed slot and the delivery date. */
-function StatusTimeline({ claim, step, focus }: { claim: Claim; step: number; focus: boolean }) {
+function StatusTimeline({
+  claim,
+  step,
+  focus,
+  notice,
+  noticeId,
+}: {
+  claim: Claim;
+  step: number;
+  focus: boolean;
+  notice: ReactNode;
+  noticeId: string;
+}) {
   const t = useT("claim");
   const formatDate = useFormatDate();
   const slot = claim.agreedSlot;
   const when = slot ? formatDate(slot.at, "startsAt") : null;
   const details: Partial<Record<(typeof E3_STEPS)[number], ReactNode>> = {
+    // The place on a line of its own: it may be long, and wraps as it needs to (review D3).
     stepAgreed:
-      slot && when ? (slot.place ? t("slot", { when, place: slot.place }) : when) : undefined,
+      slot && when ? (
+        <>
+          <span className="block">{when}</span>
+          {slot.place ? <span className="block break-words">{slot.place}</span> : null}
+        </>
+      ) : undefined,
     stepDelivered: claim.deliveredAt ? formatDate(claim.deliveredAt, "startsAt") : undefined,
   };
   const delivered = step >= E3_STEPS.length;
   return (
     <>
-      <Title focus={focus}>{t("statusTitle")}</Title>
+      <Title focus={focus} describedBy={noticeId}>
+        {t("statusTitle")}
+      </Title>
+      {notice}
       <div className="rounded-card bg-white p-4">
         <Stepper
           steps={E3_STEPS.map((key) => ({ label: t(key), detail: details[key] }))}
@@ -483,11 +628,7 @@ function StatusTimeline({ claim, step, focus }: { claim: Claim; step: number; fo
       </div>
       {delivered ? null : <p className="text-body text-text-3">{t("idNote")}</p>}
       {/* Calls come from the support line until the prize is handed over; then it is where to ask. */}
-      {delivered ? (
-        <HelpLine number={claim.supportNumber} />
-      ) : (
-        <SupportLine number={claim.supportNumber} label={t("from")} />
-      )}
+      <SupportLine number={claim.supportNumber} message={delivered ? "help" : "from"} />
       <Link
         href={HOME}
         prefetch={false}
@@ -500,24 +641,46 @@ function StatusTimeline({ claim, step, focus }: { claim: Claim; step: number; fo
 }
 
 /** The claim ended without a delivery: the period ran out, or the call desk ended it (the contract doesn't say which). */
-function Forfeited({ claim, product, focus }: { claim: Claim; product: string; focus: boolean }) {
+function Forfeited({
+  claim,
+  product,
+  focus,
+  notice,
+  noticeId,
+}: {
+  claim: Claim;
+  product: string;
+  focus: boolean;
+  notice: ReactNode;
+  noticeId: string;
+}) {
   const t = useT("claim");
   return (
     <>
-      <Title focus={focus}>{t("forfeitedTitle")}</Title>
+      <Title focus={focus} describedBy={noticeId}>
+        {t("forfeitedTitle")}
+      </Title>
+      {notice}
       <p className="text-body text-text-3">{t("forfeitedBody", { product })}</p>
-      <HelpLine number={claim.supportNumber} />
+      <SupportLine number={claim.supportNumber} message="help" />
       <UpcomingLink />
     </>
   );
 }
 
 /** Not the winner, no award, an unknown id, no session (plan D9): the answer never says which. */
-function NotYours() {
+function NotYours({ focus = false }: { focus?: boolean }) {
   const t = useT();
+  const heading = useFocusOnMount<HTMLHeadingElement>(focus);
   return (
     <section className="flex flex-col items-center gap-6 py-8 text-center">
-      <h2 className="text-title text-indigo">{t("claim.notYoursTitle")}</h2>
+      <h2
+        ref={heading}
+        tabIndex={focus ? -1 : undefined}
+        className="text-title text-indigo outline-none"
+      >
+        {t("claim.notYoursTitle")}
+      </h2>
       <UpcomingLink />
     </section>
   );

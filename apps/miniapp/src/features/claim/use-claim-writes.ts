@@ -12,14 +12,16 @@ import {
   unwrap,
   type ApiClient,
   type IdempotencyKey,
+  type Schemas,
 } from "@drop/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useActingAs, type Acting } from "../../lib/acting-as";
 import type { Session } from "../../lib/session";
 
 /** How a write ended, for the screen (plan D9): done, refused by the claim's state, or neither. */
 export type WriteOutcome = "done" | "invalidState" | "failed";
+type Status = Schemas["Claim"]["status"];
 
 /**
  * Both resends the contract allows: the first, once, when no answer came (a same-key retry replays the stored answer,
@@ -57,10 +59,27 @@ export function useClaimWrites({
     () => queryClient.invalidateQueries({ queryKey: queryKeys.award(dropId) }),
     [queryClient, dropId],
   );
-  /** The open claim action whose outcome is unknown: its number and key. */
-  const openClaim = useRef<{ contactPhone: string; key: IdempotencyKey } | null>(null);
-  /** The open "Call me again" whose outcome is unknown. */
-  const openCallback = useRef<IdempotencyKey | null>(null);
+  /**
+   * The open claim action whose outcome is unknown: its number, its key, and the status it was sent from. A read showing
+   * another status settles it (review Q1): the next tap is a new action.
+   */
+  const openClaim = useRef<{ contactPhone: string; key: IdempotencyKey; from: Status } | null>(
+    null,
+  );
+  /** The open "Call me again" whose outcome is unknown, and the status it was sent from. */
+  const openCallback = useRef<{ key: IdempotencyKey; from: Status } | null>(null);
+  /**
+   * The last write was refused for the claim's state (409). Set before the re-read, so the notice is on the page when
+   * the next screen's title takes focus and is read with it (review A1).
+   */
+  const [refused, setRefused] = useState(false);
+  const onError = useCallback(
+    (error: unknown) => {
+      if (toProblem(error).code === "INVALID_STATE") setRefused(true);
+      return rereads(error) ? reread() : undefined;
+    },
+    [reread],
+  );
 
   const claim = useMutation({
     mutationFn: ({
@@ -82,7 +101,7 @@ export function useClaimWrites({
     retry,
     retryDelay,
     onSuccess: () => reread(),
-    onError: (error) => (rereads(error) ? reread() : undefined),
+    onError,
     onSettled: (_data, error, { key }) => {
       if (openClaim.current?.key === key && !(error && isOutcomeUnknown(error))) {
         openClaim.current = null;
@@ -101,9 +120,9 @@ export function useClaimWrites({
     retry,
     retryDelay,
     onSuccess: () => reread(),
-    onError: (error) => (rereads(error) ? reread() : undefined),
+    onError,
     onSettled: (_data, error, { key }) => {
-      if (openCallback.current === key && !(error && isOutcomeUnknown(error))) {
+      if (openCallback.current?.key === key && !(error && isOutcomeUnknown(error))) {
         openCallback.current = null;
       }
     },
@@ -112,40 +131,63 @@ export function useClaimWrites({
   const { mutateAsync: sendClaim, reset: resetClaim } = claim;
   const { mutateAsync: sendCallback, reset: resetCallback } = callback;
 
-  /** E1's "Confirm details" and the change form's "Save number", with the number in the contract's form. */
+  /**
+   * E1's "Confirm details" and the change form's "Save number", with the number in the contract's form, from the claim's
+   * status as shown.
+   */
   const confirm = useCallback(
-    async (contactPhone: string): Promise<WriteOutcome> => {
+    async (contactPhone: string, from: Status): Promise<WriteOutcome> => {
       resetCallback();
+      setRefused(false);
       const open = openClaim.current;
-      const key = open?.contactPhone === contactPhone ? open.key : newIdempotencyKey();
-      openClaim.current = { contactPhone, key };
+      const same = open?.contactPhone === contactPhone && open.from === from;
+      const key = same ? open.key : newIdempotencyKey();
+      openClaim.current = { contactPhone, key, from };
       return outcome(sendClaim({ key, contactPhone, as: acting }));
     },
     [acting, sendClaim, resetCallback],
   );
 
-  /** G7's "Call me again". */
-  const callAgain = useCallback(async (): Promise<WriteOutcome> => {
-    resetClaim();
-    const key = openCallback.current ?? newIdempotencyKey();
-    openCallback.current = key;
-    return outcome(sendCallback({ key, as: acting }));
-  }, [acting, sendCallback, resetClaim]);
+  /** G7's "Call me again", from the claim's status as shown. */
+  const callAgain = useCallback(
+    async (from: Status): Promise<WriteOutcome> => {
+      resetClaim();
+      setRefused(false);
+      const open = openCallback.current;
+      const key = open?.from === from ? open.key : newIdempotencyKey();
+      openCallback.current = { key, from };
+      return outcome(sendCallback({ key, as: acting }));
+    },
+    [acting, sendCallback, resetClaim],
+  );
 
-  /** Forget a finished write's error (a form closed, another screen opened). */
+  /**
+   * A read showed the claim in another status: that settles any action whose outcome was unknown, so the next tap is a
+   * new action with a new key, even if the claim comes back to the status it was sent from (review Q1).
+   */
+  const forgetOpen = useCallback(() => {
+    openClaim.current = null;
+    openCallback.current = null;
+  }, []);
+
+  /** Forget a finished write's error and notice (a form opened or closed, the number edited). */
   const clear = useCallback(() => {
     resetClaim();
     resetCallback();
+    setRefused(false);
   }, [resetClaim, resetCallback]);
 
   return {
     confirm,
     callAgain,
     clear,
+    forgetOpen,
     claimPending: claim.isPending,
     callbackPending: callback.isPending,
     claimError: claim.error,
     callbackError: callback.error,
+    /** The last write was refused for the claim's state: show the notice. */
+    invalidState: refused,
   };
 }
 
