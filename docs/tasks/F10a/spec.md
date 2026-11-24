@@ -1,7 +1,7 @@
 ---
 id: F10a
 title: "Split from F10: Settings, My limits and G6"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F04]
 frames: ["F2", "F5", "G6"]
 touches_money: true # true → money-reviewer (spend limits in santim, the join's G6 mapping)

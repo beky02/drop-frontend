@@ -37,7 +37,7 @@ F10a = F2 Settings, F5 My limits and G6 (split from F10; plan gate 24 Nov 2026).
 | --- | --- | --- |
 | `pnpm verify` #1 | cdef706 | FAIL: 357 passed, 11 failed — axe `label-content-name-mismatch` on /settings (the rows named by their label only) and the live-demo test expecting the break's title for EXCLUDED; fixed in 2fa500b |
 | `pnpm verify` #2 | 2fa500b | PASS: check (unit, golden, i18n, contract types, format, static export), build, size-limit, live 14, static 368 (e2e + axe), dev 2, stories 260 |
-| `pnpm verify` #3 (after the review fixes) | FINAL_COMMIT | FINAL_RESULT |
+| `pnpm verify` #3 (after the review fixes) | 4f73997 | PASS, no retries: unit 2,529 (core-ts 164 incl. the golden CSVs, api 474, ui 499, miniapp 961, live 222, others 209), live 14, static 370 (e2e + axe), dev 2, stories 260; largest first load 271.27 kB (`/drop/live`); `pnpm screens` for the touched frames: 78 passed |
 
 Size-limit, live build, gzipped first load (budget 300 kB; run #2, perf-budget's comparison with F09): `/drop/live` 271.22
 (+1.56), `/drop` 270.16 (+1.61), `/drop/wait` 262.24, `/drop/result` 262.08, `/` 261.91, `/claim` 261.85, `/welcome`
