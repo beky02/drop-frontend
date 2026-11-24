@@ -1,7 +1,7 @@
 ---
 id: F09
 title: "Claim flow"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: planned # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F08a] # narrowed from F08 on 24 Nov 2026: F08b (practice) was deferred
 frames: ["E1–E3", "G7"]
 touches_money: false # true → money-reviewer

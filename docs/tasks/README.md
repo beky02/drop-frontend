@@ -91,7 +91,7 @@ call desk — needed by F09), the run id in `scopeFor()` (so
 | [F08](F08/spec.md) | Results + Practice drop | D1–D4, A5a–c | F06a, F06b | in_progress |
 | [F08a](F08a/spec.md) | Split from F08: the result screen (D1–D4) | D1–D4 | F06a, F06b | done |
 | [F08b](F08b/spec.md) | Split from F08: the practice drop (A5a–c) | A5a–c | F06a, F06b, F06f | todo |
-| [F09](F09/spec.md) | Claim flow | E1–E3, G7 | F08a | todo |
+| [F09](F09/spec.md) | Claim flow | E1–E3, G7 | F08a | planned |
 | [F10](F10/spec.md) | Wallet, Settings, limits, help | F1–F6, G6 | F04 | todo |
 | [F11](F11/spec.md) | Admin app | — | F01, F03a | todo |
 | [F12](F12/spec.md) | Hardening | all | all | todo |
