@@ -660,7 +660,9 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
           (bid) =>
             `${bid.seq},${bid.handle},${bid.bidNumber},${bid.acceptedAt},${bid.prevHash},${bid.hash}`,
         );
-        const genesis = bids[0] ? [`0,,,,,${bids[0].prevHash}`] : [];
+        // A drop that ended without bids has only its genesis, which is then its final hash (D4).
+        const genesisHash = bids[0]?.prevHash ?? db().results[dropId]?.finalHash;
+        const genesis = genesisHash ? [`0,,,,,${genesisHash}`] : [];
         const csv = ["seq,handle,bid_number,accepted_at,prev_hash,hash", ...genesis, ...rows];
         return info.response(200).text(csv.join("\r\n") + "\r\n", {
           headers: { "Content-Type": "text/csv; charset=utf-8" },

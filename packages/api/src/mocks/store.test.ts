@@ -4,7 +4,7 @@ import { idempotencyHeader, newIdempotencyKey, type IdempotencyKey } from "../id
 import { toProblem, unwrap } from "../problem";
 import { FIXTURE_IDS, MOCK_BASE_URL, createMockApi } from "./index";
 import { createHash } from "node:crypto";
-import { mockHash, mockTagHash } from "./chain";
+import { mockHash } from "./chain";
 import { setupMockServer } from "./node";
 
 const NOW = new Date("2026-11-20T11:45:30.000Z");
@@ -600,12 +600,12 @@ describe("fairness reads (0.12.0)", () => {
     expect(day.drops).toEqual([
       {
         dropId: FIXTURE_IDS.won,
-        finalHash: mockTagHash("d1"),
+        finalHash: mockHash(287), // D1's last bid (seq 287)
         status: "AWARDED",
         endedAt: "2026-11-17T12:37:30.000Z",
       },
     ]);
-    expect(day.rootHash).toBe(createHash("sha256").update(mockTagHash("d1")).digest("hex"));
+    expect(day.rootHash).toBe(createHash("sha256").update(mockHash(287)).digest("hex"));
     expect((await unwrap(daily("2026-11-16"))).rootHash).toBe(
       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     );
@@ -629,6 +629,87 @@ describe("fairness reads (0.12.0)", () => {
       if (i > 0) expect(bid.prevHash).toBe(items[i - 1]!.hash);
     }
     expect(items.find((bid) => bid.handle === "Selam_42")?.bidNumber).toBe(4);
+  });
+
+  // F10b D10: an ended drop's log is its result's, as 0.12.0 says (the last row's hash is the final hash).
+  const fullLog = async (dropId: string) => {
+    const rows: {
+      seq: number;
+      handle: string;
+      bidNumber: number;
+      hash: string;
+      prevHash: string;
+    }[] = [];
+    for (;;) {
+      const { items } = await unwrap(
+        anonymous.GET("/drops/{dropId}/bids", {
+          params: { path: { dropId }, query: { afterSeq: rows.at(-1)?.seq ?? 0, limit: 500 } },
+        }),
+      );
+      rows.push(...items);
+      if (items.length < 500) return rows;
+    }
+  };
+  const resultOf = (dropId: string) =>
+    unwrap(anonymous.GET("/drops/{dropId}/result", { params: { path: { dropId } } }));
+
+  it.each([
+    ["D1", won, "Selam_42"],
+    ["D2", lost, "Abel_77"],
+  ])(
+    "%s's log has its total bids, ends with its winner and its final hash",
+    async (_, dropId, winner) => {
+      const [log, result] = await Promise.all([fullLog(dropId), resultOf(dropId)]);
+      expect(log).toHaveLength(result.totalBids);
+      expect(log.map((bid) => bid.seq)).toEqual(log.map((_, i) => i + 1));
+      expect(log.at(-1)?.handle).toBe(winner);
+      expect(log.at(-1)?.hash).toBe(result.finalHash);
+      for (const [i, bid] of log.entries()) if (i > 0) expect(bid.prevHash).toBe(log[i - 1]!.hash);
+      // Each bidder's bids are numbered 1, 2, 3 … and at most 10 (the verifier's rule).
+      const byHandle = new Map<string, number[]>();
+      for (const bid of log)
+        byHandle.set(bid.handle, [...(byHandle.get(bid.handle) ?? []), bid.bidNumber]);
+      for (const numbers of byHandle.values()) {
+        expect(numbers).toEqual(numbers.map((_, i) => i + 1));
+        expect(numbers.length).toBeLessThanOrEqual(10);
+      }
+    },
+  );
+
+  it("Selam_42's own bids in D1 and D2 are as many as her result says", async () => {
+    for (const dropId of [won, lost]) {
+      const log = await fullLog(dropId);
+      const mine = (
+        await unwrap(api.GET("/drops/{dropId}/result", { params: { path: { dropId } } }))
+      ).mine;
+      expect(log.filter((bid) => bid.handle === "Selam_42")).toHaveLength(mine?.bidsUsed ?? -1);
+    }
+  });
+
+  it("D3, cancelled after its start: no closedAt, and a chain whose head is its last bid (0.12.0)", async () => {
+    const result = await resultOf(FIXTURE_IDS.cancelled);
+    expect(result.closedAt).toBeNull();
+    const log = await fullLog(FIXTURE_IDS.cancelled);
+    expect(log).toHaveLength(result.totalBids);
+    expect(result.finalHash).toBe(log.at(-1)?.hash);
+  });
+
+  it("log.csv: the genesis row, then every bid; a started drop with no bids has the genesis alone", async () => {
+    const csv = async (dropId: string) =>
+      (await fetch(`${MOCK_BASE_URL}/public/drops/${dropId}/log.csv`)).text();
+    const d2 = (await csv(lost)).trimEnd().split("\r\n");
+    expect(d2[0]).toBe("seq,handle,bid_number,accepted_at,prev_hash,hash");
+    expect(d2[1]).toBe(`0,,,,,${mockHash(0)}`);
+    expect(d2).toHaveLength(2 + 412);
+    const d4 = (await csv(noWinner)).trimEnd().split("\r\n");
+    expect(d4).toEqual([
+      "seq,handle,bid_number,accepted_at,prev_hash,hash",
+      `0,,,,,${(await resultOf(noWinner)).finalHash}`,
+    ]);
+    // Before the start: the header alone.
+    expect((await csv(lgTv)).trimEnd().split("\r\n")).toEqual([
+      "seq,handle,bid_number,accepted_at,prev_hash,hash",
+    ]);
   });
 });
 

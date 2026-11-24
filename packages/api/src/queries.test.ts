@@ -5,7 +5,10 @@ import { MOCK_BASE_URL } from "./constants";
 import { setupMockServer } from "./mocks/node";
 import { FIXTURE_IDS } from "./mocks/fixtures";
 import {
+  BID_LOG_PAGE,
   awardQuery,
+  bidLogQuery,
+  dailyRootQuery,
   dropMeQuery,
   dropQuery,
   dropsQuery,
@@ -217,6 +220,75 @@ describe("awardQuery (F09)", () => {
   });
 });
 
+describe("fairness reads (F10b): public, never with a token", () => {
+  const signedIn = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+
+  it("bidLogQuery pages GET /drops/{dropId}/bids by 100 from the last seq (exclusive), without a token", async () => {
+    const options = bidLogQuery(signedIn, FIXTURE_IDS.lost);
+    expect(options.queryKey).toEqual(["bidLog", FIXTURE_IDS.lost, false]);
+    expect(queryKeys.bidLog(FIXTURE_IDS.lost)).toEqual(["bidLog", FIXTURE_IDS.lost, false]);
+    expect(BID_LOG_PAGE).toBe(100);
+    // Page on as useInfiniteQuery does: each page's param from the page before.
+    const pages: Awaited<ReturnType<NonNullable<typeof options.queryFn>>>[] = [];
+    const params: number[] = [];
+    let param: number | undefined = options.initialPageParam;
+    while (param !== undefined) {
+      const page = await options.queryFn!({ pageParam: param } as never);
+      pages.push(page);
+      params.push(param);
+      param = options.getNextPageParam(page, pages, param, params) ?? undefined;
+    }
+    expect(pages[0]!.items.map((bid) => bid.seq)).toEqual(
+      Array.from({ length: 100 }, (_, i) => i + 1),
+    );
+    // D2 has 412 bids: pages of 100, then 12; a short page ends the log for now.
+    expect(pages.map((page) => page.items.length)).toEqual([100, 100, 100, 100, 12]);
+    expect(params).toEqual([0, 100, 200, 300, 400]);
+    const reads = mock.log.filter((entry) => entry.op === "GET /drops/{dropId}/bids");
+    expect(
+      reads.map((entry) => [entry.query.afterSeq, entry.query.limit, entry.authenticated]),
+    ).toEqual([
+      ["0", "100", false],
+      ["100", "100", false],
+      ["200", "100", false],
+      ["300", "100", false],
+      ["400", "100", false],
+    ]);
+  });
+
+  it("a full last page asks once more; an empty one ends", () => {
+    const options = bidLogQuery(signedIn, FIXTURE_IDS.lost);
+    const page = (seqs: number[]) => ({ items: seqs.map((seq) => ({ seq })) }) as never;
+    const full = page(Array.from({ length: 100 }, (_, i) => 101 + i));
+    expect(options.getNextPageParam(full, [full], 100, [100])).toBe(200);
+    expect(options.getNextPageParam(page([]), [page([])], 0, [0])).toBeUndefined();
+  });
+
+  it("dailyRootQuery reads a day's root without a token; a day not published yet is null, not an error", async () => {
+    const options = dailyRootQuery(signedIn, "2026-11-17");
+    expect(options.queryKey).toEqual(["dailyRoot", "2026-11-17", false]);
+    const client = new QueryClient();
+    const root = await client.fetchQuery(options);
+    expect(root?.date).toBe("2026-11-17");
+    expect(await client.fetchQuery(dailyRootQuery(signedIn, "2999-01-01"))).toBeNull();
+    expect(
+      mock.log
+        .filter((entry) => entry.op === "GET /public/hash/daily/{date}")
+        .map((entry) => [entry.status, entry.authenticated]),
+    ).toEqual([
+      [200, false],
+      [404, false],
+    ]);
+  });
+
+  it("a published root never changes, so it stays fresh; a day not published yet is asked again", () => {
+    const options = dailyRootQuery(signedIn, "2026-11-17");
+    const stale = options.staleTime as (query: { state: { data: unknown } }) => number;
+    expect(stale({ state: { data: { rootHash: "x" } } })).toBe(Infinity);
+    expect(stale({ state: { data: null } })).toBe(0);
+  });
+});
+
 describe("isUserScopedKey (F02d): what a hand-over to another identity removes from the cache", () => {
   const id = FIXTURE_IDS.lgTv;
   /** Every queryKeys entry: the keys it makes, and whether each holds one user's data. */
@@ -244,6 +316,9 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
     share: [[queryKeys.share(id, "am"), true]],
     // The winner's claim: their name and contact phone.
     award: [[queryKeys.award(id), true]],
+    // Public reads, always without a token (F10b): nobody's.
+    bidLog: [[queryKeys.bidLog(id), false]],
+    dailyRoot: [[queryKeys.dailyRoot("2026-11-17"), false]],
   };
 
   it("every queryKeys entry is classified: the user's unless answered without a token", () => {

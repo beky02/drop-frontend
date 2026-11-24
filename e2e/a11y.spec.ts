@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { LOCALES, MESSAGES, ROUTES, WCAG, presetLocale, titleFor, urlFor, userFor } from "./routes";
 import { DETAIL_STATES, JOIN_STATES, reachDetailState, reachJoinState } from "./detail";
+import { FAIRNESS_STATES, HOW_STATES, reachFairnessState, reachHow } from "./fairness";
 import { LIVE_STATES, reachLiveState } from "./live-room";
 import { HOME_STATES, reachHomeState } from "./home";
 import { CLAIM_STATES, reachClaimState } from "./claim";
@@ -150,6 +151,24 @@ test.describe("accessibility (axe)", () => {
       test(`A1 ${state} has no axe violations in ${locale}`, async ({ page }) => {
         await reachA1State(page, locale, state);
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
+        const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+        expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+      });
+    }
+  }
+
+  // F10b: F3 How it works and every F4 Fairness state, reached as for the screenshots (review A7).
+  for (const locale of LOCALES) {
+    for (const state of HOW_STATES) {
+      test(`How it works ${state} has no axe violations in ${locale}`, async ({ page }) => {
+        await reachHow(page, locale, state);
+        const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+        expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+      });
+    }
+    for (const state of FAIRNESS_STATES) {
+      test(`Fairness ${state} has no axe violations in ${locale}`, async ({ page }) => {
+        await reachFairnessState(page, locale, state);
         const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
         expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
       });

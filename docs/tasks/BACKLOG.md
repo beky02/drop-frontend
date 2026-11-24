@@ -29,6 +29,7 @@ touch. Proposed for F12. Not decided yet.
 | F07a | `bd5fd3a` | money FAIL (blocker M1, fixed and confirmed), quality, live-clock, design FAIL (majors) | `3e4ef23`: Q1 (REST only after a successful answer since mount), L1 (a bid on SCHEDULED is a gap, in `packages/live`), D1, D2 and the minors |
 | F08a | `1e4cd4d` | seven PASS; design FAIL (major D1, fixed) | `9f3f6dd`: D1 (no thanks for a watcher), M1 (the refund line without a breakdown), Q1, D2, D3, S4, Q3, D6 |
 | F10a | `2fa500b` | six PASS; quality FAIL (Q1), a11y FAIL (A1), design FAIL (blocker D1) | `7c0bdae` (Q1: `/me`'s data before its error, keeping a lost answer's key), `dc9c528` (A1: `Sheet` `focusOnClose`; D1: the save failure above the nav), `48c9d29` (minors) |
+| F10b | `b9f8f2d` | design, security, perf, contract PASS; spec FAIL (S1), quality FAIL (Q1, Q2), a11y FAIL (A1) | `c895e08` (S1/S4 copy, Q1 data first, Q2 tests, A1 focus, SEC1/C2 commands only when anchored, P1, the minors) |
 
 ## 2. Waiting on someone outside this repo
 
@@ -39,6 +40,10 @@ touch. Proposed for F12. Not decided yet.
   off) (`F06b C3`).
 - [ ] **The user / drop-backend: F02's golden rows** for `validate_ladder`'s check order, whole-ETB fees,
   `format_etb_cases.csv` and `phone_mask_cases.csv` (`F02` follow-up 1). Never decided.
+- [ ] **drop-backend, request 017** (the caller's bid receipts in `GET /drops/{id}/me`, `DropResult.endedAt`): F10d's
+  "Report a problem" sends no receipts and F4 can't show a cancelled drop's day hash until it lands (`F10b` D2, D6).
+- [ ] **drop-backend: where the public gets the verifier scripts** (B11 follow-up 9). F4 names them without a link
+  (`F10b` D7).
 - [ ] **Ethio Telecom:** telebirr's real JS bridge names (`docs/telebirr.md` Q1/Q2). Until then a live build has no
   session (`F02b`). Also: does telebirr reload or relaunch the WebView (`F01b M3`), and does a cancel mean no PIN was
   taken (`F04b G3`)?
@@ -101,7 +106,8 @@ Not in its spec yet:
   whether B1 shows a lost socket (`F07a D3`, `D4`, `D6`, `Q6`).
 - [ ] Kit: `Switch` takes an error id for `aria-describedby` (`F07a A4`; F04b's join sheet has the same gap).
 - [ ] One `isDropId` in `src/lib/` instead of five UUID regex copies (Detail, live room, top-up, waiting room, result;
-  `F07a Q8`, `F08a Q2`), and one shared "not available" state (three local copies).
+  `F07a Q8`, `F08a Q2`), and one shared "not available" state (three local copies). *F10b: `src/lib/drop-id.ts`, used
+  by the result screen and F4; Detail, live room, top-up and waiting room keep their copies.*
 - [ ] A waiting-room test for the anonymous way out, with an outside-telebirr session in the harness (`F07a Q5`).
 - [ ] Load only the active locale's messages: both ship on every route (~11 kB gz each; `F07a P4`).
 - [ ] A `pnpm dev` fake-live script for the LG TV so B1's countdown reaches `started` in dev.
@@ -154,7 +160,7 @@ F08 was split on 23 Nov 2026: F08a (the result screen, done) and F08b (the pract
 - [ ] Start D2's upcoming read with the result's; back off the 3 s re-read after ~30 s, with jitter (`F08a P1`, `P2`).
 - [ ] Copywriter: D1's "It's yours, free" beside "delivery" (free delivery only in Addis, PRD §4.5) and the Amharic
   drafts of `result.*` (`F08a M2`).
-- [ ] The final hash and a bid-log page on F10's Fairness screen, F4 (`F08a` gate Q2, `S1`).
+- [x] The final hash and a bid-log page on F10's Fairness screen, F4 (`F08a` gate Q2, `S1`). **F10b.**
 - [ ] G3's "Wi-Fi" breaks at the hyphen in English: a non-breaking hyphen in `states.offBody` (`F08a D5`).
 - [ ] drop-backend: contract request 016 (the result's errors, `mine`, `refundedSantim`, `cancelReason`'s language);
   then sync and revisit the refund line and "You spent".
@@ -187,6 +193,20 @@ Already in its spec: G6's server offset, `EXCLUDED` → `excludedUntil`, no retu
   ("ዲሴም 1 8:00", `F10a D3`; with the Amharic date row in §2).
 - [ ] F10b: `SettingsRow`'s external links (`https:` only, never `//host`) for Terms/Privacy (`F10a SEC1`).
 - [ ] Idea: load the inactive locale on demand; both are bundled on every route today (`F10a P1`, ~6–7 kB gz).
+  *F10b added +3.29 kB gz to every route this way (`F10b P4`).*
+
+### From F10b — How it works, Fairness (24 Nov 2026)
+- [ ] Start F4's bid-log read with the result's (one 3G round trip, `F10b P2`); memoised bid rows and
+  `content-visibility` on long logs (`F10b P3`).
+- [ ] The limits screen's header through `BackHeader` (`F10b Q8`).
+- [ ] Mocks: a cancelled-after-start drop in its cancel day's root (a cancel time kept in the store only) and a genesis
+  row in `log.csv` for a live drop with no bids (`F10b C1`, `C3`).
+- [ ] F4 in telebirr's WebView: what a tap on the CSV/JSON links does, and Back (plan D11).
+- [ ] F4: a CLOSED drop's result is 409, so it reads "hasn't ended" until AWARDED; a running drop's log grows only on a
+  re-read; bid rows show the time without a date if a drop crosses midnight (review notes).
+- [ ] Copywriter (F3/F4 Amharic drafts): "ቤቱ አይጫረትም" (also `settings.fairSub`) → "DROP ራሱ አይጫረትም"?; "ያውም ተደብቆ" →
+  "ከፊሉ ተደብቆ"; "እራስዎ" → "ራስዎ"; "የ{date} ሃሽ" → "የ{date} ቀን ሃሽ"; singular noun after numerals ("412 ቢድ"); 12-hour
+  times vs the Ethiopian clock for `time`/`startsAt` (`F10b` a11y notes).
 
 ### F11 — admin
 - [ ] Security headers and CSP before login (`F01 SEC2`).
@@ -197,7 +217,8 @@ Already in its spec: G6's server offset, `EXCLUDED` → `excludedUntil`, no retu
 Already in its spec: focus after a hand-over, `LocaleSync` after a hand-over, HTTP/2, the device checks from F05c–F05e.
 - [ ] Section 1's combined review pass.
 - [ ] `node scripts/api-mode.mjs check apps/miniapp --expect live` right before any deploy (`F01d`).
-- [ ] Require an `https:` `NEXT_PUBLIC_API_BASE_URL` for a production live build (`F01d Q8/SEC4`).
+- [ ] Require an `https:` `NEXT_PUBLIC_API_BASE_URL` for a production live build (`F01d Q8/SEC4`). F4's public links follow that base
+  (`F10b SEC2`); build them where a bad base fails at start, not in F4's render (`F10b Q5`).
 - [ ] Amharic rendering on real Android and iPhone (`F01`, ADR-F07).
 - [ ] Bundle: lazy-load the live client on routes that never follow a drop (`F05b P3`); load only the current
   language's catalogue (`F01 P3`, `F02b P2`, `F02c P2`, `F03c P6`); prefetch `/welcome` during a first sign-in

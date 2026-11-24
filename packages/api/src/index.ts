@@ -20,7 +20,11 @@ export {
   type ErrorCode,
 } from "./problem";
 export {
+  BID_LOG_PAGE,
+  DROPS_STALE_MS,
   awardQuery,
+  bidLogQuery,
+  dailyRootQuery,
   dropMeQuery,
   dropQuery,
   dropsQuery,
@@ -30,6 +34,7 @@ export {
   resultQuery,
   shareQuery,
   walletQuery,
+  type DailyRoot,
   type DropsTab,
 } from "./queries";
 export { queryClientConfig } from "./query-client";

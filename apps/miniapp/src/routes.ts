@@ -90,8 +90,25 @@ export const ROUTES = [
     task: "F10a",
     needsId: false,
   },
-  { path: "/settings/how", titleKey: "how", frames: ["F3"], task: "F10", needsId: false },
-  { path: "/settings/fairness", titleKey: "fairness", frames: ["F4"], task: "F10", needsId: false },
+  {
+    path: "/settings/how",
+    titleKey: "how",
+    // The visible h1, the exported HTML's included (F10b).
+    headingKey: "how.title",
+    frames: ["F3"],
+    task: "F10b",
+    needsId: false,
+  },
+  {
+    path: "/settings/fairness",
+    titleKey: "fairness",
+    // The visible h1 in every state, the exported HTML's included (F10b). `?id=` is optional (one drop's log, read
+    // inside <Suspense>); e2e opens the general page.
+    headingKey: "fairness.title",
+    frames: ["F4"],
+    task: "F10b",
+    needsId: false,
+  },
   {
     path: "/settings/limits",
     titleKey: "limits",

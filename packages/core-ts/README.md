@@ -26,7 +26,10 @@ every amount match the server. Integer ms and santim only.
 
 **Built in:** F02a. Tests: `src/*.test.ts`, parametrised over the five golden CSVs the frontend needs (every row,
 every column: `test/golden.ts` fails when the header changes, a data line isn't parsed, or a test never reads a checked column) plus seeded property tests (`test/random.ts`).
-`hash_chain_cases.csv` is backend-only for now (contract 0.8.0 removed `refund_alloc_cases.csv`).
+`hash_chain_cases.csv` and `daily_root_cases.csv` (0.12.0) are backend-only for now: no screen recomputes a hash. F4
+Fairness checks only that a drop's final hash is in its day's published list and points to the verifiers (F10b plan D3);
+a screen that recomputes a chain or a root must first reproduce every row of both (contract 0.8.0 removed
+`refund_alloc_cases.csv`).
 
 **Clock inputs:** every `nowMs` is server time (`serverNowMs`), all integer ms — round the offset estimate (half
 an RTT can be `.5`). While a drop is PAUSED its clock stands still and `pausedTotalMs` counts only ended pauses:

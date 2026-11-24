@@ -3,7 +3,7 @@
 // Money is integer santim. Amounts the design shows: balance ETB 85, 2 free bids, entry ETB 10, the default
 // ladder ETB 2–40 (= contracts/golden/fee_ladder_cases.csv), max spend ETB 168, limits ETB 300 / 2,000.
 import type { components } from "../schema";
-import { mockTagHash, publicBid } from "./chain";
+import { mockHash, mockTagHash, publicBid } from "./chain";
 
 type S = components["schemas"];
 
@@ -47,6 +47,22 @@ const PHASES: S["Phase"][] = [
 ];
 const MAX_DURATION_S = 10800;
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+/** The other bidders of the ended drops' logs: 48 handles, so 412 bids give each at most 9 (the cap is 10). */
+const POOL = [
+  "Abebe",
+  "Almaz",
+  "Bekele",
+  "Chaltu",
+  "Dawit",
+  "Eden",
+  "Fikru",
+  "Genet",
+  "Hana",
+  "Kebede",
+  "Lidya",
+  "Meron",
+].flatMap((name) => [11, 23, 56, 88].map((n) => `${name}_${n}`));
 
 /**
  * Product images are https URLs on a `.test` host, like the API's (an image allow-list never has to admit
@@ -233,7 +249,7 @@ export function createFixtures(nowDate: Date) {
       winnerHandle: "Selam_42",
       closedAt: at(-3 * DAY + 52 * MIN),
       totalBids: 287,
-      finalHash: mockTagHash("d1"),
+      finalHash: mockHash(287), // the last row of its log (F10b D10)
       cancelReason: null,
       refundedSantim: null,
       mine: { won: true, bidsUsed: 2, spentSantim: ETB(10) + LADDER[0]! + LADDER[1]! },
@@ -244,19 +260,20 @@ export function createFixtures(nowDate: Date) {
       winnerHandle: "Abel_77",
       closedAt: at(-2 * DAY + 71 * MIN),
       totalBids: 412,
-      finalHash: mockTagHash("d2"),
+      finalHash: mockHash(412),
       cancelReason: null,
       refundedSantim: null,
       mine: { won: false, bidsUsed: 1, spentSantim: ETB(20) + LADDER[0]! },
     },
-    // Selam_42 wasn't in D3, so there is no refund for her (the design copy has no ledger label for one).
+    // Selam_42 wasn't in D3, so there is no refund for her (the design copy has no ledger label for one). Cancelled
+    // after its start (0.12.0): no `closedAt`, and a chain whose head is its last bid (F10b D10).
     [FIXTURE_IDS.cancelled]: {
       dropId: FIXTURE_IDS.cancelled,
       status: "CANCELLED",
       winnerHandle: null,
-      closedAt: at(-1 * DAY + 20 * MIN),
+      closedAt: null,
       totalBids: 41,
-      finalHash: null,
+      finalHash: mockHash(41),
       cancelReason: "[CANCEL REASON]", // entered by ops when cancelling (PRD §8)
       refundedSantim: null,
       mine: null,
@@ -310,6 +327,9 @@ export function createFixtures(nowDate: Date) {
     Hana_08: "+251 9•• ••• •08",
     Dawit_31: null,
     Selam_42: null,
+    // Two of the ended drops' bidders opted in too (F10b's bid log shows a mask and "number hidden").
+    Almaz_23: "+251 9•• ••• •23",
+    Kebede_88: "+251 9•• ••• •88",
   };
   const feed = [
     "Abel_77",
@@ -326,7 +346,71 @@ export function createFixtures(nowDate: Date) {
     "Meron_19",
   ];
   const bidTime = (i: number) => lastBidAt - (feed.length - 1 - i) * 6 * SEC;
+  /**
+   * An ended drop's log: `total` bids from a minute after the start to `lastMs`, evenly spaced, by a pool of other
+   * bidders (at most 9 bids each), Selam_42's at the rows nearest her `own` times and the winner's last.
+   */
+  const endedLog = ({
+    startMs,
+    lastMs,
+    total,
+    own,
+    winner,
+  }: {
+    startMs: number;
+    lastMs: number;
+    total: number;
+    own: number[];
+    winner: string | null;
+  }) => {
+    const firstMs = startMs + MIN;
+    const step = Math.floor((lastMs - firstMs) / (total - 1));
+    const timeOf = (i: number) => (i === total - 1 ? lastMs : firstMs + i * step);
+    const fixed = new Map<number, string>(
+      own.map((ms) => [
+        Math.min(total - 2, Math.max(0, Math.round((ms - firstMs) / step))),
+        "Selam_42",
+      ]),
+    );
+    if (winner) fixed.set(total - 1, winner);
+    let n = 0;
+    return Array.from({ length: total }).reduce<S["PublicBid"][]>((rows, _, i) => {
+      const handle = fixed.get(i) ?? POOL[n++ % POOL.length]!;
+      rows.push(
+        publicBid(rows, {
+          seq: i + 1,
+          handle,
+          phoneMask: masks[handle] ?? null,
+          acceptedAt: at(timeOf(i)),
+        }),
+      );
+      return rows;
+    }, []);
+  };
   const bids: Record<string, S["PublicBid"][]> = {
+    // The ended drops' whole logs (F10b D10): as many rows as their `totalBids`, Selam_42's bids as in the ledger,
+    // the winner's last.
+    [FIXTURE_IDS.won]: endedLog({
+      startMs: -3 * DAY,
+      lastMs: -3 * DAY + 51 * MIN + 30 * SEC,
+      total: 287,
+      own: [-3 * DAY + 20 * MIN],
+      winner: "Selam_42",
+    }),
+    [FIXTURE_IDS.lost]: endedLog({
+      startMs: -2 * DAY,
+      lastMs: -2 * DAY + 70 * MIN,
+      total: 412,
+      own: [-2 * DAY + 9 * MIN],
+      winner: "Abel_77",
+    }),
+    [FIXTURE_IDS.cancelled]: endedLog({
+      startMs: -1 * DAY,
+      lastMs: -1 * DAY + 19 * MIN,
+      total: 41,
+      own: [],
+      winner: null,
+    }),
     [FIXTURE_IDS.galaxy]: feed.reduce<S["PublicBid"][]>((rows, handle, i) => {
       // Selam_42's bid here is her #4 (her first three were before seq 301).
       const known = handle === "Selam_42" ? { bidNumber: 4 } : {};

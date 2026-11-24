@@ -264,6 +264,27 @@ describe("the result screen (F08a)", () => {
     ]);
   });
 
+  it.each([
+    ["D1", WON],
+    ["D2", LOST],
+    ["D3", CANCELLED],
+    ["D4", NO_WINNER],
+  ])("%s: See the bid log opens the drop's fairness page (F10b D9)", async (_, id) => {
+    await open(id);
+    expect(screen.getByRole("link", { name: "See the bid log" })).toHaveAttribute(
+      "href",
+      `/settings/fairness/?id=${id}`,
+    );
+  });
+
+  it("a drop that never started has no chain, so no bid log link", async () => {
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    mock.db.results[CANCELLED]!.finalHash = null; // cancelled before its start (0.12.0)
+    await open(CANCELLED, mock);
+    expect(headline()).toHaveTextContent("This drop was cancelled");
+    expect(screen.queryByRole("link", { name: "See the bid log" })).toBeNull();
+  });
+
   it("a result that isn't final says so and is fetched again until it is", async () => {
     const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
     const galaxy = FIXTURE_IDS.galaxy;

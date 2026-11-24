@@ -1,7 +1,7 @@
 ---
 id: F10b
 title: "Split from F10: How it works, Fairness and Help"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F10a]
 frames: ["F3", "F4", "F6"]
 touches_money: false # true → money-reviewer (the rules' amounts come from a drop or the API, never literals)
@@ -31,7 +31,8 @@ problem" that sends a case with the drop and the user's own bid receipts.
 - Copy for F3, F4 and F6 has no design source: draft it and get the English approved at the plan gate.
 
 ## Acceptance criteria
-1. "Report a problem" from a drop prefills the drop and the user's bid receipts, sends one idempotency key per send
+AC 1 and F6 moved to **F10d** at the plan gate (24 Nov 2026, plan D1); F10b proves AC 2 and AC 3 for F3 and F4.
+1. *(F10d)* "Report a problem" from a drop prefills the drop and the user's bid receipts, sends one idempotency key per send
    (the same on Try again), and shows the server's answer.
 2. The fairness page links to the drop's log CSV and the day's hash from the API, never a URL from the phone.
 3. Frames F3, F4 and F6 match (am/en).
@@ -42,3 +43,5 @@ problem" that sends a case with the drop and the user's own bid receipts.
   changelog for the support case and the public reads. It must also reproduce every row of the new
   `golden/daily_root_cases.csv` before the fairness page checks a root (the mock's daily root already follows the
   formula), and link `contracts/README.md`'s two verifier commands, telling people to pass `--final`.
+- **Split again at the plan gate (24 Nov 2026):** F10b = F3 + F4; **F10d** = F6 Help and Report a problem
+  (`docs/tasks/F10d/spec.md`). The caller's bid receipts and a cancelled drop's end: contract request 017.
