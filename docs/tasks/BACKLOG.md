@@ -52,7 +52,9 @@ touch. Proposed for F12. Not decided yet.
   - A screen for a suspended account (`FORBIDDEN`, `F05b D4`), and whether a long `Retry-After` is capped
     (`F05b L3`).
   - An `AGE_RESTRICTED` screen at sign-in (design-spec §6 has none) (`F02c`).
-  - G6 copy for an operations exclusion and the 6-month self-exclusion (`F03c`, also in F10's spec).
+  - G6 copy for an operations exclusion and the 6-month self-exclusion (`F03c`, also in F10's spec). *F10a: the
+    exclusion's English ("Your account is paused") approved at its plan gate; the 6-month self-exclusion keeps the break
+    copy (`/me` can't tell it from a break); Amharic drafted for the copywriter.*
   - D3's refund ledger label (`F01c M8`).
   - Amharic time-of-day and date wording (`F04a A6`, `F04b`).
 
@@ -152,10 +154,10 @@ F08 was split on 23 Nov 2026: F08a (the result screen, done) and F08b (the pract
 ### F10 — wallet and settings
 Already in its spec: G6's server offset, `EXCLUDED` → `excludedUntil`, no returns (0.8.0).
 - [ ] D3's refund ledger label: the history row for a cancelled drop's refund (`F01c M8`, moved from F08).
-- [ ] The language row: `ToggleGroup` with full names against design-spec F2's "አማ/EN". Update one of them; the
-  design-spec asks first (`F02c`).
+- [x] The language row: `ToggleGroup` with full names against design-spec F2's "አማ/EN". Update one of them; the
+  design-spec asks first (`F02c`). **F10a** (full names, as A1; design-spec left as is, a deviation in its report).
 - [ ] Terms and Privacy links once request 009 gives URLs (`F02c`).
-- [ ] G6 with the break's end as a date (`F04b C2`).
+- [x] G6 with the break's end as a date (`F04b C2`). **F10a** (no server clock outside the live room).
 - [ ] Drop as obsolete: the return's debit timing and returns in `shouldRetryMutation` (`F01b`, `F01c`). 0.8.0
   removed `POST /wallet/returns`.
 

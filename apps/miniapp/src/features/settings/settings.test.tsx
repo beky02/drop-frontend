@@ -125,18 +125,18 @@ describe("F2 — the page (F10a AC 5)", () => {
     expect(
       screen.getByText(/^\+251\s9••\s•••\s•42 · signed in with telebirr$/),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "How it works" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /^How it works/ })).toHaveAttribute(
       "href",
       "/settings/how/",
     );
-    expect(screen.getByRole("link", { name: "Fairness" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /^Fairness/ })).toHaveAttribute(
       "href",
       "/settings/fairness/",
     );
-    const limits = screen.getByRole("link", { name: "My limits" });
+    const limits = screen.getByRole("link", { name: /^My limits/ });
     expect(limits).toHaveAttribute("href", "/settings/limits/");
-    expect(limits).toHaveAccessibleDescription(/^Daily ETB\s300 · monthly ETB\s2,000$/);
-    expect(screen.getByRole("link", { name: "Help & support" })).toHaveAttribute(
+    expect(limits).toHaveAccessibleName(/^My limits\s?Daily ETB\s300 · monthly ETB\s2,000$/);
+    expect(screen.getByRole("link", { name: /^Help & support/ })).toHaveAttribute(
       "href",
       "/settings/help/",
     );
@@ -169,7 +169,8 @@ describe("F2 — the page (F10a AC 5)", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("switch")).toBeNull();
-    expect(screen.getByRole("link", { name: "My limits" })).not.toHaveAttribute("aria-describedby");
+    // No limits to show: the row is its label alone.
+    expect(screen.getByRole("link", { name: "My limits" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Language" })).toBeInTheDocument();
     expect(mock.log.filter((entry) => entry.op === "GET /me")).toHaveLength(0);
   });

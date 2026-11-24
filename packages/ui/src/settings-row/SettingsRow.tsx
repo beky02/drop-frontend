@@ -1,11 +1,11 @@
 "use client";
 
-import { useId, type ComponentType, type ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type { CardLinkProps } from "../drop-card/DropCard";
 import { ChevronRightIcon } from "../icons";
 
-/** A router link's props: named by the label alone, described by the subtitle. */
-export type RowLinkProps = CardLinkProps & { "aria-labelledby"?: string };
+/** A router link's props (the cards' link props). */
+export type RowLinkProps = CardLinkProps;
 
 type SettingsRowProps = {
   href: `/${string}`;
@@ -23,27 +23,19 @@ function PlainLink({ children, ...props }: RowLinkProps) {
 
 /**
  * One row of a settings list (F2: How it works, Fairness, My limits, Help): a link at least 48 px tall with a label,
- * an optional subtitle and a chevron. Renders an `<li>`: put the rows in a `<ul>`.
+ * an optional subtitle and a chevron. The link is named by all its visible text, label then subtitle (WCAG 2.5.3,
+ * label in name). Renders an `<li>`: put the rows in a `<ul>`.
  */
 export function SettingsRow({ href, label, description, Link = PlainLink }: SettingsRowProps) {
-  const id = useId();
   return (
     <li className="border-b border-line last:border-0">
       <Link
         href={href}
-        aria-labelledby={`${id}-label`}
-        aria-describedby={description ? `${id}-description` : undefined}
         className="flex min-h-12 items-center justify-between gap-3 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo"
       >
         <span className="min-w-0">
-          <span id={`${id}-label`} className="block text-body text-indigo">
-            {label}
-          </span>
-          {description ? (
-            <span id={`${id}-description`} className="block text-small text-text-2">
-              {description}
-            </span>
-          ) : null}
+          <span className="block text-body text-indigo">{label}</span>
+          {description ? <span className="block text-small text-text-2">{description}</span> : null}
         </span>
         <ChevronRightIcon aria-hidden="true" className="size-5 shrink-0 text-text-2" />
       </Link>
