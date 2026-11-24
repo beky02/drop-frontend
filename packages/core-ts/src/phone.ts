@@ -19,3 +19,16 @@ export function maskMsisdn(msisdn: string): string | null {
   }
   return null;
 }
+
+/** What people may type before the national number: `+251`, `00251`, `251` or the trunk `0` (drop-backend's forms). */
+const TYPED = /^(?:\+251|00251|251|0)?([79][0-9]{8})$/;
+
+/**
+ * A contact phone as typed (E1) → the contract's E.164 form `^\+251[79][0-9]{8}$`, or `null` when it isn't an
+ * Ethiopian mobile number. The forms are drop-backend's `normalize_msisdn` (`+251…`, `00251…`, `251…`, `0…`, the bare 9
+ * national digits, ASCII digits only), with the spaces, dashes, dots and brackets people type in a number.
+ */
+export function normalizeMsisdn(typed: string): string | null {
+  const national = TYPED.exec(typed.replace(SEPARATORS, ""))?.[1];
+  return national ? `+251${national}` : null;
+}

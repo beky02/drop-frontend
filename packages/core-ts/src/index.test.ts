@@ -19,6 +19,7 @@ describe("@drop/core-ts", () => {
       "newDeadline",
       "nextFee",
       "nextPhaseAt",
+      "normalizeMsisdn",
       "phaseIndex",
       "remainingMs",
       "resetSeconds",

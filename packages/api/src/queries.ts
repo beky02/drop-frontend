@@ -38,6 +38,8 @@ export const queryKeys = {
   result: (id: string, signedIn: boolean) => ["result", id, signedIn] as const,
   /** `GET /drops/{dropId}/share`: its text is in the user's language, so the locale is part of the key. */
   share: (id: string, locale: string) => ["share", id, locale] as const,
+  /** `GET /awards/{dropId}` (E1–E3, G7, F09): the winner's claim, with their KYC name and contact phone. */
+  award: (id: string) => ["award", id] as const,
 };
 
 /**
@@ -141,5 +143,17 @@ export function resultQuery(api: ApiClient, id: string, signedIn: boolean) {
           middleware: signedIn ? [] : [asSpectator],
         }),
       ),
+  });
+}
+
+/**
+ * E1–E3 and G7's claim (`GET /awards/{dropId}`, a session only): its status, the KYC name, the contact phone, the calls,
+ * the agreed slot and the deadline. Only the winner gets an answer; everyone else 403 FORBIDDEN (contract 0.11.0), also
+ * for a drop without an award or an unknown id. After a claim or callback write, invalidate it: never patch it.
+ */
+export function awardQuery(api: ApiClient, id: string) {
+  return queryOptions({
+    queryKey: queryKeys.award(id),
+    queryFn: () => unwrap(api.GET("/awards/{dropId}", { params: { path: { dropId: id } } })),
   });
 }

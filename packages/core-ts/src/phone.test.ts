@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskMsisdn } from "./phone";
+import { maskMsisdn, normalizeMsisdn } from "./phone";
 
 describe("maskMsisdn", () => {
   it.each([
@@ -36,5 +36,44 @@ describe("maskMsisdn", () => {
     "abc",
   ])("returns null for an unreadable number: %j", (msisdn) => {
     expect(maskMsisdn(msisdn)).toBeNull();
+  });
+});
+
+describe("normalizeMsisdn", () => {
+  it.each([
+    ["+251912345678", "+251912345678"],
+    ["251912345678", "+251912345678"],
+    ["00251912345678", "+251912345678"],
+    ["0912345678", "+251912345678"],
+    ["912345678", "+251912345678"],
+    ["0712345678", "+251712345678"],
+    ["0912 345 678", "+251912345678"],
+    ["+251 91 234 5678", "+251912345678"],
+    ["+251-912-345-678", "+251912345678"],
+    ["(+251) 912.345.678", "+251912345678"],
+    ["  0912345678  ", "+251912345678"],
+  ])("reads %j as the contract's E.164 form", (typed, e164) => {
+    expect(normalizeMsisdn(typed)).toBe(e164);
+  });
+
+  it("always answers the contract's pattern", () => {
+    expect(normalizeMsisdn("0712 345 678")).toMatch(/^\+251[79][0-9]{8}$/);
+  });
+
+  it.each([
+    "",
+    "12345",
+    "0812345678", // not a mobile number: 8 is no operator's
+    "0112345678", // a landline
+    "091234567", // a digit short
+    "09123456789", // a digit long
+    "+2510912345678", // the trunk 0 after the country code
+    "+1 912 345 678",
+    "09123x5678",
+    "\u1369\u136a\u136b", // Ethiopic numerals are not digits a number is typed in
+    "٠٩١٢٣٤٥٦٧٨", // Arabic-Indic digits: the contract wants ASCII
+    "+251+912345678",
+  ])("refuses %j", (typed) => {
+    expect(normalizeMsisdn(typed)).toBeNull();
   });
 });

@@ -26,4 +26,4 @@ export {
 } from "./fees";
 export { limitCheck, type LimitCheck, type LimitInput } from "./limits";
 export { formatEtb, type MoneyLocale } from "./money";
-export { maskMsisdn } from "./phone";
+export { maskMsisdn, normalizeMsisdn } from "./phone";
