@@ -12,6 +12,8 @@ touches_security: true # true → security-reviewer (G7 shows a phone number)
 ---
 # F03c — navigation, cards, rows and edge states
 
+> **Changed (24 Nov 2026):** joining stays open while a drop is live ([ADR-F10](../../decisions/ADR-F10-join-while-live.md)); [F14](../F14/spec.md) replaces the "joining closed → watch only" behaviour below once contract request 019 lands. Kept as history.
+
 **Design frames:** DesignSystem, DesignSystem2, States (G1–G7) — export them first if possible  
 **Depends on:** F03a (tokens, harness, `useNow`, `Button`, `Sheet`)  
 **Read first:** CLAUDE.md, docs/tasks/F03/plan.md, docs/design/design-spec.md §2–§4, §6 and §8

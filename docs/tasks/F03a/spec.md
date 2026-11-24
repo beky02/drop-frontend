@@ -12,6 +12,8 @@ touches_security: false # true → security-reviewer (the diff adds dev dependen
 ---
 # F03a — tokens, Storybook harness and shared primitives
 
+> **Superseded in part (24 Nov 2026):** paid bids only — free bid tokens were removed ([ADR-F09](../../decisions/ADR-F09-paid-bids-only.md)); [F13](../F13/spec.md) takes the free-bid parts below out of the code. Kept as history.
+
 **Design frames:** DesignSystem (not exported: design-spec §2–§3)  
 **Depends on:** F01  
 **Read first:** CLAUDE.md, docs/tasks/F03/spec.md, docs/tasks/F03/plan.md, docs/design/design-spec.md §1–§3,

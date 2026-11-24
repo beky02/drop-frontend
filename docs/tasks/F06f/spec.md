@@ -12,6 +12,8 @@ touches_security: true # true → security-reviewer (a hand-over mid-bid)
 ---
 # F06f — Live-room polish
 
+> **Superseded in part (24 Nov 2026):** paid bids only — free bid tokens were removed ([ADR-F09](../../decisions/ADR-F09-paid-bids-only.md)); [F13](../F13/spec.md) takes the free-bid parts below out of the code. Kept as history.
+
 **Design frames:** C1, C4–C11  
 **Depends on:** F06b (the bid and its `hold`), F05g (the stopped screens: 4409, not-found)  
 **Read first:** CLAUDE.md rules 2 and 7, design-spec §5, `docs/tasks/F05g/report.md` (L2),

@@ -13,36 +13,46 @@ Each folder here is one unit of work for the `/task` workflow (`.claude/skills/t
 
 Status: `todo` → `in_progress` → `planned` → `verifying` → `done`, or `blocked`. `/task` keeps the spec's
 frontmatter and this table in step. A parent task (F07) stays `in_progress` until its last split is done. Original
-order: F01 → F02 → F03 → (F04 ∥ F05) → F06 → F07 → F08 → F09 → F10 → F11 → F12 (KICKOFF §6). What comes next is
+order: F01 → F02 → F03 → (F04 ∥ F05) → F06 → F07 → F08 → F09 → F10 → F11 → F12 (KICKOFF §6); F13 and F14 were added
+on 24 Nov 2026 for the product changes (ADR-F09, ADR-F10). What comes next is
 under [Next up](#next-up).
 
 ## Next up
 
-Set on 23 Nov 2026 (main `b896ace`). F01–F06 are done (F06c left F06 for the money path). The user's call the same day: the
-wallet stays, but the top-up and the telebirr hand-off wait, so work that doesn't touch them comes first.
+Set on 24 Nov 2026 (main `40bdbc0`), after the product owner walked the app and found it "disconnected", and decided
+two product changes the same day: **paid bids only** (no free bid tokens, [ADR-F09](../decisions/ADR-F09-paid-bids-only.md))
+and **joining stays open while a drop is live** ([ADR-F10](../decisions/ADR-F10-join-while-live.md)). F01–F06,
+F07a, F08a, F09, F10a and F10b are done. Main thing first:
 
-1. **F06f** — live-room polish, L2 first, before F08 reuses the room.
-2. **F07a** — the waiting room (B1), without a new top-up. *Done 23 Nov 2026 (branch `task/F07a-waiting-room`).*
-3. **F08a → contracts 0.11.0 → F09** — the result screen, then the claim. **F08a** *done 24 Nov 2026 (branch
-   `task/F08a-results`)*; contracts 0.11.0 synced; **F09** *done 24 Nov 2026 (branch `task/F09-claim`)*.
-4. **F12's non-money parts** — bundle, a11y, timers, deploy checks (backlog §4).
+1. **[F13](F13/spec.md) — paid bids only.** Remove the free-bid path from the bid, Home, the live room, mocks and
+   tests. Mostly deletions (S–M). First, because every task after it builds on one way to bid.
+2. **[F06h](F06h/spec.md) — the connected demo drop (P0).** One drop from Home → join → waiting room → live → result
+   → claim in `pnpm dev`, with the browser mock and the fake live server agreeing at every step: no "result isn't in
+   yet" after a close, no bounce loop, the balance following the entry fee and bids (M–L; split at the gate if over a
+   day).
+3. **The money path, now on the critical path** (a user must top up to bid): **F07b** (top-up sheet and telebirr
+   hand-off) → **F06c** (C9a and F7) → **F04e** part A (part B once request 014 is answered) → **F10c** (the wallet,
+   today a placeholder behind a bottom-nav tab). Real telebirr top-ups also wait for telebirr's bridge names
+   (`docs/telebirr.md` Q1/Q2).
+4. **[F14](F14/spec.md) — join while live**, once drop-backend answers contract request
+   [019](../contract-requests/019-join-while-live.md) and the sync lands (blocked until then).
+5. **Before real users:** the combined review pass over every fix nobody re-reviewed (backlog §1), then F12 (its
+   non-money parts can start any time: bundle, a11y, timers, deploy checks).
 
 **Can run alongside**, each in its own session and worktree:
-- **F11**, the admin app. A separate app, so no file overlap with the mini-app.
-- **F10's settings, limits and help** (F2–F6, G6). Its wallet screen (F1) waits with the top-up. It shares the i18n
-  catalogues and navigation with the mini-app tasks, so expect merge conflicts in `packages/i18n` messages.
+- **F11**, the admin app: nobody can schedule, watch or cancel a drop, or work the claims call desk, without it. A
+  separate app, so no file overlap with the mini-app.
+- **F10d**, Help and Report a problem. Shares the i18n catalogues with the mini-app tasks, so expect merge conflicts in
+  `packages/i18n` messages.
 
-**Deferred: the practice drop.** **F08b** (A5a–c) moved to a later phase on 24 Nov 2026 at the user's request. F08 stays
-`in_progress` until it is done; F09 depends on F08a only.
+**Deferred: the practice drop.** **F08b** (A5a–c) stays in a later phase (the user's call, 24 Nov 2026). It has no
+money by design and isn't affected by ADR-F09. F08 stays `in_progress` until it is done.
 
-**Deferred: the money path**, in this order once the above is done: **F07b** (top-up sheet and telebirr hand-off) →
-**F06c** (C9a and F7) → **F04e** (part A, then part B once request 014 is answered) → F10's wallet → F12's combined
-review of every fix nobody re-reviewed (backlog §1). Real telebirr top-ups also wait for telebirr's real bridge names
-(`docs/telebirr.md` Q1/Q2).
+**Waiting on drop-backend:** raise contract requests [018](../contract-requests/018-paid-bids-only.md) (stop granting
+free tokens, deprecate the token fields; F13 doesn't wait for it) and 019 (join while live; F14 waits for it), plus
+014, 015 and 017 (backlog §2).
 
-**Small chores, any time:** `contracts: sync 0.12.0` (its own PR; drop-backend's B11: public log, the result route with
-an optional session, support cases, admin reports — F09's operations unchanged), a shared `isDropId()` (F09 Q8), and
-updating the contract requests' statuses. (The run id in `scopeFor()` landed with F09.)
+**Small chores, any time:** a shared `isDropId()` (F09 Q8) and updating the contract requests' statuses.
 
 ## All tasks
 
@@ -85,9 +95,10 @@ updating the contract requests' statuses. (The run id in `scopeFor()` landed wit
 | [F06e](F06e/spec.md) | Follow-up to F06b: an in-page demo panel for the live room in pnpm dev | — | F06b | done |
 | [F06f](F06f/spec.md) | Follow-up to F06: live-room polish — the bid answer before a stopped room, hand-over and C1 tests, Amharic layout | C1, C4–C11 | F06b, F05g | done |
 | [F06g](F06g/spec.md) | Follow-up to F06e: a simulated drop that runs by itself in pnpm dev (mock mode) | — | F06e, F06f | done |
+| [F06h](F06h/spec.md) | Follow-up to F06g: a connected demo drop — one drop from Home to the result in pnpm dev | — | F13, F06g, F07a, F08a, F09 | todo |
 | [F07](F07/spec.md) | Waiting room, top-up, telebirr hand-off | B1–B4, G4 | F04, F04d | in_progress |
 | [F07a](F07a/spec.md) | Split from F07: the waiting room (B1) | B1 | F04, F05 | done |
-| [F07b](F07b/spec.md) | Split from F07: the top-up sheet and the telebirr hand-off (deferred) | B2–B4, G4 | F04d, F07a | todo |
+| [F07b](F07b/spec.md) | Split from F07: the top-up sheet and the telebirr hand-off | B2–B4, G4 | F04d, F07a | todo |
 | [F08](F08/spec.md) | Results + Practice drop | D1–D4, A5a–c | F06a, F06b | in_progress |
 | [F08a](F08a/spec.md) | Split from F08: the result screen (D1–D4) | D1–D4 | F06a, F06b | done |
 | [F08b](F08b/spec.md) | Split from F08: the practice drop (A5a–c) | A5a–c | F06a, F06b, F06f | todo |
@@ -95,10 +106,12 @@ updating the contract requests' statuses. (The run id in `scopeFor()` landed wit
 | [F10](F10/spec.md) | Wallet, Settings, limits, help | F1–F6, G6 | F04 | in_progress |
 | [F10a](F10a/spec.md) | Split from F10: Settings, My limits and G6 | F2, F5, G6 | F04 | done |
 | [F10b](F10b/spec.md) | Split from F10: How it works, Fairness and Help (F6 moved to F10d) | F3, F4 | F10a | done |
-| [F10c](F10c/spec.md) | Split from F10: the wallet (F1) (deferred) | F1 | F07b, F10a | todo |
+| [F10c](F10c/spec.md) | Split from F10: the wallet (F1) | F1 | F07b, F10a | todo |
 | [F10d](F10d/spec.md) | Split from F10b: Help and Report a problem | F6 | F10b | todo |
 | [F11](F11/spec.md) | Admin app | — | F01, F03a | todo |
 | [F12](F12/spec.md) | Hardening | all | all | todo |
+| [F13](F13/spec.md) | Paid bids only: remove free bids from the mini-app | A2, C1, C3, C5 | F06d, F06g | todo |
+| [F14](F14/spec.md) | Join a drop while it is live (waits for contract request 019) | A2, A3, A4, A4b, G5 | F13, F04b, F06a, F07a | blocked |
 
 ## Backlog
 

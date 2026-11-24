@@ -12,6 +12,8 @@ touches_security: true # true → security-reviewer (sessionStorage, identity on
 ---
 # F06b — The bid: one tap, one key, the server's answer
 
+> **Superseded in part (24 Nov 2026):** paid bids only — free bid tokens were removed ([ADR-F09](../../decisions/ADR-F09-paid-bids-only.md)); [F13](../F13/spec.md) takes the free-bid parts below out of the code. Kept as history.
+
 **Design frames:** C1 sheet, C2, C3, C8 toast  
 **Depends on:** F06a  
 **Read first:** CLAUDE.md, design-spec §5, §6, `docs/tasks/F06/spec.md` notes (F04c, F03b), `docs/tasks/F06/plan.md`,

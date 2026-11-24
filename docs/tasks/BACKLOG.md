@@ -22,7 +22,7 @@ touch. Proposed for F12. Not decided yet.
 | F05f | `4836bec` | spec, live-clock FAIL | `0f227e4` |
 | F06a | `b87b452` / `4e1000a` | blocker A1 + majors, fixed | `448305a` and the other fixes |
 | F06b | `3a064e9` | spec, quality, live-clock, a11y FAIL | `b5a4295`, `fe39cdc` (blocker L1 + 5 majors) |
-| F06d | `ec59e09` | money, quality, a11y FAIL | `4ec3937`, `a840992` |
+| F06d | `ec59e09` | money, quality, a11y FAIL | `4ec3937`, `a840992` (moot once F13 removes the ask: ADR-F09) |
 | F06e | `1e79324` | all PASS (minors only) | `81e7e61` |
 | F05g | `51917d7` | — | `deeee13` |
 | contracts 0.10.0 sync | never reviewed | — | `5c7ae76` (`fromSeq` gap rule, wallet mocks) |
@@ -33,11 +33,16 @@ touch. Proposed for F12. Not decided yet.
 
 ## 2. Waiting on someone outside this repo
 
-- [ ] **drop-backend, request 014** (top-up final status): blocks F04e part B, which blocks real top-ups.
+- [ ] **drop-backend, request 014** (top-up final status): blocks F04e part B, which blocks real top-ups. More urgent
+  since 24 Nov 2026: every bid is paid from the balance (ADR-F09).
+- [ ] **drop-backend, request [018](../contract-requests/018-paid-bids-only.md)** (paid bids only: stop granting free
+  tokens, deprecate the token fields), written 24 Nov 2026. F13 doesn't wait for it.
+- [ ] **drop-backend, request [019](../contract-requests/019-join-while-live.md)** (join while LIVE, `joinOpen`),
+  written 24 Nov 2026. F14 is blocked on it. Open: a cut-off before the end, joining while PAUSED.
 - [ ] **drop-backend, the F7 reality-check field:** request
   [015](../contract-requests/015-reality-check-flag.md), written 23 Nov 2026, so it can land before F06c (`F06c` scope).
-- [ ] **The user: the `FLAG_OFF` contract request** (which flag is off; a token holder can't pay while free tokens are
-  off) (`F06b C3`).
+- [ ] **The user: the `FLAG_OFF` contract request** (which flag is off) (`F06b C3`). Its free-token half is moot since
+  24 Nov 2026 (ADR-F09); paid bidding or top-ups being off still need their own copy.
 - [ ] **The user / drop-backend: F02's golden rows** for `validate_ladder`'s check order, whole-ETB fees,
   `format_etb_cases.csv` and `phone_mask_cases.csv` (`F02` follow-up 1). Never decided.
 - [ ] **drop-backend, request 017** (the caller's bid receipts in `GET /drops/{id}/me`, `DropResult.endedAt`): F10d's
@@ -83,7 +88,16 @@ touch. Proposed for F12. Not decided yet.
 
 ## 4. Open follow-ups by the task that should take them
 
-### F07b — top-up sheet and telebirr hand-off (deferred)
+### F13, F06h, F14 — the 24 Nov 2026 product changes and walk-through
+Specs hold their scope. Rows here are the ones they should check at their plan gate:
+- [ ] **F13:** F06d's unreviewed fixes (§1) go with the code it removes; the frontend-patterns skill and
+  `packages/i18n/README.md` drafts list lose their free-bid lines (editing `.claude/` asks first).
+- [ ] **F06h:** F06g's gaps C5 (the mock's result at the close) and D9 (the mock's TOO_LATE), "a reload stops the
+  bots", F06g L6 (tests for the bot-timer flush and the last-100 ms re-arm), the "Demo" pill over the leader row at
+  360 px.
+- [ ] **F14:** A3's "Joining closes at…" line and the join sheet's closing note need product copy (am and en).
+
+### F07b — top-up sheet and telebirr hand-off (on the critical path since 24 Nov 2026)
 F07 was split on 23 Nov 2026: these rows are F07b's. F07a (the waiting room) takes only the re-`sub` row.
 Already in its spec: chips locked during a top-up, the 1.3× font row, G4 only on `FAILED`, building on `use-topup.ts`
 and the pending store, the app restart, pausing polls while hidden, "Leave drop" clearing the join's key.
@@ -110,7 +124,8 @@ Not in its spec yet:
   by the result screen and F4; Detail, live room, top-up and waiting room keep their copies.*
 - [ ] A waiting-room test for the anonymous way out, with an outside-telebirr session in the harness (`F07a Q5`).
 - [ ] Load only the active locale's messages: both ship on every route (~11 kB gz each; `F07a P4`).
-- [ ] A `pnpm dev` fake-live script for the LG TV so B1's countdown reaches `started` in dev.
+- [ ] A `pnpm dev` fake-live script for the LG TV so B1's countdown reaches `started` in dev. **→ F06h** (the demo drop
+  is scheduled from Upcoming and B1 moves to live at its start).
 
 ### F06c — C9a top-up and F7
 - [ ] The chip amounts also capped at `topupRoomSantim` (as in F07b).
@@ -234,7 +249,7 @@ Already in its spec: focus after a hand-over, `LocaleSync` after a hand-over, HT
   `welcome.test.tsx` (`F02c Q2`); the join tests (`F04b Q8`).
 - [ ] The session: a throwing listener skips the others (`F05e Q6`); `retry()` during a refresh (`F05e Q5`); a test
   for a settled ticket's timer (`F05e LC8/Q8`); drop `attemptGen` for `ticketAbort` (`F05c Q6`).
-- [ ] The demo panel's mock: fold pushes into the fake server's reply (`F06e L1`); refund on `cancelled`
+- [ ] The demo panel's mock (**F06h** folds in what touches its files): fold pushes into the fake server's reply (`F06e L1`); refund on `cancelled`
   (`F06e C2`); clock and limit rules in the mock's bid handler (`F06e C4`); an observable instead of the fixed
   `healthyAfterMs` wait (`F06e Q6`); share the panel's off key with e2e (`F06e Q10`).
 - [ ] The frontend-patterns skill: a live-room section (`F06`) and F04e A14's one line. Editing `.claude/` asks

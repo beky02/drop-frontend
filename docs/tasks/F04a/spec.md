@@ -12,6 +12,8 @@ touches_security: true # true → security-reviewer (hrefs and photo URLs built 
 ---
 # F04a — Home
 
+> **Superseded in part (24 Nov 2026):** paid bids only — free bid tokens were removed ([ADR-F09](../../decisions/ADR-F09-paid-bids-only.md)); [F13](../F13/spec.md) takes the free-bid parts below out of the code. Kept as history.
+
 **Design frames:** A2, G1, G2, G3  
 **Depends on:** F02, F03a, F03c  
 **Read first:** CLAUDE.md, docs/tasks/F04/spec.md and plan.md, docs/design/design-spec.md §3/§4/§6/§8, contracts/

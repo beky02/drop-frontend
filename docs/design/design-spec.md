@@ -54,7 +54,7 @@ Elevation: sheets/bar `0 -8px 28px rgba(27,26,58,.12)`; toasts `0 10px 24px rgba
 | `Sheet` | bottom sheet with scrim `rgba(16,17,42,.6)`; title, summary rows card, primary + text button |
 | `Toast` | dark; info (amber icon) "Too late." · success (green check) "Bid #5 placed." |
 | `Banner` | phase (orange, 3 s, slides down) · reconnecting (grey) · practice (purple) |
-| `Chip` | balance chip (wallet icon) · free bids chip (ticket icon) · tag (yellow) · amount chips 50/100/200/500 (selected = indigo 2 px border) |
+| `Chip` | balance chip (wallet icon) · tag (yellow) · amount chips 50/100/200/500 (selected = indigo 2 px border) |
 | `Tabs` | segmented: Live now · Upcoming · Results |
 | `DropCard` | image well + time badge, name, "2,140 joined", button "Join · ETB 10" / "Enter live" / "Joined" |
 | `BottomNav` | floating; Drops · Wallet · Settings; active = indigo pill with label |
@@ -67,7 +67,7 @@ Motion & haptics: tap → spinner lock until the server answers; bid placed → 
 | Frame | Route / surface | Key content & behaviour |
 |---|---|---|
 | A1 Welcome | `/welcome` | 6 rules, 18+ checkbox, "Get started" → `POST /me/consent`. Shown when `consentRequired`. |
-| A2 Home | `/` | balance + free-bid chips, tabs, drop cards, recent winners, bottom nav. G1 while loading, G2 if empty. |
+| A2 Home | `/` | balance chip, tabs, drop cards, recent winners, bottom nav. A live drop the user hasn't joined shows "Join · ETB 10" (§8.8); one they joined shows "Enter live". G1 while loading, G2 if empty. |
 | A3 Detail | `/drop?id=` | top bar: back · "Starts in 5:14:30" · share; image + yellow tag; specs; "Sold in Addis at [STORE]"; 3 stats (entry ETB 10 · joined · each bid ETB 2–40); fee table (entry + 10 bids, totals, last total red = 168); phase timeline; 6 rules; sticky "Join drop · ETB 10" with "Joining closes at 8:00 PM · entry fee is non-refundable". |
 | A4 Pay entry | sheet on `/drop` | rows: Entry fee ETB 10 · From your balance ETB 85 → 75 · Each bid ETB 2–40; note (non-refundable, max 168); "Pay ETB 10 & join" / "Not now". Then Joined sheet: reminders (15 min, 1 min in app) + SMS switch; "Go to waiting room" / "See other drops". |
 | A4b Low balance | sheet | Entry 10 · Balance 6 · You need ETB 4 more; chips 50/100/200; "Top up ETB 100 & join" → telebirr → back and join with the **same idempotency key**. |
@@ -77,7 +77,7 @@ Motion & haptics: tap → spinner lock until the server answers; bid placed → 
 | C1–C11 Live | `/drop/live?id=` | see §5. |
 | D1–D4 Result | `/drop/result?id=` | won (restrained celebration, "Claim my prize") · lost (winner, your bids/spend, total bids, bid log link, next drop card) · cancelled (reason + refunded amount incl. entry) · no winner. |
 | E1–E3 Claim | `/claim?id=` | E1 confirm name (**locked**) + contact phone (editable) → E2 "We'll call you" (number, 3 steps, calls come from [SUPPORT NUMBER], never ask PIN) → E3 status timeline. G7 after 2 missed calls: "Call me again" / "Change phone number". |
-| F1 Wallet | `/wallet` | big balance, "+ 2 free bids", top up, today vs limit bar, history rows ("Bid #4 · Galaxy A17 −ETB 8", "Entry fee · Galaxy A17 −ETB 10", "Top-up · telebirr +ETB 100"). **Add "Return unused balance to telebirr"** (§8). |
+| F1 Wallet | `/wallet` | big balance, top up, today vs limit bar, history rows ("Bid #4 · Galaxy A17 −ETB 8", "Entry fee · Galaxy A17 −ETB 10", "Top-up · telebirr +ETB 100"). **Add "Return unused balance to telebirr"** (§8). |
 | F2 Settings | `/settings` | profile (handle, masked own number, "signed in with telebirr"); Play: How it works · Fairness · My limits; App: Language (አማ/EN) · Drop reminders · Show my number to bidders · Help; Terms · Privacy. |
 | F3 How it works | `/settings/how` | entry, bids, clock explained. |
 | F4 Fairness | `/settings/fairness` | no-house-bidding pledge, how the winner is decided, bid logs, daily hash, winners. |
@@ -104,7 +104,7 @@ Layout (360 × 800): app bar 52 px (back, "Live drop", "Live · 1,284 joined" wi
 | C9c daily | 0:36 | "You've reached your daily limit (ETB 300)" | daily | "See my limits" link |
 | C10 reconnecting | dim | offline "Connection lost" | off | grey banner; scroll area 55% opacity; "The clock keeps running on our server" |
 | C11 near limit | 0:29 | — | — | "Today ETB 246 of your ETB 300 limit" (amber) |
-| Spectator | normal | — | **no bid bar**; "Joining closed — watching live" | from G5 "Watch live" |
+| Spectator | normal | "Watching live" | **join bar** while the drop is live: "Join · ETB 10" opens A4 (A4b when the balance is short); after the server's 201 the room resubscribes and shows the bid bar (§8.8) | no bid bar once joining is closed ("Joining closed — watching live", from G5 "Watch live") |
 
 ## 6. Error code → UI
 | API code | UI |
@@ -116,7 +116,7 @@ Layout (360 × 800): app bar 52 px (back, "Live drop", "Live · 1,284 joined" wi
 | `INSUFFICIENT_FUNDS` | C9a (live) / A4b (join, use `shortfallSantim`) |
 | `LIMIT_REACHED_DAILY` / `_MONTHLY` | C9c / limits sheet |
 | `ON_BREAK` / `EXCLUDED` | G6 with `breakUntil` |
-| `JOIN_CLOSED` | G5 |
+| `JOIN_CLOSED` | G5 (only for a drop that is over, paused, postponed or cancelled: a live drop stays joinable, §8.8) |
 | `FEE_CHANGED` | refetch state, toast "Price updated — tap again" |
 | `NOT_LIVE` | refetch snapshot (likely ended → result) |
 | `CONSENT_REQUIRED` | A1 |
@@ -133,3 +133,5 @@ Starter strings in `docs/design/copy/en.json` and `am.json` (taken from the desi
 4. **Masking**: always last 2 digits — `+251 9•• ••• •42` (Settings mock shows 3).
 5. **Entry fee**: comes from the API (`entryFeeSantim`); when 0, hide entry rows and show "Join drop · Free"; max-spend = entry + ladder total from the API, never hard-coded 168.
 6. **No top-ups in the Final phase** (PRD §7.2): in C9a during phase 4 show "Top-ups are paused in the final phase" instead of chips.
+7. **Paid bids only (24 Nov 2026, ADR-F09).** No free bid tokens anywhere: drop the free-bids chip on A2, "+ 2 free bids" on F1, the free-bid labels on the bid button and C1, and the "Use free bids first?" sheet. Every bid shows its ETB fee; a user short of it tops up (A4b, B1's readiness card, C9a).
+8. **Join while live (24 Nov 2026, ADR-F10; waits for contract request 019).** Joining stays open until the drop ends. A2's card for a live drop the user hasn't joined says "Join · ETB 10"; A3 keeps its sticky join bar while live, and its line under the button says joining is open until the drop ends (copy from the product owner, am and en) instead of "Joining closes at 8:00 PM"; the live room's spectator state gets a join bar in place of the bid bar. G5 "Joining closed" stays for a drop that is over, paused, postponed or cancelled. A late joiner's first bid still opens C1.

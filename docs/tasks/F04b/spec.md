@@ -12,6 +12,8 @@ touches_security: false # true → security-reviewer
 ---
 # F04b — Detail, Join, G5
 
+> **Changed (24 Nov 2026):** joining stays open while a drop is live ([ADR-F10](../../decisions/ADR-F10-join-while-live.md)); [F14](../F14/spec.md) replaces the "joining closed → watch only" behaviour below once contract request 019 lands. Kept as history.
+
 **Design frames:** A3, A4, A4b, G5 (and the Joined sheet)  
 **Depends on:** F04a  
 **Read first:** CLAUDE.md, docs/tasks/F04/spec.md and plan.md, docs/tasks/F04a/report.md, docs/design/design-spec.md

@@ -6,6 +6,9 @@ contract_version: 0.1.0
 
 # Free-token bids with no token left, and the wallet while a return is pending
 
+> **Obsolete (24 Nov 2026):** the free-token half is moot (paid bids only, ADR-F09, request 018) and contract 0.8.0
+> removed returns. Kept as history.
+
 ## Why the frontend needs it
 Two money answers the contract leaves open, which F01c's mocks had to pick a reading for (CLAUDE.md: don't
 invent money rules):

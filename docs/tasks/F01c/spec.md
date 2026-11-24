@@ -12,6 +12,8 @@ touches_security: true # true → security-reviewer
 ---
 # F01c — MSW mocks
 
+> **Superseded in part (24 Nov 2026):** paid bids only — free bid tokens were removed ([ADR-F09](../../decisions/ADR-F09-paid-bids-only.md)); [F13](../F13/spec.md) takes the free-bid parts below out of the code. Kept as history.
+
 **Design frames:** —  
 **Depends on:** F01b  
 **Read first:** CLAUDE.md, docs/tasks/F01b/spec.md, docs/tasks/F01b/plan.md (Part 2), contracts/openapi.yaml,
