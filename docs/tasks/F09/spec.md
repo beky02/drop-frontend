@@ -28,3 +28,24 @@ From F03c's review (21 Nov 2026): G7 is `<States state="unreachable" phoneMasked
 changed). G7 never shows a string with more than 6 digits (it drops the number), but the binding must still be the
 masked one. A server-side `contactPhoneMasked` on `Claim` would keep the full number off every screen but E1/E2
 (possible contract request).
+
+## Contract 0.11.0 (synced 24 Nov 2026)
+The changelog's **Frontend** items for this task (contracts/openapi.yaml `Claim` and `/awards/…` are the detail):
+- **The entry:** offer the claim when `GET /drops/{id}/me` says `isLeader` on an AWARDED, FULFILLED or FORFEITED drop.
+  `GET /awards/{id}` answers 403 FORBIDDEN to everyone else, also for a drop without an award or an unknown id: read
+  it as "not yours", never as "not found".
+- **Status → screen** (the `Claim` description): UNCLAIMED → E1; DETAILS_CONFIRMED, CALLBACK_REQUESTED → E2; CALLING,
+  DELIVERY_AGREED, OUT_FOR_DELIVERY, DELIVERED → E3 (with `agreedSlot`, `deliveredAt`); UNREACHABLE → G7; FORFEITED →
+  the prize was forfeited.
+- **E1:** while UNCLAIMED, `recipientName` is the KYC name and `contactPhone` the account's own number: prefill with
+  it. The body is exactly `{contactPhone}`, `^\+251[79][0-9]{8}$` in ASCII digits. Later calls change the number until
+  DELIVERY_AGREED; one sent while UNREACHABLE (new or the same) also asks for a call.
+- **G7 "call me again":** UNREACHABLE or CALLING → CALLBACK_REQUESTED; DETAILS_CONFIRMED and CALLBACK_REQUESTED → 200,
+  unchanged.
+- **Errors on both writes:** 401, 403 `CONSENT_REQUIRED` / `FORBIDDEN`, 409 `INVALID_STATE` (from DELIVERY_AGREED on,
+  ended, or after `claimDeadline`), 422, 429 `RATE_LIMITED`, 503 `INTERNAL` (retry with the same key).
+- **Deleted personal data:** `contactPhone` is null 90 days after the claim ended and for an award forfeited before it
+  was claimed ("number deleted": needs approved copy); `agreedSlot.place` can be null too. A replay with the same key
+  returns these fields as they are now.
+- **The mock** (`packages/api` MSW) follows these rules, with two gaps: it answers a call without a session 403
+  FORBIDDEN (the backend: 401), and it replays a write word for word (the backend re-reads the personal fields).

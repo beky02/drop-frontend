@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.10.0) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.11.0) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -963,7 +963,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
-                /** @description INTERNAL: briefly busy, a lock didn't come free in time. Nothing was changed or stored: retry after `Retry-After` with the same Idempotency-Key. The causes include a busy drop (other bids, the engine, an admin command) and the bidder's own wallet held by something else: one of their top-ups being settled or credited, their bid or join in another drop, the refunds of a cancelled or postponed drop (which hold each refunded participant's wallet until all of them commit), or telebirr's report of a refund being recorded. A bid waits for that wallet while it holds the drop, so the drop's other bids wait too: up to about 50 ms per lock wait, and longer in total when several operations queue for that wallet. */
+                /** @description INTERNAL: briefly busy, a lock didn't come free in time. Nothing was changed or stored: retry after `Retry-After` with the same Idempotency-Key. The causes include a busy drop (other bids, the engine, an admin command) and the bidder's own wallet held by something else: one of their top-ups being settled or credited, their bid or join in another drop, the refunds of a cancelled or postponed drop (which hold each refunded participant's wallet until all of them commit), or telebirr's report of a refund being recorded. A bid never waits for that wallet while it holds the drop: it lets the drop go and tries twice more within about 70 ms, so the drop's other bids never wait for it. Each try is decided when it runs, so one that runs after the deadline is 409 TOO_LATE. */
                 503: {
                     headers: {
                         "Retry-After": components["headers"]["RetryAfter"];
@@ -1377,7 +1377,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Prize claim status for the winner (E3/G7) */
+        /**
+         * Prize claim status for the winner (E1–E3, G7)
+         * @description Only the winner of the drop gets an answer. Everyone else gets 403 FORBIDDEN, also for a drop that has no award (not closed yet, no winner, cancelled) or doesn't exist: the answer never says which. While UNCLAIMED, `recipientName` is the account's telebirr KYC name and `contactPhone` the account's own number (the prefill for E1).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1398,7 +1401,25 @@ export interface paths {
                         "application/json": components["schemas"]["Claim"];
                     };
                 };
-                403: components["responses"]["Problem"];
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (not the winner of this drop, or the account is suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         put?: never;
@@ -1420,7 +1441,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Confirm details (E1); name comes from telebirr KYC and cannot be changed */
+        /**
+         * Confirm details (E1); the name comes from telebirr KYC and cannot be changed
+         * @description The first call confirms the details: the recipient name is copied from the account's telebirr KYC name (it is checked against an ID at handover) and `contactPhone` is the number the call desk will call (it may differ from the account's number) → DETAILS_CONFIRMED (E2). Later calls change the contact phone while the status is DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED or UNREACHABLE; a call while UNREACHABLE (a new number or the same one) also asks for a call (CALLBACK_REQUESTED). From DELIVERY_AGREED on, the number can only be changed on the phone with the call desk. Not after `claimDeadline`. A retry with the same Idempotency-Key returns the stored response, with `recipientName`, `contactPhone` and `agreedSlot.place` as they are now (the server doesn't keep personal data with the key: after the 90-day deletion they are empty).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1435,6 +1459,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /** @description An Ethiopian mobile number in E.164 form (+2519… or +2517…), ASCII digits */
                         contactPhone: string;
                     };
                 };
@@ -1449,6 +1474,36 @@ export interface paths {
                         "application/json": components["schemas"]["Claim"];
                     };
                 };
+                401: components["responses"]["Problem"];
+                /** @description CONSENT_REQUIRED | FORBIDDEN (not the winner of this drop, or the account is suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE: the claim is past DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED and UNREACHABLE (from DELIVERY_AGREED on, or ended), or `claimDeadline` has passed. Nothing was changed. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID, a contactPhone that isn't an Ethiopian mobile number, another field, a missing or malformed Idempotency-Key, or the key was used for a different request) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
             };
         };
         delete?: never;
@@ -1468,7 +1523,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** "Call me again" (G7) */
+        /**
+         * "Call me again" (G7)
+         * @description From UNREACHABLE or CALLING → CALLBACK_REQUESTED: the call desk calls again, and two more unanswered calls are needed before the claim is UNREACHABLE again. While DETAILS_CONFIRMED or CALLBACK_REQUESTED a call is already due: 200 with nothing changed. Not after `claimDeadline`. Takes no body. A retry with the same Idempotency-Key returns the stored response, with the personal fields as they are now (see `…/claim`).
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1491,6 +1549,36 @@ export interface paths {
                         "application/json": components["schemas"]["Claim"];
                     };
                 };
+                401: components["responses"]["Problem"];
+                /** @description CONSENT_REQUIRED | FORBIDDEN (not the winner of this drop, or the account is suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE: UNCLAIMED (confirm the details first), from DELIVERY_AGREED on, ended, or `claimDeadline` has passed. Nothing was changed. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID, missing or malformed Idempotency-Key, or the key was used for a different request) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
             };
         };
         delete?: never;
@@ -1725,7 +1813,7 @@ export interface paths {
         put?: never;
         /**
          * telebirr payment notify (signature checked, credited at most once)
-         * @description Called by telebirr, not by clients: no session, consent or Idempotency-Key. An order is credited at most once, however often a message comes. **Verified** means: signed by telebirr, within the size limit (8 KiB by default; a larger body is never verified), for this merchant, and a payment or refund notify. Any other body that arrived counts as unverified: over the rate limit it is answered 429 and not stored, else its first KiB is stored, with its size and hash if it was within the size limit, and it is answered 400. **Copies** (the same signed fields): a verified message is stored as received for its first 3 copies, and each of those is processed. So is a later copy while none has been processed. Later copies of one that was processed are answered its 200 again without being processed. **A payment notify** decides only if its `notifyTime` is fresh (at most 24 hours old and 5 minutes ahead). One with an older, future-dated or unreadable `notifyTime` only makes the server ask telebirr if it names an order of ours that isn't PAID (an unknown order is flagged, below), and that answer decides: the notify's amount isn't judged. If the order is PAID, nothing is asked and the notify is compared with the payment (see below). One without a `notifyTime` field is malformed. **Flagged to finance and answered 200:** an unknown order; another amount, in a fresh notify or about a PAID order; a fresh notify that would make the order PAID with a trade number another PAID order has (not credited); a message that contradicts a PAID order; a payment that has to wait for room; a fresh notify timed after `payableUntil` that makes the order PAID (credited or waiting all the same). **Answered 400:** a verified message that is malformed is stored and flagged. A refund notify is never applied as a payment (DROP makes no refunds): it is stored and flagged, and if it names an order of ours that isn't credited yet, it holds that credit.
+         * @description Called by telebirr, not by clients: no session, consent or Idempotency-Key. An order is credited at most once, however often a message comes. **Verified** means: signed by telebirr, within the size limit (8 KiB by default; a larger body is never verified), for this merchant, and a payment or refund notify. Any other body that arrived counts as unverified: over the rate limit it is answered 429 and not stored, else its first KiB is stored, with its size and hash if it was within the size limit, and it is answered 400. **Copies** (the same signed fields): a verified message is stored as received for its first 3 copies, and each of those is processed. So is a later copy while none has been processed. Once 3 copies are stored and one was processed (or, for one answered 400, flagged), later copies are answered again without being stored or processed. A copy that can be read when none of the stored ones could is stored once more and processed. **Only this spelling of the path** reaches the operation: any percent-encoding, another case, an empty segment or a trailing slash is 404, and nothing is stored. **A payment notify** decides only if its `notifyTime` is fresh (at most 24 hours old and 5 minutes ahead). One with an older, future-dated or unreadable `notifyTime` only makes the server ask telebirr if it names an order of ours that isn't PAID (an unknown order is flagged, below), and that answer decides: the notify's amount isn't judged. If the order is PAID, nothing is asked and the notify is compared with the payment (see below). One without a `notifyTime` field is malformed. **Flagged to finance and answered 200:** an unknown order; another amount, in a fresh notify or about a PAID order; a fresh notify that would make the order PAID with a trade number another PAID order has (not credited); a message that contradicts a PAID order; a payment that has to wait for room; a fresh notify timed after `payableUntil` that makes the order PAID (credited or waiting all the same). **Answered 400:** a verified message that is malformed is stored and flagged. A refund notify is never applied as a payment (DROP makes no refunds): it is stored and flagged, and if it names an order of ours that isn't credited yet, it holds that credit.
          */
         post: {
             parameters: {
@@ -1749,7 +1837,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description VALIDATION: unverified, verified but malformed, a refund notify, or the body didn't arrive within a few seconds. No payment is applied, but a verified one can still open cases and hold a credit (see above). Stored if it arrived: an unverified one in part, a verified one for its first 3 copies. */
+                /** @description VALIDATION: unverified, verified but malformed, a refund notify, or the body didn't arrive within a few seconds. No payment is applied, but a verified one can still open cases and hold a credit (see above). Stored if it arrived: an unverified one in part, a verified one for its first 3 copies. After a body that didn't arrive whole (too large, or too slow), the server closes the connection. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1758,7 +1846,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description RATE_LIMITED: too many unverified bodies (from this address, its network or overall). The body isn't stored. A verified message (as defined above) is never limited. */
+                /** @description RATE_LIMITED: too many unverified bodies (from this address, its network or overall). The body isn't stored. A verified message (as defined above) is never limited After a body that didn't arrive whole, the server closes the connection. */
                 429: {
                     headers: {
                         "Retry-After": components["headers"]["RetryAfter"];
@@ -1768,7 +1856,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description INTERNAL: briefly busy. The message may have been stored, and applied in part or in full (credited or flagged): send it again. A repeat never credits twice. */
+                /** @description INTERNAL: briefly busy, also when this server has too many notifies in progress. The message may have been stored, and applied in part or in full (credited or flagged): send it again. A repeat never credits twice. */
                 503: {
                     headers: {
                         "Retry-After": components["headers"]["RetryAfter"];
@@ -1995,7 +2083,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Call queue (waiting, callback requested, unreachable) */
+        /**
+         * Call queue (waiting, callback requested, unreachable, delivery in progress)
+         * @description Roles OPS and SUPPORT only: the rows carry winners' contact phones (every other role → 403). Claims that are not ended, in this order: CALLBACK_REQUESTED, DETAILS_CONFIRMED, CALLING, UNREACHABLE, DELIVERY_AGREED, OUT_FOR_DELIVERY; within a status, the earliest `claimDeadline` first. At most 500 rows. Awards nobody has claimed yet (UNCLAIMED) are not listed: there is no contact phone to call. `overdue`: the deadline has passed and the claim isn't ended. The 14-day job forfeits UNCLAIMED and UNREACHABLE awards at the deadline; an overdue claim in another status waits for OPS (deliver it, or forfeit it with a reason).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -2012,6 +2103,16 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["AdminClaimRow"][];
+                    };
+                };
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (not OPS or SUPPORT) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
             };
@@ -2035,7 +2136,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Log a call attempt */
+        /**
+         * Log a call attempt
+         * @description Roles OPS and SUPPORT. The attempt is stored with the admin's id and the server time. In DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED or UNREACHABLE: REACHED and BUSY → CALLING; WRONG_NUMBER → UNREACHABLE; NO_ANSWER → UNREACHABLE when this round of calls (since the details were confirmed or the last "call me again") has at least two NO_ANSWER attempts after its last REACHED, the first and the last at least 2 hours apart, else CALLING. From UNREACHABLE, NO_ANSWER and WRONG_NUMBER leave it UNREACHABLE. On entering UNREACHABLE the winner gets an SMS (to the account's own number) and sees G7, once per round. In DELIVERY_AGREED or OUT_FOR_DELIVERY the attempt is logged and the status is unchanged. Also after `claimDeadline`. A retry with the same Idempotency-Key returns the stored response, with the personal fields as they are now.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -2052,6 +2156,7 @@ export interface paths {
                     "application/json": {
                         /** @enum {string} */
                         outcome: "REACHED" | "NO_ANSWER" | "BUSY" | "WRONG_NUMBER";
+                        /** @description For the call desk. No phone numbers or other personal data (→ 422). */
                         note?: string;
                     };
                 };
@@ -2066,6 +2171,44 @@ export interface paths {
                         "application/json": components["schemas"]["Claim"];
                     };
                 };
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (not OPS or SUPPORT) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (the drop has no award) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE (UNCLAIMED, DELIVERED or FORFEITED). Nothing was stored. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID, an unknown outcome or field, a note that is empty, too long or holds personal data, a missing or malformed Idempotency-Key, or the key was used for a different request) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                503: components["responses"]["Busy"];
             };
         };
         delete?: never;
@@ -2089,7 +2232,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Agreed slot, out for delivery, delivered (photo + ID check) */
+        /**
+         * Agreed slot, out for delivery, delivered (photo + ID check), forfeited
+         * @description Role OPS only. `status` says what happens; the other fields are required with it and refused without it: **DELIVERY_AGREED** with `agreedSlot`: from CALLING once this round has a REACHED attempt, or from DELIVERY_AGREED / OUT_FOR_DELIVERY (a new slot). **OUT_FOR_DELIVERY**: from DELIVERY_AGREED. **DELIVERED** with `proof` (`idChecked` must be true: the recipient's ID matched the KYC name): from OUT_FOR_DELIVERY; the award and the drop become FULFILLED. **FORFEITED** with `reason`: from any status that hasn't ended, UNCLAIMED included; the award and the drop become FORFEITED. Also after `claimDeadline`. Every change is audited (without the place or the phone). While the `PRIZE_FULFILLMENT_ENABLED` flag is OFF (the default), OUT_FOR_DELIVERY answers 409 FLAG_OFF: no real prize ships. Recording the delivery of a prize already OUT_FOR_DELIVERY is allowed with the flag OFF. A retry with the same Idempotency-Key returns the stored response, with the personal fields as they are now.
+         */
         patch: {
             parameters: {
                 query?: never;
@@ -2105,16 +2251,23 @@ export interface paths {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        status?: "DELIVERY_AGREED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "FORFEITED";
+                        status: "DELIVERY_AGREED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "FORFEITED";
                         agreedSlot?: {
                             /** Format: date-time */
-                            at?: string;
-                            place?: string;
+                            at: string;
+                            place: string;
                         };
                         proof?: {
-                            photoUrl?: string;
-                            idChecked?: boolean;
+                            /** Format: uri */
+                            photoUrl: string;
+                            /**
+                             * @description The recipient's ID matched the KYC name
+                             * @constant
+                             */
+                            idChecked: true;
                         };
+                        /** @description Only with FORFEITED. Audited; no phone numbers or other personal data (→ 422). */
+                        reason?: string;
                     };
                 };
             };
@@ -2128,6 +2281,44 @@ export interface paths {
                         "application/json": components["schemas"]["Claim"];
                     };
                 };
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (not OPS) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (the drop has no award) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE (the status doesn't allow it, or DELIVERY_AGREED without a REACHED attempt in this round) | FLAG_OFF (OUT_FOR_DELIVERY while PRIZE_FULFILLMENT_ENABLED is OFF: no real prize ships; checked after the 404). Nothing was changed. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID, a field missing for the status or sent with another one, `idChecked` false, a photo URL that isn't https, a place with control or formatting characters, a reason that is too short or holds personal data, a missing or malformed Idempotency-Key, or the key was used for a different request) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                503: components["responses"]["Busy"];
             };
         };
         trace?: never;
@@ -2438,27 +2629,35 @@ export interface components {
              */
             notCreditedReason: "BALANCE_CAP" | null;
         };
+        /** @description The winner's prize claim. Status → screen: UNCLAIMED → E1 (confirm the details); DETAILS_CONFIRMED and CALLBACK_REQUESTED → E2 ("we'll call you"); CALLING, DELIVERY_AGREED, OUT_FOR_DELIVERY and DELIVERED → E3 (status, with `agreedSlot` and `deliveredAt`); UNREACHABLE → G7 ("we couldn't reach you", with "call me again"); FORFEITED → the prize was forfeited (the claim period ended, or the call desk ended it). */
         Claim: {
             /** Format: uuid */
             dropId: string;
             /** @enum {string} */
             status: "UNCLAIMED" | "DETAILS_CONFIRMED" | "CALLING" | "UNREACHABLE" | "CALLBACK_REQUESTED" | "DELIVERY_AGREED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "FORFEITED";
-            /** @description From telebirr KYC; read-only */
+            /** @description From telebirr KYC; read-only (checked against an ID at handover). While UNCLAIMED, the account's current KYC name. */
             recipientName: string;
-            contactPhone: string;
+            /** @description The number the call desk calls (E.164). While UNCLAIMED, the account's own number (the prefill for E1). Null once deleted, 90 days after the claim ended (DELIVERED or FORFEITED), and for an award forfeited before anyone confirmed it. */
+            contactPhone: string | null;
+            /** @description Calls the call desk has logged */
             attempts: number;
             /** Format: date-time */
-            lastAttemptAt?: string | null;
-            agreedSlot?: {
+            lastAttemptAt: string | null;
+            /** @description The delivery or pickup agreed on the call. `place` is null once deleted (with the phone). */
+            agreedSlot: {
                 /** Format: date-time */
-                at?: string;
-                place?: string;
+                at: string;
+                place: string | null;
             } | null;
             /** Format: date-time */
-            deliveredAt?: string | null;
-            /** Format: date-time */
+            deliveredAt: string | null;
+            /**
+             * Format: date-time
+             * @description 14 days after the close. Until then the winner can confirm details and ask for a call; at the deadline an UNCLAIMED or UNREACHABLE award is forfeited.
+             */
             claimDeadline: string;
-            supportNumber?: string;
+            /** @description The DROP support line (may be empty outside production) */
+            supportNumber: string;
         };
         /** @description Ladder and entry fee: checked by the guardrails, not by this schema (→ 422 LADDER_INVALID with `reason`): 1–10 fees, each a whole ETB amount of ETB 1–50, never decreasing, each step at most 1.7× the previous, entry fee ETB 0–50, entry + ladder at most ETB 200. Phases (→ 422 VALIDATION): 1–8 phases, the first at fromS 0, fromS strictly increasing and before maxDurationS, resetS at least 30 and never increasing. maxDurationS (the safety stop) is between the first resetS and 10800. Schedule (→ 422 VALIDATION): startAt at least 30 minutes in the future and registrationOpensAt at least 30 minutes before startAt (the funding gate counts registrations at T−30 min); both between 2000 and 2099 UTC. Their `errors[].type`: `guardrail.start_not_in_future`, `guardrail.start_too_soon`, `guardrail.registration_not_before_start`, `guardrail.registration_after_funding_gate`. publish checks them again. Times are stored to the millisecond. The product must exist and have at least one image. */
         AdminDropCreate: {
@@ -2525,13 +2724,16 @@ export interface components {
             productName: string;
             winnerHandle: string;
             recipientName: string;
-            contactPhone: string;
-            status: string;
+            contactPhone: string | null;
+            /** @enum {string} */
+            status: "DETAILS_CONFIRMED" | "CALLING" | "UNREACHABLE" | "CALLBACK_REQUESTED" | "DELIVERY_AGREED" | "OUT_FOR_DELIVERY";
             attempts: number;
             /** Format: date-time */
-            lastAttemptAt?: string | null;
+            lastAttemptAt: string | null;
             /** Format: date-time */
             claimDeadline: string;
+            /** @description The deadline has passed and the claim hasn't ended */
+            overdue: boolean;
         };
     };
     responses: {

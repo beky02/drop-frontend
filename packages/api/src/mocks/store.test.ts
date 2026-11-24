@@ -36,6 +36,15 @@ const poll = (orderId: string) =>
 const codeOf = (result: { error?: unknown; response: Response }) =>
   toProblem(result.error, result.response).code;
 const logOf = (op: string) => mock.log.filter((entry) => entry.op === op);
+const claim = (contactPhone: string, dropId: string = won) =>
+  api.POST("/awards/{dropId}/claim", {
+    params: { path: { dropId }, header: idempotencyHeader(key()) },
+    body: { contactPhone },
+  });
+const callback = (dropId: string = won) =>
+  api.POST("/awards/{dropId}/callback", {
+    params: { path: { dropId }, header: idempotencyHeader(key()) },
+  });
 
 describe("join", () => {
   it("takes the entry fee once: the same key replays 201 with the same body, a new key answers 200 already joined", async () => {
@@ -442,16 +451,88 @@ describe("lists and claims", () => {
       }),
     );
     expect(confirmed).toMatchObject({ status: "DETAILS_CONFIRMED", contactPhone: "+251911000042" });
-    const callback = await unwrap(
-      api.POST("/awards/{dropId}/callback", {
-        params: { path: { dropId: won }, header: idempotencyHeader(key()) },
-      }),
-    );
-    expect(callback.status).toBe("CALLBACK_REQUESTED");
+    // 0.11.0: a call is already due, so "call me again" answers 200 with nothing changed.
+    expect((await callback()).data?.status).toBe("DETAILS_CONFIRMED");
 
     const other = await api.GET("/awards/{dropId}", { params: { path: { dropId: lost } } });
     expect(other.response.status).toBe(403);
     expect(codeOf(other)).toBe("FORBIDDEN");
+  });
+});
+
+describe("claim (0.11.0)", () => {
+  const claimOf = () => mock.db.claims[won]!;
+
+  it("403 FORBIDDEN for an unknown drop too, never 404: the answer doesn't say which", async () => {
+    const unknown = "00000000-0000-4000-8000-000000000000";
+    const answers = [
+      await api.GET("/awards/{dropId}", { params: { path: { dropId: unknown } } }),
+      await claim("+251911000042", unknown),
+      await callback(unknown),
+    ];
+    expect(answers.map((a) => [a.response.status, codeOf(a)])).toEqual([
+      [403, "FORBIDDEN"],
+      [403, "FORBIDDEN"],
+      [403, "FORBIDDEN"],
+    ]);
+  });
+
+  it("the body is exact and the number is +2519… or +2517… in ASCII digits (422 VALIDATION, nothing changed)", async () => {
+    const bodies: unknown[] = [
+      { contactPhone: "+251911000042", recipientName: "Someone Else" },
+      { contactPhone: "+251811000042" },
+      { contactPhone: "+25191100004" },
+      { contactPhone: "+2519١١٠٠٠٠٤٢" }, // Arabic-Indic digits used to reach the server
+      {},
+    ];
+    for (const body of bodies) {
+      const answer = await api.POST("/awards/{dropId}/claim", {
+        params: { path: { dropId: won }, header: idempotencyHeader(key()) },
+        body: body as never,
+      });
+      expect([answer.response.status, codeOf(answer)], JSON.stringify(body)).toEqual([
+        422,
+        "VALIDATION",
+      ]);
+    }
+    expect(claimOf()).toMatchObject({ status: "UNCLAIMED", recipientName: "Selam Tesfaye" });
+  });
+
+  it('from UNREACHABLE a number (new or the same) also asks for a call; so does "call me again" from CALLING', async () => {
+    claimOf().status = "UNREACHABLE";
+    expect((await claim(claimOf().contactPhone!)).data?.status).toBe("CALLBACK_REQUESTED");
+    claimOf().status = "CALLING";
+    expect((await callback()).data?.status).toBe("CALLBACK_REQUESTED");
+    claimOf().status = "UNREACHABLE";
+    expect((await callback()).data?.status).toBe("CALLBACK_REQUESTED");
+  });
+
+  it.each(["DELIVERY_AGREED", "OUT_FOR_DELIVERY", "DELIVERED", "FORFEITED"] as const)(
+    "%s: both writes are 409 INVALID_STATE and nothing changes",
+    async (status) => {
+      claimOf().status = status;
+      const before = claimOf().contactPhone;
+      const answers = [await claim("+251711000042"), await callback()];
+      expect(answers.map((a) => [a.response.status, codeOf(a)])).toEqual([
+        [409, "INVALID_STATE"],
+        [409, "INVALID_STATE"],
+      ]);
+      expect(claimOf()).toMatchObject({ status, contactPhone: before });
+    },
+  );
+
+  it('"call me again" before the details are confirmed is 409 INVALID_STATE', async () => {
+    const answer = await callback();
+    expect([answer.response.status, codeOf(answer)]).toEqual([409, "INVALID_STATE"]);
+    expect(claimOf().status).toBe("UNCLAIMED");
+  });
+
+  it("after claimDeadline both writes are 409 INVALID_STATE", async () => {
+    claimOf().claimDeadline = NOW.toISOString();
+    expect(codeOf(await claim("+251911000042"))).toBe("INVALID_STATE");
+    claimOf().status = "UNREACHABLE";
+    expect(codeOf(await callback())).toBe("INVALID_STATE");
+    expect(claimOf().status).toBe("UNREACHABLE");
   });
 });
 
