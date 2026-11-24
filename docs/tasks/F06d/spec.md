@@ -12,6 +12,8 @@ touches_security: true # true → security-reviewer (sessionStorage per user)
 ---
 # F06d — "Use free bids first?" once per drop
 
+> **Superseded (24 Nov 2026):** paid bids only — free bid tokens were removed ([ADR-F09](../../decisions/ADR-F09-paid-bids-only.md)), so this ask goes; [F13](../F13/spec.md) removes it from the code. Kept as history.
+
 **Design frames:** none (a step of the bid's sheet flow)  
 **Depends on:** F06b  
 **Read first:** CLAUDE.md, PRD §5 (spend order), §7.3, `docs/tasks/F06b/plan.md` (Q2, Q3, B13, B14), contract

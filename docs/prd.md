@@ -2,6 +2,8 @@
 
 2026-11-18 · Bereket · Telebirr mini-app · Status: Draft for review
 
+> **Product changes (24 Nov 2026):** (1) **Paid bids only.** There are no free bid tokens: every bid is paid from the DROP balance, and a user tops up from telebirr to bid ([ADR-F09](decisions/ADR-F09-paid-bids-only.md)). (2) **Joining stays open while the drop is live**, until it ends ([ADR-F10](decisions/ADR-F10-join-while-live.md)). The sections below are updated; drop-backend's contract follows with requests 018 and 019.
+
 > **Status note (19 Nov 2026):** the design review (TDD §0) introduced an **ETB 10 entry fee**, a **one-tap bid button**, a **practice drop**, and **prize claim by phone call**. These are not yet reflected below. Until this PRD is updated, follow TDD v1.2 §0 for these points. The entry fee is configurable per drop (`entry_fee_santim`, 0 = free), so both versions can be built.
 
 ## 1. Product summary
@@ -15,7 +17,7 @@
 | Topic          | v2 decision                                                                                                                                      | Replaces                                                                               |
 |----------------|--------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
 | Channel        | Telebirr mini-app (H5). Telebirr login and payment. SMS and telebirr push for notifications only.                                                | Standalone web + OTP + React Native (PRD v1); SMS/VAS channel (Ethio Telecom proposal) |
-| Joining        | Free registration before the auction starts; registration closes at start.                                                                       | Paid participation fee (proposal)                                                      |
+| Joining        | Registration opens before the auction starts and **stays open while it is live**, until it ends (ADR-F10, 24 Nov 2026). Entry fee per drop (TDD §0). | Paid participation fee (proposal)                                                      |
 | Bid fee        | **Gentle rising ladder**, 10 bids max per user per auction. Default ETB 2, 3, 5, 8, 10, 15, 20, 25, 30, 40 (**max ETB 158 per auction**).        | Flat ETB 5 (PRD v1); ETB 1 → 3,000 (demo); 1 → 1,280 doubling (proposal)               |
 | Clock          | **Step-down timer**: each bid resets the clock; the reset length shrinks in phases (5:00 → 3:00 → 1:00 → 0:30).                                  | 10-second reset (PRD v1, demo); undefined step-down (proposal)                         |
 | Winner         | Last valid bidder wins the product **free**. No final price.                                                                                     | Winner pays final price (PRD v1)                                                       |
@@ -23,7 +25,7 @@
 | Double bid     | Removed from v1.                                                                                                                                 | PRD v1                                                                                 |
 | Currency shown | ETB everywhere. No "coins" or "credits".                                                                                                         | Coins (proposal), credits (PRD v1)                                                     |
 | Wallet         | DROP balance topped up from telebirr. Unused balance refundable to the same telebirr account. **No withdrawals to third parties, no transfers.** | "Refund and withdrawal" (proposal)                                                     |
-| Free bids      | Every verified user gets free bid tokens that work exactly like paid bids (see §7.3).                                                            | —                                                                                      |
+| Free bids      | **None.** Every bid is paid from the DROP balance; a user tops up from telebirr to bid (ADR-F09, 24 Nov 2026).                                   | Free bid tokens (PRD v2.0 §7.3)                                                                                      |
 
 ### 1.2 Goals
 
@@ -69,7 +71,7 @@ Auto-bidding, double bid, multi-winner auctions, user-to-user transfers, cash-ou
 
 1.  **Bounded loss.** Users never feel they lost a lot (DROP: ladder cap of ETB 158 plus daily and monthly limits).
 
-2.  **A way to not lose.** Loss recovery (Buy-Now) or a free entry route (DROP: free bid tokens in v1, spent-fee credit toward buying the product in v1.1).
+2.  **A way to not lose.** Loss recovery (Buy-Now) or a free entry route (DROP: spent-fee credit toward buying the product in v1.1; the free bid tokens planned for v1 were removed on 24 Nov 2026, ADR-F09).
 
 3.  **Visible fairness.** Real winners, a public log, no bots, and server time.
 
@@ -126,7 +128,7 @@ Auto-bidding, double bid, multi-winner auctions, user-to-user transfers, cash-ou
 
 - One ladder per drop, published before registration opens, and never changed after the first registration.
 
-- A free bid token (§7.3) replaces the fee of whatever bid number it is used on.
+- Every bid pays its ladder fee from the DROP balance. There are no free bid tokens (ADR-F09).
 
 Why gentle: in the demo's ladder, 96% of the maximum spend sat in the last four bids. Here the last four bids are 72% of a far smaller total (ETB 115 of 158), so a user who "goes all in" loses at most ETB 158.
 
@@ -159,13 +161,13 @@ A bid is valid only if, **at the moment the server records it**:
 
 - the drop is LIVE and the server clock is before the deadline;
 
-- the user registered before the start, is verified, and is not paused by a limit, self-exclusion or suspension;
+- the user is registered in the drop (before the start or while it is live, ADR-F10), is verified, and is not paused by a limit, self-exclusion or suspension;
 
 - the user is **not already the leader** (no outbidding yourself);
 
 - the user has bids left (fewer than 10 used);
 
-- the user has enough balance or a free token for this bid's fee;
+- the user has enough balance for this bid's fee (otherwise they top up from telebirr and bid again);
 
 - the request has not been processed before (idempotency).
 
@@ -185,7 +187,7 @@ Rejected bids are never charged and never reset the clock. The user always sees 
 
 ### 4.6 Cancellation
 
-If a drop is cancelled after it starts (product problem, system fault, regulator instruction), **every bid fee in that drop is refunded automatically to DROP balances within 1 hour**, free tokens are restored, and a public notice explains why.
+If a drop is cancelled after it starts (product problem, system fault, regulator instruction), **every bid fee in that drop is refunded automatically to DROP balances within 1 hour**, and a public notice explains why.
 
 ## 5. User experience
 
@@ -237,11 +239,11 @@ Confirm name (prefilled from telebirr KYC) → choose delivery or pickup → con
 
 **S1 · Home — "Today's drops"**
 
-- Top: DROP balance (tap → Wallet) and free bids available (🎟 2).
+- Top: DROP balance (tap → Wallet).
 
 - Tabs: **Live now · Upcoming · Results**.
 
-- Card: product photo, name, "Starts 8:00 PM" or a live clock, number joined, and a **Join** or **Enter** button.
+- Card: product photo, name, "Starts 8:00 PM" or a live clock, number joined, and a **Join** or **Enter** button. A live drop the user hasn't joined still offers **Join** (ADR-F10).
 
 - A "Recent winners" strip with real pseudonymous winners and delivery photos (consented).
 
@@ -357,9 +359,7 @@ No marketing pushes between 11 PM and 7 AM, and never more than 3 marketing mess
 
 - **Return to telebirr:** the user can return their unused balance to the same telebirr account at any time; it is processed within 24 h. A balance left untouched for 12 months is returned automatically.
 
-- **Free bid tokens** are not money. They are tracked separately, never convert to ETB, and expire after 30 days.
-
-- **Spend order:** if the user holds a free token, the app asks once per drop, "Use free bids first?" (default yes).
+- **Bids are paid from the balance only.** There are no free bid tokens and no spend-order question (ADR-F09, 24 Nov 2026). A user short of the next fee tops up from telebirr: before joining (A4b), from the waiting room's readiness card, or in the live room (C9a, except in the final phase).
 
 - **Ledger:** every balance change is an append-only ledger entry (top-up, bid fee, refund, return-to-telebirr, adjustment). There is no direct balance editing.
 
@@ -401,11 +401,11 @@ No marketing pushes between 11 PM and 7 AM, and never more than 3 marketing mess
 
 - **Monitoring:** flag users in the top 1% by spend for an ops review; report monthly what share of revenue comes from the top 5% of spenders.
 
-### 7.3 Free bid route
+### 7.3 Free bid route (removed)
 
-Every verified user receives **1 free bid token per day** (maximum 3 held, valid 30 days). A token can be used for **any** bid number in any drop and works exactly like a paid bid: same clock reset, same chance to win, same 10-bid cap.
+**Removed on 24 Nov 2026 by the product owner (ADR-F09): paid bids only.** No free bid tokens are granted, shown or used. Every bid is paid from the DROP balance, and a user tops up from telebirr to bid.
 
-The purpose is to give everyone a genuine way to take part without paying. UK prize-competition law uses this kind of free entry route to keep promotions outside lottery rules. Ethiopian counsel must confirm whether a similar route helps here (see §10). Free bids are shown with the same prominence as paid bids, never hidden.
+PRD v2.0 planned 1 free token per day (at most 3 held, valid 30 days) as a free entry route, the way UK prize-competition law keeps promotions outside lottery rules. Without it, §10.2's lottery-classification risk has one mitigation fewer: Ethiopian counsel should review that risk before the paid pilot.
 
 ## 8. Admin and operations
 
@@ -417,8 +417,8 @@ The purpose is to give everyone a genuine way to take part without paying. UK pr
 | **Winner desk**      | KYC match, delivery or pickup booking, proof of delivery with photo, and a 14-day claim timer.                                                                                                                            |
 | **Wallet & refunds** | Ledger viewer, refund queue, dispute cases, manual adjustments (reason + second approver, never above ETB 1,000).                                                                                                         |
 | **Users**            | Search, KYC level, limits, breaks and exclusions (read-only to ops), suspensions, duplicate-account review.                                                                                                               |
-| **Reports**          | Per drop: registrations, active bidders, bids, fees collected, free tokens used, product and delivery cost, net, winner, delivery status. Monthly: compliance pack for Ethio Telecom and the regulator.                   |
-| **Feature flags**    | Paid bidding, top-up, free tokens, new channels. Changes need two approvals and a recorded clearance reference.                                                                                                           |
+| **Reports**          | Per drop: registrations, active bidders, bids, fees collected, product and delivery cost, net, winner, delivery status. Monthly: compliance pack for Ethio Telecom and the regulator.                   |
+| **Feature flags**    | Paid bidding, top-up, new channels. Changes need two approvals and a recorded clearance reference.                                                                                                           |
 | **Audit**            | Every admin action is logged and tamper-evident (hash-chained) and visible to the compliance role.                                                                                                                        |
 
 **Roles:** Admin, Ops, Finance, Support, Compliance (read-only + flags). Least privilege; nobody can both schedule a drop and approve its cancellation.
@@ -463,7 +463,6 @@ Average spend depends on how many bids people use: 2 bids = ETB 5, 4 bids = ETB 
 |-----------------------------|-----------------------------------------------------|-----------------------------------------------------------------------------------------------------------|
 | `TOPUP_ENABLED`             | Real telebirr top-ups                               | Telebirr merchant contract, legal opinion                                                                 |
 | `PAID_BIDDING_ENABLED`      | Bids charged to DROP balance                        | Written regulator position (Ethiopian Lottery Service and/or Ministry of Trade) and telebirr whitelisting |
-| `FREE_TOKENS_ENABLED`       | Daily free bid tokens                               | Can launch first (free-to-play pilot)                                                                     |
 | `PRIZE_FULFILLMENT_ENABLED` | Shipping real prizes                                | Tax treatment confirmed                                                                                   |
 | `WINNER_PAYS_PRICE`         | Switches to "winner pays final price"               | Kept as a pivot option if the regulator requires it                                                       |
 | `SPENT_FEE_CREDIT`          | Losers can use fees spent toward buying the product | v1.1 consumer-protection option                                                                           |
@@ -472,7 +471,7 @@ Average spend depends on how many bids people use: 2 bids = ETB 5, 4 bids = ETB 
 
 | Risk                                          | Why                                                                                                                                            | Mitigation                                                                                                                                                             |
 |-----------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Classified as a lottery / game of chance**  | Paying for a chance at a free product is the classic lottery shape. The "free product" choice makes this **the highest-risk version** of DROP. | Free bid route (§7.3); bounded spend; deterministic, published rules; regulator letter before paid launch; `WINNER_PAYS_PRICE` and `SPENT_FEE_CREDIT` ready as pivots. |
+| **Classified as a lottery / game of chance**  | Paying for a chance at a free product is the classic lottery shape. The "free product" choice makes this **the highest-risk version** of DROP. | Bounded spend; deterministic, published rules; regulator letter before paid launch; `WINNER_PAYS_PRICE` and `SPENT_FEE_CREDIT` ready as pivots. The free bid route (§7.3) was removed on 24 Nov 2026 (ADR-F09): counsel should review this risk without it. |
 | **Telebirr refuses or later removes the app** | Telebirr is under a December 2025 order to block betting flows.                                                                                | Lead with compliance: rules, limits, logs, a monthly report and the regulator letter. Show how DROP differs from betting.                                              |
 | **Prize taxation**                            | Proclamation 1395/2025 taxes winnings from games of chance, including prize draws.                                                             | Confirm with the Ministry of Revenue and decide who bears the tax; disclose it in the rules.                                                                           |
 | **Data protection**                           | Proclamation 1321/2024: register with the Ethiopian Communications Authority and keep personal data in Ethiopia.                               | Host in Ethiopia; data-protection impact assessment; minimal data collection.                                                                                          |
@@ -501,11 +500,9 @@ Average spend depends on how many bids people use: 2 bids = ETB 5, 4 bids = ETB 
 
 1.  **Phase 0 – Build & QA (test balance only).** Internal drops and load tests.
 
-2.  **Phase 1 – Free-to-play pilot.** Free bid tokens only, DROP-funded small prizes. This proves the UX, fairness and operations, builds an audience, and gives the regulator and Ethio Telecom something real to review without anyone paying.
+2.  **Phase 1 – Capped paid pilot** (after written clearance): 1 drop/day, products under ETB 40,000, 5,000-user cohort, weekly reporting to Ethio Telecom. (The free-to-play pilot planned here was removed on 24 Nov 2026 with the free bid tokens, ADR-F09: users top up to bid from the first real drop.)
 
-3.  **Phase 2 – Capped paid pilot** (after written clearance): 1 drop/day, products under ETB 40,000, 5,000-user cohort, weekly reporting to Ethio Telecom.
-
-4.  **Phase 3 – Scale.** More drops, bigger products, more languages.
+3.  **Phase 2 – Scale.** More drops, bigger products, more languages.
 
 ### 11.3 Acceptance criteria (excerpt)
 
@@ -521,7 +518,7 @@ Average spend depends on how many bids people use: 2 bids = ETB 5, 4 bids = ETB 
 
 - The last valid bidder is recorded as winner within 1 s of the deadline and shown to all clients within 2 s.
 
-- Cancelling a live drop refunds 100% of its fees and restores free tokens automatically.
+- Cancelling a live drop refunds 100% of its fees automatically.
 
 - The public bid log matches the internal bid table, and the daily hash verifies.
 

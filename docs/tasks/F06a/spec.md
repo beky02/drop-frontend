@@ -12,6 +12,8 @@ touches_security: false # true → security-reviewer
 ---
 # F06a — The live room and every state the server's state produces
 
+> **Changed (24 Nov 2026):** joining stays open while a drop is live ([ADR-F10](../../decisions/ADR-F10-join-while-live.md)); [F14](../F14/spec.md) replaces the "joining closed → watch only" behaviour below once contract request 019 lands. Kept as history.
+
 **Design frames:** C1 (no sheet), C4–C7, C8 (no toast), C9a–C9c (C9a's tap is F06c), C10, C11, spectator, G1, G3  
 **Depends on:** F03a F03b F05 F05e F05f  
 **Read first:** CLAUDE.md, docs/design/design-spec.md §3, §5, §8, docs/tdd.md §6, §9, `docs/tasks/F06/spec.md` notes,

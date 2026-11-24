@@ -2,7 +2,7 @@
 id: F12
 title: "Hardening"
 status: todo # todo → in_progress → planned → verifying → done | blocked
-depends_on: [F01, F02, F03, F04, F05, F06, F07, F08, F09, F10, F11]
+depends_on: [F01, F02, F03, F04, F05, F06, F07, F08, F09, F10, F11, F13, F14]
 frames: ["all"]
 touches_money: true # true → money-reviewer
 touches_live: true # true → live-clock-reviewer
@@ -20,7 +20,7 @@ touches_security: true # true → security-reviewer
 - Low-end Android profiling (throttled 4× CPU, slow 3G): first load < 300 KB gz, TTI < 4 s, live room input-to-spinner < 100 ms.
 - a11y audit (axe + manual screen-reader pass of the live room), reduced motion.
 - Amharic copy review pass (remove all TODO(am)); English review.
-- Full e2e journeys against a local drop-backend (not mocks): join → top-up → bid → win → claim; spectator; cancelled drop refunds.
+- Full e2e journeys against a local drop-backend (not mocks): join → top-up → bid → win → claim; a spectator who joins while live (ADR-F10); cancelled drop refunds. Paid bids only (ADR-F09). F06h's mock journey is the template.
 - telebirr UAT app run on real devices; nginx config for `out/` with `try_files $uri $uri.html $uri/ =404`.
 
 ## Acceptance criteria

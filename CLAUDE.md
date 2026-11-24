@@ -19,6 +19,7 @@ Read before any task: `docs/design/design-spec.md` (the UI source of truth), `do
 8. **English by default, Amharic complete.** Default locale `en` (ADR-F08); a saved language always wins; all strings in `packages/i18n` messages in both (no hard-coded copy). Amharic body text ≥ 13 px, line-height ≥ 1.5.
 9. **Privacy.** Never display a full phone number of anyone but the user themself (only on E1/E2). Show `phoneMask` only when the API provides it; otherwise "Verified telebirr user · number hidden".
 10. **Budget.** Mini-app first load < 300 KB gzipped (size-limit in CI). Touch targets ≥ 48 px. Works at 360 × 800 with 3G latency.
+11. **Paid bids only** (ADR-F09, 24 Nov 2026). No free bid tokens anywhere: every bid sends `useFreeToken: false`, nothing reads `freeTokens`, a user short of a fee tops up. **Joining stays open while a drop is live** (ADR-F10), built in F14 once contract request 019 is synced.
 
 ## Boundaries (ESLint `boundaries` / `no-restricted-imports`, enforced in `pnpm check`)
 - Apps import packages; apps never import each other; packages never import apps.

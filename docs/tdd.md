@@ -9,6 +9,11 @@ Nov 18, 2026 · @Bereket · Companion to *DROP — PRD v2.0*
 1. **Two separate repositories.** `drop-backend` (Python, FastAPI) owns the API, the WebSocket gateway, the engine, the workers and the `contracts/` folder. `drop-frontend` (Next.js) holds the telebirr mini-app and the admin console.
 2. **Backend framework: FastAPI** (replaces NestJS everywhere in this doc). The bid path is limited by the PostgreSQL row lock, not by the framework, so raw speed doesn't decide the choice. FastAPI wins because Kelal Sport already uses it, so the ledger, outbox, module-boundary checks and the `/task` workflow can be reused. FastAPI also generates the OpenAPI contract that the frontend builds its typed client from.
 
+**Product changes · 24 Nov 2026** (PRD status note; the contract follows with requests 018 and 019):
+
+1. **Paid bids only** ([ADR-F09](decisions/ADR-F09-paid-bids-only.md)). No free bid tokens are granted, shown or used. The mini-app sends `useFreeToken: false` on every bid and never reads `freeTokens`. The token parts of this document (`free_tokens`, `paid_with = 'FREE_TOKEN'`, `useFreeToken`, the token branch of §5.2, token restore on cancel, `FREE_TOKENS_ENABLED`) are **superseded**; they stay below only until drop-backend removes them (request 018).
+2. **Join while live** ([ADR-F10](decisions/ADR-F10-join-while-live.md)). The join (§5.5) is accepted while the drop is `LIVE` before its deadline, not only while `SCHEDULED`. `JOIN_CLOSED` then means not open yet, paused, postponed, cancelled or over. A spectator who joins resubscribes to get their `you` (§6). Until request 019 lands, the contract still refuses a join after the start.
+
 The mini-app is built as a **Next.js static export** (`output: 'export'`) and served as flat files to the telebirr WebView. That rules out dynamic route segments without `generateStaticParams`, cookies, rewrites, Server Actions and default image optimisation. So routes use query parameters (`/drop?id=…`), and all data is fetched on the client. Sections 1.3 and 12 below are updated; each repo's kickoff pack (`KICKOFF.md`) has its own repository structure.
 
 ## 0. Changes in v1.1 (design review)
@@ -21,7 +26,7 @@ The mini-app is built as a **Next.js static export** (`output: 'export'`) and se
 | 4 | **Prize claim by phone call** (E1 confirm details → E2 "we'll call you" → E3 status; G7 "couldn't reach you" after 2 attempts). | `prize_claims` + `claim_contact_attempts`; admin call queue; a "call me again" request. | 4, 7 |
 | 5 | **Settings**: language, drop reminders, SMS reminders, "show my number to bidders". | User preference columns; locale is used for SMS too. | 4, 7 |
 | 6 | **Masked phone in the live feed** ("+251 9•• ••• •42") or "Verified telebirr user · number hidden". | **Opt-in, default OFF** (the design mock defaults to ON, so change that). The mask is computed on the server; the full number never goes to other clients. | 6, 8 |
-| 7 | **Spectators**: "Joining closed → Watch live" (G5). | Anyone can subscribe to a drop channel; bids are rejected with `NOT_REGISTERED`. | 6 |
+| 7 | **Spectators**: "Watch live", with a join bar while the drop is live (ADR-F10, 24 Nov 2026); G5 "Joining closed" once it is over, paused, postponed or cancelled. | Anyone can subscribe to a drop channel; bids are rejected with `NOT_REGISTERED`; a watcher who joins sends `sub` again for their `you`. | 6 |
 | 8 | **Live bar shows today's spend vs the daily limit** (C11 at ≥ 80%). | The private `you` event carries `todaySpent` and `dailyLimit`. | 6 |
 | 9 | **Edge states G1–G7** (loading, empty + "turn on drop alerts", offline, payment failed, joining closed, on a break, unreachable). | New `newDropAlerts` preference; break end time in `/me`; error codes mapped to screens. | 7, 9 |
 | 10 | **Share** button on drop detail. | Deep link into the mini-app drop page. | 7 |
@@ -144,11 +149,11 @@ Transitions happen only in the drop engine or through admin commands, each in on
 
 ### 3.3 Bid outcome
 
-A bid request is either **ACCEPTED** (row in `bids`, ledger debit or token use, clock reset) or **REJECTED** with a reason code. Both are recorded in `bid_attempts`; nothing partial is ever stored.
+A bid request is either **ACCEPTED** (row in `bids`, ledger debit, clock reset; no token use since 24 Nov 2026, ADR-F09) or **REJECTED** with a reason code. Both are recorded in `bid_attempts`; nothing partial is ever stored.
 
 Reason codes: `NOT_LIVE`, `TOO_LATE`, `NOT_REGISTERED`, `ALREADY_LEADING`, `NO_BIDS_LEFT`, `INSUFFICIENT_FUNDS`, `LIMIT_REACHED`, `EXCLUDED`, `FEE_CHANGED`, `RATE_LIMITED`, `DUPLICATE`, `FLAG_OFF`.
 
-Join reason codes (v1.1): `JOIN_CLOSED` (G5), `INSUFFICIENT_FUNDS` with `shortfallSantim` (A4b), `LIMIT_REACHED`, `ON_BREAK` (G6), `EXCLUDED`, `FLAG_OFF`, `ALREADY_JOINED` (idempotent: returns the existing registration with 200).
+Join reason codes (v1.1): `JOIN_CLOSED` (G5; since 24 Nov 2026 only when not open yet, paused, postponed, cancelled or over, ADR-F10), `INSUFFICIENT_FUNDS` with `shortfallSantim` (A4b), `LIMIT_REACHED`, `ON_BREAK` (G6), `EXCLUDED`, `FLAG_OFF`, `ALREADY_JOINED` (idempotent: returns the existing registration with 200).
 
 ### 3.4 Wallet ledger entry types
 
@@ -280,6 +285,7 @@ CREATE TABLE ledger_entries (
   CHECK (balance_after_santim = balance_before_santim + amount_santim)
 );
 
+-- superseded 24 Nov 2026 (ADR-F09, paid bids only): kept until drop-backend removes it (request 018)
 CREATE TABLE free_tokens (
   id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users,
   granted_at timestamptz NOT NULL, expires_at timestamptz NOT NULL,
@@ -397,7 +403,7 @@ new_deadline = min( max(current_deadline, now + reset_s), hard_stop )
 
 ### 5.2 Bid transaction (the hot path)
 
-`POST /v1/drops/:id/bids {expectedBidNumber, useFreeToken, idempotencyKey}`
+`POST /v1/drops/:id/bids {expectedBidNumber, useFreeToken, idempotencyKey}` (`useFreeToken` is always false since 24 Nov 2026: paid bids only, ADR-F09; the token branch below is superseded until drop-backend removes it, request 018)
 
 Lock order is always **drop → registration → wallet → spend\_counters**. This prevents deadlocks.
 
@@ -439,7 +445,7 @@ COMMIT;
 
 Rejections write a `bid_attempts` row (in its own small transaction) and return `409` with the reason code. Keep this transaction under **5 ms**: no network calls, no logging I/O inside it. A single hot drop row in PostgreSQL handles several hundred of these transactions per second, well above the launch target (§10).
 
-**Before the transaction** (cheap rejections that never touch the lock): JWT valid, flag `PAID_BIDDING_ENABLED` (or `FREE_TOKENS_ENABLED` for token bids), Redis rate limit (one bid per user per drop per 700 ms), drop is LIVE in cache.
+**Before the transaction** (cheap rejections that never touch the lock): JWT valid, flag `PAID_BIDDING_ENABLED` (the `FREE_TOKENS_ENABLED` token path is superseded: paid bids only, ADR-F09), Redis rate limit (one bid per user per drop per 700 ms), drop is LIVE in cache.
 
 ### 5.3 Drop engine (scheduler, closer, sweeper)
 
@@ -467,7 +473,7 @@ Because bids lock the same row and check `clock_timestamp() < deadline_at`, **a 
 
 - **Sweeper (every 1 s):** `SELECT id FROM drops WHERE status='LIVE' AND deadline_at <= clock_timestamp()` closes any drop the closer missed, for example after a crash. This is the restart-recovery path: on boot the engine runs the sweeper first, then rebuilds its timers.
 - **Pause/resume (admin, two approvals):** pause sets `paused_at` and status `PAUSED` (bids are rejected). Resume adds `now − paused_at` to `paused_total_s` and sets `deadline_at = now + max(remaining_at_pause, current reset_s)`, so nobody loses time.
-- **Cancel:** in one transaction, `CANCELLED` plus a `DROP_CANCEL_REFUND` ledger entry for every `BID_DEBIT` of that drop, and free tokens restored with a 30-day expiry. Refunds are idempotent per (drop, bid).
+- **Cancel:** in one transaction, `CANCELLED` plus a `DROP_CANCEL_REFUND` ledger entry for every `BID_DEBIT` of that drop, and free tokens restored with a 30-day expiry (superseded: no tokens since ADR-F09). Refunds are idempotent per (drop, bid).
 
 ### 5.4 Outbox relay
 
@@ -481,6 +487,8 @@ A tiny loop: `SELECT … FROM outbox WHERE published_at IS NULL ORDER BY id LIMI
 BEGIN;
 SELECT * FROM drops WHERE id=$d FOR SHARE;    -- conflicts with the engine's FOR UPDATE at start
   -- status = 'SCHEDULED' AND clock_timestamp() < start_at        else JOIN_CLOSED
+  --   ADR-F10 (24 Nov 2026, request 019): OR (status = 'LIVE' AND clock_timestamp() < deadline_at),
+  --   taken FOR UPDATE like a bid so a join and the close can't both win
   -- flag check; user_limits break / exclusion                    else ON_BREAK / EXCLUDED
 INSERT INTO registrations (drop_id, user_id) VALUES ($d, $u)
   ON CONFLICT DO NOTHING RETURNING *;          -- none → ALREADY_JOINED (200, return existing)
@@ -498,7 +506,7 @@ The lock order is the same as for bids: drop → registration → wallet → spe
 
 **Leaving:** `DELETE …/registrations` is allowed only before the start **and only when no entry fee was paid** ("entry fee is non-refundable once paid").
 
-**Low balance (A4b):** the client opens top-up for the shortfall (rounded up to a preset), and after the top-up is confirmed it calls join again with the **same** idempotency key, so the user can never be charged twice. If registration has closed in the meantime, the money stays in the balance and the user sees G5.
+**Low balance (A4b):** the client opens top-up for the shortfall (rounded up to a preset), and after the top-up is confirmed it calls join again with the **same** idempotency key, so the user can never be charged twice. If registration has closed in the meantime (since ADR-F10: the drop ended, paused, was postponed or cancelled), the money stays in the balance and the user sees G5.
 
 ## 6. Real-time protocol
 
@@ -522,7 +530,7 @@ Bids are **not** sent over the socket. They go through `POST /bids`, so idempote
 | `phase.soon` | nextPhase, at, newResetSeconds |
 | `paused` / `resumed` | deadline |
 | `closed` | closedAt, winnerHandle, totalBids, finalHash |
-| `you` (private channel) | bidsUsed, spent, nextFee, balance, tokens, isLeader, limitWarnings |
+| `you` (private channel) | bidsUsed, spent, nextFee, balance, isLeader, limitWarnings (`tokens` ignored since 24 Nov 2026, ADR-F09) |
 | `pong` | `{t0, serverTime}` |
 
 **Gap handling:** if the client sees `seq` jump by more than 1, it requests `sub` again and gets a fresh snapshot. The server is always right.
@@ -531,10 +539,10 @@ Bids are **not** sent over the socket. They go through `POST /bids`, so idempote
 
 **v1.1 payload additions**
 
-- `snapshot`: `entryFee`, `ladder` (array), `maxSpend` (entry + ladder), `registeredCount`, `isRegistered` (false = spectator; the UI shows *Watch live* without a bid bar).
+- `snapshot`: `entryFee`, `ladder` (array), `maxSpend` (entry + ladder), `registeredCount`, `isRegistered` (false = spectator; the UI shows *Watch live* without a bid bar, and a join bar while the drop is live, ADR-F10; after a 201 join the client sends `sub` again for its `you`).
 - Each bid in `snapshot`/`bid`: `handle`, `seq`, `at`, and `phoneMask` **only if that bidder opted in**, otherwise `null` (the UI shows "Verified telebirr user · number hidden").
 - `you`: adds `entryPaid`, `todaySpent`, `dailyLimit`, `monthSpent`, `monthlyLimit`, `breakUntil`. The client shows the C11 near-limit line at ≥ 80% and the C9c lock at 100%.
-- `registered` event (before start): `registeredCount`, used on Home, Detail and the Waiting room.
+- `registered` event (before start, and while live since ADR-F10): `registeredCount`, used on Home, Detail, the Waiting room and the live room's app bar.
 
 ### 6.3 Time sync
 
@@ -551,16 +559,16 @@ All JSON. Errors use `{code, message, details}`. Every POST that changes state n
 | `POST /v1/auth/telebirr` | Exchange the telebirr auth code for a session |
 | `POST /v1/auth/refresh` | Refresh the session |
 | `POST /v1/me/consent` | Accept rules and terms (version) |
-| `GET /v1/me` | Profile, handle, KYC level, limits, tokens |
+| `GET /v1/me` | Profile, handle, KYC level, limits |
 | `GET /v1/drops?status=live\|upcoming\|results` | Lists for the Home tabs |
 | `GET /v1/drops/:id` | Detail: product, ladder, phases, rules, counts |
-| `POST /v1/drops/:id/registrations` | Join (free) |
+| `POST /v1/drops/:id/registrations` | Join (entry fee from the balance), before the start or while live (ADR-F10) |
 | `DELETE /v1/drops/:id/registrations` | Leave (only before start) |
 | `GET /v1/drops/:id/me` | My state in this drop (bids used, spent, next fee) |
-| `POST /v1/drops/:id/bids` | `{expectedBidNumber, useFreeToken}` → `201 {bidId, seq, receiptAt, deadline}` or `409 {code}` |
+| `POST /v1/drops/:id/bids` | `{expectedBidNumber, useFreeToken: false}` (paid bids only, ADR-F09) → `201 {bidId, seq, receiptAt, deadline}` or `409 {code}` |
 | `GET /v1/drops/:id/bids?afterSeq=` | Public bid log (paged) |
 | `GET /v1/drops/:id/result` | Winner handle, totals, final hash |
-| `GET /v1/wallet` | Balance, tokens, limits usage |
+| `GET /v1/wallet` | Balance, limits usage |
 | `GET /v1/wallet/ledger` | History (plain-language labels) |
 | `POST /v1/wallet/topups` | `{amount}` → telebirr order payload |
 | `GET /v1/wallet/topups/:id` | Poll status |
@@ -643,7 +651,7 @@ The **practice drop has no API**: it runs entirely in the mini-app.
   | --- | --- |
   | `/welcome` | A1 |
   | `/` (Home, tabs Live/Upcoming/Results) | A2, G1, G2 |
-  | `/drop/:id` | A3, G5 |
+  | `/drop/:id` | A3, G5 (join bar also while live, ADR-F10) |
   | `/drop/:id` join sheet | A4, A4b |
   | `/practice` | A5a–c |
   | `/drop/:id/wait` | B1 |
@@ -666,7 +674,7 @@ The **practice drop has no API**: it runs entirely in the mini-app.
 - **Live room layout:** a scrolling top part (product row, leader row, last 5 bids with masked phone or "number hidden") and a **pinned bottom bar** with the clock capsule, 4-segment phase bar, status line, bids left, spent `ETB x / 168` with a progress bar, today-vs-limit line at ≥ 80%, the button and a hint line ("Next bid ETB 10 · then ETB 15"). Phase banner (3 s), "too late" toast and "bid placed" toast sit above the bar.
 - **Practice drop:** `packages/practice` runs a local engine (same `packages/core` clock maths, phases shortened to 1:00) with labelled bots (`Bot_1`…, "Practice bot") and a purple "Practice drop · no money, no prize" banner. It never calls the bid API. An ESLint `no-restricted-imports` rule bans it from `apps/api`, `apps/engine` and `apps/gateway`, so a bot can never reach a real drop.
 - **State:** TanStack Query for REST; `useLiveDrop(dropId)` in `packages/live` owns the socket, snapshot, sequence-gap recovery and time sync. Server state always wins.
-- **Edge states:** one `States` component for G1–G7, driven by API error codes: network → G3; `JOIN_CLOSED` → G5; `ON_BREAK` → G6 with a countdown to `breakUntil`; telebirr `FAILED` → G4; claim `UNREACHABLE` → G7.
+- **Edge states:** one `States` component for G1–G7, driven by API error codes: network → G3; `JOIN_CLOSED` → G5 (over, paused, postponed or cancelled; a live drop stays joinable, ADR-F10); `ON_BREAK` → G6 with a countdown to `breakUntil`; telebirr `FAILED` → G4; claim `UNREACHABLE` → G7.
 - **i18n:** ICU messages, Amharic default, English (Afaan Oromo later). The language toggle in Settings saves `locale` on the server so SMS uses the same language.
 - **Budget and resilience:** under 300 KB gzipped first load; product images as WebP; subsetted Ethiopic font; reconnect backoff 0.5 → 8 s; the bid button is disabled when the socket has been stale for more than 3 s.
 - **Accessibility:** `role=timer` on the clock with `aria-live=off` (announce only phase changes, outbid and result via `aria-live=assertive`); reduced-motion mode with no confetti and no pulse.
@@ -725,7 +733,7 @@ Stored in `feature_flags`, cached for 5 s, and checked on the server before ever
 | M4 | 9–10 | Telebirr testbed (auth, top-up, notify, refund-based return), reconciliation, SMS reminders |
 | M5 | 11–12 | Admin: products, scheduler with guardrails, live monitor, **claims call desk** (E/G7 flow), reports, flags |
 | M6 | 13–14 | Hardening: load and chaos tests, security review, Amharic copy review, 20-person usability test, fairness page + verifier |
-| Pilot | 15+ | Practice + free-token pilot → capped paid pilot after written clearance |
+| Pilot | 15+ | Capped paid pilot after written clearance (the free-token pilot was removed on 24 Nov 2026, ADR-F09); practice drop for onboarding |
 
 ### 11.4 Open questions for Ethio Telecom
 

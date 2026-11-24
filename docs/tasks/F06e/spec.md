@@ -12,6 +12,8 @@ touches_security: true # true → security-reviewer (a dev-only control surface;
 ---
 # F06e — Live room demo panel in pnpm dev
 
+> **Superseded in part (24 Nov 2026):** paid bids only — free bid tokens were removed ([ADR-F09](../../decisions/ADR-F09-paid-bids-only.md)); [F13](../F13/spec.md) takes the free-bid parts below out of the code. Kept as history.
+
 **Design frames:** none (dev tooling)  
 **Depends on:** F06b  
 **Read first:** CLAUDE.md, `e2e/live-demo.ts`, `e2e/fake-live-server.ts`, `apps/miniapp/src/lib/mocks.ts` and

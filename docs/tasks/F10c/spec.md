@@ -1,10 +1,10 @@
 ---
 id: F10c
-title: "Split from F10: the wallet (F1) (deferred)"
+title: "Split from F10: the wallet (F1)"
 status: todo # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F07b, F10a]
 frames: ["F1"]
-touches_money: true # true → money-reviewer (balance, free bids, ledger, waiting top-ups, top-up)
+touches_money: true # true → money-reviewer (balance, ledger, waiting top-ups, top-up)
 touches_live: false # true → live-clock-reviewer
 touches_ui: true # true → design-match + a11y-i18n
 touches_api: true # true → contract-keeper (GET /wallet, GET /wallet/ledger)
@@ -18,11 +18,13 @@ touches_security: false # true → security-reviewer
 `GET /wallet/ledger`, `POST /wallet/topups`; `docs/tasks/F10/spec.md` (the parent)
 
 ## Goal
-`/wallet`: balance, free bids, top up, today vs limit, and the ledger in the user's language, with money that is
-paid but not yet credited shown as "paid, waiting". Deferred with the money path (README "Next up", 23 Nov 2026).
+`/wallet`: balance, top up, today vs limit, and the ledger in the user's language, with money that is paid but not
+yet credited shown as "paid, waiting". Since 24 Nov 2026 every bid is paid from the balance (ADR-F09, no free bids),
+so the wallet is on the money path that comes right after F06h (README "Next up"); today `/wallet` is a placeholder
+behind a bottom-nav tab.
 
 ## Scope
-- F10's first scope bullet: balance, free bids, top-up, today vs limit, ledger (`GET /wallet/ledger`, localised labels
+- F10's first scope bullet: balance, top-up (no free bids: ADR-F09, F13), today vs limit, ledger (`GET /wallet/ledger`, localised labels
   from the API), `waitingTopupSantim` as "paid, waiting" (not spendable; never promise a time). No return to telebirr
   (contract 0.8.0 removed `POST /wallet/returns`; design-spec §8.1 and `wallet.returnBtn` no longer apply).
 - Backlog rows: D3's refund ledger label (`F01c M8`); drop the obsolete return items (`F01b`, `F01c`).

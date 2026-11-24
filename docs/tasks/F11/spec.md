@@ -22,6 +22,9 @@ touches_security: true # true → security-reviewer
 - Live monitor (WS spectator + admin metrics), pause/resume/cancel with reason and second-approver flow.
 - Claims call desk: queue, log attempt, agreed slot, delivered with photo.
 - Reports (per drop, monthly compliance CSV), feature flags view (changes need two approvals + clearance ref).
+- **24 Nov 2026:** paid bids only (ADR-F09): no free-token rows or `FREE_TOKENS_ENABLED` in reports or the flags
+  view (request 018 deprecates `tokenBids` / `tokenFaceValueSantim`). Join while live (ADR-F10, request 019): the live
+  monitor's registered count grows during a drop; the funding gate is still checked at the start.
 
 ## Acceptance criteria
 1. Invalid ladders are blocked client-side with the same codes the backend returns.

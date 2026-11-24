@@ -18,6 +18,9 @@ touches_security: true # true → security-reviewer (telebirr bridge)
 its Scope and Notes are this task's), `docs/tasks/BACKLOG.md` §4 (F07 rows), contracts/
 
 ## Goal
+**On the critical path since 24 Nov 2026:** every bid is paid from the balance (ADR-F09, no free bids), so a user
+who can't cover a fee can't bid until this exists.
+
 A user tops up their DROP balance: picks an amount, pays in telebirr's own sheet, and comes back to where they started
 (the waiting room, A4b or C9a) with the balance the server confirms.
 
@@ -31,5 +34,6 @@ F07's criteria 1 and 2.
 
 ## Notes
 Split from F07 on 23 Nov 2026 at the user's request: deferred until the tasks before it in README "Next up" are done.
+Moved up on 24 Nov 2026: paid bids only (ADR-F09) puts the top-up on the critical path, right after F13 and F06h.
 Real telebirr top-ups also wait for F04e part B (request 014) and telebirr's real bridge names (`docs/telebirr.md`
 Q1/Q2).

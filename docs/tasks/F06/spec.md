@@ -12,6 +12,10 @@ touches_security: true # true → security-reviewer
 ---
 # F06 — Live room — every state
 
+> **Superseded in part (24 Nov 2026):** paid bids only — free bid tokens were removed ([ADR-F09](../../decisions/ADR-F09-paid-bids-only.md)); [F13](../F13/spec.md) takes the free-bid parts below out of the code. Kept as history.
+
+> **Changed (24 Nov 2026):** joining stays open while a drop is live ([ADR-F10](../../decisions/ADR-F10-join-while-live.md)); [F14](../F14/spec.md) replaces the "joining closed → watch only" behaviour below once contract request 019 lands. Kept as history.
+
 > **Done on 23 Nov 2026** through its splits F06a, F06b, F06d and F06e. F06c (C9a's top-up and F7) left this parent
 > for the deferred money path, after F07b; the live room's polish is [F06f](../F06f/spec.md).
 
