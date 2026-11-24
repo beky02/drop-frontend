@@ -11,9 +11,15 @@ import type { Error as ChannelError, ServerMessage } from "../packages/live/src/
 
 export const FAKE_LIVE_CONTROL = `http://127.0.0.1:${LOCAL_LIVE_PORT}`;
 
-/** A scope name for this test (the server's rule: 1–64 letters, digits, - or _). */
+/**
+ * This run's id (one per worker process). The fake live server beside `pnpm dev` outlives a run, so a scope named only
+ * by the test would read an earlier run's connections there (F05f, F08a's flaky `live-socket` test).
+ */
+const RUN = Math.random().toString(36).slice(2, 8);
+
+/** A scope name for this test in this run (the server's rule: 1–64 letters, digits, - or _). */
 export const scopeFor = (testInfo: TestInfo) =>
-  `t${testInfo.workerIndex}-${testInfo.testId}-${testInfo.retry}`
+  `r${RUN}-t${testInfo.workerIndex}-${testInfo.testId}-${testInfo.retry}`
     .replace(/[^\w-]/g, "_")
     .slice(0, 64);
 

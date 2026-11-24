@@ -2,6 +2,19 @@
 
 Branch `task/F09-claim`.
 
+## Review brief
+
+- **What:** `/claim?id=` (E1–E3, G7, forfeited) on `GET /awards/{id}`, re-read every 30 s until delivered or forfeited;
+  writes `POST /awards/{id}/claim {contactPhone}` and `/callback`. Feature in `apps/miniapp/src/features/claim/`
+  (`claim-view.ts` status table, `use-claim-writes.ts` keys and re-reads, `claim-screen.tsx` screens).
+- **Packages:** `core-ts` `normalizeMsisdn()` (backend's forms); `packages/api` `awardQuery` + `queryKeys.award`;
+  `packages/ui` G7 `phoneMasked: string | null` + `focusTitle`; `packages/i18n` `claim.*` drafts (en + am).
+- **Risk:** privacy (full number on E1/E2 only; G7 masks the *called* number); idempotency on non-money writes (key
+  kept after an unknown outcome, new key for a new number); the 200 → re-read handover (busy until it lands).
+- **User's decisions (plan gate):** plan as written; the drafted copy; no contract request for `contactPhoneMasked`.
+- **Not done:** delivery/pickup choice and photo (not in the contract); changing the number or "call me again" from E3;
+  the admin call desk (F11). No contract or mock changes.
+
 ## Tests proven
 
 Each new test was seen failing against the behaviour it guards (broken once, then restored from a copy).
@@ -23,3 +36,24 @@ Each new test was seen failing against the behaviour it guards (broken once, the
 | `claim.test.tsx` › Call me again sends one callback and shows E2 (focus on the new title) | the title's focus removed |
 | `claim.test.tsx` › a 422 from the server shows the same field error | the server's VALIDATION not shown on the field |
 | `claim.test.tsx` › E3 for CALLING / DELIVERY_AGREED / OUT_FOR_DELIVERY (no number on E3) | the contact phone printed on E3 (3 fail) |
+
+## Self-review
+
+- **Server is right:** nothing on the claim is shown before the server says so; both buttons busy until the answer;
+  a 200 invalidates `["award", id]` and stays busy until the re-read lands (never patched); 409/403 re-read.
+- **Money:** none shown or charged (no santim, no `formatEtb`).
+- **Clock:** no countdown; dates (deadline, slot, delivery) via `useFormatDate()` in Addis time. No `Date.now()`,
+  no timer of its own: the 30 s re-read is TanStack's `refetchInterval`.
+- **Idempotency:** one key per action, made at the tap; kept after an unknown outcome and resent by the next tap of the
+  same action; a new number is a new key; tests assert the keys in `mock.log`.
+- **New values:** `recipientName` on E1, the form and E2 only; `contactPhone` in full on E1 (the input) and E2 only,
+  masked on G7 via `maskMsisdn(claim.contactPhone)` (not `Me.phoneMasked`), absent on E3 and forfeited;
+  `supportNumber` on E2, E3 and forfeited, hidden when empty.
+- **Async tests:** every assertion follows `run()` past the answer; the busy test holds the re-read and asserts on the
+  db's new status first.
+- **Static export:** `useSearchParams` inside `<Suspense>`; no server features (`check-static-export` OK).
+- **Boundaries and privacy:** no new imports across boundaries; the number never in a URL, a log or storage (the
+  mock's log masks it).
+- **Copy:** every string via `packages/i18n` in am and en; no banned words; drafts listed in `packages/i18n/README.md`.
+- **Screens:** 15 states × am/en (`e2e/screens.spec.ts`), axe for each (`e2e/a11y.spec.ts`).
+- **Docs:** the plan's Files list and AC → tests names match the code (updated after implementation).

@@ -150,7 +150,8 @@ Decisions (assumptions):
 
 - `packages/core-ts/src/phone.ts`, `phone.test.ts`, `index.ts` — `normalizeMsisdn()` and its tests.
 - `packages/api/src/queries.ts`, `queries.test.ts`, `index.ts` — `queryKeys.award`, `awardQuery`, the scope row.
-- `packages/ui/src/states/States.tsx`, `States.test.tsx`, `States.stories.tsx` — G7 `phoneMasked: string | null`.
+- `packages/ui/src/states/States.tsx`, `States.test.tsx` — G7 `phoneMasked: string | null`, and `focusTitle` (the title
+  takes focus when G7 replaces another screen).
 - `packages/i18n/src/messages/en.json`, `am.json`, `packages/i18n/README.md` — the claim keys and the drafts list.
 - `apps/miniapp/src/features/claim/claim-view.ts`, `claim-view.test.ts` — status → screen and step.
 - `apps/miniapp/src/features/claim/use-claim-writes.ts` — the two writes, one key per action.
@@ -158,25 +159,28 @@ Decisions (assumptions):
 - `apps/miniapp/src/features/claim/claim.test.tsx` — the app's wiring against the shared mock.
 - `apps/miniapp/app/claim/page.tsx`, `apps/miniapp/src/routes.ts` — the real screen and its heading.
 - `e2e/claim.ts`, `e2e/screens.spec.ts`, `e2e/a11y.spec.ts` — reach every state for screenshots and axe.
+- `e2e/live.ts` — *added in Phase 3:* a run id in `scopeFor()` (the backlog chore). `pnpm verify` failed on
+  `live-socket.spec.ts` (no live code here) because the user's long-running fake live server kept an earlier run's
+  connection in the same scope; F08a hit it too.
 - `docs/tasks/F09/{plan,report}.md`, `spec.md`, `docs/tasks/README.md` — status.
 
 ## Acceptance criteria → tests
 
 | AC | Test (file › name) | How it proves it |
 | --- | --- | --- |
-| 1 | `claim.test.tsx` › "E1 shows the KYC name as text, never a field, and sends only the contact phone" | no textbox but the phone; the name is the API's `recipientName`; `mock.log` body keys are exactly `["contactPhone"]` |
-| 1 | `claim.test.tsx` › "the change-phone form keeps the name read-only" | the same from E2 and G7 |
-| 2 | `claim-view.test.ts` › "maps every claim status to its screen and step" | all 9 statuses, the contract's table, E3's current step |
-| 2 | `claim.test.tsx` › "renders the screen for each status" | E1, E2 (DETAILS_CONFIRMED, CALLBACK_REQUESTED), E3 (4 statuses, `aria-current` step, slot, delivered date), G7, forfeited |
-| 2 | `claim.test.tsx` › "asks again every 30 s while on the page and follows the new status" | no read at 29.9 s, one at 30 s; a db change shows the new screen |
-| 2 | `claim.test.tsx` › "stops asking once delivered or forfeited" | no read after 60 s |
-| — | `phone.test.ts` › `normalizeMsisdn` cases | the forms accepted and refused |
-| — | `claim.test.tsx` › "a lost answer is resent with the same key; a new number gets a new key" | `claim:LOST`, `mock.log` keys |
-| — | `claim.test.tsx` › "G7 shows the called number masked, not the telebirr one" | contactPhone ≠ own number → `maskMsisdn(contactPhone)`; no 9-digit run on G7/E3 |
-| — | `claim.test.tsx` › "Call me again sends one callback and shows E2" / "Change phone number from G7" | the writes and the re-read |
-| — | `claim.test.tsx` › "403 reads as not the winner", "409 re-reads and shows the notice", "422 shows the field error" | D9 |
+| 1 | `claim.test.tsx` › E1 shows the KYC name as text, never a field, and sends only the contact phone | the only textbox is the phone; the name is the API's `recipientName`; `mock.log` body keys are exactly `["contactPhone"]` |
+| 1 | `claim.test.tsx` › Change phone number from G7: the name stays read-only, and the new number asks for a call | the same on the change form; UNREACHABLE → CALLBACK_REQUESTED → E2 |
+| 2 | `claim-view.test.ts` › maps every claim status to its screen and step | all 9 statuses, the contract's table, E3's current step |
+| 2 | `claim.test.tsx` › E2 for DETAILS_CONFIRMED and CALLBACK_REQUESTED…; E3 for CALLING / DELIVERY_AGREED / OUT_FOR_DELIVERY; E3 for DELIVERED…; forfeited…; G7 › shows the called number masked… | each status's screen: E2's number, steps and support line; E3's `aria-current` step, slot and delivered date; G7; forfeited |
+| 2 | `claim.test.tsx` › asks again every 30 s while on the page and follows the new status | no read at 29.9 s, one at 30 s; a db change shows the new screen |
+| 2 | `claim.test.tsx` › stops asking once DELIVERED / FORFEITED (it never changes) | no read in 90 s |
+| — | `phone.test.ts` › normalizeMsisdn | the forms accepted and refused |
+| — | `claim.test.tsx` › a lost answer is resent with the same key…; after no answer, the next tap of the same number sends the same key…; a 503 says it couldn't save… | `mock.log` keys (D7) |
+| — | `claim.test.tsx` › stays busy until the re-read lands… | D8 |
+| — | `claim.test.tsx` › Call me again sends one callback and shows E2; Cancel closes the form and sends nothing | the writes, the re-read, focus on the new title |
+| — | `claim.test.tsx` › 403 reads as not the winner…; an id that isn't one…; 409 re-reads the claim…; a 422 from the server…; refuses a number that isn't…; the read offline shows G3… | D9 |
 
-Screens: every row above in am and en (`pnpm screens --grep claim`).
+Screens: every row above in am and en (`pnpm screens --grep claim-`).
 
 ## Risks
 
