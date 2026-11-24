@@ -1,5 +1,5 @@
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { HowScreen } from "@/features/how/how-screen";
 
 export default function Page() {
-  return <RoutePlaceholder path="/settings/how" />;
+  return <HowScreen />;
 }

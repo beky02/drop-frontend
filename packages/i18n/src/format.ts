@@ -28,11 +28,12 @@ export function useFormatNumber(): (value: number) => string {
 /**
  * The app's date formats, always in Addis Ababa time (the provider's `TIME_ZONE`), never the phone's zone:
  * `startsAt` "Nov 21, 8:00 PM" (a drop's start — a date and a time, no "today" worked out from the phone's clock),
- * `day` "Nov 21".
+ * `day` "Nov 21", `time` "8:41:02 PM" (a bid's server time in the public log, F10b).
  */
 const DATE_FORMATS = {
   startsAt: { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" },
   day: { month: "short", day: "numeric" },
+  time: { hour: "numeric", minute: "2-digit", second: "2-digit" },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 /** `formatDate(drop.startAt, "startsAt")` → `Nov 21, 8:00 PM` in the current locale, in Addis time. */

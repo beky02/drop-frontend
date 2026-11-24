@@ -275,7 +275,8 @@
     "noWinnerBody": "Nobody bid in this drop, so nobody won it. The product goes to a later drop.",
     "pendingTitle": "The result isn't in yet",
     "pendingLive": "It shows here as soon as the drop ends.",
-    "pendingScheduled": "This drop hasn't started yet."
+    "pendingScheduled": "This drop hasn't started yet.",
+    "bidLog": "See the bid log"
   },
   "claim": {
     "title": "We'll call you",
@@ -397,6 +398,96 @@
     "excludeSheetTitle": "Exclude yourself for 6 months?",
     "excludeSheetBody": "For 6 months you can't join drops, bid or top up. This can't be undone early.",
     "signedOut": "Open DROP in telebirr to see and change your limits."
+  },
+  "how": {
+    "title": "How it works",
+    "intro": "A drop is a live sale of one product. When the clock reaches zero, the last bidder takes it home, free.",
+    "beforeTitle": "Before the drop",
+    "before": {
+      "0": "Join before the drop starts.",
+      "1": "Each drop shows its entry fee on its page and on the Join button.",
+      "2": "The entry fee isn't refunded, unless the drop is cancelled."
+    },
+    "biddingTitle": "Bidding",
+    "bidding": {
+      "0": "Each bid restarts the clock.",
+      "1": "Each bid costs a bit more than your last one. The price is always on the bid button.",
+      "2": "You have 10 bids in a drop. Each drop's page shows every bid's price and the most you can spend.",
+      "3": "You can't bid while you're leading.",
+      "4": "Free bids work like paid bids: the same clock reset and the same 10-bid limit.",
+      "5": "Bid fees aren't refunded, unless the drop is cancelled."
+    },
+    "clockTitle": "The clock",
+    "clock": {
+      "0": "After each bid the clock resets. The reset gets shorter as the drop goes on: Warm-up, Heating, Hot, Final. Each drop's page shows its times.",
+      "1": "A new phase never cuts a running clock short: the shorter reset starts with the next bid.",
+      "2": "The server's clock decides. A bid that arrives after zero isn't charged, and we show you how late it was."
+    },
+    "zeroTitle": "When the clock reaches zero",
+    "zero": {
+      "0": "The last bid before zero takes the product, free. Nothing is random.",
+      "1": "If nobody bids, there's no winner and the product goes to a later drop.",
+      "2": "We call the winner to arrange delivery. Have an ID ready that matches your telebirr name."
+    },
+    "cancelTitle": "If a drop is cancelled",
+    "cancel": {
+      "0": "Everything you paid in that drop comes back to your DROP balance, and your free bids come back too."
+    },
+    "moreTitle": "More",
+    "fairLink": "Fairness",
+    "fairLinkSub": "How we keep drops fair",
+    "limitsLink": "My limits",
+    "limitsLinkSub": "Spend limits and breaks"
+  },
+  "fairness": {
+    "title": "Fairness",
+    "intro": "Every drop runs on the same rules for everyone, and anyone can check what happened.",
+    "pledgeTitle": "Our pledge",
+    "pledge": {
+      "0": "No house bidding. DROP's staff, contractors, suppliers and their households can't join or bid. We check IDs and devices, and audit this every month.",
+      "1": "No bots. Real drops have no simulated bidders, and automated bidding tools are banned.",
+      "2": "One person, one account, tied to your telebirr identity."
+    },
+    "winnerTitle": "How the winner is decided",
+    "winner": {
+      "0": "The server records every bid in order, with its own time.",
+      "1": "The last valid bid before the clock reaches zero wins. There are no ties and nothing is random."
+    },
+    "logTitle": "The public bid log",
+    "log": {
+      "0": "Every drop has a public log: each bid's number in the drop, the bidder's name and the server's time. A phone number shows only if that bidder chose to show it, and only masked.",
+      "1": "Each bid's hash covers the one before it, so changing any bid would change every hash after it.",
+      "2": "After midnight we publish one hash for all the drops that ended that day. Once published, it never changes."
+    },
+    "recentTitle": "Recent drops",
+    "recentWinner": "Winner: {handle}",
+    "recentNoWinner": "No winner",
+    "recentCancelled": "Cancelled",
+    "recentPostponed": "Postponed",
+    "recentEnded": "Ended",
+    "recentEmpty": "No ended drops yet.",
+    "dropTitle": "Bid log · {product}",
+    "dropTitleNoName": "Bid log",
+    "bids": "{count, plural, one {# bid} other {# bids}}",
+    "finalHash": "Final hash",
+    "dayTitle": "The hash of {date}",
+    "dayFound": "This drop is in that day's hash.",
+    "dayMissing": "This drop isn't in that day's hash.",
+    "dayPending": "That day's hash is published after midnight, Addis time.",
+    "dayUnknown": "This drop was cancelled. Its day's hash can't be shown here yet.",
+    "dayFailed": "We couldn't load that day's hash.",
+    "neverStarted": "This drop never started, so it has no bid log.",
+    "notOver": "This drop hasn't ended. Here is the log so far.",
+    "noBids": "Nobody bid in this drop.",
+    "seq": "#{seq}",
+    "showMore": "Show more",
+    "moreFailed": "We couldn't load more of the log.",
+    "checkTitle": "Check it yourself",
+    "checkIntro": "On a computer, save these files and run DROP's open-source verifiers:",
+    "linkCsv": "Bid log (CSV)",
+    "linkTerms": "Drop terms (JSON)",
+    "linkDay": "Day's hash (JSON)",
+    "checkFinal": "Always pass --final. Without it, an OK isn't tied to the published hash."
   },
   "states": {
     "loadingSlow": "Slow network? Drops will appear in a moment.",
