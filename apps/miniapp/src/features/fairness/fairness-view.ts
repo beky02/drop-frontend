@@ -1,0 +1,49 @@
+import type { DailyRoot, Schemas } from "@drop/api";
+
+type Result = Schemas["DropResult"];
+
+/** The day's parts in Addis time: a server time's calendar day where the daily root counts it (UTC+3, no DST). */
+const ADDIS_DAY = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Africa/Addis_Ababa",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** `2026-11-17T21:00:00.000Z` → `2026-11-18`: the Africa/Addis_Ababa day of a server time, as `YYYY-MM-DD`. */
+export function addisDay(iso: string): string {
+  const parts = Object.fromEntries(
+    ADDIS_DAY.formatToParts(new Date(iso)).map((part) => [part.type, part.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+/**
+ * The day whose root holds this drop: the Addis day its clock ran out (`closedAt`). A drop cancelled after its start
+ * is in the root of the day of its cancel, which no read gives (`closedAt` is null for CANCELLED; plan D6, request
+ * 017), so `null`.
+ */
+export function dayOf(result: Result): string | null {
+  return result.closedAt ? addisDay(result.closedAt) : null;
+}
+
+/**
+ * Whether the published day lists this drop with this final hash (plan D3: a membership check, not a recompute; the
+ * verifiers do the real check).
+ */
+export function rootState(root: DailyRoot, result: Result): "found" | "missing" {
+  return root.drops.some(
+    (drop) => drop.dropId === result.dropId && drop.finalHash === result.finalHash,
+  )
+    ? "found"
+    : "missing";
+}
+
+/**
+ * What a drop's log can show: `notOver` (the result answered 409, the drop runs: the log so far), `neverStarted` (no
+ * chain: POSTPONED, cancelled before its start), or `ended` with its final hash.
+ */
+export function logState(result: Result | null): "notOver" | "neverStarted" | "ended" {
+  if (result === null) return "notOver";
+  return result.finalHash === null ? "neverStarted" : "ended";
+}

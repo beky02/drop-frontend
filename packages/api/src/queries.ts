@@ -1,7 +1,7 @@
 // Query keys and options shared by the features that read the same data (F02b: `/me` for the locale; F04 Home reads
 // drops and the wallet, F04b/F07/F10 too). Keys hold every input; after a write, invalidate the key, never patch the
 // cache.
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { asSpectator, type ApiClient } from "./client";
 import { toProblem, unwrap } from "./problem";
 import type { paths } from "./schema";
@@ -40,17 +40,24 @@ export const queryKeys = {
   share: (id: string, locale: string) => ["share", id, locale] as const,
   /** `GET /awards/{dropId}` (E1–E3, G7, F09): the winner's claim, with their KYC name and contact phone. */
   award: (id: string) => ["award", id] as const,
+  /** `GET /drops/{dropId}/bids`, the public bid log (F4, F10b): read without a token, so `false` like a spectator's. */
+  bidLog: (id: string) => ["bidLog", id, false] as const,
+  /** `GET /public/hash/daily/{date}` (F4, F10b): public, read without a token. */
+  dailyRoot: (date: string) => ["dailyRoot", date, false] as const,
 };
+
+/** The roots of keys a spectator can hold: with `signedIn: false` they are answered without a token. */
+const SPECTATOR_ROOTS = new Set<unknown>(["drops", "drop", "result", "bidLog", "dailyRoot"]);
 
 /**
  * Whether a query holds one user's data (F02d): every query answered for the user's token. The mini-app removes them
  * all when the session hands over to another identity, so the next user never sees the previous one's. The only
- * public ones are the spectator's reads, `drops`/`drop`/`result` with `signedIn: false`; any other key, including one this
- * doesn't know, counts as the user's. A new key in `queryKeys` gets a row in queries.test.ts.
+ * public ones are the spectator's reads, `drops`/`drop`/`result` with `signedIn: false`, and the public fairness reads
+ * (`bidLog`, `dailyRoot`, always without a token); any other key, including one this doesn't know, counts as the user's. A new key in `queryKeys` gets a row in queries.test.ts.
  */
 export function isUserScopedKey(queryKey: readonly unknown[]): boolean {
   const [root, , signedIn] = queryKey;
-  return !((root === "drops" || root === "drop" || root === "result") && signedIn === false);
+  return !(SPECTATOR_ROOTS.has(root) && signedIn === false);
 }
 
 /** `GET /me`: profile, limits, today's spend, preferences (the locale), break status. */
@@ -160,5 +167,55 @@ export function awardQuery(api: ApiClient, id: string) {
   return queryOptions({
     queryKey: queryKeys.award(id),
     queryFn: () => unwrap(api.GET("/awards/{dropId}", { params: { path: { dropId: id } } })),
+  });
+}
+
+/** A published day's root (`GET /public/hash/daily/{date}` 200): the contract has it inline, so it is named here. */
+export type DailyRoot =
+  paths["/public/hash/daily/{date}"]["get"]["responses"][200]["content"]["application/json"];
+
+/** Rows per page of the public bid log (the contract's default; at most 500). */
+export const BID_LOG_PAGE = 100;
+
+/**
+ * F4's bid log (`GET /drops/{dropId}/bids`, F10b): the drop's accepted bids in `seq` order, {@link BID_LOG_PAGE} a
+ * page. `afterSeq` is exclusive, so the next page starts after the last row's `seq`; a page shorter than the limit
+ * means the log ends there for now (a LIVE drop gets more). Public: never sends a token, so it holds nobody's data.
+ */
+export function bidLogQuery(api: ApiClient, id: string) {
+  return infiniteQueryOptions({
+    queryKey: queryKeys.bidLog(id),
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      unwrap(
+        api.GET("/drops/{dropId}/bids", {
+          params: { path: { dropId: id }, query: { afterSeq: pageParam, limit: BID_LOG_PAGE } },
+          middleware: [asSpectator],
+        }),
+      ),
+    getNextPageParam: (last) =>
+      last.items.length === BID_LOG_PAGE ? last.items.at(-1)?.seq : undefined,
+  });
+}
+
+/**
+ * F4's daily root (`GET /public/hash/daily/{date}`, F10b) for an Africa/Addis_Ababa `YYYY-MM-DD` day. `null`: that day
+ * isn't published yet (404, from 00:05 Addis the next day). Once published a root never changes, so it stays fresh; a
+ * `null` is asked again on the next mount or focus. Public: never sends a token.
+ */
+export function dailyRootQuery(api: ApiClient, date: string) {
+  return queryOptions({
+    queryKey: queryKeys.dailyRoot(date),
+    staleTime: (query) => (query.state.data ? Infinity : 0),
+    queryFn: () =>
+      unwrap(
+        api.GET("/public/hash/daily/{date}", {
+          params: { path: { date } },
+          middleware: [asSpectator],
+        }),
+      ).catch((error: unknown) => {
+        if (toProblem(error).code === "NOT_FOUND") return null;
+        throw error;
+      }),
   });
 }

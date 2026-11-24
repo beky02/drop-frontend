@@ -111,14 +111,17 @@ export const exposeLive: ((live: LiveHandle) => () => void) | null =
 export const loadLiveDemo: (() => Promise<typeof import("./live-demo/panel")>) | null =
   API_MODE === "mock" ? () => import("./live-demo/panel") : null;
 
+/** The base every request of `api` goes to: the fairness page's public links are built on it too (F10b D5). */
+export const API_BASE_URL = API_MODE === "mock" ? MOCK_BASE_URL : LIVE_BASE_URL;
+
 const app = createAppApi(
   API_MODE === "mock"
     ? {
-        baseUrl: MOCK_BASE_URL,
+        baseUrl: API_BASE_URL,
         startMocks: () => import("./mocks").then((m) => m.startMocks()),
         loadBridge: loadTelebirr,
       }
-    : { baseUrl: LIVE_BASE_URL, loadBridge: loadTelebirr },
+    : { baseUrl: API_BASE_URL, loadBridge: loadTelebirr },
 );
 
 export const api = app.api;
