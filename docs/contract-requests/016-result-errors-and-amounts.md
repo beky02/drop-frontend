@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: synced # proposed → accepted → in-contract → synced
 requested_by: F08a
 contract_version: 0.10.0
 ---
@@ -115,3 +115,19 @@ Mini-app (D1–D4). Admin: none.
 ## Until it lands
 F08a ships on the readings above: no refund line unless `refundedSantim > 0`, "You spent" from `mine.spentSantim`
 as sent, no win without `mine.won`, the not-found and generic errors as for Detail. Nothing is computed or made up.
+
+## Contract 0.12.0 (synced 24 Nov 2026)
+Answered, but differently from what was asked for drops that aren't over:
+1. The errors are declared: 401 for a token that doesn't verify, 403 for a suspended or closed account, 404, 422.
+2. `mine` has `won`, `bidsUsed` and `spentSantim`, all required. `spentSantim` is the entry fee plus bid fees paid
+   from the balance, before any refund, as `MyDropState`.
+3. `refundedSantim` is what came back to the caller's DROP balance on CANCELLED or POSTPONED (entry fee and bid fees;
+   token bids got their tokens back). It is 0 with a session but no registration, and null otherwise.
+4. The token is optional, and without one `mine` and `refundedSantim` are null. **Before the drop is over the answer
+   is 409 `INVALID_STATE`, not the status as it is** (the status enum lists the over statuses only). The sync makes
+   `resultQuery` return `null` for that 409, and the result screen takes "running or not" from `GET /drops/{dropId}`.
+5. `cancelReason` is still one free-text string with no language (unchanged).
+
+New in 0.12.0 and not asked for: **`mine.won` is also true on a FORFEITED drop**, and the changelog says to check
+`status` before showing "You won". F08a's D1 shows "You won" with the prize's status link for FORFEITED. It's
+logged in the backlog as a product decision.

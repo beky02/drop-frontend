@@ -38,3 +38,7 @@ problem" that sends a case with the drop and the user's own bid receipts.
 
 ## Notes
 - Split from F10 on 24 Nov 2026 (F10a's plan).
+- `contracts: sync 0.12.0` was done on 24 Nov 2026 (branch `contracts/sync-0.12.0`). F10b's plan reads the 0.12.0
+  changelog for the support case and the public reads. It must also reproduce every row of the new
+  `golden/daily_root_cases.csv` before the fairness page checks a root (the mock's daily root already follows the
+  formula), and link `contracts/README.md`'s two verifier commands, telling people to pass `--final`.

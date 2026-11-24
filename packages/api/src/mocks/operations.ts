@@ -192,8 +192,21 @@ export const OPERATIONS = {
       503: ["INTERNAL"],
     },
   },
-  "GET /drops/{dropId}/bids": { alias: "bidLog", errors: {} },
-  "GET /drops/{dropId}/result": { alias: "result", errors: {} },
+  // 0.12.0 declared the errors of the bid log, the result, support cases and the public reads.
+  "GET /drops/{dropId}/bids": {
+    alias: "bidLog",
+    errors: { 404: ["NOT_FOUND"], 422: ["VALIDATION"], 503: ["INTERNAL"] },
+  },
+  "GET /drops/{dropId}/result": {
+    alias: "result",
+    errors: {
+      401: ["UNAUTHENTICATED"],
+      403: ["FORBIDDEN"],
+      404: ["NOT_FOUND"],
+      409: ["INVALID_STATE"],
+      422: ["VALIDATION"],
+    },
+  },
   "GET /drops/{dropId}/share": {
     alias: "share",
     errors: {
@@ -261,7 +274,16 @@ export const OPERATIONS = {
       503: ["INTERNAL"],
     },
   },
-  "POST /support/cases": { alias: "support", errors: {} },
+  "POST /support/cases": {
+    alias: "support",
+    errors: {
+      401: ["UNAUTHENTICATED"],
+      403: ["CONSENT_REQUIRED", "FORBIDDEN"],
+      422: ["VALIDATION"],
+      429: ["RATE_LIMITED"],
+      503: ["INTERNAL"],
+    },
+  },
   "POST /live/ticket": {
     alias: "liveTicket",
     errors: {
@@ -271,8 +293,14 @@ export const OPERATIONS = {
       503: ["INTERNAL"],
     },
   },
-  "GET /public/drops/{dropId}/log.csv": { alias: "logCsv", errors: {} },
-  "GET /public/hash/daily/{date}": { alias: "dailyHash", errors: {} },
+  "GET /public/drops/{dropId}/log.csv": {
+    alias: "logCsv",
+    errors: { 404: ["NOT_FOUND"], 422: ["VALIDATION"], 503: ["INTERNAL"] },
+  },
+  "GET /public/hash/daily/{date}": {
+    alias: "dailyHash",
+    errors: { 404: ["NOT_FOUND"], 422: ["VALIDATION"] },
+  },
 } as const satisfies OperationTable;
 
 export const USER_OPERATIONS = Object.keys(OPERATIONS) as UserOperation[];

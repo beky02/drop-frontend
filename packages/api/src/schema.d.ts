@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.11.0) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.12.0) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -866,7 +866,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Public bid log (paged by sequence) */
+        /**
+         * Public bid log (paged by sequence)
+         * @description No session needed (an Authorization header is ignored). The drop's accepted bids with `seq` greater than `afterSeq`, in `seq` order, at most `limit` of them: page on with the last item's `seq`. Fewer than `limit` items means the log ends there for now (a LIVE drop gets more). Each bid carries what its hash covers (`handle` as hashed, `bidNumber`, `acceptedAt`), its `prevHash` and its `hash`: the rows of `GET /public/drops/{dropId}/log.csv` (TDD §8.1). Any published drop: a SCHEDULED or POSTPONED drop has no bids. `phoneMask` follows the bidder's current choice (null unless they opted in).
+         */
         get: {
             parameters: {
                 query?: {
@@ -892,6 +895,25 @@ export interface paths {
                         };
                     };
                 };
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID, `afterSeq` below 0, `limit` outside 1–500, not an integer) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                503: components["responses"]["Busy"];
             };
         };
         put?: never;
@@ -990,7 +1012,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Result (D1-D4) */
+        /**
+         * Result (D1-D4)
+         * @description For a drop that is over: AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED or POSTPONED. Any other status is 409 `INVALID_STATE` (no result yet). Public without a session; with one, the response adds the caller's `mine` and `refundedSantim`. An Authorization header that doesn't verify → 401 (call without one).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1009,6 +1034,43 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["DropResult"];
+                    };
+                };
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (with a session, when the account is suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE (SCHEDULED, LIVE or PAUSED, so the drop isn't over) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
             };
@@ -1596,7 +1658,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Report a problem (F6), optionally with bid receipt ids */
+        /**
+         * Report a problem (F6), optionally with bid receipt ids
+         * @description Consent-gated and rate limited per user. `bidIds` are receipt ids (`BidAccepted.bidId`) of the caller's own bids: at most 10, no repeats. An id that isn't one of the caller's bids, or doesn't exist, is 422 `VALIDATION` (the same answer either way). With `dropId`, every listed bid must be in that drop; a `dropId` that isn't a published drop is 422 too. `message`: 1–2000 characters, not only spaces; control characters other than line breaks and tabs → 422. The case is kept for the support team, who may contact the user; the message is never shown to other users. A retry with the same Idempotency-Key returns the stored 201.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -1619,17 +1684,41 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Case created */
+                /** @description Case created. A retry with the same Idempotency-Key returns this stored response. */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
+                            /** Format: uuid */
                             caseId: string;
+                            /** Format: date-time */
+                            createdAt: string;
                         };
                     };
                 };
+                401: components["responses"]["Problem"];
+                /** @description CONSENT_REQUIRED | FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (a body that isn't exact, a bid id that isn't the caller's, bids of another drop, an unknown drop, a bad message, a missing or malformed Idempotency-Key, or the key was used for a different request) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
             };
         };
         delete?: never;
@@ -1724,7 +1813,22 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Full bid log with hash chain (handle, seq, acceptedAt, hash) */
+        /**
+         * Full bid log with its hash chain (CSV)
+         * @description No session needed (an Authorization header is ignored). `text/csv; charset=utf-8`, RFC 4180, CRLF line ends.
+         *     Header `seq,handle,bid_number,accepted_at,prev_hash,hash`. Row 0 is the genesis, `0,,,,,<hash_0>`, then one
+         *     row per accepted bid in `seq` order (the same values as `GET /drops/{dropId}/bids`; times as
+         *     `YYYY-MM-DDTHH:MM:SS.mmmZ`, hashes lowercase hex). The last row's `hash` is the drop's `finalHash`. Before
+         *     the drop starts (no genesis yet: SCHEDULED, POSTPONED, cancelled before the start) the header alone; a LIVE
+         *     drop gives the log so far.
+         *     - `hash_0 = sha256(dropId|startAt|ladderSantim|phases)` and
+         *       `hash_n = sha256(hash_{n-1}|dropId|seq|handle|bid_number|accepted_at)`: fields joined with `|`, UTF-8;
+         *       `ladderSantim` comma-separated, `phases` as `[[fromS,resetS],…]` without spaces, `startAt` the drop's
+         *       scheduled `startAt` (see `contracts/README.md` and `golden/hash_chain_cases.csv`).
+         *     - Check it with `python tools/verify_hash_chain.py log.csv --terms drop.json --final <finalHash>`, where
+         *       `drop.json` is the saved body of `GET /drops/{dropId}` and `finalHash` the drop's line in the daily root
+         *       (see `contracts/README.md`; without `--final` an OK isn't anchored to anything published).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1745,6 +1849,25 @@ export interface paths {
                         "text/csv": string;
                     };
                 };
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                503: components["responses"]["Busy"];
             };
         };
         put?: never;
@@ -1762,7 +1885,21 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Daily root hash over all drops closed that day (Addis time) */
+        /**
+         * Daily root hash over the drops that ended that day (Addis time)
+         * @description No session needed. `date` is an Africa/Addis_Ababa calendar day. The server publishes a day once it is over:
+         *     from 00:05 Addis the next day, later if a drop due to end that day is still running. Before that, and for days
+         *     before the first drop ended, 404 `NOT_FOUND`. Once published, a day's root never changes.
+         *     - **The day's drops** are those that ended that day and have a hash chain: drops that closed (AWARDED,
+         *       NO_WINNER, and later FULFILLED or FORFEITED) by their `closedAt`, and drops cancelled after their start by
+         *       the time of the cancel. POSTPONED drops and drops cancelled before the start have no chain and are in no
+         *       root. Each drop is in exactly one day's root. `status` is the drop's status when the root was published.
+         *     - `rootHash` = sha256 of the drops' `finalHash`es (lowercase hex) sorted ascending and joined with `|`, as
+         *       UTF-8, in lowercase hex. A day without drops has the hash of the empty string,
+         *       `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`. `drops` is in that sorted order.
+         *     - Each `finalHash` equals that drop's `GET /drops/{dropId}/result` `finalHash` and the last row of its
+         *       `log.csv`. Check a root with `python tools/verify_daily_root.py root.json` (the body saved as a file).
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1784,12 +1921,36 @@ export interface paths {
                             /** Format: date */
                             date: string;
                             rootHash: string;
+                            /** Format: date-time */
+                            publishedAt: string;
                             drops: {
                                 /** Format: uuid */
                                 dropId: string;
                                 finalHash: string;
+                                /** @enum {string} */
+                                status: "AWARDED" | "NO_WINNER" | "FULFILLED" | "FORFEITED" | "CANCELLED";
+                                /** Format: date-time */
+                                endedAt: string;
                             }[];
                         };
+                    };
+                };
+                /** @description NOT_FOUND (that day isn't published yet, or is before the first drop ended) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (not a `YYYY-MM-DD` date) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
             };
@@ -2323,6 +2484,290 @@ export interface paths {
         };
         trace?: never;
     };
+    "/admin/reports/drops/{dropId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Per-drop report (registrations, bidders, bids, fees from the ledger, cost, net, winner, delivery)
+         * @description Roles ADMIN, OPS, FINANCE, COMPLIANCE. Any drop, DRAFT included. Read in one snapshot. Money comes from the ledger, whatever the entries' dates: see `AdminDropReport`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Report */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminDropReport"];
+                    };
+                };
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (SUPPORT) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such drop) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reports/drops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The month's drops, one CSV row each
+         * @description Roles ADMIN, OPS, FINANCE, COMPLIANCE. `text/csv; charset=utf-8`, RFC 4180, CRLF. One row per drop that ended in that Africa/Addis_Ababa month (closed, cancelled or postponed), ordered by `endedAt` then `dropId`. The columns are the fields of `AdminDropReport`, in its `required` order, named as there; null is an empty cell and `fundingRatio` a decimal with 4 places. Each row's money covers the drop's own ledger entries whatever their dates, so the month's ledger totals (`/admin/reports/compliance`) differ from the sum of these rows by design.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description An Africa/Addis_Ababa month, `YYYY-MM` */
+                    month: components["parameters"]["ReportMonth"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description CSV */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                    };
+                };
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (SUPPORT) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (`month` missing or not `YYYY-MM` between 2000-01 and 2099-12) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reports/compliance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Monthly compliance pack for Ethio Telecom and the regulator (CSV)
+         * @description Roles ADMIN, FINANCE, COMPLIANCE. `text/csv; charset=utf-8`, RFC 4180, CRLF, header `section,metric,value`,
+         *     read in one snapshot. The period is the Africa/Addis_Ababa month, `[start, next month's start)`; money is
+         *     integer santim; ratios are basis points (1/100 of a percent) rounded half up from integers, or a decimal with
+         *     4 places for `funding.ratio`. Every metric below is always present (0 when nothing happened); `fairness` has
+         *     one row per published day of the month.
+         *     - `meta`: `month`, `period_start`, `period_end` (UTC), `generated_at`, `contract_version`, `complete`
+         *       (`true` once the month is over by the server's clock plus 5 minutes, no drop is still due to end in it
+         *       and no transaction from before its end is open; until then the numbers may still change).
+         *     - `drops`: `started`; `ended.<STATUS>` for AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED, POSTPONED (by
+         *       when they ended: closed, cancelled or postponed, counted under their status now).
+         *     - `people`: `new_users`, `joined_users` (distinct users who joined a drop), `bidders` (distinct users with an
+         *       accepted bid), `spenders` (distinct users whose net fees in the period are above 0) and
+         *       `spenders_net_santim` (Σ of those spenders' net fees).
+         *     - `ledger`: `<TYPE>.count` and `<TYPE>.santim` (signed sum) for every ledger type, entries created in the
+         *       period; `fees.gross_santim` (entry + bid fee debits), `fees.refunded_santim` (reversals of fee debits
+         *       created in the period, whatever the debit's date) and `fees.net_santim`.
+         *     - `free_tokens`: `granted`, `used`, `expired` (expired unused in the period).
+         *     - `responsible_play`: `daily_limit_refused_users` and `monthly_limit_refused_users` (distinct users with a bid
+         *       refused by that limit), and `daily_limit_refused_users_bp` and `monthly_limit_refused_users_bp`, their
+         *       share of the users who tried to bid (accepted or refused); `breaks_started.24h`, `.7d`, `.30d` and
+         *       `self_exclusions_started` (6 months); `top1pct.users` and `top1pct.share_bp`, `top5pct.users` and
+         *       `top5pct.share_bp`: the top ceil(n × p) spenders by net fees and their share of `spenders_net_santim`
+         *       (PRD §7.2). That total leaves out users whose net is 0 or below (a refund this month of an earlier
+         *       month's fee), so it can exceed `fees.net_santim`.
+         *     - `funding`: `fees_santim` and `cost_santim` (Σ `feesCollectedSantim` and `costCountedSantim` of the drops
+         *       that ended in the period, as in `/admin/reports/drops`) and `ratio` (empty when the cost is 0).
+         *     - `winners`: `awards` (drops won), `delivered`, `forfeited`.
+         *     - `support`: `cases.<CATEGORY>` for every category.
+         *     - `fairness`: `root.<YYYY-MM-DD>` = that day's published `rootHash`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description An Africa/Addis_Ababa month, `YYYY-MM` */
+                    month: components["parameters"]["ReportMonth"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description CSV */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                    };
+                };
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (OPS, SUPPORT) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (`month` missing or not `YYYY-MM` between 2000-01 and 2099-12) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/support/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Support cases, newest first
+         * @description Roles SUPPORT and OPS only (the rows carry users' messages; every other role → 403). Pages of 100, newest first; pass `nextCursor` back as `cursor` (null on the last page). A cursor is opaque: a malformed one → 422. The user is named by id and handle, never by phone number. Each read is logged with the admin's id and the number of rows.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cases */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["AdminSupportCase"][];
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Problem"];
+                /** @description FORBIDDEN (not SUPPORT or OPS) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (a malformed cursor) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2544,30 +2989,43 @@ export interface components {
         };
         PublicBid: {
             seq: number;
+            /** @description The handle as it was hashed with the bid */
             handle: string;
-            /** @description Only if the bidder opted in */
-            phoneMask?: string | null;
+            bidNumber: number;
             /** Format: date-time */
             acceptedAt: string;
-            hash?: string;
+            /** @description The genesis hash for seq 1 */
+            prevHash: string;
+            hash: string;
+            /** @description Only if the bidder opted in (their current choice) */
+            phoneMask: string | null;
         };
         DropResult: {
             /** Format: uuid */
             dropId: string;
-            status: components["schemas"]["DropStatus"];
-            winnerHandle?: string | null;
-            /** Format: date-time */
-            closedAt?: string | null;
+            /** @enum {string} */
+            status: "AWARDED" | "NO_WINNER" | "FULFILLED" | "FORFEITED" | "CANCELLED" | "POSTPONED";
+            /** @description The handle hashed with the winning bid; null without a winner */
+            winnerHandle: string | null;
+            /**
+             * Format: date-time
+             * @description When the clock ran out (the last deadline); null for CANCELLED and POSTPONED
+             */
+            closedAt: string | null;
             totalBids: number;
-            finalHash?: string | null;
+            /** @description The head of the drop's hash chain: the last bid's hash, or the genesis hash when there were no bids. The value in that day's root and the last row of `log.csv`. Null when the drop never started (POSTPONED, cancelled before the start). */
+            finalHash: string | null;
             /** @description The admin's public reason, when cancelled */
-            cancelReason?: string | null;
-            /** @description For the caller, when cancelled/postponed */
-            refundedSantim?: number | null;
-            mine?: {
-                won?: boolean;
-                bidsUsed?: number;
-                spentSantim?: number;
+            cancelReason: string | null;
+            /** @description For the caller, on a CANCELLED or POSTPONED drop: what came back to their DROP balance (entry fee and bid fees; token bids got their tokens back); 0 with a session but no registration. Null otherwise and without a session. */
+            refundedSantim: number | null;
+            /** @description The caller's registration in this drop; null without a session or a registration */
+            mine: {
+                /** @description True for the winning bidder of an AWARDED, FULFILLED or FORFEITED drop (check `status`: a FORFEITED prize wasn't claimed in time) */
+                won: boolean;
+                bidsUsed: number;
+                /** @description Entry fee + bid fees paid from the balance, as `MyDropState`, before any refund */
+                spentSantim: number;
             } | null;
         };
         Wallet: {
@@ -2684,13 +3142,83 @@ export interface components {
             registeredCount: number;
             minRegistrations?: number;
             bidCount: number;
-            /** @description Entry fees + bid fees paid from the balance, of ACTIVE registrations (free-token bids move no money and aren't counted). Gross of dispute refunds (none exist before B11); refunded (postponed/cancelled) registrations are not counted. */
+            /** @description Entry fees + bid fees paid from the balance, of ACTIVE registrations (free-token bids move no money and aren't counted). Gross of dispute refunds (no route books one yet; `AdminDropReport` is net); refunded (postponed/cancelled) registrations are not counted. */
             feesCollectedSantim: number;
             productCostSantim: number;
             /** @description feesCollectedSantim / productCostSantim, rounded half-up to 4 places; omitted when the cost is 0 */
             fundingRatio?: number;
             /** @description pause, resume and cancel requests for this drop that wait for a second admin (expired ones are left out), oldest first */
             pendingApprovals: components["schemas"]["AdminApproval"][];
+        };
+        /** @description One drop's numbers. Counts come from the tables; money from the ledger, the drop's own entries whatever their dates: its `ENTRY_FEE_DEBIT`s (ref the drop) and `BID_DEBIT`s (ref its bids), and the reversals that point at them. Free-token bids move no money. The product cost counts only for AWARDED and FULFILLED drops (the product is given away); delivery cost isn't recorded yet. */
+        AdminDropReport: {
+            /** Format: uuid */
+            dropId: string;
+            status: components["schemas"]["DropStatus"];
+            productName: string;
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When it closed (`closedAt`), was cancelled or was postponed; null while it runs
+             */
+            endedAt: string | null;
+            /** @description Every registration */
+            registrations: number;
+            activeRegistrations: number;
+            refundedRegistrations: number;
+            /** @description Distinct users with at least one bid */
+            activeBidders: number;
+            bids: number;
+            balanceBids: number;
+            /** @description Free tokens used */
+            tokenBids: number;
+            entryFeesSantim: number;
+            bidFeesSantim: number;
+            /** @description entryFeesSantim + bidFeesSantim */
+            feesGrossSantim: number;
+            entryFeeRefundsSantim: number;
+            cancelRefundsSantim: number;
+            disputeRefundsSantim: number;
+            /** @description The three refund kinds together */
+            feesRefundedSantim: number;
+            /** @description feesGrossSantim − feesRefundedSantim */
+            feesCollectedSantim: number;
+            /** @description What the token bids would have cost (not money) */
+            tokenFaceValueSantim: number;
+            productCostSantim: number;
+            /** @description The product cost for AWARDED and FULFILLED */
+            costCountedSantim: number;
+            /** @description feesCollectedSantim − costCountedSantim (may be negative) */
+            netSantim: number;
+            /** @description feesCollectedSantim / productCostSantim, rounded half up to 4 places; null when the cost is 0 */
+            fundingRatio: number | null;
+            winnerHandle: string | null;
+            /**
+             * @description The prize claim's status (UNCLAIMED before the winner confirms); null without a winner
+             * @enum {string|null}
+             */
+            deliveryStatus: "UNCLAIMED" | "DETAILS_CONFIRMED" | "CALLING" | "UNREACHABLE" | "CALLBACK_REQUESTED" | "DELIVERY_AGREED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "FORFEITED" | null;
+            finalHash: string | null;
+        };
+        AdminSupportCase: {
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            userId: string;
+            handle: string;
+            /** @enum {string} */
+            category: "BID" | "PAYMENT" | "PRIZE" | "ACCOUNT" | "OTHER";
+            /** Format: uuid */
+            dropId: string | null;
+            bidIds: string[];
+            message: string;
+            /** @enum {string} */
+            status: "OPEN";
+            /** Format: date-time */
+            createdAt: string;
         };
         /** @description A pause, resume or cancel request and its approval. Another admin approves it by sending the same command with `approvalId`. `requestedBy` and `approvedBy` are admin ids (the admin token's `sub`). 202 responses and `AdminDropRow.pendingApprovals` carry PENDING requests. */
         AdminApproval: {
@@ -2769,6 +3297,8 @@ export interface components {
     };
     parameters: {
         DropId: string;
+        /** @description An Africa/Addis_Ababa month, `YYYY-MM` */
+        ReportMonth: string;
         IdempotencyKey: string;
     };
     requestBodies: never;

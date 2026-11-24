@@ -69,6 +69,13 @@ touch. Proposed for F12. Not decided yet.
   join (`F04e A10`, after the user's yes).
 - [ ] Requests 012 (product image sizes) and 013 (share URL scheme): raise them in drop-backend (`F04b`).
 
+- [ ] **Product decision (0.12.0):** `mine.won` is also true on a FORFEITED drop, and drop-backend's changelog says to
+  check `status` before showing "You won". F08a's D1 shows "You won" with a link to the prize's status for FORFEITED
+  (`resultView` `next: "status"`). Decide the forfeited copy (request 016's 0.12.0 note).
+- [x] `contracts: sync 0.12.0` (24 Nov 2026): mocks in the new shapes; a result for a drop that isn't over is 409
+  `INVALID_STATE`, so `resultQuery` gives `null` and the result screen takes "running" from the drop; 007 and 016
+  marked synced.
+
 ## 4. Open follow-ups by the task that should take them
 
 ### F07b — top-up sheet and telebirr hand-off (deferred)

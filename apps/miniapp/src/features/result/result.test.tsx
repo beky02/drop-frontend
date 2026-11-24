@@ -169,14 +169,6 @@ describe("the result screen (F08a)", () => {
     expect(screen.queryByText("Thanks for taking part.")).toBeNull();
   });
 
-  it("only the amounts the API sends: mine without spentSantim shows no spend row", async () => {
-    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
-    mock.db.results[LOST]!.mine = { won: false };
-    await open(LOST, mock);
-    expect(headline()).toHaveTextContent('Abel_77 won the LG 55" TV');
-    expect(rows()).toEqual([["Bids in this drop", "412"]]);
-  });
-
   it("D2 with no upcoming drop: See upcoming drops instead of a card", async () => {
     const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
     mock.db.drops[FIXTURE_IDS.lgTv]!.status = "LIVE";

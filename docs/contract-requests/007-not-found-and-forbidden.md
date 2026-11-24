@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: synced # proposed → accepted → in-contract → synced
 requested_by: F01c
 contract_version: 0.1.0
 ---
@@ -69,3 +69,8 @@ backend's validation does. Still undeclared: 404 on `GET …/bids`, result, top-
 On `GET /wallet/topups/{orderId}` please declare the 404 as "no such order of this user" (0.7.0 words it so). Until
 it is synced A4b reads a 404 on the order owner's own "Check again" that way: the kept order is released and the
 priced button shows, with nothing ordered by that tap. A poll's 404 releases nothing.
+
+## Contract 0.12.0 (synced 24 Nov 2026)
+Answered for the rest: 404 `NOT_FOUND` and 422 `VALIDATION` are declared on `GET …/bids`, the result and
+`log.csv` (with 503 on the two logs). 0.11.0 had already answered awards, claim and callback with 403. Nothing in
+this request is left open.
