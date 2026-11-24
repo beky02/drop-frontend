@@ -15,6 +15,27 @@ Branch `task/F09-claim`.
 - **Not done:** delivery/pickup choice and photo (not in the contract); changing the number or "call me again" from E3;
   the admin call desk (F11). No contract or mock changes.
 
+## Automated gate
+
+| Check | Result | Command |
+| --- | --- | --- |
+| typecheck, lint, unit tests, golden, i18n keys, contract types, format, static export (source) | PASS | `pnpm check` (inside `pnpm verify`) |
+| static export build (mock), one HTML per route | PASS | `pnpm verify` |
+| size-limit | PASS | `pnpm verify` |
+| Playwright e2e + axe (static, dev, stories) | PASS, no retries | `pnpm verify` |
+
+First `pnpm verify`: **FAIL**, 1 test — `live-socket.spec.ts` › "the mock build's live client connects with a mock ticket,
+subscribes and goes live" (also on its retry): `state.connections` held an earlier run's closed `mock-ticket-1` in the
+same scope on the user's long-running fake live server (F08a's flake). No live code changed here; fixed with the
+backlog chore, a run id in `scopeFor()` (`e72f3a3`): the spec then passed 9/9 (`--repeat-each=3`).
+
+Final `pnpm verify` (`e72f3a3`): exit 0 — Vitest: ui 474, miniapp 898, root 118 (+ the other packages); Playwright
+330 + 2 + 244 passed, 0 flaky, 0 retries.
+
+Size-limit (first load, gzipped, budget 300 kB): `/claim` **259.86 kB** (the placeholder was ~247 kB) · `/` 260.32 ·
+`/drop` 268.55 · `/drop/live` 269.65 · `/drop/result` 260.53 · `/drop/wait` 260.69 · `/welcome` 251.11 · placeholders
+247.13–247.16.
+
 ## Tests proven
 
 Each new test was seen failing against the behaviour it guards (broken once, then restored from a copy).
