@@ -4,8 +4,8 @@ import { useFormatEtb, useT } from "@drop/i18n";
 import { cx } from "../cx";
 import { WalletIcon } from "../icons";
 
-// design-spec §3 Chip: balance chip (wallet icon) · tag (yellow) · amount chips (selected = indigo 2 px border).
-// No free-bids chip: paid bids only (§8.7, ADR-F09). Amounts arrive in santim and are formatted here, at render (rule 3).
+// design-spec §3 Chip: balance chip (wallet icon) · tag (yellow) · amount chips (selected = indigo 2 px border);
+// no free-bids chip (paid bids only, §8.7). Amounts arrive in santim and are formatted here, at render (rule 3).
 
 const CHIP = "inline-flex items-center gap-1.5 rounded-chip font-bold";
 

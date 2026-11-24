@@ -404,7 +404,7 @@ function Rows({
 
 /**
  * What came back to the balance, only when the API says something did (plan A1). PRD S5's sentence, with no breakdown:
- * the result doesn't say what the amount is made of (a free entry, token bids, a drop cancelled before it started),
+ * the result doesn't say what the amount is made of (a free entry, a drop cancelled before it started),
  * so naming "entry fee and bids" could be false (review M1).
  */
 function Refund({ santim }: { santim: number | null }) {

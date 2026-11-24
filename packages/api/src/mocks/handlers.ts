@@ -436,8 +436,9 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
         const bidNumber = mine.bidsUsed + 1;
         if (body.expectedBidNumber !== bidNumber) return reject("FEE_CHANGED");
         const fee = drop.ladderSantim[bidNumber - 1]!;
-        // Paid bids only (ADR-F09): the balance pays every bid, whatever `useFreeToken` says. The server never
-        // grants a token (request 018), so this is also contract 0.12.0's answer for a user who holds none.
+        // Paid bids only (ADR-F09): the balance pays every bid, whatever `useFreeToken` says. This models proposed
+        // request 018 ahead of 0.12.0, which pays a usable token when asked; with the fixtures' 0 tokens both agree.
+        // Check again at the sync that lands 018.
         if (state.wallet.balanceSantim < fee) {
           return reject("INSUFFICIENT_FUNDS", fee - state.wallet.balanceSantim);
         }

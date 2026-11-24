@@ -285,7 +285,8 @@ describe("header chips (F04a AC 6)", () => {
     mock.db.me.freeTokens = 3; // contract 0.12.0 still carries the field (request 018): never shown (ADR-F09)
     await openHome();
     const balance = await screen.findByRole("button", { name: "Balance ETB 1,250.50" });
-    expect(balance.parentElement!.children).toHaveLength(1); // the balance chip alone in the header's chip row
+    // The header shows the title and the balance chip, nothing else (review Q2).
+    expect(balance.closest("header")!.textContent).toBe(`Drops${balance.textContent}`);
     expect(screen.queryByText(/free bid/i)).toBeNull();
     fireEvent.click(balance);
     expect(navigation.push).toHaveBeenCalledWith("/wallet/");

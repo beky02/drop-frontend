@@ -74,7 +74,8 @@ expect(mock.log.map((r) => r.idempotencyKey)).toEqual([key, key]);
 - **What the mock decides**: balance (join, bid, top-up cap counting pending orders, returns held while pending),
   registration, leaving (refused once anything was spent), the bid number (`FEE_CHANGED`), the leader
   (`ALREADY_LEADING`), the 10-bid cap, the winner's claim. Paid bids only (ADR-F09): every bid is paid from the
-  balance (`paidWith: "BALANCE"`), whatever `useFreeToken` says; no tokens are ever granted (request 018). **What it
+  balance (`paidWith: "BALANCE"`), whatever `useFreeToken` says — proposed request 018, ahead of 0.12.0 (which pays
+  a usable token when asked; the fixtures hold none, so both agree); check again at its sync. **What it
   never decides**: limits, breaks, exclusion, `TOO_LATE`, `RATE_LIMITED`, `FLAG_OFF`, auth — use a scenario. It is
   not the engine (the bid deadline is a stand-in).
 - **Scenarios** (`SCENARIO_NAMES`): `<alias>:<CODE>` for the 27 codes the contract declares (`join:JOIN_CLOSED`,

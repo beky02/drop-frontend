@@ -51,7 +51,7 @@ export function nextFee(bidsUsed: number, ladderSantim: readonly number[]): numb
 
 /**
  * Entry fee plus the first `bidsUsed` ladder fees: what a drop costs after that many paid bids (the A3 fee
- * table's totals). The live room's actual spend is the server's `spent` — a free-token bid costs less.
+ * table's totals). The live room's actual spend is the server's `spent`.
  */
 export function cumulativeSpend({
   bidsUsed,

@@ -56,9 +56,10 @@ type DropsList = Schemas["DropSummary"][];
 type Lists = Record<DropsTab, UseQueryResult<{ items: DropsList }>>;
 
 /**
- * A2 Home (design-spec §3, §4): the balance chip (no free-bids chip: paid bids only, §8.7), the Live now · Upcoming · Results tabs, a card per
- * drop whose one action names its price or where it goes, the recent winners and the bottom nav. G1 while the
- * session or a tab's first page loads, G2 when a tab is empty, G3 offline. Every number comes from the server.
+ * A2 Home (design-spec §3, §4): the balance chip (paid bids only, §8.7), the Live now · Upcoming · Results
+ * tabs, a card per drop whose one action names its price or where it goes, the recent winners and the bottom nav.
+ * G1 while the session or a tab's first page loads, G2 when a tab is empty, G3 offline. Every number comes from the
+ * server.
  */
 export function HomeScreen(deps: HomeDeps) {
   const t = useT("home");
@@ -79,12 +80,10 @@ export function HomeScreen(deps: HomeDeps) {
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h1 className="text-display text-indigo">{t("title")}</h1>
         {wallet.data ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <BalanceChip
-              balanceSantim={wallet.data.balanceSantim}
-              onClick={() => router.push("/wallet/")}
-            />
-          </div>
+          <BalanceChip
+            balanceSantim={wallet.data.balanceSantim}
+            onClick={() => router.push("/wallet/")}
+          />
         ) : null}
       </header>
 

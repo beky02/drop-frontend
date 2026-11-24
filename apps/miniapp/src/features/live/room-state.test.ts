@@ -120,7 +120,7 @@ describe("roomState (F06 plan D3)", () => {
       expect(state.hint).toEqual({ key: "hintAll", maxSpendSantim: 16800 });
       expect(state.spend?.bidsLeft).toBe(0);
     });
-    it("C9b hint only at the max: a token bid kept the spend under it, so no 'max' line (D4)", () => {
+    it("C9b hint only at the max: the server's spend under it (never assumed) means no 'max' line (D4)", () => {
       const state = player(
         room({}, { bidsUsed: 10, nextBidNumber: null, nextFeeSantim: null, spentSantim: 14800 }),
       );

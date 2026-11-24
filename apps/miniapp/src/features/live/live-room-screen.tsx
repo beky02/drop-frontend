@@ -551,8 +551,8 @@ function RoomBar({
   const [ended, setEnded] = useState(false);
   /** The deadline a tap found passed (B9): a reset since (a bid accepted just before) reopens the room (L1). */
   const [tapEndedFor, setTapEndedFor] = useState<string | null>(null);
-  /** C1, the bid's sheet on a first bid (F06b B13). */
-  const [sheet, setSheet] = useState<"c1" | null>(null);
+  /** C1, the bid's sheet on a first bid (F06b B13): the fee of the tap that opened it, or null when closed. */
+  const [c1Fee, setC1Fee] = useState<number | null>(null);
   /**
    * The bid button and C1's buttons share the bottom of the screen, so a double tap's second tap lands on C1's "Got
    * it" that the bar's tap just opened (it would confirm the first bid unread, F06f D3). For as long as a button's own
@@ -621,7 +621,7 @@ function RoomBar({
     if (step === "send") return send(button);
     // The sheet opens where the button was: a double tap's second tap must not confirm C1.
     hush();
-    setSheet(step);
+    setC1Fee(button.feeSantim);
   };
   const biddable =
     state.kind === "player" && (state.button.state === "ready" || state.button.state === "back")
@@ -629,14 +629,10 @@ function RoomBar({
       : null;
   // The server changed the state under the sheet so that it no longer fits (reconnecting, paused, ended, the user's
   // bid counted elsewhere…): closed, and it opens again only on a tap (F06b Q3). C1 needs a first bid; someone else's
-  // bid doesn't change that. C1's button names the fee the user agrees to: if the room's button names another one, C1
+  // bid doesn't change that. C1's button names the fee the user tapped: if the room's button names another one, C1
   // closes in the same render, so its label never changes on screen under the finger (F06d M2, F06f reviews M2/Q5).
-  const named = biddable ? biddable.feeSantim : null;
-  const [c1Named, setC1Named] = useState<number | null>(null);
-  if (sheet !== "c1" && c1Named !== null) setC1Named(null);
-  if (sheet === "c1" && c1Named === null && named !== null) setC1Named(named);
-  const sheetFits = biddable?.state === "ready" && (c1Named === null || c1Named === named);
-  if (sheet !== null && !sheetFits) setSheet(null);
+  const sheetFits = c1Fee !== null && biddable?.state === "ready" && biddable.feeSantim === c1Fee;
+  if (c1Fee !== null && !sheetFits) setC1Fee(null);
 
   let body: ReactNode;
   if (state.kind === "spectator") {
@@ -689,18 +685,20 @@ function RoomBar({
       {biddable ? (
         // Open only while the state still fits C1: a state the server changed closes it.
         <BidSheet
-          open={sheet !== null && sheetFits}
+          open={sheetFits}
           entryFeeSantim={snapshot.entryFeeSantim}
           ladderSantim={snapshot.ladderSantim}
           maxSpendSantim={snapshot.maxSpendSantim}
           feeSantim={biddable.feeSantim}
           onConfirm={() => {
             if (quiet) return;
+            setC1Fee(null);
+            // Past 0:00 nothing is agreed to or sent: C1 isn't kept as confirmed (B9, review L2).
+            if (atZero()) return;
             prompts.confirm(bidding.owner, dropId);
-            setSheet(null);
             send(biddable);
           }}
-          onClose={() => setSheet(null)}
+          onClose={() => setC1Fee(null)}
         />
       ) : null}
       <div className="flex flex-col gap-3">

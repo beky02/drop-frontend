@@ -193,8 +193,10 @@ describe("bid", () => {
     expect(codeOf(await bid(galaxy, key(), 10))).toBe("NO_BIDS_LEFT");
   });
 
-  it("every bid is paid from the balance, also with useFreeToken: true and tokens held (ADR-F09)", async () => {
-    expect(mock.db.me.freeTokens).toBe(0); // the server never grants tokens (request 018)
+  // The mock models proposed contract request 018 ahead of 0.12.0 (which pays a usable token when asked): check this
+  // again at the sync that lands 018 (review C1).
+  it("every bid is paid from the balance, also with useFreeToken: true and tokens held (ADR-F09, request 018)", async () => {
+    expect(mock.db.me.freeTokens).toBe(0); // no tokens granted (ADR-F09)
     mock.db.me.freeTokens = 2; // and one a test sets is never used
     const result = await unwrap(bid(galaxy, key(), 5, true));
     expect(result).toMatchObject({
