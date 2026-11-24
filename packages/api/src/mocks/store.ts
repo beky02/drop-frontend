@@ -2,6 +2,7 @@
 // each get their own. Plain objects, so a test — or Playwright through `window.__dropMocks` — can read and
 // change any of it directly.
 import type { components } from "../schema";
+import { mockHash } from "./chain";
 import {
   OWN_PHONE,
   consentRequiredOf,
@@ -239,6 +240,8 @@ export interface DropClose {
 
 /** A winner has 14 days from the close to claim (TDD, award; as the fixture's D1). */
 const CLAIM_DAYS_MS = 14 * 24 * 3600 * 1000;
+/** The contract's hash format (`DropResult.finalHash`, `PublicBid.hash`). */
+const HASH = /^[0-9a-f]{64}$/;
 
 /**
  * A drop that closed at 0:00, as the server leaves it (F06h plan D5): AWARDED with a winner, else NO_WINNER, frozen at
@@ -255,6 +258,12 @@ export function closeDrop(db: MockDb, dropId: string, close: DropClose): void {
     bidCount: close.totalBids,
     deadlineAt: close.closedAt,
   });
+  // The winner led at the close: MyDropState.isLeader on an AWARDED drop means "you won" (review C3).
+  db.leaders[dropId] = close.winnerHandle;
+  // The head of the mock's own chain, as `log.csv` ends (its last bid row; the genesis without a bid), whatever the
+  // message carried: the demo panel's sample `closed` has a short placeholder (review C1).
+  const finalHash =
+    db.bids[dropId]?.at(-1)?.hash ?? (HASH.test(close.finalHash) ? close.finalHash : mockHash(0));
   const mine = db.myDrops[dropId];
   const won = mine !== undefined && close.winnerHandle === db.me.handle;
   db.results[dropId] = {
@@ -263,7 +272,7 @@ export function closeDrop(db: MockDb, dropId: string, close: DropClose): void {
     winnerHandle: close.winnerHandle,
     closedAt: close.closedAt,
     totalBids: close.totalBids,
-    finalHash: close.finalHash,
+    finalHash,
     cancelReason: null,
     refundedSantim: null,
     mine: mine ? { won, bidsUsed: mine.bidsUsed, spentSantim: mine.spentSantim } : null,

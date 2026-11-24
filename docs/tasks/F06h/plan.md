@@ -130,6 +130,7 @@ No design frame (dev tooling). The journey drives A2, A3/A4, B1, C1–C9, D1/D2 
 - `apps/miniapp/src/lib/live-demo/panel.test.tsx` — Home mode, start sets the flag, tab, invalidation.
 - `apps/miniapp/src/lib/live-demo-slot.tsx` — comment (Home and room).
 - `apps/miniapp/app/page.tsx` — the slot on Home (null in a live build).
+- `apps/miniapp/app/drop/live/page.tsx` — the room's slot passes `room` (every section).
 - `e2e/routes.ts` — `presetLocale` turns the panel off.
 - `e2e/live-room.ts` — `openDemoRoom` turns it on; a `demoOn` helper.
 - `e2e/live-demo.spec.ts` — the journey (AC 1–4), the reload / fresh server (AC 5); F06g's fast-drop e2e folds into the

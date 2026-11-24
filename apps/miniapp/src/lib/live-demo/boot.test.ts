@@ -5,7 +5,7 @@ import type { DropMessage } from "@drop/live";
 import { createSchemaValidator } from "@drop/live/validate";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOOT_TIMEOUT_MS, bootFakeLive } from "./boot";
-import { SIM_FLAG_KEY, setSimFlag, simFlagOn } from "./flag";
+import { SIM_FLAG_KEY, SIM_RANDOM_KEY, setSimFlag, simFlagOn, simRandom } from "./flag";
 
 const DROP = FIXTURE_IDS.galaxy;
 const checkServer = createSchemaValidator("ServerMessage");
@@ -58,6 +58,7 @@ describe("the reload alignment (F06h plan D1)", () => {
       bidCount: 312,
       registeredCount: 1284,
       leaderHandle: "Meron_19",
+      leaderPhoneMask: "+251 9•• ••• •19", // Meron_19 opted in: their last row carries the mask (review C5)
       isRegistered: true,
     });
     expect(you).toMatchObject({
@@ -87,6 +88,11 @@ describe("the reload alignment (F06h plan D1)", () => {
     await vi.advanceTimersByTimeAsync(BOOT_TIMEOUT_MS);
     expect(await hung).toBe(false);
     expect(warn).toHaveBeenCalledTimes(2);
+    // A mock it can't describe (no such drop) is the same: false, never a rejected start (review Q3).
+    const empty = createMockApi().db;
+    delete empty.drops[DROP];
+    expect(await bootFakeLive({ db: empty, control: async () => {} })).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(3);
   });
 
   it("on once a simulated drop ran in the tab, and by default under next dev; off otherwise", () => {
@@ -108,5 +114,13 @@ describe("the reload alignment (F06h plan D1)", () => {
     expect(simFlagOn(blocked, false)).toBe(false);
     expect(simFlagOn(blocked, true)).toBe(true);
     expect(() => setSimFlag(blocked)).not.toThrow();
+  });
+
+  it("the bots' randomness: fixed by the tab for e2e (0 ≤ r < 1), else Math.random (review Q1)", () => {
+    const fixed = simRandom(storage({ [SIM_RANDOM_KEY]: "0.1" }));
+    expect([fixed(), fixed()]).toEqual([0.1, 0.1]);
+    expect(simRandom(storage())).toBe(Math.random);
+    expect(simRandom(storage({ [SIM_RANDOM_KEY]: "1" }))).toBe(Math.random);
+    expect(simRandom(storage({ [SIM_RANDOM_KEY]: "soon" }))).toBe(Math.random);
   });
 });

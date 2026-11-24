@@ -533,7 +533,7 @@ describe("the close (F06h)", () => {
       winnerHandle: "Selam_42",
       closedAt: CLOSED_AT,
       totalBids: 7,
-      finalHash: mockHash(319),
+      finalHash: mockHash(312), // the head of the mock's feed (review C1), as log.csv ends
       cancelReason: null,
       refundedSantim: null,
       mine: { won: true, bidsUsed: 4, spentSantim: 2800 },
@@ -565,6 +565,24 @@ describe("the close (F06h)", () => {
       mine: { won: false, bidsUsed: 4, spentSantim: 2800 },
     });
     expect((await award()).response.status).toBe(403);
+  });
+
+  it("closeDrop: the result's finalHash is the head of the mock's chain, whatever the message carried (review C1)", async () => {
+    closeDrop(mock.db, galaxy, {
+      closedAt: CLOSED_AT,
+      winnerHandle: "Meron_19",
+      totalBids: 312,
+      finalHash: "9f2c4e", // the demo panel's sample `closed`
+    });
+    expect((await result()).finalHash).toBe(mock.db.bids[galaxy]!.at(-1)!.hash); // log.csv's last row
+  });
+
+  it("closeDrop: the winner leads the closed drop — a user who led before isn't told they won (review C3)", async () => {
+    mock.db.leaders[galaxy] = mock.db.me.handle;
+    close("Meron_19");
+    expect((await myState(galaxy)).isLeader).toBe(false);
+    close("Selam_42");
+    expect((await myState(galaxy)).isLeader).toBe(true);
   });
 
   it("closeDrop: a spectator's result has mine null; no bid at all is NO_WINNER", async () => {

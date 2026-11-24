@@ -467,6 +467,20 @@ describe("state-driven answers", () => {
       null,
     ],
     [
+      "result: the panel's Closed event, whose sample finalHash is a short placeholder (F06h review C1)",
+      () =>
+        closeDrop(mock.db, galaxy, {
+          closedAt: new Date().toISOString(),
+          winnerHandle: "Meron_19",
+          totalBids: 312,
+          finalHash: "9f2c4e", // packages/live/src/testing/samples.ts's `closed`
+        }),
+      "GET /drops/{dropId}/result",
+      (c) => c.GET("/drops/{dropId}/result", { params: { path: { dropId: galaxy } } }),
+      200,
+      null,
+    ],
+    [
       "award: the user's new award after that close (F06h)",
       () => closeLive("Selam_42"),
       "GET /awards/{dropId}",

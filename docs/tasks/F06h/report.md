@@ -52,6 +52,26 @@
 `/claim` 264.93, `/settings/fairness` 264.86, `/settings/limits` 263.9, `/settings` 263.22, `/settings/how` 257.7,
 `/welcome` 255.76, `/settings/help` 251.83, `/practice` 251.81, `/wallet` 251.8 (all as F13).
 
+## Acceptance criteria
+| AC | Status | Evidence |
+| --- | --- | --- |
+| 1 | met | store › three `closeDrop` tests (won → result + UNCLAIMED award, lost → mine without award, spectator/no winner); contract › three F06h cases; sim › "the user who bids last…" (result and award in the mock when `closed` is pushed); e2e journey: the result page showed this drop's outcome (D1 → "Claim my prize" → E1 "Confirm your details" for this drop, or D2 with the winner, bids and spend), never "The result isn't in yet" |
+| 2 | met | e2e journey: after the result, Back → Home: Live now has no Galaxy A17, Results lists it first, "See result" opens the same result; the URL stayed on the result for 3 s |
+| 3 | met | sim › "money agrees…" (`you`, `/wallet`, `/drops/{id}/me`: ETB 85 − 10 − 2 − 3); e2e: B1 shows ETB 75 after the fee, Home's chip = ETB 85 − the result's spend, equal to the mock's wallet |
+| 4 | met | e2e › "the demo journey: Home → join → waiting room → live → result → Home (F06h AC 1–4)": 2.3 min, first run, in `pnpm verify` |
+| 5 | met | e2e › "a reload mid-drop and a fresh fake live server…" (1.1 min): the fixture's room (Leading now, 312 bids) after a reload and after `reset`, the mock LIVE, no bounce; Home's panel schedules a new drop; boot › three tests; panel › Home mode |
+| 6 | met | `pnpm verify` exit 0: "api mode (live) OK: no MSW code, no worker file and no live dev tools"; the mock build has the panel; every message the sim and boot send checked against the schema in unit tests, `violations: []` from the fake server in both e2e |
+
+## Screens
+No design frame (dev tooling); no app screen changed. The panel is English-only dev UI (F06e).
+
+| frame | state | am | en | matches? |
+| --- | --- | --- | --- | --- |
+| — (dev) | `home-demo-collapsed`: the right-edge tab | ✓ | ✓ | tab in the 16 px gutter (x 344–360, y 96–160), over nothing |
+| — (dev) | `home-demo-open`: "Run a drop" only | ✓ | ✓ | as planned (D7) |
+| — (dev) | `live-demo-collapsed`: the tab beside the room | ✓ | ✓ | beside the product card, off the leader row (F06h spec: no longer over its bid count) |
+| — (dev) | `live-demo-open` | ✓ | ✓ | as F06e, with the new Run a drop hint |
+
 ## Tests proven
 Each test was seen red with the behaviour it guards broken once, then restored (green).
 
@@ -79,8 +99,8 @@ Each test was seen red with the behaviour it guards broken once, then restored (
 | panel › "the app's queries go stale when the drop changes stage — not on each bid — on whichever screen" | invalidating on every change | red |
 | panel › same | never invalidating | red |
 | panel › "collapsed: one tab on the right edge (16 × 64 px, the side gutter) …" | the tab 12 px off the edge | red |
+| e2e › "the demo journey: Home → join → waiting room → live → result → Home (F06h AC 1–4)" | no result written at the close (mock build with the break) | red ("Received has value: undefined") |
+| e2e › "a reload mid-drop and a fresh fake live server: … (F06h AC 5)" | the reload alignment never on (same build) | red (the fixture's room never shown) |
 
 Note: moving the mock write after `send()` in `close()` stayed green — correctly: `send()` only queues the push, so
 the mock is written before the push leaves either way. The test is proven with the mock write removed instead.
-| e2e › "the demo journey: Home → join → waiting room → live → result → Home (F06h AC 1–4)" | no result written at the close (mock build with the break) | red ("Received has value: undefined") |
-| e2e › "a reload mid-drop and a fresh fake live server: … (F06h AC 5)" | the reload alignment never on (same build) | red (the fixture's room never shown) |

@@ -107,6 +107,8 @@ const iso = (ms: number) => new Date(ms).toISOString();
  */
 export function snapshotOf(db: MockDb, dropId: string, view: RoomView, nowMs: number): Snapshot {
   const drop = db.drops[dropId]!;
+  const feed = db.bids[dropId] ?? [];
+  const last = feed.at(-1);
   const running = view.status === "LIVE" || view.status === "PAUSED";
   const ended = view.status === "AWARDED" || view.status === "NO_WINNER";
   const startedAtMs = running || ended ? view.startedAtMs : null;
@@ -136,9 +138,10 @@ export function snapshotOf(db: MockDb, dropId: string, view: RoomView, nowMs: nu
     bidCount: view.bidCount,
     registeredCount: drop.registeredCount,
     leaderHandle: view.leader,
-    leaderPhoneMask: null,
+    // "Only if the leader opted in" (contract): their last row carries the mask then (review C5).
+    leaderPhoneMask: last && last.handle === view.leader ? (last.phoneMask ?? null) : null,
     // Oldest first, as the server sends them (0.6.0).
-    recentBids: (db.bids[dropId] ?? []).slice(-20).map((row) => ({
+    recentBids: feed.slice(-20).map((row) => ({
       seq: row.seq,
       handle: row.handle,
       phoneMask: row.phoneMask,
@@ -330,7 +333,8 @@ export function createSimulatedDrop({
     };
   }
 
-  // —— Sending: push, then the reply every new `sub` gets, kept current (plan D4) ——
+  // —— Sending: the reply every new `sub` gets, then the push (review L1: a `sub` the push causes — a gap — must get
+  // the state after it, never the one before; a repeat of the same seq is a duplicate the client ignores) ——
   const call = (operation: Parameters<FakeLiveControl>[0]) => {
     queue = queue
       .then(() => control(operation))
@@ -349,8 +353,8 @@ export function createSimulatedDrop({
   };
   function send(r: Run, messages: DropMessage[], nowMs: number) {
     sentSeq = Math.max(sentSeq, ...messages.map((message) => message.seq));
-    void call({ do: "push", messages });
     void call({ do: "reply", dropId, messages: replyOf(db(), dropId, viewOf(r), nowMs) });
+    void call({ do: "push", messages });
     onChange();
   }
 
@@ -405,11 +409,12 @@ export function createSimulatedDrop({
     r.closed = true;
     r.stage = "closed";
     r.winner = r.leader;
-    r.closedAtMs = nowMs;
+    // When the clock ran out (the last deadline, contract), not when a late timer noticed it (review C2).
+    r.closedAtMs = r.deadlineMs;
     const message: Closed = {
       ...base(r, nowMs),
       type: "closed",
-      closedAt: iso(nowMs),
+      closedAt: iso(r.closedAtMs),
       winnerHandle: r.leader,
       totalBids: r.seq - r.base,
       // The head of the chain: the last bid row's hash (the mock's `publicBid`), the genesis without a bid.
@@ -595,7 +600,10 @@ export function createSimulatedDrop({
         sentSeq = Math.max(sentSeq, r.seq);
         error = null;
       } catch (failure) {
-        if (run === r) run = null;
+        if (run === r) {
+          run = null;
+          mocks.reset(); // the mock as the page had it, not a scheduled drop that never starts (review Q4)
+        }
         error = failure instanceof Error ? failure.message : String(failure);
         onChange();
         throw failure;

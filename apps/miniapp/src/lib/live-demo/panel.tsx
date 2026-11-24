@@ -22,7 +22,7 @@ import {
   type LiveDemo,
   type LiveDemoState,
 } from "./demo";
-import { setSimFlag } from "./flag";
+import { setSimFlag, simRandom } from "./flag";
 import {
   SIM_DROP,
   createSimulatedDrop,
@@ -190,6 +190,7 @@ const simFor = async (): Promise<SimulatedDrop> => {
       mocks,
       control: fakeLiveControl(mocks.liveScope),
       dropId: SIM_DROP,
+      random: simRandom(),
       onChange: () => {
         const next = created.state.stage;
         if (next !== stage) {

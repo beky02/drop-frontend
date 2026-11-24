@@ -33,3 +33,21 @@ export function setSimFlag(storage: Storage | undefined = session()): void {
     // Blocked site data: a reload then keeps the fake server's last reply (F06g's behaviour).
   }
 }
+
+/**
+ * e2e only: `sessionStorage["drop.mocks.sim.random"] = "0.1"` fixes the bots' randomness (0 ≤ r < 1), so a test can
+ * know who bids last (F06h review Q1: the user wins by bidding in the final phase, where the bots give up).
+ */
+export const SIM_RANDOM_KEY = "drop.mocks.sim.random";
+
+/** The bots' randomness for this tab: fixed by SIM_RANDOM_KEY, else Math.random; never throws. */
+export function simRandom(storage: Storage | undefined = session()): () => number {
+  try {
+    const raw = storage?.getItem(SIM_RANDOM_KEY);
+    const fixed = raw == null || raw === "" ? NaN : Number(raw);
+    if (fixed >= 0 && fixed < 1) return () => fixed;
+  } catch {
+    // Blocked site data: random bots.
+  }
+  return Math.random;
+}

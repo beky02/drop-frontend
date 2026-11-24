@@ -25,7 +25,6 @@ export async function bootFakeLive({
   dropId?: string;
   now?: () => number;
 }): Promise<boolean> {
-  const messages = replyOf(db, dropId, mockView(db, dropId), now());
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(
@@ -36,6 +35,8 @@ export async function bootFakeLive({
   try {
     await Promise.race([
       (async () => {
+        // Built in here: a mock it can't describe fails like a refused call, never the mock's start (review Q3).
+        const messages = replyOf(db, dropId, mockView(db, dropId), now());
         await control({ do: "reset" });
         await control({ do: "reply", dropId, messages });
       })(),

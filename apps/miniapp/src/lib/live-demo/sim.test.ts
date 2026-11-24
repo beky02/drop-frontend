@@ -360,6 +360,32 @@ describe("the simulated drop (F06g, F06h)", () => {
     expect(atClosed!.claim).toMatchObject({ dropId: DROP, status: "UNCLAIMED" });
   });
 
+  it("each send sets the reply before its push: a sub the push causes (a gap) gets the new state (review L1)", async () => {
+    await start();
+    await run(11_000); // a bot bids
+    const ops = operations.map((op) => [op.do, op.messages?.[0]?.seq]);
+    const push = ops.findIndex(([kind]) => kind === "push");
+    expect(push).toBeGreaterThan(0);
+    expect(ops[push - 1]).toEqual(["reply", ops[push]![1]]); // the reply at the bid's seq, first
+  });
+
+  it("closedAt is the last deadline, also when the timer fires late (a hidden tab; review C2)", async () => {
+    // 0.1: the first bot bid in the final phase is the last (the next answer is skipped).
+    await start(() => 0.1);
+    await run(80_000);
+    const finalBid = () => ofType("bid").find((message) => message.phaseIndex === 3);
+    for (let i = 0; i < 100 && !finalBid(); i += 1) await run(100);
+    const deadline = Date.parse(finalBid()!.deadlineAt);
+    expect(ofType("bid").at(-1)).toBe(finalBid());
+    const timerNow = Date.now();
+    vi.setSystemTime(timerNow + 5_000); // the clock runs 5 s ahead of the timers: the deadline timer fires late
+    await run(deadline - timerNow + 100);
+    const [closed] = ofType("closed");
+    expect(closed!.closedAt).toBe(new Date(deadline).toISOString());
+    expect(mock.db.results[DROP]!.closedAt).toBe(closed!.closedAt);
+    expect(lastReply()[0]).toMatchObject({ deadlineAt: closed!.closedAt });
+  });
+
   it("a bot's turn sends the user's bid the watch hasn't seen yet first (F06g review L6)", async () => {
     // A bot answers 11.05 s after the start (20 % + 0.5036 × 70 % of 20 s): between two looks of the watch.
     await start(() => 0.5035714285714286);
@@ -379,7 +405,8 @@ describe("the simulated drop (F06g, F06h)", () => {
     await start();
     await run(80_000);
     const finalBids = () => ofType("bid").filter((message) => message.phaseIndex === 3);
-    while (finalBids().length < 2) await run(100);
+    for (let i = 0; i < 200 && finalBids().length < 2; i += 1) await run(100);
+    expect(finalBids()).toHaveLength(2); // bounded: a regression fails here, not on the test's timeout
     const lastDeadline = Date.parse(finalBids().at(-1)!.deadlineAt);
     await run(lastDeadline - 30 - Date.now()); // 30 ms before 0:00, after the watch's last look
     expect(await userBids()).toBe(201);
@@ -480,5 +507,8 @@ describe("the simulated drop (F06g, F06h)", () => {
     await expect(sim.start("fast")).rejects.toThrow("fake live server down");
     expect(vi.getTimerCount()).toBe(0);
     expect(sim.state.running).toBe(false);
+    // The mock as the page had it (the fixture's live drop), not a scheduled drop that never starts (review Q4).
+    expect(mock.db.drops[DROP]!.status).toBe("LIVE");
+    expect(mock.db.myDrops[DROP]).toMatchObject({ bidsUsed: 4 });
   });
 });
