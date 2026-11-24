@@ -13,3 +13,7 @@
 | `join.test.tsx` › "ON_BREAK shows G6 with the problem's breakUntil as a date in Addis…" | the problem's `breakUntil` ignored (only `/me.breakUntil`, null) |
 | `join.test.tsx` › "EXCLUDED shows the paused account with /me.excludedUntil, read again after the answer" (+ "without an end time") | the `/me` invalidation after `ON_BREAK` / `EXCLUDED` removed |
 | `bid.test.tsx` › "EXCLUDED: G6 for a paused account, counted down to /me.excludedUntil" | `excluded={false}` in the live room |
+| `settings.test.tsx` › "a tap saves with a new key and the switch moves only once the server answered and /me was read again" | (a) the switch shown flipped while saving (optimistic); (b) `onSettled` not waiting for the re-read |
+| `settings.test.tsx` › "OFF for a new user…", "ON when the server says so…" | the switch's `checked` inverted from the server's value |
+| `settings.test.tsx` › "no switch before /me has answered…" | defaults (`showMaskedPhone: false`…) shown while `/me` loads |
+| `settings.test.tsx` › "a save that fails leaves the server's value and says so" | the switch's failure left out of the alert |
