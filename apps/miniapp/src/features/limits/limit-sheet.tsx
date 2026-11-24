@@ -132,7 +132,7 @@ export function LimitSheet({
           className="min-h-12 rounded-btn border-2 border-text-2 bg-white px-4 text-title text-indigo tabular-nums focus-visible:border-indigo focus-visible:outline-none aria-invalid:border-outbid"
         />
         <p id={hintId} className="text-small text-text-2">
-          {t("now", { amount: noBreak(etb(current)) })} · {t("range", range)}
+          {t("nowRange", { amount: noBreak(etb(current)), ...range })}
         </p>
         <div id={noteId} className="mt-2 flex flex-col gap-1">
           {notes.map((note) => (

@@ -267,7 +267,7 @@ describe("Sheet", () => {
         <>
           {done ? (
             <h2 tabIndex={-1} data-result>
-              You're on a break
+              {"You're on a break"}
             </h2>
           ) : null}
           <button type="button" onClick={() => setOpen(true)}>

@@ -228,6 +228,16 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
     "PUT /me/limits": http.put("/me/limits", (info) =>
       serve(ctx, "PUT /me/limits", info, async () => {
         const body = await info.request.json();
+        // The body is exact: at least one limit and nothing else (minProperties 1, additionalProperties false).
+        const fields = Object.keys(body ?? {});
+        if (
+          fields.length === 0 ||
+          fields.some((field) => field !== "dailyLimitSantim" && field !== "monthlyLimitSantim")
+        ) {
+          return problemResponse(422, "VALIDATION", {
+            detail: "Send dailyLimitSantim, monthlyLimitSantim or both, and nothing else.",
+          });
+        }
         // The maximums are the defaults (ETB 300 a day, ETB 2,000 a month): the schema's `maximum`s.
         const invalid =
           badAmount(body.dailyLimitSantim, 0, 30_000) ??

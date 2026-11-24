@@ -126,10 +126,10 @@ function Groups({
           </span>
           <div className="min-w-0">
             <p className="text-title text-indigo">{me.handle}</p>
-            {/* The user's own number, masked by the server (rule 9, design-spec §8.4). */}
-            <p className="text-small text-text-2">
-              {noBreak(me.phoneMasked)} · {t("viaTelebirr")}
-            </p>
+            {/* The user's own number, masked by the server (rule 9, design-spec §8.4), then how they signed in: two
+                lines, so neither is split at 360 px and no separator is joined to a translation (review A4, D7). */}
+            <p className="text-small text-text-2">{noBreak(me.phoneMasked)}</p>
+            <p className="text-small text-text-2">{t("viaTelebirr")}</p>
           </div>
         </section>
       ) : (

@@ -631,6 +631,9 @@ describe("money inputs", () => {
       // The maximums are the defaults (contract PUT /me/limits): ETB 300 a day, ETB 2,000 a month.
       ["PUT", "/me/limits", { dailyLimitSantim: 30001 }],
       ["PUT", "/me/limits", { monthlyLimitSantim: 200001 }],
+      // The body is exact: at least one limit, nothing else (minProperties 1, additionalProperties false).
+      ["PUT", "/me/limits", {}],
+      ["PUT", "/me/limits", { dailyLimitSantim: 10000, weeklyLimitSantim: 5000 }],
     ];
     for (const [method, path, body] of cases) {
       const result = await raw(method, path, { key: key(), body: JSON.stringify(body) });

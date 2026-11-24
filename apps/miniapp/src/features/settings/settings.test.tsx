@@ -140,9 +140,8 @@ describe("F2 — the page (F10a AC 5)", () => {
   it("the profile from /me, the Play rows with the limits, the App rows", async () => {
     await open();
     expect(await screen.findByText("Selam_42")).toBeInTheDocument();
-    expect(
-      screen.getByText(/^\+251\s9••\s•••\s•42 · signed in with telebirr$/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/^\+251\s9••\s•••\s•42$/)).toBeInTheDocument();
+    expect(screen.getByText("signed in with telebirr")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^How it works/ })).toHaveAttribute(
       "href",
       "/settings/how/",

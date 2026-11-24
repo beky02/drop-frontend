@@ -63,3 +63,5 @@ F10a = F2 Settings, F5 My limits and G6 (split from F10; plan gate 24 Nov 2026).
 | `limits.test.tsx` › "a break is taken only from its sheet… then G6…" with a queued close event, as a browser fires it (A1) | red before the fix: focus on the "7 days" button |
 | e2e `limits-break-taken-{am,en}` (A1, Chromium) | red on the old build: G6's title "inactive" |
 | e2e `settings-save-failed-{am,en}`: the alert is in the viewport, above the nav (D1) | red on the old build (under the nav); am still red with the alert only moved, green once it scrolls into view |
+| `store.test.ts` › "amounts must be integer santim…" with `{}` and an unknown key (C2) | red before the mock checked the body's fields |
+| `join.test.tsx` › "EXCLUDED without an end time: … not the user's own break's end" (Q7) | a fallback from `excludedUntil` to `breakUntil` on Detail |

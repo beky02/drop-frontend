@@ -375,7 +375,7 @@ function OnBreak({
       {!hasEnd ? null : serverOffsetMs === null ? (
         <p
           data-break-end
-          className="mt-6 w-full rounded-card bg-white px-4 py-3 text-title text-indigo"
+          className="mt-6 w-full rounded-card bg-white px-4 py-3 text-title text-balance text-indigo"
         >
           {t(excluded ? "states.excludedEndsAt" : "states.breakEndsAt", {
             time: formatDate(breakUntil, "startsAt"),
