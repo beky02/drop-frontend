@@ -25,6 +25,7 @@ export function BreakSheet({
   onClose,
   onTaken,
   write,
+  focusOnClose,
 }: {
   duration: BreakDuration;
   /** A break is running now (`/me.breakUntil`). */
@@ -33,6 +34,8 @@ export function BreakSheet({
   onClose: () => void;
   onTaken: () => void;
   write: ReturnType<typeof useTakeBreak>;
+  /** Where focus goes on close in place of the button that opened it (G6's title once a break was taken). */
+  focusOnClose?: () => HTMLElement | null | undefined;
 }) {
   const t = useT("limits");
   const tAll = useT();
@@ -48,6 +51,7 @@ export function BreakSheet({
     <Sheet
       open={open}
       onClose={onClose}
+      focusOnClose={focusOnClose}
       title={t(TITLES[duration])}
       primary={{
         label: exclusion ? t("excludeBtn") : t("breakStart"),

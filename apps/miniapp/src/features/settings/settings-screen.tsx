@@ -16,7 +16,7 @@ import {
 } from "@drop/ui";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
@@ -106,6 +106,12 @@ function Groups({
   const reminders = useSavePreference("remindersEnabled", { api, session });
   const phone = useSavePreference("showMaskedPhone", { api, session });
   const failed = reminders.failed || phone.failed || language.error !== null;
+  // A failure is said under the switches; on a short screen (Amharic's taller rows) that can be under the floating
+  // nav, so it scrolls into view above it (the scroll margin is the nav's space; review D1).
+  const alertRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (failed) alertRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [failed]);
   const prefs = me?.preferences;
 
   return (
@@ -204,6 +210,16 @@ function Groups({
               </div>
             </>
           ) : null}
+          {/* Under the switches it is about, never below the page where the bottom nav covers it (review D1); always in
+              the tree, so a failure is read when its text arrives. */}
+          <p
+            ref={alertRef}
+            role="alert"
+            className="scroll-mb-[calc(6rem+env(safe-area-inset-bottom))] text-small text-outbid"
+          >
+            {/* Empty, it takes no height; the spacing comes with the message. */}
+            {failed ? <span className="block pb-3">{t("saveFailed")}</span> : null}
+          </p>
           <ul>
             <SettingsRow
               href="/settings/help/"
@@ -213,10 +229,6 @@ function Groups({
             />
           </ul>
         </div>
-        {/* Always in the tree, so a failure is read when its text arrives. */}
-        <p role="alert" className="mt-2 px-1 text-small text-phase-4">
-          {failed ? t("saveFailed") : null}
-        </p>
       </section>
     </>
   );

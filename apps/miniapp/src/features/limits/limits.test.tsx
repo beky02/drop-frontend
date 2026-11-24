@@ -7,7 +7,7 @@ import { createTelebirrBridge } from "@drop/telebirr";
 import { TAP_LATCH_MS } from "@drop/ui";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { holdRequests, openScreen } from "../../test/screen";
 import { LimitsScreen } from "./limits-screen";
 
@@ -252,8 +252,24 @@ describe("F5 — limits (F10a AC 1)", () => {
 
 describe("F5 — breaks and the self-exclusion (F10a AC 3, AC 4)", () => {
   it("a break is taken only from its sheet, with one key (the same on Try again); then G6 with the server's end", async () => {
+    // A browser queues a dialog's close event (the test shim fires it at once): so does this test, so the sheet's focus
+    // return comes after G6 has taken focus, as on a phone (review A1).
+    const close = HTMLDialogElement.prototype.close;
+    vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function (
+      this: HTMLDialogElement,
+    ) {
+      if (!this.hasAttribute("open")) return;
+      this.removeAttribute("open");
+      setTimeout(() => this.dispatchEvent(new Event("close")), 0);
+    });
+    onTestFinished(() => {
+      HTMLDialogElement.prototype.close = close;
+    });
     await open();
-    fireEvent.click(await screen.findByRole("button", { name: "7 days" }));
+    // Focused as a tap focuses it in a browser, so the sheet has an opener to give focus back to (review A1).
+    const sevenDays = await screen.findByRole("button", { name: "7 days" });
+    sevenDays.focus();
+    fireEvent.click(sevenDays);
     expect(
       within(sheet()).getByRole("heading", { name: "Take a 7-day break?" }),
     ).toBeInTheDocument();
@@ -274,7 +290,9 @@ describe("F5 — breaks and the self-exclusion (F10a AC 3, AC 4)", () => {
       screen.getByText("Your break ends " + addis(mock.db.me.breakUntil!)),
     ).toBeInTheDocument();
     expect(screen.queryByRole("timer")).toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(g6));
+    // Past the queued close event: focus stays on G6's title, not on "7 days".
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.activeElement).toBe(g6);
     expect(breaks().map((entry) => entry.body)).toEqual([{ duration: "7d" }, { duration: "7d" }]);
     expect(breaks()[1]!.idempotencyKey).toBe(breaks()[0]!.idempotencyKey);
   });

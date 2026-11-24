@@ -56,3 +56,10 @@ F10a = F2 Settings, F5 My limits and G6 (split from F10; plan gate 24 Nov 2026).
 | `limits.test.tsx` › "nothing changes before the server answers and /me is read again" | `onSettled` not waiting for the re-read (the sheet closed on the answer) |
 | `limits.test.tsx` › "no answer: … the same key …" and "a break is taken only from its sheet, with one key (the same on Try again)…" | a new key on every confirm |
 | `SettingsRow.test.tsx` › "a link named by all its visible text, label then subtitle (WCAG 2.5.3)…" (gate attempt 1: axe `label-content-name-mismatch` on /settings) | the old row, named by its label alone (`aria-labelledby`) |
+| `limits.test.tsx` › "no answer and a failed re-read of /me: the page and the sheet stay, and the same amount again sends the same key" (Q1/M1) | the old order (`me.isError` before `me.data`): red, G3 replaced the sheet and its key |
+| `settings.test.tsx` › "a save and the re-read of /me both fail: the page stays…" (Q1) | the old order: red |
+| `limits.test.tsx` › "the server's 422 says the range, and ends the action…" (Q2) | the kept key never cleared on a definitive answer |
+| `Sheet.test.tsx` › "focusOnClose wins over an opener still on the page…" (A1) | red before `focusOnClose` existed (focus went back to "7 days") |
+| `limits.test.tsx` › "a break is taken only from its sheet… then G6…" with a queued close event, as a browser fires it (A1) | red before the fix: focus on the "7 days" button |
+| e2e `limits-break-taken-{am,en}` (A1, Chromium) | red on the old build: G6's title "inactive" |
+| e2e `settings-save-failed-{am,en}`: the alert is in the viewport, above the nav (D1) | red on the old build (under the nav); am still red with the alert only moved, green once it scrolls into view |

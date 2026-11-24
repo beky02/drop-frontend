@@ -5,7 +5,7 @@ import { useFormatDate, useFormatEtb, useT } from "@drop/i18n";
 import { Button, ChevronLeftIcon, LimitBar, States, noBreak } from "@drop/ui";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
@@ -103,6 +103,9 @@ function Limits({ me, api, session }: { me: Schemas["Me"]; api: ApiClient; sessi
   const [saved, setSaved] = useState<Saved | null>(null);
   /** A break was just taken here: G6 took the sheet's place, so its title takes focus and is read. */
   const [breakTaken, setBreakTaken] = useState(false);
+  /** The break sheet's last close followed a break taken: focus goes to G6's title, not back to "7 days" (A1). */
+  const tookBreak = useRef(false);
+  const paused = useRef<HTMLDivElement>(null);
   const { limits } = me;
   // An exclusion by DROP wins over the user's own break (plan D3).
   const pausedUntil = me.excludedUntil ?? me.breakUntil;
@@ -120,19 +123,23 @@ function Limits({ me, api, session }: { me: Schemas["Me"]; api: ApiClient; sessi
     setSaved(null);
     setLimitSheet((sheet) => ({ kind, open: true, n: sheet.n + 1 }));
   };
-  const openBreak = (duration: BreakDuration) =>
+  const openBreak = (duration: BreakDuration) => {
+    tookBreak.current = false;
     setBreakSheet((sheet) => ({ duration, open: true, n: sheet.n + 1 }));
+  };
 
   return (
     <>
       {pausedUntil !== null ? (
-        <States
-          state="onBreak"
-          breakUntil={pausedUntil}
-          excluded={me.excludedUntil !== null}
-          serverOffsetMs={null}
-          focusTitle={breakTaken}
-        />
+        <div ref={paused}>
+          <States
+            state="onBreak"
+            breakUntil={pausedUntil}
+            excluded={me.excludedUntil !== null}
+            serverOffsetMs={null}
+            focusTitle={breakTaken}
+          />
+        </div>
       ) : null}
       <div className="flex flex-col gap-1">
         <p className="text-body text-text-3">{t("intro")}</p>
@@ -224,7 +231,11 @@ function Limits({ me, api, session }: { me: Schemas["Me"]; api: ApiClient; sessi
         onBreak={me.breakUntil !== null}
         open={breakSheet.open}
         onClose={() => setBreakSheet((sheet) => ({ ...sheet, open: false }))}
+        focusOnClose={() =>
+          tookBreak.current ? paused.current?.querySelector<HTMLElement>("h2") : null
+        }
         onTaken={() => {
+          tookBreak.current = true;
           setBreakTaken(true);
           setBreakSheet((sheet) => ({ ...sheet, open: false }));
         }}

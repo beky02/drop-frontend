@@ -259,6 +259,70 @@ describe("Sheet", () => {
     expect(document.activeElement).toBe(screen.getByRole("link", { name: "Go to waiting room" }));
   });
 
+  it("focusOnClose wins over an opener still on the page: what replaced the sheet's content takes focus (F10a A1)", () => {
+    function Flow() {
+      const [open, setOpen] = useState(false);
+      const [done, setDone] = useState(false);
+      return (
+        <>
+          {done ? (
+            <h2 tabIndex={-1} data-result>
+              You're on a break
+            </h2>
+          ) : null}
+          <button type="button" onClick={() => setOpen(true)}>
+            7 days
+          </button>
+          <Sheet
+            open={open}
+            onClose={() => setOpen(false)}
+            title="Take a 7-day break?"
+            focusOnClose={() => document.querySelector<HTMLElement>("[data-result]")}
+            primary={{
+              label: "Start my break",
+              onClick: () => {
+                setDone(true);
+                setOpen(false);
+              },
+            }}
+          />
+        </>
+      );
+    }
+    render(<Flow />);
+    const opener = screen.getByRole("button", { name: "7 days" });
+    opener.focus();
+    fireEvent.click(opener);
+    act(() => screen.getByRole("button", { name: "Start my break", hidden: true }).click());
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "You're on a break" }));
+  });
+
+  it("focusOnClose answering nothing leaves focus to the opener", () => {
+    function Flow() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            7 days
+          </button>
+          <Sheet
+            open={open}
+            onClose={() => setOpen(false)}
+            title="Take a 7-day break?"
+            focusOnClose={() => null}
+            secondary={{ label: "Not now", onClick: () => setOpen(false) }}
+          />
+        </>
+      );
+    }
+    render(<Flow />);
+    const opener = screen.getByRole("button", { name: "7 days" });
+    opener.focus();
+    fireEvent.click(opener);
+    act(() => screen.getByRole("button", { name: "Not now", hidden: true }).click());
+    expect(document.activeElement).toBe(opener);
+  });
+
   it("opened while focus was on the page itself, it closes back to returnFocus()", () => {
     function Late() {
       const [open, setOpen] = useState(true);

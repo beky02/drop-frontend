@@ -39,6 +39,12 @@ type SheetProps = {
    * fall to the page and nothing would be read (review A2, A3).
    */
   returnFocus?: () => HTMLElement | null | undefined;
+  /**
+   * Where focus goes when the sheet closes, ahead of whatever opened it — for an action whose answer replaced what the
+   * user was on (a break taken: G6 took the page's top, F10a A1). Asked at the moment focus returns, so it can name an
+   * element that appeared meanwhile; nothing from it → the opener, as usual.
+   */
+  focusOnClose?: () => HTMLElement | null | undefined;
 };
 
 /**
@@ -57,6 +63,7 @@ export function Sheet({
   secondary,
   step,
   returnFocus: fallbackFocus,
+  focusOnClose,
 }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -67,9 +74,9 @@ export function Sheet({
   const [closedByBrowser, noteBrowserClose] = useReducer((n: number) => n + 1, 0);
 
   // The dialog's own events read the latest props (they are bound once).
-  const latest = useRef({ open, busy, onClose, fallbackFocus });
+  const latest = useRef({ open, busy, onClose, fallbackFocus, focusOnClose });
   useLayoutEffect(() => {
-    latest.current = { open, busy, onClose, fallbackFocus };
+    latest.current = { open, busy, onClose, fallbackFocus, focusOnClose };
   });
 
   /**
@@ -83,7 +90,9 @@ export function Sheet({
   const returnFocus = useCallback(() => {
     const target = opener.current;
     opener.current = null;
-    if (target && target.isConnected && target !== document.body) target.focus();
+    const preferred = latest.current.focusOnClose?.();
+    if (preferred?.isConnected) preferred.focus({ preventScroll: true });
+    else if (target && target.isConnected && target !== document.body) target.focus();
     else latest.current.fallbackFocus?.()?.focus();
   }, []);
 

@@ -30,6 +30,7 @@ export const LIMITS_STATES = [
   "sheet-failed",
   "break-sheet",
   "exclude-sheet",
+  "break-taken",
   "on-break",
   "excluded",
 ] as const;
@@ -87,7 +88,13 @@ export async function reachSettingsState(page: Page, locale: Locale, state: Sett
     await expect(phone).toHaveAttribute("aria-busy", "true");
     return;
   }
-  await expect(page.getByRole("main").getByRole("alert")).toHaveText(copy.settings.saveFailed);
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toHaveText(copy.settings.saveFailed);
+  // Seen where it happened, not under the floating bottom nav (review D1).
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  const nav = await page.getByRole("navigation").boundingBox();
+  const box = await alert.boundingBox();
+  expect(box!.y + box!.height).toBeLessThanOrEqual(nav!.y);
 }
 
 const SETUPS: Partial<Record<LimitsState, { limits?: Limits; me?: Partial<Me> }>> = {
@@ -145,6 +152,18 @@ export async function reachLimitsState(page: Page, locale: Locale, state: Limits
   if (state === "break-sheet") {
     await page.getByRole("button", { name: copy.limits.break7d, exact: true }).click();
     await expect(page.getByRole("dialog", { name: copy.limits.breakSheet7d })).toBeVisible();
+    return;
+  }
+  if (state === "break-taken") {
+    // Tapped, as a finger focuses it; confirmed; then G6's title has focus, not "7 days" (review A1).
+    await page.getByRole("button", { name: copy.limits.break7d, exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: copy.limits.breakSheet7d });
+    await sheet.getByRole("button", { name: copy.limits.breakStart }).click();
+    const g6 = page.getByRole("heading", { name: copy.states.breakTitle });
+    await expect(sheet).toBeHidden();
+    await expect(g6).toBeFocused();
+    await page.waitForTimeout(300); // past the dialog's queued close event
+    await expect(g6).toBeFocused();
     return;
   }
   if (state === "exclude-sheet") {
