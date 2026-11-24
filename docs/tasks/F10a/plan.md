@@ -99,7 +99,8 @@ raise becomes the server's pending value, in effect 24 h later. Breaks and the 6
   G6 (no "See my limits" action) above its cards while `excludedUntil` or `breakUntil` is set.
 - **Mocks (`packages/api/src/mocks/handlers.ts`, contract rules only):** `PUT /me/limits`: above the maximums → 422,
   a raise ≤ the pending one keeps `pendingEffectiveAt`. `POST /me/break`: `breakUntil` is the later of the two, never
-  shorter; the 6 months are calendar months in Addis time. Nothing new in the fixtures.
+  shorter. (The 6 months stay UTC calendar months: the contract doesn't say how Aug 31 + 6 months rounds, and no
+  screen shows the difference — implementation note.) Nothing new in the fixtures.
 - **ETB amounts shown:** F2's limits subtitle (`limits.daily/monthlyLimitSantim`). F5: `todaySpentSantim` of
   `dailyLimitSantim`, `monthSpentSantim` of `monthlyLimitSantim`, `pending*LimitSantim`, the range (0 and
   `LIMIT_MAX_SANTIM`), and the typed value on the button ("Lower to ETB 200", "Raise to ETB 300"). All through
