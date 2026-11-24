@@ -121,6 +121,9 @@ No design frame (dev tooling). The journey drives A2, A3/A4, B1, C1–C9, D1/D2 
 - `apps/miniapp/src/lib/live-demo/sim.ts` — schedule, join, start, close-with-result; snapshot/you from the mock.
 - `apps/miniapp/src/lib/live-demo/sim.test.ts` — tests for the new stages; F06g's tests start from a joined start; L6.
 - `apps/miniapp/src/lib/live-demo/boot.ts` (new) — the reload / fresh-server alignment.
+- `apps/miniapp/src/lib/live-demo/flag.ts` (new, added while building) — the tab's flag, with no imports: the mock's start
+  asks it on every load, the panel sets it. `lib/mocks.ts` imports `./live-demo/boot` statically (the lint rule already
+  allows that file to; only `api.ts` may `import()` the demo), so the boot code joins the mock-only mocks chunk.
 - `apps/miniapp/src/lib/live-demo/boot.test.ts` (new) — flag on/off, the reply, a refused call.
 - `apps/miniapp/src/lib/mocks.ts` — `startMocks()` awaits the boot.
 - `apps/miniapp/src/lib/live-demo/panel.tsx` — Home mode, edge tab, flag, invalidation, the Galaxy.
