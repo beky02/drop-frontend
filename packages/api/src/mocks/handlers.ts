@@ -32,6 +32,15 @@ const TABS: Record<"live" | "upcoming" | "results", readonly S["DropStatus"][]> 
   results: ["CLOSED", "AWARDED", "NO_WINNER", "FULFILLED", "FORFEITED", "CANCELLED", "POSTPONED"],
 };
 
+/** The claim statuses in which the winner can still send a contact phone (0.11.0; UNCLAIMED is the first one). */
+const PHONE_CHANGEABLE: ReadonlySet<S["Claim"]["status"]> = new Set([
+  "UNCLAIMED",
+  "DETAILS_CONFIRMED",
+  "CALLING",
+  "CALLBACK_REQUESTED",
+  "UNREACHABLE",
+] as const);
+
 /** An unknown drop id: 404 NOT_FOUND (declared on most drop routes since 0.3.0; contract request 007 for the rest). */
 const unknownDrop = () => problemResponse(404, "NOT_FOUND");
 
@@ -87,6 +96,13 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
   const db = () => ctx.db();
   const now = () => ctx.now();
   const at = (offsetMs: number) => new Date(now().getTime() + offsetMs).toISOString();
+  /**
+   * The signed-in winner's claim, else undefined (0.11.0: everyone else gets 403 FORBIDDEN, also for a drop without
+   * an award or an unknown id, so the answer never says which).
+   */
+  const winnersClaim = (request: Request, dropId: string) =>
+    isSignedIn(request) ? db().claims[dropId] : undefined;
+  const pastDeadline = (claim: S["Claim"]) => now().getTime() >= Date.parse(claim.claimDeadline);
 
   const session = (): S["Session"] => {
     const n = ++db().counters.session;
@@ -556,10 +572,7 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
 
     "GET /awards/{dropId}": http.get("/awards/{dropId}", (info) =>
       serve(ctx, "GET /awards/{dropId}", info, () => {
-        const { dropId } = info.params;
-        if (!db().drops[dropId]) return unknownDrop();
-        // Only the winner, signed in, has a claim: anyone else — an anonymous caller too — is FORBIDDEN.
-        const claim = isSignedIn(info.request) ? db().claims[dropId] : undefined;
+        const claim = winnersClaim(info.request, info.params.dropId);
         if (!claim) return info.response(403).json(problemBody(403, "FORBIDDEN"), PROBLEM_INIT);
         return info.response(200).json(claim);
       }),
@@ -567,24 +580,38 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
 
     "POST /awards/{dropId}/claim": http.post("/awards/{dropId}/claim", (info) =>
       serve(ctx, "POST /awards/{dropId}/claim", info, async () => {
-        const { dropId } = info.params;
-        if (!db().drops[dropId]) return unknownDrop();
-        const claim = isSignedIn(info.request) ? db().claims[dropId] : undefined;
+        const claim = winnersClaim(info.request, info.params.dropId);
         if (!claim) return problemResponse(403, "FORBIDDEN");
-        const { contactPhone } = await info.request.json();
+        // 0.11.0: the body is exact, and the number an Ethiopian mobile one in ASCII digits.
+        const body: unknown = await info.request.json().catch(() => null);
+        const fields = body && typeof body === "object" ? Object.keys(body) : [];
+        const { contactPhone } = (body ?? {}) as { contactPhone?: unknown };
+        if (
+          fields.length !== 1 ||
+          typeof contactPhone !== "string" ||
+          !/^\+251[79][0-9]{8}$/.test(contactPhone)
+        )
+          return problemResponse(422, "VALIDATION");
+        if (pastDeadline(claim) || !PHONE_CHANGEABLE.has(claim.status))
+          return problemResponse(409, "INVALID_STATE");
         claim.contactPhone = contactPhone;
         if (claim.status === "UNCLAIMED") claim.status = "DETAILS_CONFIRMED";
+        // A number sent while UNREACHABLE, new or the same, also asks for a call.
+        if (claim.status === "UNREACHABLE") claim.status = "CALLBACK_REQUESTED";
         return info.response(200).json(claim);
       }),
     ),
 
     "POST /awards/{dropId}/callback": http.post("/awards/{dropId}/callback", (info) =>
       serve(ctx, "POST /awards/{dropId}/callback", info, () => {
-        const { dropId } = info.params;
-        if (!db().drops[dropId]) return unknownDrop();
-        const claim = isSignedIn(info.request) ? db().claims[dropId] : undefined;
+        const claim = winnersClaim(info.request, info.params.dropId);
         if (!claim) return problemResponse(403, "FORBIDDEN");
-        claim.status = "CALLBACK_REQUESTED";
+        // 0.11.0: from UNREACHABLE or CALLING; a call is already due while DETAILS_CONFIRMED or CALLBACK_REQUESTED.
+        if (pastDeadline(claim)) return problemResponse(409, "INVALID_STATE");
+        if (claim.status === "UNREACHABLE" || claim.status === "CALLING")
+          claim.status = "CALLBACK_REQUESTED";
+        else if (claim.status !== "DETAILS_CONFIRMED" && claim.status !== "CALLBACK_REQUESTED")
+          return problemResponse(409, "INVALID_STATE");
         return info.response(200).json(claim);
       }),
     ),

@@ -26,3 +26,15 @@ touches_security: true # true → security-reviewer
 ## Acceptance criteria
 1. Invalid ladders are blocked client-side with the same codes the backend returns.
 2. Cancel requires a second approver (two different admin users in e2e).
+
+## Contract 0.11.0 (synced 24 Nov 2026): the call desk
+The changelog's **Frontend (admin)** items (contracts/openapi.yaml `/admin/claims…` and `AdminClaimRow` are the detail):
+- **Roles:** the queue and attempts are OPS and SUPPORT; `PATCH` is OPS only. ADMIN, FINANCE and COMPLIANCE get 403
+  (the rows carry contact phones): hide the call desk for them.
+- **`GET /admin/claims`:** at most 500 rows, in the order the contract describes; `overdue` (new, required); `status`
+  is one of the six open statuses; `contactPhone` may be null.
+- **`POST …/attempts`:** the body is exact; `note` 1–500 characters with no phone numbers (also in Ethiopic numerals or
+  letters for digits), emails or links (→ 422). 404 without an award, 409 when UNCLAIMED or ended.
+- **`PATCH`:** the body is exact and `status` is required: DELIVERY_AGREED with `agreedSlot {at, place}`, DELIVERED
+  with `proof {photoUrl (https), idChecked: true}`, FORFEITED with `reason` (5–500), each refused with another status.
+  OUT_FOR_DELIVERY answers 409 `FLAG_OFF` while `PRIZE_FULFILLMENT_ENABLED` is off (the default).

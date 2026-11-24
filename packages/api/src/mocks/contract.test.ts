@@ -237,8 +237,18 @@ const REQUESTS: Record<UserOperation, (client: ApiClient) => Promise<unknown>> =
       params: { path: { dropId: won }, header: key() },
       body: { contactPhone: "+251912345142" },
     }),
-  "POST /awards/{dropId}/callback": (c) =>
-    c.POST("/awards/{dropId}/callback", { params: { path: { dropId: won }, header: key() } }),
+  // 0.11.0: "call me again" is 409 until the details are confirmed, so confirm them first.
+  "POST /awards/{dropId}/callback": async (c) => {
+    await unwrap(
+      c.POST("/awards/{dropId}/claim", {
+        params: { path: { dropId: won }, header: key() },
+        body: { contactPhone: "+251912345142" },
+      }),
+    );
+    return c.POST("/awards/{dropId}/callback", {
+      params: { path: { dropId: won }, header: key() },
+    });
+  },
   "POST /support/cases": (c) =>
     c.POST("/support/cases", {
       params: { header: key() },
@@ -292,9 +302,14 @@ describe("coverage", () => {
       const errors = OPERATIONS[op].errors as Record<string, readonly ErrorCode[]>;
       expect(Object.keys(errors).sort(), op).toEqual(statuses.sort());
       for (const status of statuses) {
-        const listed = (
-          declared(op, Number(status))?.description.match(/\b[A-Z][A-Z_]{3,}\b/g) ?? []
-        ).filter((word) => ERROR_CODES.includes(word as ErrorCode));
+        // A code named with another status ("… is 409 TOO_LATE" in the bid's 503, 0.10.1) is that answer's, not this one's.
+        const own = declared(op, Number(status))?.description.replace(
+          /\b(\d{3}) [A-Z][A-Z_]{3,}\b/g,
+          (named, other: string) => (other === status ? named : ""),
+        );
+        const listed = (own?.match(/\b[A-Z][A-Z_]{3,}\b/g) ?? []).filter((word) =>
+          ERROR_CODES.includes(word as ErrorCode),
+        );
         // Where the contract lists the codes, ours are that list; on a bare Problem, one code its name implies.
         if (listed.length > 0)
           expect([...(errors[status] ?? [])].sort(), `${op} ${status}`).toEqual(listed.sort());
@@ -336,8 +351,9 @@ describe("coverage", () => {
     // `{ status: 503 }` (the same code as its 502). 0.7.0–0.8.0: minus return's INSUFFICIENT_REFUNDABLE, plus 23: wallet
     // 401, 403; ledger 401, 403, 422; topup 401, 403 ×2, 409 ×4 more (FLAG_OFF, EXCLUDED, ON_BREAK,
     // TOPUP_CLOSED_FINAL_PHASE), 422, 429, INTERNAL (502, and 503 as `{ status: 503 }`); topupStatus 401, 403, 404, 422;
-    // liveTicket 401, 403, 429, 503.
-    expect(coded).toHaveLength(111);
+    // liveTicket 401, 403, 429, 503. 0.11.0, plus 16: award 401, 422; claim and callback 401, 403 ×2, 409, 422, 429,
+    // 503 each.
+    expect(coded).toHaveLength(127);
     expect(SCENARIOS["auth:INTERNAL"].statuses).toEqual([502, 503]);
     expect(SCENARIOS["topup:INTERNAL"].statuses).toEqual([502, 503]);
     const network = USER_OPERATIONS.map((op) => `${OPERATIONS[op].alias}:NETWORK`);
@@ -752,8 +768,9 @@ describe("state-driven answers", () => {
         "POST /awards/{dropId}/claim": { contactPhone: "+251912345142" },
         "POST /support/cases": { category: "OTHER", message: "Hello" },
       })[op as string];
+    // The award routes answer an unknown id 403 FORBIDDEN, like any drop that isn't yours (0.11.0, below).
     const withUnknownId = USER_OPERATIONS.filter(
-      (op) => /\{(dropId|orderId)\}/.test(op) && !declared(op, 404),
+      (op) => /\{(dropId|orderId)\}/.test(op) && !declared(op, 404) && !op.includes(" /awards/"),
     );
     const outside: Outside[] = [
       ...[...WRITES].map((op): Outside => [
@@ -767,6 +784,18 @@ describe("state-driven answers", () => {
         call(op, { ...ids, dropId: UNKNOWN }, { key: newIdempotencyKey(), body: bodyFor(op) }),
         404,
         "NOT_FOUND",
+      ]),
+      ...(
+        [
+          "GET /awards/{dropId}",
+          "POST /awards/{dropId}/claim",
+          "POST /awards/{dropId}/callback",
+        ] as const
+      ).map((op): Outside => [
+        `${op} for an unknown id`,
+        call(op, { ...ids, dropId: UNKNOWN }, { key: newIdempotencyKey(), body: bodyFor(op) }),
+        403,
+        "FORBIDDEN",
       ]),
       ...(["POST /awards/{dropId}/claim", "POST /awards/{dropId}/callback"] as const).flatMap(
         (op): Outside[] => [
@@ -813,9 +842,9 @@ describe("state-driven answers", () => {
         "VALIDATION",
       ],
     ];
-    // 0.3.0 declares 404 on join, leave, myDrop, bid and share, and 0.7.0 on topupStatus; these six still don't
-    // (contract request 007): bidLog, result, award, claim, callback, logCsv.
-    expect(withUnknownId).toHaveLength(6);
+    // 0.3.0 declares 404 on join, leave, myDrop, bid and share, and 0.7.0 on topupStatus; these three still don't
+    // (contract request 007): bidLog, result, logCsv. 0.11.0 answers award, claim and callback 403 instead.
+    expect(withUnknownId).toHaveLength(3);
     for (const [name, request, status, code] of outside) {
       const response = await request();
       expect(response.status, name).toBe(status);
