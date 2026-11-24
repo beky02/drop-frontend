@@ -137,7 +137,7 @@ function RecentDrops({ api }: { api: ApiClient }) {
       items.length === 0 ? (
         <p className="rounded-card bg-white p-4 text-body text-text-2">{t("recentEmpty")}</p>
       ) : (
-        <ul className="mt-2 rounded-card bg-white px-4">
+        <ul role="list" className="mt-2 rounded-card bg-white px-4">
           {items.map((drop) => (
             <SettingsRow
               key={drop.id}

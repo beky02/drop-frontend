@@ -21,6 +21,7 @@ export {
 } from "./problem";
 export {
   BID_LOG_PAGE,
+  DROPS_STALE_MS,
   awardQuery,
   bidLogQuery,
   dailyRootQuery,

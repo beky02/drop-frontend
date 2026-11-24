@@ -406,15 +406,15 @@
     "before": {
       "0": "Join before the drop starts.",
       "1": "Each drop shows its entry fee on its page and on the Join button.",
-      "2": "The entry fee isn't refunded, unless the drop is cancelled."
+      "2": "The entry fee isn't refunded, unless the drop is cancelled or postponed."
     },
     "biddingTitle": "Bidding",
     "bidding": {
       "0": "Each bid restarts the clock.",
       "1": "Each bid costs a bit more than your last one. The price is always on the bid button.",
-      "2": "You have 10 bids in a drop. Each drop's page shows every bid's price and the most you can spend.",
+      "2": "You have up to 10 bids in a drop. Each drop's page shows every bid's price and the most you can spend.",
       "3": "You can't bid while you're leading.",
-      "4": "Free bids work like paid bids: the same clock reset and the same 10-bid limit.",
+      "4": "Free bids work like paid bids: the same clock reset and the same bid limit.",
       "5": "Bid fees aren't refunded, unless the drop is cancelled."
     },
     "clockTitle": "The clock",
@@ -487,7 +487,10 @@
     "linkCsv": "Bid log (CSV)",
     "linkTerms": "Drop terms (JSON)",
     "linkDay": "Day's hash (JSON)",
-    "checkFinal": "Always pass --final. Without it, an OK isn't tied to the published hash."
+    "checkFinal": "Always pass <code>--final</code>. Without it, an <code>OK</code> isn't tied to the published hash.",
+    "bidsTitle": "Bids",
+    "seeRecent": "See recent drops",
+    "commandsLater": "The commands appear once that day's hash is published."
   },
   "states": {
     "loadingSlow": "Slow network? Drops will appear in a moment.",

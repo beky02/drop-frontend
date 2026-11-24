@@ -1,10 +1,11 @@
 import type { DailyRoot, Schemas } from "@drop/api";
+import { TIME_ZONE } from "@drop/i18n";
 
 type Result = Schemas["DropResult"];
 
 /** The day's parts in Addis time: a server time's calendar day where the daily root counts it (UTC+3, no DST). */
 const ADDIS_DAY = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Africa/Addis_Ababa",
+  timeZone: TIME_ZONE, // the app's one zone, as the "hash of {date}" heading uses (review Q6)
   year: "numeric",
   month: "2-digit",
   day: "2-digit",

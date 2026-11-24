@@ -54,7 +54,7 @@ export function HowScreen() {
         <h2 id={moreId} className="px-1 text-small font-bold text-text-2">
           {t("moreTitle")}
         </h2>
-        <ul className="mt-2 rounded-card bg-white px-4">
+        <ul role="list" className="mt-2 rounded-card bg-white px-4">
           <SettingsRow
             href="/settings/fairness/"
             label={t("fairLink")}
