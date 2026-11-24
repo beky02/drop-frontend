@@ -453,6 +453,13 @@ function SupportLine({ number, label }: { number: string; label: string }) {
   );
 }
 
+/** "Questions? Call …": the support line once nothing more is coming; nothing when it is empty. */
+function HelpLine({ number }: { number: string }) {
+  const t = useT("claim");
+  if (number.trim() === "") return null;
+  return <p className="text-small text-text-2">{t("help", { phone: noBreak(number) })}</p>;
+}
+
 /** E3: where the claim stands on the timeline (plan D2), with the agreed slot and the delivery date. */
 function StatusTimeline({ claim, step, focus }: { claim: Claim; step: number; focus: boolean }) {
   const t = useT("claim");
@@ -475,7 +482,12 @@ function StatusTimeline({ claim, step, focus }: { claim: Claim; step: number; fo
         />
       </div>
       {delivered ? null : <p className="text-body text-text-3">{t("idNote")}</p>}
-      <SupportLine number={claim.supportNumber} label={t("from")} />
+      {/* Calls come from the support line until the prize is handed over; then it is where to ask. */}
+      {delivered ? (
+        <HelpLine number={claim.supportNumber} />
+      ) : (
+        <SupportLine number={claim.supportNumber} label={t("from")} />
+      )}
       <Link
         href={HOME}
         prefetch={false}
@@ -494,11 +506,7 @@ function Forfeited({ claim, product, focus }: { claim: Claim; product: string; f
     <>
       <Title focus={focus}>{t("forfeitedTitle")}</Title>
       <p className="text-body text-text-3">{t("forfeitedBody", { product })}</p>
-      {claim.supportNumber.trim() !== "" ? (
-        <p className="text-small text-text-2">
-          {t("help", { phone: noBreak(claim.supportNumber) })}
-        </p>
-      ) : null}
+      <HelpLine number={claim.supportNumber} />
       <UpcomingLink />
     </>
   );

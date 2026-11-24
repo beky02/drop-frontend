@@ -282,6 +282,8 @@ describe("each claim status (F09 AC 2)", () => {
     expect(text(steps[2])).not.toContain("·");
     expect(text(steps[4])).toContain("Nov 26, 11:20 AM");
     expect(screen.queryByText("Have an ID ready that matches your telebirr name.")).toBeNull();
+    expect(text(main())).toContain("Questions? Call [SUPPORT NUMBER]");
+    expect(text(main())).not.toContain("Calls come from");
   });
 
   it("forfeited: the claim has ended", async () => {
