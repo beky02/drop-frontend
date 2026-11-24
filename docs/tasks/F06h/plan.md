@@ -135,6 +135,8 @@ No design frame (dev tooling). The journey drives A2, A3/A4, B1, C1–C9, D1/D2 
 - `e2e/live-demo.spec.ts` — the journey (AC 1–4), the reload / fresh server (AC 5); F06g's fast-drop e2e folds into the
   journey.
 - `e2e/screens.spec.ts` — the panel's Home states.
+- `e2e/live-demo.ts` (added at self-review) — the terminal tool's header: under `pnpm dev` open the page first, then
+  set the state (a page load now resets the fake server's default scope, D1).
 - `docs/tasks/F06h/{plan,report}.md`, `spec.md`, `docs/tasks/README.md` — status.
 
 ## Acceptance criteria → tests

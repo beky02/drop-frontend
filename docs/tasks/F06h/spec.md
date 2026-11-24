@@ -1,7 +1,7 @@
 ---
 id: F06h
 title: "Follow-up to F06g: a connected demo drop — one drop from Home to the result in pnpm dev"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F13, F06g, F07a, F08a, F09]
 frames: [] # dev tooling: no new frame; it drives A2, A3/A4, B1, C1–C9, D1/D2 and E1 as they are
 touches_money: true # true → money-reviewer (the mock debits the entry fee and bid fees; the app's money code is unchanged)

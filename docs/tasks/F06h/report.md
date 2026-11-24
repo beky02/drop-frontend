@@ -20,6 +20,38 @@
   fixture. **Not done:** C2 (refund on cancel) and C4 (the mock's clock/limit rules) — follow-ups; no app screen,
   bid, socket or join code changed.
 
+## Self-review
+- **Server is right:** no app screen, bid, join, socket or query code changed; the mock answers every write.
+- **Money:** integer santim; the sim and `closeDrop` compute no amount (spend from the mock's registration, balance
+  from its wallet); no `/ 100`, `toFixed` or literal fee in mock/demo code (the e2e formats its expected text only).
+- **Clock:** the sim's clock maths through core-ts (`phaseIndex`, `resetSeconds`, `nextPhaseAt`, `newDeadline`); no
+  `phaseIndex` before the start; the app's ticker untouched.
+- **Idempotency:** unchanged app code; the e2e's join and bids go through the app's own keys.
+- **New values:** `SIM_DROP` (panel, boot), `SIM_LEAD_S` (sim, tests), `stage`/`startAt` (status line, invalidation):
+  each used where shown.
+- **Async tests:** the e2e reads the mock's result after the URL change (written before `closed`); unit tests wait on
+  fake timers or awaited calls.
+- **Static export:** Home's page renders the client slot (null in a live build); `pnpm build` writes one HTML per route.
+- **Boundaries and privacy:** `packages/practice` untouched; the award's phone is the user's own (E1); `lib/mocks.ts`
+  imports the demo statically (allowed: mock-only file).
+- **Copy:** no app string added; the panel is English-only dev UI (F06e).
+- **Screens:** `home-demo-{collapsed,open}` and `live-demo-{collapsed,open}` in am and en, checked.
+- **Docs:** plan Files and AC→tests match the code; found at self-review and fixed: F06e's terminal tool
+  (`e2e/live-demo.ts`) must now be run after opening the page under `pnpm dev` — its header says so.
+
+## Automated gate
+| Check | Result | Command |
+| --- | --- | --- |
+| typecheck, lint, unit (api 1,251, live 221, miniapp 991, …), golden (core-ts 12), i18n keys, contract types, format, static export | PASS | `pnpm check` (in `pnpm verify`) |
+| live build: no MSW, worker or demo code; mock build has the panel | PASS | `pnpm build`, `pnpm build:mock` |
+| size-limit (300 kB) | PASS: `/` 264.98, `/drop/live` 273.64 | `pnpm size` |
+| Playwright: live 14, static 395 (incl. the two F06h e2e: journey 2.3 min, reload 1.1 min), dev 2, stories 256 | PASS, first run, no retries | `pnpm verify` |
+
+`pnpm verify` on `beec3e3`: exit 0. Size-limit, F13 → F06h (gzipped first load, live build): `/` 264.92 → 264.98
+(+0.06: Home's slot reference), `/drop/live` 273.63 → 273.64, `/drop` 273.2, `/drop/wait` 265.3, `/drop/result` 265.27,
+`/claim` 264.93, `/settings/fairness` 264.86, `/settings/limits` 263.9, `/settings` 263.22, `/settings/how` 257.7,
+`/welcome` 255.76, `/settings/help` 251.83, `/practice` 251.81, `/wallet` 251.8 (all as F13).
+
 ## Tests proven
 Each test was seen red with the behaviour it guards broken once, then restored (green).
 
@@ -50,3 +82,5 @@ Each test was seen red with the behaviour it guards broken once, then restored (
 
 Note: moving the mock write after `send()` in `close()` stayed green — correctly: `send()` only queues the push, so
 the mock is written before the push leaves either way. The test is proven with the mock write removed instead.
+| e2e › "the demo journey: Home → join → waiting room → live → result → Home (F06h AC 1–4)" | no result written at the close (mock build with the break) | red ("Received has value: undefined") |
+| e2e › "a reload mid-drop and a fresh fake live server: … (F06h AC 5)" | the reload alignment never on (same build) | red (the fixture's room never shown) |
