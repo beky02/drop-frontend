@@ -44,7 +44,11 @@ export function LimitsScreen({ api = appApi, session = appSession }: LimitsDeps)
     body = (
       <p className="rounded-card bg-white p-4 text-body text-text-2">{t("limits.signedOut")}</p>
     );
-  } else if (me.isError) {
+  } else if (me.data) {
+    // The data first: a failed re-read (after a write, on focus) keeps the page, its open sheet and the key a lost
+    // answer kept (review Q1); only a page that never read /me shows G3.
+    body = <Limits me={me.data} api={api} session={session} />;
+  } else {
     const retry = () => void me.refetch();
     body =
       toProblem(me.error).code === "NETWORK" ? (
@@ -52,10 +56,6 @@ export function LimitsScreen({ api = appApi, session = appSession }: LimitsDeps)
       ) : (
         <GenericError onRetry={retry} busy={me.isFetching} />
       );
-  } else if (me.data) {
-    body = <Limits me={me.data} api={api} session={session} />;
-  } else {
-    body = <States state="loading" count={1} />;
   }
 
   return (

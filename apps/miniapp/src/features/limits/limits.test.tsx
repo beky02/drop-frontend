@@ -1,6 +1,6 @@
 // F5 My limits and G6 (F10a) on the app's real wiring against the shared mock API: Selam_42 signed in through the mock
 // telebirr bridge, with the default limits (ETB 300 a day, ETB 2,000 a month), or a browser outside telebirr.
-import { isIdempotencyKey } from "@drop/api";
+import { isIdempotencyKey, queryKeys } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { TIME_ZONE } from "@drop/i18n";
 import { createTelebirrBridge } from "@drop/telebirr";
@@ -168,7 +168,7 @@ describe("F5 — limits (F10a AC 1)", () => {
     expect(puts()).toHaveLength(0);
   });
 
-  it("the server's 422 says the range", async () => {
+  it("the server's 422 says the range, and ends the action: the same amount again is a new key", async () => {
     await open();
     mock.use("limits:VALIDATION", { once: true });
     await change("Daily limit", "100");
@@ -177,6 +177,55 @@ describe("F5 — limits (F10a AC 1)", () => {
       expect(within(sheet()).getByRole("alert")).toHaveTextContent(/^Enter a whole amount/),
     );
     expect(mock.db.me.limits.dailyLimitSantim).toBe(30000);
+    await latch();
+    fireEvent.click(primary());
+    await waitFor(() => expect(text(status())).toBe("Your daily limit is now ETB 100."));
+    const [refused, again] = puts();
+    expect(again!.idempotencyKey).not.toBe(refused!.idempotencyKey);
+  });
+
+  it("lowering while a raise is pending applies at once and cancels the raise", async () => {
+    Object.assign(mock.db.me.limits, {
+      dailyLimitSantim: 20000,
+      pendingDailyLimitSantim: 30000,
+      pendingEffectiveAt: "2026-11-25T17:00:00.000Z",
+    });
+    await open();
+    await screen.findByRole("heading", { name: "Daily limit" });
+    expect(text(card("Daily limit"))).toContain("Rises to ETB 300");
+    await change("Daily limit", "150");
+    fireEvent.click(primary());
+    await waitFor(() => expect(text(status())).toBe("Your daily limit is now ETB 150."));
+    expect(limitOf("Daily limit")).toBe("ETB 150");
+    expect(text(card("Daily limit"))).not.toContain("Rises to");
+    expect(mock.db.me.limits.pendingDailyLimitSantim).toBeNull();
+  });
+
+  it("no answer and a failed re-read of /me: the page and the sheet stay, and the same amount again sends the same key", async () => {
+    await open({ prepare: (client) => client.setQueryDefaults(queryKeys.me, { retryDelay: 0 }) });
+    await screen.findByRole("heading", { name: "Daily limit" });
+    mock.use("limits:NETWORK", { once: true });
+    // The re-read after the write fails too, with both its retries (the connection is gone).
+    for (let attempt = 0; attempt < 3; attempt++) mock.use("me:NETWORK", { once: true });
+    await change("Daily limit", "200");
+    fireEvent.click(primary());
+    expect(await within(sheet()).findByText(/We couldn't save this/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "You're offline" })).toBeNull();
+    expect(limitOf("Daily limit")).toBe("ETB 300");
+    await latch();
+    fireEvent.click(primary());
+    await waitFor(() => expect(text(status())).toBe("Your daily limit is now ETB 200."));
+    const [lost, again] = puts();
+    expect(again!.idempotencyKey).toBe(lost!.idempotencyKey);
+  });
+
+  it("/me can't be read at all: G3, and Try again reads it again", async () => {
+    mock.use("me:NETWORK");
+    await open({ prepare: (client) => client.setQueryDefaults(queryKeys.me, { retryDelay: 0 }) });
+    expect(await screen.findByRole("heading", { name: "You're offline" })).toBeInTheDocument();
+    mock.reset();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Daily limit" })).toBeInTheDocument();
   });
 
   it("no answer: says so; confirming the same amount again sends the same key, another amount a new one", async () => {

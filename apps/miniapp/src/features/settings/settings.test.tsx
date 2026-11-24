@@ -109,12 +109,30 @@ describe("F2 — show my number (F10a AC 2)", () => {
     await screen.findByRole("switch", { name: "Show my number to bidders" });
     mock.use("preferences:NETWORK", { once: true });
     fireEvent.click(phoneSwitch());
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "We couldn't save this. Check your connection and try again.",
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "We couldn't save this. Check your connection and try again.",
+      ),
     );
     expect(phoneSwitch()).toHaveAttribute("aria-checked", "false");
     expect(phoneSwitch()).not.toHaveAttribute("aria-busy");
     expect(mock.db.me.preferences.showMaskedPhone).toBe(false);
+  });
+});
+
+describe("F2 — a failed re-read (F10a review Q1)", () => {
+  it("a save and the re-read of /me both fail: the page stays, with the server's value and the alert", async () => {
+    await open({ prepare: (client) => client.setQueryDefaults(queryKeys.me, { retryDelay: 0 }) });
+    await screen.findByRole("switch", { name: "Show my number to bidders" });
+    mock.use("preferences:NETWORK", { once: true });
+    for (let attempt = 0; attempt < 3; attempt++) mock.use("me:NETWORK", { once: true });
+    fireEvent.click(phoneSwitch());
+    // The alert is always in the tree: wait for its text, not for it.
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(/We couldn't save this/),
+    );
+    expect(screen.queryByRole("heading", { name: "You're offline" })).toBeNull();
+    expect(phoneSwitch()).toHaveAttribute("aria-checked", "false");
   });
 });
 

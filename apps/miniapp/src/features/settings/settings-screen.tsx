@@ -63,7 +63,10 @@ export function SettingsScreen({ api = appApi, session = appSession }: SettingsD
   let body: ReactNode;
   if (!settled || (signedIn && me.isPending)) {
     body = <States state="loading" count={1} />;
-  } else if (signedIn && me.isError) {
+  } else if (!signedIn || me.data) {
+    // The data first: a failed re-read (after a save, on focus) keeps the page and the save's alert (review Q1).
+    body = <Groups me={signedIn ? me.data : undefined} api={api} session={session} />;
+  } else {
     const retry = () => void me.refetch();
     body =
       toProblem(me.error).code === "NETWORK" ? (
@@ -71,8 +74,6 @@ export function SettingsScreen({ api = appApi, session = appSession }: SettingsD
       ) : (
         <GenericError onRetry={retry} busy={me.isFetching} />
       );
-  } else {
-    body = <Groups me={signedIn ? me.data : undefined} api={api} session={session} />;
   }
 
   return (
