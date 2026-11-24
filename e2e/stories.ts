@@ -29,7 +29,7 @@ export function designSystemStories(): StoryEntry[] {
   return stories;
 }
 
-/** "designsystem-chip--free-bids" → "DesignSystem-chip-free-bids" (e2e/screenshots/<this>-<locale>.png). */
+/** "designsystem-chip--balance" → "DesignSystem-chip-balance" (e2e/screenshots/<this>-<locale>.png). */
 export function shotName(story: StoryEntry): string {
   const [component, state] = story.id.replace(/^designsystem-/, "").split("--");
   return `DesignSystem-${component}-${state}`;

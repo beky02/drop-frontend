@@ -34,7 +34,7 @@ describe("SpendBar", () => {
     expect(fill().style.width).toBe("100%");
   });
 
-  it("amber when no bids are left, even under the max (a free bid cost nothing)", () => {
+  it("amber when no bids are left, even under the max (the server's spend, never assumed)", () => {
     const { rerender } = renderIntl(
       <SpendBar bidsLeft={1} spentSantim={12600} maxSpendSantim={16800} />,
     );

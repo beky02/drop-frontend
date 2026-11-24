@@ -420,17 +420,13 @@ describe("default answers", () => {
 });
 
 describe("state-driven answers", () => {
-  const bidBody = (expectedBidNumber: number, useFreeToken = false) => ({
-    expectedBidNumber,
-    useFreeToken,
-  });
-  const bidOn =
-    (dropId: string, expected: number, free = false) =>
-    (c: ApiClient) =>
-      c.POST("/drops/{dropId}/bids", {
-        params: { path: { dropId }, header: key() },
-        body: bidBody(expected, free),
-      });
+  // Paid bids only (ADR-F09): `useFreeToken` is required by contract 0.12.0 and always false (request 018).
+  const bidBody = (expectedBidNumber: number) => ({ expectedBidNumber, useFreeToken: false });
+  const bidOn = (dropId: string, expected: number) => (c: ApiClient) =>
+    c.POST("/drops/{dropId}/bids", {
+      params: { path: { dropId }, header: key() },
+      body: bidBody(expected),
+    });
   const joinOn =
     (dropId: string, header = key()) =>
     (c: ApiClient) =>
@@ -579,14 +575,6 @@ describe("state-driven answers", () => {
       bidOn(galaxy, 5),
       409,
       "INSUFFICIENT_FUNDS",
-    ],
-    [
-      "bid: with a free token",
-      () => {},
-      "POST /drops/{dropId}/bids",
-      bidOn(galaxy, 5, true),
-      201,
-      null,
     ],
     [
       "top-up: over the balance cap",

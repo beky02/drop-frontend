@@ -436,24 +436,21 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
         const bidNumber = mine.bidsUsed + 1;
         if (body.expectedBidNumber !== bidNumber) return reject("FEE_CHANGED");
         const fee = drop.ladderSantim[bidNumber - 1]!;
-        // A free token replaces the fee of whatever bid it is used on (PRD §4.2); none left → the balance pays.
-        const free = body.useFreeToken && state.me.freeTokens > 0;
-        if (!free && state.wallet.balanceSantim < fee) {
+        // Paid bids only (ADR-F09): the balance pays every bid, whatever `useFreeToken` says. This models proposed
+        // request 018 ahead of 0.12.0, which pays a usable token when asked; with the fixtures' 0 tokens both agree.
+        // Check again at the sync that lands 018.
+        if (state.wallet.balanceSantim < fee) {
           return reject("INSUFFICIENT_FUNDS", fee - state.wallet.balanceSantim);
         }
-        if (free) {
-          state.me.freeTokens -= 1;
-        } else {
-          book(
-            state,
-            now(),
-            "BID_DEBIT",
-            -fee,
-            { kind: "bid", n: bidNumber, product: drop.product.name },
-            dropId,
-          );
-          mine.spentSantim += fee;
-        }
+        book(
+          state,
+          now(),
+          "BID_DEBIT",
+          -fee,
+          { kind: "bid", n: bidNumber, product: drop.product.name },
+          dropId,
+        );
+        mine.spentSantim += fee;
         mine.bidsUsed = bidNumber;
         const feed = (state.bids[dropId] ??= []);
         const seq = (feed.at(-1)?.seq ?? drop.bidCount ?? 0) + 1;
@@ -475,7 +472,7 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
           seq,
           bidNumber,
           feeSantim: fee,
-          paidWith: free ? "FREE_TOKEN" : "BALANCE",
+          paidWith: "BALANCE",
           acceptedAt,
           deadlineAt: drop.deadlineAt,
           balanceAfterSantim: state.wallet.balanceSantim,

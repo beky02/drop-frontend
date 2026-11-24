@@ -1,7 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../test/render";
-import { AmountChips, BalanceChip, FreeBidsChip, TagChip } from "./Chip";
+import { AmountChips, BalanceChip, TagChip } from "./Chip";
 
 describe("chips", () => {
   it("BalanceChip reads Balance ETB 85 from santim", () => {
@@ -18,14 +18,8 @@ describe("chips", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it("FreeBidsChip and TagChip show their copy", () => {
-    renderIntl(
-      <>
-        <FreeBidsChip count={2} />
-        <TagChip />
-      </>,
-    );
-    expect(screen.getByText("2 free bids")).toBeInTheDocument();
+  it("TagChip shows its copy", () => {
+    renderIntl(<TagChip />);
     expect(screen.getByText("Winner takes it home")).toBeInTheDocument();
   });
 
@@ -69,11 +63,6 @@ describe("chips", () => {
     expect(chips.map((c) => c.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
     fireEvent.click(chips[0]!);
     expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it("FreeBidsChip says one free bid in the singular", () => {
-    renderIntl(<FreeBidsChip count={1} />);
-    expect(screen.getByText("1 free bid")).toBeInTheDocument();
   });
 
   it("AmountChips with nothing chosen presses none", () => {

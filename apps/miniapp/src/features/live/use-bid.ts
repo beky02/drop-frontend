@@ -51,7 +51,6 @@ export interface BidVariables {
   key: IdempotencyKey;
   /** The bid number the button showed with its fee, from the same user state (F06a D1). */
   expectedBidNumber: number;
-  useFreeToken: boolean;
   /** Whose tap it was: every send is that identity's, or isn't sent (F04c K1). */
   as: Acting;
   /** `Me.userId` at the tap, if `/me` had answered: the lock and the answer stay this user's after a hand-over. */
@@ -199,7 +198,6 @@ export function useBid(dropId: string, deps: BidDeps) {
     mutationFn: async ({
       key,
       expectedBidNumber,
-      useFreeToken,
       as,
       tappedAt,
       attempts,
@@ -211,7 +209,9 @@ export function useBid(dropId: string, deps: BidDeps) {
           unwrap(
             api.POST("/drops/{dropId}/bids", {
               params: { path: { dropId }, header: idempotencyHeader(key) },
-              body: { expectedBidNumber, useFreeToken },
+              // Paid bids only (ADR-F09): every bid is paid from the balance. Contract 0.12.0 still requires the
+              // field (request 018), so it is always false.
+              body: { expectedBidNumber, useFreeToken: false },
               signal,
               middleware: [
                 ...as.middleware,
@@ -261,12 +261,11 @@ export function useBid(dropId: string, deps: BidDeps) {
   });
 
   const bid = useCallback(
-    ({ expectedBidNumber, useFreeToken }: { expectedBidNumber: number; useFreeToken: boolean }) => {
+    ({ expectedBidNumber }: { expectedBidNumber: number }) => {
       if (pending) return;
       mutate({
         key: newIdempotencyKey(),
         expectedBidNumber,
-        useFreeToken,
         as: acting,
         owner,
         tappedAt: Date.now(),

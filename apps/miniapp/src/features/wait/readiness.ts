@@ -31,10 +31,9 @@ function assertSantim(name: string, value: number) {
 }
 
 /**
- * The card's numbers. Worst case: every bid paid from the balance (a free bid only makes the drop cheaper). `null` when
- * the server's spend isn't the ladder's running total for the bids used (more than the drop can cost, a pre-join
- * answer, free bids already used): no card rather than a made-up number. Input the contract doesn't allow throws
- * `RangeError`, as core-ts does.
+ * The card's numbers: every bid is paid from the balance (ADR-F09). `null` when the server's spend isn't the ladder's
+ * running total for the bids used (more than the drop can cost, a pre-join answer): no card rather than a made-up
+ * number. Input the contract doesn't allow throws `RangeError`, as core-ts does.
  */
 export function readiness({
   ladderSantim,
@@ -45,9 +44,8 @@ export function readiness({
 }: ReadinessInput): Readiness | null {
   assertSantim("spentSantim", spentSantim);
   assertSantim("balanceSantim", balanceSantim);
-  // What the bids so far cost on the ladder (core-ts's running total), so the next k cost the difference. The card is
-  // for a drop not yet played with free bids: the server's spend must be that total (the entry, before any bid), or
-  // its count and its amounts would disagree (money M2).
+  // What the bids so far cost on the ladder (core-ts's running total), so the next k cost the difference. The server's
+  // spend must be that total (the entry, before any bid), or its count and its amounts would disagree (money M2).
   const sofar = cumulativeSpend({ bidsUsed, entryFeeSantim, ladderSantim });
   if (spentSantim !== sofar) return null;
   const remainingSantim = maxSpend(entryFeeSantim, ladderSantim) - spentSantim;

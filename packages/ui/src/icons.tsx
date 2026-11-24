@@ -36,14 +36,6 @@ export const WalletIcon = /*#__PURE__*/ icon(
   </>,
 );
 
-export const TicketIcon = /*#__PURE__*/ icon(
-  "TicketIcon",
-  <>
-    <path d="M3 8a2 2 0 0 0 0 4 2 2 0 0 1 0 4v1a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-1a2 2 0 0 1 0-4 2 2 0 0 0 0-4V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v1Z" />
-    <path d="M14 6v12" strokeDasharray="2 2.5" />
-  </>,
-);
-
 export const CheckIcon = /*#__PURE__*/ icon("CheckIcon", <path d="m5 12.5 4.5 4.5L19 7.5" />);
 
 export const InfoIcon = /*#__PURE__*/ icon(

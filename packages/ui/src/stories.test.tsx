@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from "vitest";
 const COVERAGE: Record<string, string[]> = {
   "DesignSystem/Tokens": ["Board"],
   "DesignSystem/Button": ["Primary", "Busy", "Dark", "Secondary", "Text", "Disabled"],
-  "DesignSystem/Chip": ["Balance", "FreeBids", "Tag", "Amounts"],
+  "DesignSystem/Chip": ["Balance", "Tag", "Amounts"],
   "DesignSystem/Switch": ["Off", "On", "Saving"],
   "DesignSystem/Sheet": ["Summary", "Busy"],
   "DesignSystem/Toast": ["Info", "Success"],
@@ -76,7 +76,6 @@ const COVERAGE: Record<string, string[]> = {
   "DesignSystem/BidButton": [
     "Ready",
     "Back",
-    "Free",
     "Sending",
     "Leading",
     "Topup",
@@ -296,7 +295,6 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
     ).toEqual(["5:00", "3:00", "1:00", "0:30"]),
   "DesignSystem/BidButton › Ready": (page) => bidButton(page, "tap", / · ETB 2$/),
   "DesignSystem/BidButton › Back": (page) => bidButton(page, "tap", / · ETB 10$/),
-  "DesignSystem/BidButton › Free": (page) => bidButton(page, "tap", / · (free bid|ነፃ ቢድ)$/),
   "DesignSystem/BidButton › Sending": (page) => bidButton(page, "busy"),
   "DesignSystem/BidButton › Leading": (page) => bidButton(page, "locked"),
   "DesignSystem/BidButton › Topup": (page) => bidButton(page, "tap", /ETB 100/),

@@ -11,7 +11,7 @@ import { isOutcomeUnknown, shouldRetryMutation, shouldRetryQuery } from "./retry
 
 const BASE = "http://api.test/v1";
 const DROP_ID = "6f1c2a7e-3b4d-4c5e-8f90-1a2b3c4d5e6f";
-// Design sample data: Selam_42 with ETB 85 and 2 free bids, joining an ETB 10 drop.
+// Design sample data: Selam_42 with ETB 85, joining an ETB 10 drop.
 const me = {
   userId: "0d9b6c1e-5f3a-4b2c-9e8d-7a6f5e4d3c2b",
   handle: "Selam_42",
@@ -39,12 +39,12 @@ const me = {
   },
   breakUntil: null,
   excludedUntil: null,
-  freeTokens: 2,
+  freeTokens: 0,
 } satisfies Schemas["Me"];
 const wallet = {
   balanceSantim: 8500,
   balanceCapSantim: 100000,
-  freeTokens: 2,
+  freeTokens: 0,
   todaySpentSantim: 0,
   dailyLimitSantim: 30000,
   waitingTopupSantim: 0,

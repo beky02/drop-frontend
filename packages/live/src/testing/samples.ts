@@ -162,7 +162,7 @@ export function liveStory({
         nextBidNumber: 5,
         nextFeeSantim: 1000,
         balanceSantim: 8500,
-        freeTokens: 2,
+        freeTokens: 0, // paid bids only (ADR-F09); the contract still requires the field
         isLeader: false,
         todaySpentSantim: 2800,
         dailyLimitSantim: 30000,

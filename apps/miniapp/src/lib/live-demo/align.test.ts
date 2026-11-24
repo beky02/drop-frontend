@@ -19,11 +19,11 @@ function aligned(name: DemoRoomName) {
     fetch: mock.fetch,
   });
   const you = room.messages.find((message): message is You => message.type === "you")!;
-  const bid = async ({ useFreeToken = false } = {}) => {
+  const bid = async () => {
     const mine = await api.GET("/drops/{dropId}/me", { params: { path: { dropId: DROP } } });
     const { data, error, response } = await api.POST("/drops/{dropId}/bids", {
       params: { path: { dropId: DROP }, header: idempotencyHeader(newIdempotencyKey()) },
-      body: { expectedBidNumber: mine.data?.nextBidNumber ?? 1, useFreeToken },
+      body: { expectedBidNumber: mine.data?.nextBidNumber ?? 1, useFreeToken: false },
     });
     return { status: response.status, data, code: error?.code ?? null, error };
   };
@@ -42,7 +42,6 @@ const ANSWERS: Record<DemoRoomName, { status: number; code?: string; bidNumber?:
   leading: { status: 409, code: "ALREADY_LEADING" },
   "not-yet": { status: 201, bidNumber: 1 },
   outbid: { status: 201, bidNumber: 5 },
-  "free-bid": { status: 201, bidNumber: 5 },
   final: { status: 201, bidNumber: 5 },
   ended: { status: 201, bidNumber: 5 }, // the room sends nothing at 0:00 (F06b); the mock has no clock rule
   topup: { status: 409, code: "INSUFFICIENT_FUNDS" },
@@ -69,10 +68,7 @@ describe("F06e — the browser mock kept in step with the demo room (plan D1)", 
       isLeader: you.isRegistered && you.isLeader,
     });
     const wallet = await api.GET("/wallet");
-    expect(wallet.data).toMatchObject({
-      balanceSantim: you.balanceSantim,
-      freeTokens: you.freeTokens,
-    });
+    expect(wallet.data).toMatchObject({ balanceSantim: you.balanceSantim });
     const me = await api.GET("/me");
     expect(me.data?.limits).toMatchObject({
       todaySpentSantim: you.todaySpentSantim,
@@ -85,7 +81,7 @@ describe("F06e — the browser mock kept in step with the demo room (plan D1)", 
 
   it.each(DEMO_ROOMS)("%s: a bid is answered as the room's server would", async (name) => {
     const { bid, room, you } = aligned(name);
-    const answer = await bid({ useFreeToken: you.freeTokens > 0 });
+    const answer = await bid();
     const expected = ANSWERS[name];
     expect({ status: answer.status, code: answer.code ?? undefined }).toEqual({
       status: expected.status,
@@ -97,7 +93,7 @@ describe("F06e — the browser mock kept in step with the demo room (plan D1)", 
         seq: room.seq + 1,
         bidNumber: expected.bidNumber,
         feeSantim: you.nextFeeSantim,
-        paidWith: name === "free-bid" ? "FREE_TOKEN" : "BALANCE",
+        paidWith: "BALANCE",
       });
     }
     if (answer.code === "INSUFFICIENT_FUNDS") {

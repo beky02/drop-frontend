@@ -96,7 +96,7 @@ const server = {
     nextBidNumber: 5,
     nextFeeSantim: 1000, // "Bid back · ETB 10"
     balanceSantim: 8500,
-    freeTokens: 2,
+    freeTokens: 0,
     isLeader: false,
     todaySpentSantim: 2800,
     dailyLimitSantim: 30000,

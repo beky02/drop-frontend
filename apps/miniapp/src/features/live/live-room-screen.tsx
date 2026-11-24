@@ -38,7 +38,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { api as appApi, session as appSession } from "../../lib/api";
@@ -487,7 +486,6 @@ function buttonProps(button: RoomButton, onBid: (button: BiddableButton) => void
       return {
         state: button.state,
         feeSantim: button.feeSantim,
-        free: button.free === true,
         onBid: () => onBid(button),
       };
     case "topup":
@@ -513,9 +511,6 @@ function Hint({ hint }: { hint: RoomHint }) {
       break;
     case "hintAll":
       text = t("hintAll", { max: etb(hint.maxSpendSantim) });
-      break;
-    case "hintFree":
-      text = t("hintFree", { count: hint.count, fee: etb(hint.feeSantim) });
       break;
     default:
       text = t(hint.key);
@@ -556,15 +551,13 @@ function RoomBar({
   const [ended, setEnded] = useState(false);
   /** The deadline a tap found passed (B9): a reset since (a bid accepted just before) reopens the room (L1). */
   const [tapEndedFor, setTapEndedFor] = useState<string | null>(null);
-  /** The bid's sheet: "Use free bids first?" (F06d), then C1 on a first bid (F06b B13). */
-  const [sheet, setSheet] = useState<"ask" | "c1" | null>(null);
+  /** C1, the bid's sheet on a first bid (F06b B13): the fee of the tap that opened it, or null when closed. */
+  const [c1Fee, setC1Fee] = useState<number | null>(null);
   /**
-   * The bid button and the ask's buttons share the bottom of the screen, so a double tap's second tap lands on the
-   * other one: on the ask that just opened (it would store an answer for the whole drop, review L4), or on the bid
-   * button after No closed the ask (it would pay, review A1), or on C1's "Got it" that the bar's tap just opened (it
-   * would confirm the first bid unread, F06f D3). For as long as a button's own latch (`TAP_LATCH_MS`) after either,
-   * both do nothing. A count, not a ref: the taps read it, and a second hush inside the first's time
-   * keeps it quiet to the end of its own.
+   * The bid button and C1's buttons share the bottom of the screen, so a double tap's second tap lands on C1's "Got
+   * it" that the bar's tap just opened (it would confirm the first bid unread, F06f D3). For as long as a button's own
+   * latch (`TAP_LATCH_MS`) after it, both do nothing. A count, not a ref: the taps read it, and a second hush inside
+   * the first's time keeps it quiet to the end of its own.
    */
   const [hushes, setHushes] = useState(0);
   const quiet = hushes > 0;
@@ -583,13 +576,6 @@ function RoomBar({
     bidding.last?.answer.kind === "tooLate";
   // Before paint, so the header and the clock change in the same frame (review L3).
   useLayoutEffect(() => onOver(over), [over, onOver]);
-  // Subscribed, so any write of the answer relabels the button and changes what it sends (review Q2).
-  const { owner } = bidding;
-  const freeFirst = useSyncExternalStore(
-    prompts.subscribe,
-    () => prompts.freeFirst(owner, dropId),
-    () => undefined,
-  );
   const state = roomState({
     status: snapshot.status,
     connection: shownConnection(live),
@@ -602,8 +588,6 @@ function RoomBar({
     phaseCount: snapshot.phases.length,
     user,
     myHandle,
-    // The user's answer to "Use free bids first?" in this drop; yes until they answer (PRD §6, F06d D4).
-    freeTokensFirst: freeFirst ?? true,
     sending: bidding.pending || settling,
   });
   const leading = isLeading(user, snapshot.leaderHandle, myHandle);
@@ -624,54 +608,31 @@ function RoomBar({
   }, [leftAt, deadlineAt]);
   const send = (button: BiddableButton) => {
     if (atZero()) return;
-    bidding.bid({ expectedBidNumber: button.bidNumber, useFreeToken: button.free === true });
+    bidding.bid({ expectedBidNumber: button.bidNumber });
   };
-  const freeTokens = user?.freeTokens ?? 0;
-  const stepFor = (button: BiddableButton) =>
-    bidStep(prompts, { owner: bidding.owner, dropId, first: button.state === "ready", freeTokens });
   const onBid = (button: BiddableButton) => {
     if (quiet || atZero()) return;
-    // "Use free bids first?" once per user and drop (F06d), then C1 on a first bid (B13); else the bid goes.
-    const step = stepFor(button);
+    // C1 on a first bid until it is confirmed in this drop (B13); else the bid goes.
+    const step = bidStep(prompts, {
+      owner: bidding.owner,
+      dropId,
+      first: button.state === "ready",
+    });
     if (step === "send") return send(button);
-    // The sheet opens where the button was: a double tap's second tap must not answer it, nor confirm C1.
+    // The sheet opens where the button was: a double tap's second tap must not confirm C1.
     hush();
-    setSheet(step);
+    setC1Fee(button.feeSantim);
   };
   const biddable =
     state.kind === "player" && (state.button.state === "ready" || state.button.state === "back")
       ? state.button
       : null;
-  /**
-   * The answer is kept, then the tap goes on (F06d D1): C1 on a first bid, whose button matches it; on a later bid
-   * Yes sends the free bid the button named, and No only closes — the button now shows the fee, and its tap pays
-   * (CLAUDE.md rule 7).
-   */
-  const answer = (yes: boolean) => {
-    if (!biddable || quiet) return;
-    prompts.chooseFree(bidding.owner, dropId, yes);
-    const step = stepFor(biddable);
-    // C1 only while the clock runs: past 0:00 the answer is kept and the room shows ended (B9, review L2).
-    setSheet(step === "c1" && !atZero() ? "c1" : null);
-    if (step !== "send") return;
-    if (yes) send(biddable);
-    else hush();
-  };
   // The server changed the state under the sheet so that it no longer fits (reconnecting, paused, ended, the user's
-  // bid counted elsewhere, the tokens gone…): closed, and it opens again only on a tap (F06b Q3, F06d D5). The ask needs
-  // a biddable button and free bids; C1 a first bid. Someone else's bid changes neither.
-  // C1's button names the bid the user agrees to: a free bid, or its fee. If the room's button stops naming the same
-  // one (a `you` takes the tokens away or brings one, or the fee differs), C1 closes in the same render: its label
-  // never changes on screen under the finger (F06d M2, F06f reviews M2/Q5).
-  const named = biddable ? (biddable.free === true ? "free" : `fee:${biddable.feeSantim}`) : null;
-  const [c1Named, setC1Named] = useState<string | null>(null);
-  if (sheet !== "c1" && c1Named !== null) setC1Named(null);
-  if (sheet === "c1" && c1Named === null && named !== null) setC1Named(named);
-  const sheetFits =
-    sheet === "ask"
-      ? biddable !== null && freeTokens > 0
-      : biddable?.state === "ready" && (c1Named === null || c1Named === named);
-  if (sheet !== null && !sheetFits) setSheet(null);
+  // bid counted elsewhere…): closed, and it opens again only on a tap (F06b Q3). C1 needs a first bid; someone else's
+  // bid doesn't change that. C1's button names the fee the user tapped: if the room's button names another one, C1
+  // closes in the same render, so its label never changes on screen under the finger (F06d M2, F06f reviews M2/Q5).
+  const sheetFits = c1Fee !== null && biddable?.state === "ready" && biddable.feeSantim === c1Fee;
+  if (c1Fee !== null && !sheetFits) setC1Fee(null);
 
   let body: ReactNode;
   if (state.kind === "spectator") {
@@ -722,25 +683,22 @@ function RoomBar({
         ) : null}
       </ToastSlot>
       {biddable ? (
-        // Open only while the state still fits its step: a state the server changed closes it.
+        // Open only while the state still fits C1: a state the server changed closes it.
         <BidSheet
-          open={sheet !== null && sheetFits}
-          step={sheet ?? "c1"}
-          freeTokens={freeTokens}
-          onYes={() => answer(true)}
-          onNo={() => answer(false)}
+          open={sheetFits}
           entryFeeSantim={snapshot.entryFeeSantim}
           ladderSantim={snapshot.ladderSantim}
           maxSpendSantim={snapshot.maxSpendSantim}
           feeSantim={biddable.feeSantim}
-          free={biddable.free === true}
           onConfirm={() => {
             if (quiet) return;
+            setC1Fee(null);
+            // Past 0:00 nothing is agreed to or sent: C1 isn't kept as confirmed (B9, review L2).
+            if (atZero()) return;
             prompts.confirm(bidding.owner, dropId);
-            setSheet(null);
             send(biddable);
           }}
-          onClose={() => setSheet(null)}
+          onClose={() => setC1Fee(null)}
         />
       ) : null}
       <div className="flex flex-col gap-3">
@@ -787,8 +745,7 @@ function BidToast({
   switch (answer.kind) {
     case "placed": {
       const fee = formatEtb(answer.feeSantim);
-      const bodyOf = (lead: boolean) =>
-        answer.free ? t(lead ? "placedFree" : "freeBid") : lead ? t("placedBody", { fee }) : fee;
+      const bodyOf = (lead: boolean) => (lead ? t("placedBody", { fee }) : fee);
       return (
         <Toast
           tone="success"

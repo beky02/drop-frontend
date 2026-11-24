@@ -1,7 +1,7 @@
 ---
 id: F06d
 title: "Follow-up to F06b: \"Use free bids first?\" once per drop"
-status: done # todo → in_progress → planned → verifying → done | blocked
+status: done # superseded by F13 (paid bids only, ADR-F09, 24 Nov 2026): the ask is removed from the code
 depends_on: [F06b]
 frames: [] # no designed frame: a step of the C1 sheet flow (F06b's Sheet)
 touches_money: true # true → money-reviewer (which pays the bid: a token or the balance)

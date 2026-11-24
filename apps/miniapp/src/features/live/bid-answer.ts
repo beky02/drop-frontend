@@ -3,12 +3,12 @@ import { ApiError, toProblem, type Schemas } from "@drop/api";
 
 export type BidAnswer =
   /** 201: "Bid #5 placed. ETB 10 · you're leading" (C3). */
-  | { kind: "placed"; bidNumber: number; feeSantim: number; free: boolean; seq: number }
+  | { kind: "placed"; bidNumber: number; feeSantim: number; seq: number }
   /** C8's toast, with the seconds when the server sent `lateByMs` (optional in the contract). */
   | { kind: "tooLate"; lateByMs: number | null }
   /** "Price updated — tap again", and the state refetched. */
   | { kind: "feeChanged" }
-  /** Paid bidding (or free tokens) switched off: "never charged" (a 409). */
+  /** Paid bidding switched off: "never charged" (a 409). */
   | { kind: "flagOff" }
   /** G6 until `breakUntil` (the problem's). */
   | { kind: "onBreak"; breakUntil: string | null }
@@ -42,8 +42,9 @@ export type BidOutcome =
  */
 export function bidAnswerOf(outcome: BidOutcome): BidAnswer {
   if (outcome.ok) {
-    const { bidNumber, feeSantim, paidWith, seq } = outcome.accepted;
-    return { kind: "placed", bidNumber, feeSantim, free: paidWith === "FREE_TOKEN", seq };
+    // Every bid is paid from the balance (ADR-F09: sent with `useFreeToken: false`), so `paidWith` isn't read.
+    const { bidNumber, feeSantim, seq } = outcome.accepted;
+    return { kind: "placed", bidNumber, feeSantim, seq };
   }
   const { error, unanswered } = outcome;
   if (!(error instanceof ApiError)) return { kind: "unknown" }; // a bug: can't say

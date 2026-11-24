@@ -32,7 +32,7 @@ export function useDrops(tab: DropsTab, { api = appApi, session = appSession }: 
   return useQuery({ ...dropsQuery(api, tab, signedIn), enabled: settled });
 }
 
-/** The balance and free bids for the header chips: only with a session (`GET /wallet` needs one). */
+/** The balance for the header chip: only with a session (`GET /wallet` needs one). */
 export function useWallet({ api = appApi, session = appSession }: HomeDeps = {}) {
   const { signedIn } = useSettledSession(session);
   return useQuery({ ...walletQuery(api), enabled: signedIn });

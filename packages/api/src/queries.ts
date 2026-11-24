@@ -65,7 +65,7 @@ export function meQuery(api: ApiClient) {
   return queryOptions({ queryKey: queryKeys.me, queryFn: () => unwrap(api.GET("/me")) });
 }
 
-/** `GET /wallet`: balance, free tokens, today's spend (Home's chips, F10's wallet). */
+/** `GET /wallet`: balance and today's spend (Home's balance chip, F10's wallet). */
 export function walletQuery(api: ApiClient) {
   return queryOptions({ queryKey: queryKeys.wallet, queryFn: () => unwrap(api.GET("/wallet")) });
 }

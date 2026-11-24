@@ -21,10 +21,6 @@ const leadingYou: Partial<You> = {
   nextFeeSantim: 1500,
 };
 
-/** The frames' user pays: the stories' Selam_42 holds 2 free bids, which F06b's button names ("Bid · free bid"). */
-const paying = (messages: DropMessage[]) =>
-  messages.map((message) => (message.type === "you" ? { ...message, freeTokens: 0 } : message));
-
 type RoomOf = (story: LiveStory) => DropMessage[];
 
 /** Each room: how far in it opens, and its snapshot + `you`. */
@@ -55,10 +51,6 @@ const ROOMS = {
     },
   ],
   outbid: [DEMO_HOT_S, (s) => [s.snapshot(311, DEMO_HOT_S), s.you(311, DEMO_HOT_S)]],
-  "free-bid": [
-    DEMO_HOT_S,
-    (s) => [s.snapshot(311, DEMO_HOT_S), s.you(311, DEMO_HOT_S, { freeTokens: 2 })],
-  ],
   final: [
     DEMO_FINAL_S,
     (s) => [
@@ -75,16 +67,13 @@ const ROOMS = {
   ],
   topup: [
     DEMO_HOT_S,
-    (s) => [
-      s.snapshot(311, DEMO_HOT_S),
-      s.you(311, DEMO_HOT_S, { balanceSantim: 400, freeTokens: 0 }),
-    ],
+    (s) => [s.snapshot(311, DEMO_HOT_S), s.you(311, DEMO_HOT_S, { balanceSantim: 400 })],
   ],
   "topup-final": [
     DEMO_FINAL_S,
     (s) => [
       s.snapshot(311, DEMO_FINAL_S, { deadlineAt: s.at(DEMO_FINAL_S + 24) }),
-      s.you(311, DEMO_FINAL_S, { balanceSantim: 400, freeTokens: 0 }),
+      s.you(311, DEMO_FINAL_S, { balanceSantim: 400 }),
     ],
   ],
   "all-used": [
@@ -101,17 +90,11 @@ const ROOMS = {
   ],
   daily: [
     DEMO_HOT_S,
-    (s) => [
-      s.snapshot(311, DEMO_HOT_S),
-      s.you(311, DEMO_HOT_S, { todaySpentSantim: 29_500, freeTokens: 0 }),
-    ],
+    (s) => [s.snapshot(311, DEMO_HOT_S), s.you(311, DEMO_HOT_S, { todaySpentSantim: 29_500 })],
   ],
   monthly: [
     DEMO_HOT_S,
-    (s) => [
-      s.snapshot(311, DEMO_HOT_S),
-      s.you(311, DEMO_HOT_S, { monthSpentSantim: 199_500, freeTokens: 0 }),
-    ],
+    (s) => [s.snapshot(311, DEMO_HOT_S), s.you(311, DEMO_HOT_S, { monthSpentSantim: 199_500 })],
   ],
   "near-limit": [
     DEMO_HOT_S,
@@ -147,7 +130,7 @@ export interface DemoRoom {
 }
 
 /**
- * A room as the user opens (or reconnects) into it. The user pays for bids except in `free-bid`, as in the frames.
+ * A room as the user opens (or reconnects) into it. The user pays for every bid (ADR-F09).
  * `after`: the highest seq the page has been sent. The room's seqs then start above it, since the client ignores a
  * `you` older than the last one it applied, across reconnects too (drop-state.ts); who bid stays as in the room.
  */
@@ -158,10 +141,9 @@ export function demoRoom(
   const [atS, build] = ROOMS[name];
   const startedAtMs = nowMs - atS * 1000;
   const built = build(liveStory({ dropId, startedAtMs }));
-  const paid = name === "free-bid" ? built : paying(built);
-  const base = paid.find((message) => message.type === "snapshot")!.seq;
+  const base = built.find((message) => message.type === "snapshot")!.seq;
   const by = after !== undefined && after >= base ? after + 1 - base : 0;
-  const messages = by === 0 ? paid : paid.map((message) => shiftSeq(message, by));
+  const messages = by === 0 ? built : built.map((message) => shiftSeq(message, by));
   return { messages, startedAtMs, seq: base + by };
 }
 
@@ -232,10 +214,7 @@ export function demoEvent(
     case "bid":
       return [s.bid(seq + 1, now, { handle: bidder })];
     case "accepted":
-      return [
-        s.bid(seq + 1, now, { handle: DEMO_USER }),
-        s.you(seq + 1, now, { ...leadingYou, freeTokens: 0 }),
-      ];
+      return [s.bid(seq + 1, now, { handle: DEMO_USER }), s.you(seq + 1, now, leadingYou)];
     case "accepted-first":
       return [
         s.bid(seq + 1, now, { handle: DEMO_USER }),
@@ -245,7 +224,6 @@ export function demoEvent(
           spentSantim: 1200,
           nextBidNumber: 2,
           nextFeeSantim: 300,
-          freeTokens: 0,
         }),
       ];
     case "phase":

@@ -40,14 +40,9 @@ export const LIVE_STATES = [
   "c2-sending",
   "c3-accepted",
   "c8-too-late",
-  "free-bid",
   "on-break",
   "fee-changed",
   "bid-unknown",
-  // F06d: "Use free bids first?"
-  "free-ask",
-  "free-ask-no",
-  "c1-free",
 ] as const;
 export type LiveState = (typeof LIVE_STATES)[number];
 
@@ -70,13 +65,6 @@ export interface LiveRoom {
   live: ReturnType<typeof fakeLive>;
 }
 
-/**
- * The frames' user pays for their bids: the stories' Selam_42 holds 2 free bids, which F06b's button names instead
- * ("Bid · free bid", its own state).
- */
-const paying = (messages: (DropMessage | ChannelError)[]) =>
-  messages.map((message) => (message.type === "you" ? { ...message, freeTokens: 0 } : message));
-
 /** The room as the user opens it: the fake live server answers every `sub` of the drop with `messages(story)`. */
 export async function openRoom(
   page: Page,
@@ -87,13 +75,10 @@ export async function openRoom(
     at = AT,
     messages,
     before,
-    tokens = false,
   }: {
     at?: number;
     messages?: (story: LiveStory) => (DropMessage | ChannelError)[];
     before?: (live: ReturnType<typeof fakeLive>) => Promise<void>;
-    /** Keep the stories' 2 free bids (F06b's free-bid state); otherwise the user pays. */
-    tokens?: boolean;
   } = {},
 ): Promise<LiveRoom> {
   await presetLocale(page, locale);
@@ -104,10 +89,7 @@ export async function openRoom(
   const live = fakeLive(request, scope);
   await live.reset();
   const story = liveStory({ dropId: LIVE_DROP, startedAtMs: Date.now() - at * 1000 });
-  if (messages) {
-    const sent = messages(story);
-    await live.reply(LIVE_DROP, tokens ? sent : paying(sent));
-  }
+  if (messages) await live.reply(LIVE_DROP, messages(story));
   await before?.(live);
   await page.goto(`/drop/live/?id=${LIVE_DROP}`);
   return { story, live };
@@ -115,23 +97,19 @@ export async function openRoom(
 
 /**
  * The browser mock as the room's server state has it (one server in production): the user's bids in the Galaxy A17,
- * their free bids, Meron_19 leading, and the next bid's seq after the room's 3411.
+ * Meron_19 leading, and the next bid's seq after the room's 3411.
  */
-async function alignMock(
-  page: Page,
-  { bidsUsed, freeTokens }: { bidsUsed: number; freeTokens: number },
-) {
+async function alignMock(page: Page, { bidsUsed }: { bidsUsed: number }) {
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
   await page.evaluate(
-    ({ drop, bidsUsed, freeTokens }) => {
+    ({ drop, bidsUsed }) => {
       const db = window.__dropMocks!.db;
-      db.me.freeTokens = freeTokens;
       db.myDrops[drop]!.bidsUsed = bidsUsed;
       db.leaders[drop] = "Meron_19";
       db.bids[drop] = [];
       db.drops[drop]!.bidCount = 3411;
     },
-    { drop: LIVE_DROP, bidsUsed, freeTokens },
+    { drop: LIVE_DROP, bidsUsed },
   );
 }
 
@@ -139,16 +117,14 @@ async function alignMock(
 async function c5Room(
   room: (options: Parameters<typeof openRoom>[4]) => Promise<LiveRoom>,
   page: Page,
-  { tokens = false }: { tokens?: boolean } = {},
 ) {
   const opened = await room({
-    tokens,
     messages: (s) => [
       s.snapshot(3411, AT),
       s.you(3411, AT, { bidsUsed: 4, spentSantim: 2800, nextBidNumber: 5, nextFeeSantim: 1000 }),
     ],
   });
-  await alignMock(page, { bidsUsed: 4, freeTokens: tokens ? 2 : 0 });
+  await alignMock(page, { bidsUsed: 4 });
   await button(page, "back");
   return opened;
 }
@@ -224,7 +200,6 @@ export async function reachLiveState(
           spentSantim: 3800,
           nextBidNumber: 6,
           nextFeeSantim: 1500,
-          freeTokens: 0, // the frames' user pays (see `paying`)
         }),
       );
       await button(page, "back");
@@ -266,7 +241,7 @@ export async function reachLiveState(
         // The clock within the phase's reset (30 s in the final phase, 60 s in "Hot").
         messages: (s) => [
           s.snapshot(3411, at, { deadlineAt: s.at(at + (at === FINAL_AT ? 24 : 52)) }),
-          s.you(3411, at, { balanceSantim: 400, freeTokens: 0 }),
+          s.you(3411, at, { balanceSantim: 400 }),
         ],
       });
       await button(page, "topup");
@@ -301,7 +276,7 @@ export async function reachLiveState(
       const over =
         state === "c9c-daily" ? { todaySpentSantim: 29_500 } : { monthSpentSantim: 199_500 };
       const opened = await room({
-        messages: (s) => [s.snapshot(3411, AT), s.you(3411, AT, { ...over, freeTokens: 0 })],
+        messages: (s) => [s.snapshot(3411, AT), s.you(3411, AT, over)],
       });
       await button(page, state === "c9c-daily" ? "daily" : "monthly");
       return opened;
@@ -396,54 +371,8 @@ export async function reachLiveState(
     }
     case "c1-sheet": {
       const opened = await reachLiveState(page, request, testInfo, locale, "c1-not-yet");
-      await alignMock(page, { bidsUsed: 0, freeTokens: 0 });
+      await alignMock(page, { bidsUsed: 0 });
       await page.locator('button[data-state="ready"]').click();
-      await expect(
-        page.getByRole("dialog", { name: MESSAGES[locale].live.sheetTitle }),
-      ).toBeVisible();
-      return opened;
-    }
-    case "free-ask": {
-      // C5 with the stories' 2 free bids: a later bid, so the ask alone (F06d D1).
-      const opened = await c5Room(room, page, { tokens: true });
-      await page.locator('button[data-state="back"]').click();
-      await expect(
-        page.getByRole("dialog", { name: MESSAGES[locale].live.freeAskTitle }),
-      ).toBeVisible();
-      return opened;
-    }
-    case "free-ask-no": {
-      // After No on a later bid: the ask closed, the bar's button shows the fee, the free bids kept (F06d D1).
-      const opened = await reachLiveState(page, request, testInfo, locale, "free-ask");
-      const sheet = page.getByRole("dialog", { name: MESSAGES[locale].live.freeAskTitle });
-      await page.waitForTimeout(600); // the ask answers nothing for its first 500 ms (review L4)
-      await sheet.getByRole("button", { name: MESSAGES[locale].live.freeAskNo }).click();
-      await expect(sheet).toBeHidden();
-      await button(page, "back");
-      return opened;
-    }
-    case "c1-free": {
-      // A first bid with 2 free bids: the ask, Yes, then C1 with the free bid's button (F06d AC 2).
-      const opened = await room({
-        tokens: true,
-        messages: (s) => {
-          const snapshot = s.snapshot(3411, AT);
-          return [
-            { ...snapshot, recentBids: othersOnly(snapshot.recentBids), leaderHandle: "Meron_19" },
-            s.you(3411, AT, {
-              bidsUsed: 0,
-              spentSantim: 1000,
-              nextBidNumber: 1,
-              nextFeeSantim: 200,
-            }),
-          ];
-        },
-      });
-      await alignMock(page, { bidsUsed: 0, freeTokens: 2 });
-      await page.locator('button[data-state="ready"]').click();
-      const sheet = page.getByRole("dialog", { name: MESSAGES[locale].live.freeAskTitle });
-      await page.waitForTimeout(600); // the ask answers nothing for its first 500 ms (review L4)
-      await sheet.getByRole("button", { name: MESSAGES[locale].live.freeAskYes }).click();
       await expect(
         page.getByRole("dialog", { name: MESSAGES[locale].live.sheetTitle }),
       ).toBeVisible();
@@ -471,7 +400,6 @@ export async function reachLiveState(
           spentSantim: 3800,
           nextBidNumber: 6,
           nextFeeSantim: 1500,
-          freeTokens: 0,
         }),
       );
       await button(page, "leading");
@@ -486,8 +414,6 @@ export async function reachLiveState(
       await toast(page, /0\.4/);
       return opened;
     }
-    case "free-bid":
-      return c5Room(room, page, { tokens: true });
     case "on-break": {
       const opened = await c5Room(room, page);
       await page.evaluate(() => window.__dropMocks!.use("bid:ON_BREAK", { once: true }));
@@ -513,7 +439,6 @@ export async function reachLiveState(
           spentSantim: 3800,
           nextBidNumber: 6,
           nextFeeSantim: 1500,
-          freeTokens: 0,
         }),
       );
       await expect(page.locator('button[data-state="back"]')).toContainText("15");

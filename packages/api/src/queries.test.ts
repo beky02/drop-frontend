@@ -75,7 +75,7 @@ describe("query options", () => {
     expect(walletQuery(api).queryKey).toEqual(["wallet"]);
     expect(queryKeys.wallet).toEqual(["wallet"]);
     const wallet = await new QueryClient().fetchQuery(walletQuery(api));
-    expect(wallet).toMatchObject({ balanceSantim: 8500, freeTokens: 2 });
+    expect(wallet).toMatchObject({ balanceSantim: 8500, freeTokens: 0 });
   });
 
   it("dropQuery reads GET /drops/{dropId}, keyed by the id and whether a session sent it, under the drop's prefix", async () => {

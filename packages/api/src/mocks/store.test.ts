@@ -193,16 +193,20 @@ describe("bid", () => {
     expect(codeOf(await bid(galaxy, key(), 10))).toBe("NO_BIDS_LEFT");
   });
 
-  it("a free token pays instead of the balance", async () => {
+  // The mock models proposed contract request 018 ahead of 0.12.0 (which pays a usable token when asked): check this
+  // again at the sync that lands 018 (review C1).
+  it("every bid is paid from the balance, also with useFreeToken: true and tokens held (ADR-F09, request 018)", async () => {
+    expect(mock.db.me.freeTokens).toBe(0); // no tokens granted (ADR-F09)
+    mock.db.me.freeTokens = 2; // and one a test sets is never used
     const result = await unwrap(bid(galaxy, key(), 5, true));
     expect(result).toMatchObject({
-      paidWith: "FREE_TOKEN",
+      paidWith: "BALANCE",
       feeSantim: 1000,
-      balanceAfterSantim: 8500,
+      balanceAfterSantim: 7500,
     });
-    expect(mock.db.me.freeTokens).toBe(1);
-    expect(await myState(galaxy)).toMatchObject({ bidsUsed: 5, spentSantim: 2800 });
-    expect(mock.db.ledger).toHaveLength(createMockApi({ now: () => NOW }).db.ledger.length);
+    expect(mock.db.me.freeTokens).toBe(2);
+    expect(await myState(galaxy)).toMatchObject({ bidsUsed: 5, spentSantim: 3800 });
+    expect(mock.db.ledger).toHaveLength(createMockApi({ now: () => NOW }).db.ledger.length + 1);
   });
 
   it("INSUFFICIENT_FUNDS with the shortfall when the balance is short (C9a: balance ETB 4, next bid ETB 10)", async () => {
@@ -849,10 +853,10 @@ describe("idempotency", () => {
   it("the same key with a different body is refused (422 VALIDATION) and changes nothing", async () => {
     const k = key();
     expect((await bid(galaxy, k, 5)).response.status).toBe(201);
-    const reused = await bid(galaxy, k, 6, true);
+    const reused = await bid(galaxy, k, 6);
     expect(reused.response.status).toBe(422);
     expect(codeOf(reused)).toBe("VALIDATION");
-    expect(mock.db.me.freeTokens).toBe(2);
+    expect((await wallet()).balanceSantim).toBe(7500);
     expect((await myState(galaxy)).bidsUsed).toBe(5);
   });
 

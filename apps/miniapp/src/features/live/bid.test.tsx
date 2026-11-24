@@ -1,5 +1,5 @@
 // The bid (F06b) on the app's real wiring: the session, the QueryClient and its mutation cache, the live store on
-// F05a's in-memory fake live server, and the shared mock API (its POST /bids: ladder fee, free tokens, the stored
+// F05a's in-memory fake live server, and the shared mock API (its POST /bids: ladder fee from the balance, the stored
 // 201/409 replayed to a repeated key). Fake timers drive the socket, the retries and the toasts.
 import { isIdempotencyKey } from "@drop/api";
 import { FIXTURE_IDS, createMockApi, type MockApi } from "@drop/api/mocks";
@@ -101,8 +101,18 @@ const shown = (node: Element | null | undefined) => {
   return text(copy);
 };
 
-/** C5 as the mock server has it: Selam_42 has bid 4 times (ETB 28), Meron_19 leads, bid 5 is ETB 10, no free bids. */
-const C5 = { bidsUsed: 4, spentSantim: 2800, nextBidNumber: 5, nextFeeSantim: 1000, freeTokens: 0 };
+/** C5 as the mock server has it: Selam_42 has bid 4 times (ETB 28), Meron_19 leads, bid 5 is ETB 10. */
+const C5 = { bidsUsed: 4, spentSantim: 2800, nextBidNumber: 5, nextFeeSantim: 1000 };
+/** A first bid in the drop (C1), as the mock server has it: the entry paid, no bid yet. */
+const FIRST = { bidsUsed: 0, spentSantim: 1000, nextBidNumber: 1, nextFeeSantim: 200 };
+const firstBidMock = () => {
+  const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+  mock.db.myDrops[DROP]!.bidsUsed = 0;
+  mock.db.myDrops[DROP]!.spentSantim = 1000;
+  return mock;
+};
+/** For `getByText`: the no-break spaces that keep amounts whole read as spaces. */
+const normalizer = (s: string) => s.replaceAll("\u00a0", " ");
 
 async function open({
   you = C5,
@@ -111,7 +121,9 @@ async function open({
 }: {
   /** null: no `you` after the sub (the REST state answers, contract request 005). */
   you?: Parameters<LiveStory["you"]>[2] | null;
-} & { freeTokens?: number } & Parameters<typeof renderLiveRoom>[1] = {}) {
+  /** The server's `/me.freeTokens`: F13's tests set it above 0 to show it is never used (ADR-F09). */
+  freeTokens?: number;
+} & Parameters<typeof renderLiveRoom>[1] = {}) {
   const mock = options.mock ?? createMockApi({ liveUrl: FAKE_LIVE_URL });
   mock.db.me.freeTokens = freeTokens;
   // One server in production: the mock's next bid is the room's next seq (3412).
@@ -526,20 +538,6 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
   });
 
   describe("C1: the first bid in a drop (B13, §8.5)", () => {
-    const FIRST = {
-      bidsUsed: 0,
-      spentSantim: 1000,
-      nextBidNumber: 1,
-      nextFeeSantim: 200,
-      freeTokens: 0,
-    };
-    const firstBidMock = () => {
-      const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
-      mock.db.myDrops[DROP]!.bidsUsed = 0;
-      mock.db.myDrops[DROP]!.spentSantim = 1000;
-      return mock;
-    };
-
     it("the max from the API before the first bid; Not now sends nothing and asks again; Got it sends", async () => {
       const room = await open({ you: FIRST, mock: firstBidMock() });
       expect(text(bar())).toBe("Bid · ETB 2");
@@ -602,7 +600,6 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
         story.snapshot(3411, AT, { entryFeeSantim: 0, maxSpendSantim: 15800 }),
         story.you(3411, AT, { ...FIRST, spentSantim: 0 }),
       ]);
-      mock.db.me.freeTokens = 0;
       await renderLiveRoom(fake, { mock });
       await run(50);
       await tap();
@@ -612,281 +609,55 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     });
   });
 
-  describe("a free bid (B14)", () => {
-    it("no token usable after all: the balance pays the fee the hint named, and the toast says so", async () => {
-      const room = await open({ you: { ...C5, freeTokens: 2 }, freeTokens: 0 });
-      expect(text(bar())).toBe("Bid back · free bid");
+  describe("paid bids only (F13, ADR-F09)", () => {
+    it("a later bid with tokens on you and /me: Bid back · ETB 10, no ask, the body says useFreeToken: false (AC 1)", async () => {
+      // The server still reports tokens (contract 0.12.0, request 018): the room never uses them.
+      const room = await open({ you: { ...C5, freeTokens: 2 }, freeTokens: 2 });
+      expect(text(bar())).toBe("Bid back · ETB 10");
+      expect(screen.getByText("Next bid ETB 10 · then ETB 15", { normalizer })).toBeInTheDocument();
       await tap();
-      await run(TAP_LATCH_MS);
-      act(() => fireEvent.click(screen.getByRole("button", { name: "Yes, use free bids" }))); // F06d
-      await run(10);
-      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: true });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(bids(room)).toHaveLength(1);
+      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: false });
       expect(spoken(toast())).toBe("Bid #5 placed.ETB 10 · you're leading");
       expect(room.mock.db.wallet.balanceSantim).toBe(8500 - 1000);
     });
 
-    it("the button names it, the hint the fee without one; the token pays: 'Free bid · you're leading'", async () => {
-      const room = await open({ you: { ...C5, freeTokens: 2 }, freeTokens: 2 });
-      expect(text(bar())).toBe("Bid back · free bid");
-      expect(
-        screen.getByText("2 free bids left · otherwise ETB 10", {
-          normalizer: (s) => s.replaceAll("\u00a0", " "),
-        }),
-      ).toBeInTheDocument();
-      await tap();
-      await run(TAP_LATCH_MS);
-      act(() => fireEvent.click(screen.getByRole("button", { name: "Yes, use free bids" }))); // F06d
-      await run(10);
-      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: true });
-      expect(spoken(toast())).toBe("Bid #5 placed.Free bid · you're leading");
-      expect(room.mock.db.wallet.balanceSantim).toBe(8500); // a token bid moves no money
-    });
-  });
-
-  describe("Use free bids first? once per user and drop (F06d)", () => {
-    const ASK = "Use free bids first?";
-    const C5_FREE = { ...C5, freeTokens: 2 };
-    const FIRST_FREE = {
-      bidsUsed: 0,
-      spentSantim: 1000,
-      nextBidNumber: 1,
-      nextFeeSantim: 200,
-      freeTokens: 2,
-    };
-    const firstBidMock = () => {
-      const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
-      mock.db.myDrops[DROP]!.bidsUsed = 0;
-      mock.db.myDrops[DROP]!.spentSantim = 1000;
-      return mock;
-    };
-    const answer = (dialog: HTMLElement, name: string) =>
-      act(() => fireEvent.click(within(dialog).getByRole("button", { name })));
-
-    it("a later bid: asked once; No sends nothing, the button shows the fee, its tap sends false (AC 1)", async () => {
-      const room = await open({ you: C5_FREE, freeTokens: 2 });
-      expect(text(bar())).toBe("Bid back · free bid"); // the default, before an answer, is yes
-      await tap();
-      await run(TAP_LATCH_MS); // the user reads the ask (review L4: the first moment answers nothing)
-      const ask = screen.getByRole("dialog", { name: ASK });
-      expect(text(ask)).toContain(
-        "You have 2 free bids. A free bid works like a paid one and costs nothing.",
-      );
-      // The worst case before Yes sends (review M1): with no usable token the balance pays the fee.
-      expect(text(ask)).toContain("2 free bids left · otherwise ETB 10");
-      expect(bids(room)).toHaveLength(0);
-
-      answer(ask, "No, pay from my balance");
-      await run(600);
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(bids(room)).toHaveLength(0); // the button without a price never pays (D1)
-      expect(text(bar())).toBe("Bid back · ETB 10");
-
-      await tap();
-      expect(screen.queryByRole("dialog")).toBeNull(); // once: not asked again
-      expect(bids(room)).toHaveLength(1);
-      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: false });
-      expect(room.mock.db.wallet.balanceSantim).toBe(8500 - 1000);
-      expect(room.mock.db.me.freeTokens).toBe(2); // kept, as chosen
-      room.view.unmount();
-
-      // A reload on the same tab: the answer holds.
-      fake = createFakeLive();
-      story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - AT * 1000 });
-      const reloaded = await open({
-        you: C5_FREE,
+    it("a first bid with tokens held goes straight to C1: Got it, bid ETB 2 sends false (AC 1, AC 2)", async () => {
+      const room = await open({
+        you: { ...FIRST, freeTokens: 2 },
         freeTokens: 2,
-        mock: room.mock,
-        storage: room.storage,
+        mock: firstBidMock(),
       });
-      expect(text(bar())).toBe("Bid back · ETB 10");
-      await tap();
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(bids(reloaded).at(-1)!.body).toEqual({ expectedBidNumber: 5, useFreeToken: false });
-    });
-
-    it("a later bid: a double tap on No doesn't pay through the bar's button under it (review A1)", async () => {
-      const room = await open({ you: C5_FREE, freeTokens: 2 });
-      await tap();
-      await run(2_000); // the user reads the ask: the tap that opened it latches nothing any more
-      answer(screen.getByRole("dialog", { name: ASK }), "No, pay from my balance");
-      await run(100); // the second tap of the double tap lands where the sheet was: the bid button
-      expect(text(bar())).toBe("Bid back · ETB 10");
-      await tap();
-      expect(bids(room)).toHaveLength(0);
-      expect(screen.queryByRole("dialog")).toBeNull();
-      await run(TAP_LATCH_MS);
-      await tap();
-      expect(bids(room)).toHaveLength(1);
-      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: false });
-    });
-
-    it("a double tap on the bar: its second tap on the ask that just opened answers nothing (review L4)", async () => {
-      const room = await open({ you: C5_FREE, freeTokens: 2 });
-      await tap();
-      const ask = screen.getByRole("dialog", { name: ASK });
-      answer(ask, "No, pay from my balance"); // ~10 ms after the tap: where the bid button was
-      await run(100);
-      expect(screen.getByRole("dialog", { name: ASK })).toBe(ask); // still asking
-      expect(room.prompts.freeFirst(FIXTURE_IDS.user, DROP)).toBeUndefined();
-      expect(text(bar())).toBe("Bid back · free bid");
-      await run(TAP_LATCH_MS);
-      answer(ask, "No, pay from my balance");
-      await run(600);
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(room.prompts.freeFirst(FIXTURE_IDS.user, DROP)).toBe(false);
-      expect(bids(room)).toHaveLength(0);
-    });
-
-    it("the deadline passes while the ask is open: Yes sends nothing and shows ended (review L1, B9)", async () => {
-      const room = await open({ you: C5_FREE, freeTokens: 2 });
-      await tap();
-      await run(TAP_LATCH_MS);
-      const ask = screen.getByRole("dialog", { name: ASK });
-      act(() => vi.setSystemTime(Date.now() + 60_000)); // between two ticks of the shared ticker
-      answer(ask, "Yes, use free bids");
-      expect(bids(room)).toHaveLength(0);
-      expect(text(bar())).toBe("Drop ended");
-      await run(600);
-      expect(bids(room)).toHaveLength(0);
-    });
-
-    it("a first bid, the deadline passed while the ask was open: the answer is kept, no C1 (review L1, L2)", async () => {
-      const room = await open({ you: FIRST_FREE, freeTokens: 2, mock: firstBidMock() });
-      await tap();
-      await run(TAP_LATCH_MS);
-      const ask = screen.getByRole("dialog", { name: ASK });
-      act(() => vi.setSystemTime(Date.now() + 60_000));
-      answer(ask, "Yes, use free bids");
-      expect(screen.queryByRole("dialog", { name: "Before your first bid" })).toBeNull();
-      expect(text(bar())).toBe("Drop ended");
-      expect(room.prompts.freeFirst(FIXTURE_IDS.user, DROP)).toBe(true); // D3: kept on the answer
-      await run(600);
-      expect(bids(room)).toHaveLength(0);
-    });
-
-    it("a later bid: Yes sends the free bid at once, with true, and the token pays (AC 1)", async () => {
-      const room = await open({ you: C5_FREE, freeTokens: 2 });
-      await tap();
-      await run(TAP_LATCH_MS);
-      answer(screen.getByRole("dialog", { name: ASK }), "Yes, use free bids");
-      await run(10);
-      expect(bids(room)).toHaveLength(1);
-      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: true });
-      expect(spoken(toast())).toBe("Bid #5 placed.Free bid · you're leading");
-      expect(room.mock.db.wallet.balanceSantim).toBe(8500); // a token bid moves no money
-      await run(600);
-      expect(screen.queryByRole("dialog")).toBeNull();
-    });
-
-    it("a later bid: a double tap on Yes sends one bid with one key (review M3)", async () => {
-      const room = await open({ you: C5_FREE, freeTokens: 2 });
-      await tap();
-      await run(2_000);
-      answer(screen.getByRole("dialog", { name: ASK }), "Yes, use free bids");
-      await run(100);
-      await tap(); // the second tap lands on the bar, now sending
-      await run(1_000);
-      expect(bids(room)).toHaveLength(1);
-      expect(bids(room)[0]!.idempotencyKey).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-      );
-    });
-
-    it("a first bid: the ask, then C1 in the same sheet with the matching button; dismissing either sends nothing (AC 2)", async () => {
-      const room = await open({ you: FIRST_FREE, freeTokens: 2, mock: firstBidMock() });
-      expect(text(bar())).toBe("Bid · free bid");
-      await tap();
-      const ask = screen.getByRole("dialog", { name: ASK }); // before C1
-      act(() => fireEvent(ask, new Event("cancel", { cancelable: true }))); // Escape
-      await run(600);
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(bids(room)).toHaveLength(0);
-
-      await tap();
-      await run(TAP_LATCH_MS);
-      const again = screen.getByRole("dialog", { name: ASK }); // nothing was kept: asked again
-      answer(again, "No, pay from my balance");
-      await run(10);
-      const c1 = screen.getByRole("dialog", { name: "Before your first bid" });
-      expect(c1).toBe(again); // one dialog throughout
-      expect(document.activeElement).toHaveTextContent("Before your first bid"); // the new step is read
-      expect(within(c1).getByRole("button", { name: "Got it, bid ETB 2" })).toBeInTheDocument();
-      expect(bids(room)).toHaveLength(0);
-
-      await run(TAP_LATCH_MS); // the step's buttons are the ask's: a tap latches them for a moment
-      answer(c1, "Not now");
-      await run(600);
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(bids(room)).toHaveLength(0);
       expect(text(bar())).toBe("Bid · ETB 2");
-
-      await tap(); // the answer is kept: C1 straight away
+      await tap();
+      const c1 = screen.getByRole("dialog", { name: "Before your first bid" }); // the only step
+      expect(document.activeElement).toHaveTextContent("Before your first bid"); // read out (review A1)
+      expect(bids(room)).toHaveLength(0);
       await run(TAP_LATCH_MS); // past the latch C1 opened with (F06f D3)
-      const c1Again = screen.getByRole("dialog", { name: "Before your first bid" });
-      answer(c1Again, "Got it, bid ETB 2");
+      act(() => fireEvent.click(within(c1).getByRole("button", { name: "Got it, bid ETB 2" })));
       await run(0);
       expect(bids(room)).toHaveLength(1);
       expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 1, useFreeToken: false });
+      expect(spoken(toast())).toBe("Bid #1 placed.ETB 2 · you're leading");
     });
 
-    it("a first bid: Yes → C1's 'Got it, use a free bid' → true; a double tap on Yes doesn't confirm C1 (AC 2)", async () => {
-      const room = await open({ you: FIRST_FREE, freeTokens: 2, mock: firstBidMock() });
+    it("Amharic: the button, C1 and the toast name the fee (AC 2)", async () => {
+      const room = await open({
+        you: { ...FIRST, freeTokens: 2 },
+        freeTokens: 2,
+        mock: firstBidMock(),
+        locale: "am",
+      });
+      expect(text(bar())).toBe("ይጫረቱ · ETB 2");
       await tap();
+      const c1 = screen.getByRole("dialog", { name: "ከመጀመሪያ ቢድዎ በፊት" });
+      expect(document.activeElement).toHaveTextContent("ከመጀመሪያ ቢድዎ በፊት");
       await run(TAP_LATCH_MS);
-      answer(screen.getByRole("dialog", { name: ASK }), "Yes, use free bids");
-      await run(10);
-      const c1 = screen.getByRole("dialog", { name: "Before your first bid" });
-      answer(c1, "Got it, use a free bid"); // the second tap of a double tap lands on C1's button
-      await run(10);
-      expect(bids(room)).toHaveLength(0);
-      expect(screen.getByRole("dialog", { name: "Before your first bid" })).toBe(c1);
-      await run(TAP_LATCH_MS);
-      answer(c1, "Got it, use a free bid");
+      act(() => fireEvent.click(within(c1).getByRole("button", { name: "ገባኝ፣ በETB 2 ልጫረት" })));
       await run(0);
-      expect(bids(room)).toHaveLength(1);
-      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 1, useFreeToken: true });
-    });
-
-    it("the state changes under the ask (reconnecting, the tokens gone): it closes, and opens only on a tap (D5)", async () => {
-      const room = await open({ you: C5_FREE, freeTokens: 2 });
-      await tap();
-      expect(screen.getByRole("dialog", { name: ASK })).toBeInTheDocument();
-      act(() => fake.push(story.you(3411, AT + 1, { ...C5, freeTokens: 0 })));
-      await run(600);
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(text(bar())).toBe("Bid back · ETB 10");
-      act(() => fake.push(story.you(3411, AT + 2, C5_FREE)));
-      await run(600);
-      expect(screen.queryByRole("dialog")).toBeNull();
-
-      await tap();
-      expect(screen.getByRole("dialog", { name: ASK })).toBeInTheDocument();
-      act(() => fake.silence());
-      await run(3_100);
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(text(bar())).toBe("Reconnecting…");
-      await run(20_000);
-      expect(text(bar())).toBe("Bid back · free bid"); // back live, biddable again (review Q3)
-      expect(screen.queryByRole("dialog")).toBeNull(); // and the ask still waits for a tap
-      expect(bids(room)).toHaveLength(0);
-    });
-
-    it("the button follows the stored answer whoever writes it (review Q2)", async () => {
-      const room = await open({ you: C5_FREE, freeTokens: 2 });
-      expect(text(bar())).toBe("Bid back · free bid");
-      act(() => room.prompts.chooseFree(FIXTURE_IDS.user, DROP, false));
-      expect(text(bar())).toBe("Bid back · ETB 10");
-      await tap();
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: false });
-    });
-
-    it("Amharic: the ask is translated", async () => {
-      await open({ you: C5_FREE, freeTokens: 2, locale: "am" });
-      await tap();
-      const ask = screen.getByRole("dialog", { name: "መጀመሪያ ነፃ ቢዶችን ይጠቀሙ?" });
-      expect(text(ask)).toContain("2 ነፃ ቢድ አለዎት።");
-      expect(within(ask).getByRole("button", { name: "አይ፣ ከቀሪ ሂሳቤ ልክፈል" })).toBeInTheDocument();
+      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 1, useFreeToken: false });
+      expect(spoken(toast())).toBe("ቢድ #1 ገብቷል።ETB 2 · እየመሩ ነው");
     });
   });
 
@@ -1041,65 +812,71 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
       screen.getByRole("heading", { name: "This drop isn't available" }),
     );
   });
-  /** A first bid in the drop (C1), as the mock server has it: the entry paid, no bid yet. */
-  const FIRST = {
-    bidsUsed: 0,
-    spentSantim: 1000,
-    nextBidNumber: 1,
-    nextFeeSantim: 200,
-    freeTokens: 0,
-  };
-  const firstBidMock = () => {
-    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
-    mock.db.myDrops[DROP]!.bidsUsed = 0;
-    mock.db.myDrops[DROP]!.spentSantim = 1000;
-    return mock;
-  };
   const press = (dialog: HTMLElement, name: string) =>
     act(() => fireEvent.click(within(dialog).getByRole("button", { name })));
 
-  it("C1 closes when the free bid it named stops being free under it (F06d M2/L3)", async () => {
-    const room = await open({
-      you: { ...FIRST, freeTokens: 2 },
-      freeTokens: 2,
-      mock: firstBidMock(),
-    });
-    act(() => bar().focus()); // a tap focuses the button in a browser; jsdom's click doesn't
-    await tap();
-    await run(TAP_LATCH_MS);
-    press(screen.getByRole("dialog", { name: "Use free bids first?" }), "Yes, use free bids");
-    await run(10);
-    const c1 = screen.getByRole("dialog", { name: "Before your first bid" });
-    expect(within(c1).getByRole("button", { name: "Got it, use a free bid" })).toBeInTheDocument();
-
-    act(() => fake.push(story.you(3411, AT + 1, FIRST))); // the tokens are gone under the user's finger
-    await run(10);
-    // Never "Got it, bid ETB 2" on the sheet the user agreed to: it closes, and nothing is sent.
-    expect(screen.queryByRole("button", { name: "Got it, bid ETB 2" })).toBeNull();
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(bids(room)).toHaveLength(0);
-    expect(text(bar())).toBe("Bid · ETB 2");
-    expect(bar()).toHaveFocus(); // the sheet gives focus back to the button that opened it (review A2)
-
-    await run(TAP_LATCH_MS);
-    await tap(); // a new tap: C1 again, naming the fee this time
-    await run(TAP_LATCH_MS);
-    press(screen.getByRole("dialog", { name: "Before your first bid" }), "Got it, bid ETB 2");
-    await run(0);
-    expect(bids(room)).toHaveLength(1);
-    expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 1, useFreeToken: false });
-  });
-
-  it("C1 closes when the fee it named changes under it (review M2)", async () => {
+  it("C1 closes when the fee it named changes under it (review M2, F06d M2/L3)", async () => {
     const room = await open({ you: FIRST, mock: firstBidMock() });
+    act(() => bar().focus()); // a tap focuses the button in a browser; jsdom's click doesn't
     await tap();
     await run(TAP_LATCH_MS);
     const c1 = screen.getByRole("dialog", { name: "Before your first bid" });
     expect(within(c1).getByRole("button", { name: "Got it, bid ETB 2" })).toBeInTheDocument();
     act(() => fake.push(story.you(3411, AT + 1, { ...FIRST, nextFeeSantim: 300 })));
     await run(10);
+    // Never "Got it, bid ETB 3" on the sheet the user agreed to: it closes, and nothing is sent.
     expect(screen.queryByRole("button", { name: "Got it, bid ETB 3" })).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(bids(room)).toHaveLength(0);
+    expect(text(bar())).toBe("Bid · ETB 3");
+    expect(bar()).toHaveFocus(); // the sheet gives focus back to the button that opened it (review A2)
+
+    await run(TAP_LATCH_MS);
+    await tap(); // a new tap: C1 again, naming the new fee
+    await run(TAP_LATCH_MS);
+    press(screen.getByRole("dialog", { name: "Before your first bid" }), "Got it, bid ETB 3");
+    await run(0);
+    expect(bids(room)).toHaveLength(1);
+    expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 1, useFreeToken: false });
+  });
+
+  it("after Got it, a double tap's second tap on the bar sends nothing more: one bid, one key (review L1, was M3)", async () => {
+    const room = await open({ you: FIRST, mock: firstBidMock() });
+    await tap();
+    await run(TAP_LATCH_MS); // the user reads C1, then agrees
+    press(screen.getByRole("dialog", { name: "Before your first bid" }), "Got it, bid ETB 2");
+    act(() => fireEvent.click(bar())); // the second tap, where the sheet was, before anything re-renders
+    await run(100);
+    await tap(); // and once more, while the bid is in flight
+    await run(1_000);
+    expect(bids(room)).toHaveLength(1);
+    expect(isIdempotencyKey(bids(room)[0]!.idempotencyKey)).toBe(true);
+  });
+
+  it("the deadline passes while C1 is open: Got it sends nothing and shows ended (review L2, B9)", async () => {
+    const room = await open({ you: FIRST, mock: firstBidMock() });
+    await tap();
+    await run(TAP_LATCH_MS);
+    const c1 = screen.getByRole("dialog", { name: "Before your first bid" });
+    act(() => vi.setSystemTime(Date.now() + 60_000)); // between two ticks of the shared ticker
+    press(c1, "Got it, bid ETB 2");
+    expect(bids(room)).toHaveLength(0);
+    expect(text(bar())).toBe("Drop ended");
+    expect(room.prompts.confirmed(FIXTURE_IDS.user, DROP)).toBe(false); // nothing was agreed to
+    await run(600);
+    expect(bids(room)).toHaveLength(0);
+  });
+
+  it("a new fee in the same moment as the tap: C1 doesn't open on a fee the user didn't tap (review Q1)", async () => {
+    const room = await open({ you: FIRST, mock: firstBidMock() });
+    act(() => {
+      fireEvent.click(bar()); // "Bid · ETB 2"
+      fake.push(story.you(3411, AT + 1, { ...FIRST, nextFeeSantim: 300 }));
+    });
+    await run(10);
+    expect(screen.queryByRole("button", { name: "Got it, bid ETB 3" })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(text(bar())).toBe("Bid · ETB 3");
     expect(bids(room)).toHaveLength(0);
   });
 

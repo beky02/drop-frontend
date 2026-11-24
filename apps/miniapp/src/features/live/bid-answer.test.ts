@@ -36,17 +36,13 @@ const EXPECTED_409: Record<string, BidAnswer["kind"]> = {
 };
 
 describe("bidAnswerOf (F06b plan B4, B12)", () => {
-  it("a 201: placed, with the bid's number, fee, seq and whether a token paid it", () => {
+  it("a 201: placed, with the bid's number, fee and seq (paid from the balance, ADR-F09)", () => {
     expect(bidAnswerOf({ ok: true, accepted })).toEqual({
       kind: "placed",
       bidNumber: 5,
       feeSantim: 1000,
-      free: false,
       seq: 3413,
     });
-    expect(
-      bidAnswerOf({ ok: true, accepted: { ...accepted, paidWith: "FREE_TOKEN" } }),
-    ).toMatchObject({ kind: "placed", free: true });
   });
 
   it("every 409 code of the contract has its answer (AC 4)", () => {
