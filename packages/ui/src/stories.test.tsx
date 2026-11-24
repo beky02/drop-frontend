@@ -48,8 +48,14 @@ const COVERAGE: Record<string, string[]> = {
     "G5JoinClosed",
     "G6OnBreak",
     "G6OnBreakDays",
+    "G6OnBreakDate",
+    "G6Excluded",
+    "G6ExcludedNoEnd",
     "G7Unreachable",
   ],
+  // F10a
+  "DesignSystem/LimitBar": ["Daily", "Near", "AtLimit", "Pending"],
+  "DesignSystem/SettingsRow": ["List"],
   // F02c
   "DesignSystem/Checkbox": ["Unchecked", "Checked", "Disabled"],
   "DesignSystem/ToggleGroup": ["LanguageSwitch", "Disabled"],

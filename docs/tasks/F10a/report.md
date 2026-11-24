@@ -6,3 +6,7 @@
 | `store.test.ts` › "a raise at or below the pending one keeps its time; a new raise restarts the shared wait" | red before the fix: every raise restarted `pendingEffectiveAt` |
 | `store.test.ts` › "a break never shortens the one already running" | red before the fix: a 24 h break replaced a 30-day one |
 | `store.test.ts` › "amounts must be integer santim within the contract's range" (30001, 200001 added) | red before the fix: no maximum, 200 |
+| `States.test.tsx` › "without a server clock: the end as a date and time in Addis, no timer and no ticker" (+ its Amharic twin) | the date branch replaced by the countdown on offset 0 (the phone's clock) |
+| `States.test.tsx` › "an exclusion by DROP: the account is paused, its end or none" | the break's title shown for `excluded` |
+| `LimitBar.test.tsx` › "amber from 80 % of the limit, red at it…" | `≥ 80 %` changed to `> 80 %` |
+| `SettingsRow.test.tsx` › "a link named by its label, described by its subtitle…" | `aria-labelledby` removed (the name then includes the subtitle) |
