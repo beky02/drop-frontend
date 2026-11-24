@@ -23,7 +23,8 @@ drop-backend lands request 018. F13 doesn't wait for it.
     "በዚያ ጨረታ የከፈሉት ሁሉ ወደ DROP ቀሪ ሂሳብዎ ይመለሳል።" Both changes only delete text. No new wording.
 - **D2, AC 4's search.** The contract still requires `freeTokens` on `Me`, `Wallet` and WS `you`, and `useFreeToken`
   on `BidRequest`. So the search still finds: `useFreeToken: false`; `freeTokens: 0` in mock fixtures, samples and
-  test data (the shape the contract requires); and the one F13 test that sets `freeTokens: 2` to prove it is ignored.
+  test data (the shape the contract requires); and the F13 tests that set tokens above 0 to prove they are ignored
+  (`bid.test.tsx`, `store.test.ts`, `home.test.tsx`).
   App code (`apps/miniapp/src` outside tests) reads no `freeTokens` and has no `free` bid flag.
 - **D3, the mock's bid.** It pays every bid from the balance and answers `paidWith: "BALANCE"`, whatever
   `useFreeToken` says. Tokens are never granted (ADR-F09, request 018 rule 1), and the fixtures hold 0, so with
@@ -103,11 +104,13 @@ No new API call, query, idempotency key or amount. What changes:
 - `packages/ui/README.md`: the chip and button rows.
 - `packages/i18n/src/messages/{en,am}.json`, `packages/i18n/README.md`: keys deleted, D1, the draft list.
 - `packages/api/src/mocks/fixtures.ts`, `handlers.ts`, `packages/api/README.md`: 0 tokens, balance only (D3).
+- `packages/api/src/queries.ts`: `walletQuery`'s comment (no "free tokens"; added while building).
 - `packages/live/src/testing/samples.ts`, `demo.ts`: 0 tokens, no `free-bid` room.
 
 **Tests (updated or deleted)**
 - `apps/miniapp/src/features/live/bid.test.tsx`: delete the "a free bid" and "Use free bids first?" blocks and the
-  F06d C1-closes-when-free test; add "paid bids only (F13)" (AC 1, AC 2).
+  F06d C1-closes-when-free test (its focus-return and re-tap checks moved into "C1 closes when the fee it named
+  changes"); add "paid bids only (F13, ADR-F09)" (AC 1, AC 2).
 - `apps/miniapp/src/features/live/bid-prompts.test.ts`, `room-state.test.ts`, `user-state.test.ts`,
   `bid-answer.test.ts`, `live-room.test.tsx`: drop the token cases and overrides.
 - `apps/miniapp/src/features/home/home.test.tsx`: no chip even when the server says `freeTokens: 3` (AC 3).
@@ -132,12 +135,12 @@ No new API call, query, idempotency key or amount. What changes:
 ## Acceptance criteria → tests
 | AC | Test | How it proves the AC |
 | --- | --- | --- |
-| 1 | `bid.test.tsx` › "paid bids only (F13)" › "a later bid with tokens on you and /me: Bid back · ETB 10, no ask, the body says useFreeToken: false" | `you.freeTokens: 2` and `mock.db.me.freeTokens = 2`. Tap → the MSW bid body is `{ expectedBidNumber: 5, useFreeToken: false }` and the toast names ETB 10. Red on main (the button reads "Bid back · free bid" and the ask opens). |
+| 1 | `bid.test.tsx` › "paid bids only (F13, ADR-F09)" › "a later bid with tokens on you and /me: Bid back · ETB 10, no ask, the body says useFreeToken: false (AC 1)" | `you.freeTokens: 2` and `mock.db.me.freeTokens = 2`. Tap → the MSW bid body is `{ expectedBidNumber: 5, useFreeToken: false }` and the toast names ETB 10. Red on main (the button reads "Bid back · free bid" and the ask opens). |
 | 1 | `store.test.ts` › "every bid is paid from the balance, also with useFreeToken: true and tokens held (ADR-F09)" | the mock charges the balance and answers `paidWith: "BALANCE"` (D3) |
-| 2 | `bid.test.tsx` › "paid bids only (F13)" › "a first bid with tokens held goes straight to C1: Got it, bid ETB 2 sends false" (en) + "Amharic: the button, C1 and the toast name the fee" (am) | no "Use free bids first?" dialog; C1's button names the fee; the body is `false`; the toast says "ETB 2" |
-| 2 | `room-state.test.ts` › "the button always names the fee: tokens on the user change nothing" | `ready`/`back` carry `feeSantim` and nothing else; the hint is `next` |
+| 2 | `bid.test.tsx` › "paid bids only (F13, ADR-F09)" › "a first bid with tokens held goes straight to C1: Got it, bid ETB 2 sends false (AC 1, AC 2)" (en) + "Amharic: the button, C1 and the toast name the fee (AC 2)" (am) | no "Use free bids first?" dialog; C1's button names the fee; the body is `false`; the toast says "ETB 2" |
+| 2 | `room-state.test.ts` › "paid bids only (F13, ADR-F09): the balance pays every bid" › "the button names the fee and its bid number…" + "the fee counts toward the daily limit, and a balance short of it tops up" | `ready`/`back` carry `feeSantim` and the bid number only; the hint is `next`; the limit check charges the fee; C9a when the balance is short (`UserState` has no `freeTokens` to pass) |
 | 2 | `e2e/live-demo.spec.ts` › F06g fast drop | the real room: "Bid · ETB 2" → C1 → "Bid #1 placed." → "Bid back · ETB …" |
-| 3 | `home.test.tsx` › "the balance chip only, even when the server reports free bids (ADR-F09)" | `freeTokens = 3` in the mock; the balance chip shows; there's no "free bid" text |
+| 3 | `home.test.tsx` › "the server's balance goes to the wallet; no free-bids chip, even when the server reports some (F13 AC 3)" | `freeTokens = 3` in the mock; the balance chip shows; there's no "free bid" text |
 | 3 | screenshots `A2-home-live-{am,en}` | the chip row at 360 × 800 |
 | 4 | `rg -i "free ?bid\|freeToken\|useFreeToken: true\|FREE_TOKEN" apps packages e2e` (except `schema.d.ts`, `ws-types.ts`) and `pnpm check`'s i18n key check | output pasted in report.md; only D2's hits |
 | 5 | `pnpm verify` (e2e includes the F06g fast drop) + size-limit vs F10b's figures | report.md |

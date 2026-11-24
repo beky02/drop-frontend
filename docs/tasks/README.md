@@ -110,7 +110,7 @@ free tokens, deprecate the token fields; F13 doesn't wait for it) and 019 (join 
 | [F10d](F10d/spec.md) | Split from F10b: Help and Report a problem | F6 | F10b | todo |
 | [F11](F11/spec.md) | Admin app | — | F01, F03a | todo |
 | [F12](F12/spec.md) | Hardening | all | all | todo |
-| [F13](F13/spec.md) | Paid bids only: remove free bids from the mini-app | A2, C1, C3, C5 | F06d, F06g | planned |
+| [F13](F13/spec.md) | Paid bids only: remove free bids from the mini-app | A2, C1, C3, C5 | F06d, F06g | verifying |
 | [F14](F14/spec.md) | Join a drop while it is live (waits for contract request 019) | A2, A3, A4, A4b, G5 | F13, F04b, F06a, F07a | blocked |
 
 ## Backlog
