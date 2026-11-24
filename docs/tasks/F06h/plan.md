@@ -140,20 +140,21 @@ No design frame (dev tooling). The journey drives A2, A3/A4, B1, C1–C9, D1/D2 
 ## Acceptance criteria → tests
 | AC | test | how it proves it |
 | --- | --- | --- |
-| 1 | store.test › "closeDrop: the winner's drop is AWARDED with their result and a new unclaimed award" | `results`, `mine.won`, `claims` written; `GET /awards/{id}` 200 |
-| 1 | store.test › "closeDrop: another winner — mine with the user's bids and spend, no award" / "a spectator: mine null" / "no bid: NO_WINNER, the genesis hash" | D2 / D4 data |
-| 1 | contract.test › "a closed drop's result and award validate" | contract-valid answers |
-| 1 | sim.test › "at 0:00 the mock has this drop's result before closed goes out" | order, totals, hash |
-| 1, 4 | e2e › "the demo journey: Home → join → waiting room → live → result → Home (F06h AC 1–4)" | D1 + Claim → E1 for this drop, or D2 with the winner, bids and spend = the mock's |
-| 2 | same e2e | Home Results lists it, Live now doesn't; "See result" opens it; no bounce |
-| 3 | sim.test › "money agrees: the join and each accepted bid lower the one balance the room's you, /wallet and /drops/{id}/me read" | one wallet |
-| 3 | same e2e | Home's chip = ETB 85 − the user's spend |
-| 4 | same e2e (fast drop, ≤ ~3 min) | Upcoming → A3 → A4 → B1 → room at start → bid, outbid, bid back → close → result → Home |
-| 4 | sim.test › "Run a drop schedules: SCHEDULED in the mock and the reply, the user not joined" / "a join is pushed as registered and the reply gets the user's you" / "at startAt: LIVE, started, then bots" | the stages |
-| 5 | boot.test › "flag on: reset, then the fixture's snapshot and you" / "off: nothing" / "a refused call never blocks" | reload / fresh server |
-| 5 | e2e › "a reload mid-drop and a fresh fake live server: the room shows the drop, never a skeleton or a loop; Home's panel runs a new drop (F06h AC 5)" | room shown, mock and socket agree |
-| 5 | panel.test › "on Home: only Run a drop; it schedules the Galaxy and turns the reload alignment on" | panel from Home |
-| 6 | `pnpm build` live (DEMO_MARKER check), `pnpm verify`; every pushed/replied message checked against the schema in sim.test and by the fake server | live build clean |
+| 1 | store.test › "closeDrop: the user's win is AWARDED with their result and a new unclaimed award; the drop moves to Results" | `results`, `mine.won`, the award (`GET /awards/{id}` 200), Results first, Live now without it |
+| 1 | store.test › "closeDrop: someone else won — mine has the user's bids and spend, and no award" / "closeDrop: a spectator's result has mine null; no bid at all is NO_WINNER" | D2 / D4 data, no award |
+| 1 | contract.test › "result: a drop the user won, closed by closeDrop (F06h)", "result: someone else won it (F06h)", "award: the user's new award after that close (F06h)" | contract-valid answers |
+| 1 | align.test › "events move the mock with the room: … the end" | the panel's Closed event leaves the result too |
+| 1 | sim.test › "the user who bids last in the final phase wins" / "at 0:00 closed with the leader as winner; the mock says AWARDED" | result and award in the mock when `closed` is pushed; `finalHash` = the feed's last hash |
+| 1, 4 | e2e › "the demo journey: Home → join → waiting room → live → result → Home (F06h AC 1–4)" | D1 + Claim → E1 for this drop, or D2 with the winner, bids and spend = the mock's; never "not in yet" |
+| 2 | same e2e | Home Results lists it first, Live now doesn't; "See result" opens it; no bounce for 3 s |
+| 3 | sim.test › "money agrees: the join and each accepted bid lower the one balance the room's you, /wallet and /drops/{id}/me read (F06h AC 3)" | one wallet |
+| 3 | same e2e | B1 shows ETB 75 after the fee; Home's chip = ETB 85 − the user's spend |
+| 4 | same e2e (fast drop) | Upcoming → A3 → A4 → B1 → room at start → bid, outbid, bid back → close → result → Home |
+| 4 | sim.test › "Run a drop schedules the Galaxy A17: SCHEDULED in the mock and the reply, the user not in it (F06h)" / "a join through the mock is pushed as registered, and the reply gets the user's you (F06h)" / "at startAt the drop goes LIVE: started at the snapshot's seq, the LIVE reply, then the bots (F06h)" / "a user who didn't join watches: … mine null (F06h)" | the stages |
+| 5 | boot.test › "resets the fake live server, then replies with the fixture's live Galaxy A17 and the user's you" / "a fake live server that refuses or never answers doesn't hold up the mock's start" / "on once a simulated drop ran in the tab, and by default under next dev; off otherwise" | reload / fresh server |
+| 5 | e2e › "a reload mid-drop and a fresh fake live server: the room shows the drop, never a skeleton or a loop; Home's panel runs a new drop (F06h AC 5)" | the fixture's room after each, the mock LIVE, no bounce |
+| 5 | panel.test › "on Home: only Run a drop; Fast drop schedules the Galaxy A17 and turns the reload alignment on" / "the app's queries go stale when the drop changes stage — not on each bid — on whichever screen the user is" | panel from Home; lists follow |
+| 6 | `pnpm build` live (DEMO_MARKER check), `pnpm verify`; every pushed/replied message checked against the schema in sim.test/boot.test and by the fake server (`violations` empty in both e2e) | live build clean |
 
 ## Risks
 - **Money:** none in app code; the mock books every debit through its handlers; AC 3 tests compare the three figures.

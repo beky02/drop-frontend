@@ -479,6 +479,11 @@ export async function demo(page: Page, choice: string) {
     });
 }
 
+/** The mock build's demo panel on every load (presetLocale turns it off): after presetLocale, whose script runs first. */
+export async function demoOn(page: Page) {
+  await page.addInitScript(() => window.sessionStorage.removeItem("drop.mocks.demo"));
+}
+
 /**
  * F06e: the room opened with its demo panel (no `reply` set up front), then put into a demo room through the panel;
  * returns once the page has subscribed again (the panel's reset cut its socket) and shows the room.
@@ -491,6 +496,7 @@ export async function openDemoRoom(
   room = "outbid",
 ) {
   await presetLocale(page, locale);
+  await demoOn(page);
   const scope = scopeFor(testInfo);
   await useLiveScope(page, scope);
   const live = fakeLive(request, scope);

@@ -50,12 +50,15 @@ export const userFor = (route: MiniappRoute): object =>
 /**
  * Before the page loads: the cached locale (first paint) and, in a mock build, the mock user's `/me` locale, which
  * wins once the session signs in (F02b). Set once per tab, so a reload keeps what the app or the mock wrote since.
+ * The screens as users see them: without the mock build's demo panel (on Home and in the room since F06h); the demo
+ * tests turn it back on (`demoOn`, e2e/live-room.ts).
  */
 export async function presetLocale(page: Page, locale: Locale, user: object = {}) {
   await page.addInitScript(
     ({ locale, user }) => {
       if (window.sessionStorage.getItem("drop.e2e.preset")) return;
       window.sessionStorage.setItem("drop.e2e.preset", "1");
+      window.sessionStorage.setItem("drop.mocks.demo", "off");
       window.localStorage.setItem("drop.locale.v2", locale);
       window.sessionStorage.setItem(
         "drop.mocks.user.v2",

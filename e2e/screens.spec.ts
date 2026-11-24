@@ -4,7 +4,7 @@ import { CLAIM_STATES, reachClaimState } from "./claim";
 import { DETAIL_STATES, JOIN_STATES, reachDetailState, reachJoinState } from "./detail";
 import { FAIRNESS_STATES, HOW_STATES, reachFairnessState, reachHow } from "./fairness";
 import { HOME_STATES, reachHomeState } from "./home";
-import { LIVE_STATES, openDemoRoom, reachLiveState } from "./live-room";
+import { LIVE_STATES, demoOn, openDemoRoom, reachLiveState } from "./live-room";
 import { RESULT_STATES, reachResultState } from "./result";
 import { LIMITS_STATES, SETTINGS_STATES, reachLimitsState, reachSettingsState } from "./settings";
 import { WAIT_STATES, reachWaitState } from "./wait-room";
@@ -119,6 +119,26 @@ for (const locale of LOCALES) {
       await expect(page.locator('[data-status="outbid"]')).toBeVisible();
       if (state === "open") {
         await page.getByRole("button", { name: "Live room demo (mock mode)" }).click();
+        await expect(page.getByRole("dialog", { name: "Live room demo" })).toBeVisible();
+      }
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });
+    });
+  }
+}
+
+// F06h: the demo panel on Home (mock builds only): collapsed (the right-edge tab) and open ("Run a drop" only).
+for (const locale of LOCALES) {
+  for (const state of ["collapsed", "open"] as const) {
+    const name = `home-demo-${state}-${locale}`;
+    test(name, async ({ page }) => {
+      await presetLocale(page, locale);
+      await demoOn(page);
+      await page.goto("/");
+      const tab = page.getByRole("button", { name: "Live room demo (mock mode)" });
+      await expect(tab).toBeVisible();
+      if (state === "open") {
+        await tab.click();
         await expect(page.getByRole("dialog", { name: "Live room demo" })).toBeVisible();
       }
       await page.evaluate(() => document.fonts.ready);
