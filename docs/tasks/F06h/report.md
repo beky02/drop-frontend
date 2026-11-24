@@ -72,6 +72,45 @@ No design frame (dev tooling); no app screen changed. The panel is English-only 
 | — (dev) | `live-demo-collapsed`: the tab beside the room | ✓ | ✓ | beside the product card, off the leader row (F06h spec: no longer over its bid count) |
 | — (dev) | `live-demo-open` | ✓ | ✓ | as F06e, with the new Run a drop hint |
 
+## Review findings
+One pass by seven reviewers (spec, quality, money, live-clock, security, perf-budget, contract-keeper) on `43ad1f2`.
+design-match and a11y-i18n not run: no app screen or i18n change (`touches_ui: false`, as F06g). Fixes in `219b66d`,
+each proven by its test (below). **No re-review** (the user's rule): the fixes, including the BLOCKER's, are not
+re-reviewed.
+
+| id | reviewer | severity | summary | decision |
+| --- | --- | --- | --- | --- |
+| C1 | contract | BLOCKER | the demo panel's sample `closed` (`finalHash: "9f2c4e"`) went into the result: `GET /result` failed the contract | fixed in `219b66d`: `closeDrop` takes the mock's chain head |
+| Q1 (= S1) | quality, spec | MAJOR | the journey's D1 → E1 branch could never run (bots always answer outside the final phase) | fixed in `219b66d`: a mock-only seam fixes the bots' randomness; the journey wins in the final phase and asserts D1 → Claim → E1 |
+| L1 | live-clock | MAJOR (F06g) | `send()` pushed before it updated the reply: a gap's `sub` could get the older state | fixed in `219b66d`: the reply first |
+| C2 | contract | MINOR | `closedAt` was when the timer fired, not the last deadline | fixed in `219b66d` |
+| C3 | contract | MINOR | `closeDrop` left the old leader: `/me` `isLeader` true on a drop someone else won | fixed in `219b66d` |
+| C5 | contract | MINOR | `leaderPhoneMask` always null | fixed in `219b66d`: the leader's own row's mask |
+| Q2 | quality | MINOR | a momentary "leading" assertion (≈ 0.5 % flake) | fixed: removed (the toast proves the 201) |
+| Q3 | quality | MINOR | `bootFakeLive` could throw before its `try` | fixed in `219b66d` |
+| Q4 | quality | MINOR | a refused start left the mock half-scheduled | fixed in `219b66d`: the mock reset again (the app's cache then still matches; no extra invalidation needed) |
+| Q5 | quality | MINOR | an unbounded loop in a test | fixed |
+| Q6 (= M3) | quality, money | MINOR | B1's "ETB 75" looked up page-wide | fixed: scoped to `[data-readiness]` |
+| M2 | money | MINOR | the journey's amounts came from the mock's own figures, with a range | fixed: exact from the ladder, anchored match |
+| M4 | money | MINOR | no check of the journey's keys | fixed: one key per charge, distinct, UUID v4, none replayed |
+| S2, S3 | spec | MINOR | plan Files missing `app/drop/live/page.tsx`; a note inside the report's table | fixed |
+| S4 | spec | MINOR | the overlap e2e didn't check the leader row | fixed |
+| M1 | money | MINOR | the ledger keeps the fixture's earlier Galaxy rows (and today's spend) after "Run a drop" | follow-up: a plan assumption; no screen lists the ledger yet (F10c) |
+| C4 | contract | MINOR | REST `bidCount` carries the seq floor (no screen reads it) | follow-up: needs a seq base in the mock's bid handler (outside this task's files) |
+| C6 | contract | MINOR | drop-backend is at contract 0.12.1 (descriptions only) | follow-up: its own `contracts: sync 0.12.1` PR |
+| SEC1 | security | MINOR | the live-build check has no marker for `flag.ts` alone | follow-up: one line in `scripts/api-mode.mjs` (not touched here) |
+| P1 | perf | MINOR | the boot code joins the mock chunk even when the flag is off (≈ 11 kB gz, mock mode only) | rejected: the lint rule allows `import()` of the demo only in `api.ts`; loosening it isn't worth a mock-mode cost |
+| Q7 | quality | MINOR | the stage invalidation uses a module-level QueryClient from the last panel | follow-up: correct today (one client) and tested; a refactor to pass it at creation |
+| L2 | live-clock | MINOR | the reply learns of a join ≤ 100 ms after the 201; B1 may resync before it | follow-up: B1 and the room fall back to REST; the first `you` comes with the first bid |
+| L3 | live-clock | MINOR | a bid after 0:00 before a late close timer is accepted (F06e C4) | follow-up (F06e C4) |
+| L4 | live-clock | MINOR | the boot's timed-out calls aren't aborted | follow-up: only a fake server slower than 2 s |
+| L5 | live-clock | MINOR | under `pnpm dev` every load resets the shared default scope (two tabs) | kept: plan D1's recorded limit (one tab at a time); a per-tab scope would lose the fresh-`pnpm dev` default |
+| L6 | live-clock | MINOR | no test folds the sim's messages through `applyMessage` | follow-up |
+
+Notes: perf PASS (+0.06 kB at most); security PASS (no path to a live build; requests only to the local fake server;
+the award's phone is the user's own, E1 only); money PASS (ladder, wallet and result worked through); live-clock PASS
+(seqs, clock fields and timers traced across schedule → join → start → bids → close).
+
 ## Tests proven
 Each test was seen red with the behaviour it guards broken once, then restored (green).
 
@@ -104,3 +143,20 @@ Each test was seen red with the behaviour it guards broken once, then restored (
 
 Note: moving the mock write after `send()` in `close()` stayed green — correctly: `send()` only queues the push, so
 the mock is written before the push leaves either way. The test is proven with the mock write removed instead.
+
+### Review fixes (`219b66d`), each red before its fix and green after
+
+| test | what it guards | red before because |
+| --- | --- | --- |
+| contract › "result: the panel's Closed event, whose sample finalHash is a short placeholder (F06h review C1)" | the result's hash is contract-valid | `finalHash: "9f2c4e"` failed the 64-hex pattern |
+| store › "closeDrop: the result's finalHash is the head of the mock's chain, whatever the message carried (review C1)" | `finalHash` = `log.csv`'s last row | the message's hash was copied |
+| store › "closeDrop: the winner leads the closed drop — a user who led before isn't told they won (review C3)" | `/me` `isLeader` after the close | still the old leader |
+| sim › "each send sets the reply before its push: a sub the push causes (a gap) gets the new state (review L1)" | reply, then push | the push went first |
+| sim › "closedAt is the last deadline, also when the timer fires late (a hidden tab; review C2)" | `closedAt` = the deadline | the timer's time (5 s late); re-proven after the test was reworked |
+| sim › "a start the fake server refuses doesn't start…" (+ the mock restored, review Q4) | no half-scheduled drop | the drop stayed SCHEDULED |
+| boot › "resets the fake live server, then replies with the fixture's…" (+ `leaderPhoneMask`, review C5) | the opted-in leader's mask | `leaderPhoneMask: null` |
+| boot › "a fake live server that refuses or never answers…" (+ a mock without the drop, review Q3) | the boot never rejects | it threw before its `try` |
+| boot › "the bots' randomness: fixed by the tab for e2e (0 ≤ r < 1), else Math.random (review Q1)" | the e2e seam | no such function |
+| sim › "a bid in the last 100 ms…" (bounded loop, review Q5) | — (no behaviour change: the loop now fails an assertion) | — |
+| e2e › the journey (deterministic D1 → Claim → E1, exact spend, B1's card, the keys; Q1/S1, M2–M4, Q2, Q6) | the award and the claim link for a fresh close | mock build without the award write: red at E1 ("Confirm your details" not found, line 376); green on `219b66d` (2.3 min, D1 every run) |
+| e2e › "collapsed, the tab never covers the bid button, its toast or the leader row…" (S4) | the tab off the leader row | the same build with F06e's pill (top 208, right 12, 48 px): red ("outbid: the leader row" overlaps); green on `219b66d` |
