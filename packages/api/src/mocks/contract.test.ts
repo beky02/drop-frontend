@@ -148,7 +148,8 @@ async function checkAnswer(op: UserOperation, response: Response) {
     expect(text, `${op} ${response.status} must be empty`).toBe("");
     return null;
   }
-  expect(response.headers.get("content-type")).toBe(spec.contentType);
+  // The media type the contract declares; 0.12.0's log.csv adds `; charset=utf-8` in its description.
+  expect(response.headers.get("content-type")?.split(";")[0]).toBe(spec.contentType);
   const body: unknown = spec.contentType.includes("json") ? JSON.parse(text) : text;
   const validate = validatorFor(spec.schema!);
   expect(validate(body), `${op} ${response.status}: ${errorsOf(validate)}`).toBe(true);
@@ -352,8 +353,9 @@ describe("coverage", () => {
     // 401, 403; ledger 401, 403, 422; topup 401, 403 ×2, 409 ×4 more (FLAG_OFF, EXCLUDED, ON_BREAK,
     // TOPUP_CLOSED_FINAL_PHASE), 422, 429, INTERNAL (502, and 503 as `{ status: 503 }`); topupStatus 401, 403, 404, 422;
     // liveTicket 401, 403, 429, 503. 0.11.0, plus 16: award 401, 422; claim and callback 401, 403 ×2, 409, 422, 429,
-    // 503 each.
-    expect(coded).toHaveLength(127);
+    // 503 each. 0.12.0, plus 19: bidLog 404, 422, 503; result 401, 403, 404, 409, 422; support 401, 403 ×2, 422, 429,
+    // 503; logCsv 404, 422, 503; dailyHash 404, 422.
+    expect(coded).toHaveLength(146);
     expect(SCENARIOS["auth:INTERNAL"].statuses).toEqual([502, 503]);
     expect(SCENARIOS["topup:INTERNAL"].statuses).toEqual([502, 503]);
     const network = USER_OPERATIONS.map((op) => `${OPERATIONS[op].alias}:NETWORK`);
@@ -659,8 +661,8 @@ describe("state-driven answers", () => {
       () => {},
       "GET /drops/{dropId}/result",
       (c) => c.GET("/drops/{dropId}/result", drop(galaxy)),
-      200,
-      null,
+      409,
+      "INVALID_STATE",
     ],
     [
       "result: lost",
@@ -847,9 +849,9 @@ describe("state-driven answers", () => {
         "VALIDATION",
       ],
     ];
-    // 0.3.0 declares 404 on join, leave, myDrop, bid and share, and 0.7.0 on topupStatus; these three still don't
-    // (contract request 007): bidLog, result, logCsv. 0.11.0 answers award, claim and callback 403 instead.
-    expect(withUnknownId).toHaveLength(3);
+    // 0.3.0 declares 404 on join, leave, myDrop, bid and share, 0.7.0 on topupStatus, and 0.12.0 on bidLog, result
+    // and logCsv (contract request 007): none is left. 0.11.0 answers award, claim and callback 403 instead.
+    expect(withUnknownId).toHaveLength(0);
     for (const [name, request, status, code] of outside) {
       const response = await request();
       expect(response.status, name).toBe(status);

@@ -3,6 +3,7 @@
 // Money is integer santim. Amounts the design shows: balance ETB 85, 2 free bids, entry ETB 10, the default
 // ladder ETB 2–40 (= contracts/golden/fee_ladder_cases.csv), max spend ETB 168, limits ETB 300 / 2,000.
 import type { components } from "../schema";
+import { mockTagHash, publicBid } from "./chain";
 
 type S = components["schemas"];
 
@@ -232,7 +233,7 @@ export function createFixtures(nowDate: Date) {
       winnerHandle: "Selam_42",
       closedAt: at(-3 * DAY + 52 * MIN),
       totalBids: 287,
-      finalHash: "mock-final-hash-d1",
+      finalHash: mockTagHash("d1"),
       cancelReason: null,
       refundedSantim: null,
       mine: { won: true, bidsUsed: 2, spentSantim: ETB(10) + LADDER[0]! + LADDER[1]! },
@@ -243,7 +244,7 @@ export function createFixtures(nowDate: Date) {
       winnerHandle: "Abel_77",
       closedAt: at(-2 * DAY + 71 * MIN),
       totalBids: 412,
-      finalHash: "mock-final-hash-d2",
+      finalHash: mockTagHash("d2"),
       cancelReason: null,
       refundedSantim: null,
       mine: { won: false, bidsUsed: 1, spentSantim: ETB(20) + LADDER[0]! },
@@ -266,7 +267,7 @@ export function createFixtures(nowDate: Date) {
       winnerHandle: null,
       closedAt: at(-6 * HOUR + 5 * MIN),
       totalBids: 0,
-      finalHash: "mock-final-hash-d4",
+      finalHash: mockTagHash("d4"),
       cancelReason: null,
       refundedSantim: null,
       mine: null,
@@ -326,12 +327,20 @@ export function createFixtures(nowDate: Date) {
   ];
   const bidTime = (i: number) => lastBidAt - (feed.length - 1 - i) * 6 * SEC;
   const bids: Record<string, S["PublicBid"][]> = {
-    [FIXTURE_IDS.galaxy]: feed.map((handle, i) => ({
-      seq: 301 + i,
-      handle,
-      phoneMask: masks[handle] ?? null,
-      acceptedAt: at(bidTime(i)),
-    })),
+    [FIXTURE_IDS.galaxy]: feed.reduce<S["PublicBid"][]>((rows, handle, i) => {
+      // Selam_42's bid here is her #4 (her first three were before seq 301).
+      const known = handle === "Selam_42" ? { bidNumber: 4 } : {};
+      rows.push(
+        publicBid(rows, {
+          seq: 301 + i,
+          handle,
+          phoneMask: masks[handle] ?? null,
+          acceptedAt: at(bidTime(i)),
+          ...known,
+        }),
+      );
+      return rows;
+    }, []),
   };
   const myLastBidAt = bidTime(feed.indexOf("Selam_42"));
 

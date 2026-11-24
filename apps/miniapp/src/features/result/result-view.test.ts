@@ -1,9 +1,15 @@
 import type { Schemas } from "@drop/api";
 import { describe, expect, it } from "vitest";
-import { resultView } from "./result-view";
+import { resultView as viewOf } from "./result-view";
+
+/** A result as its own drop status reports it. */
+const resultView = (
+  result: Schemas["DropResult"] | null,
+  status: Schemas["DropStatus"] = result?.status ?? "LIVE",
+) => viewOf(result, status);
 
 type Result = Schemas["DropResult"];
-type Status = Schemas["DropStatus"];
+type Status = Result["status"];
 
 const result = (overrides: Partial<Result>): Result => ({
   dropId: "d0000000-0000-4000-8000-0000000000d2",
@@ -11,7 +17,7 @@ const result = (overrides: Partial<Result>): Result => ({
   winnerHandle: "Abel_77",
   closedAt: "2026-11-21T18:11:00.000Z",
   totalBids: 412,
-  finalHash: "h",
+  finalHash: "0".repeat(64),
   cancelReason: null,
   refundedSantim: null,
   mine: null,
@@ -22,12 +28,7 @@ const mine = (won: boolean) => ({ won, bidsUsed: 2, spentSantim: 1500 });
 describe("resultView: the server's status and mine.won → D1–D4 (plan D2)", () => {
   it("maps every status", () => {
     const table: Record<Status, ReturnType<typeof resultView>["kind"]> = {
-      DRAFT: "pending",
-      SCHEDULED: "pending",
-      LIVE: "pending",
-      PAUSED: "pending",
       POSTPONED: "postponed",
-      CLOSED: "lost",
       AWARDED: "lost",
       NO_WINNER: "noWinner",
       FULFILLED: "lost",
@@ -39,12 +40,8 @@ describe("resultView: the server's status and mine.won → D1–D4 (plan D2)", (
     }
   });
 
-  it("won only from mine.won: claim while AWARDED (or CLOSED), the prize's status once it is delivered or forfeited", () => {
+  it("won only from mine.won: claim while AWARDED, the prize's status once it is delivered or forfeited", () => {
     expect(resultView(result({ mine: mine(true) }))).toEqual({ kind: "won", next: "claim" });
-    expect(resultView(result({ status: "CLOSED", mine: mine(true) }))).toEqual({
-      kind: "won",
-      next: "claim",
-    });
     for (const status of ["FULFILLED", "FORFEITED"] as const) {
       expect(resultView(result({ status, mine: mine(true) }))).toEqual({
         kind: "won",
@@ -64,7 +61,7 @@ describe("resultView: the server's status and mine.won → D1–D4 (plan D2)", (
   });
 
   it("an ended drop with no winner's handle is D4, whatever its status says", () => {
-    for (const status of ["AWARDED", "CLOSED", "FULFILLED", "FORFEITED"] as const) {
+    for (const status of ["AWARDED", "FULFILLED", "FORFEITED"] as const) {
       expect(resultView(result({ status, winnerHandle: null })).kind).toBe("noWinner");
     }
   });
@@ -90,18 +87,15 @@ describe("resultView: the server's status and mine.won → D1–D4 (plan D2)", (
     ).toEqual({ kind: "postponed", refundedSantim: 1000 });
   });
 
-  it("not final yet: live or paused is running (its copy, its link and the screen's re-read), scheduled isn't", () => {
-    expect(resultView(result({ status: "LIVE", winnerHandle: null }))).toEqual({
-      kind: "pending",
-      running: true,
-    });
-    expect(resultView(result({ status: "PAUSED", winnerHandle: null }))).toEqual({
-      kind: "pending",
-      running: true,
-    });
-    expect(resultView(result({ status: "SCHEDULED", winnerHandle: null }))).toEqual({
-      kind: "pending",
-      running: false,
-    });
+  it("no result yet (409, 0.12.0): the drop's status says whether it runs (copy, link, re-read); scheduled doesn't", () => {
+    const running = (status: Schemas["DropStatus"]) => resultView(null, status);
+    for (const status of ["LIVE", "PAUSED"] as const) {
+      expect(running(status)).toEqual({ kind: "pending", running: true });
+    }
+    for (const status of ["SCHEDULED", "DRAFT", "POSTPONED"] as const) {
+      expect(running(status)).toEqual({ kind: "pending", running: false });
+    }
+    // The drop ended between the two reads: still pending, and asked again.
+    expect(running("AWARDED")).toEqual({ kind: "pending", running: true });
   });
 });

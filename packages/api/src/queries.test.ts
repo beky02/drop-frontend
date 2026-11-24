@@ -142,6 +142,15 @@ describe("resultQuery (F08a)", () => {
     ]);
   });
 
+  it("a drop that isn't over has no result yet: null, not an error (409 INVALID_STATE, 0.12.0)", async () => {
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
+    const result = await new QueryClient().fetchQuery(resultQuery(api, FIXTURE_IDS.galaxy, true));
+    expect(result).toBeNull();
+    await expect(
+      new QueryClient().fetchQuery(resultQuery(api, "d0000000-0000-4000-8000-00000000dead", true)),
+    ).rejects.toMatchObject({ problem: { code: "NOT_FOUND" } });
+  });
+
   it("the spectator's read sends no token and gets no caller's part (mine, refundedSantim: \"for the caller\")", async () => {
     // A session that has a token, as after a sign-in that landed while a spectator's read was waiting to retry.
     const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
@@ -149,10 +158,10 @@ describe("resultQuery (F08a)", () => {
     mock.db.results[FIXTURE_IDS.cancelled]!.refundedSantim = 1500;
     const watcher = await client.fetchQuery(resultQuery(api, FIXTURE_IDS.cancelled, false));
     const user = await client.fetchQuery(resultQuery(api, FIXTURE_IDS.cancelled, true));
-    expect([watcher.refundedSantim, watcher.mine ?? null]).toEqual([null, null]);
-    expect(user.refundedSantim).toBe(1500);
+    expect([watcher!.refundedSantim, watcher!.mine ?? null]).toEqual([null, null]);
+    expect(user!.refundedSantim).toBe(1500);
     const won = await client.fetchQuery(resultQuery(api, FIXTURE_IDS.won, false));
-    expect(won.mine ?? null).toBeNull();
+    expect(won!.mine ?? null).toBeNull();
     expect(mock.log.map((entry) => [entry.op, entry.authenticated])).toEqual([
       ["GET /drops/{dropId}/result", false],
       ["GET /drops/{dropId}/result", true],

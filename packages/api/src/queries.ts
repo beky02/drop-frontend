@@ -3,7 +3,7 @@
 // cache.
 import { queryOptions } from "@tanstack/react-query";
 import { asSpectator, type ApiClient } from "./client";
-import { unwrap } from "./problem";
+import { toProblem, unwrap } from "./problem";
 import type { paths } from "./schema";
 
 /**
@@ -136,13 +136,18 @@ export function resultQuery(api: ApiClient, id: string, signedIn: boolean) {
   return queryOptions({
     queryKey: queryKeys.result(id, signedIn),
     staleTime: DROPS_STALE_MS,
+    // `null`: the drop isn't over, so there is no result yet (409 INVALID_STATE, contract 0.12.0). Every other
+    // refusal stays an error.
     queryFn: () =>
       unwrap(
         api.GET("/drops/{dropId}/result", {
           params: { path: { dropId: id } },
           middleware: signedIn ? [] : [asSpectator],
         }),
-      ),
+      ).catch((error: unknown) => {
+        if (toProblem(error).code === "INVALID_STATE") return null;
+        throw error;
+      }),
   });
 }
 

@@ -17,10 +17,21 @@ export type ResultView =
 
 /**
  * The result screen for the server's answer (plan D2). A win is the server's `mine.won` only, never a comparison of
- * `winnerHandle` with the user's handle (F08a AC 2). An ended drop without a winner's handle is D4 whatever its status
- * (CLOSED is reserved and may come without one).
+ * `winnerHandle` with the user's handle (F08a AC 2). An ended drop without a winner's handle is D4 whatever its status.
+ * `result` is null while the drop isn't over (409 INVALID_STATE, contract 0.12.0): then the drop's own status says
+ * whether it is running. A drop that says it is over while its result said not yet ended in between: running, so the
+ * screen asks again.
  */
-export function resultView(result: Schemas["DropResult"]): ResultView {
+export function resultView(
+  result: Schemas["DropResult"] | null,
+  dropStatus: Schemas["DropStatus"],
+): ResultView {
+  if (result === null) {
+    return {
+      kind: "pending",
+      running: dropStatus !== "SCHEDULED" && dropStatus !== "DRAFT" && dropStatus !== "POSTPONED",
+    };
+  }
   switch (result.status) {
     case "CANCELLED":
       return {
@@ -32,7 +43,6 @@ export function resultView(result: Schemas["DropResult"]): ResultView {
       return { kind: "postponed", refundedSantim: result.refundedSantim ?? null };
     case "NO_WINNER":
       return { kind: "noWinner" };
-    case "CLOSED":
     case "AWARDED":
     case "FULFILLED":
     case "FORFEITED": {
@@ -43,11 +53,5 @@ export function resultView(result: Schemas["DropResult"]): ResultView {
       const winnerHandle = result.winnerHandle ?? null;
       return winnerHandle === null ? { kind: "noWinner" } : { kind: "lost", winnerHandle };
     }
-    case "LIVE":
-    case "PAUSED":
-      return { kind: "pending", running: true };
-    case "SCHEDULED":
-    case "DRAFT":
-      return { kind: "pending", running: false };
   }
 }

@@ -83,6 +83,8 @@ function ResultScreen({
 /** The two reads, then the outcome or the state that stands in for it (plan D6). */
 function ResultGate({ dropId, api, session }: { dropId: string } & Deps) {
   const { settled, signedIn } = useSettledSession(session);
+  // The product's name and photo, and whether a drop with no result yet is running: the result has neither.
+  const drop = useQuery({ ...dropQuery(api, dropId, signedIn), enabled: settled });
   const result = useQuery({
     ...resultQuery(api, dropId, signedIn),
     enabled: settled,
@@ -90,18 +92,18 @@ function ResultGate({ dropId, api, session }: { dropId: string } & Deps) {
     // The same rule as the copy and the link (`resultView`'s `running`), so the two can't drift (review Q1).
     refetchInterval: (query) => {
       const data = query.state.data;
-      const shown = data ? resultView(data) : null;
+      const status = drop.data?.status;
+      const shown = data !== undefined && status ? resultView(data, status) : null;
       return shown?.kind === "pending" && shown.running ? PENDING_REFETCH_MS : false;
     },
   });
-  // The product's name and photo: the result has neither.
-  const drop = useQuery({ ...dropQuery(api, dropId, signedIn), enabled: settled });
 
   // One Shell in every state, so its live region stays the same node from the skeleton to the outcome.
-  const view = result.data && drop.data ? resultView(result.data) : null;
+  const view =
+    result.data !== undefined && drop.data ? resultView(result.data, drop.data.status) : null;
   const failed = result.isError ? result.error : drop.isError ? drop.error : null;
   let body: ReactNode;
-  if (view !== null && result.data && drop.data) {
+  if (view !== null && result.data !== undefined && drop.data) {
     body = (
       <OutcomeBody
         view={view}
@@ -231,7 +233,8 @@ function OutcomeBody({
   signedIn,
 }: {
   view: ResultView;
-  result: Schemas["DropResult"];
+  /** Null while the drop isn't over (`view` is then pending). */
+  result: Schemas["DropResult"] | null;
   drop: Schemas["DropDetail"];
   dropId: string;
   api: ApiClient;
@@ -266,8 +269,8 @@ function OutcomeBody({
         <>
           {row}
           {/* Only for someone who took part: a watcher has nothing to be thanked for (review D1). */}
-          {result.mine ? <p className="text-body text-text-3">{t("lostBody")}</p> : null}
-          <Rows mine={result.mine ?? null} totalBids={result.totalBids} />
+          {result?.mine ? <p className="text-body text-text-3">{t("lostBody")}</p> : null}
+          <Rows mine={result?.mine ?? null} totalBids={result?.totalBids ?? 0} />
           <NextDrop api={api} signedIn={signedIn} />
         </>
       );
@@ -301,7 +304,7 @@ function OutcomeBody({
         <>
           {row}
           <p className="text-body text-text-3">{t("noWinnerBody")}</p>
-          <Rows mine={result.mine ?? null} totalBids={null} />
+          <Rows mine={result?.mine ?? null} totalBids={null} />
           <UpcomingLink />
         </>
       );
@@ -325,7 +328,11 @@ function OutcomeBody({
 }
 
 /** The product row's line: when it ended, or what became of it. */
-function useSubLine(view: ResultView, result: Schemas["DropResult"], drop: Schemas["DropDetail"]) {
+function useSubLine(
+  view: ResultView,
+  result: Schemas["DropResult"] | null,
+  drop: Schemas["DropDetail"],
+) {
   const t = useT("home");
   const formatDate = useFormatDate();
   switch (view.kind) {
@@ -339,7 +346,7 @@ function useSubLine(view: ResultView, result: Schemas["DropResult"], drop: Schem
         : t("startsAt", { time: formatDate(drop.startAt, "startsAt") });
     default:
       return t("endedOn", {
-        date: formatDate(result.closedAt ?? drop.deadlineAt ?? drop.startAt, "day"),
+        date: formatDate(result?.closedAt ?? drop.deadlineAt ?? drop.startAt, "day"),
       });
   }
 }

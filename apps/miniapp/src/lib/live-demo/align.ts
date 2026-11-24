@@ -2,7 +2,7 @@
 // applied to the mock's state too, so the mock answers a bid as the server behind that room would — bids used, spent,
 // free bids, balance and limits, registration, the leader, the drop's status and clock, and the feed (the next 201's
 // seq is the room's seq + 1). The room is the source of truth here: whatever it is told, the mock follows.
-import type { MockDb } from "@drop/api/mocks";
+import { publicBid, type MockDb } from "@drop/api/mocks";
 import type { DropMessage } from "@drop/live";
 
 export function alignMock(
@@ -26,25 +26,33 @@ export function alignMock(
         drop.maxSpendSantim = message.maxSpendSantim;
         drop.bidCount = message.bidCount;
         drop.registeredCount = message.registeredCount;
+        // The socket's rows have no bid number or hashes: the mock's placeholders (`publicBid`).
         db.bids[dropId] = [...message.recentBids]
           .sort((a, b) => a.seq - b.seq)
-          .map((row) => ({
-            seq: row.seq,
-            handle: row.handle,
-            phoneMask: row.phoneMask,
-            acceptedAt: row.at,
-          }));
+          .reduce<MockDb["bids"][string]>((feed, row) => {
+            feed.push(
+              publicBid(feed, {
+                seq: row.seq,
+                handle: row.handle,
+                phoneMask: row.phoneMask ?? null,
+                acceptedAt: row.at,
+              }),
+            );
+            return feed;
+          }, []);
         db.leaders[dropId] = message.leaderHandle;
         break;
       case "bid": {
         // A bid the room never heard of (the user's own 201, not pushed) gives way to the room's.
         const feed = (db.bids[dropId] ?? []).filter((row) => row.seq < message.bid.seq);
-        feed.push({
-          seq: message.bid.seq,
-          handle: message.bid.handle,
-          phoneMask: message.bid.phoneMask,
-          acceptedAt: message.bid.at,
-        });
+        feed.push(
+          publicBid(feed, {
+            seq: message.bid.seq,
+            handle: message.bid.handle,
+            phoneMask: message.bid.phoneMask ?? null,
+            acceptedAt: message.bid.at,
+          }),
+        );
         db.bids[dropId] = feed;
         drop.bidCount = message.bidCount;
         drop.deadlineAt = message.deadlineAt;

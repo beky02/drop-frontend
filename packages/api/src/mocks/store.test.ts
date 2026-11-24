@@ -3,6 +3,8 @@ import { createApiClient } from "../client";
 import { idempotencyHeader, newIdempotencyKey, type IdempotencyKey } from "../idempotency";
 import { toProblem, unwrap } from "../problem";
 import { FIXTURE_IDS, MOCK_BASE_URL, createMockApi } from "./index";
+import { createHash } from "node:crypto";
+import { mockHash, mockTagHash } from "./chain";
 import { setupMockServer } from "./node";
 
 const NOW = new Date("2026-11-20T11:45:30.000Z");
@@ -145,7 +147,15 @@ describe("bid", () => {
       }),
     );
     expect(log.items).toEqual([
-      { seq: 313, handle: "Selam_42", phoneMask: null, acceptedAt: NOW.toISOString() },
+      {
+        seq: 313,
+        handle: "Selam_42",
+        bidNumber: 5,
+        acceptedAt: NOW.toISOString(),
+        prevHash: mockHash(312),
+        hash: mockHash(313),
+        phoneMask: null,
+      },
     ]);
     expect(mock.db.ledger[0]).toMatchObject({
       type: "BID_DEBIT",
@@ -579,6 +589,48 @@ async function raw(method: string, path: string, init: { key?: string; body?: st
   const response = await fetch(`${MOCK_BASE_URL}${path}`, { method, headers, body: init.body });
   return { status: response.status, body: (await response.json()) as Record<string, unknown> };
 }
+
+describe("fairness reads (0.12.0)", () => {
+  const daily = (date: string) =>
+    api.GET("/public/hash/daily/{date}", { params: { path: { date } } });
+
+  it("roots a day over its drops' final hashes as the contract says, and a day not over yet is 404", async () => {
+    // D1 closed on 17 Nov in Addis; D4 closed today (20 Nov), which isn't published yet.
+    const day = await unwrap(daily("2026-11-17"));
+    expect(day.drops).toEqual([
+      {
+        dropId: FIXTURE_IDS.won,
+        finalHash: mockTagHash("d1"),
+        status: "AWARDED",
+        endedAt: "2026-11-17T12:37:30.000Z",
+      },
+    ]);
+    expect(day.rootHash).toBe(createHash("sha256").update(mockTagHash("d1")).digest("hex"));
+    expect((await unwrap(daily("2026-11-16"))).rootHash).toBe(
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    );
+    const today = await daily("2026-11-20");
+    expect(toProblem(today.error, today.response).code).toBe("NOT_FOUND");
+  });
+
+  it("a live drop has no result yet: 409 INVALID_STATE", async () => {
+    const answer = await api.GET("/drops/{dropId}/result", {
+      params: { path: { dropId: FIXTURE_IDS.galaxy } },
+    });
+    expect(answer.response.status).toBe(409);
+    expect(toProblem(answer.error, answer.response).code).toBe("INVALID_STATE");
+  });
+
+  it("each bid row links to the one before it", async () => {
+    const { items } = await unwrap(
+      api.GET("/drops/{dropId}/bids", { params: { path: { dropId: FIXTURE_IDS.galaxy } } }),
+    );
+    for (const [i, bid] of items.entries()) {
+      if (i > 0) expect(bid.prevHash).toBe(items[i - 1]!.hash);
+    }
+    expect(items.find((bid) => bid.handle === "Selam_42")?.bidNumber).toBe(4);
+  });
+});
 
 describe("clock", () => {
   // The default clock, created at import time like the README's setup: the sample data must still be built at
