@@ -93,6 +93,8 @@ export type StatesProps =
       onCallAgain: () => void;
       callBusy?: boolean;
       onChangePhone: () => void;
+      /** Take focus on the title when mounted: it replaced another screen (a claim's write or poll, F09). */
+      focusTitle?: boolean;
     };
 
 export function States(props: StatesProps) {
@@ -433,6 +435,7 @@ function Unreachable({
   onCallAgain,
   callBusy = false,
   onChangePhone,
+  focusTitle,
 }: Props<"unreachable">) {
   const t = useT();
   return (
@@ -440,6 +443,7 @@ function Unreachable({
       icon={<PhoneMissedIcon className={BIG_ICON} />}
       tone="warning"
       title={t("states.urTitle")}
+      focusTitle={focusTitle}
       body={
         looksMasked(phoneMasked)
           ? t("states.urBody", { phone: keepTogether(phoneMasked) })
