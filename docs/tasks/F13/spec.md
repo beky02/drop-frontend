@@ -1,7 +1,7 @@
 ---
 id: F13
 title: "Paid bids only: remove free bids from the mini-app"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F06d, F06g]
 frames: ["A2", "C1", "C3", "C5"] # what changes on screen: Home's balance row, the bid button, C1's sheet, the placed toast
 touches_money: true # true → money-reviewer (the bid request, the spend line, what a bid costs)

@@ -22,7 +22,7 @@ touch. Proposed for F12. Not decided yet.
 | F05f | `4836bec` | spec, live-clock FAIL | `0f227e4` |
 | F06a | `b87b452` / `4e1000a` | blocker A1 + majors, fixed | `448305a` and the other fixes |
 | F06b | `3a064e9` | spec, quality, live-clock, a11y FAIL | `b5a4295`, `fe39cdc` (blocker L1 + 5 majors) |
-| F06d | `ec59e09` | money, quality, a11y FAIL | `4ec3937`, `a840992` (moot once F13 removes the ask: ADR-F09) |
+| F06d | `ec59e09` | money, quality, a11y FAIL | `4ec3937`, `a840992` (moot: F13 removed the ask, ADR-F09) |
 | F06e | `1e79324` | all PASS (minors only) | `81e7e61` |
 | F05g | `51917d7` | — | `deeee13` |
 | contracts 0.10.0 sync | never reviewed | — | `5c7ae76` (`fromSeq` gap rule, wallet mocks) |
@@ -30,6 +30,7 @@ touch. Proposed for F12. Not decided yet.
 | F08a | `1e4cd4d` | seven PASS; design FAIL (major D1, fixed) | `9f3f6dd`: D1 (no thanks for a watcher), M1 (the refund line without a breakdown), Q1, D2, D3, S4, Q3, D6 |
 | F10a | `2fa500b` | six PASS; quality FAIL (Q1), a11y FAIL (A1), design FAIL (blocker D1) | `7c0bdae` (Q1: `/me`'s data before its error, keeping a lost answer's key), `dc9c528` (A1: `Sheet` `focusOnClose`; D1: the save failure above the nav), `48c9d29` (minors) |
 | F10b | `b9f8f2d` | design, security, perf, contract PASS; spec FAIL (S1), quality FAIL (Q1, Q2), a11y FAIL (A1) | `c895e08` (S1/S4 copy, Q1 data first, Q2 tests, A1 focus, SEC1/C2 commands only when anchored, P1, the minors) |
+| F13 | `4b8a329` (code `f732f76`) | all eight PASS (minors only) | `2aa87bc` (Q1 C1 state, L2 confirm past 0:00, Q2 header, tests, comments) |
 
 ## 2. Waiting on someone outside this repo
 
@@ -90,8 +91,10 @@ touch. Proposed for F12. Not decided yet.
 
 ### F13, F06h, F14 — the 24 Nov 2026 product changes and walk-through
 Specs hold their scope. Rows here are the ones they should check at their plan gate:
-- [ ] **F13:** F06d's unreviewed fixes (§1) go with the code it removes; the frontend-patterns skill and
-  `packages/i18n/README.md` drafts list lose their free-bid lines (editing `.claude/` asks first).
+- [x] **F13:** F06d's unreviewed fixes (§1) went with the code it removed; `packages/i18n/README.md` lost its
+  free-bid drafts; the frontend-patterns skill had none (24 Nov 2026).
+- [ ] **F06h:** whether the connected demo needs the mock to answer `LIMIT_REACHED_*` (today only a scenario does;
+  `F13 M1`).
 - [ ] **F06h:** F06g's gaps C5 (the mock's result at the close) and D9 (the mock's TOO_LATE), "a reload stops the
   bots", F06g L6 (tests for the bot-timer flush and the last-100 ms re-arm), the "Demo" pill over the leader row at
   360 px.
@@ -141,6 +144,13 @@ their code.
   toast. Honour F06b's `hold` before the stopped screens (`F05g L2`).
 - [x] **F06f —** C1 closes, or keeps its label, when the free bid it named stops being free under it (`F06d M2/L3`). A double
   tap on the first-bid bar can land on C1's "Got it" (`F06d`).
+- [ ] Amharic feed rows for "(እርስዎ)" wrap the time onto its own line (~72 px, not 46): give `#seq` and the time a
+  `shrink-0 whitespace-nowrap` slot and let the handle truncate (`F13 D4`).
+- [ ] Clear `hush()`'s timers on unmount (a no-op setState today; `F13 L3`).
+- [ ] The clock read 1:01 right after a reset into a 1:00 phase in two screenshots: check rounding plus the server
+  offset can't show more than the reset (`F13` design note).
+- [ ] If the double tap after C1's "Got it" ever sends twice on a device (a stale `pending`), `hush()` in `onConfirm`
+  or an in-flight ref in `bid()` (`F13 L1`; not reproducible in jsdom).
 - [ ] G6 before a tap, from `you.breakUntil` / `/me.excludedUntil` (`F06b`).
 - [ ] A fresh `you` after a 409 the state doesn't show, or rely on 0.10.0's unasked snapshots (`F06b`).
 - [ ] An unknown drop id or a refused ticket shows G1 for good (`F06a Q8`). A client whose only drop is not-found
@@ -214,6 +224,8 @@ Already in its spec: G6's server offset, `EXCLUDED` → `excludedUntil`, no retu
 - [ ] Start F4's bid-log read with the result's (one 3G round trip, `F10b P2`); memoised bid rows and
   `content-visibility` on long logs (`F10b P3`).
 - [ ] The limits screen's header through `BackHeader` (`F10b Q8`).
+- [ ] Copy: `how.bidding.2` "You have up to 10 bids in a drop" names a number the API decides; word it without the
+  number or pass `{count}` (product copy, am and en; `F13 M2`).
 - [ ] Mocks: a cancelled-after-start drop in its cancel day's root (a cancel time kept in the store only) and a genesis
   row in `log.csv` for a live drop with no bids (`F10b C1`, `C3`).
 - [ ] F4 in telebirr's WebView: what a tap on the CSV/JSON links does, and Back (plan D11).

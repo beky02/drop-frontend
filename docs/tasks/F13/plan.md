@@ -105,6 +105,8 @@ No new API call, query, idempotency key or amount. What changes:
 - `packages/i18n/src/messages/{en,am}.json`, `packages/i18n/README.md`: keys deleted, D1, the draft list.
 - `packages/api/src/mocks/fixtures.ts`, `handlers.ts`, `packages/api/README.md`: 0 tokens, balance only (D3).
 - `packages/api/src/queries.ts`: `walletQuery`'s comment (no "free tokens"; added while building).
+- `packages/core-ts/src/fees.ts`, `limits.ts`, `README.md`, `apps/miniapp/src/features/result/result-screen.tsx`:
+  comments only, their token clauses dropped (review Q4, added in the fix round).
 - `packages/live/src/testing/samples.ts`, `demo.ts`: 0 tokens, no `free-bid` room.
 
 **Tests (updated or deleted)**
@@ -115,7 +117,7 @@ No new API call, query, idempotency key or amount. What changes:
   `bid-answer.test.ts`, `live-room.test.tsx`: drop the token cases and overrides.
 - `apps/miniapp/src/features/home/home.test.tsx`: no chip even when the server says `freeTokens: 3` (AC 3).
 - `apps/miniapp/src/features/how/how.test.tsx`: 5 Bidding lines; no free-bid text.
-- `apps/miniapp/src/features/wait/wait-room.test.tsx`, `apps/miniapp/src/lib/live-demo/{align,panel,sim}.test.ts*`:
+- `apps/miniapp/src/features/wait/wait-room.test.tsx`, `apps/miniapp/src/lib/live-demo/{align,panel}.test.ts*`:
   token cases and comments.
 - `packages/api/src/mocks/{store,contract,fixtures}.test.ts`, `packages/api/src/{client,queries}.test.ts`,
   `packages/live/src/{ws-types.test.ts,testing/demo.test.ts}`: 0 tokens; the mock's "free token pays" becomes "paid
