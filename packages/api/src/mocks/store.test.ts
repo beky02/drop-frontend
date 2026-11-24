@@ -361,11 +361,46 @@ describe("state", () => {
       dailyLimitSantim: 20000,
       pendingDailyLimitSantim: null,
     });
-    expect(await put(50000)).toMatchObject({
+    expect(await put(30000)).toMatchObject({
       dailyLimitSantim: 20000,
-      pendingDailyLimitSantim: 50000,
+      pendingDailyLimitSantim: 30000,
       pendingEffectiveAt: new Date(NOW.getTime() + 24 * 3_600_000).toISOString(),
     });
+  });
+
+  it("a raise at or below the pending one keeps its time; a new raise restarts the shared wait", async () => {
+    const put = (body: { dailyLimitSantim?: number; monthlyLimitSantim?: number }) =>
+      unwrap(api.PUT("/me/limits", { params: { header: idempotencyHeader(key()) }, body }));
+    const inDay = new Date(NOW.getTime() + 24 * 3_600_000).toISOString();
+    await put({ dailyLimitSantim: 20000, monthlyLimitSantim: 150000 });
+    await put({ dailyLimitSantim: 30000 });
+    // An hour has passed since that raise (the mock's clock stands still, so its time is moved back).
+    const earlier = new Date(NOW.getTime() + 23 * 3_600_000).toISOString();
+    mock.db.me.limits.pendingEffectiveAt = earlier;
+    expect(await put({ dailyLimitSantim: 25000 })).toMatchObject({
+      dailyLimitSantim: 20000,
+      pendingDailyLimitSantim: 25000,
+      pendingEffectiveAt: earlier,
+    });
+    expect(await put({ monthlyLimitSantim: 200000 })).toMatchObject({
+      pendingDailyLimitSantim: 25000,
+      pendingMonthlyLimitSantim: 200000,
+      pendingEffectiveAt: inDay,
+    });
+  });
+
+  it("a break never shortens the one already running", async () => {
+    const take = (duration: "24h" | "30d") =>
+      unwrap(
+        api.POST("/me/break", {
+          params: { header: idempotencyHeader(key()) },
+          body: { duration },
+        }),
+      );
+    const month = (await take("30d")).breakUntil;
+    expect(month).toBe(new Date(NOW.getTime() + 30 * 24 * 3_600_000).toISOString());
+    expect((await take("24h")).breakUntil).toBe(month);
+    expect(mock.db.me.breakUntil).toBe(month);
   });
 
   it("consent: a first-time user gets consentRequired until POST /me/consent", async () => {
@@ -593,6 +628,12 @@ describe("money inputs", () => {
       ["POST", "/wallet/topups", { amountSantim: 100001 }],
       ["PUT", "/me/limits", { dailyLimitSantim: -1 }],
       ["PUT", "/me/limits", { monthlyLimitSantim: 100.5 }],
+      // The maximums are the defaults (contract PUT /me/limits): ETB 300 a day, ETB 2,000 a month.
+      ["PUT", "/me/limits", { dailyLimitSantim: 30001 }],
+      ["PUT", "/me/limits", { monthlyLimitSantim: 200001 }],
+      // The body is exact: at least one limit, nothing else (minProperties 1, additionalProperties false).
+      ["PUT", "/me/limits", {}],
+      ["PUT", "/me/limits", { dailyLimitSantim: 10000, weeklyLimitSantim: 5000 }],
     ];
     for (const [method, path, body] of cases) {
       const result = await raw(method, path, { key: key(), body: JSON.stringify(body) });

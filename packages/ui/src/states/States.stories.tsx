@@ -12,9 +12,25 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
 /** A break ending `ms` from when the story opens (fixed for the story's life, so the countdown runs). */
-function OnBreak({ ms }: { ms: number }) {
-  const [until] = useState(() => new Date(Date.now() + ms).toISOString());
-  return <States state="onBreak" breakUntil={until} serverOffsetMs={0} onLimits={noop} />;
+function OnBreak({
+  ms,
+  clock = true,
+  excluded = false,
+}: {
+  ms: number | null;
+  clock?: boolean;
+  excluded?: boolean;
+}) {
+  const [until] = useState(() => (ms === null ? null : new Date(Date.now() + ms).toISOString()));
+  return (
+    <States
+      state="onBreak"
+      breakUntil={until}
+      serverOffsetMs={clock ? 0 : null}
+      excluded={excluded}
+      onLimits={noop}
+    />
+  );
 }
 
 /** G4 is a sheet over the page: ETB 100 (10000 santim) that telebirr didn't confirm. */
@@ -70,6 +86,17 @@ export const G6OnBreak: Story = { render: () => <OnBreak ms={5 * HOUR + 14 * 60_
 
 /** A 7-day break, just started. */
 export const G6OnBreakDays: Story = { render: () => <OnBreak ms={7 * DAY - 1_000} /> };
+
+/** Without a server clock (every screen but the live room, F10a D2): the end as a date and time in Addis. */
+export const G6OnBreakDate: Story = { render: () => <OnBreak ms={7 * DAY} clock={false} /> };
+
+/** `EXCLUDED`: a pause set by DROP's operations, with its end (`/me.excludedUntil`). */
+export const G6Excluded: Story = {
+  render: () => <OnBreak ms={30 * DAY} clock={false} excluded />,
+};
+
+/** `EXCLUDED` without an end time: no end line. */
+export const G6ExcludedNoEnd: Story = { render: () => <OnBreak ms={null} excluded /> };
 
 /** The user's own masked number (rule 9: never a full one here). */
 export const G7Unreachable: Story = {

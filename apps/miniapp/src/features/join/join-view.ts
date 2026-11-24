@@ -20,8 +20,11 @@ export type JoinView =
   | { view: "offline" }
   /** The generic error: an answer without a code, a 401, or a 429 too long to wait for. The outcome is unknown. */
   | { view: "unknown" }
-  /** G6: `ON_BREAK` or `EXCLUDED`. */
-  | { view: "onBreak" };
+  /**
+   * G6: `ON_BREAK` with the problem's `breakUntil`, or `EXCLUDED` (`excluded`, no end in the problem: the page reads
+   * `/me.excludedUntil`, F10a D3).
+   */
+  | { view: "onBreak"; breakUntil: string | null; excluded: boolean };
 
 /**
  * The view after a join failed (design-spec §6). `JOIN_CLOSED` leaves the sheets (the page shows G5 or "opens at");
@@ -46,8 +49,9 @@ export function viewAfterJoinError(error: unknown): JoinView {
     case "CONSENT_REQUIRED":
       return { view: "none" };
     case "ON_BREAK":
+      return { view: "onBreak", breakUntil: problem.breakUntil ?? null, excluded: false };
     case "EXCLUDED":
-      return { view: "onBreak" };
+      return { view: "onBreak", breakUntil: null, excluded: true };
     case "LIMIT_REACHED_DAILY":
       return { view: "pay", note: "daily" };
     case "LIMIT_REACHED_MONTHLY":

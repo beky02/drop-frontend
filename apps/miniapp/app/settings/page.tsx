@@ -1,5 +1,5 @@
-import { RoutePlaceholder } from "@/components/RoutePlaceholder";
+import { SettingsScreen } from "@/features/settings/settings-screen";
 
 export default function Page() {
-  return <RoutePlaceholder path="/settings" />;
+  return <SettingsScreen />;
 }

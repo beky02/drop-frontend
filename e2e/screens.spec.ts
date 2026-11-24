@@ -5,6 +5,7 @@ import { DETAIL_STATES, JOIN_STATES, reachDetailState, reachJoinState } from "./
 import { HOME_STATES, reachHomeState } from "./home";
 import { LIVE_STATES, openDemoRoom, reachLiveState } from "./live-room";
 import { RESULT_STATES, reachResultState } from "./result";
+import { LIMITS_STATES, SETTINGS_STATES, reachLimitsState, reachSettingsState } from "./settings";
 import { WAIT_STATES, reachWaitState } from "./wait-room";
 import { A1_STATES, reachA1State } from "./welcome";
 
@@ -159,6 +160,26 @@ for (const locale of LOCALES) {
     const name = `claim-${state}-${locale}`;
     test(name, async ({ page }) => {
       await reachClaimState(page, locale, state);
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });
+    });
+  }
+}
+
+// F10a: F2 Settings and F5 My limits with G6 — every row of the plan's Screens and states.
+for (const locale of LOCALES) {
+  for (const state of SETTINGS_STATES) {
+    const name = `settings-${state}-${locale}`;
+    test(name, async ({ page }) => {
+      await reachSettingsState(page, locale, state);
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });
+    });
+  }
+  for (const state of LIMITS_STATES) {
+    const name = `limits-${state}-${locale}`;
+    test(name, async ({ page }) => {
+      await reachLimitsState(page, locale, state);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });
     });

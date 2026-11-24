@@ -246,6 +246,7 @@ function RoomBreak({
       <States
         state="onBreak"
         breakUntil={breakUntil}
+        excluded={answer.kind !== "onBreak"}
         serverOffsetMs={serverOffsetMs}
         onLimits={() => router.push("/settings/limits/")}
         onEnded={onEnded}

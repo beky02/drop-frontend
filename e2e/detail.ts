@@ -38,13 +38,22 @@ export const JOIN_STATES = [
   "offline",
   "error",
   "break",
+  "excluded",
 ] as const;
 export type DetailState = (typeof DETAIL_STATES)[number];
 export type JoinState = (typeof JOIN_STATES)[number];
 
 /** The mock data a state needs, set while the drop's read is held (so the screen loads with it). */
 type Setup =
-  "none" | "free" | "opens" | "joined" | "postponed" | "short" | "short-pending" | "short-failed";
+  | "none"
+  | "free"
+  | "opens"
+  | "joined"
+  | "postponed"
+  | "short"
+  | "short-pending"
+  | "short-failed"
+  | "excluded";
 
 const { lgTv, galaxy } = FIXTURE_IDS;
 const TAP_LATCH_MS = 500;
@@ -57,7 +66,12 @@ async function openDetail(
     setup = "none",
     scenarios = [],
     hold = true,
-  }: { id?: string; setup?: Setup; scenarios?: string[]; hold?: boolean },
+  }: {
+    id?: string;
+    setup?: Setup;
+    scenarios?: (string | [string, Record<string, unknown>])[];
+    hold?: boolean;
+  },
 ) {
   await presetLocale(page, locale);
   if (scenarios.length > 0) {
@@ -91,6 +105,9 @@ async function openDetail(
         };
       } else if (setup === "postponed") {
         tv.status = "POSTPONED";
+      } else if (setup === "excluded") {
+        // EXCLUDED has no end in the problem: G6 reads /me.excludedUntil, read again after the answer (F10a D3).
+        db.me.excludedUntil = "2027-01-15T17:00:00.000Z";
       } else if (setup.startsWith("short")) {
         db.wallet.balanceSantim = 600;
         if (setup === "short-pending") db.topupPendingPolls = 1000;
@@ -187,17 +204,21 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
           ? "short-pending"
           : state === "payment-failed"
             ? "short-failed"
-            : "none";
-  const scenarios =
+            : state === "excluded"
+              ? "excluded"
+              : "none";
+  const scenarios: (string | [string, Record<string, unknown>])[] =
     state === "offline"
       ? ["join:NETWORK"]
       : state === "limit"
         ? ["join:LIMIT_REACHED_DAILY"]
         : state === "break"
-          ? ["join:ON_BREAK"]
-          : state === "low-error"
-            ? ["topup:BALANCE_CAP"]
-            : [];
+          ? [["join:ON_BREAK", { breakUntil: "2026-12-01T17:00:00.000Z" }]]
+          : state === "excluded"
+            ? ["join:EXCLUDED"]
+            : state === "low-error"
+              ? ["topup:BALANCE_CAP"]
+              : [];
   if (state === "low-pending") {
     // An ETB 200 order telebirr may still pay, kept for this user (F04d D1): A4b's button only checks it, with that
     // amount's chip picked and locked.
@@ -241,6 +262,13 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
   }
   if (state === "break") {
     await expect(page.getByRole("heading", { name: copy.states.breakTitle })).toBeVisible();
+    // The end as a date and time in Addis (no server clock here, F10a D2).
+    await expect(page.locator("[data-break-end]")).toBeVisible();
+    return;
+  }
+  if (state === "excluded") {
+    await expect(page.getByRole("heading", { name: copy.states.excludedTitle })).toBeVisible();
+    await expect(page.locator("[data-break-end]")).toBeVisible();
     return;
   }
   if (state === "joined" || state === "joined-sms") {

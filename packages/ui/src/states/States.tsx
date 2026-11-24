@@ -1,7 +1,7 @@
 "use client";
 
 import { countdownParts, remainingMs } from "@drop/core-ts";
-import { useFormatEtb, useT } from "@drop/i18n";
+import { useFormatDate, useFormatEtb, useT } from "@drop/i18n";
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Button } from "../button/Button";
 import { cx } from "../cx";
@@ -65,14 +65,17 @@ export type StatesProps =
   | { state: "joinClosed"; onWatch: () => void; onUpcoming: () => void }
   /**
    * G6: on a break until `breakUntil` (ISO): `/me.breakUntil` or the `ON_BREAK` problem's; for `EXCLUDED`,
-   * `/me.excludedUntil`. `null` (or a date that doesn't parse) shows the state without a countdown. Counted down in
-   * server time: `serverOffsetMs` must be a real offset from time sync — 0 trusts the phone's clock, which may be
-   * minutes off. `onEnded` is called once when the countdown reaches 0 (refetch `/me` then).
+   * `/me.excludedUntil`. `null` (or a date that doesn't parse) shows the state without its end. With a server clock
+   * (`serverOffsetMs` from time sync — the live room's) the end is counted down in server time, and `onEnded` is
+   * called once when it reaches 0 (refetch `/me` then). Without one (`null`: every screen without the drop's socket,
+   * contract request 010) the end is a date and time in Addis, never a countdown from the phone's clock.
    */
   | {
       state: "onBreak";
       breakUntil: string | null;
-      serverOffsetMs: number;
+      serverOffsetMs: number | null;
+      /** `EXCLUDED`: an exclusion set by DROP's operations ("Your account is paused"), not the user's own break. */
+      excluded?: boolean;
       onLimits?: () => void;
       onEnded?: () => void;
       /**
@@ -342,15 +345,24 @@ function JoinClosed({ onWatch, onUpcoming }: Props<"joinClosed">) {
 }
 
 /** G6 — the state itself; only its countdown ticks. */
-function OnBreak({ breakUntil, serverOffsetMs, onLimits, onEnded, focusTitle }: Props<"onBreak">) {
+function OnBreak({
+  breakUntil,
+  serverOffsetMs,
+  excluded = false,
+  onLimits,
+  onEnded,
+  focusTitle,
+}: Props<"onBreak">) {
   const t = useT();
+  const formatDate = useFormatDate();
   const deadlineMs = breakUntil ? Date.parse(breakUntil) : Number.NaN;
+  const hasEnd = breakUntil !== null && Number.isSafeInteger(deadlineMs);
   return (
     <StateLayout
       icon={<PauseIcon className={BIG_ICON} />}
       tone="pause"
-      title={t("states.breakTitle")}
-      body={t("states.breakBody")}
+      title={t(excluded ? "states.excludedTitle" : "states.breakTitle")}
+      body={t(excluded ? "states.excludedBody" : "states.breakBody")}
       focusTitle={focusTitle}
       actions={
         onLimits ? (
@@ -360,9 +372,23 @@ function OnBreak({ breakUntil, serverOffsetMs, onLimits, onEnded, focusTitle }: 
         ) : undefined
       }
     >
-      {Number.isSafeInteger(deadlineMs) ? (
-        <BreakCountdown deadlineMs={deadlineMs} serverOffsetMs={serverOffsetMs} onEnded={onEnded} />
-      ) : null}
+      {!hasEnd ? null : serverOffsetMs === null ? (
+        <p
+          data-break-end
+          className="mt-6 w-full rounded-card bg-white px-4 py-3 text-title text-balance text-indigo"
+        >
+          {t(excluded ? "states.excludedEndsAt" : "states.breakEndsAt", {
+            time: formatDate(breakUntil, "startsAt"),
+          })}
+        </p>
+      ) : (
+        <BreakCountdown
+          deadlineMs={deadlineMs}
+          serverOffsetMs={serverOffsetMs}
+          onEnded={onEnded}
+          label={t(excluded ? "states.excludedEnds" : "states.breakEnds")}
+        />
+      )}
     </StateLayout>
   );
 }
@@ -376,10 +402,12 @@ function BreakCountdown({
   deadlineMs,
   serverOffsetMs,
   onEnded,
+  label,
 }: {
   deadlineMs: number;
   serverOffsetMs: number;
   onEnded?: () => void;
+  label: string;
 }) {
   const t = useT("states");
   const labelId = useId();
@@ -401,7 +429,7 @@ function BreakCountdown({
   return (
     <div data-countdown className="mt-6 w-full rounded-card bg-white px-4 py-3">
       <p id={labelId} className="text-small text-text-2">
-        {t("breakEnds")}
+        {label}
       </p>
       <p
         role="timer"

@@ -232,7 +232,11 @@ test("every next-bid answer from the panel answers the next tap, once (AC 1)", a
     if (code === "TOO_LATE") await button(page, "ended");
     else
       await expect(
-        page.getByRole("heading", { name: MESSAGES.en.states.breakTitle }),
+        page.getByRole("heading", {
+          // G6 for an exclusion by DROP reads "Your account is paused" (F10a D4).
+          name:
+            code === "EXCLUDED" ? MESSAGES.en.states.excludedTitle : MESSAGES.en.states.breakTitle,
+        }),
       ).toBeVisible();
     expect(await bids(page)).toEqual([
       expect.objectContaining({ status: 409, scenario: `bid:${code}` }),

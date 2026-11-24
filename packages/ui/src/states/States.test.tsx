@@ -365,6 +365,49 @@ describe("States", () => {
       expect(vi.getTimerCount()).toBe(0);
     });
 
+    it("without a server clock: the end as a date and time in Addis, no timer and no ticker (F10a D2)", () => {
+      // NOW + 1 day is Nov 22, 10:00 UTC = 1:00 PM in Addis.
+      const { rerender } = renderIntl(
+        <States state="onBreak" breakUntil={iso(NOW + DAY)} serverOffsetMs={null} />,
+      );
+      expect(screen.getByRole("heading", { name: "You're on a break" })).toBeInTheDocument();
+      expect(screen.getByText("Your break ends Nov 22, 1:00 PM")).toBeInTheDocument();
+      expect(screen.queryByRole("timer")).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+      rerender(<States state="onBreak" breakUntil={null} serverOffsetMs={null} />);
+      expect(screen.queryByText(/Your break ends/)).toBeNull();
+    });
+
+    it("an exclusion by DROP: the account is paused, its end or none (F10a D3, D4)", () => {
+      const until = iso(NOW + DAY);
+      const { rerender } = renderIntl(
+        <States state="onBreak" excluded breakUntil={until} serverOffsetMs={null} />,
+      );
+      expect(screen.getByRole("heading", { name: "Your account is paused" })).toBeInTheDocument();
+      expect(
+        screen.getByText("You can't join or bid while your account is paused."),
+      ).toBeInTheDocument();
+      expect(screen.getByText("The pause ends Nov 22, 1:00 PM")).toBeInTheDocument();
+      expect(screen.queryByText(/break/)).toBeNull();
+      rerender(<States state="onBreak" excluded breakUntil={until} serverOffsetMs={0} />);
+      expect(screen.getByRole("timer", { name: "Time left in the pause" }).textContent).toBe(
+        "1 day · 0:00:00",
+      );
+      rerender(<States state="onBreak" excluded breakUntil={null} serverOffsetMs={null} />);
+      expect(screen.getByRole("heading", { name: "Your account is paused" })).toBeInTheDocument();
+      expect(screen.queryByText(/The pause ends/)).toBeNull();
+      expect(screen.queryByRole("timer")).toBeNull();
+    });
+
+    it("without a server clock in Amharic: the end in Addis time, no timer", () => {
+      renderIntl(
+        <States state="onBreak" breakUntil={iso(NOW + DAY)} serverOffsetMs={null} />,
+        "am",
+      );
+      expect(screen.getByText(/^እረፍትዎ .+ ያበቃል$/)).toBeInTheDocument();
+      expect(screen.queryByRole("timer")).toBeNull();
+    });
+
     it("See my limits only when asked for", () => {
       const onLimits = vi.fn();
       const until = iso(NOW + DAY);

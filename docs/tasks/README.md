@@ -92,7 +92,10 @@ updating the contract requests' statuses. (The run id in `scopeFor()` landed wit
 | [F08a](F08a/spec.md) | Split from F08: the result screen (D1–D4) | D1–D4 | F06a, F06b | done |
 | [F08b](F08b/spec.md) | Split from F08: the practice drop (A5a–c) | A5a–c | F06a, F06b, F06f | todo |
 | [F09](F09/spec.md) | Claim flow | E1–E3, G7 | F08a | done |
-| [F10](F10/spec.md) | Wallet, Settings, limits, help | F1–F6, G6 | F04 | todo |
+| [F10](F10/spec.md) | Wallet, Settings, limits, help | F1–F6, G6 | F04 | in_progress |
+| [F10a](F10a/spec.md) | Split from F10: Settings, My limits and G6 | F2, F5, G6 | F04 | done |
+| [F10b](F10b/spec.md) | Split from F10: How it works, Fairness and Help | F3, F4, F6 | F10a | todo |
+| [F10c](F10c/spec.md) | Split from F10: the wallet (F1) (deferred) | F1 | F07b, F10a | todo |
 | [F11](F11/spec.md) | Admin app | — | F01, F03a | todo |
 | [F12](F12/spec.md) | Hardening | all | all | todo |
 

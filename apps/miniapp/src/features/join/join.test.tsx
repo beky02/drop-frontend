@@ -378,13 +378,49 @@ describe("A4: pay the entry fee", () => {
     expect(new Set(keysOf(joins())).size).toBe(2);
   });
 
-  it("ON_BREAK shows G6 without a countdown (no server clock here) and a way to the limits", async () => {
-    mock.use("join:ON_BREAK", { once: true });
+  it("ON_BREAK shows G6 with the problem's breakUntil as a date in Addis (no server clock here) and a way to the limits", async () => {
+    mock.use("join:ON_BREAK", { once: true, breakUntil: "2026-11-25T17:00:00.000Z" });
     await openLgTv();
     fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
     expect(await screen.findByRole("heading", { name: "You're on a break" })).toBeInTheDocument();
+    expect(screen.getByText("Your break ends Nov 25, 8:00 PM")).toBeInTheDocument();
     expect(screen.queryByRole("timer")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "See my limits" })).toBeInTheDocument();
+  });
+
+  it("EXCLUDED shows the paused account with /me.excludedUntil, read again after the answer (F10a D3)", async () => {
+    await openLgTv();
+    const a4 = await openA4();
+    // Set after the page read /me: only a re-read after the answer can show it.
+    mock.db.me.excludedUntil = "2026-12-24T17:00:00.000Z";
+    mock.use("join:EXCLUDED", { once: true });
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(
+      await screen.findByRole("heading", { name: "Your account is paused" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("The pause ends Dec 24, 8:00 PM")).toBeInTheDocument();
+    expect(screen.queryByText(/break/i)).toBeNull();
+    expect(screen.queryByRole("timer")).toBeNull();
+  });
+
+  it("EXCLUDED without an end time: the paused account with no end line — not the user's own break's end", async () => {
+    // A break of the user's own is running too: its end must not stand in for the exclusion's (review Q7).
+    mock.db.me.breakUntil = "2026-12-01T17:00:00.000Z";
+    mock.use("join:EXCLUDED", { once: true });
+    await openLgTv();
+    fireEvent.click(within(await openA4()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    expect(
+      await screen.findByRole("heading", { name: "Your account is paused" }),
+    ).toBeInTheDocument();
+    // The re-read of /me has been answered (not only sent) before asserting what isn't there.
+    await waitFor(() =>
+      expect(
+        mock.log.filter((entry) => entry.op === "GET /me" && entry.status === 200).length,
+      ).toBeGreaterThan(1),
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByText(/The pause ends|Your break ends/)).toBeNull();
   });
 
   it("FLAG_OFF (or any other refusal) says so in the sheet; nothing was charged", async () => {

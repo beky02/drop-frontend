@@ -28,6 +28,7 @@ touch. Proposed for F12. Not decided yet.
 | contracts 0.10.0 sync | never reviewed | — | `5c7ae76` (`fromSeq` gap rule, wallet mocks) |
 | F07a | `bd5fd3a` | money FAIL (blocker M1, fixed and confirmed), quality, live-clock, design FAIL (majors) | `3e4ef23`: Q1 (REST only after a successful answer since mount), L1 (a bid on SCHEDULED is a gap, in `packages/live`), D1, D2 and the minors |
 | F08a | `1e4cd4d` | seven PASS; design FAIL (major D1, fixed) | `9f3f6dd`: D1 (no thanks for a watcher), M1 (the refund line without a breakdown), Q1, D2, D3, S4, Q3, D6 |
+| F10a | `2fa500b` | six PASS; quality FAIL (Q1), a11y FAIL (A1), design FAIL (blocker D1) | `7c0bdae` (Q1: `/me`'s data before its error, keeping a lost answer's key), `dc9c528` (A1: `Sheet` `focusOnClose`; D1: the save failure above the nav), `48c9d29` (minors) |
 
 ## 2. Waiting on someone outside this repo
 
@@ -52,7 +53,9 @@ touch. Proposed for F12. Not decided yet.
   - A screen for a suspended account (`FORBIDDEN`, `F05b D4`), and whether a long `Retry-After` is capped
     (`F05b L3`).
   - An `AGE_RESTRICTED` screen at sign-in (design-spec §6 has none) (`F02c`).
-  - G6 copy for an operations exclusion and the 6-month self-exclusion (`F03c`, also in F10's spec).
+  - G6 copy for an operations exclusion and the 6-month self-exclusion (`F03c`, also in F10's spec). *F10a: the
+    exclusion's English ("Your account is paused") approved at its plan gate; the 6-month self-exclusion keeps the break
+    copy (`/me` can't tell it from a break); Amharic drafted for the copywriter.*
   - D3's refund ledger label (`F01c M8`).
   - Amharic time-of-day and date wording (`F04a A6`, `F04b`).
 
@@ -152,12 +155,31 @@ F08 was split on 23 Nov 2026: F08a (the result screen, done) and F08b (the pract
 ### F10 — wallet and settings
 Already in its spec: G6's server offset, `EXCLUDED` → `excludedUntil`, no returns (0.8.0).
 - [ ] D3's refund ledger label: the history row for a cancelled drop's refund (`F01c M8`, moved from F08).
-- [ ] The language row: `ToggleGroup` with full names against design-spec F2's "አማ/EN". Update one of them; the
-  design-spec asks first (`F02c`).
+- [x] The language row: `ToggleGroup` with full names against design-spec F2's "አማ/EN". Update one of them; the
+  design-spec asks first (`F02c`). **F10a** (full names, as A1; design-spec left as is, a deviation in its report).
 - [ ] Terms and Privacy links once request 009 gives URLs (`F02c`).
-- [ ] G6 with the break's end as a date (`F04b C2`).
+- [x] G6 with the break's end as a date (`F04b C2`). **F10a** (no server clock outside the live room).
 - [ ] Drop as obsolete: the return's debit timing and returns in `shouldRetryMutation` (`F01b`, `F01c`). 0.8.0
   removed `POST /wallet/returns`.
+
+### From F10a — Settings, My limits, G6 (24 Nov 2026)
+- [ ] **The user's call (money M2):** with a break and an exclusion both running, G6 shows the exclusion's end even
+  when the break ends later (plan D3); show the later of the two ends instead?
+- [ ] With request 010: a G6 countdown and an end event outside the live room (`F10a L1`).
+- [ ] Hide the exclusion's end line until the `/me` re-read lands (`F10a L2`).
+- [ ] The limit sheet's error tied to its input, shown on confirm rather than per keystroke (`F10a A2`); a spoken busy
+  text in `Switch` (`F10a A5`); one failure per switch, not one alert for three (`F10a Q5`).
+- [ ] Error copy by code on F2/F5 writes (FORBIDDEN, a long 429, 5xx), with product copy for a suspended account
+  (`F10a Q3`, `S3`); the range message only for a VALIDATION on the limit fields (`F10a C4`).
+- [ ] The saved status line from the mutation or `/me`, not a copy (`F10a Q4`).
+- [ ] Copywriter: "with your pending raise" should say the pending value is replaced (`F10a M3`); the Amharic notes in
+  F10a's report (`breakStart`, `dailyUsed`, `{time}` without "በ", `excludedEndsAt`, question forms).
+- [ ] Mocks: the limit maximums checked against openapi.yaml (`F10a M4`); the 6 months in Addis calendar months
+  (`F10a C3`).
+- [ ] Design: a caution cue on the self-exclusion sheet (`F10a D5`). Amharic dates need a day/time separator
+  ("ዲሴም 1 8:00", `F10a D3`; with the Amharic date row in §2).
+- [ ] F10b: `SettingsRow`'s external links (`https:` only, never `//host`) for Terms/Privacy (`F10a SEC1`).
+- [ ] Idea: load the inactive locale on demand; both are bundled on every route today (`F10a P1`, ~6–7 kB gz).
 
 ### F11 — admin
 - [ ] Security headers and CSP before login (`F01 SEC2`).

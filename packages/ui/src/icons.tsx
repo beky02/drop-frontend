@@ -168,6 +168,7 @@ export const ShareIcon = /*#__PURE__*/ icon(
 );
 
 export const ChevronLeftIcon = /*#__PURE__*/ icon("ChevronLeftIcon", <path d="m15 18-6-6 6-6" />);
+export const ChevronRightIcon = /*#__PURE__*/ icon("ChevronRightIcon", <path d="m9 18 6-6-6-6" />);
 
 /** Turns while something waits for the server; still (but shown) under reduced motion. */
 export function Spinner({ className }: IconProps) {

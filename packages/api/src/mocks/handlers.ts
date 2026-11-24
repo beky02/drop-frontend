@@ -228,8 +228,20 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
     "PUT /me/limits": http.put("/me/limits", (info) =>
       serve(ctx, "PUT /me/limits", info, async () => {
         const body = await info.request.json();
+        // The body is exact: at least one limit and nothing else (minProperties 1, additionalProperties false).
+        const fields = Object.keys(body ?? {});
+        if (
+          fields.length === 0 ||
+          fields.some((field) => field !== "dailyLimitSantim" && field !== "monthlyLimitSantim")
+        ) {
+          return problemResponse(422, "VALIDATION", {
+            detail: "Send dailyLimitSantim, monthlyLimitSantim or both, and nothing else.",
+          });
+        }
+        // The maximums are the defaults (ETB 300 a day, ETB 2,000 a month): the schema's `maximum`s.
         const invalid =
-          badAmount(body.dailyLimitSantim, 0) ?? badAmount(body.monthlyLimitSantim, 0);
+          badAmount(body.dailyLimitSantim, 0, 30_000) ??
+          badAmount(body.monthlyLimitSantim, 0, 200_000);
         if (invalid) return invalid;
         const limits = db().me.limits;
         const change = (
@@ -245,8 +257,11 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
             limits[current] = value;
             limits[pending] = null;
           } else {
+            // A raise at or below the one already pending keeps its time; any other raise restarts the wait,
+            // which both limits share.
+            const keepsTime = limits[pending] != null && value <= limits[pending];
             limits[pending] = value;
-            limits.pendingEffectiveAt = at(DAY);
+            if (!keepsTime) limits.pendingEffectiveAt = at(DAY);
           }
         };
         change(body.dailyLimitSantim, "dailyLimitSantim");
@@ -269,6 +284,9 @@ export function createHandlers(ctx: MockContext): Record<UserOperation, HttpHand
         } else {
           until = at(BREAKS[duration]);
         }
+        // A break never shortens an existing one: `breakUntil` is the later of the two.
+        const current = db().me.breakUntil;
+        if (current && Date.parse(current) > Date.parse(until)) until = current;
         db().me.breakUntil = until;
         return info.response(200).json({ breakUntil: until });
       }),

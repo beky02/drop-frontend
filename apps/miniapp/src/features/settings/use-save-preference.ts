@@ -1,0 +1,56 @@
+"use client";
+
+import {
+  idempotencyHeader,
+  newIdempotencyKey,
+  queryKeys,
+  rateLimitDelayMs,
+  shouldRetryRateLimited,
+  unwrap,
+  type ApiClient,
+  type IdempotencyKey,
+} from "@drop/api";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import { useActingAs, type Acting } from "../../lib/acting-as";
+import type { Session } from "../../lib/session";
+
+/** F2's two switches (design-spec §4): "Drop reminders" and "Show my number to bidders". */
+export type SwitchPreference = "remindersEnabled" | "showMaskedPhone";
+
+const body = (field: SwitchPreference, value: boolean) =>
+  field === "showMaskedPhone" ? { showMaskedPhone: value } : { remindersEnabled: value };
+
+/**
+ * One switch's save (F10a plan, Design): `PATCH /me/preferences` with only that field and a new Idempotency-Key per
+ * tap, sent as the identity that tapped. A short 429 is sent again with the same key after `Retry-After`. Nothing is
+ * patched from the answer: `/me` is read again, and the save stays pending until that read lands, so the switch keeps
+ * showing the server's value (busy) and never the old one for a frame after the answer (rule 2). Setting a boolean
+ * twice is harmless, so after a failure the next tap is a new action with a new key.
+ */
+export function useSavePreference(
+  field: SwitchPreference,
+  { api, session }: { api: ApiClient; session: Session },
+) {
+  const queryClient = useQueryClient();
+  const acting = useActingAs(session);
+  const mutation = useMutation({
+    mutationFn: ({ value, key, as }: { value: boolean; key: IdempotencyKey; as: Acting }) =>
+      unwrap(
+        api.PATCH("/me/preferences", {
+          params: { header: idempotencyHeader(key) },
+          body: body(field, value),
+          middleware: as.middleware,
+        }),
+      ),
+    retry: shouldRetryRateLimited,
+    retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.me }),
+  });
+  const { mutate } = mutation;
+  const save = useCallback(
+    (value: boolean) => mutate({ value, key: newIdempotencyKey(), as: acting }),
+    [mutate, acting],
+  );
+  return { save, busy: mutation.isPending, failed: mutation.isError };
+}
