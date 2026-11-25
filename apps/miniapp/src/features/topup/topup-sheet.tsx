@@ -158,7 +158,8 @@ export function TopupSheet({
         open={open && state.step !== "failed"}
         onClose={onClose}
         returnFocus={returnFocus}
-        step={state.step}
+        // "paused" is its own step: the offer it removes may have had focus, so the title takes it (review A1).
+        step={paused ? "paused" : state.step}
         title={done ? t("topup.doneTitle") : t("topup.title")}
         primary={
           done
@@ -261,7 +262,9 @@ export function TopupSheet({
           returnFocus={returnFocus}
           amountSantim={state.amountSantim}
           retryBusy={busy}
-          onRetry={() => void flow.start(state.amountSantim)}
+          // No priced retry in the live room's final phase (design-spec §8.6, review M1): only Change amount, whose B2
+          // says why. A retry already running keeps its button.
+          onRetry={finalPhase && !busy ? undefined : () => void flow.start(state.amountSantim)}
           onChangeAmount={() => {
             // Back to B2 with that amount: its chip, else typed in whole birr — read off its formatted amount, so no
             // division on a money path (review Q3).

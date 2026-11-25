@@ -1628,7 +1628,10 @@ describe("resync: the user's state again after joining while watching (F07a)", (
           delayMs: 1000,
           messages: [story.snapshot(3411, 2200), story.you(3411, 2200, { balanceSantim: 400 })],
         },
-        { messages: [story.snapshot(3411, 2201), story.you(3411, 2201, { balanceSantim: 5400 })] },
+        {
+          delayMs: 500,
+          messages: [story.snapshot(3411, 2201), story.you(3411, 2201, { balanceSantim: 5400 })],
+        },
       ],
       steps: [],
     });
@@ -1639,9 +1642,11 @@ describe("resync: the user's state again after joining while watching (F07a)", (
     client.resync(DROP); // asked twice: still one more sub
     await run(300);
     expect(fake.subs(DROP)).toBe(1);
-    await run(1000);
+    await run(500); // the first answer is in (1 s after its sub), the second not yet (0.5 s after its own)
     expect(fake.subs(DROP)).toBe(2);
-    await run(300);
+    // Between the two answers: the first one's `you` (the server's word before the credit), never an older state.
+    expect(drop.view.you).toMatchObject({ balanceSantim: 400 });
+    await run(600);
     expect(drop.view.you).toMatchObject({ balanceSantim: 5400 });
     await run(3000);
     expect(fake.subs(DROP)).toBe(2);

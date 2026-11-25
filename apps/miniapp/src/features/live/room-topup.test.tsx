@@ -232,6 +232,14 @@ describe("no top-ups in the final phase (F06c AC 2, design-spec §8.6)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("A4: the final phase removing the chips with focus on one: focus goes to the bar's button, not the page", async () => {
+    await openRoom({ atS: FINAL_FROM - 9 });
+    within(quickChips()!).getByRole("button", { name: "ETB 100" }).focus();
+    await run(7_000);
+    expect(quickChips()).toBeNull();
+    expect(document.activeElement).toBe(bar());
+  });
+
   it("the final phase starting while B2 is open: the sheet offers nothing and says why", async () => {
     // 6 s before the final phase, on the server's clock.
     const { bridge } = await openRoom({ atS: FINAL_FROM - 9 });

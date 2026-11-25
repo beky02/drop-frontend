@@ -167,6 +167,23 @@ describe("States", () => {
       expect(onChangeAmount).toHaveBeenCalledTimes(1);
     });
 
+    it("without onRetry (the live room's final phase, F06c review M1): no priced button, Change amount stays", () => {
+      const onChangeAmount = vi.fn();
+      renderIntl(
+        <States
+          state="paymentFailed"
+          open
+          onClose={() => {}}
+          amountSantim={10000}
+          onChangeAmount={onChangeAmount}
+        />,
+      );
+      const sheet = screen.getByRole("dialog", { name: "Payment didn't go through" });
+      expect(within(sheet).queryByRole("button", { name: /Try again/ })).toBeNull();
+      fireEvent.click(within(sheet).getByRole("button", { name: "Change amount" }));
+      expect(onChangeAmount).toHaveBeenCalledTimes(1);
+    });
+
     it("in Amharic the retry button names its amount exactly", () => {
       renderIntl(
         <States

@@ -17,6 +17,62 @@
 - **Not done yet:** `pnpm verify` and the C9a screenshots — `next build` fails in this session (Google Fonts, then a
   Turbopack worker panic), not from the diff; the gate runs once builds work. Out of scope: F7, A4b's move onto B2.
 
+## Automated gate
+
+| Check | Result | Command |
+| --- | --- | --- |
+| typecheck, lint, unit (api 1,254, config 57, i18n 19, ui 495, live 222, miniapp 1,050), golden, i18n keys, prettier | PASS | `pnpm check` (25 Nov, on `ea7757a` + the e2e states) |
+| scripts + e2e unit tests (serve-static, fake-live-server) | FAIL ×20, environment | the same run: `connect EADDRNOTAVAIL 127.0.0.1` during a local port exhaustion; they passed on main at the session start |
+| static export build, size-limit, Playwright e2e, axe | NOT RUN | `pnpm run build:mock` fails here: first "Failed to fetch Inter from Google Fonts", then a Turbopack panic ("node process exited before we could connect to it"); each attempt leaves thousands of local sockets in TIME_WAIT |
+
+## Acceptance criteria
+
+| AC | Status | Evidence |
+| --- | --- | --- |
+| 1. C9a's chips and button open the top-up sheet with the chosen amount; after a credited top-up the room shows the server's balance and the bid button is ready | unit-proven; screens pending | `room-topup.test.tsx` (3 tests), `room-state.test.ts` C9a (7), `client.test.ts` B2, `sim.test.ts` B3 — all pass |
+| 2. No chips in phase 4: "Top-ups are paused in the final phase" | unit-proven; screens pending | `room-topup.test.tsx` (2 tests), `room-state.test.ts` final phase, `topup-sheet.test.tsx` F06c (3) |
+| 3. F7 | moved to F06i | gate B1; request 015 not raised |
+
+## Screens
+
+| Frame | State | am | en | Matches? |
+| --- | --- | --- | --- | --- |
+| C9a | topup, final, full, sheet, chip, sheet-final, done, back | pending | pending | not checked: no build |
+
+## Review findings
+
+One pass on `5e571be` (seven reviewers; `design-match` waits for the screenshots). Verdicts: spec, quality,
+live-clock, perf, contract PASS; money FAIL (M1), a11y FAIL (A1). Fixes are in the commit after this report's
+"verifying" commit and were **not re-reviewed** (each proven by a test, below).
+
+| Id | Reviewer | Severity | Summary | Decision |
+| --- | --- | --- | --- | --- |
+| M1 | money (quality Q5) | MAJOR | G4's priced "Try again" still offered when a top-up fails after phase 4 started | fixed: `States` `paymentFailed` takes an optional `onRetry` (story `G4NoRetry`); the sheet drops it in the final phase, "Change amount" → B2's paused line |
+| A1 | a11y | MAJOR | focus falls to the page when the final phase (or the server's refusal) removes B2's controls | fixed: "paused" is its own `Sheet` step, so the title takes focus |
+| A4 | a11y | MINOR | focus falls to the page when the bar's chips unmount under it | fixed: `QuickTopup` hands focus to the bar's button |
+| S1 | spec (quality Q1) | MINOR | the F06c sheet test block was in the file twice | fixed: one copy |
+| M4 | money (spec S3, contract note, quality note) | MINOR | a room between chips could name a chip below the shortfall | fixed: only a covering chip is named, else `full` (+ the room-ETB-175 case) |
+| M3 | money | MINOR | a fixture's 9-bid spend (13800) contradicts the golden ladder (12800) | fixed |
+| L1 | live-clock (quality Q3) | MINOR | the final-phase rule written twice (bar and sheet) | fixed: `isFinalPhase` in `room-state.ts`, used by both |
+| L3 | live-clock | MINOR | the interim `you` between the two answers isn't pinned | fixed: asserted (ETB 4 until the second answer) |
+| Q2 | quality | MINOR | the running-top-up test's "not paused" check could never fail | fixed: asserts the exact waiting line and the busy Pay button |
+| Q6 | quality | MINOR | `const all = useT()` naming | fixed: `useT("topup")` |
+| S2, S4, C1, C2, C4, M2 | spec, contract, money | MINOR | stale docs (plan AC row, spec body, backlog, request 015, contract requests section, backlog M3 row) | fixed |
+| A2 | a11y | MINOR | the bar's chips announce as toggles though a tap opens a dialog | follow-up: an action mode for `AmountChips` (kit) |
+| A3 | a11y | MINOR | the locked "Top up to bid" isn't linked to the hint that says why | follow-up: `BidButton` `aria-describedby` (kit; also true of the final-phase state before F06c) |
+| L2 | live-clock | MINOR | the B2 test covers the happy path only (socket dropped, NOT_FOUND) | follow-up: two client tests (traced correct by the reviewer) |
+| L4 | live-clock | MINOR | the extra `sub` also goes when the awaited snapshot shows an end | follow-up |
+| Q4 | quality | MINOR | the bar reads `/wallet` beside `useRoomUser`'s read | follow-up: `useRoomUser` returns `topupRoomSantim` (a file outside this task) |
+| P1 | perf | MINOR | `TopupSheet` in `/drop/live`'s first load (estimated +5.8 kB) | follow-up: the backlog's lazy-load row, widened to the live room |
+| P2, S5 | perf, spec | MINOR | no size-limit figure, screens or e2e yet | open: the gate, once builds work |
+| C3 | contract | MINOR | the demo sim's extra `you` on a credit isn't what the real server sends | accepted: plan B3 (mock-only, documented in `sim.ts`); the tests prove the re-sub path |
+| C5 | contract | MINOR | contract drift 0.12.1 → 0.12.2 (wording) | per gate B4: its own sync PR |
+| P3 | perf | MINOR | the poll loop doesn't pause while hidden (F07b) | existing follow-up |
+
+Notes: live-clock asks whether two balances on screen for one round trip after PAID (the bar's old `you`, B4's new
+balance) is acceptable — it is the server's word each time (rule 2) and B4 says the order's balance; a11y notes the
+`full` line ("can't take a top-up") overstates a room between the shortfall and ETB 50 — the backlog's product row M3.
+
 ## Self-review
 
 - **Server is right:** the bar reads only `you` (or the REST fallback); C9a stays until the re-sub's `you` (room test:
@@ -53,3 +109,9 @@
 | `client.test.ts` › "a resync asked while a sub awaits: one more sub once its snapshot is in…" | the re-ask on the snapshot removed: 1 failure (1 sub); the flag not cleared by the next `sub`: 1 failure (201 subs, a loop) |
 | `sim.test.ts` › "a top-up the mock credits reaches the room…" | the balance check not called from `watch`: 1 failure; `you()` not recording the balance: 2 failures (also "the user's 201 reaches the room as bid then you": a duplicate `you`) |
 | `sim.test.ts` › "a join through the mock is pushed as registered…" (F06h, kept) | the join not recording the balance: 1 failure (an extra `you` after `registered`) |
+| `topup-sheet.test.tsx` › "A1: focus on Pay when the phase starts…" and "A1: the server's TOPUP_CLOSED_FINAL_PHASE…" | before the fix: 2 failures, focus on `<body>`; after: pass |
+| `topup-sheet.test.tsx` › "M1: a top-up that fails after the phase started…"; `States.test.tsx` › "without onRetry…" | before the fix: "Try again · ETB 100" present (2 failures); after: pass |
+| `room-topup.test.tsx` › "A4: the final phase removing the chips with focus on one…" | before the fix: focus on `<body>`; after: pass |
+| `room-state.test.ts` › "a room under the shortfall…" (the room-ETB-175 case) | before the fix: `{ amountSantim: 10000 }` (1 failure); after: pass |
+| `topup-sheet.test.tsx` › "a top-up already running finishes…" (Q2, strengthened) | fails if "paused" is shown under a running top-up (the exact waiting line and the busy button asserted) |
+| `client.test.ts` › the B2 test (L3, strengthened) | asserts the first answer's `you` (ETB 4) between the two answers |

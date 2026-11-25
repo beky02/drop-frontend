@@ -42,7 +42,8 @@ touch. Proposed for F12. Not decided yet.
 - [ ] **drop-backend, request [019](../contract-requests/019-join-while-live.md)** (join while LIVE, `joinOpen`),
   written 24 Nov 2026. F14 is blocked on it. Open: a cut-off before the end, joining while PAUSED.
 - [ ] **drop-backend, the F7 reality-check field:** request
-  [015](../contract-requests/015-reality-check-flag.md), written 23 Nov 2026, so it can land before F06c (`F06c` scope).
+  [015](../contract-requests/015-reality-check-flag.md), written 23 Nov 2026. F7 moved from F06c to **F06i** (blocked on
+  it) at F06c's plan gate, 25 Nov 2026.
 - [ ] **The user: the `FLAG_OFF` contract request** (which flag is off) (`F06b C3`). Its free-token half is moot since
   24 Nov 2026 (ADR-F09); paid bidding or top-ups being off still need their own copy.
 - [ ] **The user / drop-backend: F02's golden rows** for `validate_ladder`'s check order, whole-ETB fees,
@@ -119,19 +120,21 @@ Not in its spec yet:
   part B4).*
 
 ### From F07b — the top-up sheet (25 Nov 2026)
-- [ ] **F06c:** C9a reuses `TopupSheet`; keep the final-phase refusal hiding the offer (design-spec §8.6) and pass
-  `returnFocus` (F07b review D3, A1).
+- [x] **F06c:** C9a reuses `TopupSheet`; keep the final-phase refusal hiding the offer (design-spec §8.6) and pass
+  `returnFocus` (F07b review D3, A1). **F06c** (`finalPhase`, `returnFocus` to the bar's button).
 - [ ] Contract request: `notCreditedReason: BALANCE_CAP` can't tell "paid, waiting for room" from "refunded by
   telebirr, never credited"; then product copy for `topup.paidWaiting` (F07b review C4, M5).
 - [ ] Copy: a top-up refused ON_BREAK / EXCLUDED / 429 reads "couldn't start. Please try again." — G6 from a sheet, or
   words without "try again" (F07b review C3).
-- [ ] Product: A4b with a room under the smallest chip but over the shortfall says "can't take a top-up" — offer the
-  shortfall, or open B2 (F07b review M3).
+- [ ] Product: A4b (and, since F06c, C9a) with a room under the smallest chip but over the shortfall says "can't take
+  a top-up" — offer the shortfall, or open B2 (F07b review M3, F06c review M2).
 - [ ] With F04e B3: G4's Try again opens telebirr without the no-return note on screen (F07b review C5); with F04e B4:
   a kept key past `payableUntil` costs one "couldn't start" (C6).
-- [ ] `packages/live`: `resync()` does nothing while a sub awaits; a PAID's re-sub can be lost to it (F07b review L2).
+- [x] `packages/live`: `resync()` does nothing while a sub awaits; a PAID's re-sub can be lost to it (F07b review L2).
+  **F06c** (`resyncAgain`: one more `sub` after the awaited answer).
 - [ ] Kit: at 1.3× the `Sheet`'s grabber and top radius scroll away with its content (F07b review D6).
-- [ ] Perf: lazy-load `TopupSheet` on B1's first "Top up" tap (+5.2 kB on `/drop/wait`; F07b review P1).
+- [ ] Perf: lazy-load `TopupSheet` on the first "Top up" tap, in B1 and (since F06c) the live room's C9a (+5.2 kB on
+  `/drop/wait`, an estimated +5.8 kB on `/drop/live`; F07b review P1, F06c review P1).
 
 ### From F07a — the waiting room (23 Nov 2026)
 - [ ] Copywriter: am `wait.title` / `join.toWaiting` ("መጠባበቂያ ክፍል" may read "reserve room") and `one` plural branches
@@ -150,8 +153,8 @@ Not in its spec yet:
   is scheduled from Upcoming and B1 moves to live at its start).
 
 ### F06c — C9a top-up (F7: F06i)
-- [ ] The chip amounts also capped at `topupRoomSantim` (as in F07b).
-- [ ] The F7 contract request first (section 2).
+- [x] The chip amounts also capped at `topupRoomSantim` (as in F07b). **F06c.**
+- [ ] F7's contract request (section 2) moved with F7 to **F06i**.
 
 ### F04e — top-up and join leftovers
 Its spec holds its list (part A: A1–A14, part B: B1–B5). Take A3, A6 and A12 in F07b (above). The rest stays here.

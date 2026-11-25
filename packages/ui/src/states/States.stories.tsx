@@ -34,7 +34,13 @@ function OnBreak({
 }
 
 /** G4 is a sheet over the page: ETB 100 (10000 santim) that telebirr didn't confirm. */
-function PaymentFailed({ retryBusy = false }: { retryBusy?: boolean }) {
+function PaymentFailed({
+  retryBusy = false,
+  noRetry = false,
+}: {
+  retryBusy?: boolean;
+  noRetry?: boolean;
+}) {
   const [open, setOpen] = useState(true);
   return (
     <States
@@ -42,7 +48,7 @@ function PaymentFailed({ retryBusy = false }: { retryBusy?: boolean }) {
       open={open}
       onClose={() => setOpen(false)}
       amountSantim={10000}
-      onRetry={noop}
+      onRetry={noRetry ? undefined : noop}
       retryBusy={retryBusy}
       onChangeAmount={noop}
     />
@@ -75,6 +81,12 @@ export const G4PaymentFailed: Story = {
 export const G4Retrying: Story = {
   parameters: { bare: true },
   render: () => <PaymentFailed retryBusy />,
+};
+
+/** The live room's final phase (F06c review M1): no priced retry, only "Change amount". */
+export const G4NoRetry: Story = {
+  parameters: { bare: true },
+  render: () => <PaymentFailed noRetry />,
 };
 
 export const G5JoinClosed: Story = {

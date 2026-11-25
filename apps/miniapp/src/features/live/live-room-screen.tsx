@@ -59,7 +59,7 @@ import { lateSeconds } from "./bid-answer";
 import { bidPrompts as appBidPrompts, bidStep, type BidPrompts } from "./bid-prompts";
 import { BidSheet } from "./bid-sheet";
 import { RoomBoundary } from "./room-boundary";
-import { isLeading, roomState, type RoomButton, type RoomHint } from "./room-state";
+import { isFinalPhase, isLeading, roomState, type RoomButton, type RoomHint } from "./room-state";
 import { useBid, useBidRoom, type LastBid } from "./use-bid";
 import { useRoomUser } from "./use-room-user";
 
@@ -529,14 +529,26 @@ function QuickTopup({
   chipsSantim,
   amountSantim,
   onTopup,
+  focusAfter,
 }: {
   chipsSantim: readonly number[];
   amountSantim: number;
   onTopup: (amountSantim: number) => void;
+  /** Where focus goes when the chips go while one has it (the bar's button). */
+  focusAfter: () => HTMLElement | null | undefined;
 }) {
   const t = useT("live");
+  const ref = useRef<HTMLDivElement>(null);
+  // Gone with focus on a chip (the final phase, a room too small, a balance that now covers the fee): the bar's
+  // button takes it, never the page (review A4). The chips are still in the document when this runs.
+  useLayoutEffect(() => {
+    const node = ref.current;
+    return () => {
+      if (node?.contains(document.activeElement)) focusAfter()?.focus({ preventScroll: true });
+    };
+  }, [focusAfter]);
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={ref} className="flex flex-col gap-2">
       {/* The chips' visible label; the group is named by the same words. */}
       <p aria-hidden="true" className="text-small font-bold text-text-2">
         {t("quickTopup")}
@@ -552,7 +564,7 @@ function QuickTopup({
 }
 
 function Hint({ hint }: { hint: RoomHint }) {
-  const all = useT();
+  const tTopup = useT("topup");
   const t = useT("live");
   const formatEtb = useFormatEtb();
   const etb = (santim: number) => noBreak(formatEtb(santim));
@@ -568,7 +580,7 @@ function Hint({ hint }: { hint: RoomHint }) {
       text = t("hintAll", { max: etb(hint.maxSpendSantim) });
       break;
     case "topupFull":
-      text = all("topup.full");
+      text = tTopup("full");
       break;
     default:
       text = t(hint.key);
@@ -736,6 +748,7 @@ function RoomBar({
             chipsSantim={state.button.chipsSantim}
             amountSantim={state.button.amountSantim}
             onTopup={setTopupFor}
+            focusAfter={topupFocus}
           />
         ) : null}
         <BidButton {...buttonProps(state.button, onBid, setTopupFor)} />
@@ -798,7 +811,7 @@ function RoomBar({
           neededSantim={topupFor ?? undefined}
           signedIn={signedIn}
           onPaid={resync}
-          finalPhase={live.phase !== null && live.phase.index === snapshot.phases.length - 1}
+          finalPhase={isFinalPhase(live.phase?.index ?? null, snapshot.phases.length)}
           returnFocus={topupFocus}
           deps={topupDeps}
         />

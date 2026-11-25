@@ -184,7 +184,7 @@ describe("roomState (F06 plan D3)", () => {
     });
     it("the amount is the smallest chip that covers the shortfall, from the user's fee and balance", () => {
       // Bid 10 is ETB 40; ETB 0 in the balance: ETB 40 short → ETB 50.
-      const last = { nextBidNumber: 10, nextFeeSantim: 4000, bidsUsed: 9, spentSantim: 13800 };
+      const last = { nextBidNumber: 10, nextFeeSantim: 4000, bidsUsed: 9, spentSantim: 12800 };
       expect(player(room({}, { ...last, balanceSantim: 0 })).button).toMatchObject({
         amountSantim: 5000,
       });
@@ -199,6 +199,11 @@ describe("roomState (F06 plan D3)", () => {
       // A ladder with an ETB 150 fee, ETB 0 in the balance, room ETB 100: chips fit, but none would let the user bid.
       const big = { nextFeeSantim: 15000, balanceSantim: 0 };
       expect(player(room({ topupRoomSantim: 10000 }, big)).button).toEqual({
+        state: "topup",
+        full: true,
+      });
+      // Room ETB 175 covers the ETB 150 shortfall, but no chip within it does: never "Top up ETB 100 to bid" (M4).
+      expect(player(room({ topupRoomSantim: 17500 }, big)).button).toEqual({
         state: "topup",
         full: true,
       });

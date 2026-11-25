@@ -10,21 +10,21 @@ touches_ui: true # true → design-match + a11y-i18n
 touches_api: true # true → contract-keeper
 touches_security: false # true → security-reviewer
 ---
-# F06c — C9a's top-up and F7's reality check
+# F06c — C9a's top-up (F7 moved to F06i)
 
-**Design frames:** C9a, F7  
+**Design frames:** C9a (F7 moved to [F06i](../F06i/spec.md))  
 **Depends on:** F06b, F07b (the top-up sheet)  
 **Read first:** CLAUDE.md, design-spec §5, §8.6, PRD §7.2 (reality check), `docs/tasks/F06/plan.md`
 
 ## Goal
-A user short of the next fee tops up from the room without leaving it and comes back to bid; after three lost drops
-over ETB 100 the server's reality check is shown.
+A user short of the next fee tops up from the room without leaving it and comes back to bid. (The reality check after
+three lost drops over ETB 100 moved to F06i.)
 
 ## Scope
 - C9a quick top-up chips and the button open F07's top-up sheet; the room comes back after telebirr; hidden in phase
   4 (design-spec §8.6). Amount: the shortfall rounded up to a preset, at most what the wallet allows.
-- F7 reality-check sheet when the server flags it: no field in contract 0.5.0 (nor drop-backend 0.9.1) — write the
-  contract request first (`/contract-request`), build when it lands.
+- ~~F7 reality-check sheet when the server flags it~~ — moved to [F06i](../F06i/spec.md) at the plan gate (request
+  015 hasn't landed).
 
 ## Acceptance criteria
 1. C9a's chips and button open the top-up sheet with the chosen amount; after a credited top-up the room shows the

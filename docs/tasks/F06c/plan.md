@@ -101,6 +101,8 @@ answer. In the final phase nothing is offered: no chips, a locked button and "To
 - `apps/miniapp/src/features/topup/topup-sheet.tsx` — `finalPhase`.
 - `apps/miniapp/src/features/topup/topup-sheet.test.tsx` — `finalPhase` tests.
 - `e2e/live-room.ts` — the new C9a states (screens and axe loop over `LIVE_STATES`).
+- `packages/ui/src/states/States.tsx`, `States.test.tsx`, `States.stories.tsx`, `packages/ui/src/stories.test.tsx` —
+  added at review (money M1): G4's `onRetry` optional, so the final phase shows G4 without a priced retry.
 - `packages/live/src/client.ts`, `packages/live/src/client.test.ts` — B2: a re-sub asked while one awaits is sent after its answer.
 - `apps/miniapp/src/lib/live-demo/sim.ts`, `sim.test.ts` — B3: the user's `you` when the mock's balance changes.
 - `docs/tasks/F06c/{spec,plan,report}.md`, `docs/tasks/README.md`, `docs/tasks/BACKLOG.md`; `docs/tasks/F06i/spec.md`
@@ -111,7 +113,7 @@ answer. In the final phase nothing is offered: no chips, a locked button and "To
 | --- | --- | --- |
 | 1 | `room-topup.test.tsx` › "C9a's button opens B2 with ETB 50; the server's PAID asks the socket again; the room shows its balance and Bid back is ready" | real wiring: fake live + mock API + mock bridge; asserts the pressed chip, one key on the create, `fake.subs` 1 → 2, B4's line, the button "Bid back · ETB 10" only after the re-sub's `you`, focus on it after Done |
 | 1 | `room-topup.test.tsx` › "a chip opens B2 with that amount" | ETB 100 chip → B2's ETB 100 pressed, "Pay ETB 100 with telebirr" |
-| 1 | `room-topup.test.tsx` › "nothing moves before PAID: a PENDING top-up leaves C9a" | the order kept PENDING: the bar still C9a, no re-sub |
+| 1 | the first `room-topup.test.tsx` test, before PAID (renamed while implementing: no test of its own) | the order's polls held after telebirr's pay: the bar still C9a, no re-sub, no B4. A kept PENDING order at room level isn't tested (the sheet's own tests cover "Check again") |
 | 1 | `room-state.test.ts` › "C9a: the shortfall rounded up to a preset within the wallet's room; none under the shortfall" | amounts from `you` and `topupRoomSantim`, no literal |
 | 1 | screens `live-c9a-topup`, `-sheet`, `-chip`, `-done`, `-back`, `-full` | am + en |
 | 2 | `room-state.test.ts` › "phase 4: locked, no chips, the paused line" | the pure state |
