@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // The task board at a glance, for the project-lead agent, /next and the SessionStart hook. It reads each task's
 // status and dependencies from its spec frontmatter (docs/tasks/<ID>/spec.md, in the working tree) and lists:
-// tasks in flight, ready tasks (`todo` with every dependency `done`), tasks still waiting on another task, blocked
+// tasks in flight, ready tasks (`todo` with every dependency done), tasks still waiting on another task, blocked
 // tasks, parent tasks (F07 stays `in_progress` while one of F07a… is open), branches not merged into main, open
-// contract requests, and the "Next:" line of docs/tasks/README.md. It changes nothing.
+// contract requests, and the "Next:" line of docs/tasks/README.md. It changes nothing. `superseded` (F20a: the work
+// moved to other tasks, e.g. F14 → F27 + F28) counts as done everywhere: dependencies, open splits, the Done list.
 //
 //   node scripts/board.mjs           the summary
 //   node scripts/board.mjs --json    the same as JSON
@@ -15,6 +16,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TASK_ID = /^F\d+[a-z]?$/;
 const IN_FLIGHT = ["in_progress", "planned", "verifying"];
+/** Closed: finished, or replaced by other tasks (F20a). */
+const CLOSED = ["done", "superseded"];
+const isClosed = (status) => CLOSED.includes(status);
 
 /** A frontmatter value without its trailing `# comment`; a quoted value keeps everything between its quotes. */
 function value(front, name) {
@@ -49,14 +53,14 @@ export function buildBoard(tasks) {
   const board = { inFlight: [], ready: [], waiting: [], blocked: [], parents: [], done: [] };
   for (const task of [...tasks].sort(byId)) {
     const splits = splitsOf(task.id);
-    if (task.status === "done") board.done.push(task);
+    if (isClosed(task.status)) board.done.push(task);
     else if (splits.length) {
-      const open = splits.filter((split) => split.status !== "done").map((split) => split.id);
+      const open = splits.filter((split) => !isClosed(split.status)).map((split) => split.id);
       board.parents.push({ ...task, open });
     } else if (task.status === "blocked") board.blocked.push(task);
     else if (IN_FLIGHT.includes(task.status)) board.inFlight.push(task);
     else {
-      const missing = task.dependsOn.filter((dep) => status.get(dep) !== "done");
+      const missing = task.dependsOn.filter((dep) => !isClosed(status.get(dep)));
       if (missing.length) board.waiting.push({ ...task, missing });
       else board.ready.push(task);
     }
@@ -140,6 +144,11 @@ export function snapshot() {
   };
 }
 
+const superseded = (done) => {
+  const ids = done.filter((task) => task.status === "superseded").map((task) => task.id);
+  return ids.length ? ` (superseded: ${ids.join(", ")})` : "";
+};
+
 export function format(snap) {
   const { board } = snap;
   const list = (tasks, show = (task) => `${task.id} ${task.title}`) =>
@@ -149,7 +158,7 @@ export function format(snap) {
     `Next (docs/tasks/README.md): ${snap.next ?? "no '- **Next:**' line"}`,
     "In flight:",
     list(board.inFlight, (task) => `${task.id} (${task.status}) ${task.title}`),
-    "Ready (todo, every dependency done):",
+    "Ready (todo, every dependency done or superseded):",
     list(board.ready),
     "Waiting on another task:",
     list(
@@ -163,7 +172,7 @@ export function format(snap) {
     "Branches not merged into main:",
     list(snap.unmerged, (row) => `${row.branch} — ${row.subject}`),
     `Contract requests not synced: ${snap.openRequests.map((r) => `${r.id} (${r.status})`).join(", ") || "none"}`,
-    `Done: ${board.done.length} tasks`,
+    `Done: ${board.done.length} tasks${superseded(board.done)}`,
   ].join("\n");
 }
 

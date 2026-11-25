@@ -67,6 +67,41 @@ describe("buildBoard", () => {
   });
 });
 
+describe("buildBoard: superseded (F20a AC6)", () => {
+  // F14 → F27 + F28, F10c/F10d → F34, F08b → F35 (docs/v2/plan.md §1): the work moved, so the task is closed.
+  const board = buildBoard([
+    task("F10", "in_progress"),
+    task("F10a", "done"),
+    task("F10c", "superseded", ["F10a"]),
+    task("F14", "superseded"),
+    task("F15", "todo", ["F14"]),
+    task("F16", "todo", ["F14", "F17"]),
+    task("F17", "todo"),
+  ]);
+
+  it("a task depending on a superseded one is ready", () => {
+    expect(board.ready.map((t) => t.id)).toEqual(["F15", "F17"]);
+    expect(board.waiting).toEqual([expect.objectContaining({ id: "F16", missing: ["F17"] })]);
+  });
+
+  it("superseded counts as done: listed under Done, never ready, blocked or in flight", () => {
+    expect(board.done.map((t) => t.id)).toEqual(["F10a", "F10c", "F14"]);
+    expect([...board.blocked, ...board.inFlight, ...board.ready].map((t) => t.id)).not.toContain(
+      "F14",
+    );
+  });
+
+  it("a parent whose splits are done or superseded has none open", () => {
+    expect(board.parents).toEqual([expect.objectContaining({ id: "F10", open: [] })]);
+  });
+
+  it("a superseded parent is closed with its splits", () => {
+    const { parents, done } = buildBoard([task("F08", "superseded"), task("F08b", "todo")]);
+    expect(done.map((t) => t.id)).toEqual(["F08"]);
+    expect(parents).toEqual([]);
+  });
+});
+
 describe("nextLine", () => {
   it("reads the Next bullet without its link syntax", () => {
     const readme =
