@@ -1,14 +1,32 @@
 ---
 name: task
-description: Run one frontend backlog task end to end — plan, implement, verify (spec, quality, money, live/clock, security, design, a11y/i18n, perf, contract), finish. Usage /task F04 or /task F04 auto
-argument-hint: <task-id> [auto]
-disable-model-invocation: true
+description: Run one frontend backlog task end to end — pick (project-lead), plan, implement, verify (spec, quality, money, live/clock, security, design, a11y/i18n, perf, contract), finish and hand over the next one. Start it only when the user, or a session the /pm project manager started, names a task or asks for the next one. Usage /task next, /task F04 or /task F04 auto
+argument-hint: <task-id | next> [auto]
 ---
 
-# Task workflow: plan → implement → verify → finish
+# Task workflow: pick → plan → implement → verify → finish
 
 Task: **$0**. Mode: **$1** (`auto` = don't stop for plan approval; anything else = stop once after planning).
-IDs are two digits (`F04`); treat `F4` as `F04`. Split tasks are `F04a`, `F04b`.
+IDs are two digits (`F04`); treat `F4` as `F04`. Split tasks are `F04a`, `F04b`. `next`, `auto` alone or
+no argument at all means "the next task": Phase 0 step 0 resolves it, and from then on **$0 means the
+resolved ID** everywhere below.
+
+The `project-lead` agent (`.claude/agents/project-lead.md`) is the project manager and senior frontend
+engineer. It picks the task (Phase 0), scopes it before the plan (Phase 1) and closes it out after (Phase
+4). You build it, and the reviewers review it. Never end a task without telling the user what comes next:
+that is the lead's job, and Phase 4 hands its pick over.
+
+**Chain mode.** The project manager (`/pm`, `.claude/skills/pm/SKILL.md`) starts each task in its own
+session, and its first message says so. In chain mode:
+
+- run as `auto`. Answers the owner gave up front in that message count as gate answers;
+- stop only for what stops even auto mode (below). When you stop, ask your question and end your turn: the
+  project manager is told when your turn ends, not while a question dialog is open;
+- Phase 4 step 6 merges without asking when the final `pnpm verify` is green and no BLOCKER or MAJOR is
+  open. Otherwise, ask as usual;
+- never start another task and never push. The project manager starts the next one;
+- the first sentence of your last message states the outcome: "<ID> done, merged into main `<sha>`.",
+  "<ID> waiting for you: <the question>." or "<ID> blocked: <why>."
 
 You are the single agent that owns this task from plan to verified result. Work through the phases in
 order. Keep `docs/tasks/$0/` up to date as you go — it is how the user (and you, after a compaction) knows
@@ -30,6 +48,12 @@ Status values in the spec's frontmatter: `todo` → `in_progress` → `planned` 
 
 ## Phase 0 — Start or resume
 
+0. **Pick** (only when $0 is `next`, `auto` or empty). Launch `project-lead` with mode `next` in the
+   foreground. Its OPEN line comes first: a done branch that isn't merged → ask the user to merge it (or
+   go on without it) before anything new; a task in flight → that task is the pick, resumed. Otherwise
+   take its NEXT. Mode not `auto`: show the pick in one line (ID, what, size, why) and ask with
+   AskUserQuestion: "Start <ID>" / "<its THEN 1> instead" / "Stop". Mode `auto`: take the pick without
+   asking. Carry the lead's ASKS FOR THE OWNER into the plan gate summary. From here, $0 is that ID.
 1. Find `docs/tasks/$0/spec.md`. If it doesn't exist, stop and say so.
 2. **Bootstrap checks.** Not a git repository, or no `main` branch → stop and ask the user to set it up
    (KICKOFF §5 step 1: `git init`, first commit on `main`). No `package.json` and the task is not `F01` →
@@ -53,7 +77,13 @@ Status values in the spec's frontmatter: `todo` → `in_progress` → `planned` 
 
 ## Phase 1 — Plan
 
-1. Read, whole sections, not skims: `CLAUDE.md`; the spec; `docs/design/design-spec.md` (§1 principles, §2
+1. **Scope with the lead first.** Launch `project-lead` with mode `scope $0` in the foreground. It checks
+   that the spec is ready to plan, sizes it, lists the backlog rows to take or leave (README § Backlog: "at
+   a plan gate"), names spec fixes and the review panel to expect, and refreshes README's Next up. Its
+   brief feeds the plan: its rows go into Design/Files or Out of scope, its spec fixes and owner decisions
+   into "Doc conflicts and decisions", its split into "Sub-tasks". `READY TO PLAN: no` → stop and show the
+   user what is missing.
+   Then read, whole sections, not skims: `CLAUDE.md`; the spec; `docs/design/design-spec.md` (§1 principles, §2
    tokens and §3 components when building UI, §4 the routes, §5 for anything in the live room, §6 for every
    error code, §8 corrections); the frames the spec lists in `docs/design/frames/` if exported
    (`LiveRoom.dc.html` C-states and A5 via its `view` prop, `States.dc.html` G1–G7, `Result.dc.html`); TDD
@@ -86,8 +116,9 @@ Status values in the spec's frontmatter: `todo` → `in_progress` → `planned` 
      `docs/tasks/_template.md`, each with its own acceptance criteria, add them to the README table, then
      continue with only the first one.
 3. Plan gate:
-   - Mode not `auto`: show a short summary (decisions, conflicts, files, AC→test table, risks) and ask with
-     AskUserQuestion: "Approve plan" / "Change something" / "Stop". Apply changes and re-ask until approved.
+   - Mode not `auto`: show a short summary (the lead's size and time, decisions, conflicts, backlog rows
+     taken, files, AC→test table, risks) and ask with AskUserQuestion: "Approve plan" / "Change something"
+     / "Stop". Apply changes and re-ask until approved.
    - Mode `auto`: proceed, but record "auto-approved" at the top of plan.md. Conflicts still stop you.
 4. Set `status: planned` in the spec and README table and commit the plan: `$0: plan`.
 
@@ -243,13 +274,25 @@ Max 3 rounds; if a BLOCKER is still open after them, set `status: blocked` with 
 1. Complete report.md: **What changed** (2–6 bullets), **Deviations from the design** (each with its
    reason and source), **Contract requests** (links to `docs/contract-requests/*`, or "none"),
    **Follow-ups**.
-2. Set `status: done` (spec and README table).
-3. Final commit: `$0: verified`.
-4. Report to the user, briefly:
+2. Set `status: done` (spec and README table). If this was a parent's last open split, set the parent
+   `done` too.
+3. **Close out with the lead.** Launch `project-lead` with mode `close $0` in the foreground. It moves the
+   report's follow-ups into BACKLOG.md, ticks the rows this task did, adds the §1 row for fixes nobody
+   re-reviewed, rewrites README's Next up and returns the next pick. Check its edits with
+   `git diff --stat` and `git diff docs/tasks/`: only BACKLOG.md, README's Next up section, and any new
+   follow-up spec with its table row. Undo anything else.
+4. Final commit: `$0: verified` (it carries the board).
+5. Report to the user, briefly:
    - what was built (2–4 bullets) and the branch name;
    - evidence: `pnpm verify` result, test count, golden rows, screens checked, bundle size vs budget;
-   - review findings fixed vs. rejected vs. follow-up (counts, plus anything important);
-   - what the user must do next: review and merge `task/$0-…` (offer to push and open a PR titled
-     `$0: <title>` with `gh`, only after they say yes), any contract requests to raise in drop-backend,
-     anything they must decide;
-   - the next task that is now unblocked (KICKOFF §6 order).
+   - review findings fixed vs. rejected vs. follow-up (counts), which verdicts ran on an earlier commit,
+     and which fixes nobody re-reviewed;
+   - **Next:** the lead's pick in one line (ID, what, size, why), with ALONGSIDE if it has one;
+   - **Your asks:** contract requests to raise in drop-backend, decisions, and the lead's other asks.
+6. End with **one** question: "Merge `task/$0-…` into main?" with the options "Merge" and "Not yet". In
+   chain mode, skip the question when the merge rule above holds. On a yes, or in chain mode:
+   `git switch main`, `git merge --no-ff task/$0-<slug> -m "Merge task/$0-<slug>: $0 <title>"`, then
+   `pnpm check` on main. A merge conflict or a red check stops you: say so and leave main as git left it
+   (`git merge --abort` for a conflict). Then name the next task in one line. In chain mode the project
+   manager starts it. Otherwise `/pm` (it runs the chain) or `/task next` in a fresh session starts it.
+   Push or open a PR only if the user asks.

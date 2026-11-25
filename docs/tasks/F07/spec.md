@@ -1,7 +1,7 @@
 ---
 id: F07
 title: "Waiting room, top-up, telebirr hand-off"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F04, F04d]
 frames: ["B1–B4", "G4"]
 touches_money: true # true → money-reviewer

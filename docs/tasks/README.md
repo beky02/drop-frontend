@@ -19,40 +19,27 @@ under [Next up](#next-up).
 
 ## Next up
 
-Set on 24 Nov 2026 (main `40bdbc0`), after the product owner walked the app and found it "disconnected", and decided
-two product changes the same day: **paid bids only** (no free bid tokens, [ADR-F09](../decisions/ADR-F09-paid-bids-only.md))
-and **joining stays open while a drop is live** ([ADR-F10](../decisions/ADR-F10-join-while-live.md)). F01–F06,
-F07a, F08a, F09, F10a and F10b are done. Main thing first:
+Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rewrites it when a task
+starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
+line under "Owner's notes" and the agent follows it.
 
-1. **[F13](F13/spec.md) — paid bids only.** Remove the free-bid path from the bid, Home, the live room, mocks and
-   tests. Mostly deletions (S–M). First, because every task after it builds on one way to bid.
-2. **[F06h](F06h/spec.md) — the connected demo drop (P0).** One drop from Home → join → waiting room → live → result
-   → claim in `pnpm dev`, with the browser mock and the fake live server agreeing at every step: no "result isn't in
-   yet" after a close, no bounce loop, the balance following the entry fee and bids (M–L; split at the gate if over a
-   day).
-3. **The money path, now on the critical path** (a user must top up to bid): **F07b** (top-up sheet and telebirr
-   hand-off) → **F06c** (C9a; F7 waits in F06i for request 015) → **F04e** part A (part B once request 014 is answered) → **F10c** (the wallet,
-   today a placeholder behind a bottom-nav tab). Real telebirr top-ups also wait for telebirr's bridge names
-   (`docs/telebirr.md` Q1/Q2).
-4. **[F14](F14/spec.md) — join while live**, once drop-backend answers contract request
-   [019](../contract-requests/019-join-while-live.md) and the sync lands (blocked until then).
-5. **Before real users:** the combined review pass over every fix nobody re-reviewed (backlog §1), then F12 (its
-   non-money parts can start any time: bundle, a11y, timers, deploy checks).
+Updated 25 Nov 2026, main `552c840`.
 
-**Can run alongside**, each in its own session and worktree:
-- **F11**, the admin app: nobody can schedule, watch or cancel a drop, or work the claims call desk, without it. A
-  separate app, so no file overlap with the mini-app.
-- **F10d**, Help and Report a problem. Shares the i18n catalogues with the mini-app tasks, so expect merge conflicts in
-  `packages/i18n` messages.
-
-**Deferred: the practice drop.** **F08b** (A5a–c) stays in a later phase (the user's call, 24 Nov 2026). It has no
-money by design and isn't affected by ADR-F09. F08 stays `in_progress` until it is done.
-
-**Waiting on drop-backend:** raise contract requests [018](../contract-requests/018-paid-bids-only.md) (stop granting
-free tokens, deprecate the token fields; F13 doesn't wait for it) and 019 (join while live; F14 waits for it), plus
-014, 015 and 017 (backlog §2).
-
-**Small chores, any time:** a shared `isDropId()` (F09 Q8) and updating the contract requests' statuses.
+- **In flight:** none
+- **Next:** [F04e](F04e/spec.md) part A, first half — the join and session keys: A1, A2, A7, with A8–A10 decided at
+  the gate (M, ~1 h). Next on the money path in the order of 24 Nov 2026; part A whole is L, so it splits.
+- **Then:** [F04e](F04e/spec.md) part A, second half — A4, A5, A11, A13, A14 and F01b M4 (M, ~1.5 h);
+  [F10c](F10c/spec.md) — the wallet (F1), today a placeholder (M, ~1.5 h)
+- **Alongside, own session:** [F11](F11/spec.md) — admin, a separate app, split at its gate (auth and roles first);
+  risk: `packages/ui`, the lockfile. [F10d](F10d/spec.md) — its `packages/i18n` copy conflicts with every mini-app task.
+- **Your asks:** raise requests 014 (→ F04e part B), 019 (→ F14), 015 (→ F06i), 017 (→ F10d) and 018 in drop-backend;
+  decide F04e's A8–A10 at its gate; `BALANCE_CAP`'s "paid, waiting" request and copy before F10c.
+- **Waiting on others:** drop-backend: 014 → F04e part B and real top-ups; 019 → [F14](F14/spec.md); 015 →
+  [F06i](F06i/spec.md); 017 → F10d's receipts. Ethio Telecom: telebirr's bridge names → real top-ups.
+- **Before real users:** the combined review pass over [BACKLOG](BACKLOG.md) §1 (every fix nobody re-reviewed), then
+  [F12](F12/spec.md); its non-money parts (bundle, a11y, timers, deploy checks) can start any time.
+- **Deferred:** [F08b](F08b/spec.md) — the practice drop, the owner's call on 24 Nov 2026; F08 stays open until it is
+  done.
 
 ## All tasks
 
@@ -97,7 +84,7 @@ free tokens, deprecate the token fields; F13 doesn't wait for it) and 019 (join 
 | [F06g](F06g/spec.md) | Follow-up to F06e: a simulated drop that runs by itself in pnpm dev (mock mode) | — | F06e, F06f | done |
 | [F06h](F06h/spec.md) | Follow-up to F06g: a connected demo drop — one drop from Home to the result in pnpm dev | — | F13, F06g, F07a, F08a, F09 | done |
 | [F06i](F06i/spec.md) | Split from F06c: F7, the reality check (waits for contract request 015) | F7 | F06c, F08a | blocked |
-| [F07](F07/spec.md) | Waiting room, top-up, telebirr hand-off | B1–B4, G4 | F04, F04d | in_progress |
+| [F07](F07/spec.md) | Waiting room, top-up, telebirr hand-off | B1–B4, G4 | F04, F04d | done |
 | [F07a](F07a/spec.md) | Split from F07: the waiting room (B1) | B1 | F04, F05 | done |
 | [F07b](F07b/spec.md) | Split from F07: the top-up sheet and the telebirr hand-off | B2–B4, G4 | F04d, F07a | done |
 | [F08](F08/spec.md) | Results + Practice drop | D1–D4, A5a–c | F06a, F06b | in_progress |
@@ -118,8 +105,9 @@ free tokens, deprecate the token fields; F13 doesn't wait for it) and 019 (join 
 
 [`BACKLOG.md`](BACKLOG.md) holds every open follow-up, so none stays buried in an old report.
 - **At a plan gate:** read the backlog rows for this task. Take each one into the plan, or leave it with a reason.
+  The `project-lead` agent's scope brief lists them (`/task` phase 1).
 - **At finish:** copy the report's new follow-ups into the backlog under the task that should take them. The report
-  keeps its own list.
+  keeps its own list. The `project-lead` agent does this in its close-out (`/task` phase 4).
 - **Fold, don't spawn:** a small follow-up goes into the next task that touches the same files. Write a new follow-up
   task (`F0Xx`) only for a MAJOR, a money or live bug, or work that can't wait for that task.
 - **Done:** tick the row with the task that did it. Remove ticked rows when that task merges; git keeps the history.
