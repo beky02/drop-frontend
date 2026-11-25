@@ -115,9 +115,10 @@ Updated 25 Nov 2026 (V2 plan, [docs/v2/plan.md](../v2/plan.md)), main `3b5397d`.
 | [F13](F13/spec.md) | Paid bids only: remove free bids from the mini-app | A2, C1, C3, C5 | F06d, F06g | done |
 | [F14](F14/spec.md) | Join a drop while it is live (waits for contract request 019) | A2, A3, A4, A4b, G5 | F13, F04b, F06a, F07a | blocked |
 | [F20](F20/spec.md) | Storybook out, one screen-quality check, lanes made safe | — | — | todo |
-| [F20a](F20a/spec.md) | Lanes made safe: ports per checkout, superseded, fake timers, the e2e glob | — | — | todo |
+| [F20a](F20a/spec.md) | Lanes made safe: ports per checkout, a scope per run, the e2e glob, superseded | — | — | planned |
 | [F20b](F20b/spec.md) | V1 token aliases: free the three names V2 reuses | — | F20a | todo |
 | [F20c](F20c/spec.md) | checkScreen() and one e2e spec per area | — | F20a | todo |
+| [F20d](F20d/spec.md) | Fake timers in the kept-order and use-join tests | — | F20b | todo |
 | [F21](F21/spec.md) | V2 base: tokens, i18n per namespace, every V2 route, links | — | F20b | todo |
 | [F22](F22/spec.md) | Mocks and queries per area, the x-implemented gate | — | F20a | todo |
 | [F23](F23/spec.md) | Contract 0.13.0: sync and the breaking changes | — | F22, F20c | todo |
