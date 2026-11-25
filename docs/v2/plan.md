@@ -26,7 +26,7 @@ and waits only on its frontend dependencies.
 |---|---|---|---|---|---|
 | F20 | Parent, split into F20a, F20b, F20c (one task would be ~8 h) | — | — | — | — |
 | F20a | Lanes made safe: ports per checkout, `superseded`, fake timers, the e2e glob | M | alone | — | — |
-| F20b | Storybook out, component tests, V1 token aliases | M–L | A | F20a | — |
+| F20b | V1 token aliases: free the three names V2 reuses | S | A | F20a | — |
 | F20c | `checkScreen()` and one e2e spec per area | M–L | B | F20a | — |
 | F21 | V2 base: tokens, i18n per namespace, every V2 route, links | L | A | F20b | — |
 | F22 | Mocks and queries per area, the `x-implemented` gate | S | B | F20a | — |
@@ -43,8 +43,9 @@ and waits only on its frontend dependencies.
 | F33 | Login: welcome, phone, code, new account, logout | L | B | F30, F31 | B16, B16a, B18 |
 | F34 | Wallet, transactions, How it works, Fairness, Help | M | A | F30 | B24, B16a |
 | F35 | Practice and stories | L | B | F28, F33 | — |
-| F36 | V2 acceptance pass and V1 removal | L | alone | F20–F35, F37 | all |
+| F36 | V2 acceptance pass and V1 removal | L | alone | F20–F35, F37, F38 | all |
 | F37 | Clock without a hard stop (with B26's golden patch) | S | free lane | F23 | B26 |
+| F38 | Storybook out, its checks as component tests (moved from F20b) | M | free lane | F35 | — |
 
 **Totals** (re-estimated 25 Nov 2026 after the project-lead's scope check found F20 and F26 bigger than the first
 sizes):
@@ -71,16 +72,25 @@ sizes):
 Until F20a teaches the board `superseded`, superseded tasks are marked `blocked` with a pointer.
 
 ## 2. Order and lanes
-1. **F20a alone.** It makes parallel lanes safe.
-2. **Lane A:** F20b → F21 → F24. **Lane B:** F22 → F20c → F23 → F25 (F20c fills the wait for drop-backend's B17).
-3. **Rounds:**
-   1. F26 ∥ F27
-   2. F28 ∥ F29
-   3. F30 ∥ F31
-   4. F32 ∥ F33
-   5. F34 ∥ F35
-4. **F37** goes into whichever lane is free when B26's golden patch lands.
-5. **F36** runs alone, last.
+The owner's order (25 Nov 2026): **UI first** (the four tab pages, the drop, the live drop), **then login**, **then
+the other screens, performance and hardening.** Only what the screens need comes before them.
+
+1. **Foundation** (the minimum the screens stand on):
+   - F20a alone: it makes parallel lanes safe.
+   - Lane A: F20b → F21 → F24.
+   - Lane B: F22 → F20c → F23 → F25 (F20c fills the wait for drop-backend's B17).
+2. **UI core: tab pages, drop, live drop:**
+   1. F26 Home + Drops ∥ F27 Detail + Join
+   2. F28 Live room ∥ F29 Waiting room + Result
+   3. F30 Me + My drops ∥ F31 Winners + bid log + share
+   V2 is playable end to end on mocks after round 2.
+3. **Login:** F33, with F32 (notifications + claim) in the other lane.
+4. **The other screens:** F34 (wallet, transactions, info pages) ∥ F35 (practice, stories).
+5. **Performance and hardening:**
+   - F38 Storybook out;
+   - F36 V2 acceptance pass, V1 removal and the size budget;
+   - then F12 (devices, the real backend).
+6. **F37** (clock without a hard stop) goes into whichever lane is free when B26's golden patch lands.
 
 **Lanes are git worktrees:**
 - `../drop-frontend-a` and `../drop-frontend-b`, each on its task branch.

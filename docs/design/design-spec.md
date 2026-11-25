@@ -110,4 +110,4 @@ mock.
 - **Components:** the V2 kit in `packages/ui` (F24). A component only one feature uses lives in that feature's
   `components/` folder.
 - **Client-only state:** zustand stores (ADR-F11). Server state stays in TanStack Query.
-- **Screen checks:** `checkScreen()` in e2e on every state, in en and am at 360 × 800 (F20). It replaces Storybook.
+- **Screen checks:** `checkScreen()` in e2e on every state, in en and am at 360 × 800 (F20c). It replaces Storybook (removed by F38).

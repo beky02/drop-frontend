@@ -24,7 +24,7 @@ touches_security: false
 # F21 — V2 base
 
 **Design frames:** none (placeholders)  
-**Depends on:** F20b (the `v1-*` aliases, Storybook gone); its e2e runs on F20c's `checkScreen()` and area specs
+**Depends on:** F20b (the `v1-*` aliases); its e2e runs on F20c's `checkScreen()` and area specs
 (lane B, see Notes)  
 **Read first:** CLAUDE.md rules 1, 8, 10, docs/design/design-spec.md §2.2–2.4 and §3, docs/v2/routes.md, docs/v2/plan.md
 §3–§4, docs/handoff/05-design-system.md, `docs/handoff/tokens/tokens.css`, `docs/handoff/i18n/{en,am}.json` (keys

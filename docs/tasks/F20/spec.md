@@ -32,10 +32,11 @@ of the single task is in one of them (renumbered), and no file is owned by two o
 | Split | What | Lane | Depends on | Size |
 |---|---|---|---|---|
 | [F20a](../F20a/spec.md) | Lanes made safe: ports per checkout, `superseded`, fake timers, the Playwright config and root scripts (the e2e glob) | alone | — | M |
-| [F20b](../F20b/spec.md) | Storybook out, component tests, V1 token aliases | A | F20a | M–L |
+| [F20b](../F20b/spec.md) | V1 token aliases: free the three names V2 reuses | A | F20a | S |
 | [F20c](../F20c/spec.md) | `checkScreen()` and one e2e spec per area | B | F20a | M–L |
 
-F20a runs alone because both lanes depend on it. Then lane A runs F20b → F21 → F24 and lane B runs F22 → F20c → F23 →
+F20a runs alone because both lanes depend on it. Storybook's removal (stories, deps, `stories.test.tsx` → component
+tests) moved to [F38](../F38/spec.md) in the hardening phase, by the owner's order: UI first. Then lane A runs F20b → F21 → F24 and lane B runs F22 → F20c → F23 →
 F25: F20c fills lane B's wait for drop-backend's B17.
 
 ## Notes

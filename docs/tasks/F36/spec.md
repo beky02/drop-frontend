@@ -2,7 +2,7 @@
 id: F36
 title: "V2 acceptance pass and V1 removal"
 status: todo # todo → in_progress → planned → verifying → done | blocked
-depends_on: [F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31, F32, F33, F34, F35, F37]
+depends_on: [F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31, F32, F33, F34, F35, F37, F38]
 lane: alone
 backend: [B16, B16a, B17, B18, B19, B20, B21, B22, B23, B24, B25, B26]
 owns:
