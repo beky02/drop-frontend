@@ -36,6 +36,7 @@ touch. Proposed for F12. Not decided yet.
 | F06c | `5e571be` | spec, quality, live-clock, perf, contract PASS; money FAIL (major M1), a11y FAIL (major A1); design PASS on `d8ef897` | `d8ef897` (M1 no priced G4 retry in the final phase, A1 focus to B2's title when paused, A4 focus when the chips go, M4 only a covering chip, L1 one `isFinalPhase`, minors) |
 | F04e | `9188b58` (code `2a2c757`) | spec FAIL (major S1: a report section only, fixed in the report); quality, money, security, contract PASS | `20ee01b` (Q1/M1 one hold per action through a token or `Retry-After` wait, Q5 every ended key stays ended, Q2, Q3/M2, Q6 in part, Q7, M3, S3/C4 and C1–C6 in request 020) |
 | F20a | `58e71b9` | spec, quality, security: MINORs only (no BLOCKER, no MAJOR); L1 a red gate in the AC1 lane run | `7772e88`: L1 (ports print plain digits under `FORCE_COLOR`), SEC1 (next.config always takes ports.mjs's fake-live port; any loopback `ws:` URL fails a live build), SEC2 (the admin's `start` stays on 3001), Q2–Q5 (fixed test paths, `DROP_PORT_BASE` stubs, `resolveFakeLivePort`, a digit boundary), Q8 (board test title), S2–S5 (docs). Red then green in the report: L1, SEC1, Q3, Q4, Q5; the others are test or doc edits |
+| F20b | `0426b17` | spec, quality, design, a11y PASS (MINORs only) | `a7f6a30` (Q1: the V1 alias pin in `tokens.test.ts` reads design-spec-v1.md itself and fails on a fourth alias; test code only, red then green in the report); `10f4286` docs only (S1, S2, D1) |
 
 ## 2. Waiting on someone outside this repo
 
@@ -330,10 +331,21 @@ Already in its spec: focus after a hand-over, `LocaleSync` after a hand-over, HT
   file per lane. `.gitignore` it, or `agentRules: false` (the static-export guard must then allow that key) (`F20a`
   Gaps).
 
+### From F20b — V1 token aliases (25 Nov 2026)
+- [ ] **F23 (and any V1 edit before F21 merges) —** V1 code uses `text-v1-secondary`, `text-v1-body` and
+  `shadow-v1-sheet`, never `text-text-2`/`text-text-3`/`shadow-sheet`: F21 gives those names V2's values (`F20b`
+  follow-up). Name it at F23's plan gate.
+- [ ] **F21 —** a guard that keeps V1 files off `text-text-2/3`, `*-text-2`, `shadow-sheet` and the reused `var()`s
+  until F36 deletes V1 (a test or lint rule; F21 decides how V1 and V2 files are told apart) (`F20b Q2`).
+- [ ] **F21 —** `packages/ui/README.md:24`, `:27` ("offline text is `text-2`") and
+  `.claude/skills/frontend-patterns/SKILL.md:231` (asks first): one line that V1 code uses the `v1-*` aliases until F36
+  (`F20b` follow-up, `Q5`).
+- [ ] **F20c —** `home-demo-collapsed` captures before the product images and the balance chip load (a load race, one
+  run in three): its area spec waits for them before `checkScreen()` (`F20b D1`).
+- [ ] **F38 —** the stories F20b renamed were never rendered after the rename (`pnpm screens` dropped stories in
+  F20a); F38's component tests are their first render since (`F20b` Gaps).
+
 ### Tooling and tests (small chores, no task)
-- [x] **A run id in `scopeFor()`** (`e2e/live.ts:15`): `pnpm verify` goes red while a `pnpm dev` fake live server
-  holds :4175 (`F05e`, `F05f`). Fixed by F09 (`e72f3a3`); its test (`e2e/live.test.ts`) and AC2's log added by
-  **F20a**.
 - [ ] The session: a test for a settled ticket's timer (`F05e LC8/Q8`); drop `attemptGen` for `ticketAbort`
   (`F05c Q6`). `retry()` during a refresh (`F05e Q5`) is under F04f.
 - [ ] The demo panel's mock (**F06h** folds in what touches its files): fold pushes into the fake server's reply (`F06e L1`); refund on `cancelled`
@@ -348,7 +360,7 @@ Already in its spec: focus after a hand-over, `LocaleSync` after a hand-over, HT
   row, §5's heading; F38's since `5696c43`); §1's F20a title still lists fake timers, and §1, §2 have no F20d (`F20a
   S7`); §1's F04f row still folds A11 into F20a (now F20d); §1's "until F20a teaches the board `superseded`" line is
   done (25 Nov 2026), and its "F08 closes with it" now reads as closed with F08b (F35's AC 7 and F34's AC 9 still
-  say "close with this task").
+  say "close with this task"). F20b's review found the Storybook lines again (`F20b S3`).
 
 ### Not checked: older items aimed at tasks that are now done
 These come from the F01–F04b reports and name a task that has since finished. Nobody confirmed they were done. Check

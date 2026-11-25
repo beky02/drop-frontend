@@ -23,28 +23,26 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 25 Nov 2026, main `3062da7` ([F20a](F20a/spec.md) merged into local main; not pushed). F14, F10c, F10d, F08b
-superseded; F08 and F10 closed with them.
+Updated 25 Nov 2026, main `1036ecc` ([F20b](F20b/spec.md) merged into local main; not pushed).
 
-- **In flight:** [F20b](F20b/spec.md) — `verifying` on its branch (`task/F20b-token-aliases` at `e3890ab`, worktree
-  `.claude/worktrees/f20b-token-aliases-6dc501`); it has merged main `3062da7` (F20a's ports) before its gate.
-- **Next:** lane A [F20b](F20b/spec.md) — V1 token aliases (S, ~1 h left: verify, review, merge). Rule 1: it is open.
-- **Alongside, own session:** lane B [F22](F22/spec.md) — mocks and queries per area, the `x-implemented` gate (S).
-  Owns `packages/api` only, no overlap with F20b; its move must keep F20a's `live-url.ts` (the mock check catches it).
-- **Then:** lane A [F20d](F20d/spec.md) fake timers (S) → [F21](F21/spec.md) → [F24](F24/spec.md); lane B
-  [F20c](F20c/spec.md) → [F23](F23/spec.md) → [F25](F25/spec.md). Rounds after: [docs/v2/plan.md](../v2/plan.md) §2.
-- **Lane risk:** `fairness.test.tsx` › "the bid log pages on…" runs over Vitest's 5 s when two lanes run an uncached
-  `pnpm check` at once (F20a). A one-line timeout on main before F20b ∥ F22 (BACKLOG, From F20a), or a rerun.
-- **Your asks:** F20d before F21 in lane A (proposed: S, and it takes minutes off every later `pnpm check`)?; yes to
-  the `.claude/` port lines (BACKLOG tooling); the `pending` lines of [money-copy.md](../v2/money-copy.md) before F27.
+- **In flight:** lane B [F22](F22/spec.md)'s first split, F22a (mocks per area) — `planned` on its branch
+  `task/F22a-mocks-per-area` (`fbb78bc`, worktree `.claude/worktrees/f22-mocks-per-area-b57603`); then F22b, F22c.
+- **Next:** lane A [F20d](F20d/spec.md) — fake timers in `kept-order.test.tsx` and `use-join.test.tsx` (M, ~1.5 h).
+  The owner's lane A order after F20b; `kept-order` alone holds over two minutes of every `pnpm check`.
+- **Then:** lane A [F21](F21/spec.md) — V2 base (L in plan §1: split at its scope) → [F24](F24/spec.md); lane B
+  F22b, F22c → [F20c](F20c/spec.md) → [F23](F23/spec.md) → [F25](F25/spec.md). After: [plan](../v2/plan.md) §2.
+- **Alongside, own session:** lane B F22a (in flight). F20d owns two mini-app test files, F22a
+  `packages/api/src/mocks/**`: no overlap; `kept-order` runs on mocks F22a moves, whose AC3 keeps them identical.
+- **Your asks:** yes to a one-line `fairness.test.tsx` timeout on main before F20d's gate runs beside F22a's (BACKLOG,
+  From F20a); the `.claude/` port lines (BACKLOG tooling); [money-copy.md](../v2/money-copy.md)'s `pending` lines by F27.
 - **Your asks, design:** the 5 V2 canvas contradictions (design-spec §2.17) before the screens they touch.
 - **Pre-approved (the owner, 25 Nov 2026):** the 0.13.0 sync (F23) and B26's golden patch (F37).
 - **Waiting on others:** drop-backend's B17 merged 0.13.0 on its local main (`26f3677`) → [F23](F23/spec.md) syncs it
   with the breaking changes (not on its own: main would go red); B26's golden patch → [F37](F37/spec.md).
-- **Before real users:** BACKLOG §1's combined review pass (now with F06h's `219b66d` and F20a's `7772e88`), proposed
+- **Before real users:** BACKLOG §1's combined review pass (now with F20a's `7772e88` and F20b's `a7f6a30`), proposed
   for F12.
-- **Parked or later:** [F14](F14/spec.md), [F10c](F10c/spec.md), [F10d](F10d/spec.md), [F08b](F08b/spec.md) superseded
-  by V2 (plan §1); [F04f](F04f/spec.md) folded, closes with F33; [F06i](F06i/spec.md) with safer play (P5);
+- **Deferred:** [F14](F14/spec.md), [F10c](F10c/spec.md), [F10d](F10d/spec.md), [F08b](F08b/spec.md) superseded by V2
+  (plan §1); [F04f](F04f/spec.md) folded, closes with F33; [F06i](F06i/spec.md) with safer play (P5);
   [F04g](F04g/spec.md) phase 2 (top-ups); [F11](F11/spec.md), [F12](F12/spec.md) after F36.
 
 ## All tasks
@@ -110,11 +108,11 @@ superseded; F08 and F10 closed with them.
 | [F14](F14/spec.md) | Join a drop while it is live (superseded by F27, join while live, and F28, into the room; request 019 accepted into 0.13.0) | A2, A3, A4, A4b, G5 | F13, F04b, F06a, F07a | superseded |
 | [F20](F20/spec.md) | Storybook out, one screen-quality check, lanes made safe | — | — | in_progress |
 | [F20a](F20a/spec.md) | Lanes made safe: ports per checkout, a scope per run, the e2e glob, superseded | — | — | done |
-| [F20b](F20b/spec.md) | V1 token aliases: free the three names V2 reuses | — | F20a | todo |
+| [F20b](F20b/spec.md) | V1 token aliases: free the three names V2 reuses | — | F20a | done |
 | [F20c](F20c/spec.md) | checkScreen() and one e2e spec per area | — | F20a | todo |
 | [F20d](F20d/spec.md) | Fake timers in the kept-order and use-join tests | — | F20b | todo |
 | [F21](F21/spec.md) | V2 base: tokens, i18n per namespace, every V2 route, links | — | F20b | todo |
-| [F22](F22/spec.md) | Mocks and queries per area, the x-implemented gate | — | F20a | todo |
+| [F22](F22/spec.md) | Mocks and queries per area, the x-implemented gate (split F22a–c on its branch) | — | F20a | in_progress |
 | [F23](F23/spec.md) | Contract 0.13.0: sync and the breaking changes | — | F22, F20c | todo |
 | [F24](F24/spec.md) | V2 kit, app shell, zustand | V2Home, V2HomeFirst, V2Drops, V2Winners, V2Me, V2Detail, … | F21 | todo |
 | [F25](F25/spec.md) | Fake server for the core loop, /config | — | F23 | todo |
