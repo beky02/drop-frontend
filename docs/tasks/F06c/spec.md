@@ -1,7 +1,7 @@
 ---
 id: F06c
 title: "Split from F06: C9a's top-up (F7 moved to F06i)"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F06b, F07b]
 frames: ["C9a"] # LiveRoom.dc.html views
 touches_money: true # true → money-reviewer

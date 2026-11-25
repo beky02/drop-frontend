@@ -1,5 +1,42 @@
 # F06c — report
 
+## Review brief
+
+- **C9a in the room** (`features/live/room-state.ts`, `live-room-screen.tsx`): quick chips ETB 50/100/200 within
+  `GET /wallet`'s `topupRoomSantim`; the button names the smallest chip covering `you.nextFeeSantim − balanceSantim`;
+  a room under the shortfall → locked "Top up to bid" + `topup.full`; phase 4 → locked, no chips, paused line. Chips and
+  button open F07b's `TopupSheet` (always mounted, memoised) with that amount; `onPaid` = `useLiveResync`; focus back to
+  the bar's button.
+- **The sheet** (`features/topup/topup-sheet.tsx`): `finalPhase` hides the offer unless a top-up runs or an order waits.
+- **Live client** (`packages/live/src/client.ts`): a `resync()` asked while a `sub` awaits sends one more after its
+  snapshot (F07b review L2); F07a's resync test updated to the new rule.
+- **Demo sim** (`lib/live-demo/sim.ts`): pushes the user's `you` when the mock's balance moves without a bid.
+- **Risk:** money shown before the server (it isn't: the bar reads `you`; B4 only on PAID); the re-sub race; the
+  sim's 100 ms watch pushing duplicates; the sheet staying open into phase 4.
+- **User's gate answers:** F7/AC 3 → F06i (blocked on request 015); B2 and B3 taken; no contract sync.
+- **Not done yet:** `pnpm verify` and the C9a screenshots — `next build` fails in this session (Google Fonts, then a
+  Turbopack worker panic), not from the diff; the gate runs once builds work. Out of scope: F7, A4b's move onto B2.
+
+## Self-review
+
+- **Server is right:** the bar reads only `you` (or the REST fallback); C9a stays until the re-sub's `you` (room test:
+  the bar unchanged after telebirr took the payment, before PAID); B4 only on PAID with `balanceAfterSantim`; the
+  wallet is invalidated by F07b's flow, never patched.
+- **Money:** santim end to end; `formatEtb` only at render; no `/ 100`, `toFixed`, `parseFloat` in the diff; the chips
+  are A4b's presets (not fees), capped at the server's `topupRoomSantim`; the shortfall is `you`'s fee − balance.
+- **Clock:** the final phase is `live.phase` (the store's server-offset clock); no `Date.now()`, timer or interval added
+  outside the demo sim's existing 100 ms watch.
+- **Idempotency:** F07b's flow makes the key at the sheet's Pay tap; the room test asserts one create with one key.
+- **New values:** `topupRoomSantim` feeds only the chips and `full`; `neededSantim` is the tapped chip or the button's
+  amount, and the sheet selects that chip within its own room (never above it).
+- **Async tests:** the room tests run the fake timers until the re-sub's `you` before asserting "Bid back".
+- **Static export:** nothing new (no Next APIs); the route still reads `?id=` in `<Suspense>`.
+- **Boundaries and privacy:** `features/live` imports `features/topup` (app-internal); `packages/live` unchanged in its
+  imports; no phone numbers.
+- **Copy:** no new strings; `live.quickTopup`, `topup.full`, `live.finalTopupPaused` exist in am and en.
+- **Screens:** not taken yet — the build can't fetch Inter from Google Fonts (no outbound network from this session).
+- **Docs:** plan's Files list matches the diff plus `e2e/live-room.ts`'s opener option (`wallet`).
+
 ## Tests proven
 
 | Test | What was broken to see it fail |

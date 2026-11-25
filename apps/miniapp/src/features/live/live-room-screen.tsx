@@ -43,6 +43,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -490,6 +491,9 @@ function clockOf(live: LiveDrop, ended: boolean): ClockCapsuleProps {
 
 type BiddableButton = Extract<RoomButton, { state: "ready" | "back" }>;
 
+/** The bar re-renders on every live message; the closed sheet doesn't need to (its props are stable). */
+const RoomTopupSheet = memo(TopupSheet);
+
 function buttonProps(
   button: RoomButton,
   onBid: (button: BiddableButton) => void,
@@ -611,6 +615,13 @@ function RoomBar({
   /** C9a's sheet: the amount a chip or the button opened it with, or null when closed. */
   const [topupFor, setTopupFor] = useState<number | null>(null);
   const barRef = useRef<HTMLElement>(null);
+  const closeTopup = useCallback(() => setTopupFor(null), []);
+  // The bar's one button keeps its element in every state: focus goes back to it (F07b review A1).
+  const topupFocus = useCallback(
+    () => barRef.current?.querySelector<HTMLElement>("button[data-state]"),
+    [],
+  );
+  const topupDeps = useMemo(() => ({ api, session, ...topup }), [api, session, topup]);
   const bidding = useBid(dropId, { api, session });
   const [ended, setEnded] = useState(false);
   /** The deadline a tap found passed (B9): a reset since (a bid accepted just before) reopens the room (L1). */
@@ -781,16 +792,15 @@ function RoomBar({
       {signedIn ? (
         // Always mounted for a signed-in user (F06c D6): B4 outlives C9a once the new balance lands, and a top-up still
         // running shows as running when the sheet opens again.
-        <TopupSheet
+        <RoomTopupSheet
           open={topupFor !== null}
-          onClose={() => setTopupFor(null)}
+          onClose={closeTopup}
           neededSantim={topupFor ?? undefined}
           signedIn={signedIn}
           onPaid={resync}
           finalPhase={live.phase !== null && live.phase.index === snapshot.phases.length - 1}
-          // The bar's one button keeps its element in every state: focus goes back to it (F07b review A1).
-          returnFocus={() => barRef.current?.querySelector<HTMLElement>("button[data-state]")}
-          deps={{ api, session, ...topup }}
+          returnFocus={topupFocus}
+          deps={topupDeps}
         />
       ) : null}
       <div className="flex flex-col gap-3">
