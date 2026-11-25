@@ -92,7 +92,7 @@ function simLine(sim: SimState): string | null {
 }
 
 const SMALL: CSSProperties = { fontSize: 13, lineHeight: "var(--lh-small, 1.5)" };
-const MUTED: CSSProperties = { ...SMALL, color: "var(--c-text-2)" };
+const MUTED: CSSProperties = { ...SMALL, color: "var(--c-v1-secondary)" };
 const STYLES = {
   // Collapsed: a thin tab on the right edge, in the screens' 16 px side gutter, where Home and the room draw nothing
   // (F06h plan G3). Its height keeps a 64 px target; it is narrower than the 48 px rule (dev tooling, the user's call).

@@ -54,7 +54,7 @@ export function WelcomeScreen(deps: LocaleDeps) {
       >
         {t("title")}
       </h1>
-      <p className="mt-1 text-body text-text-2">{t("subtitle")}</p>
+      <p className="mt-1 text-body text-v1-secondary">{t("subtitle")}</p>
 
       <section aria-labelledby="welcome-rules" className="mt-5 rounded-card bg-white p-4">
         <h2 id="welcome-rules" className="text-title text-indigo">
@@ -70,13 +70,13 @@ export function WelcomeScreen(deps: LocaleDeps) {
               >
                 {index + 1}
               </span>
-              <span className="text-body text-text-3">{t(`rules.${rule}`)}</span>
+              <span className="text-body text-v1-body">{t(`rules.${rule}`)}</span>
             </li>
           ))}
         </ol>
       </section>
 
-      <p className="mt-4 flex items-start gap-2 text-small text-text-2">
+      <p className="mt-4 flex items-start gap-2 text-small text-v1-secondary">
         <InfoIcon className="mt-px" />
         <span>{t("privacy")}</span>
       </p>
@@ -86,7 +86,7 @@ export function WelcomeScreen(deps: LocaleDeps) {
       <div className="sticky bottom-0 -mx-4 mt-auto bg-paper px-4 pt-4 pb-6">
         <Checkbox label={t("adult")} checked={adult} onChange={setAdult} disabled={isPending} />
         {/* Before the button, so a screen reader hears what the tap means before reaching it. */}
-        <p className="mt-1 text-small text-text-2">{t("accept")}</p>
+        <p className="mt-1 text-small text-v1-secondary">{t("accept")}</p>
         {/* Always mounted and never display:none, so a screen reader reads a failure as it appears. */}
         <p role="alert" className="mt-2 flex items-start gap-2 text-small text-outbid empty:mt-0">
           {failure === "offline" ? (

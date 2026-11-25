@@ -16,7 +16,7 @@ export const Join: Story = {
       <div className={`min-h-[480px] bg-paper ${ACTION_BAR_SPACE}`}>
         <ActionBar>
           <Button>{t("cta", { fee: etb(1000) })}</Button>
-          <p className="text-center text-small text-text-2">
+          <p className="text-center text-small text-v1-secondary">
             {t("closes", { time: "Nov 21, 8:00 PM" })}
           </p>
         </ActionBar>

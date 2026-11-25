@@ -25,7 +25,7 @@ export function LedgerRow({ label, amountSantim, meta }: LedgerRowProps) {
     <li className="flex items-center justify-between gap-3 border-b border-line py-3 last:border-0">
       <div className="min-w-0">
         <p className="text-body text-indigo">{label}</p>
-        {meta ? <p className="text-micro text-text-2">{meta}</p> : null}
+        {meta ? <p className="text-micro text-v1-secondary">{meta}</p> : null}
       </div>
       {/* formatEtb prints a debit's minus; a credit's plus is in the message (core-ts README). */}
       <p

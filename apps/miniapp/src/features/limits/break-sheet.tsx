@@ -62,10 +62,10 @@ export function BreakSheet({
       secondary={{ label: tAll("common.notNow"), onClick: onClose }}
     >
       <div className="flex flex-col gap-2">
-        <p className="text-body text-text-3">
+        <p className="text-body text-v1-body">
           {exclusion ? t("excludeSheetBody") : t("breakSheetBody")}
         </p>
-        {onBreak ? <p className="text-small text-text-2">{t("breakNeverShorter")}</p> : null}
+        {onBreak ? <p className="text-small text-v1-secondary">{t("breakNeverShorter")}</p> : null}
         <p role="alert" className="text-small text-outbid">
           {failed ? tAll("settings.saveFailed") : null}
         </p>

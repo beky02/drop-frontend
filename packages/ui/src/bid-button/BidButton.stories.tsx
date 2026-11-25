@@ -10,7 +10,7 @@ const noop = () => {};
 
 /** The pinned bottom bar's white (design-spec §5), where the button sits. */
 function Bar({ children }: { children: ReactNode }) {
-  return <div className="rounded-sheet bg-white p-4 shadow-sheet">{children}</div>;
+  return <div className="rounded-sheet bg-white p-4 shadow-v1-sheet">{children}</div>;
 }
 
 /** C1: the first bid, ETB 2 (200 santim). */

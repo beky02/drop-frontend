@@ -28,7 +28,7 @@ function SheetNote({
     // A refusal (a limit, a failed save) reads in the warning colour, so it isn't mistaken for small print (review D2).
     <p
       role="status"
-      className={tone === "warning" ? "text-small text-outbid" : "text-small text-text-2"}
+      className={tone === "warning" ? "text-small text-outbid" : "text-small text-v1-secondary"}
     >
       {children ? (
         <span className="mt-3 block">{children}</span>
@@ -176,7 +176,7 @@ export function JoinSheet(props: JoinSheetProps) {
       body: (
         <>
           <SheetRows rows={rows} />
-          <p className="mt-3 text-small text-text-2">
+          <p className="mt-3 text-small text-v1-secondary">
             {free
               ? t("join.noteFree", { max: etb(drop.maxSpendSantim) })
               : t("join.note", { fee: etb(fee), max: etb(drop.maxSpendSantim) })}
@@ -269,7 +269,9 @@ export function JoinSheet(props: JoinSheetProps) {
             </>
           )}
           {props.joinsAfter && !full ? (
-            <p className="mt-3 text-small text-text-2">{t("join.lowNote", { fee: etb(fee) })}</p>
+            <p className="mt-3 text-small text-v1-secondary">
+              {t("join.lowNote", { fee: etb(fee) })}
+            </p>
           ) : null}
           <SheetNote
             key="status"
@@ -301,7 +303,7 @@ export function JoinSheet(props: JoinSheetProps) {
       },
       body: (
         <>
-          <p className="text-body text-text-2">
+          <p className="text-body text-v1-secondary">
             {reminders ? t("join.inBody", { when }) : t("join.inBodyNoReminders", { when })}
           </p>
           {reminders ? (

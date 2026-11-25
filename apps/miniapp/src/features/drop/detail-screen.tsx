@@ -659,7 +659,7 @@ function DetailBar({
   const etb = useFormatEtb();
   const formatDate = useFormatDate();
   const id = encodeURIComponent(drop.id);
-  const line = "text-center text-small text-balance text-text-2";
+  const line = "text-center text-small text-balance text-v1-secondary";
   switch (cta.kind) {
     case "join": {
       // A date and time never split across the line ("2:51" / "AM").
@@ -703,7 +703,9 @@ function DetailBar({
         </>
       );
     case "signIn":
-      return <p className="py-3 text-center text-body text-text-2">{t("detail.openInTelebirr")}</p>;
+      return (
+        <p className="py-3 text-center text-body text-v1-secondary">{t("detail.openInTelebirr")}</p>
+      );
     case "closed":
     case "ended":
       return null;

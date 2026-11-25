@@ -30,7 +30,7 @@ export function ProductRow({ imageUrl, name, sub }: ProductRowProps) {
       </span>
       <span className="min-w-0 break-words">
         <span className="block text-body font-bold text-indigo">{name}</span>
-        <span className="block text-small text-text-2">{sub}</span>
+        <span className="block text-small text-v1-secondary">{sub}</span>
       </span>
     </div>
   );

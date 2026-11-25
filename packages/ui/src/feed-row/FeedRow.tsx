@@ -66,7 +66,7 @@ export const FeedRow = memo(function FeedRow(props: FeedRowProps) {
           </p>
           <Ago at={at} serverOffsetMs={serverOffsetMs} />
         </div>
-        <p className="text-small text-text-2">{phoneLine}</p>
+        <p className="text-small text-v1-secondary">{phoneLine}</p>
       </div>
     </li>
   );
@@ -87,7 +87,7 @@ function Ago({ at, serverOffsetMs }: { at: string; serverOffsetMs: number }) {
       minutes > 0 ? t("agoMin", { n: minutes }) : seconds > 0 ? t("ago", { n: seconds }) : t("now");
   }
   return (
-    <p className="shrink-0 text-micro text-text-2">
+    <p className="shrink-0 text-micro text-v1-secondary">
       <time dateTime={at}>{text}</time>
     </p>
   );

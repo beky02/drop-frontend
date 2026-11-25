@@ -40,7 +40,7 @@ const COLOURS = [
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mb-6">
-      <h2 className="mb-2 text-small font-bold text-text-2" lang="en" translate="no">
+      <h2 className="mb-2 text-small font-bold text-v1-secondary" lang="en" translate="no">
         {title}
       </h2>
       {children}
@@ -52,7 +52,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Sample({ name, children }: { name: string; children: ReactNode }) {
   return (
     <div className="mb-3">
-      <p className="text-micro text-text-2" lang="en" translate="no">
+      <p className="text-micro text-v1-secondary" lang="en" translate="no">
         {name}
       </p>
       {children}
@@ -64,7 +64,7 @@ function Swatch({ name, className }: { name: string; className: string }) {
   return (
     <figure className="w-20">
       <span className={`block ${className}`} />
-      <figcaption className="mt-1 text-micro text-text-3" lang="en" translate="no">
+      <figcaption className="mt-1 text-micro text-v1-body" lang="en" translate="no">
         {name}
       </figcaption>
     </figure>
@@ -78,7 +78,7 @@ function TokenBoard() {
       <Section title="Colours">
         <ul className="grid grid-cols-3 gap-2">
           {COLOURS.map((name) => (
-            <li key={name} className="text-micro text-text-3" lang="en" translate="no">
+            <li key={name} className="text-micro text-v1-body" lang="en" translate="no">
               <span
                 className="mb-1 block h-10 rounded-chip border border-line"
                 style={{ background: `var(--c-${name})` }}
@@ -99,10 +99,10 @@ function TokenBoard() {
           <p className="text-body">{t("states.offBody")}</p>
         </Sample>
         <Sample name="text-small · 13/18, am 13/20">
-          <p className="text-small text-text-2">{t("live.hintLoading")}</p>
+          <p className="text-small text-v1-secondary">{t("live.hintLoading")}</p>
         </Sample>
         <Sample name="text-micro · 12/16, am 13/20">
-          <p className="text-micro text-text-2">{t("live.ago", { n: 6 })}</p>
+          <p className="text-micro text-v1-secondary">{t("live.ago", { n: 6 })}</p>
         </Sample>
         <Sample name="text-clock + tabular-nums · 56/800">
           <p className="text-clock tabular-nums">{formatCountdown(52_000)}</p>
@@ -116,8 +116,8 @@ function TokenBoard() {
           />
           <Swatch name="btn 16" className="size-14 rounded-btn bg-mint" />
           <Swatch
-            name="card 20 · shadow-sheet"
-            className="size-14 rounded-card bg-white shadow-sheet"
+            name="card 20 · shadow-v1-sheet"
+            className="size-14 rounded-card bg-white shadow-v1-sheet"
           />
           <Swatch name="sheet 24 (top)" className="h-14 w-20 rounded-t-sheet bg-indigo" />
         </div>

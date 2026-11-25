@@ -178,7 +178,7 @@ function StateLayout({
       >
         {title}
       </h2>
-      <p className="mt-2 text-body text-balance text-text-2">{body}</p>
+      <p className="mt-2 text-body text-balance text-v1-secondary">{body}</p>
       {children}
       {actions ? (
         <div className={cx("flex w-full flex-col gap-1", children ? "mt-3" : "mt-6")}>
@@ -211,7 +211,7 @@ function Loading({ count = 2, slow = false }: Props<"loading">) {
         ))}
       </div>
       {/* Mounted before the note, so screen readers announce it when it appears. */}
-      <p role="status" className="text-center text-small text-text-2">
+      <p role="status" className="text-center text-small text-v1-secondary">
         {slow ? t("loadingSlow") : null}
       </p>
     </div>
@@ -240,7 +240,7 @@ function Empty({ onAlerts, alertsBusy = false, onPractice, note }: Props<"empty"
             ref={noteRef}
             role="status"
             tabIndex={-1}
-            className="text-small text-text-2 outline-none empty:min-h-0"
+            className="text-small text-v1-secondary outline-none empty:min-h-0"
           >
             {note}
           </p>
@@ -321,7 +321,7 @@ function PaymentFailed({
       }
       secondary={{ label: t("states.change"), onClick: onChangeAmount }}
     >
-      <p className="text-center text-body text-balance text-text-2">{t("states.pfBody")}</p>
+      <p className="text-center text-body text-balance text-v1-secondary">{t("states.pfBody")}</p>
       <div className="mt-4">
         <SheetRows rows={[{ label: t("states.amount"), value: amount }]} />
       </div>
@@ -433,7 +433,7 @@ function BreakCountdown({
 
   return (
     <div data-countdown className="mt-6 w-full rounded-card bg-white px-4 py-3">
-      <p id={labelId} className="text-small text-text-2">
+      <p id={labelId} className="text-small text-v1-secondary">
         {label}
       </p>
       <p

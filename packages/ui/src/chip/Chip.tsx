@@ -93,7 +93,7 @@ export function AmountChips({
                 "min-h-12 flex-1 rounded-chip border-2 bg-white px-1 text-body font-bold whitespace-nowrap text-indigo",
                 "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo",
                 chosen ? "border-indigo" : "border-line",
-                disabled && !chosen && "text-text-2",
+                disabled && !chosen && "text-v1-secondary",
               )}
             >
               {etb(amount)}

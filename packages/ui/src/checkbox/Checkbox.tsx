@@ -46,7 +46,7 @@ export function Checkbox({ label, checked, onChange, disabled = false }: Checkbo
           aria-hidden="true"
           className={cx(
             "pointer-events-none flex size-6 items-center justify-center rounded-[6px] border-2 bg-white",
-            "border-text-2 text-transparent peer-checked:border-indigo peer-checked:bg-indigo peer-checked:text-white",
+            "border-v1-secondary text-transparent peer-checked:border-indigo peer-checked:bg-indigo peer-checked:text-white",
             "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo",
           )}
         >

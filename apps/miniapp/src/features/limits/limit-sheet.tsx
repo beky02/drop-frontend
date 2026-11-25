@@ -129,9 +129,9 @@ export function LimitSheet({
           }}
           aria-invalid={showInvalid || undefined}
           aria-describedby={`${hintId} ${noteId}`}
-          className="min-h-12 rounded-btn border-2 border-text-2 bg-white px-4 text-title text-indigo tabular-nums focus-visible:border-indigo focus-visible:outline-none aria-invalid:border-outbid"
+          className="min-h-12 rounded-btn border-2 border-v1-secondary bg-white px-4 text-title text-indigo tabular-nums focus-visible:border-indigo focus-visible:outline-none aria-invalid:border-outbid"
         />
-        <p id={hintId} className="text-small text-text-2">
+        <p id={hintId} className="text-small text-v1-secondary">
           {t("nowRange", { amount: noBreak(etb(current)), ...range })}
         </p>
         <div id={noteId} className="mt-2 flex flex-col gap-1">

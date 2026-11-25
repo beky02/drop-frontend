@@ -338,7 +338,9 @@ function WaitingRoom({
         <section className="rounded-card bg-white px-4 py-6">
           {/* The product line has the date: no second one here before the server's clock (a11y A6). */}
           <StartCountdown startAt={startAt} serverOffsetMs={live.serverOffsetMs} showDate={false} />
-          <p className="mt-2 text-center text-small text-text-2">{t("home.joined", { count })}</p>
+          <p className="mt-2 text-center text-small text-v1-secondary">
+            {t("home.joined", { count })}
+          </p>
         </section>
         <RoomBoundary>
           <ReadinessCard
@@ -360,7 +362,7 @@ function WaitingRoom({
             </p>
           </div>
         )}
-        <p className="text-center text-small text-text-2">{t("wait.note")}</p>
+        <p className="text-center text-small text-v1-secondary">{t("wait.note")}</p>
       </div>
       <TopupSheet
         open={topupFor !== null}
@@ -437,7 +439,7 @@ function ReadinessCard({
         {t("readyTitle")}
       </h2>
       {/* The line is read out when it changes (a new balance, the answer after "Checking…"). */}
-      <p role="status" className="mt-2 text-body text-text-3">
+      <p role="status" className="mt-2 text-body text-v1-body">
         {line}
       </p>
       {ready ? (

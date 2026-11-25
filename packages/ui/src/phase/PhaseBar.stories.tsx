@@ -8,7 +8,7 @@ type Story = StoryObj;
 
 /** The pinned bottom bar's white (design-spec §5), under the clock. */
 function Bar({ children }: { children: ReactNode }) {
-  return <div className="rounded-sheet bg-white p-4 shadow-sheet">{children}</div>;
+  return <div className="rounded-sheet bg-white p-4 shadow-v1-sheet">{children}</div>;
 }
 
 export const WarmUp: Story = {

@@ -33,7 +33,7 @@ type Status = StatusLineProps["status"];
 const TONE = {
   outbid: "bg-outbid-bg text-outbid",
   leading: "bg-leading-bg text-leading",
-  neutral: "text-text-2",
+  neutral: "text-v1-secondary",
 } as const;
 
 /**
@@ -92,7 +92,7 @@ export function StatusLine(props: StatusLineProps) {
       text = t("pausedStatus");
       break;
     case "offline":
-      // The offline grey is for icons only (3.3:1): the text stays text-2.
+      // The offline grey is for icons only (3.3:1): the text stays v1-secondary.
       icon = <WifiOffIcon className="text-offline" />;
       text = t("offStatus");
       break;

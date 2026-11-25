@@ -54,7 +54,8 @@ function base(size: ButtonProps["size"]) {
 
 /** One fill and one text colour per state (two utilities of a kind would be decided by CSS order). */
 function look(variant: keyof typeof VARIANTS, busy: boolean, disabled: boolean) {
-  if (disabled) return variant === "text" ? "bg-transparent text-text-2" : "bg-line text-text-2";
+  if (disabled)
+    return variant === "text" ? "bg-transparent text-v1-secondary" : "bg-line text-v1-secondary";
   if (busy && variant === "primary") return "bg-mint-busy text-indigo";
   return VARIANTS[variant];
 }
