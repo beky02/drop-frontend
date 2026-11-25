@@ -96,7 +96,8 @@ None: no screen changes (`touches_ui: false`). `pnpm screens` still writes every
 - `apps/miniapp/next.config.ts`: `NEXT_PUBLIC_FAKE_LIVE_PORT`.
 - `packages/api/src/mocks/live-url.ts`: the port from the env.
 - `packages/api/src/mocks/browser-support.test.ts`: the env test; no 4175 literal.
-- `apps/miniapp/src/lib/live-demo/demo.ts`: its comment (it already uses `LOCAL_LIVE_PORT`).
+- `apps/miniapp/src/lib/live-demo/demo.ts`: no change needed (it already uses `LOCAL_LIVE_PORT`, its comment names no
+  port).
 - `apps/miniapp/src/lib/live-demo/panel.test.tsx`, `apps/miniapp/src/lib/live.test.tsx`: the address from
   `LOCAL_LIVE_PORT`/`LOCAL_LIVE_URL`, not a literal.
 - `playwright.config.ts`: ports, the glob, no Storybook.
@@ -106,6 +107,8 @@ None: no screen changes (`touches_ui: false`). `pnpm screens` still writes every
 - `e2e/live.spec.ts` → `e2e/live-build.spec.ts`.
 - `e2e/stories.ts`, `e2e/stories.spec.ts`, `e2e/story-screens.spec.ts`: deleted.
 - `docs/tasks/F20a/*`, `docs/tasks/F20d/spec.md`, `docs/tasks/F20/spec.md`, `docs/tasks/README.md` (table rows).
+- Added at review: `README.md`, `KICKOFF.md` (`pnpm storybook` → `pnpm --filter @drop/ui storybook`, S2);
+  `apps/admin/package.json`'s `start` back on 3001 (SEC2).
 
 ## Acceptance criteria → tests
 | AC | Test or evidence | How it proves it |

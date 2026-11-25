@@ -1,8 +1,7 @@
 import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import type { NextConfig } from "next";
-import { resolveApiMode } from "../../scripts/api-mode.mjs";
-import { portsFor } from "../../scripts/ports.mjs";
+import { resolveApiMode, resolveFakeLivePort } from "../../scripts/api-mode.mjs";
 
 // The mini-app ships as static files inside the telebirr WebView (ADR-F01, CLAUDE.md rule 1).
 // Only these keys belong here; scripts/check-static-export.mjs fails `pnpm check` on anything else
@@ -12,8 +11,9 @@ import { portsFor } from "../../scripts/ports.mjs";
 // Unset is mock under `next dev` and live under `next build`; any other value fails here. The resolved value is
 // inlined, so the code only ever sees "mock" or "live", and a live build drops the mock import entirely.
 //
-// NEXT_PUBLIC_FAKE_LIVE_PORT (F20a): where the mock's live tickets point, this checkout's fake live server
-// (scripts/ports.mjs). `api-mode.mjs build` sets it, so it is in the build's cache key; `next dev` gets it from here.
+// NEXT_PUBLIC_FAKE_LIVE_PORT (F20a): where the mock's live tickets point, always this checkout's fake live server
+// (scripts/ports.mjs); a different value set in the shell or an .env file fails here. `api-mode.mjs build` sets it too,
+// so it is in the build's cache key (turbo shares its cache between worktrees).
 
 // `next/constants`' PHASE_DEVELOPMENT_SERVER; the string itself, because plain Node (the static-export guard)
 // can't resolve `next/constants` without its `.js`.
@@ -48,8 +48,7 @@ export default function config(phase: string): NextConfig {
     ],
     env: {
       NEXT_PUBLIC_API_MODE: mode,
-      NEXT_PUBLIC_FAKE_LIVE_PORT:
-        process.env.NEXT_PUBLIC_FAKE_LIVE_PORT || String(portsFor().fakeLive),
+      NEXT_PUBLIC_FAKE_LIVE_PORT: resolveFakeLivePort(process.env.NEXT_PUBLIC_FAKE_LIVE_PORT),
     },
     ...(mode === "mock"
       ? { turbopack: { resolveAlias: { "msw/browser": mswBrowserAlias() } } }

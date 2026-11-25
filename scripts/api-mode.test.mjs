@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DEMO_MARKER,
   LIVE_DEV_MARKERS,
@@ -13,6 +13,7 @@ import {
   findMockCode,
   liveDevMarkers,
   resolveApiMode,
+  resolveFakeLivePort,
   syncDevWorker,
   workerSource,
 } from "./api-mode.mjs";
@@ -101,20 +102,28 @@ describe("next.config", () => {
     }
   });
 
-  it("next.config inlines this checkout's fake live port, unless the build set it (F20a)", async () => {
+  it("next.config inlines this checkout's fake live port, and refuses another (F20a)", async () => {
     const { default: config } = await import("../apps/miniapp/next.config.ts");
-    const previous = process.env.NEXT_PUBLIC_FAKE_LIVE_PORT;
     try {
-      delete process.env.NEXT_PUBLIC_FAKE_LIVE_PORT;
-      expect(config("phase-development-server").env?.NEXT_PUBLIC_FAKE_LIVE_PORT).toBe(
-        String(portsFor().fakeLive),
-      );
-      process.env.NEXT_PUBLIC_FAKE_LIVE_PORT = "29841";
-      expect(config("phase-production-build").env?.NEXT_PUBLIC_FAKE_LIVE_PORT).toBe("29841");
+      // DROP_PORT_BASE moves every port: the same in the main checkout and in a worktree.
+      vi.stubEnv("DROP_PORT_BASE", "5100");
+      vi.stubEnv("NEXT_PUBLIC_FAKE_LIVE_PORT", "");
+      expect(config("phase-development-server").env?.NEXT_PUBLIC_FAKE_LIVE_PORT).toBe("5101");
+      vi.stubEnv("NEXT_PUBLIC_FAKE_LIVE_PORT", "5101"); // what `api-mode.mjs build` sets
+      expect(config("phase-production-build").env?.NEXT_PUBLIC_FAKE_LIVE_PORT).toBe("5101");
+      // A shell variable or an .env file pointing elsewhere: the tickets would miss the fake live server.
+      vi.stubEnv("NEXT_PUBLIC_FAKE_LIVE_PORT", "29841");
+      expect(() => config("phase-production-build")).toThrow(/NEXT_PUBLIC_FAKE_LIVE_PORT.*5101/);
     } finally {
-      if (previous === undefined) delete process.env.NEXT_PUBLIC_FAKE_LIVE_PORT;
-      else process.env.NEXT_PUBLIC_FAKE_LIVE_PORT = previous;
+      vi.unstubAllEnvs();
     }
+  });
+
+  it("resolveFakeLivePort: this checkout's port, unset or equal, else it fails", () => {
+    expect(resolveFakeLivePort(undefined, LANE)).toBe(String(LANE.fakeLive));
+    expect(resolveFakeLivePort("", LANE)).toBe(String(LANE.fakeLive));
+    expect(resolveFakeLivePort(String(LANE.fakeLive), LANE)).toBe(String(LANE.fakeLive));
+    expect(() => resolveFakeLivePort("4175", LANE)).toThrow(/scripts\/ports\.mjs/);
   });
 });
 
@@ -205,6 +214,7 @@ describe("checkApiMode", () => {
       "contracts/ws-events.schema.json",
       "strictRequired",
       "live.fake.test",
+      "ws://127.0.0.1:",
       "127.0.0.1:4175",
       "mock-ticket",
     ]);
@@ -213,6 +223,7 @@ describe("checkApiMode", () => {
       "contracts/ws-events.schema.json",
       "strictRequired",
       "live.fake.test",
+      "ws://127.0.0.1:",
       `127.0.0.1:${LANE.fakeLive}`,
       "127.0.0.1:4175",
       "mock-ticket",
@@ -231,6 +242,13 @@ describe("checkApiMode", () => {
       "out/_next/static/chunks/c.js": `fetch("http://127.0.0.1:${LANE.fakeLive}/control")`,
     };
     expect(checkApiMode(app({ ...CLEAN, ...control }), "live", LANE)).toHaveLength(1);
+    // A fake live URL on any other port (a build with a stray port) is still a loopback ws: URL.
+    const stray = { "out/_next/static/chunks/s.js": 'var u="ws://127.0.0.1:5555/v1/live";' };
+    for (const ports of [MAIN_PORTS, LANE]) {
+      expect(checkApiMode(app({ ...CLEAN, ...stray }), "live", ports)).toEqual([
+        expect.stringMatching(/chunks\/s\.js: the live client's dev tools/),
+      ]);
+    }
     expect(checkApiMode(app({ ...CLEAN, ...ticketsChunk(MAIN_PORTS) }), "live", LANE)).toHaveLength(
       1,
     );
@@ -256,6 +274,12 @@ describe("checkApiMode", () => {
     expect(checkApiMode(app({ ...base, ...ticketsChunk(MAIN_PORTS) }), "mock", MAIN_PORTS)).toEqual(
       [],
     );
+    // A port that starts with 4175 isn't the main checkout's (DROP_PORT_BASE=41750 → fake live 41751).
+    const near = portsFor("/x/drop-frontend", { DROP_PORT_BASE: "41750" });
+    expect(checkApiMode(app({ ...base, ...ticketsChunk(near) }), "mock", near)).toEqual([]);
+    expect(checkApiMode(app({ ...base, ...ticketsChunk(near) }), "mock", LANE)).toEqual([
+      expect.stringMatching(/^no 127\.0\.0\.1:\d+ found/),
+    ]);
   });
 
   it("--expect mock fails when a page's first load carries the validator: it must be a lazy chunk (F05b)", () => {

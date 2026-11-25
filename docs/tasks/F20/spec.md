@@ -31,7 +31,7 @@ of the single task is in one of them (renumbered), and no file is owned by two o
 
 | Split | What | Lane | Depends on | Size |
 |---|---|---|---|---|
-| [F20a](../F20a/spec.md) | Lanes made safe: ports per checkout, `superseded`, fake timers, the Playwright config and root scripts (the e2e glob) | alone | — | M |
+| [F20a](../F20a/spec.md) | Lanes made safe: ports per checkout, a scope per run, `superseded`, the Playwright config and root scripts (the e2e glob) | alone | — | M |
 | [F20b](../F20b/spec.md) | V1 token aliases: free the three names V2 reuses | A | F20a | S |
 | [F20c](../F20c/spec.md) | `checkScreen()` and one e2e spec per area | B | F20a | M–L |
 | [F20d](../F20d/spec.md) | Fake timers in the kept-order and use-join tests (split from F20a by the owner, 25 Nov 2026) | A | F20b | S |

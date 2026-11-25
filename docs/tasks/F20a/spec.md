@@ -13,6 +13,8 @@ owns: [playwright.config.ts, package.json (scripts only; root devDependencies ho
   apps/miniapp/src/lib/live-demo/demo.ts, apps/miniapp/src/lib/live-demo/panel.test.tsx,
   apps/miniapp/src/lib/live.test.tsx, apps/miniapp/next.config.ts (the fake-live port's env only),
   docs/tasks/_template.md (the status comment only), e2e/live.ts, e2e/live.test.ts (new: scopeFor's run id),
+  "docs/tasks/F20/spec.md, docs/tasks/F20d/spec.md, docs/tasks/README.md (the F20a and F20d rows: the owner's split)",
+  "README.md, KICKOFF.md (the `pnpm storybook` line only: the root script is gone)",
   e2e/live-demo.ts (the control address only), e2e/live-socket.spec.ts (the address only), e2e/fake-live-server.ts
   (the listen port only), e2e/fake-live-server.test.ts (the origins only), e2e/dev.spec.ts,
   "e2e/live.spec.ts → e2e/live-build.spec.ts (renamed)",
@@ -74,7 +76,7 @@ Out (do not build here):
 - The rest of F04f (A11 → F20d, A5 → F22, A13 → F24, A4 and "Try again waits for `Retry-After`" → F27, SEC1–SEC3 and
   the `welcome.test.tsx` fake timers → F33).
 - BACKLOG's "Cap the fake server's scopes and frame logs" (F05b SEC3): it stays where it is.
-- `docs/tasks/README.md`, `BACKLOG.md`, CLAUDE.md, `.claude/`.
+- `docs/tasks/README.md` beyond the F20a and F20d rows, `BACKLOG.md`, CLAUDE.md, `.claude/`.
 
 ## Acceptance criteria
 Each criterion is proven by a named test, a command's output or a screenshot in `report.md`.

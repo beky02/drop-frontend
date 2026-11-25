@@ -58,11 +58,29 @@ export const MOCK_MARKERS = [
 
 /** The local fake live server's address in a build for these ports (F20a: each checkout has its own). */
 export const fakeLiveAddress = (ports = portsFor()) => `127.0.0.1:${ports.fakeLive}`;
+/** The address with no digit after it: 127.0.0.1:4175 is not in 127.0.0.1:41751. */
+const addressPattern = (address) => new RegExp(`${address.replace(/\./g, "\\.")}(?!\\d)`);
+
+/**
+ * NEXT_PUBLIC_FAKE_LIVE_PORT for the mini-app's build (F20a): always this checkout's fake live port (scripts/ports.mjs),
+ * the one `pnpm fake-live` listens on and the checks look for. A different value (a shell variable, an .env file)
+ * fails, so the build, the server and the checks never disagree.
+ */
+export function resolveFakeLivePort(value, ports = portsFor()) {
+  const port = String(ports.fakeLive);
+  if (value !== undefined && value !== "" && value !== port) {
+    throw new Error(
+      `NEXT_PUBLIC_FAKE_LIVE_PORT is ${JSON.stringify(value)}, but this checkout's fake live server listens on ${port} (scripts/ports.mjs). Unset it, or move every port with DROP_PORT_BASE.`,
+    );
+  }
+  return port;
+}
 
 /**
  * The live client's dev tools (F05b): the contract validator, which development and mock builds load lazily, and the
- * fake live servers. A live build may contain none of them (AC 3). The local fake live server's address is the
- * checkout's (F20a), and the main checkout's 4175 too: a build that missed the port (plain `next build`) has that one.
+ * fake live servers. A live build may contain none of them (AC 3). The local fake live server: a loopback `ws:` URL on
+ * any port (the mock's tickets), and the checkout's address and the main checkout's 4175 (the demo panel's control
+ * address, F20a).
  */
 export function liveDevMarkers(ports = portsFor()) {
   return [
@@ -72,6 +90,7 @@ export function liveDevMarkers(ports = portsFor()) {
       "strictRequired",
       // F05a's in-memory fake's URL, the local fake live server's address, the mock's tickets.
       "live.fake.test",
+      "ws://127.0.0.1:",
       fakeLiveAddress(ports),
       fakeLiveAddress(MAIN_PORTS),
       "mock-ticket",
@@ -199,13 +218,13 @@ export function checkApiMode(appDir, expected, ports = portsFor()) {
   const own = fakeLiveAddress(ports);
   const main = fakeLiveAddress(MAIN_PORTS);
   const all = texts(out);
-  if (!all.some(({ text }) => text.includes(own))) {
+  if (!all.some(({ text }) => addressPattern(own).test(text))) {
     problems.push(
       `no ${own} found: the mock build's live tickets should point at this checkout's fake live server (NEXT_PUBLIC_FAKE_LIVE_PORT, packages/api/src/mocks/live-url.ts), as one string the minifier keeps.`,
     );
   }
   if (own !== main) {
-    for (const { file } of all.filter(({ text }) => text.includes(main))) {
+    for (const { file } of all.filter(({ text }) => addressPattern(main).test(text))) {
       problems.push(
         `out/${file} points at ${main}, the main checkout's fake live server: this checkout's is ${own} (NEXT_PUBLIC_FAKE_LIVE_PORT).`,
       );

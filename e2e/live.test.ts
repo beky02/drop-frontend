@@ -5,21 +5,24 @@ import { portsFor } from "../scripts/ports.mjs";
 // F20a AC2 (BACKLOG "A run id in `scopeFor()`", fixed by F09): `pnpm dev` and `pnpm verify` in one checkout share its
 // fake live server, so each run's scopes are its own. Each Playwright worker process loads e2e/live.ts once: loading it
 // again here is another run.
-const run = async () => {
+const run = async (random = 0.5) => {
   vi.resetModules();
+  vi.spyOn(Math, "random").mockReturnValueOnce(random);
   return import("./live");
 };
 const info = (testId: string, workerIndex = 0, retry = 0) =>
   ({ testId, workerIndex, retry }) as TestInfo;
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   vi.resetModules();
 });
 
 describe("scopeFor", () => {
   it("two runs give the same test different scope ids, and neither is the dev session's default scope", async () => {
-    const first = await run();
-    const second = await run();
+    const first = await run(0.25);
+    const second = await run(0.75);
     const test = info("3f2a1b-c0ffee", 2, 0);
     expect(first.scopeFor(test)).toBe(first.scopeFor(test)); // stable within a run
     expect(second.scopeFor(test)).not.toBe(first.scopeFor(test));
@@ -36,8 +39,10 @@ describe("scopeFor", () => {
     expect(scope.startsWith("r")).toBe(true);
   });
 
-  it("talks to this checkout's fake live server", async () => {
-    const { FAKE_LIVE_CONTROL } = await run();
-    expect(FAKE_LIVE_CONTROL).toBe(`http://127.0.0.1:${portsFor().fakeLive}`);
+  it("talks to this checkout's fake live server (scripts/ports.mjs), not the main checkout's 4175", async () => {
+    vi.stubEnv("DROP_PORT_BASE", "5100");
+    expect((await run()).FAKE_LIVE_CONTROL).toBe("http://127.0.0.1:5101");
+    vi.stubEnv("DROP_PORT_BASE", "");
+    expect((await run()).FAKE_LIVE_CONTROL).toBe(`http://127.0.0.1:${portsFor().fakeLive}`);
   });
 });

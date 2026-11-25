@@ -95,10 +95,11 @@ describe("buildBoard: superseded (F20a AC6)", () => {
     expect(board.parents).toEqual([expect.objectContaining({ id: "F10", open: [] })]);
   });
 
-  it("a superseded parent is closed with its splits", () => {
-    const { parents, done } = buildBoard([task("F08", "superseded"), task("F08b", "todo")]);
+  it("a superseded parent is closed, like a done one; a split still open stays on the board", () => {
+    const { parents, done, ready } = buildBoard([task("F08", "superseded"), task("F08b", "todo")]);
     expect(done.map((t) => t.id)).toEqual(["F08"]);
     expect(parents).toEqual([]);
+    expect(ready.map((t) => t.id)).toEqual(["F08b"]);
   });
 });
 

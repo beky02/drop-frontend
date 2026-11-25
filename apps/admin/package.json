@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev -p $(node ../../scripts/ports.mjs adminDev)",
     "build": "next build",
-    "start": "next start -p $(node ../../scripts/ports.mjs adminDev)",
+    "start": "next start -p 3001",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests"

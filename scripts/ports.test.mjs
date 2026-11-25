@@ -16,7 +16,12 @@ describe("portsFor (F20a AC1)", () => {
   });
 
   it("../drop-frontend-a and -b get different blocks, apart from the main checkout's ports", () => {
-    for (const main of [ROOT, "/Users/someone/Downloads/drop-frontend"]) {
+    // Fixed paths: whether two other paths collide is chance (1 in 1000 blocks), so a test of this checkout's own
+    // siblings could fail on some machine for no code reason. DROP_PORT_BASE is the way out of a real collision.
+    for (const main of [
+      "/Users/someone/Downloads/drop-frontend",
+      "/home/runner/work/drop-frontend",
+    ]) {
       const a = portsFor(resolve(main, "../drop-frontend-a"), {});
       const b = portsFor(resolve(main, "../drop-frontend-b"), {});
       const taken = new Set([...values(MAIN_PORTS), ...values(a)]);
@@ -61,6 +66,12 @@ describe("portsFor (F20a AC1)", () => {
       }).trim();
     expect(JSON.parse(run())).toEqual(portsFor(ROOT, {}));
     expect(run("miniappDev")).toBe(String(portsFor(ROOT, {}).miniappDev));
+    // Plain digits also with FORCE_COLOR, which Playwright and turbo set: `next dev -p` refused a coloured number.
+    const coloured = execFileSync(process.execPath, [join(ROOT, "scripts/ports.mjs"), "adminDev"], {
+      encoding: "utf8",
+      env: { ...process.env, DROP_PORT_BASE: "", FORCE_COLOR: "1" },
+    });
+    expect(coloured).toBe(`${portsFor(ROOT, {}).adminDev}\n`);
     expect(() =>
       execFileSync(process.execPath, [join(ROOT, "scripts/ports.mjs"), "nope"], { stdio: "pipe" }),
     ).toThrow();

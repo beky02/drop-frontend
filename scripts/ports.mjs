@@ -53,8 +53,10 @@ export function portsFor(root = ROOT, env = process.env) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const ports = portsFor();
   const name = process.argv[2];
-  if (name === undefined) console.log(JSON.stringify(ports));
-  else if (Object.hasOwn(ports, name)) console.log(ports[name]);
+  // Plain text, never console.log(number): with FORCE_COLOR (Playwright, turbo) that prints a coloured number, and
+  // `next dev -p $(…)` refuses it.
+  if (name === undefined) process.stdout.write(`${JSON.stringify(ports)}\n`);
+  else if (Object.hasOwn(ports, name)) process.stdout.write(`${ports[name]}\n`);
   else {
     console.error(`ports: unknown name ${JSON.stringify(name)}: ${Object.keys(ports).join(", ")}.`);
     process.exitCode = 1;

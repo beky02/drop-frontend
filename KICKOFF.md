@@ -82,7 +82,7 @@ drop-frontend/
 | `pnpm check` | tsc, eslint (boundaries), vitest, golden tests, i18n missing-key check |
 | `pnpm verify` | check + `next build` (static export) + size-limit + Playwright e2e + axe |
 | `pnpm contract:sync` | copy contracts from `../drop-backend/contracts` (or `CONTRACTS_SRC`), regenerate `packages/api` + ws types, fail if VERSION older |
-| `pnpm storybook` | component workbench for `packages/ui` |
+| `pnpm --filter @drop/ui storybook` | component workbench for `packages/ui` (out of the gate since F20a; goes in F38) |
 | `pnpm check-changed` | lint + typecheck changed files (hook) |
 
 ## 5. How to run this kickoff with Claude Code
