@@ -91,7 +91,7 @@ frame/state in en and am at 360 × 800).
 | 1 | `pnpm screens` on main and on the branch (same base, after F20a), then `cmp`/pixel diff of every PNG | every PNG identical; the command and its output in report.md. Supporting evidence before F20a: the compiled stylesheet of both apps before/after, with names mapped back, differs only in the alias declarations and the order of the renamed rules |
 | 2 | `packages/ui/src/tokens.test.ts` › "V1 aliases" › "each alias keeps V1's value" | flipping `--c-v1-secondary` to `#3d3d5c` fails it (run shown in report.md); a swapped theme mapping fails "the theme maps each alias to its own token" |
 | 3 | `rg` over `packages/ui/src`, `apps/*/app`, `apps/*/src` for `text-text-[23]`, `[\w:-]+-text-[23]\b`, `shadow-sheet`, `var(--c-text-[23])`, `var(--e-sheet)` | no match (output in report.md) |
-| 4 | `pnpm verify` (after `git merge main` with F20a in), `pnpm size` before/after | green; size-limit figures equal |
+| 4 | `pnpm verify` (after `git merge main` with F20a in), `pnpm size` before/after | green; size-limit budget unchanged and green (bytes grow slightly with the spec's longer names: see report.md) |
 
 ## Risks
 - **Rendering (the only real risk):** a winner change between two same-property utilities, from Tailwind's name sort
