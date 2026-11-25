@@ -65,6 +65,30 @@ describe("chips", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("AmountChips: four sit 2 × 2 unless the row has 18 rem for them (a 1.3× font, F03a D5); three stay in a row", () => {
+    const { rerender } = renderIntl(
+      <AmountChips
+        label="Top up"
+        amountsSantim={[5000, 10000, 20000, 50000]}
+        value={null}
+        onChange={() => {}}
+      />,
+    );
+    const group = () => screen.getByRole("group", { name: "Top up" });
+    expect(group()).toHaveClass("grid", "grid-cols-2", "@min-[18rem]:grid-cols-4");
+    expect(group().parentElement).toHaveClass("@container");
+    rerender(
+      <AmountChips
+        label="Top up"
+        amountsSantim={[5000, 10000, 20000]}
+        value={null}
+        onChange={() => {}}
+      />,
+    );
+    expect(group()).toHaveClass("flex");
+    expect(group()).not.toHaveClass("grid");
+  });
+
   it("AmountChips with nothing chosen presses none", () => {
     renderIntl(
       <AmountChips label="Top up" amountsSantim={[5000, 10000]} value={null} onChange={() => {}} />,

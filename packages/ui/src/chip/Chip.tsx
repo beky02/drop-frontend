@@ -71,30 +71,36 @@ export function AmountChips({
   disabled = false,
 }: AmountChipsProps) {
   const etb = useFormatEtb();
+  // Four chips share one row only while it has room for them (18 rem, so it follows the phone's font scale) and sit
+  // 2 × 2 otherwise: at 1.3× four would overflow 360 px (F03a design D5). Three always fit.
+  const layout =
+    amountsSantim.length > 3 ? "grid grid-cols-2 gap-2 @min-[18rem]:grid-cols-4" : "flex gap-2";
   return (
-    <div role="group" aria-label={label} className="flex gap-2">
-      {amountsSantim.map((amount) => {
-        const chosen = amount === value;
-        return (
-          <button
-            key={amount}
-            type="button"
-            aria-pressed={chosen}
-            aria-disabled={disabled || undefined}
-            onClick={() => {
-              if (!disabled) onChange(amount);
-            }}
-            className={cx(
-              "min-h-12 flex-1 rounded-chip border-2 bg-white px-1 text-body font-bold whitespace-nowrap text-indigo",
-              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo",
-              chosen ? "border-indigo" : "border-line",
-              disabled && !chosen && "text-text-2",
-            )}
-          >
-            {etb(amount)}
-          </button>
-        );
-      })}
+    <div className="@container">
+      <div role="group" aria-label={label} className={layout}>
+        {amountsSantim.map((amount) => {
+          const chosen = amount === value;
+          return (
+            <button
+              key={amount}
+              type="button"
+              aria-pressed={chosen}
+              aria-disabled={disabled || undefined}
+              onClick={() => {
+                if (!disabled) onChange(amount);
+              }}
+              className={cx(
+                "min-h-12 flex-1 rounded-chip border-2 bg-white px-1 text-body font-bold whitespace-nowrap text-indigo",
+                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo",
+                chosen ? "border-indigo" : "border-line",
+                disabled && !chosen && "text-text-2",
+              )}
+            >
+              {etb(amount)}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

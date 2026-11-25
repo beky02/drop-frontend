@@ -11,11 +11,15 @@ import {
   type FakeLive,
   type LiveStory,
 } from "@drop/live/testing";
+import { createMockTelebirr } from "@drop/telebirr/mock";
+import { TAP_LATCH_MS } from "@drop/ui";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveRoute } from "../live/live-room-screen";
+import { memoryStorage } from "../../test/app";
 import { renderLiveRoom, serve, type RouteDeps } from "../../test/live-room";
+import { createPendingTopups } from "../topup/pending-topup";
 import { WaitRoute } from "./wait-screen";
 
 const navigation = vi.hoisted(() => {
@@ -187,8 +191,11 @@ describe("B1 — the waiting room from the server's state", () => {
     );
     expect(rows()).toEqual(["Your balance ETB 75", "All 10 bids ETB 158"]);
     expect(screen.getByText("We'll take you to the live room when it starts.")).toBeInTheDocument();
-    // No top-up on this screen (plan gate Q2): nothing here charges.
-    expect(screen.queryByRole("button", { name: /top up|ETB/i })).toBeNull();
+    // F07b: the card opens the top-up sheet; nothing on this screen charges, so no button carries a price.
+    expect(
+      within(card() as HTMLElement).getByRole("button", { name: "Top up with telebirr" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /ETB/ })).toBeNull();
     expect(navigation.replace).not.toHaveBeenCalled();
   });
 
@@ -305,6 +312,66 @@ describe("B1 — the waiting room from the server's state", () => {
     await run(3_000);
     expect(digits()).toBe("0:00");
     expect(screen.getByRole("timer")).toHaveAccessibleName("Starting now…");
+    expect(navigation.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("F07b — the card's top-up", () => {
+  it("Top up opens B2 with what is missing; the server's PAID asks the socket again and the card follows", async () => {
+    world();
+    fake.play({
+      name: "top-up",
+      dropId: TV,
+      subReplies: [
+        { messages: [story.scheduled(nowS()), youBefore()] },
+        // The answer to the sub sent again after PAID: the server's balance with the top-up in it.
+        { messages: [story.scheduled(nowS()), youBefore({ balanceSantim: 17500 })] },
+      ],
+      steps: [],
+    });
+    const mock = joinedMock();
+    const storage = memoryStorage();
+    const bridge = createMockTelebirr();
+    await open({
+      mock,
+      route: (deps) => (
+        <WaitRoute
+          api={deps.api}
+          session={deps.session}
+          topup={{
+            topups: createPendingTopups(() => storage),
+            loadBridge: async () => bridge,
+            pollMs: 5,
+            pollLimit: 60,
+          }}
+        />
+      ),
+    });
+    expect(cardLine()).toContain("You need ETB 83 more");
+    fireEvent.click(
+      within(card() as HTMLElement).getByRole("button", { name: "Top up with telebirr" }),
+    );
+    await run(50);
+    const sheet = screen.getByRole("dialog", { name: "Top up with telebirr" });
+    const pressed = within(sheet)
+      .getAllByRole("button", { pressed: true })
+      .map((chip) => text(chip));
+    expect(pressed).toEqual(["ETB 100"]);
+    expect(fake.subs(TV)).toBe(1);
+    await run(TAP_LATCH_MS);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Pay ETB 100 with telebirr" }));
+    await run(500);
+    expect(bridge.calls.pay).toHaveLength(1);
+    const done = screen.getByRole("dialog", { name: "Top-up done" });
+    expect(text(within(done).getByText(/added/))).toBe("ETB 100 added. Balance ETB 175");
+    expect(mock.db.wallet.balanceSantim).toBe(17500);
+    expect(fake.subs(TV)).toBe(2);
+    expect(cardLine()).toBe("Your balance covers all 10 bids.");
+    await run(TAP_LATCH_MS);
+    fireEvent.click(within(done).getByRole("button", { name: "Done" }));
+    await run(50);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(card() as HTMLElement).queryByRole("button")).toBeNull();
     expect(navigation.replace).not.toHaveBeenCalled();
   });
 });

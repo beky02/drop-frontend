@@ -153,7 +153,8 @@
     "allBids": "{total, plural, other {ሁሉም # ቢዶች}}",
     "readyChecking": "ቀሪ ሂሳብዎን በማረጋገጥ ላይ…",
     "readyError": "ቀሪ ሂሳብዎን ማረጋገጥ አልቻልንም።",
-    "note": "ጨረታው ሲጀምር ወደ ቀጥታ ጨረታው እንወስድዎታለን።"
+    "note": "ጨረታው ሲጀምር ወደ ቀጥታ ጨረታው እንወስድዎታለን።",
+    "topup": "በtelebirr ይሙሉ"
   },
   "live": {
     "roomTitle": "ቀጥታ ጨረታ",
@@ -316,6 +317,23 @@
     "entryRow": "የመግቢያ ክፍያ · {product}",
     "topupRow": "ሙሌት · telebirr",
     "credit": "+{amount}"
+  },
+  "topup": {
+    "title": "በtelebirr ይሙሉ",
+    "balance": "ቀሪ ሂሳብዎ",
+    "pick": "መጠን ይምረጡ",
+    "custom": "ወይም መጠኑን በብር ይጻፉ",
+    "range": "ከ{min} እስከ {max}",
+    "invalid": "ከ{min} እስከ {max} ሙሉ መጠን ይጻፉ።",
+    "note": "የሞሉት ገንዘብ ለመግቢያ ክፍያና ለቢዶች በDROP ቀሪ ሂሳብዎ ውስጥ ይቆያል። ወደ telebirr መመለስ አይቻልም።",
+    "pay": "{amount} በtelebirr ይክፈሉ",
+    "waiting": "ክፍያውን በtelebirr ይጨርሱ። ሲመለሱ ክፍያዎን እናረጋግጣለን።",
+    "doneTitle": "ሙሌቱ ተጠናቋል",
+    "added": "{amount} ተጨምሯል። ቀሪ ሂሳብ {balance}",
+    "done": "እሺ",
+    "cap": "ቀሪ ሂሳብዎ አሁን ተጨማሪ {amount} ብቻ መያዝ ይችላል። አነስ ያለ መጠን ይምረጡ።",
+    "full": "ቀሪ ሂሳብዎ አሁን ሙሌት መቀበል አይችልም።",
+    "paidWaiting": "telebirr {amount} አረጋግጧል። ቀሪ ሂሳብዎ ስለሞላ ቦታ እንደተገኘ ይጨመራል።"
   },
   "settings": {
     "title": "ቅንብሮች",
