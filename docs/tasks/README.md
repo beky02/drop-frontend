@@ -39,9 +39,12 @@ Updated 25 Nov 2026 (V2 plan, [docs/v2/plan.md](../v2/plan.md)), main `3b5397d`.
   4. **Other screens:** F34 ∥ F35.
   5. **Hardening:** [F38](F38/spec.md) Storybook out, F36 acceptance and the size budget, then F12. F37 goes when
      B26 lands.
-- **Waiting on others:** drop-backend's B17 (contract 0.13.0) → [F23](F23/spec.md), the critical path (B17 was
-  running at 25 Nov evening; the backend PM messages the version and merge commit). B26's golden patch →
-  [F37](F37/spec.md). Each screen task runs on the fake server and needs its backend task only for the real run.
+- **Waiting on others:**
+  - drop-backend's **B17 merged contract 0.13.0** on its local main (`26f3677`, 25 Nov 2026; golden files unchanged;
+    84 `x-implemented: false` marks; our three asks in). [F23](F23/spec.md) syncs it as planned, with the breaking
+    changes. Don't sync it on its own: `main` would go red.
+  - B26's golden patch → [F37](F37/spec.md).
+  - Each screen task runs on the fake server and needs its backend task only for the real run.
 - **Your asks:** approve the lines marked `pending` in [docs/v2/money-copy.md](../v2/money-copy.md) before F27
   merges; fix the 5 V2 canvas contradictions (design-spec §2.17) before the screens they touch.
 - **Pre-approved by the owner (25 Nov):** the 0.13.0 sync (F23) and B26's golden patch (F37); the CLAUDE.md and
