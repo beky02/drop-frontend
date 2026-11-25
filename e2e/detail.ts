@@ -32,6 +32,7 @@ export const JOIN_STATES = [
   "low-pending",
   "low-busy",
   "low-error",
+  "low-cap",
   "payment-failed",
   "joined",
   "joined-sms",
@@ -198,7 +199,7 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
   const setup: Setup =
     state === "free"
       ? "free"
-      : state === "low" || state === "low-pending" || state === "low-error"
+      : state === "low" || state === "low-pending" || state === "low-error" || state === "low-cap"
         ? "short"
         : state === "low-busy"
           ? "short-pending"
@@ -217,8 +218,10 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
           : state === "excluded"
             ? ["join:EXCLUDED"]
             : state === "low-error"
-              ? ["topup:BALANCE_CAP"]
-              : [];
+              ? ["topup:FLAG_OFF"] // "couldn't start"; BALANCE_CAP has its own line since F07b (low-cap)
+              : state === "low-cap"
+                ? ["topup:BALANCE_CAP"]
+                : [];
   if (state === "low-pending") {
     // An ETB 200 order telebirr may still pay, kept for this user (F04d D1): A4b's button only checks it, with that
     // amount's chip picked and locked.
@@ -300,6 +303,10 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
   }
   if (state === "low-error") {
     await expect(a4b.getByText(copy.join.topupError)).toBeVisible();
+    return;
+  }
+  if (state === "low-cap") {
+    await expect(a4b.getByText(copy.topup.cap.split("{amount}")[0]!)).toBeVisible();
     return;
   }
   await expect(page.getByRole("dialog", { name: copy.states.pfTitle })).toBeVisible();
