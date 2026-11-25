@@ -178,7 +178,7 @@ export function TopupSheet({
         secondary={done ? undefined : { label: t("common.notNow"), onClick: onClose }}
       >
         {done ? (
-          <p className="text-body text-text-3">
+          <p className="text-body text-v1-body">
             {t("topup.added", {
               amount: noBreak(etb(state.amountSantim)),
               balance: noBreak(etb(state.balanceSantim)),
@@ -227,9 +227,9 @@ export function TopupSheet({
                     onChange={(event) => setTyped(event.target.value)}
                     aria-invalid={typedProblem !== null || undefined}
                     aria-describedby={`${hintId} ${errorId}`}
-                    className="min-h-12 rounded-btn border-2 border-text-2 bg-white px-4 text-title text-indigo tabular-nums focus-visible:border-indigo focus-visible:outline-none disabled:border-line disabled:text-text-2 aria-invalid:border-outbid"
+                    className="min-h-12 rounded-btn border-2 border-v1-secondary bg-white px-4 text-title text-indigo tabular-nums focus-visible:border-indigo focus-visible:outline-none disabled:border-line disabled:text-v1-secondary aria-invalid:border-outbid"
                   />
-                  <p id={hintId} className="text-small text-text-2">
+                  <p id={hintId} className="text-small text-v1-secondary">
                     {t("topup.range", range)}
                   </p>
                   {/* Always in the tree, so a refusal is read when its text arrives. */}
@@ -243,11 +243,13 @@ export function TopupSheet({
                 </div>
               </>
             ) : null}
-            <p className="text-small text-text-2">{full ? t("topup.full") : t("topup.note")}</p>
+            <p className="text-small text-v1-secondary">
+              {full ? t("topup.full") : t("topup.note")}
+            </p>
             {/* Always in the tree: the answer after the tap is read out. */}
             <p
               role="status"
-              className={warning ? "text-small text-outbid" : "text-small text-text-2"}
+              className={warning ? "text-small text-outbid" : "text-small text-v1-secondary"}
             >
               {status}
             </p>

@@ -35,9 +35,11 @@ export function SettingsRow({ href, label, description, Link = PlainLink }: Sett
       >
         <span className="min-w-0">
           <span className="block text-body text-indigo">{label}</span>
-          {description ? <span className="block text-small text-text-2">{description}</span> : null}
+          {description ? (
+            <span className="block text-small text-v1-secondary">{description}</span>
+          ) : null}
         </span>
-        <ChevronRightIcon aria-hidden="true" className="size-5 shrink-0 text-text-2" />
+        <ChevronRightIcon aria-hidden="true" className="size-5 shrink-0 text-v1-secondary" />
       </Link>
     </li>
   );

@@ -112,9 +112,13 @@
   --color-toast: var(--c-toast);
   --color-white: var(--c-white);
   --color-scrim: var(--c-scrim);
+  /* V1 role aliases (tokens.css, F20b, until F36): V1 screens use these, not text-2, text-3 or sheet. */
+  --color-v1-secondary: var(--c-v1-secondary);
+  --color-v1-body: var(--c-v1-body);
 
   --shadow-sheet: var(--e-sheet);
   --shadow-toast: var(--e-toast);
+  --shadow-v1-sheet: var(--e-v1-sheet);
 
   --text-small--line-height: var(--lh-small);
   /* 12 px only for timestamps (design-spec §2). */

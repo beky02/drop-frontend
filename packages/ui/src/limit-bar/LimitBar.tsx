@@ -44,7 +44,7 @@ export function LimitBar({
     <section className="rounded-card bg-white p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id={titleId} className="text-small font-bold text-text-2">
+          <h2 id={titleId} className="text-small font-bold text-v1-secondary">
             {title}
           </h2>
           <p className="text-display whitespace-nowrap text-indigo tabular-nums">
@@ -57,7 +57,7 @@ export function LimitBar({
       <p
         className={cx(
           "mt-2 text-small",
-          level === "at" ? "text-phase-4" : level === "near" ? "text-outbid" : "text-text-2",
+          level === "at" ? "text-phase-4" : level === "near" ? "text-outbid" : "text-v1-secondary",
         )}
       >
         {period === "day" ? t("dailyUsed", used) : t("monthlyUsed", used)}

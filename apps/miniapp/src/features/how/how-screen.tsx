@@ -33,13 +33,13 @@ export function HowScreen() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-paper px-4 pb-6">
       <BackHeader back="/settings/">{t("title")}</BackHeader>
-      <p className="text-body text-text-3">{t("intro")}</p>
+      <p className="text-body text-v1-body">{t("intro")}</p>
       {SECTIONS.map((section) => (
         <Section key={section.title} title={t(section.title)}>
           {/* role="list": Safari drops a list's role when list-style is none. */}
           <ul role="list" className="mt-2 flex flex-col gap-2">
             {section.lines.map((line) => (
-              <li key={line} className="flex items-start gap-3 text-body text-text-3">
+              <li key={line} className="flex items-start gap-3 text-body text-v1-body">
                 <span
                   aria-hidden="true"
                   className="mt-2.5 size-1.5 shrink-0 rounded-full bg-indigo"
@@ -51,7 +51,7 @@ export function HowScreen() {
         </Section>
       ))}
       <section aria-labelledby={moreId}>
-        <h2 id={moreId} className="px-1 text-small font-bold text-text-2">
+        <h2 id={moreId} className="px-1 text-small font-bold text-v1-secondary">
           {t("moreTitle")}
         </h2>
         <ul role="list" className="mt-2 rounded-card bg-white px-4">

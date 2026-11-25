@@ -254,7 +254,7 @@ function OutcomeBody({
             <ProductPhoto imageUrl={drop.product.image} />
             {view.next === "claim" ? <Confetti /> : null}
           </div>
-          {view.next === "claim" ? <p className="text-body text-text-3">{t("wonBody")}</p> : null}
+          {view.next === "claim" ? <p className="text-body text-v1-body">{t("wonBody")}</p> : null}
           <Link
             href={`/claim/?id=${id}`}
             prefetch={false}
@@ -270,7 +270,7 @@ function OutcomeBody({
         <>
           {row}
           {/* Only for someone who took part: a watcher has nothing to be thanked for (review D1). */}
-          {result?.mine ? <p className="text-body text-text-3">{t("lostBody")}</p> : null}
+          {result?.mine ? <p className="text-body text-v1-body">{t("lostBody")}</p> : null}
           <Rows mine={result?.mine ?? null} totalBids={result?.totalBids ?? 0} />
           <BidLogLink result={result} />
           <NextDrop api={api} signedIn={signedIn} />
@@ -282,7 +282,7 @@ function OutcomeBody({
           {row}
           {view.reason ? (
             <dl data-result-rows className="rounded-card bg-white p-4">
-              <dt className="text-small text-text-2">{t("reason")}</dt>
+              <dt className="text-small text-v1-secondary">{t("reason")}</dt>
               <dd className="mt-1 text-body break-words whitespace-pre-line text-indigo">
                 {view.reason}
               </dd>
@@ -297,7 +297,7 @@ function OutcomeBody({
       return (
         <>
           {row}
-          <p className="text-body text-text-3">{t("postponedBody")}</p>
+          <p className="text-body text-v1-body">{t("postponedBody")}</p>
           <Refund santim={view.refundedSantim} />
           <UpcomingLink />
         </>
@@ -306,7 +306,7 @@ function OutcomeBody({
       return (
         <>
           {row}
-          <p className="text-body text-text-3">{t("noWinnerBody")}</p>
+          <p className="text-body text-v1-body">{t("noWinnerBody")}</p>
           <Rows mine={result?.mine ?? null} totalBids={null} />
           <BidLogLink result={result} />
           <UpcomingLink />
@@ -316,7 +316,7 @@ function OutcomeBody({
       return (
         <>
           {row}
-          <p className="text-body text-text-3">
+          <p className="text-body text-v1-body">
             {view.running ? t("pendingLive") : t("pendingScheduled")}
           </p>
           <Link
@@ -394,7 +394,7 @@ function Rows({
           key={row.label}
           className="flex items-baseline justify-between gap-4 border-b border-line py-3 last:border-b-0"
         >
-          <dt className="text-body text-text-2">{row.label}</dt>
+          <dt className="text-body text-v1-secondary">{row.label}</dt>
           <dd className="text-body font-bold text-indigo tabular-nums">{row.value}</dd>
         </div>
       ))}

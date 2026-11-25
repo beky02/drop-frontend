@@ -314,7 +314,7 @@ function RoomHeader({
           </RoomBoundary>
         </div>
       ) : null}
-      <p className="col-span-2 col-start-2 text-small text-text-2">
+      <p className="col-span-2 col-start-2 text-small text-v1-secondary">
         {/* Inline, so a wrapped line (a long count) flows under the dot instead of centring it. */}
         <span
           aria-hidden="true"
@@ -436,7 +436,7 @@ function RoomFeed({ dropId, api, session }: { dropId: string } & Pick<Deps, "api
         <LeaderRow handle={snapshot.leaderHandle} bidCount={snapshot.bidCount} you={leading} />
       ) : null}
       <section aria-labelledby={titleId}>
-        <h2 id={titleId} className="px-1 pb-1 text-small font-bold text-text-2">
+        <h2 id={titleId} className="px-1 pb-1 text-small font-bold text-v1-secondary">
           {t("live.feedTitle")}
         </h2>
         <ul className="flex flex-col gap-1">
@@ -550,7 +550,7 @@ function QuickTopup({
   return (
     <div ref={ref} className="flex flex-col gap-2">
       {/* The chips' visible label; the group is named by the same words. */}
-      <p aria-hidden="true" className="text-small font-bold text-text-2">
+      <p aria-hidden="true" className="text-small font-bold text-v1-secondary">
         {t("quickTopup")}
       </p>
       <AmountChips
@@ -585,7 +585,7 @@ function Hint({ hint }: { hint: RoomHint }) {
     default:
       text = t(hint.key);
   }
-  return <p className="text-center text-small text-text-2">{text}</p>;
+  return <p className="text-center text-small text-v1-secondary">{text}</p>;
 }
 
 /**
@@ -724,7 +724,7 @@ function RoomBar({
 
   let body: ReactNode;
   if (state.kind === "spectator") {
-    body = <p className="text-center text-body font-bold text-text-2">{t("spectator")}</p>;
+    body = <p className="text-center text-body font-bold text-v1-secondary">{t("spectator")}</p>;
   } else if (state.button.state === "syncing" && failed) {
     // The user's state couldn't be read and no `you` came: say so and offer to read it again (Q1).
     body = <GenericError onRetry={retry} busy={retrying} />;
@@ -769,7 +769,7 @@ function RoomBar({
   return (
     <section
       ref={barRef}
-      className="relative shrink-0 rounded-t-sheet bg-white px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-sheet"
+      className="relative shrink-0 rounded-t-sheet bg-white px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-v1-sheet"
     >
       <EndWatch live={live} onChange={setEnded} />
       {/* The bid's answers: always mounted, above the bar, so each new toast is read once (B7). */}

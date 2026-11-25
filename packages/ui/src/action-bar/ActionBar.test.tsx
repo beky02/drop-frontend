@@ -14,7 +14,7 @@ describe("ActionBar", () => {
     );
     const bar = document.querySelector("[data-action-bar]");
     expect(bar).toHaveClass("fixed", "bottom-0", "inset-x-0");
-    expect(bar?.firstElementChild).toHaveClass("bg-white", "rounded-t-sheet", "shadow-sheet");
+    expect(bar?.firstElementChild).toHaveClass("bg-white", "rounded-t-sheet", "shadow-v1-sheet");
     expect(screen.getByRole("button", { name: "Join drop · ETB 10" })).toBeInTheDocument();
     expect(screen.getByText("Joining closes at Nov 21, 8:00 PM")).toBeInTheDocument();
   });

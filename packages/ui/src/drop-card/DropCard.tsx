@@ -147,7 +147,7 @@ export function DropCard({
           {live ? (
             <span data-live-dot aria-hidden="true" className="size-2 rounded-full bg-phase-4" />
           ) : badgeIcon === "clock" ? (
-            <ClockIcon className="size-4 text-text-2" />
+            <ClockIcon className="size-4 text-v1-secondary" />
           ) : null}
           {badge}
         </span>
@@ -155,7 +155,7 @@ export function DropCard({
       <Heading id={nameId} className="mt-3 text-title text-indigo">
         {name}
       </Heading>
-      <p className="text-small text-text-2">{t("joined", { count: joinedCount })}</p>
+      <p className="text-small text-v1-secondary">{t("joined", { count: joinedCount })}</p>
       {href === undefined ? (
         <Button
           className="mt-3"

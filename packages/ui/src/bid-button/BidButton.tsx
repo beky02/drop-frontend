@@ -47,7 +47,7 @@ const LOOK = {
   busy: "bg-mint-busy text-indigo",
   leading: "border-2 border-leading bg-white text-leading",
   dark: "bg-indigo text-white",
-  grey: "bg-line text-text-2",
+  grey: "bg-line text-v1-secondary",
 } as const;
 
 /**

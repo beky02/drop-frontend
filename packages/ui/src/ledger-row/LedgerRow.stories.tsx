@@ -12,7 +12,7 @@ export const History: Story = {
     const t = useT("wallet");
     return (
       <section className="rounded-card bg-white px-4 py-2">
-        <h2 className="pt-2 text-small font-bold text-text-2">{t("todayH")}</h2>
+        <h2 className="pt-2 text-small font-bold text-v1-secondary">{t("todayH")}</h2>
         <ul>
           <LedgerRow
             label={t("bidRow", { n: 4, product: "Galaxy A17" })}

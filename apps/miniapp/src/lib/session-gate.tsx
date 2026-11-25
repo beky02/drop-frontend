@@ -94,7 +94,7 @@ function SignInError({
       <h1 ref={heading} tabIndex={-1} className="text-display focus:outline-none">
         {offline ? t("states.offTitle") : t("session.errorTitle")}
       </h1>
-      <p className="text-body text-text-3">
+      <p className="text-body text-v1-body">
         {offline ? t("states.offBody") : t("session.errorBody")}
       </p>
       <button

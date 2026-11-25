@@ -46,7 +46,7 @@ export function Stepper({ steps, current }: StepperProps) {
                 "flex size-8 shrink-0 items-center justify-center rounded-full text-small font-bold",
                 state === "done" && "bg-mint text-indigo",
                 state === "current" && "bg-indigo text-white",
-                state === "todo" && "border-2 border-line bg-white text-text-2",
+                state === "todo" && "border-2 border-line bg-white text-v1-secondary",
               )}
             >
               {state === "done" ? <CheckIcon className="size-4" /> : index + 1}
@@ -55,13 +55,13 @@ export function Stepper({ steps, current }: StepperProps) {
               <p
                 className={cx(
                   "text-body",
-                  state === "current" ? "font-bold text-indigo" : "text-text-3",
+                  state === "current" ? "font-bold text-indigo" : "text-v1-body",
                 )}
               >
                 {state === "done" ? <span className="sr-only">{t("stepDone")} </span> : null}
                 {step.label}
               </p>
-              {step.detail ? <p className="text-small text-text-2">{step.detail}</p> : null}
+              {step.detail ? <p className="text-small text-v1-secondary">{step.detail}</p> : null}
             </div>
           </li>
         );

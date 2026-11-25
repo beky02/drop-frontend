@@ -8,7 +8,7 @@ type Story = StoryObj;
 
 /** The pinned bottom bar's white (design-spec §5), where the bar sits. */
 function Bar({ children }: { children: ReactNode }) {
-  return <div className="rounded-sheet bg-white p-4 shadow-sheet">{children}</div>;
+  return <div className="rounded-sheet bg-white p-4 shadow-v1-sheet">{children}</div>;
 }
 
 // Sample santim: ETB 10 entry + PRD §4.2's ladder (ETB 158) = ETB 168 max; a daily limit of ETB 300.

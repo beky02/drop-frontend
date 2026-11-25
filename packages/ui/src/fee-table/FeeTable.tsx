@@ -62,7 +62,7 @@ export function FeeTable({
           <caption className="px-4 pt-4 pb-2 text-left text-title text-indigo">{title}</caption>
         )}
         <thead>
-          <tr className="text-small text-text-2">
+          <tr className="text-small text-v1-secondary">
             <td className="px-4 pb-1" />
             <th scope="col" className="pb-1 text-right font-normal">
               {t("feeCol")}
@@ -77,10 +77,10 @@ export function FeeTable({
             const last = index === rows.length - 1;
             return (
               <tr key={row.key} className="border-t border-line">
-                <th scope="row" className="px-4 py-2 text-left font-normal text-text-3">
+                <th scope="row" className="px-4 py-2 text-left font-normal text-v1-body">
                   {row.label}
                 </th>
-                <td className="py-2 text-right whitespace-nowrap text-text-3 tabular-nums">
+                <td className="py-2 text-right whitespace-nowrap text-v1-body tabular-nums">
                   {etb(row.fee)}
                 </td>
                 <td

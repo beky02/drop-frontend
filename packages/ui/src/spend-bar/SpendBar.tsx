@@ -44,7 +44,7 @@ export function SpendBar({ bidsLeft, spentSantim, maxSpendSantim, today }: Spend
 
   return (
     <div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-small text-text-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-small text-v1-secondary">
         <p data-left>
           {t("leftLabel")} <b className="text-body font-bold text-indigo">{bidsLeft}</b>
         </p>

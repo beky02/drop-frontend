@@ -40,8 +40,8 @@ export function Banner(props: BannerProps) {
     // Announced through the caller's always-mounted live region (a status region added with its text often
     // isn't read): F06 renders it inside one, as the live room's toasts are.
     return (
-      <div className={cx(BAR, "min-h-10 bg-line text-small font-bold text-text-3")}>
-        <WifiOffIcon className="size-4 text-text-2" />
+      <div className={cx(BAR, "min-h-10 bg-line text-small font-bold text-v1-body")}>
+        <WifiOffIcon className="size-4 text-v1-secondary" />
         {t("offBanner")}
       </div>
     );

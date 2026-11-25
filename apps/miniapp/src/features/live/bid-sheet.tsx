@@ -61,7 +61,7 @@ export function BidSheet({
       secondary={{ label: t("common.notNow"), onClick: onClose }}
     >
       <SheetRows rows={rows} />
-      <p className="mt-3 text-small text-text-2">{t("live.sheetBody")}</p>
+      <p className="mt-3 text-small text-v1-secondary">{t("live.sheetBody")}</p>
     </Sheet>
   );
 }

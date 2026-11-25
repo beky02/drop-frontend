@@ -12,7 +12,7 @@ describe("LimitBar", () => {
     );
     expect(screen.getByRole("heading", { name: "Daily limit" })).toBeInTheDocument();
     expect(screen.getByText("ETB 300")).toBeInTheDocument();
-    expect(screen.getByText("ETB 150 of ETB 300 today")).toHaveClass("text-text-2");
+    expect(screen.getByText("ETB 150 of ETB 300 today")).toHaveClass("text-v1-secondary");
     expect(bar(container)?.style.width).toBe("50%");
     expect(bar(container)?.parentElement).toHaveAttribute("aria-hidden", "true");
     expect(bar(container)).toHaveClass("bg-indigo");
@@ -25,7 +25,7 @@ describe("LimitBar", () => {
     expect(screen.getByText("ETB 240 of ETB 300 today")).toHaveClass("text-outbid");
     expect(bar(container)).toHaveClass("bg-outbid");
     rerender(<LimitBar title="Daily limit" period="day" spentSantim={23900} limitSantim={30000} />);
-    expect(screen.getByText("ETB 239 of ETB 300 today")).toHaveClass("text-text-2");
+    expect(screen.getByText("ETB 239 of ETB 300 today")).toHaveClass("text-v1-secondary");
     rerender(<LimitBar title="Daily limit" period="day" spentSantim={30000} limitSantim={30000} />);
     expect(screen.getByText("ETB 300 of ETB 300 today")).toHaveClass("text-phase-4");
     expect(bar(container)).toHaveClass("bg-phase-4");

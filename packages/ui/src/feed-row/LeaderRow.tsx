@@ -35,7 +35,7 @@ export function LeaderRow({ handle, bidCount, you }: LeaderRowProps) {
     >
       <Avatar handle={handle} size="lg" />
       <div className="min-w-0 flex-1">
-        <p className={cx("text-small font-bold", you ? "text-leading" : "text-text-2")}>
+        <p className={cx("text-small font-bold", you ? "text-leading" : "text-v1-secondary")}>
           {t("leaderLabel")}
         </p>
         <p className="flex items-baseline gap-1.5 text-body font-bold text-indigo">
@@ -45,7 +45,7 @@ export function LeaderRow({ handle, bidCount, you }: LeaderRowProps) {
       </div>
       <div className="shrink-0 text-right">
         <p className="text-title text-indigo tabular-nums">{number.format(bidCount)}</p>
-        <p className="text-small text-text-2">{t("bidsLabel", { count: bidCount })}</p>
+        <p className="text-small text-v1-secondary">{t("bidsLabel", { count: bidCount })}</p>
       </div>
     </div>
   );
