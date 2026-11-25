@@ -10,6 +10,8 @@ touches_ui: true # true → design-match + a11y-i18n
 touches_api: true # true → contract-keeper (request 019: join while LIVE, joinOpen)
 touches_security: false # true → security-reviewer
 ---
+> **25 Nov 2026 (V2 plan):** superseded by F27 (join live) and F28 (into the room); docs/v2/plan.md §1.
+
 # F14 — Join while live
 
 **Design frames:** A2, A3, A4, A4b, G5, and the live room's spectator state (design-spec §5 table, §8.8)  

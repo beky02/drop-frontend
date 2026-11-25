@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: deferred # proposed → accepted → in-contract → synced · phase 2 with top-ups (Q1 answered in 0.7.0/0.9.1)
 requested_by: F04d
 contract_version: 0.5.0
 ---

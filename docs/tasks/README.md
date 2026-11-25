@@ -23,24 +23,24 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 25 Nov 2026, main `aa919b6`.
+Updated 25 Nov 2026 (V2 plan, [docs/v2/plan.md](../v2/plan.md)), main `3b5397d`.
 
-- **In flight:** [F04e](F04e/spec.md) — done, merging into local `main` (fixes `20ee01b` not re-reviewed, BACKLOG §1).
-- **Next:** [F04f](F04f/spec.md) part 1 — A4's monotonic deadlines, SEC1/SEC2 at the 401 resend, M4's create resend
-  (M, ~1.5 h). Money path; with F04e's rows the spec is L, so split at its gate (BACKLOG §4).
-- **Then:** [F04f](F04f/spec.md) part 2 — A5 aborted reads, A11 + Q6 fake timers, A13 G3's wrap, A14;
-  [F10c](F10c/spec.md) — the wallet (F1); [F10d](F10d/spec.md) — Help and Report a problem.
-- **Alongside, own session:** [F11](F11/spec.md) — admin, a separate app (auth and roles first); risk: `packages/ui`,
-  the lockfile. F04f part 2's A13 and F10d edit `packages/i18n`: they conflict with every mini-app task.
-- **Your asks:** raise [020](../contract-requests/020-repeat-while-in-progress.md) and 014, then 019, 015, 017, 018 in
-  drop-backend; yes to `contracts: sync 0.12.2`; confirm or overturn F04e's A1 (BACKLOG §2); `BALANCE_CAP` before F10c.
-- **Disk nearly full:** about 800 MB free during F04e's `pnpm verify` (`ENOSPC` retries); free space before F04f.
-- **Waiting on others:** drop-backend: 014 → [F04g](F04g/spec.md) and real top-ups; 019 → [F14](F14/spec.md); 015 →
-  [F06i](F06i/spec.md); 017 → F10d's receipts. Ethio Telecom: telebirr's bridge names → real top-ups.
-- **Before real users:** the combined review pass over [BACKLOG](BACKLOG.md) §1 (now with F04e), after triaging
-  security's F04d probes; then [F12](F12/spec.md), whose non-money parts can start any time.
-- **Deferred:** [F08b](F08b/spec.md) — the practice drop, the owner's call on 24 Nov 2026; F08 stays open until it is
-  done.
+- **In flight:** none.
+- **Next:** [F20a](F20a/spec.md) — lanes made safe: ports per checkout, `superseded`, fake timers, the e2e glob (M,
+  alone). It runs alone because both lanes depend on it. [F20](F20/spec.md) is its parent (split in three, ~8 h).
+- **Then, two lanes:** lane A [F20b](F20b/spec.md) → [F21](F21/spec.md) → [F24](F24/spec.md); lane B
+  [F22](F22/spec.md) → [F20c](F20c/spec.md) → [F23](F23/spec.md) → [F25](F25/spec.md). Then F26 ∥ F27, F28 ∥ F29 (V2 playable end to end on mocks), F30 ∥ F31,
+  F32 ∥ F33 (login), F34 ∥ F35, F37 when B26 lands, F36 last.
+- **Waiting on others:** drop-backend's B17 (contract 0.13.0) → [F23](F23/spec.md), the critical path (B17 was
+  running at 25 Nov evening; the backend PM messages the version and merge commit). B26's golden patch →
+  [F37](F37/spec.md). Each screen task runs on the fake server and needs its backend task only for the real run.
+- **Your asks:** approve the lines marked `pending` in [docs/v2/money-copy.md](../v2/money-copy.md) before F27
+  merges; fix the 5 V2 canvas contradictions (design-spec §2.17) before the screens they touch.
+- **Pre-approved by the owner (25 Nov):** the 0.13.0 sync (F23) and B26's golden patch (F37); the CLAUDE.md and
+  `.claude/` edits for V2 (done in planning).
+- **Parked or later:** [F14](F14/spec.md), [F10c](F10c/spec.md), [F10d](F10d/spec.md), [F08b](F08b/spec.md)
+  superseded by V2 tasks; [F04f](F04f/spec.md) folded in; [F06i](F06i/spec.md) parked with safer play (P5);
+  [F04g](F04g/spec.md) phase 2 (top-ups); [F11](F11/spec.md) after F36; [F12](F12/spec.md) after F36.
 
 ## All tasks
 
@@ -67,7 +67,7 @@ Updated 25 Nov 2026, main `aa919b6`.
 | [F04c](F04c/spec.md) | Fix: a write belongs to its tap — identity, and a join that may have charged | — | F04b, F02e | done |
 | [F04d](F04d/spec.md) | Split from F04c: one top-up that telebirr may pay — kept order, lock, honest button | A4b, G4 | F04c | done |
 | [F04e](F04e/spec.md) | Follow-up to F04d: the join's keys and the session's resend (real top-ups wait for F04g) | — | F04d | done |
-| [F04f](F04f/spec.md) | Split from F04e: part A's second half — clocks, aborted reads, fast tests, G3's wrap | G3 | F04e | todo |
+| [F04f](F04f/spec.md) | Split from F04e: part A's second half — clocks, aborted reads, fast tests, G3's wrap | G3 | F04e | blocked |
 | [F04g](F04g/spec.md) | Split from F04e: part B — a top-up order that may still be paid (waits for contract request 014) | A4b, G4 | F04d, F07b | blocked |
 | [F05](F05/spec.md) | packages/live | — | F02 | done |
 | [F05a](F05a/spec.md) | Split from F05: live client — ticket, socket, seq, time sync, useLiveDrop | — | F02 | done |
@@ -92,17 +92,38 @@ Updated 25 Nov 2026, main `aa919b6`.
 | [F07b](F07b/spec.md) | Split from F07: the top-up sheet and the telebirr hand-off | B2–B4, G4 | F04d, F07a | done |
 | [F08](F08/spec.md) | Results + Practice drop | D1–D4, A5a–c | F06a, F06b | in_progress |
 | [F08a](F08a/spec.md) | Split from F08: the result screen (D1–D4) | D1–D4 | F06a, F06b | done |
-| [F08b](F08b/spec.md) | Split from F08: the practice drop (A5a–c) | A5a–c | F06a, F06b, F06f | todo |
+| [F08b](F08b/spec.md) | Split from F08: the practice drop (A5a–c) | A5a–c | F06a, F06b, F06f | blocked |
 | [F09](F09/spec.md) | Claim flow | E1–E3, G7 | F08a | done |
 | [F10](F10/spec.md) | Wallet, Settings, limits, help | F1–F6, G6 | F04 | in_progress |
 | [F10a](F10a/spec.md) | Split from F10: Settings, My limits and G6 | F2, F5, G6 | F04 | done |
 | [F10b](F10b/spec.md) | Split from F10: How it works, Fairness and Help (F6 moved to F10d) | F3, F4 | F10a | done |
-| [F10c](F10c/spec.md) | Split from F10: the wallet (F1) | F1 | F07b, F10a | todo |
-| [F10d](F10d/spec.md) | Split from F10b: Help and Report a problem | F6 | F10b | todo |
-| [F11](F11/spec.md) | Admin app | — | F01, F03a | todo |
-| [F12](F12/spec.md) | Hardening | all | all | todo |
+| [F10c](F10c/spec.md) | Split from F10: the wallet (F1) | F1 | F07b, F10a | blocked |
+| [F10d](F10d/spec.md) | Split from F10b: Help and Report a problem | F6 | F10b | blocked |
+| [F11](F11/spec.md) | Admin app | — | F01, F03a | blocked |
+| [F12](F12/spec.md) | Hardening | all | all | blocked |
 | [F13](F13/spec.md) | Paid bids only: remove free bids from the mini-app | A2, C1, C3, C5 | F06d, F06g | done |
 | [F14](F14/spec.md) | Join a drop while it is live (waits for contract request 019) | A2, A3, A4, A4b, G5 | F13, F04b, F06a, F07a | blocked |
+| [F20](F20/spec.md) | Storybook out, one screen-quality check, lanes made safe | — | — | todo |
+| [F20a](F20a/spec.md) | Lanes made safe: ports per checkout, superseded, fake timers, the e2e glob | — | — | todo |
+| [F20b](F20b/spec.md) | Storybook out, component tests, V1 token aliases | — | F20a | todo |
+| [F20c](F20c/spec.md) | checkScreen() and one e2e spec per area | — | F20a | todo |
+| [F21](F21/spec.md) | V2 base: tokens, i18n per namespace, every V2 route, links | — | F20b | todo |
+| [F22](F22/spec.md) | Mocks and queries per area, the x-implemented gate | — | F20a | todo |
+| [F23](F23/spec.md) | Contract 0.13.0: sync and the breaking changes | — | F22, F20c | todo |
+| [F24](F24/spec.md) | V2 kit, app shell, zustand | V2Home, V2HomeFirst, V2Drops, V2Winners, V2Me, V2Detail, … | F21 | todo |
+| [F25](F25/spec.md) | Fake server for the core loop, /config | — | F23 | todo |
+| [F26](F26/spec.md) | Home and the Drops tab | V2Home, V2HomeFirst, V2Drops | F24, F25 | todo |
+| [F27](F27/spec.md) | Detail, bid prices, join, You're in | V2Detail, V2DetailLow, V2DetailJoined, A3cLive, … | F24, F25 | todo |
+| [F28](F28/spec.md) | Live room V2 | V2LiveJoined, V2Live, V2LiveLeading, V2LiveLoading, … | F27 | todo |
+| [F29](F29/spec.md) | Waiting room and result | V2Waiting, V2Result, D1Won, D3Cancelled, D4NoWinner | F24, F25, F27 | todo |
+| [F30](F30/spec.md) | Me, My drops, language | V2Me, V2MeStates, V2MeLanguage, V2MyDrops, … | F26 | todo |
+| [F31](F31/spec.md) | Bid log, share sheet, Winners | A8BidLog, V2Share, V2Winners | F27, F29 | todo |
+| [F32](F32/spec.md) | Notifications inbox and claim | V2Notifications, V2NotificationsEmpty, E1Confirm, … | F30 | todo |
+| [F33](F33/spec.md) | Login: welcome, phone, code, new account, logout | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F30, F31 | todo |
+| [F34](F34/spec.md) | Wallet, transactions, How it works, Fairness, Help | V2Wallet, V2Transactions, V2TransactionsEmpty, … | F30 | todo |
+| [F35](F35/spec.md) | Practice and stories | V2Practice, V2PracticeQuiz, V2PracticeDone, A5Intro, … | F28, F33 | todo |
+| [F36](F36/spec.md) | V2 acceptance pass and V1 removal | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31, F32, F33, F34, F35, F37 | todo |
+| [F37](F37/spec.md) | Clock without a hard stop (with B26's golden patch) | — | F23 | todo |
 
 ## Backlog
 

@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: accepted # proposed → accepted → in-contract → synced · shape agreed (DropResult.mine.realityCheck) but parked with safer play (O20, P5)
 requested_by: F06i # was F06c; F7 moved to F06i at its plan gate, 25 Nov 2026
 contract_version: 0.10.0
 ---

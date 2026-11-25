@@ -1,7 +1,7 @@
 ---
 id: F10d
 title: "Split from F10b: Help and Report a problem"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: blocked # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F10b]
 frames: ["F6"]
 touches_money: false # true → money-reviewer
@@ -10,6 +10,8 @@ touches_ui: true # true → design-match + a11y-i18n
 touches_api: true # true → contract-keeper (POST /support/cases)
 touches_security: true # true → security-reviewer (the support message, links built from data)
 ---
+> **25 Nov 2026 (V2 plan):** superseded by F34 (V2 help); docs/v2/plan.md §1.
+
 # F10d — Help and Report a problem
 
 **Design frames:** F6 (not exported: design-spec §4 F6 and PRD §5.3 S9 are the reference)  

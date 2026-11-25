@@ -1,7 +1,7 @@
 ---
 id: F12
 title: "Hardening"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: blocked # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F01, F02, F03, F04, F05, F06, F07, F08, F09, F10, F11, F13, F14]
 frames: ["all"]
 touches_money: true # true → money-reviewer
@@ -10,6 +10,8 @@ touches_ui: true # true → design-match + a11y-i18n
 touches_api: true # true → contract-keeper
 touches_security: true # true → security-reviewer
 ---
+> **25 Nov 2026 (V2 plan):** after F36: its non-device parts are in F36, the device and real-backend runs stay here.
+
 # F12 — Hardening
 
 **Design frames:** all  

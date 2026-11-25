@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: synced # proposed → accepted → in-contract → synced · done in 0.3.0, 0.7.0 and 0.9.1 per drop-backend's audit, 25 Nov 2026
 requested_by: F01b
 contract_version: 0.1.0
 ---

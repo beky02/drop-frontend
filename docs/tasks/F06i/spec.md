@@ -10,6 +10,8 @@ touches_ui: true # true → design-match + a11y-i18n
 touches_api: true # true → contract-keeper (request 015: the server's flag)
 touches_security: false # true → security-reviewer
 ---
+> **25 Nov 2026 (V2 plan):** parked with safer play (O20, P5): the reality check is off in phase 1.
+
 # F06i — F7, the reality check
 
 **Design frames:** F7 (design-spec §4: "sheet in live/result")  

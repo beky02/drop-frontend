@@ -1,7 +1,7 @@
 ---
 id: F08b
 title: "Split from F08: the practice drop (A5a–c)"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: blocked # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F06a, F06b, F06f]
 frames: ["A5a–c"]
 touches_money: false # true → money-reviewer (nothing is charged; the room's money states must never show)
@@ -10,6 +10,8 @@ touches_ui: true # true → design-match + a11y-i18n
 touches_api: false # true → contract-keeper (practice calls no API)
 touches_security: false # true → security-reviewer
 ---
+> **25 Nov 2026 (V2 plan):** superseded by F35 (V2 practice); docs/v2/plan.md §1.
+
 # F08b — The practice drop
 
 **Design frames:** A5a–c (`LiveRoom.dc.html`'s `view` prop when exported; design-spec §4 and §5 until then)  

@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: accepted # proposed → accepted → in-contract → synced · 0.13.0: token fields deprecated, flag locked off (B18)
 requested_by: F13
 contract_version: 0.12.0
 ---

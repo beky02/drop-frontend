@@ -1,7 +1,7 @@
 ---
 id: F04f
 title: "Split from F04e: part A's second half — clocks, aborted reads, fast tests, G3's wrap"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: blocked # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F04e]
 frames: ["G3"] # A13 only
 touches_money: true # true → money-reviewer (the top-up and join deadlines, the top-up create's resend)
@@ -10,6 +10,8 @@ touches_ui: true # true → design-match + a11y-i18n (G3's "Wi-Fi", en and am)
 touches_api: true # true → contract-keeper (query functions in packages/api take the signal; M4 against the replay rule)
 touches_security: false # true → security-reviewer
 ---
+> **25 Nov 2026 (V2 plan):** folded into the V2 tasks: A11 → F20, A5 → F22, A13 → F24, A4 → F27, SEC1/SEC2 → F33 (closes it); M4 → F04g; docs/v2/plan.md §1.
+
 # F04f — Part A's second half: clocks, aborted reads, fast tests, G3's wrap
 
 **Design frames:** G3 (design-spec §6; no frames are exported yet)  

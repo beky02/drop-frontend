@@ -1,7 +1,7 @@
 ---
 id: F11
 title: "Admin app"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: blocked # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F01, F03a]
 frames: [] # no design yet; packages/ui + plain tables
 touches_money: true # true → money-reviewer
@@ -10,6 +10,8 @@ touches_ui: true # true → design-match + a11y-i18n
 touches_api: true # true → contract-keeper
 touches_security: true # true → security-reviewer
 ---
+> **25 Nov 2026 (V2 plan):** deferred by the owner until after the V2 mini-app (F36); docs/v2/plan.md §1.
+
 # F11 — Admin app
 
 **Design frames:** — (no design yet; use packages/ui + plain tables)  

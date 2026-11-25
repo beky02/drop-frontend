@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: withdrawn # proposed → accepted → in-contract → synced · moot: returns removed in 0.8.0, free tokens in 018 (audit 25 Nov 2026)
 requested_by: F01c
 contract_version: 0.1.0
 ---

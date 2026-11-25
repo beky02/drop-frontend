@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: accepted # proposed → accepted → in-contract → synced · 0.13.0: X-Server-Time on every response + CORS exposing Retry-After (B18)
 requested_by: F04
 contract_version: 0.4.0
 ---

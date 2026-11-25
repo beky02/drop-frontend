@@ -98,6 +98,31 @@ touch. Proposed for F12. Not decided yet.
 
 ## 4. Open follow-ups by the task that should take them
 
+**V2 plan (25 Nov 2026, [docs/v2/plan.md](../v2/plan.md) §1):** rows filed under a task that V2 replaces go to its
+V2 task, whose plan gate takes or leaves them:
+
+| Rows filed under | Now go to |
+|---|---|
+| F14 | F27 + F28 |
+| F10c | F34 |
+| F10d | F34 |
+| F08 / F08b | F35 |
+| F04f | its spec note: A11 → F20, A5 → F22, A13 → F24, A4 → F27, SEC1/SEC2 → F33 |
+| F04f's M4 | F04g |
+| F06i | parked with safer play (P5) |
+| F11 | after F36 |
+| F12 | F36's non-device part, then F12 |
+| "Live room polish" | F28 |
+| From F07a | F29 |
+| From F08a | F29 |
+| From F10a / F10b | F30 / F34 |
+| From F06c / F07b | phase 2 (top-ups), except copy |
+
+- [ ] F36: after F31 the V1 `shareQuery` (`packages/api/src/queries`) has no caller. Remove it, and keep the
+  deprecated `GET /drops/{id}/share` mock while the contract lists it.
+- [ ] F28 or F29: if F23 kept `get("id")` in the V1 waiting room or live room (F21 hadn't merged), move them onto
+  `useDropId()`.
+
 ### F06h, F14 — the 24 Nov 2026 product changes and walk-through
 Specs hold their scope. Rows here are the ones they should check at their plan gate:
 - [ ] **F06h:** whether the connected demo needs the mock to answer `LIMIT_REACHED_*` (today only a scenario does;

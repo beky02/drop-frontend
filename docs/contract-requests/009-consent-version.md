@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: accepted # proposed → accepted → in-contract → synced · 0.13.0 /config carries the consent version and links (B18)
 requested_by: F02c
 contract_version: 0.1.1 # our synced copy; drafted against drop-backend task/B04's 0.1.3, not on its main yet
 ---

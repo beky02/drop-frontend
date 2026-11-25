@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: accepted # proposed → accepted → in-contract → synced · 0.13.0: join while live (B20)
 requested_by: F14
 contract_version: 0.12.0
 ---

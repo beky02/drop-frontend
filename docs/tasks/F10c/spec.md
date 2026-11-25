@@ -1,7 +1,7 @@
 ---
 id: F10c
 title: "Split from F10: the wallet (F1)"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: blocked # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F07b, F10a]
 frames: ["F1"]
 touches_money: true # true → money-reviewer (balance, ledger, waiting top-ups, top-up)
@@ -10,6 +10,8 @@ touches_ui: true # true → design-match + a11y-i18n
 touches_api: true # true → contract-keeper (GET /wallet, GET /wallet/ledger)
 touches_security: false # true → security-reviewer
 ---
+> **25 Nov 2026 (V2 plan):** superseded by F34 (V2 wallet); docs/v2/plan.md §1.
+
 # F10c — The wallet (F1)
 
 **Design frames:** F1 (not exported: design-spec §4 and PRD S6 are the reference)  

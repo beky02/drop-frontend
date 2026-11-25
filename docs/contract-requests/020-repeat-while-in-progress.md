@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: accepted # proposed → accepted → in-contract → synced · 0.13.0: the in-progress rule for every keyed route (B21)
 requested_by: F04e
 contract_version: 0.12.1
 ---

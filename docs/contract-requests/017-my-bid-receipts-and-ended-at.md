@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: accepted # proposed → accepted → in-contract → synced · 0.13.0: MyDropState.bids (B23) and DropResult.endedAt (B19)
 requested_by: F10b
 contract_version: 0.12.0
 ---

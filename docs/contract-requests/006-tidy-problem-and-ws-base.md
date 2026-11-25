@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: accepted # proposed → accepted → in-contract → synced · the rest lands in 0.13.0 (B18): $defs/base.type
 requested_by: F01b
 contract_version: 0.1.0
 ---
