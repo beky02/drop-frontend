@@ -82,12 +82,34 @@ describe("product placeholder images", () => {
 
 describe("where mock tickets point (F05b)", () => {
   it("at the local fake live server, in the scope a Playwright test picked", () => {
-    expect(LOCAL_LIVE_URL).toBe("ws://127.0.0.1:4175/v1/live");
+    expect(LOCAL_LIVE_URL).toBe(`ws://127.0.0.1:${LOCAL_LIVE_PORT}/v1/live`);
     expect(new URL(LOCAL_LIVE_URL).port).toBe(String(LOCAL_LIVE_PORT));
     expect(LIVE_SCOPE_STORAGE_KEY).toBe("drop.mocks.live");
     expect(liveTicketUrl(LOCAL_LIVE_URL, null)).toBe(LOCAL_LIVE_URL);
     expect(liveTicketUrl(LOCAL_LIVE_URL, "")).toBe(LOCAL_LIVE_URL);
     expect(liveTicketUrl(LOCAL_LIVE_URL, "socket-3_a")).toBe(`${LOCAL_LIVE_URL}?scope=socket-3_a`);
+  });
+
+  it("on this checkout's port: NEXT_PUBLIC_FAKE_LIVE_PORT, which the build inlines, else the main checkout's 4175 (F20a)", async () => {
+    try {
+      vi.stubEnv("NEXT_PUBLIC_FAKE_LIVE_PORT", "29841");
+      vi.resetModules();
+      const lane = await import("./live-url");
+      expect([lane.LOCAL_LIVE_PORT, lane.LOCAL_LIVE_URL]).toEqual([
+        29841,
+        "ws://127.0.0.1:29841/v1/live",
+      ]);
+      vi.stubEnv("NEXT_PUBLIC_FAKE_LIVE_PORT", "");
+      vi.resetModules();
+      const main = await import("./live-url");
+      expect([main.LOCAL_LIVE_PORT, main.LOCAL_LIVE_URL]).toEqual([
+        4175,
+        "ws://127.0.0.1:4175/v1/live",
+      ]);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 
   it("refuses a scope that isn't 1–64 letters, digits, - or _ (nothing else reaches the URL)", () => {

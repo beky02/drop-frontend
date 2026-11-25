@@ -2,18 +2,20 @@
 // for each test, its control API, and the mock build's handle on the app's live client (`window.__dropLive`).
 // F06 and F07 drive their screens the same way, minus `followDrop` (their screens follow the drop).
 import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
-import { LOCAL_LIVE_PORT } from "../packages/api/src/mocks/live-url";
+import { portsFor } from "../scripts/ports.mjs";
 // Types only: the window handle's declaration and the server's control shapes; nothing runs from them here.
 import type {} from "../apps/miniapp/src/lib/mocks";
 import type { ControlRequest, ScopeState, ScriptName } from "./fake-live-server";
 import type { DropMessage } from "../packages/live/src/drop-state";
 import type { Error as ChannelError, ServerMessage } from "../packages/live/src/ws-types";
 
-export const FAKE_LIVE_CONTROL = `http://127.0.0.1:${LOCAL_LIVE_PORT}`;
+/** This checkout's fake live server (scripts/ports.mjs, F20a): the one the mock build's tickets point at. */
+export const FAKE_LIVE_CONTROL = `http://127.0.0.1:${portsFor().fakeLive}`;
 
 /**
  * This run's id (one per worker process). The fake live server beside `pnpm dev` outlives a run, so a scope named only
- * by the test would read an earlier run's connections there (F05f, F08a's flaky `live-socket` test).
+ * by the test would read an earlier run's connections there (F05f, F08a's flaky `live-socket` test). With it a run never
+ * reads a scope of another run or of the dev session (which uses the default scope): F09, tested in live.test.ts.
  */
 const RUN = Math.random().toString(36).slice(2, 8);
 

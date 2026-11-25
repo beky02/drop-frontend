@@ -1,8 +1,9 @@
 // Put the live room into a state by hand, for trying the room in `pnpm dev` (mock mode): it drives the local fake live
-// server (127.0.0.1:4175, `pnpm fake-live` or `pnpm dev`) in its default scope, for the mock's Galaxy A17. The page's
+// server (this checkout's, scripts/ports.mjs: 127.0.0.1:4175 in the main checkout; `pnpm fake-live` or `pnpm dev`) in
+// its default scope, for the mock's Galaxy A17. The page's
 // own "Demo" panel (F06e, mock mode only) does the same and keeps the browser mock in step; this is the terminal way.
 //
-//   open http://localhost:3000/drop/live/?id=d0000000-0000-4000-8000-0000000a1700
+//   open http://localhost:3000/drop/live/?id=d0000000-0000-4000-8000-0000000a1700   (a worktree: its miniappDev port)
 //   then pnpm exec jiti e2e/live-demo.ts <state>
 //
 // In that order under `pnpm dev`: each page load tells the fake live server the browser mock's drop (F06h plan D1:
@@ -26,8 +27,9 @@ import {
   type DemoEventName,
   type DemoRoomName,
 } from "../packages/live/src/testing/index";
+import { portsFor } from "../scripts/ports.mjs";
 
-const CONTROL = `${process.env.FAKE_LIVE_CONTROL ?? "http://127.0.0.1:4175"}/control`;
+const CONTROL = `${process.env.FAKE_LIVE_CONTROL ?? `http://127.0.0.1:${portsFor().fakeLive}`}/control`;
 const DROP = FIXTURE_IDS.galaxy;
 
 async function control(operation: object) {

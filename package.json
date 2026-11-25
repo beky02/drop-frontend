@@ -18,11 +18,9 @@
     "format:check": "prettier --check .",
     "check": "turbo run typecheck lint test && pnpm run test && node scripts/check-i18n.mjs && node scripts/sync-contracts.mjs --check-generated && pnpm run format:check && node scripts/check-static-export.mjs --source",
     "check-changed": "turbo run typecheck lint --affected",
-    "verify": "pnpm run check && pnpm run build && pnpm run size && playwright test --project=live && pnpm run build:mock && playwright test --project=static && E2E_DEV=1 playwright test --project=dev && pnpm run storybook:build && E2E_STORIES=1 playwright test --project=stories",
-    "screens": "pnpm run build:mock && pnpm run storybook:build && E2E_STORIES=1 playwright test --project=screens --project=story-screens",
+    "verify": "pnpm run check && pnpm run build && pnpm run size && playwright test --project=live && pnpm run build:mock && playwright test --project=static && E2E_DEV=1 playwright test --project=dev",
+    "screens": "pnpm run build:mock && playwright test --project=static",
     "size": "size-limit",
-    "storybook": "pnpm --filter @drop/ui storybook",
-    "storybook:build": "pnpm --filter @drop/ui build-storybook",
     "contract:sync": "node scripts/sync-contracts.mjs"
   },
   "devDependencies": {

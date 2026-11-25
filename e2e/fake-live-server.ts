@@ -4,7 +4,8 @@
 // network faults as the Vitest fake. A control API lets Playwright drive it. Test infrastructure only: nothing here is
 // bundled, and the live build is checked for its URL (scripts/api-mode.mjs).
 //
-//   pnpm fake-live                     # 127.0.0.1:4175 — `pnpm dev` and Playwright's webServer start it
+//   pnpm fake-live                     # 127.0.0.1:<this checkout's fakeLive port> (4175 in the main checkout,
+//                                      # scripts/ports.mjs) — `pnpm dev` and Playwright's webServer start it
 //   POST /control  {"scope":"t1","do":"play","script":"gap","dropId":"…"}   (JSON only; CORS for this machine's pages)
 //   GET  /state?scope=t1               connections, client frames, subs, contract violations
 //   GET  /health
@@ -12,7 +13,7 @@ import { STATUS_CODES, createServer, type IncomingMessage, type ServerResponse }
 import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
-import { LOCAL_LIVE_PORT } from "../packages/api/src/mocks/live-url";
+import { portsFor } from "../scripts/ports.mjs";
 import {
   createFakeLive,
   disconnectScript,
@@ -114,7 +115,7 @@ export interface FakeLiveServer {
 class ControlError extends Error {}
 
 export async function startFakeLiveServer({
-  port = LOCAL_LIVE_PORT,
+  port = portsFor().fakeLive,
   host = "127.0.0.1",
 }: { port?: number; host?: string } = {}): Promise<FakeLiveServer> {
   const scopes = new Map<string, Scope>();
@@ -458,14 +459,15 @@ export async function startFakeLiveServer({
   };
 }
 
-// `pnpm fake-live` (jiti e2e/fake-live-server.ts --listen): on LOCAL_LIVE_PORT until stopped. If another fake live
-// server holds the port (Playwright's, or a second `pnpm dev`), it serves; this one takes over when it stops — exiting
-// instead would make Turbo stop `pnpm dev`'s apps.
+// `pnpm fake-live` (jiti e2e/fake-live-server.ts --listen): on this checkout's port (scripts/ports.mjs, F20a) until
+// stopped. If another fake live server holds the port (Playwright's, or a second `pnpm dev`), it serves; this one takes
+// over when it stops — exiting instead would make Turbo stop `pnpm dev`'s apps.
 if (process.argv.includes("--listen")) {
+  const port = portsFor().fakeLive;
   let running: FakeLiveServer | null = null;
   let waiting = false;
   const listen = () =>
-    startFakeLiveServer().then(
+    startFakeLiveServer({ port }).then(
       (server) => {
         running = server;
         console.log(`[fake-live] ${server.url} (control ${server.controlUrl})`);
@@ -477,7 +479,7 @@ if (process.argv.includes("--listen")) {
         }
         if (!waiting) {
           console.log(
-            `[fake-live] port ${LOCAL_LIVE_PORT} is taken by another fake live server; this one takes over when it stops`,
+            `[fake-live] port ${port} is taken by another fake live server; this one takes over when it stops`,
           );
         }
         waiting = true;

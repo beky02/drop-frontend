@@ -1,6 +1,6 @@
 // F06e: the demo panel's wiring — what it sends to the fake live server (scope, order, bodies) and what it does to the
 // browser mock — with a real mock state (createMockApi) behind a stand-in `window.__dropMocks` and a recorded fetch.
-import { FIXTURE_IDS, createMockApi, type LoggedRequest } from "@drop/api/mocks";
+import { FIXTURE_IDS, LOCAL_LIVE_PORT, createMockApi, type LoggedRequest } from "@drop/api/mocks";
 import type { MockControls } from "@drop/api/mocks/browser";
 import { demoRoom } from "@drop/live/testing";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -55,7 +55,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
-      expect(url).toBe("http://127.0.0.1:4175/control");
+      expect(url).toBe(`http://127.0.0.1:${LOCAL_LIVE_PORT}/control`);
       if (refuse === "network") throw new TypeError("Failed to fetch");
       const body = JSON.parse(String(init.body)) as Sent;
       if (body.do === "reset" && !atFirstReset) {
@@ -297,7 +297,7 @@ describe("F06e — the live room's demo panel", () => {
     refuse = "network";
     await choose("outbid");
     expect(screen.getByRole("status")).toHaveTextContent(
-      /127\.0\.0\.1:4175 didn't answer.*pnpm fake-live/,
+      new RegExp(`127\\.0\\.0\\.1:${LOCAL_LIVE_PORT} didn't answer.*pnpm fake-live`),
     );
     expect(screen.getByRole("dialog")).toHaveTextContent("Room: as it opened");
   });

@@ -1,7 +1,7 @@
 ---
 id: FXX
 title: "Short imperative title"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: []
 frames: [] # design frames this task builds, e.g. ["A3", "G5"]
 touches_money: false # true → money-reviewer (fees, joins, bids, wallet, top-up, limits, refunds)

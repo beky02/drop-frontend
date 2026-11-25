@@ -263,9 +263,11 @@ describe("the fake live server", () => {
     expect(await attempt({ Origin: "https://evil.example" })).toBe("403");
     // DNS rebinding: a page on attacker.example that resolves to 127.0.0.1 sends its own Host.
     expect(await attempt({ Host: `attacker.example:${server.port}` })).toBe("403");
-    // The app's own pages (the static build, next dev) and tools without an Origin are fine.
+    // The app's own pages (the static build, next dev), on any checkout's ports (F20a), and tools without an Origin
+    // are fine.
     expect(await attempt({ Origin: "http://127.0.0.1:4173" })).toBe("open");
     expect(await attempt({ Origin: "http://localhost:3000" })).toBe("open");
+    expect(await attempt({ Origin: "http://localhost:29842" })).toBe("open");
     expect(await attempt({})).toBe("open");
 
     const status = (host: string) =>
@@ -312,7 +314,12 @@ describe("the fake live server", () => {
         JSON.stringify({ scope: "cors", do: "silence" }),
       );
 
-    for (const origin of ["http://localhost:3000", "http://127.0.0.1:4173", "http://[::1]:3000"]) {
+    for (const origin of [
+      "http://localhost:3000",
+      "http://127.0.0.1:4173",
+      "http://[::1]:3000",
+      "http://127.0.0.1:29840", // a worktree's static server (F20a)
+    ]) {
       const ok = await preflight(origin);
       expect(ok.status, origin).toBe(204);
       expect(ok.headers).toMatchObject({
