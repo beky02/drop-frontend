@@ -134,6 +134,11 @@ interface Channel {
   readonly listeners: Set<() => void>;
   /** A `sub` was sent and its snapshot hasn't come: drop events are ignored (they are in it). */
   awaiting: boolean;
+  /**
+   * `resync()` was asked while a `sub` awaited: that answer can predate the ask (a top-up credited meanwhile), so one
+   * more `sub` goes once its snapshot is in. Any `sub` sent after the ask answers it (F06c B2, F07b review L2).
+   */
+  resyncAgain: boolean;
   /** The socket generation the latest snapshot came on (-1: none). Frames on it are this drop's sign of life. */
   syncedOn: number;
   /** No sign of life for `staleAfterMs`. */
@@ -273,6 +278,7 @@ export function createLiveClient({
   function subscribeChannel(channel: Channel) {
     if (channel.notFound) return; // the server doesn't know it: asking again only counts toward its 1008 (R2)
     channel.awaiting = true;
+    channel.resyncAgain = false;
     channel.state = clearYou(channel.state);
     clearTimeout(channel.snapshotTimer);
     channel.snapshotTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.snapshotWaitMs);
@@ -370,6 +376,8 @@ export function createLiveClient({
       syncedAt ??= Date.now();
       networkFailed = false;
       tell("onSnapshot", () => onSnapshot?.(channel.dropId, message, channel.state.you));
+      // A resync asked while this answer was on its way: ask again (the `you` that follows still applies).
+      if (channel.resyncAgain && !closed) subscribeChannel(channel);
     }
     const end = channel.state.end;
     if (outcome === "applied" && end !== null && end.type !== before.end?.type) {
@@ -691,6 +699,7 @@ export function createLiveClient({
           view: idleView(dropId),
           listeners: new Set(),
           awaiting: false,
+          resyncAgain: false,
           syncedOn: -1,
           quiet: true,
           notFound: false,
@@ -721,8 +730,10 @@ export function createLiveClient({
     },
     resync(dropId) {
       const channel = channels.get(dropId);
-      if (closed || !open || !channel || channel.awaiting) return;
-      subscribeChannel(channel);
+      // Not open: the socket's own `sub` will ask, after this.
+      if (closed || !open || !channel) return;
+      if (channel.awaiting) channel.resyncAgain = true;
+      else subscribeChannel(channel);
     },
     close() {
       closed = true;

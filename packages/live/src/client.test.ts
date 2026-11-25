@@ -1606,12 +1606,45 @@ describe("resync: the user's state again after joining while watching (F07a)", (
     expect(drop.view.you).toBeNull();
 
     client.resync(DROP);
-    client.resync(DROP); // its sub is still waiting: nothing more goes out
     await run(300);
     expect(fake.subs(DROP)).toBe(2);
     expect(drop.view.snapshot).toMatchObject({ status: "SCHEDULED", isRegistered: true });
     expect(drop.view.you).toMatchObject({ isRegistered: true, balanceSantim: 7500 });
     expect(drop.view.connection).toBe("live");
+    // Answered: nothing more goes out (a second ask while it waited is the test above, F06c B2).
+    await run(3000);
+    expect(fake.subs(DROP)).toBe(2);
+  });
+
+  it("a resync asked while a sub awaits: one more sub once its snapshot is in, and the newer you wins (F06c B2)", async () => {
+    // F07b review L2: the room's re-sub after a top-up's PAID must not be lost to a sub already on its way (the
+    // reconnect after telebirr), whose answer can predate the credit.
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "paid while a sub awaits",
+      dropId: DROP,
+      subReplies: [
+        {
+          delayMs: 1000,
+          messages: [story.snapshot(3411, 2200), story.you(3411, 2200, { balanceSantim: 400 })],
+        },
+        { messages: [story.snapshot(3411, 2201), story.you(3411, 2201, { balanceSantim: 5400 })] },
+      ],
+      steps: [],
+    });
+    const drop = follow(client);
+    await run(300);
+    expect(fake.subs(DROP)).toBe(1);
+    client.resync(DROP); // the first sub's answer isn't in
+    client.resync(DROP); // asked twice: still one more sub
+    await run(300);
+    expect(fake.subs(DROP)).toBe(1);
+    await run(1000);
+    expect(fake.subs(DROP)).toBe(2);
+    await run(300);
+    expect(drop.view.you).toMatchObject({ balanceSantim: 5400 });
+    await run(3000);
+    expect(fake.subs(DROP)).toBe(2);
   });
 
   it("nothing for a drop nobody follows, before a socket is open, or on a closed client", async () => {

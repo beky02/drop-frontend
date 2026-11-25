@@ -74,7 +74,10 @@ answer. In the final phase nothing is offered: no chips, a locked button and "To
 - **i18n:** none new (`live.quickTopup`, `live.topupAmountBtn`, `live.topupBtn`, `live.hintTopup`,
   `live.finalTopupPaused`, `topup.full` exist in am and en).
 - **B2 (taken):** `packages/live/src/client.ts` `resync()` while `awaiting` sets `channel.resyncAgain`; the awaited
-  answer's snapshot (where `awaiting` clears) sends `sub` once more.
+  answer's snapshot (where `awaiting` clears) sends `sub` once more; any `sub` sent after the ask clears it. This
+  changes F07a's "one more sub on the open socket" test, which asserted the old rule (a second ask while the first
+  waits sends nothing): it now asks once and checks nothing more goes out after the answer; the second ask is the new
+  B2 test (added while implementing).
 - **B3 (taken):** `lib/live-demo/sim.ts` `watch()` sends the user's `you` (and the reply) when
   `db.wallet.balanceSantim` differs from the last one sent.
 
