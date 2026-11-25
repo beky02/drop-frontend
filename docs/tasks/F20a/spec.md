@@ -1,7 +1,7 @@
 ---
 id: F20a
 title: "Lanes made safe: ports per checkout, a scope per run, the e2e glob, superseded"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: []
 lane: alone # both lanes depend on it
 backend: [] # nothing: tooling and tests only
