@@ -1,4 +1,4 @@
-// Generated from contracts/ws-events.schema.json (contract VERSION 0.12.0) by `pnpm contract:sync`.
+// Generated from contracts/ws-events.schema.json (contract VERSION 0.12.1) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**

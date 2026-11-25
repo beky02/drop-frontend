@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.12.0) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.12.1) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -650,7 +650,7 @@ export interface paths {
         put?: never;
         /**
          * Join the drop and pay the entry fee from DROP balance (A4)
-         * @description Open from `registrationOpensAt` until `registrationClosesAt` (the start) while the drop is SCHEDULED. The entry fee is charged once and counts toward the daily and monthly limits. After a 409 INSUFFICIENT_FUNDS (A4b): top up at least max(100, shortfallSantim) and at most `Wallet.topupRoomSantim` (a preset never above that room) with that top-up's **own** key. If the room is less than that minimum, don't offer a new top-up: reopen a pending one with its key, or say what fills the room. Wait until the order is PAID with `notCreditedReason` null, then call again with this join's **original** Idempotency-Key. Failures are not stored, so the retry is evaluated again and the user can never be charged twice. The top-up can itself be refused (e.g. TOPUP_CLOSED_FINAL_PHASE, if the user is in another drop's final phase).
+         * @description Open from `registrationOpensAt` until `registrationClosesAt` (the start) while the drop is SCHEDULED. The entry fee is charged once and counts toward the daily and monthly limits. After a 409 INSUFFICIENT_FUNDS (A4b): top up at least max(100, shortfallSantim) and at most `Wallet.topupRoomSantim` (a preset never above that room) with that top-up's **own** key. If the room is less than that minimum, don't offer a new top-up: reopen a pending one with its key, or say what fills the room. Wait until the order is PAID with `notCreditedReason` null, then call again with this join's **original** Idempotency-Key. Failures are not stored, so the retry is evaluated again and the user can never be charged twice. The top-up can itself be refused (e.g. TOPUP_CLOSED_FINAL_PHASE, if the user is in another drop's final phase). While one join of the user to this drop is in progress, another one with a different key answers 503 `INTERNAL` with `Retry-After` at once (nothing charged or stored); retry it with its key. A join that finds the user's wallet busy waits at most 50 ms for it, then answers the same 503.
          */
         post: {
             parameters: {
@@ -985,7 +985,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
-                /** @description INTERNAL: briefly busy, a lock didn't come free in time. Nothing was changed or stored: retry after `Retry-After` with the same Idempotency-Key. The causes include a busy drop (other bids, the engine, an admin command) and the bidder's own wallet held by something else: one of their top-ups being settled or credited, their bid or join in another drop, the refunds of a cancelled or postponed drop (which hold each refunded participant's wallet until all of them commit), or telebirr's report of a refund being recorded. A bid never waits for that wallet while it holds the drop: it lets the drop go and tries twice more within about 70 ms, so the drop's other bids never wait for it. Each try is decided when it runs, so one that runs after the deadline is 409 TOO_LATE. */
+                /** @description INTERNAL: briefly busy, a lock didn't come free in time. Nothing was changed or stored: retry after `Retry-After` with the same Idempotency-Key. The causes include a busy drop (other bids, the engine, an admin command) and the bidder's own wallet held by something else: one of their top-ups being settled or credited, their bid or join in another drop, the refunds of a cancelled or postponed drop (which hold each refunded participant's wallet until all of them commit), or telebirr's report of a refund being recorded. A bid never waits for that wallet while it holds the drop: it lets the drop go and tries twice more within about 70 ms, so the drop's other bids never wait for it. Each try is decided when it runs, so one that runs after the deadline is 409 TOO_LATE. Each try counts against the per-user cap across drops (see Rate limits): once that is used up, the bid answers this 503 without trying again. */
                 503: {
                     headers: {
                         "Retry-After": components["headers"]["RetryAfter"];
