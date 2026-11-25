@@ -1,16 +1,17 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// tokens.css must say exactly what design-spec §2 says (ADR-F06: designers' changes are copied into it), and the
+// tokens.css must say exactly what design-spec v1 §2 says (docs/design/design-spec-v1.md until F21 moves the tokens to
+// the V2 handoff) (ADR-F06: designers' changes are copied into it), and the
 // Tailwind theme may offer no colour but those tokens.
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-const spec = read("../../../docs/design/design-spec.md");
+const spec = read("../../../docs/design/design-spec-v1.md");
 const tokensCss = read("../tokens.css");
 const stylesCss = read("../styles.css");
 
 const section = (heading: string) => {
   const start = spec.indexOf(heading);
-  if (start < 0) throw new Error(`design-spec.md has no "${heading}"`);
+  if (start < 0) throw new Error(`design-spec-v1.md has no "${heading}"`);
   const end = spec.indexOf("\n## ", start + heading.length);
   return spec.slice(start, end < 0 ? undefined : end);
 };

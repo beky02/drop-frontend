@@ -1,0 +1,149 @@
+# V2 frontend plan (approved by the owner, 25 Nov 2026)
+
+**Inputs:**
+- [docs/handoff/](../handoff/) (V2.3);
+- [design-spec v2](../design/design-spec.md), with its corrections;
+- [routes](routes.md);
+- [the backend discussion](backend-discussion.md): every owner decision;
+- `../drop-backend/docs/v2-joint-plan.md`: Appendix A is the 0.13.0 shapes, §5 the backend tasks;
+- [ADR-F11](../decisions/ADR-F11-client-state-zustand.md) (zustand).
+
+**Owner instructions:**
+- fewer days with good code quality;
+- no Storybook;
+- Home and the other screens before login;
+- a fake server for the new contract;
+- zustand for client state.
+
+Already decided: the V2 look first, V2 replaces v1, the handoff's copy except money lines, tasks run on `/pm`.
+
+## 1. Tasks
+Sizes include the task's own gate: S ≈ 1.5 h, M ≈ 2.5–3 h, L ≈ 3.5–4 h. **Backend** is what a task needs to run
+against the real backend and for its milestone check. **Every task is built on the fake server (MSW + fake-live)**
+and waits only on its frontend dependencies.
+
+| ID | Title | Size | Lane | Depends on | Backend |
+|---|---|---|---|---|---|
+| F20 | Parent, split into F20a, F20b, F20c (one task would be ~8 h) | — | — | — | — |
+| F20a | Lanes made safe: ports per checkout, `superseded`, fake timers, the e2e glob | M | alone | — | — |
+| F20b | Storybook out, component tests, V1 token aliases | M–L | A | F20a | — |
+| F20c | `checkScreen()` and one e2e spec per area | M–L | B | F20a | — |
+| F21 | V2 base: tokens, i18n per namespace, every V2 route, links | L | A | F20b | — |
+| F22 | Mocks and queries per area, the `x-implemented` gate | S | B | F20a | — |
+| F23 | Contract 0.13.0: sync and the breaking changes (fake server, live client) | L | B | F22, F20c | B17 |
+| F24 | V2 kit, app shell, zustand | L | A | F21 | — |
+| F25 | Fake server for the core loop, `/config` | M | B | F23 | B17, B18 |
+| F26 | Home and the Drops tab | L | A | F24, F25 | B19, B21, B22, B23 |
+| F27 | Detail, bid prices, join, You're in | L | B | F24, F25 | B19, B20 |
+| F28 | Live room V2 | L | A | F27 | B20, B21, B26 |
+| F29 | Waiting room and result | M | B | F24, F25, F27 | B19, B21, B25 |
+| F30 | Me, My drops, language | L | A | F26 | B22, B16 |
+| F31 | Bid log, share sheet, Winners | M | B | F27, F29 | B19, B21, B23 |
+| F32 | Notifications inbox and claim | M | A | F30 | B22, B23 |
+| F33 | Login: welcome, phone, code, new account, logout | L | B | F30, F31 | B16, B16a, B18 |
+| F34 | Wallet, transactions, How it works, Fairness, Help | M | A | F30 | B24, B16a |
+| F35 | Practice and stories | L | B | F28, F33 | — |
+| F36 | V2 acceptance pass and V1 removal | L | alone | F20–F35, F37 | all |
+| F37 | Clock without a hard stop (with B26's golden patch) | S | free lane | F23 | B26 |
+
+**Totals** (re-estimated 25 Nov 2026 after the project-lead's scope check found F20 and F26 bigger than the first
+sizes):
+- About 70–80 h of task time, including gates.
+- About 40–45 h of wall clock on two lanes: roughly 5 working days of `/pm`, not 2 weeks.
+- V2 is playable end to end on mocks after F28 ∥ F29, around day 3: Home → Detail → Join → Waiting → Live → Result.
+- The plan gate of an L task splits it when it is over about 4 h (the project-lead proposes F26a/F26b, for example).
+  That changes the count of tasks, not the total.
+
+**Older tasks:**
+
+| Task | What happens to it |
+|---|---|
+| F14 | superseded by F27 + F28 |
+| F10c | superseded by F34 |
+| F10d | superseded by F34 |
+| F08b | superseded by F35 (F08 closes with it) |
+| F04f | folded into F20a (A11 fake timers), F22 (A5 aborted reads), F24 (A13 G3's wrap), F27 (A4 monotonic deadlines, "Try again waits for Retry-After") and F33 (SEC1–SEC3 at the 401 resend, the `welcome.test.tsx` fake-timer helper); closes with F33 |
+| F04g | stays, phase 2 (top-ups); takes F04f's M4 |
+| F06i | parked with safer play (P5) |
+| F11 (admin) | later, after F36 |
+| F12 | keeps only the device and real-backend runs |
+
+Until F20a teaches the board `superseded`, superseded tasks are marked `blocked` with a pointer.
+
+## 2. Order and lanes
+1. **F20a alone.** It makes parallel lanes safe.
+2. **Lane A:** F20b → F21 → F24. **Lane B:** F22 → F20c → F23 → F25 (F20c fills the wait for drop-backend's B17).
+3. **Rounds:**
+   1. F26 ∥ F27
+   2. F28 ∥ F29
+   3. F30 ∥ F31
+   4. F32 ∥ F33
+   5. F34 ∥ F35
+4. **F37** goes into whichever lane is free when B26's golden patch lands.
+5. **F36** runs alone, last.
+
+**Lanes are git worktrees:**
+- `../drop-frontend-a` and `../drop-frontend-b`, each on its task branch.
+- The main checkout stays on `main` for the PM, which owns the board files.
+- Ports come from the checkout path (F20a), so two lanes never reuse each other's servers.
+
+**Merge protocol:**
+- A task merges `main` into its branch before its one full `pnpm verify`.
+- The PM merges with `--no-ff`, then runs `pnpm check` on `main`.
+- The PM never pairs two tasks whose specs claim the same files.
+
+## 3. File ownership: what lanes may still share
+| File or area | Only these tasks edit it |
+|---|---|
+| `packages/i18n/src/messages/common/*` | F21, F24, F36 (screen tasks own their own namespaces) |
+| `packages/ui/src/index.ts` (the barrel) | F24, F36 (screen tasks fix inside one component folder, never the barrel) |
+| `packages/live/*` | F23, F37 (F28 asks for a change through its plan) |
+| V1 `features/wait`, `features/live` | F23 (contract churn, `useDropId()`), then F28/F29 replace them; F21 doesn't touch them |
+| `apps/miniapp/src/lib/live-demo/*` (the sim, the demo panel) | F23, F28 |
+| `apps/miniapp/app/providers.tsx` | F21 only (it mounts two slot files: `src/shell/app-shell.tsx` for F24, `src/config/config-gate.tsx` for F25) |
+| `pnpm-lock.yaml`, `package.json` dependencies | F20b (removes Storybook), F24 (adds zustand) |
+| `apps/miniapp/src/routes.ts` | F21 creates every row; a screen task edits only its own rows (separate object literals) |
+| `playwright.config.ts`, root `package.json` scripts | F20a only. Screen tasks add `e2e/<area>.spec.ts` files matched by a glob |
+| `docs/tasks/README.md`, `BACKLOG.md` | the PM session on `main` |
+
+Components that one feature uses live in `apps/miniapp/src/features/<area>/components/`: ProfileCard, SmartButton,
+NotificationRow, ShareCard, OtpInput, LeaderBlock. ChecklistCard is in the kit (F24): Home and the waiting room both
+use it.
+
+## 4. The gate (every task)
+- **While iterating:**
+  - `pnpm check-changed`;
+  - single Vitest files;
+  - the task's own e2e area spec with `--grep`.
+- **Before review:** `pnpm check`, `pnpm build`, `pnpm size`.
+- **Review: one round**, by the reviewers the touches flags pick.
+  - perf-budget only when a route grows by more than 3 KB, passes 290 KB, or a dependency is added.
+  - Fixes are not re-reviewed unless a finding was a BLOCKER.
+  - MINORs go to the backlog.
+- **After fixes, with `main` merged in:** one full `pnpm verify`.
+- **Screenshots:** only for the screens the task changes, at 360 × 800 in en and am. They come from the same e2e
+  tests that run `checkScreen()`.
+- **V1 screens and their tests are deleted, not migrated.** Their logic modules are kept and reused (`cta`,
+  `join-key`, `room-state`, `bid-answer`, `readiness`, `result-view`, `claim-view`).
+- **A route over 290 KB first load blocks its merge** (the budget is 300 KB).
+
+## 5. Storybook's checks, moved (F20b, F20c)
+| What Storybook checked | Where it is checked now |
+|---|---|
+| axe, ≥ 48 px targets, nothing wider than 360, Amharic ≥ 13 px / 1.5 | `checkScreen()` in every route-state e2e test, en and am |
+| Reduced motion (banner, skeleton, clock pulse) | am states run with `reduce`; any running animation outside `[data-essential-motion]` fails |
+| Sheet focus trap, Escape, focus return | today's join sheet (F20c), then C1b (F27) |
+| AmountChips on one line | today's top-up sheet (F20c), then G1's chips (F26) |
+| Tabs arrow keys and End | today's Home (F20c), then G2 (F30) |
+| BottomNav slots and `aria-current` | today's Home (F20c), then the 4-tab shell (F24) |
+| `stories.test.tsx` state checks | each component's own Vitest test |
+| Story screenshots | the per-state PNGs from the same e2e tests |
+
+New checks the stories never had: no console error or missing message, no visible `TODO(am)` or raw key, and no full
+phone number outside E1/E2.
+
+## 6. Money copy
+- [money-copy.md](money-copy.md) holds every line about money, entry fees and refunds, in en and am.
+- The owner approves it once, before F27 merges.
+- A task that needs a line not in it adds the line there and marks it `pending`. Pending lines ship only once
+  approved.

@@ -1,0 +1,225 @@
+# DROP V2: money copy for the owner's approval
+
+**What this is.** The one sheet the owner reviews for every line about money, entry fees and refunds (decisions
+O26–O30, O42; design-spec v2 §2 item 18). Every line is drafted in English and Amharic. Lines we keep from the
+handoff (`docs/handoff/i18n/`) or from today's app (`packages/i18n/src/messages/`) are quoted exactly, with sample
+amounts turned into placeholders.
+
+**How to approve.** Change a row's status from `pending` to `approved` (edit the text first if you want it worded
+differently), then add a dated line under "Approvals" below saying what you approved or changed. **Pending lines
+don't ship:** a key whose line is still `pending` stays out of `packages/i18n`, and the screen that needs it waits.
+
+**Statuses:** `existing` = used as is · `pending` = new or changed, needs the owner's yes · `removed` = must not
+ship, with the reason · `hidden` = kept in the code but not shown in phase 1 (behind `flags.saferPlay`,
+`flags.topup` or `flags.telebirrLogin`).
+
+**Placeholders** are ICU (`{entry}`, `{fee}`, `{nextFee}`, `{maxSpend}`, `{balance}`, `{spent}`, `{refund}`,
+`{when}`…). Amounts come from the API in santim and are formatted as `ETB 1,250`. In this sheet `ETB {entry}` shows
+where the amount goes; in the code the key takes the whole `formatEtb()` output (`Pay {entry} & join`, as today's
+`join.payBtn` does). The words around it are what you approve. `{when}` is a formatted time such as `Fri 8:00 PM`.
+
+**Amharic:** neutral forms, no gendered verbs about other people (01-product §5.7); the handoff's terms (ቢድ, ጨረታ,
+መግቢያ ክፍያ, ቀሪ ሂሳብ). `TODO(am-review)` marks a line a native copywriter should check. Never used: bet, chance,
+luck, jackpot, win big.
+
+## Approvals
+_(none yet)_
+
+## 1. Join sheet (C2) and You're in (C4)
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `join.entry` | Entry fee | የመግቢያ ክፍያ | existing | row label; value `ETB {entry}` |
+| `join.from` | From your balance | ከቀሪ ሂሳብዎ | existing | value `ETB {balance} → ETB {after}` |
+| `join.during` | Bids during the drop | በጨረታው ጊዜ ቢዶች | existing | value `ETB {minBid}–{maxBid} · max ETB {maxSpend}` |
+| `join.firstBid` | Your first bid | የመጀመሪያ ቢድዎ | existing | live mode; value `ETB {fee}` |
+| `join.consent` | Entry fees aren't refunded, even if you don't bid. | የመግቢያ ክፍያዎች ባይጫረቱም እንኳ አይመለሱም። | pending | O27: the account-wide tick, no amount. TODO(am-review) |
+| `join.consentOnce` | (Asked only on your first join.) | (የሚጠየቀው በመጀመሪያ ሲቀላቀሉ ብቻ ነው።) | existing | under the tick |
+| `join.liveWarn` | It's already running and can end before you bid. The entry fee isn't refunded. | ጨረታው እየተካሄደ ነው፤ ከመጫረትዎ በፊት ሊያልቅ ይችላል። የመግቢያ ክፍያው አይመለስም። | existing | red-tinted live warning (O3) |
+| `join.pay` | Pay ETB {entry} & join | ETB {entry} ከፍዬ ልቀላቀል | existing | upcoming drop |
+| `join.payLive` | Pay ETB {entry} & enter | ETB {entry} ከፍዬ ልግባ | existing | live drop, straight into the room |
+| `join.footPay` | Paid from your DROP balance | ከDROP ቀሪ ሂሳብዎ ይከፈላል | existing | foot of both pay modes |
+| `join.yourBal` · `join.need` | Your balance · You need | ቀሪ ሂሳብዎ · የሚያስፈልግዎ | existing | low mode rows; values `ETB {balance}`, `ETB {short}` |
+| `join.errorBody` | We couldn't confirm that you joined. Try again — you can't be charged twice. | መቀላቀልዎን ማረጋገጥ አልቻልንም። እንደገና ይሞክሩ — ሁለት ጊዜ አይከፈልም። | existing | today's app; same key on retry (rule 5) |
+| `states.closedBody` (States board) | This drop ended before you joined, so nothing was charged. | ይህ ጨረታ ከመቀላቀልዎ በፊት አልቋል፤ ምንም አልተከፈለም። | existing | from the reused `States` board; O31 late join refused under the lock |
+| `join.paidL` · `join.balNow` | Entry paid · Balance now | መግቢያ ተከፍሏል · አሁን ያለዎት | existing | C4 rows; values `ETB {entry}`, `ETB {balance}` |
+| `join.doneSub` | We'll text you 15 minutes before it starts. | ከመጀመሩ 15 ደቂቃ በፊት በSMS እናሳውቅዎታለን። | pending | O21 (C4 reminder line); only when drop alerts are on. Replaces "We'll remind you before it starts." TODO(am-review) |
+| `join.consent` (handoff) | I understand the ETB 10 entry fee isn't refunded, even if I don't bid. | የETB 10 መግቢያ ክፍያው ባልጫረትም እንኳ እንደማይመለስ ተረድቻለሁ። | removed | carries an amount; replaced by the O27 tick above |
+| `join.remindL` · `join.r15` · `join.r1` · `join.rSms` | We'll remind you · 15 min before · 1 min before · By SMS too | እናስታውስዎታለን · ከ15 ደቂቃ በፊት · ከ1 ደቂቃ በፊት · በSMS ደግሞ | removed | per-drop reminder chips: O21, one SMS 15 min before; chips come with push in phase 2 |
+| `join.sms` (today's app) | Also remind me by SMS | በSMS ደግሞ አስታውሱኝ | removed | per-drop toggle, same reason (O21) |
+| `join.stTitle` · `join.stEach` · `join.stMax` · `join.stBal` · `join.payStarter` | Join the starter drop · Each bid · 5 bids max · Most you can spend · Your balance is ETB 0. ETB 10 covers the entry and all 5 bids. · Top up ETB 10 & join | (handoff am, unchanged) | removed | starter mode: no starter drop (O2) |
+| `join.limitL` · `join.limitV` · `join.limitOk` | Today's spending limit · ETB {spent} of {limit} used · Plenty left for this drop (max ETB {maxSpend}) | የዛሬ የወጪ ገደብ · ከ{limit} ETB {spent} ተጠቅመዋል · ለዚህ ጨረታ በቂ ቀሪ አለ (ቢበዛ ETB {maxSpend}) | hidden | limit meter: hidden in phase 1 (O20) |
+| `join.lowTitle` · `join.pick` · `join.math` · `join.payLow` · `join.footLow` · `join.w1`–`join.wNote` | Top up to join · Top up with telebirr · the maths line · Top up ETB {amount} & join · You approve it in telebirr with your own PIN · C3 "Almost there…" steps | (handoff am, unchanged) | hidden | top-up mode and C3: hidden in phase 1 (`flags.topup` off, O30); phase 1 shows `money.demoLow` (§10) |
+
+## 2. Detail: sticky bar, cost card, Bid prices sheet
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `common.balLabel` | Balance | ቀሪ ሂሳብ | existing | sticky bar left; value `ETB {balance}` |
+| `dropDetail.join` · `dropCard.join` | Join · ETB {entry} | ይቀላቀሉ · ETB {entry} | existing | enough balance |
+| `dropCard.joinLive` | Join live · ETB {entry} | ቀጥታውን ይቀላቀሉ · ETB {entry} | existing | live, not joined; note under it = `join.liveWarn` |
+| `dropDetail.noteOk` | The entry fee is non-refundable | የመግቢያ ክፍያ አይመለስም | existing | note under the Join button |
+| `dropDetail.noteIn` | Entry paid · starts {when} · we'll remind you | መግቢያ ተከፍሏል · {when} ይጀምራል · እናስታውስዎታለን | existing | already joined; drop "· we'll remind you" when drop alerts are off (O21) |
+| `dropDetail.costTitle` | What it can cost you | ሊያስወጣዎት የሚችለው | existing | cost card |
+| `dropDetail.costLine` | Entry ETB {entry} · bids ETB {minBid}–{maxBid} · max ETB {maxSpend} | መግቢያ ETB {entry} · ቢድ ETB {minBid}–{maxBid} · ቢበዛ ETB {maxSpend} | existing | "max ETB 168" is `maxSpendSantim`, never hard-coded |
+| `bidPricesSheet.closes` | Starts {when} · the entry fee is non-refundable | {when} ይጀምራል · የመግቢያ ክፍያ አይመለስም | existing | |
+| `bidPricesSheet.sheetSub` | Your 1st bid costs ETB {firstBid} and each next bid costs a little more. You can bid {maxBids} times at most, so this drop never costs you more than ETB {maxSpend}, entry included. | የመጀመሪያ ቢድዎ ETB {firstBid} ነው፤ ቀጣዮቹ ትንሽ ይጨምራሉ። ቢበዛ {maxBids} ጊዜ መጫረት ይችላሉ፤ ስለዚህ ይህ ጨረታ ከመግቢያው ጋር ከETB {maxSpend} በላይ አያስወጣዎትም። | existing | Bid prices sheet intro |
+| `bidPricesSheet.colTotal` | You’ve spent | ያወጡት | existing | column includes the entry |
+| `bidPricesSheet.sheetNote` | Not refunded unless the drop is cancelled. | ጨረታው ካልተሰረዘ በቀር አይመለስም። | existing | |
+| `dropDetail.topJoin` · `dropDetail.noteLow` | Top up & join · You need ETB {short} more · pay with telebirr, then you join | ሞልቼ ልቀላቀል · ተጨማሪ ETB {short} ያስፈልግዎታል · በtelebirr ከፍለው ይቀላቀላሉ | hidden | low balance: hidden in phase 1 (`flags.topup`); phase 1 shows `money.demoLow` |
+| `detail.postponed` (today's app) | This drop has been postponed. | ይህ ጨረታ ተራዝሟል። | removed | replaced by the "Moved to…" lines (§8, O6) |
+
+## 3. Live room
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `liveRoom.toastT` · `liveRoom.toastB` | You're in. · Entry ETB {entry} paid. Tap Bid when you are ready. | ገብተዋል። · የETB {entry} መግቢያ ተከፍሏል። ሲዘጋጁ ይጫረቱን ይንኩ። | existing | live-join toast |
+| `liveRoom.lJoined` | You're in. Your first bid is ETB {fee}. | ገብተዋል። የመጀመሪያ ቢድዎ ETB {fee} ነው። | existing | leader-block line |
+| `liveRoom.bid` | Bid · ETB {fee} | ይጫረቱ · ETB {fee} | existing | handoff's `{price}` renamed `{fee}` |
+| `liveRoom.back2` | Bid back · ETB {fee} | መልሰው ይጫረቱ · ETB {fee} | existing | |
+| `liveRoom.hBid` | Then ETB {nextFee} · {maxBids} bids at most | ከዚያ ETB {nextFee} · ቢበዛ {maxBids} ቢድ | existing | hint under the first bid |
+| `liveRoom.hBack` | Then ETB {nextFee} | ከዚያ ETB {nextFee} | existing | |
+| `liveRoom.spend` | {left} of {maxBids} bids left · spent ETB {spent} of {maxSpend} | ከ{maxBids} ቢዶች {left} ቀርተዋል · ወጪ ETB {spent} ከ{maxSpend} | existing | spend line; spent includes the entry |
+| `myDrops.spent` | Spent ETB {spent} of {maxSpend} | ወጪ ETB {spent} ከ{maxSpend} | existing | My drops live card |
+| `liveRoom.loading` · `liveRoom.hLoad` | Placing bid… · Locked until we confirm, so you can't pay twice | ቢድ በማስገባት ላይ… · እስክናረጋግጥ ይቆለፋል፤ ሁለት ጊዜ አይከፈልም | existing | until `bid.decisionCeilingMs` + 1 s (O26) |
+| `liveRoom.checking` | Still checking your bid… | ቢድዎን አሁንም እያረጋገጥን ነው… | pending | O26: after the ceiling; retries with the same key. TODO(am-review) |
+| `liveRoom.hCheck` | Slow network. We're still checking, and this bid can't be charged twice. | ኔትወርኩ ቀርፋፋ ነው። አሁንም እያረጋገጥን ነው፤ ይህ ቢድ ሁለት ጊዜ አይከፈልም። | pending | O26: hint under "Still checking". TODO(am-review) |
+| `liveRoom.refused` | Bid not placed. You weren't charged. | ቢዱ አልገባም። አልተከፈለዎትም። | pending | O26: only after a definite refusal, never after a timeout; the reason line comes from the error code. Replaces today's `live.failedTitle` + `live.notCharged` pair |
+| `live.unknownTitle` · `live.unknownBody` (today's app) | We couldn't confirm your bid. · If it went through, it shows in the latest bids. Tapping again can't charge you twice for it. | ቢድዎን ማረጋገጥ አልቻልንም። · ከገባ በቅርብ ቢዶች ውስጥ ይታያል። እንደገና መንካት ለእሱ ሁለት ጊዜ አያስከፍልዎትም። | existing | last fallback when "Still checking" runs out; it never says "not charged" (O26) |
+| `liveRoomEdgeCases.placedTitle` · `placedBody` | Bid #{n} placed. · ETB {fee} · you're leading | ቢድ #{n} ገብቷል። · ETB {fee} · እየመሩ ነው | existing | only after `201` (rule 2) |
+| `liveRoomEdgeCases.toastTitle` · `toastBody` | Too late. · The clock hit zero {seconds} s before your bid arrived. You weren't charged. | ዘግይቷል። · ሰዓቱ ቢድዎ ከመድረሱ {seconds} ሰከንድ በፊት ዜሮ ደርሷል። አልተከፈለዎትም። | existing | the "Too late" toast |
+| `liveRoomEdgeCases.next` · `nextLast` | Next bid ETB {fee} · then ETB {nextFee} · Next bid ETB {fee} · your last one | ቀጣዩ ቢድ ETB {fee} · ከዚያ ETB {nextFee} · ቀጣዩ ቢድ ETB {fee} · የመጨረሻዎ | existing | |
+| `liveRoomEdgeCases.allUsedStatus` | You've used all {maxBids} bids. Wait for the result. | {maxBids}ሩንም ቢዶች ተጠቅመዋል። ውጤቱን ይጠብቁ። | existing | am number suffix: use today's ICU form `live.allUsedStatus`. TODO(am-review) |
+| `liveRoomEdgeCases.hintAll` | You've reached the ETB {maxSpend} max for this drop | የዚህ ጨረታ ከፍተኛው ETB {maxSpend} ደርሷል | existing | |
+| `liveRoomEdgeCases.topupStatus` | Balance ETB {balance} · next bid ETB {fee} | ቀሪ ሂሳብ ETB {balance} · ቀጣዩ ቢድ ETB {fee} | existing | low balance, both phases |
+| `liveRoomEdgeCases.offBanner` | Reconnecting… your bids are safe | እንደገና በመገናኘት ላይ… ቢዶችዎ ደህና ናቸው | existing | |
+| `liveRoom.phases.4` | Last call | የመጨረሻ ጥሪ | pending | O18: the LAST phase (0:10), red like Final. TODO(am-review): keep it clearly apart from Final "መጨረሻ" |
+| phase line (`phases.4` + `liveRoom.resets`) | Last call · each bid puts the clock back to {time} | የመጨረሻ ጥሪ · እያንዳንዱ ቢድ ሰዓቱን ወደ {time} ይመልሳል | pending | O18; `{time}` = 0:10 from the phase's `resetS`. The `phase.soon` banner reuses `live.phaseBanner` |
+| `dropCard.phaseLast` | Last call · resets to {time} | የመጨረሻ ጥሪ · ወደ {time} | pending | O18; card and lobby phase chip |
+| `liveRoom.topup` · `liveRoom.hTop` · `liveRoom.lLow` · `liveRoomEdgeCases.topupBtn` · `quickTopup` · `hintTopup` | Top up ETB {amount} with telebirr · You come straight back here · Top up to bid back. Your next bid is ETB {fee}. · … | (handoff am, unchanged) | hidden | top-up in the room: hidden in phase 1 (`flags.topup`); phase 1 shows `liveRoom.demoLowBtn` (§10) |
+| `liveRoomEdgeCases.dailyStatus` · `dailyBtn` · `dailyLink` · `today` | You've reached your daily limit (ETB {limit}) · Daily limit reached · See my limits · Today ETB {spent} of your ETB {limit} limit | (handoff am, unchanged) | hidden | near-limit and daily-limit states: hidden in phase 1 (O20). The handoff's `today` wrongly uses `{seconds}` for the amount |
+| `liveRoomEdgeCases.sheetTitle` … `sheetNo` · today's `live.sheet*` | Before your first bid · Entry fee (paid) · 10 bids, at most · Most this drop can cost · … · Got it, bid ETB 2 | (handoff am, unchanged) | removed | no sheet in the live room (O38); costs are shown in the join sheet and the waiting room |
+| (06-acceptance, slow network) | Bid not sent. Nothing was charged. | — | removed | a timeout doesn't prove the bid wasn't charged; "not charged" only after a definite refusal (O26) |
+| `live.spectator` · `states.closedBody` (today's app) | Joining closed — watching live · Joining is closed. This drop has already started, so you can watch but can't join or bid. | (today's am, unchanged) | removed | no watching without paying, and joining stays open until the end (O3); `states.closedBody` takes the States board's line (§1) |
+
+## 4. Waiting room (C5)
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `waitingRoom.c.0` | Entry paid · ETB {entry} | መግቢያ ተከፍሏል · ETB {entry} | existing | checklist item 1 |
+| `waitingRoom.c.1` | Your ETB {balance} covers {covered} of your {maxBids} bids | ETB {balance}ዎ ከ{maxBids} ቢዶች {covered}ቱን ይሸፍናል | existing | amber when it covers fewer than all. TODO(am-review): suffixes after a placeholder (`ዎ`, `ቱን`) |
+| `waitingRoom.c.2` | Your first bid is ETB {firstBid}, then a little more each time (up to ETB {maxBid}) | የመጀመሪያ ቢድዎ ETB {firstBid} ነው፤ ቀጣዮቹ ትንሽ ይጨምራሉ (እስከ ETB {maxBid}) | existing | |
+| `waitingRoom.c.4` | Alerts on. We'll text you 15 minutes before it starts. | ማሳወቂያ በርቷል። ከመጀመሩ 15 ደቂቃ በፊት በSMS እናሳውቅዎታለን። | pending | O21: replaces "We'll buzz you when it starts" (no push in phase 1). TODO(am-review) |
+| `waitingRoom.topup` | Top up | ይሙሉ | hidden | the checklist's "Top up ›": hidden in phase 1; the amber item shows `money.demoLow` instead |
+
+## 5. Result (G4) and My drops
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `resultStates.entryLabel` · `yourBids` · `youSpent` | Entry fee · Your bids · You spent | የመግቢያ ክፍያ · የእርስዎ ቢዶች · ያወጡት | existing | won rows; values `ETB {…}` |
+| `resultStates.payForItem` | Extra to pay for the prize | ለሽልማቱ ተጨማሪ ክፍያ | pending | value `ETB 0`. The handoff says "for the phone" (sample product); a generic word is needed. TODO(am-review) |
+| `result.yoursSub` | {bids} bids · spent ETB {spent} · last bid {time} | {bids} ቢድ · ወጪ ETB {spent} · የመጨረሻ ቢድ {time} | existing | Your result card |
+| `result.wonFor` · `result.cardFoot` | Won for · {bids} bids + ETB {entry} entry · {totalBids} bids from {people} people | ለማሸነፍ የወጣ · {bids} ቢድ + ETB {entry} መግቢያ · ከ{people} ሰዎች {totalBids} ቢዶች | existing | share card; value `ETB {spent}` |
+| `resultStates.lostSummary` | ETB {entry} entry + {bids} bids (ETB {bidSpend}). {totalBids} bids in total. Every bid is in the public log. | የETB {entry} መግቢያ + {bids} ቢድ (ETB {bidSpend})። በአጠቃላይ {totalBids} ቢዶች ቀርበዋል። እያንዳንዱ ቢድ በግልፅ መዝገቡ ላይ አለ። | existing | |
+| `resultStates.cancelTitle` | This drop was cancelled | ጨረታው ተሰርዟል | existing | |
+| `resultStates.cancelBody` | It was cancelled because of a technical problem. ETB {refund} (entry + bids) is back in your balance. | ይህ ጨረታ በቴክኒክ ችግር ምክንያት ተሰርዟል። ETB {refund} (መግቢያ + ቢዶች) ወደ ቀሪ ሂሳብዎ ተመልሷል። | existing | the cancelled refund line, to the DROP balance. Use the reason sentence only when it's true; else today's `result.refunded` "{amount} is back in your balance." |
+| `resultStates.refund` · `resultStates.balance` | Refunded · Balance now | ተመላሽ · አሁን ያለዎት ቀሪ ሂሳብ | existing | |
+| `myDrops.seeTx` | See it in transactions | በግብይቶች ውስጥ ይመልከቱ | existing | cancelled row: "Refunded · See it in transactions" |
+| `resultStates.noTitle` | No bids were placed | ምንም ቢድ አልቀረበም | existing | consider "No winner" / "አሸናፊ የለም" so the body doesn't repeat it |
+| `resultStates.noBody` | No bids were placed, so there's no winner. Entry fees aren't refunded. | ምንም ቢድ ስላልቀረበ አሸናፊ የለም። የመግቢያ ክፍያዎች አይመለሱም። | pending | O7: no refund when nobody bids. TODO(am-review) |
+| `resultStates.noBody` (handoff) | So there's no winner. This product will drop again soon. | ስለዚህ አሸናፊ የለም። ይህ ዕቃ በቅርቡ እንደገና ይቀርባል። | removed | silent about the entry (O7); no decision says the product drops again |
+| `resultStates.month` · `resultStates.limits` | This month: ETB {spent} spent · My limits | በዚህ ወር ETB {spent} አውጥተዋል · ገደቦቼ | hidden | safer play: hidden in phase 1 (O20) |
+| `result.postponedTitle` · `result.postponedBody` (today's app) | This drop was postponed · It won't take place as planned. | ይህ ጨረታ ተራዝሟል · እንደታቀደው አይካሄድም። | removed | POSTPONED is no longer produced; the drop stays scheduled (O6) |
+
+## 6. Wallet (H1) and Transactions (H2)
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `wallet.entryRow` (today's app) | Entry fee · {product} | የመግቢያ ክፍያ · {product} | existing | transaction row |
+| `transactions.rowBid` | Bid #{n} · {product} | ቢድ #{n} · {product} | pending | handoff row text (H2) has no key or am; meta `{time} · DRP-{code}-B{nn}` |
+| `transactions.rowRefund` | Refund · {product} | ተመላሽ · {product} | pending | cancelled drops only, to the DROP balance (O1) |
+| `transactions.filters` | All · Top-ups · Entry fees · Bids · Refunds | ሁሉም · መሙያዎች · መግቢያዎች · ቢዶች · ተመላሾች | pending | H2 chips; "Top-ups" hidden in phase 1. TODO(am-review) |
+| `transactions.emptyBody` | Top-ups, entry fees, bids and refunds will show up here. | መሙያዎች፣ መግቢያዎች፣ ቢዶች እና ተመላሾች እዚህ ይታያሉ። | existing | phase 1 could drop "Top-ups" |
+| `me.txSub` | Every top-up, entry fee, bid and refund | ሁሉም መሙያ፣ መግቢያ፣ ቢድ እና ተመላሽ | existing | Me row |
+| `topup.note` (today's app) | Top-ups stay in your DROP balance for entry fees and bids. They can't be returned to telebirr. | የሞሉት ገንዘብ ለመግቢያ ክፍያና ለቢዶች በDROP ቀሪ ሂሳብዎ ውስጥ ይቆያል። ወደ telebirr መመለስ አይቻልም። | hidden | matches O1; returns with top-ups in phase 2 |
+| `wallet.topupRow` (today's app) | Top-up · telebirr | ሙሌት · telebirr | hidden | phase 2. TODO(am-review): today's ሙሌት vs the handoff's መሙያ; pick one |
+| `wallet.howMuch` … `wallet.pin` · `telebirrHandover.*` · `transactions.topup` · `transactions.missing` | How much to top up? · presets · Top up ETB {amount} with telebirr · Payment failed. You weren't charged. · A top-up shows here within 2 minutes. Still missing? | (handoff am, unchanged) | hidden | H1 presets, H1b and the top-up footer: hidden in phase 1 (`flags.topup`, O30) |
+| `wallet.limitNote` · `wallet.myLimits` | Your daily limit is ETB {limit}. · My limits | የዕለት ገደብዎ ETB {limit} ነው። · ገደቦቼ | hidden | safer play: hidden in phase 1 (O20) |
+
+## 7. Me smart button and Me rows
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `me.sBal` | Balance | ቀሪ ሂሳብ | existing | profile stat; value `ETB {balance}` |
+| `meSmartButton.low` · `lowSub` | Top up · Balance ETB {balance} · not enough to join a drop | ይሙሉ · ቀሪ ሂሳብ ETB {balance} · ጨረታ ለመቀላቀል አይበቃም | pending | 03-flows §9 priority 3 (en only in the handoff); phase 2, hidden while `flags.topup` is off. TODO(am-review) |
+| `meSmartButton.topup` · `topupSub` | Top up · Balance ETB {balance} · pay with telebirr | ይሙሉ · ቀሪ ሂሳብ ETB {balance} · በtelebirr ይክፈሉ | pending | priority 4; phase 2, hidden in phase 1 |
+| `meSmartButton.demoLow` · `demoLowSub` | Demo balance used up · Ask the DROP team for more | የሙከራ ቀሪ ሂሳብ አልቋል · ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ | pending | O30, phase 1 priority 3. Owner: where it opens (Help & support?) |
+| `meSmartButton.find` · `findSub` | Find a drop · Balance ETB {balance} · demo money | ጨረታ ይፈልጉ · ቀሪ ሂሳብ ETB {balance} · የሙከራ ገንዘብ | pending | O30, phase 1 priority 4 (no top-up to offer). Owner: confirm the action |
+| `me.walletSub` (phase 1) | Balance ETB {balance} · demo money | ቀሪ ሂሳብ ETB {balance} · የሙከራ ገንዘብ | pending | O30; the handoff's "· telebirr" is phase 2 |
+| `me.wallet` · `me.walletSub` (handoff) | Wallet & top up · Balance ETB {balance} · telebirr | ዋሌት እና መሙያ · ቀሪ ሂሳብ ETB {balance} · telebirr | hidden | phase 2 |
+| `me.gSafe` · `me.limits` · `me.limitsSub` · `me.reality` · `me.realitySub` | Play safe · My limits · Daily ETB {limit} · breaks · Reality check · A reminder every 30 minutes | (handoff am, unchanged) | hidden | "Play safe" group: hidden in phase 1 (O20) |
+
+## 8. Postponed drop (O6, O28)
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `dropCard.moved` | Moved to {when} · your entry carries over and isn't refunded | ወደ {when} ተላልፏል · መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም | pending | O6; card and Detail sticky note (`dropDetail.noteMoved`, same text) for a joined player. TODO(am-review) |
+| `dropCard.movedOpen` | Moved to {when} | ወደ {when} ተላልፏል | pending | O6; card for someone who hasn't joined (no entry to mention) |
+| `join.moved` | Moved from {from}. If it moves again, your entry carries over and isn't refunded. | ከ{from} ተላልፏል። እንደገና ቢተላለፍ መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም። | pending | O28: the join sheet on a postponed drop says it plainly. TODO(am-review) |
+| `waitingRoom.moved` | This drop moved to {when}. Your entry carries over and isn't refunded, even if you can't make the new time. | ይህ ጨረታ ወደ {when} ተላልፏል። በአዲሱ ሰዓት መገኘት ባይችሉም መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም። | pending | O6/O28: banner on WS `postponed`, above the new countdown. TODO(am-review) |
+| `notifications.moved` · `movedSub` | {product} moved to {when} · Your entry carries over and isn't refunded | {product} ወደ {when} ተላልፏል · መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም | pending | O6: inbox row (DROP_POSTPONED); opens the waiting room |
+| SMS (DROP_POSTPONED) | DROP: {product} moved to {when}. Your entry carries over and isn't refunded. | DROP፦ {product} ወደ {when} ተላልፏል። መግቢያዎ ይቆያል፤ አይመለስም። | pending | O6; sent by drop-backend (B25), wording approved here. Amharic SMS is 70 characters a segment. TODO(am-review) |
+| `how.before.2` (today's app) | The entry fee isn't refunded, unless the drop is cancelled or postponed. | ጨረታው ካልተሰረዘ ወይም ካልተራዘመ በስተቀር የመግቢያ ክፍያ አይመለስም። | removed | wrong now: a postponed drop keeps the entry, no refund (O6) |
+
+## 9. Notifications (H3) and SMS
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `notifications.outbid` | {handle} outbid you on {product} · Bid back · ETB {fee} | በ{product} ጨረታ በ{handle} ተበልጠዋል · መልሰው ይጫረቱ · ETB {fee} | pending | 02-rules §14 (en only); am passive, no gendered verb about the other player. TODO(am-review) |
+| `notifications.refund` | {product} drop was cancelled · ETB {refund} is back in your balance | የ{product} ጨረታ ተሰርዟል · ETB {refund} ወደ ቀሪ ሂሳብዎ ተመልሷል | pending | in-app + SMS; the handoff says "in your wallet", drafted as "balance" to match the result screen |
+| `notifications.topup` | ETB {amount} added to your wallet · telebirr | ETB {amount} ወደ ዋሌትዎ ገብቷል · telebirr | pending | phase 2 only (no top-ups in phase 1) |
+
+The postpone inbox row and SMS are in §8.
+
+## 10. Phase-1 demo money (O30)
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `money.demo` | Demo money | የሙከራ ገንዘብ | pending | O30: wallet balance label while `/config` says the money is demo. TODO(am-review) |
+| `money.demoNote` | Demo money is for trying DROP. It isn't real money. | የሙከራ ገንዘብ DROPን ለመሞከር ብቻ ነው። እውነተኛ ገንዘብ አይደለም። | pending | O30, optional line under the wallet balance; drop it if you prefer |
+| `money.demoLow` | Your demo balance is used up. Ask the DROP team for more. | የሙከራ ቀሪ ሂሳብዎ አልቋል። ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ። | pending | O30: join low mode, live room, waiting room checklist, wallet. Shown when the balance can't cover the next charge, so "used up" may not be literal; alternative "is too low for this" |
+| `liveRoom.demoLowBtn` | Not enough demo balance | በቂ የሙከራ ቀሪ ሂሳብ የለም | pending | O30: the disabled bid button where phase 2 offers "Top up ETB {amount} with telebirr" |
+| `transactions.rowDemo` | Demo money · added at sign-up | የሙከራ ገንዘብ · ሲመዘገቡ የተጨመረ | pending | O30, B16a: the ETB 1,000 `TEST_CREDIT` row |
+| `me.verification` | Verified by SMS | በSMS የተረጋገጠ | pending | O30: Me profile card and wallet; replaces "Verified with telebirr" in phase 1 |
+| `me.verified` · `wallet.verified` (telebirr) | Verified with telebirr · Verified | በtelebirr የተረጋገጠ · የተረጋገጠ | hidden | phase 2 (`flags.telebirrLogin`) |
+
+## 11. Welcome (A1) and Get started
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `auth.facts.0` | Join a drop from ETB {minEntry} | ከETB {minEntry} ጀምሮ ጨረታ ይቀላቀሉ | pending | O42: shows ETB 10. `{minEntry}` needs a source in `/config` (no hard-coded 10, rule 13) |
+| `auth.facts.0` (handoff) | Join a drop from ETB 5 | ከETB 5 ጀምሮ ጨረታ ይቀላቀሉ | removed | ETB 5 was the starter entry (O2) |
+| `home.gsDone` | {done} of {total} done | ከ{total} ደረጃዎች {done} ተጠናቋል | pending | O42: 2 steps; step 2 (practice) shows from F35/V12 (O37) |
+| `home.gs1` · `home.gs1s` | Signed in with your phone number · Your number is verified by SMS | በስልክ ቁጥርዎ ገብተዋል · ቁጥርዎ በSMS ተረጋግጧል | pending | O42/O30: phase-1 step 1 (the handoff's says telebirr). TODO(am-review) |
+| `home.gs2` · `home.gs2s` | Try a free practice drop · 1 minute · nothing to pay | ነፃ የልምምድ ጨረታ ይሞክሩ · 1 ደቂቃ · ምንም አይከፈልም | existing | step 2 |
+| `home.gs3` · `home.gs3s` | Join the starter drop · ETB 10 at most · win ETB 1,000 airtime | ጀማሪውን ጨረታ ይቀላቀሉ · ቢበዛ ETB 10 · ETB 1,000 የአየር ሰዓት ያሸንፉ | removed | starter step 3 (O2) |
+| `home.stTag` · `stTitle` · `stE` · `stB` · `stM` · `stBody` · `stCta` | Starter · new players only · Your first drop: ETB 10 at most · Entry · Each bid · Most you spend · … · Join starter · ETB 5 | (handoff am, unchanged) | removed | starter card on Home (O2) |
+| `starter.*` (B4) · `practice.dLive` | the starter page (cta "Top up ETB 10 & join", note, rules 0–5) · Try the starter drop · ETB 10 at most | (handoff am, unchanged) | removed | starter page and practice link (O2) |
+
+## 12. How it works and the Drops tab
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `drops.sub` | Pay ETB {entry} to join a drop, before it starts or while it is live. The last bid before 0:00 wins. | ጨረታው ከመጀመሩ በፊት ወይም በቀጥታ ላይ እያለ ETB {entry} ከፍለው ይቀላቀሉ። ከ0:00 በፊት የመጨረሻው ቢድ ያሸንፋል። | existing | |
+| `howItWorks.s1` · `howItWorks.s1b` | Pay ETB {entry} to join · Join before a drop starts or while it is live. Watching needs a paid entry too, and the fee is non-refundable. | ETB {entry} ከፍለው ይቀላቀሉ · ጨረታው ከመጀመሩ በፊት ወይም በቀጥታ ላይ እያለ ይቀላቀሉ። ለመመልከትም መግቢያ ያስፈልጋል፤ ክፍያው አይመለስም። | existing | |
+| `howItWorks.costEntry` · `costBids` · `costMax` | Entry fee · All {maxBids} bids · Most a drop can cost you | የመግቢያ ክፍያ · {maxBids}ሩም ቢዶች · አንድ ጨረታ ቢበዛ የሚያስወጣዎት | existing | cost box; values from the API |
+| `howItWorks.refund` | Fees aren't refunded, but if a drop is cancelled you get every birr back. | ክፍያዎች አይመለሱም፤ ጨረታ ከተሰረዘ ግን ሙሉ ገንዘብዎ ይመለሳል። | existing | true under O6/O7: cancelled is the only refund, to the DROP balance |
+
+## 13. Parked: safer play (O20, O1)
+
+| key | en | am | status | note |
+|---|---|---|---|---|
+| `limits.selfExcludeBalance` | Your balance stays in DROP and is yours again when the exclusion ends. | ቀሪ ሂሳብዎ በDROP ውስጥ ይቆያል፤ ማግለሉ ሲያበቃ መልሰው ሊጠቀሙበት ይችላሉ። | pending | O1 + O20: parked until safer play returns (P5), drafted now. "Is yours again" can read as if it isn't yours meanwhile; the am says "you can use it again". TODO(am-review) |
+| `limits.selfExcludeBalance` (handoff) | Your balance (ETB 85) goes back to telebirr. | ቀሪ ሂሳብዎ (ETB 85) ወደ telebirr ይመለሳል። | removed | no refund to telebirr, ever (O1) |
+| 02-rules §9 withdraw line | Your balance goes back to telebirr | — | removed | same (O1); account closure is a finance case outside DROP |
+| `limits.*` · `realityCheck.*` (F5, F7) | My limits screen, breaks, self-exclusion sheet, reality check | (handoff am, unchanged) | hidden | hidden in phase 1 (O20); V11 waits for P5 |
