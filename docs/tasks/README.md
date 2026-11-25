@@ -66,7 +66,7 @@ Updated 25 Nov 2026, main `aa919b6`.
 | [F04b](F04b/spec.md) | Split from F04: Detail, Join and G5 | A3, A4, A4b, G5 | F04a | done |
 | [F04c](F04c/spec.md) | Fix: a write belongs to its tap — identity, and a join that may have charged | — | F04b, F02e | done |
 | [F04d](F04d/spec.md) | Split from F04c: one top-up that telebirr may pay — kept order, lock, honest button | A4b, G4 | F04c | done |
-| [F04e](F04e/spec.md) | Follow-up to F04d: the join's keys and the session's resend (real top-ups wait for F04g) | — | F04d | planned |
+| [F04e](F04e/spec.md) | Follow-up to F04d: the join's keys and the session's resend (real top-ups wait for F04g) | — | F04d | verifying |
 | [F04f](F04f/spec.md) | Split from F04e: part A's second half — clocks, aborted reads, fast tests, G3's wrap | G3 | F04e | todo |
 | [F04g](F04g/spec.md) | Split from F04e: part B — a top-up order that may still be paid (waits for contract request 014) | A4b, G4 | F04d, F07b | blocked |
 | [F05](F05/spec.md) | packages/live | — | F02 | done |

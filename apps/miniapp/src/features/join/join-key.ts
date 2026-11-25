@@ -102,7 +102,7 @@ export function createJoinKeys(storage: () => Storage | undefined): JoinKeys {
       openSends,
       markSent(dropId, key, send) {
         if (ended.get(keyName(dropId)) === key) return; // it replays a 201: it can't charge
-        set(dropId, key); // an older send's answer may have cleared it while this one waited for its token
+        set(dropId, key); // an older send's refusal may have cleared it between this send's attempts
         write(sentName(dropId), [...openSends(dropId), send].join(","));
       },
       unmarkSent(dropId, send) {

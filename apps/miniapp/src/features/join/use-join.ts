@@ -101,7 +101,8 @@ export function keepsJoinKey(error: unknown): boolean {
  * - Resends with the same variables: once after a lost answer (NETWORK, `shouldRetryMutation`; the server replays its
  *   stored 201) and once after a 429 of at most 10 s (`Retry-After`). `retry()` is G3's and the generic error's "Try
  *   again": the same variables again, never a new key.
- * - The key is dropped on 200/201 and on a definitive refusal with no send open; kept otherwise ({@link keepsJoinKey}).
+ * - The key is dropped on 200/201 and on a definitive refusal with no send open or on its way; kept otherwise
+ *   ({@link keepsJoinKey}). A key a 200/201 ended is never written back by a later send, which only replays it.
  * - It is sent only as the identity of the render that was tapped, resends included (F04c K1), and only with a key
  *   of that user's (F04d D5): tapped before `/me` answered, it waits for it, and without it sends nothing.
  * - A send is open from the moment it leaves until its own answer says it charged nothing (K5): a coded answer or
