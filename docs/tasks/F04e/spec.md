@@ -1,7 +1,7 @@
 ---
 id: F04e
 title: "Follow-up to F04d: the join's keys and the session's resend"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F04d]
 frames: [] # no screen changes (G3's wrap went to F04f, G4's copy to F04g)
 touches_money: true # true → money-reviewer (the join's key and open sends)

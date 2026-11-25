@@ -25,20 +25,20 @@ line under "Owner's notes" and the agent follows it.
 
 Updated 25 Nov 2026, main `aa919b6`.
 
-- **In flight:** [F04e](F04e/spec.md) — verifying: A1, A2, A7 (+ F05e Q6), A8–A9 kept as decided, A10 → request 020.
-- **Next:** [F04f](F04f/spec.md) — part A's second half: A4, A5, A11, A13, A14, F01b M4 (M, ~1.5 h). Same money
-  path, after F04e (both edit the deadlines).
-- **Then:** [F10c](F10c/spec.md) — the wallet (F1), today a placeholder (M, ~1.5 h); [F10d](F10d/spec.md) — Help and
-  Report a problem.
-- **Alongside, own session:** [F11](F11/spec.md) — admin, a separate app, split at its gate (auth and roles first);
-  risk: `packages/ui`, the lockfile. F10d and F04f's A13 edit `packages/i18n`: conflicts with every mini-app task.
-- **Your asks:** raise requests 014 (→ [F04g](F04g/spec.md)), [020](../contract-requests/020-repeat-while-in-progress.md), 019 (→ F14), 015 (→ F06i),
-  017 (→ F10d), 018 in drop-backend; yes to `contracts: sync 0.12.2` (drop-backend main); `BALANCE_CAP`'s request
-  and copy before F10c.
+- **In flight:** [F04e](F04e/spec.md) — done, merging into local `main` (fixes `20ee01b` not re-reviewed, BACKLOG §1).
+- **Next:** [F04f](F04f/spec.md) part 1 — A4's monotonic deadlines, SEC1/SEC2 at the 401 resend, M4's create resend
+  (M, ~1.5 h). Money path; with F04e's rows the spec is L, so split at its gate (BACKLOG §4).
+- **Then:** [F04f](F04f/spec.md) part 2 — A5 aborted reads, A11 + Q6 fake timers, A13 G3's wrap, A14;
+  [F10c](F10c/spec.md) — the wallet (F1); [F10d](F10d/spec.md) — Help and Report a problem.
+- **Alongside, own session:** [F11](F11/spec.md) — admin, a separate app (auth and roles first); risk: `packages/ui`,
+  the lockfile. F04f part 2's A13 and F10d edit `packages/i18n`: they conflict with every mini-app task.
+- **Your asks:** raise [020](../contract-requests/020-repeat-while-in-progress.md) and 014, then 019, 015, 017, 018 in
+  drop-backend; yes to `contracts: sync 0.12.2`; confirm or overturn F04e's A1 (BACKLOG §2); `BALANCE_CAP` before F10c.
+- **Disk nearly full:** about 800 MB free during F04e's `pnpm verify` (`ENOSPC` retries); free space before F04f.
 - **Waiting on others:** drop-backend: 014 → [F04g](F04g/spec.md) and real top-ups; 019 → [F14](F14/spec.md); 015 →
   [F06i](F06i/spec.md); 017 → F10d's receipts. Ethio Telecom: telebirr's bridge names → real top-ups.
-- **Before real users:** the combined review pass over [BACKLOG](BACKLOG.md) §1 (every fix nobody re-reviewed), then
-  [F12](F12/spec.md); its non-money parts (bundle, a11y, timers, deploy checks) can start any time.
+- **Before real users:** the combined review pass over [BACKLOG](BACKLOG.md) §1 (now with F04e), after triaging
+  security's F04d probes; then [F12](F12/spec.md), whose non-money parts can start any time.
 - **Deferred:** [F08b](F08b/spec.md) — the practice drop, the owner's call on 24 Nov 2026; F08 stays open until it is
   done.
 
@@ -66,7 +66,7 @@ Updated 25 Nov 2026, main `aa919b6`.
 | [F04b](F04b/spec.md) | Split from F04: Detail, Join and G5 | A3, A4, A4b, G5 | F04a | done |
 | [F04c](F04c/spec.md) | Fix: a write belongs to its tap — identity, and a join that may have charged | — | F04b, F02e | done |
 | [F04d](F04d/spec.md) | Split from F04c: one top-up that telebirr may pay — kept order, lock, honest button | A4b, G4 | F04c | done |
-| [F04e](F04e/spec.md) | Follow-up to F04d: the join's keys and the session's resend (real top-ups wait for F04g) | — | F04d | verifying |
+| [F04e](F04e/spec.md) | Follow-up to F04d: the join's keys and the session's resend (real top-ups wait for F04g) | — | F04d | done |
 | [F04f](F04f/spec.md) | Split from F04e: part A's second half — clocks, aborted reads, fast tests, G3's wrap | G3 | F04e | todo |
 | [F04g](F04g/spec.md) | Split from F04e: part B — a top-up order that may still be paid (waits for contract request 014) | A4b, G4 | F04d, F07b | blocked |
 | [F05](F05/spec.md) | packages/live | — | F02 | done |

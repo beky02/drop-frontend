@@ -33,11 +33,18 @@ touch. Proposed for F12. Not decided yet.
 | F13 | `4b8a329` (code `f732f76`) | all eight PASS (minors only) | `2aa87bc` (Q1 C1 state, L2 confirm past 0:00, Q2 header, tests, comments) |
 | F07b | `22865ac` | security, perf, spec, contract PASS; money FAIL (blocker M1), live-clock (L1), a11y (A1), quality (Q1), design (D1) FAIL on majors | `729cd48` (M1 no stated room without the server's, L1 PAID re-sub after leaving, A1 focus, Q1 fresh room after BALANCE_CAP, M2 A4b room under the shortfall, minors) |
 | F06c | `5e571be` | spec, quality, live-clock, perf, contract PASS; money FAIL (major M1), a11y FAIL (major A1); design PASS on `d8ef897` | `d8ef897` (M1 no priced G4 retry in the final phase, A1 focus to B2's title when paused, A4 focus when the chips go, M4 only a covering chip, L1 one `isFinalPhase`, minors) |
+| F04e | `9188b58` (code `2a2c757`) | spec FAIL (major S1: a report section only, fixed in the report); quality, money, security, contract PASS | `20ee01b` (Q1/M1 one hold per action through a token or `Retry-After` wait, Q5 every ended key stays ended, Q2, Q3/M2, Q6 in part, Q7, M3, S3/C4 and C1–C6 in request 020) |
 
 ## 2. Waiting on someone outside this repo
 
-- [ ] **drop-backend, request 014** (top-up final status): blocks F04e part B, which blocks real top-ups. More urgent
-  since 24 Nov 2026: every bid is paid from the balance (ADR-F09).
+- [ ] **drop-backend, request 014** (top-up final status): blocks [F04g](F04g/spec.md) (F04e's part B and A3), which
+  blocks real top-ups. More urgent since 24 Nov 2026: every bid is paid from the balance (ADR-F09).
+- [ ] **drop-backend, request [020](../contract-requests/020-repeat-while-in-progress.md)** (what a repeat of an
+  Idempotency-Key gets while its first request still runs: the top-up and the global rule; 0.12.2 answers the join),
+  written 25 Nov 2026 (`F04e A10`). Raising it in drop-backend is the owner's step.
+- [ ] **The owner: confirm or overturn F04e's A1 choice.** A kept join key whose storage read throws now waits ("couldn't
+  confirm", Try again reads again) rather than minting a key in memory. Worst case: a tab whose every read throws never
+  joins. The other way: mint in memory and rely on 200 `ALREADY_JOINED` (F04e report, brief and Gaps).
 - [ ] **drop-backend, request [018](../contract-requests/018-paid-bids-only.md)** (paid bids only: stop granting free
   tokens, deprecate the token fields), written 24 Nov 2026. F13 doesn't wait for it.
 - [ ] **drop-backend, request [019](../contract-requests/019-join-while-live.md)** (join while LIVE, `joinOpen`),
@@ -63,7 +70,7 @@ touch. Proposed for F12. Not decided yet.
   values and F03c's stories with design-match (`F03`, `F03c`), and settle the final ring's pink and disabled greys
   (`F03b`).
 - [ ] **Product copy and rules:**
-  - G4's "You weren't charged" (`F04e B3`) and the "can't be returned to telebirr" line (PRD S6).
+  - G4's "You weren't charged" (`F04e B3`, → F04g) and the "can't be returned to telebirr" line (PRD S6).
   - A screen for a suspended account (`FORBIDDEN`, `F05b D4`), and whether a long `Retry-After` is capped
     (`F05b L3`).
   - An `AGE_RESTRICTED` screen at sign-in (design-spec §6 has none) (`F02c`).
@@ -75,27 +82,24 @@ touch. Proposed for F12. Not decided yet.
 
 ## 3. Contracts
 
-- [ ] `contracts: sync 0.10.2` as its own PR. 0.10.1 and 0.10.2 are wording only, with nothing to change
-  (`F05g C4`; drop-backend's changelog).
+- [ ] `contracts: sync 0.12.2` as its own PR, after the owner's yes (we are on 0.12.1; 0.12.2 is drop-backend's main).
+  For it: drop-backend's changelog says to trust a first 201 when a double-tapped join's retry answers `JOIN_CLOSED`
+  at the start; our `VERSION` 0.12.1 names older text than drop-backend's 0.12.1; a repeat of a join key while the
+  first runs answers 503 with `Retry-After` (F04f's Retry-After row) (`F04e` contract notes).
 - [ ] Update the statuses of contract requests 001–013: all but 004 still say `proposed`, though syncs answered some
   (009 partly in 0.2.0, 001 mostly in 0.1.3, 005's pause time in 0.6.0+).
-- [ ] A request for what a repeat of a key gets while the first is still running, for `POST /wallet/topups` and the
-  join (`F04e A10`, after the user's yes).
+- [x] Request [020](../contract-requests/020-repeat-while-in-progress.md): what a repeat of a key gets while the first
+  is still running, for `POST /wallet/topups` and the global rule (`F04e A10`). **F04e.**
 - [ ] Requests 012 (product image sizes) and 013 (share URL scheme): raise them in drop-backend (`F04b`).
 
 - [ ] **Product decision (0.12.0):** `mine.won` is also true on a FORFEITED drop, and drop-backend's changelog says to
   check `status` before showing "You won". F08a's D1 shows "You won" with a link to the prize's status for FORFEITED
   (`resultView` `next: "status"`). Decide the forfeited copy (request 016's 0.12.0 note).
-- [x] `contracts: sync 0.12.0` (24 Nov 2026): mocks in the new shapes; a result for a drop that isn't over is 409
-  `INVALID_STATE`, so `resultQuery` gives `null` and the result screen takes "running" from the drop; 007 and 016
-  marked synced.
 
 ## 4. Open follow-ups by the task that should take them
 
-### F13, F06h, F14 — the 24 Nov 2026 product changes and walk-through
+### F06h, F14 — the 24 Nov 2026 product changes and walk-through
 Specs hold their scope. Rows here are the ones they should check at their plan gate:
-- [x] **F13:** F06d's unreviewed fixes (§1) went with the code it removed; `packages/i18n/README.md` lost its
-  free-bid drafts; the frontend-patterns skill had none (24 Nov 2026).
 - [ ] **F06h:** whether the connected demo needs the mock to answer `LIMIT_REACHED_*` (today only a scenario does;
   `F13 M1`).
 - [ ] **F06h:** F06g's gaps C5 (the mock's result at the close) and D9 (the mock's TOO_LATE), "a reload stops the
@@ -103,36 +107,19 @@ Specs hold their scope. Rows here are the ones they should check at their plan g
   360 px.
 - [ ] **F14:** A3's "Joining closes at…" line and the join sheet's closing note need product copy (am and en).
 
-### F07b — top-up sheet and telebirr hand-off (on the critical path since 24 Nov 2026)
-F07 was split on 23 Nov 2026: these rows are F07b's. F07a (the waiting room) takes only the re-`sub` row.
-Already in its spec: chips locked during a top-up, the 1.3× font row, G4 only on `FAILED`, building on `use-topup.ts`
-and the pending store, the app restart, pausing polls while hidden, "Leave drop" clearing the join's key.
-Not in its spec yet:
-- [ ] Extract `useJoinFlow` from `DropDetail` before building B2–B4 (`F04b Q9`), with F04e's `useTopupButton()` in
-  `features/topup/` (`F04e A12`). *Not taken by F07b (gate Q4 d): B2's flow is `features/topup/use-topup-flow.ts`;
-  moving A4b onto it is its own task (the two copies already differ, F07b review M2/M3).*
-- [x] Cap the chips at `topupRoomSantim` (`F04b C4`; 0.10.0 audit: uncovered today). **F07b** (B2 and A4b).
-- [x] A 409 on a top-up shouldn't always drop its key (0.10.0 audit: uncovered today). **F07b** (only a 422 ends it).
-- [ ] Opt the top-up into `shouldRetryMutation` only where the contract documents replay (`F01b M4`). *Not taken by
-  F07b: the top-up is still never retried on its own; 0.12.1 documents the replay, so this can move to F04e.*
-- [x] Re-`sub` after joining while watching (0.10.0 audit). **F07a:** `LiveClient.resync` / `useLiveResync`, called once per visit by the waiting room when the socket says spectator and REST says joined.
-- [ ] From F04e part A, because F07b rewrites the same code: A3 (`bridge.pay` "unavailable"), ~~A6 (polls for a released
-  order, a 404 asked every second)~~. *A6 done by **F07b**; A3 left to F04e (it needs the reopen with the kept key,
-  part B4).*
+### After F07b — the join and top-up flows
+- [ ] Extract `useJoinFlow` from `DropDetail` (`F04b Q9`), with F04e's `useTopupButton()` in `features/topup/`
+  (`F04e A12`), and move A4b onto B2's `features/topup/use-topup-flow.ts`: the two copies already differ (F07b review
+  M2/M3). Its own task, not written yet. (`F01b M4` is in F04f's spec; F04e's A3 in F04g's.)
 
 ### From F07b — the top-up sheet (25 Nov 2026)
-- [x] **F06c:** C9a reuses `TopupSheet`; keep the final-phase refusal hiding the offer (design-spec §8.6) and pass
-  `returnFocus` (F07b review D3, A1). **F06c** (`finalPhase`, `returnFocus` to the bar's button).
 - [ ] Contract request: `notCreditedReason: BALANCE_CAP` can't tell "paid, waiting for room" from "refunded by
-  telebirr, never credited"; then product copy for `topup.paidWaiting` (F07b review C4, M5).
+  telebirr, never credited"; then product copy for `topup.paidWaiting` (F07b review C4, M5). F04g's B5 and F10c need
+  it.
 - [ ] Copy: a top-up refused ON_BREAK / EXCLUDED / 429 reads "couldn't start. Please try again." — G6 from a sheet, or
   words without "try again" (F07b review C3).
 - [ ] Product: A4b (and, since F06c, C9a) with a room under the smallest chip but over the shortfall says "can't take
   a top-up" — offer the shortfall, or open B2 (F07b review M3, F06c review M2).
-- [ ] With F04e B3: G4's Try again opens telebirr without the no-return note on screen (F07b review C5); with F04e B4:
-  a kept key past `payableUntil` costs one "couldn't start" (C6).
-- [x] `packages/live`: `resync()` does nothing while a sub awaits; a PAID's re-sub can be lost to it (F07b review L2).
-  **F06c** (`resyncAgain`: one more `sub` after the awaited answer).
 - [ ] Kit: at 1.3× the `Sheet`'s grabber and top radius scroll away with its content (F07b review D6).
 - [ ] Perf: lazy-load `TopupSheet` on the first "Top up" tap, in B1 and (since F06c) the live room's C9a (+5.2 kB on
   `/drop/wait`, an estimated +5.8 kB on `/drop/live`; F07b review P1, F06c review P1).
@@ -163,20 +150,31 @@ Not in its spec yet:
 - [ ] Product: copy for C9a's `full` hint (today B2's sentence `topup.full`, with a full stop) (`F06c D1`).
 - [ ] Design: should B2 opened from the live room show the time left (it covers the clock) (`F06c D2`)?
 
-### F06c — C9a top-up (F7: F06i)
-- [x] The chip amounts also capped at `topupRoomSantim` (as in F07b). **F06c.**
-- [ ] F7's contract request (section 2) moved with F7 to **F06i**.
+### F06i — F7, the reality check
+- [ ] F7's contract request (section 2, request 015) moved with F7 to **F06i**.
 
-### F04e — top-up and join leftovers
-Its spec holds its list (part A: A1–A14, part B: B1–B5). Take A3, A6 and A12 in F07b (above). The rest stays here.
+### F04f, F04g — F04e's splits (25 Nov 2026)
+Already in their specs: F04f's A4, A5, A11, A13, A14 and M4 (`F01b M4`); F04g's B1–B5 and A3. A6 was done by F07b; A12
+is under "After F07b" above. From F04e's report and older rows, for each gate:
+- [ ] **F04f — SEC1:** the 401 resend checks only the abort: with timers throttled (a hidden page) the deadline's timer
+  can fire after the refresh, and a bid or create leaves late. Check the deadline itself at the resend, on A4's
+  monotonic clock (`F04e SEC1`, `lib/session.ts`; no test covers the throttled case).
+- [ ] **F04f — SEC2:** resend with the original signal (`new Request(again, { signal: request.signal })`): `clone()` may
+  not carry it, so an abort during the resend can't cancel it. Not provable red in Node (`F04e SEC2`).
+- [ ] **F04f — SEC3** (older than F04e's diff): `forgetPreviousUser` sets the identity before its reset batch, so a
+  throw leaves the previous user's cache; set it after (`lib/query-client.ts`, `F04e SEC3`). Else F12.
+- [ ] **F04f —** `retry()` during a refresh (`F05e Q5`), in the same `lib/session.ts`.
+- [ ] **F04f —** fake timers next to A11: `use-join.test.tsx`'s helpers (`answer()` and A1's `flush()` keep a 5 ms
+  flush; `F04e Q6`'s rest), the join tests (`F04b Q8`), `welcome.test.tsx` (`F02c Q2`).
+- [ ] **F04f —** "Try again" waits for `Retry-After` after a long 429 or a 503 (`F04b C3`, `F04 C7`): likelier for the
+  join under 0.12.2 (section 3), so once it is synced.
+- [ ] **F04f — spec fix:** SEC1–SEC3 are security's findings: flip `touches_security: true` (security-reviewer).
+- [ ] **F04g —** with B3: G4's Try again opens telebirr without the no-return note on screen (`F07b C5`); with B4: a
+  kept key past `payableUntil` costs one "couldn't start" (`F07b C6`); with B5: the `notCreditedReason` row above.
 
 ### Live room polish
-[F06f](F06f/spec.md) takes L2, SEC1, C1's label and the Amharic layout. The other rows wait for a task that touches
+[F06f](F06f/spec.md) (done) took L2, SEC1, C1's label and the Amharic layout. These rows wait for a task that touches
 their code.
-- [x] **F06f — L2:** a 4409 or not-found while a bid is in flight replaces the room before its 201/409
-  toast. Honour F06b's `hold` before the stopped screens (`F05g L2`).
-- [x] **F06f —** C1 closes, or keeps its label, when the free bid it named stops being free under it (`F06d M2/L3`). A double
-  tap on the first-bid bar can land on C1's "Got it" (`F06d`).
 - [ ] Amharic feed rows for "(እርስዎ)" wrap the time onto its own line (~72 px, not 46): give `#seq` and the time a
   `shrink-0 whitespace-nowrap` slot and let the handle truncate (`F13 D4`).
 - [ ] Clear `hush()`'s timers on unmount (a no-op setState today; `F13 L3`).
@@ -193,9 +191,6 @@ their code.
 - [ ] `/me` not refetched for the month line (`F06a M3`).
 - [ ] The paused + stale look, the banner keyed on the raw `at` (`F06a L3`, `L4`). `useUntil` shows an old toast for
   one render when its deadline jumps into the past (`F06b L4`).
-- [x] **F06f —** Amharic layout: the feed handle cut, the app bar subtitle wrapping, the ended room's header still "Live"
-  (`F06b D4`, `F06d`).
-- [x] **F06f —** a test for a hand-over mid-bid (`F06b SEC1`).
 - [ ] Tests: `sending` over C10 while settling (`F06b L5`); the banner offset and
   the fake server's resubscribe (`F06a L5`, `L6`); exact-string room tests (`F06a M4`); R5's two scenarios in one
   `it` (`F05g Q7/S3`).
@@ -208,8 +203,7 @@ their code.
   wanted, copy (`F06f D3`).
 
 ### F08 — results and practice
-F08 was split on 23 Nov 2026: F08a (the result screen, done) and F08b (the practice drop, next).
-- [x] Settle the live-room polish above first, since practice reuses the room. **F06f.**
+F08 was split on 23 Nov 2026: F08a (the result screen, done) and F08b (the practice drop, deferred).
 - [ ] D3's refund ledger label (section 2): the wallet's history row for a cancelled drop's refund, not the result
   screen (F08a shows `refundedSantim`). Moved to F10's wallet.
 
@@ -218,7 +212,6 @@ F08 was split on 23 Nov 2026: F08a (the result screen, done) and F08b (the pract
 - [ ] Start D2's upcoming read with the result's; back off the 3 s re-read after ~30 s, with jitter (`F08a P1`, `P2`).
 - [ ] Copywriter: D1's "It's yours, free" beside "delivery" (free delivery only in Addis, PRD §4.5) and the Amharic
   drafts of `result.*` (`F08a M2`).
-- [x] The final hash and a bid-log page on F10's Fairness screen, F4 (`F08a` gate Q2, `S1`). **F10b.**
 - [ ] G3's "Wi-Fi" breaks at the hyphen in English: a non-breaking hyphen in `states.offBody` (`F08a D5`).
 - [ ] drop-backend: contract request 016 (the result's errors, `mine`, `refundedSantim`, `cancelReason`'s language);
   then sync and revisit the refund line and "You spent".
@@ -226,10 +219,7 @@ F08 was split on 23 Nov 2026: F08a (the result screen, done) and F08b (the pract
 ### F10 — wallet and settings
 Already in its spec: G6's server offset, `EXCLUDED` → `excludedUntil`, no returns (0.8.0).
 - [ ] D3's refund ledger label: the history row for a cancelled drop's refund (`F01c M8`, moved from F08).
-- [x] The language row: `ToggleGroup` with full names against design-spec F2's "አማ/EN". Update one of them; the
-  design-spec asks first (`F02c`). **F10a** (full names, as A1; design-spec left as is, a deviation in its report).
 - [ ] Terms and Privacy links once request 009 gives URLs (`F02c`).
-- [x] G6 with the break's end as a date (`F04b C2`). **F10a** (no server clock outside the live room).
 - [ ] Drop as obsolete: the return's debit timing and returns in `shouldRetryMutation` (`F01b`, `F01c`). 0.8.0
   removed `POST /wallet/returns`.
 
@@ -276,6 +266,9 @@ Already in its spec: G6's server offset, `EXCLUDED` → `excludedUntil`, no retu
 ### F12 — hardening
 Already in its spec: focus after a hand-over, `LocaleSync` after a hand-over, HTTP/2, the device checks from F05c–F05e.
 - [ ] Section 1's combined review pass.
+- [ ] Before that pass: triage security's F04d probes, which fail on main too, almost all "… while null holds the
+  session" (a top-up create, order, sheet or join key made while the probes' world has no one signed in): is the
+  world model or the app wrong (`F04e` Replays, Gaps)?
 - [ ] `node scripts/api-mode.mjs check apps/miniapp --expect live` right before any deploy (`F01d`).
 - [ ] Require an `https:` `NEXT_PUBLIC_API_BASE_URL` for a production live build (`F01d Q8/SEC4`). F4's public links follow that base
   (`F10b SEC2`); build them where a bad base fails at start, not in F4's render (`F10b Q5`).
@@ -290,10 +283,9 @@ Already in its spec: focus after a hand-over, `LocaleSync` after a hand-over, HT
 ### Tooling and tests (small chores, no task)
 - [ ] **A run id in `scopeFor()`** (`e2e/live.ts:15`): `pnpm verify` goes red while a `pnpm dev` fake live server
   holds :4175 (`F05e`, `F05f`). Still open on main.
-- [ ] Fake timers instead of real waits: `kept-order.test.tsx`, over two minutes of every `pnpm check` (`F04e A11`);
-  `welcome.test.tsx` (`F02c Q2`); the join tests (`F04b Q8`).
-- [ ] The session: a throwing listener skips the others (`F05e Q6`); `retry()` during a refresh (`F05e Q5`); a test
-  for a settled ticket's timer (`F05e LC8/Q8`); drop `attemptGen` for `ticketAbort` (`F05c Q6`).
+- [x] The session: a throwing listener skips the others (`F05e Q6`). **F04e** (a `try` per listener).
+- [ ] The session: a test for a settled ticket's timer (`F05e LC8/Q8`); drop `attemptGen` for `ticketAbort`
+  (`F05c Q6`). `retry()` during a refresh (`F05e Q5`) is under F04f.
 - [ ] The demo panel's mock (**F06h** folds in what touches its files): fold pushes into the fake server's reply (`F06e L1`); refund on `cancelled`
   (`F06e C2`); clock and limit rules in the mock's bid handler (`F06e C4`); an observable instead of the fixed
   `healthyAfterMs` wait (`F06e Q6`); share the panel's off key with e2e (`F06e Q10`).
@@ -306,7 +298,6 @@ each at the next plan gate that touches its code, then tick it or move it above.
 - [ ] `parseId()` for `?id=` with the contract's format (`F01 SEC3`, `F01b`). No `parseId` in the code today.
 - [ ] An ESLint rule banning a raw `"Idempotency-Key"` header outside `packages/api` (`F01b M5`).
 - [ ] A lint ban on `@drop/api/mocks*` and `msw*` in the mini-app outside the mock-mode import (`F01c P2`).
-- [ ] "Try again" waits for `Retry-After` after a long 429 or a 503 (`F04b C3`, `F04 C7`).
 - [ ] A busy label for the sign-in retry, "Signing you in…" (`F02b A2`).
 - [ ] A "return to" deep link after consent (`F02c`).
 - [ ] `phase.soon` / `paused` / `closed` arriving during a resync reconciled with its snapshot (`F05 L5`).
