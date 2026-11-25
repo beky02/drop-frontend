@@ -396,16 +396,35 @@ describe("runTopup keeps the order telebirr may pay (F04d D1)", () => {
     expect(pending.get()).toEqual({ orderId: order.id, amountSantim: 5000 });
   });
 
-  // 0.5.0 declares only the 200 here; the 404 is contract request 007's.
-  it("polls answered 404 keep it: only the owner's check releases on that", async () => {
+  // 0.7.0 declares the 404 ("no such order of this user"). F07b (F04e A6): asked once, not every second for a minute.
+  it("a poll answered 404 ends the polling and keeps it: only the owner's check releases on that", async () => {
     const { bridge, pending, run } = tap();
     bridge.pay = async () => {
       mock.db.topups = {}; // the mock answers an order it doesn't know 404
       return "success";
     };
-    const { order } = await run();
-    expect(ops()).toContain("GET /wallet/topups/{orderId}");
+    const { order } = await run({ pollLimit: 60 });
+    expect(ops().filter((op) => op === "GET /wallet/topups/{orderId}")).toHaveLength(1);
     expect(pending.get()).toEqual({ orderId: order.id, amountSantim: 5000 });
+  });
+
+  it("the polling ends once another screen released the order (F04e A6)", async () => {
+    mock.db.topupPendingPolls = 1000;
+    const { pending, run } = tap();
+    let polls = 0;
+    const releasing = createApiClient({
+      baseUrl: MOCK_BASE_URL,
+      getToken: () => "t",
+      fetch: async (request) => {
+        const response = await globalThis.fetch(request);
+        if (request.method === "GET" && ++polls === 1) pending.release(pending.get()!.orderId);
+        return response;
+      },
+    });
+    const { order } = await run({ api: releasing, pollLimit: 60 });
+    expect(order.status).toBe("PENDING");
+    expect(polls).toBe(1);
+    expect(pending.record()).toBeNull();
   });
 
   it.each(["success", "cancelled"] as const)(
@@ -510,17 +529,19 @@ describe("runTopup keeps the order telebirr may pay (F04d D1)", () => {
     expect(pending.record()).toBeNull();
   });
 
-  it.each([
-    [409, "BALANCE_CAP"],
-    [409, "FLAG_OFF"],
-    [422, "VALIDATION"],
-  ] as const)("a create refused %s %s ends that action", async (status, code) => {
-    const { pending, run } = tap(answering(() => problem(status, code)));
+  // 0.12.1: only a 422 says this key can't go with this amount; a 409 may have recorded an order for it.
+  it("a create refused 422 VALIDATION ends that action", async () => {
+    const { pending, run } = tap(answering(() => problem(422, "VALIDATION")));
     await expect(run()).rejects.toBeDefined();
     expect(pending.record()).toBeNull();
   });
 
   it.each([
+    [409, "BALANCE_CAP"],
+    [409, "FLAG_OFF"],
+    [409, "ON_BREAK"],
+    [409, "EXCLUDED"],
+    [409, "TOPUP_CLOSED_FINAL_PHASE"],
     [401, "UNAUTHENTICATED"],
     [403, "FORBIDDEN"],
     [403, "CONSENT_REQUIRED"],

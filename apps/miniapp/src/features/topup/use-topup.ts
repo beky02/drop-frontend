@@ -58,13 +58,13 @@ export const endsOrder = (status: Schemas["TopupOrder"]["status"]) => IS_OVER[st
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Whether a failed create is over, so that the next tap is a new action. Not without a usable answer, and not on a
- * 401 or 403: those come before the replay (contract), so an earlier send with this key may have made the order.
+ * Whether a failed create is over, so that the next tap is a new action. Only a 422: this key can't go with this
+ * amount. Contract 0.12.1 binds the key to its order from the first attempt that records one, "even if that attempt
+ * then answers 409, 5xx or is lost", and a 401 or 403 comes before the replay — so after any of those an order may
+ * exist for this key, and the same amount again must send it again (F07b, gate Q4 a).
  */
 function endsCreate(error: unknown): boolean {
-  if (isOutcomeUnknown(error)) return false;
-  const { code } = toProblem(error);
-  return code !== "UNAUTHENTICATED" && code !== "FORBIDDEN" && code !== "CONSENT_REQUIRED";
+  return !isOutcomeUnknown(error) && toProblem(error).code === "VALIDATION";
 }
 
 /**
@@ -78,7 +78,8 @@ function endsCreate(error: unknown): boolean {
  * - the order is written down before the sheet opens. If it can't be, or the screen was left or the session handed
  *   over meanwhile, no sheet opens: an order whose payload never reached telebirr can't be paid;
  * - it is released on PAID, FAILED or EXPIRED, and after a cancelled sheet's one poll (F04b G3). Contract request
- *   014 asks whether FAILED, EXPIRED and a cancel are final. Anything else keeps it.
+ *   014 asks whether FAILED, EXPIRED and a cancel are final. Anything else keeps it;
+ * - the polls end once another screen released it, and on a 404 (F04e A6).
  *
  * No wait on the server outlasts `until` before the sheet or `maxWaitMs` after it (D4).
  */
@@ -147,11 +148,15 @@ export async function runTopup({
       await sleep(pollMs);
     }
     if (!as.current()) break;
+    // Another screen's check ended it (F04e A6): nothing is left for these polls to decide.
+    if (pending.released(created.id)) break;
     try {
       order = await answerBy(Math.min(deadline, Date.now() + pollAnswerMs), (signal) =>
         checkTopup(api, created.id, as, signal),
       );
-    } catch {
+    } catch (error) {
+      // Not this user's order (0.7.0): asking again won't change that. Kept: only the owner's check releases on it.
+      if (toProblem(error).code === "NOT_FOUND") break;
       continue; // no answer this time: the next tick asks again
     }
     if (endsOrder(order.status)) break;
