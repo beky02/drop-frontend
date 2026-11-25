@@ -2,7 +2,8 @@
   "$schema": "https://turborepo.com/schema.json",
   "ui": "stream",
   // contracts/ is read by package tests (fixtures, schemas) but lives outside the packages.
-  // scripts/api-mode.mjs and the static-export guard run inside the mini-app's build (next.config imports the first).
+  // scripts/api-mode.mjs and the static-export guard run inside the mini-app's build (next.config imports the first, and
+  // scripts/ports.mjs for this checkout's fake live port, F20a).
   "globalDependencies": [
     "eslint.config.mjs",
     ".prettierrc.json",
@@ -10,9 +11,13 @@
     // packages/ui's tokens test checks tokens.css against design-spec §2.
     "docs/design/design-spec.md",
     "scripts/api-mode.mjs",
+    "scripts/ports.mjs",
     "scripts/first-load.mjs",
     "scripts/check-static-export.mjs"
   ],
+  // Turbo passes a task only the variables it declares (strict mode): DROP_PORT_BASE moves this checkout's ports
+  // (scripts/ports.mjs), which `pnpm dev`'s apps and fake live server and the mock build read.
+  "globalEnv": ["DROP_PORT_BASE"],
   "tasks": {
     // Packages ship TypeScript source with no build step, so `transit` is how a task's hash includes
     // the workspace packages it depends on: a change in @drop/i18n or @drop/ui re-runs the apps'

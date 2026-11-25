@@ -2,11 +2,13 @@
 // Serves a static export the way production nginx will (F12): try_files $uri $uri.html $uri/ =404.
 // Playwright runs the e2e suite against it, so tests see exactly the files that ship.
 //
-//   node scripts/serve-static.mjs [dir] [port]      defaults: apps/miniapp/out 4173
+//   node scripts/serve-static.mjs [dir] [port]      defaults: apps/miniapp/out, this checkout's static port (4173 in the
+//                                                  main checkout; scripts/ports.mjs)
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { portsFor } from "./ports.mjs";
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -56,7 +58,7 @@ export function createStaticServer(dir) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const [dir = "apps/miniapp/out", port = "4173"] = process.argv.slice(2);
+  const [dir = "apps/miniapp/out", port = String(portsFor().static)] = process.argv.slice(2);
   if (!existsSync(dir)) {
     console.error(`${dir} doesn't exist: build the mini-app first (pnpm build).`);
     process.exit(1);

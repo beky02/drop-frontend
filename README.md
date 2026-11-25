@@ -17,7 +17,7 @@ pnpm dev          # mini-app http://localhost:3000 · admin http://localhost:300
 pnpm check        # typecheck, lint (boundaries), unit tests, Prettier, static-export guard
 pnpm verify       # check + live build (mock-free check, size budget) + mock build + e2e + axe
 pnpm screens      # every route at 360×800 in am and en (mock build) → e2e/screenshots/
-pnpm storybook    # packages/ui on http://localhost:6006
+pnpm --filter @drop/ui storybook   # packages/ui on http://localhost:6006 (out of the gate since F20a; goes in F38)
 pnpm contract:sync           # copy ../drop-backend/contracts (or CONTRACTS_SRC) and regenerate the API + live types
 pnpm contract:sync --check   # report drift against drop-backend; writes nothing
 ```

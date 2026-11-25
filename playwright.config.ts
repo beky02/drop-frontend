@@ -1,8 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
-import { STORYBOOK_DIR, STORYBOOK_URL } from "./e2e/stories";
-import { LOCAL_LIVE_PORT } from "./packages/api/src/mocks/live-url";
+import { portsFor } from "./scripts/ports.mjs";
 
-const STATIC_URL = "http://127.0.0.1:4173";
+// This checkout's ports (scripts/ports.mjs, F20a): the main checkout keeps 4173 / 4175 / 3000, a worktree gets its own
+// block, so `reuseExistingServer` only ever finds this checkout's servers and two lanes can test at once.
+const PORTS = portsFor();
+const STATIC_URL = `http://127.0.0.1:${PORTS.static}`;
 
 // Pixel 5 user agent and touch, at the 360 × 800 viewport the mini-app is built for (CLAUDE.md rule 10).
 const phone = { ...devices["Pixel 5"], viewport: { width: 360, height: 800 } };
@@ -13,7 +15,7 @@ const devServer = process.env.E2E_DEV
   ? [
       {
         command: "pnpm dev",
-        url: "http://localhost:3000/",
+        url: `http://localhost:${PORTS.miniappDev}/`,
         reuseExistingServer: true,
         timeout: 180_000,
         // Stop it like Ctrl-C so Turbo stops both `next dev` processes; a hard kill left them running.
@@ -22,16 +24,9 @@ const devServer = process.env.E2E_DEV
     ]
   : [];
 
-// The built Storybook (`pnpm storybook:build`) for the story projects only (E2E_STORIES=1, F03).
-const storybook = process.env.E2E_STORIES
-  ? [
-      {
-        command: `node scripts/serve-static.mjs ${STORYBOOK_DIR} ${new URL(STORYBOOK_URL).port}`,
-        url: `${STORYBOOK_URL}/iframe.html`,
-        reuseExistingServer: !process.env.CI,
-      },
-    ]
-  : [];
+// Specs the static project doesn't run: each has its own project and build.
+const LIVE_BUILD = /\/live-build\.spec\.ts$/;
+const DEV = /\/dev\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "e2e",
@@ -42,43 +37,32 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : [["list"]],
   use: { trace: "retain-on-failure" },
   projects: [
-    // The static project serves the mock build (`pnpm verify` builds live first, then mock for e2e).
+    // The static project serves the mock build (`pnpm verify` builds live first, then mock for e2e). Every
+    // `e2e/*.spec.ts` runs here but the two below, so a task adds `e2e/<area>.spec.ts` without touching this file.
+    // `pnpm screens [--grep …]` is this project after a mock build (screens.spec.ts writes e2e/screenshots/).
     {
       name: "static",
-      testMatch:
-        /(smoke|a11y|mocks|session|welcome|live-socket|live-room|live-demo|wait-room)\.spec\.ts/,
+      testMatch: /\.spec\.ts$/,
+      testIgnore: [LIVE_BUILD, DEV],
       use: { ...phone, baseURL: STATIC_URL },
     },
-    { name: "screens", testMatch: /\/screens\.spec\.ts$/, use: { ...phone, baseURL: STATIC_URL } },
     // The live build, served before `pnpm verify` builds mock: boots with no mocks at all.
-    { name: "live", testMatch: /live\.spec\.ts/, use: { ...phone, baseURL: STATIC_URL } },
-    { name: "dev", testMatch: /dev\.spec\.ts/, use: { ...phone } },
-    // The design system on the built Storybook (F03): axe, 48 px targets and Amharic text on every story; and
-    // their screenshots for `pnpm screens`.
-    {
-      name: "stories",
-      testMatch: /\/stories\.spec\.ts$/,
-      use: { ...phone, baseURL: STORYBOOK_URL },
-    },
-    {
-      name: "story-screens",
-      testMatch: /\/story-screens\.spec\.ts$/,
-      use: { ...phone, baseURL: STORYBOOK_URL },
-    },
+    { name: "live", testMatch: LIVE_BUILD, use: { ...phone, baseURL: STATIC_URL } },
+    { name: "dev", testMatch: DEV, use: { ...phone } },
   ],
   webServer: [
     {
-      command: `node scripts/serve-static.mjs apps/miniapp/out ${new URL(STATIC_URL).port}`,
+      command: `node scripts/serve-static.mjs apps/miniapp/out ${PORTS.static}`,
       url: `${STATIC_URL}/`,
       reuseExistingServer: !process.env.CI,
     },
-    // The fake live server the mock build's tickets point at (F05b); `pnpm dev` runs one too, which is reused.
+    // The fake live server the mock build's tickets point at (F05b); `pnpm dev` runs one too, which is reused. Both
+    // listen on this checkout's port.
     {
       command: "pnpm fake-live",
-      url: `http://127.0.0.1:${LOCAL_LIVE_PORT}/health`,
+      url: `http://127.0.0.1:${PORTS.fakeLive}/health`,
       reuseExistingServer: !process.env.CI,
     },
     ...devServer,
-    ...storybook,
   ],
 });

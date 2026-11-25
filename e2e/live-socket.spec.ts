@@ -3,10 +3,11 @@ import { expect, test, type Page } from "@playwright/test";
 import type {} from "../packages/api/src/mocks/browser";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { liveStory } from "../packages/live/src/testing/index";
+import { portsFor } from "../scripts/ports.mjs";
 import { fakeLive, followDrop, liveView, scopeFor, useLiveScope, whenConnection } from "./live";
 
 // F05b AC 2: in the mock build (the static project serves one) the mini-app's live client gets a ticket from the MSW
-// mock, opens a real socket to the fake live server (`ws://127.0.0.1:4175`, in this test's scope), subscribes, goes
+// mock, opens a real socket to this checkout's fake live server (scripts/ports.mjs, in this test's scope), subscribes, goes
 // live, shows stale when the socket drops, and comes back on a fresh snapshot. The contract validator checks every
 // message in the browser (mock builds load it lazily). No screen follows a drop before F06, so the test follows one
 // through `window.__dropLive`.
@@ -111,8 +112,10 @@ test.describe("the live socket in the mock build", () => {
     expect(subs).toEqual({ [DROP]: 2 });
     expect(violations).toEqual([]);
     // Chromium logs each refused handshake itself (not the app): one per refused connection, nothing else.
-    const refusedByBrowser =
-      /^WebSocket connection to 'ws:\/\/127\.0\.0\.1:4175\/v1\/live\?.*' failed: .*503/;
+    // On this checkout's fake live server (F20a), digits only, so the port is safe in the pattern as it is.
+    const refusedByBrowser = new RegExp(
+      `^WebSocket connection to 'ws://127\\.0\\.0\\.1:${portsFor().fakeLive}/v1/live\\?.*' failed: .*503`,
+    );
     const refused = connections.filter((c) => c.state === "refused").length;
     expect(refused).toBeGreaterThan(0);
     expect(errors.filter((line) => refusedByBrowser.test(line))).toHaveLength(refused);
