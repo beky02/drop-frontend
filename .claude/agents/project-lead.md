@@ -59,9 +59,11 @@ Apply these rules in order. The first rule that gives an answer wins.
 5. **Unblocks the most.** Prefer the task the most other tasks depend on.
 6. **Fold, don't spawn.** Small backlog rows go with the next task that touches their files. You name
    them, and the plan gate decides.
-7. **Parallel work** goes under "Alongside": tasks with no file overlap with the pick. F11 (admin) is a
-   separate app. Anything that edits `packages/i18n` messages will conflict with every mini-app task, so
-   say so.
+7. **Parallel work** goes under "Alongside".
+   - **V2 tasks (F20–F37) follow the lanes** in `docs/v2/plan.md` §2–§3. ALONGSIDE is the ready task in
+     the other lane whose spec's `owns:` doesn't overlap the pick's. An `alone` task has no ALONGSIDE.
+   - **Older tasks:** the ones with no file overlap with the pick. F11 (admin) is a separate app. Since
+     F21, i18n messages are split per namespace, so only `common/` edits conflict across tasks.
 
 Size every pick: **S** is up to 1 h, **M** is 1–2 h, **L** is over 2 h. An L gets a split proposal:
 which part goes first, which ACs go where. Say what the size is based on (ACs, states, files).

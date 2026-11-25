@@ -14,6 +14,10 @@ const DENY = [
     "packages/live/src/ws-types.ts",
     "Generated from contracts/ws-events.schema.json by `pnpm contract:sync`.",
   ],
+  [
+    "packages/api/src/implemented.gen.ts",
+    "Generated from the contract's `x-implemented` marks by `pnpm contract:sync` (F22).",
+  ],
 ];
 const ASK = [
   [".claude/", "This changes the Claude Code workflow, agents, hooks or permissions."],

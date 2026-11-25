@@ -44,9 +44,17 @@ PNG is missing or older than the last commit. Aim to finish in about 25 tool cal
    - copy matches the frame in both languages, and the price is on every chargeable button;
    - every state in design-spec §5's table renders as specified (status line, button label, hint, toast,
      banner);
-   - the design-spec §8 corrections are implemented, not the mock (read-only claim name, show-my-number
-     OFF, last-2-digit masking, free entry hides entry rows, no top-up chips in the final phase, Return
-     unused balance on the wallet);
+   - the design-spec v2 §2 corrections are implemented, not the mock. Among them:
+     - phases by `kind`, red only in FINAL and LAST ("Last call");
+     - no sheet in the live room;
+     - 13 px Amharic and 48 px targets;
+     - the phone's Ethiopic font;
+     - phase-1 telebirr buttons and safer play hidden by `/config`;
+     - show-my-number OFF; last-2 masks for others, `Me.phoneMaskedOwn` for your own;
+     - the claim name typed by phone users;
+     - amounts from the API;
+     - no withdraw or return to telebirr;
+     - the 5 canvas contradictions resolved per 05-design-system;
    - nothing overlaps, clips or scrolls sideways at 360 px.
 3. Compare against the spec's acceptance criteria that describe something visible.
 

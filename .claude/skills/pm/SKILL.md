@@ -11,15 +11,36 @@ the work, each task gets its own new session (`/task <ID> auto`, chain mode), an
 chain going. It tells the owner only what needs them. Limit: **$0** tasks. Empty means: until something
 needs the owner or nothing is ready.
 
-The owner's standing rules for the chain (asked for on 25 Nov 2026):
+The owner's standing rules for the chain (asked for on 25 Nov 2026; lanes added the same day for V2,
+`docs/v2/plan.md` §2–§4):
 
-- One task at a time, in this checkout, with no worktree. Each task branches from `main` and merges back
-  before the next one starts. `/task` switches branches, so this session runs no git commands while a
-  task session is working.
-- A task session merges its own branch into local `main` when its final `pnpm verify` is green and no
-  BLOCKER or MAJOR is open (`/task`, chain mode). Never push, and never open a PR.
-- Anything that is the owner's call stops the chain: a product or copy decision, a doc conflict, a
-  contract request or sync, an open BLOCKER, a red gate after its attempts, a merge conflict.
+- **Lanes.** A spec's `lane:` says where it runs:
+  - `A` or `B`: a lane runs one task at a time;
+  - `alone`: runs with nothing else in flight;
+  - `free`: takes whichever lane is idle;
+  - no `lane:` (pre-V2 tasks): runs alone.
+  Two tasks run at once only when they sit in different lanes and their `owns:` globs don't overlap.
+- **Lane tasks run in worktrees.** A lane task gets its own session with its own worktree
+  (`use_worktree: true`). This checkout stays on `main` and belongs to this session. This session is the only one
+  that merges into `main` and edits `docs/tasks/README.md` and `BACKLOG.md`.
+- **A lane task doesn't merge itself.** When its final `pnpm verify` is green and no BLOCKER or MAJOR is open,
+  it reports `<ID> done, ready to merge task/<branch> at <sha>`. This session then:
+  1. merges it (`git merge --no-ff`, then `pnpm check` on `main`);
+  2. sets the README row to `done`;
+  3. runs the lead's `close <ID>`;
+  4. commits the board (`<ID>: merged`).
+- **An `alone` task** (F20, F36, older tasks) runs in this checkout with `use_worktree: false` and merges
+  itself, as before (`/task`, chain mode). While it works, this session runs no git commands.
+- Never push, and never open a PR.
+- **What stops the chain** is anything that is the owner's call:
+  - a product or copy decision;
+  - a doc conflict;
+  - a contract request, or a sync the owner hasn't pre-approved (0.13.0 and B26's golden patch are
+    pre-approved);
+  - an open BLOCKER;
+  - a red gate after its attempts;
+  - a merge conflict.
+  A stop in one lane doesn't stop the other lane.
 
 ## Each round
 
@@ -35,26 +56,33 @@ The owner's standing rules for the chain (asked for on 25 Nov 2026):
      now with AskUserQuestion, before the start, and put the answers in the prompt. That way the task
      runs through without stopping. Asks that don't block the pick get listed once in your message, and
      you don't wait for them.
-3. **Start.** Start the pick in its own new session, with a short title (`<ID> — <what>`) and this prompt:
+3. **Start.** Start the pick, and the lead's ALONGSIDE when the lane rules allow it, each in its own new
+   session. Give each a short title (`<ID> — <what>`) and this prompt:
 
    ```
    /task <ID> auto
 
-   Started by the project manager session (/pm): chain mode. If this message didn't start the /task
-   skill, invoke it with the Skill tool (skill "task", args "<ID> auto"). The project-lead's pick:
-   <its one-line NEXT, with the split and size>. The owner's answers given up front: <answers | none>.
-   Merge per chain mode when you finish. Don't start another task: the project manager does that.
+   Started by the project manager session (/pm): chain mode<, lane A|B: lane mode>. If this message
+   didn't start the /task skill, invoke it with the Skill tool (skill "task", args "<ID> auto"). The
+   project-lead's pick: <its one-line NEXT, with the split and size>. The owner's answers given up front:
+   <answers | none>. <Alone: merge per chain mode when you finish. | Lane: don't merge and don't edit
+   docs/tasks/README.md or BACKLOG.md; report "ready to merge" and the project manager merges.> Don't
+   start another task: the project manager does that.
    ```
 
    - In the desktop app, use `start_session`: initiation `user_asked` (the owner asked for the chain),
-     context `fresh`, `use_worktree: false`. Tell the owner in one line, with the session's link, then end
-     your turn. The session's note wakes you when it ends a turn.
+     context `fresh`, `use_worktree: true` for a lane task and `false` for an alone task. Tell the owner
+     in one line, with each session's link, then end your turn. A session's note wakes you when it ends a
+     turn.
    - Without a session tool (the CLI): run the task here with the Skill tool (`task`, `<ID> auto`), then
      go on to step 4 when it ends.
-4. **When the task session reports.** A note is its report, not proof. Check `git log --oneline -3 main`
-   and `node scripts/board.mjs` (the task `done`, no branch left unmerged).
+4. **When a task session reports.** A note is its report, not proof. Check `git log --oneline -3 main`
+   and `node scripts/board.mjs`.
+   - A lane task is ready to merge: check its report (green final `pnpm verify`, no open BLOCKER or MAJOR),
+     then merge it as the lane rules say. Then treat it as done and merged.
    - Done and merged: write one line to the owner (what was built, the merge commit, the fixes nobody
-     re-reviewed). Then start the next round at step 1, unless the limit is reached.
+     re-reviewed). Then start the next round at step 1 for the lane that is free, unless the limit is
+     reached. The other lane keeps running.
    - Waiting for the owner: write one line saying what it asks, with the link to that session, and end
      your turn. Go on when its next note says it is done, or when the owner says they answered.
    - Blocked or failed: stop the chain. Say why in two lines and what the owner can do.
@@ -62,6 +90,5 @@ The owner's standing rules for the chain (asked for on 25 Nov 2026):
    (IDs and merge commits), the next task (the lead's NEXT), and the owner's asks. Never end without
    naming the next task.
 
-Parallel tasks (the lead's ALONGSIDE) don't run in the chain: `/task` switches branches in this checkout,
-so two at once would collide. Offer one to the owner as its own session in a worktree only if they ask
-for parallel work.
+Parallel tasks run only under the lane rules above. A pre-V2 task with no `lane:` never runs beside
+another one.

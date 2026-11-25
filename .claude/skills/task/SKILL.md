@@ -28,12 +28,24 @@ session, and its first message says so. In chain mode:
 - the first sentence of your last message states the outcome: "<ID> done, merged into main `<sha>`.",
   "<ID> waiting for you: <the question>." or "<ID> blocked: <why>."
 
+**Lane mode.** V2 tasks with `lane: A|B|free` (`docs/v2/plan.md` §2) are started by `/pm` in their own
+worktree, and its message says "lane mode". In lane mode, as well as chain mode:
+- work only in your worktree; never touch the main checkout;
+- don't edit `docs/tasks/README.md` or `docs/tasks/BACKLOG.md`: the project manager owns them. Keep status in
+  your spec's frontmatter, and follow-ups in report.md;
+- stay inside your spec's `owns:` globs. A file outside them goes in plan.md with the reason, and the plan's
+  summary names it, so the PM can check the other lane;
+- skip Phase 4 step 3 (the lead's close-out) and step 6 (the merge). The PM does both after merging. Your
+  last message starts "<ID> done, ready to merge `task/<branch>` at `<sha>`.";
+- before the final `pnpm verify`, merge `main` into your branch (`git merge main`). A conflict stops you:
+  say which files.
+
 You are the single agent that owns this task from plan to verified result. Work through the phases in
 order. Keep `docs/tasks/$0/` up to date as you go — it is how the user (and you, after a compaction) knows
 where things stand. Keep a task list with one item per phase and tick it off.
 
-Stop and ask the user (even in auto mode) only when: the sources disagree in a way `design-spec.md §8` and
-CLAUDE.md don't settle, a product rule is undecided (fees, ladders, limits, refunds, telebirr behaviour,
+Stop and ask the user (even in auto mode) only when: the sources disagree in a way `design-spec.md §2`,
+`docs/v2/backend-discussion.md` §2 and CLAUDE.md don't settle, a product rule is undecided (fees, ladders, limits, refunds, telebirr behaviour,
 copy about money), the task needs a contract change, or something irreversible is required (push, PR,
 deleting data, changing `contracts/golden/`).
 
@@ -63,7 +75,10 @@ Status values in the spec's frontmatter: `todo` → `in_progress` → `planned` 
    continue at the phase matching the status: `in_progress` → Phase 1; `planned` → Phase 2 (first plan step
    without a commit); `verifying` → Phase 3; `blocked` → report the recorded reason and ask how to proceed.
    Skip steps 4–7.
-4. **Fresh start.** Switch to `main`; `git status` must be clean (if not, stop and show what's dirty).
+4. **Fresh start.** Switch to `main`; `git status` must be clean (if not, stop and show what's dirty). In
+   lane mode you are in a fresh worktree and `main` is checked out in the main checkout: don't switch to it.
+   Branch from it instead, in step 7 (`git switch -c task/$0-<slug> main`), and read `main`'s files with
+   `git show main:<path>`.
 5. Check `depends_on` **on main**: each dependency's `spec.md` must say `status: done`. If not, stop and
    name it.
 6. Check the stack (skip what F01 hasn't built yet when the task is F01):
@@ -73,7 +88,8 @@ Status values in the spec's frontmatter: `todo` → `in_progress` → `planned` 
    - `pnpm check` on main. If it fails before you touched anything, report it and stop.
    - No mock server to start: the API is mocked by MSW (`NEXT_PUBLIC_API_MODE=mock`), the live socket by
      the fake WS server `e2e/fake-live-server.ts` (from F05).
-7. Create branch `task/$0-<slug>` from main. Set `status: in_progress` in the spec and the README table.
+7. Create branch `task/$0-<slug>` from main. Set `status: in_progress` in the spec and the README table
+   (in lane mode: the spec only; the PM keeps the README table).
 
 ## Phase 1 — Plan
 
@@ -83,10 +99,12 @@ Status values in the spec's frontmatter: `todo` → `in_progress` → `planned` 
    brief feeds the plan: its rows go into Design/Files or Out of scope, its spec fixes and owner decisions
    into "Doc conflicts and decisions", its split into "Sub-tasks". `READY TO PLAN: no` → stop and show the
    user what is missing.
-   Then read, whole sections, not skims: `CLAUDE.md`; the spec; `docs/design/design-spec.md` (§1 principles, §2
-   tokens and §3 components when building UI, §4 the routes, §5 for anything in the live room, §6 for every
-   error code, §8 corrections); the frames the spec lists in `docs/design/frames/` if exported
-   (`LiveRoom.dc.html` C-states and A5 via its `view` prop, `States.dc.html` G1–G7, `Result.dc.html`); TDD
+   Then read, whole sections, not skims: `CLAUDE.md`; the spec; `docs/design/design-spec.md` (v2: the order
+   of truth and the §2 corrections); `docs/v2/plan.md` (lanes, file ownership, the gate) and
+   `docs/v2/routes.md`; for UI, the handoff's `05-design-system.md`, the `04-screens.md` sections for your
+   screens, `03-flows.md`, `02-rules.md` and `06-acceptance.md`; the frames the spec lists in
+   `docs/design/frames/` (one `.dc.html` per board, both languages in `renderVals()`; `LiveRoom.dc.html`
+   renders the practice views via its `view` prop, `States.dc.html` G1–G7); TDD
    §0, §6, §9 and any section the spec names; the PRD sections behind the feature; `docs/decisions/` ADRs;
    the contract operations it calls in `contracts/openapi.yaml` (request, responses, every error code and
    example), `contracts/ws-events.schema.json` for live work, and the golden CSVs for `core-ts` work. Read
@@ -96,7 +114,7 @@ Status values in the spec's frontmatter: `todo` → `in_progress` → `planned` 
 2. Write `docs/tasks/$0/plan.md` with exactly these sections:
    - **Understanding**: the goal in your own words, 3–5 sentences.
    - **Doc conflicts and decisions**: every disagreement between frame, design-spec, TDD, PRD, ADRs and
-     contract. A design-spec §8 correction → implement the corrected behaviour and say which apply.
+     contract. A design-spec §2 correction → implement the corrected behaviour and say which apply.
      Anything else → list it and **ask the user now** (CLAUDE.md). Plus every assumption you make.
    - **Design**: contract operation → `packages/api` call and query hook → MSW handler and fixtures →
      feature module → `packages/ui` components → route (query params, `useSearchParams` in `<Suspense>`).
@@ -130,18 +148,20 @@ For each step of the plan:
    right reason. Always test first for `packages/core-ts` (golden CSV rows) and money paths (join, bid,
    top-up, return, fees, limits).
 2. Implement until they pass. Follow CLAUDE.md non-negotiables and the `frontend-patterns` skill. UI:
-   components first (`packages/ui`, Storybook story + test), then screens; all copy through
-   `packages/i18n` (am + en).
+   components first (`packages/ui`, or `features/<area>/components/` when one feature uses it), each state
+   with a Vitest test; then screens. All copy goes through `packages/i18n` in the task's own namespace (am +
+   en). Money lines come only from `docs/v2/money-copy.md`. While iterating, run `pnpm check-changed`,
+   single tests and your area's e2e spec with `--grep`, not the full gate.
 3. **Prove each new acceptance test.** Once it is green, break the behaviour it guards once (flip a
    comparison, reuse a new idempotency key, show the leader before the 201, drop an invalidation, return
    early), see the test fail, and restore. A test that stays green gets rewritten (the usual cause: it
    asserts before the data it checks has arrived). List each under "Tests proven" in
    `docs/tasks/$0/report.md`: test name, then what you broke.
-4. **Look at the screens the step changed.** Add each state to `e2e/screens.spec.ts`, run
-   `pnpm screens --grep "<frame>"` and open the PNGs (`e2e/screenshots/<frame>-<state>-<am|en>.png`, 360 ×
-   800) next to the frame. Check:
+4. **Look at the screens the step changed.** Add each state to your area's e2e spec (`e2e/<area>.spec.ts`
+   with `checkScreen()`, from F20; before F20, `e2e/screens.spec.ts`), run `pnpm screens --grep "<frame>"`
+   and open the PNGs (`e2e/screenshots/<frame>-<state>-<am|en>.png`, 360 × 800) next to the frame. Check:
    - every row of the plan's Screens and states table has both screenshots;
-   - layout, spacing and copy match the frame (with the §8 corrections); the live room's bottom bar is
+   - layout, spacing and copy match the frame (with the design-spec §2 corrections); the live room's bottom bar is
      pinned;
    - Amharic is translated and readable: ≥ 13 px body, line-height ≥ 1.5, no `TODO(am)` text leaking on
      screen;
@@ -187,7 +207,7 @@ under "Self-review" in report.md.
 - **Static export:** no Server Actions, cookies, middleware, dynamic segments or `next.config` rewrites;
   `useSearchParams` inside `<Suspense>`; the build writes one HTML per route.
 - **Boundaries and privacy:** `packages/practice` imports only `core-ts`, `ui`, `i18n`; `phoneMask` only
-  from the API, otherwise "Verified telebirr user · number hidden".
+  from the API, otherwise "Verified · number hidden"; the user's own screens use `Me.phoneMaskedOwn`.
 - **Copy:** every string via `packages/i18n` in am and en; none of the banned words (design-spec §7).
 - **Screens:** every state has am and en screenshots (Phase 2, step 4).
 - **Docs:** the plan's Files list and AC→tests names match the code.
@@ -197,10 +217,11 @@ under "Self-review" in report.md.
 1. **Dev server.** Playwright may reuse a running `pnpm dev`, which may be the user's. Check it answers
    (`curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/`) before relying on it; never kill the
    user's server. If it's broken, say so and ask.
-2. Run `pnpm verify` (check, static export build, size-limit, Playwright e2e, axe). All must pass. Fix and
-   re-run until green (max 5 attempts; then stop and report what fails and why). A test that passed only
-   on retry goes under Gaps as flaky, with its first error. Record the size-limit figures. The next task's
-   `perf-budget` review compares against them.
+2. **Before review (lean gate, `docs/v2/plan.md` §4):** run `pnpm check`, `pnpm build`, `pnpm size`, and
+   your area's e2e specs. All must pass. Fix and re-run until green (max 5 attempts; then stop and report
+   what fails and why). The full `pnpm verify` runs once, after the review fixes (3d). Record the size-limit
+   figures. The next task's `perf-budget` review compares against them. A route over 290 KB first load
+   stops the task: say so.
 
 ### 3c. Review brief and panel
 
@@ -224,8 +245,8 @@ Choose the panel from the spec's frontmatter and the diff (`git diff --name-only
   `dangerouslySetInnerHTML`, `window.location`, `window.open` or an `href` built from data.
 - `design-match`: `touches_ui: true`; name the frames and states.
 - `a11y-i18n`: `touches_ui: true`, or the diff touches `packages/i18n`.
-- `perf-budget`: the diff touches `apps/miniapp/**`, a package the mini-app bundles (`ui`, `live`, `api`,
-  `core-ts`, `i18n`, `telebirr`, `practice`) or dependencies.
+- `perf-budget`: a route's first load grew by more than 3 KB or is over 290 KB (compare the size-limit
+  figures with the last task's), or the diff adds or upgrades a dependency.
 - `contract-keeper`: `touches_api: true`, or the diff touches `packages/api`, `packages/live` types, MSW
   handlers or fixtures, or adds an API call.
 
@@ -264,8 +285,9 @@ After fixes there is no full re-review:
 - Re-run a reviewer only for a BLOCKER it raised, and only on that finding: give it the finding id, the
   fix commit and the test, and ask it to confirm that finding alone. It does not review the diff again.
 - MINOR findings and notes never trigger a re-review.
-- Run `pnpm check` and `pnpm screens --grep "<frames the fixes touched>"` after fixes; the full
-  `pnpm verify` runs once more, before Phase 4.
+- Run `pnpm check` and `pnpm screens --grep "<frames the fixes touched>"` after fixes. Then, with `main`
+  merged into the branch, run the full `pnpm verify` once, before Phase 4 (max 5 attempts). A test that
+  passed only on retry goes under Gaps as flaky, with its first error.
 
 Max 3 rounds; if a BLOCKER is still open after them, set `status: blocked` with the reason and stop.
 

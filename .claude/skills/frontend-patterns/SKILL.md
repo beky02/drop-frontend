@@ -38,7 +38,19 @@ shared mock through the app's real wiring.
   retries queries only on `NETWORK` or a 5xx.
 - TanStack Query keys include every input (drop id, status tab, locale). Server data stays in the query
   cache or the live snapshot; never copy it into component state or a context.
-- Routes are static: link with `{ pathname: "/drop/live", query: { id } }`; never a dynamic segment.
+- Routes are static: link with `{ pathname: "/drop/live", query: { id } }`; never a dynamic segment. From
+  F21, build drop links with `apps/miniapp/src/lib/links.ts` (`?code=`, falling back to `?id=`), and see the
+  V2 routes in `docs/v2/routes.md`.
+- **Client state (ADR-F11):** zustand only for what the client owns:
+  - toasts, device prefs (sound, hide balance), UI memory (a filter, a fold);
+  - one small store per concern, in `features/<area>/` or `src/state/` when shared, read through selectors;
+  - never server data or anything derived from it (use the query), never a token, key, phone or handle;
+  - persisted only through the never-throwing, versioned storage wrapper;
+  - addressed sheets (`?sheet=`) stay in the URL;
+  - the session, tab and locale stores are not migrated.
+- **Fake server:** MSW handlers, fixtures and queries live per area (from F22), and the house order for a new
+  operation is: contract → query in `packages/api/src/queries/<area>.ts` → MSW handler in its area file →
+  feature. In live mode nothing marked `x-implemented: false` is called or sent (from F23).
 
 ## Session and telebirr (F02b)
 

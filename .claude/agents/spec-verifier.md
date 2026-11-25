@@ -38,7 +38,8 @@ need. Open other sources only to check a specific claim. Aim to finish in about 
    wrong: assertions are specific (exact amounts like `"ETB 10"`, exact error codes, exact text, the exact
    `Idempotency-Key` seen by MSW), not "renders without crashing". Mark each AC: MET / NOT MET / WEAK.
 2. **Decisions.** Compare with CLAUDE.md's non-negotiables, `docs/decisions/` (ADR-F01…F06), the TDD
-   sections and design-spec sections the spec names, and the design-spec §8 corrections (each one that
+   sections and design-spec sections the spec names, the owner's decisions in `docs/v2/backend-discussion.md`
+   §2, and the design-spec v2 §2 corrections (each one that
    applies to these screens is implemented, not the mock). Check every conflict in the plan's "Doc
    conflicts and decisions" was resolved the way it says, and the user's answers were followed. Flag rules
    the code invented that no source states (fees, limits, refunds, phases, copy about money).

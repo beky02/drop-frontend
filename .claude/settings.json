@@ -11,7 +11,6 @@
       "Bash(pnpm screens*)",
       "Bash(pnpm size*)",
       "Bash(pnpm build*)",
-      "Bash(pnpm storybook*)",
       "Bash(pnpm contract:sync --check*)",
       "Bash(pnpm vitest *)",
       "Bash(pnpm exec playwright test*)",
