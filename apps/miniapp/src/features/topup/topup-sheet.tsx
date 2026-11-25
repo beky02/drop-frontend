@@ -31,6 +31,7 @@ export function TopupSheet({
   signedIn,
   onPaid,
   returnFocus,
+  finalPhase = false,
   deps = {},
 }: {
   open: boolean;
@@ -42,6 +43,11 @@ export function TopupSheet({
   signedIn: boolean;
   /** The server said PAID: the opening screen reads what moved. */
   onPaid?: () => void;
+  /**
+   * The live room is in its final phase (design-spec §8.6, F06c D5): no top-up is offered, only the paused line, as
+   * after the server's TOPUP_CLOSED_FINAL_PHASE. A running top-up finishes, and a kept order can still be checked.
+   */
+  finalPhase?: boolean;
   deps?: TopupFlowDeps;
 }) {
   const t = useT();
@@ -96,8 +102,9 @@ export function TopupSheet({
   const { state, action, kept, busy } = flow;
   /** The amount can't change while a top-up runs or an order waits (F03a money M3): the button then only checks. */
   const locked = busy || kept !== null;
-  /** Refused for the final phase: no offer beside "paused" (design-spec §8.6's spirit; review D3). */
-  const paused = !busy && !action && state.step === "pick" && state.note === "final";
+  /** The final phase, the room's or the server's refusal: no offer beside "paused" (design-spec §8.6; review D3). */
+  const paused =
+    !busy && !action && state.step === "pick" && (finalPhase || state.note === "final");
   const offer = !full && !paused;
 
   const label = action?.check
@@ -121,25 +128,28 @@ export function TopupSheet({
     ? action?.check
       ? t("common.busy")
       : t("topup.waiting")
-    : state.step !== "pick" || !state.note
-      ? null
-      : state.note === "pending"
-        ? t("join.topupPending")
-        : state.note === "cap"
-          ? // The field's own alert says it while the typed amount is over: not twice (review A4).
-            typedProblem === null
-            ? capLine(state.roomSantim)
-            : null
-          : state.note === "final"
-            ? t("live.finalTopupPaused")
-            : state.note === "paidWaiting"
-              ? t("topup.paidWaiting", { amount: noBreak(etb(state.amountSantim)) })
-              : t("join.topupError");
+    : paused
+      ? t("live.finalTopupPaused")
+      : state.step !== "pick" || !state.note
+        ? null
+        : state.note === "pending"
+          ? t("join.topupPending")
+          : state.note === "cap"
+            ? // The field's own alert says it while the typed amount is over: not twice (review A4).
+              typedProblem === null
+              ? capLine(state.roomSantim)
+              : null
+            : state.note === "final"
+              ? t("live.finalTopupPaused")
+              : state.note === "paidWaiting"
+                ? t("topup.paidWaiting", { amount: noBreak(etb(state.amountSantim)) })
+                : t("join.topupError");
   // The refusals read in the warning colour; the waits (busy, pending, paid but waiting) don't.
   const warning =
-    !busy &&
-    state.step === "pick" &&
-    (state.note === "error" || state.note === "cap" || state.note === "final");
+    paused ||
+    (!busy &&
+      state.step === "pick" &&
+      (state.note === "error" || state.note === "cap" || state.note === "final"));
 
   const done = state.step === "done";
   return (
@@ -148,7 +158,8 @@ export function TopupSheet({
         open={open && state.step !== "failed"}
         onClose={onClose}
         returnFocus={returnFocus}
-        step={state.step}
+        // "paused" is its own step: the offer it removes may have had focus, so the title takes it (review A1).
+        step={paused ? "paused" : state.step}
         title={done ? t("topup.doneTitle") : t("topup.title")}
         primary={
           done
@@ -251,7 +262,9 @@ export function TopupSheet({
           returnFocus={returnFocus}
           amountSantim={state.amountSantim}
           retryBusy={busy}
-          onRetry={() => void flow.start(state.amountSantim)}
+          // No priced retry in the live room's final phase (design-spec §8.6, review M1): only Change amount, whose B2
+          // says why. A retry already running keeps its button.
+          onRetry={finalPhase && !busy ? undefined : () => void flow.start(state.amountSantim)}
           onChangeAmount={() => {
             // Back to B2 with that amount: its chip, else typed in whole birr — read off its formatted amount, so no
             // division on a money path (review Q3).

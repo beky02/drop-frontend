@@ -21,6 +21,13 @@ export const LIVE_STATES = [
   "c8-ended",
   "c9a-topup",
   "c9a-final",
+  // F06c: C9a's top-up through the sheet, and back in the room.
+  "c9a-full",
+  "c9a-sheet",
+  "c9a-chip",
+  "c9a-sheet-final",
+  "c9a-done",
+  "c9a-back",
   "c9b-all-used",
   "c9c-daily",
   "c9c-monthly",
@@ -51,6 +58,10 @@ export const LIVE_DROP = FIXTURE_IDS.galaxy;
 const AT = 2200;
 /** 2,750 s in: phase 4 "Final". */
 const FINAL_AT = 2750;
+/** 6 s before phase 4 (from 2,700 s): the sheet is open when the final phase starts. */
+const BEFORE_FINAL_AT = 2694;
+/** The sheet's primary button ignores a second tap for 500 ms after the one that opened it (the tap latch). */
+const LATCH_MS = 600;
 
 /** C1's feed: other people's bids only (the stories' even seqs are the user's). */
 // Oldest first (as the server sends them): the newest row, the last, is the leader's.
@@ -75,10 +86,13 @@ export async function openRoom(
     at = AT,
     messages,
     before,
+    wallet,
   }: {
     at?: number;
     messages?: (story: LiveStory) => (DropMessage | ChannelError)[];
     before?: (live: ReturnType<typeof fakeLive>) => Promise<void>;
+    /** The browser mock's wallet before the room first reads `/wallet` (one server in production: as the `you`). */
+    wallet?: { balanceSantim: number; waitingTopupSantim: number };
   } = {},
 ): Promise<LiveRoom> {
   await presetLocale(page, locale);
@@ -91,7 +105,14 @@ export async function openRoom(
   const story = liveStory({ dropId: LIVE_DROP, startedAtMs: Date.now() - at * 1000 });
   if (messages) await live.reply(LIVE_DROP, messages(story));
   await before?.(live);
+  const held = wallet ? await holdRequests(page, "/wallet") : null;
   await page.goto(`/drop/live/?id=${LIVE_DROP}`);
+  if (held && wallet) {
+    await held.held();
+    await page.waitForFunction(() => window.__dropMocks?.ready === true);
+    await page.evaluate((wallet) => Object.assign(window.__dropMocks!.db.wallet, wallet), wallet);
+    await held.release();
+  }
   return { story, live };
 }
 
@@ -254,6 +275,63 @@ export async function reachLiveState(
           "true",
         );
       }
+      return opened;
+    }
+    case "c9a-full":
+    case "c9a-sheet":
+    case "c9a-chip":
+    case "c9a-sheet-final":
+    case "c9a-done":
+    case "c9a-back": {
+      const copy = MESSAGES[locale];
+      const at = state === "c9a-sheet-final" ? BEFORE_FINAL_AT : AT;
+      const short = (s: LiveStory, balanceSantim: number) => [
+        s.snapshot(3411, at),
+        s.you(3411, at, { balanceSantim }),
+      ];
+      const opened = await room({
+        at,
+        messages: (s) => short(s, 400),
+        // ETB 4, as the `you`; "full": ETB 991 waiting for room under the ETB 1,000 cap leaves ETB 5.
+        wallet: { balanceSantim: 400, waitingTopupSantim: state === "c9a-full" ? 99100 : 0 },
+      });
+      await button(page, "topup");
+      await status(page, "topup");
+      const chips = page.getByRole("group", { name: copy.live.quickTopup });
+      if (state === "c9a-full") {
+        await expect(page.getByText(copy.topup.full)).toBeVisible();
+        await expect(chips).toHaveCount(0);
+        return opened;
+      }
+      await expect(chips).toBeVisible();
+      if (state === "c9a-chip") await chips.getByRole("button", { name: "ETB 100" }).click();
+      else await page.locator('button[data-state="topup"]').click();
+      const sheet = page.getByRole("dialog", { name: copy.topup.title });
+      const pay = (etb: string) =>
+        sheet.getByRole("button", { name: copy.topup.pay.replace("{amount}", etb) });
+      await expect(pay(state === "c9a-chip" ? "ETB 100" : "ETB 50")).toBeVisible();
+      await expect(sheet.getByText(copy.topup.balance, { exact: true })).toBeVisible();
+      if (state === "c9a-sheet" || state === "c9a-chip") return opened;
+      if (state === "c9a-sheet-final") {
+        // Phase 4 starts 6 s in on the server's clock: the sheet stops offering (design-spec §8.6).
+        await expect(sheet.getByRole("status")).toHaveText(copy.live.finalTopupPaused, {
+          timeout: 10_000,
+        });
+        await expect(chips).toHaveCount(0);
+        return opened;
+      }
+      // The re-sub after PAID gets the server's balance with the top-up in it (no live event for it).
+      await opened.live.reply(LIVE_DROP, short(opened.story, 5400));
+      await page.waitForTimeout(LATCH_MS);
+      await pay("ETB 50").click();
+      const done = page.getByRole("dialog", { name: copy.topup.doneTitle });
+      await expect(done).toBeVisible({ timeout: 10_000 });
+      await button(page, "back");
+      if (state === "c9a-done") return opened;
+      await page.waitForTimeout(LATCH_MS);
+      await done.getByRole("button", { name: copy.topup.done }).click();
+      await expect(done).toBeHidden();
+      await expect(page.locator('button[data-state="back"]')).toBeFocused();
       return opened;
     }
     case "c9b-all-used": {

@@ -224,6 +224,42 @@ describe("the simulated drop (F06g, F06h)", () => {
     expect(mine).toMatchObject({ bidsUsed: you.bidsUsed, spentSantim: you.spentSantim });
   });
 
+  it("a top-up the mock credits reaches the room: the user's you and the reply with the new balance, once (F06c B3)", async () => {
+    await start();
+    const before = mock.db.wallet.balanceSantim;
+    // B2's Pay, then the polls until the mock's PAID books it (no bid, so no bid message carries it).
+    const api = client();
+    const order = await unwrap(
+      api.POST("/wallet/topups", {
+        params: { header: idempotencyHeader(newIdempotencyKey()) },
+        body: { amountSantim: 5000 },
+      }),
+    );
+    let status = order.status;
+    for (let poll = 0; poll < 5 && status === "PENDING"; poll += 1) {
+      status = (
+        await unwrap(
+          api.GET("/wallet/topups/{orderId}", { params: { path: { orderId: order.id } } }),
+        )
+      ).status;
+    }
+    expect(status).toBe("PAID");
+    expect(mock.db.wallet.balanceSantim).toBe(before + 5000);
+    expect(ofType("you")).toHaveLength(0);
+    await run(100);
+    expect(ofType("you")).toEqual([
+      expect.objectContaining({ balanceSantim: before + 5000, bidsUsed: 0 }),
+    ]);
+    expect(lastReply()[1]).toMatchObject({ type: "you", balanceSantim: before + 5000 });
+    expect(
+      pushed()
+        .map(checkServer)
+        .every((why) => why === null),
+    ).toBe(true);
+    await run(1_000);
+    expect(ofType("you")).toHaveLength(1);
+  });
+
   it("a user who didn't join watches: the drop starts and closes, their result has mine null (F06h)", async () => {
     await schedule();
     await run(LEAD_MS + 240_000);

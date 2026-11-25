@@ -1,6 +1,6 @@
 ---
 status: proposed # proposed → accepted → in-contract → synced
-requested_by: F06c
+requested_by: F06i # was F06c; F7 moved to F06i at its plan gate, 25 Nov 2026
 contract_version: 0.10.0
 ---
 
@@ -11,7 +11,7 @@ F7, the reality-check sheet, shows in the live room and on results (design-spec 
 last 3 drops without a win. Take a break?"). PRD §7 sets the rule: after every 3 drops lost in a row where the user
 spent more than ETB 100.
 
-Contract 0.10.0 has nothing for it. `DropResult.mine` has one drop's `won` and `spentSantim`, and `Me` has none.
+Contract 0.10.0 has nothing for it (still true of 0.12.1 here and 0.12.2 in drop-backend, 25 Nov 2026). `DropResult.mine` has one drop's `won` and `spentSantim`, and `Me` has none.
 The client could count lost drops from its own history, but that would be the client applying a responsible-play
 rule: it can't see drops played on another phone, after a reload or before the app was installed. "Every 3 drops"
 also needs a memory of which streaks were already shown. The server owns this rule, as it owns limits and breaks.
@@ -67,7 +67,7 @@ Questions for drop-backend:
 None. The rule is the server's, and the client only shows what it's given.
 
 ## Clients affected
-Mini-app (F06c: F7 in the live room and on results; F08's D2 result). Admin: none.
+Mini-app (F06i, split from F06c on 25 Nov 2026: F7 in the live room and on results; F08's D2 result). Admin: none.
 
 ## Until it lands
 F7 isn't shown. No MSW handler or fixture returns `realityCheck` until the contract defines it.

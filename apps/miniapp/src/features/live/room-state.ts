@@ -3,7 +3,8 @@
 import { feeFor, limitCheck } from "@drop/core-ts";
 import type { Connection, Snapshot } from "@drop/live";
 import type { StatusLineProps } from "@drop/ui";
-import { presetFor } from "../join/preset";
+import { A4B_PRESETS_SANTIM } from "../join/preset";
+import { TOPUP_MAX_SANTIM, chipsWithin, topupLimit } from "../topup/amounts";
 import type { UserState } from "./user-state";
 
 export interface RoomInput {
@@ -23,17 +24,21 @@ export interface RoomInput {
   readonly myHandle: string | null;
   /** One of this user's bids is in flight, or its 201 isn't in the user state yet (F06b B5, B6). */
   readonly sending: boolean;
+  /** `GET /wallet`'s `topupRoomSantim`: the most the wallet takes now; null until it answers (F06c D3). */
+  readonly topupRoomSantim: number | null;
 }
 
 /**
  * The bid button's state without its callbacks. `ready` / `back` carry the bid number sent with that fee (AC 6); the
- * balance pays every bid (ADR-F09).
+ * balance pays every bid (ADR-F09). C9a's `topup` carries the quick top-up chips and the one the button names (F06c
+ * D1–D3); `paused` (the final phase) and `full` (the wallet's room can't cover the shortfall) offer nothing.
  */
 export type RoomButton =
   | { state: "ready" | "back"; feeSantim: number; bidNumber: number }
   | { state: "sending" }
-  | { state: "topup"; amountSantim: number }
+  | { state: "topup"; amountSantim: number; chipsSantim: readonly number[] }
   | { state: "topup"; paused: true }
+  | { state: "topup"; full: true }
   | { state: "allused"; maxBids: number }
   | { state: "leading" | "daily" | "monthly" | "off" | "ended" | "syncing" | "paused" };
 
@@ -42,7 +47,10 @@ export type RoomHint =
   | { key: "next"; feeSantim: number; thenSantim: number }
   | { key: "nextLast"; feeSantim: number }
   | { key: "hintAll"; maxSpendSantim: number }
-  | { key: "hintLeading" | "hintTopup" | "finalTopupPaused" | "hintOff" | "hintLoading" };
+  | {
+      key:
+        "hintLeading" | "hintTopup" | "finalTopupPaused" | "topupFull" | "hintOff" | "hintLoading";
+    };
 
 export interface RoomSpend {
   readonly bidsLeft: number;
@@ -65,6 +73,14 @@ export type RoomState =
     };
 
 const RUNNING = new Set<Snapshot["status"]>(["LIVE", "PAUSED"]);
+
+/**
+ * The drop's last phase, when no top-up may be offered (design-spec §8.6, PRD §7.2). The one rule for the bar and the
+ * open top-up sheet (review L1/Q3).
+ */
+export function isFinalPhase(phaseIndex: number | null, phaseCount: number): boolean {
+  return phaseIndex !== null && phaseIndex === phaseCount - 1;
+}
 
 /**
  * Leading only when both server answers agree: the user state says so and the snapshot's leader is the user (plan
@@ -159,14 +175,26 @@ function stateOf(input: RoomInput): RoomState {
   }
 
   if (user.balanceSantim < feeSantim) {
-    const finalPhase = input.phaseIndex !== null && input.phaseIndex === input.phaseCount - 1;
-    return play(
-      finalPhase
-        ? { state: "topup", paused: true }
-        : { state: "topup", amountSantim: presetFor(feeSantim - user.balanceSantim) },
-      { status: "topup", balanceSantim: user.balanceSantim, nextFeeSantim: feeSantim },
-      { key: finalPhase ? "finalTopupPaused" : "hintTopup" },
-    );
+    const status: StatusLineProps = {
+      status: "topup",
+      balanceSantim: user.balanceSantim,
+      nextFeeSantim: feeSantim,
+    };
+    const finalPhase = isFinalPhase(input.phaseIndex, input.phaseCount);
+    // No top-ups in the final phase (design-spec §8.6, PRD §7.2): no chips, nothing to tap.
+    if (finalPhase)
+      return play({ state: "topup", paused: true }, status, { key: "finalTopupPaused" });
+    // The quick chips within the server's room, never above it; before `/wallet` answers the server's 409 guards
+    // (F07b M1). The button names the smallest chip that covers the shortfall: "rounded up to a preset, at most what
+    // the wallet allows" (F06c D3). None within the room covers it: nothing offered, as A4b (F07b M2, review M4).
+    const shortfall = feeSantim - user.balanceSantim;
+    const limit =
+      input.topupRoomSantim === null ? TOPUP_MAX_SANTIM : topupLimit(input.topupRoomSantim);
+    const chipsSantim = chipsWithin(A4B_PRESETS_SANTIM, limit);
+    const amountSantim = chipsSantim.find((amount) => amount >= shortfall) ?? null;
+    if (amountSantim === null)
+      return play({ state: "topup", full: true }, status, { key: "topupFull" });
+    return play({ state: "topup", amountSantim, chipsSantim }, status, { key: "hintTopup" });
   }
 
   const thenSantim = feeFor(bidNumber + 1, ladderSantim);

@@ -31,7 +31,7 @@ F07a, F08a, F09, F10a and F10b are done. Main thing first:
    yet" after a close, no bounce loop, the balance following the entry fee and bids (M–L; split at the gate if over a
    day).
 3. **The money path, now on the critical path** (a user must top up to bid): **F07b** (top-up sheet and telebirr
-   hand-off) → **F06c** (C9a and F7) → **F04e** part A (part B once request 014 is answered) → **F10c** (the wallet,
+   hand-off) → **F06c** (C9a; F7 waits in F06i for request 015) → **F04e** part A (part B once request 014 is answered) → **F10c** (the wallet,
    today a placeholder behind a bottom-nav tab). Real telebirr top-ups also wait for telebirr's bridge names
    (`docs/telebirr.md` Q1/Q2).
 4. **[F14](F14/spec.md) — join while live**, once drop-backend answers contract request
@@ -90,12 +90,13 @@ free tokens, deprecate the token fields; F13 doesn't wait for it) and 019 (join 
 | [F06](F06/spec.md) | Live room — every state | C1–C11, F7 | F03a, F03b, F05, F05e, F05f | done |
 | [F06a](F06a/spec.md) | Split from F06: the live room and every state the server's state produces | C1, C4–C11 | F03a, F03b, F05, F05e, F05f | done |
 | [F06b](F06b/spec.md) | Split from F06: the bid — one tap, one key, the server's answer | C1–C3, C8 | F06a | done |
-| [F06c](F06c/spec.md) | Split from F06: C9a's top-up and F7's reality check | C9a, F7 | F06b, F07b | todo |
+| [F06c](F06c/spec.md) | Split from F06: C9a's top-up (F7 moved to F06i) | C9a | F06b, F07b | done |
 | [F06d](F06d/spec.md) | Follow-up to F06b: "Use free bids first?" once per drop | — | F06b | done |
 | [F06e](F06e/spec.md) | Follow-up to F06b: an in-page demo panel for the live room in pnpm dev | — | F06b | done |
 | [F06f](F06f/spec.md) | Follow-up to F06: live-room polish — the bid answer before a stopped room, hand-over and C1 tests, Amharic layout | C1, C4–C11 | F06b, F05g | done |
 | [F06g](F06g/spec.md) | Follow-up to F06e: a simulated drop that runs by itself in pnpm dev (mock mode) | — | F06e, F06f | done |
 | [F06h](F06h/spec.md) | Follow-up to F06g: a connected demo drop — one drop from Home to the result in pnpm dev | — | F13, F06g, F07a, F08a, F09 | done |
+| [F06i](F06i/spec.md) | Split from F06c: F7, the reality check (waits for contract request 015) | F7 | F06c, F08a | blocked |
 | [F07](F07/spec.md) | Waiting room, top-up, telebirr hand-off | B1–B4, G4 | F04, F04d | in_progress |
 | [F07a](F07a/spec.md) | Split from F07: the waiting room (B1) | B1 | F04, F05 | done |
 | [F07b](F07b/spec.md) | Split from F07: the top-up sheet and the telebirr hand-off | B2–B4, G4 | F04d, F07a | done |

@@ -55,7 +55,8 @@ export type StatesProps =
       open: boolean;
       onClose: () => void;
       amountSantim: number;
-      onRetry: () => void;
+      /** "Try again · ETB 100"; left out where no top-up may be ordered now (the live room's final phase). */
+      onRetry?: () => void;
       retryBusy?: boolean;
       onChangeAmount: () => void;
       /** Where focus goes on close when what opened the sheet is gone (`Sheet`'s `returnFocus`). */
@@ -308,12 +309,16 @@ function PaymentFailed({
           {t("states.pfTitle")}
         </span>
       }
-      primary={{
-        label: t("states.pfRetry", { amount }),
-        onClick: onRetry,
-        busy: retryBusy,
-        busyLabel: t("common.busy"),
-      }}
+      primary={
+        onRetry
+          ? {
+              label: t("states.pfRetry", { amount }),
+              onClick: onRetry,
+              busy: retryBusy,
+              busyLabel: t("common.busy"),
+            }
+          : undefined
+      }
       secondary={{ label: t("states.change"), onClick: onChangeAmount }}
     >
       <p className="text-center text-body text-balance text-text-2">{t("states.pfBody")}</p>

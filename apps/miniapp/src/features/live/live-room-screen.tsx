@@ -1,10 +1,17 @@
 "use client";
 
-import { dropQuery, meQuery, type ApiClient } from "@drop/api";
+import { dropQuery, meQuery, walletQuery, type ApiClient } from "@drop/api";
 import { formatCountdown, remainingMs } from "@drop/core-ts";
 import { useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
-import { useLiveDrop, type Connection, type LiveDrop, type Snapshot } from "@drop/live";
 import {
+  useLiveDrop,
+  useLiveResync,
+  type Connection,
+  type LiveDrop,
+  type Snapshot,
+} from "@drop/live";
+import {
+  AmountChips,
   Banner,
   BidButton,
   ChevronLeftIcon,
@@ -36,6 +43,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -45,11 +53,13 @@ import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { GenericError } from "../../components/generic-error";
 import { reloadPage } from "../../lib/reload";
+import { TopupSheet } from "../topup/topup-sheet";
+import type { TopupFlowDeps } from "../topup/use-topup-flow";
 import { lateSeconds } from "./bid-answer";
 import { bidPrompts as appBidPrompts, bidStep, type BidPrompts } from "./bid-prompts";
 import { BidSheet } from "./bid-sheet";
 import { RoomBoundary } from "./room-boundary";
-import { isLeading, roomState, type RoomButton, type RoomHint } from "./room-state";
+import { isFinalPhase, isLeading, roomState, type RoomButton, type RoomHint } from "./room-state";
 import { useBid, useBidRoom, type LastBid } from "./use-bid";
 import { useRoomUser } from "./use-room-user";
 
@@ -58,8 +68,10 @@ export interface LiveRoomDeps {
   session?: Session;
   /** C1 once per user and drop (F06b B13): this tab's sessionStorage. */
   prompts?: BidPrompts;
+  /** C9a's top-up sheet (F06c): the bridge, the kept-order store and the polling; the app's own by default. */
+  topup?: Omit<TopupFlowDeps, "api" | "session">;
 }
-type Deps = Required<LiveRoomDeps>;
+type Deps = Required<Omit<LiveRoomDeps, "topup">> & Pick<LiveRoomDeps, "topup">;
 
 /** The contract's `DropId` is a UUID: anything else is not followed (the server would answer NOT_FOUND). */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -95,9 +107,10 @@ export function LiveRoomScreen({
   api = appApi,
   session = appSession,
   prompts = appBidPrompts,
+  topup,
 }: { dropId: string | null } & LiveRoomDeps) {
   if (dropId === null || !UUID.test(dropId)) return <RoomNotFound />;
-  return <RoomGate dropId={dropId} api={api} session={session} prompts={prompts} />;
+  return <RoomGate dropId={dropId} api={api} session={session} prompts={prompts} topup={topup} />;
 }
 
 /**
@@ -179,6 +192,7 @@ const Room = memo(function Room({
   api,
   session,
   prompts,
+  topup,
   backFromBreak,
 }: { dropId: string; backFromBreak: boolean } & Deps) {
   const t = useT("live");
@@ -205,6 +219,7 @@ const Room = memo(function Room({
           api={api}
           session={session}
           prompts={prompts}
+          topup={topup}
           onOver={setBarOver}
         />
       </RoomBoundary>
@@ -474,12 +489,16 @@ function clockOf(live: LiveDrop, ended: boolean): ClockCapsuleProps {
   return { mode: "live", phaseIndex: live.phase?.index ?? 0, deadlineAt, serverOffsetMs };
 }
 
-/** F06c opens the top-up. Until then its tap does nothing (F06a report, Gaps). */
-const notYet = () => {};
-
 type BiddableButton = Extract<RoomButton, { state: "ready" | "back" }>;
 
-function buttonProps(button: RoomButton, onBid: (button: BiddableButton) => void): BidButtonProps {
+/** The bar re-renders on every live message; the closed sheet doesn't need to (its props are stable). */
+const RoomTopupSheet = memo(TopupSheet);
+
+function buttonProps(
+  button: RoomButton,
+  onBid: (button: BiddableButton) => void,
+  onTopup: (amountSantim: number) => void,
+): BidButtonProps {
   switch (button.state) {
     case "ready":
     case "back":
@@ -489,15 +508,63 @@ function buttonProps(button: RoomButton, onBid: (button: BiddableButton) => void
         onBid: () => onBid(button),
       };
     case "topup":
-      return "paused" in button
-        ? { state: "topup", paused: true }
-        : { state: "topup", amountSantim: button.amountSantim, onTopup: notYet };
+      // The final phase, or a room that can't cover the shortfall: locked, nothing offered (F06c D3).
+      return "amountSantim" in button
+        ? {
+            state: "topup",
+            amountSantim: button.amountSantim,
+            onTopup: () => onTopup(button.amountSantim),
+          }
+        : { state: "topup", paused: true };
     default:
       return button;
   }
 }
 
+/**
+ * C9a's quick top-up chips (F06c D1, D2): each opens the top-up sheet with its amount. The one the button names shows
+ * pressed, so the bar names one amount.
+ */
+function QuickTopup({
+  chipsSantim,
+  amountSantim,
+  onTopup,
+  focusAfter,
+}: {
+  chipsSantim: readonly number[];
+  amountSantim: number;
+  onTopup: (amountSantim: number) => void;
+  /** Where focus goes when the chips go while one has it (the bar's button). */
+  focusAfter: () => HTMLElement | null | undefined;
+}) {
+  const t = useT("live");
+  const ref = useRef<HTMLDivElement>(null);
+  // Gone with focus on a chip (the final phase, a room too small, a balance that now covers the fee): the bar's
+  // button takes it, never the page (review A4). The chips are still in the document when this runs.
+  useLayoutEffect(() => {
+    const node = ref.current;
+    return () => {
+      if (node?.contains(document.activeElement)) focusAfter()?.focus({ preventScroll: true });
+    };
+  }, [focusAfter]);
+  return (
+    <div ref={ref} className="flex flex-col gap-2">
+      {/* The chips' visible label; the group is named by the same words. */}
+      <p aria-hidden="true" className="text-small font-bold text-text-2">
+        {t("quickTopup")}
+      </p>
+      <AmountChips
+        label={t("quickTopup")}
+        amountsSantim={chipsSantim}
+        value={amountSantim}
+        onChange={onTopup}
+      />
+    </div>
+  );
+}
+
 function Hint({ hint }: { hint: RoomHint }) {
+  const tTopup = useT("topup");
   const t = useT("live");
   const formatEtb = useFormatEtb();
   const etb = (santim: number) => noBreak(formatEtb(santim));
@@ -511,6 +578,9 @@ function Hint({ hint }: { hint: RoomHint }) {
       break;
     case "hintAll":
       text = t("hintAll", { max: etb(hint.maxSpendSantim) });
+      break;
+    case "topupFull":
+      text = tTopup("full");
       break;
     default:
       text = t(hint.key);
@@ -533,20 +603,37 @@ function useOutbidHaptic(leading: boolean, otherLeads: boolean) {
 
 /**
  * The pinned bottom bar (design-spec §5): the toast slot above it, the clock and the phase bar, where the user stands,
- * spend and today, the bid button (one place for every state), its hint and "See my limits". A spectator gets the
- * clock and "Joining closed — watching live", no button.
+ * spend and today, C9a's quick top-up chips, the bid button (one place for every state), its hint and "See my
+ * limits". A spectator gets the clock and "Joining closed — watching live", no button.
  */
 function RoomBar({
   dropId,
   api,
   session,
   prompts,
+  topup,
   onOver,
 }: { dropId: string; onOver: (over: boolean) => void } & Deps) {
   const t = useT("live");
   const live = useLiveDrop(dropId);
   const snapshot = live.snapshot!;
   const { user, myHandle, failed, retry, retrying } = useRoomUser(dropId, live, { api, session });
+  const { signedIn } = useSettledSession(session);
+  // The wallet's room for C9a's chips (F06c D3): the read `useRoomUser` already makes, refetched after each snapshot.
+  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
+  const topupRoom = wallet.data?.topupRoomSantim;
+  /** A top-up has no live event: on the server's PAID the socket is asked again for `you` (F06c D4, as B1). */
+  const resync = useLiveResync(dropId);
+  /** C9a's sheet: the amount a chip or the button opened it with, or null when closed. */
+  const [topupFor, setTopupFor] = useState<number | null>(null);
+  const barRef = useRef<HTMLElement>(null);
+  const closeTopup = useCallback(() => setTopupFor(null), []);
+  // The bar's one button keeps its element in every state: focus goes back to it (F07b review A1).
+  const topupFocus = useCallback(
+    () => barRef.current?.querySelector<HTMLElement>("button[data-state]"),
+    [],
+  );
+  const topupDeps = useMemo(() => ({ api, session, ...topup }), [api, session, topup]);
   const bidding = useBid(dropId, { api, session });
   const [ended, setEnded] = useState(false);
   /** The deadline a tap found passed (B9): a reset since (a bid accepted just before) reopens the room (L1). */
@@ -589,6 +676,7 @@ function RoomBar({
     user,
     myHandle,
     sending: bidding.pending || settling,
+    topupRoomSantim: topupRoom !== undefined && Number.isSafeInteger(topupRoom) ? topupRoom : null,
   });
   const leading = isLeading(user, snapshot.leaderHandle, myHandle);
   useOutbidHaptic(
@@ -653,7 +741,17 @@ function RoomBar({
             today={state.spend.today}
           />
         ) : null}
-        <BidButton {...buttonProps(state.button, onBid)} />
+        {state.button.state === "topup" &&
+        "chipsSantim" in state.button &&
+        state.button.chipsSantim.length > 0 ? (
+          <QuickTopup
+            chipsSantim={state.button.chipsSantim}
+            amountSantim={state.button.amountSantim}
+            onTopup={setTopupFor}
+            focusAfter={topupFocus}
+          />
+        ) : null}
+        <BidButton {...buttonProps(state.button, onBid, setTopupFor)} />
         {state.hint ? <Hint hint={state.hint} /> : null}
         {state.limitsLink ? (
           <Link
@@ -669,7 +767,10 @@ function RoomBar({
   }
 
   return (
-    <section className="relative shrink-0 rounded-t-sheet bg-white px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-sheet">
+    <section
+      ref={barRef}
+      className="relative shrink-0 rounded-t-sheet bg-white px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-sheet"
+    >
       <EndWatch live={live} onChange={setEnded} />
       {/* The bid's answers: always mounted, above the bar, so each new toast is read once (B7). */}
       <ToastSlot className="pointer-events-none absolute inset-x-4 bottom-full mb-3">
@@ -699,6 +800,20 @@ function RoomBar({
             send(biddable);
           }}
           onClose={() => setC1Fee(null)}
+        />
+      ) : null}
+      {signedIn ? (
+        // Always mounted for a signed-in user (F06c D6): B4 outlives C9a once the new balance lands, and a top-up still
+        // running shows as running when the sheet opens again.
+        <RoomTopupSheet
+          open={topupFor !== null}
+          onClose={closeTopup}
+          neededSantim={topupFor ?? undefined}
+          signedIn={signedIn}
+          onPaid={resync}
+          finalPhase={isFinalPhase(live.phase?.index ?? null, snapshot.phases.length)}
+          returnFocus={topupFocus}
+          deps={topupDeps}
         />
       ) : null}
       <div className="flex flex-col gap-3">

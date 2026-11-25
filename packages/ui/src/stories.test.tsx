@@ -45,6 +45,7 @@ const COVERAGE: Record<string, string[]> = {
     "G3Offline",
     "G4PaymentFailed",
     "G4Retrying",
+    "G4NoRetry",
     "G5JoinClosed",
     "G6OnBreak",
     "G6OnBreakDays",
@@ -224,6 +225,11 @@ const STATE: Record<string, (page: HTMLElement) => void> = {
   },
   "DesignSystem/States › G4Retrying": (page) =>
     expect(page.querySelector('dialog[open] button[aria-busy="true"]')).not.toBeNull(),
+  // Only "Change amount": no priced retry, in either language.
+  "DesignSystem/States › G4NoRetry": (page) => {
+    expect(page.querySelectorAll("dialog[open] button")).toHaveLength(1);
+    expect(page.querySelector("dialog[open] button")?.textContent).not.toMatch(/ETB/);
+  },
   "DesignSystem/States › G5JoinClosed": (page) => buttons(page, 2),
   // Under a day: the clock only. Days: "6 days · 23:59:59".
   "DesignSystem/States › G6OnBreak": (page) =>
