@@ -14,3 +14,5 @@
 | `room-topup.test.tsx` › "the final phase starting while B2 is open…" | `finalPhase={false}` on the room's sheet: 1 failure |
 | `room-topup.test.tsx` › "phase 4: no chips, the button locked…" (and the one above) | `room-state.ts` without its final-phase check: 2 failures |
 | `client.test.ts` › "a resync asked while a sub awaits: one more sub once its snapshot is in…" | the re-ask on the snapshot removed: 1 failure (1 sub); the flag not cleared by the next `sub`: 1 failure (201 subs, a loop) |
+| `sim.test.ts` › "a top-up the mock credits reaches the room…" | the balance check not called from `watch`: 1 failure; `you()` not recording the balance: 2 failures (also "the user's 201 reaches the room as bid then you": a duplicate `you`) |
+| `sim.test.ts` › "a join through the mock is pushed as registered…" (F06h, kept) | the join not recording the balance: 1 failure (an extra `you` after `registered`) |

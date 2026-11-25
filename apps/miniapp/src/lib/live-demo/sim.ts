@@ -227,6 +227,11 @@ interface Run {
   /** The count and the user's registration the room was last told (a join is pushed once, plan D3). */
   registeredCount: number;
   registered: boolean;
+  /**
+   * The balance the room was last given: the reply at the start and at a join (the room asks again on `registered`),
+   * and each `you` pushed. The mock's balance moving otherwise is a top-up (F06c B3).
+   */
+  balanceSantim: number;
   /** Bot bids in the final phase so far: each makes the next answer likelier to be skipped. */
   finalBotBids: number;
   /** No more timers: closed, or stopped. */
@@ -316,8 +321,10 @@ export function createSimulatedDrop({
   });
 
   function you(r: Run, nowMs: number): You {
-    // Only sent for a registered user (a bid of theirs, or their being outbid).
-    return youOf(db(), dropId, viewOf(r), nowMs)!;
+    // Only sent for a registered user (a bid of theirs, their being outbid, a top-up).
+    const message = youOf(db(), dropId, viewOf(r), nowMs)!;
+    r.balanceSantim = message.balanceSantim;
+    return message;
   }
 
   function bid(r: Run, nowMs: number, handle: string, phoneMask: string | null): Bid {
@@ -371,6 +378,21 @@ export function createSimulatedDrop({
     // `registered` carries the bid seq (contract); the room asks for its `you` again with a `sub` (F07a D5).
     const message: Registered = { ...base(r, nowMs), type: "registered", registeredCount: count };
     send(r, [message], nowMs);
+    // The reply has the balance after the entry fee, and the room asks for it on `registered`.
+    r.balanceSantim = state.wallet.balanceSantim;
+  }
+
+  /**
+   * The mock's balance moved without a bid (a top-up credited, F06c B3): the user's `you` with it, and the reply. A real
+   * server sends no `you` for a top-up (the room asks again with a `sub` on the PAID); the demo pushes one too, so a
+   * re-sub that beats this 100 ms look still ends on the new balance. After the user's own bids, which carry theirs.
+   */
+  function checkBalance(r: Run) {
+    if (run !== r || r.closed) return;
+    const state = db();
+    if (!state.myDrops[dropId] || state.wallet.balanceSantim === r.balanceSantim) return;
+    const nowMs = now();
+    send(r, [you(r, nowMs)], nowMs);
   }
 
   /** At `startAt` (F06h plan D4): LIVE in the mock and the room, then the bots. */
@@ -492,6 +514,7 @@ export function createSimulatedDrop({
       if (run !== r || r.closed) return;
       if (r.stage === "scheduled") checkJoin(r);
       else flushUser(r);
+      checkBalance(r);
       watch(r);
     });
   }
@@ -565,6 +588,7 @@ export function createSimulatedDrop({
         leader: null,
         registeredCount: drop.registeredCount,
         registered: false,
+        balanceSantim: state.wallet.balanceSantim,
         finalBotBids: 0,
         closed: false,
         closedAtMs: null,
