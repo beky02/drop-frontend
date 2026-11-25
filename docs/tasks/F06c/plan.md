@@ -91,7 +91,7 @@ answer. In the final phase nothing is offered: no chips, a locked button and "To
 | C9a → B2 | sheet over the room | from the chip ETB 100 | tap the chip | `live-c9a-chip` |
 | C9a → B2 | sheet over the room | phase 4 starts while open: no offer, paused line | open, push `phase` 4 | `live-c9a-sheet-final` |
 | C9a → B4 | sheet over the room | PAID: "ETB 50 added. Balance ETB 54" | Pay (mock bridge) | `live-c9a-done` |
-| C9a | /drop/live | back: the server's new balance, "Bid · ETB 10" ready | Done, re-sub reply balance 5400 | `live-c9a-back` |
+| C9a | /drop/live | back: the server's new balance, "Bid back · ETB 10" ready (Meron_19 leads) | Done, re-sub reply balance 5400 | `live-c9a-back` |
 
 ## Files
 - `apps/miniapp/src/features/live/room-state.ts` — chips and amount within the wallet's room; the `full` state.

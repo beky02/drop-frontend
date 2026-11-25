@@ -32,6 +32,7 @@ touch. Proposed for F12. Not decided yet.
 | F10b | `b9f8f2d` | design, security, perf, contract PASS; spec FAIL (S1), quality FAIL (Q1, Q2), a11y FAIL (A1) | `c895e08` (S1/S4 copy, Q1 data first, Q2 tests, A1 focus, SEC1/C2 commands only when anchored, P1, the minors) |
 | F13 | `4b8a329` (code `f732f76`) | all eight PASS (minors only) | `2aa87bc` (Q1 C1 state, L2 confirm past 0:00, Q2 header, tests, comments) |
 | F07b | `22865ac` | security, perf, spec, contract PASS; money FAIL (blocker M1), live-clock (L1), a11y (A1), quality (Q1), design (D1) FAIL on majors | `729cd48` (M1 no stated room without the server's, L1 PAID re-sub after leaving, A1 focus, Q1 fresh room after BALANCE_CAP, M2 A4b room under the shortfall, minors) |
+| F06c | `5e571be` | spec, quality, live-clock, perf, contract PASS; money FAIL (major M1), a11y FAIL (major A1); design PASS on `d8ef897` | `d8ef897` (M1 no priced G4 retry in the final phase, A1 focus to B2's title when paused, A4 focus when the chips go, M4 only a covering chip, L1 one `isFinalPhase`, minors) |
 
 ## 2. Waiting on someone outside this repo
 
@@ -151,6 +152,16 @@ Not in its spec yet:
 - [ ] Load only the active locale's messages: both ship on every route (~11 kB gz each; `F07a P4`).
 - [ ] A `pnpm dev` fake-live script for the LG TV so B1's countdown reaches `started` in dev. **→ F06h** (the demo drop
   is scheduled from Upcoming and B1 moves to live at its start).
+
+### From F06c — C9a's top-up (25 Nov 2026)
+- [ ] Kit: an action mode for `AmountChips` (C9a's chips open a sheet, yet announce as toggles) (`F06c A2`).
+- [ ] Kit: `BidButton` takes `aria-describedby`, so a locked "Top up to bid" says why (the hint) (`F06c A3`).
+- [ ] `packages/live`: tests for a resync asked while a sub awaits, then the socket drops / NOT_FOUND (traced correct);
+  skip the extra `sub` when the awaited snapshot already shows an end (`F06c L2`, `L4`).
+- [ ] `useRoomUser` returns `topupRoomSantim`, so the bar doesn't read `/wallet` a second time (`F06c Q4`).
+- [ ] A room-level test of a kept PENDING order in C9a ("Check again" from the bar) (`F06c S2`).
+- [ ] Product: copy for C9a's `full` hint (today B2's sentence `topup.full`, with a full stop) (`F06c D1`).
+- [ ] Design: should B2 opened from the live room show the time left (it covers the clock) (`F06c D2`)?
 
 ### F06c — C9a top-up (F7: F06i)
 - [x] The chip amounts also capped at `topupRoomSantim` (as in F07b). **F06c.**

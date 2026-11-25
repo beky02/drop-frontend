@@ -90,7 +90,7 @@ free tokens, deprecate the token fields; F13 doesn't wait for it) and 019 (join 
 | [F06](F06/spec.md) | Live room — every state | C1–C11, F7 | F03a, F03b, F05, F05e, F05f | done |
 | [F06a](F06a/spec.md) | Split from F06: the live room and every state the server's state produces | C1, C4–C11 | F03a, F03b, F05, F05e, F05f | done |
 | [F06b](F06b/spec.md) | Split from F06: the bid — one tap, one key, the server's answer | C1–C3, C8 | F06a | done |
-| [F06c](F06c/spec.md) | Split from F06: C9a's top-up (F7 moved to F06i) | C9a | F06b, F07b | verifying |
+| [F06c](F06c/spec.md) | Split from F06: C9a's top-up (F7 moved to F06i) | C9a | F06b, F07b | done |
 | [F06d](F06d/spec.md) | Follow-up to F06b: "Use free bids first?" once per drop | — | F06b | done |
 | [F06e](F06e/spec.md) | Follow-up to F06b: an in-page demo panel for the live room in pnpm dev | — | F06b | done |
 | [F06f](F06f/spec.md) | Follow-up to F06: live-room polish — the bid answer before a stopped room, hand-over and C1 tests, Amharic layout | C1, C4–C11 | F06b, F05g | done |
