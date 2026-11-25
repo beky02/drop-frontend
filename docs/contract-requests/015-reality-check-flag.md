@@ -1,6 +1,6 @@
 ---
 status: proposed # proposed → accepted → in-contract → synced
-requested_by: F06c
+requested_by: F06i # was F06c; F7 moved to F06i at its plan gate, 25 Nov 2026
 contract_version: 0.10.0
 ---
 

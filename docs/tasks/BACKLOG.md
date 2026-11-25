@@ -149,7 +149,7 @@ Not in its spec yet:
 - [ ] A `pnpm dev` fake-live script for the LG TV so B1's countdown reaches `started` in dev. **→ F06h** (the demo drop
   is scheduled from Upcoming and B1 moves to live at its start).
 
-### F06c — C9a top-up and F7
+### F06c — C9a top-up (F7: F06i)
 - [ ] The chip amounts also capped at `topupRoomSantim` (as in F07b).
 - [ ] The F7 contract request first (section 2).
 
