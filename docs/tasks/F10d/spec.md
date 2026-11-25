@@ -1,7 +1,7 @@
 ---
 id: F10d
 title: "Split from F10b: Help and Report a problem"
-status: blocked # todo → in_progress → planned → verifying → done | blocked
+status: superseded # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F10b]
 frames: ["F6"]
 touches_money: false # true → money-reviewer

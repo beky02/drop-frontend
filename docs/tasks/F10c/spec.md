@@ -1,7 +1,7 @@
 ---
 id: F10c
 title: "Split from F10: the wallet (F1)"
-status: blocked # todo → in_progress → planned → verifying → done | blocked
+status: superseded # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F07b, F10a]
 frames: ["F1"]
 touches_money: true # true → money-reviewer (balance, ledger, waiting top-ups, top-up)

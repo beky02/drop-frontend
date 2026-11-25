@@ -11,11 +11,11 @@ Each folder here is one unit of work for the `/task` workflow (`.claude/skills/t
 - [`BACKLOG.md`](BACKLOG.md) — every open follow-up across tasks, by the task that should take it (see
   [Backlog](#backlog)).
 
-Status: `todo` → `in_progress` → `planned` → `verifying` → `done`, or `blocked`. `/task` keeps the spec's
-frontmatter and this table in step. A parent task (F07) stays `in_progress` until its last split is done. Original
-order: F01 → F02 → F03 → (F04 ∥ F05) → F06 → F07 → F08 → F09 → F10 → F11 → F12 (KICKOFF §6); F13 and F14 were added
-on 24 Nov 2026 for the product changes (ADR-F09, ADR-F10). What comes next is
-under [Next up](#next-up).
+Status: `todo` → `in_progress` → `planned` → `verifying` → `done`, or `blocked`, or `superseded` (the work moved
+to other tasks; the board counts it as done, F20a). `/task` keeps the spec's frontmatter and this table in step. A
+parent task (F07) stays `in_progress` until its last split is closed (`done` or `superseded`). Original order: F01 →
+F02 → F03 → (F04 ∥ F05) → F06 → F07 → F08 → F09 → F10 → F11 → F12 (KICKOFF §6); F13 and F14 were added on 24 Nov
+2026 for the product changes (ADR-F09, ADR-F10). What comes next is under [Next up](#next-up).
 
 ## Next up
 
@@ -23,12 +23,12 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 25 Nov 2026, main `394892f` ([F20a](F20a/spec.md) done, merging into local main next; not pushed).
+Updated 25 Nov 2026, main `3062da7` ([F20a](F20a/spec.md) merged into local main; not pushed). F14, F10c, F10d, F08b
+superseded; F08 and F10 closed with them.
 
-- **In flight:** [F20b](F20b/spec.md) — `verifying` on its branch (`task/F20b-token-aliases` at `83d6dcf`, worktree
-  `.claude/worktrees/f20b-token-aliases-6dc501`). Cut before F20a: it merges main before its gate (old ports today).
-- **Next:** lane A [F20b](F20b/spec.md) — V1 token aliases (S, ~1 h left: merge main, verify, review). Rule 1: it is
-  open. First the PM flips F14, F10c, F10d and F08b to `superseded` (F20a's board counts it as done).
+- **In flight:** [F20b](F20b/spec.md) — `verifying` on its branch (`task/F20b-token-aliases` at `e3890ab`, worktree
+  `.claude/worktrees/f20b-token-aliases-6dc501`); it has merged main `3062da7` (F20a's ports) before its gate.
+- **Next:** lane A [F20b](F20b/spec.md) — V1 token aliases (S, ~1 h left: verify, review, merge). Rule 1: it is open.
 - **Alongside, own session:** lane B [F22](F22/spec.md) — mocks and queries per area, the `x-implemented` gate (S).
   Owns `packages/api` only, no overlap with F20b; its move must keep F20a's `live-url.ts` (the mock check catches it).
 - **Then:** lane A [F20d](F20d/spec.md) fake timers (S) → [F21](F21/spec.md) → [F24](F24/spec.md); lane B
@@ -41,7 +41,8 @@ Updated 25 Nov 2026, main `394892f` ([F20a](F20a/spec.md) done, merging into loc
 - **Pre-approved (the owner, 25 Nov 2026):** the 0.13.0 sync (F23) and B26's golden patch (F37).
 - **Waiting on others:** drop-backend's B17 merged 0.13.0 on its local main (`26f3677`) → [F23](F23/spec.md) syncs it
   with the breaking changes (not on its own: main would go red); B26's golden patch → [F37](F37/spec.md).
-- **Before real users:** BACKLOG §1's combined review pass (now with F20a's `7772e88`), proposed for F12.
+- **Before real users:** BACKLOG §1's combined review pass (now with F06h's `219b66d` and F20a's `7772e88`), proposed
+  for F12.
 - **Parked or later:** [F14](F14/spec.md), [F10c](F10c/spec.md), [F10d](F10d/spec.md), [F08b](F08b/spec.md) superseded
   by V2 (plan §1); [F04f](F04f/spec.md) folded, closes with F33; [F06i](F06i/spec.md) with safer play (P5);
   [F04g](F04g/spec.md) phase 2 (top-ups); [F11](F11/spec.md), [F12](F12/spec.md) after F36.
@@ -94,20 +95,20 @@ Updated 25 Nov 2026, main `394892f` ([F20a](F20a/spec.md) done, merging into loc
 | [F07](F07/spec.md) | Waiting room, top-up, telebirr hand-off | B1–B4, G4 | F04, F04d | done |
 | [F07a](F07a/spec.md) | Split from F07: the waiting room (B1) | B1 | F04, F05 | done |
 | [F07b](F07b/spec.md) | Split from F07: the top-up sheet and the telebirr hand-off | B2–B4, G4 | F04d, F07a | done |
-| [F08](F08/spec.md) | Results + Practice drop | D1–D4, A5a–c | F06a, F06b | in_progress |
+| [F08](F08/spec.md) | Results + Practice drop (F08a done; F08b superseded by F35) | D1–D4, A5a–c | F06a, F06b | done |
 | [F08a](F08a/spec.md) | Split from F08: the result screen (D1–D4) | D1–D4 | F06a, F06b | done |
-| [F08b](F08b/spec.md) | Split from F08: the practice drop (A5a–c) | A5a–c | F06a, F06b, F06f | blocked |
+| [F08b](F08b/spec.md) | Split from F08: the practice drop (A5a–c) (superseded by F35, V2 practice) | A5a–c | F06a, F06b, F06f | superseded |
 | [F09](F09/spec.md) | Claim flow | E1–E3, G7 | F08a | done |
-| [F10](F10/spec.md) | Wallet, Settings, limits, help | F1–F6, G6 | F04 | in_progress |
+| [F10](F10/spec.md) | Wallet, Settings, limits, help (F10a, F10b done; F10c, F10d superseded by F34) | F1–F6, G6 | F04 | done |
 | [F10a](F10a/spec.md) | Split from F10: Settings, My limits and G6 | F2, F5, G6 | F04 | done |
 | [F10b](F10b/spec.md) | Split from F10: How it works, Fairness and Help (F6 moved to F10d) | F3, F4 | F10a | done |
-| [F10c](F10c/spec.md) | Split from F10: the wallet (F1) | F1 | F07b, F10a | blocked |
-| [F10d](F10d/spec.md) | Split from F10b: Help and Report a problem | F6 | F10b | blocked |
+| [F10c](F10c/spec.md) | Split from F10: the wallet (F1) (superseded by F34, V2 wallet) | F1 | F07b, F10a | superseded |
+| [F10d](F10d/spec.md) | Split from F10b: Help and Report a problem (superseded by F34, V2 help) | F6 | F10b | superseded |
 | [F11](F11/spec.md) | Admin app | — | F01, F03a | blocked |
 | [F12](F12/spec.md) | Hardening | all | all | blocked |
 | [F13](F13/spec.md) | Paid bids only: remove free bids from the mini-app | A2, C1, C3, C5 | F06d, F06g | done |
-| [F14](F14/spec.md) | Join a drop while it is live (waits for contract request 019) | A2, A3, A4, A4b, G5 | F13, F04b, F06a, F07a | blocked |
-| [F20](F20/spec.md) | Storybook out, one screen-quality check, lanes made safe | — | — | todo |
+| [F14](F14/spec.md) | Join a drop while it is live (superseded by F27, join while live, and F28, into the room; request 019 accepted into 0.13.0) | A2, A3, A4, A4b, G5 | F13, F04b, F06a, F07a | superseded |
+| [F20](F20/spec.md) | Storybook out, one screen-quality check, lanes made safe | — | — | in_progress |
 | [F20a](F20a/spec.md) | Lanes made safe: ports per checkout, a scope per run, the e2e glob, superseded | — | — | done |
 | [F20b](F20b/spec.md) | V1 token aliases: free the three names V2 reuses | — | F20a | todo |
 | [F20c](F20c/spec.md) | checkScreen() and one e2e spec per area | — | F20a | todo |

@@ -1,7 +1,7 @@
 ---
 id: F10
 title: "Wallet, Settings, limits, help"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F04]
 frames: ["F1–F6", "G6"]
 touches_money: true # true → money-reviewer

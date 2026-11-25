@@ -1,7 +1,7 @@
 ---
 id: F20
 title: "Storybook out, one screen-quality check, lanes made safe"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded (parent: open while a split is)
+status: in_progress # todo → in_progress → planned → verifying → done | blocked | superseded (parent: open while a split is)
 depends_on: []
 lane: alone
 backend: [] # nothing: test and tooling only

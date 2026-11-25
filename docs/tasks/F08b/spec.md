@@ -1,7 +1,7 @@
 ---
 id: F08b
 title: "Split from F08: the practice drop (A5a–c)"
-status: blocked # todo → in_progress → planned → verifying → done | blocked
+status: superseded # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F06a, F06b, F06f]
 frames: ["A5a–c"]
 touches_money: false # true → money-reviewer (nothing is charged; the room's money states must never show)

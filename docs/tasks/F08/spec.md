@@ -1,7 +1,7 @@
 ---
 id: F08
 title: "Results + Practice drop"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F06a, F06b]
 frames: ["D1–D4", "A5a–c"]
 touches_money: true # true → money-reviewer
