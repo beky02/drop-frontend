@@ -221,7 +221,14 @@ export function createSession(options: SessionOptions): Session {
     const candidate: SessionSnapshot = { ...next, identity };
     if (sameSnapshot(candidate, snapshot)) return;
     snapshot = candidate;
-    for (const listener of listeners) listener();
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (error) {
+        // One reader's bug mustn't keep the others on the old snapshot (F05e Q6).
+        console.error(`[session] a listener failed (${(error as Error)?.name})`);
+      }
+    }
   };
 
   const write = (value: Stored | null) => {
@@ -447,6 +454,10 @@ export function createSession(options: SessionOptions): Session {
       if (!issued.has(used)) return response;
       const token = await renew(used);
       if (!token || !issued.has(used)) return response;
+      // Its caller gave up meanwhile (a deadline): never sent late. `clone()` may not carry the signal (F04e A2).
+      if (request.signal.aborted) {
+        throw request.signal.reason ?? new DOMException("The request was aborted", "AbortError");
+      }
       again.headers.set("Authorization", `Bearer ${token}`);
       return send(again);
     },
