@@ -4,7 +4,20 @@
 AC4's `pnpm verify` run once F20a is merged into `main` and `main` into this branch.
 
 ## Review brief
-_(written before the review panel, after the gate; see Automated gate)_
+- **What:** three V1 role aliases at V1's values, so F21 can revalue the names V2 reuses (`--c-text-2`/`--c-text-3`
+  swap, `--e-sheet` changes) with no V1 pixel moving. No screen, copy or value change.
+  - Tokens: `packages/ui/tokens.css` (`--c-v1-secondary` #55557a, `--c-v1-body` #3d3d5c, `--e-v1-sheet`),
+    `packages/ui/styles.css` (`--color-v1-*`, `--shadow-v1-sheet` in `@theme inline`).
+  - Rename: 157 uses in 58 V1 `.tsx` files (37 `packages/ui/src`, 21 `apps/miniapp/src`, incl. `live-demo/panel.tsx`'s
+    inline `var()`); Prettier re-sorted/re-wrapped class strings. Diff: `git diff main...HEAD`.
+  - Test: `packages/ui/src/tokens.test.ts`, aliases accepted as V1 §2 values + a self-contained pin `describe`.
+- **Where the risk is:** rendering order. Tailwind sorts same-property utilities by name, so 4 rules move (see "AC1
+  supporting evidence"); safe only if no element carries both of a moved pair. Proof: the stylesheet diff, the
+  className scan, and the screenshots (Screens).
+- **Owner/PM decisions:** started beside F20a on the owner's word; screenshots and verify after F20a merged (3062da7,
+  merged into this branch as e3890ab). Tokens.stories' `COLOURS` list left alone (the lead).
+- **Not done here:** V2 values (F21), Storybook removal (F38), `packages/ui/README.md` and the frontend-patterns skill
+  text (follow-ups), board files (the PM).
 
 ## Automated gate
 | Check | Command | Result |
