@@ -27,18 +27,42 @@
 | before-run of the gate on main's code | PASS, 267 s (check fully cached): live 14, static 437 (3.3 min), dev 2, stories 258 | `pnpm verify` (with this checkout's `pnpm dev` up) |
 | `pnpm check` on the branch | PASS (root tests 144; lint: the same 7 warnings as main) | `pnpm check` |
 | pre-review gate on 956babf | PASS, 408 s (check not cached: the mini-app's tests ran): live 14, static 801 (3.3 min), dev 2, no flaky | `pnpm verify` (with this checkout's `pnpm dev` up) |
-| size-limit | unchanged: ±0.01 kB on `/` and `/settings/how` between builds; `/drop/live` 279.49 kB (the largest) | `pnpm size` (in verify) |
+| size-limit | unchanged: ±0.01 kB on two routes, a different pair each build (`/`, `/settings/how`; then `/settings/limits`, `/wallet`); `/drop/live` 279.49 kB (the largest) | `pnpm size` (in verify) |
+| `pnpm check` on 7772e88 | PASS, 196 s (29 of 30 tasks replayed from the lanes' runs: turbo's cache is shared between worktrees) | `pnpm check` |
+| **final gate on 7772e88** (main `394892f` merged: already in) | **PASS, 240 s** (check fully cached, both builds uncached): live 14, static 801 (3.3 min), dev 2, no flaky; `api mode (live) OK` with the new `ws://127.0.0.1:` marker; `api mode (mock) OK` | `pnpm verify` (with this checkout's `pnpm dev` up) |
 
 ## Acceptance criteria
 | AC | Status | Evidence |
 |---|---|---|
-| 1 | PASS (tests); lanes: see below | `scripts/ports.test.mjs` 6/6 (main checkout keeps 4173/4175/3000/3001; `../drop-frontend-a` → 29840–29843, `-b` → 27570–27573 here, apart); `scripts/api-mode.test.mjs` › "a live build with this checkout's fake live address fails the check, in the main checkout and in a worktree" PASS |
-| 2 | PASS | `e2e/live.test.ts` › "two runs give the same test different scope ids…" PASS; `pnpm verify` green on 956babf with this checkout's `pnpm dev` (and its fake live server from 23 Nov) up; the dev session's default scope read `{"connections":[],"received":[],"subs":{},"violations":[]}` before and after the run |
+| 1 | PASS | two worktrees ran `pnpm verify` at the same time, both exit 0 (below); `scripts/ports.test.mjs` 6/6 (main checkout keeps 4173/4175/3000/3001; `../drop-frontend-a` → 29840–29843, `-b` → 27570–27573 here, apart); `scripts/api-mode.test.mjs` › "a live build with this checkout's fake live address fails the check, in the main checkout and in a worktree" PASS |
+| 2 | PASS | `e2e/live.test.ts` › "two runs give the same test different scope ids…" PASS; `pnpm verify` green on 956babf and again on 7772e88 with this checkout's `pnpm dev` (and its fake live server from 23 Nov) up; the dev session's default scope read `{"connections":[],"received":[],"subs":{},"violations":[]}` before and after both runs (`/state` keeps closed connections, so a verify page in it would show) |
 | 3 | PASS | `playwright test --list` with a throwaway `e2e/zz.spec.ts` (below) |
-| 4 | PASS (script); time: see below | the `verify` script: check, build, size, `--project=live`, build:mock, `--project=static`, `--project=dev`; no `storybook:build`, no `E2E_STORIES` |
+| 4 | PASS | 267 s → 240 s, like for like (below); the `verify` script: check, build, size, `--project=live`, build:mock, `--project=static`, `--project=dev`; no `storybook:build`, no `E2E_STORIES` |
 | 5 | moved | to F20d (the owner, 25 Nov 2026) |
 | 6 | PASS | `scripts/board.test.mjs` › "buildBoard: superseded (F20a AC6)" 4/4 |
-| 7 | PASS (pre-review); final run below | `pnpm verify` exit 0 on 956babf; size-limit unchanged (gate table) |
+| 7 | PASS | final `pnpm verify` exit 0 on 7772e88 (240 s); size-limit unchanged (gate table) |
+
+AC1, two worktrees at once on 7772e88 (`git worktree add --detach`, `pnpm install --offline`, then both
+`pnpm verify` started together; removed afterwards):
+```
+lane a: ../drop-frontend-a ports {"static":29840,"fakeLive":29841,"miniappDev":29842,"adminDev":29843}
+lane b: ../drop-frontend-b ports {"static":27570,"fakeLive":27571,"miniappDev":27572,"adminDev":27573}
+start 23:01:14 (both)
+each lane: Cached 30/30 (check) · live build 0/2 cached · api mode (live) OK · live 14 passed · mock build 0/1 cached ·
+  api mode (mock) OK: … points at this checkout's fake live server · static 801 passed (4.2 / 4.1 min) ·
+  dev 2 passed (its own pnpm dev on 29842/29843, 27572/27573)
+lane a: end 23:06:15 exit=0 wall=301s
+lane b: end 23:06:16 exit=0 wall=302s
+listening every 45 s (address, process cwd), the same at each sample from 23:01:59 to 23:05:47:
+  127.0.0.1:29840 drop-frontend-a   127.0.0.1:29841 drop-frontend-a     (lane a's static server, fake live)
+  127.0.0.1:27570 drop-frontend-b   127.0.0.1:27571 drop-frontend-b     (lane b's)
+  127.0.0.1:4175 drop-frontend   *:3000 drop-frontend/apps/miniapp   *:3001 drop-frontend/apps/admin   (this pnpm dev)
+```
+Two earlier lane runs were red, and each one found something:
+- the first (on 956babf): both lanes' dev project failed, `next dev -p` refused the coloured port (L1, fixed);
+- the second (on 7772e88, nothing cached): both failed `fairness.test.tsx` › "the bid log pages on from the last
+  seq…", which takes ≈ 2.9 s alone and took 6.9 s and 5.7 s with two uncached `pnpm check`s at once, over Vitest's
+  5 s timeout. That code is outside this task (follow-up). The third run replayed the unit tests from the shared cache.
 
 AC3, `playwright test --list` per project (tests per file), with a throwaway `e2e/zz.spec.ts` and no config edit:
 ```
@@ -50,6 +74,18 @@ playwright test --list e2e/zz.spec.ts → [static] › zz.spec.ts:3:1 (1 test, s
 Vitest's e2e/*.test.ts in Playwright's list: 0
 ```
 Before: static listed 437 (no screens), screens 364 in its own project, live 14, dev 2, stories 258, story-screens.
+
+AC4, `pnpm verify` before and after, both with check fully cached, both builds uncached and this checkout's
+`pnpm dev` up (like for like, S1):
+
+| Step | Before (main 394892f) | After (7772e88) |
+|---|---|---|
+| check, live build, size, mock build, web servers | ≈ 36 s, with `storybook:build` (Vite "built in 725 ms") | ≈ 36 s |
+| `--project=live` | 3.2 s (14) | 3.1 s (14) |
+| `--project=static` | 3.3 min (437) | 3.3 min (801: screens.spec.ts's 364 joined) |
+| `--project=dev` | 1.8 s (2) | 2.7 s (2) |
+| `--project=stories` | 27.5 s (258) | — |
+| **wall** | **267 s** | **240 s** |
 
 ## Tests proven
 | Test | What was broken |
@@ -131,6 +167,12 @@ verdicts were on 58e71b9; the fixes in 7772e88 were not reviewed.
   would have to allow for the mini-app).
 - **`.claude/` still names the main checkout's ports**: the SessionStart hook's dev-server check (:3000/:3001), the task
   skill's `curl localhost:3000`, `launch.json`, frontend-patterns' 127.0.0.1:4175. Editing `.claude/` asks first.
+- **Slow unit tests under two lanes:** `fairness.test.tsx` › "the bid log pages on from the last seq…" (≈ 2.9 s alone)
+  passes Vitest's 5 s timeout when two lanes run `pnpm check` uncached at once (6.9 s, 5.7 s). The shared turbo cache
+  usually saves the second lane from running it; F20d's fake timers are for two other files (follow-up).
+- **The F20b worktree** (`.claude/worktrees/f20b-token-aliases-6dc501`, `task/F20b-token-aliases` at 83d6dcf) was
+  branched from main before this task: until it merges main it has the old ports (4173/4175) and the Storybook
+  projects, so its e2e would reuse the main checkout's servers.
 - Windows: the apps' `$(node …)` dev scripts need sh (pnpm on Windows uses cmd.exe). Nobody runs this repo there.
 
 ## Self-review
@@ -145,3 +187,41 @@ verdicts were on 58e71b9; the fixes in 7772e88 were not reviewed.
 - Copy: none.
 - Docs: the plan's Files list matches the diff (S5 corrected `demo.ts`); `e2e/live-socket.spec.ts` changed its regex as
   well as its comment.
+
+## What changed
+- Every checkout has its own ports (`scripts/ports.mjs`): the main one keeps 4173/4175/3000/3001, a worktree gets a
+  block from its path, `DROP_PORT_BASE` moves them. Playwright, `pnpm dev`, `pnpm fake-live`, serve-static and the mock
+  build all use them, so `reuseExistingServer` only finds the checkout's own servers.
+- The mock build's live tickets point at the checkout's fake live server (`NEXT_PUBLIC_FAKE_LIVE_PORT`, always
+  ports.mjs's, in turbo's cache key). The live build's check catches any loopback `ws:` URL and the checkout's address;
+  the mock build's check fails without its own address or with another checkout's.
+- The e2e config is settled for V2: `static` runs every `e2e/*.spec.ts` except `live-build.spec.ts` (`live`) and
+  `dev.spec.ts` (`dev`); Storybook is out of `verify` and `screens`, and its e2e files are gone.
+- The board counts `superseded` as done; the template lists it. The owner's split created F20d (fake timers).
+
+## Deviations from the spec
+- `apps/admin/package.json`'s `start` keeps 3001 (SEC2): a production `next start` must not take a path-hashed port.
+  Only `dev` follows the checkout.
+- The mock build's check gained two rules the spec didn't ask for (its own address present, the main checkout's absent
+  in a worktree): they guard the shared turbo cache and caught the split literal (956babf).
+- AC5 moved to F20d (the owner).
+
+## Contract requests
+None.
+
+## Follow-ups
+- Detect two worktrees on the same port block (Q1): the servers report their checkout root; a Playwright
+  `globalSetup` fails on another checkout's (until then `DROP_PORT_BASE`).
+- Block `LOCAL_LIVE_*` / `mocks/live-url` imports in `e2e/**` and `scripts/**` (Q7), with F20c's e2e typecheck.
+- One pass in `checkApiMode` (Q6: `texts()` repeats `findLiveDevCode`'s filter).
+- `fairness.test.tsx` › "the bid log pages on from the last seq…": ≈ 2.9 s alone, over 5 s with two lanes' checks at
+  once (fake timers or a longer timeout for that test).
+- A stale fake live server: nothing tells you `pnpm dev`'s fake server runs older code than the tests (a source hash
+  on `/health`, or a note in the fake server's README).
+- Next 16.4's `apps/admin/AGENTS.md` (and the mini-app's) written by `next dev` in a new worktree: ignore it, or
+  `agentRules: false` (the static-export guard must allow that key).
+- `.claude/` (asks first): the SessionStart hook's dev-server check, the task skill's `curl localhost:3000`,
+  `launch.json` and frontend-patterns' 127.0.0.1:4175 to name "this checkout's ports" (`node scripts/ports.mjs`);
+  frontend-patterns' `pnpm screens` now runs the whole static project.
+- docs/v2/plan.md §3 and §5 (the PM's): Storybook's removal is F38's, not F20b's (S7); §1's F20a title and F20d's row.
+- The F20b worktree must merge main (this task) before its gate: until then it uses the old ports and projects.
