@@ -34,6 +34,7 @@ touch. Proposed for F12. Not decided yet.
 | F07b | `22865ac` | security, perf, spec, contract PASS; money FAIL (blocker M1), live-clock (L1), a11y (A1), quality (Q1), design (D1) FAIL on majors | `729cd48` (M1 no stated room without the server's, L1 PAID re-sub after leaving, A1 focus, Q1 fresh room after BALANCE_CAP, M2 A4b room under the shortfall, minors) |
 | F06c | `5e571be` | spec, quality, live-clock, perf, contract PASS; money FAIL (major M1), a11y FAIL (major A1); design PASS on `d8ef897` | `d8ef897` (M1 no priced G4 retry in the final phase, A1 focus to B2's title when paused, A4 focus when the chips go, M4 only a covering chip, L1 one `isFinalPhase`, minors) |
 | F04e | `9188b58` (code `2a2c757`) | spec FAIL (major S1: a report section only, fixed in the report); quality, money, security, contract PASS | `20ee01b` (Q1/M1 one hold per action through a token or `Retry-After` wait, Q5 every ended key stays ended, Q2, Q3/M2, Q6 in part, Q7, M3, S3/C4 and C1–C6 in request 020) |
+| F20a | `58e71b9` | spec, quality, security: MINORs only (no BLOCKER, no MAJOR); L1 a red gate in the AC1 lane run | `7772e88`: L1 (ports print plain digits under `FORCE_COLOR`), SEC1 (next.config always takes ports.mjs's fake-live port; any loopback `ws:` URL fails a live build), SEC2 (the admin's `start` stays on 3001), Q2–Q5 (fixed test paths, `DROP_PORT_BASE` stubs, `resolveFakeLivePort`, a digit boundary), Q8 (board test title), S2–S5 (docs). Red then green in the report: L1, SEC1, Q3, Q4, Q5; the others are test or doc edits |
 
 ## 2. Waiting on someone outside this repo
 
@@ -88,8 +89,6 @@ touch. Proposed for F12. Not decided yet.
   first runs answers 503 with `Retry-After` (F04f's Retry-After row) (`F04e` contract notes).
 - [ ] Update the statuses of contract requests 001–013: all but 004 still say `proposed`, though syncs answered some
   (009 partly in 0.2.0, 001 mostly in 0.1.3, 005's pause time in 0.6.0+).
-- [x] Request [020](../contract-requests/020-repeat-while-in-progress.md): what a repeat of a key gets while the first
-  is still running, for `POST /wallet/topups` and the global rule (`F04e A10`). **F04e.**
 - [ ] Requests 012 (product image sizes) and 013 (share URL scheme): raise them in drop-backend (`F04b`).
 
 - [ ] **Product decision (0.12.0):** `mine.won` is also true on a FORFEITED drop, and drop-backend's changelog says to
@@ -107,7 +106,7 @@ V2 task, whose plan gate takes or leaves them:
 | F10c | F34 |
 | F10d | F34 |
 | F08 / F08b | F35 |
-| F04f | its spec note: A11 → F20, A5 → F22, A13 → F24, A4 → F27, SEC1/SEC2 → F33 |
+| F04f | its spec note: A11 → F20d (was F20a's AC5, the owner's split of 25 Nov 2026), A5 → F22, A13 → F24, A4 → F27, SEC1/SEC2 → F33 |
 | F04f's M4 | F04g |
 | F06i | parked with safer play (P5) |
 | F11 | after F36 |
@@ -189,8 +188,11 @@ is under "After F07b" above. From F04e's report and older rows, for each gate:
 - [ ] **F04f — SEC3** (older than F04e's diff): `forgetPreviousUser` sets the identity before its reset batch, so a
   throw leaves the previous user's cache; set it after (`lib/query-client.ts`, `F04e SEC3`). Else F12.
 - [ ] **F04f —** `retry()` during a refresh (`F05e Q5`), in the same `lib/session.ts`.
-- [ ] **F04f —** fake timers next to A11: `use-join.test.tsx`'s helpers (`answer()` and A1's `flush()` keep a 5 ms
-  flush; `F04e Q6`'s rest), the join tests (`F04b Q8`), `welcome.test.tsx` (`F02c Q2`).
+- [ ] **F04f → F20d, F33 —** fake timers next to A11: `use-join.test.tsx`'s helpers (`answer()` and A1's `flush()` keep
+  a 5 ms flush; `F04e Q6`'s rest) and its join cases **moved to [F20d](F20d/spec.md)** (in its spec; the owner, 25 Nov
+  2026). `welcome.test.tsx`'s helper (`F02c Q2`) stays with **F33**. The other `pastLatch` sleeps (`F04b Q8`:
+  `join.test.tsx`, `money-actions.test.tsx`, `topup-sheet.test.tsx`, `refresh-handover.test.tsx`) stay here: F20d's
+  plan says which are in its two files.
 - [ ] **F04f —** "Try again" waits for `Retry-After` after a long 429 or a 503 (`F04b C3`, `F04 C7`): likelier for the
   join under 0.12.2 (section 3), so once it is synced.
 - [ ] **F04f — spec fix:** SEC1–SEC3 are security's findings: flip `touches_security: true` (security-reviewer).
@@ -305,10 +307,28 @@ Already in its spec: focus after a hand-over, `LocaleSync` after a hand-over, HT
 - [ ] Consolidate the live client's timers and handle clock jumps (`F05b D7/P3`, `Q5`, `L6`; `F05 L10`).
 - [ ] Cap the fake server's scopes and frame logs (`F05b SEC3`); a typecheck for `e2e/` (`F05b`).
 
+### From F20a — lanes and ports (25 Nov 2026)
+- [ ] **Before two lanes run an uncached `pnpm check` at once:** `fairness.test.tsx` › "the bid log pages on from the
+  last seq…" takes ≈ 2.9 s alone and 5.7–6.9 s beside another lane's check, over Vitest's 5 s: a red gate in either
+  lane. A per-test timeout (a one-line fix on main) or fake timers. F34 replaces the screen, too late for the lanes.
+- [ ] **F20c —** block `LOCAL_LIVE_*` / `mocks/live-url` imports in `e2e/**` and `scripts/**` (4175 in Node, so a break
+  shows only in a lane): a lint rule or a root grep test, with F20c's e2e typecheck (`F20a Q7`).
+- [ ] **F23 —** a stale fake live server: `pnpm dev` keeps the one it started with and Playwright reuses it, so after a
+  change to `e2e/fake-live-server.ts` or `packages/live/src/testing` it runs older code than the tests. A source hash
+  on `/health` that the run checks, or a line in the fake server's README (`F20a` Gaps). F23 changes that server most.
+- [ ] Detect two worktrees on the same port block (1 in 1000 per pair): each server reports its checkout root and a
+  Playwright `globalSetup` fails on another's; `DROP_PORT_BASE` moves a lane until then (`F20a Q1`). Needs a
+  `playwright.config.ts` edit, which plan §3 gives to F20a only: the PM's call.
+- [ ] One pass in `checkApiMode` (`texts()` repeats `findLiveDevCode`'s filter; the mock check reads each file four
+  times) (`F20a Q6`).
+- [ ] Next 16.4 writes `apps/admin/AGENTS.md` (and the mini-app's) on a first `next dev` in a new worktree: an untracked
+  file per lane. `.gitignore` it, or `agentRules: false` (the static-export guard must then allow that key) (`F20a`
+  Gaps).
+
 ### Tooling and tests (small chores, no task)
-- [ ] **A run id in `scopeFor()`** (`e2e/live.ts:15`): `pnpm verify` goes red while a `pnpm dev` fake live server
-  holds :4175 (`F05e`, `F05f`). Still open on main.
-- [x] The session: a throwing listener skips the others (`F05e Q6`). **F04e** (a `try` per listener).
+- [x] **A run id in `scopeFor()`** (`e2e/live.ts:15`): `pnpm verify` goes red while a `pnpm dev` fake live server
+  holds :4175 (`F05e`, `F05f`). Fixed by F09 (`e72f3a3`); its test (`e2e/live.test.ts`) and AC2's log added by
+  **F20a**.
 - [ ] The session: a test for a settled ticket's timer (`F05e LC8/Q8`); drop `attemptGen` for `ticketAbort`
   (`F05c Q6`). `retry()` during a refresh (`F05e Q5`) is under F04f.
 - [ ] The demo panel's mock (**F06h** folds in what touches its files): fold pushes into the fake server's reply (`F06e L1`); refund on `cancelled`
@@ -316,6 +336,12 @@ Already in its spec: focus after a hand-over, `LocaleSync` after a hand-over, HT
   `healthyAfterMs` wait (`F06e Q6`); share the panel's off key with e2e (`F06e Q10`).
 - [ ] The frontend-patterns skill: a live-room section (`F06`) and F04e A14's one line. Editing `.claude/` asks
   first.
+- [ ] `.claude/` names the main checkout's ports (asks first): the SessionStart hook's dev-server check (:3000/:3001),
+  the task skill's `curl localhost:3000`, `launch.json`, frontend-patterns' 127.0.0.1:4175 → "this checkout's ports"
+  (`node scripts/ports.mjs`); frontend-patterns' `pnpm screens` now runs the whole static project (`F20a` follow-up).
+- [ ] The PM, on main: [docs/v2/plan.md](../v2/plan.md) still gives Storybook's removal to F20b (§3's dependencies
+  row, §5's heading; F38's since `5696c43`); §1's F20a title still lists fake timers, and §1, §2 have no F20d (`F20a
+  S7`).
 
 ### Not checked: older items aimed at tasks that are now done
 These come from the F01–F04b reports and name a task that has since finished. Nobody confirmed they were done. Check

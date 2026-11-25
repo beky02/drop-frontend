@@ -23,35 +23,28 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 25 Nov 2026 (V2 plan, [docs/v2/plan.md](../v2/plan.md)), main `3b5397d`.
+Updated 25 Nov 2026, main `394892f` ([F20a](F20a/spec.md) done, merging into local main next; not pushed).
 
-- **In flight:** none.
-- **Next:** [F20a](F20a/spec.md) — lanes made safe: ports per checkout, `superseded`, fake timers, the e2e glob (M,
-  alone). It runs alone because both lanes depend on it. [F20](F20/spec.md) is its parent (split in three, ~8 h).
-- **The owner's order (25 Nov 2026):** UI first, then login, then the other screens, performance and hardening.
-  1. **Foundation:** lane A [F20b](F20b/spec.md) → [F21](F21/spec.md) → [F24](F24/spec.md); lane B
-     [F22](F22/spec.md) → [F20c](F20c/spec.md) → [F23](F23/spec.md) → [F25](F25/spec.md).
-  2. **Tab pages, drop and live:**
-     - F26 Home + Drops ∥ F27 Detail + Join;
-     - F28 Live ∥ F29 Waiting + Result (V2 playable on mocks here);
-     - F30 Me ∥ F31 Winners.
-  3. **Login:** F33 (∥ F32 inbox + claim).
-  4. **Other screens:** F34 ∥ F35.
-  5. **Hardening:** [F38](F38/spec.md) Storybook out, F36 acceptance and the size budget, then F12. F37 goes when
-     B26 lands.
-- **Waiting on others:**
-  - drop-backend's **B17 merged contract 0.13.0** on its local main (`26f3677`, 25 Nov 2026; golden files unchanged;
-    84 `x-implemented: false` marks; our three asks in). [F23](F23/spec.md) syncs it as planned, with the breaking
-    changes. Don't sync it on its own: `main` would go red.
-  - B26's golden patch → [F37](F37/spec.md).
-  - Each screen task runs on the fake server and needs its backend task only for the real run.
-- **Your asks:** approve the lines marked `pending` in [docs/v2/money-copy.md](../v2/money-copy.md) before F27
-  merges; fix the 5 V2 canvas contradictions (design-spec §2.17) before the screens they touch.
-- **Pre-approved by the owner (25 Nov):** the 0.13.0 sync (F23) and B26's golden patch (F37); the CLAUDE.md and
-  `.claude/` edits for V2 (done in planning).
-- **Parked or later:** [F14](F14/spec.md), [F10c](F10c/spec.md), [F10d](F10d/spec.md), [F08b](F08b/spec.md)
-  superseded by V2 tasks; [F04f](F04f/spec.md) folded in; [F06i](F06i/spec.md) parked with safer play (P5);
-  [F04g](F04g/spec.md) phase 2 (top-ups); [F11](F11/spec.md) after F36; [F12](F12/spec.md) after F36.
+- **In flight:** [F20b](F20b/spec.md) — `verifying` on its branch (`task/F20b-token-aliases` at `83d6dcf`, worktree
+  `.claude/worktrees/f20b-token-aliases-6dc501`). Cut before F20a: it merges main before its gate (old ports today).
+- **Next:** lane A [F20b](F20b/spec.md) — V1 token aliases (S, ~1 h left: merge main, verify, review). Rule 1: it is
+  open. First the PM flips F14, F10c, F10d and F08b to `superseded` (F20a's board counts it as done).
+- **Alongside, own session:** lane B [F22](F22/spec.md) — mocks and queries per area, the `x-implemented` gate (S).
+  Owns `packages/api` only, no overlap with F20b; its move must keep F20a's `live-url.ts` (the mock check catches it).
+- **Then:** lane A [F20d](F20d/spec.md) fake timers (S) → [F21](F21/spec.md) → [F24](F24/spec.md); lane B
+  [F20c](F20c/spec.md) → [F23](F23/spec.md) → [F25](F25/spec.md). Rounds after: [docs/v2/plan.md](../v2/plan.md) §2.
+- **Lane risk:** `fairness.test.tsx` › "the bid log pages on…" runs over Vitest's 5 s when two lanes run an uncached
+  `pnpm check` at once (F20a). A one-line timeout on main before F20b ∥ F22 (BACKLOG, From F20a), or a rerun.
+- **Your asks:** F20d before F21 in lane A (proposed: S, and it takes minutes off every later `pnpm check`)?; yes to
+  the `.claude/` port lines (BACKLOG tooling); the `pending` lines of [money-copy.md](../v2/money-copy.md) before F27.
+- **Your asks, design:** the 5 V2 canvas contradictions (design-spec §2.17) before the screens they touch.
+- **Pre-approved (the owner, 25 Nov 2026):** the 0.13.0 sync (F23) and B26's golden patch (F37).
+- **Waiting on others:** drop-backend's B17 merged 0.13.0 on its local main (`26f3677`) → [F23](F23/spec.md) syncs it
+  with the breaking changes (not on its own: main would go red); B26's golden patch → [F37](F37/spec.md).
+- **Before real users:** BACKLOG §1's combined review pass (now with F20a's `7772e88`), proposed for F12.
+- **Parked or later:** [F14](F14/spec.md), [F10c](F10c/spec.md), [F10d](F10d/spec.md), [F08b](F08b/spec.md) superseded
+  by V2 (plan §1); [F04f](F04f/spec.md) folded, closes with F33; [F06i](F06i/spec.md) with safer play (P5);
+  [F04g](F04g/spec.md) phase 2 (top-ups); [F11](F11/spec.md), [F12](F12/spec.md) after F36.
 
 ## All tasks
 
