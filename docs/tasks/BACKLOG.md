@@ -31,6 +31,7 @@ touch. Proposed for F12. Not decided yet.
 | F10a | `2fa500b` | six PASS; quality FAIL (Q1), a11y FAIL (A1), design FAIL (blocker D1) | `7c0bdae` (Q1: `/me`'s data before its error, keeping a lost answer's key), `dc9c528` (A1: `Sheet` `focusOnClose`; D1: the save failure above the nav), `48c9d29` (minors) |
 | F10b | `b9f8f2d` | design, security, perf, contract PASS; spec FAIL (S1), quality FAIL (Q1, Q2), a11y FAIL (A1) | `c895e08` (S1/S4 copy, Q1 data first, Q2 tests, A1 focus, SEC1/C2 commands only when anchored, P1, the minors) |
 | F13 | `4b8a329` (code `f732f76`) | all eight PASS (minors only) | `2aa87bc` (Q1 C1 state, L2 confirm past 0:00, Q2 header, tests, comments) |
+| F06h | `43ad1f2` | seven reviewers (design, a11y not run: `touches_ui: false`); contract FAIL (BLOCKER C1), spec and quality FAIL (MAJOR Q1 = S1), live-clock MAJOR L1 (in F06g's code); money, security, perf PASS | `219b66d` (C1 the result's hash from the mock's chain head, Q1/S1 a deterministic D1 → Claim → E1 journey, L1 the reply before the push, C2, C3, C5, Q3, Q4; Q2, Q5, Q6, M2, M4, S4 test edits). Each red then green in the report |
 | F07b | `22865ac` | security, perf, spec, contract PASS; money FAIL (blocker M1), live-clock (L1), a11y (A1), quality (Q1), design (D1) FAIL on majors | `729cd48` (M1 no stated room without the server's, L1 PAID re-sub after leaving, A1 focus, Q1 fresh room after BALANCE_CAP, M2 A4b room under the shortfall, minors) |
 | F06c | `5e571be` | spec, quality, live-clock, perf, contract PASS; money FAIL (major M1), a11y FAIL (major A1); design PASS on `d8ef897` | `d8ef897` (M1 no priced G4 retry in the final phase, A1 focus to B2's title when paused, A4 focus when the chips go, M4 only a covering chip, L1 one `isFinalPhase`, minors) |
 | F04e | `9188b58` (code `2a2c757`) | spec FAIL (major S1: a report section only, fixed in the report); quality, money, security, contract PASS | `20ee01b` (Q1/M1 one hold per action through a token or `Retry-After` wait, Q5 every ended key stays ended, Q2, Q3/M2, Q6 in part, Q7, M3, S3/C4 and C1–C6 in request 020) |
@@ -42,14 +43,15 @@ touch. Proposed for F12. Not decided yet.
   blocks real top-ups. More urgent since 24 Nov 2026: every bid is paid from the balance (ADR-F09).
 - [ ] **drop-backend, request [020](../contract-requests/020-repeat-while-in-progress.md)** (what a repeat of an
   Idempotency-Key gets while its first request still runs: the top-up and the global rule; 0.12.2 answers the join),
-  written 25 Nov 2026 (`F04e A10`). Raising it in drop-backend is the owner's step.
+  written 25 Nov 2026 (`F04e A10`). Accepted into 0.13.0 (B21, every keyed route); lands with [F23](F23/spec.md).
 - [ ] **The owner: confirm or overturn F04e's A1 choice.** A kept join key whose storage read throws now waits ("couldn't
   confirm", Try again reads again) rather than minting a key in memory. Worst case: a tab whose every read throws never
   joins. The other way: mint in memory and rely on 200 `ALREADY_JOINED` (F04e report, brief and Gaps).
 - [ ] **drop-backend, request [018](../contract-requests/018-paid-bids-only.md)** (paid bids only: stop granting free
-  tokens, deprecate the token fields), written 24 Nov 2026. F13 doesn't wait for it.
+  tokens, deprecate the token fields), written 24 Nov 2026. Accepted into 0.13.0 (B18); lands with [F23](F23/spec.md).
 - [ ] **drop-backend, request [019](../contract-requests/019-join-while-live.md)** (join while LIVE, `joinOpen`),
-  written 24 Nov 2026. F14 is blocked on it. Open: a cut-off before the end, joining while PAUSED.
+  written 24 Nov 2026. Accepted into 0.13.0 (B20); lands with [F23](F23/spec.md), built in [F27](F27/spec.md) (F14
+  superseded). F27's gate checks 0.13.0's answer to the request's open points (a cut-off, joining while PAUSED).
 - [ ] **drop-backend, the F7 reality-check field:** request
   [015](../contract-requests/015-reality-check-flag.md), written 23 Nov 2026. F7 moved from F06c to **F06i** (blocked on
   it) at F06c's plan gate, 25 Nov 2026.
@@ -57,8 +59,9 @@ touch. Proposed for F12. Not decided yet.
   24 Nov 2026 (ADR-F09); paid bidding or top-ups being off still need their own copy.
 - [ ] **The user / drop-backend: F02's golden rows** for `validate_ladder`'s check order, whole-ETB fees,
   `format_etb_cases.csv` and `phone_mask_cases.csv` (`F02` follow-up 1). Never decided.
-- [ ] **drop-backend, request 017** (the caller's bid receipts in `GET /drops/{id}/me`, `DropResult.endedAt`): F10d's
-  "Report a problem" sends no receipts and F4 can't show a cancelled drop's day hash until it lands (`F10b` D2, D6).
+- [ ] **drop-backend, request 017** (the caller's bid receipts in `GET /drops/{id}/me`, `DropResult.endedAt`): F34's
+  "Report a problem" (was F10d) sends no receipts and F4 can't show a cancelled drop's day hash until it lands
+  (`F10b` D2, D6).
 - [ ] **drop-backend: where the public gets the verifier scripts** (B11 follow-up 9). F4 names them without a link
   (`F10b` D7).
 - [ ] **Ethio Telecom:** telebirr's real JS bridge names (`docs/telebirr.md` Q1/Q2). Until then a live build has no
@@ -103,8 +106,7 @@ V2 task, whose plan gate takes or leaves them:
 | Rows filed under | Now go to |
 |---|---|
 | F14 | F27 + F28 |
-| F10c | F34 |
-| F10d | F34 |
+| F10 / F10c / F10d | F34 |
 | F08 / F08b | F35 |
 | F04f | its spec note: A11 → F20d (was F20a's AC5, the owner's split of 25 Nov 2026), A5 → F22, A13 → F24, A4 → F27, SEC1/SEC2 → F33 |
 | F04f's M4 | F04g |
@@ -129,7 +131,8 @@ Specs hold their scope. Rows here are the ones they should check at their plan g
 - [ ] **F06h:** F06g's gaps C5 (the mock's result at the close) and D9 (the mock's TOO_LATE), "a reload stops the
   bots", F06g L6 (tests for the bot-timer flush and the last-100 ms re-arm), the "Demo" pill over the leader row at
   360 px.
-- [ ] **F14:** A3's "Joining closes at…" line and the join sheet's closing note need product copy (am and en).
+- [ ] **F14 → F27** (F14 superseded): A3's "Joining closes at…" line and the join sheet's closing note need product
+  copy (am and en).
 
 ### After F07b — the join and top-up flows
 - [ ] Extract `useJoinFlow` from `DropDetail` (`F04b Q9`), with F04e's `useTopupButton()` in `features/topup/`
@@ -138,8 +141,8 @@ Specs hold their scope. Rows here are the ones they should check at their plan g
 
 ### From F07b — the top-up sheet (25 Nov 2026)
 - [ ] Contract request: `notCreditedReason: BALANCE_CAP` can't tell "paid, waiting for room" from "refunded by
-  telebirr, never credited"; then product copy for `topup.paidWaiting` (F07b review C4, M5). F04g's B5 and F10c need
-  it.
+  telebirr, never credited"; then product copy for `topup.paidWaiting` (F07b review C4, M5). F04g's B5 and F34's wallet
+  (was F10c) need it.
 - [ ] Copy: a top-up refused ON_BREAK / EXCLUDED / 429 reads "couldn't start. Please try again." — G6 from a sheet, or
   words without "try again" (F07b review C3).
 - [ ] Product: A4b (and, since F06c, C9a) with a room under the smallest chip but over the shortfall says "can't take
@@ -230,9 +233,10 @@ their code.
   wanted, copy (`F06f D3`).
 
 ### F08 — results and practice
-F08 was split on 23 Nov 2026: F08a (the result screen, done) and F08b (the practice drop, deferred).
+F08 was split on 23 Nov 2026: F08a (the result screen, done) and F08b (the practice drop, superseded by F35 on 25 Nov
+2026). F08 is closed; rows here go to F35.
 - [ ] D3's refund ledger label (section 2): the wallet's history row for a cancelled drop's refund, not the result
-  screen (F08a shows `refundedSantim`). Moved to F10's wallet.
+  screen (F08a shows `refundedSantim`). Moved to F10's wallet (below), now F34's.
 
 ### From F08a — the result screen (24 Nov 2026)
 - [ ] Focus to the content after Try again or a re-read swaps the body (Home's pattern; `F08a A1`).
@@ -244,6 +248,7 @@ F08 was split on 23 Nov 2026: F08a (the result screen, done) and F08b (the pract
   then sync and revisit the refund line and "You spent".
 
 ### F10 — wallet and settings
+F10 is closed (25 Nov 2026): F10c and F10d were superseded by F34, so these rows go to F34's plan gate.
 Already in its spec: G6's server offset, `EXCLUDED` → `excludedUntil`, no returns (0.8.0).
 - [ ] D3's refund ledger label: the history row for a cancelled drop's refund (`F01c M8`, moved from F08).
 - [ ] Terms and Privacy links once request 009 gives URLs (`F02c`).
@@ -341,7 +346,9 @@ Already in its spec: focus after a hand-over, `LocaleSync` after a hand-over, HT
   (`node scripts/ports.mjs`); frontend-patterns' `pnpm screens` now runs the whole static project (`F20a` follow-up).
 - [ ] The PM, on main: [docs/v2/plan.md](../v2/plan.md) still gives Storybook's removal to F20b (§3's dependencies
   row, §5's heading; F38's since `5696c43`); §1's F20a title still lists fake timers, and §1, §2 have no F20d (`F20a
-  S7`).
+  S7`); §1's F04f row still folds A11 into F20a (now F20d); §1's "until F20a teaches the board `superseded`" line is
+  done (25 Nov 2026), and its "F08 closes with it" now reads as closed with F08b (F35's AC 7 and F34's AC 9 still
+  say "close with this task").
 
 ### Not checked: older items aimed at tasks that are now done
 These come from the F01–F04b reports and name a task that has since finished. Nobody confirmed they were done. Check

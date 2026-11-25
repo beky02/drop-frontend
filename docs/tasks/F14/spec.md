@@ -1,7 +1,7 @@
 ---
 id: F14
 title: "Join a drop while it is live"
-status: blocked # todo → in_progress → planned → verifying → done | blocked
+status: superseded # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F13, F04b, F06a, F07a]
 frames: ["A2", "A3", "A4", "A4b", "G5"] # plus the live room's spectator state (design-spec §5, §8.8)
 touches_money: true # true → money-reviewer (the entry fee is charged mid-drop; one idempotency key per join)
