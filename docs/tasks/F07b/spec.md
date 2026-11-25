@@ -1,7 +1,7 @@
 ---
 id: F07b
 title: "Split from F07: the top-up sheet and the telebirr hand-off"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F04d, F07a]
 frames: ["B2–B4", "G4"]
 touches_money: true # true → money-reviewer

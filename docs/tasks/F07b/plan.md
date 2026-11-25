@@ -35,8 +35,8 @@ The sheet is the one F06c (C9a) and F10c (F1) will open later; A4b keeps its own
 - **Q4 — which backlog rows to take** (answered: a, b, c) (each with its cost; the rest stay in the backlog):
   - **(a) A 409, 502 or 503 on a create keeps its key** (0.12.1: "the key is bound to its order and amount from the
     first attempt that records an order, even if that attempt then answers 409, 5xx"; backlog "A 409 on a top-up
-    shouldn't always drop its key"). `endsCreate` in `use-topup.ts`: only a 422 (and a 429, which records none) ends
-    a create. A4b gets it too. ~20 min. *Recommended.*
+    shouldn't always drop its key"). `endsCreate` in `use-topup.ts`: only a 422 ends a create (a 429, 401, 403, 5xx
+    and no answer keep it, as before). A4b gets it too. ~20 min. *Recommended.*
   - **(b) F04e A6: the polls end on a 404 or once the order was released elsewhere** (today a 404 is asked every
     second for a minute). ~20 min. *Recommended.*
   - **(c) A4b: chips capped at `topupRoomSantim`, and BALANCE_CAP's message instead of "We couldn't start the
@@ -72,7 +72,7 @@ The sheet is the one F06c (C9a) and F10c (F1) will open later; A4b keeps its own
 - **D8 — 1.3× font.** The four chips sit in a two-column grid at 360 px when they don't fit on one row (F03a note D5):
   `flex-wrap`, checked by a screenshot at 130 % root font size.
 - Assumptions: the sheet is for signed-in users only (B1's card only shows then); the readiness card's button reads
-  "Top up with telebirr" (`wallet.topup`, no amount: it opens a sheet, it doesn't charge); no polling pause while
+  "Top up with telebirr" (`wait.topup`, no amount: it opens a sheet, it doesn't charge); no polling pause while
   hidden (follow-up); no app-restart recovery (needs a list of open orders the contract doesn't have).
 
 ## Design
@@ -103,7 +103,7 @@ The sheet is the one F06c (C9a) and F10c (F1) will open later; A4b keeps its own
   `topup.pick` "Choose an amount" · `topup.custom` "Or type an amount in ETB" · `topup.range` "{min} to {max}" ·
   `topup.invalid` "Type a whole amount from {min} to {max}." · `topup.note` "Top-ups stay in your DROP balance for
   entry fees and bids. They can't be returned to telebirr." · `topup.pay` "Pay {amount} with telebirr" ·
-  `topup.enter` "Choose an amount" · `topup.waiting` "Finish in telebirr. We'll check your payment when you're back."
+  `topup.waiting` "Finish in telebirr. We'll check your payment when you're back."
   · `topup.doneTitle` "Top-up done" · `topup.added` "{amount} added. Balance {balance}" · `topup.done` "Done" ·
   `topup.cap` "Your balance can take {amount} more right now. Choose a smaller amount." · `topup.full` "Your balance
   can't take a top-up right now." · `topup.paidWaiting` "telebirr confirmed {amount}. Your balance is full, so it will
@@ -118,16 +118,17 @@ The sheet is the one F06c (C9a) and F10c (F1) will open later; A4b keeps its own
 | B1 | `/drop/wait` | card with Top up | `openWait`, `you` ETB 75 of ETB 160 | `wait-ready-some-{am,en}` (updated) |
 | B2 | sheet on B1 | pick, need preselected | tap Top up | `topup-pick-{am,en}` |
 | B2 | sheet | custom amount typed | type 150 | `topup-custom-{am,en}` |
-| B2 | sheet | custom above the room | `db.wallet.balanceSantim` 90000, type 500 | `topup-custom-over-{am,en}` |
-| B2 | sheet | chips capped by the room | balance ETB 750 → room ETB 250 | `topup-capped-{am,en}` |
-| B2 | sheet | full (room < ETB 1) | balance ETB 1,000 | `topup-full-{am,en}` |
-| B2/B3 | sheet | busy, telebirr open | `__dropTelebirr` pay held | `topup-busy-{am,en}` |
+| B2 | sheet | custom above the room | `waitingTopupSantim` 67500 (room ETB 250), type 300 | `topup-custom-over-{am,en}` |
+| B2 | sheet | chips capped by the room | `waitingTopupSantim` 67500 → room ETB 250 | `topup-capped-{am,en}` |
+| B2 | sheet | full (room < ETB 1) | `waitingTopupSantim` 92500 (B1's card only shows when short) | `topup-full-{am,en}` |
+| B2/B3 | sheet | busy, telebirr open | `__dropTelebirr.pay` never answers | `topup-busy-{am,en}` |
 | B2 | sheet | kept order: Check again + pending line | `db.topupPendingPolls` 99 → polls end PENDING | `topup-pending-{am,en}` |
-| B2 | sheet | BALANCE_CAP refused | `topup:BALANCE_CAP` scenario | `topup-cap-{am,en}` |
+| B2 | sheet | BALANCE_CAP refused | the room shrinks to ETB 85 in the same step as the tap | `topup-cap-{am,en}` |
 | B2 | sheet | final phase refused | `topup:TOPUP_CLOSED_FINAL_PHASE` | `topup-final-{am,en}` |
 | B2 | sheet | couldn't start | `topup:NETWORK` | `topup-error-{am,en}` |
 | B2 | sheet | 1.3× font, chips wrap | root font-size 130 % | `topup-large-font-{am,en}` |
 | B4 | sheet | done | outcome PAID | `topup-done-{am,en}` |
+| A4b | sheet on `/drop` | couldn't start / BALANCE_CAP / no top-up | FLAG_OFF / BALANCE_CAP / `waitingTopupSantim` 99000 | `join-low-{error,cap,full}-{am,en}` |
 | G4 | sheet | payment failed | outcome FAILED | `topup-failed-{am,en}` |
 
 (PAID-but-waiting has no mock path — the mock never sets `notCreditedReason` — so it is a unit test, no screenshot.)
@@ -138,7 +139,7 @@ The sheet is the one F06c (C9a) and F10c (F1) will open later; A4b keeps its own
 - `apps/miniapp/src/features/topup/use-topup-flow.ts` — B2's flow on `useTopup` + the owner's record.
 - `apps/miniapp/src/features/topup/topup-sheet.tsx` (+ `topup-sheet.test.tsx`) — B2, B4, G4.
 - `apps/miniapp/src/features/topup/use-topup.ts` (+ `use-topup.test.ts`) — Q4 (a) `endsCreate`, (b) the polls' end.
-- `apps/miniapp/src/features/join/join-sheets.tsx`, `features/drop/detail-screen.tsx` (+ `join.test.tsx`) — Q4 (c):
+- `apps/miniapp/src/features/join/join-sheets.tsx`, `join-view.ts`, `features/drop/detail-screen.tsx` (+ `join.test.tsx`) — Q4 (c):
   A4b's chips within the room (one amount for the label and the tap), BALANCE_CAP's line.
 - `apps/miniapp/src/features/wait/wait-screen.tsx` (+ `wait-room.test.tsx`) — the card's button, the sheet, resync.
 - `packages/i18n/src/messages/en.json`, `am.json` — `topup.*`, `wait.topup`.
@@ -150,13 +151,16 @@ The sheet is the one F06c (C9a) and F10c (F1) will open later; A4b keeps its own
 - `apps/miniapp/src/features/topup/kept-order.test.tsx` — *added:* its hand-made `/wallet` answers get 0.8.0's
   required `topupRoomSantim`/`waitingTopupSantim`; A3's "couldn't start" uses FLAG_OFF (BALANCE_CAP has its own line).
 - `e2e/wait-room.ts` — *added:* `openWait({ waitingTopupSantim })`, to shrink the room for the screens.
+- `e2e/detail.ts` — *added:* A4b's `low-error` reaches "couldn't start" through FLAG_OFF; new `low-cap`, `low-full`.
+- *Review fixes (`729cd48`):* `packages/ui/src/sheet/Sheet.tsx` (+ test) `primary.disabled`; `packages/i18n/README.md`
+  (the copywriter list).
 - `docs/tasks/F07b/*`, `docs/tasks/README.md`, `docs/tasks/BACKLOG.md` — status, report, follow-ups.
 
 ## Acceptance criteria → tests
 
 | AC | Test | How it proves it |
 | --- | --- | --- |
-| 1 | `topup-sheet.test.tsx` › "B4 and the balance only after the server's PAID" | polls held PENDING: busy, no "added", B1's card still ETB 75; release PAID → B4 "ETB 100 added. Balance ETB 185", card moves |
+| 1 | `topup-sheet.test.tsx` › "B4 and the balance only after the server's PAID" | polls held PENDING: busy, no "added", the screen's `/wallet` balance still ETB 85, `onPaid` not called; release PAID → B4 "ETB 100 added. Balance ETB 185"; B1's card moves only through `onPaid` → re-sub (`wait-room.test.tsx`) |
 | 1 | `topup-sheet.test.tsx` › "PENDING after the polls: Check again, never added" | outcome stays PENDING → no B4, "Check again", the order kept |
 | 1 | `topup-sheet.test.tsx` › "PAID but waiting for room: no 'added'" | `notCreditedReason: BALANCE_CAP` → the waiting line, no B4 |
 | 1 | `topup-sheet.test.tsx` › "one key per tap: the same on a retry, a new one after G4" | `mock.log` Idempotency-Key equality / inequality |
