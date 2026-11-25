@@ -162,6 +162,26 @@ describe("pending top-ups: an order telebirr may still pay, kept for its owner's
     expect(topups.record()).toBeNull();
   });
 
+  it("released: only when storage says the order is gone — never when it can't say (F04e A6)", () => {
+    const storage = memoryStorage();
+    let broken = false;
+    const topups = topupsOf(() => {
+      if (broken) refuse();
+      return storage;
+    });
+    const key = topups.begin(5000)!;
+    topups.open(key, ORDER);
+    expect(topups.released(ORDER)).toBe(false);
+    broken = true;
+    expect(topups.released(ORDER)).toBe(false);
+    broken = false;
+    topups.release(ORDER);
+    expect(topups.released(ORDER)).toBe(true);
+    topups.open(topups.begin(10000)!, OTHER_ORDER);
+    expect(topups.released(ORDER)).toBe(true);
+    expect(topups.released(OTHER_ORDER)).toBe(false);
+  });
+
   it("removeItem refused: a released order stays released after a reload", () => {
     const storage = memoryStorage();
     const topups = withOrder(storage);

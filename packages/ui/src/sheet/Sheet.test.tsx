@@ -63,6 +63,22 @@ describe("Sheet", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it("a disabled primary says so and ignores taps (nothing to act on yet, F07b)", () => {
+    const onPay = vi.fn();
+    render(
+      <Sheet
+        open
+        onClose={vi.fn()}
+        title="Top up with telebirr"
+        primary={{ label: "Choose an amount", onClick: onPay, disabled: true }}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Choose an amount" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(button);
+    expect(onPay).not.toHaveBeenCalled();
+  });
+
   it("it can't be dismissed while the primary is busy", () => {
     const onClose = vi.fn();
     const onPay = vi.fn();

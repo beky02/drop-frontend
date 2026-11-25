@@ -33,6 +33,8 @@ import { reloadPage } from "../../lib/reload";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { useSmsReminders } from "../join/use-sms-reminders";
+import { TopupSheet } from "../topup/topup-sheet";
+import type { TopupFlowDeps } from "../topup/use-topup-flow";
 import { RoomBoundary } from "../live/room-boundary";
 import { useRoomUser } from "../live/use-room-user";
 import type { UserState } from "../live/user-state";
@@ -42,8 +44,10 @@ import { readiness } from "./readiness";
 export interface WaitDeps {
   api?: ApiClient;
   session?: Session;
+  /** The top-up sheet's bridge, kept orders and polling (the app's by default). */
+  topup?: Omit<TopupFlowDeps, "api" | "session">;
 }
-type Deps = Required<WaitDeps>;
+type Deps = Required<Omit<WaitDeps, "topup">> & Pick<WaitDeps, "topup">;
 
 /** The contract's `DropId` is a UUID: anything else is neither fetched nor followed. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -76,6 +80,7 @@ export function WaitScreen({
   dropId,
   api = appApi,
   session = appSession,
+  topup,
 }: { dropId: string | null } & WaitDeps) {
   if (dropId === null || !UUID.test(dropId)) {
     return (
@@ -84,7 +89,7 @@ export function WaitScreen({
       </Shell>
     );
   }
-  return <WaitGate dropId={dropId} api={api} session={session} />;
+  return <WaitGate dropId={dropId} api={api} session={session} topup={topup} />;
 }
 
 /**
@@ -101,7 +106,7 @@ function useAnsweredHere(queryKey: QueryKey): boolean {
  * Decides what shows: the waiting room, a read state, or nothing but the way out (plan D3, D4). Once it leaves it
  * never shows the waiting room again, whatever arrives before the next page (AC 2).
  */
-function WaitGate({ dropId, api, session }: { dropId: string } & Deps) {
+function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
   const router = useRouter();
   const { settled, signedIn } = useSettledSession(session);
   const drop = useQuery({ ...dropQuery(api, dropId, signedIn), enabled: settled });
@@ -185,8 +190,11 @@ function WaitGate({ dropId, api, session }: { dropId: string } & Deps) {
         userFailed={room.failed}
         onUserRetry={room.retry}
         userRetrying={room.retrying}
+        // A top-up has no live event: the socket is asked again for `you` (contract; plan D7).
+        onPaid={resync}
         api={api}
         session={session}
+        topup={topup}
       />
     );
   }
@@ -285,8 +293,10 @@ function WaitingRoom({
   userFailed,
   onUserRetry,
   userRetrying,
+  onPaid,
   api,
   session,
+  topup,
 }: {
   drop: Schemas["DropDetail"];
   live: LiveDrop;
@@ -296,6 +306,7 @@ function WaitingRoom({
   userFailed: boolean;
   onUserRetry: () => void;
   userRetrying: boolean;
+  onPaid: () => void;
 } & Deps) {
   const t = useT();
   const router = useRouter();
@@ -309,6 +320,8 @@ function WaitingRoom({
   const me = useQuery({ ...meQuery(api), enabled: signedIn });
   const sms = useSmsReminders({ api, session });
   const smsOn = sms.saved ?? me.data?.preferences.smsReminders;
+  /** B2 over the waiting room, opened from the card with what it says is missing (gate Q1). */
+  const [topupFor, setTopupFor] = useState<number | null>(null);
   // The user waits here for minutes: have the live room's page ready, so the start isn't a fetch on 3G (perf P1).
   useEffect(() => {
     router.prefetch(`/drop/live/?id=${dropId}`);
@@ -335,6 +348,7 @@ function WaitingRoom({
             failed={userFailed}
             onRetry={onUserRetry}
             retrying={userRetrying}
+            onTopUp={setTopupFor}
           />
         </RoomBoundary>
         {smsOn === undefined ? null : (
@@ -348,13 +362,27 @@ function WaitingRoom({
         )}
         <p className="text-center text-small text-text-2">{t("wait.note")}</p>
       </div>
+      <TopupSheet
+        open={topupFor !== null}
+        onClose={() => setTopupFor(null)}
+        neededSantim={topupFor ?? undefined}
+        signedIn={signedIn}
+        onPaid={onPaid}
+        // The card's button goes once the balance covers every bid: then its heading takes focus (review A1).
+        returnFocus={() =>
+          document.querySelector<HTMLElement>("[data-readiness] button") ??
+          document.querySelector<HTMLElement>("[data-readiness] h2")
+        }
+        deps={{ api, session, ...topup }}
+      />
     </Shell>
   );
 }
 
 /**
  * The readiness card (plan D6, AC 1): what the rest of the drop can cost (core-ts `maxSpend − spent`) against the
- * balance, and how many bids that covers. No number before the user's state answers; no Top up here (plan gate Q2).
+ * balance, and how many bids that covers. No number before the user's state answers. When the balance falls short,
+ * "Top up with telebirr" opens B2 with what is missing (F07b, gate Q1): the button itself charges nothing.
  */
 function ReadinessCard({
   ladderSantim,
@@ -363,6 +391,7 @@ function ReadinessCard({
   failed,
   onRetry,
   retrying,
+  onTopUp,
 }: {
   ladderSantim: readonly number[];
   entryFeeSantim: number;
@@ -370,6 +399,8 @@ function ReadinessCard({
   failed: boolean;
   onRetry: () => void;
   retrying: boolean;
+  /** Opens the top-up sheet for this amount. */
+  onTopUp: (neededSantim: number) => void;
 }) {
   const t = useT("wait");
   const tc = useT("common");
@@ -402,7 +433,7 @@ function ReadinessCard({
 
   return (
     <section data-readiness aria-labelledby={titleId} className="rounded-card bg-white p-4">
-      <h2 id={titleId} className="text-title text-indigo">
+      <h2 id={titleId} tabIndex={-1} className="text-title text-indigo outline-none">
         {t("readyTitle")}
       </h2>
       {/* The line is read out when it changes (a new balance, the answer after "Checking…"). */}
@@ -421,6 +452,16 @@ function ReadinessCard({
               },
             ]}
           />
+          {ready.neededSantim > 0 ? (
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => onTopUp(ready.neededSantim)}
+              className="mt-3 w-full"
+            >
+              {t("topup")}
+            </Button>
+          ) : null}
         </div>
       ) : failed ? (
         <Button

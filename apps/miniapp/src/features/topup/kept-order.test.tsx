@@ -530,6 +530,9 @@ describe("a button without an amount never pays, and the amount shown is the amo
               freeTokens: 0,
               todaySpentSantim: 0,
               dailyLimitSantim: 30000,
+              // 0.8.0's required fields: the cap minus the balance.
+              waitingTopupSantim: 0,
+              topupRoomSantim: 99700,
             })
           : undefined,
     });
@@ -1130,6 +1133,9 @@ describe("what changes by itself is read out (F04d review A1, A3, A5)", () => {
               freeTokens: 0,
               todaySpentSantim: 0,
               dailyLimitSantim: 30000,
+              // 0.8.0's required fields: the cap minus the balance.
+              waitingTopupSantim: 0,
+              topupRoomSantim: 99700,
             })
           : undefined,
     });
@@ -1166,7 +1172,8 @@ describe("what changes by itself is read out (F04d review A1, A3, A5)", () => {
   });
 
   it("A3 a retry after couldn't start: the old error isn't left up while it runs", async () => {
-    mock.use("topup:BALANCE_CAP");
+    // A refusal that reads "couldn't start" (BALANCE_CAP has its own line since F07b).
+    mock.use("topup:FLAG_OFF");
     const { delay, hold } = holds();
     const { a4b } = await openShort({ delay });
     fireEvent.click(button(a4b));
@@ -1188,6 +1195,19 @@ describe("what changes by itself is read out (F04d review A1, A3, A5)", () => {
     fireEvent.click(await within(a4).findByRole("button", { name: PAY }));
     const a4b = await screen.findByRole("dialog", { name: A4B });
     expect(within(a4b).getByRole("status")).toBe(region);
+  });
+});
+
+describe("F07b review Q2: an ended order frees its room", () => {
+  it("a Check again that answers FAILED reads the wallet again before G4's retry", async () => {
+    const { app, check } = await openPending();
+    await waitFor(() => expect(app.client.isFetching()).toBe(0));
+    const reads = sent(app, "/wallet").length;
+    mock.db.topupOutcome = "FAILED";
+    mock.db.topupPendingPolls = 0;
+    fireEvent.click(check);
+    await screen.findByRole("dialog", { name: /Payment didn't go through/ });
+    await waitFor(() => expect(sent(app, "/wallet").length).toBe(reads + 1));
   });
 });
 
@@ -1287,6 +1307,10 @@ describe("the money review's findings (F04d M1, M2, M3, M5, M6)", () => {
       freeTokens: 0,
       todaySpentSantim: 0,
       dailyLimitSantim: 30000,
+      // 0.8.0's required fields. The room ignores any open order (the contract's room subtracts it): these tests
+      // are about the balance, and every chip fits either way.
+      waitingTopupSantim: 0,
+      topupRoomSantim: 100000 - balanceSantim,
     });
 
   it.each([

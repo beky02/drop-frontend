@@ -31,6 +31,7 @@ touch. Proposed for F12. Not decided yet.
 | F10a | `2fa500b` | six PASS; quality FAIL (Q1), a11y FAIL (A1), design FAIL (blocker D1) | `7c0bdae` (Q1: `/me`'s data before its error, keeping a lost answer's key), `dc9c528` (A1: `Sheet` `focusOnClose`; D1: the save failure above the nav), `48c9d29` (minors) |
 | F10b | `b9f8f2d` | design, security, perf, contract PASS; spec FAIL (S1), quality FAIL (Q1, Q2), a11y FAIL (A1) | `c895e08` (S1/S4 copy, Q1 data first, Q2 tests, A1 focus, SEC1/C2 commands only when anchored, P1, the minors) |
 | F13 | `4b8a329` (code `f732f76`) | all eight PASS (minors only) | `2aa87bc` (Q1 C1 state, L2 confirm past 0:00, Q2 header, tests, comments) |
+| F07b | `22865ac` | security, perf, spec, contract PASS; money FAIL (blocker M1), live-clock (L1), a11y (A1), quality (Q1), design (D1) FAIL on majors | `729cd48` (M1 no stated room without the server's, L1 PAID re-sub after leaving, A1 focus, Q1 fresh room after BALANCE_CAP, M2 A4b room under the shortfall, minors) |
 
 ## 2. Waiting on someone outside this repo
 
@@ -106,13 +107,31 @@ Already in its spec: chips locked during a top-up, the 1.3× font row, G4 only o
 and the pending store, the app restart, pausing polls while hidden, "Leave drop" clearing the join's key.
 Not in its spec yet:
 - [ ] Extract `useJoinFlow` from `DropDetail` before building B2–B4 (`F04b Q9`), with F04e's `useTopupButton()` in
-  `features/topup/` (`F04e A12`).
-- [ ] Cap the chips at `topupRoomSantim` (`F04b C4`; 0.10.0 audit: uncovered today).
-- [ ] A 409 on a top-up shouldn't always drop its key (0.10.0 audit: uncovered today).
-- [ ] Opt the top-up into `shouldRetryMutation` only where the contract documents replay (`F01b M4`).
+  `features/topup/` (`F04e A12`). *Not taken by F07b (gate Q4 d): B2's flow is `features/topup/use-topup-flow.ts`;
+  moving A4b onto it is its own task (the two copies already differ, F07b review M2/M3).*
+- [x] Cap the chips at `topupRoomSantim` (`F04b C4`; 0.10.0 audit: uncovered today). **F07b** (B2 and A4b).
+- [x] A 409 on a top-up shouldn't always drop its key (0.10.0 audit: uncovered today). **F07b** (only a 422 ends it).
+- [ ] Opt the top-up into `shouldRetryMutation` only where the contract documents replay (`F01b M4`). *Not taken by
+  F07b: the top-up is still never retried on its own; 0.12.1 documents the replay, so this can move to F04e.*
 - [x] Re-`sub` after joining while watching (0.10.0 audit). **F07a:** `LiveClient.resync` / `useLiveResync`, called once per visit by the waiting room when the socket says spectator and REST says joined.
-- [ ] From F04e part A, because F07b rewrites the same code: A3 (`bridge.pay` "unavailable"), A6 (polls for a released
-  order, a 404 asked every second).
+- [ ] From F04e part A, because F07b rewrites the same code: A3 (`bridge.pay` "unavailable"), ~~A6 (polls for a released
+  order, a 404 asked every second)~~. *A6 done by **F07b**; A3 left to F04e (it needs the reopen with the kept key,
+  part B4).*
+
+### From F07b — the top-up sheet (25 Nov 2026)
+- [ ] **F06c:** C9a reuses `TopupSheet`; keep the final-phase refusal hiding the offer (design-spec §8.6) and pass
+  `returnFocus` (F07b review D3, A1).
+- [ ] Contract request: `notCreditedReason: BALANCE_CAP` can't tell "paid, waiting for room" from "refunded by
+  telebirr, never credited"; then product copy for `topup.paidWaiting` (F07b review C4, M5).
+- [ ] Copy: a top-up refused ON_BREAK / EXCLUDED / 429 reads "couldn't start. Please try again." — G6 from a sheet, or
+  words without "try again" (F07b review C3).
+- [ ] Product: A4b with a room under the smallest chip but over the shortfall says "can't take a top-up" — offer the
+  shortfall, or open B2 (F07b review M3).
+- [ ] With F04e B3: G4's Try again opens telebirr without the no-return note on screen (F07b review C5); with F04e B4:
+  a kept key past `payableUntil` costs one "couldn't start" (C6).
+- [ ] `packages/live`: `resync()` does nothing while a sub awaits; a PAID's re-sub can be lost to it (F07b review L2).
+- [ ] Kit: at 1.3× the `Sheet`'s grabber and top radius scroll away with its content (F07b review D6).
+- [ ] Perf: lazy-load `TopupSheet` on B1's first "Top up" tap (+5.2 kB on `/drop/wait`; F07b review P1).
 
 ### From F07a — the waiting room (23 Nov 2026)
 - [ ] Copywriter: am `wait.title` / `join.toWaiting` ("መጠባበቂያ ክፍል" may read "reserve room") and `one` plural branches

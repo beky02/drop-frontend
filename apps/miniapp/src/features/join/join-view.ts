@@ -11,7 +11,13 @@ export type JoinView =
    * G4's "Change amount" of this user's failed one). What the button shows while there is an order comes from the
    * order itself (F04d D2).
    */
-  | { view: "low"; shortfallSantim?: number; amountSantim: number; note?: "topupError" }
+  | {
+      view: "low";
+      shortfallSantim?: number;
+      amountSantim: number;
+      /** The last top-up didn't start; `topupCap`: refused BALANCE_CAP (F07b, gate Q4 c). */
+      note?: "topupError" | "topupCap";
+    }
   /** G4: the top-up of `amountSantim` was `FAILED` or `EXPIRED`. */
   | { view: "paymentFailed"; shortfallSantim?: number; amountSantim: number }
   /** The Joined sheet. */

@@ -46,6 +46,8 @@ export interface OwnerTopups {
   release(orderId: string): void;
   /** Forgets that create, and only it. */
   abandon(key: IdempotencyKey): void;
+  /** Whether that order is no longer kept, as far as storage can say: false when it can't (F04e A6). */
+  released(orderId: string): boolean;
 }
 
 export interface PendingTopups {
@@ -118,6 +120,10 @@ export function createPendingTopups(storage: () => Storage | undefined): Pending
       },
       abandon(key) {
         if (createIn(read())?.key === key) write(null);
+      },
+      released(orderId) {
+        const record = read();
+        return record !== undefined && orderIn(record)?.orderId !== orderId;
       },
     };
   }

@@ -80,6 +80,7 @@ export async function openWait(
     smsOn = false,
     hold = "/me",
     stall,
+    waitingTopupSantim = 0,
   }: {
     startInMs?: number;
     messages?: (story: LiveStory) => (DropMessage | ChannelError)[];
@@ -89,6 +90,8 @@ export async function openWait(
     hold?: string;
     /** Requests to this path never get an answer (the screen's wait for it). */
     stall?: string;
+    /** Paid top-ups waiting for room (F07b): they shrink the wallet's `topupRoomSantim` without moving the balance. */
+    waitingTopupSantim?: number;
   } = {},
 ): Promise<WaitRoom> {
   await presetLocale(page, locale);
@@ -122,8 +125,9 @@ export async function openWait(
   await held.held();
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
   await page.evaluate(
-    ({ id, startAt, smsOn }) => {
+    ({ id, startAt, smsOn, waitingTopupSantim }) => {
       const db = window.__dropMocks!.db;
+      db.wallet.waitingTopupSantim = waitingTopupSantim;
       db.myDrops[id] = {
         registeredAt: new Date().toISOString(),
         entryPaidSantim: 1000,
@@ -139,7 +143,12 @@ export async function openWait(
       tv.startAt = startAt;
       tv.registrationClosesAt = startAt;
     },
-    { id: WAIT_DROP, startAt: new Date(story.startedAtMs).toISOString(), smsOn },
+    {
+      id: WAIT_DROP,
+      startAt: new Date(story.startedAtMs).toISOString(),
+      smsOn,
+      waitingTopupSantim,
+    },
   );
   await held.release();
   return { story, live };

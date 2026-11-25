@@ -77,6 +77,10 @@ the F09 plan gate, Q2; Amharic drafted, drops called ጨረታዎች as on Home)
 F10a plan gate, Q3, the limit and break lines included; Amharic drafted): all of `limits.*`, `settings.showPhoneSubOff`,
 `settings.saveFailed`, `settings.signedOut`, `states.breakEndsAt`, `states.excludedTitle`, `states.excludedBody`,
 `states.excludedEnds`, `states.excludedEndsAt` (G6 for an exclusion by DROP's operations: "Your account is paused").
+F07b (B2–B4, drafted without a frame; English approved at the F07b plan gate, money lines included; Amharic drafted):
+all of `topup.*` and `wait.topup`. `topup.custom` was reworded after the gate ("Or type your own amount": a message
+can't write "ETB"); `topup.paidWaiting` promises a credit the contract doesn't guarantee for an order telebirr refunded
+(F07b review C4, M5: product copy and a contract request pending).
 
 **Built in:** F01a (provider, cache, placeholder strings); F02b (seeded copy, `useT`, `useFormatEtb`, the locale
 store, the key check); F02c (`welcome.*`, `LOCALE_NAMES`); F04a (`useFormatDate`: dates in Addis time, the Home copy); F04b (`useFormatNumber`, the Detail and join copy).

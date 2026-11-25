@@ -32,6 +32,8 @@ export const JOIN_STATES = [
   "low-pending",
   "low-busy",
   "low-error",
+  "low-cap",
+  "low-full",
   "payment-failed",
   "joined",
   "joined-sms",
@@ -53,6 +55,7 @@ type Setup =
   | "short"
   | "short-pending"
   | "short-failed"
+  | "short-full"
   | "excluded";
 
 const { lgTv, galaxy } = FIXTURE_IDS;
@@ -112,6 +115,8 @@ async function openDetail(
         db.wallet.balanceSantim = 600;
         if (setup === "short-pending") db.topupPendingPolls = 1000;
         if (setup === "short-failed") db.topupOutcome = "FAILED";
+        // Payments waiting for room fill it: no chip fits (F07b review D7).
+        if (setup === "short-full") db.wallet.waitingTopupSantim = 99000;
       }
     },
     { setup, ids: FIXTURE_IDS },
@@ -198,15 +203,17 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
   const setup: Setup =
     state === "free"
       ? "free"
-      : state === "low" || state === "low-pending" || state === "low-error"
+      : state === "low" || state === "low-pending" || state === "low-error" || state === "low-cap"
         ? "short"
         : state === "low-busy"
           ? "short-pending"
           : state === "payment-failed"
             ? "short-failed"
-            : state === "excluded"
-              ? "excluded"
-              : "none";
+            : state === "low-full"
+              ? "short-full"
+              : state === "excluded"
+                ? "excluded"
+                : "none";
   const scenarios: (string | [string, Record<string, unknown>])[] =
     state === "offline"
       ? ["join:NETWORK"]
@@ -217,8 +224,10 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
           : state === "excluded"
             ? ["join:EXCLUDED"]
             : state === "low-error"
-              ? ["topup:BALANCE_CAP"]
-              : [];
+              ? ["topup:FLAG_OFF"] // "couldn't start"; BALANCE_CAP has its own line since F07b (low-cap)
+              : state === "low-cap"
+                ? ["topup:BALANCE_CAP"]
+                : [];
   if (state === "low-pending") {
     // An ETB 200 order telebirr may still pay, kept for this user (F04d D1): A4b's button only checks it, with that
     // amount's chip picked and locked.
@@ -284,6 +293,10 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
   const a4b = page.getByRole("dialog", { name: copy.join.lowTitle });
   await expect(a4b).toBeVisible();
   if (state === "low") return;
+  if (state === "low-full") {
+    await expect(a4b.getByText(copy.topup.full)).toBeVisible();
+    return;
+  }
   if (state === "low-pending") {
     await expect(a4b.getByRole("button", { name: copy.join.topupCheck })).toBeVisible();
     await expect(a4b.getByRole("button", { name: "ETB 200", pressed: true })).toBeVisible();
@@ -300,6 +313,10 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
   }
   if (state === "low-error") {
     await expect(a4b.getByText(copy.join.topupError)).toBeVisible();
+    return;
+  }
+  if (state === "low-cap") {
+    await expect(a4b.getByText(copy.topup.cap.split("{amount}")[0]!)).toBeVisible();
     return;
   }
   await expect(page.getByRole("dialog", { name: copy.states.pfTitle })).toBeVisible();
