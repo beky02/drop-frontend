@@ -94,4 +94,58 @@ describe("the join key store: one Idempotency-Key per join, kept in sessionStora
     };
     expect(keys.get(DROP)).toBe(key);
   });
+
+  it("a read that fails after a reload is can't say: nothing is written over the kept key or its open sends (F04e A1)", () => {
+    const storage = memoryStorage();
+    const key = newIdempotencyKey();
+    createJoinKeys(() => storage)
+      .of(USER)
+      .markSent(DROP, key, "older");
+    const getItem = storage.getItem.bind(storage);
+    let failing = true;
+    storage.getItem = (name) => {
+      if (failing) throw new DOMException("denied", "SecurityError");
+      return getItem(name);
+    };
+    const keys = createJoinKeys(() => storage).of(USER); // a reload
+    keys.set(DROP, newIdempotencyKey());
+    keys.markSent(DROP, newIdempotencyKey(), "newer");
+    failing = false;
+    expect(keys.get(DROP)).toBe(key);
+    expect(keys.openSends(DROP)).toEqual(["older"]);
+  });
+
+  it("readable: whether the key and the open sends can be read, or are known in this page (F04e A1)", () => {
+    const storage = memoryStorage();
+    const getItem = storage.getItem.bind(storage);
+    let failing = true;
+    storage.getItem = (name) => {
+      if (failing) throw new DOMException("denied", "SecurityError");
+      return getItem(name);
+    };
+    const keys = createJoinKeyStore(() => storage);
+    expect(keys.readable(DROP)).toBe(false);
+    failing = false;
+    expect(keys.readable(DROP)).toBe(true);
+    failing = true;
+    expect(keys.readable(DROP)).toBe(true); // known in this page now
+    expect(keys.readable(OTHER)).toBe(false);
+    // No storage at all can't have kept anything: nothing kept, and the join works from memory.
+    expect(createJoinKeyStore(() => undefined).readable(DROP)).toBe(true);
+    const throwingGetter = createJoinKeyStore(() => {
+      throw new DOMException("denied", "SecurityError");
+    });
+    expect(throwingGetter.readable(DROP)).toBe(true);
+  });
+
+  it("every key a 200/201 ended stays ended, not only the last one (F04e review Q5)", () => {
+    const storage = memoryStorage();
+    const keys = createJoinKeyStore(() => storage);
+    const [first, second] = [newIdempotencyKey(), newIdempotencyKey()];
+    keys.joined(DROP, first);
+    keys.joined(DROP, second); // a 200 ALREADY_JOINED for another key
+    keys.markSent(DROP, first, "late");
+    expect(keys.openSends(DROP)).toEqual([]);
+    expect(keys.get(DROP)).toBeNull();
+  });
 });

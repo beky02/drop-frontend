@@ -381,6 +381,25 @@ describe("expired tokens (AC 3)", () => {
     expect((bridge as MockTelebirr).calls.getAuthCode).toBe(1);
   });
 
+  it("a 401 whose deadline aborted it during the refresh is never sent again (F04e A2)", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { api, session, sent } = boot({
+      delay: (path) => (path === "/auth/refresh" ? held : undefined),
+    });
+    await session.start();
+    expireSessions();
+    const deadline = new AbortController();
+    const wallet = api.GET("/wallet", { signal: deadline.signal });
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/auth/refresh"));
+    deadline.abort(); // the caller's deadline, while its 401 waits for the refresh
+    release();
+    await expect(wallet).rejects.toMatchObject({ problem: { code: "NETWORK" } });
+    expect(sent.filter((r) => r.path === "/wallet")).toHaveLength(1);
+    expect(count("POST /auth/refresh")).toBe(1);
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
+  });
+
   it("a 401 from /auth/refresh itself never starts another refresh", async () => {
     const { api, session } = boot();
     await session.start();
@@ -1072,6 +1091,24 @@ describe("onWork (F05f)", () => {
     expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
     expect(logged).toHaveBeenCalledWith("[session] a work listener failed (TypeError)");
     stop();
+  });
+
+  it("a listener that throws doesn't stop the others hearing the change (F05e Q6)", async () => {
+    const { session } = boot();
+    await session.start();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const heard = vi.fn();
+    const stops = [
+      session.subscribe(() => {
+        throw new TypeError("a listener's bug");
+      }),
+      session.subscribe(heard),
+    ];
+    expect(() => session.requireConsent()).not.toThrow();
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(session.getSnapshot().consentRequired).toBe(true);
+    expect(logged).toHaveBeenCalledWith("[session] a listener failed (TypeError)");
+    stops.forEach((stop) => stop());
   });
 
   it("the unsubscribe ends it (Q2)", async () => {

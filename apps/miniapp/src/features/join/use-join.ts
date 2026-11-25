@@ -27,8 +27,9 @@ import { joinKeys as appJoinKeys, type JoinKeys } from "./join-key";
 const OWNER_MAX_WAIT_MS = 60_000;
 
 /**
- * The join that didn't leave: `/me` didn't say whose it is. Never a refusal, since an earlier send of that owner's may
- * have charged, and not resent by itself: `/me` was already retried, and waiting again would double the limit.
+ * The join that didn't leave: `/me` didn't say whose it is, or storage can't read that owner's kept key (F04e A1).
+ * Never a refusal, since an earlier send of that owner's may have charged, and not resent by itself: `/me` was already
+ * retried, and waiting again would double the limit. Try again asks again.
  */
 class NotSent extends ApiError {
   constructor(cause: unknown) {
@@ -45,10 +46,11 @@ const SHOWN_AS_REFUSED: ReadonlySet<string> = new Set(["FORBIDDEN", "FLAG_OFF", 
 
 export interface JoinVariables {
   /**
-   * The key and whose it is (F04d D5). When `/me` hadn't answered at the tap both are settled once, before the first
-   * send: that owner's kept key, else this one. "Try again" and every resend then have the same.
+   * The key and whose it is (F04d D5). When `/me` hadn't answered at the tap, or storage couldn't read that owner's
+   * keys (F04e A1), both are settled once, before the first send: that owner's kept key, else this one. Nothing is sent
+   * while storage can't say. "Try again" and every resend then have the same.
    */
-  action: { key: IdempotencyKey; owner: string | null };
+  action: { key: IdempotencyKey; owner: string | null; settled: boolean };
   /** Whose tap it was: every resend and "Try again" is sent as that identity, or not at all (F04c K1). */
   as: Acting;
   /**
@@ -59,6 +61,16 @@ export interface JoinVariables {
 }
 
 export type JoinCallbacks = MutateOptions<Schemas["JoinResult"], Error, JoinVariables>;
+
+/**
+ * Each action's hold on its key (F04e A7, review Q1): from its first send, token wait included, until the action is
+ * answered, so also through TanStack's wait before a resend. Keyed by the action, which every attempt shares.
+ */
+const holding = new WeakMap<JoinVariables["action"], () => void>();
+const letGo = (action: JoinVariables["action"]) => {
+  holding.get(action)?.();
+  holding.delete(action);
+};
 
 export interface JoinDeps {
   api?: ApiClient;
@@ -99,7 +111,8 @@ export function keepsJoinKey(error: unknown): boolean {
  * - Resends with the same variables: once after a lost answer (NETWORK, `shouldRetryMutation`; the server replays its
  *   stored 201) and once after a 429 of at most 10 s (`Retry-After`). `retry()` is G3's and the generic error's "Try
  *   again": the same variables again, never a new key.
- * - The key is dropped on 200/201 and on a definitive refusal with no send open; kept otherwise ({@link keepsJoinKey}).
+ * - The key is dropped on 200/201 and on a definitive refusal with no send open or on its way; kept otherwise
+ *   ({@link keepsJoinKey}). A key a 200/201 ended is never written back by a later send, which only replays it.
  * - It is sent only as the identity of the render that was tapped, resends included (F04c K1), and only with a key
  *   of that user's (F04d D5): tapped before `/me` answered, it waits for it, and without it sends nothing.
  * - A send is open from the moment it leaves until its own answer says it charged nothing (K5): a coded answer or
@@ -129,12 +142,17 @@ export function useJoin(
         } catch (error) {
           throw new NotSent(error);
         }
-        action.key = allKeys.of(action.owner).get(dropId) ?? action.key;
-        allKeys.of(action.owner).set(dropId, action.key);
+      }
+      const keys = allKeys.of(action.owner);
+      if (!action.settled) {
+        if (!keys.readable(dropId)) throw new NotSent(new Error("storage can't read the kept key"));
+        action.key = keys.get(dropId) ?? action.key;
+        keys.set(dropId, action.key);
+        action.settled = true;
       }
       const { key } = action;
-      const keys = allKeys.of(action.owner);
-      let marked = false;
+      if (!holding.has(action)) holding.set(action, keys.hold(dropId));
+      let left = false;
       const earlier = attempts.mayHaveCharged;
       const send = newIdempotencyKey(); // each request its own id: only its answer closes it
       try {
@@ -147,7 +165,7 @@ export function useJoin(
                 // After the identity's check: only a request that really leaves is open.
                 onRequest({ request }) {
                   attempts.mayHaveCharged = true;
-                  marked = true;
+                  left = true;
                   keys.markSent(dropId, key, send);
                   return request;
                 },
@@ -155,6 +173,7 @@ export function useJoin(
             ],
           }),
         );
+        keys.joined(dropId, key); // a later send with it only replays this
         const ends = as.current()
           ? (keys.get(dropId) ?? key) === key
           : keys.openSends(dropId).join() === send; // else the next identity's send may need it
@@ -170,8 +189,9 @@ export function useJoin(
         if (mayHaveActed) throw error;
         // This send charged nothing. An open one still may have.
         attempts.mayHaveCharged = earlier;
-        // Marked open and not any more: a 200/201 ended the join meanwhile, and it charged (M19).
-        const endedMeanwhile = marked && !keys.openSends(dropId).includes(send);
+        // Left and not open: a 200/201 ended the join meanwhile (M19), or before it left, so it was never marked
+        // (F04e A7). Either way it charged.
+        const endedMeanwhile = left && !keys.openSends(dropId).includes(send);
         keys.unmarkSent(dropId, send);
         if (
           SHOWN_AS_REFUSED.has(problem.code) &&
@@ -187,14 +207,16 @@ export function useJoin(
       (shouldRetryMutation(failures, error) || shouldRetryRateLimited(failures, error)),
     retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
     onError: (error, { action, as, attempts }) => {
-      if (!action.owner) return; // nothing was sent
+      letGo(action); // before inUse: only the others' sends count
+      if (!action.owner || !action.settled) return; // nothing was sent
       const keys = allKeys.of(action.owner);
       if (!as.current() || keepsJoinKey(error) || attempts.mayHaveCharged) return;
-      if (keys.openSends(dropId).length === 0) keys.clear(dropId); // no open send needs it
+      if (!keys.inUse(dropId)) keys.clear(dropId); // no open send needs it, and none is on its way
     },
     // Fire and forget: TanStack awaits a returned promise before it reports the answer, so returning the refetches
     // would keep the button busy — and G3 or "You're in!" hidden — until they finish, retries and all (review Q1).
-    onSettled: () => {
+    onSettled: (_data, _error, { action }) => {
+      letGo(action); // answered (onError let go already)
       for (const queryKey of [queryKeys.wallet, queryKeys.allDrops, queryKeys.dropAll(dropId)]) {
         void queryClient.invalidateQueries({ queryKey });
       }
@@ -211,12 +233,14 @@ export function useJoin(
       if (isPending) return;
       const owner = knownOwner(queryClient, api, acting);
       const keys = owner ? allKeys.of(owner) : null;
-      const key = keys?.get(dropId) ?? open?.action.key ?? newIdempotencyKey();
-      keys?.set(dropId, key);
+      // Settled now only from keys storage can read: else before the first send, or not sent (F04e A1).
+      const settled = keys?.readable(dropId) ?? false;
+      const key = (settled ? keys?.get(dropId) : null) ?? open?.action.key ?? newIdempotencyKey();
+      if (settled) keys?.set(dropId, key);
       const attempts = {
         mayHaveCharged: open?.action.key === key && open.attempts.mayHaveCharged,
       };
-      mutate({ action: { key, owner }, as: acting, attempts }, callbacks);
+      mutate({ action: { key, owner, settled }, as: acting, attempts }, callbacks);
     },
     [acting, allKeys, api, dropId, isPending, mutate, open, queryClient],
   );
