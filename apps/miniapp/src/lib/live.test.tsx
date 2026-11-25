@@ -524,7 +524,9 @@ describe("tickets, loopback ws: and the validator", () => {
     expect(on.made[0]).toMatchObject({ allowLoopbackWs: true });
     follow(on.live);
     await run(10);
-    expect(fake.connections.map((c) => new URL(c.url).origin)).toEqual(["ws://127.0.0.1:4175"]);
+    expect(fake.connections.map((c) => new URL(c.url).origin)).toEqual([
+      new URL(LOCAL_LIVE_URL).origin,
+    ]);
   });
 
   it("with the dev tools, a message the contract rejects is dropped and logged once the validator loaded", async () => {

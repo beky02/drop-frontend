@@ -21,6 +21,7 @@ import { createRequire } from "node:module";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assetsOf } from "./first-load.mjs";
+import { MAIN_PORTS, portsFor } from "./ports.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const MODES = ["mock", "live"];
@@ -55,19 +56,30 @@ export const MOCK_MARKERS = [
   DEMO_MARKER,
 ];
 
+/** The local fake live server's address in a build for these ports (F20a: each checkout has its own). */
+export const fakeLiveAddress = (ports = portsFor()) => `127.0.0.1:${ports.fakeLive}`;
+
 /**
  * The live client's dev tools (F05b): the contract validator, which development and mock builds load lazily, and the
- * fake live servers. A live build may contain none of them (AC 3).
+ * fake live servers. A live build may contain none of them (AC 3). The local fake live server's address is the
+ * checkout's (F20a), and the main checkout's 4175 too: a build that missed the port (plain `next build`) has that one.
  */
-export const LIVE_DEV_MARKERS = [
-  // The validator: the bundled schema's `$id`, and an ajv option (property names survive minification).
-  "contracts/ws-events.schema.json",
-  "strictRequired",
-  // F05a's in-memory fake's URL, the local fake live server's address, the mock's tickets.
-  "live.fake.test",
-  "127.0.0.1:4175",
-  "mock-ticket",
-];
+export function liveDevMarkers(ports = portsFor()) {
+  return [
+    ...new Set([
+      // The validator: the bundled schema's `$id`, and an ajv option (property names survive minification).
+      "contracts/ws-events.schema.json",
+      "strictRequired",
+      // F05a's in-memory fake's URL, the local fake live server's address, the mock's tickets.
+      "live.fake.test",
+      fakeLiveAddress(ports),
+      fakeLiveAddress(MAIN_PORTS),
+      "mock-ticket",
+    ]),
+  ];
+}
+/** This checkout's dev-tool markers. */
+export const LIVE_DEV_MARKERS = liveDevMarkers();
 const VALIDATOR_MARKERS = LIVE_DEV_MARKERS.slice(0, 2);
 
 /** `mock` or `live`: the value given, else `mock` for `next dev` and `live` for everything else. */
@@ -115,7 +127,7 @@ export function findMockCode(outDir) {
  * Files with the live client's dev tools in a build output, those with the validator, and the pages whose first load
  * carries the validator (it must stay a lazy chunk, even in a mock build).
  */
-export function findLiveDevCode(outDir) {
+export function findLiveDevCode(outDir, markers = LIVE_DEV_MARKERS) {
   const found = [];
   const validator = [];
   const pages = [];
@@ -123,7 +135,7 @@ export function findLiveDevCode(outDir) {
     if (file.split("/").at(-1) === WORKER || !/\.(js|mjs|html|txt|json)$/.test(file)) continue;
     if (file.endsWith(".html")) pages.push(file);
     const text = readFileSync(join(outDir, file), "utf8");
-    if (LIVE_DEV_MARKERS.some((marker) => text.includes(marker))) found.push(file);
+    if (markers.some((marker) => text.includes(marker))) found.push(file);
     if (VALIDATOR_MARKERS.some((marker) => text.includes(marker))) validator.push(file);
   }
   const firstLoad = pages.flatMap((page) =>
@@ -135,12 +147,19 @@ export function findLiveDevCode(outDir) {
   return { files: found, validator, firstLoad };
 }
 
-/** Problems with a built app for the expected mode; empty when it is right. */
-export function checkApiMode(appDir, expected) {
+/** The script and data files of a build output, with their text. */
+function texts(out) {
+  return files(out)
+    .filter((file) => /\.(js|mjs|html|txt|json)$/.test(file) && file.split("/").at(-1) !== WORKER)
+    .map((file) => ({ file, text: readFileSync(join(out, file), "utf8") }));
+}
+
+/** Problems with a built app for the expected mode, for a checkout's ports; empty when it is right. */
+export function checkApiMode(appDir, expected, ports = portsFor()) {
   const out = join(appDir, "out");
   if (!existsSync(out)) return ["out/ is missing: build the app first."];
   const { workers, markers } = findMockCode(out);
-  const live = findLiveDevCode(out);
+  const live = findLiveDevCode(out, liveDevMarkers(ports));
   if (expected === "live") {
     return [
       ...workers.map((file) => `out/${file}: the MSW worker must not ship in a live build.`),
@@ -175,6 +194,22 @@ export function checkApiMode(appDir, expected) {
     problems.push(
       `no demo panel found (${DEMO_MARKER}): the mock build should load src/lib/live-demo lazily (loadLiveDemo in src/lib/api.ts), or its marker no longer survives the build.`,
     );
+  }
+  // F20a: the mock's live tickets point at this checkout's fake live server, as one literal (the live check needs it).
+  const own = fakeLiveAddress(ports);
+  const main = fakeLiveAddress(MAIN_PORTS);
+  const all = texts(out);
+  if (!all.some(({ text }) => text.includes(own))) {
+    problems.push(
+      `no ${own} found: the mock build's live tickets should point at this checkout's fake live server (NEXT_PUBLIC_FAKE_LIVE_PORT, packages/api/src/mocks/live-url.ts), as one string the minifier keeps.`,
+    );
+  }
+  if (own !== main) {
+    for (const { file } of all.filter(({ text }) => text.includes(main))) {
+      problems.push(
+        `out/${file} points at ${main}, the main checkout's fake live server: this checkout's is ${own} (NEXT_PUBLIC_FAKE_LIVE_PORT).`,
+      );
+    }
   }
   return problems;
 }
@@ -232,7 +267,7 @@ function report(label, problems, okMessage) {
 
 const OK = {
   live: "no MSW code, no worker file and no live dev tools in out/.",
-  mock: "out/ has the MSW worker, the mocks and the demo panel; the contract validator is a lazy chunk.",
+  mock: "out/ has the MSW worker, the mocks and the demo panel, and points at this checkout's fake live server; the contract validator is a lazy chunk.",
 };
 
 /** Clean build of the mini-app in a mode (live builds every app), then the static-export and api-mode checks. */
@@ -240,10 +275,16 @@ async function build(mode) {
   const appDir = join(ROOT, "apps/miniapp");
   rmSync(join(appDir, "out"), { recursive: true, force: true }); // a Turbo cache hit restores over what's there
   const args = ["run", "build", ...(mode === "mock" ? ["--filter=miniapp"] : [])];
+  // The fake live port is in the env so it is in the build's cache key: turbo shares its cache between worktrees, and
+  // a mock build restored from another checkout would point at that checkout's fake live server (F20a).
   const run = spawnSync(join(ROOT, "node_modules/.bin/turbo"), args, {
     cwd: ROOT,
     stdio: "inherit",
-    env: { ...process.env, NEXT_PUBLIC_API_MODE: mode },
+    env: {
+      ...process.env,
+      NEXT_PUBLIC_API_MODE: mode,
+      NEXT_PUBLIC_FAKE_LIVE_PORT: String(portsFor().fakeLive),
+    },
   });
   if (run.status !== 0) return run.status ?? 1;
   // Imported here, not at the top: the static-export guard imports next.config, which imports this file.

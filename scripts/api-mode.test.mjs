@@ -7,13 +7,16 @@ import {
   LIVE_DEV_MARKERS,
   MOCK_MARKERS,
   checkApiMode,
+  fakeLiveAddress,
   findLiveDevCode,
   finishBuild,
   findMockCode,
+  liveDevMarkers,
   resolveApiMode,
   syncDevWorker,
   workerSource,
 } from "./api-mode.mjs";
+import { MAIN_PORTS, portsFor } from "./ports.mjs";
 
 const dirs = [];
 /** A throwaway app folder with the given files (path → contents). */
@@ -44,6 +47,13 @@ const VALIDATOR_CHUNK = {
 const DEMO_CHUNK = {
   "out/_next/static/chunks/demo.js": 'e.jsx("div",{"data-drop-demo":"__dropLiveDemo__"});',
 };
+/** Where the mock's live tickets point (F20a): this checkout's fake live server, one literal after minification. */
+const ticketsChunk = (ports = portsFor()) => ({
+  "out/_next/static/chunks/tickets.js": `var u="ws://${fakeLiveAddress(ports)}/v1/live";`,
+});
+const TICKETS_CHUNK = ticketsChunk();
+/** A worktree's ports (scripts/ports.mjs), whatever this checkout is. */
+const LANE = portsFor("/Users/someone/Downloads/drop-frontend-a", {});
 /** A page and the chunk it loads on first load. */
 const page = (script) => ({
   "out/wallet/index.html": `<html><script src="/_next/static/chunks/${script}" async=""></script></html>`,
@@ -77,15 +87,33 @@ describe("next.config", () => {
     const previous = process.env.NEXT_PUBLIC_API_MODE;
     try {
       delete process.env.NEXT_PUBLIC_API_MODE;
-      expect(config("phase-development-server").env).toEqual({ NEXT_PUBLIC_API_MODE: "mock" });
-      expect(config("phase-production-build").env).toEqual({ NEXT_PUBLIC_API_MODE: "live" });
+      expect(config("phase-development-server").env).toMatchObject({
+        NEXT_PUBLIC_API_MODE: "mock",
+      });
+      expect(config("phase-production-build").env).toMatchObject({ NEXT_PUBLIC_API_MODE: "live" });
       process.env.NEXT_PUBLIC_API_MODE = "mock";
-      expect(config("phase-production-build").env).toEqual({ NEXT_PUBLIC_API_MODE: "mock" });
+      expect(config("phase-production-build").env).toMatchObject({ NEXT_PUBLIC_API_MODE: "mock" });
       process.env.NEXT_PUBLIC_API_MODE = "staging";
       expect(() => config("phase-production-build")).toThrow(/NEXT_PUBLIC_API_MODE/);
     } finally {
       if (previous === undefined) delete process.env.NEXT_PUBLIC_API_MODE;
       else process.env.NEXT_PUBLIC_API_MODE = previous;
+    }
+  });
+
+  it("next.config inlines this checkout's fake live port, unless the build set it (F20a)", async () => {
+    const { default: config } = await import("../apps/miniapp/next.config.ts");
+    const previous = process.env.NEXT_PUBLIC_FAKE_LIVE_PORT;
+    try {
+      delete process.env.NEXT_PUBLIC_FAKE_LIVE_PORT;
+      expect(config("phase-development-server").env?.NEXT_PUBLIC_FAKE_LIVE_PORT).toBe(
+        String(portsFor().fakeLive),
+      );
+      process.env.NEXT_PUBLIC_FAKE_LIVE_PORT = "29841";
+      expect(config("phase-production-build").env?.NEXT_PUBLIC_FAKE_LIVE_PORT).toBe("29841");
+    } finally {
+      if (previous === undefined) delete process.env.NEXT_PUBLIC_FAKE_LIVE_PORT;
+      else process.env.NEXT_PUBLIC_FAKE_LIVE_PORT = previous;
     }
   });
 });
@@ -136,13 +164,12 @@ describe("checkApiMode", () => {
 
   it("--expect mock fails without the worker or without MSW code", () => {
     const worker = { "out/mockServiceWorker.js": "w" };
-    const all = { ...CLEAN, ...MOCK_CHUNK, ...VALIDATOR_CHUNK, ...DEMO_CHUNK };
+    const all = { ...CLEAN, ...MOCK_CHUNK, ...VALIDATOR_CHUNK, ...DEMO_CHUNK, ...TICKETS_CHUNK };
     expect(checkApiMode(app({ ...all, ...worker }), "mock")).toEqual([]);
     expect(checkApiMode(app(all), "mock")).toEqual([expect.stringMatching(/worker/)]);
-    expect(checkApiMode(app({ ...CLEAN, ...VALIDATOR_CHUNK, ...worker }), "mock")).toEqual([
-      expect.stringMatching(/MSW code/),
-      expect.stringMatching(/no demo panel/),
-    ]);
+    expect(
+      checkApiMode(app({ ...CLEAN, ...VALIDATOR_CHUNK, ...TICKETS_CHUNK, ...worker }), "mock"),
+    ).toEqual([expect.stringMatching(/MSW code/), expect.stringMatching(/no demo panel/)]);
   });
 
   it("--expect live fails on the mock server alone (handlers and fixtures, no browser worker code)", () => {
@@ -174,13 +201,61 @@ describe("checkApiMode", () => {
   );
 
   it("the dev-tools markers are the validator's, the fake servers' URLs and the mock's tickets", () => {
-    expect(LIVE_DEV_MARKERS).toEqual([
+    expect(liveDevMarkers(MAIN_PORTS)).toEqual([
       "contracts/ws-events.schema.json",
       "strictRequired",
       "live.fake.test",
       "127.0.0.1:4175",
       "mock-ticket",
     ]);
+    // A worktree (F20a): its own fake live server's address, and the main checkout's (a build that missed the port).
+    expect(liveDevMarkers(LANE)).toEqual([
+      "contracts/ws-events.schema.json",
+      "strictRequired",
+      "live.fake.test",
+      `127.0.0.1:${LANE.fakeLive}`,
+      "127.0.0.1:4175",
+      "mock-ticket",
+    ]);
+    expect(LIVE_DEV_MARKERS).toEqual(liveDevMarkers(portsFor()));
+  });
+
+  it("a live build with this checkout's fake live address fails the check, in the main checkout and in a worktree (F20a AC1)", () => {
+    for (const ports of [MAIN_PORTS, LANE]) {
+      expect(checkApiMode(app({ ...CLEAN, ...ticketsChunk(ports) }), "live", ports)).toEqual([
+        expect.stringMatching(/_next\/static\/chunks\/tickets\.js: the live client's dev tools/),
+      ]);
+    }
+    // The control address the demo panel posts to counts too: it is the same host and port.
+    const control = {
+      "out/_next/static/chunks/c.js": `fetch("http://127.0.0.1:${LANE.fakeLive}/control")`,
+    };
+    expect(checkApiMode(app({ ...CLEAN, ...control }), "live", LANE)).toHaveLength(1);
+    expect(checkApiMode(app({ ...CLEAN, ...ticketsChunk(MAIN_PORTS) }), "live", LANE)).toHaveLength(
+      1,
+    );
+  });
+
+  it("--expect mock fails unless the tickets point at this checkout's fake live server (F20a)", () => {
+    const base = {
+      ...CLEAN,
+      ...MOCK_CHUNK,
+      ...VALIDATOR_CHUNK,
+      ...DEMO_CHUNK,
+      "out/mockServiceWorker.js": "w",
+    };
+    expect(checkApiMode(app({ ...base, ...ticketsChunk(LANE) }), "mock", LANE)).toEqual([]);
+    expect(checkApiMode(app(base), "mock", LANE)).toEqual([
+      expect.stringMatching(new RegExp(`^no 127\\.0\\.0\\.1:${LANE.fakeLive} found`)),
+    ]);
+    // Built for (or restored from the cache of) the main checkout: another checkout's server.
+    expect(checkApiMode(app({ ...base, ...ticketsChunk(MAIN_PORTS) }), "mock", LANE)).toEqual([
+      expect.stringMatching(/^no 127\.0\.0\.1:\d+ found/),
+      expect.stringMatching(/tickets\.js points at 127\.0\.0\.1:4175, the main checkout's/),
+    ]);
+    expect(checkApiMode(app({ ...base, ...ticketsChunk(MAIN_PORTS) }), "mock", MAIN_PORTS)).toEqual(
+      [],
+    );
   });
 
   it("--expect mock fails when a page's first load carries the validator: it must be a lazy chunk (F05b)", () => {
@@ -189,6 +264,7 @@ describe("checkApiMode", () => {
       ...MOCK_CHUNK,
       ...VALIDATOR_CHUNK,
       ...DEMO_CHUNK,
+      ...TICKETS_CHUNK,
       "out/mockServiceWorker.js": "w",
     };
     expect(checkApiMode(app({ ...base, ...page("main.js") }), "mock")).toEqual([]);
@@ -198,7 +274,13 @@ describe("checkApiMode", () => {
   });
 
   it("--expect mock fails when no file carries the validator (the lazy chunk is gone, or the markers no longer match)", () => {
-    const base = { ...CLEAN, ...MOCK_CHUNK, ...DEMO_CHUNK, "out/mockServiceWorker.js": "w" };
+    const base = {
+      ...CLEAN,
+      ...MOCK_CHUNK,
+      ...DEMO_CHUNK,
+      ...TICKETS_CHUNK,
+      "out/mockServiceWorker.js": "w",
+    };
     expect(checkApiMode(app(base), "mock")).toEqual([expect.stringMatching(/no validator/)]);
   });
 
@@ -221,7 +303,13 @@ describe("checkApiMode", () => {
     expect(checkApiMode(app({ ...CLEAN, ...DEMO_CHUNK }), "live")).toEqual([
       expect.stringContaining("out/_next/static/chunks/demo.js: MSW or mock code"),
     ]);
-    const mock = { ...CLEAN, ...MOCK_CHUNK, ...VALIDATOR_CHUNK, "out/mockServiceWorker.js": "w" };
+    const mock = {
+      ...CLEAN,
+      ...MOCK_CHUNK,
+      ...VALIDATOR_CHUNK,
+      ...TICKETS_CHUNK,
+      "out/mockServiceWorker.js": "w",
+    };
     expect(checkApiMode(app(mock), "mock")).toEqual([expect.stringMatching(/no demo panel/)]);
     expect(checkApiMode(app({ ...mock, ...DEMO_CHUNK }), "mock")).toEqual([]);
   });

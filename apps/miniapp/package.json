@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node ../../scripts/api-mode.mjs dev . && next dev -p 3000",
+    "dev": "node ../../scripts/api-mode.mjs dev . && next dev -p $(node ../../scripts/ports.mjs miniappDev)",
     "build": "node ../../scripts/check-static-export.mjs --source --app . && next build && node ../../scripts/api-mode.mjs finish-build .",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
