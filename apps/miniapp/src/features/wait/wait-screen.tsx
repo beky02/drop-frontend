@@ -368,6 +368,11 @@ function WaitingRoom({
         neededSantim={topupFor ?? undefined}
         signedIn={signedIn}
         onPaid={onPaid}
+        // The card's button goes once the balance covers every bid: then its heading takes focus (review A1).
+        returnFocus={() =>
+          document.querySelector<HTMLElement>("[data-readiness] button") ??
+          document.querySelector<HTMLElement>("[data-readiness] h2")
+        }
         deps={{ api, session, ...topup }}
       />
     </Shell>
@@ -428,7 +433,7 @@ function ReadinessCard({
 
   return (
     <section data-readiness aria-labelledby={titleId} className="rounded-card bg-white p-4">
-      <h2 id={titleId} className="text-title text-indigo">
+      <h2 id={titleId} tabIndex={-1} className="text-title text-indigo outline-none">
         {t("readyTitle")}
       </h2>
       {/* The line is read out when it changes (a new balance, the answer after "Checking…"). */}

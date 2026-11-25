@@ -759,6 +759,27 @@ describe("A4b: top up the shortfall and join with the same key (AC 3)", () => {
     expect(creates.map((entry) => entry.body)).toEqual([{ amountSantim: 5000 }]);
   });
 
+  it("F07b (review M2): a room under the shortfall offers no top-up, though a chip would fit the room", async () => {
+    mock.db.drops[lgTv]!.entryFeeSantim = 15000; // ETB 150 against ETB 6: ETB 144 short
+    mock.db.wallet.balanceSantim = 600;
+    mock.db.wallet.waitingTopupSantim = 89000; // room ETB 104: ETB 50 and 100 fit, neither joins
+    await openLgTv();
+    fireEvent.click(await screen.findByRole("button", { name: "Join drop · ETB 150" }));
+    const a4 = await dialog("Pay the entry fee to join");
+    await pastLatch();
+    fireEvent.click(within(a4).getByRole("button", { name: "Pay ETB 150 & join" }));
+    const a4b = await dialog("Top up to join");
+    expect(
+      await within(a4b).findByText("Your balance can't take a top-up right now."),
+    ).toBeInTheDocument();
+    expect(within(a4b).queryByRole("group")).toBeNull();
+    expect(
+      within(a4b)
+        .getAllByRole("button")
+        .map((b) => text(b)),
+    ).toEqual(["Not now"]);
+  });
+
   it("F07b: no chip fits the room: A4b offers no top-up and says so", async () => {
     mock.db.wallet.waitingTopupSantim = 99000; // room ETB 4: under the smallest chip
     const opened = await openShort();

@@ -165,7 +165,8 @@ export async function runTopup({
   if (endsOrder(order.status) || (sheet === "cancelled" && as.current())) {
     pending.release(created.id);
   }
-  return { order, sheet };
+  // The payload went to the bridge and nowhere else: not into the mutation cache either (review SEC2).
+  return { order: { ...order, telebirrPayload: null }, sheet };
 }
 
 /**

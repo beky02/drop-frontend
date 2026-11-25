@@ -63,6 +63,21 @@ describe("runTopup", () => {
     expect(mock.db.wallet.balanceSantim).toBe(13500);
   });
 
+  it("no poll answered: the result is the created order without its payload (review SEC2)", async () => {
+    mock.use("topupStatus:NETWORK");
+    const result = await runTopup({
+      api,
+      bridge: createMockTelebirr(),
+      key: newIdempotencyKey(),
+      amountSantim: 5000,
+      ...fast,
+      pollLimit: 2,
+    });
+    expect(result.order).toMatchObject({ status: "PENDING", amountSantim: 5000 });
+    // The payload went to the bridge only, not into the mutation cache.
+    expect(result.order.telebirrPayload).toBeNull();
+  });
+
   it("FAILED and EXPIRED come back as the server's status, whatever the sheet said", async () => {
     for (const outcome of ["FAILED", "EXPIRED"] as const) {
       mock.db.topupOutcome = outcome;

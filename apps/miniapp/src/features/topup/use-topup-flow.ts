@@ -1,6 +1,13 @@
 "use client";
 
-import { meQuery, queryKeys, toProblem, type ApiClient, type Schemas } from "@drop/api";
+import {
+  meQuery,
+  queryKeys,
+  toProblem,
+  walletQuery,
+  type ApiClient,
+  type Schemas,
+} from "@drop/api";
 import type { TelebirrBridge } from "@drop/telebirr";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -15,7 +22,13 @@ import {
   type PendingTopup,
   type PendingTopups,
 } from "./pending-topup";
-import { TOPUP_MAX_WAIT_MS, checkTopup, endsOrder, useTopup } from "./use-topup";
+import {
+  TOPUP_MAX_WAIT_MS,
+  TOPUP_POLL_ANSWER_MS,
+  checkTopup,
+  endsOrder,
+  useTopup,
+} from "./use-topup";
 
 export interface TopupFlowDeps {
   api?: ApiClient;
@@ -30,11 +43,13 @@ export interface TopupFlowDeps {
 }
 
 /** What B2 says under its button: why the last tap didn't end in B4 or G4 (plan D1, D5, D6). */
-export type TopupNote = "pending" | "error" | "cap" | "final";
+export type TopupNote = "pending" | "error" | "final";
 
 /** Which step the sheet shows. Every one comes from the server's answer about the order, never from the sheet's. */
 export type TopupStep =
   | { step: "pick"; note?: TopupNote }
+  /** Refused BALANCE_CAP: `roomSantim` is the room the wallet's read after the refusal said (review Q1, M1). */
+  | { step: "pick"; note: "cap"; roomSantim: number }
   /** PAID, but not in the balance yet (`notCreditedReason`): no "added" (plan D6). */
   | { step: "pick"; note: "paidWaiting"; amountSantim: number }
   /** B4: PAID and credited; both amounts are the order's. */
@@ -153,15 +168,28 @@ export function useTopupFlow({
       if (toProblem(error).code === "NOT_FOUND") look = "gone";
     }
     if (look === "gone" || (look && endsOrder(look.status))) own.release(order.orderId);
-    if (look !== "gone" && look?.status === "PAID") {
-      // Not through `useTopup`, so its refetch is this one's.
+    // Not through `useTopup`, so its refetch is this one's. Any answer can move the room: an ended order no longer
+    // holds its amount of it (review Q2), and PAID moves the balance.
+    if (look !== null && acting.current()) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
-      if (acting.current()) paid();
     }
+    if (look !== "gone" && look?.status === "PAID" && acting.current()) paid();
     if (!here()) return;
     setPreparing(null);
     if (look === "gone") return setState({ step: "pick" });
     setState(look ? stepFor(look, stillKept(own, look)) : { step: "pick", note: "pending" });
+  };
+
+  /** The wallet's room as the server says it now, or null without an answer (a read of its own, not the cache's). */
+  const readRoom = async (): Promise<number | null> => {
+    try {
+      const wallet = await answerBy(Date.now() + TOPUP_POLL_ANSWER_MS, () =>
+        queryClient.fetchQuery({ ...walletQuery(api), staleTime: 0 }),
+      );
+      return Number.isSafeInteger(wallet.topupRoomSantim) ? wallet.topupRoomSantim : null;
+    } catch {
+      return null;
+    }
   };
 
   /**
@@ -186,38 +214,44 @@ export function useTopupFlow({
     if (!key) return setState({ step: "pick", note: "error" });
     // An old note isn't left up while this one runs; G4 stays until its retry's answer.
     setState((was) => (was.step === "pick" ? { step: "pick" } : was));
-    topup.mutate(
-      {
+    // `mutateAsync`, not `mutate`'s callbacks: those are dropped once this sheet unmounts (TanStack), and the PAID that
+    // lands after `started` routed the user on must still reach `onPaid` (review L1). The screen only follows `here()`.
+    topup
+      .mutateAsync({
         key,
         amountSantim,
         as: acting,
         pending: topups,
         onScreen: () => mounted.current && latest.current.shown(),
         until,
-      },
-      {
-        onSuccess: ({ order }) => {
+      })
+      .then(
+        ({ order }) => {
           if (order.status === "PAID" && acting.current()) paid();
           if (!here()) return;
           setState(stepFor(order, stillKept(topups, order)));
         },
-        onError: (error) => {
+        async (error: unknown) => {
           if (!here()) return;
-          // BALANCE_CAP: the room moved under the sheet (an open order, a refund). `useTopup` reads the wallet again on
-          // every settle, so the line and the chips follow the new room.
           const { code } = toProblem(error);
-          setState({
-            step: "pick",
-            note:
-              code === "BALANCE_CAP"
-                ? "cap"
-                : code === "TOPUP_CLOSED_FINAL_PHASE"
-                  ? "final"
-                  : "error",
-          });
+          if (code !== "BALANCE_CAP") {
+            return setState({
+              step: "pick",
+              note: code === "TOPUP_CLOSED_FINAL_PHASE" ? "final" : "error",
+            });
+          }
+          // The refusal proves the cached room wrong: say what fits only from a read after it (review Q1, M1).
+          setPreparing({ check: false, amountSantim });
+          const room = await readRoom();
+          if (!here()) return;
+          setPreparing(null);
+          setState(
+            room === null
+              ? { step: "pick", note: "error" }
+              : { step: "pick", note: "cap", roomSantim: room },
+          );
         },
-      },
-    );
+      );
   };
 
   return {

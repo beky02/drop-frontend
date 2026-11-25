@@ -53,14 +53,11 @@ export async function reachTopupState(
     waitingTopupSantim:
       state === "capped" || state === "custom-over" ? 67500 : state === "full" ? 92500 : 0,
     scenarios:
-      state === "cap"
-        ? ["topup:BALANCE_CAP"]
-        : state === "final"
-          ? ["topup:TOPUP_CLOSED_FINAL_PHASE"]
-          : state === "error"
-            ? ["topup:NETWORK"]
-            : [],
-    stall: state === "busy" ? "/wallet/topups" : undefined,
+      state === "final"
+        ? ["topup:TOPUP_CLOSED_FINAL_PHASE"]
+        : state === "error"
+          ? ["topup:NETWORK"]
+          : [],
   });
   const card = page.locator("[data-readiness]");
   const open = card.getByRole("button", { name: copy.wait.topup });
@@ -97,6 +94,14 @@ export async function reachTopupState(
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText(copy.topup.balance, { exact: true })).toBeVisible();
   const status = sheet.getByRole("status");
+  await page.evaluate((state) => {
+    // B3: telebirr's own sheet stays open (the order exists, the payment isn't answered).
+    if (state === "busy") {
+      const bridge = (window as unknown as { __dropTelebirr: { pay: () => Promise<never> } })
+        .__dropTelebirr;
+      bridge.pay = () => new Promise<never>(() => {});
+    }
+  }, state);
   const pay = (etb: string) =>
     sheet.getByRole("button", { name: copy.topup.pay.replace("{amount}", etb) });
   switch (state) {
@@ -126,7 +131,20 @@ export async function reachTopupState(
       break;
   }
   await page.waitForTimeout(LATCH_MS);
-  await pay("ETB 100").click();
+  if (state === "cap") {
+    // The room shrinks under the open sheet (payments waiting for room) in the same step as the tap, so no re-read
+    // of /wallet lands between them: the server refuses ETB 100 for itself.
+    const label = copy.topup.pay.replace("{amount}", "ETB 100");
+    await page.evaluate((label) => {
+      window.__dropMocks!.db.wallet.waitingTopupSantim = 84000;
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>("dialog[open] button")];
+      buttons
+        .find((button) => button.textContent?.replaceAll("\u00a0", " ").trim() === label)
+        ?.click();
+    }, label);
+  } else {
+    await pay("ETB 100").click();
+  }
   switch (state) {
     case "busy":
       await expect(status).toHaveText(copy.topup.waiting);

@@ -30,10 +30,13 @@ export function TopupSheet({
   neededSantim,
   signedIn,
   onPaid,
+  returnFocus,
   deps = {},
 }: {
   open: boolean;
   onClose: () => void;
+  /** Where focus goes on close when what opened the sheet is gone (the card's button, removed by a new balance). */
+  returnFocus?: () => HTMLElement | null | undefined;
   /** What the opening screen says is missing: the chip selected at first is the smallest that covers it. */
   neededSantim?: number;
   signedIn: boolean;
@@ -71,9 +74,11 @@ export function TopupSheet({
     }
   }
 
-  // Before `/wallet` answers the server's 409 still guards the room; the chips are the presets until then.
-  const limit = wallet.data ? topupLimit(wallet.data.topupRoomSantim) : TOPUP_MAX_SANTIM;
-  const full = wallet.data !== undefined && limit === 0;
+  // Before `/wallet` answers the server's 409 still guards the room; the chips are the presets until then, and no room
+  // is ever stated that the server didn't give (review M1).
+  const roomKnown = wallet.data !== undefined && Number.isSafeInteger(wallet.data.topupRoomSantim);
+  const limit = roomKnown ? topupLimit(wallet.data!.topupRoomSantim) : TOPUP_MAX_SANTIM;
+  const full = roomKnown && limit === 0;
   const chips = chipsWithin(TOPUP_PRESETS_SANTIM, limit);
   const range = { min: noBreak(etb(TOPUP_MIN_SANTIM)), max: noBreak(etb(limit)) };
 
@@ -91,6 +96,9 @@ export function TopupSheet({
   const { state, action, kept, busy } = flow;
   /** The amount can't change while a top-up runs or an order waits (F03a money M3): the button then only checks. */
   const locked = busy || kept !== null;
+  /** Refused for the final phase: no offer beside "paused" (design-spec §8.6's spirit; review D3). */
+  const paused = !busy && !action && state.step === "pick" && state.note === "final";
+  const offer = !full && !paused;
 
   const label = action?.check
     ? t("join.topupCheck")
@@ -105,7 +113,10 @@ export function TopupSheet({
     else if (!action && amount !== null) void flow.start(amount);
   };
 
-  const capLine = limit > 0 ? t("topup.cap", { amount: noBreak(etb(limit)) }) : t("topup.full");
+  const capLine = (roomSantim: number) => {
+    const most = topupLimit(roomSantim);
+    return most > 0 ? t("topup.cap", { amount: noBreak(etb(most)) }) : t("topup.full");
+  };
   const status = busy
     ? action?.check
       ? t("common.busy")
@@ -115,12 +126,20 @@ export function TopupSheet({
       : state.note === "pending"
         ? t("join.topupPending")
         : state.note === "cap"
-          ? capLine
+          ? // The field's own alert says it while the typed amount is over: not twice (review A4).
+            typedProblem === null
+            ? capLine(state.roomSantim)
+            : null
           : state.note === "final"
             ? t("live.finalTopupPaused")
             : state.note === "paidWaiting"
               ? t("topup.paidWaiting", { amount: noBreak(etb(state.amountSantim)) })
               : t("join.topupError");
+  // The refusals read in the warning colour; the waits (busy, pending, paid but waiting) don't.
+  const warning =
+    !busy &&
+    state.step === "pick" &&
+    (state.note === "error" || state.note === "cap" || state.note === "final");
 
   const done = state.step === "done";
   return (
@@ -128,14 +147,22 @@ export function TopupSheet({
       <Sheet
         open={open && state.step !== "failed"}
         onClose={onClose}
+        returnFocus={returnFocus}
         step={state.step}
         title={done ? t("topup.doneTitle") : t("topup.title")}
         primary={
           done
             ? { label: t("topup.done"), onClick: onClose }
-            : full && !action
+            : !offer && !action
               ? undefined
-              : { label, onClick: pay, busy, busyLabel: t("common.busy") }
+              : {
+                  label,
+                  onClick: pay,
+                  busy,
+                  busyLabel: t("common.busy"),
+                  // No amount to order yet: the button says so and does nothing (review Q4).
+                  disabled: !action && amount === null,
+                }
         }
         secondary={done ? undefined : { label: t("common.notNow"), onClick: onClose }}
       >
@@ -155,21 +182,26 @@ export function TopupSheet({
                 ]}
               />
             ) : null}
-            {full ? null : (
+            {offer ? (
               <>
-                <div className="flex flex-col gap-2">
-                  <p className="text-small font-bold text-indigo">{t("topup.pick")}</p>
-                  <AmountChips
-                    label={t("topup.pick")}
-                    amountsSantim={chips}
-                    value={typed.trim() === "" ? (action?.amountSantim ?? picked) : null}
-                    onChange={(value) => {
-                      setChip(value);
-                      setTyped("");
-                    }}
-                    disabled={locked}
-                  />
-                </div>
+                {chips.length > 0 ? (
+                  <div className="flex flex-col gap-2">
+                    {/* The chips' visible label; the group is named by the same words (review A2). */}
+                    <p aria-hidden="true" className="text-small font-bold text-indigo">
+                      {t("topup.pick")}
+                    </p>
+                    <AmountChips
+                      label={t("topup.pick")}
+                      amountsSantim={chips}
+                      value={typed.trim() === "" ? (action?.amountSantim ?? picked) : null}
+                      onChange={(value) => {
+                        setChip(value);
+                        setTyped("");
+                      }}
+                      disabled={locked}
+                    />
+                  </div>
+                ) : null}
                 <div className="flex flex-col gap-1">
                   <label htmlFor={inputId} className="text-small font-bold text-indigo">
                     {t("topup.custom")}
@@ -191,18 +223,21 @@ export function TopupSheet({
                   </p>
                   {/* Always in the tree, so a refusal is read when its text arrives. */}
                   <p id={errorId} role="alert" className="text-small text-outbid">
-                    {typedProblem === "over"
-                      ? capLine
-                      : typedProblem === "invalid"
+                    {typedProblem === "over" && roomKnown
+                      ? capLine(wallet.data!.topupRoomSantim)
+                      : typedProblem !== null
                         ? t("topup.invalid", range)
                         : null}
                   </p>
                 </div>
               </>
-            )}
+            ) : null}
             <p className="text-small text-text-2">{full ? t("topup.full") : t("topup.note")}</p>
             {/* Always in the tree: the answer after the tap is read out. */}
-            <p role="status" className={busy ? "text-small text-text-2" : "text-small text-outbid"}>
+            <p
+              role="status"
+              className={warning ? "text-small text-outbid" : "text-small text-text-2"}
+            >
               {status}
             </p>
           </div>
@@ -213,14 +248,19 @@ export function TopupSheet({
           state="paymentFailed"
           open={open}
           onClose={onClose}
+          returnFocus={returnFocus}
           amountSantim={state.amountSantim}
           retryBusy={busy}
           onRetry={() => void flow.start(state.amountSantim)}
           onChangeAmount={() => {
-            // Back to B2 with that amount: its chip, or what was typed for it (still in the field).
+            // Back to B2 with that amount: its chip, else typed in whole birr — read off its formatted amount, so no
+            // division on a money path (review Q3).
             if (chips.includes(state.amountSantim)) {
               setChip(state.amountSantim);
               setTyped("");
+            } else {
+              const birr = /^ETB ([\d,]+)$/.exec(etb(state.amountSantim))?.[1];
+              if (birr) setTyped(birr.replaceAll(",", ""));
             }
             flow.pick();
           }}

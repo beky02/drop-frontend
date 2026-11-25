@@ -373,6 +373,10 @@ function DropDetail({
       if (toProblem(error).code === "NOT_FOUND") status = "gone";
     }
     if (status === "gone" || (status && endsOrder(status))) own.release(order.orderId);
+    // An ended order no longer holds its amount of the room (review Q2). PAID and a 404 read the wallet below.
+    if (status === "FAILED" || status === "EXPIRED") {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
+    }
     if (!here()) {
       // The screen now showing reads the new balance and puts the price on its button. This one reads it below.
       if (status === "PAID") void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
@@ -520,7 +524,10 @@ function DropDetail({
   // the server's 409 still guards it. The chosen chip, else the one for the shortfall: one amount for the label and
   // the tap, so the button never orders what it doesn't show.
   const roomSantim = wallet.data ? topupLimit(wallet.data.topupRoomSantim) : TOPUP_MAX_SANTIM;
-  const lowChips = chipsWithin(A4B_PRESETS_SANTIM, roomSantim);
+  // A room under the shortfall can't take a top-up that joins: none is offered (contract: "at least max(100,
+  // shortfallSantim) … If the room is less than that minimum, don't offer a new top-up"; review M2).
+  const lowShortfall = view.view === "low" ? (view.shortfallSantim ?? 0) : 0;
+  const lowChips = roomSantim < lowShortfall ? [] : chipsWithin(A4B_PRESETS_SANTIM, roomSantim);
   const lowAmount =
     view.view !== "low"
       ? null

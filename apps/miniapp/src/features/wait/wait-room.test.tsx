@@ -376,6 +376,83 @@ describe("F07b — the card's top-up", () => {
   });
 });
 
+describe("F07b — the top-up's answer outlives the waiting room (review L1, A1)", () => {
+  /** B1 with a top-up route whose order-status polls wait for `release()`. */
+  /** B1 with a top-up route whose order-status polls wait for `release()`; one sub reply per balance. */
+  async function openWithTopup(balances: number[]) {
+    world();
+    const replies = balances.map((balanceSantim) => ({
+      messages: [story.scheduled(nowS()), youBefore({ balanceSantim })],
+    }));
+    fake.play({ name: "top-up", dropId: TV, subReplies: replies, steps: [] });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const storage = memoryStorage();
+    const bridge = createMockTelebirr();
+    await open({
+      delay: (path) => (path.startsWith("/wallet/topups/") ? held : undefined),
+      route: (deps) => (
+        <WaitRoute
+          api={deps.api}
+          session={deps.session}
+          topup={{
+            topups: createPendingTopups(() => storage),
+            loadBridge: async () => bridge,
+            pollMs: 5,
+            pollLimit: 60,
+          }}
+        />
+      ),
+    });
+    return { bridge, release };
+  }
+
+  it("L1: the server's PAID after started routed the user on still asks the socket again", async () => {
+    const { bridge, release } = await openWithTopup([7500, 17500]);
+    fireEvent.click(
+      within(card() as HTMLElement).getByRole("button", { name: "Top up with telebirr" }),
+    );
+    await run(50);
+    await run(TAP_LATCH_MS);
+    const sheet = screen.getByRole("dialog", { name: "Top up with telebirr" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Pay ETB 100 with telebirr" }));
+    await run(50);
+    expect(bridge.calls.pay).toHaveLength(1);
+    // The drop starts while the poll waits: the waiting room (and its sheet) is gone.
+    fake.push(story.started());
+    await run(50);
+    expect(navigation.replace).toHaveBeenCalledWith(`/drop/live/?id=${TV}`);
+    expect(document.querySelector("[data-waiting]")).toBeNull();
+    expect(fake.subs(TV)).toBe(1);
+    release();
+    await run(500);
+    // PAID: the live room's `you` must carry the top-up (no live event for it).
+    expect(fake.subs(TV)).toBe(2);
+  });
+
+  it("A1: after Done, focus goes to the card, whose Top up button the new balance removed", async () => {
+    const { release } = await openWithTopup([7500, 17500]);
+    release();
+    fireEvent.click(
+      within(card() as HTMLElement).getByRole("button", { name: "Top up with telebirr" }),
+    );
+    await run(50);
+    await run(TAP_LATCH_MS);
+    const sheet = screen.getByRole("dialog", { name: "Top up with telebirr" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Pay ETB 100 with telebirr" }));
+    await run(500);
+    const done = screen.getByRole("dialog", { name: "Top-up done" });
+    // The re-sub's `you` covers every bid: the card's Top up button (the sheet's opener) is gone.
+    expect(within(card() as HTMLElement).queryByRole("button")).toBeNull();
+    await run(TAP_LATCH_MS);
+    fireEvent.click(within(done).getByRole("button", { name: "Done" }));
+    await run(50);
+    const focused = document.activeElement;
+    expect(focused === document.body || focused === null).toBe(false);
+    expect(card()?.contains(focused)).toBe(true);
+  });
+});
+
 describe("AC 2 — started routes to the live room once, with no waiting room after it", () => {
   it("started (twice: delivery is at least once) replaces the page once, with the live room", async () => {
     world();

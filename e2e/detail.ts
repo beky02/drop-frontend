@@ -33,6 +33,7 @@ export const JOIN_STATES = [
   "low-busy",
   "low-error",
   "low-cap",
+  "low-full",
   "payment-failed",
   "joined",
   "joined-sms",
@@ -54,6 +55,7 @@ type Setup =
   | "short"
   | "short-pending"
   | "short-failed"
+  | "short-full"
   | "excluded";
 
 const { lgTv, galaxy } = FIXTURE_IDS;
@@ -113,6 +115,8 @@ async function openDetail(
         db.wallet.balanceSantim = 600;
         if (setup === "short-pending") db.topupPendingPolls = 1000;
         if (setup === "short-failed") db.topupOutcome = "FAILED";
+        // Payments waiting for room fill it: no chip fits (F07b review D7).
+        if (setup === "short-full") db.wallet.waitingTopupSantim = 99000;
       }
     },
     { setup, ids: FIXTURE_IDS },
@@ -205,9 +209,11 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
           ? "short-pending"
           : state === "payment-failed"
             ? "short-failed"
-            : state === "excluded"
-              ? "excluded"
-              : "none";
+            : state === "low-full"
+              ? "short-full"
+              : state === "excluded"
+                ? "excluded"
+                : "none";
   const scenarios: (string | [string, Record<string, unknown>])[] =
     state === "offline"
       ? ["join:NETWORK"]
@@ -287,6 +293,10 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
   const a4b = page.getByRole("dialog", { name: copy.join.lowTitle });
   await expect(a4b).toBeVisible();
   if (state === "low") return;
+  if (state === "low-full") {
+    await expect(a4b.getByText(copy.topup.full)).toBeVisible();
+    return;
+  }
   if (state === "low-pending") {
     await expect(a4b.getByRole("button", { name: copy.join.topupCheck })).toBeVisible();
     await expect(a4b.getByRole("button", { name: "ETB 200", pressed: true })).toBeVisible();
