@@ -13,10 +13,13 @@ const SENT = "drop.join.sent.";
  * {@link JoinKeyStore.readable} says so, nothing may be minted or sent for that drop.
  */
 export interface JoinKeyStore {
-  /** Null also when storage can't say: ask {@link JoinKeyStore.readable} before minting a key in its place. */
+  /**
+   * While storage can't say this is null, or a value only this page wrote: ask {@link JoinKeyStore.readable} before
+   * minting a key in its place.
+   */
   get(dropId: string): IdempotencyKey | null;
   set(dropId: string, key: IdempotencyKey): void;
-  /** The open sends' ids: while there is one, the join may have charged. */
+  /** The open sends' ids: while there is one, the join may have charged. Ask `readable()` first, as for `get`. */
   openSends(dropId: string): string[];
   /** A send is leaving with this key: it is open from here. */
   markSent(dropId: string, key: IdempotencyKey, send: string): void;
@@ -36,7 +39,7 @@ export interface JoinKeyStore {
   joined(dropId: string, key: IdempotencyKey): void;
   /** A send is on its way, its token wait included: until the release, a refusal mustn't clear the key (F04e A7). */
   hold(dropId: string): () => void;
-  /** Whether a send holds the key or is open. */
+  /** Whether a send holds the key or is open. Ask `readable()` first, as for `get`. */
   inUse(dropId: string): boolean;
 }
 
@@ -51,8 +54,8 @@ export function createJoinKeys(storage: () => Storage | undefined): JoinKeys {
   const known = new Map<string, string | null>();
   /** Known only from this page's own writes while storage couldn't say: what storage holds may differ (A1). */
   const blind = new Set<string>();
-  /** By key name, this page only: the key a 200/201 ended, and how many sends are on their way. */
-  const ended = new Map<string, string>();
+  /** By key name, this page only: the keys a 200/201 ended, and how many sends are on their way. */
+  const ended = new Map<string, Set<string>>();
   const holds = new Map<string, number>();
   /** No storage at all (prerendering, a WebView without it, a getter that throws) can't have kept anything. */
   const absent = () => {
@@ -85,8 +88,9 @@ export function createJoinKeys(storage: () => Storage | undefined): JoinKeys {
     const keyName = (dropId: string) => `${PREFIX}${owner}.${dropId}`;
     const sentName = (dropId: string) => `${SENT}${owner}.${dropId}`;
     const openSends = (dropId: string) => (read(sentName(dropId)) ?? "").split(",").filter(Boolean);
+    const over = (dropId: string, key: IdempotencyKey) => !!ended.get(keyName(dropId))?.has(key);
     const set = (dropId: string, key: IdempotencyKey) => {
-      if (ended.get(keyName(dropId)) === key) return;
+      if (over(dropId, key)) return;
       write(keyName(dropId), key);
     };
     return {
@@ -101,7 +105,7 @@ export function createJoinKeys(storage: () => Storage | undefined): JoinKeys {
       set,
       openSends,
       markSent(dropId, key, send) {
-        if (ended.get(keyName(dropId)) === key) return; // it replays a 201: it can't charge
+        if (over(dropId, key)) return; // it replays a 201: it can't charge
         set(dropId, key); // an older send's refusal may have cleared it between this send's attempts
         write(sentName(dropId), [...openSends(dropId), send].join(","));
       },
@@ -117,7 +121,8 @@ export function createJoinKeys(storage: () => Storage | undefined): JoinKeys {
       },
       readable: (dropId) => readable(keyName(dropId)) && readable(sentName(dropId)),
       joined(dropId, key) {
-        ended.set(keyName(dropId), key);
+        const name = keyName(dropId);
+        ended.set(name, (ended.get(name) ?? new Set()).add(key));
       },
       hold(dropId) {
         const name = keyName(dropId);

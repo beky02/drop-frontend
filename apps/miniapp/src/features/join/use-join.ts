@@ -62,6 +62,16 @@ export interface JoinVariables {
 
 export type JoinCallbacks = MutateOptions<Schemas["JoinResult"], Error, JoinVariables>;
 
+/**
+ * Each action's hold on its key (F04e A7, review Q1): from its first send, token wait included, until the action is
+ * answered, so also through TanStack's wait before a resend. Keyed by the action, which every attempt shares.
+ */
+const holding = new WeakMap<JoinVariables["action"], () => void>();
+const letGo = (action: JoinVariables["action"]) => {
+  holding.get(action)?.();
+  holding.delete(action);
+};
+
 export interface JoinDeps {
   api?: ApiClient;
   keys?: JoinKeys;
@@ -141,10 +151,10 @@ export function useJoin(
         action.settled = true;
       }
       const { key } = action;
-      let marked = false;
+      if (!holding.has(action)) holding.set(action, keys.hold(dropId));
+      let left = false;
       const earlier = attempts.mayHaveCharged;
       const send = newIdempotencyKey(); // each request its own id: only its answer closes it
-      const release = keys.hold(dropId); // from here, its token wait included (F04e A7)
       try {
         const joined = await unwrap(
           api.POST("/drops/{dropId}/registrations", {
@@ -155,7 +165,7 @@ export function useJoin(
                 // After the identity's check: only a request that really leaves is open.
                 onRequest({ request }) {
                   attempts.mayHaveCharged = true;
-                  marked = true;
+                  left = true;
                   keys.markSent(dropId, key, send);
                   return request;
                 },
@@ -179,8 +189,9 @@ export function useJoin(
         if (mayHaveActed) throw error;
         // This send charged nothing. An open one still may have.
         attempts.mayHaveCharged = earlier;
-        // Marked open and not any more: a 200/201 ended the join meanwhile, and it charged (M19).
-        const endedMeanwhile = marked && !keys.openSends(dropId).includes(send);
+        // Left and not open: a 200/201 ended the join meanwhile (M19), or before it left, so it was never marked
+        // (F04e A7). Either way it charged.
+        const endedMeanwhile = left && !keys.openSends(dropId).includes(send);
         keys.unmarkSent(dropId, send);
         if (
           SHOWN_AS_REFUSED.has(problem.code) &&
@@ -189,8 +200,6 @@ export function useJoin(
           throw new ApiError({ code: "UNKNOWN" }, { cause: error });
         }
         throw error;
-      } finally {
-        release();
       }
     },
     retry: (failures, error) =>
@@ -198,6 +207,7 @@ export function useJoin(
       (shouldRetryMutation(failures, error) || shouldRetryRateLimited(failures, error)),
     retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
     onError: (error, { action, as, attempts }) => {
+      letGo(action); // before inUse: only the others' sends count
       if (!action.owner || !action.settled) return; // nothing was sent
       const keys = allKeys.of(action.owner);
       if (!as.current() || keepsJoinKey(error) || attempts.mayHaveCharged) return;
@@ -205,7 +215,8 @@ export function useJoin(
     },
     // Fire and forget: TanStack awaits a returned promise before it reports the answer, so returning the refetches
     // would keep the button busy — and G3 or "You're in!" hidden — until they finish, retries and all (review Q1).
-    onSettled: () => {
+    onSettled: (_data, _error, { action }) => {
+      letGo(action); // answered (onError let go already)
       for (const queryKey of [queryKeys.wallet, queryKeys.allDrops, queryKeys.dropAll(dropId)]) {
         void queryClient.invalidateQueries({ queryKey });
       }

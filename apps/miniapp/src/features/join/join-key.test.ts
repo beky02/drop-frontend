@@ -137,4 +137,15 @@ describe("the join key store: one Idempotency-Key per join, kept in sessionStora
     });
     expect(throwingGetter.readable(DROP)).toBe(true);
   });
+
+  it("every key a 200/201 ended stays ended, not only the last one (F04e review Q5)", () => {
+    const storage = memoryStorage();
+    const keys = createJoinKeyStore(() => storage);
+    const [first, second] = [newIdempotencyKey(), newIdempotencyKey()];
+    keys.joined(DROP, first);
+    keys.joined(DROP, second); // a 200 ALREADY_JOINED for another key
+    keys.markSent(DROP, first, "late");
+    expect(keys.openSends(DROP)).toEqual([]);
+    expect(keys.get(DROP)).toBeNull();
+  });
 });

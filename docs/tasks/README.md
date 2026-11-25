@@ -25,14 +25,14 @@ line under "Owner's notes" and the agent follows it.
 
 Updated 25 Nov 2026, main `aa919b6`.
 
-- **In flight:** [F04e](F04e/spec.md) — planning: A1, A2, A7 (+ F05e Q6), A8–A9 kept as decided, A10 → request 020.
+- **In flight:** [F04e](F04e/spec.md) — verifying: A1, A2, A7 (+ F05e Q6), A8–A9 kept as decided, A10 → request 020.
 - **Next:** [F04f](F04f/spec.md) — part A's second half: A4, A5, A11, A13, A14, F01b M4 (M, ~1.5 h). Same money
   path, after F04e (both edit the deadlines).
 - **Then:** [F10c](F10c/spec.md) — the wallet (F1), today a placeholder (M, ~1.5 h); [F10d](F10d/spec.md) — Help and
   Report a problem.
 - **Alongside, own session:** [F11](F11/spec.md) — admin, a separate app, split at its gate (auth and roles first);
   risk: `packages/ui`, the lockfile. F10d and F04f's A13 edit `packages/i18n`: conflicts with every mini-app task.
-- **Your asks:** raise requests 014 (→ [F04g](F04g/spec.md)), 020 once F04e writes it, 019 (→ F14), 015 (→ F06i),
+- **Your asks:** raise requests 014 (→ [F04g](F04g/spec.md)), [020](../contract-requests/020-repeat-while-in-progress.md), 019 (→ F14), 015 (→ F06i),
   017 (→ F10d), 018 in drop-backend; yes to `contracts: sync 0.12.2` (drop-backend main); `BALANCE_CAP`'s request
   and copy before F10c.
 - **Waiting on others:** drop-backend: 014 → [F04g](F04g/spec.md) and real top-ups; 019 → [F14](F14/spec.md); 015 →
