@@ -54,21 +54,6 @@ const ADDITIONS: Record<string, string> = {
   "--e-toast": "0 10px 24px rgba(16,17,42,.35)", // §2 Elevation: toasts
 };
 
-/**
- * V1's role aliases (F20b, until F36): every V1 screen uses these, so F21 can give the three names V2 reuses with
- * other values (`--c-text-2` and `--c-text-3` swap, `--e-sheet` changes) their V2 values without moving a V1 pixel.
- * Each is pinned to V1's value of the name it replaces.
- */
-const V1_ALIASES = {
-  "--c-v1-secondary": { value: "#55557a", replaces: "--c-text-2", theme: "--color-v1-secondary" },
-  "--c-v1-body": { value: "#3d3d5c", replaces: "--c-text-3", theme: "--color-v1-body" },
-  "--e-v1-sheet": {
-    value: "0 -8px 28px rgba(27,26,58,.12)",
-    replaces: "--e-sheet",
-    theme: "--shadow-v1-sheet",
-  },
-} as const;
-
 describe("design tokens", () => {
   const tokens = declared(tokensCss);
 
@@ -89,12 +74,10 @@ describe("design tokens", () => {
       expect(norm(tokens.get(name) ?? ""), name).toBe(norm(value));
       if (name !== "--c-white") expect(norm(spec)).toContain(norm(value));
     }
-    const expected = new Set([
-      ...specTokens().map(([name]) => name),
-      ...Object.keys(ADDITIONS),
-      ...Object.keys(V1_ALIASES),
-    ]);
-    expect([...tokens.keys()].filter((name) => !expected.has(name))).toEqual([]);
+    const expected = new Set([...specTokens().map(([name]) => name), ...Object.keys(ADDITIONS)]);
+    // `--c-v1-*` / `--e-v1-*`: the V1 aliases, pinned (and limited to three) in their own block below.
+    const others = [...tokens.keys()].filter((name) => !/^--[ce]-v1-/.test(name));
+    expect(others.filter((name) => !expected.has(name))).toEqual([]);
   });
 
   it("the theme has no colour but the tokens", () => {
@@ -160,15 +143,36 @@ describe("design tokens", () => {
   });
 });
 
+/*
+ * V1's role aliases (F20b, until F36): every V1 screen uses these, so F21 can give the three names V2 reuses with other
+ * values (`--c-text-2` and `--c-text-3` swap, `--e-sheet` changes) their V2 values without moving a V1 pixel. Each is
+ * pinned to V1's value of the name it replaces, read from design-spec v1 itself, so this block stands on its own when
+ * F21 points the checks above at the V2 handoff (it shares only `read`, `norm`, `declared` and the two CSS files).
+ */
 describe("V1 aliases (F20b, until F36)", () => {
+  const V1_ALIASES = {
+    "--c-v1-secondary": { value: "#55557a", replaces: "--c-text-2", theme: "--color-v1-secondary" },
+    "--c-v1-body": { value: "#3d3d5c", replaces: "--c-text-3", theme: "--color-v1-body" },
+    "--e-v1-sheet": {
+      value: "0 -8px 28px rgba(27,26,58,.12)",
+      replaces: "--e-sheet",
+      theme: "--shadow-v1-sheet",
+    },
+  } as const;
   const tokens = declared(tokensCss);
   const theme = declared(stylesCss);
+  const specV1 = read("../../../docs/design/design-spec-v1.md");
+  const v1Tokens = specV1.slice(specV1.indexOf("## 2. Tokens"), specV1.indexOf("\n## 3."));
   /** V1's value of a name, from design-spec v1 §2: the token table, or the Elevation line for the sheet. */
   const v1Value = (name: string) => {
-    const tokensSection = section("## 2. Tokens");
-    if (name === "--e-sheet") return tokensSection.match(/Elevation: sheets\/bar `([^`]+)`/)?.[1];
-    return tokensSection.match(new RegExp(`^\\| \`${name}\` \\| \`([^\`]+)\``, "m"))?.[1];
+    if (name === "--e-sheet") return v1Tokens.match(/Elevation: sheets\/bar `([^`]+)`/)?.[1];
+    return v1Tokens.match(new RegExp(`^\\| \`${name}\` \\| \`([^\`]+)\``, "m"))?.[1];
   };
+
+  it("declares exactly these aliases", () => {
+    const declaredAliases = [...tokens.keys()].filter((name) => /^--[ce]-v1-/.test(name));
+    expect(declaredAliases.sort()).toEqual(Object.keys(V1_ALIASES).sort());
+  });
 
   it("each alias keeps V1's value of the name it replaces", () => {
     for (const [alias, { value, replaces }] of Object.entries(V1_ALIASES)) {
