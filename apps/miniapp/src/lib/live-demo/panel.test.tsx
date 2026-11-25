@@ -297,7 +297,7 @@ describe("F06e — the live room's demo panel", () => {
     refuse = "network";
     await choose("outbid");
     expect(screen.getByRole("status")).toHaveTextContent(
-      /127\.0\.0\.1:4175 didn't answer.*pnpm fake-live/,
+      new RegExp(`127\\.0\\.0\\.1:${LOCAL_LIVE_PORT} didn't answer.*pnpm fake-live`),
     );
     expect(screen.getByRole("dialog")).toHaveTextContent("Room: as it opened");
   });
