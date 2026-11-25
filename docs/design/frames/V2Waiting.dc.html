@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>V2 · Waiting room</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A">
+  <div style="height: 56px; padding: 0 12px 0 4px; display: flex; align-items: center; gap: 4px">
+    <a href="{{nav.V2MyDrops}}" aria-label="{{t.back}}" style="flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <h1 style="flex: 1; margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">{{t.title}}</h1>
+    <a href="{{nav.V2Wallet}}" aria-label="{{t.wallet}}" style="flex: none; height: 36px; padding: 0 4px 0 10px; border-radius: 18px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; color: #1B1A3A; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; text-decoration: none">ETB 75<span style="width: 28px; height: 28px; border-radius: 14px; background: #1B1A3A; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></a>
+  </div>
+  <div style="padding: 0 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="border-radius: 20px; background: #FFFFFF; padding: 10px; display: flex; align-items: center; gap: 12px">
+      <div style="flex: none; width: 72px; height: 72px; border-radius: 14px; background: #EEF1F6; position: relative; overflow: hidden">
+          <sc-if value="{{tv.isPhone}}" hint-placeholder-val="{{ true }}"><svg width="80" height="64" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: -4px; top: 4px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></sc-if>
+    <sc-if value="{{tv.isTv}}" hint-placeholder-val="{{ false }}"><svg width="76" height="53" viewBox="0 0 200 140" aria-hidden="true" style="position: absolute; left: -2px; top: 12px"><rect x="18" y="8" width="164" height="98" rx="6" fill="#1B1A3A"/><rect x="24" y="14" width="152" height="86" rx="3" fill="#4C6FFF"/><path d="M24 68 C 60 38, 100 93, 176 50 V100 H24z" fill="#9DB4FF"/><path d="M24 84 C 70 68, 110 102, 176 78 V100 H24z" fill="#C7D3FF"/><path d="M88 106 L80 126 M112 106 L120 126" stroke="#1B1A3A" stroke-width="5" stroke-linecap="round"/><rect x="66" y="124" width="68" height="6" rx="3" fill="#1B1A3A"/></svg></sc-if>
+    <sc-if value="{{tv.isBlender}}" hint-placeholder-val="{{ false }}"><svg width="64" height="64" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 4px; top: 4px"><rect x="36" y="8" width="48" height="10" rx="4" fill="#1B1A3A"/><path d="M38 20 h44 l-6 56 h-32z" fill="#CFE3EC"/><path d="M42 46 h36 l-3 30 h-30z" fill="#9DB4FF"/><path d="M82 28 h10 a6 6 0 0 1 6 6 v20 a6 6 0 0 1 -6 6 h-12" fill="none" stroke="#1B1A3A" stroke-width="5"/><path d="M40 78 h40 l6 30 h-52z" fill="#1B1A3A"/><circle cx="60" cy="94" r="5" fill="#FFFFFF"/></svg></sc-if>
+    <sc-if value="{{tv.isFryer}}" hint-placeholder-val="{{ false }}"><svg width="64" height="64" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 4px; top: 4px"><path d="M28 22 Q28 12 38 12 H82 Q92 12 92 22 V100 Q92 108 84 108 H36 Q28 108 28 100z" fill="#2C2B57"/><rect x="40" y="22" width="40" height="10" rx="5" fill="#9DB4FF"/><rect x="36" y="44" width="48" height="50" rx="10" fill="#10112A"/><rect x="54" y="60" width="12" height="22" rx="4" fill="#C4C3DE"/></svg></sc-if>
+        </div>
+      <div style="flex: 1; min-width: 0">
+        <b style="display: block; font-size: 15px; line-height: 20px">LG 55" Smart TV, 4K UHD</b>
+        <div style="font-size: 12px; color: #55557A">{{t.worth}}</div>
+        <div style="font-size: 18px; line-height: 22px; font-weight:800; font-variant-numeric: tabular-nums">ETB 85,000</div>
+      </div>
+    </div>
+    <div style="border-radius: 20px; background: #FFFFFF; padding: 14px; display: flex; flex-direction: column; gap: 8px; text-align: center">
+      <div style="font-size: 13px; font-weight: 700; color: #55557A">{{t.startsIn}}</div>
+      <div style="display: flex; justify-content: center; gap: 6px">
+          <sc-for list="{{boxes}}" as="b" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 2px">
+              <span style="width: 56px; height: 44px; border-radius: 12px; background: #F5F6FA; box-shadow: inset 0 0 0 1px #E3E5EE; font-size: 24px; font-weight:800; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center">{{b.v}}</span>
+              <span style="font-size: 12px; line-height: 14px; font-weight: 600; color: #55557A; text-transform: uppercase">{{b.u}}</span>
+            </div>
+          </sc-for>
+        </div>
+      <div style="font-size: 13px; color: #3D3D5C">{{t.when}}</div>
+    </div>
+    <section style="border-radius: 20px; background: #FFFFFF; padding: 12px 14px">
+      <h2 style="margin: 0 0 4px; font-size: 16px; line-height: 22px; font-weight: 700">{{t.ready}}</h2>
+      <sc-for list="{{checks}}" as="c" hint-placeholder-count="5">
+        <div style="min-height: 40px; display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 18px">
+          <span style="{{c.dot}}"><sc-if value="{{c.ok}}" hint-placeholder-val="{{ true }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></sc-if><sc-if value="{{c.warn}}" hint-placeholder-val="{{ false }}">!</sc-if></span>
+          <span style="flex: 1">{{c.x}}</span>
+          <sc-if value="{{c.warn}}" hint-placeholder-val="{{ false }}"><a href="{{nav.V2Wallet}}" style="flex: none; font-weight: 700; color: #067A5C; text-decoration: none">{{t.topup}} ›</a></sc-if>
+        </div>
+      </sc-for>
+    </section>
+    <a href="{{nav.V2Practice}}" style="font-size: 14px; font-weight: 700; color: #067A5C; text-decoration: none; display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>{{t.practice}} ›</a>
+  </div>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 16px; background: #FFFFFF; box-shadow: 0 -1px 0 #E3E5EE; display: flex; flex-direction: column; gap: 8px">
+    <div style="text-align: center; font-size: 12px; line-height: 16px; color: #55557A">{{t.btnNote}}</div>
+    <button disabled style="height: 56px; border-radius: 18px; border: 0; background: #ECEEF5; color: #5E5E7A; font: inherit; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{{t.btn}}</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => ({ LiveRoom: 'C5OutbidEN', Result: 'D2LostEN', States: 'G1LoadingEN' })[k] || k + 'EN';
+    const nav = {};
+    ['V2MyDrops', 'V2Wallet', 'V2Practice'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    let bal = 'ETB 85';
+    let balStyle = '';
+    const art = (a) => ({ isPhone: a === 'phone', isTv: a === 'tv', isBlender: a === 'blender', isFryer: a === 'fryer' });
+    const t = en ? {
+      back: 'Back', title: 'Waiting room', wallet: 'Balance ETB 75, top up', worth: 'Prize worth', startsIn: 'Starts in', when: 'Tonight, 8:00 PM · Hidar 16 · 2,140 people in',
+      units: ['hrs', 'min', 'sec'], ready: 'Get ready', topup: 'Top up', practice: 'Practise once more · 1 min',
+      btnNote: 'The bid button appears here when the drop starts.', btn: 'Starts in 4:12',
+      c: ['Entry paid · ETB 10', 'Your ETB 75 covers 7 of your 10 bids', 'Your first bid is ETB 2, then a little more each time (up to ETB 40)', 'Every bid puts the clock back. The last bid before 0:00 wins.', "Alerts on. We'll buzz you when it starts."]
+    } : {
+      back: 'ተመለስ', title: 'መጠባበቂያ ክፍል', wallet: 'ቀሪ ሂሳብ ETB 75፣ ይሙሉ', worth: 'የሽልማቱ ዋጋ', startsIn: 'ለመጀመር', when: 'ዛሬ 8:00 PM · ኅዳር 16 · 2,140 ተሳታፊ',
+      units: ['ሰዓት', 'ደቂቃ', 'ሰከንድ'], ready: 'ይዘጋጁ', topup: 'ይሙሉ', practice: 'አንድ ጊዜ ይለማመዱ · 1 ደቂቃ',
+      btnNote: 'ጨረታው ሲጀምር የቢድ ቁልፉ እዚህ ይታያል።', btn: 'በ4:12 ይጀምራል',
+      c: ['መግቢያ ተከፍሏል · ETB 10', 'ETB 75ዎ ከ10 ቢዶች 7ቱን ይሸፍናል', 'የመጀመሪያ ቢድዎ ETB 2 ነው፤ ቀጣዮቹ ትንሽ ይጨምራሉ (እስከ ETB 40)', 'እያንዳንዱ ቢድ ሰዓቱን ይመልሳል። ከ0:00 በፊት የመጨረሻው ቢድ ያሸንፋል።', 'ማሳወቂያ በርቷል። ሲጀምር እናሳውቅዎታለን።']
+    };
+    const tv = art('tv');
+    const K = ['ok', 'warn', 'info', 'info', 'ok'];
+    const checks = t.c.map((x, i) => ({ x, ok: K[i] === 'ok', warn: K[i] === 'warn',
+      dot: 'flex: none; width: 24px; height: 24px; border-radius: 12px; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; ' +
+        (K[i] === 'ok' ? 'background: #E3F7EC; color: #11793F' : K[i] === 'warn' ? 'background: #FFF3DC; color: #8A5A00' : 'background: #E9E8FF; color: #1B1A3A') }));
+    const boxes = ['00', '04', '12'].map((v, i) => ({ v, u: t.units[i] }));
+    return { bal, balStyle, t, nav, tv, checks, boxes };
+  }
+}
+</script>
+</body>
+</html>

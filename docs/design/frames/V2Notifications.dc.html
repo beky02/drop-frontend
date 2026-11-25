@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>V2 · Notifications</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A">
+  <div style="height: 56px; padding: 0 12px 0 4px; display: flex; align-items: center; gap: 4px">
+    <a href="{{nav.V2Home}}" aria-label="{{t.back}}" style="flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <h1 style="flex: 1; margin: 0; font-size: 20px; line-height: 26px; font-weight: 700">{{t.title}}</h1>
+    <button style="flex: none; height: 36px; padding: 0 6px; border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 700; color: #067A5C">{{t.markAll}}</button>
+  </div>
+  <div style="padding: 0 16px; display: flex; flex-direction: column">
+    <div role="tablist" style="padding: 4px; border-radius: 16px; background: #ECEEF5; display: flex; gap: 4px">
+      <button role="tab" aria-selected="true" style="flex: 1; height: 38px; border-radius: 12px; border: 0; font: inherit; font-size: 14px; font-weight: 700; background: #FFFFFF; color: #1B1A3A; box-shadow: 0 1px 4px rgba(27,26,58,0.12)">{{t.all}} · {{allN}}</button>
+      <button role="tab" aria-selected="false" style="flex: 1; height: 38px; border-radius: 12px; border: 0; font: inherit; font-size: 14px; font-weight: 600; background: transparent; color: #55557A">{{t.unread}} · {{unN}}</button>
+    </div>
+    <sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top: 12px; border-radius: 20px; background: #FFFFFF; padding: 28px 20px; display: flex; flex-direction: column; align-items: center; text-align: center">
+        <span style="width: 64px; height: 64px; border-radius: 32px; background: #E9E8FF; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>
+        <h2 style="margin: 14px 0 0; font-size: 18px; line-height: 24px; font-weight: 700">{{t.emptyTitle}}</h2>
+        <p style="margin: 6px 0 0; font-size: 14px; line-height: 20px; color: #55557A">{{t.emptyBody}}</p>
+        <a href="{{nav.V2Drops}}" style="margin-top: 16px; align-self: stretch; height: 52px; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.findDrop}}</a>
+      </div>
+    </sc-if>
+    <sc-if value="{{notEmpty}}" hint-placeholder-val="{{ true }}">
+    <div style="margin-top: 12px; border-radius: 20px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; overflow: hidden">
+      <sc-for list="{{items}}" as="n" hint-placeholder-count="6">
+        <a href="{{n.href}}" style="{{n.row}}">
+          <span style="{{n.iconStyle}}">
+            <sc-if value="{{n.isUp}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></sc-if>
+            <sc-if value="{{n.isWin}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8 21h8M9 17h6"/></svg></sc-if>
+            <sc-if value="{{n.isBell}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></sc-if>
+            <sc-if value="{{n.isTop}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></sc-if>
+            <sc-if value="{{n.isCrown}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg></sc-if>
+            <sc-if value="{{n.isRefund}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4h4"/></svg></sc-if>
+          </span>
+          <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 14px; line-height: 19px">{{n.title}}</b><span style="font-size: 12px; line-height: 17px; color: #55557A">{{n.sub}}</span></span>
+          <span style="{{n.dot}}"></span>
+        </a>
+      </sc-for>
+    </div>
+    </sc-if>
+    <a href="{{nav.V2Me}}" style="margin-top: 12px; border-radius: 16px; background: #FFFFFF; padding: 12px 14px; display: flex; align-items: center; gap: 10px; color: #1B1A3A; text-decoration: none; font-size: 13px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#55557A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span style="flex: 1">{{t.onPhone}} <b style="color: #11793F">{{t.on}}</b></span><b style="color: #067A5C">{{t.manage}} ›</b>
+    </a>
+  </div>
+
+  <!-- V2 bottom nav: Home · Drops · Winners · Me -->
+  <nav aria-label="{{t.navLabel}}" style="position: absolute; left: 12px; right: 12px; bottom: 12px; height: 64px; box-sizing: border-box; padding: 6px 5px; border-radius: 22px; background: #FFFFFF; box-shadow: 0 6px 24px rgba(27,26,58,0.16); display: flex; align-items: center">
+    <a href="{{nav.V2Home}}" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; color: #55557A; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>{{t.navHome}}</a>
+    <a href="{{nav.V2Drops}}" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; color: #55557A; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>{{t.navDrops}}</a>
+    <a href="{{nav.V2Winners}}" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; color: #55557A; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8 21h8M9 17h6"/></svg>{{t.navWinners}}</a>
+    <a href="{{nav.V2Me}}" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; color: #55557A; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>{{t.navMe}}</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"empty":{"editor":"enum","options":["no","yes"],"default":"no"},"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => ({ LiveRoom: 'C5OutbidEN', Result: 'D2LostEN', States: 'G1LoadingEN' })[k] || k + 'EN';
+    const nav = {};
+    ['V2Home', 'V2Drops', 'V2Winners', 'V2Me', 'V2Live', 'E1Confirm', 'V2Waiting', 'V2Transactions', 'V2Result'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    let bal = 'ETB 85';
+    let balStyle = '';
+    const t = en ? {
+      back: 'Back', title: 'Notifications', emptyTitle: 'No notifications yet', emptyBody: "We'll tell you when a drop starts, when someone outbids you and when you win.", findDrop: 'Find a drop', markAll: 'Mark all read', all: 'All', unread: 'Unread', onPhone: 'Alerts on this phone:', on: 'On', manage: 'Manage',
+      navLabel: 'Main', navHome: 'Home', navDrops: 'Drops', navMine: 'My drops', navWinners: 'Winners', navMe: 'Me'
+    } : {
+      back: 'ተመለስ', title: 'ማሳወቂያዎች', emptyTitle: 'እስካሁን ማሳወቂያ የለም', emptyBody: 'ጨረታ ሲጀምር፣ ሲበለጡ እና ሲያሸንፉ እናሳውቅዎታለን።', findDrop: 'ጨረታ ይፈልጉ', markAll: 'ሁሉንም እንደተነበበ', all: 'ሁሉም', unread: 'ያልተነበቡ', onPhone: 'በዚህ ስልክ ማሳወቂያ፦', on: 'በርቷል', manage: 'አስተካክል',
+      navLabel: 'ዋና', navHome: 'መነሻ', navDrops: 'ጨረታዎች', navMine: 'የኔ ጨረታ', navWinners: 'አሸናፊዎች', navMe: 'እኔ'
+    };
+    const emptyN = (this.props.empty ?? 'no') === 'yes';
+    const IC = { up: ['#FFF3DC', '#8A5A00'], win: ['#FFF6CC', '#8A6A00'], bell: ['#E9E8FF', '#1B1A3A'], top: ['#E3F7EC', '#11793F'], crown: ['#FFF6CC', '#8A6A00'], refund: ['#E3F7EC', '#11793F'] };
+    const N = en ? [
+      ['up', 'Meron_19 outbid you on Samsung Galaxy A17', 'Bid back · ETB 10 · 1 min ago', nav.V2Live, true],
+      ['win', 'Your Air fryer is waiting for you', 'Confirm your name and phone so we can call you · 9:00 AM', nav.E1Confirm, true],
+      ['bell', 'LG 55" Smart TV starts tonight at 8:00 PM', "You're in · 2 h ago", nav.V2Waiting, false],
+      ['top', 'ETB 100 added to your wallet', 'telebirr · 3 h ago', nav.V2Transactions, false],
+      ['crown', 'Hana_08 won the Tecno Spark 30', 'See how it was won · yesterday', nav.V2Result, false],
+      ['refund', 'Samsung 32" Smart TV drop was cancelled', 'ETB 15 is back in your wallet · Mon', nav.V2Transactions, false]
+    ] : [
+      ['up', 'በSamsung Galaxy A17 ላይ በMeron_19 ተበልጠዋል', 'መልሰው ይጫረቱ · ETB 10 · ከ1 ደቂቃ በፊት', nav.V2Live, true],
+      ['win', 'የAir fryer ሽልማትዎ እየጠበቀዎት ነው', 'እንድንደውልልዎ ስምና ስልክዎን ያረጋግጡ · 9:00 AM', nav.E1Confirm, true],
+      ['bell', 'LG 55" Smart TV ዛሬ 8:00 PM ይጀምራል', 'ገብተዋል · ከ2 ሰዓት በፊት', nav.V2Waiting, false],
+      ['top', 'ETB 100 ወደ ዋሌትዎ ገብቷል', 'telebirr · ከ3 ሰዓት በፊት', nav.V2Transactions, false],
+      ['crown', 'የTecno Spark 30 አሸናፊ፦ Hana_08', 'እንዴት እንደተሸነፈ ይመልከቱ · ትላንት', nav.V2Result, false],
+      ['refund', 'የSamsung 32" Smart TV ጨረታ ተሰርዟል', 'ETB 15 ወደ ዋሌትዎ ተመልሷል · ሰኞ', nav.V2Transactions, false]
+    ];
+    const items = N.map(([k, title, sub, href, unread], i) => ({ title, sub, href,
+      isUp: k === 'up', isWin: k === 'win', isBell: k === 'bell', isTop: k === 'top', isCrown: k === 'crown', isRefund: k === 'refund',
+      iconStyle: 'flex: none; width: 36px; height: 36px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: ' + IC[k][0] + '; color: ' + IC[k][1],
+      row: 'min-height: 72px; padding: 10px 14px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; color: #1B1A3A; text-decoration: none' + (i ? '; border-top: 1px solid #EEF0F5' : '') + (unread ? '; background: #F3F2FF' : ''),
+      dot: unread ? 'flex: none; width: 8px; height: 8px; border-radius: 4px; background: #D62F33' : 'display: none' }));
+    return { bal, balStyle, t, nav, items, isEmpty: emptyN, notEmpty: !emptyN, allN: emptyN ? 0 : 6, unN: emptyN ? 0 : 2 };
+  }
+}
+</script>
+</body>
+</html>

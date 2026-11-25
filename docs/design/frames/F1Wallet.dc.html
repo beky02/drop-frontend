@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>F1 Wallet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A">
+  <div style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <h1 style="margin: 0; height: 40px; display: flex; align-items: center; font-size: 22px; font-weight: 700">{{t.title}}</h1>
+
+    <div style="border-radius: 20px; background: #FFFFFF; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div>
+        <div style="font-size: 13px; color: #55557A">{{t.balance}}</div>
+        <div style="font-size: 38px; line-height: 46px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.5px">ETB 85</div>
+        <div style="font-size: 13px; color: #55557A; display: flex; align-items: center; gap: 6px">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/></svg>{{t.free}}</div>
+      </div>
+      <a href="{{nav.B2Topup}}" style="height: 50px; border-radius: 14px; background: #22DDB0; color: #1B1A3A; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>{{t.topup}}</a>
+    </div>
+
+    <a href="{{nav.F5Limits}}" style="border-radius: 16px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; color: #1B1A3A; text-decoration: none">
+      <span style="display: flex; justify-content: space-between; font-size: 13px; font-variant-numeric: tabular-nums"><span style="color: #55557A">{{t.today}}</span><span><b>ETB 28</b> <span style="color: #55557A">/ 300</span> <span style="color: #067A5C; font-weight: 700">· {{t.limits}}</span></span></span>
+      <span style="display: block; height: 6px; border-radius: 3px; background: #ECEEF5"><span style="display: block; width: 9%; height: 6px; border-radius: 3px; background: #1B1A3A"></span></span>
+    </a>
+
+    <h2 style="margin: 4px 4px 0; font-size: 13px; font-weight: 700; color: #55557A">{{t.todayH}}</h2>
+    <div style="border-radius: 18px; background: #FFFFFF; padding: 0 14px">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+        <div style="{{r.row}}">
+          <span style="{{r.icon}}">{{r.sign}}</span>
+          <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; line-height: 19px; font-weight: 700">{{r.title}}</span><span style="font-size: 12px; line-height: 16px; color: #55557A">{{r.sub}}</span></span>
+          <b style="{{r.amtStyle}}">{{r.amt}}</b>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+
+  <!-- Bottom nav: Home · Drops · Winners · Wallet · Settings -->
+  <nav aria-label="{{t.navLabel}}" style="position: absolute; left: 12px; right: 12px; bottom: 12px; height: 64px; box-sizing: border-box; padding: 7px; border-radius: 22px; background: #FFFFFF; box-shadow: 0 6px 24px rgba(27,26,58,0.16); display: flex; align-items: center; gap: 2px">
+    <a href="{{nav.A2Home}}" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; color: #55557A; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>{{t.navHome}}</a>
+    <a href="{{nav.A6Drops}}" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; color: #55557A; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>{{t.navDrops}}</a>
+    <a href="{{nav.A7Winners}}" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; color: #55557A; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8 21h8M9 17h6"/></svg>{{t.navWinners}}</a>
+    <a href="{{nav.F1Wallet}}" aria-current="page" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; background: #1B1A3A; color: #FFFFFF; font-weight: 700">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1.2"/></svg>{{t.navWallet}}</a>
+    <a href="{{nav.F2Settings}}" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; color: #55557A; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>{{t.navSettings}}</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => k + 'EN';
+    const nav = {};
+    ['A2Home', 'A6Drops', 'A7Winners', 'F1Wallet', 'F2Settings', 'B2Topup', 'F5Limits'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    const t = en ? {
+      title: 'Wallet', balance: 'Balance', free: '+ 2 free bids', topup: 'Top up with telebirr',
+      today: 'Spent today', limits: 'My limits', todayH: 'Today',
+      navLabel: 'Main', navHome: 'Home', navDrops: 'Drops', navWinners: 'Winners', navWallet: 'Wallet', navSettings: 'Settings'
+    } : {
+      title: 'ዋሌት', balance: 'ቀሪ ሂሳብ', free: '+ 2 ነፃ ቢድ', topup: 'በtelebirr ይሙሉ',
+      today: 'ዛሬ ያወጡት', limits: 'ገደቦቼ', todayH: 'ዛሬ',
+      navLabel: 'ዋና', navHome: 'መነሻ', navDrops: 'ጨረታዎች', navWinners: 'አሸናፊዎች', navWallet: 'ዋሌት', navSettings: 'ቅንብሮች'
+    };
+    const bid = en ? 'Bid' : 'ቢድ';
+    const data = [
+      [bid + ' #4 · Galaxy A17', '8:02 PM', '−ETB 8', false],
+      [bid + ' #3 · Galaxy A17', '8:01 PM', '−ETB 5', false],
+      [bid + ' #2 · Galaxy A17', '7:58 PM', '−ETB 3', false],
+      [bid + ' #1 · Galaxy A17', '7:55 PM', '−ETB 2', false],
+      [(en ? 'Entry fee' : 'የመግቢያ ክፍያ') + ' · Galaxy A17', '7:50 PM', '−ETB 10', false],
+      [(en ? 'Top-up' : 'ሙሌት') + ' · telebirr', '7:46 PM', '+ETB 100', true]
+    ];
+    const rows = data.map(([title, sub, amt, plus], i) => ({
+      title, sub, amt, sign: plus ? '+' : '−',
+      row: 'height: 52px; display: flex; align-items: center; gap: 12px' + (i < data.length - 1 ? '; border-bottom: 1px solid #EEF0F5' : ''),
+      icon: 'flex: none; width: 32px; height: 32px; border-radius: 16px; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; ' +
+        (plus ? 'background: #E3F7EC; color: #11793F' : 'background: #F5F6FA; color: #55557A'),
+      amtStyle: 'font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; color: ' + (plus ? '#11793F' : '#1B1A3A')
+    }));
+    return { t, nav, rows };
+  }
+}
+</script>
+</body>
+</html>

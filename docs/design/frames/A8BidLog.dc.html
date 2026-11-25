@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>A8 Every bid</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A">
+  <div style="height: 56px; padding: 0 8px; display: flex; align-items: center; gap: 4px">
+    <a href="{{nav.A7Winners}}" aria-label="{{t.back}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <h1 style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 700">{{t.title}}</h1>
+  </div>
+  <div style="padding: 0 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="border-radius: 20px; background: #FFFFFF; padding: 10px; display: flex; align-items: center; gap: 12px">
+      <div style="flex: none; width: 56px; height: 56px; border-radius: 12px; background: #EEF1F6; position: relative; overflow: hidden"><svg width="60" height="48" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: -2px; top: 5px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></div>
+      <div style="flex: 1; min-width: 0">
+        <div style="font-size: 15px; line-height: 20px; font-weight: 700">Tecno Spark 30, 256 GB</div>
+        <div style="font-size: 12px; line-height: 16px; color: #55557A; font-variant-numeric: tabular-nums">{{t.ended}}</div>
+      </div>
+    </div>
+    <div style="border-radius: 16px; background: #FFFFFF; padding: 10px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))">
+      <sc-for list="{{stats}}" as="s" hint-placeholder-count="3">
+        <div style="{{s.cell}}"><div style="font-size: 14px; line-height: 20px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums">{{s.v}}</div><div style="font-size: 12px; line-height: 16px; color: #55557A">{{s.l}}</div></div>
+      </sc-for>
+    </div>
+    <div style="border-radius: 20px; background: #FFFFFF; padding: 0 12px 4px">
+      <div style="height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px">
+        <b style="font-size: 14px">{{t.listTitle}}</b>
+        <span style="font-size: 12px; color: #55557A">{{t.listSub}}</span>
+      </div>
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+        <div style="{{r.rowStyle}}">
+          <div style="display: flex; align-items: center; gap: 10px">
+            <span style="{{r.avatar}}">{{r.initial}}</span>
+            <span style="flex: 1; min-width: 0">
+              <span style="display: flex; align-items: center; gap: 6px; min-width: 0"><b style="font-size: 14px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.handle}}</b><sc-if value="{{r.isWin}}" hint-placeholder-val="{{ true }}"><span style="flex: none; height: 22px; padding: 0 8px; border-radius: 11px; background: #11793F; color: #FFFFFF; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">{{t.winner}}</span></sc-if></span>
+              <span style="display: block; font-size: 12px; line-height: 16px; color: #55557A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums">{{r.phone}}</span>
+            </span>
+            <span style="flex: none; width: 92px; text-align: right"><span style="font-size: 12px; color: #55557A">{{r.no}} </span><b style="font-size: 14px; line-height: 18px; font-variant-numeric: tabular-nums">{{r.amt}}</b><span style="display: block; font-size: 12px; line-height: 16px; color: #55557A; font-variant-numeric: tabular-nums">{{r.time}}</span></span>
+          </div>
+          <sc-if value="{{r.isWin}}" hint-placeholder-val="{{ true }}"><div style="margin-top: 8px; font-size: 12px; line-height: 16px; font-weight: 600; color: #11793F">{{t.endNote}}</div></sc-if>
+        </div>
+      </sc-for>
+    </div>
+    <button style="height: 48px; border-radius: 14px; border: 0; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; font: inherit; font-size: 14px; font-weight: 700; color: #1B1A3A">{{t.more}}</button>
+    <a href="{{nav.F4Fairness}}" style="align-self: center; font-size: 13px; font-weight: 700; color: #067A5C; text-decoration: none">{{t.fair}} ›</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => k === 'LiveRoom' ? 'C5OutbidEN' : k + 'EN';
+    const nav = {};
+    ['A7Winners', 'F4Fairness'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    const t = en ? {
+      back: 'Back', title: 'Every bid', ended: 'DR-4P7ZK · Ended yesterday, 9:14 PM',
+      listTitle: 'Last 6 of 1,912 bids', listSub: 'Newest first · server time', winner: 'Winner',
+      endNote: 'No one bid in the 30 seconds after this, so Hana_08 won.', you: '(you)', more: 'Load earlier bids', fair: 'How we keep it fair',
+      verified: 'Verified · number hidden'
+    } : {
+      back: 'ተመለስ', title: 'ሁሉም ቢዶች', ended: 'DR-4P7ZK · ትላንት 9:14 PM ተጠናቋል',
+      listTitle: 'ከ1,912 ቢዶች የመጨረሻዎቹ 6', listSub: 'አዲሱ መጀመሪያ · የሰርቨር ሰዓት', winner: 'አሸናፊ',
+      endNote: 'ከዚህ ቢድ በኋላ ለ30 ሰከንድ ማንም አልተጫረተም፤ ስለዚህ አሸናፊው Hana_08 ነው።', you: '(እርስዎ)', more: 'የቀደሙ ቢዶችን አሳይ', fair: 'ፍትሃዊነቱን እንዴት እንጠብቃለን',
+      verified: 'የተረጋገጠ · ቁጥር ተደብቋል'
+    };
+    const stats = (en ? [['1,912', 'bids'], ['980', 'bidders'], ['ETB 16,500', 'prize worth']]
+      : [['1,912', 'ቢዶች'], ['980', 'ተጫራቾች'], ['ETB 16,500', 'የሽልማቱ ዋጋ']]).map(([v, l], i) => ({ v, l,
+      cell: 'padding: 0 6px; text-align: center' + (i ? '; border-left: 1px solid #EEF0F5' : '') }));
+    const AV = { Hana_08: ['#FFE55C', '#1B1A3A'], Abel_77: ['#4C6FFF', '#FFFFFF'], Dawit_5: ['#8C5CF5', '#FFFFFF'], Selam_42: ['#22DDB0', '#1B1A3A'], Liya_31: ['#F2C230', '#1B1A3A'] };
+    const PHONE = { Hana_08: '+251 9•• ••• •21', Abel_77: '+251 9•• ••• •18', Dawit_5: null, Selam_42: '+251 9•• ••• •42', Liya_31: '+251 9•• ••• •56' };
+    const rows = [
+      ['Hana_08', 5, 10, '9:14:07 PM'], ['Abel_77', 10, 40, '9:13:51 PM'], ['Hana_08', 4, 8, '9:13:40 PM'],
+      ['Dawit_5', 7, 20, '9:13:22 PM'], ['Selam_42', 3, 5, '9:13:09 PM'], ['Liya_31', 6, 15, '9:12:55 PM']
+    ].map(([h, n, amt, time], i) => ({
+      handle: h + (h === 'Selam_42' ? ' ' + t.you : ''), initial: h[0], phone: PHONE[h] || t.verified,
+      no: '#' + n, amt: 'ETB ' + amt, time, isWin: i === 0,
+      avatar: 'flex: none; width: 32px; height: 32px; border-radius: 16px; background: ' + AV[h][0] + '; color: ' + AV[h][1] + '; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center',
+      rowStyle: i === 0 ? 'margin: 0 -4px 6px; padding: 10px; border-radius: 14px; background: #E3F7EC' : 'padding: 10px 0; border-top: ' + (i === 1 ? '0' : '1px solid #EEF0F5')
+    }));
+    return { t, nav, stats, rows };
+  }
+}
+</script>
+</body>
+</html>

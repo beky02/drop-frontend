@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>F6 Help and support</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A">
+  <div style="height: 52px; padding: 0 8px; display: flex; align-items: center; gap: 4px">
+    <a href="{{nav.F2Settings}}" aria-label="{{t.back}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <h1 style="margin: 0; font-size: 18px; font-weight: 700">{{t.title}}</h1>
+  </div>
+
+  <div style="padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 10px">
+    <label for="help-search" style="height: 48px; border-radius: 14px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; display: flex; align-items: center; gap: 8px; padding: 0 12px; color: #55557A">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="help-search" type="search" placeholder="{{t.search}}" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 15px; color: #1B1A3A">
+    </label>
+
+    <a href="#" style="border-radius: 18px; background: #FFF3DC; padding: 12px 14px; display: flex; align-items: center; gap: 12px; color: #1B1A3A; text-decoration: none">
+      <span style="flex: none; width: 40px; height: 40px; border-radius: 12px; background: #FFFFFF; color: #8A5A00; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></svg></span>
+      <span style="flex: 1"><b style="display: block; font-size: 15px; line-height: 20px">{{t.report}}</b><span style="font-size: 13px; line-height: 18px; color: #55557A">{{t.reportSub}}</span></span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <button style="height: 60px; border-radius: 16px; border: 0; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; font: inherit; color: #1B1A3A; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 14px; font-weight: 700">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>{{t.chat}}</button>
+      <button style="height: 60px; border-radius: 16px; border: 0; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; font: inherit; color: #1B1A3A; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 14px; font-weight: 700">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>{{t.call}}</button>
+    </div>
+
+    <h2 style="margin: 4px 4px 0; font-size: 13px; font-weight: 700; color: #55557A">{{t.faqTitle}}</h2>
+    <div style="border-radius: 18px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; padding: 0 14px">
+      <sc-for list="{{faqs}}" as="q" hint-placeholder-count="5">
+        <div style="{{q.wrap}}">
+          <button onClick="{{q.toggle}}" aria-expanded="{{q.exp}}" style="width: 100%; min-height: 52px; padding: 8px 0; border: 0; background: transparent; font: inherit; color: #1B1A3A; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left">
+            <span style="font-size: 14px; line-height: 20px; font-weight: 700">{{q.q}}</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{q.chev}}"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <sc-if value="{{q.open}}" hint-placeholder-val="{{ false }}">
+            <p style="margin: 0 0 12px; font-size: 14px; line-height: 21px; color: #3D3D5C">{{q.a}}</p>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { open: 0 }; }
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const nav = { F2Settings: (en ? 'F2SettingsEN' : 'F2Settings') + '.dc.html' };
+    const t = en ? {
+      back: 'Back', title: 'Help & support', search: 'Search your question',
+      report: 'Report a problem with a drop', reportSub: 'Galaxy A17 · today · your bids attached',
+      chat: 'Chat with us', call: 'Call us', faqTitle: 'Common questions'
+    } : {
+      back: 'ተመለስ', title: 'እገዛ', search: 'ጥያቄዎን ይፈልጉ',
+      report: 'በጨረታ ላይ ችግር ሪፖርት ያድርጉ', reportSub: 'Galaxy A17 · ዛሬ · ቢዶችዎ ተያይዘዋል',
+      chat: 'ይጻፉልን', call: 'ይደውሉ', faqTitle: 'ተደጋጋሚ ጥያቄዎች'
+    };
+    const items = en ? [
+      ['Why is there an entry fee?', 'The ETB 10 entry fee and bid fees are what let us give the product to the winner. The most one drop can cost you is ETB 168.'],
+      ['Am I charged if my bid arrives late?', 'No. A bid that arrives after the clock hits zero is never charged.'],
+      ['What if a drop is cancelled?', 'Your entry fee and every bid go straight back to your balance.'],
+      ['Can I tap Bid twice by mistake?', 'No. The button locks while we place your bid, so you can only pay once per tap.'],
+      ['How do I get my prize?', 'Confirm your name and phone number. Our team calls you to arrange delivery.']
+    ] : [
+      ['የመግቢያ ክፍያ ለምን አለ?', 'የETB 10 መግቢያ እና የቢድ ክፍያዎች ዕቃውን ለአሸናፊው እንድንሰጥ ያስችሉናል። አንድ ጨረታ ቢበዛ ETB 168 ያስወጣዎታል።'],
+      ['ቢዴ ቢዘገይ ይከፈልበታል?', 'አይከፈልበትም። ሰዓቱ ዜሮ ከደረሰ በኋላ የደረሰ ቢድ ፈፅሞ አይቆረጥም።'],
+      ['ጨረታ ቢሰረዝስ?', 'የመግቢያ ክፍያዎም ሁሉም ቢዶችዎም ወዲያው ወደ ቀሪ ሂሳብዎ ይመለሳሉ።'],
+      ['በስህተት ሁለት ጊዜ ብጫን?', 'አይሆንም። ቢድዎን እስክናስገባ ቁልፉ ይቆለፋል፤ በአንድ ንክኪ አንድ ጊዜ ብቻ ይከፈላል።'],
+      ['ሽልማቴን እንዴት እቀበላለሁ?', 'ስምዎን እና ስልክ ቁጥርዎን ያረጋግጡ። ለማድረስ ቡድናችን ይደውልልዎታል።']
+    ];
+    const faqs = items.map(([q, a], i) => {
+      const open = this.state.open === i;
+      return {
+        q, a, open, exp: open ? 'true' : 'false',
+        chev: open ? 'flex: none; transform: rotate(180deg)' : 'flex: none',
+        wrap: i < items.length - 1 ? 'border-bottom: 1px solid #EEF0F5' : '',
+        toggle: () => this.setState({ open: this.state.open === i ? -1 : i })
+      };
+    });
+    return { t, nav, faqs };
+  }
+}
+</script>
+</body>
+</html>

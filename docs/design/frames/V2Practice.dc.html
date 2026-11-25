@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>V2 · Practice</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A">
+  <div style="height: 52px; padding: 0 16px 0 4px; display: flex; align-items: center; gap: 8px">
+    <a href="{{nav.V2Home}}" aria-label="{{t.back}}" style="flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <div aria-hidden="true" style="flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{segs}}" as="g" hint-placeholder-count="3"><span style="{{g.s}}"></span></sc-for>
+    </div>
+    <a href="{{nav.V2Drops}}" style="flex: none; font-size: 14px; font-weight: 700; color: #1B1A3A; text-decoration: none; padding: 0 0 0 8px">{{t.skip}}</a>
+  </div>
+  <div style="padding: 8px 16px 0; display: flex; flex-direction: column">
+    <sc-if value="{{notDone}}" hint-placeholder-val="{{ true }}">
+      <div style="font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; color: #067A5C">{{label}}</div>
+      <h1 style="margin: 6px 0 0; font-size: 24px; line-height: 31px; font-weight: 700">{{title}}</h1>
+      <p style="margin: 4px 0 0; font-size: 14px; line-height: 20px; color: #55557A">{{sub}}</p>
+    </sc-if>
+
+    <!-- Step 1: watch a round -->
+    <sc-if value="{{isWatch}}" hint-placeholder-val="{{ true }}">
+      <div style="margin-top: 14px; border-radius: 20px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; padding: 4px 14px 14px">
+        <div style="height: 36px; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #55557A"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5.5 5.5 0 0 1 3.5 6"/></svg>{{t.wHead}}</div>
+        <div style="min-height: 48px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #EEF0F5">
+            <span style="flex: none; width: 52px; height: 30px; border-radius: 15px; background: #F5F6FA; box-shadow: inset 0 0 0 1px #E3E5EE; color: #1B1A3A; font-size: 14px; font-weight:800; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center">0:18</span>
+            <span style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #4C6FFF; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">A</span>
+            <span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; font-weight: 600">{{t.w1}}</span>
+            <span style="flex: none; font-size: 12px; font-weight: 600; color: #55557A">→ 0:30</span>
+          </div>
+        <div style="min-height: 48px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #EEF0F5">
+            <span style="flex: none; width: 52px; height: 30px; border-radius: 15px; background: #F5F6FA; box-shadow: inset 0 0 0 1px #E3E5EE; color: #1B1A3A; font-size: 14px; font-weight:800; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center">0:09</span>
+            <span style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #4CAF50; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">S</span>
+            <span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; font-weight: 600">{{t.w2}}</span>
+            <span style="flex: none; font-size: 12px; font-weight: 600; color: #55557A">→ 0:30</span>
+          </div>
+        <div style="min-height: 48px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #EEF0F5">
+            <span style="flex: none; width: 52px; height: 30px; border-radius: 15px; background: #F5F6FA; box-shadow: inset 0 0 0 1px #E3E5EE; color: #1B1A3A; font-size: 14px; font-weight:800; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center">0:04</span>
+            <span style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #8C5CF5; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">D</span>
+            <span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; font-weight: 600">{{t.w3}}</span>
+            <span style="flex: none; font-size: 12px; font-weight: 600; color: #55557A">→ 0:30</span>
+          </div>
+        <div style="min-height: 48px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #EEF0F5">
+            <span style="flex: none; width: 52px; height: 30px; border-radius: 15px; background: #D62F33; color: #FFFFFF; font-size: 14px; font-weight:800; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center">0:00</span>
+            <span style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #8C5CF5; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">D</span>
+            <span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; font-weight: 600">{{t.w4}}</span>
+            <span style="flex: none; font-size: 12px; font-weight: 600; color: #55557A"></span>
+          </div>
+        <div style="margin-top: 10px; padding-top: 12px; border-top: 1px solid #EEF0F5; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; gap: 10px; align-items: flex-start">
+            <span style="flex: none; width: 26px; height: 26px; border-radius: 13px; background: #FDECEC; color: #B4262A; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+            <span style="font-size: 14px; line-height: 20px;">{{t.e1}}</span>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: flex-start">
+            <span style="flex: none; width: 26px; height: 26px; border-radius: 13px; background: #E3F7EC; color: #11793F; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+            <span style="font-size: 14px; line-height: 20px;">{{t.e2}}</span>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: flex-start">
+            <span style="flex: none; width: 26px; height: 26px; border-radius: 13px; background: #FFF6CC; color: #8A6A00; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg></span>
+            <span style="font-size: 14px; line-height: 20px; font-weight: 700">{{t.e3}}</span>
+          </div>
+        </div>
+      </div>
+      <a href="{{nav.V2PracticeQuiz}}" style="margin-top: 16px; height: 56px; border-radius: 18px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.wNext}}</a>
+    </sc-if>
+
+    <!-- Step 2: quiz -->
+    <sc-if value="{{isQuiz}}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top: 14px; border-radius: 20px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; padding: 4px 14px 10px">
+        <div style="height: 36px; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #55557A"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5.5 5.5 0 0 1 3.5 6"/></svg>{{t.qHead}}</div>
+        <div style="min-height: 48px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #EEF0F5">
+            <span style="flex: none; width: 52px; height: 30px; border-radius: 15px; background: #F5F6FA; box-shadow: inset 0 0 0 1px #E3E5EE; color: #1B1A3A; font-size: 14px; font-weight:800; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center">0:21</span>
+            <span style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #4C6FFF; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">H</span>
+            <span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; font-weight: 600">{{t.q1}}</span>
+            <span style="flex: none; font-size: 12px; font-weight: 600; color: #55557A">→ 0:30</span>
+          </div>
+        <div style="min-height: 48px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #EEF0F5">
+            <span style="flex: none; width: 52px; height: 30px; border-radius: 15px; background: #F5F6FA; box-shadow: inset 0 0 0 1px #E3E5EE; color: #1B1A3A; font-size: 14px; font-weight:800; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center">0:11</span>
+            <span style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #1FB66B; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">Y</span>
+            <span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; font-weight: 600">{{t.q2}}</span>
+            <span style="flex: none; font-size: 12px; font-weight: 600; color: #55557A">→ 0:30</span>
+          </div>
+        <div style="min-height: 48px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #EEF0F5">
+            <span style="flex: none; width: 52px; height: 30px; border-radius: 15px; background: #F5F6FA; box-shadow: inset 0 0 0 1px #E3E5EE; color: #1B1A3A; font-size: 14px; font-weight:800; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center">0:02</span>
+            <span style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #F27A1A; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">M</span>
+            <span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; font-weight: 600">{{t.q3}}</span>
+            <span style="flex: none; font-size: 12px; font-weight: 600; color: #55557A">→ 0:30</span>
+          </div>
+        <div style="min-height: 48px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #EEF0F5">
+            <span style="flex: none; width: 52px; height: 30px; border-radius: 15px; background: #D62F33; color: #FFFFFF; font-size: 14px; font-weight:800; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center">0:00</span>
+            <span style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #8C8BA8; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">–</span>
+            <span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; font-weight: 600">{{t.q4}}</span>
+            <span style="flex: none; font-size: 12px; font-weight: 600; color: #55557A"></span>
+          </div>
+      </div>
+      <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <button style="{{o1}}"><span style="width: 36px; height: 36px; border-radius: 18px; background: #4C6FFF; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">H</span><span style="font-size: 14px; font-weight: 700">Hana</span></button>
+        <button style="{{o2}}"><span style="width: 36px; height: 36px; border-radius: 18px; background: #1FB66B; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">Y</span><span style="font-size: 14px; font-weight: 700">Yonas</span></button>
+        <button style="{{o3}}"><span style="width: 36px; height: 36px; border-radius: 18px; background: #F27A1A; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">M</span><span style="font-size: 14px; font-weight: 700">Meron</span></button>
+      </div>
+      <div role="status" style="margin-top: 12px; border-radius: 16px; background: #E3F7EC; color: #11793F; padding: 12px 14px; font-size: 14px; line-height: 20px; font-weight: 700; display: flex; gap: 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><path d="M5 12l5 5 9-10"/></svg><span>{{t.qRight}}</span></div>
+      <a href="{{nav.V2PracticeDone}}" style="margin-top: 16px; height: 56px; border-radius: 18px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.qNext}}</a>
+    </sc-if>
+
+    <!-- Step 3: done, go to the real screen -->
+    <sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top: 8px; display: flex; align-items: center; gap: 12px">
+        <span style="width: 48px; height: 48px; border-radius: 24px; background: #1B1A3A; color: #22DDB0; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+        <h1 style="margin: 0; font-size: 26px; line-height: 32px; font-weight: 700">{{t.dTitle}}</h1>
+      </div>
+      <div style="margin-top: 16px; border-radius: 22px; background: #FFFFFF; box-shadow: inset 0 0 0 1.5px #1B1A3A; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; gap: 12px">
+          <div style="flex: 1; min-width: 0">
+            <span style="height: 26px; padding: 0 10px; border-radius: 13px; background: #E9E8FF; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">{{t.dTag}}</span>
+            <div style="margin-top: 8px; font-size: 18px; line-height: 24px; font-weight: 700">{{t.dCard}}</div>
+            <div style="margin-top: 4px; font-size: 13px; line-height: 18px; color: #55557A">{{t.dCardSub}}</div>
+          </div>
+          <div aria-hidden="true" style="flex: none; width: 92px; height: 132px; border-radius: 16px; background: #1B1A3A; padding: 8px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px">
+            <span style="height: 44px; border-radius: 10px; background: #EEF1F6"></span>
+            <span style="align-self: center; height: 26px; padding: 0 10px; border-radius: 13px; background: #F5F6FA; color: #1B1A3A; font-size: 14px; font-weight:800; display: flex; align-items: center">0:30</span>
+            <span style="margin-top: auto; height: 22px; border-radius: 8px; background: #22DDB0"></span>
+          </div>
+        </div>
+        <div style="display: flex; gap: 6px"><span style="height: 26px; padding: 0 10px; border-radius: 13px; background: #F5F6FA; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>{{t.dChip1}}</span><span style="height: 26px; padding: 0 10px; border-radius: 13px; background: #F5F6FA; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>{{t.dChip2}}</span></div>
+        <a href="{{nav.A5Practice}}" style="height: 54px; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">{{t.dGo}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+      <a href="{{nav.V2Starter}}" style="margin-top: 12px; height: 52px; border-radius: 16px; background: #1B1A3A; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>{{t.dLive}}</a>
+      <div style="margin-top: 16px; border-radius: 20px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+        <div style="font-size: 12px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; color: #55557A">{{t.dReal}}</div>
+        <sc-for list="{{facts}}" as="f" hint-placeholder-count="4">
+          <div style="display: flex; gap: 10px; font-size: 13px; line-height: 19px; color: #3D3D5C"><span style="flex: none; width: 6px; height: 6px; margin-top: 7px; border-radius: 3px; background: #1B1A3A"></span>{{f.x}}</div>
+        </sc-for>
+      </div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"step":{"editor":"enum","options":["watch","quiz","done"],"default":"watch"},"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => ({ LiveRoom: 'C5OutbidEN', Result: 'D2LostEN', States: 'G1LoadingEN' })[k] || k + 'EN';
+    const nav = {};
+    ['V2Home', 'V2Drops', 'V2Starter', 'V2PracticeQuiz', 'V2PracticeDone', 'A5Practice'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    let bal = 'ETB 85';
+    let balStyle = '';
+    const step = this.props.step ?? 'watch';
+    const n = step === 'watch' ? 1 : step === 'quiz' ? 2 : 3;
+    const t = en ? {
+      back: 'Back', skip: 'Skip', label: (k) => 'Free practice · step ' + k + ' of 3',
+      wTitle: 'The last bid before 0:00 wins.', wSub: 'Watch one round first.', wHead: '3 people bid · each bid puts the clock back to 0:30',
+      w1: 'Abebe bids', w2: 'Sara bids', w3: 'Dawit bids', w4: 'Nobody bids for 30 s. Dawit wins',
+      e1: 'Abebe and Sara were outbid.', e2: "Dawit's bid was the last one.", e3: 'The clock hit 0:00, so Dawit wins!', wNext: 'Next: you try',
+      qTitle: 'Who wins?', qSub: 'Tap the winner.', qHead: '3 people bid, then the clock runs out',
+      q1: 'Hana bids', q2: 'Yonas bids', q3: 'Meron bids', q4: 'The clock runs out',
+      qRight: "Yes! Meron's bid was the last one before 0:00.", qNext: 'Next: play a round',
+      dTitle: "You've got it!", dTag: 'Recommended', dCard: 'Try it on the real live screen', dCardSub: 'Same clock, same bid button, with practice bots.',
+      dChip1: 'Free', dChip2: 'About 1 minute', dGo: 'Practice on the live screen', dLive: 'Try the starter drop · ETB 10 at most', dReal: 'In a real drop'
+    } : {
+      back: 'ተመለስ', skip: 'ዝለል', label: (k) => 'ነፃ ልምምድ · ደረጃ ' + k + ' ከ3',
+      wTitle: 'ከ0:00 በፊት የመጨረሻው ቢድ ያሸንፋል።', wSub: 'መጀመሪያ አንድ ዙር ይመልከቱ።', wHead: '3 ሰዎች ይጫረታሉ · እያንዳንዱ ቢድ ሰዓቱን ወደ 0:30 ይመልሳል',
+      w1: 'Abebe ተጫረተ', w2: 'Sara ተጫረተች', w3: 'Dawit ተጫረተ', w4: 'ለ30 ሰከንድ ማንም አልተጫረተም። Dawit አሸነፈ',
+      e1: 'Abebe እና Sara ተበልጠዋል።', e2: 'የመጨረሻው ቢድ የDawit ነበር።', e3: 'ሰዓቱ 0:00 ደረሰ፤ ስለዚህ Dawit አሸነፈ!', wNext: 'ቀጣይ፦ እርስዎ ይሞክሩ',
+      qTitle: 'ማን ያሸንፋል?', qSub: 'አሸናፊውን ይንኩ።', qHead: '3 ሰዎች ተጫረቱ፤ ከዚያ ሰዓቱ አለቀ',
+      q1: 'Hana ተጫረተች', q2: 'Yonas ተጫረተ', q3: 'Meron ተጫረተች', q4: 'ሰዓቱ አለቀ',
+      qRight: 'ትክክል! ከ0:00 በፊት የመጨረሻው ቢድ የMeron ነበር።', qNext: 'ቀጣይ፦ አንድ ዙር ይጫወቱ',
+      dTitle: 'ገባዎት!', dTag: 'የሚመከር', dCard: 'በእውነተኛው የቀጥታ ገጽ ላይ ይሞክሩ', dCardSub: 'ያው ሰዓት፣ ያው የቢድ ቁልፍ፤ ከልምምድ ቦቶች ጋር።',
+      dChip1: 'ነፃ', dChip2: '1 ደቂቃ ገደማ', dGo: 'በቀጥታ ገጹ ላይ ይለማመዱ', dLive: 'ጀማሪውን ጨረታ ይሞክሩ · ቢበዛ ETB 10', dReal: 'በእውነተኛ ጨረታ'
+    };
+    const facts = (en ? [
+      'ETB 10 entry to join. It is not refunded.',
+      'Your first bid is ETB 2, then each bid costs a little more (up to ETB 40).',
+      'One drop never costs you more than ETB 168, entry included.',
+      'Every bid puts the clock back. The last bid before 0:00 wins.'
+    ] : [
+      'ለመቀላቀል ETB 10 መግቢያ። አይመለስም።',
+      'የመጀመሪያ ቢድዎ ETB 2 ነው፤ ቀጣዮቹ ትንሽ ይጨምራሉ (እስከ ETB 40)።',
+      'አንድ ጨረታ ከመግቢያው ጋር ከETB 168 በላይ አያስወጣዎትም።',
+      'እያንዳንዱ ቢድ ሰዓቱን ይመልሳል። ከ0:00 በፊት የመጨረሻው ቢድ ያሸንፋል።'
+    ]).map((x) => ({ x }));
+    const segs = [1, 2, 3].map((i) => ({ s: 'height: 6px; border-radius: 3px; background: ' + (i <= n ? '#1B1A3A' : '#E3E5EE') }));
+    const optBase = 'height: 92px; border-radius: 16px; border: 0; padding: 0; font: inherit; color: #1B1A3A; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; ';
+    const optOff = optBase + 'background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE';
+    const optOn = optBase + 'background: #E3F7EC; box-shadow: inset 0 0 0 2px #11793F';
+    return { bal, balStyle, t, nav, facts, segs, isWatch: step === 'watch', isQuiz: step === 'quiz', isDone: step === 'done', notDone: step !== 'done', label: t.label(n), title: step === 'quiz' ? t.qTitle : t.wTitle, sub: step === 'quiz' ? t.qSub : t.wSub, o1: optOff, o2: optOff, o3: optOn };
+  }
+}
+</script>
+</body>
+</html>

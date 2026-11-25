@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>B1 Waiting room</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A">
+
+  <!-- App bar -->
+  <div style="height: 52px; padding: 0 8px; display: flex; align-items: center; gap: 4px; background: #FFFFFF">
+    <a href="{{t.k1}}" aria-label="{{t.k2}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <h1 style="margin: 0; font-size: 17px; font-weight: 700">{{t.k3}}</h1>
+  </div>
+
+  <div style="padding: 14px 16px; display: flex; flex-direction: column; gap: 12px">
+    <!-- Product + countdown -->
+    <div style="background: #FFFFFF; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; gap: 12px; align-items: center">
+        <div style="flex: none; width: 64px; height: 64px; border-radius: 14px; background: #EEF1F6; display: flex; align-items: center; justify-content: center">
+          <svg width="50" height="36" viewBox="0 0 200 140" aria-hidden="true"><rect x="20" y="10" width="160" height="96" rx="6" fill="#1B1A3A"/><rect x="26" y="16" width="148" height="84" rx="3" fill="#4C6FFF"/><path d="M26 70 C 60 40, 100 95, 174 52 V100 H26z" fill="#9DB4FF"/><path d="M88 106 L80 130 M112 106 L120 130" stroke="#1B1A3A" stroke-width="7" stroke-linecap="round"/></svg></div>
+        <div>
+          <div style="font-size: 15px; line-height: 20px; font-weight: 700">LG 55" Smart TV</div>
+          <div style="font-size: 12px; line-height: 17px; color: #55557A">{{t.k4}}</div>
+        </div>
+      </div>
+      <div style="border-radius: 22px; background: #FFFFFF; color: #1B1A3A; padding: 14px 12px; text-align: center; box-shadow: inset 0 0 0 1px #E3E5EE, 0 6px 16px rgba(27,26,58,0.08)">
+        <div style="font-size: 13px; line-height: 18px; color: #55557A; font-weight: 700">{{t.k5}}</div>
+        <div style="font-size: 52px; line-height: 58px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -1px">14:32</div>
+        <div style="display: flex; justify-content: center; gap: 46px; font-size: 12px; color: #55557A; margin-top: -2px"><span>{{t.k6}}</span><span>{{t.k7}}</span></div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px">
+        <div aria-hidden="true" style="display: flex">
+          <span style="width: 26px; height: 26px; border-radius: 13px; background: #4C6FFF; border: 2px solid #FFFFFF; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">A</span>
+          <span style="width: 26px; height: 26px; border-radius: 13px; background: #F27A1A; border: 2px solid #FFFFFF; margin-left: -8px; color: #10112A; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">M</span>
+          <span style="width: 26px; height: 26px; border-radius: 13px; background: #1B1A3A; border: 2px solid #FFFFFF; margin-left: -8px; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">H</span>
+        </div>
+        <span style="font-size: 13px; font-weight: 700">2,140 {{t.k8}}</span>
+      </div>
+    </div>
+
+    <!-- Readiness -->
+    <div style="border-radius: 18px; background: #FFFBE6; border: 1.5px dashed #E0B400; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <h2 style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">{{t.k9}}?</h2>
+        <span style="font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums">7 / 10 {{t.k10}}</span>
+      </div>
+      <div role="img" aria-label="{{t.k11}}" style="display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px">
+        <span style="height: 8px; border-radius: 4px; background: #067A5C"></span><span style="height: 8px; border-radius: 4px; background: #067A5C"></span><span style="height: 8px; border-radius: 4px; background: #067A5C"></span><span style="height: 8px; border-radius: 4px; background: #067A5C"></span><span style="height: 8px; border-radius: 4px; background: #067A5C"></span><span style="height: 8px; border-radius: 4px; background: #067A5C"></span><span style="height: 8px; border-radius: 4px; background: #067A5C"></span><span style="height: 8px; border-radius: 4px; background: #E3DFC4"></span><span style="height: 8px; border-radius: 4px; background: #E3DFC4"></span><span style="height: 8px; border-radius: 4px; background: #E3DFC4"></span>
+      </div>
+      <p style="margin: 0; font-size: 13px; line-height: 20px">{{t.k12}} <b>(ETB 75)</b> {{t.k13}} <b>ETB 100</b> {{t.k14}}</p>
+      <a href="{{t.k15}}" style="height: 48px; border-radius: 14px; background: #1B1A3A; color: #FFFFFF; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.k16}}</a>
+    </div>
+
+    <!-- Reminder of rules -->
+    <div style="background: #FFFFFF; border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+      <p style="margin: 0; font-size: 13px; line-height: 19px"><b>{{t.k17}}</b> {{t.k18}}</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 4px; font-variant-numeric: tabular-nums">
+        <span style="height: 22px; padding: 0 7px; border-radius: 6px; background: #F5F6FA; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">2</span>
+        <span style="height: 22px; padding: 0 7px; border-radius: 6px; background: #F5F6FA; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">3</span>
+        <span style="height: 22px; padding: 0 7px; border-radius: 6px; background: #F5F6FA; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">5</span>
+        <span style="height: 22px; padding: 0 7px; border-radius: 6px; background: #F5F6FA; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">8</span>
+        <span style="height: 22px; padding: 0 7px; border-radius: 6px; background: #F5F6FA; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">10</span>
+        <span style="height: 22px; padding: 0 7px; border-radius: 6px; background: #F5F6FA; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">15</span>
+        <span style="height: 22px; padding: 0 7px; border-radius: 6px; background: #F5F6FA; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">20</span>
+        <span style="height: 22px; padding: 0 7px; border-radius: 6px; background: #F5F6FA; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">25</span>
+        <span style="height: 22px; padding: 0 7px; border-radius: 6px; background: #F5F6FA; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">30</span>
+        <span style="height: 22px; padding: 0 7px; border-radius: 6px; background: #F5F6FA; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">40</span>
+        <span style="height: 22px; padding: 0 4px; font-size: 12px; color: #55557A; display: inline-flex; align-items: center">ETB {{t.k19}}</span>
+      </div>
+    </div>
+
+    <p style="margin: 0; text-align: center; font-size: 13px; line-height: 20px; color: #55557A">{{t.k20}}</p>
+  </div>
+
+  <!-- Pinned bar -->
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 22px 22px 0 0; box-shadow: 0 -8px 28px rgba(27,26,58,0.10); padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 8px">
+    <span style="align-self: flex-start; height: 24px; padding: 0 10px; border-radius: 8px; background: #E3F7EC; color: #11793F; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>{{t.k21}}</span>
+    <button disabled style="height: 52px; border: 0; border-radius: 16px; background: #ECEEF5; color: #5E5E7A; font: inherit; font-size: 15px; font-weight: 700">{{t.k22}}…</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const t = en ? {"k1": "A2HomeEN.dc.html", "k2": "Back", "k3": "Waiting room", "k4": "Tonight 8:00 PM · Entry paid", "k5": "Starts in", "k6": "min", "k7": "sec", "k8": "joined", "k9": "Ready", "k10": "bids", "k11": "Your balance covers 7 of 10 bids", "k12": "Your balance", "k13": "covers 7 of your 10 bids. Top up", "k14": "to be ready for all 10.", "k15": "B2TopupEN.dc.html", "k16": "Top up ETB 100", "k17": "Remember:", "k18": "when the clock hits zero, the last bid wins. Max 10 bids, up to ETB 158 in bids.", "k19": "per bid", "k20": "We'll remind you 15 min and 1 min before it starts.", "k21": "Joined · ETB 10 paid", "k22": "Waiting for the drop to start"} : {"k1": "A2Home.dc.html", "k2": "ተመለስ", "k3": "መጠባበቂያ ክፍል", "k4": "ዛሬ 8:00 PM · መግቢያ ተከፍሏል", "k5": "ለመጀመር የቀረው", "k6": "ደቂቃ", "k7": "ሰከንድ", "k8": "ተቀላቅለዋል", "k9": "ዝግጁ ነዎት", "k10": "ቢድ", "k11": "ቀሪ ሂሳብዎ ከ10 ቢድ 7ቱን ይሸፍናል", "k12": "ቀሪ ሂሳብዎ", "k13": "ከ10 ቢዶችዎ 7ቱን ይሸፍናል። ለ10ሩም ዝግጁ ለመሆን", "k14": "ይሙሉ።", "k15": "B2Topup.dc.html", "k16": "ETB 100 ይሙሉ", "k17": "ያስታውሱ፦", "k18": "ሰዓቱ ዜሮ ሲደርስ የመጨረሻው ቢድ ያሸንፋል። ቢበዛ 10 ቢድ፣ ለቢዶች ቢበዛ ETB 158።", "k19": "በቢድ", "k20": "ከመጀመሩ 15 እና 1 ደቂቃ በፊት እናስታውስዎታለን።", "k21": "ተቀላቅለዋል · ETB 10 ተከፍሏል", "k22": "ጨረታው እስኪጀምር በመጠበቅ ላይ"};
+    return { t, }; }
+}
+</script>
+</body>
+</html>

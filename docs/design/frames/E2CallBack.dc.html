@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>E2 We will call you</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #FFFFFF; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A; display: flex; flex-direction: column">
+  <div style="padding: 64px 24px 0; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center">
+    <div style="width: 76px; height: 76px; border-radius: 38px; background: #E3F7EC; display: flex; align-items: center; justify-content: center">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#11793F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></div>
+    <h1 style="margin: 8px 0 0; font-size: 24px; line-height: 32px; font-weight: 700">{{t.title}}</h1>
+    <p style="margin: 0; font-size: 15px; line-height: 24px; color: #3D3D5C">{{t.body}}</p>
+    <div style="height: 40px; padding: 0 14px; border-radius: 12px; background: #F5F6FA; font-size: 16px; font-weight: 700; display: inline-flex; align-items: center; font-variant-numeric: tabular-nums">+251 912 345 142</div>
+  </div>
+
+  <ol style="list-style: none; margin: 28px 20px 0; padding: 4px 16px; border-radius: 18px; background: #F5F6FA; display: flex; flex-direction: column">
+    <li style="min-height: 52px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #E3E5EE"><b style="flex: none; width: 26px; height: 26px; border-radius: 13px; background: #1B1A3A; color: #FFFFFF; font-size: 12px; display: flex; align-items: center; justify-content: center">1</b><span style="font-size: 14px; line-height: 20px">{{t.s1}}</span></li>
+    <li style="min-height: 52px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #E3E5EE"><b style="flex: none; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: inset 0 0 0 1.5px #C9CBD8; font-size: 12px; display: flex; align-items: center; justify-content: center">2</b><span style="font-size: 14px; line-height: 20px">{{t.s2}}</span></li>
+    <li style="min-height: 52px; display: flex; align-items: center; gap: 12px"><b style="flex: none; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: inset 0 0 0 1.5px #C9CBD8; font-size: 12px; display: flex; align-items: center; justify-content: center">3</b><span style="font-size: 14px; line-height: 20px">{{t.s3}}</span></li>
+  </ol>
+
+  <div style="margin: 14px 20px 0; display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 20px; color: #55557A">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#55557A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+    <span>{{t.from}} <b style="color: #1B1A3A">[SUPPORT NUMBER]</b>. {{t.never}}</span>
+  </div>
+
+  <div style="flex: 1"></div>
+  <div style="padding: 0 20px 20px; display: flex; flex-direction: column; gap: 8px">
+    <a href="{{nav.E3Status}}" style="height: 54px; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.status}}</a>
+    <a href="{{nav.E1Confirm}}" style="height: 48px; border-radius: 16px; color: #1B1A3A; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.edit}}</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const nav = {};
+    ['E1Confirm', 'E3Status'].forEach((k) => { nav[k] = (en ? k + 'EN' : k) + '.dc.html'; });
+    const t = en ? {
+      title: "We'll call you", body: 'Our team will call Selam Bekele on this number to arrange delivery of your Samsung Galaxy A17.',
+      s1: 'We call you', s2: 'We agree a delivery time and place', s3: 'You show an ID matching your telebirr name and receive the prize',
+      from: 'Calls come from', never: "We'll never ask for your telebirr PIN.",
+      status: 'See prize status', edit: 'Change name or phone'
+    } : {
+      title: 'እንደውልልዎታለን', body: 'የSamsung Galaxy A17 ማድረሻን ለማመቻቸት ቡድናችን ለሰላም በቀለ በዚህ ቁጥር ይደውላል።',
+      s1: 'እንደውልልዎታለን', s2: 'የማድረሻ ሰዓትና ቦታ እንስማማለን', s3: 'ከtelebirr ስምዎ ጋር የሚመሳሰል መታወቂያ አሳይተው ሽልማቱን ይረከባሉ',
+      from: 'ጥሪው የሚመጣው ከ', never: 'የtelebirr ፒንዎን ፈፅሞ አንጠይቅም።',
+      status: 'የሽልማቱን ሁኔታ ይመልከቱ', edit: 'ስም ወይም ስልክ ይቀይሩ'
+    };
+    return { t, nav };
+  }
+}
+</script>
+</body>
+</html>

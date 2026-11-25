@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>F2 Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A">
+  <div style="padding: 16px; display: flex; flex-direction: column; gap: 14px">
+    <h1 style="margin: 0; height: 40px; display: flex; align-items: center; font-size: 22px; font-weight: 700">{{t.title}}</h1>
+
+    <div style="border-radius: 18px; background: #FFFFFF; padding: 14px; display: flex; align-items: center; gap: 12px">
+      <div style="flex: none; width: 48px; height: 48px; border-radius: 24px; background: #1B1A3A; color: #FFFFFF; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center">S</div>
+      <div style="min-width: 0">
+        <div style="font-size: 16px; line-height: 22px; font-weight: 700">Selam_42</div>
+        <div style="font-size: 13px; line-height: 18px; color: #55557A; font-variant-numeric: tabular-nums">+251 9•• ••• 142 · {{t.viaTelebirr}}</div>
+      </div>
+    </div>
+
+    <h2 style="margin: 4px 4px 0; font-size: 13px; font-weight: 700; color: #55557A">{{t.groupPlay}}</h2>
+    <div style="border-radius: 18px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; padding: 0 14px">
+      <a href="{{nav.F3HowItWorks}}" style="min-height: 60px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEF0F5; color: #1B1A3A; text-decoration: none">
+        <span style="flex: none; width: 36px; height: 36px; border-radius: 12px; background: #EEF0F5; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg></span>
+        <span style="flex: 1"><b style="display: block; font-size: 15px; line-height: 20px">{{t.how}}</b><span style="font-size: 13px; line-height: 18px; color: #55557A">{{t.howSub}}</span></span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8C8BA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+      <a href="{{nav.F4Fairness}}" style="min-height: 60px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEF0F5; color: #1B1A3A; text-decoration: none">
+        <span style="flex: none; width: 36px; height: 36px; border-radius: 12px; background: #EEF0F5; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>
+        <span style="flex: 1"><b style="display: block; font-size: 15px; line-height: 20px">{{t.fair}}</b><span style="font-size: 13px; line-height: 18px; color: #55557A">{{t.fairSub}}</span></span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8C8BA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+      <a href="{{nav.F5Limits}}" style="min-height: 60px; display: flex; align-items: center; gap: 12px; color: #1B1A3A; text-decoration: none">
+        <span style="flex: none; width: 36px; height: 36px; border-radius: 12px; background: #EEF0F5; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>
+        <span style="flex: 1"><b style="display: block; font-size: 15px; line-height: 20px">{{t.limits}}</b><span style="font-size: 13px; line-height: 18px; color: #55557A">{{t.limitsSub}}</span></span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8C8BA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+    </div>
+
+    <h2 style="margin: 4px 4px 0; font-size: 13px; font-weight: 700; color: #55557A">{{t.groupApp}}</h2>
+    <div style="border-radius: 18px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; padding: 0 14px">
+      <div style="min-height: 60px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEF0F5">
+        <span style="flex: none; width: 36px; height: 36px; border-radius: 12px; background: #EEF0F5; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>
+        <span id="lang-label" style="flex: 1; font-size: 15px; font-weight: 700">{{t.lang}}</span>
+        <div role="radiogroup" aria-labelledby="lang-label" style="display: flex; padding: 3px; border-radius: 12px; background: #EEF0F5">
+          <a href="F2Settings.dc.html" role="radio" aria-checked="{{amOn}}" lang="am" style="{{amStyle}}">አማ</a>
+          <a href="F2SettingsEN.dc.html" role="radio" aria-checked="{{enOn}}" lang="en" style="{{enStyle}}">EN</a>
+        </div>
+      </div>
+      <div style="min-height: 60px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEF0F5">
+        <span style="flex: none; width: 36px; height: 36px; border-radius: 12px; background: #EEF0F5; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>
+        <span id="alerts-label" style="flex: 1"><b style="display: block; font-size: 15px; line-height: 20px">{{t.alerts}}</b><span style="font-size: 13px; line-height: 18px; color: #55557A">{{t.alertsSub}}</span></span>
+        <button role="switch" aria-checked="{{alertsStr}}" aria-labelledby="alerts-label" onClick="{{toggleAlerts}}" style="{{track}}"><span style="width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></button>
+      </div>
+      <div style="min-height: 60px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #EEF0F5">
+        <span style="flex: none; width: 36px; height: 36px; border-radius: 12px; background: #EEF0F5; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></span>
+        <span id="phone-label" style="flex: 1"><b style="display: block; font-size: 15px; line-height: 20px">{{t.showPhone}}</b><span style="font-size: 13px; line-height: 18px; color: #55557A">{{t.showPhoneSub}}</span></span>
+        <button role="switch" aria-checked="{{phoneStr}}" aria-labelledby="phone-label" onClick="{{togglePhone}}" style="{{phoneTrack}}"><span style="width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></button>
+      </div>
+      <a href="{{nav.F6Help}}" style="min-height: 60px; display: flex; align-items: center; gap: 12px; color: #1B1A3A; text-decoration: none">
+        <span style="flex: none; width: 36px; height: 36px; border-radius: 12px; background: #EEF0F5; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></span>
+        <span style="flex: 1"><b style="display: block; font-size: 15px; line-height: 20px">{{t.help}}</b><span style="font-size: 13px; line-height: 18px; color: #55557A">{{t.helpSub}}</span></span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8C8BA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+    </div>
+
+    <div style="text-align: center; font-size: 12px; line-height: 18px; color: #55557A">DROP v0.1 · <a href="#" style="color: #55557A">{{t.terms}}</a> · <a href="#" style="color: #55557A">{{t.privacy}}</a></div>
+  </div>
+
+  <!-- Bottom nav: Home · Drops · Winners · Wallet · Settings -->
+  <nav aria-label="{{t.navLabel}}" style="position: absolute; left: 12px; right: 12px; bottom: 12px; height: 64px; box-sizing: border-box; padding: 7px; border-radius: 22px; background: #FFFFFF; box-shadow: 0 6px 24px rgba(27,26,58,0.16); display: flex; align-items: center; gap: 2px">
+    <a href="{{nav.A2Home}}" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; color: #55557A; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>{{t.navHome}}</a>
+    <a href="{{nav.A6Drops}}" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; color: #55557A; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>{{t.navDrops}}</a>
+    <a href="{{nav.A7Winners}}" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; color: #55557A; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8 21h8M9 17h6"/></svg>{{t.navWinners}}</a>
+    <a href="{{nav.F1Wallet}}" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; color: #55557A; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1.2"/></svg>{{t.navWallet}}</a>
+    <a href="{{nav.F2Settings}}" aria-current="page" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; background: #1B1A3A; color: #FFFFFF; font-weight: 700">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>{{t.navSettings}}</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { alerts: true, phone: true }; }
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => k === 'LiveRoom' ? 'C5OutbidEN' : k === 'Result' ? 'D2LostEN' : k + 'EN';
+    const nav = {};
+    ['A2Home', 'A6Drops', 'A7Winners', 'F1Wallet', 'F2Settings', 'F3HowItWorks', 'F4Fairness', 'F5Limits', 'F6Help'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    const t = en ? {
+      title: 'Settings', viaTelebirr: 'signed in with telebirr', groupPlay: 'Play', groupApp: 'App',
+      how: 'How it works', howSub: 'Entry fee, bids and the clock', fair: 'Fairness', fairSub: 'No house bidding · bid logs',
+      limits: 'My limits', limitsSub: 'Daily ETB 300 · monthly ETB 2,000', lang: 'Language',
+      alerts: 'Drop reminders', alertsSub: 'Before drops you joined start', showPhone: 'Show my number to bidders', showPhoneSub: 'They see +251 9•• ••• •42', help: 'Help & support', helpSub: 'FAQ, chat, report a problem',
+      terms: 'Terms', privacy: 'Privacy', navLabel: 'Main', navHome: 'Home', navDrops: 'Drops', navWinners: 'Winners', navWallet: 'Wallet', navSettings: 'Settings'
+    } : {
+      title: 'ቅንብሮች', viaTelebirr: 'በtelebirr ገብተዋል', groupPlay: 'ጨዋታ', groupApp: 'መተግበሪያ',
+      how: 'እንዴት ይሰራል', howSub: 'መግቢያ፣ ቢዶች እና ሰዓቱ', fair: 'ፍትሃዊነት', fairSub: 'ቤቱ አይጫረትም · የቢድ መዝገቦች',
+      limits: 'ገደቦቼ', limitsSub: 'በቀን ETB 300 · በወር ETB 2,000', lang: 'ቋንቋ',
+      alerts: 'የጨረታ ማስታወሻ', alertsSub: 'የተቀላቀሉት ጨረታ ከመጀመሩ በፊት', showPhone: 'ቁጥሬ ለተጫራቾች ይታይ', showPhoneSub: 'የሚያዩት +251 9•• ••• •42', help: 'እገዛ', helpSub: 'ጥያቄዎች፣ ቻት፣ ችግር ሪፖርት',
+      terms: 'ደንቦች', privacy: 'ግላዊነት', navLabel: 'ዋና', navHome: 'መነሻ', navDrops: 'ጨረታዎች', navWinners: 'አሸናፊዎች', navWallet: 'ዋሌት', navSettings: 'ቅንብሮች'
+    };
+    const pill = (on) => 'height: 32px; min-width: 44px; padding: 0 10px; box-sizing: border-box; border-radius: 9px; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; ' +
+      (on ? 'background: #1B1A3A; color: #FFFFFF' : 'background: transparent; color: #55557A');
+    const a = this.state.alerts;
+    const ph = this.state.phone;
+    const trackOf = (on) => 'flex: none; width: 52px; height: 32px; border: 0; border-radius: 16px; padding: 3px; display: flex; align-items: center; justify-content: ' + (on ? 'flex-end' : 'flex-start') + '; background: ' + (on ? '#1B1A3A' : '#B8B9CC');
+    return {
+      t, nav,
+      amOn: en ? 'false' : 'true', enOn: en ? 'true' : 'false', amStyle: pill(!en), enStyle: pill(en),
+      alertsStr: a ? 'true' : 'false', toggleAlerts: () => this.setState({ alerts: !this.state.alerts }),
+      phoneStr: ph ? 'true' : 'false', togglePhone: () => this.setState({ phone: !this.state.phone }), phoneTrack: trackOf(ph),
+      track: 'flex: none; width: 52px; height: 32px; border: 0; border-radius: 16px; padding: 3px; display: flex; align-items: center; justify-content: ' + (a ? 'flex-end' : 'flex-start') + '; background: ' + (a ? '#1B1A3A' : '#B8B9CC')
+    };
+  }
+}
+</script>
+</body>
+</html>

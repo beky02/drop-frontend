@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>D Result</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #FFFFFF; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A; display: flex; flex-direction: column">
+
+  <!-- Top bar -->
+  <div style="height: 56px; flex: none; padding: 0 8px 0 16px; display: flex; align-items: center; justify-content: space-between">
+    <span style="display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 10px; background: #1B1A3A; color: #FFFFFF; font-size: 12px; font-weight: 700">
+      <b style="font-size: 15px; font-variant-numeric: tabular-nums">0:00</b>{{L.ended}}</span>
+    <a href="{{nav.A2Home}}" aria-label="{{L.close}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+  </div>
+
+  <!-- D1 Won -->
+  <sc-if value="{{isWon}}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; display: flex; flex-direction: column">
+      <div style="margin: 0 16px; height: 236px; border-radius: 24px; background: #EEF1F6; position: relative; display: flex; align-items: center; justify-content: center">
+        <span aria-hidden="true" style="position: absolute; left: 38px; top: 40px; width: 10px; height: 10px; border-radius: 5px; background: #22DDB0"></span>
+        <span aria-hidden="true" style="position: absolute; right: 46px; top: 58px; width: 8px; height: 8px; border-radius: 2px; background: #FFE55C; transform: rotate(20deg)"></span>
+        <span aria-hidden="true" style="position: absolute; left: 62px; bottom: 54px; width: 7px; height: 7px; border-radius: 2px; background: #4C6FFF; transform: rotate(-15deg)"></span>
+        <span aria-hidden="true" style="position: absolute; right: 34px; bottom: 76px; width: 11px; height: 11px; border-radius: 6px; border: 2px solid #22DDB0; box-sizing: border-box"></span>
+        <svg width="190" height="152" viewBox="0 0 200 160" aria-hidden="true"><ellipse cx="100" cy="150" rx="70" ry="6" fill="rgba(27,26,58,0.12)"/><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9D3DF"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 90 C 66 70, 86 110, 104 84 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 108 C 70 92, 84 124, 104 106 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg>
+        <span style="position: absolute; top: 14px; left: 50%; transform: translateX(-50%); height: 28px; padding: 0 12px; border-radius: 14px; background: #1B1A3A; color: #FFFFFF; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#22DDB0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>{{L.winnerBadge}}</span>
+      </div>
+      <div style="padding: 18px 20px 0; display: flex; flex-direction: column; gap: 8px; text-align: center">
+        <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 700">{{L.wonTitle}}</h1>
+        <p style="margin: 0; font-size: 14px; line-height: 22px; color: #3D3D5C">{{L.wonSub}}</p>
+      </div>
+      <div style="margin: 16px 20px 0; border-radius: 16px; background: #F5F6FA; padding: 4px 14px; font-size: 13px; font-variant-numeric: tabular-nums">
+        <div style="height: 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span style="color: #55557A">{{L.entryLabel}}</span><b>ETB 10</b></div>
+        <div style="height: 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span style="color: #55557A">{{L.yourBids}}</span><b>4 · ETB 18</b></div>
+        <div style="height: 40px; display: flex; justify-content: space-between; align-items: center"><span style="color: #55557A">{{L.payForItem}}</span><b style="color: #11793F">ETB 0</b></div>
+      </div>
+      <div style="flex: 1"></div>
+      <div style="padding: 0 20px 20px; display: flex; flex-direction: column; gap: 6px">
+        <a href="{{nav.E1Confirm}}" style="height: 54px; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{L.claim}}</a>
+        <a href="{{nav.F4Fairness}}" style="height: 44px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: #067A5C">{{L.log}}</a>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- D2 Lost -->
+  <sc-if value="{{isLost}}" hint-placeholder-val="{{ true }}">
+    <div style="flex: 1; display: flex; flex-direction: column; padding: 0 20px 20px; gap: 14px">
+      <div style="display: flex; align-items: center; gap: 10px; color: #55557A; font-size: 13px">
+        <div style="width: 40px; height: 40px; border-radius: 10px; background: #EEF1F6; display: flex; align-items: center; justify-content: center">
+          <svg width="30" height="24" viewBox="0 0 200 160" aria-hidden="true"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9D3DF"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/></svg></div>
+        Samsung Galaxy A17
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0 4px; text-align: center">
+        <span style="width: 68px; height: 68px; border-radius: 34px; background: #4C6FFF; color: #FFFFFF; font-size: 28px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 6px #EEF1F6">A</span>
+        <div style="font-size: 12px; font-weight: 700; color: #55557A; text-transform: uppercase; letter-spacing: 0.6px">{{L.winnerLabel}}</div>
+        <h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 700">{{L.lostTitle}}</h1>
+      </div>
+
+      <div style="border-radius: 16px; border: 1px solid #E3E5EE; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); font-variant-numeric: tabular-nums">
+          <div><div style="font-size: 12px; color: #55557A">{{L.youSpent}}</div><div style="font-size: 18px; line-height: 24px; font-weight: 700">ETB 28</div></div>
+          <div style="border-left: 1px solid #E3E5EE; padding-left: 14px"><div style="font-size: 12px; color: #55557A">{{L.totalBids}}</div><div style="font-size: 18px; line-height: 24px; font-weight: 700">1,312</div></div>
+        </div>
+        <p style="margin: 0; font-size: 13px; line-height: 20px; color: #3D3D5C">{{L.lostSummary}}</p>
+        <a href="{{nav.F4Fairness}}" style="font-size: 13px; font-weight: 700; color: #067A5C">{{L.log}}</a>
+      </div>
+
+      <div style="border-radius: 18px; background: #F5F6FA; padding: 12px; display: flex; align-items: center; gap: 12px">
+        <div style="flex: none; width: 56px; height: 56px; border-radius: 12px; background: #FFFFFF; display: flex; align-items: center; justify-content: center">
+          <svg width="44" height="32" viewBox="0 0 200 140" aria-hidden="true"><rect x="20" y="10" width="160" height="96" rx="6" fill="#1B1A3A"/><rect x="26" y="16" width="148" height="84" rx="3" fill="#4C6FFF"/><path d="M26 70 C 60 40, 100 95, 174 52 V100 H26z" fill="#22DDB0"/><path d="M88 106 L80 130 M112 106 L120 130" stroke="#1B1A3A" stroke-width="7" stroke-linecap="round"/></svg></div>
+        <div style="flex: 1; min-width: 0">
+          <div style="font-size: 12px; font-weight: 700; color: #55557A">{{L.next}}</div>
+          <div style="font-size: 14px; line-height: 19px; font-weight: 700">LG 55" Smart TV</div>
+          <div style="font-size: 12px; color: #3D3D5C">{{L.nextTime}}</div>
+        </div>
+        <a href="{{nav.A3Detail}}" style="flex: none; height: 44px; padding: 0 16px; border-radius: 12px; background: #1B1A3A; color: #FFFFFF; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; text-decoration: none">{{L.join}}</a>
+      </div>
+
+      <div style="flex: 1"></div>
+      <a href="{{nav.F5Limits}}" style="display: flex; justify-content: center; gap: 6px; font-size: 12px; color: #55557A; text-decoration: none">{{L.month}} · <span style="color: #067A5C; font-weight: 700; text-decoration: underline">{{L.limits}}</span></a>
+      <a href="{{nav.A2Home}}" style="height: 52px; border-radius: 16px; border: 1.5px solid #1B1A3A; color: #1B1A3A; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{L.back}}</a>
+    </div>
+  </sc-if>
+
+  <!-- A5 result: practice -->
+  <sc-if value="{{isPractice}}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; display: flex; flex-direction: column; padding: 16px 20px 20px; gap: 16px">
+      <span style="align-self: center; height: 28px; padding: 0 12px; border-radius: 14px; background: #E9E8FF; color: #2C2B57; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">{{L.practiceTag}}</span>
+      <div style="align-self: center; width: 80px; height: 80px; border-radius: 40px; background: #E3F7EC; display: flex; align-items: center; justify-content: center">
+        <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#11793F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></div>
+      <div style="text-align: center; display: flex; flex-direction: column; gap: 8px">
+        <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 700">{{L.pTitle}}</h1>
+        <p style="margin: 0; font-size: 15px; line-height: 24px; color: #3D3D5C">{{L.pBody}}</p>
+      </div>
+      <div style="border-radius: 16px; background: #F5F6FA; padding: 4px 14px; font-size: 14px; font-variant-numeric: tabular-nums">
+        <div style="height: 44px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span style="color: #55557A">{{L.pRealEntry}}</span><b>ETB 10</b></div>
+        <div style="height: 44px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span style="color: #55557A">{{L.pRealBids}}</span><b>ETB 2–40</b></div>
+        <div style="height: 44px; display: flex; justify-content: space-between; align-items: center"><b>{{L.pRealMax}}</b><b>ETB 168</b></div>
+      </div>
+      <div style="flex: 1"></div>
+      <a href="{{nav.A2Home}}" style="height: 54px; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{L.pReal}}</a>
+      <a href="{{nav.A5Practice}}" style="align-self: center; height: 40px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 700; color: #1B1A3A">{{L.pAgain}}</a>
+    </div>
+  </sc-if>
+
+  <!-- D3 Cancelled -->
+  <sc-if value="{{isCancelled}}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; display: flex; flex-direction: column; padding: 24px 20px 20px; gap: 16px">
+      <div style="align-self: center; width: 80px; height: 80px; border-radius: 40px; background: #FFF3DC; color: #8A5A00; display: flex; align-items: center; justify-content: center">
+        <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></div>
+      <div style="text-align: center; display: flex; flex-direction: column; gap: 8px">
+        <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 700">{{L.cancelTitle}}</h1>
+        <p style="margin: 0; font-size: 15px; line-height: 24px; color: #3D3D5C">{{L.cancelBody}}</p>
+      </div>
+      <div style="border-radius: 18px; background: #E3F7EC; padding: 16px; display: flex; flex-direction: column; gap: 10px; font-variant-numeric: tabular-nums">
+        <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 13px; color: #1F4D40">{{L.refund}}</span><b style="font-size: 22px; color: #11793F">+ETB 28</b></div>
+        <div style="height: 1px; background: #CDEBD9"></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 14px"><span style="color: #1F4D40">{{L.balance}}</span><b>ETB 113</b></div>
+      </div>
+      <div style="flex: 1"></div>
+      <a href="{{nav.A2Home}}" style="height: 54px; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{L.back}}</a>
+      <a href="{{nav.F6Help}}" style="align-self: center; height: 40px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 600; color: #067A5C">{{L.what}}</a>
+    </div>
+  </sc-if>
+
+  <!-- D4 No winner -->
+  <sc-if value="{{isNoWinner}}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; display: flex; flex-direction: column; padding: 24px 20px 20px; gap: 16px">
+      <div style="align-self: center; width: 80px; height: 80px; border-radius: 40px; background: #ECEEF5; color: #55557A; display: flex; align-items: center; justify-content: center">
+        <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg></div>
+      <div style="text-align: center; display: flex; flex-direction: column; gap: 8px">
+        <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 700">{{L.noTitle}}</h1>
+        <p style="margin: 0; font-size: 15px; line-height: 24px; color: #3D3D5C">{{L.noBody}}</p>
+      </div>
+      <div style="border-radius: 18px; border: 1px solid #E3E5EE; padding: 12px; display: flex; align-items: center; gap: 12px">
+        <div style="flex: none; width: 56px; height: 56px; border-radius: 12px; background: #EEF1F6; display: flex; align-items: center; justify-content: center">
+          <svg width="40" height="32" viewBox="0 0 200 160" aria-hidden="true"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9D3DF"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/></svg></div>
+        <div style="flex: 1; font-size: 14px; font-weight: 700">Samsung Galaxy A17</div>
+      </div>
+      <button style="height: 52px; border-radius: 16px; border: 1.5px solid #1B1A3A; background: #FFFFFF; color: #1B1A3A; font: inherit; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>{{L.notify}}</button>
+      <div style="flex: 1"></div>
+      <a href="{{nav.A2Home}}" style="height: 54px; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{L.back}}</a>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["won","lost","cancelled","nowinner","practice"],"default":"lost"},"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const view = this.props.view ?? 'lost';
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => k === 'LiveRoom' ? 'C5OutbidEN' : k === 'Result' ? 'D2LostEN' : k + 'EN';
+    const nav = {};
+    ['A2Home', 'A3Detail', 'A5Practice', 'E1Confirm', 'F5Limits', 'F4Fairness', 'F6Help'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    const L = en ? {
+      ended: 'Drop ended', close: 'Close', winnerBadge: 'Winner',
+      wonTitle: 'You won the Galaxy A17!', wonSub: 'Your bid was the last one. The phone is yours, and our team will call you to deliver it.',
+      entryLabel: 'Entry fee', yourBids: 'Your bids', youSpent: 'You spent', payForItem: 'Extra to pay for the phone',
+      claim: 'Claim my prize', log: 'See full bid log',
+      winnerLabel: 'Winner', lostTitle: 'Abel_77 won.', totalBids: 'Bids in total',
+      lostSummary: 'ETB 10 entry + 4 bids (ETB 18). 1,312 bids in total. Every bid is in the public log.',
+      next: 'Next drop', nextTime: 'Tonight 8:00 PM · 2,140 joined', join: 'Join · ETB 10',
+      month: 'This month: ETB 240 spent', limits: 'My limits', back: 'Back to drops',
+      cancelTitle: 'This drop was cancelled',
+      cancelBody: 'It was cancelled because of a technical problem. ETB 28 (entry + bids) is back in your balance.',
+      refund: 'Refunded', balance: 'Balance now', what: 'What happened?',
+      noTitle: 'No bids were placed', noBody: "So there's no winner. This product will drop again soon.",
+      notify: 'Tell me when it drops again',
+      practiceTag: 'Practice', pTitle: 'You won the practice!', pBody: 'Your bid was the last one when the clock hit zero. In a real drop, that takes the product home.',
+      pRealEntry: 'Entry fee in real drops', pRealBids: 'Each bid', pRealMax: 'Most a drop can cost', pReal: 'See real drops', pAgain: 'Practice again'
+    } : {
+      ended: 'ጨረታው አልቋል', close: 'ዝጋ', winnerBadge: 'አሸናፊ',
+      wonTitle: 'Galaxy A17ን አሸንፈዋል!', wonSub: 'የመጨረሻው ቢድ የእርስዎ ነበር። ስልኩ የእርስዎ ነው፤ ለማድረስ ቡድናችን ይደውልልዎታል።',
+      entryLabel: 'የመግቢያ ክፍያ', yourBids: 'የእርስዎ ቢዶች', youSpent: 'ያወጡት', payForItem: 'ለስልኩ ተጨማሪ ክፍያ',
+      claim: 'ሽልማቴን ልቀበል', log: 'ሙሉ የቢድ መዝገብ ይመልከቱ',
+      winnerLabel: 'አሸናፊ', lostTitle: 'Abel_77', totalBids: 'ጠቅላላ ቢዶች',
+      lostSummary: 'የETB 10 መግቢያ + 4 ቢድ (ETB 18)። በአጠቃላይ 1,312 ቢዶች ቀርበዋል። እያንዳንዱ ቢድ በግልፅ መዝገቡ ላይ አለ።',
+      next: 'ቀጣይ ጨረታ', nextTime: 'ዛሬ 8:00 PM · 2,140 ተቀላቅለዋል', join: 'ይቀላቀሉ · ETB 10',
+      month: 'በዚህ ወር ETB 240 አውጥተዋል', limits: 'ገደቦቼ', back: 'ወደ ጨረታዎች ይመለሱ',
+      cancelTitle: 'ጨረታው ተሰርዟል',
+      cancelBody: 'ይህ ጨረታ በቴክኒክ ችግር ምክንያት ተሰርዟል። ETB 28 (መግቢያ + ቢዶች) ወደ ቀሪ ሂሳብዎ ተመልሷል።',
+      refund: 'ተመላሽ', balance: 'አሁን ያለዎት ቀሪ ሂሳብ', what: 'ምን ተፈጠረ?',
+      noTitle: 'ምንም ቢድ አልቀረበም', noBody: 'ስለዚህ አሸናፊ የለም። ይህ ዕቃ በቅርቡ እንደገና ይቀርባል።',
+      notify: 'እንደገና ሲቀርብ አሳውቁኝ',
+      practiceTag: 'ልምምድ', pTitle: 'ልምምዱን አሸንፈዋል!', pBody: 'ሰዓቱ ዜሮ ሲደርስ የመጨረሻው ቢድ የእርስዎ ነበር። በእውነተኛ ጨረታ ይህ ዕቃውን ያስገኛል።',
+      pRealEntry: 'በእውነተኛ ጨረታ የመግቢያ ክፍያ', pRealBids: 'እያንዳንዱ ቢድ', pRealMax: 'አንድ ጨረታ ቢበዛ የሚያስወጣው', pReal: 'እውነተኛ ጨረታዎችን ይመልከቱ', pAgain: 'እንደገና ይለማመዱ'
+    };
+    return {
+      L, nav,
+      isWon: view === 'won', isLost: view === 'lost',
+      isCancelled: view === 'cancelled', isNoWinner: view === 'nowinner', isPractice: view === 'practice'
+    };
+  }
+}
+</script>
+</body>
+</html>

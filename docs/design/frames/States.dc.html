@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>G Edge states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A; display: flex; flex-direction: column">
+
+  <!-- G1 Loading -->
+  <sc-if value="{{is.loading}}" hint-placeholder-val="{{ true }}">
+    <div aria-busy="true" aria-label="{{t.loadingLabel}}" style="padding: 16px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; justify-content: space-between; align-items: center; height: 40px">
+        <div style="display: flex; gap: 10px; align-items: center"><span style="width: 36px; height: 36px; border-radius: 18px; background: #E3E5EE"></span><span style="width: 110px; height: 14px; border-radius: 7px; background: #E3E5EE"></span></div>
+        <span style="width: 120px; height: 36px; border-radius: 18px; background: #E3E5EE"></span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px"><span style="height: 64px; border-radius: 16px; background: #E3E5EE"></span><span style="height: 64px; border-radius: 16px; background: #E3E5EE"></span></div>
+      <span style="width: 90px; height: 14px; border-radius: 7px; background: #E3E5EE"></span>
+      <div style="border-radius: 18px; background: #FFFFFF; overflow: hidden"><div style="height: 112px; background: #E3E5EE"></div><div style="padding: 12px; display: flex; flex-direction: column; gap: 8px"><span style="width: 60%; height: 14px; border-radius: 7px; background: #E3E5EE"></span><span style="width: 80%; height: 12px; border-radius: 6px; background: #ECEEF5"></span></div></div>
+      <span style="width: 90px; height: 14px; border-radius: 7px; background: #E3E5EE"></span>
+      <span style="height: 68px; border-radius: 16px; background: #FFFFFF"></span>
+      <span style="height: 68px; border-radius: 16px; background: #FFFFFF"></span>
+      <div style="text-align: center; font-size: 13px; color: #55557A">{{t.loadingSlow}}</div>
+    </div>
+  </sc-if>
+
+  <!-- G2 Empty -->
+  <sc-if value="{{is.empty}}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; padding: 0 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center">
+      <div style="width: 88px; height: 88px; border-radius: 44px; background: #EEF0F5; display: flex; align-items: center; justify-content: center">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#55557A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div>
+      <h1 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 700">{{t.emptyTitle}}</h1>
+      <p style="margin: 0; font-size: 15px; line-height: 24px; color: #3D3D5C">{{t.emptyBody}}</p>
+      <button style="margin-top: 8px; width: 100%; height: 52px; border: 0; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font: inherit; font-size: 16px; font-weight: 700">{{t.emptyBtn}}</button>
+      <a href="{{nav.A5Practice}}" style="height: 44px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 700; color: #067A5C">{{t.emptyLink}}</a>
+    </div>
+  </sc-if>
+
+  <!-- G3 Offline -->
+  <sc-if value="{{is.offline}}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; padding: 0 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center">
+      <div style="width: 88px; height: 88px; border-radius: 44px; background: #EEF0F5; display: flex; align-items: center; justify-content: center">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#55557A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0M12 19h.01M3 3l18 18"/></svg></div>
+      <h1 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 700">{{t.offTitle}}</h1>
+      <p style="margin: 0; font-size: 15px; line-height: 24px; color: #3D3D5C">{{t.offBody}}</p>
+      <button style="margin-top: 8px; width: 100%; height: 52px; border: 0; border-radius: 16px; background: #1B1A3A; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 700">{{t.retry}}</button>
+    </div>
+  </sc-if>
+
+  <!-- G4 Payment failed -->
+  <sc-if value="{{is.payfailed}}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; position: relative">
+      <div style="position: absolute; inset: 0; background: rgba(16,17,42,0.6)"></div>
+      <div role="alertdialog" aria-labelledby="pf-title" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 20px; display: flex; flex-direction: column; gap: 14px">
+        <div style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #D9DBE6"></div>
+        <div style="width: 56px; height: 56px; border-radius: 28px; background: #FDECEC; color: #B4262A; display: flex; align-items: center; justify-content: center">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></div>
+        <h2 id="pf-title" style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 700">{{t.pfTitle}}</h2>
+        <p style="margin: 0; font-size: 15px; line-height: 24px; color: #3D3D5C">{{t.pfBody}}</p>
+        <div style="border-radius: 14px; background: #F5F6FA; padding: 4px 14px; font-size: 14px; font-variant-numeric: tabular-nums">
+          <div style="height: 42px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span style="color: #55557A">{{t.amount}}</span><b>ETB 100.00</b></div>
+          <div style="height: 42px; display: flex; justify-content: space-between; align-items: center"><span style="color: #55557A">{{t.balance}}</span><b>ETB 75</b></div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <button style="height: 54px; border: 0; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font: inherit; font-size: 16px; font-weight: 700">{{t.tryAgain}}</button>
+          <a href="{{nav.B2Topup}}" style="height: 48px; border-radius: 16px; color: #1B1A3A; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.change}}</a>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- G5 Drop already ended (joining never closes; no free watching) -->
+  <sc-if value="{{is.closed}}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; display: flex; flex-direction: column; background: #FFFFFF">
+      <div style="height: 48px; padding: 0 8px; display: flex; align-items: center; background: #EEF1F6">
+        <a href="{{nav.A2Home}}" aria-label="{{t.back}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+      </div>
+      <div style="height: 136px; background: #EEF1F6; display: flex; align-items: center; justify-content: center">
+        <svg width="120" height="96" viewBox="0 0 200 160" aria-hidden="true"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9D3DF"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/></svg></div>
+      <div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 10px">
+        <div style="font-size: 18px; line-height: 24px; font-weight: 700">Samsung Galaxy A17</div>
+        <div style="border-radius: 14px; background: #FFF3DC; color: #8A5A00; padding: 12px 14px; font-size: 14px; line-height: 21px; font-weight: 600; display: flex; gap: 10px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+          <span>{{t.closedBody}}</span></div>
+      </div>
+      <div style="flex: 1"></div>
+      <div style="padding: 0 20px 20px; display: flex; flex-direction: column; gap: 8px">
+        <a href="{{nav.A7Winners}}" style="height: 52px; border-radius: 16px; border: 1.5px solid #1B1A3A; color: #1B1A3A; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.watch}}</a>
+        <a href="{{nav.A2Home}}" style="height: 52px; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.nextDrops}}</a>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- G6 On a break -->
+  <sc-if value="{{is.onbreak}}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; padding: 0 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center">
+      <div style="width: 88px; height: 88px; border-radius: 44px; background: #E9E8FF; display: flex; align-items: center; justify-content: center">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2C2B57" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg></div>
+      <h1 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 700">{{t.breakTitle}}</h1>
+      <p style="margin: 0; font-size: 15px; line-height: 24px; color: #3D3D5C">{{t.breakBody}}</p>
+      <div style="height: 48px; padding: 0 18px; border-radius: 14px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; font-size: 22px; font-weight: 700; display: inline-flex; align-items: center; font-variant-numeric: tabular-nums">23:12:05</div>
+      <a href="{{nav.F5Limits}}" style="height: 44px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 700; color: #067A5C">{{t.limits}}</a>
+    </div>
+  </sc-if>
+
+  <!-- G7 Couldn't reach you -->
+  <sc-if value="{{is.unreachable}}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; padding: 0 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center">
+      <div style="width: 88px; height: 88px; border-radius: 44px; background: #FFF3DC; display: flex; align-items: center; justify-content: center">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#8A5A00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/><path d="M15 3l6 6M21 3l-6 6"/></svg></div>
+      <h1 style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 700">{{t.urTitle}}</h1>
+      <p style="margin: 0; font-size: 15px; line-height: 24px; color: #3D3D5C">{{t.urBody}}</p>
+      <button style="margin-top: 8px; width: 100%; height: 52px; border: 0; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font: inherit; font-size: 16px; font-weight: 700">{{t.callAgain}}</button>
+      <a href="{{nav.E1Confirm}}" style="width: 100%; height: 48px; border-radius: 16px; color: #1B1A3A; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.editPhone}}</a>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["loading","empty","offline","payfailed","closed","onbreak","unreachable"],"default":"loading"},"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const view = this.props.view ?? 'loading';
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => k === 'LiveRoom' ? 'C5OutbidEN' : k + 'EN';
+    const nav = {};
+    ['A2Home', 'A5Practice', 'A7Winners', 'B2Topup', 'LiveRoom', 'F5Limits', 'E1Confirm'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    const t = en ? {
+      back: 'Back', loadingLabel: 'Loading drops', loadingSlow: 'Slow network? Drops will appear in a moment.',
+      emptyTitle: 'No drops right now', emptyBody: "New drops are added every day. Turn on alerts and we'll tell you when one opens.",
+      emptyBtn: 'Turn on drop alerts', emptyLink: 'Try a practice drop',
+      offTitle: "You're offline", offBody: 'Check your mobile data or Wi-Fi. Your balance and bids are safe.', retry: 'Try again',
+      pfTitle: "Payment didn't go through", pfBody: "telebirr didn't confirm the payment. You weren't charged.",
+      amount: 'Top-up', balance: 'Balance', tryAgain: 'Try again', change: 'Change amount',
+      closedBody: 'This drop ended before you joined, so nothing was charged.',
+      watch: 'See who won', nextDrops: 'See upcoming drops',
+      breakTitle: "You're on a break", breakBody: "You chose a 24-hour break. You can't join or bid until it ends.", limits: 'My limits',
+      urTitle: "We couldn't reach you", urBody: 'We tried calling +251 912 345 142 twice. Check the number or ask us to call again.',
+      callAgain: 'Call me again', editPhone: 'Change phone number'
+    } : {
+      back: 'ተመለስ', loadingLabel: 'ጨረታዎች በመጫን ላይ', loadingSlow: 'ኔትወርኩ ቀርፋፋ ነው? ጨረታዎች በቅርቡ ይታያሉ።',
+      emptyTitle: 'አሁን ጨረታ የለም', emptyBody: 'በየቀኑ አዳዲስ ጨረታዎች ይጨመራሉ። ማሳወቂያ ያብሩ፤ ሲከፈት እንነግርዎታለን።',
+      emptyBtn: 'የጨረታ ማሳወቂያ ያብሩ', emptyLink: 'የልምምድ ጨረታ ይሞክሩ',
+      offTitle: 'ከመስመር ውጭ ነዎት', offBody: 'የሞባይል ዳታ ወይም Wi-Fi ያረጋግጡ። ሂሳብዎ እና ቢዶችዎ ደህና ናቸው።', retry: 'እንደገና ይሞክሩ',
+      pfTitle: 'ክፍያው አልተሳካም', pfBody: 'telebirr ክፍያውን አላረጋገጠም። ገንዘብ አልተቆረጠም።',
+      amount: 'ሙሌት', balance: 'ቀሪ ሂሳብ', tryAgain: 'እንደገና ይሞክሩ', change: 'መጠኑን ይቀይሩ',
+      closedBody: 'ይህ ጨረታ ከመቀላቀልዎ በፊት አልቋል፤ ምንም አልተከፈለም።',
+      watch: 'ማን እንዳሸነፈ ይመልከቱ', nextDrops: 'የሚመጡ ጨረታዎችን ይመልከቱ',
+      breakTitle: 'በእረፍት ላይ ነዎት', breakBody: 'የ24 ሰዓት እረፍት መርጠዋል። እስኪያልቅ መቀላቀልም መጫረትም አይችሉም።', limits: 'ገደቦቼ',
+      urTitle: 'ልናገኝዎ አልቻልንም', urBody: 'በ+251 912 345 142 ሁለት ጊዜ ደውለናል። ቁጥሩን ያረጋግጡ ወይም እንደገና እንድንደውል ይጠይቁ።',
+      callAgain: 'እንደገና ደውሉልኝ', editPhone: 'ስልክ ቁጥር ይቀይሩ'
+    };
+    const is = {};
+    ['loading', 'empty', 'offline', 'payfailed', 'closed', 'onbreak', 'unreachable'].forEach((k) => { is[k] = view === k; });
+    return { t, nav, is };
+  }
+}
+</script>
+</body>
+</html>

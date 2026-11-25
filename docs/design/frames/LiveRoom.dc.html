@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>C Live room</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A">
+
+  <!-- App bar: product in the title -->
+  <div style="height: 56px; padding: 0 16px 0 4px; display: flex; align-items: center; gap: 8px; background: #FFFFFF">
+    <a href="{{nav.A2Home}}" aria-label="{{L.back}}" style="flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <div style="flex: none; width: 40px; height: 40px; border-radius: 10px; background: #EEF1F6; position: relative; overflow: hidden"><svg width="46" height="37" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: -3px; top: 2px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></div>
+    <div style="flex: 1; min-width: 0">
+      <div style="font-size: 15px; line-height: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Samsung Galaxy A17, 128 GB</div>
+      <div style="font-size: 12px; line-height: 16px; color: #55557A; display: flex; align-items: center; gap: 5px"><span style="{{liveDot}}"></span>{{L.liveSub}}</div>
+    </div>
+  </div>
+  <!-- Scrolling area -->
+  <div style="{{scrollStyle}}">
+    <sc-if value="{{isPractice}}" hint-placeholder-val="{{ false }}">
+      <div style="height: 40px; padding: 0 16px; background: #E9E8FF; color: #2C2B57; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>{{L.practiceBanner}}</div>
+    </sc-if>
+
+    <!-- Leader -->
+    <div style="{{leaderRow}}">
+      <span style="{{leaderAvatar.style}}">{{leaderAvatar.initial}}</span>
+      <div style="flex: 1; min-width: 0">
+        <div style="font-size: 12px; line-height: 16px; color: #55557A">{{L.leaderLabel}}</div>
+        <div style="font-size: 15px; line-height: 20px; font-weight: 700">{{leaderName}}</div>
+        <div style="font-size: 12px; line-height: 16px; color: #55557A; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 4px"><sc-if value="{{leaderVerified}}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#11793F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></sc-if>{{leaderPhone}}</div>
+      </div>
+      <div style="text-align: right">
+        <div style="font-size: 15px; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums">{{c.bids}}</div>
+        <div style="font-size: 12px; line-height: 16px; color: #55557A">{{L.bidsLabel}}</div>
+      </div>
+    </div>
+
+    <!-- Feed -->
+    <div style="padding: 10px 12px 0">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 0 4px 6px">
+        <h2 style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 700">{{L.feedTitle}}</h2>
+        <a href="{{nav.F4Fairness}}" style="font-size: 13px; font-weight: 600; color: #067A5C">{{L.log}}</a>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <sc-for list="{{feed}}" as="f" hint-placeholder-count="5">
+          <div style="{{f.rowStyle}}">
+            <span style="{{f.avatarStyle}}">{{f.initial}}</span>
+            <div style="flex: 1; min-width: 0">
+              <div style="font-size: 14px; line-height: 19px; font-weight: 700">{{f.handle}} <span style="font-weight: 600; color: #2C2B57">{{f.youTag}}</span></div>
+              <div style="font-size: 12px; line-height: 16px; color: #55557A; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 4px"><sc-if value="{{f.verified}}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#11793F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></sc-if>{{f.phone}}</div>
+            </div>
+            <div style="text-align: right">
+              <div style="font-size: 12px; line-height: 16px; font-weight: 700; color: #3D3D5C; font-variant-numeric: tabular-nums">{{f.no}}</div>
+              <div style="font-size: 12px; line-height: 16px; color: #55557A">{{f.when}}</div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top banners -->
+  <sc-if value="{{showPhaseBanner}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="position: absolute; left: 12px; right: 12px; top: 60px; display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 14px; background: #FFF3DC; color: #8A5A00; font-size: 14px; line-height: 20px; font-weight: 700; box-shadow: inset 0 0 0 1px #F5D9A6, 0 8px 20px rgba(27,26,58,0.12)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span>{{L.phaseBanner}}</span>
+    </div>
+  </sc-if>
+  <sc-if value="{{showOff}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="position: absolute; left: 12px; right: 12px; top: 60px; display: flex; gap: 10px; align-items: center; padding: 12px; border-radius: 14px; background: #3D3D5C; color: #FFFFFF; font-size: 14px; line-height: 20px; font-weight: 600; box-shadow: 0 8px 20px rgba(27,26,58,0.18)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
+      <span>{{L.offBanner}}</span>
+    </div>
+  </sc-if>
+
+  <!-- Pinned bid bar -->
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; color: #1B1A3A; border-radius: 24px 24px 0 0; padding: 14px 16px 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 -8px 28px rgba(27,26,58,0.12)">
+
+    <sc-if value="{{showToast}}" hint-placeholder-val="{{ false }}">
+      <div role="alert" style="position: absolute; left: 12px; right: 12px; bottom: calc(100% + 10px); display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: #10112A; color: #FFFFFF; font-size: 14px; line-height: 20px; box-shadow: 0 10px 24px rgba(16,17,42,0.35)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFC266" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+        <span><b>{{L.toastTitle}}</b> {{L.toastBody}}</span>
+      </div>
+    </sc-if>
+    <sc-if value="{{showPlaced}}" hint-placeholder-val="{{ false }}">
+      <div role="status" style="position: absolute; left: 12px; right: 12px; bottom: calc(100% + 10px); display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 14px; background: #10112A; color: #FFFFFF; font-size: 14px; line-height: 20px; box-shadow: 0 10px 24px rgba(16,17,42,0.35)">
+        <span style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #1FB66B; display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#10112A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+        <span><b>{{L.placedTitle}}</b> {{L.placedBody}}</span>
+      </div>
+    </sc-if>
+
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
+      <div style="{{clockWrap}}"><span role="timer" aria-live="off" style="{{clockStyle}}">{{c.clock}}</span></div>
+      <div style="{{phaseLine}}">{{phaseText}}</div>
+    </div>
+
+    <div role="status" style="{{status.style}}">
+      <sc-if value="{{status.up}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></sc-if>
+      <sc-if value="{{status.check}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></sc-if>
+      <sc-if value="{{status.info}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></sc-if>
+      <sc-if value="{{status.off}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0M12 19h.01M3 3l18 18"/></svg></sc-if>
+      <span>{{c.status}}</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <div style="text-align: center; font-size: 13px; line-height: 18px; color: #3D3D5C; font-variant-numeric: tabular-nums">{{spendLine}}</div>
+      <sc-if value="{{showToday}}" hint-placeholder-val="{{ false }}">
+        <div style="{{todayStyle}}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>{{todayText}}</div>
+      </sc-if>
+    </div>
+
+    <sc-if value="{{showTopupChips}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 13px; color: #55557A">{{L.quickTopup}}</div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+          <button style="height: 44px; border-radius: 12px; border: 1.5px solid #E3E5EE; background: #FFFFFF; color: #1B1A3A; font: inherit; font-size: 14px; font-weight: 700">ETB 50</button>
+          <button style="height: 44px; border-radius: 12px; border: 2px solid #1B1A3A; background: #EEF0F5; color: #1B1A3A; font: inherit; font-size: 14px; font-weight: 700">ETB 100</button>
+          <button style="height: 44px; border-radius: 12px; border: 1.5px solid #E3E5EE; background: #FFFFFF; color: #1B1A3A; font: inherit; font-size: 14px; font-weight: 700">ETB 200</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <button disabled="{{btn.disabled}}" aria-busy="{{btn.busy}}" style="{{btn.style}}">
+      <sc-if value="{{btn.spin}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="rgba(27,26,58,0.2)" stroke-width="3"/><circle cx="14" cy="14" r="11" fill="none" stroke="#1B1A3A" stroke-width="3" stroke-linecap="round" stroke-dasharray="18 69.1"/></svg></sc-if>
+      <sc-if value="{{btn.check}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></sc-if>
+      <sc-if value="{{btn.plus}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></sc-if>
+      <sc-if value="{{btn.lock}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></sc-if>
+      <sc-if value="{{btn.refresh}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></sc-if>
+      <span>{{btn.label}}</span>
+    </button>
+
+    <sc-if value="{{showHint}}" hint-placeholder-val="{{ true }}">
+      <div style="text-align: center; font-size: 13px; line-height: 18px; color: #55557A; font-variant-numeric: tabular-nums">{{c.hint}}</div>
+    </sc-if>
+    <sc-if value="{{showDailyLink}}" hint-placeholder-val="{{ false }}">
+      <a href="{{nav.F5Limits}}" style="align-self: center; height: 32px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 700; color: #067A5C">{{L.dailyLink}}</a>
+    </sc-if>
+  </div>
+
+  <!-- A5 intro: practice sheet -->
+  <sc-if value="{{showIntro}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(16,17,42,0.62)"></div>
+    <div role="dialog" aria-labelledby="intro-title" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #D9DBE6"></div>
+      <span style="align-self: flex-start; height: 28px; padding: 0 12px; border-radius: 14px; background: #E9E8FF; color: #2C2B57; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center">{{L.introTitle}}</span>
+      <p id="intro-title" style="margin: 0; font-size: 16px; line-height: 25px; color: #1B1A3A">{{L.introBody}}</p>
+      <div style="border-radius: 14px; background: #F5F6FA; padding: 4px 14px">
+        <sc-for list="{{introFacts}}" as="f" hint-placeholder-count="3">
+          <div style="min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#11793F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>{{f.x}}</div>
+        </sc-for>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <a href="{{nav.A5Practice}}" style="height: 54px; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{L.introGo}}</a>
+        <a href="{{nav.A2Home}}" style="height: 48px; border-radius: 16px; color: #1B1A3A; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{L.introNo}}</a>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- C1: first-bid sheet -->
+  <sc-if value="{{showSheet}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(16,17,42,0.62)"></div>
+    <div role="dialog" aria-labelledby="first-title" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #D9DBE6"></div>
+      <h2 id="first-title" style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 700">{{L.sheetTitle}}</h2>
+      <div style="border-radius: 14px; background: #F5F6FA; padding: 4px 14px; font-size: 14px; font-variant-numeric: tabular-nums">
+        <div style="height: 44px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span style="color: #55557A">{{L.sheetEntry}}</span><b>ETB 10 ✓</b></div>
+        <div style="height: 44px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span style="color: #55557A">{{L.sheetBids}}</span><b>ETB 158</b></div>
+        <div style="height: 44px; display: flex; justify-content: space-between; align-items: center"><b>{{L.sheetMax}}</b><b>ETB 168</b></div>
+      </div>
+      <p style="margin: 0; font-size: 14px; line-height: 22px; color: #3D3D5C">{{L.sheetBody}}</p>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <button style="height: 54px; border: 0; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font: inherit; font-size: 16px; font-weight: 700">{{L.sheetOk}}</button>
+        <button style="height: 48px; border: 0; border-radius: 16px; background: transparent; color: #1B1A3A; font: inherit; font-size: 15px; font-weight: 700">{{L.sheetNo}}</button>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["first","loading","accepted","leading","outbid","phase","final","rejected","topup","allused","daily","nearlimit","reconnect","practice","practicestart"],"default":"outbid"},"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const view = this.props.view ?? 'outbid';
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => k === 'LiveRoom' ? 'C5OutbidEN' : k === 'Result' ? 'D2LostEN' : k + 'EN';
+    const nav = {};
+    ['A2Home', 'A5Practice', 'F5Limits', 'F4Fairness'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+
+    const L = en ? {
+      back: 'Back', roomTitle: 'Live drop', liveSub: 'Live · 1,284 joined', practiceBanner: 'Practice drop · no money, no prize',
+      prodSub: 'Winner takes it home · entry paid', prodSubPractice: 'Practice · bots are bidding',
+      leaderLabel: 'Leading now', bidsLabel: 'bids', feedTitle: 'Latest bids', log: 'Full bid log', you: '(you)',
+      phases: ['Warm-up', 'Heating', 'Hot', 'Final'], resets: (t) => 'each bid resets the clock to ' + t,
+      leftLabel: 'Bids left', spentLabel: 'Spent',
+      spend: (l, s) => l + ' of 10 bids left · spent ETB ' + s + ' of 168', spendPractice: (l) => l + ' of 10 bids left · nothing is charged',
+      bid: (f) => 'Bid · ETB ' + f, bidBack: (f) => 'Bid back · ETB ' + f, bidPractice: 'Bid · practice',
+      loading: 'Placing bid…', leading: "You're leading", outbid: "You've been outbid by Meron_19", notYet: "You haven't bid yet",
+      practiceStatus: 'Try a bid. Nothing is charged.',
+      ended: 'Drop ended', endedStatus: 'Drop ended · result coming',
+      topupStatus: 'Balance ETB 4 · next bid ETB 10', topupBtn: 'Top up to bid', quickTopup: 'Quick top-up with telebirr',
+      allUsedStatus: "You've used all 10 bids. Wait for the result.", allUsedBtn: 'All 10 bids used',
+      dailyStatus: "You've reached your daily limit (ETB 300)", dailyBtn: 'Daily limit reached', dailyLink: 'See my limits',
+      today: (n) => 'Today ETB ' + n + ' of your ETB 300 limit',
+      offStatus: 'Connection lost', offBtn: 'Reconnecting…', offBanner: 'Reconnecting… your bids are safe',
+      phaseBanner: 'Final phase in 1:00. The clock drops to 30 sec.',
+      toastTitle: 'Too late.', toastBody: "The clock hit zero 0.4 s before your bid arrived. You weren't charged.",
+      placedTitle: 'Bid #5 placed.', placedBody: "ETB 10 · you're leading",
+      next: (a, b) => b ? 'Next bid ETB ' + a + ' · then ETB ' + b : 'Next bid ETB ' + a + ' · your last one',
+      hintLoading: "The button stays locked until we confirm, so you can't pay twice",
+      hintLeading: "We'll let you know if someone bids", hintTopup: 'Tops up with telebirr, then brings you back here',
+      hintAll: "You've reached the ETB 168 max for this drop", hintOff: 'The clock keeps running on our server',
+      hintPractice: "Practice bids are free and don't count",
+      sheetTitle: 'Before your first bid', sheetEntry: 'Entry fee (paid)', sheetBids: '10 bids, at most', sheetMax: 'Most this drop can cost',
+      sheetBody: "The entry fee and bids aren't refunded unless the drop is cancelled.",
+      sheetOk: 'Got it, bid ETB 2', sheetNo: 'Not now',
+      now: 'now', ago: (n) => n + ' s ago', bot: 'Practice bot', verified: 'Verified telebirr user · number hidden',
+      introTitle: 'Practice drop', introBody: 'Bots bid here and nothing is charged. Tap Bid to restart the clock. If the clock hits zero after your bid, you win the practice.',
+      introFacts: ['No entry fee', 'No real prize', 'Same rules as a real drop'], introGo: 'Start practice', introNo: 'Not now'
+    } : {
+      back: 'ተመለስ', roomTitle: 'ቀጥታ ጨረታ', liveSub: 'ቀጥታ · 1,284 ተቀላቅለዋል', practiceBanner: 'የልምምድ ጨረታ · ገንዘብም ሽልማትም የለም',
+      prodSub: 'አሸናፊው ይወስደዋል · መግቢያ ተከፍሏል', prodSubPractice: 'ልምምድ · ቦቶች እየተጫረቱ ነው',
+      leaderLabel: 'አሁን እየመራ ያለው', bidsLabel: 'ቢዶች', feedTitle: 'የቅርብ ቢዶች', log: 'ሙሉ መዝገብ', you: '(እርስዎ)',
+      phases: ['ማሟሟቂያ', 'እየሞቀ', 'ሞቃት', 'መጨረሻ'], resets: (t) => 'እያንዳንዱ ቢድ ሰዓቱን ወደ ' + t + ' ይመልሳል',
+      leftLabel: 'ቀሪ ቢድ', spentLabel: 'ወጪ',
+      spend: (l, s) => 'ከ10 ቢዶች ' + l + ' ቀርተዋል · ወጪ ETB ' + s + ' ከ168', spendPractice: (l) => 'ከ10 ቢዶች ' + l + ' ቀርተዋል · ምንም አይከፈልም',
+      bid: (f) => 'ይጫረቱ · ETB ' + f, bidBack: (f) => 'መልሰው ይጫረቱ · ETB ' + f, bidPractice: 'ይጫረቱ · ልምምድ',
+      loading: 'ቢድ በማስገባት ላይ…', leading: 'እየመሩ ነው', outbid: 'በMeron_19 ተበልጠዋል', notYet: 'ገና አልተጫረቱም',
+      practiceStatus: 'አንድ ቢድ ይሞክሩ። ምንም አይከፈልም።',
+      ended: 'ጨረታው አልቋል', endedStatus: 'ጨረታው አልቋል · ውጤቱ በመምጣት ላይ ነው',
+      topupStatus: 'ቀሪ ሂሳብ ETB 4 · ቀጣዩ ቢድ ETB 10', topupBtn: 'ለመጫረት ይሙሉ', quickTopup: 'በtelebirr ፈጣን መሙያ',
+      allUsedStatus: '10ሩንም ቢዶች ተጠቅመዋል። ውጤቱን ይጠብቁ።', allUsedBtn: '10ሩም ቢዶች ተጠቅመዋል',
+      dailyStatus: 'የዕለት ገደብዎ (ETB 300) ላይ ደርሰዋል', dailyBtn: 'የዕለት ገደብ ደርሷል', dailyLink: 'ገደቦቼን ይመልከቱ',
+      today: (n) => 'ዛሬ ETB ' + n + ' ከETB 300 ገደብዎ',
+      offStatus: 'ግንኙነት ተቋርጧል', offBtn: 'በመገናኘት ላይ…', offBanner: 'እንደገና በመገናኘት ላይ… ቢዶችዎ ደህና ናቸው',
+      phaseBanner: 'የመጨረሻው ምዕራፍ በ1:00 ይጀምራል። ሰዓቱ ወደ 30 ሰከንድ ያጥራል።',
+      toastTitle: 'ዘግይቷል።', toastBody: 'ሰዓቱ ቢድዎ ከመድረሱ 0.4 ሰከንድ በፊት ዜሮ ደርሷል። አልተከፈለዎትም።',
+      placedTitle: 'ቢድ #5 ገብቷል።', placedBody: 'ETB 10 · እየመሩ ነው',
+      next: (a, b) => b ? 'ቀጣዩ ቢድ ETB ' + a + ' · ከዚያ ETB ' + b : 'ቀጣዩ ቢድ ETB ' + a + ' · የመጨረሻዎ',
+      hintLoading: 'እስክናረጋግጥ ቁልፉ ይቆለፋል፤ ሁለት ጊዜ አይከፈልም',
+      hintLeading: 'ሌላ ሰው ሲጫረት እናሳውቅዎታለን', hintTopup: 'በtelebirr ሞልተው ወደዚሁ ጨረታ ይመለሳሉ',
+      hintAll: 'የዚህ ጨረታ ከፍተኛው ETB 168 ደርሷል', hintOff: 'ሰዓቱ በአገልጋያችን ላይ መቁጠሩን ይቀጥላል',
+      hintPractice: 'የልምምድ ቢዶች ነፃ ናቸው፤ አይቆጠሩም',
+      sheetTitle: 'ከመጀመሪያ ቢድዎ በፊት', sheetEntry: 'የመግቢያ ክፍያ (ተከፍሏል)', sheetBids: '10 ቢዶች፣ ቢበዛ', sheetMax: 'ይህ ጨረታ ቢበዛ የሚያስወጣዎት',
+      sheetBody: 'ጨረታው ካልተሰረዘ በቀር የመግቢያም የቢድም ክፍያ አይመለስም።',
+      sheetOk: 'ገባኝ፣ በETB 2 ልጫረት', sheetNo: 'አሁን አይደለም',
+      now: 'አሁን', ago: (n) => 'ከ' + n + ' ሰከንድ በፊት', bot: 'የልምምድ ቦት', verified: 'የተረጋገጠ telebirr ተጠቃሚ · ቁጥር ተደብቋል',
+      introTitle: 'የልምምድ ጨረታ', introBody: 'እዚህ ቦቶች ይጫረታሉ፤ ምንም አይከፈልም። ሰዓቱን ለማስጀመር ይጫረቱን ይንኩ። ከእርስዎ ቢድ በኋላ ሰዓቱ ዜሮ ከደረሰ ልምምዱን ያሸንፋሉ።',
+      introFacts: ['የመግቢያ ክፍያ የለም', 'እውነተኛ ሽልማት የለም', 'ደንቦቹ እንደ እውነተኛው ጨረታ ናቸው'], introGo: 'ልምምዱን ጀምር', introNo: 'አሁን አይደለም'
+    };
+
+    const FEES = [2, 3, 5, 8, 10, 15, 20, 25, 30, 40];
+    const base = { used: 4, bidSpent: 18, clock: '0:47', phase: 2, tone: 'amber', status: L.outbid,
+      btn: 'back', hint: 'next', leader: 'Meron_19', bids: '312', feed: 'outbid', today: 28 };
+    const V = {
+      first: { used: 0, bidSpent: 0, clock: '0:52', tone: 'neutral', status: L.notYet, btn: 'bid', leader: 'Abel_77', feed: 'first', today: 10 },
+      loading: { clock: '0:41', btn: 'loading', hint: L.hintLoading },
+      accepted: { used: 5, bidSpent: 28, clock: '1:00', tone: 'green', status: L.leading, btn: 'leading', hint: L.hintLeading, leader: 'Selam_42', bids: '313', feed: 'leading', today: 38 },
+      leading: { used: 5, bidSpent: 28, clock: '0:38', tone: 'green', status: L.leading, btn: 'leading', hint: L.hintLeading, leader: 'Selam_42', bids: '313', feed: 'leading', today: 38 },
+      outbid: {},
+      phase: { clock: '0:44' },
+      final: { clock: '0:07', phase: 3 },
+      rejected: { clock: '0:00', phase: 3, tone: 'neutral', status: L.endedStatus, btn: 'ended', hint: '' },
+      topup: { clock: '0:33', btn: 'topup', status: L.topupStatus, hint: L.hintTopup },
+      allused: { used: 10, bidSpent: 158, clock: '0:21', tone: 'neutral', status: L.allUsedStatus, btn: 'allused', hint: L.hintAll, leader: 'Abel_77', bids: '340', feed: 'allused', today: 168 },
+      daily: { clock: '0:36', tone: 'neutral', status: L.dailyStatus, btn: 'daily', hint: '', today: 300 },
+      nearlimit: { clock: '0:29', today: 246 },
+      reconnect: { tone: 'off', status: L.offStatus, btn: 'off', hint: L.hintOff, phase: -1 },
+      practicestart: { used: 0, bidSpent: 0, clock: '1:00', tone: 'neutral', status: L.practiceStatus, btn: 'practice', hint: L.hintPractice, leader: 'Bot_3', bids: '36', feed: 'practice', today: 0 },
+      practice: { used: 2, bidSpent: 0, clock: '0:52', tone: 'neutral', status: L.practiceStatus, btn: 'practice', hint: L.hintPractice, leader: 'Bot_3', bids: '41', feed: 'practice', today: 0 }
+    };
+    const c = Object.assign({}, base, V[view] || {});
+    const off = view === 'reconnect';
+    const practice = view === 'practice' || view === 'practicestart';
+    const entry = practice ? 0 : 10;
+    if (c.hint === 'next') c.hint = '';
+
+    const AV = { Meron_19: ['#F27A1A', '#10112A'], Abel_77: ['#4C6FFF', '#FFFFFF'], Selam_42: ['#22DDB0', '#1B1A3A'],
+      Dawit_5: ['#8C5CF5', '#FFFFFF'], Hana_08: ['#FFE55C', '#1B1A3A'], Yonas_12: ['#1FB66B', '#10112A'] };
+    const PHONE = { Meron_19: '+251 9•• ••• •07', Abel_77: '+251 9•• ••• •18', Selam_42: '+251 9•• ••• •42',
+      Dawit_5: null, Hana_08: '+251 9•• ••• •21', Yonas_12: '+251 9•• ••• •33' };
+    const av = (h, size) => {
+      const col = AV[h] || ['#C4C3DE', '#1B1A3A'];
+      return 'flex: none; width: ' + size + 'px; height: ' + size + 'px; border-radius: ' + (size / 2) + 'px; background: ' + col[0] +
+        '; color: ' + col[1] + '; font-size: ' + (size > 30 ? 15 : 12) + 'px; font-weight: 700; display: flex; align-items: center; justify-content: center';
+    };
+    const phoneOf = (h) => PHONE[h] || (h.indexOf('Bot') === 0 ? L.bot : L.verified);
+
+    const FEEDS = {
+      outbid: [['Meron_19', 312, 0], ['Selam_42', 311, 6], ['Abel_77', 310, 14], ['Dawit_5', 309, 21], ['Hana_08', 308, 33]],
+      first: [['Abel_77', 312, 0], ['Meron_19', 311, 9], ['Dawit_5', 310, 17], ['Hana_08', 309, 25], ['Yonas_12', 308, 38]],
+      leading: [['Selam_42', 313, 0], ['Meron_19', 312, 12], ['Selam_42', 311, 18], ['Abel_77', 310, 26], ['Dawit_5', 309, 33]],
+      allused: [['Abel_77', 340, 0], ['Selam_42', 339, 5], ['Meron_19', 338, 11], ['Selam_42', 337, 19], ['Dawit_5', 336, 24]],
+      practice: [['Bot_3', 41, 0], ['Selam_42', 40, 5], ['Bot_1', 39, 12], ['Bot_2', 38, 20], ['Selam_42', 37, 27]]
+    };
+    const feed = FEEDS[c.feed].slice(0, 3).map(([h, n, s]) => {
+      const me = h === 'Selam_42';
+      return {
+        handle: h, initial: h[0], youTag: me ? L.you : '', phone: phoneOf(h), verified: PHONE[h] === null, no: '#' + n, when: s === 0 ? L.now : L.ago(s),
+        avatarStyle: av(h, 30),
+        rowStyle: 'min-height: 46px; padding: 4px 8px; box-sizing: border-box; border-radius: 12px; display: flex; align-items: center; gap: 10px; background: ' + (me ? '#E9E8FF' : 'transparent')
+      };
+    });
+
+    const PH = [['#1FB66B', '#10112A'], ['#F2C230', '#10112A'], ['#F27A1A', '#10112A'], ['#D62F33', '#FFFFFF']];
+    const phases = [0, 1, 2, 3].map((i) => {
+      const cur = i === c.phase, past = c.phase >= 0 && i < c.phase;
+      const col = off ? '#E3E5EE' : (cur || past ? PH[i][0] : '#E3E5EE');
+      return { bar: 'flex: ' + (cur ? '2.2' : '1') + '; height: 6px; border-radius: 3px; background: ' + col + (past && !off ? '; opacity: 0.4' : '') };
+    });
+    const pi = c.phase < 0 ? 2 : c.phase;
+    const badge = off ? {
+      label: L.phases[2], style: 'flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 14px; background: #ECEEF5; color: #55557A; font-size: 12px; font-weight: 700',
+      dot: 'width: 6px; height: 6px; border-radius: 3px; background: #8C8BA8'
+    } : {
+      label: L.phases[pi] + ' · ' + (c.phase === 3 ? '0:30' : '1:00'), style: 'flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 14px; background: ' + PH[pi][0] + '; color: ' + PH[pi][1] + '; font-size: 12px; font-weight: 700',
+      dot: 'width: 6px; height: 6px; border-radius: 3px; background: ' + PH[pi][1]
+    };
+
+    const final = view === 'final';
+    const dim = off || view === 'rejected';
+    const red = !dim && c.phase === 3;
+    const clockStyle = 'font-size: 60px; line-height: 64px; font-weight:800; letter-spacing: -1px; font-variant-numeric: tabular-nums; color: ' + (dim ? '#8C8BA8' : red ? '#FFFFFF' : '#1B1A3A');
+    const clockWrap = 'min-width: 208px; height: 80px; box-sizing: border-box; padding: 0 28px; border-radius: 40px; display: flex; align-items: center; justify-content: center; background: ' +
+      (dim ? '#ECEEF5' : red ? '#D62F33' : '#F5F6FA; box-shadow: inset 0 0 0 1px #E3E5EE');
+
+    const TONES = { amber: ['#FFF3DC', '#8A5A00'], green: ['#E3F7EC', '#11793F'], neutral: ['#F5F6FA', '#3D3D5C'], off: ['#F5F6FA', '#55557A'] };
+    const tn = TONES[c.tone];
+    const status = {
+      style: 'display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center; font-size: 15px; line-height: 20px; font-weight: 700; color: ' + tn[1],
+      up: c.tone === 'amber', check: c.tone === 'green', info: c.tone === 'neutral', off: c.tone === 'off'
+    };
+
+    const btnBase = 'width: 100%; height: 56px; border-radius: 16px; font: inherit; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; ';
+    const mint = 'border: 0; background: #22DDB0; color: #1B1A3A; font-size: 17px';
+    const grey = 'border: 0; background: #ECEEF5; color: #5E5E7A; font-size: 15px';
+    const B = {
+      bid: { s: mint, label: L.bid(FEES[c.used]) },
+      back: { s: mint, label: L.bidBack(FEES[c.used]) },
+      practice: { s: mint, label: L.bidPractice },
+      loading: { s: 'border: 0; background: #7FE9CF; color: #1B1A3A; font-size: 16px; cursor: progress', label: L.loading, spin: true, disabled: true, busy: true },
+      leading: { s: 'border: 1.5px solid #1FB66B; background: #E3F7EC; color: #11793F; font-size: 16px', label: L.leading, check: true, disabled: true },
+      topup: { s: 'border: 0; background: #1B1A3A; color: #FFFFFF; font-size: 16px', label: L.topupBtn, plus: true },
+      ended: { s: grey, label: L.ended, disabled: true },
+      allused: { s: grey, label: L.allUsedBtn, lock: true, disabled: true },
+      daily: { s: grey, label: L.dailyBtn, lock: true, disabled: true },
+      off: { s: grey, label: L.offBtn, refresh: true, disabled: true }
+    };
+    const b = B[c.btn];
+    const btn = { style: btnBase + b.s, label: b.label, disabled: !!b.disabled, busy: b.busy ? 'true' : 'false',
+      spin: !!b.spin, check: !!b.check, plus: !!b.plus, lock: !!b.lock, refresh: !!b.refresh };
+
+    const spent = entry + c.bidSpent;
+    const max = 168;
+    const nearPct = c.today / 300;
+    const leaderMe = c.leader === 'Selam_42';
+    const tc = c.phase === 3 ? '0:30' : '1:00';
+    return {
+      L, c, nav, feed, phases, badge, status, btn, clockStyle, clockWrap,
+      isPractice: practice,
+      productSub: practice ? L.prodSubPractice : L.prodSub,
+      liveDot: 'width: 7px; height: 7px; border-radius: 4px; background: ' + (off ? '#8C8BA8' : '#D62F33'),
+      scrollStyle: off ? 'opacity: 0.55' : '',
+      leaderRow: 'min-height: 64px; box-sizing: border-box; padding: 8px 16px; display: flex; align-items: center; gap: 12px; background: ' + (leaderMe ? '#E3F7EC' : '#EEF0F5'),
+      leaderAvatar: { initial: c.leader[0], style: av(c.leader, 38) },
+      leaderName: leaderMe ? c.leader + ' ' + L.you : c.leader,
+      leaderPhone: phoneOf(c.leader), leaderVerified: PHONE[c.leader] === null,
+      showIntro: view === 'practicestart', introFacts: L.introFacts.map((x) => ({ x })),
+      phaseName: off ? '—' : L.phases[pi],
+      phaseNameStyle: 'color: ' + (off ? '#8C8BA8' : final || c.phase === 3 ? '#B4262A' : '#1B1A3A'),
+      phaseCaption: L.resets(tc),
+      phaseText: off ? '' : L.phases[pi] + ' · ' + L.resets(tc),
+      phaseLine: 'min-height: 18px; text-align: center; font-size: 13px; line-height: 18px; font-weight: 600; color: ' + (c.phase === 3 && !dim ? '#B4262A' : '#55557A'),
+      spendLine: practice ? L.spendPractice(10 - c.used) : L.spend(10 - c.used, spent),
+      leftStr: String(10 - c.used),
+      spentStr: practice ? 'ETB 0' : 'ETB ' + spent + ' / ' + max,
+      progressStyle: 'height: 6px; border-radius: 3px; width: ' + (practice ? 0 : Math.round((spent / max) * 100)) + '%; background: ' + (spent >= max ? '#F5A524' : '#1B1A3A'),
+      showToday: nearPct >= 0.8,
+      todayText: L.today(c.today),
+      todayStyle: 'display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 700; color: ' + (nearPct >= 1 ? '#B4262A' : '#8A5A00'),
+      showPhaseBanner: view === 'phase', showOff: off, showToast: view === 'rejected', showPlaced: view === 'accepted',
+      showTopupChips: view === 'topup', showDailyLink: view === 'daily', showSheet: view === 'first',
+      showHint: !!c.hint
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>F4 Fairness</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A">
+  <div style="height: 52px; padding: 0 8px; display: flex; align-items: center; gap: 4px">
+    <a href="{{nav.F2Settings}}" aria-label="{{t.back}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <h1 style="margin: 0; font-size: 18px; font-weight: 700">{{t.title}}</h1>
+  </div>
+
+  <div style="padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 10px">
+    <div style="border-radius: 18px; background: #FFFFFF; padding: 14px 16px; display: flex; gap: 12px; align-items: flex-start">
+      <div style="flex: none; width: 44px; height: 44px; border-radius: 14px; background: #E3F7EC; display: flex; align-items: center; justify-content: center">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#11793F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></div>
+      <div>
+        <div style="font-size: 16px; line-height: 22px; font-weight: 700">{{t.pledge}}</div>
+        <div style="font-size: 14px; line-height: 21px; color: #3D3D5C">{{t.pledgeBody}}</div>
+      </div>
+    </div>
+
+    <div style="border-radius: 18px; background: #FFFFFF; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 700">{{t.howTitle}}</h2>
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+        <div style="display: flex; gap: 10px; font-size: 14px; line-height: 21px"><b style="flex: none; width: 22px; height: 22px; border-radius: 11px; background: #EEF0F5; font-size: 12px; display: flex; align-items: center; justify-content: center">{{s.n}}</b><span>{{s.text}}</span></div>
+      </sc-for>
+    </div>
+
+    <div style="border-radius: 18px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px">
+      <h2 style="margin: 0; font-size: 15px; font-weight: 700">{{t.logTitle}}</h2>
+      <p style="margin: 0; font-size: 14px; line-height: 21px; color: #3D3D5C">{{t.logBody}}</p>
+      <sc-for list="{{logs}}" as="l" hint-placeholder-count="3">
+        <div style="{{l.row}}">
+          <span style="flex: 1; font-size: 13px; line-height: 18px"><b>{{l.name}}</b> · {{l.meta}}</span>
+          <a href="{{nav.A8BidLog}}" style="font-size: 13px; font-weight: 700; color: #067A5C">{{t.open}}</a>
+        </div>
+      </sc-for>
+      <button onClick="{{toggle}}" aria-expanded="{{expStr}}" style="margin-top: 4px; height: 40px; padding: 0; border: 0; background: transparent; font: inherit; color: #55557A; display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700">
+        <span>{{t.experts}}</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{chev}}"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <sc-if value="{{open}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <code style="font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 18px; background: #F5F6FA; border-radius: 10px; padding: 8px 10px; word-break: break-all">7f3c91ab 0e44d2c8 5b1fa0e9 c27d6634 …</code>
+          <div style="font-size: 12px; line-height: 17px; color: #55557A">{{t.codeNote}}</div>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { open: false }; }
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const nav = {};
+    ['F2Settings', 'A8BidLog'].forEach((k) => { nav[k] = (en ? k + 'EN' : k) + '.dc.html'; });
+    const t = en ? {
+      back: 'Back', title: 'Fairness', pledge: 'No house bidding', pledgeBody: 'DROP and its staff never bid in our own drops. No bots in real drops.',
+      howTitle: 'How the winner is decided', logTitle: 'Every bid is on record',
+      logBody: "Every bid is saved with its time and can't be changed later. Anyone can open a drop's bid log.",
+      open: 'Bid log', experts: 'For experts: today’s verification code',
+      codeNote: "A SHA-256 fingerprint of today's bid logs. If a log is changed later, the code won't match."
+    } : {
+      back: 'ተመለስ', title: 'ፍትሃዊነት', pledge: 'ቤቱ አይጫረትም', pledgeBody: 'DROP እና ሰራተኞቹ በራሳችን ጨረታዎች ፈፅሞ አይጫረቱም። በእውነተኛ ጨረታዎች ቦት የለም።',
+      howTitle: 'አሸናፊው እንዴት ይወሰናል', logTitle: 'እያንዳንዱ ቢድ ተመዝግቧል',
+      logBody: 'እያንዳንዱ ቢድ ከሰዓቱ ጋር ይመዘገባል፤ በኋላ ሊቀየር አይችልም። ማንኛውም ሰው የጨረታውን መዝገብ ማየት ይችላል።',
+      open: 'መዝገብ', experts: 'ለባለሙያዎች፦ የዛሬው ማረጋገጫ ኮድ',
+      codeNote: 'የዛሬው የቢድ መዝገቦች የSHA-256 ፊርማ ነው። መዝገቡ በኋላ ከተቀየረ ኮዱ አይመሳሰልም።'
+    };
+    const steps = (en ? [
+      'Our server keeps the clock, not your phone.',
+      'The last bid that reaches us before zero wins.',
+      'A bid that arrives late is never charged.'
+    ] : [
+      'ሰዓቱን የሚቆጥረው የእኛ አገልጋይ ነው፣ ስልክዎ አይደለም።',
+      'ሰዓቱ ዜሮ ከመድረሱ በፊት የደረሰን የመጨረሻ ቢድ ያሸንፋል።',
+      'ዘግይቶ የደረሰ ቢድ አይከፈልበትም።'
+    ]).map((text, i) => ({ n: String(i + 1), text }));
+    const L = en ? [
+      ['Galaxy A17', 'won by Abel_77 · 1,312 bids'], ['Tecno Spark 30', 'won by Hana_08 · yesterday'], ['Philips air fryer', 'cancelled · all refunded']
+    ] : [
+      ['Galaxy A17', 'አሸናፊ Abel_77 · 1,312 ቢድ'], ['Tecno Spark 30', 'አሸናፊ Hana_08 · ትላንት'], ['Philips air fryer', 'ተሰርዟል · ሁሉም ተመልሷል']
+    ];
+    const logs = L.map(([name, meta], i) => ({ name, meta, row: 'min-height: 44px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #EEF0F5' }));
+    const open = this.state.open;
+    return {
+      t, nav, steps, logs, open, expStr: open ? 'true' : 'false',
+      chev: open ? 'transform: rotate(180deg)' : '',
+      toggle: () => this.setState({ open: !this.state.open })
+    };
+  }
+}
+</script>
+</body>
+</html>

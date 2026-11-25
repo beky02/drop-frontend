@@ -1,0 +1,2263 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-18T13:40:23Z"
+ },
+ "title": "DROP — telebirr mini-app screens",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [
+  {
+   "id": "am",
+   "name": "Amharic · አማርኛ"
+  },
+  {
+   "id": "en",
+   "name": "English"
+  },
+  {
+   "id": "v2am",
+   "name": "V2 · Amharic (ideas from Fetan)"
+  },
+  {
+   "id": "v2en",
+   "name": "V2 · English (ideas from Fetan)"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 1520,
+   "title": "Flow map"
+  },
+  "DesignSystem.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 1440,
+   "h": 1400,
+   "title": "Design system"
+  },
+  "DesignSystem2.dc.html": {
+   "x": 3200,
+   "y": 0,
+   "w": 1440,
+   "h": 1400,
+   "title": "Design system · components 2"
+  },
+  "DesignSystem3.dc.html": {
+   "x": 4720,
+   "y": 0,
+   "w": 1240,
+   "h": 1320,
+   "title": "Design system · drop card, countdown & nav"
+  },
+  "A1Welcome.dc.html": {
+   "x": 0,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A1 · Welcome / consent",
+   "is_interactive": true
+  },
+  "A1WelcomeEN.dc.html": {
+   "x": 0,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A1 · Welcome / consent",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "A2Home.dc.html": {
+   "x": 440,
+   "y": 1960,
+   "w": 360,
+   "h": 2120,
+   "title": "A2 · Home — returning user",
+   "is_interactive": true
+  },
+  "A2HomeEN.dc.html": {
+   "x": 440,
+   "y": 1960,
+   "w": 360,
+   "h": 2120,
+   "title": "A2 · Home — returning user",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "A2bFirstVisit.dc.html": {
+   "x": 880,
+   "y": 1960,
+   "w": 360,
+   "h": 2470,
+   "title": "A2b · Home — first visit",
+   "is_interactive": true
+  },
+  "A2bFirstVisitEN.dc.html": {
+   "x": 880,
+   "y": 1960,
+   "w": 360,
+   "h": 2470,
+   "title": "A2b · Home — first visit",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "A3Detail.dc.html": {
+   "x": 1320,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A3 · Drop detail",
+   "is_interactive": true
+  },
+  "A3DetailEN.dc.html": {
+   "x": 1320,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A3 · Drop detail",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "A3bPrices.dc.html": {
+   "x": 1760,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A3b · Every bid price (sheet)",
+   "is_interactive": true
+  },
+  "A3bPricesEN.dc.html": {
+   "x": 1760,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A3b · Every bid price (sheet)",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "A3cLive.dc.html": {
+   "x": 2200,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A3c · Drop detail — live, not joined",
+   "is_interactive": true
+  },
+  "A3cLiveEN.dc.html": {
+   "x": 2200,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A3c · Drop detail — live, not joined",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "A4Joined.dc.html": {
+   "x": 2640,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A4 · Pay entry & join",
+   "is_interactive": true
+  },
+  "A4JoinedEN.dc.html": {
+   "x": 2640,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A4 · Pay entry & join",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "A4bLowBalance.dc.html": {
+   "x": 3080,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A4b · Not enough balance to join",
+   "is_interactive": true
+  },
+  "A4bLowBalanceEN.dc.html": {
+   "x": 3080,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A4b · Not enough balance to join",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "A4cJoinLive.dc.html": {
+   "x": 3520,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A4c · Join a live drop",
+   "is_interactive": true
+  },
+  "A4cJoinLiveEN.dc.html": {
+   "x": 3520,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A4c · Join a live drop",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "A5Intro.dc.html": {
+   "x": 3960,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A5a · Practice intro",
+   "is_interactive": true
+  },
+  "A5IntroEN.dc.html": {
+   "x": 3960,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A5a · Practice intro",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "A5Practice.dc.html": {
+   "x": 4400,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A5b · Practice drop",
+   "is_interactive": true
+  },
+  "A5PracticeEN.dc.html": {
+   "x": 4400,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A5b · Practice drop",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "A5Result.dc.html": {
+   "x": 4840,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A5c · Practice result",
+   "is_interactive": true
+  },
+  "A5ResultEN.dc.html": {
+   "x": 4840,
+   "y": 1960,
+   "w": 360,
+   "h": 800,
+   "title": "A5c · Practice result",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "A6Drops.dc.html": {
+   "x": 0,
+   "y": 4870,
+   "w": 360,
+   "h": 2880,
+   "title": "A6 · All drops (tab)",
+   "is_interactive": true
+  },
+  "A6DropsEN.dc.html": {
+   "x": 0,
+   "y": 4870,
+   "w": 360,
+   "h": 2880,
+   "title": "A6 · All drops (tab)",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "A7Winners.dc.html": {
+   "x": 440,
+   "y": 4870,
+   "w": 360,
+   "h": 1740,
+   "title": "A7 · Winners (tab)",
+   "is_interactive": true
+  },
+  "A7WinnersEN.dc.html": {
+   "x": 440,
+   "y": 4870,
+   "w": 360,
+   "h": 1740,
+   "title": "A7 · Winners (tab)",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "A8BidLog.dc.html": {
+   "x": 880,
+   "y": 4870,
+   "w": 360,
+   "h": 800,
+   "title": "A8 · Every bid (public log)",
+   "is_interactive": true
+  },
+  "A8BidLogEN.dc.html": {
+   "x": 880,
+   "y": 4870,
+   "w": 360,
+   "h": 800,
+   "title": "A8 · Every bid (public log)",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "B1Waiting.dc.html": {
+   "x": 0,
+   "y": 8190,
+   "w": 360,
+   "h": 800,
+   "title": "B1 · Waiting room",
+   "is_interactive": true
+  },
+  "B1WaitingEN.dc.html": {
+   "x": 0,
+   "y": 8190,
+   "w": 360,
+   "h": 800,
+   "title": "B1 · Waiting room",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "B2Topup.dc.html": {
+   "x": 440,
+   "y": 8190,
+   "w": 360,
+   "h": 800,
+   "title": "B2 · Top-up sheet",
+   "is_interactive": true
+  },
+  "B2TopupEN.dc.html": {
+   "x": 440,
+   "y": 8190,
+   "w": 360,
+   "h": 800,
+   "title": "B2 · Top-up sheet",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "B3Telebirr.dc.html": {
+   "x": 880,
+   "y": 8190,
+   "w": 360,
+   "h": 800,
+   "title": "B3 · telebirr payment hand-off",
+   "is_interactive": true
+  },
+  "B3TelebirrEN.dc.html": {
+   "x": 880,
+   "y": 8190,
+   "w": 360,
+   "h": 800,
+   "title": "B3 · telebirr payment hand-off",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "B4TopupDone.dc.html": {
+   "x": 1320,
+   "y": 8190,
+   "w": 360,
+   "h": 800,
+   "title": "B4 · Top-up success",
+   "is_interactive": true
+  },
+  "B4TopupDoneEN.dc.html": {
+   "x": 1320,
+   "y": 8190,
+   "w": 360,
+   "h": 800,
+   "title": "B4 · Top-up success",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "C1FirstBid.dc.html": {
+   "x": 0,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C1 · Before your first bid"
+  },
+  "C1FirstBidEN.dc.html": {
+   "x": 0,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C1 · Before your first bid",
+   "page": "en"
+  },
+  "C2Loading.dc.html": {
+   "x": 440,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C2 · Bid sending (locked)"
+  },
+  "C2LoadingEN.dc.html": {
+   "x": 440,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C2 · Bid sending (locked)",
+   "page": "en"
+  },
+  "C3Accepted.dc.html": {
+   "x": 880,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C3 · Bid placed"
+  },
+  "C3AcceptedEN.dc.html": {
+   "x": 880,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C3 · Bid placed",
+   "page": "en"
+  },
+  "C4Leading.dc.html": {
+   "x": 1320,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C4 · You're leading"
+  },
+  "C4LeadingEN.dc.html": {
+   "x": 1320,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C4 · You're leading",
+   "page": "en"
+  },
+  "LiveRoom.dc.html": {
+   "x": 1760,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C5 · Outbid (live room component)"
+  },
+  "C5OutbidEN.dc.html": {
+   "x": 1760,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C5 · Outbid",
+   "page": "en"
+  },
+  "C6Phase.dc.html": {
+   "x": 2200,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C6 · Phase change banner"
+  },
+  "C6PhaseEN.dc.html": {
+   "x": 2200,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C6 · Phase change banner",
+   "page": "en"
+  },
+  "C7Final.dc.html": {
+   "x": 2640,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C7 · Final 10 seconds"
+  },
+  "C7FinalEN.dc.html": {
+   "x": 2640,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C7 · Final 10 seconds",
+   "page": "en"
+  },
+  "C8Rejected.dc.html": {
+   "x": 3080,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C8 · Too late (rejected)"
+  },
+  "C8RejectedEN.dc.html": {
+   "x": 3080,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C8 · Too late (rejected)",
+   "page": "en"
+  },
+  "C9TopUp.dc.html": {
+   "x": 3520,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C9a · Top up to bid"
+  },
+  "C9TopUpEN.dc.html": {
+   "x": 3520,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C9a · Top up to bid",
+   "page": "en"
+  },
+  "C9AllUsed.dc.html": {
+   "x": 3960,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C9b · All 10 bids used"
+  },
+  "C9AllUsedEN.dc.html": {
+   "x": 3960,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C9b · All 10 bids used",
+   "page": "en"
+  },
+  "C9DailyLimit.dc.html": {
+   "x": 4400,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C9c · Daily limit reached"
+  },
+  "C9DailyLimitEN.dc.html": {
+   "x": 4400,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C9c · Daily limit reached",
+   "page": "en"
+  },
+  "C10Reconnecting.dc.html": {
+   "x": 4840,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C10 · Reconnecting"
+  },
+  "C10ReconnectingEN.dc.html": {
+   "x": 4840,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C10 · Reconnecting",
+   "page": "en"
+  },
+  "C11NearLimit.dc.html": {
+   "x": 5280,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C11 · Near daily limit"
+  },
+  "C11NearLimitEN.dc.html": {
+   "x": 5280,
+   "y": 9430,
+   "w": 360,
+   "h": 800,
+   "title": "C11 · Near daily limit",
+   "page": "en"
+  },
+  "D1Won.dc.html": {
+   "x": 0,
+   "y": 10670,
+   "w": 360,
+   "h": 800,
+   "title": "D1 · Won",
+   "is_interactive": true
+  },
+  "D1WonEN.dc.html": {
+   "x": 0,
+   "y": 10670,
+   "w": 360,
+   "h": 800,
+   "title": "D1 · Won",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "Result.dc.html": {
+   "x": 440,
+   "y": 10670,
+   "w": 360,
+   "h": 800,
+   "title": "D2 · Lost (result component)",
+   "is_interactive": true
+  },
+  "D2LostEN.dc.html": {
+   "x": 440,
+   "y": 10670,
+   "w": 360,
+   "h": 800,
+   "title": "D2 · Lost",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "D3Cancelled.dc.html": {
+   "x": 880,
+   "y": 10670,
+   "w": 360,
+   "h": 800,
+   "title": "D3 · Cancelled",
+   "is_interactive": true
+  },
+  "D3CancelledEN.dc.html": {
+   "x": 880,
+   "y": 10670,
+   "w": 360,
+   "h": 800,
+   "title": "D3 · Cancelled",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "D4NoWinner.dc.html": {
+   "x": 1320,
+   "y": 10670,
+   "w": 360,
+   "h": 800,
+   "title": "D4 · No winner",
+   "is_interactive": true
+  },
+  "D4NoWinnerEN.dc.html": {
+   "x": 1320,
+   "y": 10670,
+   "w": 360,
+   "h": 800,
+   "title": "D4 · No winner",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "E1Confirm.dc.html": {
+   "x": 0,
+   "y": 11910,
+   "w": 360,
+   "h": 800,
+   "title": "E1 · Confirm name & phone",
+   "is_interactive": true
+  },
+  "E1ConfirmEN.dc.html": {
+   "x": 0,
+   "y": 11910,
+   "w": 360,
+   "h": 800,
+   "title": "E1 · Confirm name & phone",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "E2CallBack.dc.html": {
+   "x": 440,
+   "y": 11910,
+   "w": 360,
+   "h": 800,
+   "title": "E2 · We'll call you",
+   "is_interactive": true
+  },
+  "E2CallBackEN.dc.html": {
+   "x": 440,
+   "y": 11910,
+   "w": 360,
+   "h": 800,
+   "title": "E2 · We'll call you",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "E3Status.dc.html": {
+   "x": 880,
+   "y": 11910,
+   "w": 360,
+   "h": 800,
+   "title": "E3 · Prize status",
+   "is_interactive": true
+  },
+  "E3StatusEN.dc.html": {
+   "x": 880,
+   "y": 11910,
+   "w": 360,
+   "h": 800,
+   "title": "E3 · Prize status",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "F1Wallet.dc.html": {
+   "x": 0,
+   "y": 13150,
+   "w": 360,
+   "h": 800,
+   "title": "F1 · Wallet",
+   "is_interactive": true
+  },
+  "F1WalletEN.dc.html": {
+   "x": 0,
+   "y": 13150,
+   "w": 360,
+   "h": 800,
+   "title": "F1 · Wallet",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "F2Settings.dc.html": {
+   "x": 440,
+   "y": 13150,
+   "w": 360,
+   "h": 800,
+   "title": "F2 · Settings",
+   "is_interactive": true
+  },
+  "F2SettingsEN.dc.html": {
+   "x": 440,
+   "y": 13150,
+   "w": 360,
+   "h": 800,
+   "title": "F2 · Settings",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "F3HowItWorks.dc.html": {
+   "x": 880,
+   "y": 13150,
+   "w": 360,
+   "h": 800,
+   "title": "F3 · How it works",
+   "is_interactive": true
+  },
+  "F3HowItWorksEN.dc.html": {
+   "x": 880,
+   "y": 13150,
+   "w": 360,
+   "h": 800,
+   "title": "F3 · How it works",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "F4Fairness.dc.html": {
+   "x": 1320,
+   "y": 13150,
+   "w": 360,
+   "h": 800,
+   "title": "F4 · Fairness",
+   "is_interactive": true
+  },
+  "F4FairnessEN.dc.html": {
+   "x": 1320,
+   "y": 13150,
+   "w": 360,
+   "h": 800,
+   "title": "F4 · Fairness",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "F5Limits.dc.html": {
+   "x": 1760,
+   "y": 13150,
+   "w": 360,
+   "h": 800,
+   "title": "F5 · My limits",
+   "is_interactive": true
+  },
+  "F5LimitsEN.dc.html": {
+   "x": 1760,
+   "y": 13150,
+   "w": 360,
+   "h": 800,
+   "title": "F5 · My limits",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "F6Help.dc.html": {
+   "x": 2200,
+   "y": 13150,
+   "w": 360,
+   "h": 800,
+   "title": "F6 · Help & support",
+   "is_interactive": true
+  },
+  "F6HelpEN.dc.html": {
+   "x": 2200,
+   "y": 13150,
+   "w": 360,
+   "h": 800,
+   "title": "F6 · Help & support",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "F7RealityCheck.dc.html": {
+   "x": 2640,
+   "y": 13150,
+   "w": 360,
+   "h": 800,
+   "title": "F7 · Reality check",
+   "is_interactive": true
+  },
+  "F7RealityCheckEN.dc.html": {
+   "x": 2640,
+   "y": 13150,
+   "w": 360,
+   "h": 800,
+   "title": "F7 · Reality check",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "States.dc.html": {
+   "x": 0,
+   "y": 14390,
+   "w": 360,
+   "h": 800,
+   "title": "G1 · Loading (states component)",
+   "is_interactive": true
+  },
+  "G1LoadingEN.dc.html": {
+   "x": 0,
+   "y": 14390,
+   "w": 360,
+   "h": 800,
+   "title": "G1 · Loading",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "G2Empty.dc.html": {
+   "x": 440,
+   "y": 14390,
+   "w": 360,
+   "h": 800,
+   "title": "G2 · No drops right now",
+   "is_interactive": true
+  },
+  "G2EmptyEN.dc.html": {
+   "x": 440,
+   "y": 14390,
+   "w": 360,
+   "h": 800,
+   "title": "G2 · No drops right now",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "G3Offline.dc.html": {
+   "x": 880,
+   "y": 14390,
+   "w": 360,
+   "h": 800,
+   "title": "G3 · Offline",
+   "is_interactive": true
+  },
+  "G3OfflineEN.dc.html": {
+   "x": 880,
+   "y": 14390,
+   "w": 360,
+   "h": 800,
+   "title": "G3 · Offline",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "G4PayFailed.dc.html": {
+   "x": 1320,
+   "y": 14390,
+   "w": 360,
+   "h": 800,
+   "title": "G4 · Payment failed",
+   "is_interactive": true
+  },
+  "G4PayFailedEN.dc.html": {
+   "x": 1320,
+   "y": 14390,
+   "w": 360,
+   "h": 800,
+   "title": "G4 · Payment failed",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "G5Closed.dc.html": {
+   "x": 1760,
+   "y": 14390,
+   "w": 360,
+   "h": 800,
+   "title": "G5 · Drop already ended",
+   "is_interactive": true
+  },
+  "G5ClosedEN.dc.html": {
+   "x": 1760,
+   "y": 14390,
+   "w": 360,
+   "h": 800,
+   "title": "G5 · Drop already ended",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "G6OnBreak.dc.html": {
+   "x": 2200,
+   "y": 14390,
+   "w": 360,
+   "h": 800,
+   "title": "G6 · On a break",
+   "is_interactive": true
+  },
+  "G6OnBreakEN.dc.html": {
+   "x": 2200,
+   "y": 14390,
+   "w": 360,
+   "h": 800,
+   "title": "G6 · On a break",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "G7Unreachable.dc.html": {
+   "x": 2640,
+   "y": 14390,
+   "w": 360,
+   "h": 800,
+   "title": "G7 · We couldn't reach you",
+   "is_interactive": true
+  },
+  "G7UnreachableEN.dc.html": {
+   "x": 2640,
+   "y": 14390,
+   "w": 360,
+   "h": 800,
+   "title": "G7 · We couldn't reach you",
+   "is_interactive": true,
+   "page": "en"
+  },
+  "V2Auth.dc.html": {
+   "x": 0,
+   "y": 400,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Welcome — inside telebirr (one tap)",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2AuthEN.dc.html": {
+   "x": 0,
+   "y": 400,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Welcome — inside telebirr (one tap)",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2AuthPhone.dc.html": {
+   "x": 440,
+   "y": 400,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Phone number",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2AuthPhoneEN.dc.html": {
+   "x": 440,
+   "y": 400,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Phone number",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2AuthPhoneError.dc.html": {
+   "x": 880,
+   "y": 400,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Phone number — error",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2AuthPhoneErrorEN.dc.html": {
+   "x": 880,
+   "y": 400,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Phone number — error",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2AuthCode.dc.html": {
+   "x": 1320,
+   "y": 400,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Enter code (auto-fills)",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2AuthCodeEN.dc.html": {
+   "x": 1320,
+   "y": 400,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Enter code (auto-fills)",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2AuthCodeError.dc.html": {
+   "x": 1760,
+   "y": 400,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Enter code — wrong code",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2AuthCodeErrorEN.dc.html": {
+   "x": 1760,
+   "y": 400,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Enter code — wrong code",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2AuthCodeResend.dc.html": {
+   "x": 2200,
+   "y": 400,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Enter code — resend or call",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2AuthCodeResendEN.dc.html": {
+   "x": 2200,
+   "y": 400,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Enter code — resend or call",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2AuthProfile.dc.html": {
+   "x": 2640,
+   "y": 400,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · New account — nickname & 18+",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2AuthProfileEN.dc.html": {
+   "x": 2640,
+   "y": 400,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · New account — nickname & 18+",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Home.dc.html": {
+   "x": 0,
+   "y": 1640,
+   "w": 360,
+   "h": 2380,
+   "title": "V2 · Home — returning (Your drops strip)",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2HomeEN.dc.html": {
+   "x": 0,
+   "y": 1640,
+   "w": 360,
+   "h": 2380,
+   "title": "V2 · Home — returning (Your drops strip)",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2HomeFirst.dc.html": {
+   "x": 440,
+   "y": 1640,
+   "w": 360,
+   "h": 3020,
+   "title": "V2 · Home — first visit (starter drop)",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2HomeFirstEN.dc.html": {
+   "x": 440,
+   "y": 1640,
+   "w": 360,
+   "h": 3020,
+   "title": "V2 · Home — first visit (starter drop)",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Story.dc.html": {
+   "x": 880,
+   "y": 1640,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Story explainer",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2StoryEN.dc.html": {
+   "x": 880,
+   "y": 1640,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Story explainer",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Practice.dc.html": {
+   "x": 1320,
+   "y": 1640,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Practice 1 · watch a round",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2PracticeEN.dc.html": {
+   "x": 1320,
+   "y": 1640,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Practice 1 · watch a round",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2PracticeQuiz.dc.html": {
+   "x": 1760,
+   "y": 1640,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Practice 2 · quiz",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2PracticeQuizEN.dc.html": {
+   "x": 1760,
+   "y": 1640,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Practice 2 · quiz",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2PracticeDone.dc.html": {
+   "x": 2200,
+   "y": 1640,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Practice 3 · real screen",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2PracticeDoneEN.dc.html": {
+   "x": 2200,
+   "y": 1640,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Practice 3 · real screen",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Starter.dc.html": {
+   "x": 0,
+   "y": 5100,
+   "w": 360,
+   "h": 860,
+   "title": "V2 · Starter drop (ETB 10 at most)",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2StarterEN.dc.html": {
+   "x": 0,
+   "y": 5100,
+   "w": 360,
+   "h": 860,
+   "title": "V2 · Starter drop (ETB 10 at most)",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2StarterJoin.dc.html": {
+   "x": 440,
+   "y": 5100,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Join the starter drop",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2StarterJoinEN.dc.html": {
+   "x": 440,
+   "y": 5100,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Join the starter drop",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Share.dc.html": {
+   "x": 880,
+   "y": 5100,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Share a drop (no rewards)",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2ShareEN.dc.html": {
+   "x": 880,
+   "y": 5100,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Share a drop (no rewards)",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Detail.dc.html": {
+   "x": 0,
+   "y": 6400,
+   "w": 360,
+   "h": 920,
+   "title": "V2 · Detail — enough balance",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2DetailEN.dc.html": {
+   "x": 0,
+   "y": 6400,
+   "w": 360,
+   "h": 920,
+   "title": "V2 · Detail — enough balance",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2DetailLow.dc.html": {
+   "x": 440,
+   "y": 6400,
+   "w": 360,
+   "h": 920,
+   "title": "V2 · Detail — low balance",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2DetailLowEN.dc.html": {
+   "x": 440,
+   "y": 6400,
+   "w": 360,
+   "h": 920,
+   "title": "V2 · Detail — low balance",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2DetailJoined.dc.html": {
+   "x": 880,
+   "y": 6400,
+   "w": 360,
+   "h": 920,
+   "title": "V2 · Detail — already joined",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2DetailJoinedEN.dc.html": {
+   "x": 880,
+   "y": 6400,
+   "w": 360,
+   "h": 920,
+   "title": "V2 · Detail — already joined",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Join.dc.html": {
+   "x": 0,
+   "y": 7760,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Join — first time (consent)",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2JoinEN.dc.html": {
+   "x": 0,
+   "y": 7760,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Join — first time (consent)",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2JoinLive.dc.html": {
+   "x": 440,
+   "y": 7760,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Join a live drop",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2JoinLiveEN.dc.html": {
+   "x": 440,
+   "y": 7760,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Join a live drop",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2JoinLow.dc.html": {
+   "x": 880,
+   "y": 7760,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Top up & join",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2JoinLowEN.dc.html": {
+   "x": 880,
+   "y": 7760,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Top up & join",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Joining.dc.html": {
+   "x": 1320,
+   "y": 7760,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Joining (after telebirr)",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2JoiningEN.dc.html": {
+   "x": 1320,
+   "y": 7760,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Joining (after telebirr)",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Joined.dc.html": {
+   "x": 1760,
+   "y": 7760,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · You're in",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2JoinedEN.dc.html": {
+   "x": 1760,
+   "y": 7760,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · You're in",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Waiting.dc.html": {
+   "x": 2200,
+   "y": 7760,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Waiting room (4 min to go)",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2WaitingEN.dc.html": {
+   "x": 2200,
+   "y": 7760,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Waiting room (4 min to go)",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2LiveJoined.dc.html": {
+   "x": 0,
+   "y": 9000,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Live — just joined (no blocking sheet)",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2LiveJoinedEN.dc.html": {
+   "x": 0,
+   "y": 9000,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Live — just joined (no blocking sheet)",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Live.dc.html": {
+   "x": 440,
+   "y": 9000,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Live — outbid",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2LiveEN.dc.html": {
+   "x": 440,
+   "y": 9000,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Live — outbid",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2LiveLeading.dc.html": {
+   "x": 880,
+   "y": 9000,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Live — you're leading",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2LiveLeadingEN.dc.html": {
+   "x": 880,
+   "y": 9000,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Live — you're leading",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2LiveLoading.dc.html": {
+   "x": 1320,
+   "y": 9000,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Live — bid sending",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2LiveLoadingEN.dc.html": {
+   "x": 1320,
+   "y": 9000,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Live — bid sending",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2LiveFinal.dc.html": {
+   "x": 1760,
+   "y": 9000,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Live — final phase",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2LiveFinalEN.dc.html": {
+   "x": 1760,
+   "y": 9000,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Live — final phase",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2LiveLowBal.dc.html": {
+   "x": 2200,
+   "y": 9000,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Live — balance too low",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2LiveLowBalEN.dc.html": {
+   "x": 2200,
+   "y": 9000,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Live — balance too low",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Drops.dc.html": {
+   "x": 0,
+   "y": 10240,
+   "w": 360,
+   "h": 2880,
+   "title": "V2 · All drops",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2DropsEN.dc.html": {
+   "x": 0,
+   "y": 10240,
+   "w": 360,
+   "h": 2880,
+   "title": "V2 · All drops",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2MyDrops.dc.html": {
+   "x": 440,
+   "y": 10240,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · My drops — active",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2MyDropsEN.dc.html": {
+   "x": 440,
+   "y": 10240,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · My drops — active",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2MyDropsFinished.dc.html": {
+   "x": 880,
+   "y": 10240,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · My drops — finished",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2MyDropsFinishedEN.dc.html": {
+   "x": 880,
+   "y": 10240,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · My drops — finished",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2MyDropsEmpty.dc.html": {
+   "x": 1320,
+   "y": 10240,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · My drops — empty",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2MyDropsEmptyEN.dc.html": {
+   "x": 1320,
+   "y": 10240,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · My drops — empty",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Winners.dc.html": {
+   "x": 1760,
+   "y": 10240,
+   "w": 360,
+   "h": 1740,
+   "title": "V2 · Winners",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2WinnersEN.dc.html": {
+   "x": 1760,
+   "y": 10240,
+   "w": 360,
+   "h": 1740,
+   "title": "V2 · Winners",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Result.dc.html": {
+   "x": 2200,
+   "y": 10240,
+   "w": 360,
+   "h": 1320,
+   "title": "V2 · Result — share card",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2ResultEN.dc.html": {
+   "x": 2200,
+   "y": 10240,
+   "w": 360,
+   "h": 1320,
+   "title": "V2 · Result — share card",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Me.dc.html": {
+   "x": 0,
+   "y": 13560,
+   "w": 360,
+   "h": 1660,
+   "title": "V2 · Me (smart button)",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2MeEN.dc.html": {
+   "x": 0,
+   "y": 13560,
+   "w": 360,
+   "h": 1660,
+   "title": "V2 · Me (smart button)",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2MeStates.dc.html": {
+   "x": 440,
+   "y": 13560,
+   "w": 360,
+   "h": 860,
+   "title": "V2 · Me — smart button states",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2MeStatesEN.dc.html": {
+   "x": 440,
+   "y": 13560,
+   "w": 360,
+   "h": 860,
+   "title": "V2 · Me — smart button states",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2MeLanguage.dc.html": {
+   "x": 880,
+   "y": 13560,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Me — choose language",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2MeLanguageEN.dc.html": {
+   "x": 880,
+   "y": 13560,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Me — choose language",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Wallet.dc.html": {
+   "x": 1320,
+   "y": 13560,
+   "w": 360,
+   "h": 1040,
+   "title": "V2 · Wallet & top up",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2WalletEN.dc.html": {
+   "x": 1320,
+   "y": 13560,
+   "w": 360,
+   "h": 1040,
+   "title": "V2 · Wallet & top up",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Transactions.dc.html": {
+   "x": 1760,
+   "y": 13560,
+   "w": 360,
+   "h": 1060,
+   "title": "V2 · Transactions",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2TransactionsEN.dc.html": {
+   "x": 1760,
+   "y": 13560,
+   "w": 360,
+   "h": 1060,
+   "title": "V2 · Transactions",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2TransactionsEmpty.dc.html": {
+   "x": 2200,
+   "y": 13560,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Transactions — empty",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2TransactionsEmptyEN.dc.html": {
+   "x": 2200,
+   "y": 13560,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Transactions — empty",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2Notifications.dc.html": {
+   "x": 2640,
+   "y": 13560,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Notifications",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2NotificationsEN.dc.html": {
+   "x": 2640,
+   "y": 13560,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Notifications",
+   "is_interactive": true,
+   "page": "v2en"
+  },
+  "V2NotificationsEmpty.dc.html": {
+   "x": 3080,
+   "y": 13560,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Notifications — empty",
+   "is_interactive": true,
+   "page": "v2am"
+  },
+  "V2NotificationsEmptyEN.dc.html": {
+   "x": 3080,
+   "y": 13560,
+   "w": 360,
+   "h": 800,
+   "title": "V2 · Notifications — empty",
+   "is_interactive": true,
+   "page": "v2en"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "DesignSystem.dc.html",
+  "DesignSystem2.dc.html",
+  "DesignSystem3.dc.html",
+  "A1Welcome.dc.html",
+  "A2Home.dc.html",
+  "A2bFirstVisit.dc.html",
+  "A3Detail.dc.html",
+  "A3bPrices.dc.html",
+  "A3cLive.dc.html",
+  "A4Joined.dc.html",
+  "A4bLowBalance.dc.html",
+  "A4cJoinLive.dc.html",
+  "A5Intro.dc.html",
+  "A5Practice.dc.html",
+  "A5Result.dc.html",
+  "A6Drops.dc.html",
+  "A7Winners.dc.html",
+  "A8BidLog.dc.html",
+  "B1Waiting.dc.html",
+  "B2Topup.dc.html",
+  "B3Telebirr.dc.html",
+  "B4TopupDone.dc.html",
+  "C1FirstBid.dc.html",
+  "C2Loading.dc.html",
+  "C3Accepted.dc.html",
+  "C4Leading.dc.html",
+  "LiveRoom.dc.html",
+  "C6Phase.dc.html",
+  "C7Final.dc.html",
+  "C8Rejected.dc.html",
+  "C9TopUp.dc.html",
+  "C9AllUsed.dc.html",
+  "C9DailyLimit.dc.html",
+  "C10Reconnecting.dc.html",
+  "C11NearLimit.dc.html",
+  "D1Won.dc.html",
+  "Result.dc.html",
+  "D3Cancelled.dc.html",
+  "D4NoWinner.dc.html",
+  "E1Confirm.dc.html",
+  "E2CallBack.dc.html",
+  "E3Status.dc.html",
+  "F1Wallet.dc.html",
+  "F2Settings.dc.html",
+  "F3HowItWorks.dc.html",
+  "F4Fairness.dc.html",
+  "F5Limits.dc.html",
+  "F6Help.dc.html",
+  "F7RealityCheck.dc.html",
+  "States.dc.html",
+  "G2Empty.dc.html",
+  "G3Offline.dc.html",
+  "G4PayFailed.dc.html",
+  "G5Closed.dc.html",
+  "G6OnBreak.dc.html",
+  "G7Unreachable.dc.html",
+  "A1WelcomeEN.dc.html",
+  "A2HomeEN.dc.html",
+  "A2bFirstVisitEN.dc.html",
+  "A3DetailEN.dc.html",
+  "A3bPricesEN.dc.html",
+  "A3cLiveEN.dc.html",
+  "A4JoinedEN.dc.html",
+  "A4bLowBalanceEN.dc.html",
+  "A4cJoinLiveEN.dc.html",
+  "A5IntroEN.dc.html",
+  "A5PracticeEN.dc.html",
+  "A5ResultEN.dc.html",
+  "A6DropsEN.dc.html",
+  "A7WinnersEN.dc.html",
+  "A8BidLogEN.dc.html",
+  "B1WaitingEN.dc.html",
+  "B2TopupEN.dc.html",
+  "B3TelebirrEN.dc.html",
+  "B4TopupDoneEN.dc.html",
+  "C1FirstBidEN.dc.html",
+  "C2LoadingEN.dc.html",
+  "C3AcceptedEN.dc.html",
+  "C4LeadingEN.dc.html",
+  "C5OutbidEN.dc.html",
+  "C6PhaseEN.dc.html",
+  "C7FinalEN.dc.html",
+  "C8RejectedEN.dc.html",
+  "C9TopUpEN.dc.html",
+  "C9AllUsedEN.dc.html",
+  "C9DailyLimitEN.dc.html",
+  "C10ReconnectingEN.dc.html",
+  "C11NearLimitEN.dc.html",
+  "D1WonEN.dc.html",
+  "D2LostEN.dc.html",
+  "D3CancelledEN.dc.html",
+  "D4NoWinnerEN.dc.html",
+  "E1ConfirmEN.dc.html",
+  "E2CallBackEN.dc.html",
+  "E3StatusEN.dc.html",
+  "F1WalletEN.dc.html",
+  "F2SettingsEN.dc.html",
+  "F3HowItWorksEN.dc.html",
+  "F4FairnessEN.dc.html",
+  "F5LimitsEN.dc.html",
+  "F6HelpEN.dc.html",
+  "F7RealityCheckEN.dc.html",
+  "G1LoadingEN.dc.html",
+  "G2EmptyEN.dc.html",
+  "G3OfflineEN.dc.html",
+  "G4PayFailedEN.dc.html",
+  "G5ClosedEN.dc.html",
+  "G6OnBreakEN.dc.html",
+  "G7UnreachableEN.dc.html",
+  "V2Auth.dc.html",
+  "V2AuthEN.dc.html",
+  "V2AuthPhone.dc.html",
+  "V2AuthPhoneEN.dc.html",
+  "V2AuthPhoneError.dc.html",
+  "V2AuthPhoneErrorEN.dc.html",
+  "V2AuthCode.dc.html",
+  "V2AuthCodeEN.dc.html",
+  "V2AuthCodeError.dc.html",
+  "V2AuthCodeErrorEN.dc.html",
+  "V2AuthCodeResend.dc.html",
+  "V2AuthCodeResendEN.dc.html",
+  "V2AuthProfile.dc.html",
+  "V2AuthProfileEN.dc.html",
+  "V2Home.dc.html",
+  "V2HomeEN.dc.html",
+  "V2HomeFirst.dc.html",
+  "V2HomeFirstEN.dc.html",
+  "V2Story.dc.html",
+  "V2StoryEN.dc.html",
+  "V2Practice.dc.html",
+  "V2PracticeEN.dc.html",
+  "V2PracticeQuiz.dc.html",
+  "V2PracticeQuizEN.dc.html",
+  "V2PracticeDone.dc.html",
+  "V2PracticeDoneEN.dc.html",
+  "V2Starter.dc.html",
+  "V2StarterEN.dc.html",
+  "V2StarterJoin.dc.html",
+  "V2StarterJoinEN.dc.html",
+  "V2Share.dc.html",
+  "V2ShareEN.dc.html",
+  "V2Detail.dc.html",
+  "V2DetailEN.dc.html",
+  "V2DetailLow.dc.html",
+  "V2DetailLowEN.dc.html",
+  "V2DetailJoined.dc.html",
+  "V2DetailJoinedEN.dc.html",
+  "V2Join.dc.html",
+  "V2JoinEN.dc.html",
+  "V2JoinLive.dc.html",
+  "V2JoinLiveEN.dc.html",
+  "V2JoinLow.dc.html",
+  "V2JoinLowEN.dc.html",
+  "V2Joining.dc.html",
+  "V2JoiningEN.dc.html",
+  "V2Joined.dc.html",
+  "V2JoinedEN.dc.html",
+  "V2Waiting.dc.html",
+  "V2WaitingEN.dc.html",
+  "V2LiveJoined.dc.html",
+  "V2LiveJoinedEN.dc.html",
+  "V2Live.dc.html",
+  "V2LiveEN.dc.html",
+  "V2LiveLeading.dc.html",
+  "V2LiveLeadingEN.dc.html",
+  "V2LiveLoading.dc.html",
+  "V2LiveLoadingEN.dc.html",
+  "V2LiveFinal.dc.html",
+  "V2LiveFinalEN.dc.html",
+  "V2LiveLowBal.dc.html",
+  "V2LiveLowBalEN.dc.html",
+  "V2Drops.dc.html",
+  "V2DropsEN.dc.html",
+  "V2MyDrops.dc.html",
+  "V2MyDropsEN.dc.html",
+  "V2MyDropsFinished.dc.html",
+  "V2MyDropsFinishedEN.dc.html",
+  "V2MyDropsEmpty.dc.html",
+  "V2MyDropsEmptyEN.dc.html",
+  "V2Winners.dc.html",
+  "V2WinnersEN.dc.html",
+  "V2Result.dc.html",
+  "V2ResultEN.dc.html",
+  "V2Me.dc.html",
+  "V2MeEN.dc.html",
+  "V2MeStates.dc.html",
+  "V2MeStatesEN.dc.html",
+  "V2MeLanguage.dc.html",
+  "V2MeLanguageEN.dc.html",
+  "V2Wallet.dc.html",
+  "V2WalletEN.dc.html",
+  "V2Transactions.dc.html",
+  "V2TransactionsEN.dc.html",
+  "V2TransactionsEmpty.dc.html",
+  "V2TransactionsEmptyEN.dc.html",
+  "V2Notifications.dc.html",
+  "V2NotificationsEN.dc.html",
+  "V2NotificationsEmpty.dc.html",
+  "V2NotificationsEmptyEN.dc.html"
+ ],
+ "notes": {
+  "t0": {
+   "x": 0,
+   "y": -300,
+   "text": "DROP — flow map & design system",
+   "kind": "title1",
+   "maxW": 5960
+  },
+  "enTitle": {
+   "x": 0,
+   "y": 1260,
+   "text": "DROP — English screens (same flows as the Amharic page)",
+   "kind": "title1",
+   "maxW": 5200,
+   "page": "en"
+  },
+  "tA": {
+   "x": 0,
+   "y": 1680,
+   "text": "Flow A — First visit → joined",
+   "kind": "title1",
+   "maxW": 5200
+  },
+  "enA": {
+   "x": 0,
+   "y": 1680,
+   "text": "Flow A — First visit → joined",
+   "kind": "title1",
+   "maxW": 5200,
+   "page": "en"
+  },
+  "tA2": {
+   "x": 0,
+   "y": 4590,
+   "text": "Flow A+ — Bottom-nav tabs: Drops, Winners, Every bid",
+   "kind": "title1",
+   "maxW": 1760
+  },
+  "enA2": {
+   "x": 0,
+   "y": 4590,
+   "text": "Flow A+ — Bottom-nav tabs: Drops, Winners, Every bid",
+   "kind": "title1",
+   "maxW": 1760,
+   "page": "en"
+  },
+  "tB": {
+   "x": 0,
+   "y": 7910,
+   "text": "Flow B — Get ready",
+   "kind": "title1",
+   "maxW": 1760
+  },
+  "enB": {
+   "x": 0,
+   "y": 7910,
+   "text": "Flow B — Get ready",
+   "kind": "title1",
+   "maxW": 1760,
+   "page": "en"
+  },
+  "tC": {
+   "x": 0,
+   "y": 9150,
+   "text": "Flow C — Live bidding, every state",
+   "kind": "title1",
+   "maxW": 5640
+  },
+  "enC": {
+   "x": 0,
+   "y": 9150,
+   "text": "Flow C — Live bidding, every state",
+   "kind": "title1",
+   "maxW": 5640,
+   "page": "en"
+  },
+  "tD": {
+   "x": 0,
+   "y": 10390,
+   "text": "Flow D — Result",
+   "kind": "title1",
+   "maxW": 1760
+  },
+  "enD": {
+   "x": 0,
+   "y": 10390,
+   "text": "Flow D — Result",
+   "kind": "title1",
+   "maxW": 1760,
+   "page": "en"
+  },
+  "tE": {
+   "x": 0,
+   "y": 11630,
+   "text": "Flow E — Claim prize (our team calls the winner)",
+   "kind": "title1",
+   "maxW": 1760
+  },
+  "enE": {
+   "x": 0,
+   "y": 11630,
+   "text": "Flow E — Claim prize (our team calls the winner)",
+   "kind": "title1",
+   "maxW": 1760,
+   "page": "en"
+  },
+  "tF": {
+   "x": 0,
+   "y": 12870,
+   "text": "Flow F — Wallet & Settings",
+   "kind": "title1",
+   "maxW": 3000
+  },
+  "enF": {
+   "x": 0,
+   "y": 12870,
+   "text": "Flow F — Wallet & Settings",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "en"
+  },
+  "tG": {
+   "x": 0,
+   "y": 14110,
+   "text": "Flow G — Loading, empty, error & edge states",
+   "kind": "title1",
+   "maxW": 3000
+  },
+  "enG": {
+   "x": 0,
+   "y": 14110,
+   "text": "Flow G — Loading, empty, error & edge states",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "en"
+  },
+  "motion": {
+   "x": 5720,
+   "y": 9430,
+   "w": 360,
+   "fill": "teal",
+   "size": "m",
+   "text": "Motion & haptics (annotated, not animated)\n\n• Tap to bid: the button shows a spinner and locks until the server answers, so nobody pays twice.\n• Bid placed: one short haptic and a green toast.\n• Outbid: double haptic, amber status slides in.\n• Last 10 s: clock turns red and pulses once a second (scale 1 → 1.06).\n• Phase change: banner slides down, stays 3 s.\n• A5 and C1–C11 are one LiveRoom component: switch 'view' in Tweaks on C5."
+  },
+  "enMotion": {
+   "x": 5720,
+   "y": 9430,
+   "w": 360,
+   "fill": "teal",
+   "size": "m",
+   "text": "Motion & haptics (annotated, not animated)\n\n• Tap to bid: the button shows a spinner and locks until the server answers, so nobody pays twice.\n• Bid placed: one short haptic and a green toast.\n• Outbid: double haptic, amber status slides in.\n• Last 10 s: clock turns red and pulses once a second (scale 1 → 1.06).\n• Phase change: banner slides down, stays 3 s.\n• A5 and C1–C11 are one LiveRoom component: switch 'view' in Tweaks on C5.",
+   "page": "en"
+  },
+  "v2row0_v2am": {
+   "x": 0,
+   "y": 120,
+   "text": "V2 · Log in & sign up (phone + OTP)",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "v2am"
+  },
+  "v2row0_v2en": {
+   "x": 0,
+   "y": 120,
+   "text": "V2 · Log in & sign up (phone + OTP)",
+   "kind": "title1",
+   "maxW": 3000,
+   "page": "v2en"
+  },
+  "v2row1_v2am": {
+   "x": 0,
+   "y": 1360,
+   "text": "V2 · Home, onboarding & practice",
+   "kind": "title1",
+   "maxW": 2560,
+   "page": "v2am"
+  },
+  "v2row1_v2en": {
+   "x": 0,
+   "y": 1360,
+   "text": "V2 · Home, onboarding & practice",
+   "kind": "title1",
+   "maxW": 2560,
+   "page": "v2en"
+  },
+  "v2row2_v2am": {
+   "x": 0,
+   "y": 4820,
+   "text": "V2 · Starter drop & sharing",
+   "kind": "title1",
+   "maxW": 1760,
+   "page": "v2am"
+  },
+  "v2row2_v2en": {
+   "x": 0,
+   "y": 4820,
+   "text": "V2 · Starter drop & sharing",
+   "kind": "title1",
+   "maxW": 1760,
+   "page": "v2en"
+  },
+  "v2row3_v2am": {
+   "x": 0,
+   "y": 6120,
+   "text": "V2 · Drop detail that knows your balance",
+   "kind": "title1",
+   "maxW": 1760,
+   "page": "v2am"
+  },
+  "v2row3_v2en": {
+   "x": 0,
+   "y": 6120,
+   "text": "V2 · Drop detail that knows your balance",
+   "kind": "title1",
+   "maxW": 1760,
+   "page": "v2en"
+  },
+  "v2row4_v2am": {
+   "x": 0,
+   "y": 7480,
+   "text": "V2 · Join flow: simple, two taps",
+   "kind": "title1",
+   "maxW": 2560,
+   "page": "v2am"
+  },
+  "v2row4_v2en": {
+   "x": 0,
+   "y": 7480,
+   "text": "V2 · Join flow: simple, two taps",
+   "kind": "title1",
+   "maxW": 2560,
+   "page": "v2en"
+  },
+  "v2row5_v2am": {
+   "x": 0,
+   "y": 8720,
+   "text": "V2 · Live room",
+   "kind": "title1",
+   "maxW": 2560,
+   "page": "v2am"
+  },
+  "v2row5_v2en": {
+   "x": 0,
+   "y": 8720,
+   "text": "V2 · Live room",
+   "kind": "title1",
+   "maxW": 2560,
+   "page": "v2en"
+  },
+  "v2row6_v2am": {
+   "x": 0,
+   "y": 9960,
+   "text": "V2 · Browse, My drops & results",
+   "kind": "title1",
+   "maxW": 2560,
+   "page": "v2am"
+  },
+  "v2row6_v2en": {
+   "x": 0,
+   "y": 9960,
+   "text": "V2 · Browse, My drops & results",
+   "kind": "title1",
+   "maxW": 2560,
+   "page": "v2en"
+  },
+  "v2row7_v2am": {
+   "x": 0,
+   "y": 13280,
+   "text": "V2 · Me & money",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "v2am"
+  },
+  "v2row7_v2en": {
+   "x": 0,
+   "y": 13280,
+   "text": "V2 · Me & money",
+   "kind": "title1",
+   "maxW": 3440,
+   "page": "v2en"
+  },
+  "v2title_v2am": {
+   "x": 0,
+   "y": -200,
+   "text": "DROP V2 — ideas from Fetan Chereta",
+   "kind": "title1",
+   "maxW": 2560,
+   "page": "v2am"
+  },
+  "v2intro_v2am": {
+   "x": 3080,
+   "y": 400,
+   "w": 380,
+   "fill": "teal",
+   "size": "m",
+   "text": "What's new in V2 (V1 pages are unchanged)\n\n• Bottom nav: Home · Drops · My drops · Winners · Me. Wallet is a chip in the header with + to top up.\n• Home: Get started checklist for new users, story explainers, joined drops say “You're in · waiting room”.\n• Practice in 3 steps: watch a round, quiz, then the real live screen.\n• My drops: live, upcoming and finished drops in one place, each with its next action.\n• Result: shareable winner card, how it was won, your own result.\n• Drop detail: balance in the sticky bar; low balance turns the button into “Top up & join”. Ethiopian calendar date. Support row with the drop code.\n• Me: profile and stats, grouped settings, 5-language picker (Oromo, Tigrinya, Somali marked coming soon).\n• Wallet: top-up amounts labelled by what they cover, PIN safety line, full transactions with filters and reference search.\n• Notifications centre.\n\nV2.1\n• Me: smart button in the profile card (claim → back to live → top up when low → top up).\n• Join: first-time consent tick, daily-limit check, top up & join in one go, live join goes straight to a ready bid button.\n• Waiting room explains costs before the start, so the live room never blocks with a sheet.\n• Live room: prize on top, balance chip with +, one leader block, next-bid price under the button.\n• Detail 'already joined' state; empty states for My drops, Notifications, Transactions.\n\nV2.2\n• Bottom nav is 4 tabs: Home · Drops · Winners · Me. My drops lives on Me, plus a 'Your drops' strip on Home.\n• Starter drop for new players: entry ETB 5, ETB 1 per bid, 5 bids max (ETB 10 at most), ETB 1,000 airtime prize sent instantly.\n• Share sheet with a preview of what your friend sees. No rewards.\n• No free bids anywhere.\n\nV2.3 · Log in & sign up\n• Inside telebirr: one tap “Continue with telebirr”, no code. Phone + SMS code is the fallback and the web path.\n• Log in and sign up are one flow: number → 6-digit code → (new players only) nickname and 18+ tick.\n• Code rules: 6 digits, auto-fill from SMS, works 5 minutes, resend after 60 s, voice call option, 3 wrong tries then wait 10 minutes.\n• Only a nickname at sign-up. Real name and ID are asked only when you claim a prize.\n• Free practice works before sign-up. 'DROP never asks for your telebirr PIN' on every code screen.\n• Me: Log out, and Help can log you out of every device.\n\nNot in V2 yet (needs a business decision): first top-up bonus, referrals, claim rules (ID, deadline, delivery outside Addis).",
+   "page": "v2am"
+  },
+  "v2title_v2en": {
+   "x": 0,
+   "y": -200,
+   "text": "DROP V2 — ideas from Fetan Chereta",
+   "kind": "title1",
+   "maxW": 2560,
+   "page": "v2en"
+  },
+  "v2intro_v2en": {
+   "x": 3080,
+   "y": 400,
+   "w": 380,
+   "fill": "teal",
+   "size": "m",
+   "text": "What's new in V2 (V1 pages are unchanged)\n\n• Bottom nav: Home · Drops · My drops · Winners · Me. Wallet is a chip in the header with + to top up.\n• Home: Get started checklist for new users, story explainers, joined drops say “You're in · waiting room”.\n• Practice in 3 steps: watch a round, quiz, then the real live screen.\n• My drops: live, upcoming and finished drops in one place, each with its next action.\n• Result: shareable winner card, how it was won, your own result.\n• Drop detail: balance in the sticky bar; low balance turns the button into “Top up & join”. Ethiopian calendar date. Support row with the drop code.\n• Me: profile and stats, grouped settings, 5-language picker (Oromo, Tigrinya, Somali marked coming soon).\n• Wallet: top-up amounts labelled by what they cover, PIN safety line, full transactions with filters and reference search.\n• Notifications centre.\n\nV2.1\n• Me: smart button in the profile card (claim → back to live → top up when low → top up).\n• Join: first-time consent tick, daily-limit check, top up & join in one go, live join goes straight to a ready bid button.\n• Waiting room explains costs before the start, so the live room never blocks with a sheet.\n• Live room: prize on top, balance chip with +, one leader block, next-bid price under the button.\n• Detail 'already joined' state; empty states for My drops, Notifications, Transactions.\n\nV2.2\n• Bottom nav is 4 tabs: Home · Drops · Winners · Me. My drops lives on Me, plus a 'Your drops' strip on Home.\n• Starter drop for new players: entry ETB 5, ETB 1 per bid, 5 bids max (ETB 10 at most), ETB 1,000 airtime prize sent instantly.\n• Share sheet with a preview of what your friend sees. No rewards.\n• No free bids anywhere.\n\nV2.3 · Log in & sign up\n• Inside telebirr: one tap “Continue with telebirr”, no code. Phone + SMS code is the fallback and the web path.\n• Log in and sign up are one flow: number → 6-digit code → (new players only) nickname and 18+ tick.\n• Code rules: 6 digits, auto-fill from SMS, works 5 minutes, resend after 60 s, voice call option, 3 wrong tries then wait 10 minutes.\n• Only a nickname at sign-up. Real name and ID are asked only when you claim a prize.\n• Free practice works before sign-up. 'DROP never asks for your telebirr PIN' on every code screen.\n• Me: Log out, and Help can log you out of every device.\n\nNot in V2 yet (needs a business decision): first top-up bonus, referrals, claim rules (ID, deadline, delivery outside Addis).",
+   "page": "v2en"
+  }
+ },
+ "designSystems": []
+}

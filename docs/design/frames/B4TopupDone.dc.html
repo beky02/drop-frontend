@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>B4 Top-up success</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #FFFFFF; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A; display: flex; flex-direction: column">
+
+  <div style="background: #EAF8F0; padding: 56px 24px 28px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center">
+    <div style="width: 76px; height: 76px; border-radius: 38px; background: #1FB66B; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 10px rgba(31,182,107,0.18)">
+      <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></div>
+    <h1 style="margin: 8px 0 0; font-size: 24px; line-height: 32px; font-weight: 700">ETB 100 {{t.k1}}</h1>
+    <div style="font-size: 15px; line-height: 22px; color: #3D3D5C">{{t.k2}} <b style="color: #1B1A3A; font-size: 18px">ETB 175</b></div>
+  </div>
+
+  <div style="padding: 20px 20px 0; display: flex; flex-direction: column; gap: 14px">
+    <div style="border-radius: 16px; border: 1px solid #E3E5EE; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <span style="font-size: 14px; font-weight: 700">{{t.k3}}</span>
+        <span style="font-size: 12px; font-weight: 700; color: #11793F; font-variant-numeric: tabular-nums">10 / 10</span>
+      </div>
+      <div aria-hidden="true" style="display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px">
+        <span style="height: 8px; border-radius: 4px; background: #1FB66B"></span><span style="height: 8px; border-radius: 4px; background: #1FB66B"></span><span style="height: 8px; border-radius: 4px; background: #1FB66B"></span><span style="height: 8px; border-radius: 4px; background: #1FB66B"></span><span style="height: 8px; border-radius: 4px; background: #1FB66B"></span><span style="height: 8px; border-radius: 4px; background: #1FB66B"></span><span style="height: 8px; border-radius: 4px; background: #1FB66B"></span><span style="height: 8px; border-radius: 4px; background: #1FB66B"></span><span style="height: 8px; border-radius: 4px; background: #1FB66B"></span><span style="height: 8px; border-radius: 4px; background: #1FB66B"></span>
+      </div>
+      <div style="font-size: 12px; line-height: 17px; color: #55557A">{{t.k4}}</div>
+    </div>
+
+    <div style="border-radius: 16px; background: #F5F6FA; padding: 4px 14px; font-size: 13px; font-variant-numeric: tabular-nums">
+      <div style="height: 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span style="color: #55557A">{{t.k5}}</span><b>ETB 100.00</b></div>
+      <div style="height: 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span style="color: #55557A">telebirr {{t.k6}}</span><b>DRP-TU-48213</b></div>
+      <div style="height: 40px; display: flex; justify-content: space-between; align-items: center"><span style="color: #55557A">{{t.k7}}</span><b>{{t.k8}} 7:46 PM</b></div>
+    </div>
+
+    <div style="display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: #3D3D5C">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#55557A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      LG 55" Smart TV {{t.k9}} <b style="font-variant-numeric: tabular-nums; color: #1B1A3A">13:58</b></div>
+  </div>
+
+  <div style="flex: 1"></div>
+  <div style="padding: 0 20px 20px">
+    <a href="{{t.k10}}" style="height: 54px; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.k11}}</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const t = en ? {"k1": "added", "k2": "Balance:", "k3": "You're ready for all 10 bids", "k4": "Bids in this drop can't go over ETB 158. The rest stays in your wallet.", "k5": "Topped up", "k6": "reference", "k7": "Time", "k8": "Today", "k9": "starts in", "k10": "B1WaitingEN.dc.html", "k11": "Back to waiting room"} : {"k1": "ተሞልቷል", "k2": "ቀሪ ሂሳብ፦", "k3": "ለ10ሩም ቢዶች ዝግጁ ነዎት", "k4": "በዚህ ጨረታ ለቢዶች ቢበዛ ETB 158 ብቻ ነው የሚወጣው። የተረፈው በዋሌትዎ ይቆያል።", "k5": "የተሞላ", "k6": "ማጣቀሻ", "k7": "ሰዓት", "k8": "ዛሬ", "k9": "ለመጀመር", "k10": "B1Waiting.dc.html", "k11": "ወደ መጠባበቂያ ክፍል ይመለሱ"};
+    return { t, }; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>A4 Pay entry and join</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #FFFFFF; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A">
+
+  <div aria-hidden="true">
+    <div style="height: 184px; background: #EEF1F6; display: flex; align-items: center; justify-content: center">
+      <sc-if value="{{notLive}}" hint-placeholder-val="{{ true }}"><svg width="160" height="112" viewBox="0 0 200 140"><rect x="20" y="8" width="160" height="96" rx="6" fill="#1B1A3A"/><rect x="26" y="14" width="148" height="84" rx="3" fill="#4C6FFF"/><path d="M26 68 C 60 38, 100 93, 174 50 V98 H26z" fill="#9DB4FF"/><path d="M88 104 L80 128 M112 104 L120 128" stroke="#1B1A3A" stroke-width="5" stroke-linecap="round"/></svg></sc-if><sc-if value="{{isLiveJoin}}" hint-placeholder-val="{{ false }}"><div style="position: relative; width: 170px; height: 136px"><svg width="170" height="136" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 0px; top: 0px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></div></sc-if>
+    </div>
+    <div style="padding: 12px 16px; font-size: 18px; font-weight: 700">{{prodName}}</div>
+  </div>
+  <div style="position: absolute; inset: 0; background: rgba(16,17,42,0.6)"></div>
+
+  <!-- Step 1: pay entry -->
+  <sc-if value="{{isConfirm}}" hint-placeholder-val="{{ true }}">
+    <div role="dialog" aria-labelledby="pay-title" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 20px; display: flex; flex-direction: column; gap: 16px">
+      <div style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #D9DBE6"></div>
+      <div>
+        <h2 id="pay-title" style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 700">{{t.payTitle}}</h2>
+        <div style="font-size: 14px; line-height: 20px; color: #55557A">LG 55" Smart TV · {{t.when}}</div>
+      </div>
+      <div style="border-radius: 16px; background: #F5F6FA; padding: 4px 14px; font-size: 14px; font-variant-numeric: tabular-nums">
+        <div style="height: 46px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span style="color: #55557A">{{t.entry}}</span><b style="font-size: 16px">ETB 10</b></div>
+        <div style="height: 46px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span style="color: #55557A">{{t.from}}</span><b>ETB 85 → ETB 75</b></div>
+        <div style="height: 46px; display: flex; justify-content: space-between; align-items: center"><span style="color: #55557A">{{t.later}}</span><b>ETB 2–40</b></div>
+      </div>
+      <p style="margin: 0; font-size: 13px; line-height: 20px; color: #3D3D5C">{{t.note}}</p>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <button onClick="{{pay}}" style="height: 54px; border: 0; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font: inherit; font-size: 16px; font-weight: 700">{{t.payBtn}}</button>
+        <a href="{{nav.A3Detail}}" style="height: 48px; border-radius: 16px; color: #1B1A3A; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.notNow}}</a>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- Step 1b: not enough balance -->
+  <sc-if value="{{isLow}}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-labelledby="low-title" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 20px; display: flex; flex-direction: column; gap: 16px">
+      <div style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #D9DBE6"></div>
+      <div>
+        <h2 id="low-title" style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 700">{{t.lowTitle}}</h2>
+        <div style="font-size: 14px; line-height: 20px; color: #55557A">LG 55" Smart TV · {{t.when}}</div>
+      </div>
+      <div style="border-radius: 16px; background: #F5F6FA; padding: 4px 14px; font-size: 14px; font-variant-numeric: tabular-nums">
+        <div style="height: 46px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span style="color: #55557A">{{t.entry}}</span><b>ETB 10</b></div>
+        <div style="height: 46px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span style="color: #55557A">{{t.balance}}</span><b>ETB 6</b></div>
+        <div style="height: 46px; display: flex; justify-content: space-between; align-items: center"><span style="color: #8A5A00; font-weight: 700">{{t.need}}</span><b style="color: #8A5A00">{{t.needVal}}</b></div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="font-size: 13px; color: #55557A">{{t.lowPick}}</div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+          <button style="height: 48px; border-radius: 12px; border: 1.5px solid #E3E5EE; background: #FFFFFF; color: #1B1A3A; font: inherit; font-size: 15px; font-weight: 700">ETB 50</button>
+          <button style="height: 48px; border-radius: 12px; border: 2px solid #1B1A3A; background: #EEF0F5; color: #1B1A3A; font: inherit; font-size: 15px; font-weight: 700">ETB 100</button>
+          <button style="height: 48px; border-radius: 12px; border: 1.5px solid #E3E5EE; background: #FFFFFF; color: #1B1A3A; font: inherit; font-size: 15px; font-weight: 700">ETB 200</button>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <a href="{{nav.B3Telebirr}}" style="height: 54px; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.lowBtn}}</a>
+        <p style="margin: 0; text-align: center; font-size: 12px; line-height: 17px; color: #55557A">{{t.lowNote}}</p>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- Step 1c: join a drop that is already live -->
+  <sc-if value="{{isLiveJoin}}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-labelledby="live-title" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 20px; display: flex; flex-direction: column; gap: 16px">
+      <div style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #D9DBE6"></div>
+      <div>
+        <h2 id="live-title" style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 700">{{t.liveTitle}}</h2>
+        <div style="font-size: 14px; line-height: 20px; color: #55557A; display: flex; align-items: center; gap: 6px"><span style="flex: none; width: 7px; height: 7px; border-radius: 4px; background: #D62F33"></span>{{t.liveSub}}</div>
+      </div>
+      <div style="border-radius: 16px; background: #F5F6FA; padding: 4px 14px; font-size: 14px; font-variant-numeric: tabular-nums">
+        <div style="height: 46px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span style="color: #55557A">{{t.entry}}</span><b style="font-size: 16px">ETB 10</b></div>
+        <div style="height: 46px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span style="color: #55557A">{{t.from}}</span><b>ETB 85 → ETB 75</b></div>
+        <div style="height: 46px; display: flex; justify-content: space-between; align-items: center"><span style="color: #55557A">{{t.firstBid}}</span><b>ETB 2</b></div>
+      </div>
+      <div role="note" style="border-radius: 14px; background: #FFF3DC; color: #8A5A00; padding: 12px 14px; font-size: 13px; line-height: 19px; font-weight: 600; display: flex; gap: 10px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>{{t.liveWarn}}</span></div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <a href="{{nav.C1FirstBid}}" style="height: 54px; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.livePay}}</a>
+        <a href="{{nav.A2Home}}" style="height: 48px; border-radius: 16px; color: #1B1A3A; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.notNow}}</a>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- Step 2: joined -->
+  <sc-if value="{{isJoined}}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-labelledby="joined-title" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 20px; display: flex; flex-direction: column; gap: 16px">
+      <div style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #D9DBE6"></div>
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center">
+        <div style="width: 60px; height: 60px; border-radius: 30px; background: #1FB66B; display: flex; align-items: center; justify-content: center">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#10112A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></div>
+        <h2 id="joined-title" style="margin: 0; font-size: 22px; line-height: 30px; font-weight: 700">{{t.inTitle}}</h2>
+        <p style="margin: 0; font-size: 14px; line-height: 22px; color: #3D3D5C">{{t.inBody}}</p>
+      </div>
+      <div style="border-radius: 16px; background: #F5F6FA; padding: 4px 14px">
+        <div style="height: 48px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #E3E5EE">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+          <span style="flex: 1; font-size: 14px">{{t.r15}}</span><span style="font-size: 13px; font-weight: 700; color: #55557A">{{t.inApp}}</span>
+        </div>
+        <div style="height: 48px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #E3E5EE">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+          <span style="flex: 1; font-size: 14px">{{t.r1}}</span><span style="font-size: 13px; font-weight: 700; color: #55557A">{{t.inApp}}</span>
+        </div>
+        <div style="height: 56px; display: flex; align-items: center; gap: 12px">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1B1A3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>
+          <span id="sms-label" style="flex: 1; font-size: 14px; font-weight: 600">{{t.sms}}</span>
+          <button role="switch" aria-checked="{{smsStr}}" aria-labelledby="sms-label" onClick="{{toggleSms}}" style="{{track}}"><span style="width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></button>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <a href="{{nav.B1Waiting}}" style="height: 54px; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.toWaiting}}</a>
+        <a href="{{nav.A2Home}}" style="height: 48px; border-radius: 16px; color: #1B1A3A; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.other}}</a>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"step":{"editor":"enum","options":["pay","low","live","joined"],"default":"pay"},"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { step: null, sms: true }; }
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => k === 'LiveRoom' ? 'C5OutbidEN' : k === 'Result' ? 'D2LostEN' : k + 'EN';
+    const nav = {};
+    ['A2Home', 'A3Detail', 'B1Waiting', 'B3Telebirr', 'C1FirstBid'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    const t = en ? {
+      liveTitle: 'Join the live drop', liveSub: 'Samsung Galaxy A17 · live now, 0:47 on the clock', firstBid: 'Your first bid',
+      liveWarn: 'This drop is already running. It can end before you bid, and the entry fee is non-refundable.', livePay: 'Pay ETB 10 & go to the drop',
+      payTitle: 'Pay the entry fee to join', when: 'Tonight 8:00 PM', entry: 'Entry fee', from: 'From your balance',
+      later: 'Each bid during the drop', note: 'The ETB 10 entry fee is non-refundable once paid. With bids, the most this drop can cost is ETB 168.',
+      lowTitle: 'Top up to join', balance: 'Your balance', need: 'You need', needVal: 'ETB 4 more', lowPick: 'Top up with telebirr',
+      lowBtn: 'Top up ETB 100 & join', lowNote: 'After paying you come back here and the ETB 10 entry is taken.',
+      payBtn: 'Pay ETB 10 & join', notNow: 'Not now',
+      inTitle: "You're in!", inBody: 'The drop starts tonight at 8:00 PM. We’ll remind you before it starts.',
+      r15: '15 min before', r1: '1 min before', inApp: 'In the app', sms: 'Also remind me by SMS',
+      toWaiting: 'Go to waiting room', other: 'See other drops'
+    } : {
+      liveTitle: 'ቀጥታ ጨረታውን ይቀላቀሉ', liveSub: 'Samsung Galaxy A17 · አሁን ቀጥታ፣ ሰዓቱ 0:47', firstBid: 'የመጀመሪያ ቢድዎ',
+      liveWarn: 'ይህ ጨረታ እየተካሄደ ነው። ከመጫረትዎ በፊት ሊያልቅ ይችላል፤ የመግቢያ ክፍያው አይመለስም።', livePay: 'ETB 10 ከፍዬ ወደ ጨረታው ልግባ',
+      payTitle: 'ለመቀላቀል የመግቢያ ክፍያ ይክፈሉ', when: 'ዛሬ 8:00 PM', entry: 'የመግቢያ ክፍያ', from: 'ከቀሪ ሂሳብዎ',
+      later: 'በጨረታው ጊዜ እያንዳንዱ ቢድ', note: 'የETB 10 መግቢያ ክፍያ አንዴ ከተከፈለ አይመለስም። ከቢዶች ጋር ይህ ጨረታ ቢበዛ ETB 168 ያስወጣል።',
+      lowTitle: 'ለመቀላቀል ሂሳብ ይሙሉ', balance: 'ቀሪ ሂሳብዎ', need: 'የሚያስፈልግዎ', needVal: 'ተጨማሪ ETB 4', lowPick: 'በtelebirr ይሙሉ',
+      lowBtn: 'ETB 100 ሞልቼ ልቀላቀል', lowNote: 'ከከፈሉ በኋላ ወደዚህ ይመለሳሉ፤ የETB 10 መግቢያው ይቆረጣል።',
+      payBtn: 'ETB 10 ከፍዬ ልቀላቀል', notNow: 'አሁን አይደለም',
+      inTitle: 'ተቀላቅለዋል!', inBody: 'ጨረታው ዛሬ 8:00 PM ይጀምራል። ከመጀመሩ በፊት እናስታውስዎታለን።',
+      r15: 'ከ15 ደቂቃ በፊት', r1: 'ከ1 ደቂቃ በፊት', inApp: 'በመተግበሪያው', sms: 'በSMS ደግሞ አስታውሱኝ',
+      toWaiting: 'ወደ መጠባበቂያ ክፍል', other: 'ሌሎች ጨረታዎችን ይመልከቱ'
+    };
+    const step = this.state.step || (this.props.step ?? 'pay');
+    const on = this.state.sms;
+    return {
+      t, nav, isConfirm: step === 'pay', isLow: step === 'low', isJoined: step === 'joined',
+      isLiveJoin: step === 'live', notLive: step !== 'live', prodName: step === 'live' ? 'Samsung Galaxy A17' : 'LG 55" Smart TV',
+      pay: () => this.setState({ step: 'joined' }),
+      smsStr: on ? 'true' : 'false',
+      toggleSms: () => this.setState({ sms: !this.state.sms }),
+      track: 'flex: none; width: 52px; height: 32px; border: 0; border-radius: 16px; padding: 3px; display: flex; align-items: center; justify-content: ' + (on ? 'flex-end' : 'flex-start') + '; background: ' + (on ? '#1B1A3A' : '#B8B9CC')
+    };
+  }
+}
+</script>
+</body>
+</html>

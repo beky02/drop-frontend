@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>E3 Prize status</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A; display: flex; flex-direction: column">
+  <div style="height: 52px; flex: none; padding: 0 8px; display: flex; align-items: center; gap: 4px">
+    <a href="{{nav.A2Home}}" aria-label="{{t.back}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <h1 style="margin: 0; font-size: 18px; font-weight: 700">{{t.title}}</h1>
+  </div>
+
+  <div style="padding: 4px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="border-radius: 18px; background: #FFFFFF; padding: 12px; display: flex; align-items: center; gap: 12px">
+      <div style="flex: none; width: 52px; height: 52px; border-radius: 12px; background: #EEF1F6; display: flex; align-items: center; justify-content: center">
+        <svg width="40" height="34" viewBox="0 0 200 160" aria-hidden="true"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9D3DF"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/></svg></div>
+      <div>
+        <div style="font-size: 15px; line-height: 20px; font-weight: 700">Samsung Galaxy A17</div>
+        <div style="font-size: 13px; line-height: 18px; color: #55557A">{{t.who}} · +251 912 345 142</div>
+      </div>
+    </div>
+
+    <ol style="list-style: none; margin: 0; padding: 16px; border-radius: 18px; background: #FFFFFF; display: flex; flex-direction: column">
+      <li style="display: flex; gap: 12px">
+        <div style="display: flex; flex-direction: column; align-items: center">
+          <span style="width: 26px; height: 26px; border-radius: 13px; background: #1FB66B; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10112A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+          <span style="width: 2px; height: 34px; background: #1FB66B"></span>
+        </div>
+        <div style="padding-top: 2px"><div style="font-size: 15px; font-weight: 700">{{t.c1}}</div><div style="font-size: 13px; color: #55557A">{{t.c1b}}</div></div>
+      </li>
+      <li aria-current="step" style="display: flex; gap: 12px">
+        <div style="display: flex; flex-direction: column; align-items: center">
+          <span style="width: 26px; height: 26px; border-radius: 13px; background: #1B1A3A; box-shadow: 0 0 0 5px #E9E8FF; display: flex; align-items: center; justify-content: center"><span style="width: 8px; height: 8px; border-radius: 4px; background: #FFFFFF"></span></span>
+          <span style="width: 2px; height: 50px; background: #E3E5EE"></span>
+        </div>
+        <div style="padding-top: 2px; display: flex; flex-direction: column; gap: 2px">
+          <div style="font-size: 15px; font-weight: 700">{{t.c2}}</div>
+          <div style="font-size: 13px; line-height: 19px; color: #55557A">{{t.c2b}}</div>
+        </div>
+      </li>
+      <li style="display: flex; gap: 12px">
+        <div style="display: flex; flex-direction: column; align-items: center">
+          <span style="width: 26px; height: 26px; border-radius: 13px; box-sizing: border-box; border: 2px solid #C9CBD8; background: #FFFFFF"></span>
+          <span style="width: 2px; height: 34px; background: #E3E5EE"></span>
+        </div>
+        <div style="padding-top: 2px"><div style="font-size: 15px; font-weight: 700; color: #55557A">{{t.c3}}</div><div style="font-size: 13px; color: #55557A">{{t.c3b}}</div></div>
+      </li>
+      <li style="display: flex; gap: 12px">
+        <div><span style="display: block; width: 26px; height: 26px; border-radius: 13px; box-sizing: border-box; border: 2px solid #C9CBD8; background: #FFFFFF"></span></div>
+        <div style="padding-top: 2px"><div style="font-size: 15px; font-weight: 700; color: #55557A">{{t.c4}}</div><div style="font-size: 13px; color: #55557A">{{t.c4b}}</div></div>
+      </li>
+    </ol>
+
+    <div style="border-radius: 18px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+      <span id="share-photo" style="flex: 1; font-size: 14px; line-height: 20px">{{t.share}}</span>
+      <button role="switch" aria-checked="{{onStr}}" aria-labelledby="share-photo" onClick="{{toggle}}" style="{{track}}"><span style="width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25)"></span></button>
+    </div>
+  </div>
+
+  <div style="flex: 1"></div>
+  <div style="padding: 0 16px 20px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+    <a href="{{nav.E1Confirm}}" style="height: 52px; border-radius: 16px; border: 1.5px solid #1B1A3A; color: #1B1A3A; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none">{{t.edit}}</a>
+    <a href="{{nav.F6Help}}" style="height: 52px; border-radius: 16px; background: #1B1A3A; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.help}}</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { on: false }; }
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const nav = {};
+    ['A2Home', 'E1Confirm', 'F6Help'].forEach((k) => { nav[k] = (en ? k + 'EN' : k) + '.dc.html'; });
+    const t = en ? {
+      back: 'Back', title: 'Prize status', who: 'Selam Bekele',
+      c1: 'Claim received', c1b: 'Today · 8:15 PM',
+      c2: 'Our team will call you', c2b: 'Keep your phone close. We call +251 912 345 142.',
+      c3: 'Delivery arranged', c3b: 'Time and place agreed on the call',
+      c4: 'Delivered', c4b: 'Show your ID · a photo is taken at hand-over',
+      share: 'Show my delivery photo in “Recent winners”', edit: 'Change name or phone', help: 'Help'
+    } : {
+      back: 'ተመለስ', title: 'የሽልማት ሁኔታ', who: 'ሰላም በቀለ',
+      c1: 'ጥያቄዎ ደርሶናል', c1b: 'ዛሬ · 8:15 PM',
+      c2: 'ቡድናችን ይደውልልዎታል', c2b: 'ስልክዎን በአቅራቢያ ይያዙ። በ+251 912 345 142 እንደውላለን።',
+      c3: 'ማድረሻ ተመቻችቷል', c3b: 'ሰዓትና ቦታ በጥሪው ይወሰናል',
+      c4: 'ደርሷል', c4b: 'መታወቂያ ያሳያሉ · በርክክቡ ፎቶ ይነሳል',
+      share: 'የርክክብ ፎቶዬ በ“የቅርብ አሸናፊዎች” ላይ ይታይ', edit: 'ስም ወይም ስልክ ይቀይሩ', help: 'እገዛ'
+    };
+    const on = this.state.on;
+    return {
+      t, nav, onStr: on ? 'true' : 'false',
+      toggle: () => this.setState({ on: !this.state.on }),
+      track: 'flex: none; width: 52px; height: 32px; border: 0; border-radius: 16px; padding: 3px; display: flex; align-items: center; justify-content: ' + (on ? 'flex-end' : 'flex-start') + '; background: ' + (on ? '#1B1A3A' : '#B8B9CC')
+    };
+  }
+}
+</script>
+</body>
+</html>

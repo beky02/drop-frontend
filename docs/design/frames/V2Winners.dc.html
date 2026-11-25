@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>V2 · Winners</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 1740px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A">
+  <div style="padding: 12px 16px 0; display: flex; flex-direction: column">
+    <div style="height: 44px; display: flex; align-items: center; justify-content: space-between">
+      <h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700">{{t.title}}</h1>
+      <div style="display: flex; align-items: center; gap: 8px">
+        <a href="{{nav.V2Notifications}}" aria-label="{{t.hBell}}" style="position: relative; width: 40px; height: 40px; border-radius: 20px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; display: flex; align-items: center; justify-content: center; color: #1B1A3A"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span style="position: absolute; top: 8px; right: 9px; width: 8px; height: 8px; border-radius: 4px; background: #D62F33; box-shadow: 0 0 0 2px #FFFFFF"></span></a>
+        <a href="{{nav.V2Wallet}}" aria-label="{{t.hWallet}}" style="height: 40px; box-sizing: border-box; padding: 0 4px 0 12px; border-radius: 20px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; display: flex; align-items: center; gap: 8px; color: #1B1A3A; font-size: 14px; font-weight: 700; text-decoration: none; font-variant-numeric: tabular-nums"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1.2"/></svg><span style="{{balStyle}}">{{bal}}</span><span style="width: 32px; height: 32px; border-radius: 16px; background: #1B1A3A; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></a>
+      </div>
+    </div>
+    <p style="margin: 2px 0 0; font-size: 13px; line-height: 19px; color: #55557A">{{t.sub}}</p>
+
+    <label style="margin-top: 14px; height: 48px; box-sizing: border-box; border-radius: 16px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; padding: 0 14px; display: flex; align-items: center; gap: 10px; color: #55557A">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input type="search" placeholder="{{t.search}}" aria-label="{{t.search}}" style="flex: 1; min-width: 0; height: 44px; border: 0; padding: 0; background: transparent; font: inherit; font-size: 14px; color: #1B1A3A; outline: none">
+    </label>
+
+    <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{stats}}" as="s" hint-placeholder-count="3">
+        <div style="border-radius: 16px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; padding: 10px 12px">
+          <div style="font-size: 16px; line-height: 22px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums">{{s.v}}</div>
+          <div style="font-size: 12px; line-height: 16px; color: #55557A">{{s.l}}</div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="margin-top: 24px; min-height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 8px">
+      <div style="display: flex; align-items: center; gap: 8px"><h2 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 700">{{t.latest}}</h2></div>
+      
+    </div>
+    <article style="margin-top: 12px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 2px 14px rgba(27,26,58,0.08); padding: 12px; display: flex; flex-direction: column; gap: 12px">
+      <div style="height: 200px; border-radius: 18px; background: #EEF1F6; position: relative; overflow: hidden">
+        <div aria-hidden="true" style="position: absolute; left: 72px; top: 150px; width: 160px; height: 14px; border-radius: 50%; background: rgba(27,26,58,0.10)"></div>
+        <sc-if value="{{hero.isPhone}}" hint-placeholder-val="{{ true }}"><svg width="180" height="144" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 62px; top: 14px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></sc-if>
+    <sc-if value="{{hero.isTv}}" hint-placeholder-val="{{ false }}"><svg width="190" height="133" viewBox="0 0 200 140" aria-hidden="true" style="position: absolute; left: 57px; top: 18px"><rect x="18" y="8" width="164" height="98" rx="6" fill="#1B1A3A"/><rect x="24" y="14" width="152" height="86" rx="3" fill="#4C6FFF"/><path d="M24 68 C 60 38, 100 93, 176 50 V100 H24z" fill="#9DB4FF"/><path d="M24 84 C 70 68, 110 102, 176 78 V100 H24z" fill="#C7D3FF"/><path d="M88 106 L80 126 M112 106 L120 126" stroke="#1B1A3A" stroke-width="5" stroke-linecap="round"/><rect x="66" y="124" width="68" height="6" rx="3" fill="#1B1A3A"/></svg></sc-if>
+    <sc-if value="{{hero.isBlender}}" hint-placeholder-val="{{ false }}"><svg width="130" height="130" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 87px; top: 16px"><rect x="36" y="8" width="48" height="10" rx="4" fill="#1B1A3A"/><path d="M38 20 h44 l-6 56 h-32z" fill="#CFE3EC"/><path d="M42 46 h36 l-3 30 h-30z" fill="#9DB4FF"/><path d="M82 28 h10 a6 6 0 0 1 6 6 v20 a6 6 0 0 1 -6 6 h-12" fill="none" stroke="#1B1A3A" stroke-width="5"/><path d="M40 78 h40 l6 30 h-52z" fill="#1B1A3A"/><circle cx="60" cy="94" r="5" fill="#FFFFFF"/></svg></sc-if>
+    <sc-if value="{{hero.isFryer}}" hint-placeholder-val="{{ false }}"><svg width="130" height="130" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 87px; top: 16px"><path d="M28 22 Q28 12 38 12 H82 Q92 12 92 22 V100 Q92 108 84 108 H36 Q28 108 28 100z" fill="#2C2B57"/><rect x="40" y="22" width="40" height="10" rx="5" fill="#9DB4FF"/><rect x="36" y="44" width="48" height="50" rx="10" fill="#10112A"/><rect x="54" y="60" width="12" height="22" rx="4" fill="#C4C3DE"/></svg></sc-if>
+        <span style="position: absolute; left: 12px; top: 12px; height: 28px; padding: 0 10px; border-radius: 14px; background: #1B1A3A; color: #FFFFFF; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFE55C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg>{{hero.when}}</span>
+        <span style="position: absolute; right: 12px; top: 12px; {{hero.statusStyle}}">{{hero.status}}</span>
+      </div>
+      <div style="padding: 0 2px">
+        <h3 style="margin: 0; font-size: 18px; line-height: 24px; font-weight: 700">{{hero.product}}</h3>
+        <div style="margin-top: 8px; display: flex"><span style="height: 28px; padding: 0 10px; border-radius: 9px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; background: #F5F6FA; box-shadow: inset 0 0 0 1px #E3E5EE; color: #3D3D5C; font-variant-numeric: tabular-nums"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>{{hero.code}}</span></div>
+      </div>
+      <div style="border-radius: 16px; background: #F5F6FA; padding: 12px 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+        <div>
+          <div style="font-size: 12px; line-height: 16px; color: #55557A">{{W.prize}}</div>
+          <div style="margin-top: 2px; display: flex; align-items: baseline; gap: 4px; white-space: nowrap"><span style="font-size: 13px; font-weight: 700; color: #3D3D5C">ETB</span><span style="font-size: 24px; line-height: 30px; font-weight:800; font-variant-numeric: tabular-nums">{{hero.prize}}</span></div>
+        </div>
+        <div style="border-left: 1px solid #E3E5EE; padding-left: 12px">
+          <div style="font-size: 12px; line-height: 16px; color: #55557A">{{t.wonWith}}</div>
+          <div style="margin-top: 2px; font-size: 24px; line-height: 30px; font-weight:800; font-variant-numeric: tabular-nums; color: #067A5C; white-space: nowrap">{{hero.spentAmt}}</div>
+          <div style="font-size: 12px; line-height: 16px; color: #55557A">{{t.heroBids}}</div>
+        </div>
+      </div>
+      <div style="padding: 0 2px; display: flex; align-items: center; gap: 12px">
+        <span style="{{hero.avatarL}}">{{hero.initial}}</span>
+        <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 15px; line-height: 20px">{{hero.handle}}</b><span style="display: block; font-size: 13px; line-height: 18px; color: #55557A; font-variant-numeric: tabular-nums">{{hero.phone}}</span></span>
+        <span style="flex: none; height: 28px; padding: 0 10px; border-radius: 14px; background: #FFF6CC; color: #8A6A00; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/></svg>{{t.winner}}</span>
+      </div>
+      <a href="{{nav.A8BidLog}}" style="height: 56px; border-radius: 18px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; position: relative; text-decoration: none">{{t.cta}}<span style="position: absolute; right: 8px; top: 8px; width: 40px; height: 40px; border-radius: 20px; background: rgba(27,26,58,0.12); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></a>
+    </article>
+
+    <div style="margin-top: 28px; min-height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 8px">
+      <div style="display: flex; align-items: center; gap: 8px"><h2 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 700">{{t.earlier}}</h2></div>
+      
+    </div>
+    <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 12px">
+      <sc-for list="{{earlier}}" as="w" hint-placeholder-count="4">
+        <div style="border-radius: 20px; background: #FFFFFF; box-shadow: 0 2px 10px rgba(27,26,58,0.06); padding: 10px; display: flex; gap: 12px">
+          <div style="flex: none; width: 96px; height: 96px; border-radius: 14px; background: #EEF1F6; position: relative; overflow: hidden">
+            <sc-if value="{{w.isPhone}}" hint-placeholder-val="{{ true }}"><svg width="100" height="80" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: -2px; top: 10px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></sc-if>
+    <sc-if value="{{w.isTv}}" hint-placeholder-val="{{ false }}"><svg width="100" height="70" viewBox="0 0 200 140" aria-hidden="true" style="position: absolute; left: -2px; top: 14px"><rect x="18" y="8" width="164" height="98" rx="6" fill="#1B1A3A"/><rect x="24" y="14" width="152" height="86" rx="3" fill="#4C6FFF"/><path d="M24 68 C 60 38, 100 93, 176 50 V100 H24z" fill="#9DB4FF"/><path d="M24 84 C 70 68, 110 102, 176 78 V100 H24z" fill="#C7D3FF"/><path d="M88 106 L80 126 M112 106 L120 126" stroke="#1B1A3A" stroke-width="5" stroke-linecap="round"/><rect x="66" y="124" width="68" height="6" rx="3" fill="#1B1A3A"/></svg></sc-if>
+    <sc-if value="{{w.isBlender}}" hint-placeholder-val="{{ false }}"><svg width="76" height="76" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 10px; top: 10px"><rect x="36" y="8" width="48" height="10" rx="4" fill="#1B1A3A"/><path d="M38 20 h44 l-6 56 h-32z" fill="#CFE3EC"/><path d="M42 46 h36 l-3 30 h-30z" fill="#9DB4FF"/><path d="M82 28 h10 a6 6 0 0 1 6 6 v20 a6 6 0 0 1 -6 6 h-12" fill="none" stroke="#1B1A3A" stroke-width="5"/><path d="M40 78 h40 l6 30 h-52z" fill="#1B1A3A"/><circle cx="60" cy="94" r="5" fill="#FFFFFF"/></svg></sc-if>
+    <sc-if value="{{w.isFryer}}" hint-placeholder-val="{{ false }}"><svg width="76" height="76" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 10px; top: 10px"><path d="M28 22 Q28 12 38 12 H82 Q92 12 92 22 V100 Q92 108 84 108 H36 Q28 108 28 100z" fill="#2C2B57"/><rect x="40" y="22" width="40" height="10" rx="5" fill="#9DB4FF"/><rect x="36" y="44" width="48" height="50" rx="10" fill="#10112A"/><rect x="54" y="60" width="12" height="22" rx="4" fill="#C4C3DE"/></svg></sc-if>
+          </div>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px"><span style="{{w.statusStyle}}">{{w.status}}</span><span style="font-size: 12px; line-height: 16px; color: #55557A; white-space: nowrap">{{w.when}}</span></div>
+            <b style="font-size: 15px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{w.product}}</b>
+            <span style="font-size: 13px; line-height: 18px; color: #3D3D5C">{{w.prizeLine}}</span>
+            <span style="font-size: 12px; line-height: 16px; color: #55557A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{w.handle}} · {{w.phone}}</span>
+            <div style="margin-top: 4px; display: flex; align-items: center; justify-content: space-between; gap: 6px">
+              <span style="height: 24px; padding: 0 8px; border-radius: 8px; background: #F5F6FA; box-shadow: inset 0 0 0 1px #E3E5EE; color: #3D3D5C; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; font-variant-numeric: tabular-nums">{{w.code}}</span>
+              <a href="{{w.logHref}}" style="font-size: 13px; font-weight: 700; color: #067A5C; text-decoration: none; white-space: nowrap">{{W.log}} ›</a>
+            </div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+    <a href="{{nav.F4Fairness}}" style="margin-top: 20px; border-radius: 18px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #E3E5EE; padding: 14px; display: flex; align-items: center; gap: 12px; color: #1B1A3A; text-decoration: none">
+      <span style="flex: none; width: 40px; height: 40px; border-radius: 20px; background: #E3F7EC; color: #11793F; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>
+      <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 14px; line-height: 20px">{{t.fairTitle}}</b><span style="font-size: 13px; line-height: 18px; color: #55557A">{{t.fairSub}}</span></span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8C8BA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </a>
+  </div>
+
+  <!-- V2 bottom nav: Home · Drops · Winners · Me -->
+  <nav aria-label="{{t.navLabel}}" style="position: absolute; left: 12px; right: 12px; bottom: 12px; height: 64px; box-sizing: border-box; padding: 6px 5px; border-radius: 22px; background: #FFFFFF; box-shadow: 0 6px 24px rgba(27,26,58,0.16); display: flex; align-items: center">
+    <a href="{{nav.V2Home}}" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; color: #55557A; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>{{t.navHome}}</a>
+    <a href="{{nav.V2Drops}}" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; color: #55557A; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>{{t.navDrops}}</a>
+    <a href="{{nav.V2Winners}}" aria-current="page" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; background: #1B1A3A; color: #FFFFFF; font-weight: 700">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8 21h8M9 17h6"/></svg>{{t.navWinners}}</a>
+    <a href="{{nav.V2Me}}" style="flex: 1; min-width: 0; height: 50px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; line-height: 14px; white-space: nowrap; text-decoration: none; color: #55557A; font-weight: 600">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>{{t.navMe}}</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":1740}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => k === 'LiveRoom' ? 'C5OutbidEN' : k + 'EN';
+    const nav = {};
+    ['V2Home', 'V2Drops', 'V2Winners', 'V2Me', 'V2Notifications', 'V2Wallet', 'A8BidLog', 'F4Fairness'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    const art = (a) => ({ isPhone: a === 'phone', isTv: a === 'tv', isBlender: a === 'blender', isFryer: a === 'fryer' });
+    const AV = { Hana_08: ['#FFE55C', '#1B1A3A'], Yonas_12: ['#1FB66B', '#10112A'], Liya_31: ['#F2C230', '#1B1A3A'], Dawit_5: ['#8C5CF5', '#FFFFFF'],
+      Meron_19: ['#F27A1A', '#10112A'], Abel_77: ['#4C6FFF', '#FFFFFF'], Selam_42: ['#22DDB0', '#1B1A3A'] };
+    const PHONE = { Hana_08: '+251 9•• ••• •21', Yonas_12: '+251 9•• ••• •33', Liya_31: '+251 9•• ••• •56', Dawit_5: null,
+      Meron_19: '+251 9•• ••• •07', Abel_77: '+251 9•• ••• •18', Selam_42: '+251 9•• ••• •42' };
+    const av = (h, s) => 'flex: none; width: ' + s + 'px; height: ' + s + 'px; border-radius: ' + (s / 2) + 'px; background: ' + AV[h][0] + '; color: ' + AV[h][1] +
+      '; font-size: ' + (s > 30 ? 15 : 12) + 'px; font-weight: 700; display: flex; align-items: center; justify-content: center';
+    const W = en ? { delivered: 'Delivered', booked: 'Delivery booked', prize: 'Prize worth', spent: 'Spent', log: 'Every bid', verified: 'Verified · number hidden' }
+      : { delivered: 'ደርሷል', booked: 'ማድረስ ተይዟል', prize: 'የሽልማቱ ዋጋ', spent: 'ወጪ', log: 'ሁሉም ቢዶች', verified: 'የተረጋገጠ · ቁጥር ተደብቋል' };
+    const WIN = [
+      ['Hana_08', 'Tecno Spark 30, 256 GB', 'phone', 'DR-4P7ZK', '16,500', 38, 5, false, en ? 'Yesterday, 9:14 PM' : 'ትላንት 9:14 PM'],
+      ['Yonas_12', 'Philips air fryer, 4.1 L', 'fryer', 'DR-2C9VD', '11,000', 73, 7, true, en ? 'Mon, 8:41 PM' : 'ሰኞ 8:41 PM'],
+      ['Liya_31', 'Hisense 43" Smart TV', 'tv', 'DR-6N1RT', '38,000', 20, 3, true, en ? 'Sun, 9:02 PM' : 'እሁድ 9:02 PM'],
+      ['Dawit_5', 'Samsung Galaxy A06, 64 GB', 'phone', 'DR-1X8MB', '17,500', 128, 9, true, en ? 'Sat, 8:37 PM' : 'ቅዳሜ 8:37 PM'],
+      ['Meron_19', 'Philips blender, 2 L', 'blender', 'DR-7Y3QS', '9,500', 28, 4, true, en ? 'Fri, 7:55 PM' : 'አርብ 7:55 PM']
+    ].map(([handle, product, a, code, prize, spent, nb, done, when]) => Object.assign({
+      handle, product, code, prize, when, nb, initial: handle[0], avatar: av(handle, 32), avatarL: av(handle, 40),
+      phone: PHONE[handle] || W.verified, prizeLine: W.prize + ' ETB ' + prize, spentAmt: 'ETB ' + spent, spent: W.spent + ' ETB ' + spent,
+      status: done ? W.delivered : W.booked,
+      statusStyle: 'flex: none; height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; ' +
+        (done ? 'background: #E3F7EC; color: #11793F' : 'background: #FFF3DC; color: #8A5A00'),
+      logHref: nav.A8BidLog
+    }, art(a)));
+    const t = en ? {
+      title: 'Winners', sub: 'Real people, real prizes. Every bid behind every win is public.',
+      search: 'Search by prize, code or phone', latest: 'Latest winner', earlier: 'Earlier winners',
+      wonWith: 'Won with', heroBids: WIN[0].nb + ' bids + ETB 10 entry', winner: 'Winner', cta: 'See every bid',
+      fairTitle: 'How we keep it fair', fairSub: 'No house bidding, no bots in real drops, every bid on record.',
+      navLabel: 'Main', navHome: 'Home', navDrops: 'Drops', navMine: 'My drops', navWinners: 'Winners', navMe: 'Me', hBell: 'Notifications, 2 new', hWallet: 'Wallet, top up', balLabel: 'Balance'
+    } : {
+      title: 'አሸናፊዎች', sub: 'እውነተኛ ሰዎች፣ እውነተኛ ሽልማቶች። ከእያንዳንዱ ድል ጀርባ ያሉት ቢዶች ሁሉ ክፍት ናቸው።',
+      search: 'በሽልማት፣ በኮድ ወይም በስልክ ይፈልጉ', latest: 'የቅርብ አሸናፊ', earlier: 'ቀደምት አሸናፊዎች',
+      wonWith: 'ለማሸነፍ የወጣ', heroBids: WIN[0].nb + ' ቢድ + ETB 10 መግቢያ', winner: 'አሸናፊ', cta: 'ሁሉንም ቢዶች ይመልከቱ',
+      fairTitle: 'ፍትሃዊነቱን እንዴት እንጠብቃለን', fairSub: 'ቤቱ አይጫረትም፣ በእውነተኛ ጨረታዎች ቦት የለም፣ እያንዳንዱ ቢድ ተመዝግቧል።',
+      navLabel: 'ዋና', navHome: 'መነሻ', navDrops: 'ጨረታዎች', navMine: 'የኔ ጨረታ', navWinners: 'አሸናፊዎች', navMe: 'እኔ', hBell: 'ማሳወቂያዎች፣ 2 አዲስ', hWallet: 'ዋሌት፣ ይሙሉ', balLabel: 'ቀሪ ሂሳብ'
+    };
+    const stats = (en ? [['126', 'winners so far'], ['ETB 2.1M', 'in prizes'], ['3 days', 'average delivery']]
+      : [['126', 'አሸናፊዎች'], ['ETB 2.1M', 'የሽልማት ዋጋ'], ['3 ቀን', 'አማካይ ማድረሻ']]).map(([v, l]) => ({ v, l }));
+    const hero = WIN[0];
+    const earlier = WIN.slice(1);
+    return { bal: 'ETB 85', balStyle: '', t, nav, W, stats, hero, earlier };
+  }
+}
+</script>
+</body>
+</html>

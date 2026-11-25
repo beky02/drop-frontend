@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>A1 Welcome and consent</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#067A5C}a:hover{color:#045A44}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; box-sizing: border-box; padding: 24px 24px 20px; overflow: hidden; background: #FFFFFF; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A; display: flex; flex-direction: column">
+
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <div style="width: 36px; height: 36px; border-radius: 11px; background: #22DDB0; display: flex; align-items: center; justify-content: center">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5s7 7.4 7 12.5a7 7 0 0 1-14 0c0-5.1 7-12.5 7-12.5z" fill="#1B1A3A"/><path d="M12 11v4.5l2.5 1.5" fill="none" stroke="#22DDB0" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <span style="font-size: 20px; font-weight: 700; letter-spacing: 1px">DROP</span>
+    </div>
+    <a href="{{t.k1}}" aria-label="{{t.k2}}" style="height: 36px; padding: 0 14px; border-radius: 18px; box-shadow: inset 0 0 0 1px #E3E5EE; color: #1B1A3A; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; text-decoration: none">{{t.k3}}</a>
+  </div>
+
+  <h1 style="{{t.k4}}">{{t.k5}}<br>{{t.k6}}</h1>
+  <p style="margin: 10px 0 0; font-size: 15px; line-height: 24px; color: #55557A">{{t.k7}}</p>
+
+  <ol style="list-style: none; margin: 36px 0 0; padding: 0; display: flex; flex-direction: column; gap: 22px">
+    <li style="display: flex; gap: 14px; align-items: flex-start">
+      <span style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #EEF0F5; color: #1B1A3A; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>
+      <span><b style="display: block; font-size: 16px; line-height: 24px">{{t.k8}}</b><span style="font-size: 14px; line-height: 22px; color: #55557A">{{t.k9}}</span></span>
+    </li>
+    <li style="display: flex; gap: 14px; align-items: flex-start">
+      <span style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #EEF0F5; color: #1B1A3A; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>
+      <span><b style="display: block; font-size: 16px; line-height: 24px">{{t.k10}}</b><span style="font-size: 14px; line-height: 22px; color: #55557A">{{t.k11}}</span></span>
+    </li>
+    <li style="display: flex; gap: 14px; align-items: flex-start">
+      <span style="flex: none; width: 28px; height: 28px; border-radius: 14px; background: #EEF0F5; color: #1B1A3A; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center">3</span>
+      <span><b style="display: block; font-size: 16px; line-height: 24px">{{t.k12}}</b><span style="font-size: 14px; line-height: 22px; color: #55557A">{{t.k13}}</span></span>
+    </li>
+  </ol>
+
+  <div style="margin-top: 26px; display: flex; gap: 8px; align-items: center; font-size: 13px; line-height: 20px; color: #55557A">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#11793F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>
+    <span>{{t.k14}} <a href="#" style="font-weight: 700">{{t.k15}}</a></span>
+  </div>
+
+  <div style="flex: 1"></div>
+
+  <div style="display: flex; gap: 12px; align-items: flex-start; padding: 4px 0 16px">
+    <input id="consent" type="checkbox" checked style="flex: none; width: 22px; height: 22px; margin: 0; accent-color: #067A5C">
+    <label for="consent" style="font-size: 13px; line-height: 20px; color: #3D3D5C">{{t.k16}} <a href="#">{{t.k17}}</a> {{t.k18}}<a href="#">{{t.k19}}</a>{{t.k20}}</label>
+  </div>
+  <a href="{{t.k21}}" style="height: 54px; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.k22}}</a>
+  <p style="margin: 10px 0 0; text-align: center; font-size: 12px; line-height: 16px; color: #55557A">{{t.k23}}</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const t = en ? {"k1": "A1Welcome.dc.html", "k2": "ወደ አማርኛ ቀይር", "k3": "አማ", "k4": "margin: 44px 0 0; font-size: 30px; line-height: 38px; font-weight: 700", "k5": "Live drops.", "k6": "Last bidder wins.", "k7": "Real products, clear rules, right inside telebirr.", "k8": "Pay ETB 10 to join", "k9": "Save your spot before the drop starts.", "k10": "Bid to restart the clock", "k11": "Each bid costs a little more. Max ETB 168 per drop, entry included.", "k12": "Last bid wins", "k13": "When the clock hits zero, the product is yours.", "k14": "Drop cancelled? Every birr comes back.", "k15": "Read all rules", "k16": "I'm 18 or older and accept the", "k17": "rules", "k18": "and ", "k19": "privacy policy", "k20": ".", "k21": "A2HomeEN.dc.html", "k22": "Get started", "k23": "You're signed in with telebirr. No sign-up needed."} : {"k1": "A1WelcomeEN.dc.html", "k2": "Switch to English", "k3": "EN", "k4": "margin: 44px 0 0; font-size: 26px; line-height: 38px; font-weight: 700", "k5": "ቀጥታ ጨረታዎች።", "k6": "የመጨረሻው ተጫራች ያሸንፋል።", "k7": "እውነተኛ ዕቃዎች፣ ግልፅ ደንቦች — በtelebirr ውስጥ።", "k8": "ETB 10 ከፍለው ይቀላቀሉ", "k9": "ጨረታው ከመጀመሩ በፊት ቦታዎን ይያዙ።", "k10": "ይጫረቱ፣ ሰዓቱ እንደገና ይጀምራል", "k11": "እያንዳንዱ ቢድ ትንሽ ይጨምራል። መግቢያን ጨምሮ በአንድ ጨረታ ቢበዛ ETB 168።", "k12": "የመጨረሻው ቢድ ያሸንፋል", "k13": "ሰዓቱ ዜሮ ሲደርስ ዕቃው የእርስዎ ነው።", "k14": "ጨረታ ከተሰረዘ ሙሉ ገንዘብዎ ይመለሳል።", "k15": "ሁሉንም ደንቦች ያንብቡ", "k16": "ዕድሜዬ 18 እና ከዚያ በላይ ነው።", "k17": "ደንቦቹንና", "k18": "", "k19": "የግላዊነት ፖሊሲውን", "k20": " እቀበላለሁ።", "k21": "A2Home.dc.html", "k22": "እንጀምር", "k23": "በtelebirr መለያዎ ገብተዋል — መመዝገብ አያስፈልግም።"};
+    return { t, }; }
+}
+</script>
+</body>
+</html>

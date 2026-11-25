@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>B2 Top-up sheet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A">
+
+  <!-- Waiting room behind -->
+  <div aria-hidden="true" style="padding: 66px 16px 0">
+    <div style="height: 236px; border-radius: 18px; background: #FFFFFF; padding: 12px; box-sizing: border-box">
+      <div style="height: 64px; width: 64px; border-radius: 14px; background: #22DDB0"></div>
+      <div style="margin-top: 12px; height: 110px; border-radius: 14px; background: #E2FAF3; display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: 700; font-variant-numeric: tabular-nums">14:32</div>
+    </div>
+  </div>
+  <div style="position: absolute; inset: 0; background: rgba(16,17,42,0.6)"></div>
+
+  <!-- Sheet -->
+  <div role="dialog" aria-labelledby="topup-title" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 20px; display: flex; flex-direction: column; gap: 16px">
+    <div style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #D9DBE6"></div>
+    <div style="display: flex; justify-content: space-between; align-items: flex-start">
+      <div>
+        <h2 id="topup-title" style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 700">{{t.k1}}</h2>
+        <div style="font-size: 13px; line-height: 18px; color: #55557A">{{t.k2}} <b style="color: #1B1A3A">ETB 75</b></div>
+      </div>
+      <a href="{{t.k3}}" aria-label="{{t.k4}}" style="width: 40px; height: 40px; border-radius: 20px; background: #F5F6FA; color: #1B1A3A; display: flex; align-items: center; justify-content: center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+    </div>
+
+    <div role="radiogroup" aria-label="{{t.k5}}" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{chips}}" as="c" hint-placeholder-count="4">
+        <button role="radio" aria-checked="{{c.checked}}" onClick="{{c.pick}}" style="{{c.style}}">{{c.label}}</button>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="custom-amt" style="font-size: 13px; font-weight: 600">{{t.k6}}</label>
+      <div style="height: 50px; border-radius: 14px; border: 1.5px solid #E3E5EE; display: flex; align-items: center; padding: 0 14px; gap: 8px">
+        <span style="font-size: 15px; font-weight: 700; color: #55557A">ETB</span>
+        <input id="custom-amt" type="text" inputmode="numeric" placeholder="{{t.k7}}" style="flex: 1; min-width: 0; border: 0; outline: none; font: inherit; font-size: 16px; color: #1B1A3A; background: transparent">
+      </div>
+    </div>
+
+    <div style="border-radius: 16px; background: #F5F6FA; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-variant-numeric: tabular-nums">
+      <div style="display: flex; justify-content: space-between"><span style="color: #55557A">{{t.k8}}</span><span style="font-weight: 700">ETB {{amountStr}}.00</span></div>
+      <div style="display: flex; justify-content: space-between"><span style="color: #55557A">{{t.k9}}</span><span style="font-weight: 700">ETB 0.00</span></div>
+      <div style="height: 1px; background: #E3E5EE"></div>
+      <div style="display: flex; justify-content: space-between; font-size: 15px"><span style="font-weight: 700">{{t.k10}}</span><span style="font-weight: 700">ETB {{afterStr}}.00</span></div>
+      <div style="display: flex; gap: 6px; align-items: center; font-size: 12px; color: {{readyColor}}; font-weight: 600">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>{{readyText}}</div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <a href="{{t.k11}}" style="height: 54px; border-radius: 16px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.k12}} · ETB {{amountStr}}</a>
+      <p style="margin: 0; text-align: center; font-size: 12px; line-height: 17px; color: #55557A">{{t.k13}}</p>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { amount: 100 }; }
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const t = en ? {"k1": "Top up", "k2": "Current balance:", "k3": "B1WaitingEN.dc.html", "k4": "Close", "k5": "Choose an amount", "k6": "Other amount", "k7": "e.g. 150", "k8": "Top-up", "k9": "Fee", "k10": "Balance after top-up", "k11": "B3TelebirrEN.dc.html", "k12": "Pay with telebirr", "k13": "Your balance stays in DROP for your next drops."} : {"k1": "ሂሳብ ይሙሉ", "k2": "አሁን ያለዎት ቀሪ ሂሳብ፦", "k3": "B1Waiting.dc.html", "k4": "ዝጋ", "k5": "መጠን ይምረጡ", "k6": "ሌላ መጠን", "k7": "ለምሳሌ 150", "k8": "የሚሞላ", "k9": "ክፍያ", "k10": "ከሞሉ በኋላ ቀሪ ሂሳብ", "k11": "B3Telebirr.dc.html", "k12": "በtelebirr ይክፈሉ", "k13": "ቀሪ ሂሳብዎ ለሚቀጥሉት ጨረታዎች በDROP ውስጥ ይቆያል።"};
+   
+    const a = this.state.amount;
+    const chips = [50, 100, 200, 500].map((v) => {
+      const on = v === a;
+      return { t, 
+        label: String(v),
+        checked: on ? 'true' : 'false',
+        pick: () => this.setState({ amount: v }),
+        style: 'height: 52px; border-radius: 14px; font: inherit; font-size: 16px; font-weight: 700; color: #1B1A3A; ' +
+          (on ? 'border: 2px solid #1B1A3A; background: #EEF0F5' : 'border: 1.5px solid #E3E5EE; background: #FFFFFF')
+      };
+    });
+    const after = 75 + a;
+    const ready = after >= 158;
+    return {
+      chips,
+      amountStr: String(a),
+      afterStr: String(after),
+      readyText: ready ? (en ? 'Ready for all 10 bids (ETB 158)' : 'ለ10ሩም ቢዶች ዝግጁ ይሆናሉ (ETB 158)') : (en ? 'All 10 bids need ETB 158' : 'ለ10ሩም ቢዶች ETB 158 ያስፈልጋል'),
+      readyColor: ready ? '#11793F' : '#8A5A00'
+    };
+  }
+}
+</script>
+</body>
+</html>

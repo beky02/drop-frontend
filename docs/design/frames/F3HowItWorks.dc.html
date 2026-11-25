@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>F3 How it works</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #FFFFFF; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A; display: flex; flex-direction: column">
+  <div style="height: 52px; flex: none; padding: 0 8px; display: flex; align-items: center; gap: 4px">
+    <a href="{{nav.F2Settings}}" aria-label="{{t.back}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <h1 style="margin: 0; font-size: 18px; font-weight: 700">{{t.title}}</h1>
+  </div>
+
+  <ol style="list-style: none; margin: 0; padding: 8px 20px 0; display: flex; flex-direction: column; gap: 18px">
+    <li style="display: flex; gap: 14px">
+      <span style="flex: none; width: 32px; height: 32px; border-radius: 16px; background: #1B1A3A; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>
+      <span><b style="display: block; font-size: 16px; line-height: 22px">{{t.s1}}</b><span style="font-size: 14px; line-height: 21px; color: #55557A">{{t.s1b}}</span></span>
+    </li>
+    <li style="display: flex; gap: 14px">
+      <span style="flex: none; width: 32px; height: 32px; border-radius: 16px; background: #1B1A3A; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span>
+      <span style="flex: 1"><b style="display: block; font-size: 16px; line-height: 22px">{{t.s2}}</b><span style="font-size: 14px; line-height: 21px; color: #55557A">{{t.s2b}}</span>
+        <span style="margin-top: 8px; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; font-size: 12px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums">
+          <span style="background: #EEF0F5; border-radius: 6px; padding: 4px 0">2</span><span style="background: #EEF0F5; border-radius: 6px; padding: 4px 0">3</span><span style="background: #EEF0F5; border-radius: 6px; padding: 4px 0">5</span><span style="background: #EEF0F5; border-radius: 6px; padding: 4px 0">8</span><span style="background: #EEF0F5; border-radius: 6px; padding: 4px 0">10</span><span style="background: #EEF0F5; border-radius: 6px; padding: 4px 0">15</span><span style="background: #EEF0F5; border-radius: 6px; padding: 4px 0">20</span><span style="background: #EEF0F5; border-radius: 6px; padding: 4px 0">25</span><span style="background: #EEF0F5; border-radius: 6px; padding: 4px 0">30</span><span style="background: #EEF0F5; border-radius: 6px; padding: 4px 0">40</span>
+        </span></span>
+    </li>
+    <li style="display: flex; gap: 14px">
+      <span style="flex: none; width: 32px; height: 32px; border-radius: 16px; background: #1B1A3A; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">3</span>
+      <span style="flex: 1"><b style="display: block; font-size: 16px; line-height: 22px">{{t.s3}}</b><span style="font-size: 14px; line-height: 21px; color: #55557A">{{t.s3b}}</span>
+        <span aria-hidden="true" style="margin-top: 8px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font-size: 12px; color: #55557A; font-variant-numeric: tabular-nums">
+          <span><span style="display: block; height: 6px; border-radius: 3px; background: #C9CBDA; margin-bottom: 4px"></span>5:00</span>
+          <span><span style="display: block; height: 6px; border-radius: 3px; background: #C9CBDA; margin-bottom: 4px"></span>3:00</span>
+          <span><span style="display: block; height: 6px; border-radius: 3px; background: #C9CBDA; margin-bottom: 4px"></span>1:00</span>
+          <span><span style="display: block; height: 6px; border-radius: 3px; background: #D62F33; margin-bottom: 4px"></span>0:30</span>
+        </span></span>
+    </li>
+    <li style="display: flex; gap: 14px">
+      <span style="flex: none; width: 32px; height: 32px; border-radius: 16px; background: #1B1A3A; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center">4</span>
+      <span><b style="display: block; font-size: 16px; line-height: 22px">{{t.s4}}</b><span style="font-size: 14px; line-height: 21px; color: #55557A">{{t.s4b}}</span></span>
+    </li>
+  </ol>
+
+  <div style="margin: 20px 20px 0; border-radius: 16px; background: #F5F6FA; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; font-variant-numeric: tabular-nums">
+    <div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: #55557A">{{t.costEntry}}</span><b>ETB 10</b></div>
+    <div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: #55557A">{{t.costBids}}</span><b>ETB 158</b></div>
+    <div style="height: 1px; background: #E3E5EE"></div>
+    <div style="display: flex; justify-content: space-between; font-size: 15px"><b>{{t.costMax}}</b><b>ETB 168</b></div>
+  </div>
+  <div style="margin: 12px 20px 0; display: flex; gap: 8px; align-items: center; font-size: 13px; line-height: 20px; color: #3D3D5C">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#11793F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>{{t.refund}}</div>
+
+  <div style="flex: 1"></div>
+  <div style="padding: 0 20px 20px">
+    <a href="{{nav.A5Practice}}" style="height: 52px; border-radius: 16px; border: 1.5px solid #1B1A3A; color: #1B1A3A; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/></svg>{{t.practice}}</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => k + 'EN';
+    const nav = {};
+    ['F2Settings', 'A5Practice'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    const t = en ? {
+      back: 'Back', title: 'How it works',
+      s1: 'Pay ETB 10 to join', s1b: 'Join before a drop starts or while it is live. Watching needs a paid entry too, and the fee is non-refundable.',
+      s2: 'Tap Bid to restart the clock', s2b: 'Each bid costs a little more than your last. Max 10 bids (ETB):',
+      s3: 'The clock gets shorter', s3b: 'Each bid resets the clock. As the drop goes on, it resets to less time:',
+      s4: 'Last bid takes it home', s4b: 'When the clock hits zero, the last bidder wins the product. Our team calls you to deliver it.',
+      costEntry: 'Entry fee', costBids: 'All 10 bids', costMax: 'Most a drop can cost you',
+      refund: "Fees aren't refunded, but if a drop is cancelled you get every birr back.",
+      practice: 'Try a practice drop'
+    } : {
+      back: 'ተመለስ', title: 'እንዴት ይሰራል',
+      s1: 'ETB 10 ከፍለው ይቀላቀሉ', s1b: 'ጨረታው ከመጀመሩ በፊት ወይም በቀጥታ ላይ እያለ ይቀላቀሉ። ለመመልከትም መግቢያ ያስፈልጋል፤ ክፍያው አይመለስም።',
+      s2: 'ሰዓቱን ለማስጀመር "ይጫረቱ"ን ይንኩ', s2b: 'እያንዳንዱ ቢድ ከቀዳሚው ትንሽ ይጨምራል። ቢበዛ 10 ቢድ (ETB)፦',
+      s3: 'ሰዓቱ እያጠረ ይሄዳል', s3b: 'እያንዳንዱ ቢድ ሰዓቱን ያስጀምራል። ጨረታው ሲቀጥል ሰዓቱ ያጥራል፦',
+      s4: 'የመጨረሻው ቢድ ይወስደዋል', s4b: 'ሰዓቱ ዜሮ ሲደርስ የመጨረሻው ተጫራች ዕቃውን ያሸንፋል። ለማድረስ ቡድናችን ይደውልልዎታል።',
+      costEntry: 'የመግቢያ ክፍያ', costBids: '10ሩም ቢዶች', costMax: 'አንድ ጨረታ ቢበዛ የሚያስወጣዎት',
+      refund: 'ክፍያዎች አይመለሱም፤ ጨረታ ከተሰረዘ ግን ሙሉ ገንዘብዎ ይመለሳል።',
+      practice: 'የልምምድ ጨረታ ይሞክሩ'
+    };
+    return { t, nav };
+  }
+}
+</script>
+</body>
+</html>

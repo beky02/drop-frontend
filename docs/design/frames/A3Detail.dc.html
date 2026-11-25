@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>A3 Drop detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #FFFFFF; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A">
+  <div style="height: 52px; padding: 0 8px; display: flex; align-items: center; justify-content: space-between">
+    <a href="{{nav.A2Home}}" aria-label="{{t.back}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1B1A3A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <button aria-label="{{t.share}}" style="width: 44px; height: 44px; border: 0; padding: 0; background: transparent; color: #1B1A3A; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button>
+  </div>
+  <div style="padding: 0 16px; display: flex; flex-direction: column">
+    <div style="height: 248px; border-radius: 20px; background: #EEF1F6; position: relative; overflow: hidden">
+      <div aria-hidden="true" style="position: absolute; left: 74px; top: 136px; width: 180px; height: 14px; border-radius: 50%; background: rgba(27,26,58,0.10)"></div>
+      <sc-if value="{{d.isPhone}}" hint-placeholder-val="{{ false }}"><svg width="200" height="160" viewBox="0 0 200 160" aria-hidden="true" style="position: absolute; left: 64px; top: 0px"><rect x="104" y="18" width="62" height="126" rx="12" fill="#B9CCDA"/><rect x="112" y="28" width="22" height="34" rx="8" fill="#1B1A3A"/><circle cx="123" cy="38" r="5" fill="#4A4970"/><circle cx="123" cy="53" r="5" fill="#4A4970"/><rect x="44" y="10" width="64" height="134" rx="12" fill="#1B1A3A"/><rect x="48" y="14" width="56" height="126" rx="9" fill="#4C6FFF"/><path d="M48 96 C 66 76, 86 116, 104 90 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#9DB4FF"/><path d="M48 112 C 70 98, 84 128, 104 110 V131 a9 9 0 0 1 -9 9 H57 a9 9 0 0 1 -9 -9z" fill="#C7D3FF"/><circle cx="76" cy="20" r="2" fill="#1B1A3A"/></svg></sc-if>
+    <sc-if value="{{d.isTv}}" hint-placeholder-val="{{ true }}"><svg width="220" height="154" viewBox="0 0 200 140" aria-hidden="true" style="position: absolute; left: 54px; top: 0px"><rect x="18" y="8" width="164" height="98" rx="6" fill="#1B1A3A"/><rect x="24" y="14" width="152" height="86" rx="3" fill="#4C6FFF"/><path d="M24 68 C 60 38, 100 93, 176 50 V100 H24z" fill="#9DB4FF"/><path d="M24 84 C 70 68, 110 102, 176 78 V100 H24z" fill="#C7D3FF"/><path d="M88 106 L80 126 M112 106 L120 126" stroke="#1B1A3A" stroke-width="5" stroke-linecap="round"/><rect x="66" y="124" width="68" height="6" rx="3" fill="#1B1A3A"/></svg></sc-if>
+    <sc-if value="{{d.isBlender}}" hint-placeholder-val="{{ false }}"><svg width="140" height="140" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 94px; top: 2px"><rect x="36" y="8" width="48" height="10" rx="4" fill="#1B1A3A"/><path d="M38 20 h44 l-6 56 h-32z" fill="#CFE3EC"/><path d="M42 46 h36 l-3 30 h-30z" fill="#9DB4FF"/><path d="M82 28 h10 a6 6 0 0 1 6 6 v20 a6 6 0 0 1 -6 6 h-12" fill="none" stroke="#1B1A3A" stroke-width="5"/><path d="M40 78 h40 l6 30 h-52z" fill="#1B1A3A"/><circle cx="60" cy="94" r="5" fill="#FFFFFF"/></svg></sc-if>
+    <sc-if value="{{d.isFryer}}" hint-placeholder-val="{{ false }}"><svg width="140" height="140" viewBox="0 0 120 120" aria-hidden="true" style="position: absolute; left: 94px; top: 2px"><path d="M28 22 Q28 12 38 12 H82 Q92 12 92 22 V100 Q92 108 84 108 H36 Q28 108 28 100z" fill="#2C2B57"/><rect x="40" y="22" width="40" height="10" rx="5" fill="#9DB4FF"/><rect x="36" y="44" width="48" height="50" rx="10" fill="#10112A"/><rect x="54" y="60" width="12" height="22" rx="4" fill="#C4C3DE"/></svg></sc-if>
+      <span style="position: absolute; left: 12px; top: 12px; {{d.statusStyle}}"><span style="{{d.statusDot}}"></span>{{d.status}}</span>
+      <div style="{{d.panelStyle}}">
+        <sc-if value="{{d.isSoon}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 16px; font-weight: 600"><span style="color: #55557A">{{L.startsIn}}</span><span style="color: #1B1A3A; white-space: nowrap">{{d.when}}</span></div>
+          <div style="margin-top: 6px; display: flex; align-items: flex-start">
+            <sc-for list="{{d.boxes}}" as="b" hint-placeholder-count="4">
+              <div style="{{b.wrap}}">
+                <div style="width: 56px; display: flex; flex-direction: column; align-items: center">
+                  <span style="width: 56px; height: 30px; border-radius: 8px; background: #F5F6FA; box-shadow: inset 0 0 0 1px #E3E5EE; color: #1B1A3A; font-size: 18px; font-weight:800; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center">{{b.v}}</span>
+                  <span style="margin-top: 2px; font-size: 12px; line-height: 14px; font-weight: 600; color: #55557A; text-transform: uppercase; white-space: nowrap">{{b.u}}</span>
+                </div>
+                <span style="{{b.sep}}">:</span>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{d.isLive}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+            <div>
+              <div style="{{d.clockLabelStyle}}">{{L.liveClock}}</div>
+              <div style="{{d.clockStyle}}">{{d.clock}}</div>
+            </div>
+            <span style="{{d.phaseStyle}}">{{d.phase}}</span>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+    <h1 style="margin: 16px 0 0; font-size: 20px; line-height: 26px; font-weight: 700">{{d.name}}</h1>
+    <div style="margin-top: 10px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px">
+      <div>
+        <div style="font-size: 12px; line-height: 16px; color: #55557A">{{L.prize}}</div>
+        <div style="display: flex; align-items: baseline; gap: 4px; white-space: nowrap"><span style="font-size: 13px; font-weight: 700; color: #3D3D5C">ETB</span><span style="font-size: 26px; line-height: 32px; font-weight:800; font-variant-numeric: tabular-nums">{{d.prize}}</span></div>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px">
+        <span style="height: 26px; padding: 0 9px; border-radius: 8px; background: #F5F6FA; box-shadow: inset 0 0 0 1px #E3E5EE; color: #3D3D5C; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>{{d.code}}</span>
+        <span style="font-size: 13px; line-height: 18px; color: #55557A; display: inline-flex; align-items: center; gap: 5px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5.5 5.5 0 0 1 3.5 6"/></svg>{{d.joined}}</span>
+      </div>
+    </div>
+
+    <div style="margin-top: 14px; border-radius: 16px; background: #F5F6FA; padding: 12px 14px">
+      <div style="font-size: 12px; line-height: 16px; color: #55557A">{{t.costTitle}}</div>
+      <div style="margin-top: 4px; font-size: 14px; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums">{{t.costLine}}</div>
+      <button onClick="{{openSheet}}" style="margin-top: 6px; height: 28px; padding: 0; border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 700; color: #067A5C; display: inline-flex; align-items: center; gap: 4px">{{t.seePrices}} ›</button>
+    </div>
+
+    <h2 style="margin: 16px 0 0; font-size: 15px; line-height: 20px; font-weight: 700">{{t.aboutTitle}}</h2>
+    <ul style="margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px">
+      <sc-for list="{{about}}" as="a" hint-placeholder-count="3">
+        <li style="display: flex; gap: 10px; font-size: 13px; line-height: 18px; color: #3D3D5C"><span style="flex: none; width: 6px; height: 6px; margin-top: 6px; border-radius: 3px; background: #1B1A3A"></span>{{a.x}}</li>
+      </sc-for>
+    </ul>
+  </div>
+
+  <!-- Sticky join -->
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 14px; background: #FFFFFF; box-shadow: 0 -1px 0 #E3E5EE">
+    <a href="{{d.ctaHref}}" style="height: 56px; border-radius: 18px; background: #22DDB0; color: #1B1A3A; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; position: relative; text-decoration: none">{{d.cta}}<span style="position: absolute; right: 8px; top: 8px; width: 40px; height: 40px; border-radius: 20px; background: rgba(27,26,58,0.12); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></a>
+    <div style="margin-top: 8px; text-align: center; font-size: 12px; line-height: 16px; color: #55557A">{{t.closes}}</div>
+  </div>
+
+  <!-- Bid-price sheet -->
+  <sc-if value="{{sheetOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(16,17,42,0.45)"></div>
+    <div role="dialog" aria-modal="true" aria-labelledby="prices-title" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 18px; display: flex; flex-direction: column">
+      <span aria-hidden="true" style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #D9DBE6"></span>
+      <h2 id="prices-title" style="margin: 14px 0 0; font-size: 20px; line-height: 26px; font-weight: 700">{{t.sheetTitle}}</h2>
+      <p style="margin: 6px 0 0; font-size: 13px; line-height: 19px; color: #55557A">{{t.sheetSub}}</p>
+      <div role="table" style="margin-top: 12px; border-radius: 14px; box-shadow: inset 0 0 0 1px #E3E5EE; overflow: hidden; font-variant-numeric: tabular-nums">
+        <div role="row" style="height: 30px; padding: 0 12px; display: grid; grid-template-columns: 1fr 1fr 1.4fr; align-items: center; background: #F5F6FA; font-size: 12px; font-weight: 700; color: #55557A">
+          <span role="columnheader">{{t.colBid}}</span><span role="columnheader">{{t.colPrice}}</span><span role="columnheader" style="text-align: right">{{t.colTotal}}</span>
+        </div>
+        <sc-for list="{{ladder}}" as="r" hint-placeholder-count="10">
+          <div role="row" style="{{r.row}}"><span role="cell">{{r.n}}</span><span role="cell" style="font-weight: 700">{{r.price}}</span><span role="cell" style="{{r.totalStyle}}">{{r.total}}</span></div>
+        </sc-for>
+      </div>
+      <p style="margin: 10px 0 0; font-size: 12px; line-height: 16px; color: #55557A">{{t.sheetNote}}</p>
+      <button onClick="{{closeSheet}}" style="margin-top: 12px; height: 52px; border-radius: 16px; border: 0; background: #1B1A3A; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 700">{{t.gotIt}}</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"drop":{"editor":"enum","options":["upcoming","live"],"default":"upcoming"},"sheet":{"editor":"enum","options":["closed","open"],"default":"closed"},"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sheet: null }; }
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const enName = (k) => k === 'LiveRoom' ? 'C5OutbidEN' : k + 'EN';
+    const nav = {};
+    ['A2Home', 'A3Detail', 'A4Joined', 'A4cJoinLive', 'LiveRoom'].forEach((k) => { nav[k] = (en ? enName(k) : k) + '.dc.html'; });
+    const art = (a) => ({ isPhone: a === 'phone', isTv: a === 'tv', isBlender: a === 'blender', isFryer: a === 'fryer' });
+    const L = en ? {
+      live: 'LIVE', soon: 'UPCOMING', remind: 'Remind me', startsIn: 'Starts in', liveClock: 'Live clock',
+      prize: 'Prize worth', joined: 'players', bids: 'bids', bidRange: 'Bids ETB 2–40',
+      units: ['days', 'hrs', 'min', 'sec'], join: 'Join · ETB 10', enter: 'Enter live drop', joinLive: 'Join live · ETB 10',
+      phaseHot: 'Hot · resets to 1:00', phaseFinal: 'Final · resets to 0:30'
+    } : {
+      live: 'ቀጥታ', soon: 'የሚመጣ', remind: 'አስታውሱኝ', startsIn: 'ለመጀመር', liveClock: 'የቀጥታ ሰዓት',
+      prize: 'የሽልማቱ ዋጋ', joined: 'ተሳታፊ', bids: 'ቢድ', bidRange: 'ቢድ ETB 2–40',
+      units: ['ቀን', 'ሰዓት', 'ደቂቃ', 'ሰከንድ'], join: 'ይቀላቀሉ · ETB 10', enter: 'ወደ ቀጥታ ጨረታው ይግቡ', joinLive: 'ቀጥታውን ይቀላቀሉ · ETB 10',
+      phaseHot: 'ሞቃት · ወደ 1:00', phaseFinal: 'መጨረሻ · ወደ 0:30'
+    };
+    const DROPS = {
+      galaxy: ['live', 'phone', 'Samsung Galaxy A17, 128 GB', '35,000', '1,284', null, ''],
+      lgtv: ['soon', 'tv', 'LG 55" Smart TV, 4K UHD', '85,000', '2,140', ['00', '05', '14', '30'], en ? 'Tonight, 8:00 PM' : 'ዛሬ 8:00 PM'],
+      blender: ['soon', 'blender', 'Philips blender, 2 L', '9,500', '640', ['01', '04', '44', '30'], en ? 'Tomorrow, 7:30 PM' : 'ነገ 7:30 PM'],
+      tecno: ['soon', 'phone', 'Tecno Spark 40, 128 GB', '18,000', '1,120', ['03', '05', '14', '30'], en ? 'Sat, 8:00 PM' : 'ቅዳሜ 8:00 PM'],
+      fryer: ['soon', 'fryer', 'Air fryer, 6 L', '12,000', '410', ['04', '04', '14', '30'], en ? 'Sun, 7:00 PM' : 'እሁድ 7:00 PM']
+    };
+    const CODES = { galaxy: 'DR-7K2Q9', lgtv: 'DR-3M8XA', blender: 'DR-9QW4E', tecno: 'DR-5T2LC', fryer: 'DR-8HF3N' };
+    const card = (id, opts) => {
+      const [kind, a, name, prize, joined, start, when] = DROPS[id];
+      const live = kind === 'live';
+      const fin = !!(opts && opts.final);
+      const inLive = !(opts && opts.joined === false);
+      return Object.assign({
+        name, prize, when, code: CODES[id], clock: fin ? '0:07' : '0:47', isLive: live, isSoon: !live,
+        status: live ? L.live : L.soon,
+        statusStyle: 'height: 28px; padding: 0 10px; border-radius: 14px; font-size: 12px; font-weight: 700; letter-spacing: 0.3px; display: inline-flex; align-items: center; gap: 6px; color: #FFFFFF; background: ' + (live ? '#D62F33' : '#1B1A3A'),
+        statusDot: live ? 'width: 7px; height: 7px; border-radius: 4px; background: #FFFFFF' : 'display: none',
+        panelStyle: 'position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 10px 12px; border-radius: 16px; box-shadow: 0 6px 16px rgba(27,26,58,0.12); background: ' + (fin ? '#D62F33' : '#FFFFFF'),
+        clockLabelStyle: 'font-size: 12px; line-height: 16px; font-weight: 600; color: ' + (fin ? '#FFFFFF' : '#55557A'),
+        clockStyle: 'font-size: 30px; line-height: 34px; font-weight:800; font-variant-numeric: tabular-nums; color: ' + (fin ? '#FFFFFF' : '#1B1A3A'),
+        phase: fin ? L.phaseFinal : L.phaseHot,
+        phaseStyle: 'height: 30px; padding: 0 11px; border-radius: 15px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; white-space: nowrap; ' + (fin ? 'background: #FFFFFF; color: #B4262A' : 'background: #F5F6FA; color: #3D3D5C; box-shadow: inset 0 0 0 1px #E3E5EE'),
+        joined: joined + ' ' + L.joined,
+        bids: live ? '312 ' + L.bids : L.bidRange,
+        cta: live ? (inLive ? L.enter : L.joinLive) : L.join,
+        ctaHref: live ? (inLive ? nav.LiveRoom : nav.A4cJoinLive) : nav.A4Joined,
+        detailHref: nav.A3Detail,
+        boxes: (start || []).map((v, i) => ({ v, u: L.units[i],
+          wrap: 'display: flex; align-items: flex-start; width: ' + (i < 3 ? 68 : 56) + 'px',
+          sep: i < 3 ? 'width: 12px; text-align: center; font-size: 18px; line-height: 30px; font-weight: 700; color: #8C8BA8' : 'display: none' }))
+      }, art(a));
+    };
+    const live = (this.props.drop ?? 'upcoming') === 'live';
+    const t = en ? {
+      back: 'Back', share: 'Share', costTitle: 'What it can cost you', costLine: 'Entry ETB 10 · bids ETB 2–40 · max ETB 168',
+      seePrices: 'See every bid price', aboutTitle: 'About the prize',
+      closes: live ? 'Live now · the entry fee is non-refundable' : 'Starts tonight at 8:00 PM · the entry fee is non-refundable',
+      sheetTitle: 'Every bid price', colBid: 'Bid', colPrice: 'Price', colTotal: 'You’ve spent',
+      sheetSub: 'Your 1st bid costs ETB 2 and each next bid costs a little more. You can bid 10 times at most, so this drop never costs you more than ETB 168, entry included.',
+      sheetNote: 'Not refunded unless the drop is cancelled.', gotIt: 'Got it'
+    } : {
+      back: 'ተመለስ', share: 'አጋራ', costTitle: 'ሊያስወጣዎት የሚችለው', costLine: 'መግቢያ ETB 10 · ቢድ ETB 2–40 · ቢበዛ ETB 168',
+      seePrices: 'የሁሉንም ቢድ ዋጋ ይመልከቱ', aboutTitle: 'ስለ ሽልማቱ',
+      closes: live ? 'አሁን ቀጥታ · የመግቢያ ክፍያ አይመለስም' : 'ዛሬ 8:00 PM ይጀምራል · የመግቢያ ክፍያ አይመለስም',
+      sheetTitle: 'የእያንዳንዱ ቢድ ዋጋ', colBid: 'ቢድ', colPrice: 'ዋጋ', colTotal: 'ያወጡት',
+      sheetSub: 'የመጀመሪያ ቢድዎ ETB 2 ነው፤ ቀጣዮቹ ትንሽ ይጨምራሉ። ቢበዛ 10 ጊዜ መጫረት ይችላሉ፤ ስለዚህ ይህ ጨረታ ከመግቢያው ጋር ከETB 168 በላይ አያስወጣዎትም።',
+      sheetNote: 'ጨረታው ካልተሰረዘ በቀር አይመለስም።', gotIt: 'ገባኝ'
+    };
+    const about = (en ? [
+      live ? '128 GB · new, sealed box' : '55-inch · 4K UHD · Smart TV · new, sealed box',
+      'Manufacturer warranty · we call the winner to arrange delivery',
+      'Prize worth is the shop price at [STORE NAME], Addis Ababa'
+    ] : [
+      live ? '128 GB · አዲስ፣ ያልተከፈተ' : '55 ኢንች · 4K UHD · Smart TV · አዲስ፣ ያልተከፈተ',
+      'የአምራች ዋስትና · ለማድረስ አሸናፊውን እንደውላለን',
+      'የሽልማቱ ዋጋ በ[STORE NAME]፣ አዲስ አበባ ያለው የሱቅ ዋጋ ነው'
+    ]).map((x) => ({ x }));
+    const FEES = [2, 3, 5, 8, 10, 15, 20, 25, 30, 40];
+    let sum = 10;
+    const ladder = FEES.map((f, i) => {
+      sum += f;
+      const last = i === FEES.length - 1;
+      return { n: '#' + (i + 1), price: 'ETB ' + f, total: 'ETB ' + sum,
+        row: 'height: 30px; padding: 0 12px; display: grid; grid-template-columns: 1fr 1fr 1.4fr; align-items: center; font-size: 13px; border-top: 1px solid #EEF0F5' + (last ? '; background: #F5F6FA' : ''),
+        totalStyle: 'text-align: right; font-weight: ' + (last ? '800' : '500') };
+    });
+    const open = this.state.sheet === null ? (this.props.sheet ?? 'closed') === 'open' : this.state.sheet;
+    return {
+      t, nav, L, d: card(live ? 'galaxy' : 'lgtv', { joined: false }), about, ladder, sheetOpen: open,
+      openSheet: () => this.setState({ sheet: true }), closeSheet: () => this.setState({ sheet: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

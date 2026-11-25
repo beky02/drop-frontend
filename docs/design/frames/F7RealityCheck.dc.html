@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<title>F3 Reality check</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 360px; height: 800px; position: relative; overflow: hidden; background: #F5F6FA; font-family: Inter, 'Noto Sans Ethiopic', system-ui, sans-serif; color: #1B1A3A">
+
+  <!-- Home behind -->
+  <div aria-hidden="true">
+    <div style="height: 200px; background: #1B1A3A"></div>
+    <div style="margin: -16px 16px 0; height: 200px; border-radius: 18px; background: #E2FAF3"></div>
+  </div>
+  <div style="position: absolute; inset: 0; background: rgba(16,17,42,0.62)"></div>
+
+  <div role="alertdialog" aria-labelledby="rc-title" aria-describedby="rc-body" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 20px; display: flex; flex-direction: column; gap: 14px">
+    <div style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #D9DBE6"></div>
+    <div style="width: 56px; height: 56px; border-radius: 28px; background: #FFF3DC; color: #8A5A00; display: flex; align-items: center; justify-content: center">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></svg></div>
+    <h2 id="rc-title" style="margin: 0; font-size: 21px; line-height: 28px; font-weight: 700">{{t.k1}}?</h2>
+    <p id="rc-body" style="margin: 0; font-size: 15px; line-height: 24px; color: #3D3D5C">{{t.k2}} <b style="color: #1B1A3A">ETB 130</b> {{t.k3}}</p>
+
+    <div style="border-radius: 16px; background: #F5F6FA; padding: 4px 14px; font-size: 13px; font-variant-numeric: tabular-nums">
+      <div style="height: 38px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span>Samsung Galaxy A17</span><b>ETB 28</b></div>
+      <div style="height: 38px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span>Tecno Spark 30</span><b>ETB 60</b></div>
+      <div style="height: 38px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E3E5EE"><span>Philips air fryer</span><b>ETB 42</b></div>
+      <div style="height: 40px; display: flex; justify-content: space-between; align-items: center; font-size: 14px"><b>{{t.k4}}</b><b>ETB 130</b></div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <button style="height: 54px; border: 0; border-radius: 16px; background: #1B1A3A; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 700">{{t.k5}}</button>
+      <a href="{{t.k6}}" style="height: 50px; border-radius: 16px; border: 1.5px solid #E3E5EE; color: #1B1A3A; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; text-decoration: none">{{t.k7}}</a>
+      <a href="{{t.k8}}" style="align-self: center; height: 36px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 700; color: #067A5C">{{t.k9}}</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"locale":{"editor":"enum","options":["am","en"],"default":"am"},"$preview":{"width":360,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const en = (this.props.locale ?? 'am') === 'en';
+    const t = en ? {"k1": "Take a short break", "k2": "You've spent", "k3": "over the last 3 drops without a win.", "k4": "Total", "k5": "Take a 24 h break", "k6": "A2HomeEN.dc.html", "k7": "Continue", "k8": "F5LimitsEN.dc.html", "k9": "See my limits"} : {"k1": "ትንሽ እረፍት ይውሰዱ", "k2": "ባለፉት 3 ጨረታዎች ምንም ሳያሸንፉ", "k3": "አውጥተዋል።", "k4": "ድምር", "k5": "የ24 ሰዓት እረፍት ልውሰድ", "k6": "A2Home.dc.html", "k7": "ልቀጥል", "k8": "F5Limits.dc.html", "k9": "ገደቦቼን ይመልከቱ"};
+    return { t, }; }
+}
+</script>
+</body>
+</html>
