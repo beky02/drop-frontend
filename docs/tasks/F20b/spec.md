@@ -1,7 +1,7 @@
 ---
 id: F20b
 title: "V1 token aliases: free the three names V2 reuses"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F20a]
 lane: A
 backend: [] # nothing: tokens and a mechanical class rename

@@ -1,7 +1,8 @@
 # F20b — report
 
-**Status:** verifying → done once the final `pnpm verify` (on cdf76ee, main aced293 merged in) is green. Panel: 4/4
-PASS, no BLOCKER or MAJOR; one MINOR fixed (Q1, a7f6a30), the rest documented or follow-ups.
+**Status:** done. Final `pnpm verify` green on cdf76ee (main aced293 merged in). Panel: 4/4 PASS, no BLOCKER or MAJOR;
+one MINOR fixed in code (Q1, a7f6a30, not re-reviewed: proven by its tests), the rest documented or follow-ups. Ready
+for the PM to merge.
 
 ## Review brief
 - **What:** three V1 role aliases at V1's values, so F21 can revalue the names V2 reuses (`--c-text-2`/`--c-text-3`
@@ -33,7 +34,7 @@ PASS, no BLOCKER or MAJOR; one MINOR fixed (Q1, a7f6a30), the rest documented or
 | Size (AC4) | `pnpm size` on 3062da7 and on the branch | PASS (all under 300 KB, none over 290 KB); +0.04–0.06 kB per route, table below |
 | Full check (main merged) | `pnpm check` on e8af088 | PASS: ui 500, miniapp 1063, api 1255, live 222, core-ts 164, config 57, i18n 19, telebirr 15, root 147 |
 | Full verify (before the Q1 fix) | `pnpm verify` on 0426b17 (main 3062da7 merged in) | PASS in 238 s: check, build, size, Playwright live 14 passed, static 801 passed, dev 2 passed; no flaky |
-| Full verify (final) | `pnpm verify` on cdf76ee (Q1 fix, main aced293 merged in) | _(running)_ |
+| Full verify (final) | `pnpm verify` on cdf76ee (Q1 fix, main aced293 merged in) | PASS in 421 s: check (ui 501, miniapp 1063, api 1255, live 222, core-ts 164, config 57, i18n 19, telebirr 15, root 147), build, size (figures as in the table), Playwright live 14, static 801, dev 2 passed; no flaky |
 
 ## Acceptance criteria
 | AC | Status | Evidence |
@@ -41,7 +42,7 @@ PASS, no BLOCKER or MAJOR; one MINOR fixed (Q1, a7f6a30), the rest documented or
 | 1 | PASS | Screens: 242/244 stable PNGs byte-identical; the 2 others and all 120 time-driven ones differ only where time or animation does (Screens). Stylesheet comparison below |
 | 2 | PASS | `tokens.test.ts` › "V1 aliases (F20b, until F36)" › "each alias keeps V1's value of the name it replaces" fails with `--c-v1-secondary` at `#3d3d5c` (Tests proven) |
 | 3 | PASS | `rg -nP '(?<![\w-])([\w-]+:)*[a-z]+-text-[23]\b|(?<![\w-])([\w-]+:)*shadow-sheet\b|var\(--(c-text-[23]|e-sheet)\)' packages/ui/src apps/*/app apps/*/src` → no output, exit 1 |
-| 4 | PASS (budget unchanged; +0.04–0.06 kB accepted, from the spec's names) | `pnpm verify` green on 0426b17 (Automated gate). Size-limit: every route +0.04–0.06 kB gzipped (table under Screens), from the longer class names (`text-v1-secondary` is 6 characters longer than `text-text-2`, ~160 uses, in the JS chunks) and the three alias declarations. Byte-equal figures can't happen under the spec's own names. Largest route `/drop/live` 279.55 kB, under the 290 KB line and the 3 KB perf-budget trigger (Deviations) |
+| 4 | PASS (budget unchanged; +0.04–0.06 kB accepted, from the spec's names) | `pnpm verify` green on 0426b17 and, final, on cdf76ee (Automated gate). Size-limit: every route +0.04–0.06 kB gzipped (table under Screens), from the longer class names (`text-v1-secondary` is 6 characters longer than `text-text-2`, ~160 uses, in the JS chunks) and the three alias declarations. Byte-equal figures can't happen under the spec's own names. Largest route `/drop/live` 279.55 kB, under the 290 KB line and the 3 KB perf-budget trigger (Deviations) |
 
 ### AC1 supporting evidence: the compiled stylesheets
 Both apps' CSS compiled before (base 394892f) and after the rename with the apps' own PostCSS pipeline
