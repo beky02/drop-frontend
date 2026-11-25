@@ -32,6 +32,7 @@ const base: RoomInput = {
   user,
   myHandle: "Selam_42",
   sending: false,
+  topupRoomSantim: null,
 };
 const room = (input: Partial<RoomInput> = {}, you: Partial<UserState> = {}) =>
   roomState({ ...base, ...input, user: input.user === null ? null : { ...user, ...you } });
@@ -151,14 +152,73 @@ describe("roomState (F06 plan D3)", () => {
   describe("C9a top up", () => {
     it("balance short of the next fee: the shortfall rounded up to a preset, balance and fee in the status", () => {
       const state = player(room({}, { balanceSantim: 400 }));
-      expect(state.button).toEqual({ state: "topup", amountSantim: 5000 });
+      expect(state.button).toEqual({
+        state: "topup",
+        amountSantim: 5000,
+        chipsSantim: [5000, 10000, 20000],
+      });
       expect(state.status).toEqual({ status: "topup", balanceSantim: 400, nextFeeSantim: 1000 });
       expect(state.hint).toEqual({ key: "hintTopup" });
     });
-    it("final phase: paused, 'Top-ups are paused in the final phase' (design-spec §8.6)", () => {
-      const state = player(room({ phaseIndex: 3 }, { balanceSantim: 400 }));
-      expect(state.button).toEqual({ state: "topup", paused: true });
-      expect(state.hint).toEqual({ key: "finalTopupPaused" });
+    it("final phase: paused, no chips, 'Top-ups are paused in the final phase' (design-spec §8.6, AC 2)", () => {
+      for (const topupRoomSantim of [null, 100_000]) {
+        const state = player(room({ phaseIndex: 3, topupRoomSantim }, { balanceSantim: 400 }));
+        expect(state.button).toEqual({ state: "topup", paused: true });
+        expect(state.hint).toEqual({ key: "finalTopupPaused" });
+        expect(state.status).toEqual({ status: "topup", balanceSantim: 400, nextFeeSantim: 1000 });
+      }
+    });
+    it("the chips within the wallet's room (F06c D3): the server's topupRoomSantim, never cap − balance", () => {
+      // Room ETB 150: ETB 200 doesn't fit; ETB 50 still covers the ETB 6 shortfall.
+      expect(player(room({ topupRoomSantim: 15000 }, { balanceSantim: 400 })).button).toEqual({
+        state: "topup",
+        amountSantim: 5000,
+        chipsSantim: [5000, 10000],
+      });
+      // Room ETB 1,000 (over the contract's one top-up maximum too): every chip.
+      expect(player(room({ topupRoomSantim: 200_000 }, { balanceSantim: 400 })).button).toEqual({
+        state: "topup",
+        amountSantim: 5000,
+        chipsSantim: [5000, 10000, 20000],
+      });
+    });
+    it("the amount is the smallest chip that covers the shortfall, from the user's fee and balance", () => {
+      // Bid 10 is ETB 40; ETB 0 in the balance: ETB 40 short → ETB 50.
+      const last = { nextBidNumber: 10, nextFeeSantim: 4000, bidsUsed: 9, spentSantim: 13800 };
+      expect(player(room({}, { ...last, balanceSantim: 0 })).button).toMatchObject({
+        amountSantim: 5000,
+      });
+    });
+    it("a room under the shortfall or under the smallest chip: nothing offered, 'can't take a top-up' (as A4b, F07b M2)", () => {
+      for (const topupRoomSantim of [500, 4900, 0]) {
+        const state = player(room({ topupRoomSantim }, { balanceSantim: 400 }));
+        expect(state.button).toEqual({ state: "topup", full: true });
+        expect(state.hint).toEqual({ key: "topupFull" });
+        expect(state.status).toEqual({ status: "topup", balanceSantim: 400, nextFeeSantim: 1000 });
+      }
+      // A ladder with an ETB 150 fee, ETB 0 in the balance, room ETB 100: chips fit, but none would let the user bid.
+      const big = { nextFeeSantim: 15000, balanceSantim: 0 };
+      expect(player(room({ topupRoomSantim: 10000 }, big)).button).toEqual({
+        state: "topup",
+        full: true,
+      });
+      expect(player(room({ topupRoomSantim: 20000 }, big)).button).toEqual({
+        state: "topup",
+        amountSantim: 20000,
+        chipsSantim: [5000, 10000, 20000],
+      });
+    });
+    it("before /wallet answers (no room): the presets, the server's 409 guards (F07b M1)", () => {
+      expect(player(room({ topupRoomSantim: null }, { balanceSantim: 400 })).button).toEqual({
+        state: "topup",
+        amountSantim: 5000,
+        chipsSantim: [5000, 10000, 20000],
+      });
+    });
+    it("a limit reached comes first: no top-up the user couldn't spend", () => {
+      expect(player(room({}, { balanceSantim: 400, todaySpentSantim: 29_500 })).button.state).toBe(
+        "daily",
+      );
     });
   });
 

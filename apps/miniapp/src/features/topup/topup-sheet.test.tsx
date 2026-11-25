@@ -59,6 +59,8 @@ function Opener({
   pollLimit: number;
 }) {
   const [open, setOpen] = useState(false);
+  /** The live room's final phase (F06c D5), as the room would pass it. */
+  const [finalPhase, setFinalPhase] = useState(false);
   const { signedIn } = useSettledSession(session);
   const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
   return (
@@ -67,12 +69,16 @@ function Opener({
       <button type="button" onClick={() => setOpen(true)}>
         Open
       </button>
+      <button type="button" onClick={() => setFinalPhase(true)}>
+        Final phase
+      </button>
       <TopupSheet
         open={open}
         onClose={() => setOpen(false)}
         neededSantim={neededSantim}
         signedIn={signedIn}
         onPaid={onPaid}
+        finalPhase={finalPhase}
         deps={{ api, session, topups, loadBridge: async () => bridge, pollMs: 5, pollLimit }}
       />
     </>
@@ -227,6 +233,58 @@ describe("B2 — the amount", () => {
     expect(within(sheet).queryByRole("group")).toBeNull();
     expect(within(sheet).queryByRole("textbox")).toBeNull();
     expect(within(sheet).getAllByRole("button").map(text)).toEqual(["Not now"]);
+  });
+});
+
+describe("the live room's final phase (F06c D5, AC 2)", () => {
+  const PAUSED = "Top-ups are paused in the final phase";
+  const finalPhase = () => fireEvent.click(screen.getByRole("button", { name: "Final phase" }));
+
+  it("the phase starts while B2 is open: nothing is offered, the paused line says why", async () => {
+    const { sheet, bridge } = await openSheet();
+    expect(chips(sheet)).toHaveLength(4);
+    finalPhase();
+    await waitFor(() => expect(said(sheet)).toBe(PAUSED));
+    expect(within(sheet).queryByRole("group")).toBeNull();
+    expect(within(sheet).queryByRole("textbox")).toBeNull();
+    expect(within(sheet).getAllByRole("button").map(text)).toEqual(["Not now"]);
+    expect(bridge.calls.pay).toEqual([]);
+    expect(creates()).toHaveLength(0);
+  });
+
+  it("an order telebirr may still pay can still be checked: Check again isn't a top-up", async () => {
+    mock.db.topupPendingPolls = 1000;
+    const { sheet, onPaid } = await openSheet({ pollLimit: 3 });
+    await pastLatch();
+    fireEvent.click(pay(sheet, "ETB 100"));
+    const check = await within(sheet).findByRole("button", { name: "Check again" });
+    finalPhase();
+    expect(within(sheet).getByRole("button", { name: "Check again" })).toBe(check);
+    // The top-up was made before the phase: its own line stays, never "paused".
+    expect(said(sheet)).toBe(
+      "telebirr hasn't confirmed your top-up yet. It will show in your balance as soon as it does.",
+    );
+    mock.db.topupPendingPolls = 0;
+    await pastLatch();
+    fireEvent.click(check);
+    const done = await screen.findByRole("dialog", { name: B4 });
+    expect(text(within(done).getByText(/added/))).toBe("ETB 100 added. Balance ETB 185");
+    expect(creates()).toHaveLength(1);
+    expect(onPaid).toHaveBeenCalledTimes(1);
+  });
+
+  it("a top-up already running finishes on the server's answer", async () => {
+    const held = holdPolls();
+    const { sheet, onPaid } = await openSheet({ delay: held.delay });
+    await pastLatch();
+    fireEvent.click(pay(sheet, "ETB 100"));
+    await waitFor(() => expect(creates()).toHaveLength(1));
+    finalPhase();
+    expect(said(sheet)).not.toBe(PAUSED);
+    held.release();
+    const done = await screen.findByRole("dialog", { name: B4 });
+    expect(text(within(done).getByText(/added/))).toBe("ETB 100 added. Balance ETB 185");
+    expect(onPaid).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -595,5 +653,57 @@ describe("refusals (plan D5)", () => {
     expect(within(sheet).queryByRole("group")).toBeNull();
     expect(within(sheet).queryByRole("textbox")).toBeNull();
     expect(within(sheet).getAllByRole("button").map(text)).toEqual(["Not now"]);
+  });
+});
+
+describe("the live room's final phase (F06c D5, AC 2)", () => {
+  const PAUSED = "Top-ups are paused in the final phase";
+  const finalPhase = () => fireEvent.click(screen.getByRole("button", { name: "Final phase" }));
+
+  it("the phase starts while B2 is open: nothing is offered, the paused line says why", async () => {
+    const { sheet, bridge } = await openSheet();
+    expect(chips(sheet)).toHaveLength(4);
+    finalPhase();
+    await waitFor(() => expect(said(sheet)).toBe(PAUSED));
+    expect(within(sheet).queryByRole("group")).toBeNull();
+    expect(within(sheet).queryByRole("textbox")).toBeNull();
+    expect(within(sheet).getAllByRole("button").map(text)).toEqual(["Not now"]);
+    expect(bridge.calls.pay).toEqual([]);
+    expect(creates()).toHaveLength(0);
+  });
+
+  it("an order telebirr may still pay can still be checked: Check again isn't a top-up", async () => {
+    mock.db.topupPendingPolls = 1000;
+    const { sheet, onPaid } = await openSheet({ pollLimit: 3 });
+    await pastLatch();
+    fireEvent.click(pay(sheet, "ETB 100"));
+    const check = await within(sheet).findByRole("button", { name: "Check again" });
+    finalPhase();
+    expect(within(sheet).getByRole("button", { name: "Check again" })).toBe(check);
+    // The top-up was made before the phase: its own line stays, never "paused".
+    expect(said(sheet)).toBe(
+      "telebirr hasn't confirmed your top-up yet. It will show in your balance as soon as it does.",
+    );
+    mock.db.topupPendingPolls = 0;
+    await pastLatch();
+    fireEvent.click(check);
+    const done = await screen.findByRole("dialog", { name: B4 });
+    expect(text(within(done).getByText(/added/))).toBe("ETB 100 added. Balance ETB 185");
+    expect(creates()).toHaveLength(1);
+    expect(onPaid).toHaveBeenCalledTimes(1);
+  });
+
+  it("a top-up already running finishes on the server's answer", async () => {
+    const held = holdPolls();
+    const { sheet, onPaid } = await openSheet({ delay: held.delay });
+    await pastLatch();
+    fireEvent.click(pay(sheet, "ETB 100"));
+    await waitFor(() => expect(creates()).toHaveLength(1));
+    finalPhase();
+    expect(said(sheet)).not.toBe(PAUSED);
+    held.release();
+    const done = await screen.findByRole("dialog", { name: B4 });
+    expect(text(within(done).getByText(/added/))).toBe("ETB 100 added. Balance ETB 185");
+    expect(onPaid).toHaveBeenCalledTimes(1);
   });
 });
