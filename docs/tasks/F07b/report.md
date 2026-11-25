@@ -1,5 +1,42 @@
 # F07b — report
 
+## Review brief
+
+- **B2–B4 + G4** (`features/topup/topup-sheet.tsx`, `use-topup-flow.ts`, `amounts.ts`): chips within
+  `Wallet.topupRoomSantim` + whole-birr custom amount, the no-return note, "Pay ETB 100 with telebirr"; B4 only on a
+  credited PAID (the order's amounts); G4 on FAILED/EXPIRED, Change amount → B2; Check again for a kept order.
+  Built on `useTopup`/`runTopup` and the owner's one record (F04d), like A4b, without the join.
+- **B1** (`features/wait/wait-screen.tsx`): the card's "Top up with telebirr" opens B2 with the need; PAID → `resync()`.
+- **Shared top-up code** (`use-topup.ts`, `pending-topup.ts`; A4b uses it too): a 409 keeps the create's key (only a
+  422 ends it, 0.12.1); the polls end on a 404 or once the order was released elsewhere (`released()`).
+- **A4b** (`detail-screen.tsx`, `join-sheets.tsx`, `join-view.ts`): chips within the room, one amount for label and
+  tap; BALANCE_CAP says what fits; no chip fits → no top-up offered.
+- **Kit/copy/e2e:** four `AmountChips` wrap 2 × 2 (`@container`); `topup.*` + `wait.topup` (am drafts); 13 states.
+- **Risk:** money (keys, release rules, amount shown = amount ordered) in code A4b shares; the B2 flow duplicates
+  Detail's top-up/check logic (A4b's move onto it was not taken, gate Q4 d).
+- **User's decisions (gate):** copy approved; card opens B2 with the need (Q1); G4 copy unchanged (Q3, F04e B3); Q4 a,
+  b, c taken, d not.
+- **Not done:** G4's copy, payableUntil/reopen (F04e part B), polling pause while hidden, app restart, A4b on B2's flow.
+
+## Self-review
+
+- Server is right: B4 and "added" only from a PAID order with `notCreditedReason: null`; the wallet is invalidated
+  (`useTopup` onSettled), never patched; B1's card moves on the socket's re-sub answer. ✓
+- Money: santim end to end; `formatEtb` at render, `noBreak` in wrapping text; typed birr → `wholeEtbToSantim`
+  (integer `* 100`); presets from the design, bounds from the contract, the room from the API. ✓
+- Clock: nothing new. ✓
+- Idempotency: one key per tap from `begin()`; the same after no answer and after a 409; a new one after G4's retry;
+  asserted on the requests sent. ✓
+- New values: `topupRoomSantim` feeds chips, range, cap line (B2 and A4b); balance row = `Wallet.balanceSantim`; B4 =
+  `order.amountSantim`/`balanceAfterSantim`. ✓
+- Async tests: each waits for the answer it asserts (held polls, `findBy` after the server's change). ✓
+- Static export: no new route, no server features (`check-static-export` OK). ✓
+- Boundaries/privacy: no package boundary crossed (features import `limits/limit-input` inside the app); no phone. ✓
+- Copy: every string in am and en; no banned words; "Or type an amount in ETB" became "Or type your own amount" (the
+  i18n check forbids "ETB" in a message). ✓
+- Screens: 13 states × am/en plus B1's card, looked at. ✓
+- Docs: plan's Files and AC→tests updated with what was added while building. ✓
+
 ## Tests proven
 
 | Test | What was broken to see it fail |
