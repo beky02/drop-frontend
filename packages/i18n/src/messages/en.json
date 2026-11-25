@@ -322,7 +322,7 @@
     "title": "Top up with telebirr",
     "balance": "Your balance",
     "pick": "Choose an amount",
-    "custom": "Or type an amount in ETB",
+    "custom": "Or type your own amount",
     "range": "{min} to {max}",
     "invalid": "Type a whole amount from {min} to {max}.",
     "note": "Top-ups stay in your DROP balance for entry fees and bids. They can't be returned to telebirr.",

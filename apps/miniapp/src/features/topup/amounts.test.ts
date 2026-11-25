@@ -8,6 +8,9 @@ describe("what one top-up may be (F07b plan D4)", () => {
     expect(topupLimit(100)).toBe(100);
     expect(topupLimit(99)).toBe(0);
     expect(topupLimit(0)).toBe(0);
+    // Not a room the contract allows: the server's 409 decides, so nothing is hidden.
+    expect(topupLimit(Number.NaN)).toBe(100000);
+    expect(topupLimit(undefined as unknown as number)).toBe(100000);
   });
 
   it("only the chips at or under the limit", () => {

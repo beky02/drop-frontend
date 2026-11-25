@@ -209,7 +209,11 @@ export function useTopupFlow({
           setState({
             step: "pick",
             note:
-              code === "BALANCE_CAP" ? "cap" : code === "TOPUP_CLOSED_FINAL_PHASE" ? "final" : "error",
+              code === "BALANCE_CAP"
+                ? "cap"
+                : code === "TOPUP_CLOSED_FINAL_PHASE"
+                  ? "final"
+                  : "error",
           });
         },
       },

@@ -48,9 +48,13 @@ export function TopupSheet({
   const errorId = useId();
   const wallet = useQuery({ ...walletQuery(deps.api ?? appApi), enabled: signedIn });
   const shownRef = useRef(open);
+  const refetchWallet = wallet.refetch;
   useEffect(() => {
     shownRef.current = open;
-  }, [open]);
+    // Each opening reads the room again: the screen under it may have been open for minutes, and the room moves
+    // with open orders and refunds (contract: "the room can change before the create").
+    if (open && signedIn) void refetchWallet();
+  }, [open, signedIn, refetchWallet]);
   const flow = useTopupFlow({ signedIn, shown: () => shownRef.current, onPaid, deps });
   /** The chip tapped on this opening; until then the one for `neededSantim`. */
   const [chip, setChip] = useState<number | null>(null);

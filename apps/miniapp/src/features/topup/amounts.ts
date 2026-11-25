@@ -10,11 +10,13 @@ export const TOPUP_MAX_SANTIM = 100_000;
 /**
  * The most one top-up may be now: the server's `Wallet.topupRoomSantim` (never cap − balance: it also counts the
  * waiting payments and the open orders), within the contract's maximum. 0 when not even the minimum fits: then no
- * top-up is offered ("Top-ups start at 100: below that, hide them").
+ * top-up is offered ("Top-ups start at 100: below that, hide them"). A room that isn't a whole number says nothing:
+ * the contract's maximum, and the server's 409 BALANCE_CAP decides.
  */
 export function topupLimit(roomSantim: number): number {
+  if (!Number.isSafeInteger(roomSantim)) return TOPUP_MAX_SANTIM;
   const most = Math.min(roomSantim, TOPUP_MAX_SANTIM);
-  return Number.isSafeInteger(most) && most >= TOPUP_MIN_SANTIM ? most : 0;
+  return most >= TOPUP_MIN_SANTIM ? most : 0;
 }
 
 /** The presets a top-up may be now: never one above the room (contract, join's 409). */

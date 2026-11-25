@@ -15,3 +15,7 @@
 | `topup-sheet.test.tsx` › "chips and the typed amount stay within the server's room (plan D4)" | chips filtered by the contract's maximum instead of the room |
 | `topup-sheet.test.tsx` › "Change amount → B2 with the failed order's amount, also when it isn't the chip this opening chose" | `setChip(state.amountSantim)` removed from "Change amount" (the first G4 test stayed green against it: rewritten with a kept order of another amount) |
 | `wait-room.test.tsx` › "Top up opens B2 with what is missing; the server's PAID asks the socket again and the card follows" | `onPaid={() => {}}` instead of `resync`: 1 sub, not 2, and the card kept ETB 75 |
+| `topup-sheet.test.tsx` › "each opening reads the room again: it moved while the screen under it stayed open" | the refetch on opening removed |
+| `join.test.tsx` › "F07b: A4b's chips stay within the server's room; the tap orders the amount the button shows" | the tap ordering `view.amountSantim` (ETB 200) instead of the button's amount; and, separately, chips not capped |
+| `join.test.tsx` › "F07b: no chip fits the room: A4b offers no top-up and says so" | chips not capped by the room |
+| `join.test.tsx` › "a refused top-up (BALANCE_CAP) says what fits in A4b …" | BALANCE_CAP read as "couldn't start" |

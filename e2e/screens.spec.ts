@@ -7,6 +7,7 @@ import { HOME_STATES, reachHomeState } from "./home";
 import { LIVE_STATES, demoOn, openDemoRoom, reachLiveState } from "./live-room";
 import { RESULT_STATES, reachResultState } from "./result";
 import { LIMITS_STATES, SETTINGS_STATES, reachLimitsState, reachSettingsState } from "./settings";
+import { TOPUP_STATES, reachTopupState } from "./topup";
 import { WAIT_STATES, reachWaitState } from "./wait-room";
 import { A1_STATES, reachA1State } from "./welcome";
 
@@ -154,6 +155,19 @@ for (const locale of LOCALES) {
     test(name, async ({ page, request }, testInfo) => {
       await reachWaitState(page, request, testInfo, locale, state);
       await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });
+    });
+  }
+}
+
+// F07b: B2–B4 and G4, the top-up sheet over B1 — every row of the plan's Screens and states.
+for (const locale of LOCALES) {
+  for (const state of TOPUP_STATES) {
+    const name = `topup-${state}-${locale}`;
+    test(name, async ({ page, request }, testInfo) => {
+      await reachTopupState(page, request, testInfo, locale, state);
+      await page.evaluate(() => document.fonts.ready);
+      // A sheet slides in for 240 ms: shoot it where it comes to rest.
       await page.screenshot({ path: `e2e/screenshots/${name}.png`, animations: "disabled" });
     });
   }

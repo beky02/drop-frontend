@@ -92,7 +92,9 @@ The sheet is the one F06c (C9a) and F10c (F1) will open later; A4b keeps its own
   (`role="status"`), primary priced / Check again / busy, secondary Not now; B4 (title, "added" line, Done). G4 is
   `<States state="paymentFailed" open>` beside it (as Detail), `onChangeAmount` → `pick` with that amount.
 - **B1** (`features/wait/wait-screen.tsx`) — the readiness card gets **Top up with telebirr** when `neededSantim > 0`
-  and the room allows ETB 1; it opens `TopupSheet` with `presetFor(neededSantim, room)`; after PAID → `resync()`.
+  (a room under ETB 1 is said in the sheet: the card's `you` doesn't carry the room); it opens `TopupSheet` with the
+  need, whose first chip is `chipFor(need, chips)`; after PAID → `resync()`. Each opening reads `/wallet` again (the
+  room moves while B1 stays open).
 - **Query keys:** `queryKeys.wallet` (read, invalidated on settle and after a BALANCE_CAP). **Error codes** → D5.
 - **ETB amounts shown:** chips (presets), custom (typed, whole birr → santim), the button (the chosen or running
   amount), balance row (`Wallet.balanceSantim`), B4 (`order.amountSantim`, `order.balanceAfterSantim`), the cap line
@@ -142,6 +144,12 @@ The sheet is the one F06c (C9a) and F10c (F1) will open later; A4b keeps its own
 - `packages/i18n/src/messages/en.json`, `am.json` — `topup.*`, `wait.topup`.
 - `e2e/topup.ts` (new), `e2e/screens.spec.ts`, `e2e/a11y.spec.ts` — the states above.
 - `apps/miniapp/src/features/limits/limit-input.ts` — unchanged; `wholeEtbToSantim` imported from it.
+- `apps/miniapp/src/features/topup/pending-topup.ts` (+ test) — *added while building:* `released(orderId)`, so a
+  failed storage read never ends the polls (Q4 b).
+- `packages/ui/src/chip/Chip.tsx` (+ test) — *added:* four chips sit 2 × 2 when the row lacks 18 rem (D8).
+- `apps/miniapp/src/features/topup/kept-order.test.tsx` — *added:* its hand-made `/wallet` answers get 0.8.0's
+  required `topupRoomSantim`/`waitingTopupSantim`; A3's "couldn't start" uses FLAG_OFF (BALANCE_CAP has its own line).
+- `e2e/wait-room.ts` — *added:* `openWait({ waitingTopupSantim })`, to shrink the room for the screens.
 - `docs/tasks/F07b/*`, `docs/tasks/README.md`, `docs/tasks/BACKLOG.md` — status, report, follow-ups.
 
 ## Acceptance criteria → tests

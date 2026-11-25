@@ -8,6 +8,7 @@ import { HOME_STATES, reachHomeState } from "./home";
 import { CLAIM_STATES, reachClaimState } from "./claim";
 import { LIMITS_STATES, SETTINGS_STATES, reachLimitsState, reachSettingsState } from "./settings";
 import { RESULT_STATES, reachResultState } from "./result";
+import { TOPUP_STATES, reachTopupState } from "./topup";
 import { WAIT_STATES, reachWaitState } from "./wait-room";
 import { A1_STATES, reachA1State } from "./welcome";
 
@@ -77,6 +78,20 @@ test.describe("accessibility (axe)", () => {
         request,
       }, testInfo) => {
         await reachWaitState(page, request, testInfo, locale, state);
+        const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+        expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
+      });
+    }
+  }
+
+  // F07b: every top-up sheet state over the waiting room, reached as for the screenshots.
+  for (const locale of LOCALES) {
+    for (const state of TOPUP_STATES) {
+      test(`top-up ${state} has no axe violations in ${locale}`, async ({
+        page,
+        request,
+      }, testInfo) => {
+        await reachTopupState(page, request, testInfo, locale, state);
         const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
         expect(violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
       });

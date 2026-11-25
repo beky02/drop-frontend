@@ -47,6 +47,8 @@ import {
   type PendingTopups,
 } from "../topup/pending-topup";
 import { TOPUP_MAX_WAIT_MS, checkTopup, endsOrder, useTopup } from "../topup/use-topup";
+import { TOPUP_MAX_SANTIM, chipFor, chipsWithin, topupLimit } from "../topup/amounts";
+import { A4B_PRESETS_SANTIM } from "../join/preset";
 import { detailCta, type DetailCta } from "./cta";
 import { DetailContent } from "./detail-content";
 import { useShareDrop } from "./use-share";
@@ -441,7 +443,12 @@ function DropDetail({
           // Still PENDING: kept, and the button checks it. A cancelled sheet released it: the priced button.
           setView({ ...low, note: undefined });
         },
-        onError: () => setView({ ...low, note: "topupError" }),
+        // BALANCE_CAP: the room moved (`useTopup` reads the wallet again), and A4b says what fits.
+        onError: (error) =>
+          setView({
+            ...low,
+            note: toProblem(error).code === "BALANCE_CAP" ? "topupCap" : "topupError",
+          }),
       },
     );
   };
@@ -509,6 +516,18 @@ function DropDetail({
     if (!active || active === document.body || !active.isConnected) pageRef.current?.focus();
   }, [pageShown]);
 
+  // A4b's chips within the server's room (contract: a preset never above it; F07b gate Q4 c). Before `/wallet` answers
+  // the server's 409 still guards it. The chosen chip, else the one for the shortfall: one amount for the label and
+  // the tap, so the button never orders what it doesn't show.
+  const roomSantim = wallet.data ? topupLimit(wallet.data.topupRoomSantim) : TOPUP_MAX_SANTIM;
+  const lowChips = chipsWithin(A4B_PRESETS_SANTIM, roomSantim);
+  const lowAmount =
+    view.view !== "low"
+      ? null
+      : lowChips.includes(view.amountSantim)
+        ? view.amountSantim
+        : chipFor(view.shortfallSantim, lowChips);
+
   // A4b turns back into A4 once the server's balance covers the fee (a late top-up), unless a top-up is running.
   const covered =
     view.view === "low" &&
@@ -519,7 +538,7 @@ function DropDetail({
     covered || view.view === "pay"
       ? { view: "pay" as const, note: view.view === "pay" ? view.note : undefined }
       : view.view === "low"
-        ? { ...view, amountSantim: action?.amountSantim ?? view.amountSantim }
+        ? { ...view, amountSantim: action?.amountSantim ?? lowAmount ?? view.amountSantim }
         : view.view === "joined"
           ? view
           : null;
@@ -554,6 +573,8 @@ function DropDetail({
           me={me.data}
           payBusy={join.isPending}
           lowBusy={lowBusy}
+          lowChips={lowChips}
+          roomSantim={roomSantim}
           checkOnly={action?.check === true}
           // Only this screen's own top-up goes on to join (Q2, Q3).
           joinsAfter={action?.check !== true && (creating === null || topup.isPending)}
@@ -571,7 +592,8 @@ function DropDetail({
             // What this render's label said: "Check again" only checks, a priced label orders that amount.
             if (view.view !== "low") return;
             if (action?.check && kept) void checkAgain(view, kept);
-            else if (!action) void topUpAndJoin(view);
+            else if (!action && lowAmount !== null)
+              void topUpAndJoin({ ...view, amountSantim: lowAmount });
           }}
           onWaiting={() => router.push(`/drop/wait/?id=${id}`)}
           onOther={() => router.push("/?tab=upcoming")}

@@ -5,7 +5,6 @@ import { useFormatDate, useFormatEtb, useT } from "@drop/i18n";
 import { AmountChips, Sheet, SheetRows, Switch, noBreak } from "@drop/ui";
 import { useState, type ReactNode } from "react";
 import type { JoinView } from "./join-view";
-import { A4B_PRESETS_SANTIM } from "./preset";
 
 type Drop = Schemas["DropDetail"];
 type PayView = Extract<JoinView, { view: "pay" }>;
@@ -50,6 +49,10 @@ export interface JoinSheetProps {
   payBusy: boolean;
   /** The top-up or the re-join after it is waiting (A4b's button and chips). */
   lowBusy: boolean;
+  /** A4b's chips: the presets within the server's room. None → no top-up is offered (F07b, gate Q4 c). */
+  lowChips: readonly number[];
+  /** The most one top-up may be now (`topupLimit`), for BALANCE_CAP's line; 0 when not even ETB 1 fits. */
+  roomSantim: number;
   /** An order telebirr may still pay: A4b's button only checks it, and its amount is `view.amountSantim`. */
   checkOnly: boolean;
   /** The button's top-up is this screen's, so the join follows it: only then does A4b promise that. */
@@ -215,54 +218,63 @@ export function JoinSheet(props: JoinSheetProps) {
             },
           ]),
     ];
+    // No chip fits the room and nothing runs or waits: no new top-up (contract), and A4b says so.
+    const full = props.lowChips.length === 0 && !pending && !props.lowBusy;
     const label = pending
       ? t("join.topupCheck")
       : t("join.lowBtn", { amount: format(low.amountSantim) });
+    const capLine =
+      props.roomSantim > 0 && !full
+        ? t("topup.cap", { amount: noBreak(etb(props.roomSantim)) })
+        : t("topup.full");
     // Empty of the last outcome while it waits, so an outcome that repeats is still a change (review A3).
     const noteText = props.lowBusy
       ? null
       : pending
         ? t("join.topupPending")
-        : low.note === "topupError"
-          ? t("join.topupError")
-          : null;
+        : full || low.note === "topupCap"
+          ? capLine
+          : low.note === "topupError"
+            ? t("join.topupError")
+            : null;
     const spoken = props.lowBusy ? t("common.busy") : wasHeld ? label : null;
     return {
       sheet: {
         title: t("join.lowTitle"),
-        primary: {
-          // While an order telebirr may still pay is pending, the button only checks it (review M1): no price, no
-          // second order.
-          label,
-          onClick: props.onTopUp,
-          busy: props.lowBusy,
-          busyLabel: t("common.busy"),
-        },
+        // While an order telebirr may still pay is pending, the button only checks it (review M1): no price, no
+        // second order.
+        primary: full
+          ? undefined
+          : { label, onClick: props.onTopUp, busy: props.lowBusy, busyLabel: t("common.busy") },
         secondary: { label: t("common.notNow"), onClick: props.onClose },
       },
       body: (
         <>
           <SheetRows rows={rows} />
-          {/* The chips' visible label (design copy); the group is named by the same words. */}
-          <p aria-hidden="true" className="mt-4 text-small font-bold text-indigo">
-            {t("join.lowPick")}
-          </p>
-          <div className="mt-2">
-            <AmountChips
-              label={t("join.lowPick")}
-              amountsSantim={A4B_PRESETS_SANTIM}
-              value={low.amountSantim}
-              onChange={props.onAmount}
-              disabled={props.lowBusy || pending}
-            />
-          </div>
-          {props.joinsAfter ? (
+          {full ? null : (
+            <>
+              {/* The chips' visible label (design copy); the group is named by the same words. */}
+              <p aria-hidden="true" className="mt-4 text-small font-bold text-indigo">
+                {t("join.lowPick")}
+              </p>
+              <div className="mt-2">
+                <AmountChips
+                  label={t("join.lowPick")}
+                  amountsSantim={props.lowChips}
+                  value={low.amountSantim}
+                  onChange={props.onAmount}
+                  disabled={props.lowBusy || pending}
+                />
+              </div>
+            </>
+          )}
+          {props.joinsAfter && !full ? (
             <p className="mt-3 text-small text-text-2">{t("join.lowNote", { fee: etb(fee) })}</p>
           ) : null}
           <SheetNote
             key="status"
             spoken={spoken}
-            tone={!pending && low.note === "topupError" ? "warning" : "info"}
+            tone={!pending && (full || low.note !== undefined) ? "warning" : "info"}
           >
             {noteText}
           </SheetNote>

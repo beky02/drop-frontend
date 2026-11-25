@@ -124,7 +124,7 @@ const pressed = (sheet: HTMLElement) =>
     .filter((chip) => chip.getAttribute("aria-pressed") === "true")
     .map((chip) => text(chip));
 const said = (sheet: HTMLElement) => text(within(sheet).getByRole("status"));
-const field = (sheet: HTMLElement) => within(sheet).getByLabelText("Or type an amount in ETB");
+const field = (sheet: HTMLElement) => within(sheet).getByLabelText("Or type your own amount");
 const pay = (sheet: HTMLElement, amount: string) =>
   within(sheet).getByRole("button", { name: `Pay ${amount} with telebirr` });
 /** Requests to the order's status wait for `release()`. */
@@ -186,6 +186,18 @@ describe("B2 — the amount", () => {
     fireEvent.click(pay(sheet, "ETB 150"));
     await waitFor(() => expect(creates()).toHaveLength(1));
     expect(creates()[0]!.body).toEqual({ amountSantim: 15000 });
+  });
+
+  it("each opening reads the room again: it moved while the screen under it stayed open", async () => {
+    const { sheet } = await openSheet();
+    expect(chips(sheet).map(text)).toEqual(["ETB 50", "ETB 100", "ETB 200", "ETB 500"]);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Not now" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    mock.db.wallet.waitingTopupSantim = 66500; // room ETB 250: payments waiting for room, the balance unchanged
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    const again = await screen.findByRole("dialog", { name: B2 });
+    await waitFor(() => expect(chips(again).map(text)).toEqual(["ETB 50", "ETB 100", "ETB 200"]));
+    expect(text(within(again).getByText(/^ETB 1 to/))).toBe("ETB 1 to ETB 250");
   });
 
   it("a balance that can't take ETB 1 more: no chips, no field, no priced button", async () => {
