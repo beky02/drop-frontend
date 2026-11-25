@@ -1,7 +1,7 @@
 /*
  * Design tokens — docs/design/design-spec.md §2, copied 1:1 (ADR-F06). Change a value here only when the design
  * changes it; src/tokens.test.ts fails when this file and §2 disagree. styles.css maps them to Tailwind utilities
- * (`bg-mint`, `text-text-2`, `shadow-sheet`…). Never write a hex anywhere else.
+ * (`bg-mint`, `text-v1-secondary`, `shadow-v1-sheet`…). Never write a hex anywhere else.
  *
  * `::backdrop` too: a dialog's backdrop inherits nothing on WebViews before Chromium 122, so the sheet's scrim
  * (`backdrop:bg-scrim`) would lose `--c-scrim` there.
@@ -28,7 +28,7 @@
   --c-leading-bg: #e3f7ec;
   --c-outbid: #8a5a00; /* status outbid, warnings */
   --c-outbid-bg: #fff3dc;
-  --c-offline: #8c8ba8; /* offline clock and icons — not text: 3.3:1 on white (offline text is --c-text-2) */
+  --c-offline: #8c8ba8; /* offline clock and icons — not text: 3.3:1 on white (offline text is --c-v1-secondary) */
   --c-danger-bg: #fdecec; /* payment failed icon background */
   --c-practice-bg: #e9e8ff; /* practice banner, "you" row highlight */
   --c-toast: #10112a; /* toasts */
@@ -38,4 +38,11 @@
   --c-scrim: rgba(16, 17, 42, 0.6); /* §3 Sheet: the scrim */
   --e-sheet: 0 -8px 28px rgba(27, 26, 58, 0.12); /* §2 Elevation: sheets and the bottom bar */
   --e-toast: 0 10px 24px rgba(16, 17, 42, 0.35); /* §2 Elevation: toasts */
+
+  /* V1 role aliases (F20b, until F36). V2 reuses three names with other values (--c-text-2 and --c-text-3 swap,
+     --e-sheet changes), so every V1 screen uses these instead: each keeps V1's value of the name it replaces, and F21
+     can revalue the three names without moving a V1 pixel. Their own values, never var() of the reused names. */
+  --c-v1-secondary: #55557a; /* V1 --c-text-2: secondary text */
+  --c-v1-body: #3d3d5c; /* V1 --c-text-3: body on light */
+  --e-v1-sheet: 0 -8px 28px rgba(27, 26, 58, 0.12); /* V1 --e-sheet: sheets and the bottom bar */
 }

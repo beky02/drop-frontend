@@ -54,6 +54,21 @@ const ADDITIONS: Record<string, string> = {
   "--e-toast": "0 10px 24px rgba(16,17,42,.35)", // §2 Elevation: toasts
 };
 
+/**
+ * V1's role aliases (F20b, until F36): every V1 screen uses these, so F21 can give the three names V2 reuses with
+ * other values (`--c-text-2` and `--c-text-3` swap, `--e-sheet` changes) their V2 values without moving a V1 pixel.
+ * Each is pinned to V1's value of the name it replaces.
+ */
+const V1_ALIASES = {
+  "--c-v1-secondary": { value: "#55557a", replaces: "--c-text-2", theme: "--color-v1-secondary" },
+  "--c-v1-body": { value: "#3d3d5c", replaces: "--c-text-3", theme: "--color-v1-body" },
+  "--e-v1-sheet": {
+    value: "0 -8px 28px rgba(27,26,58,.12)",
+    replaces: "--e-sheet",
+    theme: "--shadow-v1-sheet",
+  },
+} as const;
+
 describe("design tokens", () => {
   const tokens = declared(tokensCss);
 
@@ -74,7 +89,11 @@ describe("design tokens", () => {
       expect(norm(tokens.get(name) ?? ""), name).toBe(norm(value));
       if (name !== "--c-white") expect(norm(spec)).toContain(norm(value));
     }
-    const expected = new Set([...specTokens().map(([name]) => name), ...Object.keys(ADDITIONS)]);
+    const expected = new Set([
+      ...specTokens().map(([name]) => name),
+      ...Object.keys(ADDITIONS),
+      ...Object.keys(V1_ALIASES),
+    ]);
     expect([...tokens.keys()].filter((name) => !expected.has(name))).toEqual([]);
   });
 
@@ -138,5 +157,29 @@ describe("design tokens", () => {
     // Rule 8: Amharic body text line-height ≥ 1.5 — 13/18 in English, 13/20 in Amharic.
     expect(stylesCss).toMatch(/\[lang\|="am"\]\s*\{[^}]*--lh-small:\s*20px/);
     expect(stylesCss).toMatch(/\[lang\|="am"\]\s*\{[^}]*--fs-micro:\s*13px/);
+  });
+});
+
+describe("V1 aliases (F20b, until F36)", () => {
+  const tokens = declared(tokensCss);
+  const theme = declared(stylesCss);
+  /** V1's value of a name, from design-spec v1 §2: the token table, or the Elevation line for the sheet. */
+  const v1Value = (name: string) => {
+    const tokensSection = section("## 2. Tokens");
+    if (name === "--e-sheet") return tokensSection.match(/Elevation: sheets\/bar `([^`]+)`/)?.[1];
+    return tokensSection.match(new RegExp(`^\\| \`${name}\` \\| \`([^\`]+)\``, "m"))?.[1];
+  };
+
+  it("each alias keeps V1's value of the name it replaces", () => {
+    for (const [alias, { value, replaces }] of Object.entries(V1_ALIASES)) {
+      expect(norm(tokens.get(alias) ?? ""), alias).toBe(norm(value));
+      expect(norm(v1Value(replaces) ?? ""), `${alias} = v1 ${replaces}`).toBe(norm(value));
+    }
+  });
+
+  it("the theme maps each alias to its own token", () => {
+    for (const [alias, { theme: entry }] of Object.entries(V1_ALIASES)) {
+      expect(theme.get(entry), entry).toBe(`var(${alias})`);
+    }
   });
 });
