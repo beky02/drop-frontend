@@ -5,6 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const input = (() => {
   try {
@@ -44,9 +45,35 @@ if (git("rev-parse", "--is-inside-work-tree") !== "true") {
   }
 }
 
+// The board (scripts/board.mjs): what's in flight, blocked, ready, and README's Next line, so no session has to
+// ask what comes next. Falls back to the plain status scan below if the script is missing or throws.
+let boardShown = false;
+const boardScript = join(root, "scripts", "board.mjs");
+if (existsSync(boardScript)) {
+  try {
+    const { buildBoard, nextLine, readTasks } = await import(pathToFileURL(boardScript).href);
+    const board = buildBoard(readTasks(join(root, "docs", "tasks")));
+    const ids = (tasks, show = (task) => task.id) => tasks.map(show).join(", ") || "none";
+    const readme = join(root, "docs", "tasks", "README.md");
+    const next = existsSync(readme) ? nextLine(readFileSync(readme, "utf8")) : null;
+    lines.push(
+      `In flight: ${ids(board.inFlight, (task) => `${task.id} (${task.status})`)}. Blocked: ${ids(board.blocked)}. Ready: ${ids(board.ready)}.`,
+      next
+        ? `Next up (docs/tasks/README.md): ${next} /pm runs the queue (each task in its own session); /task next runs one here; /next shows the whole picture.`
+        : "README's Next up has no '- **Next:**' line: run /next (the project-lead agent) for the pick.",
+      "When a task is in flight, read docs/tasks/<id>/plan.md and report.md before continuing; resume with /task <id>.",
+    );
+    boardShown = true;
+  } catch {
+    boardShown = false;
+  }
+}
+
 // Tasks in flight (status in each spec's frontmatter)
 const tasksDir = join(root, "docs", "tasks");
-const active = (existsSync(tasksDir) ? readdirSync(tasksDir, { withFileTypes: true }) : [])
+const active = (
+  boardShown || !existsSync(tasksDir) ? [] : readdirSync(tasksDir, { withFileTypes: true })
+)
   .filter((d) => d.isDirectory() && /^F\d+[a-z]?$/.test(d.name))
   .flatMap((d) => {
     const spec = join(tasksDir, d.name, "spec.md");
