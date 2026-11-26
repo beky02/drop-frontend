@@ -119,12 +119,12 @@ Owner's notes:
 | [F12](F12/spec.md) | Hardening | all | all | blocked |
 | [F13](F13/spec.md) | Paid bids only: remove free bids from the mini-app | A2, C1, C3, C5 | F06d, F06g | done |
 | [F14](F14/spec.md) | Join a drop while it is live (superseded by F27, join while live, and F28, into the room; request 019 accepted into 0.13.0) | A2, A3, A4, A4b, G5 | F13, F04b, F06a, F07a | superseded |
-| [F20](F20/spec.md) | Storybook out, one screen-quality check, lanes made safe (F20a–F20d done; F20e open; F20f dropped) | — | — | in_progress |
+| [F20](F20/spec.md) | Storybook out, one screen-quality check, lanes made safe (F20a–F20e done; F20f dropped) | — | — | done |
 | [F20a](F20a/spec.md) | Lanes made safe: ports per checkout, a scope per run, the e2e glob, superseded | — | — | done |
 | [F20b](F20b/spec.md) | V1 token aliases: free the three names V2 reuses | — | F20a | done |
 | [F20c](F20c/spec.md) | checkScreen() and its self-test | — | F20a | done |
 | [F20d](F20d/spec.md) | Fake timers in the kept-order and use-join tests | — | F20b | done |
-| [F20e](F20e/spec.md) | One e2e spec per area, every state ending in checkScreen() | — | F20c | todo |
+| [F20e](F20e/spec.md) | One e2e spec per area, every state ending in checkScreen() | — | F20c | done |
 | [F20f](F20f/spec.md) | Storybook's real-browser checks on today's screens, and a typecheck for e2e/ (dropped: its checks go to F24, F26, F27, F30, F36) | — | F20e | superseded |
 | [F21](F21/spec.md) | V2 base: tokens, i18n per namespace, every V2 route, links (F21a, F21b, F21d done; F21c open) | — | F20b | in_progress |
 | [F21a](F21a/spec.md) | V2 tokens: the handoff's tokens and theme, V1 kept by aliases, contrast | — | F20b | done |
