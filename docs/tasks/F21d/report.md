@@ -123,7 +123,7 @@ A first re-run of those specs failed 13 tests at "16 min" each: the Mac went int
 | 1 | MET | `packages/i18n/src/with-messages.test.tsx` (8 tests: en/am render, missing message, locale switch, kept namespaces, time zone and `onError` inherited, literal → same messages, fresh payload replaces its entry, a constant parent across locales); each proven by a break (Tests proven). The strict page mounts (D9) fail on a missing namespace (7 breaks). |
 | 2 | MET | Size table: every route smaller than `2accc23` (−5.09 to −12.05 kB) and than F21b; the probe shows no other page's copy in a route's first load, `all-messages.ts` in no chunk. perf-budget confirmed. |
 | 3 | MET | `e2e/messages.spec.ts` 30/30; the AC3 sweep over every V1 state (394, no `MISSING_MESSAGE`); every V1 e2e spec in the final `pnpm verify` (below). |
-| 4 | see the final `pnpm verify` below | |
+| 4 | MET | final `pnpm verify` on `c4d8db1` (main `e20419f` merged in), under the lock: exit 0 in 4 m 40 s (below) |
 
 ## Screens
 No frames and no screen changes (`frames: []`). Every V1 state's am and en screenshots were re-taken by the lean gate's
@@ -183,3 +183,28 @@ None.
 - frontend-patterns skill (`.claude/`, asks first): a page wraps its screen in `<WithMessages add={PAGE_MESSAGES.<page>}>`
   and adds its row to `page-messages.ts`; a page's test mount passes `copy: PAGE_MESSAGES.<page>`.
 - For F21c: each new page gets a `PAGE_MESSAGES` row and its wrapper (`packages/i18n/README.md`).
+
+## Final `pnpm verify`
+On `c4d8db1` (this branch with main `e20419f`, F20c, merged in), under the cross-lane lock (taken 15:37:25, removed at the
+end): **exit 0, 4 m 40 s**. check PASS (i18n 30, ui 522, miniapp 1063, api 1305, live 222, core-ts 164, config 57,
+telebirr 15); build PASS; size PASS; e2e live 14 passed, static 877 passed, dev 2 passed; no flaky test.
+
+| Route | final (kB gz) |
+|---|---|
+| `/` | 255.69 |
+| `/claim` | 256.57 |
+| `/drop` | 270.38 |
+| `/drop/live` | 275.11 |
+| `/drop/result` | 259.19 |
+| `/drop/wait` | 267.54 |
+| `/practice` | 242.06 |
+| `/settings` | 254.07 |
+| `/settings/fairness` | 261.88 |
+| `/settings/help` | 242.09 |
+| `/settings/how` | 248.94 |
+| `/settings/limits` | 256.23 |
+| `/wallet` | 242.06 |
+| `/welcome` | 246.42 |
+
+(+0.05–0.06 kB on every route against the review build: main's own changes merged in; still 5–12 kB under `2accc23`.)
+The static run includes F20c's `checkScreen()` self-tests and every V1 spec, with `e2e/messages.spec.ts`.

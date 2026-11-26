@@ -1,7 +1,7 @@
 ---
 id: F21d
 title: "V2 base: each page loads its own copy (WithMessages)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F21b]
 lane: A
 backend: [] # nothing: which copy each page loads
