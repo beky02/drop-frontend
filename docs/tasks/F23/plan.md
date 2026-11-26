@@ -21,8 +21,8 @@ rooms keep working, with the room's spectator state becoming the lobby. No new d
 - **D3 — MSW's clamp:** the spec says `deadlineAfterBid` calls core-ts `newDeadline`; `packages/api` doesn't depend
   on core-ts (a new dependency edits `package.json` and the lockfile). The mock's own maths drops the cap instead: the
   same V2 rule, no new dependency. core-ts `newDeadline` takes `maxDurationS` as optional (AC4).
-- **D4 — `useDropId()`** in the V1 waiting room and live room only if F21c is on main when the final verify starts
-  (the PM); otherwise `get("id")` stays and F28/F29 get the row.
+- **D4 — `useDropId()`** in the V1 waiting room and live room: F21c merged during F23's review (`f73ad34`); the move
+  goes with the V1 rooms to F23a (the split; F23a's spec scopes it), so F23 touches neither room's `get("id")`.
 - **D5 — the gate** (live mode only): `isImplemented(kind, key)` (BACKLOG F22c row: the kind too) and an openapi-fetch
   middleware that refuses a marked operation, body field (including fields of a `$ref`'d body schema, F22c C1), query
   parameter or enum value with `NOT_AVAILABLE_YET`. C1's link: the generator adds an `operation → body schema` table.
