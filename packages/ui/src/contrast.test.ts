@@ -27,7 +27,6 @@ const ratio = (a: string, b: string) => {
 };
 const AA = 4.5;
 const NON_TEXT = 3; // WCAG 1.4.11: icons and other graphics
-const LARGE_TEXT = 3; // WCAG 1.4.3: 18.66 px bold or 24 px and over
 
 const TEXT = [
   "text",

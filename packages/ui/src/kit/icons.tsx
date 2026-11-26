@@ -18,7 +18,9 @@ function icon(name: string, paths: ReactNode) {
         strokeLinejoin="round"
         aria-hidden="true"
         focusable="false"
-        className={cx("size-5 shrink-0", className)}
+        // 20 px unless the caller sizes it: Tailwind orders same-property utilities by value, so a passed `size-4`
+        // would lose to a default `size-5` beside it.
+        className={cx(/(^|\s)size-/.test(className ?? "") ? null : "size-5", "shrink-0", className)}
       >
         {paths}
       </svg>
