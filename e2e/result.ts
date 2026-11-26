@@ -3,10 +3,9 @@ import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
-// D1–D4, the result screen (F08a), in a mock build: how screens (e2e/screens.spec.ts) and axe (e2e/a11y.spec.ts) reach
-// each row of the plan's Screens and states. The sample results are the browser mock's (FIXTURE_IDS.won/lost/
-// cancelled/noWinner); a state only this screen needs is set on the mock's db while the result's read is held, so the
-// page loads with it.
+// D1–D4, the result screen (F08a), in a mock build: how e2e/result.spec.ts reaches each row of the plan's Screens and
+// states for `checkScreen()`. The sample results are the browser mock's (FIXTURE_IDS.won/lost/cancelled/noWinner); a
+// state only this screen needs is set on the mock's db while the result's read is held, so the page loads with it.
 
 export const RESULT_STATES = [
   "won",
@@ -159,6 +158,16 @@ export async function reachResultState(page: Page, locale: Locale, state: Result
   }
   await photosLoaded(page);
   if (state === "celebration") {
+    // Under reduced motion (every am test, F20e) D1 has no confetti. With motion on it mounts in the same render as the
+    // outcome and photo shown above (useReducedMotion is a sync store), so one count now reads that render; a retrying
+    // assertion would also pass once the pieces had landed and the layer had removed itself.
+    const reduced = await page.evaluate(
+      () => matchMedia("(prefers-reduced-motion: reduce)").matches,
+    );
+    if (reduced) {
+      expect(await page.locator("[data-confetti]").count()).toBe(0);
+      return;
+    }
     // D1's confetti caught mid-fall: every piece 0.9 s into its own timeline (its stagger kept), held still.
     await page.locator("[data-confetti]").waitFor({ state: "attached" });
     await page.evaluate(() => {

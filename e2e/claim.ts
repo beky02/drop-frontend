@@ -4,8 +4,8 @@ import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
-// E1–E3 and G7, the claim (F09), in a mock build: how screens (e2e/screens.spec.ts) and axe (e2e/a11y.spec.ts) reach
-// each row of the plan's Screens and states. The sample claim is the browser mock's (FIXTURE_IDS.won, UNCLAIMED); a
+// E1–E3 and G7, the claim (F09), in a mock build: how e2e/claim.spec.ts reaches each row of the plan's
+// Screens and states for `checkScreen()`. The sample claim is the browser mock's (FIXTURE_IDS.won, UNCLAIMED); a
 // status only one state needs is set on the mock's db while the claim's read is held, so the page loads with it.
 
 export const CLAIM_STATES = [

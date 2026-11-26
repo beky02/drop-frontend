@@ -4,9 +4,9 @@ import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { MESSAGES, type Locale } from "./routes";
 import { openWait } from "./wait-room";
 
-// B2–B4 and G4, the top-up sheet (F07b), opened from B1's readiness card in a mock build: how screens
-// (e2e/screens.spec.ts) and axe (e2e/a11y.spec.ts) reach each state — the plan's Screens and states table. Selam_42
-// waits in the LG 55" TV with ETB 75 (the card: "You need ETB 83 more"), a ETB 1,000 cap.
+// B2–B4 and G4, the top-up sheet (F07b), opened from B1's readiness card in a mock build: how e2e/topup.spec.ts reaches
+// each state for `checkScreen()` — the plan's Screens and states table. Selam_42 waits in the LG 55" TV with ETB 75
+// (the card: "You need ETB 83 more"), a ETB 1,000 cap.
 
 export const TOPUP_STATES = [
   "pick",

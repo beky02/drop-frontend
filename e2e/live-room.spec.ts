@@ -1,5 +1,7 @@
-import { expect, test } from "@playwright/test";
-import { LIVE_DROP, openRoom } from "./live-room";
+import { checkScreen } from "./check-screen";
+import { expect, screenUse, test } from "./fixtures";
+import { LIVE_DROP, LIVE_STATES, openRoom, reachLiveState } from "./live-room";
+import { LOCALES } from "./routes";
 import { holdRequests } from "./welcome";
 
 // F06a AC 1 and 5 on the real fake live server: the room moves between states on the server's messages alone.
@@ -133,3 +135,16 @@ test("the first bid: C1's max, Got it → Placing bid… until the 201 → the t
   expect(sent).toHaveLength(1);
   expect(sent[0]!.body).toEqual({ expectedBidNumber: 1, useFreeToken: false });
 });
+
+// F06a: the live room in every row of F06's plan, Screens and states, in en and am (F20e).
+for (const locale of LOCALES) {
+  test.describe(`the live room in ${locale}`, () => {
+    test.use(screenUse(locale));
+    for (const state of LIVE_STATES) {
+      test(`live-${state}-${locale}`, async ({ page, request }, testInfo) => {
+        await reachLiveState(page, request, testInfo, locale, state);
+        await checkScreen(page, testInfo, { name: `live-${state}`, locale });
+      });
+    }
+  });
+}

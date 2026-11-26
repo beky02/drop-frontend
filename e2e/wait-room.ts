@@ -7,8 +7,8 @@ import { fakeLive, scopeFor, useLiveScope } from "./live";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
-// B1, the waiting room (F07a), in a mock build: how screens (e2e/screens.spec.ts), axe (e2e/a11y.spec.ts) and the
-// flow spec (e2e/wait-room.spec.ts) reach each state — the plan's Screens and states table. The REST side is the
+// B1, the waiting room (F07a), in a mock build: how e2e/wait-room.spec.ts (its states for
+// `checkScreen()` and its flow) reaches each state — the plan's Screens and states table. The REST side is the
 // browser mock with Selam_42 joined in the LG 55" TV (set while `/me` is held, so the page loads with it); the socket
 // is the fake live server, set up per test with `reply`.
 
