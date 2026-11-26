@@ -15,7 +15,8 @@
   `check-screen.spec.ts` lists it and accepts a `[data-drop-demo]` selector besides a V1 utility class (D8).
 - **Names:** existing PNG names kept; the 11 built routes' first views are new, `route-<slug>-<locale>` (D1).
 - **Risk:** a state lost in the move (counted below: 386 before = 386 after, none missing); `ownPhone` too wide.
-- **Not done:** the story checks, e2e typecheck, `checkScreen()`'s next edit (F20f); `playwright.config.ts` and
+- **Not done:** the story checks (now on the V2 screens: F24, F26, F27, F30), the e2e typecheck (F36), `checkScreen()`'s
+  next edit (F20f superseded by the owner, 26 Nov; its backlog row needs a new home); `playwright.config.ts` and
   `.claude/` pointers to the deleted files (out of `owns`, follow-ups).
 
 ## Self-review
@@ -105,7 +106,7 @@ None.
 - `playwright.config.ts:42`'s comment names `screens.spec.ts` (F20a's file; out of `owns`).
 - `.claude/agents/design-match.md:32`, `.claude/skills/task/SKILL.md:161`, `.claude/skills/frontend-patterns/SKILL.md:275`
   name `e2e/screens.spec.ts` (`.claude/` asks first).
-- F20f's e2e typecheck will meet `e2e/fake-live-server.ts:206` (TS2367, a `"pong"` comparison with no overlap), found by
+- F36's e2e typecheck (F20f's, superseded 26 Nov) will meet `e2e/fake-live-server.ts:206` (TS2367, a `"pong"` comparison with no overlap), found by
   a throwaway `tsc` over the 13 area specs (they type-check clean).
 - `eslint e2e/` (not in the gate) reports `react-hooks/rules-of-hooks` on `useLiveScope` in 5 places (an e2e helper
-  named like a hook): for F20f's e2e lint/typecheck.
+  named like a hook): for F36's e2e typecheck, or an e2e lint config.
