@@ -80,12 +80,12 @@ function General({ api }: { api: ApiClient }) {
   const t = useT("fairness");
   return (
     <>
-      <p className="text-body text-text-3">{t("intro")}</p>
+      <p className="text-body text-v1-body">{t("intro")}</p>
       {SECTIONS.map((section) => (
         <TextSection key={section.title} title={t(section.title)}>
           <ul role="list" className="mt-2 flex flex-col gap-2">
             {section.lines.map((line) => (
-              <li key={line} className="flex items-start gap-3 text-body text-text-3">
+              <li key={line} className="flex items-start gap-3 text-body text-v1-body">
                 <span
                   aria-hidden="true"
                   className="mt-2.5 size-1.5 shrink-0 rounded-full bg-indigo"
@@ -135,7 +135,7 @@ function RecentDrops({ api }: { api: ApiClient }) {
     const items = results.data.items.filter((drop) => isDropId(drop.id));
     body =
       items.length === 0 ? (
-        <p className="rounded-card bg-white p-4 text-body text-text-2">{t("recentEmpty")}</p>
+        <p className="rounded-card bg-white p-4 text-body text-v1-secondary">{t("recentEmpty")}</p>
       ) : (
         <ul role="list" className="mt-2 rounded-card bg-white px-4">
           {items.map((drop) => (
@@ -160,7 +160,7 @@ function RecentDrops({ api }: { api: ApiClient }) {
 
   return (
     <section aria-labelledby={titleId}>
-      <h2 id={titleId} className="px-1 text-small font-bold text-text-2">
+      <h2 id={titleId} className="px-1 text-small font-bold text-v1-secondary">
         {t("recentTitle")}
       </h2>
       {body}

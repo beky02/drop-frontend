@@ -24,7 +24,7 @@ function HomeTabs({ start }: { start: Tab }) {
       value={tab}
       onChange={setTab}
     >
-      <p className="text-body text-text-2">{t(`home.tabs.${tab}`)}</p>
+      <p className="text-body text-v1-secondary">{t(`home.tabs.${tab}`)}</p>
     </Tabs>
   );
 }

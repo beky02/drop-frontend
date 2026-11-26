@@ -24,14 +24,14 @@ export function Switch({ label, description, checked, onChange, busy = false }: 
           {label}
         </p>
         {description ? (
-          <p id={`${id}-description`} className="text-small text-text-2">
+          <p id={`${id}-description`} className="text-small text-v1-secondary">
             {description}
           </p>
         ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {/* The spinner's slot is always there, so the text doesn't reflow when saving starts. */}
-        <span className="size-5">{busy ? <Spinner className="text-text-2" /> : null}</span>
+        <span className="size-5">{busy ? <Spinner className="text-v1-secondary" /> : null}</span>
         <button
           type="button"
           role="switch"
@@ -51,10 +51,10 @@ export function Switch({ label, description, checked, onChange, busy = false }: 
               "flex h-7 w-12 items-center rounded-full border-2 p-0.5 transition-colors",
               checked
                 ? "justify-end border-indigo bg-indigo"
-                : "justify-start border-text-2 bg-line",
+                : "justify-start border-v1-secondary bg-line",
             )}
           >
-            <span className={cx("size-5 rounded-full", checked ? "bg-white" : "bg-text-2")} />
+            <span className={cx("size-5 rounded-full", checked ? "bg-white" : "bg-v1-secondary")} />
           </span>
         </button>
       </div>

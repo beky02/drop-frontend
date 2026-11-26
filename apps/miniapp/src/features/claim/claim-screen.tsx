@@ -409,15 +409,15 @@ function PhoneForm({
       </Title>
       {notice}
       {mode === "confirm" ? (
-        <p className="text-body text-text-3">{t("confirmBody", { product })}</p>
+        <p className="text-body text-v1-body">{t("confirmBody", { product })}</p>
       ) : null}
       <dl className="rounded-card bg-white p-4">
-        <dt className="text-small text-text-2">{t("nameLabel")}</dt>
+        <dt className="text-small text-v1-secondary">{t("nameLabel")}</dt>
         <dd className="mt-1 flex items-center gap-2 text-body font-bold break-words text-indigo">
-          <LockIcon className="size-4 shrink-0 text-text-2" aria-hidden="true" />
+          <LockIcon className="size-4 shrink-0 text-v1-secondary" aria-hidden="true" />
           <span className="min-w-0">{claim.recipientName}</span>
         </dd>
-        <dd className="mt-2 text-small text-text-2">{t("nameNote")}</dd>
+        <dd className="mt-2 text-small text-v1-secondary">{t("nameNote")}</dd>
       </dl>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
@@ -439,19 +439,19 @@ function PhoneForm({
             }}
             aria-invalid={showInvalid || undefined}
             aria-describedby={showInvalid ? `${errorId} ${noteId}` : noteId}
-            className="min-h-12 rounded-btn border-2 border-text-2 bg-white px-4 text-title text-indigo focus-visible:border-indigo focus-visible:outline-none aria-invalid:border-outbid"
+            className="min-h-12 rounded-btn border-2 border-v1-secondary bg-white px-4 text-title text-indigo focus-visible:border-indigo focus-visible:outline-none aria-invalid:border-outbid"
           />
           {showInvalid ? (
             <p id={errorId} role="alert" className="text-small text-outbid">
               {t("phoneInvalid")}
             </p>
           ) : null}
-          <p id={noteId} className="text-small text-text-2">
+          <p id={noteId} className="text-small text-v1-secondary">
             {t("phoneNote")}
           </p>
         </div>
         {mode === "confirm" ? (
-          <p className="text-small text-text-2">
+          <p className="text-small text-v1-secondary">
             {t("deadline", { date: formatDate(claim.claimDeadline, "day") })}
           </p>
         ) : null}
@@ -541,7 +541,7 @@ function WeCall({
         {t("title")}
       </Title>
       {notice}
-      <p className="text-body text-text-3">{t("body", { name: claim.recipientName, product })}</p>
+      <p className="text-body text-v1-body">{t("body", { name: claim.recipientName, product })}</p>
       {claim.contactPhone !== null ? (
         <p className="rounded-card bg-white p-4 text-title text-indigo">
           {spaced(claim.contactPhone)}
@@ -551,7 +551,7 @@ function WeCall({
         <Stepper steps={[{ label: t("s1") }, { label: t("s2") }, { label: t("s3") }]} current={0} />
       </div>
       <SupportLine number={claim.supportNumber} message="from" />
-      <p className="text-small text-text-2">{t("never")}</p>
+      <p className="text-small text-v1-secondary">{t("never")}</p>
       <Button variant="secondary" onClick={onChangePhone}>
         {t("editPhone")}
       </Button>
@@ -575,7 +575,7 @@ function SupportLine({ number, message }: { number: string; message: "from" | "h
   const t = useT("claim");
   if (number.trim() === "") return null;
   return (
-    <p className="text-small text-text-2">
+    <p className="text-small text-v1-secondary">
       {t.rich(message, {
         phone: noBreak(number),
         b: (chunks) => <span className="font-bold text-indigo">{chunks}</span>,
@@ -626,7 +626,7 @@ function StatusTimeline({
           current={step}
         />
       </div>
-      {delivered ? null : <p className="text-body text-text-3">{t("idNote")}</p>}
+      {delivered ? null : <p className="text-body text-v1-body">{t("idNote")}</p>}
       {/* Calls come from the support line until the prize is handed over; then it is where to ask. */}
       <SupportLine number={claim.supportNumber} message={delivered ? "help" : "from"} />
       <Link
@@ -661,7 +661,7 @@ function Forfeited({
         {t("forfeitedTitle")}
       </Title>
       {notice}
-      <p className="text-body text-text-3">{t("forfeitedBody", { product })}</p>
+      <p className="text-body text-v1-body">{t("forfeitedBody", { product })}</p>
       <SupportLine number={claim.supportNumber} message="help" />
       <UpcomingLink />
     </>

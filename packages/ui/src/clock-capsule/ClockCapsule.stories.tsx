@@ -10,7 +10,7 @@ type Story = StoryObj;
 /** The pinned bottom bar's white (design-spec §5), where the capsule sits. */
 function Bar({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-4 rounded-sheet bg-white p-6 shadow-sheet">
+    <div className="flex flex-col items-center gap-4 rounded-sheet bg-white p-6 shadow-v1-sheet">
       {children}
     </div>
   );

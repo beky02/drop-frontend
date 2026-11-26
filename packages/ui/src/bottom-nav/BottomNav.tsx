@@ -48,7 +48,7 @@ function PlainLink({ children, ...props }: NavLinkProps) {
 export function BottomNav({ current, hrefs, Link = PlainLink }: BottomNavProps) {
   const t = useT("common.nav");
   return (
-    <nav className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 rounded-full bg-white p-1.5 shadow-sheet">
+    <nav className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 rounded-full bg-white p-1.5 shadow-v1-sheet">
       {/* Three equal slots: an icon stays where it is whichever page is current. */}
       <ul className="grid grid-cols-3 items-center">
         {ITEMS.map(({ id, Icon }) => {
@@ -61,7 +61,7 @@ export function BottomNav({ current, hrefs, Link = PlainLink }: BottomNavProps) 
                 className={cx(
                   "flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-full",
                   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo",
-                  active ? "bg-indigo px-4 text-white" : "px-3 text-text-2",
+                  active ? "bg-indigo px-4 text-white" : "px-3 text-v1-secondary",
                 )}
               >
                 <Icon />

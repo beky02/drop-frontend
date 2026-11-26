@@ -66,7 +66,7 @@ const Face = memo(function Face({
   const labelId = useId();
   return (
     <div data-countdown className="flex flex-col items-center text-center">
-      <p id={labelId} className="text-small text-text-2">
+      <p id={labelId} className="text-small text-v1-secondary">
         {starting ? t("starting") : t("startsIn")}
       </p>
       <p

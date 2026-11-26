@@ -137,7 +137,7 @@ function DropLogReads({ dropId, api, links }: Props) {
         {product ? t("dropTitle", { product }) : t("dropTitleNoName")}
       </h2>
       {state === "neverStarted" || state === "upcoming" ? (
-        <p className="rounded-card bg-white p-4 text-body text-text-3">
+        <p className="rounded-card bg-white p-4 text-body text-v1-body">
           {state === "upcoming" ? tAll("result.pendingScheduled") : t("neverStarted")}
         </p>
       ) : (
@@ -150,7 +150,7 @@ function DropLogReads({ dropId, api, links }: Props) {
               retryBusy={root.isFetching}
             />
           ) : (
-            <p className="rounded-card bg-white p-4 text-body text-text-3">{t("notOver")}</p>
+            <p className="rounded-card bg-white p-4 text-body text-v1-body">{t("notOver")}</p>
           )}
           {apiId && isDropId(apiId) ? (
             <Check dropId={apiId} day={day} dayView={dayView} links={links} />
@@ -168,7 +168,7 @@ function Hash({ value }: { value: string }) {
     <code
       lang="en"
       translate="no"
-      className="mt-1 block rounded-chip bg-surface p-2 font-mono text-small break-all text-text-3"
+      className="mt-1 block rounded-chip bg-surface p-2 font-mono text-small break-all text-v1-body"
     >
       {value}
     </code>
@@ -192,7 +192,7 @@ function Chain({
     <div className="flex flex-col gap-3 rounded-card bg-white p-4">
       <p className="text-body text-indigo">{t("bids", { count: result.totalBids })}</p>
       <div>
-        <h3 className="text-small font-bold text-text-2">{t("finalHash")}</h3>
+        <h3 className="text-small font-bold text-v1-secondary">{t("finalHash")}</h3>
         <Hash value={result.finalHash ?? ""} />
       </div>
       <Day result={result} view={dayView} retry={retryDay} retryBusy={retryBusy} />
@@ -223,7 +223,7 @@ function Day({
   switch (view.kind) {
     case "loading":
       body = (
-        <p aria-busy="true" className="text-small text-text-2">
+        <p aria-busy="true" className="text-small text-v1-secondary">
           {tc("busy")}
         </p>
       );
@@ -256,7 +256,7 @@ function Day({
 
   return (
     <div>
-      <h3 className="text-small font-bold text-text-2">
+      <h3 className="text-small font-bold text-v1-secondary">
         {t("dayTitle", { date: noBreak(formatDate(result.closedAt, "day")) })}
       </h3>
       {body}
@@ -265,7 +265,8 @@ function Day({
 }
 
 function DayLine({ tone, children }: { tone: "ok" | "warning" | "neutral"; children: ReactNode }) {
-  const color = tone === "ok" ? "text-leading" : tone === "warning" ? "text-outbid" : "text-text-2";
+  const color =
+    tone === "ok" ? "text-leading" : tone === "warning" ? "text-outbid" : "text-v1-secondary";
   return (
     <p className={`mt-1 flex items-start gap-2 text-small ${color}`}>
       {tone === "ok" ? <CheckIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" /> : null}
@@ -309,7 +310,7 @@ function Check({
       <h3 id={titleId} className="text-title text-indigo">
         {t("checkTitle")}
       </h3>
-      <p className="text-body text-text-3">{t("checkIntro")}</p>
+      <p className="text-body text-v1-body">{t("checkIntro")}</p>
       <ul role="list" className="flex flex-col">
         {files.map((file) => (
           <li key={file.href} className="border-b border-line last:border-0">
@@ -327,7 +328,7 @@ function Check({
         <>
           <Command>{`python verify_hash_chain.py log.csv --terms drop.json --final ${anchored}`}</Command>
           <Command>{"python verify_daily_root.py root.json"}</Command>
-          <p className="text-small text-text-2">
+          <p className="text-small text-v1-secondary">
             {t.rich("checkFinal", {
               code: (chunks) => (
                 <code lang="en" translate="no" className="font-mono">
@@ -338,7 +339,7 @@ function Check({
           </p>
         </>
       ) : dayView?.kind !== "missing" ? (
-        <p className="text-small text-text-2">{t("commandsLater")}</p>
+        <p className="text-small text-v1-secondary">{t("commandsLater")}</p>
       ) : null}
     </section>
   );
@@ -349,7 +350,7 @@ function Command({ children }: { children: string }) {
     <pre
       lang="en"
       translate="no"
-      className="rounded-chip bg-surface p-2 font-mono text-small wrap-anywhere whitespace-pre-wrap text-text-3"
+      className="rounded-chip bg-surface p-2 font-mono text-small wrap-anywhere whitespace-pre-wrap text-v1-body"
     >
       <code>{children}</code>
     </pre>
@@ -390,7 +391,9 @@ function Bids({ dropId, api, ended }: { dropId: string; api: ApiClient; ended: b
   }
   if (rows.length === 0) {
     return (
-      <p className="rounded-card bg-white p-4 text-body text-text-2">{t("fairness.noBids")}</p>
+      <p className="rounded-card bg-white p-4 text-body text-v1-secondary">
+        {t("fairness.noBids")}
+      </p>
     );
   }
 
@@ -404,7 +407,7 @@ function Bids({ dropId, api, ended }: { dropId: string; api: ApiClient; ended: b
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-3">
-      <h3 id={titleId} className="px-1 text-small font-bold text-text-2">
+      <h3 id={titleId} className="px-1 text-small font-bold text-v1-secondary">
         {t("fairness.bidsTitle")}
       </h3>
       <ol ref={list} role="list" aria-labelledby={titleId} className="rounded-card bg-white px-4">
@@ -415,15 +418,15 @@ function Bids({ dropId, api, ended }: { dropId: string; api: ApiClient; ended: b
             className="border-b border-line py-2 last:border-0 focus-visible:outline-2 focus-visible:outline-indigo"
           >
             <p className="flex flex-wrap items-baseline gap-x-2 text-body">
-              <span lang="en" translate="no" className="text-text-2">
+              <span lang="en" translate="no" className="text-v1-secondary">
                 {t("fairness.seq", { seq: bid.seq })}
               </span>
               <span className="font-bold break-all text-indigo">{bid.handle}</span>
-              <span className="text-text-3">{t("detail.feeBid", { n: bid.bidNumber })}</span>
+              <span className="text-v1-body">{t("detail.feeBid", { n: bid.bidNumber })}</span>
             </p>
             {/* Two lines in every row, so a short mask doesn't jump up beside the time. */}
-            <p className="text-small text-text-2">{formatDate(bid.acceptedAt, "time")}</p>
-            <p className="text-small text-text-2">
+            <p className="text-small text-v1-secondary">{formatDate(bid.acceptedAt, "time")}</p>
+            <p className="text-small text-v1-secondary">
               {noBreak(shownMask(bid.phoneMask) ?? t("live.verified"))}
             </p>
           </li>

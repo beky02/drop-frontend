@@ -31,7 +31,7 @@ export function WinnerRow({ handle, productName, imageUrl }: WinnerRowProps) {
       </span>
       <span className="min-w-0 break-words">
         <span className="block text-body font-bold text-indigo">{handle}</span>
-        <span className="block text-small text-text-2">{productName}</span>
+        <span className="block text-small text-v1-secondary">{productName}</span>
       </span>
     </li>
   );

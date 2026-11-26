@@ -128,16 +128,16 @@ function Groups({
             <p className="text-title text-indigo">{me.handle}</p>
             {/* The user's own number, masked by the server (rule 9, design-spec §8.4), then how they signed in: two
                 lines, so neither is split at 360 px and no separator is joined to a translation (review A4, D7). */}
-            <p className="text-small text-text-2">{noBreak(me.phoneMasked)}</p>
-            <p className="text-small text-text-2">{t("viaTelebirr")}</p>
+            <p className="text-small text-v1-secondary">{noBreak(me.phoneMasked)}</p>
+            <p className="text-small text-v1-secondary">{t("viaTelebirr")}</p>
           </div>
         </section>
       ) : (
-        <p className="rounded-card bg-white p-4 text-body text-text-2">{t("signedOut")}</p>
+        <p className="rounded-card bg-white p-4 text-body text-v1-secondary">{t("signedOut")}</p>
       )}
 
       <section aria-labelledby={playId}>
-        <h2 id={playId} className="px-1 text-small font-bold text-text-2">
+        <h2 id={playId} className="px-1 text-small font-bold text-v1-secondary">
           {t("groupPlay")}
         </h2>
         <ul className="mt-2 rounded-card bg-white px-4">
@@ -170,7 +170,7 @@ function Groups({
       </section>
 
       <section aria-labelledby={appId}>
-        <h2 id={appId} className="px-1 text-small font-bold text-text-2">
+        <h2 id={appId} className="px-1 text-small font-bold text-v1-secondary">
           {t("groupApp")}
         </h2>
         <div className="mt-2 rounded-card bg-white px-4">

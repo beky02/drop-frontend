@@ -161,7 +161,7 @@ export function Sheet({
     >
       {/* Only while open: a closed sheet's content would keep rendering and running in the background. */}
       {open ? (
-        <div className="rounded-t-sheet bg-white px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-sheet motion-safe:animate-sheet-in">
+        <div className="rounded-t-sheet bg-white px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-v1-sheet motion-safe:animate-sheet-in">
           <div aria-hidden="true" className="mx-auto mb-4 h-1 w-10 rounded-full bg-line" />
           <h2 id={titleId} ref={heading} tabIndex={-1} className="text-title outline-none">
             {title}
@@ -212,7 +212,7 @@ export function SheetRows({ rows }: { rows: SheetRow[] }) {
           <dt
             className={cx(
               "text-body",
-              row.tone === "strong" ? "font-bold text-indigo" : "text-text-2",
+              row.tone === "strong" ? "font-bold text-indigo" : "text-v1-secondary",
             )}
           >
             {row.label}
@@ -220,7 +220,7 @@ export function SheetRows({ rows }: { rows: SheetRow[] }) {
           <dd
             className={cx(
               "text-right text-body font-bold",
-              row.tone === "strong" ? "text-indigo" : "text-text-3",
+              row.tone === "strong" ? "text-indigo" : "text-v1-body",
             )}
           >
             {row.value}

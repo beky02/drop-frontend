@@ -78,7 +78,7 @@ export function Tabs<T extends string>({ label, items, value, onChange, children
               className={cx(
                 "min-h-12 flex-1 rounded-chip px-2 text-body font-bold",
                 "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo",
-                selected ? "bg-white text-indigo" : "text-text-2",
+                selected ? "bg-white text-indigo" : "text-v1-secondary",
               )}
             >
               {item.label}

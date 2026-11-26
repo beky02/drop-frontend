@@ -42,7 +42,9 @@ export function LimitsScreen({ api = appApi, session = appSession }: LimitsDeps)
     body = <States state="loading" count={1} />;
   } else if (!signedIn) {
     body = (
-      <p className="rounded-card bg-white p-4 text-body text-text-2">{t("limits.signedOut")}</p>
+      <p className="rounded-card bg-white p-4 text-body text-v1-secondary">
+        {t("limits.signedOut")}
+      </p>
     );
   } else if (me.data) {
     // The data first: a failed re-read (after a write, on focus) keeps the page, its open sheet and the key a lost
@@ -142,7 +144,7 @@ function Limits({ me, api, session }: { me: Schemas["Me"]; api: ApiClient; sessi
         </div>
       ) : null}
       <div className="flex flex-col gap-1">
-        <p className="text-body text-text-3">{t("intro")}</p>
+        <p className="text-body text-v1-body">{t("intro")}</p>
         {/* Always in the tree (never hidden), so the server's answer is read when it arrives. */}
         <p role="status" className="text-small font-bold text-leading">
           {saved ? <SavedLine {...saved} /> : null}
@@ -189,7 +191,7 @@ function Limits({ me, api, session }: { me: Schemas["Me"]; api: ApiClient; sessi
         <h2 id={breakId} className="text-title text-indigo">
           {t("breakTitle")}
         </h2>
-        <p className="mt-1 text-small text-text-2">{t("breakBody")}</p>
+        <p className="mt-1 text-small text-v1-secondary">{t("breakBody")}</p>
         <div className="mt-3 flex flex-col gap-2">
           {BREAKS.map(({ duration, label }) => (
             <Button
@@ -207,7 +209,7 @@ function Limits({ me, api, session }: { me: Schemas["Me"]; api: ApiClient; sessi
 
       <section className="rounded-card bg-white p-4">
         <h2 className="text-title text-indigo">{t("excludeTitle")}</h2>
-        <p className="mt-1 text-small text-text-2">{t("excludeBody")}</p>
+        <p className="mt-1 text-small text-v1-secondary">{t("excludeBody")}</p>
         <Button variant="text" size="md" className="mt-1" onClick={() => openBreak("6m")}>
           {t("excludeBtn")}
         </Button>

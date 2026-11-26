@@ -66,13 +66,13 @@ describe("StatusLine", () => {
     rerender(<StatusLine status="leading" />);
     expect(line()).toHaveClass("bg-leading-bg", "text-leading");
     rerender(<StatusLine status="notYet" />);
-    expect(line()).toHaveClass("text-text-2");
+    expect(line()).toHaveClass("text-v1-secondary");
     expect(line().className).not.toMatch(/bg-/);
   });
 
-  it("offline text is text-2 (the offline grey is too light for text); only its icon is offline grey", () => {
+  it("offline text is v1-secondary (the offline grey is too light for text); only its icon is offline grey", () => {
     renderIntl(<StatusLine status="offline" />);
-    expect(line()).toHaveClass("text-text-2");
+    expect(line()).toHaveClass("text-v1-secondary");
     expect(line()).not.toHaveClass("text-offline");
     expect(line().querySelector("svg")).toHaveClass("text-offline");
   });
