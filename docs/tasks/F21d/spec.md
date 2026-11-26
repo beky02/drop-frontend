@@ -1,14 +1,20 @@
 ---
 id: F21d
 title: "V2 base: each page loads its own copy (WithMessages)"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F21b]
 lane: A
 backend: [] # nothing: which copy each page loads
 owns: [packages/i18n/src/**, packages/i18n/README.md,
   "apps/miniapp/app/**/page.tsx (the `<WithMessages>` wrapper only)", apps/miniapp/app/layout.tsx,
   "apps/miniapp/app/providers.tsx (the root messages only; F21c adds the slots)", apps/admin/app/layout.tsx,
-  "apps/admin/app/**/page.tsx (the `<WithMessages>` wrapper only)", "docs/tasks/F21d/**"]
+  "apps/admin/app/**/page.tsx (the `<WithMessages>` wrapper only)", "docs/tasks/F21d/**",
+  apps/miniapp/app/not-found.tsx, packages/ui/src/test/render.tsx, packages/ui/src/states/States.test.tsx,
+  packages/ui/src/clock-capsule/ClockCapsule.test.tsx, packages/ui/src/start-countdown/StartCountdown.test.tsx,
+  packages/ui/src/stories.test.tsx, packages/ui/.storybook/preview.tsx, # the owner, 26 Nov 2026
+  packages/i18n/package.json, apps/miniapp/src/lib/page-messages.ts, apps/miniapp/src/lib/root-messages.ts,
+  "apps/miniapp/src/test/{screen,detail,live-room}.tsx", "apps/miniapp/src/**/*.test.tsx (their I18nProvider mount only)",
+  e2e/messages.spec.ts] # the plan's additions (plan.md, Files)
 frames: [] # no screen changes
 touches_money: false
 touches_live: false
