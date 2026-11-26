@@ -43,6 +43,10 @@ keys and full phone numbers; on a pass it writes `e2e/screenshots/<name>-<locale
   screen's PNG is attached to the test instead of written.
 - **D9 — `animations` option** (default `"disabled"`, as every screens test shoots today): D1's confetti state needs
   `"allow"` (F20e), and `check-screen.ts` is F20c's file.
+- **D10 — width against the fixed 360 (found in Phase 2):** a phone-emulated page zooms out to fit what overflows,
+  so `window.innerWidth` grows with the overflow and the rule never fired. `inspect` measures against `SCREEN.width`;
+  a page at another viewport fails with the viewport line alone (nothing else can be measured). The sweep re-ran the
+  same 349/351 with it.
 - No conflict between the spec, the plan §4–§5, CLAUDE.md rules 8–10 and the owner's answers.
 
 ## Design
