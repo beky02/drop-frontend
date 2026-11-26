@@ -1,7 +1,7 @@
 ---
 id: F21b
 title: "V2 base: i18n per namespace folders"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F21a]
 lane: A
 backend: [] # nothing: copy files and their check

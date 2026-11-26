@@ -92,15 +92,15 @@ of it. Same bytes of copy (all messages: 14.9 kB gzipped, en 7.3, am 8.8).
 | size | PASS, budget 300 kB; every route +2.03–2.05 kB (table above), largest `/drop/live` 283.25 kB | `pnpm size` |
 | e2e (lean) | PASS: 410 passed, none flaky (smoke, a11y axe in en and am, welcome; they read every message through `e2e/routes.ts`) | `pnpm build:mock && playwright test --project=static e2e/smoke.spec.ts e2e/a11y.spec.ts e2e/welcome.spec.ts` |
 | e2e loader | PASS: all 12 spec files load through the new `routes.ts` (817 tests listed) | `playwright test --list` |
-| verify (final) | pending: after the review fixes, with `main` merged, under the lock | `pnpm verify` |
+| verify (final) | PASS in 339 s on `175405a` (`main` 2accc23 already in the branch), under the lock (taken 13:46:49 EAT, removed at the end): check (unit: miniapp 1063, ui 522, api 1305, live 222, core-ts 164, config 57, i18n 22, telebirr 15; root 179), build, size (as the table), e2e live 14 passed, static 801 passed, dev 2 passed; no flaky, no retry | `pnpm verify` |
 
 ## Acceptance criteria
 | AC | Status | Evidence |
 |---|---|---|
 | 1 | PASS | `node scripts/check-i18n.mjs`: "47 namespaces … OK"; `check-i18n.test.mjs` 19 passed, its missing-`am.json`, key-in-one-language (and cross-folder) and ICU cases proven red (Tests proven); `node docs/tasks/F21b/same-copy.mjs`: "SAME COPY: OK" (488 messages per language, key order too, against `2accc23`) |
 | 2 | PASS | `messages.test.tsx` 9 passed: the exports pattern resolves all 47 by the package's name, no barrel; folders = `ALL_MESSAGES` = `Messages` (`satisfies`); `@ts-expect-error` twice (tsc); the apps' tools resolve it too (the deleted probe: Vitest, tsc, ESLint) |
-| 3 | PASS (lean) / final run below | e2e 410 passed (smoke, a11y en+am, welcome), 817 tests load; size table above (+2.03–2.05 kB, under +3 kB and 290 kB), AC3 reworded (spec Notes) |
-| 4 | see Automated gate | the final `pnpm verify` |
+| 3 | PASS | every V1 e2e spec passed in the final `pnpm verify` (817: live 14, static 801, dev 2; no missing message); size table above (+2.03–2.05 kB, under +3 kB and 290 kB), AC3 reworded (spec Notes) |
+| 4 | PASS | `pnpm verify` exit 0 in 339 s on `175405a`, under the one-at-a-time lock |
 
 ## Review findings
 Panel: spec-verifier PASS, quality-reviewer PASS, a11y-i18n PASS, perf-budget PASS (design-match not run: no screen or
