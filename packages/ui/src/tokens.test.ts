@@ -666,3 +666,54 @@ describe("V1 and V2 names stay in their own files (until F36)", () => {
     ).toEqual([]);
   });
 });
+
+/*
+ * The kit's motion (F24a; F20c A7, kit only): every transition names a `--m-*` duration (`duration-fast`,
+ * `duration-base`), which tokens.css sets to 0 ms under reduced motion; a keyframe animation only runs as
+ * `motion-safe:animate-*`. Tailwind's own default duration (150 ms, not reduced) changes for every file in F36.
+ */
+const KIT = "packages/ui/src/kit";
+/** The string literals of a kit file, comments removed. */
+const literals = (source: string) =>
+  [...source.matchAll(/"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`/g)].map((m) => m[1] ?? m[2] ?? m[3] ?? "");
+/** What a class string breaks of the kit's motion rule. */
+function motionBreaks(classes: string): string[] {
+  const tokens = classes.split(/\s+/).filter(Boolean);
+  const breaks: string[] = [];
+  const named = tokens.some((t) => /(^|:)duration-(fast|base)$/.test(t));
+  for (const token of tokens) {
+    const bare = token.replace(/^([a-z-]+:)*/, "");
+    if (/^transition(-[a-z]+)?$/.test(bare) && !named)
+      breaks.push(`${token} without duration-fast/base`);
+    if (/^animate-/.test(bare) && !/(^|:)motion-safe:/.test(token.replace(bare, "")))
+      breaks.push(`${token} outside motion-safe:`);
+  }
+  return breaks;
+}
+
+describe("the kit's motion follows reduced motion (F24a)", () => {
+  it("catches a bare transition and an animation outside motion-safe (the guard's own check)", () => {
+    expect(motionBreaks("transition-colors")).toHaveLength(1);
+    expect(motionBreaks("transition-colors duration-fast ease-standard")).toEqual([]);
+    expect(motionBreaks("animate-pulse")).toHaveLength(1);
+    expect(motionBreaks("motion-safe:animate-pulse")).toEqual([]);
+    expect(motionBreaks("hover:transition duration-base")).toEqual([]);
+  });
+
+  it("every kit file's transitions name a --m-* duration, and animations are motion-safe", () => {
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(repo(dir))) {
+        const path = `${dir}/${entry}`;
+        if (statSync(repo(path)).isDirectory()) walk(path);
+        else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) files.push(path);
+      }
+    };
+    walk(KIT);
+    expect(files.length).toBeGreaterThan(0);
+    const breaks = files.flatMap((path) =>
+      literals(code(path)).flatMap((s) => motionBreaks(s).map((b) => `${path}: ${b}`)),
+    );
+    expect(breaks).toEqual([]);
+  });
+});
