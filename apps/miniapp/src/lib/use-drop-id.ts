@@ -21,7 +21,10 @@ export function dropFromParams(params: Pick<URLSearchParams, "get">): DropFromUr
     : { kind: "unavailable" };
 }
 
-/** The page's drop. Reads `useSearchParams()`: call it inside the page's `<Suspense>` (static export). */
+/**
+ * The page's drop. Reads `useSearchParams()`: call it inside the page's `<Suspense>` (static export). A new object on
+ * each render: depend on `drop.kind` and `drop.id`, not on the object.
+ */
 export function useDropId(): DropFromUrl {
   return dropFromParams(useSearchParams());
 }

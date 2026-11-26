@@ -65,3 +65,28 @@ the drop screens' extra −0.15 vs others' −0.40 is `links.ts` + `use-drop-id.
 No frames (placeholders). Every new route's am and en screenshot from `screens.spec.ts` (`<slug>-placeholder-<am|en>.png`):
 the title from the handoff, then its boards and task; drop placeholders show no id for `?id=demo-drop`. Checked by
 eye: `login-code` am, `drop-joined` en.
+
+## Self-review
+- Server is right, money, clock, idempotency: not touched. Static export: no dynamic segment; `useSearchParams` only
+  inside `<Suspense>` (`IdRoute`, the V1 `*FromUrl`); 37 HTML routes. Boundaries, privacy: no phone or data in a URL.
+- Copy: 21 titles in en and am from the handoff (design-match: 46/46 identical); the 404's `notFound.home` repeats
+  `placeholder.home`'s words. New values: each page's `titleKey` and `needsDrop` checked against routes.md.
+
+## Review findings
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 | quality | MAJOR | routes.md-only edits replayed a cached `routes.test.ts` pass | fixed: `turbo.json` global dependency; task hash unchanged on a routes.md edit before (`654f789…` both), changes after (`d8990ee…` → `2e70150…`) |
+| Q2 | quality (spec note) | MINOR | parser let G6's share row overwrite `/drop`'s task; old-routes section read to EOF | fixed: first row wins, section ends at its blank line; guard red on the old parser ("F31" for "F27") |
+| Q3, S1 | quality, spec | MINOR | smoke's "no id" check passed on the pre-JS fallback | fixed: also opens a valid id and sees it; red when `IdPlaceholder` shows no id |
+| Q4 | quality (design note) | MINOR | 404 link borrowed the nav label; tests looked it up by `placeholder.home` | fixed: `notFound.home` (same words); both e2e specs use it |
+| Q5 | quality | MINOR | slots test didn't prove "inside the session gate" | fixed: session gate as a marker too; red with ConfigGate above SessionGate |
+| S2, Q7 | spec, quality | MINOR | `?code=`-only on V1 Fairness reads "not available" | accepted (the spec's rule; unreachable on 0.12.1), recorded in plan D6 |
+| S3 | spec | MINOR | README row | rejected: lane mode, the PM's |
+| S4, S5 | spec | MINOR | docs named the wrong slots test; no self-review | fixed in this commit |
+| SEC1–3, Q6, Q8, D1–D3 | security, quality, design | NOTE | follow-ups below; no action | — |
+
+All fixes after the panel are proven by breaks and not re-reviewed (none was a BLOCKER).
+
+## Follow-ups
+- F25: when `?code=` arrives, refuse `code` in `dropHref`'s extra query too (SEC1); never pass a non-literal `path` (SEC2).
+- A 404 screenshot state in `screens.spec.ts` (design D1).

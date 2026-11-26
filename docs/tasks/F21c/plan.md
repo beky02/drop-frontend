@@ -30,12 +30,16 @@ placeholders, reachable by URL only.
   its general page with no id and a not-found log for a bad one; a plain `id | null` would turn `?id=garbage` into the
   general page (a V1 change). The four V1 screens take a string, so their one line reads `useV1DropId()`: the id, `null`
   for none, `""` for unavailable (every V1 screen already treats a non-UUID string as "not available"). Same screens,
-  same states.
+  same states, with one exception the spec asks for: a URL with only `?code=` reads "not available", so V1 Fairness
+  shows its not-available log there instead of its general page (unreachable: no link writes `?code=` on 0.12.1;
+  review S2/Q7).
 - **D7 (smoke):** `urlFor` keeps `?id=demo-drop` (the V1 read states the e2e loops capture). A drop placeholder no longer
   echoes a non-drop id, so `smoke.spec.ts`'s placeholder branch asserts no `route-id` for `demo-drop` (garbage refused,
-  in a browser). The hook's `{ id }` path is covered by `use-drop-id.test.ts`.
+  in a browser), then opens it with a valid id and sees it (proof it hydrates and reads its URL; review S1/Q3).
 - **D8 (spec fix):** `touches_security: true` (`readDropRef` reads the URL, `dropHref` writes hrefs).
-- **D9 (spec fix):** the slots get an AC: `providers.test.tsx` shows the page renders inside `ConfigGate` › `AppShell`.
+- **D9 (spec fix):** the slots get an AC: `providers-slots.test.tsx` (the session gate and both slots as markers) shows
+  the page renders inside `SessionGate` › `ConfigGate` › `AppShell`; `providers.test.tsx` (real slots, unchanged) fails
+  if a slot drops its children.
 - **D10 (gate fixes, the PM):** `docs/tasks/F21/spec.md` says F20c where F20e is meant (the area specs, `routes.spec.ts`,
   the verify wait); `docs/tasks/F21c/spec.md:27` becomes two sentences; F21c's `touches_ui` comment and Notes drop
   a11y-i18n and F20f (superseded).
@@ -73,7 +77,12 @@ No contract operation, query, idempotency key or amount.
 ## Files
 - `apps/miniapp/app/<23 paths>/page.tsx` (new): the placeholders.
 - `apps/miniapp/app/providers.tsx`: the two slots.
-- `apps/miniapp/app/providers.test.tsx` — **outside owns** (D9): the slots' test.
+- `apps/miniapp/app/providers-slots.test.tsx` (new) — **outside owns** (D9): the slots' order.
+- `turbo.json` — **outside owns** (review Q1): `docs/v2/routes.md` as a global dependency, so a routes.md-only edit
+  re-runs `routes.test.ts` instead of replaying a cached pass.
+- `packages/i18n/src/messages/notFound/{en,am}.json` — **outside owns** (review Q4): `notFound.home`, the 404 link's own
+  words (the same as `placeholder.home`), so the boundary chunk carries no other namespace and the link isn't tied to
+  the nav's label.
 - `apps/miniapp/src/config/config-gate.tsx`, `src/shell/app-shell.tsx` (new): pass-through slots.
 - `apps/miniapp/src/routes.ts`: `needsDrop`, 23 rows. `src/routes.test.ts` (new): routes.md ↔ `ROUTES`.
 - `apps/miniapp/src/lib/links.ts`, `links.test.ts` (new): `dropHref`, `readDropRef`.
@@ -103,7 +112,7 @@ Lane B check: F20e owns `e2e/routes.spec.ts` and the area specs; none of these f
 | 2 | `e2e/smoke.spec.ts` › a drop placeholder doesn't echo `?id=demo-drop` | garbage refused in a browser |
 | 3 | every V1 area spec with `checkScreen()` in the final verify | no V1 change |
 | 4 | `pnpm verify` (after F20e is merged, under the lock) | |
-| slots | `providers.test.tsx` › the page renders inside ConfigGate › AppShell | D9 |
+| 5 (slots) | `providers-slots.test.tsx` › every page renders inside the session gate › the config gate › the shell; `providers.test.tsx` | D9 |
 
 ## Risks
 - V1 behaviour through `useV1DropId()`: fairness none vs bad id (D6), proven by the V1 fairness/detail/result/claim tests.

@@ -1,5 +1,5 @@
-// F21c: Providers renders every page inside F25's config gate › F24's shell, inside the session gate. The two slots
-// are pass-throughs today, so they are swapped for markers here to see the nesting (providers.test.tsx keeps the real
+// F21c: Providers renders every page inside the session gate › F25's config gate › F24's shell. The three render no
+// element of their own, so they are swapped for markers here to see the nesting (providers.test.tsx keeps the real
 // ones: a slot that dropped its children would fail it).
 import { MOCK_BASE_URL } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
@@ -29,6 +29,12 @@ vi.mock("../src/config/config-gate", () => ({
     <div data-testid="config-gate">{children}</div>
   ),
 }));
+vi.mock("../src/lib/session-gate", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/session-gate")>()),
+  SessionGate: ({ children }: { children: ReactNode }) => (
+    <div data-testid="session-gate">{children}</div>
+  ),
+}));
 vi.mock("../src/shell/app-shell", () => ({
   AppShell: ({ children }: { children: ReactNode }) => (
     <div data-testid="app-shell">{children}</div>
@@ -43,7 +49,7 @@ afterEach(() => {
 });
 afterAll(() => mock.close());
 
-it("every page renders inside the config gate › the shell, once the session gate lets it through", async () => {
+it("every page renders inside the session gate › the config gate › the shell", async () => {
   render(
     <Providers>
       <p>the page</p>
@@ -52,5 +58,7 @@ it("every page renders inside the config gate › the shell, once the session ga
   const page = await screen.findByText("the page");
   const shell = screen.getByTestId("app-shell");
   expect(page.parentElement).toBe(shell);
-  expect(shell.parentElement).toBe(screen.getByTestId("config-gate"));
+  const config = screen.getByTestId("config-gate");
+  expect(shell.parentElement).toBe(config);
+  expect(config.parentElement).toBe(screen.getByTestId("session-gate"));
 });

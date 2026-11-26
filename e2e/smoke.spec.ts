@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { MESSAGES, ROUTES, presetLocale, titleFor, urlFor, userFor } from "./routes";
 
+/** A drop id's shape (a placeholder fetches nothing, so no drop needs to exist). */
+const A_DROP_ID = "0b7a1c2e-4d5f-4a6b-8c9d-0e1f2a3b4c5d";
+
 /** Text as React writes it into HTML: English copy has apostrophes and ampersands. */
 const asHtml = (text: string) =>
   text
@@ -26,6 +29,10 @@ test.describe("static export", () => {
       if (route.needsDrop && !("headingKey" in route)) {
         await expect(page.getByTestId("route-meta")).toBeVisible();
         await expect(page.getByTestId("route-id")).toHaveCount(0);
+        // A drop id is read once the page's JS runs (the exported HTML's fallback shows none): proof the placeholder
+        // hydrates and reads its URL through useDropId().
+        await page.goto(`${route.path}?id=${A_DROP_ID}`);
+        await expect(page.getByTestId("route-id")).toHaveText(A_DROP_ID);
       }
     });
 
@@ -49,7 +56,7 @@ test.describe("static export", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.notFound.title);
     expect(await page.locator("title").count()).toBe(1);
 
-    await page.getByRole("link", { name: MESSAGES.en.placeholder.home }).click();
+    await page.getByRole("link", { name: MESSAGES.en.notFound.home }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.placeholder.home);
   });
 

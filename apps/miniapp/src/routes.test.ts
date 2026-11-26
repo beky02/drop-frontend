@@ -17,14 +17,19 @@ function tablePaths(): Map<string, string> {
     if (!task || task === "—" || task === "Task") continue;
     // "F34 (hidden), V11 later" → F34.
     const builder = task.match(/F\d{2}[a-z]?/)?.[0] ?? task;
-    for (const [, path] of route!.matchAll(/`(\/[^`?\s]*)/g)) paths.set(path!, builder);
+    // A path's own row comes first; a later row that names it (G6's share sheet "on `/drop`") doesn't take it over.
+    for (const [, path] of route!.matchAll(/`(\/[^`?\s]*)/g)) {
+      if (!paths.has(path!)) paths.set(path!, builder);
+    }
   }
   return paths;
 }
 
 /** The V1 routes routes.md lists as going when their V2 route lands. */
 function oldPaths(): string[] {
-  const section = ROUTES_MD.slice(ROUTES_MD.indexOf("**Old routes go"));
+  const start = ROUTES_MD.indexOf("**Old routes go");
+  const end = ROUTES_MD.indexOf("\n\n", start);
+  const section = ROUTES_MD.slice(start, end === -1 ? undefined : end);
   return [...section.matchAll(/`(\/[^`?\s]*)`/g)].map((match) => match[1]!);
 }
 
@@ -35,7 +40,9 @@ describe("routes.ts and docs/v2/routes.md stay in step", () => {
     const paths = tablePaths();
     expect(paths.size).toBeGreaterThanOrEqual(31);
     expect(paths.get("/login/code")).toBe("F33");
-    expect(paths.has("/drop")).toBe(true);
+    expect(paths.get("/drop")).toBe("F27");
+    expect(paths.get("/drop/result")).toBe("F29");
+    expect(oldPaths()).toContain("/settings/help");
     expect([...paths.keys()].some((path) => path.includes("?"))).toBe(false);
   });
 

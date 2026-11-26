@@ -10,6 +10,8 @@
     "contracts/**",
     // packages/ui's tokens test checks tokens.css against design-spec §2.
     "docs/design/design-spec.md",
+    // apps/miniapp's routes.test.ts checks src/routes.ts against the V2 route list (F21c).
+    "docs/v2/routes.md",
     "scripts/api-mode.mjs",
     "scripts/ports.mjs",
     "scripts/first-load.mjs",

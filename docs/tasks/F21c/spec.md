@@ -14,7 +14,8 @@ owns: ["apps/miniapp/app/**/page.tsx (the 23 new placeholders)", "apps/miniapp/a
   "e2e/routes.ts (`needsDrop`)", "e2e/smoke.spec.ts (`needsDrop` only)",
   "the one `get(\"id\")` line in each V1 screen: features/{drop/detail,result/result,claim/claim,fairness/fairness}-screen.tsx",
   "docs/tasks/F21c/**",
-  apps/miniapp/app/providers.test.tsx, apps/miniapp/app/providers-slots.test.tsx,
+  apps/miniapp/app/providers-slots.test.tsx, turbo.json (routes.md as a global dependency),
+  "packages/i18n/src/messages/notFound/* (the 404 link's key)",
   "apps/miniapp/app/not-found.tsx (its link's key, plan Files)", "apps/miniapp/src/lib/page-messages.ts (its placeholder comment)",
   "e2e/smoke.spec.ts (the drop placeholder branch)", "docs/tasks/F21/spec.md (F20c → F20e)"] # plan.md D5–D10
 frames: [] # placeholders only; each screen's boards are its own task's
@@ -75,7 +76,8 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
    (those three until F23; plan D5).
 3. Every V1 area spec still passes with `checkScreen()` (no V1 screen changed).
 4. `pnpm verify` passes (after F20e is merged).
-5. The slots: `providers.test.tsx` shows a page renders inside `<ConfigGate>` › `<AppShell>` (plan D9).
+5. The slots: `providers-slots.test.tsx` shows a page renders inside `<SessionGate>` › `<ConfigGate>` › `<AppShell>`;
+   `providers.test.tsx` (the real slots) shows they pass the page through (plan D9).
 
 ## Notes
 - Parent F21's ACs 3, 4, 5 (the `checkScreen()` part) and 7.
