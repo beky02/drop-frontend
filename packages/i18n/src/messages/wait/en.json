@@ -1,0 +1,17 @@
+{
+  "title": "Waiting room",
+  "startsIn": "Starts in",
+  "days": "{days, plural, one {# day} other {# days}}",
+  "starting": "Starting now…",
+  "startsAt": "Starts {time}",
+  "readyTitle": "Ready to bid?",
+  "readyAll": "Your balance covers {total, plural, one {your # bid} other {all # bids}}.",
+  "readySome": "Your balance covers {covered} of {total} bids. You need {amount} more to be ready for all {total}.",
+  "readyNone": "Your balance doesn't cover a bid yet. You need {amount} more to be ready for {total, plural, one {it} other {all #}}.",
+  "balance": "Your balance",
+  "allBids": "{total, plural, one {The bid} other {All # bids}}",
+  "readyChecking": "Checking your balance…",
+  "readyError": "We couldn't check your balance.",
+  "note": "We'll take you to the live room when it starts.",
+  "topup": "Top up with telebirr"
+}

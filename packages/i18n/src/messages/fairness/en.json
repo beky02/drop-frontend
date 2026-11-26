@@ -1,0 +1,53 @@
+{
+  "title": "Fairness",
+  "intro": "Every drop runs on the same rules for everyone, and anyone can check what happened.",
+  "pledgeTitle": "Our pledge",
+  "pledge": {
+    "0": "No house bidding. DROP's staff, contractors, suppliers and their households can't join or bid. We check IDs and devices, and audit this every month.",
+    "1": "No bots. Real drops have no simulated bidders, and automated bidding tools are banned.",
+    "2": "One person, one account, tied to your telebirr identity."
+  },
+  "winnerTitle": "How the winner is decided",
+  "winner": {
+    "0": "The server records every bid in order, with its own time.",
+    "1": "The last valid bid before the clock reaches zero wins. There are no ties and nothing is random."
+  },
+  "logTitle": "The public bid log",
+  "log": {
+    "0": "Every drop has a public log: each bid's number in the drop, the bidder's name and the server's time. A phone number shows only if that bidder chose to show it, and only masked.",
+    "1": "Each bid's hash covers the one before it, so changing any bid would change every hash after it.",
+    "2": "After midnight we publish one hash for all the drops that ended that day. Once published, it never changes."
+  },
+  "recentTitle": "Recent drops",
+  "recentWinner": "Winner: {handle}",
+  "recentNoWinner": "No winner",
+  "recentCancelled": "Cancelled",
+  "recentPostponed": "Postponed",
+  "recentEnded": "Ended",
+  "recentEmpty": "No ended drops yet.",
+  "dropTitle": "Bid log · {product}",
+  "dropTitleNoName": "Bid log",
+  "bids": "{count, plural, one {# bid} other {# bids}}",
+  "finalHash": "Final hash",
+  "dayTitle": "The hash of {date}",
+  "dayFound": "This drop is in that day's hash.",
+  "dayMissing": "This drop isn't in that day's hash.",
+  "dayPending": "That day's hash is published after midnight, Addis time.",
+  "dayUnknown": "This drop was cancelled. Its day's hash can't be shown here yet.",
+  "dayFailed": "We couldn't load that day's hash.",
+  "neverStarted": "This drop never started, so it has no bid log.",
+  "notOver": "This drop hasn't ended. Here is the log so far.",
+  "noBids": "Nobody bid in this drop.",
+  "seq": "#{seq}",
+  "showMore": "Show more",
+  "moreFailed": "We couldn't load more of the log.",
+  "checkTitle": "Check it yourself",
+  "checkIntro": "On a computer, save these files and run DROP's open-source verifiers:",
+  "linkCsv": "Bid log (CSV)",
+  "linkTerms": "Drop terms (JSON)",
+  "linkDay": "Day's hash (JSON)",
+  "checkFinal": "Always pass <code>--final</code>. Without it, an <code>OK</code> isn't tied to the published hash.",
+  "bidsTitle": "Bids",
+  "seeRecent": "See recent drops",
+  "commandsLater": "The commands appear once that day's hash is published."
+}

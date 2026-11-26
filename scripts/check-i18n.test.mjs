@@ -20,11 +20,20 @@ function run(dir) {
   }
 }
 
-function messagesDir(en, am) {
+/** A messages folder laid out as the real one: `<ns>/{en,am}.json` and `<ns>/index.ts` for each namespace in either. */
+function messagesDir(en, am, { skip = [] } = {}) {
   const dir = join(mkdtempSync(join(tmpdir(), "drop-i18n-")), "messages");
   mkdirSync(dir);
-  writeFileSync(join(dir, "en.json"), JSON.stringify(en));
-  writeFileSync(join(dir, "am.json"), JSON.stringify(am));
+  for (const ns of new Set([...Object.keys(en), ...Object.keys(am)])) {
+    mkdirSync(join(dir, ns));
+    for (const [file, content] of [
+      ["en.json", JSON.stringify(en[ns] ?? {})],
+      ["am.json", JSON.stringify(am[ns] ?? {})],
+      ["index.ts", "export const messages = {};\n"],
+    ]) {
+      if (!skip.includes(`${ns}/${file}`)) writeFileSync(join(dir, ns, file), content);
+    }
+  }
   return dir;
 }
 
@@ -44,6 +53,63 @@ describe("the am/en key check (pnpm check, F02b AC 1)", () => {
     const { code, output } = run(dir);
     expect(code).toBe(1);
     expect(output).toContain("am live.leading: missing");
+  });
+
+  it("fails on a namespace folder without am.json, and names it", () => {
+    const dir = messagesDir(
+      { live: { bid: "Bid · {fee}" }, home: { title: "Drops" } },
+      { live: { bid: "ይጫረቱ · {fee}" }, home: { title: "ጨረታዎች" } },
+      { skip: ["home/am.json"] },
+    );
+    const { code, output } = run(dir);
+    expect(code).toBe(1);
+    expect(output).toContain("home: no am.json");
+    expect(output).not.toContain("live");
+  });
+
+  it("fails on a key that sits in another folder in am (cross-folder mismatch), and names both", () => {
+    const dir = messagesDir(
+      { home: { title: "Drops", empty: "No drops yet" }, join: { title: "Join" } },
+      { home: { title: "ጨረታዎች" }, join: { title: "ይቀላቀሉ", empty: "እስካሁን ጨረታ የለም" } },
+    );
+    const { code, output } = run(dir);
+    expect(code).toBe(1);
+    expect(output).toContain("am home.empty: missing");
+    expect(output).toContain("am join.empty: not in en");
+  });
+
+  it("fails on the old top-level files, a folder without index.ts or JSON that isn't an object", () => {
+    const dir = messagesDir(
+      { live: { bid: "Bid · {fee}" }, home: { title: "Drops" }, join: { title: "Join" } },
+      { live: { bid: "ይጫረቱ · {fee}" }, home: { title: "ጨረታዎች" }, join: { title: "ይቀላቀሉ" } },
+      { skip: ["home/index.ts"] },
+    );
+    writeFileSync(join(dir, "en.json"), "{}");
+    writeFileSync(join(dir, "join", "am.json"), '["ይቀላቀሉ"]');
+    const { code, output } = run(dir);
+    expect(code).toBe(1);
+    expect(output).toContain("en.json: messages live in <namespace>/{en,am}.json");
+    expect(output).toContain("home: no index.ts");
+    expect(output).toContain("join/am.json: not an object");
+  });
+
+  it("fails on a folder with no namespace in it (a wrong path never passes) and on JSON that doesn't parse", () => {
+    const empty = join(mkdtempSync(join(tmpdir(), "drop-i18n-")), "messages");
+    mkdirSync(empty);
+    expect(run(empty)).toEqual({ code: 1, output: expect.stringContaining("no namespace folder") });
+    const dir = messagesDir({ live: { bid: "Bid · {fee}" } }, { live: { bid: "ይጫረቱ · {fee}" } });
+    writeFileSync(join(dir, "live", "en.json"), '{ "bid": ');
+    const broken = run(dir);
+    expect(broken.code).toBe(1);
+    expect(broken.output).toContain("live/en.json: not valid JSON");
+  });
+
+  it("passes an empty namespace (a handoff folder its screen task hasn't filled yet)", () => {
+    const dir = messagesDir(
+      { live: { bid: "Bid · {fee}" }, dropCard: {} },
+      { live: { bid: "ይጫረቱ · {fee}" }, dropCard: {} },
+    );
+    expect(run(dir)).toEqual({ code: 0, output: expect.stringContaining("2 namespaces") });
   });
 
   it("fails on a placeholder that differs in name", () => {

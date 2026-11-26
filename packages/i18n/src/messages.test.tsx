@@ -1,10 +1,23 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { ALL_MESSAGES } from "./all-messages";
 import { useFormatEtb, useFormatNumber, useT } from "./format";
 import { LOCALES, LOCALE_NAMES } from "./locales";
-import am from "./messages/am.json";
-import en from "./messages/en.json";
 import { I18nProvider, type Locale } from "./provider";
+
+const { am, en } = ALL_MESSAGES;
+const MESSAGES_DIR = join(import.meta.dirname, "messages");
+const HANDOFF = join(import.meta.dirname, "../../../docs/handoff/i18n/en.json");
+/** The namespace folders on disk. */
+const folders = () =>
+  readdirSync(MESSAGES_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
 
 function Copy() {
   const t = useT();
@@ -61,7 +74,14 @@ describe("the seeded design copy (F02b AC 1)", () => {
       // @ts-expect-error — "noSuchKey" is not a key under live in en.json
       return <p>{t("noSuchKey")}</p>;
     }
+    // The same for a handoff namespace that is still empty (F21b): no key is typed until its screen task adds one.
+    function Unfilled() {
+      const t = useT();
+      // @ts-expect-error — liveRoom/en.json has no keys yet
+      return <p>{t("liveRoom.title")}</p>;
+    }
     expect(Typo).toBeTypeOf("function");
+    expect(Unfilled).toBeTypeOf("function");
   });
 
   it("no message writes ETB itself: every amount comes from formatEtb (plan C2)", () => {
@@ -116,5 +136,35 @@ describe("the seeded design copy (F02b AC 1)", () => {
       ).toEqual([range, "2,140"]);
       unmount();
     }
+  });
+});
+
+describe("one folder per namespace (F21b)", () => {
+  it("the root loads every folder in both languages, each one as its files hold it", () => {
+    expect(Object.keys(en).sort()).toEqual(folders());
+    expect(Object.keys(am).sort()).toEqual(folders());
+    for (const ns of folders()) {
+      for (const locale of LOCALES) {
+        expect(ALL_MESSAGES[locale][ns as keyof typeof en]).toEqual(
+          readJson(join(MESSAGES_DIR, ns, `${locale}.json`)),
+        );
+      }
+    }
+  });
+
+  it("@drop/i18n/messages/<ns> resolves by the package's name to the folder's index.ts (the exports pattern)", async () => {
+    const resolve = createRequire(import.meta.url).resolve;
+    for (const ns of folders()) {
+      expect(resolve(`@drop/i18n/messages/${ns}`)).toBe(join(MESSAGES_DIR, ns, "index.ts"));
+    }
+    const { messages } = (await import("./messages/live")) as { messages: Record<Locale, unknown> };
+    expect(messages).toEqual({ en: en.live, am: am.live });
+    expect(() => resolve("@drop/i18n/messages")).toThrow(); // no barrel
+  });
+
+  it("has a folder for every namespace in the handoff (docs/handoff/i18n), so a screen task only fills its own", () => {
+    const handoff = Object.keys(readJson(HANDOFF) as object).filter((key) => key !== "_meta");
+    expect(handoff.length).toBeGreaterThan(30);
+    expect(folders()).toEqual(expect.arrayContaining(handoff));
   });
 });
