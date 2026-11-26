@@ -1,0 +1,97 @@
+"use client";
+
+import { formatCountdown } from "@drop/core-ts";
+import { useT } from "@drop/i18n";
+import { memo } from "react";
+import { cx } from "../../cx";
+import { NO_TIME } from "../../hooks/use-now";
+import { PhaseLabel, isFinalPhase, type PhaseKind } from "../phase-label/PhaseLabel";
+
+type ClockPanelProps = {
+  /** `card`: the drop card's floating panel, 30 px digits. `live`: the live room's clock, 60 px digits. */
+  size: "card" | "live";
+  /**
+   * Time left on the server's clock (the screen's core-ts `remainingMs` with the pong offset, TDD §6.3), in whole ms.
+   * `null` before there is a time to count from (the exported HTML, no pong yet): the clock's shape, never digits.
+   */
+  remainingMs: number | null;
+  phaseKind: PhaseKind;
+  /** What each bid puts the clock back to in this phase, in whole seconds (`resetS`). */
+  resetS: number;
+};
+
+/**
+ * A drop's clock (05-design-system §4 "ClockPanel"; V2 of V1's ClockCapsule): the time left as core-ts
+ * `formatCountdown` gives it (`0:47`, `1:02:05`; `0:00` only at the deadline), with the phase in words beside it on a
+ * card and under it in the live room. White (card) or paper (live) with indigo digits; red with white digits in FINAL
+ * and LAST only, keyed on the kind (design-spec §2 item 5). Display only: the screen passes `remainingMs` from its one
+ * ticker. A `timer` named "Time left" that never announces its ticks (TDD §9).
+ */
+export function ClockPanel({ size, remainingMs, phaseKind, resetS }: ClockPanelProps) {
+  const text = remainingMs === null ? null : formatCountdown(remainingMs);
+  return <Face size={size} text={text} phaseKind={phaseKind} resetS={resetS} />;
+}
+
+/** What the clock shows. Memoised: three of every four ticks change nothing, so they don't touch the DOM. */
+const Face = memo(function Face({
+  size,
+  text,
+  phaseKind,
+  resetS,
+}: Omit<ClockPanelProps, "remainingMs"> & { text: string | null }) {
+  const t = useT("common");
+  const final = isFinalPhase(phaseKind);
+  const digits = (
+    <p
+      role="timer"
+      aria-live="off"
+      aria-label={t("clockLabel")}
+      className={cx(
+        size === "card" ? "text-clock-card" : "text-clock-live",
+        "tabular-nums",
+        final ? "text-white" : "text-indigo",
+      )}
+    >
+      {text === null ? <span aria-hidden="true">{NO_TIME}</span> : <span data-digits>{text}</span>}
+    </p>
+  );
+
+  if (size === "card") {
+    return (
+      <div
+        data-panel={final ? "final" : "normal"}
+        className={cx(
+          "flex items-center justify-between gap-s-4 rounded-v2-card px-s-5 py-s-4 shadow-float",
+          final ? "bg-red" : "bg-white",
+        )}
+      >
+        <div className="min-w-0">
+          {/* The timer's name, shown: hidden from screen readers, which hear it as the timer's own label. */}
+          <p
+            aria-hidden="true"
+            className={cx("text-caption font-semibold", final ? "text-white" : "text-text-3")}
+          >
+            {t("clockLabel")}
+          </p>
+          {digits}
+        </div>
+        <PhaseLabel phaseKind={phaseKind} resetS={resetS} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col items-center gap-s-2">
+      <div
+        data-panel={final ? "final" : "normal"}
+        className={cx(
+          "flex h-20 min-w-52 items-center justify-center rounded-pill px-7",
+          final ? "bg-red" : "bg-paper inset-shadow-ring-1",
+        )}
+      >
+        {digits}
+      </div>
+      <PhaseLabel phaseKind={phaseKind} resetS={resetS} look="line" />
+    </div>
+  );
+});

@@ -1,0 +1,51 @@
+"use client";
+
+import { useFormatNumber } from "@drop/i18n";
+import { cx } from "../../cx";
+
+export type FilterChipOption = { value: string; label: string; count?: number };
+
+type FilterChipsProps = {
+  options: FilterChipOption[];
+  /** The selected option's value. */
+  value: string;
+  onChange: (value: string) => void;
+  /** The group's name ("Filter drops"). */
+  label: string;
+};
+
+/**
+ * A row of filter pills (V2Drops; 05-design-system §4 "FilterChips"): 36 px pills, each a toggle button
+ * (`aria-pressed`) with a 48 px hit area (design-spec §2 item 2); the selected one indigo with white text, the others
+ * white with a line ring. "Live now · 1" when the option has a count. The row scrolls sideways inside its own box, so
+ * the page never does; its vertical padding keeps the taller hit areas inside it.
+ */
+export function FilterChips({ options, value, onChange, label }: FilterChipsProps) {
+  const num = useFormatNumber();
+  return (
+    <div role="group" aria-label={label} className="flex gap-s-3 overflow-x-auto py-s-2">
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onChange(option.value)}
+            className={cx(
+              "relative flex h-chip-h min-w-tap-min shrink-0 items-center justify-center rounded-pill px-s-6 text-caption whitespace-nowrap tabular-nums focus-ring",
+              "before:absolute before:inset-x-0 before:-inset-y-s-2 before:content-['']",
+              "transition-colors duration-fast ease-standard",
+              selected
+                ? "bg-indigo font-bold text-white"
+                : "bg-white font-semibold text-text inset-shadow-ring-1",
+            )}
+          >
+            {/* One text, so the name reads as shown ("Live now · 1"); the pill never wraps. */}
+            {option.count === undefined ? option.label : `${option.label} · ${num(option.count)}`}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
