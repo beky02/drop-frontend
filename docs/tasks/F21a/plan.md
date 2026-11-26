@@ -77,14 +77,14 @@ mapping, V1 pins, the guard), `contrast.test.ts` (WCAG ratios from `tokens.css`'
 | AC | Test | How it proves it |
 |---|---|---|
 | 1 | `tokens.test.ts` › "every handoff token is in tokens.css with its value, but the named deviations" | parses both files; a changed handoff value fails it (run shown in report) |
-| 1 | `tokens.test.ts` › "nothing but the handoff's tokens, the deviations and V1's names" / "not copied" | no stray token, no Google import, no helpers |
-| 1 | `tokens.test.ts` › "the theme maps every token" / "no colour, size or radius but the tokens" | every `--c-*`, radius, shadow, type, spacing, size, motion token has its utility |
-| 1 | `tokens.test.ts` › "Amharic body styles are ≥ 13 px at line-height ≥ 1.5" | reads the `[lang]` blocks; English restates the handoff |
-| 1 | `tokens.test.ts` › "V1 aliases (F20b, until F36)" + "every V1 name keeps V1's value" | literals; resolves aliases through `var()` |
-| 1 | `contrast.test.ts` › "every text token on every surface passes AA, or is listed" | ratio ≥ 4.5 per pair, exceptions named |
-| 1 | `git ls-files docs/design/design-spec-v1.md` empty; `rg design-spec-v1` in code empty | file gone, nothing reads it |
-| 2 | `tokens.test.ts` › "V1 and V2 names stay in their own files (until F36)" | planted V1 file with `text-text-2` / new file with `rounded-card` fail (shown), real tree passes |
-| 3 | built CSS diff before/after (`apps/miniapp/out/**/*.css`) | only added variables/rules |
+| 1 | `tokens.test.ts` › "nothing else is declared but V1's names" · "not copied: the Google Fonts import, Noto as a web font, the helpers" · "reduced motion is the handoff's" | no stray token, no Google import, no helpers |
+| 1 | `tokens.test.ts` › "the theme" › "every handoff token has its utility under its own name, but the three V1 keeps" · "the three renamed utilities exist…" · "has no colour but the tokens…" · "has no type size, radius or numeric spacing but the design's" · "the type weights and the clock's tracking…" | every token has its utility; V1's numeric spacing untouched |
+| 1 | `tokens.test.ts` › "Amharic body styles (kept over the handoff)" (3 tests) | ≥ 13 px at ≥ 1.5 in am, English restates the handoff, the block wins on `<html lang>` |
+| 1 | `tokens.test.ts` › "V1 names keep V1's values (until F36)" (2) and "V1 aliases (F20b, until F36)" (3) | literals; aliases resolved through `var()` |
+| 1 | `contrast.test.ts` › "every text token on every surface passes 4.5:1, or is listed as never used together" (+ main pairs, muted, avatars) | ratio ≥ 4.5 per pair, exceptions named and proven to fail |
+| 1 | `git ls-files docs/design/design-spec-v1.md` empty; `rg design-spec-v1 packages apps` empty | file gone, nothing reads it |
+| 2 | `tokens.test.ts` › "V1 and V2 names stay in their own files (until F36)" (4 tests) | planted V1 file with `text-text-2` / new file with `rounded-card` fail (shown), the walk reads every listed file |
+| 3 | built CSS diff before/after (`apps/miniapp/out/**/*.css`) | only added variables and the intended re-pointing |
 | 3 | `pnpm screens` before/after, `cmp` of every PNG | Home and live room pairs among them |
 | 4 | `pnpm verify` | the gate |
 

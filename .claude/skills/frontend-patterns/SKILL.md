@@ -228,8 +228,10 @@ handle `undefined`.
   screen.
 - Never use: bet, chance, luck, jackpot, win big (design-spec §7).
 - Tailwind utilities from the `packages/ui` tokens, never a raw hex: Tailwind's default palette is removed, so
-  only token colours exist (`bg-mint`, `text-text-2`, `text-body`, `rounded-sheet`… — table in
-  `packages/ui/README.md`). Compose screens from `@drop/ui` (`Button`, `Sheet` + `SheetRows`, chips, `Switch`,
+  only token colours exist (table in `packages/ui/README.md`). V2 code uses the handoff's names (`bg-stage`,
+  `text-text-2`, `text-h1`, `rounded-pill`, `shadow-card`), with `rounded-v2-card`, `rounded-v2-btn` and
+  `text-v2-body` for the three V1 still holds; V1 code keeps the `v1-*` names (`text-v1-secondary`,
+  `shadow-v1-sheet`) and its own until F36. `src/tokens.test.ts` fails a file that mixes them. Compose screens from `@drop/ui` (`Button`, `Sheet` + `SheetRows`, chips, `Switch`,
   `Toast` in a `ToastSlot`, `Banner`, `Tabs`, `BottomNav` with `next/link` as its `Link`, `DropCard`, `LedgerRow`,
   `Stepper`) before styling anything by hand. Every edge state is `<States state=…>` (G1 `loading`, G2 `empty`,
   G3 `offline`, G4 `paymentFailed`, G5 `joinClosed`, G6 `onBreak` with the live room's real `serverOffsetMs` or `null`
