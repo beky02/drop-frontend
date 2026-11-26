@@ -47,7 +47,18 @@ end of every route-state test, F20f brings back Storybook's real-browser checks.
     between the digits, none of them inside a longer run of letters, digits and hyphens (so fairness hashes and seeds
     and `DR-` codes pass), unless it is the user's own `ownPhone` (E1/E2 only).
 
-  Then it writes `e2e/screenshots/<name>-<locale>.png`.
+  Then it writes `e2e/screenshots/<name>-<locale>.png`. What each rule takes as given (plan D3–D10, review round 1):
+  - "visible" is the browser's `checkVisibility()` with a box; visually hidden (`sr-only`) text is skipped by the size
+    and target rules and still read by the copy rules, which also read `aria-label`, `aria-description`, `alt`,
+    `title`, `placeholder` and a button input's value (outside `aria-hidden`);
+  - a target is 48 × 48 in one box, its own or its label's; behind the top modal nothing counts;
+  - "a horizontal scroller" is one meant to scroll sideways (`overflow-x-auto`/`-scroll`, an inline `overflow-x`, or
+    `[data-scroll-x]`), never a vertical one;
+  - motion is anything running but a colour fade; am pages must run with reduced motion (`screenUse`);
+  - the mock API's 4xx/5xx and `net::ERR_FAILED` answers and this checkout's fake-live refusals are states the test
+    chose, not console errors; MSW's own `[MSW]` warnings are;
+  - a number the copy itself writes (`MESSAGES`) is no one's; `+251`, `251`, local and bare forms count;
+  - the page's `<html lang>` must be the test's `locale`; options `animations` and `dir` for the screenshot.
 - **V1's pinned exemptions** (the owner, 26 Nov 2026): V1 can't change before F36, so `e2e/v1-exempt.ts` lists each V1
   utility a rule exempts, with its reason. It starts with V1's Display (26/34) and Title (18/24) for the Amharic
   line-height rule. An entry matches only where the element shows that V1 style, so V2 screens get every rule in full.

@@ -9,7 +9,8 @@ owns: ["e2e/a11y.spec.ts, e2e/screens.spec.ts (deleted, folded into the area spe
   "e2e/{home,detail,topup,result,claim,settings,fairness,routes}.spec.ts (new)",
   "e2e/{welcome,session,live-room,wait-room,live-demo}.spec.ts (each state test ends in checkScreen())",
   "e2e/{home,detail,topup,result,claim,settings,fairness,welcome,live-room,wait-room}.ts (state helpers, where a state moves; F20b D1's wait)",
-  "e2e/v1-exempt.ts and its pin in e2e/check-screen.spec.ts (rows only, each in report.md)"]
+  "e2e/v1-exempt.ts and its pin in e2e/check-screen.spec.ts (rows only, each in report.md)",
+  "e2e/check-screen.ts (the V1 matching only, when a row needs a rule v1-exempt.ts can't yet express)"]
 frames: []
 touches_money: false
 touches_live: false
