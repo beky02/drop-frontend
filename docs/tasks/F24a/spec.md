@@ -24,6 +24,8 @@ owns:
   - packages/i18n/src/date-line.test.tsx # AC6's dateLine cases
   - packages/i18n/src/messages.test.tsx # AC9's "no plain Wi-Fi" check
   - "docs/tasks/F24a/**"
+  - "docs/tasks/F24/{spec,plan}.md (the split line and the plan)"
+  - docs/tasks/F24b/spec.md # the split's second part
 frames: ["V2Home", "V2HomeFirst", "V2Drops", "V2Winners", "V2Me", "V2Detail", "V2Live", "V2Waiting", "States"]
 touches_money: false
 touches_live: false # the clock pieces only display the time they are given

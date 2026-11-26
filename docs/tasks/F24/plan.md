@@ -118,13 +118,13 @@ render it (Gaps).
 | 5 | `Sheet.test.tsx` | trap, Escape, ×, return |
 | 6 | `ethiopian-date.test.ts`, `format` test | the three dates, leap Pagume 6, Today/Tomorrow/Yesterday in Addis time |
 | 9 | `messages.test.tsx`-style check + G3 screenshot | no plain "Wi-Fi" in `common`/`states` |
-| 10 | `pnpm size` before/after | ≈ 0, none over 290 KB |
+| 10 | `pnpm size` before/after | measured +3.09 kB on every route (≈ 2.1 kB the kit's CSS in the shared stylesheet, ≈ 1.0 kB `common`'s copy; F24a report), none over 290 KB |
 | D2–D4 | `contrast.test.ts` | avatar 4.5:1, muted-strong 4.5:1, field line 3:1 |
 
 ## Risks
 - Privacy: MaskedPhone shows only the API's mask (`shownMask`), never more digits than a mask keeps (AC3).
 - a11y: every hit area ≥ 48 px, Amharic ≥ 13 px / 1.5 (V2 text utilities), focus visible on any surface, phases as words.
-- Bundle: the kit is in no route yet; `common` grows by ~25 short keys × 2 on every route (measured).
+- Bundle: no route renders the kit yet, but Tailwind emits its classes into the one stylesheet every route loads (≈ 2.1 kB) and `common` grows (≈ 1.0 kB): +3.09 kB on every route, largest 277.83 kB (F24a report).
 - Lane B: no V1 file edited (D12).
 
 ## Out of scope
