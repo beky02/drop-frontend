@@ -88,6 +88,44 @@ describe("clock_cases.csv", () => {
   });
 });
 
+describe("newDeadline without a hard stop (contract 0.13.0: maxDurationS may be null until F37 drops the clamp)", () => {
+  eachGoldenRow(
+    clock,
+    { labels: ["case", "note"], title: (row) => `${row.case!}, maxDurationS null` },
+    (row) => {
+      const input = {
+        startedAtMs: int(row.started_at_ms),
+        pausedTotalMs: int(row.paused_total_ms),
+        currentDeadlineMs: int(row.current_deadline_ms),
+        nowMs: int(row.now_ms),
+        phases: PHASES,
+      };
+      const unclamped = Math.max(
+        input.currentDeadlineMs,
+        input.nowMs + int(row.expected_reset_s) * 1000,
+      );
+      // The golden deadline is the clamped one: without the clamp it is the same, or later where the hard stop capped.
+      const golden = int(row.expected_new_deadline_ms);
+      expect(unclamped).toBeGreaterThanOrEqual(golden);
+      for (const maxDurationS of [null, undefined]) {
+        expect(newDeadline({ ...input, maxDurationS })).toEqual({
+          resetS: int(row.expected_reset_s),
+          deadlineMs: unclamped,
+        });
+      }
+    },
+  );
+
+  it("never clamps, however long the drop has run", () => {
+    const input = { startedAtMs: 0, pausedTotalMs: 0, phases: PHASES, maxDurationS: null };
+    const late = 100 * 3600 * 1000; // 100 h in
+    const last = PHASES.at(-1)!.resetS * 1000;
+    expect(newDeadline({ ...input, currentDeadlineMs: late, nowMs: late - 1 }).deadlineMs).toBe(
+      late - 1 + last,
+    );
+  });
+});
+
 describe("phase_cases.csv", () => {
   eachGoldenRow(
     phaseCases,
