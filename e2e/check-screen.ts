@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page, TestInfo } from "@playwright/test";
 import { screenLogOf } from "./fixtures";
@@ -12,8 +13,8 @@ import { V1_EXEMPT, type V1Exemption } from "./v1-exempt";
 /** The screen the mini-app is built for (CLAUDE.md rule 10). */
 export const SCREEN = { width: 360, height: 800 } as const;
 
-/** Where `pnpm screens` leaves the PNGs (gitignored). */
-export const SCREENSHOTS_DIR = "e2e/screenshots";
+/** Where `pnpm screens` leaves the PNGs (gitignored): `e2e/screenshots/`, wherever the run started. */
+export const screenshotsDir = (testInfo: TestInfo) => join(testInfo.project.testDir, "screenshots");
 
 export interface CheckScreenOptions {
   /** The state's screenshot name without the locale: `home-live` → `e2e/screenshots/home-live-en.png`. */
@@ -26,13 +27,14 @@ export interface CheckScreenOptions {
   ownPhone?: string;
   /** The screenshot: animations stopped where they come to rest (the default), or caught mid-run (D1's confetti). */
   animations?: "disabled" | "allow";
-  /** Another folder for the PNG: the self-test writes into its own output, not `e2e/screenshots/`. */
+  /** Another folder for the PNG (default `e2e/screenshots/`): the self-test writes into its own test output. */
   dir?: string;
 }
 
 /** Each rule's name, as it starts every line of a failure. */
 export const RULES = {
   viewport: "viewport",
+  lang: "page language",
   axe: "axe",
   target: "touch target under 48 × 48",
   wide: "wider than 360",
@@ -44,7 +46,7 @@ export const RULES = {
   consoleError: "console error",
   pageError: "page error",
   missingMessage: "missing message",
-  todo: "visible TODO(am)",
+  todo: "TODO(am) in the copy",
   rawKey: "raw message key",
   phone: "full phone number",
 } as const;
@@ -54,12 +56,13 @@ type Rule = keyof typeof RULES;
 type Found = Partial<Record<Rule, string[]>>;
 
 /**
- * A full number, with spaces or hyphens between the digits (never a line break): +251 and nine digits; a mobile
+ * A full number, with spaces or hyphens between the digits (never a line break): +251 (or 251, as telebirr writes it)
+ * and nine digits; a mobile
  * number written the local way (09…, 07…, or without the 0); or nine or ten bare digits. None of them counts inside a
  * longer run of letters, digits and hyphens (a fairness hash or seed, a `DR-` code). A mask (•) breaks the digits.
  */
 const PHONE =
-  /\+251(?:[ \u00a0-]?\d){9}(?![\w-])|(?<![\w-])(?:0?[79](?:[ \u00a0-]?\d){8}|\d{9,10})(?![\w-])/g;
+  /(?<![\w-])\+?251(?:[ \u00a0-]?\d){9}(?![\w-])|(?<![\w-])(?:0?[79](?:[ \u00a0-]?\d){8}|\d{9,10})(?![\w-])/g;
 
 /** A number as its nine national digits, however it is written. */
 const national = (written: string) => written.replace(/\D/g, "").replace(/^(251|0)/, "");
@@ -83,6 +86,7 @@ const COPY_NUMBERS = [
 ];
 
 interface PageInput {
+  locale: Locale;
   /** The screen's width: not the page's `innerWidth`, which a phone grows (zooming out) to fit what overflows. */
   width: number;
   namespaces: string[];
@@ -96,12 +100,19 @@ interface PageInput {
  * Everything checked in the page itself, in one pass. Runs in the browser: self-contained, no imports.
  * - "Shown" is the browser's own `checkVisibility()` with a box. Visually hidden text (`sr-only`: a clipped 1 px box)
  *   is read by screen readers, so the copy rules read it, but it isn't seen, so the size and target rules skip it.
- * - Behind an open modal dialog only the dialog counts for touch targets (the page behind it is inert).
+ * - The copy rules read what a reader gets: the rendered text (`innerText`) and the names a screen reader announces
+ *   (`aria-label`, `aria-description`, `alt`, `title`, `placeholder`, a button input's value), outside `aria-hidden`.
+ * - Behind the top open modal dialog nothing counts for touch targets (the page behind it, and a lower modal, are inert).
+ * - A horizontal scroller is one meant to scroll sideways: `overflow-x-auto`/`-scroll` in its classes, `overflow-x` set
+ *   on its own (inline), or `[data-scroll-x]`. A vertical scroller doesn't count, though CSS computes its `overflow-x`
+ *   to `auto` as well (a Sheet, the live room's body).
  * - "Amharic text" is an element whose own text has Ethiopic letters, as the deleted story check had it: digits (the
  *   clocks) and Latin words inside an Amharic screen aren't held to it.
- * - "Motion" is anything that moves: every CSS or script animation and every transition but a colour fade.
+ * - "Motion" is anything that moves: every CSS or script animation and every transition but a colour fade, running
+ *   when the check runs. An infinite one is always caught; a finite one only while it still runs (so a transition a
+ *   tap just started may or may not be). rAF loops, SMIL and video aren't seen (F20c follow-up).
  */
-function inspect({ width, namespaces, exempt, phone, allowedNumbers }: PageInput): Found {
+function inspect({ locale, width, namespaces, exempt, phone, allowedNumbers }: PageInput): Found {
   const found: Found = {};
   const add = (rule: Rule, problem: string) => (found[rule] ??= []).push(problem);
   const tag = (el: Element) => el.outerHTML.replace(/\s+/g, " ").slice(0, 100);
@@ -109,14 +120,21 @@ function inspect({ width, namespaces, exempt, phone, allowedNumbers }: PageInput
     const box = el.getBoundingClientRect();
     return box.width > 0 && box.height > 0 && el.checkVisibility({ visibilityProperty: true });
   };
-  const visuallyHidden = (el: Element) => {
-    for (let up: Element | null = el; up && up !== document.body; up = up.parentElement) {
-      const style = getComputedStyle(up);
-      const box = up.getBoundingClientRect();
-      if (style.clipPath === "inset(50%)" || style.clip === "rect(0px, 0px, 0px, 0px)") return true;
-      if (box.width <= 1 && box.height <= 1 && style.overflow === "hidden") return true;
+  const hidden = new Map<Element, boolean>();
+  const visuallyHidden = (el: Element | null): boolean => {
+    if (!el || el === document.body) return false;
+    let known = hidden.get(el);
+    if (known === undefined) {
+      const style = getComputedStyle(el);
+      const box = el.getBoundingClientRect();
+      known =
+        style.clipPath === "inset(50%)" ||
+        style.clip === "rect(0px, 0px, 0px, 0px)" ||
+        (box.width <= 1 && box.height <= 1 && style.overflow === "hidden") ||
+        visuallyHidden(el.parentElement);
+      hidden.set(el, known);
     }
-    return false;
+    return known;
   };
   const exempted = (el: Element, rule: V1Exemption["rule"], size?: number, line?: number) =>
     exempt.some(
@@ -129,28 +147,51 @@ function inspect({ width, namespaces, exempt, phone, allowedNumbers }: PageInput
   const all = [...document.body.querySelectorAll("*")].filter(shown);
   const seen = all.filter((el) => !visuallyHidden(el));
 
-  // Touch targets: everything a finger can hit, at least 48 × 48 (CLAUDE.md rule 10). A checkbox or radio counts with
-  // its label, which is what the finger hits (the input itself is often visually hidden).
+  // The page's language is the test's: an Amharic test on an English page would pass every Amharic rule.
+  const lang = document.documentElement.lang;
+  if (lang !== locale) add("lang", `<html lang="${lang}">, not ${locale}`);
+
+  // Touch targets: everything a finger can hit, at least 48 × 48 (CLAUDE.md rule 10), in one box: the control's own,
+  // or its label's for a form control (what the finger hits; the input itself is often visually hidden). The hit area
+  // is the element's own box: a pseudo-element's isn't measured (F20c follow-up for F24's 40 px bell).
   const TARGETS =
-    "button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=switch], [role=tab], [role=radio], [role=checkbox], [role=menuitem], [role=option]";
-  const modal = document.querySelector("dialog:modal");
+    "button, a[href], input:not([type=hidden]), select, textarea, summary, [tabindex='0'], [role=button], [role=link], [role=switch], [role=tab], [role=radio], [role=checkbox], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=option], [role=slider], [role=spinbutton], [role=combobox], [role=treeitem]";
+  // The top modal: the one its own centre hits (a lower modal sits under the top one's backdrop).
+  const modals = [...document.querySelectorAll("dialog:modal")];
+  const top =
+    modals.find((dialog) => {
+      const box = dialog.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return hit !== null && dialog.contains(hit);
+    }) ?? modals.at(-1);
   for (const el of all) {
-    if (!el.matches(TARGETS) || el.closest("[inert]") || (modal && !modal.contains(el))) continue;
-    const labels = el instanceof HTMLInputElement ? [...(el.labels ?? [])] : [];
+    if (!el.matches(TARGETS) || el.closest("[inert]") || (top && !top.contains(el))) continue;
+    const control =
+      el instanceof HTMLInputElement ||
+      el instanceof HTMLSelectElement ||
+      el instanceof HTMLTextAreaElement;
+    const labels = control ? [...(el.labels ?? [])] : [];
     const boxes = [...(visuallyHidden(el) ? [] : [el]), ...labels].map((t) =>
       t.getBoundingClientRect(),
     );
     if (boxes.length === 0) continue; // visually hidden with no label: not a target anyone sees
-    const w = Math.max(0, ...boxes.map((b) => b.width));
-    const h = Math.max(0, ...boxes.map((b) => b.height));
-    if ((w < 47.5 || h < 47.5) && !exempted(el, "target")) add("target", `${tag(el)} is ${w}×${h}`);
+    if (boxes.some((b) => b.width >= 47.5 && b.height >= 47.5) || exempted(el, "target")) continue;
+    const sizes = boxes.map((b) => `${b.width}×${b.height}`).join(" / ");
+    add("target", `${tag(el)} is ${sizes}`);
   }
 
   // Width: nothing wider than the screen, and no sideways scroll. Content inside a horizontal scroller may run past
   // the edge; the scroller itself may not.
+  const sideways = /^(auto|scroll)$/;
+  const scrollsSideways = (el: Element) =>
+    el.hasAttribute("data-scroll-x") ||
+    [...el.classList].some((name) => /(^|:)overflow-x-(auto|scroll)$/.test(name)) ||
+    (el instanceof HTMLElement &&
+      sideways.test(el.style.overflowX) &&
+      !sideways.test(el.style.overflowY));
   const inScroller = (el: Element) => {
     for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
-      if (/auto|scroll/.test(getComputedStyle(up).overflowX)) return true;
+      if (scrollsSideways(up)) return true;
     }
     return false;
   };
@@ -180,7 +221,7 @@ function inspect({ width, namespaces, exempt, phone, allowedNumbers }: PageInput
     }
   }
 
-  // Motion: under reduced motion nothing moves, but inside [data-essential-motion] (design-spec §3).
+  // Motion: under reduced motion nothing moves (design-spec §3), but inside [data-essential-motion] (docs/v2/plan.md §5).
   const colour =
     /^(color|background-color|border(-(top|right|bottom|left|block|inline)(-(start|end))?)?-color|outline-color|text-decoration-color|caret-color|accent-color|fill|stroke)$/;
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -195,13 +236,22 @@ function inspect({ width, namespaces, exempt, phone, allowedNumbers }: PageInput
     }
   }
 
-  // Copy and privacy, on what a reader gets (innerText leaves out hidden text and includes an open dialog).
-  const text = document.body.innerText;
+  // Copy and privacy, on what a reader gets: the rendered text (innerText leaves out hidden text and includes an open
+  // dialog) and the names a screen reader announces.
+  const NAMES = ["aria-label", "aria-description", "alt", "title", "placeholder"];
+  const announced = all
+    .filter((el) => !el.closest('[aria-hidden="true"], [inert]'))
+    .flatMap((el) => [
+      ...NAMES.map((name) => el.getAttribute(name) ?? ""),
+      el instanceof HTMLInputElement && /^(submit|button|reset)$/.test(el.type) ? el.value : "",
+    ])
+    .filter((value) => value.trim() !== "");
+  const text = [document.body.innerText, ...announced].join("\n");
   for (const line of text.split("\n").filter((l) => l.includes("TODO(am)"))) {
     add("todo", `"${line.trim().slice(0, 60)}"`);
   }
   const key = new RegExp(
-    `(?<![\\w.])(?:${namespaces.join("|")})(?:\\.[A-Za-z_][A-Za-z0-9_]*)+(?![\\w.])`,
+    `(?<![\\w.])(?:${namespaces.join("|")})(?:\\.[A-Za-z_][A-Za-z0-9_]*)+(?!\\w|\\.[A-Za-z_])`,
     "g",
   );
   for (const match of text.matchAll(key)) add("rawKey", `"${match[0]}"`);
@@ -218,7 +268,13 @@ function inspect({ width, namespaces, exempt, phone, allowedNumbers }: PageInput
  * at 360 × 800, Amharic with reduced motion (`screenUse`).
  */
 export async function checkScreen(page: Page, testInfo: TestInfo, options: CheckScreenOptions) {
-  const { name, locale, ownPhone, animations = "disabled", dir = SCREENSHOTS_DIR } = options;
+  const {
+    name,
+    locale,
+    ownPhone,
+    animations = "disabled",
+    dir = screenshotsDir(testInfo),
+  } = options;
   const log = screenLogOf(page);
   // A test set up at another size can't be measured against this one: say only that.
   const viewport = page.viewportSize();
@@ -230,6 +286,7 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
   await page.evaluate(() => document.fonts.ready);
 
   const found: Found = await page.evaluate(inspect, {
+    locale,
     width: SCREEN.width,
     namespaces: Object.keys(MESSAGES.en),
     exempt: V1_EXEMPT,
@@ -246,6 +303,8 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
       (v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`,
     );
   }
+  const png = await page.screenshot({ animations });
+  // The log last, so what the page logged while the checks and the screenshot ran counts too.
   if (log.consoleErrors.length > 0) found.consoleError = [...log.consoleErrors];
   if (log.pageErrors.length > 0) found.pageError = [...log.pageErrors];
   if (log.missingMessages.length > 0) found.missingMessage = [...log.missingMessages];
@@ -255,7 +314,6 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
     (found[rule] ?? []).map((problem) => `${RULES[rule]}: ${problem.replace(/\s*\n\s*/g, " ↵ ")}`),
   );
   const file = `${name}-${locale}.png`;
-  const png = await page.screenshot({ animations });
   if (lines.length > 0) {
     await testInfo.attach(file, { body: png, contentType: "image/png" });
     throw new Error(`checkScreen(${name}-${locale}) failed:\n${lines.join("\n")}`);

@@ -24,21 +24,28 @@ const MOCK_API_ORIGIN = new URL(MOCK_BASE_URL).origin;
 /** This checkout's fake live server (scripts/ports.mjs), whose refusals are states a test chose too. */
 const FAKE_LIVE_SOCKET = `WebSocket connection to 'ws://127.0.0.1:${portsFor().fakeLive}/`;
 
+/** What Chromium logs for an HTTP error status, or for the network failure a NETWORK scenario answers with. */
+const CHOSEN_FAILURE =
+  /^Failed to load resource: (the server responded with a status of [45]\d\d|net::ERR_FAILED)/;
+
 /**
  * Chromium logs every 4xx/5xx answer as a console error ("Failed to load resource: …"), and every socket the server
  * refuses ("WebSocket connection to … failed"). An answer from the mock API or the fake live server is a state the test
  * chose (G3, G4, G5, the room offline…); the screen's own handling of it is what `checkScreen()` looks at. A failed
- * asset (script, image, font) or another socket still counts.
+ * asset (script, image, font), another socket, or a request that escaped the mocks (`net::ERR_NAME_NOT_RESOLVED`)
+ * still counts. So does MSW's own warning: with no handler for a request, or a handler that threw, it warns and
+ * answers 500, which would otherwise pass as a chosen state.
  */
 const isChosenAnswer = (text: string, url: string | undefined) =>
-  (text.startsWith("Failed to load resource:") && Boolean(url?.startsWith(MOCK_API_ORIGIN))) ||
+  (CHOSEN_FAILURE.test(text) && Boolean(url?.startsWith(MOCK_API_ORIGIN))) ||
   text.startsWith(FAKE_LIVE_SOCKET);
 
 function listen(page: Page): ScreenLog {
   const log: ScreenLog = { consoleErrors: [], pageErrors: [], missingMessages: [] };
   page.on("console", (message) => {
-    if (message.type() !== "error") return;
     const text = message.text();
+    if (message.type() === "warning" && text.startsWith("[MSW]")) log.consoleErrors.push(text);
+    if (message.type() !== "error") return;
     // use-intl's default onError logs a missing key (and shows `ns.key` in its place).
     if (text.includes("MISSING_MESSAGE")) log.missingMessages.push(text);
     else if (!isChosenAnswer(text, message.location().url)) log.consoleErrors.push(text);

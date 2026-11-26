@@ -37,11 +37,14 @@ async function failures(
   }
 }
 
-/** Exactly one problem, from `rule`, whose line matches `detail`. */
+/** A string as a literal piece of a RegExp. */
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Exactly one problem, from `rule`, whose line contains `detail` (a string, literally) or matches it (a RegExp). */
 const only = (rule: keyof typeof RULES, detail: RegExp | string = "") => [
   expect.stringMatching(
     new RegExp(
-      `^${RULES[rule].replace(/[()]/g, "\\$&")}: .*${detail instanceof RegExp ? detail.source : detail}`,
+      `^${literal(RULES[rule])}: .*${detail instanceof RegExp ? detail.source : literal(detail)}`,
     ),
   ),
 ];
@@ -79,6 +82,50 @@ test.describe("en (motion on)", () => {
       ),
     );
     expect(await failures(page, testInfo)).toEqual([]);
+
+    await page.setContent(
+      html(
+        `<label style="display:flex;height:48px;width:200px;align-items:center">Pick <select style="height:40px"><option>A</option></select></label>`,
+      ),
+    );
+    expect(await failures(page, testInfo)).toEqual([]);
+  });
+
+  test("touch target: one box must be 48 × 48, not a wide label beside a tall input", async ({
+    page,
+  }, testInfo) => {
+    await page.setContent(
+      html(
+        `<label style="display:flex;width:300px;height:20px;align-items:center">` +
+          `<input type="checkbox" style="width:20px;height:48px;margin:0">Agree</label>`,
+      ),
+    );
+    expect(await failures(page, testInfo)).toEqual(only("target", /<input type="checkbox"/));
+  });
+
+  test("touch target: a slider and a focusable tabindex=0 count", async ({ page }, testInfo) => {
+    await page.setContent(
+      html(
+        `<div role="slider" tabindex="0" aria-label="Volume" aria-valuenow="5" aria-valuemin="0" aria-valuemax="10" style="width:20px;height:20px"></div>`,
+      ),
+    );
+    expect(await failures(page, testInfo)).toEqual(only("target", /role="slider"/));
+  });
+
+  test("touch target: in the top modal it counts; behind it, or inside [inert], it doesn't", async ({
+    page,
+  }, testInfo) => {
+    const tiny = (label: string) =>
+      `<button style="min-width:0;min-height:0;width:24px;height:30px">${label}</button>`;
+    await page.setContent(
+      html(
+        `${tiny("behind")}<div inert>${tiny("inert")}</div>` +
+          `<dialog id="a" aria-label="A"><button>Big A</button></dialog>` +
+          `<dialog id="b" aria-label="B">${tiny("top")}</dialog>` +
+          `<script>document.getElementById("a").showModal(); document.getElementById("b").showModal();</script>`,
+      ),
+    );
+    expect(await failures(page, testInfo)).toEqual(only("target", ">top</button>"));
   });
 
   test("width: an element wider than 360 fails, even where a box clips it (no scroll)", async ({
@@ -99,14 +146,46 @@ test.describe("en (motion on)", () => {
     expect(await failures(page, testInfo)).toEqual(only("scroll", "the page is 440 px wide"));
   });
 
-  test("width: content inside a horizontal scroller passes", async ({ page }, testInfo) => {
+  test("width: content inside a horizontal scroller passes (overflow-x set, its class, or data-scroll-x)", async ({
+    page,
+  }, testInfo) => {
+    const track = `<div style="display:flex;width:600px"><button>One</button><button>Two</button><button>Three</button></div>`;
+    for (const scroller of [
+      `<div style="overflow-x:auto">`,
+      `<div class="flex overflow-x-auto" style="overflow:auto">`,
+      `<div data-scroll-x style="overflow:auto">`,
+    ]) {
+      await page.setContent(html(`${scroller}${track}</div>`));
+      expect(await failures(page, testInfo), scroller).toEqual([]);
+    }
+  });
+
+  test("width: content inside a vertical scroller is still checked (its overflow-x computes to auto too)", async ({
+    page,
+  }, testInfo) => {
     await page.setContent(
       html(
-        `<div style="overflow-x:auto"><div style="display:flex;width:600px">` +
-          `<button>One</button><button>Two</button><button>Three</button></div></div>`,
+        `<div style="overflow-y:auto;height:200px"><div style="width:400px;height:10px"></div></div>`,
       ),
     );
-    expect(await failures(page, testInfo)).toEqual([]);
+    expect(await failures(page, testInfo)).toEqual(
+      only("wide", /<div style="width:400px.* is 400 px/),
+    );
+  });
+
+  test("width: content inside an open Sheet (a modal <dialog>, overflow-y: auto) is still checked", async ({
+    page,
+  }, testInfo) => {
+    await page.setContent(
+      html(
+        `<dialog id="sheet" aria-label="Sheet" style="overflow-y:auto;width:300px;padding:0">` +
+          `<div style="width:420px;height:10px"></div><button>Close</button></dialog>` +
+          `<script>document.getElementById("sheet").showModal()</script>`,
+      ),
+    );
+    expect(await failures(page, testInfo)).toEqual(
+      only("wide", /<div style="width:420px.* is 420 px/),
+    );
   });
 
   test("console error: fails", async ({ page }, testInfo) => {
@@ -169,13 +248,80 @@ test.describe("en (motion on)", () => {
     });
     await next;
     expect(await failures(page, testInfo)).toEqual(
-      only("consoleError", /^Failed to load resource: .*404/.source.slice(1)),
+      only("consoleError", /Failed to load resource: .*404/),
     );
+  });
+
+  test("console: MSW's warning (no handler, or a handler that threw) fails, though its 500 is filtered", async ({
+    page,
+  }, testInfo) => {
+    await page.route("https://api.drop.test/**", (route) =>
+      route.fulfill({ status: 500, json: {}, headers: { "Access-Control-Allow-Origin": "*" } }),
+    );
+    await page.setContent(html(`<p>Hello</p>`));
+    const answered = page.waitForEvent("console", (m) => m.type() === "error");
+    await page.evaluate(() => {
+      console.warn(
+        '[MSW] Uncaught exception in the request handler for "GET https://api.drop.test/v1/me"',
+      );
+      return fetch("https://api.drop.test/v1/me");
+    });
+    await answered;
+    expect(await failures(page, testInfo)).toEqual(
+      only("consoleError", "[MSW] Uncaught exception"),
+    );
+  });
+
+  test("console: from the mock API a network failure the test chose passes; one that escaped the mocks fails", async ({
+    page,
+  }, testInfo) => {
+    await page.route("https://api.drop.test/v1/chosen", (route) => route.abort("failed"));
+    await page.route("https://api.drop.test/v1/escaped", (route) => route.abort("namenotresolved"));
+    await page.setContent(html(`<p>Hello</p>`));
+    const logged = () => page.waitForEvent("console", (m) => m.type() === "error");
+
+    let next = logged();
+    await page.evaluate(() => fetch("https://api.drop.test/v1/chosen").catch(() => null));
+    await next;
+    expect(await failures(page, testInfo)).toEqual([]);
+
+    next = logged();
+    await page.evaluate(() => fetch("https://api.drop.test/v1/escaped").catch(() => null));
+    await next;
+    expect(await failures(page, testInfo)).toEqual(only("consoleError", "ERR_NAME_NOT_RESOLVED"));
+  });
+
+  test("copy: a screen reader's text counts too (aria-label, alt, title, placeholder)", async ({
+    page,
+  }, testInfo) => {
+    await page.setContent(html(`<button aria-label="TODO(am): Close">X</button>`));
+    expect(await failures(page, testInfo)).toEqual(only("todo", "TODO(am): Close"));
+
+    await page.setContent(
+      html(
+        `<img alt="Call 0911234142" style="width:10px;height:10px" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">`,
+      ),
+    );
+    expect(await failures(page, testInfo)).toEqual(only("phone", "0911234142"));
+
+    await page.setContent(html(`<p title="common.nav.drops">Drops</p>`));
+    expect(await failures(page, testInfo)).toEqual(only("rawKey", "common.nav.drops"));
+
+    await page.setContent(
+      html(`<label>Name <input style="height:48px" placeholder="TODO(am): Your name"></label>`),
+    );
+    expect(await failures(page, testInfo)).toEqual(only("todo", "TODO(am): Your name"));
+
+    // Hidden from everyone: not read.
+    await page.setContent(
+      html(`<div aria-hidden="true"><span aria-label="TODO(am): x">x</span></div>`),
+    );
+    expect(await failures(page, testInfo)).toEqual([]);
   });
 
   test("visible TODO(am) fails; hidden text doesn't", async ({ page }, testInfo) => {
     await page.setContent(html(`<p>TODO(am): Sign in</p>`));
-    expect(await failures(page, testInfo)).toEqual(only("todo", "TODO\\(am\\): Sign in"));
+    expect(await failures(page, testInfo)).toEqual(only("todo", "TODO(am): Sign in"));
 
     await page.setContent(
       html(`<p hidden>TODO(am): later</p><p style="display:none">TODO(am): never</p>`),
@@ -189,12 +335,17 @@ test.describe("en (motion on)", () => {
     await page.setContent(html(`<p>common.nav.drops</p>`));
     expect(await failures(page, testInfo)).toEqual(only("rawKey", '"common.nav.drops"'));
 
+    await page.setContent(html(`<p>Error: common.nav.drops.</p>`));
+    expect(await failures(page, testInfo)).toEqual(only("rawKey", '"common.nav.drops"'));
+
     await page.setContent(html(`<p>See drop.et, e.g. example.com or v1.2.</p>`));
     expect(await failures(page, testInfo)).toEqual([]);
   });
 
   const FULL = [
     "+251911234142",
+    "251911234142", // telebirr's own form (SMS, receipts)
+    "251 911 234 142",
     "+251 911 234 142",
     "+251-911-234-142",
     "0911 234 142",
@@ -214,18 +365,21 @@ test.describe("en (motion on)", () => {
   for (const number of FULL) {
     test(`phone: "${number}" fails`, async ({ page }, testInfo) => {
       await page.setContent(html(`<p>Call ${number} today</p>`));
-      expect(await failures(page, testInfo)).toEqual(only("phone", number.replace(/\+/g, "\\+")));
+      expect(await failures(page, testInfo)).toEqual(only("phone", number));
     });
   }
 
   test("phone: the user's own number passes as ownPhone, however it is written; another still fails", async ({
     page,
   }, testInfo) => {
+    for (const number of FULL) {
+      await page.setContent(html(`<p>We'll call ${number}</p>`));
+      expect(await failures(page, testInfo, { ownPhone: "0911234142" }), number).toEqual([]);
+    }
     await page.setContent(html(`<p>We'll call +251 911 234 142</p>`));
-    expect(await failures(page, testInfo, { ownPhone: "0911234142" })).toEqual([]);
     expect(await failures(page, testInfo, { ownPhone: "+251911234142" })).toEqual([]);
     expect(await failures(page, testInfo, { ownPhone: "+251911000000" })).toEqual(
-      only("phone", "\\+251 911 234 142"),
+      only("phone", "+251 911 234 142"),
     );
   });
 
@@ -247,6 +401,11 @@ test.describe("en (motion on)", () => {
     await page.setViewportSize({ width: 400, height: 800 });
     await page.setContent(html(`<p>Hello</p>`));
     expect(await failures(page, testInfo)).toEqual(only("viewport", "400×800"));
+  });
+
+  test("page language: a page not in the test's locale fails", async ({ page }, testInfo) => {
+    await page.setContent(html(`<p>ሰላም</p>`, "am"));
+    expect(await failures(page, testInfo)).toEqual(only("lang", '<html lang="am">, not en'));
   });
 
   test("Amharic without reduced motion fails", async ({ page }, testInfo) => {
@@ -387,26 +546,33 @@ test.describe("am (reduced motion)", () => {
   });
 });
 
-test("V1_EXEMPT is pinned: each entry added on purpose, with its reason (F36 deletes the list)", () => {
-  expect(
-    V1_EXEMPT.map(({ rule, selector, fontSize, lineHeight }) => ({
-      rule,
-      selector,
-      fontSize,
-      lineHeight,
-    })),
-  ).toEqual([
-    { rule: "amharic-line-height", selector: ".text-display", fontSize: 26, lineHeight: 34 },
-    { rule: "amharic-line-height", selector: ".text-title", fontSize: 18, lineHeight: 24 },
-    {
-      rule: "target",
-      selector: 'a.text-body.font-bold.text-link.underline[href="/?tab=live"]',
-      fontSize: undefined,
-      lineHeight: undefined,
-    },
-  ]);
-  for (const entry of V1_EXEMPT) expect(entry.why).toMatch(/V1.*F(23|28|36)/);
-});
+plain(
+  "V1_EXEMPT is pinned: each entry added on purpose, with its reason (F36 deletes the list)",
+  () => {
+    expect(
+      V1_EXEMPT.map(({ rule, selector, fontSize, lineHeight }) => ({
+        rule,
+        selector,
+        fontSize,
+        lineHeight,
+      })),
+    ).toEqual([
+      { rule: "amharic-line-height", selector: ".text-display", fontSize: 26, lineHeight: 34 },
+      { rule: "amharic-line-height", selector: ".text-title", fontSize: 18, lineHeight: 24 },
+      {
+        rule: "target",
+        selector: 'a.text-body.font-bold.text-link.underline[href="/?tab=live"]',
+        fontSize: undefined,
+        lineHeight: undefined,
+      },
+    ]);
+    for (const entry of V1_EXEMPT) {
+      expect(entry.why).toMatch(/V1.*F(23|28|36)/);
+      // A V1-only utility, which packages/ui/src/tokens.test.ts keeps out of every V2 file: the class is V1 code.
+      expect(entry.selector).toMatch(/\.text-(title|display|body)\b/);
+    }
+  },
+);
 
 plain("a page not from e2e/fixtures.ts is refused", async ({ page }, testInfo) => {
   await page.setContent(html(`<p>Hello</p>`));
