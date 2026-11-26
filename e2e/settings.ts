@@ -4,8 +4,8 @@ import type { Schemas } from "../packages/api/src";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
-// F2 Settings and F5 My limits with G6 (F10a), in a mock build: how screens (e2e/screens.spec.ts) and axe
-// (e2e/a11y.spec.ts) reach each row of the plan's Screens and states. Data a state needs is set on the mock's db while
+// F2 Settings and F5 My limits with G6 (F10a), in a mock build: how e2e/settings.spec.ts reaches
+// each row of the plan's Screens and states. Data a state needs is set on the mock's db while
 // `/me` is held, so the page loads with it. (Outside telebirr has no session, which a mock build can't show: it is
 // covered by settings.test.tsx and limits.test.tsx.)
 

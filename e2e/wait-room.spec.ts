@@ -1,7 +1,8 @@
-import { expect, test } from "@playwright/test";
-import { MESSAGES } from "./routes";
+import { checkScreen } from "./check-screen";
+import { expect, screenUse, test } from "./fixtures";
+import { LOCALES, MESSAGES } from "./routes";
 import { SAMPLE_PHASES } from "../packages/live/src/testing/index";
-import { WAIT_DROP, openWait, youBefore } from "./wait-room";
+import { WAIT_DROP, WAIT_STATES, openWait, reachWaitState, youBefore } from "./wait-room";
 
 declare global {
   interface Window {
@@ -70,3 +71,16 @@ test("started opens the live room once, with no waiting room after it", async ({
   // Replaced, never pushed: Back doesn't return to a waiting room for a drop that started.
   expect(seen.entries).toBe(entries);
 });
+
+// F07a: B1, the waiting room, in every row of the plan's Screens and states, in en and am (F20e).
+for (const locale of LOCALES) {
+  test.describe(`the waiting room in ${locale}`, () => {
+    test.use(screenUse(locale));
+    for (const state of WAIT_STATES) {
+      test(`wait-${state}-${locale}`, async ({ page, request }, testInfo) => {
+        await reachWaitState(page, request, testInfo, locale, state);
+        await checkScreen(page, testInfo, { name: `wait-${state}`, locale });
+      });
+    }
+  });
+}

@@ -1,13 +1,15 @@
 // F06e: the live room's demo panel in a mock build — every room state, event and next-bid answer set from the page,
 // with the browser mock in step (AC 1), and the collapsed pill never over the bid button (AC 4). The panel drives the
 // fake live server from the page (CORS) in the test's scope.
-import { expect, test, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
+import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { DEMO_ROOMS, demoRoom, type DemoRoomName } from "../packages/live/src/testing/index";
 import { OPERATIONS } from "../packages/api/src/mocks/operations";
 import { LIVE_DROP, chooseDemoRoom, demo, demoOn, openDemoRoom } from "./live-room";
 import { fakeLive, scopeFor, useLiveScope } from "./live";
-import { MESSAGES, presetLocale } from "./routes";
+import { checkScreen } from "./check-screen";
+import { expect, screenUse, test } from "./fixtures";
+import { LOCALES, MESSAGES, presetLocale } from "./routes";
 
 const PILL = "Live room demo (mock mode)";
 /** The panel's list: every 409 of the bid in the mock's copy of the contract. */
@@ -482,3 +484,21 @@ const galaxyCard = (page: Page) =>
 
 const walletSantim = (page: Page) =>
   page.evaluate(() => window.__dropMocks!.db.wallet.balanceSantim);
+
+// F06e: the room's demo panel over C5 outbid, collapsed and open, in en and am (F20e). The panel is English only.
+for (const locale of LOCALES) {
+  test.describe(`the room's demo panel in ${locale}`, () => {
+    test.use(screenUse(locale));
+    for (const state of ["collapsed", "open"] as const) {
+      test(`live-demo-${state}-${locale}`, async ({ page, request }, testInfo) => {
+        await openDemoRoom(page, request, testInfo, locale, "outbid");
+        await expect(page.locator('[data-status="outbid"]')).toBeVisible();
+        if (state === "open") {
+          await page.getByRole("button", { name: PILL }).click();
+          await expect(page.getByRole("dialog", { name: "Live room demo" })).toBeVisible();
+        }
+        await checkScreen(page, testInfo, { name: `live-demo-${state}`, locale });
+      });
+    }
+  });
+}

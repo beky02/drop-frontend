@@ -1,9 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { MOCK_BASE_URL } from "../packages/api/src/constants";
 // Types only: `window.__dropMocks` (MockControls) and `window.__dropTelebirr` (the mock bridge).
 import type {} from "../packages/api/src/mocks/browser";
 import type {} from "../apps/miniapp/src/lib/mocks";
-import { MESSAGES, ROUTES, presetLocale, titleFor } from "./routes";
+import { checkScreen } from "./check-screen";
+import { expect, screenUse, test } from "./fixtures";
+import { LOCALES, MESSAGES, ROUTES, presetLocale, titleFor } from "./routes";
 
 // F02b in a mock build (the static project serves one): the session signs in through the mock telebirr bridge and
 // survives a reload, a first-time user lands on /welcome, and the locale follows /me across reloads.
@@ -160,3 +162,30 @@ test.describe("session", () => {
     expect(await page.evaluate(() => window.__dropTelebirr?.calls.getAuthCode)).toBe(2);
   });
 });
+
+// F02b: a sign-in that fails shows G3's copy offline, the generic error otherwise, with "Try again", in en and am (F20e).
+const SIGN_IN_ERRORS = [
+  { state: "offline", scenario: "auth:NETWORK" },
+  { state: "error", scenario: "auth:UNAUTHENTICATED" },
+] as const;
+for (const locale of LOCALES) {
+  test.describe(`the sign-in error in ${locale}`, () => {
+    test.use(screenUse(locale));
+    for (const { state, scenario } of SIGN_IN_ERRORS) {
+      test(`session-${state}-${locale}`, async ({ page }, testInfo) => {
+        const copy = MESSAGES[locale];
+        await presetLocale(page, locale);
+        await page.addInitScript(
+          (value) => window.sessionStorage.setItem("drop.mocks", JSON.stringify([value])),
+          scenario,
+        );
+        await page.goto("/");
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+          state === "offline" ? copy.states.offTitle : copy.session.errorTitle,
+        );
+        await expect(page.getByRole("button", { name: copy.common.tryAgain })).toBeVisible();
+        await checkScreen(page, testInfo, { name: `session-${state}`, locale });
+      });
+    }
+  });
+}

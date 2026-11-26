@@ -38,7 +38,11 @@ No conflict between the spec, docs/v2/plan.md §4–§5, CLAUDE.md rules 8–10 
 - **D7 — what `checkScreen()` already proves** (so the old expects aren't repeated): `<html lang>` = locale and axe.
   The h1 text asserts of the route and sign-in tests stay (they prove the state was reached).
 - **D8 — V1 exemptions.** F20c's sweep covered the 364; the 22 built-route first paints were never swept. A row a
-  rule needs there goes into `e2e/v1-exempt.ts` with its reason, its pin in `check-screen.spec.ts` and report.md (AC3).
+  rule needs goes into `e2e/v1-exempt.ts` with its reason, its pin in `check-screen.spec.ts` and report.md (AC3).
+  Found in Phase 2: the 22 first paints pass; the mock build's collapsed demo tab (`lib/live-demo/panel.tsx`, on Home
+  and in the room) is 16 × 64, the owner's call for dev tooling (F06h plan G3), so it gets a `target` row. It carries
+  no V1 utility class (inline styles), so the pin's "a V1 utility" check also accepts a selector under the panel's own
+  `[data-drop-demo]` root, which only mock builds render (`scripts/api-mode.mjs` fails a live build with its marker).
 - **D9 — stale pointers outside `owns`** (left, follow-ups): `playwright.config.ts:42`'s comment (F20a's file),
   `.claude/agents/design-match.md:32`, `.claude/skills/task/SKILL.md:161`, `.claude/skills/frontend-patterns/SKILL.md:275`
   (`.claude/` asks first). The helpers' header comments that name the two deleted files are fixed here (owned).
@@ -89,7 +93,9 @@ Total 193 per locale, 386 `checkScreen()` calls (364 PNGs before, the 22 built-r
 - `e2e/home.ts`: `homeSettled`, `HOME_DEMO_STATES`/`reachHomeDemo` (D4); header comment.
 - `e2e/result.ts`: celebration under reduce (D5); header comment.
 - `e2e/{detail,topup,claim,settings,fairness,welcome,live-room,wait-room}.ts`: header comments only.
-- `e2e/v1-exempt.ts`, `e2e/check-screen.spec.ts`: only if a built-route first paint needs a row (D8).
+- `e2e/v1-exempt.ts`: the demo tab's `target` row (D8).
+- `e2e/check-screen.spec.ts`: the pin lists the row, and its V1 check accepts `[data-drop-demo]` (D8; outside "rows
+  only" by that one regex).
 - `docs/tasks/F20e/{spec,plan,report}.md`.
 
 ## Acceptance criteria → tests

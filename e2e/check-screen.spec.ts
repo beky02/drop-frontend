@@ -565,11 +565,18 @@ plain(
         fontSize: undefined,
         lineHeight: undefined,
       },
+      {
+        rule: "target",
+        selector: '[data-drop-demo] > button[aria-label="Live room demo (mock mode)"]',
+        fontSize: undefined,
+        lineHeight: undefined,
+      },
     ]);
     for (const entry of V1_EXEMPT) {
       expect(entry.why).toMatch(/V1.*F(23|28|36)/);
-      // A V1-only utility, which packages/ui/src/tokens.test.ts keeps out of every V2 file: the class is V1 code.
-      expect(entry.selector).toMatch(/\.text-(title|display|body)\b/);
+      // A V1-only utility, which packages/ui/src/tokens.test.ts keeps out of every V2 file: the class is V1 code. Or
+      // the mock build's demo panel (`[data-drop-demo]`, lib/live-demo), which no live build renders (F20e).
+      expect(entry.selector).toMatch(/\.text-(title|display|body)\b|^\[data-drop-demo\] /);
     }
   },
 );

@@ -4,8 +4,8 @@ import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
-// F3 How it works and F4 Fairness (F10b), in a mock build: how screens (e2e/screens.spec.ts) reach each row of the
-// plan's Screens and states. The drops are the browser mock's samples (FIXTURE_IDS: D1–D4, the live Galaxy A17, the
+// F3 How it works and F4 Fairness (F10b), in a mock build: how e2e/fairness.spec.ts reaches each row of the plan's
+// Screens and states. The drops are the browser mock's samples (FIXTURE_IDS: D1–D4, the live Galaxy A17, the
 // upcoming LG 55" TV). "This drop isn't in that day's hash" can't be reached on the mock, whose root is built from the
 // same results: fairness.test.tsx covers it ("a published day that doesn't list this drop"), with the day hash failing
 // and Show more failing.
