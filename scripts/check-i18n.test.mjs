@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { argumentsOf, checkMessages, flatten } from "./check-i18n.mjs";
+import { INDEX_TS, argumentsOf, checkMessages, flatten } from "./check-i18n.mjs";
 
 const SCRIPT = join(import.meta.dirname, "check-i18n.mjs");
 
@@ -29,7 +29,7 @@ function messagesDir(en, am, { skip = [] } = {}) {
     for (const [file, content] of [
       ["en.json", JSON.stringify(en[ns] ?? {})],
       ["am.json", JSON.stringify(am[ns] ?? {})],
-      ["index.ts", "export const messages = {};\n"],
+      ["index.ts", INDEX_TS],
     ]) {
       if (!skip.includes(`${ns}/${file}`)) writeFileSync(join(dir, ns, file), content);
     }
@@ -102,6 +102,36 @@ describe("the am/en key check (pnpm check, F02b AC 1)", () => {
     const broken = run(dir);
     expect(broken.code).toBe(1);
     expect(broken.output).toContain("live/en.json: not valid JSON");
+  });
+
+  it("fails on an index.ts that isn't the one template, a file wrapped in its own namespace, and a folder that isn't a name", () => {
+    const dir = messagesDir(
+      {
+        live: { bid: "Bid · {fee}" },
+        home: { title: "Drops" },
+        liveRoom: { liveRoom: { title: "Live" } },
+      },
+      {
+        live: { bid: "ይጫረቱ · {fee}" },
+        home: { title: "ጨረታዎች" },
+        liveRoom: { liveRoom: { title: "ቀጥታ" } },
+      },
+    );
+    // Swapped languages: no type catches it once the root stops importing every folder (F21d).
+    writeFileSync(
+      join(dir, "home", "index.ts"),
+      INDEX_TS.replace("{ en, am }", "{ en: am, am: en }"),
+    );
+    mkdirSync(join(dir, "live.room"));
+    for (const file of ["en.json", "am.json"]) writeFileSync(join(dir, "live.room", file), "{}");
+    writeFileSync(join(dir, "live.room", "index.ts"), INDEX_TS);
+    const { code, output } = run(dir);
+    expect(code).toBe(1);
+    expect(output).toContain("home/index.ts: not the namespace template");
+    expect(output).toContain("liveRoom/en.json: wrapped in its own namespace");
+    expect(output).toContain("liveRoom/am.json: wrapped in its own namespace");
+    expect(output).toContain("live.room: not a namespace name");
+    expect(output).not.toContain("live/index.ts");
   });
 
   it("passes an empty namespace (a handoff folder its screen task hasn't filled yet)", () => {

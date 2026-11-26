@@ -19,7 +19,7 @@ const readMessages = (locale: "am" | "en") =>
       ]),
   ) as Messages;
 
-/** Every namespace's messages, per locale: what the app's root loads. */
+/** Every namespace folder on disk, per locale (what the pages load between them). */
 export const MESSAGES = { am: readMessages("am"), en: readMessages("en") } as const;
 export type Locale = keyof typeof MESSAGES;
 /** The WCAG levels axe checks (A and AA up to 2.2). */

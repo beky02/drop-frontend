@@ -74,11 +74,11 @@ describe("the seeded design copy (F02b AC 1)", () => {
       // @ts-expect-error — "noSuchKey" is not a key under live in en.json
       return <p>{t("noSuchKey")}</p>;
     }
-    // The same for a handoff namespace that is still empty (F21b): no key is typed until its screen task adds one.
+    // The same through a handoff folder (F21b): a namespace types only its own en.json's keys, filled or not.
     function Unfilled() {
       const t = useT();
-      // @ts-expect-error — liveRoom/en.json has no keys yet
-      return <p>{t("liveRoom.title")}</p>;
+      // @ts-expect-error — "noSuchKey" is not a key in liveRoom/en.json
+      return <p>{t("liveRoom.noSuchKey")}</p>;
     }
     expect(Typo).toBeTypeOf("function");
     expect(Unfilled).toBeTypeOf("function");

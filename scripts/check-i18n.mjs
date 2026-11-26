@@ -143,6 +143,13 @@ export function checkMessages({ en, am }) {
 
 const FOLDER_FILES = ["en.json", "am.json", "index.ts"];
 
+/** A folder name is a namespace: `t("liveRoom.title")` splits on dots, so a dot or a dash would read as another key. */
+const NAMESPACE_NAME = /^[a-z][A-Za-z0-9]*$/;
+
+/** Every folder's `index.ts` (`@drop/i18n/messages/<ns>`): one template, so no hand edit swaps or drops a language. */
+export const INDEX_TS =
+  'import am from "./am.json";\nimport en from "./en.json";\n\nexport const messages = { en, am };\n';
+
 /** One namespace file as an object, or an error. */
 function readNamespaceFile(dir, ns, file) {
   let value;
@@ -155,6 +162,12 @@ function readNamespaceFile(dir, ns, file) {
   }
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     return { error: `${ns}/${file}: not an object (a namespace file holds the namespace's keys)` };
+  }
+  const keys = Object.keys(value);
+  if (keys.length === 1 && keys[0] === ns) {
+    return {
+      error: `${ns}/${file}: wrapped in its own namespace (the file holds ${ns}'s keys, not { "${ns}": … })`,
+    };
   }
   return { value };
 }
@@ -183,8 +196,22 @@ export function checkFolders(dir) {
   const en = {};
   const am = {};
   for (const ns of namespaces) {
+    if (!NAMESPACE_NAME.test(ns)) {
+      errors.push(
+        `${ns}: not a namespace name (camelCase letters and digits, like the handoff's: its keys read ${ns}.…)`,
+      );
+      continue;
+    }
     const missing = FOLDER_FILES.filter((file) => !existsSync(join(dir, ns, file)));
     for (const file of missing) errors.push(`${ns}: no ${file}`);
+    if (
+      !missing.includes("index.ts") &&
+      readFileSync(join(dir, ns, "index.ts"), "utf8") !== INDEX_TS
+    ) {
+      errors.push(
+        `${ns}/index.ts: not the namespace template (every folder's is the same; see INDEX_TS)`,
+      );
+    }
     if (missing.includes("en.json") || missing.includes("am.json")) continue;
     const english = readNamespaceFile(dir, ns, "en.json");
     const amharic = readNamespaceFile(dir, ns, "am.json");

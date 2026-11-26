@@ -93,7 +93,7 @@ No screen changes (frames: none). The V1 e2e specs (`pnpm verify`) prove no mess
 | 2 | `messages.test.tsx` › "the root loads every folder in both languages, each one as its files hold it" | folders on disk = `ALL_MESSAGES` keys (both languages), each equal to its files; `Messages` via `satisfies` (typecheck) |
 | 2 | `messages.test.tsx` › "keys are typed" (existing) + a handoff-only namespace case | `@ts-expect-error` on a key not in `en.json` |
 | 2 | `messages.test.tsx` › "has a folder for every namespace in the handoff (docs/handoff/i18n), so a screen task only fills its own" | `docs/handoff/i18n/en.json` keys ⊆ folders |
-| 3 | `pnpm verify` e2e (live, static, dev) | every V1 spec passes; `pnpm size` figures equal before/after |
+| 3 | `pnpm verify` e2e (live, static, dev); `pnpm size` | every V1 spec passes; every route before/after in report.md, growth only the module overhead, ≤ +3 kB, < 290 kB |
 | 4 | `pnpm verify` | green, under the lock |
 
 ## Risks
@@ -105,7 +105,8 @@ No screen changes (frames: none). The V1 e2e specs (`pnpm verify`) prove no mess
 - **Playwright loading JSON:** avoided (fs). Lane B's F20c reads `MESSAGES` unchanged in shape.
 - Money, live/clock, privacy, security: not touched.
 - **Bundle (measured in Phase 3, 26 Nov):** the same JSON, but Turbopack keeps each of the 94 files a module of its own
-  (`e.i(id).default` + a wrapper; the `index.ts` files are inlined): +2.03–2.05 kB gzipped on every route, `/drop/live`
+  (`e.i(id).default` + a wrapper, ≈ 1.1 kB; the `index.ts` files are inlined) and `all-messages.ts`'s glue (≈ 0.9 kB):
+  +2.03–2.05 kB gzipped on every route, `/drop/live`
   283.25 kB. Under the +3 kB perf-budget trigger and 290 kB; temporary, F21d's per-page loading takes most namespaces
   off each route. AC3's size clause reworded (spec Notes); perf-budget added to the panel to check the reading.
 - Accessibility: none (no screen). Amharic: unchanged copy; the check still enforces parity per folder.

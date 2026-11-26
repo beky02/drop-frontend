@@ -64,6 +64,7 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 - Parent F21's ACs 2 and 7. F21's AC 6 (each page loads its own copy, the size table) went to F21d (the owner,
   26 Nov 2026): past 2 h, `WithMessages` became its own split.
 - AC3's size clause first read "no route change"; measured on 26 Nov, the 94 JSON modules add +2.03–2.05 kB gzipped to
-  every route while the root loads them all (main `2accc23` built in place for the "before" figures). Reworded then,
-  with the figures in report.md; F21d's size table compares with both.
+  every route while the root loads them all (main `2accc23` built in place for the "before" figures). Reworded then by
+  the implementing session, under docs/v2/plan.md's size rules (+3 kB perf-budget trigger, 290 kB stop), not by the
+  owner: the PM's summary carries it to the owner. Figures in report.md; F21d's AC2 measures against `2accc23`.
 - BACKLOG "loading only the active locale" (`F07a P4`, also `F10a P1`) is F21d's plan gate (the owner).

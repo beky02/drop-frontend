@@ -39,7 +39,7 @@ grouping, decimals, the minus sign); `common.etb` was dropped; lists (`detail.ru
 `{count}` prints a number as is — use `{count, number}` or pass a formatted string where grouping matters.
 
 **Rules:** every visible string lives in both files with the same keys and placeholders. `pnpm check` runs
-`scripts/check-i18n.mjs` on every folder: it fails on a folder without `en.json`, `am.json` or `index.ts`, a JSON file that isn't an object, a JSON file at the top of `messages/` (the old layout), a key missing from either language, a placeholder that differs in name or
+`scripts/check-i18n.mjs` on every folder: it fails on a folder name that isn't camelCase letters and digits, a folder without `en.json`, `am.json` or `index.ts`, an `index.ts` that isn't the one template (`INDEX_TS`), a file wrapped in its own namespace (`{ "live": { … } }` in `live/en.json`), a JSON file that isn't an object, a JSON file at the top of `messages/` (the old layout), a key missing from either language, a placeholder that differs in name or
 type, invalid ICU or a non-string leaf, and lists every `TODO(am): <English>` string (allowed until a native
 copywriter translates it). Never write "ETB" in a message.
 
