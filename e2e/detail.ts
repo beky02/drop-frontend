@@ -5,7 +5,7 @@ import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
 // A3 Detail, the join sheets (A4, A4b, Joined), G4, G5 and the pages a join's answer leads to (F04b) in a mock build:
-// how screens (e2e/screens.spec.ts) and axe (e2e/a11y.spec.ts) reach each state — the plan's Screens and states table.
+// how e2e/detail.spec.ts reaches each state for `checkScreen()` — the plan's Screens and states table.
 
 export const DETAIL_STATES = [
   "default",

@@ -1,9 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 // Types only: `window.__dropMocks` (MockControls) and `window.__dropTelebirr` (the mock bridge).
 import type {} from "../packages/api/src/mocks/browser";
 import type {} from "../apps/miniapp/src/lib/mocks";
 import { CONSENT_VERSION } from "../apps/miniapp/src/features/welcome/consent-version";
-import { FIRST_TIME_USER, MESSAGES, ROUTES, presetLocale, titleFor } from "./routes";
+import { checkScreen } from "./check-screen";
+import { expect, screenUse, test } from "./fixtures";
+import { FIRST_TIME_USER, LOCALES, MESSAGES, ROUTES, presetLocale, titleFor } from "./routes";
+import { A1_STATES, reachA1State } from "./welcome";
 
 // F02c in a mock build (the static project serves one): a first-time user signs in through the mock telebirr bridge,
 // lands on A1, accepts and lands on Home for good; a language chosen on A1 is saved after consent and survives
@@ -134,3 +137,16 @@ test.describe("A1 welcome and consent", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
   });
 });
+
+// A1 in every state the spec lists (unchecked, checked, sending, error) plus offline, in en and am (F20e).
+for (const locale of LOCALES) {
+  test.describe(`A1 in ${locale}`, () => {
+    test.use(screenUse(locale));
+    for (const state of A1_STATES) {
+      test(`welcome-${state}-${locale}`, async ({ page }, testInfo) => {
+        await reachA1State(page, locale, state);
+        await checkScreen(page, testInfo, { name: `welcome-${state}`, locale });
+      });
+    }
+  });
+}

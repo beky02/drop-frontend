@@ -1,11 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import type {} from "../packages/api/src/mocks/browser";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
+import { DEMO_PILL, demoOn, openDemoPanel, type DemoPanelState } from "./live-room";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
-// A2 Home and its edge states (F04a) in a mock build: how screens (e2e/screens.spec.ts) and axe (e2e/a11y.spec.ts)
-// reach each state.
+// A2 Home and its edge states (F04a), and the mock build's demo panel on Home (F06h): how e2e/home.spec.ts reaches each
+// state for `checkScreen()`.
 
 export const HOME_STATES = [
   "live",
@@ -40,6 +41,11 @@ const SETUP: Record<HomeState, Setup> = {
   error: "none",
 };
 
+/** The states whose results list has winners: every one with drops that answered. */
+const WITH_WINNERS: readonly HomeState[] = HOME_STATES.filter(
+  (state) => !["loading", "empty", "empty-alerts-on", "offline", "error"].includes(state),
+);
+
 const SCENARIOS: Partial<Record<HomeState, string>> = {
   offline: "drops:NETWORK",
   error: "drops:FORBIDDEN",
@@ -60,7 +66,7 @@ export async function reachHomeState(page: Page, locale: Locale, state: HomeStat
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.home.title);
   await lists.held();
-  if (state === "loading") return; // the lists never answer: G1
+  if (state === "loading") return homeSettled(page, locale); // the lists never answer: G1 (no photos yet)
   await page.evaluate(
     ({ setup, ids }) => {
       const db = window.__dropMocks!.db;
@@ -118,10 +124,44 @@ export async function reachHomeState(page: Page, locale: Locale, state: HomeStat
   } else if (state === "error") {
     await expect(page.getByRole("heading", { name: copy.common.errorTitle })).toBeVisible();
   }
-  // Photos come from the mock worker: wait until every one in the viewport has loaded (lazy ones below wait).
+  // The winners strip is its own list (the results), released with the tab's: on screen under every state that has
+  // drops, so the photo check waits for its rows too (review Q1).
+  if (WITH_WINNERS.includes(state)) {
+    await expect(page.getByRole("heading", { name: copy.home.winnersTitle })).toBeAttached();
+  }
+  await homeSettled(page, locale);
+}
+
+/**
+ * Home as it comes to rest (F20b D1): the balance chip (the wallet's own read, never held) and every photo in the
+ * viewport (they come from the mock worker; lazy ones below the fold wait). Run it once the state's cards are on screen:
+ * over an empty list the photo check passes at once.
+ */
+export async function homeSettled(page: Page, locale: Locale) {
+  await expect(
+    page.getByRole("button", {
+      name: MESSAGES[locale].home.balanceChip.replace("{amount}", ""),
+    }),
+  ).toBeVisible();
   await page.waitForFunction(() =>
     [...document.images]
       .filter((image) => image.getBoundingClientRect().top < window.innerHeight)
       .every((image) => image.complete && image.naturalWidth > 0),
   );
+}
+
+/**
+ * F06h: `/` with the mock build's demo panel, collapsed (the right-edge tab) or open ("Run a drop" only), once the
+ * live list, the winners strip, the chip and the photos are in (F20b D1).
+ */
+export async function reachHomeDemo(page: Page, locale: Locale, state: DemoPanelState) {
+  const copy = MESSAGES[locale];
+  await presetLocale(page, locale);
+  await demoOn(page);
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: copy.home.enter })).toBeVisible();
+  await expect(page.getByRole("heading", { name: copy.home.winnersTitle })).toBeAttached();
+  await homeSettled(page, locale);
+  await expect(page.getByRole("button", { name: DEMO_PILL })).toBeVisible();
+  if (state === "open") await openDemoPanel(page);
 }

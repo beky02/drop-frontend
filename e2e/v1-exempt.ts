@@ -37,4 +37,9 @@ export const V1_EXEMPT: readonly V1Exemption[] = [
     selector: 'a.text-body.font-bold.text-link.underline[href="/?tab=live"]',
     why: "V1 live room's not-found link, 24 px tall (features/live/live-room-screen.tsx:972; its twin at :760 has min-h-12); F23 or F28 replaces it",
   },
+  {
+    rule: "target",
+    selector: '[data-drop-demo] > button[aria-label="Live room demo (mock mode)"]',
+    why: "V1's mock-only demo tab (lib/live-demo/panel.tsx, on Home and in the room): 16 × 64 in the side gutter, the owner's call for dev tooling (F06h plan G3), never in a live build; F23 or F28 rebuilds the panel (F20e)",
+  },
 ];

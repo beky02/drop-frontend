@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import type {} from "../packages/api/src/mocks/browser";
 import { FIRST_TIME_USER, MESSAGES, presetLocale, type Locale } from "./routes";
 
-// A1 (F02c) in a mock build: how screens, axe and the flow tests reach each state.
+// A1 (F02c) in a mock build: how e2e/welcome.spec.ts's state and flow tests reach each state.
 
 declare global {
   interface Window {
