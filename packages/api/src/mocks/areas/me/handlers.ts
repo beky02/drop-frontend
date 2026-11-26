@@ -120,5 +120,21 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
         return info.response(200).json({ breakUntil: until });
       }),
     ),
+
+    // Once per 30 days (B22's `handleChangeableAt`): the mock changes it and says when the next change is allowed.
+    "PATCH /me/handle": http.patch("/me/handle", (info) =>
+      serve(ctx, "PATCH /me/handle", info, async () => {
+        const { handle } = await info.request.json();
+        db().me.handle = handle;
+        ctx.onUserChange?.();
+        return info.response(200).json({ handle, handleChangeableAt: at(30 * DAY) });
+      }),
+    ),
+
+    "GET /me/drops": http.get("/me/drops", (info) =>
+      serve(ctx, "GET /me/drops", info, () =>
+        info.response(200).json({ items: [], nextCursor: null }),
+      ),
+    ),
   } satisfies Record<keyof typeof OPERATIONS, HttpHandler>;
 }

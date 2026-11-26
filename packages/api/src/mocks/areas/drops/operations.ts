@@ -34,4 +34,9 @@ export const OPERATIONS = {
       422: ["VALIDATION"],
     },
   },
+  // 0.13.0 (B19): a drop by its code (`DR-` + 5 Crockford characters), what every V2 link carries.
+  "GET /drops/by-code/{code}": {
+    alias: "dropByCode",
+    errors: { 401: ["UNAUTHENTICATED"], 403: ["FORBIDDEN"], 404: ["NOT_FOUND"] },
+  },
 } as const satisfies AreaOperations;

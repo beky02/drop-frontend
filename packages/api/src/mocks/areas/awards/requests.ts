@@ -24,4 +24,9 @@ export const REQUESTS = {
       params: { path: { dropId: won }, header: key() },
     });
   },
+  "PUT /awards/{dropId}/photo-consent": (c) =>
+    c.PUT("/awards/{dropId}/photo-consent", {
+      params: { path: { dropId: won }, header: key() },
+      body: { show: false },
+    }),
 } satisfies Record<keyof typeof OPERATIONS, Send>;

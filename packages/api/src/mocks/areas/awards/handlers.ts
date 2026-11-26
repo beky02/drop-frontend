@@ -70,5 +70,15 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
         return info.response(200).json(claim);
       }),
     ),
+
+    "PUT /awards/{dropId}/photo-consent": http.put("/awards/{dropId}/photo-consent", (info) =>
+      serve(ctx, "PUT /awards/{dropId}/photo-consent", info, async () => {
+        const claim = winnersClaim(info.request, info.params.dropId);
+        if (!claim) return problemResponse(403, "FORBIDDEN");
+        const { show } = await info.request.json();
+        claim.showDeliveryPhoto = show;
+        return info.response(200).json(claim);
+      }),
+    ),
   } satisfies Record<keyof typeof OPERATIONS, HttpHandler>;
 }

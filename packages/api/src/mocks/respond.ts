@@ -68,6 +68,12 @@ export const WRITES: ReadonlySet<UserOperation> = new Set<WriteOperation>([
   "POST /awards/{dropId}/claim",
   "POST /awards/{dropId}/callback",
   "POST /support/cases",
+  // 0.13.0
+  "POST /auth/otp/verify",
+  "POST /auth/signup",
+  "PATCH /me/handle",
+  "POST /me/notifications/read",
+  "PUT /awards/{dropId}/photo-consent",
 ]);
 
 /** A request with a session: any bearer token will do (the mock doesn't enforce auth; contract request 001). */
@@ -79,6 +85,10 @@ export function isSignedIn(request: Request): boolean {
 const AUTH_OPERATIONS: ReadonlySet<UserOperation> = new Set<UserOperation>([
   "POST /auth/telebirr",
   "POST /auth/refresh",
+  "POST /auth/otp/request",
+  "POST /auth/otp/verify",
+  "POST /auth/signup",
+  "POST /auth/logout",
 ]);
 
 /**

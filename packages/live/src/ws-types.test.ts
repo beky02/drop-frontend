@@ -13,6 +13,9 @@ const schema = JSON.parse(
 // strictRequired off: the schema's `base` requires `type`, which each message declares, not `base` itself.
 const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
 addFormats.default(ajv);
+for (const keyword of ["x-implemented", "x-task", "x-pending", "x-unimplemented-values"]) {
+  ajv.addKeyword(keyword);
+}
 const validate = ajv.compile(schema);
 
 const DROP = "6f1c2a7e-3b4d-4c5e-8f90-1a2b3c4d5e6f";

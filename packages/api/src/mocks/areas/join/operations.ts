@@ -10,17 +10,23 @@ export const OPERATIONS = {
       401: ["UNAUTHENTICATED"],
       403: ["CONSENT_REQUIRED", "FORBIDDEN"],
       404: ["NOT_FOUND"],
+      // 0.13.0's order (B20): FLAG_OFF → JOIN_CLOSED → ON_BREAK / EXCLUDED → ENTRY_FEE_ACK_REQUIRED →
+      // INSUFFICIENT_FUNDS → LIMIT_REACHED_*; ALREADY_JOINED and replays answer first.
       409: [
+        "FLAG_OFF",
         "JOIN_CLOSED",
+        "ON_BREAK",
+        "EXCLUDED",
+        "ENTRY_FEE_ACK_REQUIRED",
         "INSUFFICIENT_FUNDS",
         "LIMIT_REACHED_DAILY",
         "LIMIT_REACHED_MONTHLY",
-        "ON_BREAK",
-        "EXCLUDED",
-        "FLAG_OFF",
+        "ALREADY_JOINED",
       ],
       422: ["VALIDATION"],
       429: ["RATE_LIMITED"],
+      // A live join that finds the wallet busy: retry with the same key (0.13.0, request 020).
+      503: ["INTERNAL"],
     },
   },
   "DELETE /drops/{dropId}/registrations": {

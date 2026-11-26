@@ -37,7 +37,18 @@ const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false }
 addFormats.default(ajv);
 // OpenAPI's annotation, and the two containers the contract's `#/components/…` refs point into: none of
 // them validates anything, and every other keyword stays strict.
-for (const keyword of ["example", "components", "paths"]) ajv.addKeyword(keyword);
+// The contract's marks (0.13.0) annotate too.
+for (const keyword of [
+  "example",
+  "components",
+  "paths",
+  "x-implemented",
+  "x-task",
+  "x-pending",
+  "x-unimplemented-values",
+]) {
+  ajv.addKeyword(keyword);
+}
 ajv.addSchema({ $id: ID, components: CONTRACT.components, paths: CONTRACT.paths });
 
 const pointer = (...segments: string[]) =>
@@ -66,10 +77,16 @@ const deref = (schema: Json): Json =>
 /**
  * The fields of `value` that no schema in `schemas` declares. The contract's objects don't set
  * `additionalProperties: false`, so ajv alone accepts an invented field; this closes them, following `allOf`
- * (DropDetail = DropSummary + its own fields, so `product` is allowed both shapes' keys).
+ * (DropDetail = DropSummary + its own fields, so `product` is allowed both shapes' keys) and `oneOf` (0.13.0's
+ * `OtpVerifyResult`: a field any branch declares; ajv checks which branch it is).
  */
 function unknownFields(schemas: Json[], value: unknown, path = ""): string[] {
-  const parts = schemas.map(deref).flatMap((s) => [s, ...((s.allOf as Json[]) ?? []).map(deref)]);
+  const parts = schemas
+    .map(deref)
+    .flatMap((s) => [
+      s,
+      ...[...((s.allOf as Json[]) ?? []), ...((s.oneOf as Json[]) ?? [])].map(deref),
+    ]);
   if (Array.isArray(value)) {
     const items = parts.map((s) => s.items as Json).filter(Boolean);
     return value.flatMap((item, i) => unknownFields(items, item, `${path}[${i}]`));
@@ -206,8 +223,8 @@ const contractOperations = () =>
 describe("coverage", () => {
   it("every user-facing operation in openapi.yaml has a handler, and no other", () => {
     const userFacing = contractOperations().filter((op) => !/ \/(admin|webhooks)\//.test(op));
-    // 28 until 0.8.0 removed POST /wallet/returns (its GET status route was never built here).
-    expect(userFacing).toHaveLength(27);
+    // 28 until 0.8.0 removed POST /wallet/returns (its GET status route was never built here); 0.13.0 added 14.
+    expect(userFacing).toHaveLength(41);
     expect([...USER_OPERATIONS].sort()).toEqual([...userFacing].sort());
     const handled = mock.handlers.map((handler) => {
       const { method, path } = handler.info as { method: string; path: string };
@@ -232,7 +249,8 @@ describe("coverage", () => {
           /\b(\d{3}) [A-Z][A-Z_]{3,}\b/g,
           (named, other: string) => (other === status ? named : ""),
         );
-        const listed = (own?.match(/\b[A-Z][A-Z_]{3,}\b/g) ?? []).filter((word) =>
+        // Each code once: 0.13.0's join 409 names ON_BREAK and EXCLUDED twice (the order and the safer-play rule).
+        const listed = [...new Set(own?.match(/\b[A-Z][A-Z_]{3,}\b/g) ?? [])].filter((word) =>
           ERROR_CODES.includes(word as ErrorCode),
         );
         // Where the contract lists the codes, ours are that list; on a bare Problem, one code its name implies.
@@ -278,13 +296,15 @@ describe("coverage", () => {
     // TOPUP_CLOSED_FINAL_PHASE), 422, 429, INTERNAL (502, and 503 as `{ status: 503 }`); topupStatus 401, 403, 404, 422;
     // liveTicket 401, 403, 429, 503. 0.11.0, plus 16: award 401, 422; claim and callback 401, 403 ×2, 409, 422, 429,
     // 503 each. 0.12.0, plus 19: bidLog 404, 422, 503; result 401, 403, 404, 409, 422; support 401, 403 ×2, 422, 429,
-    // 503; logCsv 404, 422, 503; dailyHash 404, 422.
-    expect(coded).toHaveLength(146);
+    // 503; logCsv 404, 422, 503; dailyHash 404, 422. 0.12.2 and 0.13.0, plus 67: the 14 new operations' codes, the
+    // join's 409s (11 now) and 503, bidLog 401, 403 ×2, 429, limits and break 409, logCsv 409 and 429, dailyHash 429,
+    // claim 422 NAME_REQUIRED and NAME_LOCKED.
+    expect(coded).toHaveLength(215);
     expect(SCENARIOS["auth:INTERNAL"].statuses).toEqual([502, 503]);
     expect(SCENARIOS["topup:INTERNAL"].statuses).toEqual([502, 503]);
     const network = USER_OPERATIONS.map((op) => `${OPERATIONS[op].alias}:NETWORK`);
     const lost = [...WRITES].map((op) => `${OPERATIONS[op].alias}:LOST`);
-    expect(lost).toHaveLength(11);
+    expect(lost).toHaveLength(16); // 0.13.0: otpVerify, signup, handle, notificationsRead, photoConsent
     expect([...SCENARIO_NAMES].sort()).toEqual([...coded, ...network, ...lost].sort());
   });
 });

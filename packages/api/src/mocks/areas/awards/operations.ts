@@ -13,7 +13,8 @@ export const OPERATIONS = {
       401: ["UNAUTHENTICATED"],
       403: ["CONSENT_REQUIRED", "FORBIDDEN"],
       409: ["INVALID_STATE"],
-      422: ["VALIDATION"],
+      // 0.13.0 (B23): a phone account's claim takes the recipient's name.
+      422: ["VALIDATION", "NAME_REQUIRED", "NAME_LOCKED"],
       429: ["RATE_LIMITED"],
       503: ["INTERNAL"],
     },
@@ -27,6 +28,16 @@ export const OPERATIONS = {
       422: ["VALIDATION"],
       429: ["RATE_LIMITED"],
       503: ["INTERNAL"],
+    },
+  },
+  // 0.13.0 (B23): whether the delivery photo may be shown on Winners (withdrawing is never consent-gated).
+  "PUT /awards/{dropId}/photo-consent": {
+    alias: "photoConsent",
+    errors: {
+      401: ["UNAUTHENTICATED"],
+      403: ["CONSENT_REQUIRED", "FORBIDDEN"],
+      422: ["VALIDATION"],
+      429: ["RATE_LIMITED"],
     },
   },
 } as const satisfies AreaOperations;

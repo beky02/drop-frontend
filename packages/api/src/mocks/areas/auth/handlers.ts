@@ -2,12 +2,13 @@ import type { HttpHandler } from "msw";
 import type { components } from "../../../schema";
 import { PROBLEM_INIT, problemBody, serve } from "../../respond";
 import type { HandlerKit } from "../kit";
+import { MIN, SEC } from "../sample";
 import { consentRequiredOf } from "../me/fixtures";
 import type { OPERATIONS } from "./operations";
 
 type S = components["schemas"];
 
-export function createHandlers({ ctx, http, db }: HandlerKit) {
+export function createHandlers({ ctx, http, db, at }: HandlerKit) {
   const session = (): S["Session"] => {
     const n = ++db().counters.session;
     return {
@@ -55,6 +56,51 @@ export function createHandlers({ ctx, http, db }: HandlerKit) {
         auth.usedRefreshTokens.push(refreshToken);
         return info.response(200).json(session());
       }),
+    ),
+
+    // 0.13.0, the phone login (B16): the same 202 whether or not the number has an account.
+    "POST /auth/otp/request": http.post("/auth/otp/request", (info) =>
+      serve(ctx, "POST /auth/otp/request", info, () =>
+        info.response(202).json({
+          expiresAt: at(5 * MIN),
+          resendAvailableAt: at(60 * SEC),
+          channel: "sms",
+        }),
+      ),
+    ),
+
+    // Any 6-digit code signs the mock user in (F33 adds the wrong-code, expiry and lockout paths).
+    "POST /auth/otp/verify": http.post("/auth/otp/verify", (info) =>
+      serve(ctx, "POST /auth/otp/verify", info, () =>
+        info.response(200).json({ result: "SIGNED_IN", session: session() }),
+      ),
+    ),
+
+    "POST /auth/signup": http.post("/auth/signup", (info) =>
+      serve(ctx, "POST /auth/signup", info, () => info.response(201).json(session())),
+    ),
+
+    "POST /auth/logout": http.post("/auth/logout", (info) =>
+      serve(ctx, "POST /auth/logout", info, () => info.response(204).empty()),
+    ),
+    // 0.13.0 (B16): every handle is free but the sample user's own; F33 adds the rules' answers.
+    "GET /handles/check": http.get("/handles/check", (info) =>
+      serve(ctx, "GET /handles/check", info, () => {
+        const handle = new URL(info.request.url).searchParams.get("handle") ?? "";
+        return info
+          .response(200)
+          .json(
+            handle === db().me.handle
+              ? { available: false, reason: "TAKEN" }
+              : { available: true, reason: null },
+          );
+      }),
+    ),
+
+    "GET /handles/suggest": http.get("/handles/suggest", (info) =>
+      serve(ctx, "GET /handles/suggest", info, () =>
+        info.response(200).json({ handles: ["Selam_43", "Selam_7", "SelamDrops"] }),
+      ),
     ),
   } satisfies Record<keyof typeof OPERATIONS, HttpHandler>;
 }
