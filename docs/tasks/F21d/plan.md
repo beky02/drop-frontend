@@ -39,12 +39,15 @@ of the 14 pages wraps its screen in `<WithMessages>` with the namespaces that pa
   each `page.tsx`: a `page.tsx` can't export extra names, and the Detail and room test mounts must load the same set
   their page loads (else they guard nothing). Imported only by `page.tsx` (server) and tests; a client import would
   bundle every page's JSON (header comment; the built-chunk grep below proves none does).
-- **D9:** test mounts. `screen.tsx` (generic, any screen) and the feature tests that mount `I18nProvider` themselves
-  keep every namespace through a test-only path (`@drop/i18n/testing`, never imported by app code). `renderDetail`
-  (`src/test/detail.tsx`, always Detail) loads the root set + `PAGE_MESSAGES.drop`; `openRoom` (`src/test/live-room.tsx`)
-  loads the root set + `PAGE_MESSAGES.live` when it mounts the room, every namespace when the test mounts its own route
-  (result, wait, claim, a router across screens). Both make a `MISSING_MESSAGE` throw (`onError`), so a late state
-  (join sheets, top-up, limits, room edge cases) with a missing namespace fails its test.
+- **D9:** test mounts (revised after review Q1). One helper, `src/test/copy.tsx`: a mount loads a page's own set (the
+  root set in `I18nProvider`, the page's `PAGE_MESSAGES` set in a `WithMessages` around the route, `onError` throws on
+  `MISSING_MESSAGE`) or `"all"` (every namespace through the test-only `@drop/i18n/testing`). `renderDetail` always
+  loads `/drop`'s; `renderLiveRoom` takes `copy` (default `/drop/live`'s, whatever `route` is): the waiting room,
+  result and claim tests pass their page's set, only the routers over several screens pass `"all"`; `openScreen` takes
+  `copy` (default `"all"`: it mounts any screen): the settings, limits and fairness tests pass their page's set. The
+  sheet-on-its-own top-up tests, Home, How, A1 and the session gate keep every namespace (their pages read one
+  namespace each, covered by `e2e/messages.spec.ts`). A late state (join sheets, top-ups, limit sheets, the drop log,
+  claim's G7, room edge cases) with a missing namespace fails its test.
 - Assumptions: the F21b column of `docs/tasks/F21b/report.md` is main `eae2757` (the commits after F21b's merge
   `45719ff` are board-only); `2accc23` figures come from the same table. use-intl's production `onError` is
   `console.error(error)` (checked in `dist/esm/production`), so the e2e console check sees a missing message.
@@ -60,9 +63,10 @@ No contract operation, query, idempotency key or amount changes.
 - `src/with-messages.tsx` (new, `"use client"`): `WithMessages({ add, children })` reads `useLocale()` and
   `useMessages()`, merges `{ ...inLocale(add, locale), ...parent }` (a namespace already loaded is kept) and renders a
   nested `IntlProvider` with only `locale` and `messages` (use-intl takes time zone, `onError`, formats from the parent).
-  The merged object is cached per parent messages object (WeakMap) and per key `locale|ns:id,…` where `id` is each
-  namespace object's identity (a WeakMap counter): a new `add={{…}}` literal with the same objects gives the same
-  messages, so the nested provider's value only changes with the locale or the parent.
+  The merged object is cached per parent messages object (WeakMap), one entry per set of namespace names, kept while
+  the namespace objects (identities, a WeakMap counter) and the locale are the same: a new `add={{…}}` literal with the
+  same objects gives the same messages, so the nested provider's value only changes with the locale or the parent; a
+  page's fresh RSC payload replaces its entry instead of adding one (review P1/Q2).
 - `src/testing.ts` (new): `ALL_NAMESPACES` (from `all-messages.ts`, every folder, typechecked against `Messages`).
   `package.json` `exports` gains `"./testing"`. `index.ts` exports `WithMessages` and `type Namespaces`, never the
   full set.
@@ -117,7 +121,9 @@ that none shows a raw key or logs `MISSING_MESSAGE`.
 - `apps/miniapp/app/**/page.tsx` (14): the `<WithMessages>` wrapper only.
 - `apps/miniapp/app/not-found.tsx` (D2): its wrapper.
 - `apps/admin/app/layout.tsx`: `common` + `admin`.
-- `apps/miniapp/src/test/{screen,detail,live-room}.tsx` — **outside owns** (D9): the mounts.
+- `apps/miniapp/src/test/{screen,detail,live-room}.tsx` and `copy.tsx` (new) — **outside owns** (D9): the mounts.
+- `apps/miniapp/src/features/{wait/wait-room,result/result,claim/claim,limits/limits,settings/settings,fairness/fairness}.test.tsx`
+  — **outside owns** (D9, review Q1): each passes its page's set to the mount.
 - `apps/miniapp/src/features/{home/home,how/how,locale/locale,welcome/welcome,welcome/consent-version}.test.tsx`,
   `src/lib/session-gate.test.tsx` — **outside owns**: their own `I18nProvider` mounts get `messages`.
 - `packages/ui/src/test/render.tsx`, `src/states/States.test.tsx`, `src/clock-capsule/ClockCapsule.test.tsx`,
@@ -135,7 +141,7 @@ Lane B check: none of these is in F20c's owns (`e2e/fixtures.ts`, `e2e/check-scr
 | 1 | › "a namespace it wasn't given is a missing message" | `onError` gets `MISSING_MESSAGE` for a key outside the root and `add` |
 | 1 | › "switching the locale re-renders the added namespaces in the new language" | `store.setLocale("am")` → the added key reads Amharic |
 | 1 | › "keeps a namespace the parent already loaded" and "same namespace objects in a new literal keep the same messages" | merge rule; the memo on identity, not the literal |
-| 1 | `apps/miniapp` Detail and room tests (strict sets, D9) | a page set missing a namespace fails them (proven by a break) |
+| 1 | `apps/miniapp` Detail, room, room top-up, wait, result, claim, settings, limits, fairness tests (strict sets, D9) | a page set missing a namespace fails them (proven by a break per set) |
 | 2 | `pnpm build && pnpm size` before/after table in report.md; `grep` of `/wallet`'s chunks and HTML for a `live` / `fairness` string | none grows against `2accc23`; non-live pages shrink; no other page's copy ships |
 | 3 | `e2e/messages.spec.ts` › "<route> loads its copy in <locale>" (14 routes + 404, en and am) + every V1 e2e spec in `pnpm verify` | no `MISSING_MESSAGE` in the console; the V1 specs' text assertions unchanged |
 | 4 | `pnpm verify` (under the lock) | passes |

@@ -39,7 +39,8 @@ route's first load. No user-visible change.
 - **`<WithMessages add={{ …namespaces }}>`** in `packages/i18n`: merges the namespaces it is given (each
   `@drop/i18n/messages/<ns>`'s `messages`) into the nearest provider for the current locale; a namespace already
   loaded is kept, not replaced.
-- **The root `I18nProvider`** loads only what the shell and `packages/ui` read on every route (`common`, `states`);
+- **The root `I18nProvider`** loads only what the shell and `packages/ui` read on every route (`common`, `states`, and
+  `session` for SessionGate's failed sign-in: plan D4);
   each of the 14 mini-app `page.tsx` wraps its screen in `<WithMessages>` with the namespaces that screen and its
   components read. The admin root loads `common` and `admin` (2 pages). English stays the default (ADR-F08).
 - The test helpers that mount `I18nProvider` (`apps/miniapp/src/test/*.tsx` and the feature tests that do) keep
