@@ -115,6 +115,8 @@
   --color-text-2: var(--c-text-2);
   --color-text-3: var(--c-text-3);
   --color-muted: var(--c-muted);
+  --color-muted-strong: var(--c-muted-strong);
+  --color-field-line: var(--c-field-line);
   --color-disabled-bg: var(--c-disabled-bg);
   --color-disabled-text: var(--c-disabled-text);
   --color-handle: var(--c-handle);
@@ -183,6 +185,8 @@
   --text-body-l--font-weight: var(--fw-bold);
   --text-v2-body: var(--t-body);
   --text-v2-body--line-height: var(--lh-body);
+  --text-v2-para: var(--t-body);
+  --text-v2-para--line-height: var(--lh-para);
   --text-body-s: var(--t-body-s);
   --text-body-s--line-height: var(--lh-body-s);
   --text-caption: var(--t-caption);
@@ -212,6 +216,7 @@
   --inset-shadow-ring-1: var(--ring-1);
   --inset-shadow-ring-focus: var(--ring-focus);
   --inset-shadow-ring-error: var(--ring-error);
+  --inset-shadow-ring-field: var(--ring-field);
   /* V1 (until F36). */
   --shadow-toast: var(--e-toast);
   --shadow-v1-sheet: var(--e-v1-sheet);
@@ -247,3 +252,17 @@
   --transition-duration-base: var(--m-base);
   --ease-standard: var(--m-ease);
 }
+
+/*
+ * The kit's focus (the owner, 26 Nov 2026, F24a): an outer outline 2 px off the element, with a white halo between,
+ * so it shows on any surface (indigo, mint, the presets' selected mark). Kit components only: V1 keeps its own focus
+ * until F36, so this is a utility, never a global :focus-visible rule.
+ */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--c-indigo);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--c-white);
+  }
+}
+

@@ -87,6 +87,8 @@ never(
 /** Colours that aren't text or a text surface: icons, lines, the avatar pairs (own test), and V1's (pinned there). */
 const NOT_TEXT = [
   "muted",
+  "muted-strong", // icons and placeholders that carry meaning: its own test
+  "field-line", // field borders: its own test
   "line",
   "line-strong",
   "handle",
@@ -159,15 +161,19 @@ describe("contrast (WCAG AA)", () => {
       expect(ratio("muted", surface), surface).toBeLessThan(AA);
   });
 
-  it("the avatar initials: two of the handoff's pairs pass only as large text", () => {
-    expect(ratio("avatar-1-fg", "avatar-1")).toBeGreaterThanOrEqual(AA);
-    expect(ratio("avatar-3-fg", "avatar-3")).toBeGreaterThanOrEqual(AA);
-    // White on avatar-2 (4.18) and avatar-4 (4.23): AA at 18.66 px bold and over only. The boards draw 12–14 px
-    // initials, so F24's Avatar needs the owner's answer (a larger initial or another colour; report.md).
-    for (const n of [2, 4]) {
-      const value = ratio(`avatar-${n}-fg`, `avatar-${n}`);
-      expect(value, `avatar-${n}`).toBeLessThan(AA);
-      expect(value, `avatar-${n}`).toBeGreaterThanOrEqual(LARGE_TEXT);
-    }
+  it("the avatar initials pass AA at the drawn 12–14 px (the owner, 26 Nov 2026: avatar-2 and avatar-4 darkened)", () => {
+    for (const n of [1, 2, 3, 4])
+      expect(ratio(`avatar-${n}-fg`, `avatar-${n}`), `avatar-${n}`).toBeGreaterThanOrEqual(AA);
+  });
+
+  it("muted-strong carries meaning on white and paper: icons and placeholder text at 4.5:1", () => {
+    for (const surface of ["white", "paper"])
+      expect(ratio("muted-strong", surface), surface).toBeGreaterThanOrEqual(AA);
+  });
+
+  it("field-line, a field's border, is 3:1 on white and paper (WCAG 1.4.11); line isn't", () => {
+    for (const surface of ["white", "paper"])
+      expect(ratio("field-line", surface), surface).toBeGreaterThanOrEqual(NON_TEXT);
+    expect(ratio("line", "white")).toBeLessThan(NON_TEXT);
   });
 });
