@@ -1,5 +1,6 @@
 // Test helpers for Detail and the join flow (F04b), never imported by app code: `/drop?id=` as the app mounts it —
 // the app's QueryClient, I18nProvider, its hand-over rule, LocaleSync and SessionGate — against the shared mock API.
+// The copy as the app loads it (F21d, ./copy.tsx): `/drop`'s set, strict.
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
 import type { TelebirrBridge } from "@drop/telebirr";
@@ -10,9 +11,11 @@ import { DetailRoute } from "../features/drop/detail-screen";
 import { createJoinKeys } from "../features/join/join-key";
 import { createPendingTopups } from "../features/topup/pending-topup";
 import { LocaleSync } from "../features/locale/locale-sync";
+import { PAGE_MESSAGES } from "../lib/page-messages";
 import { createAppQueryClient } from "../lib/query-client";
 import { SessionGate } from "../lib/session-gate";
 import { bootApp, memoryStorage } from "./app";
+import { PageCopy, rootCopy } from "./copy";
 import { ForgetPreviousUser } from "./providers";
 
 export interface DetailOptions {
@@ -54,21 +57,23 @@ export async function renderDetail(
   const tree = (shown: boolean) => (
     <Mode>
       <QueryClientProvider client={client}>
-        <I18nProvider store={store}>
+        <I18nProvider {...rootCopy(PAGE_MESSAGES.drop)} store={store}>
           <ForgetPreviousUser client={client} session={app.session}>
             <LocaleSync api={app.api} session={app.session} store={store} />
             <SessionGate session={app.session}>
               {shown && (
-                <DetailRoute
-                  api={app.api}
-                  session={app.session}
-                  keys={keys}
-                  topups={topups}
-                  loadBridge={loadBridge ?? (async () => app.bridge)}
-                  pollMs={pollMs}
-                  pollLimit={pollLimit}
-                  maxWaitMs={maxWaitMs}
-                />
+                <PageCopy copy={PAGE_MESSAGES.drop}>
+                  <DetailRoute
+                    api={app.api}
+                    session={app.session}
+                    keys={keys}
+                    topups={topups}
+                    loadBridge={loadBridge ?? (async () => app.bridge)}
+                    pollMs={pollMs}
+                    pollLimit={pollLimit}
+                    maxWaitMs={maxWaitMs}
+                  />
+                </PageCopy>
               )}
             </SessionGate>
           </ForgetPreviousUser>

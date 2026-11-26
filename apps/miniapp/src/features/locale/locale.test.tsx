@@ -10,6 +10,7 @@ import {
   type Locale,
   type LocaleStore,
 } from "@drop/i18n";
+import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { createTelebirrBridge } from "@drop/telebirr";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -67,7 +68,7 @@ async function open(options: Parameters<typeof bootApp>[0] = {}) {
   const queryClient = new QueryClient();
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <I18nProvider store={store}>
+      <I18nProvider messages={ALL_NAMESPACES} store={store}>
         <ForgetPreviousUser client={queryClient} session={app.session}>
           <LocaleSync api={app.api} session={app.session} store={store} />
           <Screen app={app} store={store} />

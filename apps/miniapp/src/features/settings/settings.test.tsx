@@ -6,6 +6,7 @@ import { createTelebirrBridge } from "@drop/telebirr";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { holdRequests, openScreen } from "../../test/screen";
 import { SettingsScreen } from "./settings-screen";
 
@@ -33,7 +34,7 @@ afterEach(() => mock.reset());
 afterAll(() => mock.close());
 
 const open = (options: Parameters<typeof openScreen>[1] = {}) =>
-  openScreen((deps) => <SettingsScreen {...deps} />, options);
+  openScreen((deps) => <SettingsScreen {...deps} />, { copy: PAGE_MESSAGES.settings, ...options });
 const phoneSwitch = () => screen.getByRole("switch", { name: "Show my number to bidders" });
 const remindersSwitch = () => screen.getByRole("switch", { name: "Drop reminders" });
 const saves = () => mock.log.filter((entry) => entry.op === "PATCH /me/preferences");

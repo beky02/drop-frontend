@@ -1,5 +1,6 @@
-// Every namespace in both languages: what the root I18nProvider loads until each page loads its own (F21d). Each
-// folder is also its own module, `@drop/i18n/messages/<ns>` (package.json `exports`).
+// Every namespace in both languages, for tests only (`@drop/i18n/testing`, F21d): the apps load the root's namespaces
+// and each page its own (`WithMessages`). Each folder is also its own module, `@drop/i18n/messages/<ns>` (package.json
+// `exports`).
 import type { Messages } from "./app-config";
 import { messages as admin } from "./messages/admin";
 import { messages as auth } from "./messages/auth";
@@ -50,8 +51,8 @@ import { messages as welcome } from "./messages/welcome";
 import { messages as winners } from "./messages/winners";
 import type { Locale } from "./provider";
 
-/** A namespace missing here, or an am.json without an en key, fails typecheck. */
-const NAMESPACES = {
+/** Every namespace, in both languages. A namespace missing here, or an am.json without an en key, fails typecheck. */
+export const ALL_NAMESPACES = {
   admin,
   auth,
   bidLog,
@@ -100,11 +101,3 @@ const NAMESPACES = {
   welcome,
   winners,
 } satisfies { [K in keyof Messages]: Record<Locale, Messages[K]> };
-
-const inLocale = (locale: Locale) =>
-  Object.fromEntries(
-    Object.entries(NAMESPACES).map(([ns, messages]) => [ns, messages[locale]]),
-  ) as Messages;
-
-/** Every namespace's messages, per locale. */
-export const ALL_MESSAGES: Record<Locale, Messages> = { am: inLocale("am"), en: inLocale("en") };

@@ -8,6 +8,10 @@ import {
   readCachedLocale,
   toAppLocale,
 } from "./provider";
+import { messages as placeholder } from "./messages/placeholder";
+
+/** The root's namespaces in these tests. */
+const ROOT = { placeholder };
 
 function Title() {
   const t = useTranslations("placeholder");
@@ -24,7 +28,7 @@ afterEach(() => {
 describe("I18nProvider", () => {
   it("renders English when nothing is cached", () => {
     render(
-      <I18nProvider store={createLocaleStore(browserStorage)}>
+      <I18nProvider messages={ROOT} store={createLocaleStore(browserStorage)}>
         <Title />
       </I18nProvider>,
     );
@@ -35,7 +39,7 @@ describe("I18nProvider", () => {
   it("renders the cached locale and sets <html lang> to it", () => {
     window.localStorage.setItem(LOCALE_STORAGE_KEY, "am");
     render(
-      <I18nProvider store={createLocaleStore(browserStorage)}>
+      <I18nProvider messages={ROOT} store={createLocaleStore(browserStorage)}>
         <Title />
       </I18nProvider>,
     );
@@ -46,7 +50,7 @@ describe("I18nProvider", () => {
   it("uses a fixed locale over the store", () => {
     window.localStorage.setItem(LOCALE_STORAGE_KEY, "am");
     render(
-      <I18nProvider locale="en" store={createLocaleStore(browserStorage)}>
+      <I18nProvider messages={ROOT} locale="en" store={createLocaleStore(browserStorage)}>
         <Title />
       </I18nProvider>,
     );
@@ -56,7 +60,7 @@ describe("I18nProvider", () => {
   it("follows setLocale: the screen, <html lang> and the cache change together", () => {
     const store = createLocaleStore(browserStorage);
     render(
-      <I18nProvider store={store}>
+      <I18nProvider messages={ROOT} store={store}>
         <Title />
       </I18nProvider>,
     );

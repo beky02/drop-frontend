@@ -1,8 +1,8 @@
 "use client";
 
-import { useLayoutEffect, useSyncExternalStore, type ReactNode } from "react";
-import { IntlProvider } from "use-intl";
-import { ALL_MESSAGES } from "./all-messages";
+import { useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { IntlProvider, type IntlError } from "use-intl";
+import { inLocale, type Namespaces } from "./namespaces";
 
 /** The languages with messages. */
 export type Locale = "am" | "en";
@@ -95,13 +95,26 @@ const serverLocale = () => DEFAULT_LOCALE;
 
 type I18nProviderProps = {
   children: ReactNode;
+  /**
+   * What every route reads (F21d): the mini-app's shell `{ common, session, states }`, the admin's `{ common, admin }`.
+   * Each page adds its own with `WithMessages`. A module-level object: it is memoised on its identity.
+   */
+  messages: Namespaces;
+  /** Tests only: fail on a missing message. Default: use-intl's (`console.error`). */
+  onError?: (error: IntlError) => void;
   /** Fix the locale instead of following the store (the admin renders English). */
   locale?: Locale;
   /** Default: the app's `localeStore`. */
   store?: LocaleStore;
 };
 
-export function I18nProvider({ children, locale: fixed, store = localeStore }: I18nProviderProps) {
+export function I18nProvider({
+  children,
+  messages,
+  onError,
+  locale: fixed,
+  store = localeStore,
+}: I18nProviderProps) {
   // The exported HTML is in the default (the server snapshot); the cached or chosen locale applies on hydration.
   const followed = useSyncExternalStore(store.subscribe, store.getLocale, serverLocale);
   const locale = fixed ?? followed;
@@ -111,8 +124,10 @@ export function I18nProvider({ children, locale: fixed, store = localeStore }: I
     document.documentElement.lang = locale;
   }, [locale]);
 
+  const current = useMemo(() => inLocale(messages, locale), [messages, locale]);
+
   return (
-    <IntlProvider locale={locale} messages={ALL_MESSAGES[locale]} timeZone={TIME_ZONE}>
+    <IntlProvider locale={locale} messages={current} timeZone={TIME_ZONE} onError={onError}>
       {children}
     </IntlProvider>
   );

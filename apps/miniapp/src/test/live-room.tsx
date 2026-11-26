@@ -1,7 +1,8 @@
 // Test helpers for the live room (F06a), never imported by app code: `/drop/live?id=` as the app mounts it — the
 // app's API client and session, its QueryClient, its live store (the refetch after snapshots) on F05a's in-memory
 // fake live server, I18nProvider and SessionGate — against the shared mock API, called directly (no interception, so
-// fake timers drive everything).
+// fake timers drive everything). The copy as the app loads it (F21d, ./copy.tsx): `/drop/live`'s set unless the test
+// names another page's, or "all" for a router over several screens.
 import { MOCK_BASE_URL } from "@drop/api";
 import {
   createMockApi,
@@ -22,12 +23,14 @@ import { createBidPrompts } from "../features/live/bid-prompts";
 import { LiveRoute } from "../features/live/live-room-screen";
 import { createAppApi } from "../lib/api";
 import { AppLiveProvider, createAppLive, refetchUserState } from "../lib/live";
+import { PAGE_MESSAGES } from "../lib/page-messages";
 import { createAppQueryClient } from "../lib/query-client";
 import type { Session } from "../lib/session";
 import { SessionGate } from "../lib/session-gate";
 import type { ApiClient } from "@drop/api";
 import type { BidPrompts } from "../features/live/bid-prompts";
 import { memoryStorage, problem } from "./app";
+import { PageCopy, rootCopy, type TestCopy } from "./copy";
 
 /** What a route under test is mounted with: the app's API client, session and the room's bid prompts. */
 export interface RouteDeps {
@@ -48,6 +51,8 @@ export interface LiveRoomOptions {
   storage?: Storage;
   /** The route to mount (default `/drop/live`): the waiting room (F07a), or a test router over several. */
   route?: (deps: RouteDeps) => ReactNode;
+  /** The page's copy (default `/drop/live`'s, strict): the route's own `PAGE_MESSAGES` set, or "all" for a router. */
+  copy?: TestCopy;
 }
 
 /** One page load of the room (the caller sets `?id=` in its next/navigation mock first). */
@@ -60,6 +65,7 @@ export async function renderLiveRoom(
     mock = createMockApi({ liveUrl: FAKE_LIVE_URL }),
     storage = memoryStorage(),
     route = (deps) => <LiveRoute {...deps} />,
+    copy = PAGE_MESSAGES.live,
   }: LiveRoomOptions = {},
 ) {
   /** Every request that left the app, in order: whose token it carried and its key (F06f SEC1). */
@@ -105,10 +111,12 @@ export async function renderLiveRoom(
   /** Each mount of the route: a new `n` unmounts the room and mounts it again (Back and forward). */
   const tree = (n: number) => (
     <QueryClientProvider client={client}>
-      <I18nProvider store={store}>
+      <I18nProvider {...rootCopy(copy)} store={store}>
         <AppLiveProvider live={live}>
           <SessionGate session={app.session}>
-            <Fragment key={n}>{route({ api: app.api, session: app.session, prompts })}</Fragment>
+            <PageCopy copy={copy}>
+              <Fragment key={n}>{route({ api: app.api, session: app.session, prompts })}</Fragment>
+            </PageCopy>
           </SessionGate>
         </AppLiveProvider>
       </I18nProvider>

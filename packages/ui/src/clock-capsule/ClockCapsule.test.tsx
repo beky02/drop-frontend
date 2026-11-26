@@ -1,4 +1,5 @@
 import { I18nProvider } from "@drop/i18n";
+import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { act, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -193,7 +194,7 @@ describe("ClockCapsule", () => {
 
   it("renders a placeholder, not a huge time, from the server snapshot", () => {
     const html = renderToString(
-      <I18nProvider locale="en">
+      <I18nProvider messages={ALL_NAMESPACES} locale="en">
         <ClockCapsule
           mode="live"
           deadlineAt={iso(NOW + 52_000)}

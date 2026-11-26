@@ -3,11 +3,13 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ALL_MESSAGES } from "./all-messages";
+import { ALL_NAMESPACES } from "./all-messages";
 import { useFormatEtb, useFormatNumber, useT } from "./format";
 import { LOCALES, LOCALE_NAMES } from "./locales";
+import { inLocale } from "./namespaces";
 import { I18nProvider, type Locale } from "./provider";
 
+const ALL_MESSAGES = { am: inLocale(ALL_NAMESPACES, "am"), en: inLocale(ALL_NAMESPACES, "en") };
 const { am, en } = ALL_MESSAGES;
 const MESSAGES_DIR = join(import.meta.dirname, "messages");
 const HANDOFF = join(import.meta.dirname, "../../../docs/handoff/i18n/en.json");
@@ -35,7 +37,7 @@ function Copy() {
 
 const renderIn = (locale: Locale) =>
   render(
-    <I18nProvider locale={locale}>
+    <I18nProvider locale={locale} messages={ALL_NAMESPACES}>
       <Copy />
     </I18nProvider>,
   );
@@ -119,7 +121,7 @@ describe("the seeded design copy (F02b AC 1)", () => {
       ["am", "ከዚያ", "ከETB 2 እስከ ETB 40"],
     ] as const) {
       const { unmount } = render(
-        <I18nProvider locale={locale}>
+        <I18nProvider locale={locale} messages={ALL_NAMESPACES}>
           <A4Rows />
         </I18nProvider>,
       );
@@ -140,7 +142,7 @@ describe("the seeded design copy (F02b AC 1)", () => {
 });
 
 describe("one folder per namespace (F21b)", () => {
-  it("the root loads every folder in both languages, each one as its files hold it", () => {
+  it("the test-only set has every folder in both languages, each one as its files hold it", () => {
     expect(Object.keys(en).sort()).toEqual(folders());
     expect(Object.keys(am).sort()).toEqual(folders());
     for (const ns of folders()) {

@@ -11,7 +11,10 @@ language reads. Amharic (`am`) is the other language, complete; a saved one alwa
 | `useFormatEtb()` | `etb(santim)` → `ETB 1,250` (core-ts `formatEtb`) in the current locale |
 | `useFormatNumber()` | `num(2140)` → `2,140` in the current locale: a count shown on its own (A3's "Joined" stat, F04b), never money |
 | `useFormatDate()` | `formatDate(iso, "startsAt")` → `Nov 21, 8:00 PM`, `"day"` → `Nov 21`, in the current locale and always in Addis time (F04a); never a countdown |
-| `I18nProvider` | use-intl's provider with the messages, Addis Ababa time and the locale from `localeStore`; keeps `<html lang>` in step. `locale="en"` fixes it (the admin) |
+| `I18nProvider` | use-intl's provider with the root's namespaces (`messages`, both languages), Addis Ababa time and the locale from `localeStore`; keeps `<html lang>` in step. `locale="en"` fixes it (the admin) |
+| `WithMessages` | a page's own copy (F21d): `<WithMessages add={{ live, detail }}>` merges those namespaces into the nearest provider for the current locale (a namespace already loaded is kept) |
+| `type Namespaces` | some namespaces as their folders export them, `{ live, detail }`: what `I18nProvider` and `WithMessages` take |
+| `@drop/i18n/testing` | tests only: `ALL_NAMESPACES` (every folder) for a mount that renders any screen, and `throwOnMissing` (an `onError` that fails on a missing message) |
 | `localeStore`, `createLocaleStore` | the app's locale: set only from `/me` and `PATCH /me/preferences` answers (the mini-app's `LocaleSync` and `useChangeLocale`, F02b) — screens use `useChangeLocale`; cached in `localStorage["drop.locale.v2"]` (the locale only) for the next first paint; `isSet()` tells a language that was set from the default |
 | `LOCALES`, `LOCALE_NAMES` | the languages with messages, and each one's own name (`አማርኛ`, `English`) for a language switch — code, not messages: the same in every locale, read with `lang` set to that language |
 | `useLocale()` | use-intl's current locale (`am` / `en`) |
@@ -28,9 +31,21 @@ t("detail.rules.0", { fee: etb(entryFeeSantim) }); // lists are numbered keys
 { en, am }`); each JSON file holds that namespace's keys (`live/en.json` is `{ "bid": … }`). There are 47: V1's 20 and
 the handoff's 34 (`docs/handoff/i18n`), 7 of them shared (`common`, `home`, `join`, `result`, `wallet`, `fairness`,
 `limits`: V1's copy until that screen's task replaces it); the handoff's others are `{}` until their screen task fills
-them. A screen task edits only its own folders. The root `I18nProvider` loads every namespace (`all-messages.ts`) until
-each page loads its own (F21d). **A new namespace** is a folder with all three files, one line in `app-config.ts`
-(its type) and one in `all-messages.ts` (typecheck and `messages.test.tsx` fail without them).
+them. A screen task edits only its own folders. **A new namespace** is a folder with all three files, one line in
+`app-config.ts` (its type) and one in `all-messages.ts` (the test-only set; typecheck and `messages.test.tsx` fail
+without them).
+
+**Each page loads its own copy** (F21d). The mini-app's root loads only what its shell reads on every route — `common`,
+`session` (the failed sign-in) and `states` (G1–G7) — from `apps/miniapp/src/lib/root-messages.ts`; the admin's loads
+`common` and `admin`. Each mini-app `page.tsx` wraps its screen in `<WithMessages add={PAGE_MESSAGES.<page>}>`
+(`apps/miniapp/src/lib/page-messages.ts`): every namespace the screen and its components read, by `useT("<ns>")` or a
+dotted key from `useT()`. `page.tsx` is a server component, so a page's namespaces reach the browser in that page's
+payload only; never import `page-messages.ts` from a client component (it would bundle every page's copy). Both
+languages ride with each page (the owner, 26 Nov 2026; loading only the active locale is F12's). A namespace a page
+leaves out typechecks (`Messages` types every namespace) but shows its raw key and logs `MISSING_MESSAGE`:
+`e2e/messages.spec.ts` checks every route in both languages, and the Detail and room test mounts load only their page's
+set and throw on a missing message. `packages/ui`'s `States` reads `live.dailyLink` (G6 with a limits link) and
+`claim.editPhone` (G7): a page that renders those variants loads `live` / `claim`.
 
 **Messages** (then two files, `src/messages/{am,en}.json`) were seeded in F02b from `docs/design/copy/` with three changes:
 every `ETB {x}` became `{x}` (amounts are passed already formatted, so one formatter prints every amount —

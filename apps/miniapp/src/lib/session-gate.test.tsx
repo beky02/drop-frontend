@@ -2,6 +2,7 @@
 import { idempotencyHeader, meQuery, newIdempotencyKey, unwrap, type ApiClient } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { I18nProvider, type Locale } from "@drop/i18n";
+import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { createTelebirrBridge } from "@drop/telebirr";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 import { QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
@@ -29,7 +30,7 @@ afterAll(() => mock.close());
 
 function renderGate(app = bootApp(), locale: Locale = "en") {
   render(
-    <I18nProvider locale={locale}>
+    <I18nProvider messages={ALL_NAMESPACES} locale={locale}>
       <SessionGate session={app.session}>
         <h1>Route content</h1>
       </SessionGate>
@@ -157,7 +158,7 @@ describe("CONSENT_REQUIRED from any request sends the user to A1 (design-spec §
   function renderApp(app: ReturnType<typeof bootApp>, children: React.ReactNode) {
     render(
       <QueryClientProvider client={createAppQueryClient(app.session)}>
-        <I18nProvider locale="en">
+        <I18nProvider messages={ALL_NAMESPACES} locale="en">
           <SessionGate session={app.session}>{children}</SessionGate>
         </I18nProvider>
       </QueryClientProvider>,
@@ -264,7 +265,7 @@ describe("a hand-over (F02e)", () => {
     }
     const app = bootApp();
     render(
-      <I18nProvider locale="en">
+      <I18nProvider messages={ALL_NAMESPACES} locale="en">
         <SessionGate session={app.session}>
           <Taps />
         </SessionGate>

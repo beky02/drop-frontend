@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { LocaleSync } from "../src/features/locale/locale-sync";
 import { API_MODE, apiReady, session } from "../src/lib/api";
 import { AppLiveProvider, createMiniappLive } from "../src/lib/live";
+import { ROOT_MESSAGES } from "../src/lib/root-messages";
 import { createAppQueryClient, forgetPreviousUser } from "../src/lib/query-client";
 import { SessionGate } from "../src/lib/session-gate";
 
@@ -31,10 +32,11 @@ export function Providers({ children }: { children: ReactNode }) {
   }, []);
 
   // The session signs in through telebirr (or restores the stored one), sends a first-time user to /welcome and
-  // shows a failed sign-in with a retry; the locale follows /me once signed in (F02b).
+  // shows a failed sign-in with a retry; the locale follows /me once signed in (F02b). The root's copy is what the
+  // shell reads on every route; each page adds its own (`WithMessages`, F21d).
   return (
     <QueryClientProvider client={queryClient}>
-      <I18nProvider>
+      <I18nProvider messages={ROOT_MESSAGES}>
         <LocaleSync />
         <AppLiveProvider live={live}>
           <SessionGate>{children}</SessionGate>

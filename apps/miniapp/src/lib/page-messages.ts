@@ -1,0 +1,51 @@
+// Each page's namespaces beyond the root's (`common`, `session`, `states`: ./root-messages.ts), F21d. A page passes its
+// set to `<WithMessages>` from `page.tsx`, a server component, so the JSON reaches the browser in that page's payload
+// and nowhere else. Import this module only from `app/**/page.tsx` and tests: a client component importing it would
+// bundle every page's copy into its chunk.
+//
+// A page lists every namespace its screen and that screen's components read, by `useT("<ns>")` or a dotted key from
+// `useT()` (`t("live.verified")`). A missing one is a raw key on screen and a `MISSING_MESSAGE` in the console
+// (e2e/messages.spec.ts; the Detail and room test mounts throw on it). `States` reads `live.dailyLink` (G6 with
+// `onLimits`) and `claim.editPhone` (G7): only a page that renders those variants needs `live` / `claim` for them.
+import type { Namespaces } from "@drop/i18n";
+import { messages as claim } from "@drop/i18n/messages/claim";
+import { messages as detail } from "@drop/i18n/messages/detail";
+import { messages as fairness } from "@drop/i18n/messages/fairness";
+import { messages as home } from "@drop/i18n/messages/home";
+import { messages as how } from "@drop/i18n/messages/how";
+import { messages as join } from "@drop/i18n/messages/join";
+import { messages as limits } from "@drop/i18n/messages/limits";
+import { messages as live } from "@drop/i18n/messages/live";
+import { messages as placeholder } from "@drop/i18n/messages/placeholder";
+import { messages as result } from "@drop/i18n/messages/result";
+import { messages as settings } from "@drop/i18n/messages/settings";
+import { messages as topup } from "@drop/i18n/messages/topup";
+import { messages as wait } from "@drop/i18n/messages/wait";
+import { messages as welcome } from "@drop/i18n/messages/welcome";
+
+export const PAGE_MESSAGES = {
+  /** `/`: the list, recent winners, the balance chip, `DropCard`. (`detail`'s `TagChip` is Detail's only.) */
+  home: { home },
+  /** `/welcome` (A1). */
+  welcome: { welcome },
+  /** `/drop`: Detail, the join sheets (`live.dailyLink`, the top-up), `PhaseBadge` (`live`), `Chip` (`home`). */
+  drop: { detail, home, join, live, topup },
+  /** `/drop/wait`: the waiting room, `StartCountdown`, the top-up sheet (`join`, `live`, `topup`), `Chip`. */
+  wait: { wait, detail, home, join, live, topup },
+  /** `/drop/live`: the room, the bid and top-up sheets, the ui's live parts, `PhaseBar` (`detail`), `Chip` (`home`). */
+  live: { live, detail, home, join, topup },
+  /** `/drop/result`: the result, its claim button (`claim`), `DropCard` (`home`, `detail`). */
+  result: { result, claim, detail, home },
+  /** `/claim`, and its G7 (`claim.editPhone`). */
+  claim: { claim },
+  /** `/settings`. */
+  settings: { settings },
+  /** `/settings/limits`: the screen, its sheets (`settings`), `LimitBar`. Its G6 has no limits link. */
+  limits: { limits, settings },
+  /** `/settings/how`. */
+  how: { how },
+  /** `/settings/fairness`: the screen and the drop log (`live.verified`, `detail.*`, `result.*`). */
+  fairness: { fairness, detail, live, result },
+  /** `/practice`, `/settings/help`, `/wallet`: `RoutePlaceholder` until their screens are built. */
+  placeholder: { placeholder },
+} as const satisfies Record<string, Namespaces>;
