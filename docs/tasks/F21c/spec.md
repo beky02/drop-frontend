@@ -1,7 +1,7 @@
 ---
 id: F21c
 title: "V2 base: every V2 route, drop links in one place, the shell slots"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F21d]
 lane: A
 backend: [] # nothing: placeholder pages and links, on contract 0.12.1

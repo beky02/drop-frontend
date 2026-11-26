@@ -90,3 +90,35 @@ All fixes after the panel are proven by breaks and not re-reviewed (none was a B
 ## Follow-ups
 - F25: when `?code=` arrives, refuse `code` in `dropHref`'s extra query too (SEC1); never pass a non-literal `path` (SEC2).
 - A 404 screenshot state in `screens.spec.ts` (design D1).
+
+## Acceptance criteria
+| AC | Status | Evidence |
+|---|---|---|
+| 1 | MET | `routes.test.ts` 5/5; `check-static-export.test.mjs` 26/26; F20e's `e2e/routes.spec.ts` in the final verify: 52 placeholder runs (26 placeholders × en, am) pass `checkScreen()` |
+| 2 | MET | `links.test.ts` 7/7, `use-drop-id.test.ts` 6/6; `rg 'get\("id"\)'` = AC2's list; smoke: a drop placeholder shows a valid id and not `demo-drop` |
+| 3 | MET | every V1 area spec with `checkScreen()` in the final verify (344 area-spec runs passed) |
+| 4 | MET | final `pnpm verify` below |
+| 5 | MET | `providers-slots.test.tsx` (session gate › config gate › shell, red when reordered); `providers.test.tsx` (real slots) |
+
+## Final `pnpm verify`
+On `09dfbbc` (this branch with main `28321c6`, F20e, merged in), under the cross-lane lock (taken 20:21:40, removed at
+the end): **exit 0, 3 m 50 s**. check PASS (miniapp 1082, ui 522, i18n 30, api 1305, live 222, core-ts 164, config 57,
+telebirr 15, scripts 179); build PASS (37 routes); size PASS (largest `/drop/live` 274.73 kB, smallest 242.63); e2e live
+37, static 662, dev 2 passed; no flaky test. A first `pnpm check` after the merge timed out one `packages/ui` test
+(`tokens.test.ts`, 5.9 s against 5 s, load average 11 while lane B worked); alone it passes in 1 s and the re-run of
+`pnpm check` was green.
+
+## What changed
+- 23 V2 routes as placeholders with their handoff titles (en, am), each in `routes.ts` with its boards and task.
+- `links.ts` (`dropHref`, `readDropRef`) and `useDropId()` (+ `useV1DropId()` for the four V1 screens' one line).
+- The `ConfigGate` and `AppShell` slots in the providers, for F25 and F24.
+- Every built route 0.24–0.40 kB smaller than main (the 404 boundary carries only `notFound`).
+
+## Deviations from the design
+None: placeholders only.
+
+## Contract requests
+None.
+
+## Gaps
+- `?code=` links and reads wait for F23/F25 (0.13.x); a `?code=`-only URL reads "not available" (plan D6).
