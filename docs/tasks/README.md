@@ -23,23 +23,26 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 26 Nov 2026, main `cf4d5ca` ([F22b](F22b/spec.md) merged into local main; not pushed).
+Updated 26 Nov 2026, main `d93f708` ([F22c](F22c/spec.md), [F21a](F21a/spec.md) merged into local main; not pushed;
+[F22](F22/spec.md) closed).
 
-- **In flight:** lane A [F21](F21/spec.md)'s first split, F21a (tokens) — implementing on `task/F21a-tokens`
-  (`2a6f6df`); the split specs F21a → F21b → F21c are on that branch until it merges.
-- **Next:** lane B [F22c](F22c/spec.md) — the `x-implemented` marks as tables, and the sync from a worktree (M,
-  ~1–1.5 h). Lane B's order (F22 → F20c → F23): it closes the F22 parent, which F23 waits on.
-- **Then:** lane B [F20c](F20c/spec.md) → [F23](F23/spec.md) → [F25](F25/spec.md); lane A F21b → F21c →
-  [F24](F24/spec.md). F21c's e2e (AC3, AC5) needs F20c's `checkScreen()`.
-- **Alongside, own session:** F21a (lane A, in flight) owns `packages/ui` tokens, styles and tests, design-spec-v1.md;
-  F22c owns `scripts/sync-contracts*`, its fixtures, `implemented.gen.ts`: no shared file. Low risk.
-- **Your asks:** the `.claude/` port lines, and frontend-patterns' two `queries.ts` lines (F22b); money-copy.md by F27.
-- **Your asks, design:** the 5 V2 canvas contradictions (design-spec §2 item 17, O41) before F24's shell.
+- **In flight:** none.
+- **Next:** lane B [F20c](F20c/spec.md) part 1 — `checkScreen()`, its fixture, `check-screen.spec.ts` (AC1; S, ~1 h).
+  F20c is L (~4–4.5 h): split at its gate into F20c (AC1), F20e (area specs, AC2), F20f (stories' checks, e2e typecheck).
+- **Then:** lane B F20e → F20f → [F23](F23/spec.md) → [F25](F25/spec.md); lane A F21b → F21d → [F21c](F21c/spec.md)
+  (its verify after F20e) → [F24](F24/spec.md) (bottom nav) → [F26](F26/spec.md) Home, after F24 and F25.
+- **Alongside, own session:** lane A [F21b](F21b/spec.md) part 1 — namespace folders, `check-i18n` per folder (AC1;
+  M, ~1.5 h; AC2 `WithMessages` → F21d, the owner's rule). No shared file; F20c reads messages via `e2e/routes.ts` only.
+- **Lanes:** one final `pnpm verify` at a time (F21a's ran 39 min and failed under the other lane's load; alone 84 s).
+- **Your asks:** does the 0.13.0 pre-approval cover 0.13.1/0.13.2 (F23); F20c's V1 Amharic headings: exempt or list;
+  money-copy.md's Home rows (§11, before F26); `APP_BUILD` (F25's gate); `contracts/SYNC.md:9`; the `.claude/` lines.
+- **Your asks, design (before F24):** confirm the 5 canvas contradictions (design-spec §2 item 17, O41); F21a's three
+  contrast calls (avatar initials, `muted`, focus and field rings; BACKLOG §2).
 - **Pre-approved (the owner, 25 Nov 2026):** the 0.13.0 sync (F23) and B26's golden patch (F37).
-- **Waiting on others:** drop-backend's 0.13.1 on its local main (`abbbabd`) → [F23](F23/spec.md) syncs it with the
-  breaking changes (not on its own: main would go red); B26's golden patch → [F37](F37/spec.md).
-- **Before real users:** BACKLOG §1's combined review pass (now with F20a's `7772e88`, F20b's `a7f6a30`, F22a's
-  `67fd7b6`, F20d's `42e6b56` and F22b's `8357fad`), proposed for F12.
+- **Waiting on others:** drop-backend B19, B21–B23 unbuilt in 0.13.1 → [F26](F26/spec.md) live mode (mocks meanwhile);
+  B18a's 0.13.2 on its branch, not main → F23's sync version; B26's golden patch → [F37](F37/spec.md).
+- **Before real users:** BACKLOG §1's combined review pass (with F20a's `7772e88`, F20b's `a7f6a30`, F22a's `67fd7b6`,
+  F20d's `42e6b56`, F22b's `8357fad`, F22c's `ca92bb1`, F21a's `d8e4ede`), proposed for F12.
 - **Deferred:** [F14](F14/spec.md), [F10c](F10c/spec.md), [F10d](F10d/spec.md), [F08b](F08b/spec.md) superseded by V2
   (plan §1); [F04f](F04f/spec.md) folded, closes with F33; [F06i](F06i/spec.md) with safer play (P5);
   [F04g](F04g/spec.md) phase 2 (top-ups); [F11](F11/spec.md), [F12](F12/spec.md) after F36.
@@ -110,11 +113,14 @@ Updated 26 Nov 2026, main `cf4d5ca` ([F22b](F22b/spec.md) merged into local main
 | [F20b](F20b/spec.md) | V1 token aliases: free the three names V2 reuses | — | F20a | done |
 | [F20c](F20c/spec.md) | checkScreen() and one e2e spec per area | — | F20a | todo |
 | [F20d](F20d/spec.md) | Fake timers in the kept-order and use-join tests | — | F20b | done |
-| [F21](F21/spec.md) | V2 base: tokens, i18n per namespace, every V2 route, links | — | F20b | todo |
-| [F22](F22/spec.md) | Mocks and queries per area, the x-implemented gate (F22a, F22b done; F22c open) | — | F20a | in_progress |
+| [F21](F21/spec.md) | V2 base: tokens, i18n per namespace, every V2 route, links (F21a done; F21b, F21c open) | — | F20b | in_progress |
+| [F21a](F21a/spec.md) | V2 tokens: the handoff's tokens and theme, V1 kept by aliases, contrast | — | F20b | done |
+| [F21b](F21b/spec.md) | V2 base: i18n per namespace, each page loads its own copy | — | F21a | todo |
+| [F21c](F21c/spec.md) | V2 base: every V2 route, drop links in one place, the shell slots | — | F21b | todo |
+| [F22](F22/spec.md) | Mocks and queries per area, the x-implemented gate (F22a, F22b, F22c done) | — | F20a | done |
 | [F22a](F22a/spec.md) | Mocks per area | — | F20a | done |
 | [F22b](F22b/spec.md) | Queries per area, and every read aborts | — | F20a | done |
-| [F22c](F22c/spec.md) | The x-implemented gate: the contract's marks as tables | — | F20a | todo |
+| [F22c](F22c/spec.md) | The x-implemented gate: the contract's marks as tables | — | F20a | done |
 | [F23](F23/spec.md) | Contract 0.13.0: sync and the breaking changes | — | F22, F20c | todo |
 | [F24](F24/spec.md) | V2 kit, app shell, zustand | V2Home, V2HomeFirst, V2Drops, V2Winners, V2Me, V2Detail, … | F21 | todo |
 | [F25](F25/spec.md) | Fake server for the core loop, /config | — | F23 | todo |

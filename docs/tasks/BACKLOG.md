@@ -40,8 +40,16 @@ touch. Proposed for F12. Not decided yet.
 | F22a | `5af0d44` | spec, quality, money, contract PASS (MINORs only) | `67fd7b6` (M1 join's sample spend, wallet's ledger and `me.limits` compared; Q1 every composer lists all 13 areas; Q4 no area value-imports a composer; Q2 co-located area tests allowed; Q3, Q5, Q6 comments). Red then green in the report: M1, Q1, Q4, Q2; C1, S1, S2 report or spec text only |
 | F20d | `35cdfe0` | spec, quality, money PASS (MINORs only) | `42e6b56` (test code only: Q1 use-join's 429 resend bounded on both sides of `Retry-After` with no real-time `waitFor` before the jump; Q2 one `jump` helper; Q3 a comment; Q4 kept-order 5f checks a `/me` resend one limit later; S3 a plan row). Red then green in the report: Q1 (R1, R1'), Q4; Q2, Q3, S3 naming, comment or doc edits |
 | F22b | `52f67c0` (code `05eced2`) | spec, quality, contract, money PASS (MINORs only); perf-budget not on the panel (size +0.90 to +0.99 kB per route, below its +3 kB trigger) | `8357fad` (S1/Q1 `areas.test.ts`'s fixed list of query names removed, red then green with a spare query in the report; Q7 the `…Query` naming rule and Q8 the shim's reason and `keys.ts`'s roots in comments; S3 plan D7 reworded) |
+| F22c | `8ce54be` | spec, quality, contract PASS (MINORs only) | `ca92bb1` (script and test code: Q1/C2 a path-level parameter's values and pending keyed per operation; Q2/C3 two marks with one key and one task kept; Q3 every problem in one refusal; C4 an unmarked `$ref` to a marked schema refused; C5 a `requestBody` property; Q4 Prettier asserted; Q5 `toEqual`; Q6 five x-pending cases; Q7 `found` asserted; S1 plan names). Red then green in the report: all (7 tests failing before the fix) |
+| F21a | `e160d39` | spec, quality, design-match, a11y-i18n PASS (MINORs only) | `d8e4ede` (S1 Amharic H1–H3 and Title at 1.5 via `text-v2-title`; Q1 the guard reads `var(--x, …)`, `text-(--x)` and theme variables; Q3 Tailwind's default shadows and `leading-*` reset; Q2, Q4–Q8 guard and contrast tests; A2 reduced motion on `::backdrop`; A4 the exact `muted` list), `b106f3a` docs only (S3, D3, A1, A6). Each proven by a break in the report |
 
 ## 2. Waiting on someone outside this repo
+
+- [ ] **The owner, design: three contrast calls before [F24](F24/spec.md) builds the kit** (`F21a` follow-ups):
+  avatar initials (white on `avatar-2` 4.18:1, `avatar-4` 4.23:1: AA only as large text, the boards draw 12–14 px): a
+  larger initial or darker colours; `muted` under 3:1 as an icon colour (`stage` 2.91, `line-soft` 2.89) and 3.29:1 as
+  placeholder text on white; `--ring-focus` invisible on indigo surfaces (also presets' "selected" mark) and `--ring-1`
+  as a field boundary 1.26:1 (`F21a A3`): an outer offset outline, for example.
 
 - [ ] **drop-backend, request 014** (top-up final status): blocks [F04g](F04g/spec.md) (F04e's part B and A3), which
   blocks real top-ups. More urgent since 24 Nov 2026: every bid is paid from the balance (ADR-F09).
@@ -90,8 +98,8 @@ touch. Proposed for F12. Not decided yet.
 
 ## 3. Contracts
 
-- [ ] `contracts: sync 0.12.2` as its own PR, after the owner's yes (we are on 0.12.1; 0.12.2 is drop-backend's main).
-  For it: drop-backend's changelog says to trust a first 201 when a double-tapped join's retry answers `JOIN_CLOSED`
+- [ ] **→ F23:** `contracts: sync 0.12.2` is no longer its own PR: drop-backend's main is at 0.13.1 (`abbbabd`), so
+  F23's 0.13.x sync carries 0.12.2 (the owner pre-approved the 0.13.0 sync, 25 Nov 2026). For it: drop-backend's changelog says to trust a first 201 when a double-tapped join's retry answers `JOIN_CLOSED`
   at the start; our `VERSION` 0.12.1 names older text than drop-backend's 0.12.1; a repeat of a join key while the
   first runs answers 503 with `Retry-After` (F04f's Retry-After row) (`F04e` contract notes).
 - [ ] Update the statuses of contract requests 001–013: all but 004 still say `proposed`, though syncs answered some
@@ -332,26 +340,21 @@ Already in its spec: focus after a hand-over, `LocaleSync` after a hand-over, HT
   Gaps).
 
 ### From F20b — V1 token aliases (25 Nov 2026)
-- [ ] **F23 (and any V1 edit before F21 merges) —** V1 code uses `text-v1-secondary`, `text-v1-body` and
-  `shadow-v1-sheet`, never `text-text-2`/`text-text-3`/`shadow-sheet`: F21 gives those names V2's values (`F20b`
-  follow-up). Name it at F23's plan gate.
-- [ ] **F21 —** a guard that keeps V1 files off `text-text-2/3`, `*-text-2`, `shadow-sheet` and the reused `var()`s
-  until F36 deletes V1 (a test or lint rule; F21 decides how V1 and V2 files are told apart) (`F20b Q2`).
-- [ ] **F21 —** `packages/ui/README.md:24`, `:27` ("offline text is `text-2`") and
-  `.claude/skills/frontend-patterns/SKILL.md:231` (asks first): one line that V1 code uses the `v1-*` aliases until F36
-  (`F20b` follow-up, `Q5`).
+F21a (merged `d93f708`) did the two F21 rows: the V1/V2 guard (`tokens.test.ts` over `src/v1-files.txt`) and the
+`v1-*` lines in `packages/ui/README.md` and frontend-patterns.
+- [ ] **F23 (and any V1 edit) —** V1 code uses `text-v1-secondary`, `text-v1-body` and `shadow-v1-sheet`, never
+  `text-text-2`/`text-text-3`/`shadow-sheet`, which carry V2's values since F21a; its guard now fails a V1 file that
+  mixes them (`F20b` follow-up). Name it at F23's plan gate.
 - [ ] **F20c —** `home-demo-collapsed` captures before the product images and the balance chip load (a load race, one
   run in three): its area spec waits for them before `checkScreen()` (`F20b D1`).
 - [ ] **F38 —** the stories F20b renamed were never rendered after the rename (`pnpm screens` dropped stories in
   F20a); F38's component tests are their first render since (`F20b` Gaps).
 
 ### From F22a — mocks per area (26 Nov 2026)
-F22a's money MINOR (join's spend and wallet's ledger never compared, `F22a M1`) was fixed in `67fd7b6` (§1).
+F22a's money MINOR (join's spend and wallet's ledger never compared, `F22a M1`) was fixed in `67fd7b6` (§1). The
+"sync from a worktree" row was done by F22c (merged `9c60f58`) and is removed.
 - [ ] **F12 —** `drop.mocks.sim` among `scripts/api-mode.mjs`'s live-build markers: `live-demo/flag.ts` alone has no
   marker. First prove `flag.ts` stays out of the live build (`F06h SEC1`, no row until F22a's follow-up).
-- [ ] **F22c —** from a worktree, `scripts/sync-contracts.mjs`'s default `../drop-backend/contracts` resolves from the
-  worktree, so `pnpm contract:sync --check` exits 2 there: resolve it from the main checkout, or the docs say to set
-  `CONTRACTS_SRC` (F22a contract-keeper note, follow-up). F23 syncs from a worktree.
 - [ ] **F26, F31 (the PM) —** both own `packages/api/src/queries/winners.ts` and `mocks/areas/winners/**` (F26 lane A,
   F31 lane B): never run them at once, or split the area's files at F26's scope (F22a contract-keeper note).
 
@@ -375,11 +378,39 @@ F04f's A5 is done for `packages/api` (merged `cf4d5ca`); fixes `8357fad` are in 
 
 ### From F20d — fake timers (26 Nov 2026)
 The fairness timeout row ("From F20a") was done by F20d (`32ca44e`) and is removed. Fixes `42e6b56` are in §1.
-- [ ] **The PM —** two lanes' uncached `pnpm check` at once was never measured; the 15 s ceilings in `kept-order.test.tsx`
-  and `fairness.test.tsx` are the margin. Note the slowest cases the first time both lanes run a full check (F21 with
-  F22c or F20c); a case past 10 s gets a row (`F20d` Gaps).
+- [ ] **The PM — measured once (F21a's final `pnpm verify`, 26 Nov 2026, beside F22c's lane):** attempt 1 took 39 min
+  and failed 10 miniapp test files (first a 17 s timeout in the live room's "TOO_LATE before the phone's clock reaches
+  0:00" (`F06b D4`), then 4–21 ms cascades in claim and the live room); the same suite alone passed in 84 s, attempt 2
+  whole. F22c's runs beside it timed out nothing. Lane rule proposed for plan §2: **one final `pnpm verify` at a time**
+  (the PM holds the other lane's until the first ends; `pnpm check-changed` and single tests may overlap). A turbo or
+  Vitest worker cap would need F20a's root scripts: only if the rule isn't enough (`F20d` Gaps, `F21a` Gaps).
 - [ ] **F27 —** most of kept-order's ~10 s left is `waitFor`'s own real-time polling (≈50 ms per unmet check): a
   Testing Library fake-timer setting or loops in place of `waitFor`/`findBy`, if F27 keeps the file (`F20d` Gaps).
+
+### From F22c — the `x-implemented` marks (26 Nov 2026)
+Fixes `ca92bb1` are in §1. On 0.12.1 every table in `implemented.gen.ts` is empty; nothing imports it until F23.
+- [ ] **F23 (contract-keeper C1) —** a mark reached through a `$ref` is listed at its component only: link it to the
+  operations that use it (0.13.1: `PATCH /me/preferences` → `PreferencesPatch.homeChecklistHidden`, B22, which F26
+  sends; a `$ref` enum; a component parameter), as an operation → body-schema table or `<op> body.<field>` entries.
+  F23's plan gate adds `scripts/sync-contracts.mjs`, its test and `scripts/fixtures/contract-marks/**` to its `owns`.
+- [ ] **F23 —** `isImplemented` takes the table (kind) as well as the key (the fixture's `ws:round.tick` is a message
+  and a property); re-run F22c's AC2 cross-check against drop-backend's `contract_marks` at the sync (a hand run with
+  scratch scripts: nothing re-runs it); YAML 1.2 here, 1.1 there (`yes/no/on/off`, `<<:`; none in 0.13.1) (`F22c` Gaps).
+- [ ] **The owner (a guarded file) —** `contracts/SYNC.md:9` says the sync regenerates two files; it is three since
+  F22c (`implemented.gen.ts`). `contracts/` is denied to every session (`F22c C6`).
+
+### From F21a — V2 tokens (26 Nov 2026)
+Fixes `d8e4ede`, `b106f3a` are in §1; the owner's three contrast calls for F24 are in §2.
+- [ ] **F20c (the owner's call at its gate) —** `checkScreen()`'s Amharic line-height ≥ 1.5 rule fails V1's headings
+  (Display 26/34, Title 18/24), which can't change before F36: exempt V1 headings or list them (`F21a` follow-up).
+- [ ] **F24 —** a paragraph style `text-v2-para` (15/22, Amharic 15/23) in `styles.css` and the `[lang]` blocks, not
+  `leading-[22px]` (Amharic would sit at 1.47) (`F21a D2`); the handoff's `.tabular`, `.clock-live`, `.btn-primary`,
+  `.btn-secondary` become kit components; buttons take a min-height (an Amharic Body L two-line label is 48 px of text);
+  interactive chips `min-h-tap-min` (`--chip-h` 36 and `--pill-h` 28 are visual heights) (`F21a` notes).
+- [ ] **Every V2 screen task (the PM) —** a V1 file rewritten in place deletes its line in `packages/ui/src/v1-files.txt`;
+  both lanes edit that one list (a one-line merge conflict the second merge resolves).
+- [ ] **F36 (the owner, can wait) —** rename `rounded-v2-card`, `rounded-v2-btn`, `text-v2-body`, `text-v2-title` back to
+  the plain names once V1 is gone, or keep them; delete `src/v1-files.txt` and its guard.
 
 ### Tooling and tests (small chores, no task)
 - [ ] The session: a test for a settled ticket's timer (`F05e LC8/Q8`); drop `attemptGen` for `ticketAbort`
@@ -388,13 +419,15 @@ The fairness timeout row ("From F20a") was done by F20d (`32ca44e`) and is remov
   (`F06e C2`); clock and limit rules in the mock's bid handler (`F06e C4`); an observable instead of the fixed
   `healthyAfterMs` wait (`F06e Q6`); share the panel's off key with e2e (`F06e Q10`).
 - [ ] The frontend-patterns skill: a live-room section (`F06`) and F04e A14's one line; its two
-  `packages/api/src/queries.ts` lines (~78, ~93) → `queries/<area>.ts` (`F22b`). Editing `.claude/` asks first; F21a
-  edits the same file (its token line), so after F21a merges.
+  `packages/api/src/queries.ts` lines (~78, ~94) → `queries/<area>.ts` (`F22b`). Editing `.claude/` asks first; F21a's
+  token line in the same file has merged (`d93f708`), so it can go now.
 - [ ] Lint: no `*Part` import from `@drop/api` in apps, and no value import of `./keys` inside
   `packages/api/src/queries/` (a cycle, which throws at load in every test) (`F22b Q4`, `Q6`).
 - [ ] `.claude/` names the main checkout's ports (asks first): the SessionStart hook's dev-server check (:3000/:3001),
   the task skill's `curl localhost:3000`, `launch.json`, frontend-patterns' 127.0.0.1:4175 → "this checkout's ports"
   (`node scripts/ports.mjs`); frontend-patterns' `pnpm screens` now runs the whole static project (`F20a` follow-up).
+  In the same hook, `.claude/hooks/session-start.mjs:103` resolves `../drop-backend/contracts` from a worktree, the bug
+  F22c fixed in the sync (`defaultSource`, plan D6): reuse it, so a lane's drift report reads the right checkout.
 - [ ] The PM, on main: [docs/v2/plan.md](../v2/plan.md) still gives Storybook's removal to F20b (§3's dependencies
   row, §5's heading; F38's since `5696c43`); §1's F20a title still lists fake timers, and §1, §2 have no F20d (`F20a
   S7`, again in F20d's follow-ups); §1's F04f row still folds A11 into F20a (done by F20d), and so does F04f's spec

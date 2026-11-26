@@ -1,7 +1,7 @@
 ---
 id: F22
 title: "Mocks and queries per area, the x-implemented gate"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked | superseded (parent: open while a split is)
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded (parent: open while a split is)
 depends_on: [F20a]
 lane: B
 backend: [] # nothing: a move, and a generator run on 0.12.1 (no marks)
@@ -79,7 +79,7 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 ## Notes
 - drop-backend's 0.13.0 draft (task/B17) has three marks, not one: `x-implemented: false` + `x-task`,
   `x-unimplemented-values` and `x-pending`. The generator reads all three; F23 gates on the first two.
-- `implemented.gen.ts` is generated: the edit hook in `.claude/settings.json` blocks `schema.d.ts` and `ws-types.ts`
-  but not this file; the owner may add it.
+- `implemented.gen.ts` is generated, and denied by the edit guard (`.claude/hooks/protect-files.mjs`, in worktrees too
+  since `3bc3a6d`), as `schema.d.ts` and `ws-types.ts` are.
 - Gate: docs/v2/plan.md §4. Copy: English and Amharic in the task's own namespace; money lines only from
   docs/v2/money-copy.md.
