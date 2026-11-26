@@ -1,0 +1,12 @@
+{
+  "title": "Wallet",
+  "balance": "Balance",
+  "topup": "Top up with telebirr",
+  "today": "Spent today",
+  "limits": "My limits",
+  "todayH": "Today",
+  "bidRow": "Bid #{n} · {product}",
+  "entryRow": "Entry fee · {product}",
+  "topupRow": "Top-up · telebirr",
+  "credit": "+{amount}"
+}

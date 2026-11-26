@@ -2,7 +2,7 @@
 id: F21c
 title: "V2 base: every V2 route, drop links in one place, the shell slots"
 status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
-depends_on: [F21b]
+depends_on: [F21d]
 lane: A
 backend: [] # nothing: placeholder pages and links, on contract 0.12.1
 owns: ["apps/miniapp/app/**/page.tsx (the 23 new placeholders)", "apps/miniapp/app/providers.tsx (the two slots)",
@@ -10,7 +10,7 @@ owns: ["apps/miniapp/app/**/page.tsx (the 23 new placeholders)", "apps/miniapp/a
   apps/miniapp/src/routes.test.ts, apps/miniapp/src/lib/links.ts, apps/miniapp/src/lib/links.test.ts,
   apps/miniapp/src/lib/use-drop-id.ts, apps/miniapp/src/lib/use-drop-id.test.ts,
   apps/miniapp/src/components/IdRoute.tsx, apps/miniapp/src/components/IdPlaceholder.tsx,
-  "packages/i18n/src/messages/common/* (the `placeholder.*` titles)",
+  "packages/i18n/src/messages/placeholder/* (the `placeholder.*` titles, a folder since F21b)",
   "e2e/routes.ts (`needsDrop`)", "e2e/smoke.spec.ts (`needsDrop` only)",
   "the one `get(\"id\")` line in each V1 screen: features/{drop/detail,result/result,claim/claim,fairness/fairness}-screen.tsx",
   "docs/tasks/F21c/**"]
@@ -24,7 +24,7 @@ touches_security: false
 # F21c — routes, links, slots
 
 **Design frames:** none (placeholders)  
-**Depends on:** F21b; its final `pnpm verify` waits for F20e (`e2e/routes.spec.ts` on F20c's `checkScreen()`, lane B)  
+**Depends on:** F21d (lane A's order F21b → F21d → F21c; its 23 new pages follow F21d's `<WithMessages>` rule); its final `pnpm verify` waits for F20e (`e2e/routes.spec.ts` on F20c's `checkScreen()`, lane B)  
 **Read first:** CLAUDE.md rule 1, docs/v2/routes.md, docs/v2/plan.md §3–§4, `apps/miniapp/src/routes.ts`,
 `apps/miniapp/app/providers.tsx`, `apps/miniapp/src/lib/drop-id.ts`, `e2e/routes.ts`, docs/tasks/F21/spec.md (the
 parent). Split from F21 (the owner, 26 Nov 2026).

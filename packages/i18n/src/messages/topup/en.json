@@ -1,0 +1,17 @@
+{
+  "title": "Top up with telebirr",
+  "balance": "Your balance",
+  "pick": "Choose an amount",
+  "custom": "Or type your own amount",
+  "range": "{min} to {max}",
+  "invalid": "Type a whole amount from {min} to {max}.",
+  "note": "Top-ups stay in your DROP balance for entry fees and bids. They can't be returned to telebirr.",
+  "pay": "Pay {amount} with telebirr",
+  "waiting": "Finish in telebirr. We'll check your payment when you're back.",
+  "doneTitle": "Top-up done",
+  "added": "{amount} added. Balance {balance}",
+  "done": "Done",
+  "cap": "Your balance can take {amount} more right now. Choose a smaller amount.",
+  "full": "Your balance can't take a top-up right now.",
+  "paidWaiting": "telebirr confirmed {amount}. Your balance is full, so it will be added as soon as there's room."
+}

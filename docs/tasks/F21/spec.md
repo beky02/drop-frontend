@@ -5,7 +5,7 @@ status: in_progress # todo → in_progress → planned → verifying → done | 
 depends_on: [F20b]
 lane: A
 backend: [] # nothing: tokens, copy files, routes and links
-owns: [] # the splits own every file: F21a (tokens), F21b (i18n per namespace), F21c (routes, links, slots)
+owns: [] # the splits own every file: F21a (tokens), F21b (i18n per namespace folders), F21d (each page loads its own copy), F21c (routes, links, slots)
 frames: [] # placeholders only; each screen's boards are its own task's
 touches_money: false
 touches_live: false
@@ -18,7 +18,8 @@ touches_security: false
 **Design frames:** none (placeholders)  
 **Split** (the owner, 26 Nov 2026), run one after another in lane A, each its own branch and report:
 [F21a](../F21a/spec.md) tokens (ACs 1, 5's before/after PNGs, 7) → [F21b](../F21b/spec.md) i18n per namespace
-(ACs 2, 6, 7) → [F21c](../F21c/spec.md) routes, links, slots (ACs 3, 4, 5's `checkScreen()` part, 7).  
+folders (ACs 2, 7) → [F21d](../F21d/spec.md) each page loads its own copy (ACs 6, 7; split from F21b, the owner,
+26 Nov 2026) → [F21c](../F21c/spec.md) routes, links, slots (ACs 3, 4, 5's `checkScreen()` part, 7).  
 **Depends on:** F20b (the `v1-*` aliases); its e2e runs on F20c's `checkScreen()` and area specs
 (lane B, see Notes)  
 **Read first:** CLAUDE.md rules 1, 8, 10, docs/design/design-spec.md §2.2–2.4 and §3, docs/v2/routes.md, docs/v2/plan.md

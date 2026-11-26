@@ -1,0 +1,43 @@
+{
+  "toStart": "Starts in",
+  "share": "Share",
+  "tag": "Winner takes it home",
+  "entryLabel": "Entry fee",
+  "joinedLabel": "Joined",
+  "bidsLabel": "Each bid",
+  "feeTitle": "What it can cost (max {max})",
+  "entryRow": "Entry fee · non-refundable",
+  "store": "Sold in Addis at {store}",
+  "closes": "Joining closes at {time} · entry fee is non-refundable",
+  "phaseTitle": "After each bid the clock resets to",
+  "phases": {
+    "0": "Warm-up",
+    "1": "Heating",
+    "2": "Hot",
+    "3": "Final"
+  },
+  "howTitle": "How this drop works",
+  "rules": {
+    "0": "Pay {fee} to join",
+    "1": "Each bid restarts the clock",
+    "2": "Each bid costs a bit more",
+    "3": "Last bidder takes it home",
+    "4": "The clock shrinks from {first} to {last}",
+    "5": "Cancelled = every birr back"
+  },
+  "cta": "Join drop · {fee}",
+  "title": "Drop details",
+  "notFound": "This drop isn't available",
+  "specsTitle": "Specs",
+  "ctaFree": "Join drop · Free",
+  "closesFree": "Joining closes at {time}",
+  "opensAt": "Joining opens {time}",
+  "rulesFree": "Joining is free",
+  "feeBid": "Bid {n}",
+  "feeCol": "Fee",
+  "totalCol": "Total",
+  "postponed": "This drop has been postponed.",
+  "copied": "Link copied",
+  "shareFailed": "We couldn't share this drop. Please try again.",
+  "openInTelebirr": "Open DROP in telebirr to join."
+}

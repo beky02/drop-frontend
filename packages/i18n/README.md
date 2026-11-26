@@ -5,7 +5,9 @@ language reads. Amharic (`am`) is the other language, complete; a saved one alwa
 
 | Export | What |
 | --- | --- |
-| `useT(namespace?)` | use-intl's `useTranslations`, typed: keys are checked against `messages/en.json` at compile time |
+| `useT(namespace?)` | use-intl's `useTranslations`, typed: keys are checked against every `messages/<ns>/en.json` at compile time |
+| `@drop/i18n/messages/<ns>` | one namespace's `messages` (`{ en, am }`), its own module (package `exports` pattern, no barrel) |
+| `type Messages` | every namespace's English messages: the shape each locale has (`app-config.ts`) |
 | `useFormatEtb()` | `etb(santim)` → `ETB 1,250` (core-ts `formatEtb`) in the current locale |
 | `useFormatNumber()` | `num(2140)` → `2,140` in the current locale: a count shown on its own (A3's "Joined" stat, F04b), never money |
 | `useFormatDate()` | `formatDate(iso, "startsAt")` → `Nov 21, 8:00 PM`, `"day"` → `Nov 21`, in the current locale and always in Addis time (F04a); never a countdown |
@@ -22,14 +24,22 @@ const etb = useFormatEtb();
 t("detail.rules.0", { fee: etb(entryFeeSantim) }); // lists are numbered keys
 ```
 
-**Messages** (`src/messages/{am,en}.json`) were seeded in F02b from `docs/design/copy/` with three changes:
+**One folder per namespace** (F21b): `src/messages/<ns>/en.json`, `am.json` and `index.ts` (`export const messages =
+{ en, am }`); each JSON file holds that namespace's keys (`live/en.json` is `{ "bid": … }`). There are 47: V1's 20 and
+the handoff's 34 (`docs/handoff/i18n`), 7 of them shared (`common`, `home`, `join`, `result`, `wallet`, `fairness`,
+`limits`: V1's copy until that screen's task replaces it); the handoff's others are `{}` until their screen task fills
+them. A screen task edits only its own folders. The root `I18nProvider` loads every namespace (`all-messages.ts`) until
+each page loads its own (F21d). **A new namespace** is a folder with all three files, one line in `app-config.ts`
+(its type) and one in `all-messages.ts` (typecheck and `messages.test.tsx` fail without them).
+
+**Messages** (then two files, `src/messages/{am,en}.json`) were seeded in F02b from `docs/design/copy/` with three changes:
 every `ETB {x}` became `{x}` (amounts are passed already formatted, so one formatter prints every amount —
 grouping, decimals, the minus sign); `common.etb` was dropped; lists (`detail.rules`, `detail.phases`,
 `live.introFacts`) became objects with numbered keys (`rules.0` … `rules.5`) so each item interpolates. Plain
 `{count}` prints a number as is — use `{count, number}` or pass a formatted string where grouping matters.
 
 **Rules:** every visible string lives in both files with the same keys and placeholders. `pnpm check` runs
-`scripts/check-i18n.mjs`: it fails on a key missing from either language, a placeholder that differs in name or
+`scripts/check-i18n.mjs` on every folder: it fails on a folder name that isn't camelCase letters and digits, a folder without `en.json`, `am.json` or `index.ts`, an `index.ts` that isn't the one template (`INDEX_TS`), a file wrapped in its own namespace (`{ "live": { … } }` in `live/en.json`), a JSON file that isn't an object, a JSON file at the top of `messages/` (the old layout), a key missing from either language, a placeholder that differs in name or
 type, invalid ICU or a non-string leaf, and lists every `TODO(am): <English>` string (allowed until a native
 copywriter translates it). Never write "ETB" in a message.
 

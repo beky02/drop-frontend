@@ -1,10 +1,26 @@
-import am from "../packages/i18n/src/messages/am.json" with { type: "json" };
-import en from "../packages/i18n/src/messages/en.json" with { type: "json" };
+import { readFileSync, readdirSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { ROUTES, type MiniappRoute } from "../apps/miniapp/src/routes";
+import type { Messages } from "../packages/i18n/src/app-config";
 
 export { ROUTES };
-export const MESSAGES = { am, en } as const;
+
+/** One folder per namespace (F21b): `messages/<ns>/{am,en}.json`, read from disk so a new namespace needs no edit. */
+const MESSAGES_DIR = new URL("../packages/i18n/src/messages/", import.meta.url);
+const readMessages = (locale: "am" | "en") =>
+  Object.fromEntries(
+    readdirSync(MESSAGES_DIR, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map(({ name }) => [
+        name,
+        JSON.parse(
+          readFileSync(new URL(`${name}/${locale}.json`, MESSAGES_DIR), "utf8"),
+        ) as unknown,
+      ]),
+  ) as Messages;
+
+/** Every namespace folder on disk, per locale (what the pages load between them). */
+export const MESSAGES = { am: readMessages("am"), en: readMessages("en") } as const;
 export type Locale = keyof typeof MESSAGES;
 /** The WCAG levels axe checks (A and AA up to 2.2). */
 export const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
@@ -35,7 +51,7 @@ const message = (locale: Locale, key: string) => {
 export const titleFor = (route: MiniappRoute, locale: Locale) =>
   route.headingKey
     ? message(locale, route.headingKey)
-    : MESSAGES[locale].placeholder[route.titleKey as keyof (typeof am)["placeholder"]];
+    : MESSAGES[locale].placeholder[route.titleKey as keyof Messages["placeholder"]];
 
 /** The mock user who hasn't consented yet (F02b's preset): A1 is the only screen they get. */
 export const FIRST_TIME_USER = { consentVersion: null } as const;

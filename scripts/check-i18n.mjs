@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// The am/en key check in `pnpm check` (F02b AC 1, CLAUDE.md rule 8): every key in en.json is in am.json and the
-// reverse, each pair has the same ICU arguments (name and type, nested ones too), every message parses as ICU, every
-// leaf is a non-blank string, and every Amharic message with words has Amharic in it (a message of only a sign and
-// placeholders, like `+{amount}`, has nothing to translate). `TODO(am)` strings are allowed while a
-// native copywriter reviews them; they are listed.
+// The am/en key check in `pnpm check` (F02b AC 1, CLAUDE.md rule 8), per namespace folder (F21b): every folder in
+// the messages directory is a namespace with `en.json`, `am.json` and `index.ts`, each JSON file an object. Then, per
+// namespace: every key in en.json is in am.json and the reverse, each pair has the same ICU arguments (name and type,
+// nested ones too), every message parses as ICU, every leaf is a non-blank string, and every Amharic message with
+// words has Amharic in it (a message of only a sign and placeholders, like `+{amount}`, has nothing to translate).
+// `TODO(am)` strings are allowed while a native copywriter reviews them; they are listed. An empty namespace (`{}`
+// in both, a handoff folder its screen task hasn't filled) passes.
 //
 //   node scripts/check-i18n.mjs [messagesDir]   default packages/i18n/src/messages
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TYPE, parse } from "@formatjs/icu-messageformat-parser";
@@ -139,9 +141,91 @@ export function checkMessages({ en, am }) {
   return { errors, todos };
 }
 
+const FOLDER_FILES = ["en.json", "am.json", "index.ts"];
+
+/** A folder name is a namespace: `t("liveRoom.title")` splits on dots, so a dot or a dash would read as another key. */
+const NAMESPACE_NAME = /^[a-z][A-Za-z0-9]*$/;
+
+/** Every folder's `index.ts` (`@drop/i18n/messages/<ns>`): one template, so no hand edit swaps or drops a language. */
+export const INDEX_TS =
+  'import am from "./am.json";\nimport en from "./en.json";\n\nexport const messages = { en, am };\n';
+
+/** One namespace file as an object, or an error. */
+function readNamespaceFile(dir, ns, file) {
+  let value;
+  try {
+    value = JSON.parse(readFileSync(join(dir, ns, file), "utf8"));
+  } catch (error) {
+    return {
+      error: `${ns}/${file}: not valid JSON (${error instanceof Error ? error.message : String(error)})`,
+    };
+  }
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return { error: `${ns}/${file}: not an object (a namespace file holds the namespace's keys)` };
+  }
+  const keys = Object.keys(value);
+  if (keys.length === 1 && keys[0] === ns) {
+    return {
+      error: `${ns}/${file}: wrapped in its own namespace (the file holds ${ns}'s keys, not { "${ns}": … })`,
+    };
+  }
+  return { value };
+}
+
+/**
+ * `{ errors, todos, namespaces }` for a messages directory of `<ns>/{en,am}.json` folders. Keys read as before, with the
+ * namespace in front (`am live.bid: …`): each folder's files are checked as `{ [ns]: en }` against `{ [ns]: am }`.
+ */
+export function checkFolders(dir) {
+  const errors = [];
+  const entries = readdirSync(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.isFile() && entry.name.endsWith(".json")) {
+      errors.push(
+        `${entry.name}: messages live in <namespace>/{en,am}.json folders (F21b), not at the top`,
+      );
+    }
+  }
+  const namespaces = entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+  if (namespaces.length === 0)
+    errors.push(`${dir}: no namespace folder (a messages folder holds <namespace>/ folders)`);
+
+  const en = {};
+  const am = {};
+  for (const ns of namespaces) {
+    if (!NAMESPACE_NAME.test(ns)) {
+      errors.push(
+        `${ns}: not a namespace name (camelCase letters and digits, like the handoff's: its keys read ${ns}.…)`,
+      );
+      continue;
+    }
+    const missing = FOLDER_FILES.filter((file) => !existsSync(join(dir, ns, file)));
+    for (const file of missing) errors.push(`${ns}: no ${file}`);
+    if (
+      !missing.includes("index.ts") &&
+      readFileSync(join(dir, ns, "index.ts"), "utf8") !== INDEX_TS
+    ) {
+      errors.push(
+        `${ns}/index.ts: not the namespace template (every folder's is the same; see INDEX_TS)`,
+      );
+    }
+    if (missing.includes("en.json") || missing.includes("am.json")) continue;
+    const english = readNamespaceFile(dir, ns, "en.json");
+    const amharic = readNamespaceFile(dir, ns, "am.json");
+    for (const read of [english, amharic]) if (read.error) errors.push(read.error);
+    if (english.error || amharic.error) continue;
+    en[ns] = english.value;
+    am[ns] = amharic.value;
+  }
+  const checked = checkMessages({ en, am });
+  return { errors: [...errors, ...checked.errors], todos: checked.todos, namespaces };
+}
+
 function main([dir = DEFAULT_DIR]) {
-  const read = (locale) => JSON.parse(readFileSync(join(dir, `${locale}.json`), "utf8"));
-  const { errors, todos } = checkMessages({ en: read("en"), am: read("am") });
+  const { errors, todos, namespaces } = checkFolders(dir);
   if (todos.length > 0) {
     console.log(`i18n: ${todos.length} ${TODO} strings wait for a native copywriter:`);
     for (const key of todos) console.log(`  ${key}`);
@@ -151,7 +235,9 @@ function main([dir = DEFAULT_DIR]) {
     for (const error of errors) console.error(`  ${error}`);
     return 1;
   }
-  console.log("i18n key check OK: am has every en key with the same placeholders.");
+  console.log(
+    `i18n key check OK: ${namespaces.length} namespaces, am has every en key with the same placeholders.`,
+  );
   return 0;
 }
 

@@ -1,0 +1,12 @@
+{
+  "title": "ዋሌት",
+  "balance": "ቀሪ ሂሳብ",
+  "topup": "በtelebirr ይሙሉ",
+  "today": "ዛሬ ያወጡት",
+  "limits": "ገደቦቼ",
+  "todayH": "ዛሬ",
+  "bidRow": "ቢድ #{n} · {product}",
+  "entryRow": "የመግቢያ ክፍያ · {product}",
+  "topupRow": "ሙሌት · telebirr",
+  "credit": "+{amount}"
+}
