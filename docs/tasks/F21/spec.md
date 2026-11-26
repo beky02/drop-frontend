@@ -1,7 +1,7 @@
 ---
 id: F21
 title: "V2 base: tokens, i18n per namespace, every V2 route, links"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked | superseded (parent: open while a split is)
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded (parent: open while a split is)
 depends_on: [F20b]
 lane: A
 backend: [] # nothing: tokens, copy files, routes and links

@@ -126,10 +126,10 @@ Owner's notes:
 | [F20d](F20d/spec.md) | Fake timers in the kept-order and use-join tests | — | F20b | done |
 | [F20e](F20e/spec.md) | One e2e spec per area, every state ending in checkScreen() | — | F20c | done |
 | [F20f](F20f/spec.md) | Storybook's real-browser checks on today's screens, and a typecheck for e2e/ (dropped: its checks go to F24, F26, F27, F30, F36) | — | F20e | superseded |
-| [F21](F21/spec.md) | V2 base: tokens, i18n per namespace, every V2 route, links (F21a, F21b, F21d done; F21c open) | — | F20b | in_progress |
+| [F21](F21/spec.md) | V2 base: tokens, i18n per namespace, every V2 route, links (F21a, F21b, F21c, F21d done) | — | F20b | done |
 | [F21a](F21a/spec.md) | V2 tokens: the handoff's tokens and theme, V1 kept by aliases, contrast | — | F20b | done |
 | [F21b](F21b/spec.md) | V2 base: i18n per namespace folders | — | F21a | done |
-| [F21c](F21c/spec.md) | V2 base: every V2 route, drop links in one place, the shell slots | — | F21d | todo |
+| [F21c](F21c/spec.md) | V2 base: every V2 route, drop links in one place, the shell slots | — | F21d | done |
 | [F21d](F21d/spec.md) | V2 base: each page loads its own copy (WithMessages) | — | F21b | done |
 | [F22](F22/spec.md) | Mocks and queries per area, the x-implemented gate (F22a, F22b, F22c done) | — | F20a | done |
 | [F22a](F22a/spec.md) | Mocks per area | — | F20a | done |
