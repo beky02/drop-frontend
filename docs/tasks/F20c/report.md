@@ -35,14 +35,14 @@
 | new files typecheck and lint | PASS (strict, DOM + node; the e2e typecheck itself is F20f's) | `tsc -p <scratch tsconfig>` over the four files; `eslint` on them |
 | `pnpm check` on the branch | PASS (36 s); again after the review fixes | `pnpm check` on 3976f6f's and 2f724a5's trees |
 | build and size | PASS: every route under 290 kB; largest `/drop/live` 281.21 kB, the figure F21a recorded on main; no app code changed, so size is unchanged by construction | `pnpm build && pnpm size` |
-| final verify | (below) | `pnpm verify` under the plan §2 lock |
+| **final verify** on dca32c3 (main 45719ff, F21b, merged in) | **PASS, 255 s**, none flaky: check (30/30 tasks, root 179 tests), live build, size, live 14, mock build, static 847 (main's 801 + the 46 self-tests), dev 2. Size equals main's after F21b: every route as F21b's report has it, largest `/drop/live` 283.25 kB; F20c changes no app or package code (`git diff main -- apps packages` is empty) | `pnpm verify` under the plan §2 lock (taken 14:09:09, removed at the end) |
 
 ## Acceptance criteria
 | AC | Status | Evidence |
 |---|---|---|
 | 1 | PASS | `e2e/check-screen.spec.ts`, 35/35: one page per rule, each asserting its rule's line is the only one (`only()`); a clean page passes in en and am and writes its PNG; each phone form fails and passes only as `ownPhone`; a mask, a hash, a 10-digit run inside an alphanumeric string, `DR-4P7ZK`, `DR-0911234142` and the copy's example pass; a running animation fails only under reduce and passes inside `[data-essential-motion]`; content inside a horizontal scroller passes. Every rule shown red on a break (Tests proven). |
 | 2 | PASS | `V1_EXEMPT is pinned` (exact entries; each reason names V1 and the task that removes it); `V1: a heading in a listed V1 utility passes…` (Title 18/24 and Display 26/34 pass in their utility; a bare 18/24 fails; inside `.text-title`, 26/34, 20/24 and 18/26 fail); `V1: the live room's not-found link…` (passes; the same link to `/wallet` fails). Entries and reasons are in the V1 exemptions table below. |
-| 3 | (final verify) | below |
+| 3 | PASS | the final `pnpm verify` above, under the lock; size-limit unchanged against main |
 
 ## Tests proven
 Each break was applied to `e2e/check-screen.ts` or `e2e/fixtures.ts` by a script, the named test run alone, and the
@@ -218,3 +218,12 @@ None: no screen changes.
   - a test for `animations: "allow"` (Q12).
 - **The owner or a11y:** whether axe should also run chosen best-practice rules (`aria-dialog-name`, `empty-heading`,
   `heading-order`, `landmark-unique`); they may fail V1 screens (A9).
+
+## Merge of main (before the final verify)
+`main` 45719ff (F21b) merged in as dca32c3. One conflict, in `docs/tasks/F21c/spec.md:27` (docs only): F21b changed
+F21c's "Depends on" to F21d, and this task changed its wait from F20c to F20e, both on the same line. Resolved as the
+union, keeping each side's words exactly: "F21d (lane A's order …); its final `pnpm verify` waits for F20e
+(`e2e/routes.spec.ts` on F20c's `checkScreen()`, lane B)". The PM may want to check it.
+
+After the merge the self-test still passes 46/46 with F21b's per-namespace `MESSAGES` (read from `e2e/routes.ts` as
+before).
