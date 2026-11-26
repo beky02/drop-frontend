@@ -1,0 +1,74 @@
+import type { HttpHandler } from "msw";
+import type { components } from "../../../schema";
+import { PROBLEM_INIT, isSignedIn, problemBody, problemResponse, serve } from "../../respond";
+import type { HandlerKit } from "../kit";
+import type { OPERATIONS } from "./operations";
+
+type S = components["schemas"];
+
+/** The claim statuses in which the winner can still send a contact phone (0.11.0; UNCLAIMED is the first one). */
+const PHONE_CHANGEABLE: ReadonlySet<S["Claim"]["status"]> = new Set([
+  "UNCLAIMED",
+  "DETAILS_CONFIRMED",
+  "CALLING",
+  "CALLBACK_REQUESTED",
+  "UNREACHABLE",
+] as const);
+
+export function createHandlers({ ctx, http, db, now }: HandlerKit) {
+  /**
+   * The signed-in winner's claim, else undefined (0.11.0: everyone else gets 403 FORBIDDEN, also for a drop without
+   * an award or an unknown id, so the answer never says which).
+   */
+  const winnersClaim = (request: Request, dropId: string) =>
+    isSignedIn(request) ? db().claims[dropId] : undefined;
+  const pastDeadline = (claim: S["Claim"]) => now().getTime() >= Date.parse(claim.claimDeadline);
+
+  return {
+    "GET /awards/{dropId}": http.get("/awards/{dropId}", (info) =>
+      serve(ctx, "GET /awards/{dropId}", info, () => {
+        const claim = winnersClaim(info.request, info.params.dropId);
+        if (!claim) return info.response(403).json(problemBody(403, "FORBIDDEN"), PROBLEM_INIT);
+        return info.response(200).json(claim);
+      }),
+    ),
+
+    "POST /awards/{dropId}/claim": http.post("/awards/{dropId}/claim", (info) =>
+      serve(ctx, "POST /awards/{dropId}/claim", info, async () => {
+        const claim = winnersClaim(info.request, info.params.dropId);
+        if (!claim) return problemResponse(403, "FORBIDDEN");
+        // 0.11.0: the body is exact, and the number an Ethiopian mobile one in ASCII digits.
+        const body: unknown = await info.request.json().catch(() => null);
+        const fields = body && typeof body === "object" ? Object.keys(body) : [];
+        const { contactPhone } = (body ?? {}) as { contactPhone?: unknown };
+        if (
+          fields.length !== 1 ||
+          typeof contactPhone !== "string" ||
+          !/^\+251[79][0-9]{8}$/.test(contactPhone)
+        )
+          return problemResponse(422, "VALIDATION");
+        if (pastDeadline(claim) || !PHONE_CHANGEABLE.has(claim.status))
+          return problemResponse(409, "INVALID_STATE");
+        claim.contactPhone = contactPhone;
+        if (claim.status === "UNCLAIMED") claim.status = "DETAILS_CONFIRMED";
+        // A number sent while UNREACHABLE, new or the same, also asks for a call.
+        if (claim.status === "UNREACHABLE") claim.status = "CALLBACK_REQUESTED";
+        return info.response(200).json(claim);
+      }),
+    ),
+
+    "POST /awards/{dropId}/callback": http.post("/awards/{dropId}/callback", (info) =>
+      serve(ctx, "POST /awards/{dropId}/callback", info, () => {
+        const claim = winnersClaim(info.request, info.params.dropId);
+        if (!claim) return problemResponse(403, "FORBIDDEN");
+        // 0.11.0: from UNREACHABLE or CALLING; a call is already due while DETAILS_CONFIRMED or CALLBACK_REQUESTED.
+        if (pastDeadline(claim)) return problemResponse(409, "INVALID_STATE");
+        if (claim.status === "UNREACHABLE" || claim.status === "CALLING")
+          claim.status = "CALLBACK_REQUESTED";
+        else if (claim.status !== "DETAILS_CONFIRMED" && claim.status !== "CALLBACK_REQUESTED")
+          return problemResponse(409, "INVALID_STATE");
+        return info.response(200).json(claim);
+      }),
+    ),
+  } satisfies Record<keyof typeof OPERATIONS, HttpHandler>;
+}

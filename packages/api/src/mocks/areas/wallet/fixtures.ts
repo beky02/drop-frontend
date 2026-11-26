@@ -1,0 +1,74 @@
+// The sample wallet: ETB 85, and the ledger that adds up to it.
+import type { components } from "../../../schema";
+import { DAY, ETB, FIXTURE_IDS, HOUR, LADDER, MIN, type Sample } from "../sample";
+
+type S = components["schemas"];
+
+/** A ledger row before its label is rendered in the user's locale (labels are the design's three rows). */
+export type LedgerRow = Omit<S["LedgerEntry"], "label"> & {
+  labelOf:
+    | { kind: "topup" }
+    | { kind: "entry"; product: string }
+    | { kind: "bid"; n: number; product: string };
+};
+
+export function createFixtures({ at, galaxyStart, myLastBidAt }: Sample) {
+  // Selam_42's bids 1–3 in the live drop (her #4 is in the live feed, at `myLastBidAt`).
+  const myGalaxyBidTimes = [galaxyStart + 5 * MIN, galaxyStart + 16 * MIN, galaxyStart + 31 * MIN];
+
+  // History, oldest first, from zero to ETB 85: top-up 100; D1 (entry 10, bids 2 + 3); D2 (entry 20, bid 2);
+  // top-up 50; the live Galaxy A17 (entry 10, bids 2 + 3 + 5 + 8).
+  let balance = 0;
+  let next = 1;
+  const history: LedgerRow[] = [];
+  const add = (
+    type: S["LedgerEntry"]["type"],
+    amountSantim: number,
+    offsetMs: number,
+    labelOf: LedgerRow["labelOf"],
+    dropId: string | null = null,
+  ) => {
+    balance += amountSantim;
+    history.push({
+      id: `e0000000-0000-4000-8000-${String(next++).padStart(12, "0")}`,
+      type,
+      amountSantim,
+      balanceAfterSantim: balance,
+      createdAt: at(offsetMs),
+      dropId,
+      labelOf,
+    });
+  };
+  const playedIn = (
+    dropId: string,
+    name: string,
+    entry: number,
+    bidCount: number,
+    times: number[],
+  ) => {
+    add("ENTRY_FEE_DEBIT", -entry, times[0]!, { kind: "entry", product: name }, dropId);
+    for (let n = 1; n <= bidCount; n++) {
+      add("BID_DEBIT", -LADDER[n - 1]!, times[n]!, { kind: "bid", n, product: name }, dropId);
+    }
+  };
+  add("TOPUP_CREDIT", ETB(100), -4 * DAY, { kind: "topup" });
+  playedIn(FIXTURE_IDS.won, "Galaxy A17", ETB(10), 2, [
+    -3 * DAY - 3 * HOUR,
+    -3 * DAY + 20 * MIN,
+    -3 * DAY + 51 * MIN,
+  ]);
+  playedIn(FIXTURE_IDS.lost, 'LG 55" TV', ETB(20), 1, [-2 * DAY - 5 * HOUR, -2 * DAY + 9 * MIN]);
+  add("TOPUP_CREDIT", ETB(50), -3 * HOUR, { kind: "topup" });
+  playedIn(FIXTURE_IDS.galaxy, "Galaxy A17", ETB(10), 4, [
+    -2 * HOUR,
+    ...myGalaxyBidTimes,
+    myLastBidAt,
+  ]);
+  const ledger = history.reverse(); // newest first, as the API pages it
+
+  return {
+    /** freeTokens (always 0) and today's spend live on `me`; the wallet answer is assembled from both. */
+    wallet: { balanceSantim: balance, balanceCapSantim: ETB(1000), waitingTopupSantim: 0 },
+    ledger,
+  };
+}

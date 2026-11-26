@@ -1,8 +1,21 @@
 // The user-facing operations the mocks answer (everything in the contract but /admin and /webhooks), each with
 // a short alias for scenario names and the error answers the contract declares for it. The types come from the
-// generated `paths`: a new operation, or a new error status on one, fails typecheck until it is listed here.
+// generated `paths`: a new operation, or a new error status on one, fails typecheck until its area lists it.
 import type { ErrorCode } from "../problem";
 import type { paths } from "../schema";
+import * as auth from "./areas/auth/operations";
+import * as awards from "./areas/awards/operations";
+import * as bids from "./areas/bids/operations";
+import * as config from "./areas/config/operations";
+import * as drops from "./areas/drops/operations";
+import * as join from "./areas/join/operations";
+import * as live from "./areas/live/operations";
+import * as me from "./areas/me/operations";
+import * as notifications from "./areas/notifications/operations";
+import * as publicReads from "./areas/public/operations";
+import * as support from "./areas/support/operations";
+import * as wallet from "./areas/wallet/operations";
+import * as winners from "./areas/winners/operations";
 
 type Method = "get" | "put" | "post" | "delete" | "patch";
 
@@ -53,254 +66,27 @@ type OperationTable = {
   };
 };
 
-// Where the contract lists the codes (join and bid 409s), they are copied from its description. Where it
-// declares a bare Problem, the code is the one its name implies (contract request 002) — any other code on
-// those answers is undocumented.
+/** An area's rows (mocks/areas/<area>/operations.ts): each one's error statuses still checked exactly. */
+export type AreaOperations = Partial<OperationTable>;
+
+// Every area's rows, all 13 listed (mocks/areas/index.ts), so a task edits its own area's operations.ts only. Where
+// the contract lists the codes (join and bid 409s), they are copied from its description. Where it declares a bare
+// Problem, the code is the one its name implies (contract request 002) — any other code on those answers is
+// undocumented.
 export const OPERATIONS = {
-  "POST /auth/telebirr": {
-    alias: "auth",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["AGE_RESTRICTED", "FORBIDDEN"],
-      422: ["VALIDATION"],
-      429: ["RATE_LIMITED"],
-      502: ["INTERNAL"],
-      503: ["INTERNAL"],
-    },
-  },
-  "POST /auth/refresh": {
-    alias: "refresh",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      422: ["VALIDATION"],
-      429: ["RATE_LIMITED"],
-      503: ["INTERNAL"],
-    },
-  },
-  "GET /me": { alias: "me", errors: { 401: ["UNAUTHENTICATED"], 403: ["FORBIDDEN"] } },
-  "POST /me/consent": {
-    alias: "consent",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["FORBIDDEN"],
-      422: ["VALIDATION"],
-      429: ["RATE_LIMITED"],
-    },
-  },
-  "PATCH /me/preferences": {
-    alias: "preferences",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["CONSENT_REQUIRED", "FORBIDDEN"],
-      422: ["VALIDATION"],
-      429: ["RATE_LIMITED"],
-    },
-  },
-  "PUT /me/limits": {
-    alias: "limits",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["CONSENT_REQUIRED", "FORBIDDEN"],
-      422: ["VALIDATION"],
-      429: ["RATE_LIMITED"],
-    },
-  },
-  "POST /me/break": {
-    alias: "break",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["CONSENT_REQUIRED", "FORBIDDEN"],
-      422: ["VALIDATION"],
-      429: ["RATE_LIMITED"],
-    },
-  },
-  "GET /drops": {
-    alias: "drops",
-    errors: { 401: ["UNAUTHENTICATED"], 403: ["FORBIDDEN"], 422: ["VALIDATION"] },
-  },
-  "GET /drops/{dropId}": {
-    alias: "drop",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["FORBIDDEN"],
-      404: ["NOT_FOUND"],
-      422: ["VALIDATION"],
-    },
-  },
-  "POST /drops/{dropId}/registrations": {
-    alias: "join",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["CONSENT_REQUIRED", "FORBIDDEN"],
-      404: ["NOT_FOUND"],
-      409: [
-        "JOIN_CLOSED",
-        "INSUFFICIENT_FUNDS",
-        "LIMIT_REACHED_DAILY",
-        "LIMIT_REACHED_MONTHLY",
-        "ON_BREAK",
-        "EXCLUDED",
-        "FLAG_OFF",
-      ],
-      422: ["VALIDATION"],
-      429: ["RATE_LIMITED"],
-    },
-  },
-  "DELETE /drops/{dropId}/registrations": {
-    alias: "leave",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["CONSENT_REQUIRED", "FORBIDDEN"],
-      404: ["NOT_FOUND"],
-      409: ["JOIN_CLOSED", "CANNOT_LEAVE_PAID"],
-      422: ["VALIDATION"],
-      429: ["RATE_LIMITED"],
-    },
-  },
-  "GET /drops/{dropId}/me": {
-    alias: "myDrop",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["FORBIDDEN"],
-      404: ["NOT_FOUND"],
-      422: ["VALIDATION"],
-    },
-  },
-  "POST /drops/{dropId}/bids": {
-    alias: "bid",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["CONSENT_REQUIRED", "FORBIDDEN"],
-      404: ["NOT_FOUND"],
-      // The contract's decision order (0.4.0); FLAG_OFF is checked before all of them.
-      409: [
-        "NOT_LIVE",
-        "TOO_LATE",
-        "ALREADY_LEADING",
-        "NOT_REGISTERED",
-        "NO_BIDS_LEFT",
-        "FEE_CHANGED",
-        "EXCLUDED",
-        "ON_BREAK",
-        "INSUFFICIENT_FUNDS",
-        "LIMIT_REACHED_DAILY",
-        "LIMIT_REACHED_MONTHLY",
-        "FLAG_OFF",
-      ],
-      422: ["VALIDATION"],
-      429: ["RATE_LIMITED"],
-      503: ["INTERNAL"],
-    },
-  },
-  // 0.12.0 declared the errors of the bid log, the result, support cases and the public reads.
-  "GET /drops/{dropId}/bids": {
-    alias: "bidLog",
-    errors: { 404: ["NOT_FOUND"], 422: ["VALIDATION"], 503: ["INTERNAL"] },
-  },
-  "GET /drops/{dropId}/result": {
-    alias: "result",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["FORBIDDEN"],
-      404: ["NOT_FOUND"],
-      409: ["INVALID_STATE"],
-      422: ["VALIDATION"],
-    },
-  },
-  "GET /drops/{dropId}/share": {
-    alias: "share",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["FORBIDDEN"],
-      404: ["NOT_FOUND"],
-      422: ["VALIDATION"],
-    },
-  },
-  "GET /wallet": {
-    alias: "wallet",
-    errors: { 401: ["UNAUTHENTICATED"], 403: ["FORBIDDEN"] },
-  },
-  "GET /wallet/ledger": {
-    alias: "ledger",
-    errors: { 401: ["UNAUTHENTICATED"], 403: ["FORBIDDEN"], 422: ["VALIDATION"] },
-  },
-  "POST /wallet/topups": {
-    alias: "topup",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["CONSENT_REQUIRED", "FORBIDDEN"],
-      // 0.7.0–0.9.0, in the contract's order.
-      409: ["FLAG_OFF", "EXCLUDED", "ON_BREAK", "TOPUP_CLOSED_FINAL_PHASE", "BALANCE_CAP"],
-      422: ["VALIDATION"],
-      429: ["RATE_LIMITED"],
-      // telebirr unreachable or refused (502), briefly busy (503): neither moved money; retry with the same key.
-      502: ["INTERNAL"],
-      503: ["INTERNAL"],
-    },
-  },
-  "GET /wallet/topups/{orderId}": {
-    alias: "topupStatus",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["FORBIDDEN"],
-      404: ["NOT_FOUND"],
-      422: ["VALIDATION"],
-    },
-  },
-  // 0.11.0: 403 for everyone but the winner (no award, unknown id or suspended account alike).
-  "GET /awards/{dropId}": {
-    alias: "award",
-    errors: { 401: ["UNAUTHENTICATED"], 403: ["FORBIDDEN"], 422: ["VALIDATION"] },
-  },
-  "POST /awards/{dropId}/claim": {
-    alias: "claim",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["CONSENT_REQUIRED", "FORBIDDEN"],
-      409: ["INVALID_STATE"],
-      422: ["VALIDATION"],
-      429: ["RATE_LIMITED"],
-      503: ["INTERNAL"],
-    },
-  },
-  "POST /awards/{dropId}/callback": {
-    alias: "callback",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["CONSENT_REQUIRED", "FORBIDDEN"],
-      409: ["INVALID_STATE"],
-      422: ["VALIDATION"],
-      429: ["RATE_LIMITED"],
-      503: ["INTERNAL"],
-    },
-  },
-  "POST /support/cases": {
-    alias: "support",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["CONSENT_REQUIRED", "FORBIDDEN"],
-      422: ["VALIDATION"],
-      429: ["RATE_LIMITED"],
-      503: ["INTERNAL"],
-    },
-  },
-  "POST /live/ticket": {
-    alias: "liveTicket",
-    errors: {
-      401: ["UNAUTHENTICATED"],
-      403: ["FORBIDDEN"],
-      429: ["RATE_LIMITED"],
-      503: ["INTERNAL"],
-    },
-  },
-  "GET /public/drops/{dropId}/log.csv": {
-    alias: "logCsv",
-    errors: { 404: ["NOT_FOUND"], 422: ["VALIDATION"], 503: ["INTERNAL"] },
-  },
-  "GET /public/hash/daily/{date}": {
-    alias: "dailyHash",
-    errors: { 404: ["NOT_FOUND"], 422: ["VALIDATION"] },
-  },
+  ...auth.OPERATIONS,
+  ...me.OPERATIONS,
+  ...drops.OPERATIONS,
+  ...join.OPERATIONS,
+  ...bids.OPERATIONS,
+  ...wallet.OPERATIONS,
+  ...awards.OPERATIONS,
+  ...support.OPERATIONS,
+  ...live.OPERATIONS,
+  ...publicReads.OPERATIONS,
+  ...config.OPERATIONS,
+  ...winners.OPERATIONS,
+  ...notifications.OPERATIONS,
 } as const satisfies OperationTable;
 
 export const USER_OPERATIONS = Object.keys(OPERATIONS) as UserOperation[];

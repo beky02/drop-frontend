@@ -1,0 +1,124 @@
+import type { HttpHandler } from "msw";
+import { problemResponse, serve } from "../../respond";
+import { badAmount, type HandlerKit } from "../kit";
+import { DAY } from "../sample";
+import { consentRequiredOf } from "./fixtures";
+import type { OPERATIONS } from "./operations";
+
+const BREAKS = { "24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY } as const;
+
+const PREFERENCE_FIELDS = [
+  "locale",
+  "showMaskedPhone",
+  "remindersEnabled",
+  "smsReminders",
+  "newDropAlerts",
+] as const;
+
+export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
+  return {
+    "GET /me": http.get("/me", (info) =>
+      // consentRequired is derived as served, so a test that sets consentVersion directly still sees it right.
+      serve(ctx, "GET /me", info, () =>
+        info.response(200).json({ ...db().me, consentRequired: consentRequiredOf(db().me) }),
+      ),
+    ),
+
+    "POST /me/consent": http.post("/me/consent", (info) =>
+      serve(ctx, "POST /me/consent", info, async () => {
+        const { version } = await info.request.json();
+        // 0.2.0: only the current rules can be accepted.
+        if (version !== db().me.currentConsentVersion) {
+          return problemResponse(422, "VALIDATION", {
+            detail: `version must be the current rules version (${db().me.currentConsentVersion}).`,
+          });
+        }
+        db().me.consentVersion = version;
+        db().me.consentRequired = false;
+        ctx.onUserChange?.();
+        return info.response(204).empty();
+      }),
+    ),
+
+    "PATCH /me/preferences": http.patch("/me/preferences", (info) =>
+      serve(ctx, "PATCH /me/preferences", info, async () => {
+        const body = await info.request.json();
+        // Only the contract's fields: an extra key in the body is not a preference.
+        for (const field of PREFERENCE_FIELDS) {
+          if (body[field] !== undefined)
+            Object.assign(db().me.preferences, { [field]: body[field] });
+        }
+        ctx.onUserChange?.();
+        return info.response(200).json(db().me.preferences);
+      }),
+    ),
+
+    // The contract's rule: lowering a limit applies now, raising one only after 24 h.
+    "PUT /me/limits": http.put("/me/limits", (info) =>
+      serve(ctx, "PUT /me/limits", info, async () => {
+        const body = await info.request.json();
+        // The body is exact: at least one limit and nothing else (minProperties 1, additionalProperties false).
+        const fields = Object.keys(body ?? {});
+        if (
+          fields.length === 0 ||
+          fields.some((field) => field !== "dailyLimitSantim" && field !== "monthlyLimitSantim")
+        ) {
+          return problemResponse(422, "VALIDATION", {
+            detail: "Send dailyLimitSantim, monthlyLimitSantim or both, and nothing else.",
+          });
+        }
+        // The maximums are the defaults (ETB 300 a day, ETB 2,000 a month): the schema's `maximum`s.
+        const invalid =
+          badAmount(body.dailyLimitSantim, 0, 30_000) ??
+          badAmount(body.monthlyLimitSantim, 0, 200_000);
+        if (invalid) return invalid;
+        const limits = db().me.limits;
+        const change = (
+          value: number | undefined,
+          current: "dailyLimitSantim" | "monthlyLimitSantim",
+        ) => {
+          if (value === undefined) return;
+          const pending =
+            current === "dailyLimitSantim"
+              ? "pendingDailyLimitSantim"
+              : "pendingMonthlyLimitSantim";
+          if (value <= limits[current]) {
+            limits[current] = value;
+            limits[pending] = null;
+          } else {
+            // A raise at or below the one already pending keeps its time; any other raise restarts the wait,
+            // which both limits share.
+            const keepsTime = limits[pending] != null && value <= limits[pending];
+            limits[pending] = value;
+            if (!keepsTime) limits.pendingEffectiveAt = at(DAY);
+          }
+        };
+        change(body.dailyLimitSantim, "dailyLimitSantim");
+        change(body.monthlyLimitSantim, "monthlyLimitSantim");
+        if (limits.pendingDailyLimitSantim == null && limits.pendingMonthlyLimitSantim == null) {
+          limits.pendingEffectiveAt = null;
+        }
+        return info.response(200).json(limits);
+      }),
+    ),
+
+    "POST /me/break": http.post("/me/break", (info) =>
+      serve(ctx, "POST /me/break", info, async () => {
+        const { duration } = await info.request.json();
+        let until: string;
+        if (duration === "6m") {
+          const date = now();
+          date.setUTCMonth(date.getUTCMonth() + 6);
+          until = date.toISOString();
+        } else {
+          until = at(BREAKS[duration]);
+        }
+        // A break never shortens an existing one: `breakUntil` is the later of the two.
+        const current = db().me.breakUntil;
+        if (current && Date.parse(current) > Date.parse(until)) until = current;
+        db().me.breakUntil = until;
+        return info.response(200).json({ breakUntil: until });
+      }),
+    ),
+  } satisfies Record<keyof typeof OPERATIONS, HttpHandler>;
+}
