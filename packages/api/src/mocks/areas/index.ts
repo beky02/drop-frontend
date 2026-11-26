@@ -9,7 +9,8 @@
 //
 // The composers (../operations.ts, ../fixtures.ts, ../store.ts, ../handlers.ts, ./requests.ts) list all 13 areas,
 // empty ones included, so a task adds an answer in its own area's files only. Areas import each other's helpers
-// (`book` from wallet) and the composers' types, never a composer's values (no import cycles). areas.test.ts checks
+// (`book` from wallet) and the composers' types, never a composer's values (no import cycles); an area's own tests sit
+// next to its files. areas.test.ts checks all of it, and
 // that every row sits in the area its path belongs to.
 
 /** The areas, in the order the composers list them. `config`, `winners` and `notifications` arrive with 0.13.x. */
@@ -32,9 +33,10 @@ export const AREAS = [
 export type Area = (typeof AREAS)[number];
 
 /**
- * Which area a contract path belongs to, first match wins. `join` is split from `drops` so the lists (F26) and the
- * detail and join (F27) never share a file. It already places 0.13.1's paths (`/me/notifications` is notifications',
- * `/handles` is sign-up's, so auth's), so a sync doesn't edit it.
+ * Which area a contract path belongs to, first match wins. `join` (the registrations and the user's own state in a
+ * drop) is split from `drops` (the lists, the detail, the result) so a task on joining and a task on reading drops
+ * can own separate files. It already places 0.13.1's paths (`/me/notifications` is notifications', `/handles` is
+ * sign-up's, so auth's), so a sync doesn't edit it.
  */
 const RULES: readonly [RegExp, Area][] = [
   [/^\/drops\/\{dropId\}\/(registrations|me)$/, "join"],

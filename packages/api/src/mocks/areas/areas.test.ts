@@ -1,6 +1,8 @@
 // F22a AC 2: every area's files hold only its own operations, and the composers are exactly the areas. The areas are
 // read from the folder itself, so an area that isn't listed, or a file an area lacks, fails here too.
-import { readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { HttpHandler } from "msw";
 import { describe, expect, it } from "vitest";
 import { MOCK_BASE_URL } from "../../constants";
@@ -12,7 +14,7 @@ import { createMockDb, type MockDb } from "../store";
 import { AREAS, areaOf, type Area } from "./index";
 import { createHandlerKit, type HandlerKit } from "./kit";
 import { REQUESTS } from "./requests";
-import { createSample, type Sample } from "./sample";
+import { FIXTURE_IDS, createSample, type Sample } from "./sample";
 
 const FILES = ["operations", "fixtures", "store", "handlers", "requests"] as const;
 
@@ -75,8 +77,72 @@ describe("the areas (F22a)", async () => {
     expect(AREAS).toHaveLength(13);
     expect([...folders].sort()).toEqual([...AREAS].sort());
     for (const area of AREAS) {
-      const files = readdirSync(new URL(`${area}/`, HERE)).sort();
-      expect(files, area).toEqual(FILES.map((file) => `${file}.ts`).sort());
+      // An area's own tests sit next to its files (`handlers.test.ts`); anything else is a sixth module.
+      const files = readdirSync(new URL(`${area}/`, HERE)).filter(
+        (name) => !name.endsWith(".test.ts"),
+      );
+      expect(files.sort(), area).toEqual(FILES.map((file) => `${file}.ts`).sort());
+    }
+  });
+
+  it("every composer lists all 13 areas, so filling an empty area never edits one", () => {
+    // [composer, the area file it imports, what it must do with each]
+    const composers: [string, string, ((name: string) => string)[]][] = [
+      ["../operations.ts", "operations", [(name) => `...${name}.OPERATIONS,`]],
+      ["../fixtures.ts", "fixtures", [(name) => `...build(${name}.createFixtures, sample),`]],
+      [
+        "../store.ts",
+        "store",
+        [
+          (name) => `...build(${name}.createStore, fixtures),`,
+          (name) => `...build(${name}.createCounters, fixtures),`,
+        ],
+      ],
+      ["../handlers.ts", "handlers", [(name) => `...build(${name}.createHandlers, kit),`]],
+      ["./requests.ts", "requests", [(name) => `...${name}.REQUESTS,`]],
+    ];
+    for (const [composer, file, uses] of composers) {
+      const source = readFileSync(new URL(composer, HERE), "utf8");
+      for (const area of AREAS) {
+        const imported = new RegExp(
+          `^import \\* as (\\w+) from "\\./(?:areas/)?${area}/${file}";$`,
+          "m",
+        ).exec(source);
+        expect(imported?.[1], `${composer} imports ${area}/${file}`).toBeDefined();
+        for (const use of uses) {
+          expect(source, `${composer}: ${area}`).toContain(use(imported![1]!));
+        }
+      }
+    }
+  });
+
+  it("no area file imports a composer's values (a cycle that would load half-built)", () => {
+    const composers = [
+      "../store.ts",
+      "../fixtures.ts",
+      "../operations.ts",
+      "../handlers.ts",
+      "../index.ts",
+      "./requests.ts",
+    ].map((path) => fileURLToPath(new URL(path, HERE)));
+    const dir = fileURLToPath(HERE);
+    const files = [
+      ...readdirSync(dir).filter(
+        (name) => name.endsWith(".ts") && !name.endsWith(".test.ts") && name !== "requests.ts",
+      ),
+      ...AREAS.flatMap((area) => FILES.map((file) => `${area}/${file}.ts`)),
+    ];
+    for (const file of files) {
+      const path = resolve(dir, file);
+      const source = readFileSync(path, "utf8");
+      for (const [, specifier] of source.matchAll(/^import (?!type\b)[^;]*? from "([^"]+)";$/gms)) {
+        if (!specifier!.startsWith(".")) continue;
+        const target = resolve(
+          dirname(path),
+          specifier!.endsWith(".ts") ? specifier! : `${specifier}.ts`,
+        );
+        expect(composers.includes(target), `${file} imports ${specifier}`).toBe(false);
+      }
     }
   });
 
@@ -147,6 +213,41 @@ describe("the areas (F22a)", async () => {
       ].sort(),
     );
     expect(Object.keys(db.counters).sort()).toEqual(counters.sort());
+  });
+
+  it("the areas' sample data agree where they meet: join's spend, wallet's ledger and me's limits", () => {
+    const { myDrops, ledger, me } = fixtures;
+    const debits = (dropId: string, type?: string) =>
+      -ledger
+        .filter(
+          (row) => row.dropId === dropId && row.amountSantim < 0 && (!type || row.type === type),
+        )
+        .reduce((total, row) => total + row.amountSantim, 0);
+    for (const [dropId, mine] of Object.entries(myDrops)) {
+      expect({ dropId, spent: debits(dropId) }).toEqual({ dropId, spent: mine.spentSantim });
+      expect({ dropId, entry: debits(dropId, "ENTRY_FEE_DEBIT") }).toEqual({
+        dropId,
+        entry: mine.entryPaidSantim,
+      });
+    }
+    // Every drop the ledger charged for is one the user joined.
+    const charged = new Set(ledger.filter((row) => row.amountSantim < 0).map((row) => row.dropId));
+    expect([...charged].sort()).toEqual(Object.keys(myDrops).sort());
+    // At this clock the whole history falls in this month, and only the live drop today (Addis, UTC+3).
+    const addisDay = (iso: string) =>
+      new Date(Date.parse(iso) + 3 * 3600_000).toISOString().slice(0, 10);
+    const today = ledger.filter(
+      (row) => row.amountSantim < 0 && addisDay(row.createdAt) === addisDay(NOW.toISOString()),
+    );
+    expect(me.limits.todaySpentSantim).toBe(
+      -today.reduce((total, row) => total + row.amountSantim, 0),
+    );
+    expect(new Set(today.map((row) => row.dropId))).toEqual(new Set([FIXTURE_IDS.galaxy]));
+    expect(me.limits.monthSpentSantim).toBe(
+      -ledger
+        .filter((row) => row.amountSantim < 0)
+        .reduce((total, row) => total + row.amountSantim, 0),
+    );
   });
 
   it("0.13.1's user-facing paths map to their areas, and a path no area claims throws", () => {

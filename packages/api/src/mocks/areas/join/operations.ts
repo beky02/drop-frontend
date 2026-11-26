@@ -1,5 +1,5 @@
-// Joining a drop, leaving it, and the user's own state in it. Split from `drops` so the lists (F26) and the detail
-// and join (F27) never share a file.
+// Joining a drop, leaving it, and the user's own state in it. Split from `drops` (the lists, the detail, the result)
+// so joining and reading drops can be owned apart.
 import type { AreaOperations } from "../../operations";
 
 // Where the contract lists the codes (join's 409s), they are copied from its description.

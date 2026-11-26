@@ -4,7 +4,11 @@
 // balance ETB 85, entry ETB 10, the default ladder ETB 2–40 (= contracts/golden/fee_ladder_cases.csv), max spend
 // ETB 168, limits ETB 300 / 2,000.
 
-/** Stable ids, so tests and screens can link to a drop (`/drop/live?id=${FIXTURE_IDS.galaxy}`). */
+/**
+ * Stable ids, so tests and screens can link to a drop (`/drop/live?id=${FIXTURE_IDS.galaxy}`). The shared story's ids
+ * only: a task that adds its own sample drop or record keeps its id in its own area's fixtures.ts and exports it
+ * from there (tests import it from that file), so two lanes never append to this table.
+ */
 export const FIXTURE_IDS = {
   user: "a0000000-0000-4000-8000-000000000042",
   /** Galaxy A17, live (C-states). */

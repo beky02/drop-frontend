@@ -72,7 +72,7 @@ export function createMockDb(now: Date) {
     ...build(config.createStore, fixtures),
     ...build(winners.createStore, fixtures),
     ...build(notifications.createStore, fixtures),
-    /** Sequence numbers for ids the mock hands out (sessions, orders, tickets, cases, bids, ledger rows). */
+    /** Sequence numbers for the ids the mock hands out: each area's createCounters() (mocks/areas/<area>/store.ts). */
     counters: {
       ...build(auth.createCounters, fixtures),
       ...build(me.createCounters, fixtures),
