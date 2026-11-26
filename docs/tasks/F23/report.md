@@ -81,7 +81,23 @@
 - Docs: plan Files/D9 and the split match the commits.
 
 ## Review findings
-(after the panel)
+Panel on `4c15f41`: security, money PASS; spec, quality, contract, live-clock FAIL (1 BLOCKER, 8 MAJOR). Fixes in
+`5f1b89a` (api) and `3ed2b04` (live), each proven red then green; not re-reviewed (C1's confirmation by contract-keeper
+was started and stopped at the usage limit: **still owed**).
+
+| Id | Reviewer | Severity | Summary | Decision |
+|---|---|---|---|---|
+| C1 | contract | BLOCKER | ALREADY_JOINED listed as a join 409 (it is a 200) | fixed `5f1b89a`; coverage test fails with it back |
+| C2 | contract | MAJOR | a joined user's repeat got JOIN_CLOSED before ALREADY_JOINED | fixed `5f1b89a`; new PAUSED repeat case |
+| S1 = Q3 | spec, quality | MAJOR | the gate's enum-value path untested | fixed `5f1b89a`: `implemented-values.test.ts` (query and body values) |
+| Q1 = L2 | quality, live-clock | MAJOR | lifecycle-only never live; stale flicker at the 5 s cadence | fixed `3ed2b04` |
+| L1 | live-clock | MAJOR | 6 s replace vs 5 s pings on 3G jitter | fixed `3ed2b04`; jitter test |
+| L3 | live-clock | MAJOR | the lobby read an older pause's remainingMs; stale ticks | fixed `3ed2b04` |
+| Q2 | quality | MAJOR | `stopped: "noSession"` has no screen | rejected here: the V1 rooms are F23a's (split); added to F23a's scope |
+| SEC1, M1, Q4, Q5, Q7, L4, S4, S5 | various | MINOR | redaction, a comment, a test bound, `moved`, gate order, ended status, D9, ADR wording | fixed |
+| S2 | spec | MINOR | no caller passes lifecycleOnly | F23a's scope |
+| S3 = C3 | spec, contract | MINOR | drop-backend main moved to 0.13.3 after the sync | the PM/owner: re-sync before the merge or accept 0.13.2 |
+| S6, S7, M2, C4, C5, Q6, L5, L6, L7 | various | MINOR | board rows; screens section; a use-join gate test; visibility ping spacing; gate blind spots; nested bodies; flip pings; session watch; MSW phase maths | follow-ups |
 
 ## Gaps
 - `GET /config`, OTP, sign-up, handles, notifications, winners, my drops and by-code answer stateless defaults; their
