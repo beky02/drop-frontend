@@ -6,14 +6,21 @@ import { cx } from "../../cx";
 import { ChevronRightIcon } from "../../icons";
 import { noBreak } from "../../no-break";
 import { safePhoto } from "../../photo";
-import { ClockPanel } from "../clock-panel/ClockPanel";
-import { CountdownBoxes } from "../countdown-boxes/CountdownBoxes";
-import type { PhaseKind } from "../phase-label/PhaseLabel";
 import { StatusPill } from "../status-pill/StatusPill";
 import { PlainLink, type KitLinkProps } from "../link";
 
-/** What the drop components pass to the app's link: `next/link` fits, so packages/ui never imports Next. */
-type CardProps = {
+type DropCardProps = {
+  /**
+   * `live`: LIVE, and `clock` is the card's ClockPanel. `upcoming`: UPCOMING, and `clock` is the CountdownBoxes to the
+   * start. `joined`: the same, the user is in (the CTA says so).
+   */
+  variant: "live" | "upcoming" | "joined";
+  /**
+   * The clock, a leaf the screen renders from its one ticker (core-ts `remainingMs` with the pong offset):
+   * `<ClockPanel size="card" …/>` for a live drop, `<CountdownBoxes …/>` otherwise. A slot, so a tick re-renders only
+   * the clock, never the card (V1's rule: a running clock is its own component).
+   */
+  clock: ReactNode;
   /** The product's name (`DropSummary.product.name`): the card's heading, and its link to the drop's Detail. */
   name: string;
   /** The product photo. Decorative: the name is right under it. Only an https (or inline) photo loads. */
@@ -41,26 +48,6 @@ type CardProps = {
   Link?: ComponentType<KitLinkProps>;
 };
 
-/** The time arrives from the screen's one ticker (core-ts `remainingMs` with the pong offset); the card only shows it. */
-type DropCardProps = CardProps &
-  (
-    | {
-        /** A live drop: LIVE and the card's clock panel, with the phase in words. */
-        variant: "live";
-        /** Time left on the server's clock, whole ms; `null` before the first pong (the clock's shape). */
-        remainingMs: number | null;
-        phaseKind: PhaseKind;
-        /** What each bid puts the clock back to in this phase, in whole seconds. */
-        resetS: number;
-      }
-    | {
-        /** `upcoming`: UPCOMING and the countdown to the start. `joined`: the same, the user is in (the CTA says so). */
-        variant: "upcoming" | "joined";
-        /** Time left to the start on the server's clock, whole ms; `null` before the first pong (the boxes' shape). */
-        remainingMs: number | null;
-      }
-  );
-
 /**
  * A drop on Home and Drops (05-design-system §4 "DropCard"; V2 of V1's DropCard): the photo on its stage with the
  * status pill and, floating over its foot, the clock (live) or the countdown (upcoming, joined); the name; "Prize
@@ -68,21 +55,21 @@ type DropCardProps = CardProps &
  * Detail through the name's link, stretched over the card (one link, no link inside another); the CTA and the corner
  * control sit above it, each with its own target. Props in, no data: no clock of its own.
  */
-export function DropCard(props: DropCardProps) {
-  const {
-    variant,
-    name,
-    imageUrl,
-    prizeSantim,
-    href,
-    cta,
-    meta,
-    startLine,
-    corner,
-    headingLevel = 3,
-    priority = false,
-    Link = PlainLink,
-  } = props;
+export function DropCard({
+  variant,
+  clock,
+  name,
+  imageUrl,
+  prizeSantim,
+  href,
+  cta,
+  meta,
+  startLine,
+  corner,
+  headingLevel = 3,
+  priority = false,
+  Link = PlainLink,
+}: DropCardProps) {
   const t = useT("common");
   const etb = useFormatEtb();
   const nameId = useId();
@@ -95,7 +82,7 @@ export function DropCard(props: DropCardProps) {
       data-variant={variant}
       className="relative flex flex-col gap-s-5 rounded-v2-card bg-white p-s-5 shadow-card"
     >
-      <div className="relative h-62 overflow-hidden rounded-md bg-stage">
+      <div className="relative h-62 overflow-hidden rounded-v2-btn bg-stage">
         {photo ? (
           <img
             src={photo}
@@ -111,19 +98,14 @@ export function DropCard(props: DropCardProps) {
           <StatusPill kind={variant === "live" ? "live" : "upcoming"} />
         </span>
         <div className="absolute inset-x-s-4 bottom-s-4">
-          {props.variant === "live" ? (
-            <ClockPanel
-              size="card"
-              remainingMs={props.remainingMs}
-              phaseKind={props.phaseKind}
-              resetS={props.resetS}
-            />
+          {variant === "live" ? (
+            clock
           ) : (
             <div className="rounded-v2-card bg-white px-s-5 py-s-4 shadow-float">
               {startLine ? (
                 <div className="mb-s-2 text-caption font-semibold text-text-3">{startLine}</div>
               ) : null}
-              <CountdownBoxes remainingMs={props.remainingMs} />
+              {clock}
             </div>
           )}
         </div>
@@ -137,7 +119,7 @@ export function DropCard(props: DropCardProps) {
       </Heading>
       <div
         className={cx(
-          "grid gap-s-5 rounded-md bg-paper px-s-6 py-s-5",
+          "grid gap-s-5 rounded-v2-card bg-paper px-s-6 py-s-5",
           meta ? "grid-cols-2" : undefined,
         )}
       >

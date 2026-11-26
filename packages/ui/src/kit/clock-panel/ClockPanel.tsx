@@ -66,12 +66,13 @@ const Face = memo(function Face({
         )}
       >
         <div className="min-w-0">
-          {/* The timer's name, shown: hidden from screen readers, which hear it as the timer's own label. */}
+          {/* The boards' "Live clock" (handoff dropCard.liveClock): shown, hidden from screen readers, which hear the
+              timer's own name ("Time left"). */}
           <p
             aria-hidden="true"
             className={cx("text-caption font-semibold", final ? "text-white" : "text-text-3")}
           >
-            {t("clockLabel")}
+            {t("liveClock")}
           </p>
           {digits}
         </div>

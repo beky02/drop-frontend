@@ -1,9 +1,41 @@
-import { screen, within } from "@testing-library/react";
-import type { ComponentProps } from "react";
-import { describe, expect, it } from "vitest";
+import { act, screen, within } from "@testing-library/react";
+import { useState, useSyncExternalStore, type ComponentProps } from "react";
+import { describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../../test/render";
+import { ClockPanel } from "../clock-panel/ClockPanel";
+import { CountdownBoxes } from "../countdown-boxes/CountdownBoxes";
 import { DropCard } from "./DropCard";
 import { type KitLinkProps } from "../link";
+
+// Counts the card's own renders: DropCard creates its StatusPill, so a card render is a pill render.
+const pill = vi.hoisted(() => ({ renders: 0 }));
+vi.mock("../status-pill/StatusPill", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../status-pill/StatusPill")>();
+  return {
+    ...actual,
+    StatusPill: (props: Parameters<typeof actual.StatusPill>[0]) => {
+      pill.renders += 1;
+      return actual.StatusPill(props);
+    },
+  };
+});
+
+/** A screen's one ticker, as a tiny store the clock leaf reads. */
+function ticker(initial: number) {
+  let ms = initial;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => ms,
+    set(next: number) {
+      ms = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
 
 const PHOTO = "https://img.test/galaxy.png";
 const DETAIL = "/drop/?id=d_1";
@@ -24,9 +56,7 @@ describe("DropCard", () => {
       <DropCard
         {...base}
         variant="live"
-        remainingMs={47_000}
-        phaseKind="HOT"
-        resetS={60}
+        clock={<ClockPanel size="card" remainingMs={47_000} phaseKind="HOT" resetS={60} />}
         cta={{ label: "Enter live drop", href: "/drop/live/?id=d_1" }}
         meta="1,284 players · 312 bids"
       />,
@@ -48,7 +78,7 @@ describe("DropCard", () => {
       <DropCard
         {...base}
         variant="upcoming"
-        remainingMs={5 * 3_600_000 + 14 * 60_000 + 30_000}
+        clock={<CountdownBoxes remainingMs={5 * 3_600_000 + 14 * 60_000 + 30_000} />}
         startLine="Starts in · Tonight, 8:00 PM"
         cta={{ label: "Join · ETB 10", href: "/drop/join/?id=d_1" }}
       />,
@@ -69,7 +99,7 @@ describe("DropCard", () => {
       <DropCard
         {...base}
         variant="joined"
-        remainingMs={60_000}
+        clock={<CountdownBoxes remainingMs={60_000} />}
         cta={{ label: "You're in · waiting room", href: "/drop/waiting/?id=d_1" }}
       />,
     );
@@ -87,7 +117,7 @@ describe("DropCard", () => {
       <DropCard
         {...base}
         variant="upcoming"
-        remainingMs={60_000}
+        clock={<CountdownBoxes remainingMs={60_000} />}
         cta={{ label: "Join · ETB 10", href: "/drop/join/?id=d_1" }}
         corner={<button type="button" aria-label="Remind me" />}
       />,
@@ -108,7 +138,7 @@ describe("DropCard", () => {
       <DropCard
         {...base}
         variant="upcoming"
-        remainingMs={null}
+        clock={<CountdownBoxes remainingMs={null} />}
         cta={{ label: "Join · ETB 10", href: "/drop/join/?id=d_1" }}
       />,
     );
@@ -121,7 +151,7 @@ describe("DropCard", () => {
       <DropCard
         {...base}
         variant="upcoming"
-        remainingMs={null}
+        clock={<CountdownBoxes remainingMs={null} />}
         cta={{ label: "Join", href: "/x" }}
       />,
     );
@@ -132,7 +162,7 @@ describe("DropCard", () => {
       <DropCard
         {...base}
         variant="upcoming"
-        remainingMs={null}
+        clock={<CountdownBoxes remainingMs={null} />}
         priority
         cta={{ label: "Join", href: "/x" }}
       />,
@@ -143,7 +173,7 @@ describe("DropCard", () => {
         {...base}
         imageUrl="http://img.test/a.png"
         variant="upcoming"
-        remainingMs={null}
+        clock={<CountdownBoxes remainingMs={null} />}
         cta={{ label: "Join", href: "/x" }}
       />,
     );
@@ -153,7 +183,7 @@ describe("DropCard", () => {
         {...base}
         imageUrl={null}
         variant="upcoming"
-        remainingMs={null}
+        clock={<CountdownBoxes remainingMs={null} />}
         cta={{ label: "Join", href: "/x" }}
       />,
     );
@@ -169,7 +199,7 @@ describe("DropCard", () => {
     const props: ComponentProps<typeof DropCard> = {
       ...base,
       variant: "upcoming",
-      remainingMs: 60_000,
+      clock: <CountdownBoxes remainingMs={60_000} />,
       cta: { label: "Join · ETB 10", href: "/drop/join/?id=d_1" },
       headingLevel: 2,
       Link: AppLink,
@@ -185,9 +215,7 @@ describe("DropCard", () => {
       <DropCard
         {...base}
         variant="live"
-        remainingMs={7_000}
-        phaseKind="FINAL"
-        resetS={30}
+        clock={<ClockPanel size="card" remainingMs={7_000} phaseKind="FINAL" resetS={30} />}
         cta={{ label: "ወደ ቀጥታ ጨረታው ይግቡ", href: "/drop/live/?id=d_1" }}
       />,
       "am",
@@ -197,5 +225,42 @@ describe("DropCard", () => {
     expect(card()).toHaveTextContent("የሽልማቱ ዋጋ");
     expect(within(card()).getByRole("timer", { name: "የቀረው ጊዜ" })).toHaveClass("text-white");
     expect(screen.getByRole("link", { name: "ወደ ቀጥታ ጨረታው ይግቡ" })).toBeInTheDocument();
+  });
+
+  it("a tick re-renders only the clock, never the card (the clock is a slot, Q1)", () => {
+    const time = ticker(47_000);
+    function TickingClock() {
+      const ms = useSyncExternalStore(time.subscribe, time.get);
+      return <ClockPanel size="card" remainingMs={ms} phaseKind="HOT" resetS={60} />;
+    }
+    const cta = { label: "Enter live drop", href: "/drop/live/?id=d_1" };
+    const view = renderIntl(
+      <DropCard {...base} variant="live" clock={<TickingClock />} cta={cta} />,
+    );
+    const before = pill.renders;
+    act(() => time.set(46_000));
+    act(() => time.set(45_000));
+    expect(within(card()).getByRole("timer")).toHaveTextContent("0:45");
+    expect(pill.renders).toBe(before);
+    view.unmount();
+
+    // The counter's own check: a screen that re-renders the card on each tick moves it.
+    let bump: () => void = () => {};
+    function Parent() {
+      const [ms, setMs] = useState(47_000);
+      bump = () => setMs((value) => value - 1000);
+      return (
+        <DropCard
+          {...base}
+          variant="live"
+          clock={<ClockPanel size="card" remainingMs={ms} phaseKind="HOT" resetS={60} />}
+          cta={cta}
+        />
+      );
+    }
+    renderIntl(<Parent />);
+    const start = pill.renders;
+    act(() => bump());
+    expect(pill.renders).toBeGreaterThan(start);
   });
 });

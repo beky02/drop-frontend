@@ -90,7 +90,7 @@ describe("ClockPanel", () => {
       <ClockPanel size="card" remainingMs={47_000} phaseKind="HOT" resetS={60} />,
     );
     expect(timer()).toHaveAttribute("aria-live", "off");
-    const shown = [...container.querySelectorAll("p")].find((p) => p.textContent === "Time left");
+    const shown = [...container.querySelectorAll("p")].find((p) => p.textContent === "Live clock");
     expect(shown).toHaveAttribute("aria-hidden", "true");
   });
 
@@ -102,5 +102,16 @@ describe("ClockPanel", () => {
     expect(screen.getByRole("timer", { name: "የቀረው ጊዜ" })).toHaveTextContent("0:07");
     expect(phaseLine(container).textContent).toBe("መጨረሻ · ወደ 0:30");
     expect(phaseLine(container)).toHaveClass("text-caption");
+  });
+
+  it('the card shows the boards\' "Live clock" label (design-match D2), the timer keeps its spoken name', () => {
+    const { container, unmount } = renderIntl(
+      <ClockPanel size="card" remainingMs={47_000} phaseKind="HOT" resetS={60} />,
+    );
+    expect(container).toHaveTextContent("Live clock");
+    expect(timer()).toBeInTheDocument();
+    unmount();
+    renderIntl(<ClockPanel size="card" remainingMs={47_000} phaseKind="HOT" resetS={60} />, "am");
+    expect(screen.getByText("የቀጥታ ሰዓት")).toHaveAttribute("aria-hidden", "true");
   });
 });
