@@ -6,17 +6,14 @@ import { DropsIcon } from "../../icons";
 import { HomeIcon, TrophyIcon, UserIcon } from "../icons";
 import { PlainLink, type KitLink } from "../link";
 
-/**
- * What a kit component passes to the app's link: `next/link` fits, so packages/ui never imports Next. Internal paths
- * only (`/…`), never built from data. The kit's chrome (AppHeader, WalletChip, BackBar, BottomNav, Button) shares it.
- */
 export type NavTab = "home" | "drops" | "winners" | "me";
 
 /**
  * The bottom padding a tab screen needs so its last row (and a focused control) never hides behind the nav: the
- * nav's 64 px and the phone's safe area.
+ * nav's 64 px, its 12 px float above the bottom, a 12 px gap and the phone's safe area.
  */
-export const BOTTOM_NAV_SPACE = "pb-[calc(var(--bottomnav-h)+env(safe-area-inset-bottom))]";
+export const BOTTOM_NAV_SPACE =
+  "pb-[calc(var(--bottomnav-h)+var(--s-5)*2+env(safe-area-inset-bottom))]";
 
 const ITEMS = [
   { id: "home", Icon: HomeIcon, label: "navHome" },
@@ -42,19 +39,20 @@ export type BottomNavProps = {
 };
 
 /**
- * The bottom nav of the 4 tab screens (05-design-system §4): Home · Drops · Winners · Me, each an icon over its label.
- * The active tab is indigo with the mint dot (the owner, D1) and `aria-current="page"`; the others are text-3. Four
- * equal slots, so a long Amharic label never moves its neighbours. Fixed to the bottom above the safe area: give the
- * page {@link BOTTOM_NAV_SPACE}.
+ * The bottom nav of the 4 tab screens (05-design-system §4, as V2Home, V2Drops, V2Winners and V2Me draw it): a white
+ * pill floating 12 px off the sides and the bottom (above the safe area), Home · Drops · Winners · Me, each an icon
+ * over its label. The active tab is an indigo tile with a white icon and label and the mint indicator (the owner, D1;
+ * design-match D1), and `aria-current="page"`; the others are text-3. Four equal slots, so a long Amharic label never
+ * moves its neighbours. Give the page {@link BOTTOM_NAV_SPACE}.
  */
 export function BottomNav({ active, hrefs, Link = PlainLink }: BottomNavProps) {
   const t = useT("common");
   return (
     <nav
       aria-label={t("navLabel")}
-      className="fixed inset-x-0 bottom-0 z-10 bg-white pb-[env(safe-area-inset-bottom)] shadow-sheet"
+      className="fixed inset-x-s-5 bottom-[calc(var(--s-5)+env(safe-area-inset-bottom))] z-10 mx-auto max-w-[396px]"
     >
-      <ul className="mx-auto grid h-bottomnav-h max-w-md grid-cols-4 px-s-1">
+      <ul className="grid h-bottomnav-h grid-cols-4 items-center rounded-lg bg-white px-s-1 py-s-2 shadow-sheet">
         {ITEMS.map(({ id, Icon, label }) => {
           const current = id === active;
           return (
@@ -63,8 +61,8 @@ export function BottomNav({ active, hrefs, Link = PlainLink }: BottomNavProps) {
                 href={hrefs?.[id] ?? HREFS[id]}
                 aria-current={current ? "page" : undefined}
                 className={cx(
-                  "relative flex min-h-tap-min min-w-tap-min flex-1 flex-col items-center justify-center gap-s-1 rounded-md px-s-1 text-center text-caption focus-ring",
-                  current ? "font-bold text-indigo" : "font-semibold text-text-3",
+                  "relative flex h-12.5 min-w-tap-min flex-1 flex-col items-center justify-center gap-0.5 rounded-v2-card px-s-1 text-center text-caption focus-ring",
+                  current ? "bg-indigo font-bold text-white" : "font-semibold text-text-3",
                 )}
               >
                 {current ? (

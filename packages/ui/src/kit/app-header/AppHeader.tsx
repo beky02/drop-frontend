@@ -21,6 +21,8 @@ export type AppHeaderProps = {
   balanceHidden?: boolean;
   /** Under the drop's entry fee: the chip's amber ring. */
   balanceLow?: boolean;
+  /** Top-ups are on (`flags.topup`, F25): the chip's mint `+`. Off by default, as in phase 1 (rule 12). */
+  topup?: boolean;
   /** The chip's link (the wallet by default). */
   walletHref?: `/${string}`;
   Link?: KitLink;
@@ -41,6 +43,7 @@ export function AppHeader({
   balanceSantim,
   balanceHidden = false,
   balanceLow = false,
+  topup = false,
   walletHref,
   Link = PlainLink,
 }: AppHeaderProps) {
@@ -49,7 +52,7 @@ export function AppHeader({
   return (
     <header className="sticky top-0 z-10 flex h-header-h items-center justify-between gap-s-3 bg-white px-page-x">
       {title ? (
-        <h1 className="min-w-0 truncate text-h3 text-text">{title}</h1>
+        <h1 className="min-w-0 truncate text-h2 text-text">{title}</h1>
       ) : (
         <span data-logo className="text-v2-title font-bold tracking-wider text-indigo">
           DROP
@@ -60,9 +63,15 @@ export function AppHeader({
           <Link
             href={bellHref}
             aria-label={t("bell", { count })}
-            className="relative flex min-h-tap-min min-w-tap-min items-center justify-center rounded-pill bg-white text-indigo inset-shadow-ring-1 focus-ring"
+            className="relative flex min-h-tap-min min-w-tap-min items-center justify-center rounded-pill text-indigo focus-ring"
           >
-            <BellIcon />
+            {/* Drawn 40 px (the boards'), inside the link's 48 px hit area (design-spec §2.2), as the WalletChip. */}
+            <span
+              data-bell
+              className="flex size-10 items-center justify-center rounded-pill bg-white inset-shadow-ring-1"
+            >
+              <BellIcon />
+            </span>
             {count > 0 ? (
               <span
                 data-badge
@@ -79,6 +88,7 @@ export function AppHeader({
             balanceSantim={balanceSantim ?? 0}
             hidden={balanceHidden || balanceSantim === null}
             low={balanceLow && balanceSantim !== null}
+            topup={topup}
             href={walletHref}
             Link={Link}
           />

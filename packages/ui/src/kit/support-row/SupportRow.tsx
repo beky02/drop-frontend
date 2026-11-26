@@ -30,8 +30,14 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-function assign(href: string) {
-  window.location.assign(href);
+const HELP = "/help/";
+
+/**
+ * Help's route, only ever an internal path (`/…`, never `//host` or `/\host`), so neither a `javascript:` URL nor an
+ * outside site can reach `navigate` (F24a security review SEC1): anything else falls back to `/help/`.
+ */
+export function internalPath(href: string): `/${string}` {
+  return /^\/(?![/\\])/.test(href) ? (href as `/${string}`) : HELP;
 }
 
 type SupportRowProps = {
@@ -39,10 +45,13 @@ type SupportRowProps = {
   code: string;
   /** The line under the title ("We copy the drop code for you and open support."): the screen's copy. */
   sub?: string;
-  /** Help's route. */
-  helpHref?: string;
-  /** Opens help once the copy has settled: the app's router (`router.push`); a full page load by default. */
-  navigate?: (href: string) => void;
+  /** Help's route, an internal path (default `/help/`). */
+  helpHref?: `/${string}`;
+  /**
+   * Opens help once the copy has settled: the app's router (`router.push`). Required: a full page load would drop the
+   * app's cache and live socket inside telebirr (quality review Q4).
+   */
+  navigate: (href: `/${string}`) => void;
 };
 
 /**
@@ -50,8 +59,9 @@ type SupportRowProps = {
  * opens help, whether or not the copy worked. A real link (`href`), so it reads and focuses as one; the tap is taken
  * over only to copy first. A second tap while the first is copying does nothing.
  */
-export function SupportRow({ code, sub, helpHref = "/help/", navigate = assign }: SupportRowProps) {
+export function SupportRow({ code, sub, helpHref = HELP, navigate }: SupportRowProps) {
   const t = useT("common");
+  const href = internalPath(helpHref);
   const busy = useRef(false);
 
   async function open(event: MouseEvent<HTMLAnchorElement>) {
@@ -63,7 +73,7 @@ export function SupportRow({ code, sub, helpHref = "/help/", navigate = assign }
     busy.current = true;
     try {
       await copyText(code);
-      navigate(helpHref);
+      navigate(href);
     } finally {
       busy.current = false;
     }
@@ -71,7 +81,7 @@ export function SupportRow({ code, sub, helpHref = "/help/", navigate = assign }
 
   return (
     <a
-      href={helpHref}
+      href={href}
       onClick={open}
       className="flex min-h-tap-min items-center gap-s-5 rounded-v2-card bg-paper px-s-6 py-s-5 text-text focus-ring"
     >

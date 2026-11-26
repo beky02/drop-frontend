@@ -7,7 +7,7 @@ import { BackBar } from "./BackBar";
 describe("BackBar", () => {
   it("the title is the screen's h1, in the 56 px bar", () => {
     renderIntl(<BackBar title="Wallet" backTo="/me/" />);
-    expect(screen.getByRole("heading", { level: 1, name: "Wallet" })).toHaveClass("text-h3");
+    expect(screen.getByRole("heading", { level: 1, name: "Wallet" })).toHaveClass("text-h2");
     expect(screen.getByRole("banner")).toHaveClass("h-backbar-h", "bg-white");
   });
 

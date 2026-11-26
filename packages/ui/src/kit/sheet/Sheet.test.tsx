@@ -277,4 +277,18 @@ describe("Sheet (kit)", () => {
     renderIntl(<JoinSheet />, "am");
     expect(screen.getByRole("button", { name: "ዝጋ", hidden: true })).toBeInTheDocument();
   });
+
+  it("a stale close event, queued before the sheet opened again, doesn't close the open sheet (quality Q3)", () => {
+    const onClose = vi.fn();
+    renderIntl(
+      <Sheet open title="Join this drop" onClose={onClose}>
+        <p>body</p>
+      </Sheet>,
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveAttribute("open");
+    // What a browser can deliver after a close and a quick reopen: the earlier close's event, the dialog open again.
+    dialog.dispatchEvent(new Event("close"));
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });

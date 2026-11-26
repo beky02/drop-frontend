@@ -13,18 +13,19 @@ const NAMES: Record<NavTab, string> = {
 
 describe("BottomNav", () => {
   it.each(Object.keys(NAMES) as NavTab[])(
-    'active="%s": aria-current="page" on that link only, indigo with the mint dot',
+    'active="%s": aria-current="page" on that link only, an indigo tile (white icon and label) with the mint dot',
     (active) => {
       renderIntl(<BottomNav active={active} />);
       const current = screen.getByRole("link", { name: NAMES[active] });
       expect(current).toHaveAttribute("aria-current", "page");
-      expect(current).toHaveClass("text-indigo", "font-bold");
+      expect(current).toHaveClass("bg-indigo", "text-white", "font-bold", "rounded-v2-card");
       expect(current.querySelector("[data-indicator]")).toHaveClass("bg-mint");
       for (const [tab, name] of Object.entries(NAMES)) {
         if (tab === active) continue;
         const link = screen.getByRole("link", { name });
         expect(link).not.toHaveAttribute("aria-current");
         expect(link).toHaveClass("text-text-3");
+        expect(link).not.toHaveClass("bg-indigo");
         expect(link.querySelector("[data-indicator]")).toBeNull();
       }
       expect(
@@ -49,15 +50,27 @@ describe("BottomNav", () => {
     ]);
     for (const link of links) {
       expect(link.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-      expect(link).toHaveClass("min-h-tap-min", "min-w-tap-min", "focus-ring");
+      // 50 px tiles (the boards'), over the 48 px minimum.
+      expect(link).toHaveClass("h-12.5", "min-w-tap-min", "focus-ring");
     }
   });
 
-  it("4 equal slots, 64 px over the safe area; the page's padding clears it", () => {
+  it("a white pill floating 12 px off the sides and the bottom (over the safe area), 4 equal 64 px slots; the page's padding clears it", () => {
     renderIntl(<BottomNav active="drops" />);
     const nav = screen.getByRole("navigation");
-    expect(nav).toHaveClass("fixed", "bottom-0", "pb-[env(safe-area-inset-bottom)]");
-    expect(within(nav).getByRole("list")).toHaveClass("grid", "grid-cols-4", "h-bottomnav-h");
+    expect(nav).toHaveClass(
+      "fixed",
+      "inset-x-s-5",
+      "bottom-[calc(var(--s-5)+env(safe-area-inset-bottom))]",
+    );
+    expect(within(nav).getByRole("list")).toHaveClass(
+      "grid",
+      "grid-cols-4",
+      "h-bottomnav-h",
+      "rounded-lg",
+      "bg-white",
+      "shadow-sheet",
+    );
     expect(BOTTOM_NAV_SPACE).toMatch(/^pb-\[calc\(.+env\(safe-area-inset-bottom\)\)\]$/);
   });
 

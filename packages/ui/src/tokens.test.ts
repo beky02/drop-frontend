@@ -673,7 +673,7 @@ describe("V1 and V2 names stay in their own files (until F36)", () => {
  * `motion-safe:animate-*`. Tailwind's own default duration (150 ms, not reduced) changes for every file in F36.
  */
 const KIT = "packages/ui/src/kit";
-/** The string literals of a kit file, comments removed. */
+/** The string literals of a kit file (read through `code()`, so comments are already removed). */
 const literals = (source: string) =>
   [...source.matchAll(/"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`/g)].map((m) => m[1] ?? m[2] ?? m[3] ?? "");
 /** What a class string breaks of the kit's motion rule. */
@@ -683,7 +683,7 @@ function motionBreaks(classes: string): string[] {
   const named = tokens.some((t) => /(^|:)duration-(fast|base)$/.test(t));
   for (const token of tokens) {
     const bare = token.replace(/^([a-z-]+:)*/, "");
-    if (/^transition(-[a-z]+)?$/.test(bare) && !named)
+    if (/^transition(-[a-z]+|-\[[^\]]+\])?$/.test(bare) && !named)
       breaks.push(`${token} without duration-fast/base`);
     if (/^animate-/.test(bare) && !/(^|:)motion-safe:/.test(token.replace(bare, "")))
       breaks.push(`${token} outside motion-safe:`);
@@ -698,6 +698,7 @@ describe("the kit's motion follows reduced motion (F24a)", () => {
     expect(motionBreaks("animate-pulse")).toHaveLength(1);
     expect(motionBreaks("motion-safe:animate-pulse")).toEqual([]);
     expect(motionBreaks("hover:transition duration-base")).toEqual([]);
+    expect(motionBreaks("transition-[opacity]")).toHaveLength(1); // an arbitrary value too (quality Q9)
   });
 
   it("every kit file's transitions name a --m-* duration, and animations are motion-safe", () => {

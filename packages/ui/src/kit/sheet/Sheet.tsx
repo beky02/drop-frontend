@@ -100,6 +100,9 @@ export function Sheet({ open, onClose, title, thumbnail, children, footer }: She
     };
     // The dialog closed: because the parent said so, or the browser forced it (a second back without a tap between).
     const onNativeClose = () => {
+      // A close event queued before the sheet opened again (a browser queues it as a task): stale, not a forced close
+      // of the open sheet (quality review Q3).
+      if (dialog.open) return;
       if (latest.current.open) {
         latest.current.onClose();
         noteBrowserClose();

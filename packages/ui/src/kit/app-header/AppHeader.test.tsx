@@ -17,7 +17,7 @@ describe("AppHeader", () => {
 
   it("a tab's title is the page's h1, in place of the wordmark", () => {
     renderIntl(<AppHeader title="Drops" />);
-    expect(screen.getByRole("heading", { level: 1, name: "Drops" })).toHaveClass("text-h3");
+    expect(screen.getByRole("heading", { level: 1, name: "Drops" })).toHaveClass("text-h2");
     expect(screen.queryByText("DROP")).toBeNull();
   });
 
@@ -52,7 +52,7 @@ describe("AppHeader", () => {
         </a>
       );
     }
-    renderIntl(<AppHeader bellHref={BELL} balanceSantim={8500} Link={AppLink} />);
+    renderIntl(<AppHeader bellHref={BELL} balanceSantim={8500} topup Link={AppLink} />);
     const chip = screen.getByRole("link", { name: "Wallet, top up ETB 85" });
     expect(chip).toHaveAttribute("href", "/me/wallet/");
     expect(chip).toHaveAttribute("data-app-link");
@@ -60,14 +60,14 @@ describe("AppHeader", () => {
   });
 
   it("the chip hides its amount and shows low when asked", () => {
-    renderIntl(<AppHeader balanceSantim={600} balanceHidden balanceLow />);
+    renderIntl(<AppHeader balanceSantim={600} balanceHidden balanceLow topup />);
     const chip = screen.getByRole("link", { name: "Wallet, top up" });
     expect(chip).toHaveTextContent("ETB •••");
     expect(chip.querySelector("[data-chip]")).toHaveClass("inset-ring-amber-text");
   });
 
   it("a balance not known yet (null) shows the masked chip, never a made-up amount", () => {
-    renderIntl(<AppHeader balanceSantim={null} balanceLow />);
+    renderIntl(<AppHeader balanceSantim={null} balanceLow topup />);
     const chip = screen.getByRole("link", { name: "Wallet, top up" });
     expect(chip).toHaveTextContent("ETB •••");
     expect(chip.textContent).not.toMatch(/\d/);
@@ -81,9 +81,19 @@ describe("AppHeader", () => {
   });
 
   it("speaks Amharic", () => {
-    renderIntl(<AppHeader title="ጨረታዎች" bellHref={BELL} unread={3} balanceSantim={8500} />, "am");
+    renderIntl(
+      <AppHeader title="ጨረታዎች" bellHref={BELL} unread={3} balanceSantim={8500} topup />,
+      "am",
+    );
     expect(screen.getByRole("heading", { name: "ጨረታዎች" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ማሳወቂያዎች፣ 3 አዲስ" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ዋሌት፣ ይሙሉ ETB 85" })).toBeInTheDocument();
+  });
+
+  it("the bell is drawn 40 px inside its 48 px link (design-match D3), like the chip", () => {
+    renderIntl(<AppHeader bellHref={BELL} />);
+    const bell = screen.getByRole("link", { name: "Notifications" });
+    expect(bell).toHaveClass("min-h-tap-min", "min-w-tap-min");
+    expect(bell.querySelector("[data-bell]")).toHaveClass("size-10", "inset-shadow-ring-1");
   });
 });

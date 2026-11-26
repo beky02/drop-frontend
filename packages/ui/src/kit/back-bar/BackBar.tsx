@@ -30,7 +30,7 @@ export function BackBar({ title, backTo, right, Link = PlainLink }: BackBarProps
       >
         <ChevronLeftIcon />
       </Link>
-      <h1 className="min-w-0 flex-1 truncate text-h3 text-text">{title}</h1>
+      <h1 className="min-w-0 flex-1 truncate text-h2 text-text">{title}</h1>
       {right ? <div className="flex shrink-0 items-center">{right}</div> : null}
     </header>
   );

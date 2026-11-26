@@ -1,3 +1,7 @@
+// The phone's zone here is neither Addis nor UTC (review S1/Q8): a regression to the device's own calendar day fails on
+// every machine, this one (on Addis time) included. Node applies a TZ change at once.
+process.env.TZ = "America/Los_Angeles";
+
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ALL_NAMESPACES } from "./all-messages";

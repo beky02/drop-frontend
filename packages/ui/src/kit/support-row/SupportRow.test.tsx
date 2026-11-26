@@ -16,7 +16,11 @@ afterEach(() => {
 describe("SupportRow", () => {
   it("a link to help, named by its title and line", () => {
     renderIntl(
-      <SupportRow code="DR-4P7ZK" sub="We copy the drop code for you and open support." />,
+      <SupportRow
+        code="DR-4P7ZK"
+        sub="We copy the drop code for you and open support."
+        navigate={vi.fn()}
+      />,
     );
     const link = screen.getByRole("link", { name: /^Problem with this drop\?/ });
     expect(link).toHaveAttribute("href", "/help/");
@@ -106,8 +110,28 @@ describe("SupportRow", () => {
   });
 
   it("in Amharic", () => {
-    renderIntl(<SupportRow code="DR-4P7ZK" />, "am");
+    renderIntl(<SupportRow code="DR-4P7ZK" navigate={vi.fn()} />, "am");
     expect(screen.getByRole("link", { name: /^በዚህ ጨረታ ላይ ችግር አለ\?/ })).toBeInTheDocument();
     expect(screen.getByText("በዚህ ጨረታ ላይ ችግር አለ?")).toHaveClass("text-body-s");
   });
+
+  it.each([
+    "//evil.example/help",
+    "/\\evil.example",
+    "https://evil.example",
+    "javascript:alert(1)",
+  ])(
+    "only an internal path reaches the link and navigate: %s falls back to /help/ (security SEC1)",
+    async (outside) => {
+      const user = userEvent.setup();
+      const navigate = vi.fn();
+      renderIntl(
+        <SupportRow code="DR-4P7ZK" helpHref={outside as `/${string}`} navigate={navigate} />,
+      );
+      const link = screen.getByRole("link");
+      expect(link).toHaveAttribute("href", "/help/");
+      await user.click(link);
+      await waitFor(() => expect(navigate).toHaveBeenCalledWith("/help/"));
+    },
+  );
 });

@@ -262,11 +262,13 @@
   &:focus-visible {
     outline: 2px solid var(--c-indigo);
     outline-offset: 2px;
-    /* The halo joins the element's own shadows (Tailwind's composed box-shadow), so a field's or chip's inset ring
-       and an elevation stay while it's focused. */
+    /* The halo joins the element's own shadows (Tailwind's composed box-shadow, in its order), so a field's or chip's
+       inset ring, an outer ring and an elevation stay while it's focused. */
     box-shadow:
       var(--tw-inset-shadow, 0 0 #0000),
       var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
       0 0 0 2px var(--c-white),
       var(--tw-shadow, 0 0 #0000);
   }
