@@ -30,11 +30,11 @@ and waits only on its frontend dependencies.
 | F20c | `checkScreen()` and its self-test (split from F20c → F20e, F20f, the owner 26 Nov) | S | B | F20a | — |
 | F20d | Fake timers in kept-order and use-join (split from F20a) | M | A | F20b | — |
 | F20e | One e2e spec per area, `routes.spec.ts`, the home load race | M | B | F20c | — |
-| F20f | Storybook's checks moved, the e2e typecheck | M | B | F20e | — |
+| F20f | ~~Storybook's checks moved, the e2e typecheck~~ superseded (the owner, 26 Nov): see §2's speed-up | — | — | — | — |
 | F21 | V2 base: tokens, i18n per namespace, every V2 route, links | L | A | F20b | — |
 | F22 | Mocks and queries per area, the `x-implemented` gate | S | B | F20a | — |
-| F23 | Contract 0.13.x (whatever drop-backend's main has; 0.13.2 today): sync and the breaking changes (fake server, live client) | L | B | F22, F20f | B17 |
-| F24 | V2 kit, app shell, zustand | L | A | F21, F20f | — |
+| F23 | Contract 0.13.x (whatever drop-backend's main has; 0.13.2 today): sync and the breaking changes (fake server, live client) | L | B | F22, F20e | B17 |
+| F24 | V2 kit, app shell, zustand | L | A | F21 | — |
 | F25 | Fake server for the core loop, `/config` | M | B | F23 | B17, B18 |
 | F26 | Home and the Drops tab | L | A | F24, F25 | B19, B21, B22, B23 |
 | F27 | Detail, bid prices, join, You're in | L | B | F24, F25 | B19, B20 |
@@ -81,8 +81,7 @@ the other screens, performance and hardening.** Only what the screens need comes
 1. **Foundation** (the minimum the screens stand on):
    - F20a alone: it makes parallel lanes safe.
    - Lane A: F20b → F20d → F21 (F21a → F21b → F21d → F21c) → F24.
-   - Lane B: F22 (F22a → F22b → F22c) → F20c (F20c → F20e → F20f) → F23 → F25 (F20c fills the wait for drop-backend's
-     B17).
+   - Lane B: F22 (F22a → F22b → F22c) → F20c (F20c → F20e) → F23 → F25 (F20f dropped, the owner 26 Nov).
 2. **UI core: tab pages, drop, live drop:**
    1. F26 Home + Drops ∥ F27 Detail + Join
    2. F28 Live room ∥ F29 Waiting room + Result
@@ -95,6 +94,25 @@ the other screens, performance and hardening.** Only what the screens need comes
    - F36 V2 acceptance pass, V1 removal and the size budget;
    - then F12 (devices, the real backend).
 6. **F37** (clock without a hard stop) goes into whichever lane is free when B26's golden patch lands.
+
+**The owner's speed-up (26 Nov 2026): V2 UI and integration first, quality through tests.**
+- **Rolling lane sessions.** When a lane task merges, the PM messages that lane's session to start the next lane task
+  in the same worktree (`git switch -c task/<ID>-<slug> main`, `/task <ID> auto`), so no new session and no start click.
+  A fresh session only when a lane's session is gone or its context is spent.
+- **No 2-hour splits for screen tasks.** One task per screen or area (F24, F26, F27…); a plan splits only past ~4 h.
+- **Tests replace two reviewers.** `checkScreen()` (axe, 48 px, width 360, Amharic ≥ 13 px / 1.5, motion, console, raw
+  keys, the phone rule) and size-limit run in every `pnpm verify`, so `a11y-i18n` and `perf-budget` are no longer on
+  the panel. `spec-verifier` and `quality-reviewer` always; `design-match` for UI; `money-reviewer`,
+  `live-clock-reviewer`, `security-reviewer`, `contract-keeper` when touched.
+- **Light board closes.** After a merge the PM sets the row and commits; the project lead folds backlog rows every few
+  merges.
+- **F20f is dropped (superseded).** Its V1-only checks go straight onto the V2 screens: BottomNav slots and
+  `aria-current` → F24 (`shell.spec.ts`); AmountChips on one line → F26; Sheet focus trap, Escape, focus return → F27;
+  Tabs arrow keys and End → F30; the e2e typecheck and the `LOCAL_LIVE_*` import ban → F36.
+- **Real-backend testing from F25.** F25 adds a smoke e2e against drop-backend running locally (`make dev`, the mini-app
+  with `NEXT_PUBLIC_API_MODE=live`): phone login with demo money, the drop list, join, bid. Each screen task after it
+  runs its own flow against the real backend once drop-backend has those endpoints (Home's live mode waits for B19,
+  B21–B23).
 
 **Lanes are git worktrees:**
 - `../drop-frontend-a` and `../drop-frontend-b`, each on its task branch.

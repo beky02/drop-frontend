@@ -102,6 +102,9 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 8. `pnpm verify` passes.
 
 ## Notes
+- **The owner, 26 Nov 2026 (plan §2 speed-up):** F25 adds a real-backend smoke e2e: drop-backend running locally
+  (`make dev` in `../drop-backend`), the mini-app with `NEXT_PUBLIC_API_MODE=live`, through phone login with demo money,
+  the drop list, join and bid. It documents how to run it so each later screen task runs its own flow the same way.
 - `APP_BUILD` vs `minAppBuild`: nothing in the docs says what the app's build number is. This spec makes it a hand-raised
   integer; the owner confirms at the plan gate, and drop-backend's setting uses the same numbers.
 - Plan §3 lists only F23 and F28 for `apps/miniapp/src/lib/live-demo/*`; this task edits `sim.ts` too (lane B, after
