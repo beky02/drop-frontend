@@ -1,8 +1,9 @@
 "use client";
 
-import { formatEtb } from "@drop/core-ts";
+import { formatEtb, toEthiopian, type CalendarDate } from "@drop/core-ts";
 import { useCallback } from "react";
 import { useFormatter, useLocale, useTranslations } from "use-intl";
+import { TIME_ZONE } from "./provider";
 
 /**
  * Every visible string: `const t = useT("live"); t("bid", { fee: etb(feeSantim) })`. Keys are checked against
@@ -43,5 +44,67 @@ export function useFormatDate(): (iso: string, format: keyof typeof DATE_FORMATS
     (iso: string, format: keyof typeof DATE_FORMATS) =>
       formatter.dateTime(new Date(iso), DATE_FORMATS[format]),
     [formatter],
+  );
+}
+
+/** Addis Ababa's calendar date of an instant (the provider's `TIME_ZONE`; the phone's zone never counts). */
+const addisDay = new Intl.DateTimeFormat("en-US", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+});
+function calendarDay(ms: number): CalendarDate {
+  const parts = Object.fromEntries(addisDay.formatToParts(ms).map((p) => [p.type, p.value]));
+  return { year: Number(parts.year), month: Number(parts.month), day: Number(parts.day) };
+}
+const DAY_MS = 86_400_000;
+const daysBetween = (from: CalendarDate, to: CalendarDate) =>
+  Math.round(
+    (Date.UTC(to.year, to.month - 1, to.day) - Date.UTC(from.year, from.month - 1, from.day)) /
+      DAY_MS,
+  );
+
+/**
+ * The date line (05-design-system §7.8, F24a): a relative word (Today, Tomorrow, Yesterday) or the date, then the
+ * 12-hour time, all in Addis time: `dateLine(drop.startAt, nowMs)` → "Tomorrow, 7:30 PM" / "ነገ 7:30 ከሰዓት";
+ * `{ ethiopian: true }` adds "· Hidar 17, 2019 E.C." / "· ኅዳር 17 ቀን 2019 ዓ.ም.". `nowMs` is the server-offset
+ * clock's now (core-ts `serverNowMs`), never the phone's: the caller passes it.
+ */
+export function useDateLine(): (
+  iso: string,
+  nowMs: number,
+  options?: { ethiopian?: boolean },
+) => string {
+  const formatter = useFormatter();
+  const t = useTranslations("common");
+  return useCallback(
+    (iso: string, nowMs: number, { ethiopian = false }: { ethiopian?: boolean } = {}) => {
+      const at = new Date(iso);
+      const day = calendarDay(at.getTime());
+      const diff = daysBetween(calendarDay(nowMs), day);
+      const word =
+        diff === 0
+          ? t("dateToday")
+          : diff === 1
+            ? t("dateTomorrow")
+            : diff === -1
+              ? t("dateYesterday")
+              : formatter.dateTime(at, DATE_FORMATS.day);
+      const line = t("dateLine", {
+        day: word,
+        time: formatter.dateTime(at, { hour: "numeric", minute: "2-digit", hour12: true }),
+      });
+      if (!ethiopian) return line;
+      const eth = toEthiopian(day);
+      // Day and year as written, never grouped ("2019", not "2,019").
+      const ethiopianDate = t("dateEthiopian", {
+        month: t(`ethMonth.${eth.month}` as "ethMonth.1"),
+        day: String(eth.day),
+        year: String(eth.year),
+      });
+      return t("dateWithEthiopian", { date: line, ethiopian: ethiopianDate });
+    },
+    [formatter, t],
   );
 }

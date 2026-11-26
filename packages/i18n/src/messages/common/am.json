@@ -38,5 +38,26 @@
   "prizeWorth": "የሽልማቱ ዋጋ",
   "details": "ዝርዝር",
   "problem": "በዚህ ጨረታ ላይ ችግር አለ?",
-  "verifiedHidden": "የተረጋገጠ · ቁጥር ተደብቋል"
+  "verifiedHidden": "የተረጋገጠ · ቁጥር ተደብቋል",
+  "dateToday": "ዛሬ",
+  "dateTomorrow": "ነገ",
+  "dateYesterday": "ትላንት",
+  "dateLine": "{day} {time}",
+  "dateEthiopian": "{month} {day} ቀን {year} ዓ.ም.",
+  "dateWithEthiopian": "{date} · {ethiopian}",
+  "ethMonth": {
+    "1": "መስከረም",
+    "2": "ጥቅምት",
+    "3": "ኅዳር",
+    "4": "ታኅሣሥ",
+    "5": "ጥር",
+    "6": "የካቲት",
+    "7": "መጋቢት",
+    "8": "ሚያዝያ",
+    "9": "ግንቦት",
+    "10": "ሰኔ",
+    "11": "ሐምሌ",
+    "12": "ነሐሴ",
+    "13": "ጳጉሜ"
+  }
 }

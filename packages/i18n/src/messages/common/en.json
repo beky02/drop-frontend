@@ -38,5 +38,26 @@
   "prizeWorth": "Prize worth",
   "details": "Details",
   "problem": "Problem with this drop?",
-  "verifiedHidden": "Verified · number hidden"
+  "verifiedHidden": "Verified · number hidden",
+  "dateToday": "Today",
+  "dateTomorrow": "Tomorrow",
+  "dateYesterday": "Yesterday",
+  "dateLine": "{day}, {time}",
+  "dateEthiopian": "{month} {day}, {year} E.C.",
+  "dateWithEthiopian": "{date} · {ethiopian}",
+  "ethMonth": {
+    "1": "Meskerem",
+    "2": "Tikimt",
+    "3": "Hidar",
+    "4": "Tahsas",
+    "5": "Tir",
+    "6": "Yekatit",
+    "7": "Megabit",
+    "8": "Miyazya",
+    "9": "Ginbot",
+    "10": "Sene",
+    "11": "Hamle",
+    "12": "Nehase",
+    "13": "Pagume"
+  }
 }

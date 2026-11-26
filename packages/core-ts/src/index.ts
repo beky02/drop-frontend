@@ -25,5 +25,6 @@ export {
   type LadderCheck,
 } from "./fees";
 export { limitCheck, type LimitCheck, type LimitInput } from "./limits";
+export { toEthiopian, type CalendarDate } from "./ethiopian-date";
 export { formatEtb, type MoneyLocale } from "./money";
 export { maskMsisdn, normalizeMsisdn } from "./phone";

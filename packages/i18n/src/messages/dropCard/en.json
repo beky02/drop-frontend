@@ -1,1 +1,18 @@
-{}
+{
+  "live": "LIVE",
+  "upcoming": "UPCOMING",
+  "remindMe": "Remind me",
+  "startsIn": "Starts in",
+  "liveClock": "Live clock",
+  "prizeWorth": "Prize worth",
+  "players": "{count, plural, one {# player} other {# players}}",
+  "bids": "{count, plural, one {# bid} other {# bids}}",
+  "join": "Join · {entry}",
+  "enterLive": "Enter live drop",
+  "joinLive": "Join live · {entry}",
+  "inSoon": "You're in · waiting room",
+  "phaseWarmup": "Warm-up · resets to {time}",
+  "phaseHeating": "Heating · resets to {time}",
+  "phaseHot": "Hot · resets to {time}",
+  "phaseFinal": "Final · resets to {time}"
+}
