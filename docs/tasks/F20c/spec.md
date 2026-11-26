@@ -1,7 +1,7 @@
 ---
 id: F20c
 title: "checkScreen() and its self-test"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: in_progress # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F20a]
 lane: B # fills lane B's wait for drop-backend's B17 (F22 → F20c → F20e → F20f → F23)
 backend: [] # nothing: e2e only
