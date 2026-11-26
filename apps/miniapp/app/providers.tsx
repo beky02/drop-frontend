@@ -3,12 +3,14 @@
 import { I18nProvider } from "@drop/i18n";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
+import { ConfigGate } from "../src/config/config-gate";
 import { LocaleSync } from "../src/features/locale/locale-sync";
 import { API_MODE, apiReady, session } from "../src/lib/api";
 import { AppLiveProvider, createMiniappLive } from "../src/lib/live";
 import { ROOT_MESSAGES } from "../src/lib/root-messages";
 import { createAppQueryClient, forgetPreviousUser } from "../src/lib/query-client";
 import { SessionGate } from "../src/lib/session-gate";
+import { AppShell } from "../src/shell/app-shell";
 
 /** Client-side providers: all data is fetched in the browser (static export, CLAUDE.md rule 1). */
 export function Providers({ children }: { children: ReactNode }) {
@@ -39,7 +41,12 @@ export function Providers({ children }: { children: ReactNode }) {
       <I18nProvider messages={ROOT_MESSAGES}>
         <LocaleSync />
         <AppLiveProvider live={live}>
-          <SessionGate>{children}</SessionGate>
+          <SessionGate>
+            {/* The slots (F21c): F25's config gate around F24's shell, around every page. */}
+            <ConfigGate>
+              <AppShell>{children}</AppShell>
+            </ConfigGate>
+          </SessionGate>
         </AppLiveProvider>
       </I18nProvider>
     </QueryClientProvider>

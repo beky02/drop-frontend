@@ -27,9 +27,12 @@ export const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 export const LOCALES = ["am", "en"] as const satisfies readonly Locale[];
 
-/** The URL a test opens for a route: `?id=` for the routes that need one. */
+/**
+ * The URL a test opens for a route: `?id=demo-drop` for the routes that show a drop. It isn't a drop id, so a built
+ * screen shows its read state ("not available") and a placeholder shows no id (F21c's `useDropId()`).
+ */
 export const urlFor = (route: MiniappRoute) =>
-  route.needsId ? `${route.path}?id=demo-drop` : route.path;
+  route.needsDrop ? `${route.path}?id=demo-drop` : route.path;
 
 /** File-name slug: "/" → "home", "/drop/live" → "drop-live". */
 export const slugFor = (route: MiniappRoute) =>

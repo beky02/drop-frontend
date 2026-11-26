@@ -26,7 +26,7 @@ import {
 } from "@drop/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DropBadge } from "../../components/drop-badge";
 import { GenericError } from "../../components/generic-error";
@@ -52,6 +52,7 @@ import { A4B_PRESETS_SANTIM } from "../join/preset";
 import { detailCta, type DetailCta } from "./cta";
 import { DetailContent } from "./detail-content";
 import { useShareDrop } from "./use-share";
+import { useV1DropId } from "../../lib/use-drop-id";
 
 export interface DetailDeps {
   api?: ApiClient;
@@ -86,7 +87,7 @@ export function DetailRoute(deps: DetailDeps) {
 }
 
 function DetailFromUrl(deps: DetailDeps) {
-  const id = useSearchParams().get("id");
+  const id = useV1DropId();
   // Another drop is another page: nothing of this one's join carries over.
   return <DropDetailScreen key={id ?? ""} id={id} {...deps} />;
 }

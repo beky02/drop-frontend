@@ -1,7 +1,7 @@
 ---
 id: F21c
 title: "V2 base: every V2 route, drop links in one place, the shell slots"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F21d]
 lane: A
 backend: [] # nothing: placeholder pages and links, on contract 0.12.1
@@ -13,18 +13,23 @@ owns: ["apps/miniapp/app/**/page.tsx (the 23 new placeholders)", "apps/miniapp/a
   "packages/i18n/src/messages/placeholder/* (the `placeholder.*` titles, a folder since F21b)",
   "e2e/routes.ts (`needsDrop`)", "e2e/smoke.spec.ts (`needsDrop` only)",
   "the one `get(\"id\")` line in each V1 screen: features/{drop/detail,result/result,claim/claim,fairness/fairness}-screen.tsx",
-  "docs/tasks/F21c/**"]
+  "docs/tasks/F21c/**",
+  apps/miniapp/app/providers-slots.test.tsx, turbo.json (routes.md as a global dependency),
+  "packages/i18n/src/messages/notFound/* (the 404 link's key)",
+  "apps/miniapp/app/not-found.tsx (its link's key, plan Files)", "apps/miniapp/src/lib/page-messages.ts (its placeholder comment)",
+  "e2e/smoke.spec.ts (the drop placeholder branch)", "docs/tasks/F21/spec.md (F20c → F20e)"] # plan.md D5–D10
 frames: [] # placeholders only; each screen's boards are its own task's
 touches_money: false
 touches_live: false
-touches_ui: true # every route: design-match (nothing V1 changes) + a11y-i18n (placeholder titles in en and am)
+touches_ui: true # every route: design-match (nothing V1 changes); checkScreen() checks the placeholder titles in en and am
 touches_api: false
-touches_security: false
+touches_security: true # readDropRef reads the URL, dropHref writes hrefs (plan D8)
 ---
 # F21c — routes, links, slots
 
 **Design frames:** none (placeholders)  
-**Depends on:** F21d (lane A's order F21b → F21d → F21c; its 23 new pages follow F21d's `<WithMessages>` rule); its final `pnpm verify` waits for F20e (`e2e/routes.spec.ts` on F20c's `checkScreen()`, lane B)  
+**Depends on:** F21d: lane A's order is F21b → F21d → F21c, and the 23 new pages follow F21d's `<WithMessages>` rule.
+Its final `pnpm verify` waits for F20e (lane B), whose `e2e/routes.spec.ts` runs every row on F20c's `checkScreen()`.  
 **Read first:** CLAUDE.md rule 1, docs/v2/routes.md, docs/v2/plan.md §3–§4, `apps/miniapp/src/routes.ts`,
 `apps/miniapp/app/providers.tsx`, `apps/miniapp/src/lib/drop-id.ts`, `e2e/routes.ts`, docs/tasks/F21/spec.md (the
 parent). Split from F21 (the owner, 26 Nov 2026).
@@ -65,13 +70,17 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
    step; `e2e/routes.spec.ts` (F20e's loop over every row, not edited here) opens each placeholder with
    `checkScreen()` in en and am.
 2. `links.test.ts`: `?id=` written and read, garbage refused. `use-drop-id.test.ts`: `?id=` resolves, `?code=` is
-   "not available" for now. `rg 'get\("id"\)' apps/miniapp/src` finds it only in `use-drop-id.ts`,
-   `features/wait/wait-screen.tsx` and `features/live/live-room-screen.tsx` (those two until F23).
+   "not available" for now. `rg 'get\("id"\)' apps/miniapp/src` finds it only in `lib/links.ts` (`readDropRef`) and
+   `lib/use-drop-id.ts` (none vs not available), the two places that read the URL, and in
+   `features/wait/wait-screen.tsx`, `features/live/live-room-screen.tsx` and the mock-only `lib/live-demo/panel.tsx`
+   (those three until F23; plan D5).
 3. Every V1 area spec still passes with `checkScreen()` (no V1 screen changed).
 4. `pnpm verify` passes (after F20e is merged).
+5. The slots: `providers-slots.test.tsx` shows a page renders inside `<SessionGate>` › `<ConfigGate>` › `<AppShell>`;
+   `providers.test.tsx` (the real slots) shows they pass the page through (plan D9).
 
 ## Notes
 - Parent F21's ACs 3, 4, 5 (the `checkScreen()` part) and 7.
 - F21c holds its final `pnpm verify` until F20e is merged; lane B's order is F22b → F22c → F20c → F20e (the owner,
-  26 Nov 2026: F20c split into F20c → F20e → F20f). The two share no file: F20c and F20e read `e2e/routes.ts` without
-  editing it, and F21c leaves `e2e/routes.spec.ts` to F20e.
+  26 Nov 2026; F20f was later superseded by the speed-up, docs/v2/plan.md §2). The two share no file: F20c and F20e
+  read `e2e/routes.ts` without editing it, and F21c leaves `e2e/routes.spec.ts` to F20e.

@@ -46,6 +46,6 @@ export const PAGE_MESSAGES = {
   how: { how },
   /** `/settings/fairness`: the screen and the drop log (`live.verified`, `detail.*`, `result.*`). */
   fairness: { fairness, detail, live, result },
-  /** `/practice`, `/settings/help`, `/wallet`: `RoutePlaceholder` until their screens are built. */
+  /** Every placeholder page (`RoutePlaceholder`, `IdRoute`) until its screen is built: V1's three and F21c's 23. */
   placeholder: { placeholder },
 } as const satisfies Record<string, Namespaces>;
