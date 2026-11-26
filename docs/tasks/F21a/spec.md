@@ -33,21 +33,23 @@ the text colours are readable on the surfaces they sit on, and a guard keeps V1 
 - **Tokens:** `docs/handoff/tokens/tokens.css`'s `:root` and its reduced-motion block into `packages/ui/tokens.css`.
   Not copied: the Google Fonts import (no Noto Sans Ethiopic web font, ADR-F07) and the `.tabular`, `.clock-live`,
   `.btn-*` helpers (F24's kit). Kept over the handoff, each named in the test: `--tap-min` 48 px (O40); `--font`
-  starts with the self-hosted Inter (`--font-inter`); Amharic body styles at least 13 px at line-height ≥ 1.5
-  (CLAUDE.md rule 8, a `[lang|="am"]` block, English restated in a `[lang|="en"]` block).
+  starts with the self-hosted Inter (`--font-inter`); Amharic text at least 13 px at line-height ≥ 1.5, headings
+  included, the clock digits excepted (design-spec §2.2, CLAUDE.md rule 8; a `[lang|="am"]` block, English restated in
+  a `[lang|="en"]` block).
 - **Theme:** every colour, radius, shadow, type, spacing, size and motion token gets a utility in `styles.css`'s
   `@theme`, under the token's own name (`--c-stage` → `bg-stage`, `--r-pill` → `rounded-pill`, `--e-card` →
   `shadow-card`, `--t-h1` → `text-h1`, `--s-3` → `p-s-3`, `--tap-min` → `min-h-tap-min`, `--m-fast` →
   `duration-fast`). Spacing gets named keys only (`p-s-4` is 10 px), so Tailwind's numeric scale stays (`p-4` is
-  16 px on every V1 screen). Three names V1 already uses with another value stay V1's until F36: V2's are `rounded-v2-card`
-  (16, V1 `rounded-card` is 20), `rounded-v2-btn` (18, V1 16) and `text-v2-body` (15/20, V1 15/24). F21 may not edit
+  16 px on every V1 screen). Four names V1 already uses with another value stay V1's until F36: V2's are `rounded-v2-card`
+  (16, V1 `rounded-card` is 20), `rounded-v2-btn` (18, V1 16), `text-v2-body` (15/20, V1 15/24) and `text-v2-title`
+  (18/27 in Amharic, V1 18/24; added at review). F21 may not edit
   `features/wait` or `features/live` (plan §3), so V1's uses can't be moved F20b's way; F36 renames these back.
 - **V1 names:** F20b's three (`v1-secondary`, `v1-body`, `v1-sheet`) keep their own values. Other V1 colours with a
   same-valued V2 counterpart become aliases of it (`surface` → `stage`, `tag` → `yellow-strong`, `leading` →
   `green-text`, `leading-bg` → `green-tint`, `outbid` → `amber-text`, `outbid-bg` → `amber-tint`, `offline` → `muted`,
   `danger-bg` → `red-tint`, `practice-bg` → `indigo-tint`); `phase-1…4`, `final-bg`, `mint-busy`, `toast`, `scrim`,
-  `e-toast` and V1's type and radii keep their values. V1 Small becomes an alias of Caption (same values), Micro and
-  Title are shared (same values). All marked "V1, until F36".
+  `e-toast` and V1's type and radii keep their values. V1 Small becomes an alias of Caption (same values), Micro is
+  shared (same values). All marked "V1, until F36".
 - **`tokens.test.ts`** compares `tokens.css` with the handoff's file (design-spec v2 has no token table), with the
   deviations listed by name, checks the theme maps every token, and pins every V1 name to V1's value (F20b's pin test
   stays, its values written in the test once `docs/design/design-spec-v1.md` is deleted).

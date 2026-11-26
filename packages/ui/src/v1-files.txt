@@ -1,6 +1,7 @@
 # V1's source files (F21a, 26 Nov 2026): every file under apps/*/{app,src} and packages/ui/src on main at F21a.
 # src/tokens.test.ts keeps them off the names V2 revalued or added, and every other file off V1-only names.
-# A V2 task that rewrites one of these in place deletes its line; a deleted file's line is skipped. F36 deletes this file.
+# A V2 task that rewrites one of these in place deletes its line; a new file of a V1 screen adds one; a deleted file's
+# line is skipped. Comments in the files don't count. F36 deletes this file.
 apps/admin/app/globals.css
 apps/admin/app/layout.tsx
 apps/admin/app/login/SignInPlaceholder.tsx

@@ -17,16 +17,18 @@ and screenshots. A guard keeps V1 and V2 names out of each other's files until F
 - **Three more name collisions than F20b freed** (found at scope; the lead agrees): `rounded-card` (V1 20, V2 16, 30
   V1 files), `rounded-btn` (V1 16, V2 18, 11 files), `text-body` (V1 15/24, V2 15/20, 40 files). plan §3 forbids
   editing `features/wait` and `features/live`, so V1's uses can't be moved F20b's way. **Decision:** V1 keeps the three
-  names (literals in `@theme`), V2 gets `rounded-v2-card`, `rounded-v2-btn`, `text-v2-body`; `tokens.css` keeps the
+  names (literals in `@theme`), V2 gets `rounded-v2-card`, `rounded-v2-btn`, `text-v2-body` (and, from the review,
+  `text-v2-title`); `tokens.css` keeps the
   handoff's `--r-card`, `--r-btn`, `--t-body`/`--lh-body` unchanged. F36 decides to rename them back or keep them
   (owner ask 4, can wait).
 - **Spacing:** the handoff's `--s-1…10` aren't even steps (s-4 is 10 px). Named keys only (`--spacing-s-4` → `p-s-4`),
   never `--spacing-<n>`, so `p-4` stays 16 px on V1.
 - **Amharic line heights:** design-spec §2.2 says "Amharic text … line-height ≥ 1.5"; CLAUDE.md rule 8 says body text;
-  the backend discussion says "our Amharic line-height override stays" (V1's: body styles, headings keep the design's).
-  **Decision:** body styles (Body L, Body, Body S, Caption, Micro) get ≥ 1.5 in Amharic (16/24, 15/23, 14/21, 13/20,
-  13/20); H1–H3, Title and the clocks keep the design's, as V1's do. If F20c's `checkScreen()` measures headings, V1's
-  and V2's headings meet it the same way.
+  the backend discussion says "our Amharic line-height override stays" (V1's: body styles only). The first build read
+  it as V1 did (body styles only). **Changed at review** (spec-verifier S1, design-match D1, a11y-i18n A5): design-spec
+  §2 wins over everything else, so every Amharic text style but the clock digits gets ≥ 1.5: H1 26/39, H2 22/33,
+  H3 20/30, Title 18/27, Body L 16/24, Body 15/23, Body S 14/21, Caption 13/20, Micro 13/20. V1 holds `text-title` at
+  18/24 in Amharic, so V2's Title is a fourth renamed utility, `text-v2-title`. V1's own headings stay as they were.
 - **Where the Amharic override lives:** the spec says `:lang(am)`; we keep the existing `[lang|="am"]` / `[lang|="en"]`
   pattern. It must sit unlayered after `:root` in `tokens.css`: `tokens.css` is imported outside any layer, so a
   `@layer base` override (V1's today) loses to the handoff's `--lh-micro` on `<html lang="am">`. V1's own base block
@@ -79,11 +81,13 @@ mapping, V1 pins, the guard), `contrast.test.ts` (WCAG ratios from `tokens.css`'
 | 1 | `tokens.test.ts` › "every handoff token is in tokens.css with its value, but the named deviations" | parses both files; a changed handoff value fails it (run shown in report) |
 | 1 | `tokens.test.ts` › "nothing else is declared but V1's names" · "not copied: the Google Fonts import, Noto as a web font, the helpers" · "reduced motion is the handoff's" | no stray token, no Google import, no helpers |
 | 1 | `tokens.test.ts` › "the theme" › "every handoff token has its utility under its own name, but the three V1 keeps" · "the three renamed utilities exist…" · "has no colour but the tokens…" · "has no type size, radius or numeric spacing but the design's" · "the type weights and the clock's tracking…" | every token has its utility; V1's numeric spacing untouched |
-| 1 | `tokens.test.ts` › "Amharic body styles (kept over the handoff)" (3 tests) | ≥ 13 px at ≥ 1.5 in am, English restates the handoff, the block wins on `<html lang>` |
+| 1 | `tokens.test.ts` › "Amharic text styles (kept over the handoff)" (3 tests) | every style but the clocks ≥ 13 px at ≥ 1.5 in am, English restates the handoff, the block wins on `<html lang>` |
+| 1 | `tokens.test.ts` › "every utility that reads a token is in `@theme inline`…" · "the handoff's weights are Tailwind's own…" | review fixes Q2, Q5 |
 | 1 | `tokens.test.ts` › "V1 names keep V1's values (until F36)" (2) and "V1 aliases (F20b, until F36)" (3) | literals; aliases resolved through `var()` |
 | 1 | `contrast.test.ts` › "every text token on every surface passes 4.5:1, or is listed as never used together" (+ main pairs, muted, avatars) | ratio ≥ 4.5 per pair, exceptions named and proven to fail |
 | 1 | `git ls-files docs/design/design-spec-v1.md` empty; `rg design-spec-v1 packages apps` empty | file gone, nothing reads it |
-| 2 | `tokens.test.ts` › "V1 and V2 names stay in their own files (until F36)" (4 tests) | planted V1 file with `text-text-2` / new file with `rounded-card` fail (shown), the walk reads every listed file |
+| 2 | `tokens.test.ts` › "V1 and V2 names stay in their own files (until F36)" (5 tests) | planted V1 file with `text-text-2`, `var(--c-text-2, …)` or `text-(--c-stage)` / new file with `rounded-card` or `text-title` fail (shown); the walk reads every listed file |
+| 3 | `tokens.test.ts` › "every token a source file reads with var() is declared" | the live-demo panel's `var(--lh-small)` (found by the screens) fails without the V1 alias |
 | 3 | built CSS diff before/after (`apps/miniapp/out/**/*.css`) | only added variables and the intended re-pointing |
 | 3 | `pnpm screens` before/after, `cmp` of every PNG | Home and live room pairs among them |
 | 4 | `pnpm verify` | the gate |
