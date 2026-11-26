@@ -92,7 +92,7 @@ another lane's files.
 |---|---|---|
 | 1 | every existing suite (`pnpm check`, then `pnpm verify`); `git diff --stat main...HEAD -- '*.test.*'` | only new test files under `queries/`; `queries.test.ts`, `entry.test.ts` and the mini-app's tests untouched and green |
 | 2 | `queries/<area>.test.ts` → test-kit's "cancelling `<query>` aborts its request" and "the last observer of `<query>` leaving mid-request aborts it" (one each per query, 10 + 10) | a transport that never answers records the `Request`; after `queryClient.cancelQueries`, or the only observer unsubscribing, its `signal` is aborted. Red on today's code (the signal never reaches the request) |
-| 3 | `queries/areas.test.ts`: "the 13 areas each have a file, and no other", "the barrel and the package entry export every area's exports", "queryKeys is exactly the parts' keys, none in two areas", "each spectator root is a root of its own area's keys, and only those are answered without a token", "every area with a query has its test file"; test-kit's "every query the area exports has a sample row" and "`<query>` reads paths of the area, under a key root of the area's part" | the file list against F22a's `AREAS`; each query's requests through the mock server mapped by `areaOf` |
+| 3 | `queries/areas.test.ts`: "the 13 areas each have a file, and there is no other", "the barrel and the package entry export every area's exports, as they are", "queryKeys is exactly the areas' keys, and no key is in two areas", "a spectator holds only the roots its areas declare, each a root of that area's own keys", "every area with a query has its own test file, with a sample row per query"; test-kit's "every query the area exports has a sample row here, and no other" and "`<query>` reads paths of the area, under a key root of the area's part" | the file list against F22a's `AREAS`; each query's requests through the mock server mapped by `areaOf` |
 | 4 | `pnpm verify`; `pnpm size` before (above) and after | report.md, Automated gate |
 
 ## Risks
@@ -111,4 +111,5 @@ another lane's files.
 - Updating `.claude/skills/frontend-patterns/SKILL.md`'s two mentions of `queries.ts` (asks the owner: follow-up).
 
 ## Sub-tasks
-None: about 500 changed lines, one area of one package.
+None: about 1,100 changed lines (most of it the 221-line file moved, and 330 lines of new tests), one area of one
+package.

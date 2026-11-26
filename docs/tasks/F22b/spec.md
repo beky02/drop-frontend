@@ -1,7 +1,7 @@
 ---
 id: F22b
 title: "Queries per area, and every read aborts"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F20a]
 lane: B # or the free lane: it shares no file with F22a or F22c
 backend: [] # nothing: a move on contract 0.12.1
