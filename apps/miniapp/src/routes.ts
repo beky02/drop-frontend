@@ -1,6 +1,6 @@
 /**
- * Every mini-app route (KICKOFF §3, design-spec §4). Static export: one HTML file per route, and drops
- * are picked with `?id=` instead of a dynamic segment. e2e, axe and screenshots loop over this list;
+ * Every mini-app route (KICKOFF §3, design-spec §4; V2: docs/v2/routes.md, F21c). Static export: one HTML file per
+ * route, and drops are picked with `?id=` instead of a dynamic segment. e2e, axe and screenshots loop over this list;
  * the static-export guard and the size budget read the page files, and a test keeps the two in step.
  */
 export type MiniappRoute = {
@@ -12,8 +12,8 @@ export type MiniappRoute = {
   frames: readonly string[];
   /** The task that builds the real screen. */
   task: string;
-  /** Reads `?id=` with useSearchParams (inside <Suspense>). */
-  needsId: boolean;
+  /** Shows one drop: reads it from the URL with `useDropId()` (inside <Suspense>); links are `dropHref()` (F21c). */
+  needsDrop: boolean;
 };
 
 export const ROUTES = [
@@ -23,7 +23,7 @@ export const ROUTES = [
     headingKey: "home.title",
     frames: ["A2", "G1", "G2", "G3"],
     task: "F04a",
-    needsId: false,
+    needsDrop: false,
   },
   {
     path: "/welcome",
@@ -31,7 +31,7 @@ export const ROUTES = [
     headingKey: "welcome.title",
     frames: ["A1"],
     task: "F02c",
-    needsId: false,
+    needsDrop: false,
   },
   {
     path: "/drop",
@@ -41,7 +41,7 @@ export const ROUTES = [
     headingKey: "detail.title",
     frames: ["A3", "A4", "A4b", "G5"],
     task: "F04b",
-    needsId: true,
+    needsDrop: true,
   },
   {
     path: "/drop/wait",
@@ -50,7 +50,7 @@ export const ROUTES = [
     headingKey: "wait.title",
     frames: ["B1"],
     task: "F07a",
-    needsId: true,
+    needsDrop: true,
   },
   {
     path: "/drop/live",
@@ -59,7 +59,7 @@ export const ROUTES = [
     headingKey: "live.roomTitle",
     frames: ["C1–C11", "F7"],
     task: "F06",
-    needsId: true,
+    needsDrop: true,
   },
   {
     path: "/drop/result",
@@ -68,9 +68,9 @@ export const ROUTES = [
     headingKey: "result.title",
     frames: ["D1–D4"],
     task: "F08a",
-    needsId: true,
+    needsDrop: true,
   },
-  { path: "/practice", titleKey: "practice", frames: ["A5a–c"], task: "F08", needsId: false },
+  { path: "/practice", titleKey: "practice", frames: ["A5a–c"], task: "F08", needsDrop: false },
   {
     path: "/claim",
     titleKey: "claim",
@@ -78,9 +78,9 @@ export const ROUTES = [
     headingKey: "claim.pageTitle",
     frames: ["E1–E3", "G7"],
     task: "F09",
-    needsId: true,
+    needsDrop: true,
   },
-  { path: "/wallet", titleKey: "wallet", frames: ["F1"], task: "F10", needsId: false },
+  { path: "/wallet", titleKey: "wallet", frames: ["F1"], task: "F10", needsDrop: false },
   {
     path: "/settings",
     titleKey: "settings",
@@ -88,7 +88,7 @@ export const ROUTES = [
     headingKey: "settings.title",
     frames: ["F2"],
     task: "F10a",
-    needsId: false,
+    needsDrop: false,
   },
   {
     path: "/settings/how",
@@ -97,7 +97,7 @@ export const ROUTES = [
     headingKey: "how.title",
     frames: ["F3"],
     task: "F10b",
-    needsId: false,
+    needsDrop: false,
   },
   {
     path: "/settings/fairness",
@@ -107,7 +107,7 @@ export const ROUTES = [
     headingKey: "fairness.title",
     frames: ["F4"],
     task: "F10b",
-    needsId: false,
+    needsDrop: false,
   },
   {
     path: "/settings/limits",
@@ -116,9 +116,124 @@ export const ROUTES = [
     headingKey: "limits.title",
     frames: ["F5", "G6"],
     task: "F10a",
-    needsId: false,
+    needsDrop: false,
   },
-  { path: "/settings/help", titleKey: "help", frames: ["F6"], task: "F10", needsId: false },
+  { path: "/settings/help", titleKey: "help", frames: ["F6"], task: "F10", needsDrop: false },
+  // V2 (F21c, docs/v2/routes.md): every route as a placeholder until its task builds it. `/fairness` and `/help` share
+  // V1's placeholder titles (the handoff's copy is the same word for word). `/story`'s `?id=` is a story, not a drop.
+  {
+    path: "/login",
+    titleKey: "login",
+    frames: ["V2AuthPhone", "V2AuthPhoneError"],
+    task: "F33",
+    needsDrop: false,
+  },
+  {
+    path: "/login/code",
+    titleKey: "loginCode",
+    frames: ["V2AuthCode", "V2AuthCodeError", "V2AuthCodeResend"],
+    task: "F33",
+    needsDrop: false,
+  },
+  { path: "/signup", titleKey: "signup", frames: ["V2AuthProfile"], task: "F33", needsDrop: false },
+  { path: "/story", titleKey: "story", frames: ["V2Story"], task: "F35", needsDrop: false },
+  {
+    path: "/practice/quiz",
+    titleKey: "practiceQuiz",
+    frames: ["V2PracticeQuiz"],
+    task: "F35",
+    needsDrop: false,
+  },
+  {
+    path: "/practice/done",
+    titleKey: "practiceDone",
+    frames: ["V2PracticeDone"],
+    task: "F35",
+    needsDrop: false,
+  },
+  {
+    path: "/practice/live",
+    titleKey: "practiceLive",
+    frames: ["A5Intro", "A5Practice", "A5Result"],
+    task: "F35",
+    needsDrop: false,
+  },
+  {
+    path: "/drop/joining",
+    titleKey: "dropJoining",
+    frames: ["V2Joining"],
+    task: "F27",
+    needsDrop: true,
+  },
+  {
+    path: "/drop/joined",
+    titleKey: "dropJoined",
+    frames: ["V2Joined"],
+    task: "F27",
+    needsDrop: true,
+  },
+  { path: "/drop/bids", titleKey: "dropBids", frames: ["A8BidLog"], task: "F31", needsDrop: true },
+  { path: "/drops", titleKey: "drops", frames: ["V2Drops"], task: "F26", needsDrop: false },
+  { path: "/winners", titleKey: "winners", frames: ["V2Winners"], task: "F31", needsDrop: false },
+  {
+    path: "/me",
+    titleKey: "me",
+    frames: ["V2Me", "V2MeStates", "V2MeLanguage"],
+    task: "F30",
+    needsDrop: false,
+  },
+  {
+    path: "/me/drops",
+    titleKey: "meDrops",
+    frames: ["V2MyDrops", "V2MyDropsFinished", "V2MyDropsEmpty"],
+    task: "F30",
+    needsDrop: false,
+  },
+  { path: "/me/wallet", titleKey: "meWallet", frames: ["V2Wallet"], task: "F34", needsDrop: false },
+  {
+    path: "/me/transactions",
+    titleKey: "meTransactions",
+    frames: ["V2Transactions", "V2TransactionsEmpty"],
+    task: "F34",
+    needsDrop: false,
+  },
+  {
+    path: "/me/notifications",
+    titleKey: "meNotifications",
+    frames: ["V2Notifications", "V2NotificationsEmpty"],
+    task: "F32",
+    needsDrop: false,
+  },
+  { path: "/me/limits", titleKey: "meLimits", frames: ["F5Limits"], task: "F34", needsDrop: false },
+  {
+    path: "/claim/called",
+    titleKey: "claimCalled",
+    frames: ["E2CallBack"],
+    task: "F32",
+    needsDrop: true,
+  },
+  {
+    path: "/claim/status",
+    titleKey: "claimStatus",
+    frames: ["E3Status"],
+    task: "F32",
+    needsDrop: true,
+  },
+  {
+    path: "/how-it-works",
+    titleKey: "howItWorks",
+    frames: ["F3HowItWorks"],
+    task: "F34",
+    needsDrop: false,
+  },
+  {
+    path: "/fairness",
+    titleKey: "fairness",
+    frames: ["F4Fairness"],
+    task: "F34",
+    needsDrop: false,
+  },
+  { path: "/help", titleKey: "help", frames: ["F6Help"], task: "F34", needsDrop: false },
 ] as const satisfies readonly MiniappRoute[];
 
 export type RoutePath = (typeof ROUTES)[number]["path"];

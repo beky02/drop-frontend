@@ -68,9 +68,10 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
    step; `e2e/routes.spec.ts` (F20e's loop over every row, not edited here) opens each placeholder with
    `checkScreen()` in en and am.
 2. `links.test.ts`: `?id=` written and read, garbage refused. `use-drop-id.test.ts`: `?id=` resolves, `?code=` is
-   "not available" for now. `rg 'get\("id"\)' apps/miniapp/src` finds it only in `lib/links.ts` (`readDropRef`, the
-   one reader, which `useDropId()` calls), `features/wait/wait-screen.tsx`, `features/live/live-room-screen.tsx` and
-   the mock-only `lib/live-demo/panel.tsx` (those three until F23; plan D5).
+   "not available" for now. `rg 'get\("id"\)' apps/miniapp/src` finds it only in `lib/links.ts` (`readDropRef`) and
+   `lib/use-drop-id.ts` (none vs not available), the two places that read the URL, and in
+   `features/wait/wait-screen.tsx`, `features/live/live-room-screen.tsx` and the mock-only `lib/live-demo/panel.tsx`
+   (those three until F23; plan D5).
 3. Every V1 area spec still passes with `checkScreen()` (no V1 screen changed).
 4. `pnpm verify` passes (after F20e is merged).
 5. The slots: `providers.test.tsx` shows a page renders inside `<ConfigGate>` › `<AppShell>` (plan D9).

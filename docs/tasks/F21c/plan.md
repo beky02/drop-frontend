@@ -20,10 +20,11 @@ placeholders, reachable by URL only.
   same handoff copy in both languages share it: `/fairness` → `fairness`, `/help` → `help`. No V1 copy changes. Keys
   stay flat (e2e's `titleFor` reads `placeholder[titleKey]`).
 - **D4 (the owner):** nothing from main reaches testers before F36; placeholder URLs are fine.
-- **D5 (spec fix, AC2):** the `rg` list. `readDropRef` in `links.ts` is the one reader of the `id` param, so it holds the
-  one `get("id")`; `useDropId()` calls it. `lib/live-demo/panel.tsx:169` (mock-only demo panel, F23 owns
-  `lib/live-demo/**`) also reads it and stays until F23 (the lead). AC2's list becomes: `links.ts`, `wait-screen.tsx`,
-  `live-room-screen.tsx`, `live-demo/panel.tsx` (the last three until F23). `IdPlaceholder.tsx` moves to `useDropId()`.
+- **D5 (spec fix, AC2):** the `rg` list. `readDropRef` (`links.ts`) and `useDropId()` (`use-drop-id.ts`, which tells
+  none from not available) are the two places that read the URL's `id`. `lib/live-demo/panel.tsx:169` (mock-only demo
+  panel, F23 owns `lib/live-demo/**`) also reads it and stays until F23 (the lead). AC2's list becomes: `links.ts`,
+  `use-drop-id.ts`, `wait-screen.tsx`, `live-room-screen.tsx`, `live-demo/panel.tsx` (the last three until F23).
+  `IdPlaceholder.tsx` moves to `useDropId()`.
 - **D6 (design):** `useDropId()` returns one of three: `{ kind: "none" }` (no `?id=`, no `?code=`), `{ kind: "id", id }`
   (a valid drop id), `{ kind: "unavailable" }` (an `?id=` that isn't a drop id, or a `?code=` until F25). Fairness shows
   its general page with no id and a not-found log for a bad one; a plain `id | null` would turn `?id=garbage` into the

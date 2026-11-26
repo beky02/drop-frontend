@@ -21,9 +21,11 @@ test.describe("static export", () => {
       expect(response?.status()).toBe(200);
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(route, "en"));
-      // A placeholder shows the id it read; a built screen reads it itself (Detail: "demo-drop" isn't a drop).
-      if (route.needsId && !("headingKey" in route)) {
-        await expect(page.getByTestId("route-id")).toHaveText("demo-drop");
+      // "demo-drop" isn't a drop id: a built screen shows "not available" itself, and a drop placeholder shows no id
+      // (F21c: useDropId() refuses it; its `{ id }` path is use-drop-id.test.ts's). The route meta is still there.
+      if (route.needsDrop && !("headingKey" in route)) {
+        await expect(page.getByTestId("route-meta")).toBeVisible();
+        await expect(page.getByTestId("route-id")).toHaveCount(0);
       }
     });
 
