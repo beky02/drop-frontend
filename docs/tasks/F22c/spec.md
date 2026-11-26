@@ -1,7 +1,7 @@
 ---
 id: F22c
 title: "The x-implemented gate: the contract's marks as tables"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F20a]
 lane: B # or the free lane: it shares no file with F22a or F22b
 backend: [] # nothing: a generator run on 0.12.1 (no marks)
@@ -58,6 +58,9 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
    `python -m tools.contract_marks` lists (the project-lead counted, at scope: 79 OpenAPI `x-implemented` marks, 19
    enum values, 38 pending; WS 3 defs, 7 properties, 5 pending).
 3. `pnpm verify` passes; size-limit unchanged (nothing imports the file yet).
+4. With `CONTRACTS_SRC` unset, the default source is `../drop-backend/contracts` next to the main checkout, also from a
+   linked worktree: `sync-contracts.test.mjs` on a temp repo with `git worktree add`; in this task's worktree
+   `pnpm contract:sync --check` exits 1 (drift against drop-backend's 0.13.1), not 2.
 
 ## Notes
 - Split from F22 on 25 Nov 2026 (project-lead scope; ~1 h). The parent's mark list was narrower than drop-backend's
@@ -65,5 +68,7 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
   missing), so a 0.13.x sync would have failed: the spec follows drop-backend, which owns the marks.
 - The marks' labels in drop-backend's CHANGELOG (`GET /drops/{dropId}/bids ?order`, `WS lobby`) are its own; the
   tables use the parent's keys, one table per kind so a WS message and a WS property never collide.
-- `implemented.gen.ts` is generated: `.claude/hooks/protect-files.mjs` blocks `schema.d.ts` and `ws-types.ts` but not
-  this file; the owner may add it (an edit to `.claude/`, which asks first).
+- `implemented.gen.ts` is generated, and denied by the edit guard (`.claude/hooks/protect-files.mjs`, in worktrees too
+  since `3bc3a6d`): only the sync script ever writes it.
+- Folded in at the plan gate (project-lead scope, 26 Nov 2026): the BACKLOG row "from a worktree, the default
+  `../drop-backend/contracts` resolves from the worktree, so `pnpm contract:sync --check` exits 2" (AC4).

@@ -1,0 +1,233 @@
+# F22c's fixture: one mark of each kind, in each place drop-backend's tools/contract_marks.py allows (`_markable`),
+# nested ones, marks inside a marked node (never listed), enum values and pending entries. sync-contracts.test.mjs
+# expects exactly what it lists; its misplaced marks are edits the test makes, so this file stays a valid contract.
+openapi: 3.1.0
+info:
+  title: Marks fixture (F22c)
+  version: 9.0.0
+x-pending:
+  - task: B90
+    change: a rule for the whole contract
+paths:
+  /things:
+    parameters:
+      # path-level: listed under GET and DELETE; POST declares its own tenant, which wins
+      - name: tenant
+        in: header
+        schema: { type: string }
+        x-implemented: false
+        x-task: B91
+    get:
+      x-pending:
+        - task: B92
+          change: newest first
+        - task: B92a
+          change: twenty a page
+      parameters:
+        - name: order
+          in: query
+          schema: { type: string }
+          x-implemented: false
+          x-task: B93
+        - $ref: "#/components/parameters/Cursor"
+          x-implemented: false
+          x-task: B94
+        - name: group
+          in: query
+          schema:
+            type: string
+            enum: [ALL, BIDS]
+            x-unimplemented-values: { BIDS: B95 }
+      responses:
+        "200":
+          description: The things
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Thing" }
+                  cursor:
+                    type: string
+                    x-implemented: false
+                    x-task: B94
+        "403":
+          description: Not yet
+          x-implemented: false
+          x-task: B96
+    post:
+      parameters:
+        - name: tenant
+          in: header
+          schema: { type: string }
+      requestBody:
+        x-implemented: false
+        x-task: B97
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: { type: string, x-implemented: false, x-task: B98 }
+      responses:
+        "201": { description: Made }
+    delete:
+      responses:
+        "204": { description: Gone }
+  /things/{thingId}:
+    parameters:
+      - name: thingId
+        in: path
+        required: true
+        schema: { type: string }
+      # path-level: listed under GET; PUT is marked whole
+      - name: X-Region
+        in: header
+        schema: { type: string }
+        x-implemented: false
+        x-task: B83
+      # path-level, not marked: its enum value and its pending entry are listed under GET too
+      - name: view
+        in: query
+        x-pending:
+          - task: B84
+            change: short by default
+        schema:
+          type: string
+          enum: [full, short]
+          x-unimplemented-values: { short: B84 }
+    get:
+      parameters:
+        - name: thingId
+          in: path
+          required: true
+          schema: { type: string }
+          x-implemented: false
+          x-task: B80
+        - name: X-Trace
+          in: header
+          schema: { type: string }
+          x-implemented: false
+          x-task: B81
+        - name: session
+          in: cookie
+          schema: { type: string }
+          x-implemented: false
+          x-task: B82
+      responses:
+        "200":
+          description: The thing
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Detail" }
+    put:
+      x-implemented: false
+      x-task: B99
+      x-pending:
+        - task: B99
+          change: inside a marked operation, never listed
+      parameters:
+        - name: dryRun
+          in: query
+          schema: { type: boolean }
+          x-implemented: false
+          x-task: B99
+      responses:
+        "200": { description: Changed }
+  /things/{thingId}/claim:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                recipientName: { type: string, x-implemented: false, x-task: B23 }
+      responses:
+        "201": { description: Claimed }
+components:
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+  responses:
+    Gone:
+      description: Gone for good
+      x-implemented: false
+      x-task: B90
+  schemas:
+    Thing:
+      type: object
+      required: [id]
+      x-pending:
+        - task: B70
+          change: id becomes a code
+      properties:
+        id: { type: string }
+        code: { type: string, x-implemented: false, x-task: B19 }
+        product:
+          type: object
+          properties:
+            imageSmall: { type: string, x-implemented: false, x-task: B19 }
+        tags:
+          type: array
+          items:
+            type: object
+            properties:
+              label: { type: string, x-implemented: false, x-task: B19 }
+        status:
+          type: string
+          enum: [OPEN, DONE]
+          x-unimplemented-values: { DONE: B21 }
+        requestBody: # a property, whatever its name
+          type: string
+          x-implemented: false
+          x-task: B19
+        legacy:
+          type: string
+          x-pending:
+            - task: B18a
+              change: always empty
+    Detail:
+      allOf:
+        - $ref: "#/components/schemas/Thing"
+        - type: object
+          properties:
+            endedAt: { type: string, x-implemented: false, x-task: B19 }
+    Category:
+      type: string
+      enum: [A, B]
+      x-implemented: false
+      x-task: B19
+      x-unimplemented-values: { B: B19 }
+    Box:
+      type: object
+      properties:
+        size: { type: integer }
+      $defs:
+        Inner: { type: object, x-implemented: false, x-task: B31 }
+    ErrorCode:
+      type: string
+      enum: [VALIDATION, ENTRY_FEE_ACK_REQUIRED]
+      x-unimplemented-values: { ENTRY_FEE_ACK_REQUIRED: B20 }
+    Pet:
+      oneOf:
+        - $ref: "#/components/schemas/Cat"
+        - $ref: "#/components/schemas/Dog"
+          x-implemented: false
+          x-task: B30
+    Toy:
+      anyOf:
+        - $ref: "#/components/schemas/Ball"
+        - $ref: "#/components/schemas/Kite"
+          x-implemented: false
+          x-task: B32
+    Cat: { type: object }
+    Dog: { type: object, x-implemented: false, x-task: B30 }
+    Ball: { type: object }
+    Kite: { type: object, x-implemented: false, x-task: B32 }
