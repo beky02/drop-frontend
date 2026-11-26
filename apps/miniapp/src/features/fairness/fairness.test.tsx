@@ -248,6 +248,8 @@ describe("F4 Fairness, one drop's log", () => {
     expect(apiLinks()).toEqual([]);
   });
 
+  // Its own timeout (F20d): ≈ 3 s alone (412 rows, four latches), but 5.7–6.9 s beside another lane's uncached
+  // `pnpm check`, past Vitest's 5 s (F20a).
   it("the bid log pages on from the last seq: 100, Show more, … until a short page", async () => {
     await open(`/settings/fairness/?id=${LOST}`);
     const log = await screen.findByRole("list", { name: "Bids" });
@@ -267,7 +269,7 @@ describe("F4 Fairness, one drop's log", () => {
     expect(pages.map((entry) => entry.query.afterSeq)).toEqual(["0", "100", "200", "300", "400"]);
     // The last row is the winner's.
     expect(within(log).getAllByRole("listitem").at(-1)?.textContent).toMatch(/^#412Abel_77Bid 1/);
-  });
+  }, 15_000);
 
   it("phone numbers: the API's mask for a bidder who opted in, else number hidden (rule 9)", async () => {
     await open(`/settings/fairness/?id=${LOST}`);

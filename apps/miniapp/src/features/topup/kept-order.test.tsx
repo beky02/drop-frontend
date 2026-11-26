@@ -8,7 +8,7 @@ import type { PayOutcome } from "@drop/telebirr";
 import { TAP_LATCH_MS } from "@drop/ui";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryStorage, problem, revocableSession } from "../../test/app";
 import { renderDetail } from "../../test/detail";
 
@@ -49,8 +49,9 @@ vi.mock("next/link", () => ({
   },
 }));
 
-// Real time: each step waits out the sheet's 500 ms tap latch, so a test takes 2–5 s.
-vi.setConfig({ testTimeout: 20_000 });
+// A ceiling, not a wait: the cases that keep polling take ≈ 0.3 s alone but 1.7 s beside one `pnpm check` (F20d), and
+// two lanes may run two checks at once.
+vi.setConfig({ testTimeout: 15_000 });
 
 const { lgTv, user: A_USER } = FIXTURE_IDS;
 const B_USER = "b0000000-0000-4000-8000-00000000000b";
@@ -76,6 +77,10 @@ type Options = Parameters<typeof renderDetail>[1];
 const mock = setupMockServer();
 const booted: App[] = [];
 beforeAll(() => mock.listen());
+// Fake timers (F20d): the latch, the limits and the waits below are jumps of the fake clock. It also follows real
+// time, a millisecond at a time, so Testing Library's `waitFor` still polls, TanStack's `setTimeout(0)` still
+// delivers, and the mock's answers (real I/O, no timers) land as they do on real timers.
+beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 1 }));
 afterEach(async () => {
   cleanup();
   // A top-up outlives its screen and its test. End it here: the mock reuses order ids, so its polls would credit the
@@ -84,13 +89,25 @@ afterEach(async () => {
     const gone = { ...session.getSnapshot(), identity: -1 };
     session.getSnapshot = () => gone;
   }
+  // About 30 ms of real time too (the clock follows it), so a request already on its way lands before the reset.
   await new Promise((resolve) => setTimeout(resolve, 30));
+  vi.useRealTimers(); // a poll still asleep on the fake clock never wakes
   mock.reset();
 });
 afterAll(() => mock.close());
 
-const sleep = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-const pastLatch = () => sleep(TAP_LATCH_MS + 50);
+/** A step of {@link pass}: the most fake time that goes by without a turn for the mock's answers. */
+const STEP_MS = 10;
+/**
+ * Lets `ms` of the app's time go by in steps of {@link STEP_MS}, each with a turn of real I/O: an answer the mock gives
+ * at once lands within a step, as it does in real time, so a jump never crosses a limit while one is on its way.
+ */
+async function pass(ms: number) {
+  for (let left = ms; left > 0; left -= STEP_MS) {
+    await act(() => vi.advanceTimersByTimeAsync(Math.min(left, STEP_MS)));
+  }
+}
+const pastLatch = () => pass(TAP_LATCH_MS + 50);
 const never = new Promise<void>(() => {});
 function deferred() {
   let release!: () => void;
@@ -274,7 +291,7 @@ describe("at most one order telebirr may pay (F04d AC 1)", () => {
       const again = await toA4b();
       expect(label(again)).toBe(CHECK);
       await tap(again);
-      await sleep(100);
+      await pass(100);
       await idle(again);
       expect({ payable: payable(bridge), sheets: paysOf(bridge).length }).toEqual({
         payable: 1,
@@ -293,7 +310,7 @@ describe("at most one order telebirr may pay (F04d AC 1)", () => {
       const again = await toA4b();
       expect(label(again)).toBe(CHECK);
       await tap(again);
-      await sleep(100);
+      await pass(100);
       await idle(again);
       expect({ payable: payable(bridge), sheets: paysOf(bridge).length }).toEqual({
         payable: 1,
@@ -398,7 +415,7 @@ describe("at most one order telebirr may pay (F04d AC 1)", () => {
     const again = await toA4b();
     expect(isBusy(again)).toBe(true);
     fireEvent.click(button(again));
-    await sleep(100);
+    await pass(100);
     expect(sent(app, CREATE)).toHaveLength(1);
     release();
     await settled(app);
@@ -509,7 +526,7 @@ describe("a button without an amount never pays, and the amount shown is the amo
     mock.db.topupPendingPolls = 0;
     fireEvent.click(check);
     const a4 = await screen.findByRole("dialog", { name: A4 });
-    await sleep(150);
+    await pass(150);
     expect(sent(app, JOIN)).toHaveLength(1);
     expect(mock.db.wallet.balanceSantim).toBe(5600);
     await tap(a4);
@@ -622,7 +639,7 @@ describe("a button without an amount never pays, and the amount shown is the amo
     const release = hold(JOIN);
     fireEvent.click(pay);
     await waitFor(() => expect(sent(app, JOIN)).toHaveLength(2));
-    await sleep(50);
+    await pass(50);
     expect(screen.queryByRole("dialog", { name: A4B })).toBeNull();
     release();
     await settled(app);
@@ -634,7 +651,7 @@ describe("a button without an amount never pays, and the amount shown is the amo
       app.topups.release(orderId); // another screen's check, not rendered yet
       fireEvent.click(check);
     });
-    await sleep(150);
+    await pass(150);
     await idle(a4b);
     expect(amountsSent(app)).toEqual([5000]);
     expect(paysOf(app.bridge)).toHaveLength(1);
@@ -719,7 +736,8 @@ describe("no busy state outlives the limit while the server doesn't answer (F04d
       const release = hold(path);
       await tap(a4b);
       await waitFor(() => expect(isBusy(a4b)).toBe(true));
-      await idle(a4b, SHORT_WAIT_MS + 1500);
+      await pass(SHORT_WAIT_MS); // the limit, from the tap
+      await idle(a4b, 1500);
       expect(label(a4b)).toBe(CHECK);
       expect(app.topups.get()).not.toBeNull();
       release();
@@ -734,11 +752,12 @@ describe("no busy state outlives the limit while the server doesn't answer (F04d
     async (_, path) => {
       const { delay, hold } = holds();
       const { app, a4b } = await openShort({ delay }, { maxWaitMs: SHORT_WAIT_MS });
-      await sleep(50);
+      await pass(50);
       const release = hold(path, never);
       fireEvent.click(button(a4b));
       await waitFor(() => expect(isBusy(a4b)).toBe(true));
-      await idle(a4b, SHORT_WAIT_MS + 1500);
+      await pass(SHORT_WAIT_MS); // the limit, from the tap
+      await idle(a4b, 1500);
       expect(await within(a4b).findByText(NOT_STARTED)).toBeInTheDocument();
       expect(paysOf(app.bridge)).toEqual([]);
       release();
@@ -754,7 +773,8 @@ describe("no busy state outlives the limit while the server doesn't answer (F04d
       { maxWaitMs: SHORT_WAIT_MS },
     );
     fireEvent.click(button(a4b));
-    expect(await within(a4b).findByText(NOT_STARTED, {}, { timeout: 3000 })).toBeInTheDocument();
+    await pass(SHORT_WAIT_MS); // the limit, from the tap
+    expect(await within(a4b).findByText(NOT_STARTED, {}, { timeout: 1500 })).toBeInTheDocument();
     silent = false;
     await tap(a4b);
     await waitFor(() => expect(paysOf(app.bridge)).toHaveLength(1));
@@ -767,7 +787,8 @@ describe("no busy state outlives the limit while the server doesn't answer (F04d
     const release = hold(`${CREATE}/`, never);
     fireEvent.click(button(a4b));
     await waitFor(() => expect(paysOf(app.bridge)).toHaveLength(1));
-    await idle(a4b, SHORT_WAIT_MS + 1500);
+    await pass(SHORT_WAIT_MS); // the limit, from the sheet's close
+    await idle(a4b, 1500);
     expect(label(a4b)).toBe(CHECK);
     expect(app.topups.get()).toMatchObject({ amountSantim: 5000 });
     release();
@@ -780,7 +801,8 @@ describe("no busy state outlives the limit while the server doesn't answer (F04d
     );
     fireEvent.click(button(a4b));
     await waitFor(() => expect(isBusy(a4b)).toBe(true));
-    await idle(a4b, SHORT_WAIT_MS + 1500);
+    await pass(SHORT_WAIT_MS); // the limit, from the tap
+    await idle(a4b, 1500);
     expect(await within(a4b).findByText(NOT_STARTED)).toBeInTheDocument();
   });
 
@@ -790,7 +812,8 @@ describe("no busy state outlives the limit while the server doesn't answer (F04d
     hold("/me", never);
     app.client.removeQueries({ queryKey: ["me"] });
     fireEvent.click(button(a4b));
-    await idle(a4b, SHORT_WAIT_MS + 1500);
+    await pass(SHORT_WAIT_MS); // the limit, from the tap
+    await idle(a4b, 1500);
     expect(await within(a4b).findByText(NOT_STARTED)).toBeInTheDocument();
     expect(sent(app, CREATE)).toEqual([]);
   });
@@ -951,7 +974,7 @@ describe("join keys and open sends are their owner's (F04d D5)", () => {
     if (older === "first") {
       gates[0].release();
       await waitFor(() => expect(mock.db.wallet.balanceSantim).toBe(7500));
-      await sleep(80);
+      await pass(80);
     }
     newerAnswers = true;
     gates[1].release();
@@ -1026,7 +1049,7 @@ describe("join keys and open sends are their owner's (F04d D5)", () => {
       delay: (path) => (path === "/me" ? gate.wait : undefined),
     });
     await tapPay();
-    await sleep(100);
+    await pass(100);
     expect(sent(app, JOIN)).toEqual([]);
     gate.release();
     expect(await screen.findByRole("dialog", { name: JOINED })).toBeInTheDocument();
@@ -1057,9 +1080,11 @@ describe("join keys and open sends are their owner's (F04d D5)", () => {
     );
     await tapPay();
     const reads = sent(app, "/me").length;
+    await pass(SHORT_WAIT_MS); // the limit, from the tap
     expect(
-      await screen.findByRole("heading", { name: "You're offline" }, { timeout: 3000 }),
+      await screen.findByRole("heading", { name: "You're offline" }, { timeout: 1500 }),
     ).toBeInTheDocument();
+    await pass(SHORT_WAIT_MS); // another limit
     expect(sent(app, "/me")).toHaveLength(reads); // one wait: not resent by itself for another limit
     expect(screen.getByRole("button", { name: "Try again · ETB 10" })).toBeInTheDocument();
     expect(sent(app, JOIN)).toEqual([]);
@@ -1219,14 +1244,17 @@ describe("one read where one is enough (F04d review P1)", () => {
     mock.db.topupPendingPolls = 0;
     fireEvent.click(check);
     await screen.findByRole("dialog", { name: A4 });
-    await sleep(100);
+    await pass(100);
     expect(sent(app, "/wallet")).toHaveLength(reads + 1);
   });
 });
 
 describe("the app's own limit is a minute (F04d AC 3, review S1)", () => {
-  afterEach(() => void vi.useRealTimers());
-  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  /**
+   * One jump per wait, as before F20d: 10 ms steps over a minute would take seconds. The limit counts from the tap, so
+   * an answer still on its way when the jump starts can't stretch it.
+   */
+  const jump = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
   it.each([
     ["from the tap, a create", CREATE],
@@ -1236,14 +1264,13 @@ describe("the app's own limit is a minute (F04d AC 3, review S1)", () => {
     const { delay, hold } = holds();
     const checking = what.endsWith("check");
     const a4b = checking ? (await openPending({ delay })).a4b : (await openShort({ delay })).a4b;
-    await sleep(50);
+    await pass(50);
     hold(path, never);
-    vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.click(button(a4b));
     await waitFor(() => expect(isBusy(a4b)).toBe(true));
-    await pass(58_000);
+    await jump(58_000);
     expect(isBusy(a4b)).toBe(true);
-    await pass(2_100);
+    await jump(2_100);
     await idle(a4b, 1000);
   });
 
@@ -1252,16 +1279,15 @@ describe("the app's own limit is a minute (F04d AC 3, review S1)", () => {
     const { delay, hold } = holds();
     const { bridge, sheets } = manualBridge();
     const { app, a4b } = await openShort({ bridge, delay }, { pollLimit: 100_000 });
-    vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.click(button(a4b));
     await waitFor(() => expect(sheets).toHaveLength(1));
-    await pass(90_000); // telebirr's sheet has no limit, and its time isn't the polls'
+    await jump(90_000); // telebirr's sheet has no limit, and its time isn't the polls'
     expect(isBusy(a4b)).toBe(true);
     hold(`${CREATE}/`, never);
     sheets[0]!("success");
-    await pass(58_000);
+    await jump(58_000);
     expect(isBusy(a4b)).toBe(true);
-    await pass(2_100);
+    await jump(2_100);
     await idle(a4b, 1000);
     expect(app.topups.get()).not.toBeNull();
   });
@@ -1398,7 +1424,7 @@ describe("the money review's findings (F04d M1, M2, M3, M5, M6)", () => {
     mock.db.topupPendingPolls = 0;
     fireEvent.click(button(a4b));
     await waitFor(() => expect(polled(app)).toHaveLength(1));
-    await sleep(150);
+    await pass(150);
     stale = true;
     firstRead.release();
     expect(await screen.findByRole("dialog", { name: A4 }, { timeout: 2000 })).toBeInTheDocument();
@@ -1436,7 +1462,8 @@ describe("the money review's findings (F04d M1, M2, M3, M5, M6)", () => {
       .findByRole("button", { name: "Join drop · ETB 10" })
       .then(() => toA4b());
     if (isBusy(again)) expect(label(again)).toBe("Top up ETB 100 & join");
-    await idle(again, 3000);
+    await pass(1500); // the limit, from the tap (Back and A4b's two latches took about 1.1 s of it)
+    await idle(again, 1500);
     expect(label(again)).toBe(TOP_UP);
     await tap(again);
     await waitFor(() => expect(paysOf(app.bridge)).toHaveLength(1));
