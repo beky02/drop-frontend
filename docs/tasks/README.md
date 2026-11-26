@@ -34,11 +34,14 @@ Updated 26 Nov 2026, main `d93f708` ([F22c](F22c/spec.md), [F21a](F21a/spec.md) 
 - **Alongside, own session:** lane A [F21b](F21b/spec.md) part 1 — namespace folders, `check-i18n` per folder (AC1;
   M, ~1.5 h; AC2 `WithMessages` → F21d, the owner's rule). No shared file; F20c reads messages via `e2e/routes.ts` only.
 - **Lanes:** one final `pnpm verify` at a time (F21a's ran 39 min and failed under the other lane's load; alone 84 s).
-- **Your asks:** does the 0.13.0 pre-approval cover 0.13.1/0.13.2 (F23); F20c's V1 Amharic headings: exempt or list;
-  money-copy.md's Home rows (§11, before F26); `APP_BUILD` (F25's gate); `contracts/SYNC.md:9`; the `.claude/` lines.
+- **Your asks:** money-copy.md's Home rows (§11, before F26); `APP_BUILD` (F25's gate); `contracts/SYNC.md:9`; the
+  `.claude/` lines.
 - **Your asks, design (before F24):** confirm the 5 canvas contradictions (design-spec §2 item 17, O41); F21a's three
   contrast calls (avatar initials, `muted`, focus and field rings; BACKLOG §2).
 - **Pre-approved (the owner, 25 Nov 2026):** the 0.13.0 sync (F23) and B26's golden patch (F37).
+- **Owner's notes (26 Nov 2026):** F23 syncs whatever drop-backend's `main` has when it starts (0.13.1 today, 0.13.2 if
+  B18a has merged), with no new ask. F20c splits into F20c → F20e → F20f. F20c's checks exempt V1's utilities through a
+  pinned list that F36 deletes. One final `pnpm verify` at a time across the lanes ([plan §2](../v2/plan.md)).
 - **Waiting on others:** drop-backend B19, B21–B23 unbuilt in 0.13.1 → [F26](F26/spec.md) live mode (mocks meanwhile);
   B18a's 0.13.2 on its branch, not main → F23's sync version; B26's golden patch → [F37](F37/spec.md).
 - **Before real users:** BACKLOG §1's combined review pass (with F20a's `7772e88`, F20b's `a7f6a30`, F22a's `67fd7b6`,

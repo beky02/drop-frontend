@@ -77,8 +77,9 @@ the other screens, performance and hardening.** Only what the screens need comes
 
 1. **Foundation** (the minimum the screens stand on):
    - F20a alone: it makes parallel lanes safe.
-   - Lane A: F20b → F21 → F24.
-   - Lane B: F22 → F20c → F23 → F25 (F20c fills the wait for drop-backend's B17).
+   - Lane A: F20b → F20d → F21 (F21a → F21b → F21d → F21c) → F24.
+   - Lane B: F22 (F22a → F22b → F22c) → F20c (F20c → F20e → F20f) → F23 → F25 (F20c fills the wait for drop-backend's
+     B17).
 2. **UI core: tab pages, drop, live drop:**
    1. F26 Home + Drops ∥ F27 Detail + Join
    2. F28 Live room ∥ F29 Waiting room + Result
@@ -101,6 +102,11 @@ the other screens, performance and hardening.** Only what the screens need comes
 - A task merges `main` into its branch before its one full `pnpm verify`.
 - The PM merges with `--no-ff`, then runs `pnpm check` on `main`.
 - The PM never pairs two tasks whose specs claim the same files.
+- **One final `pnpm verify` at a time** (the owner, 26 Nov 2026; F21a's ran 39 min and failed under the other lane's
+  load, 84 s alone). Before its final `pnpm verify`, a lane session takes the lock with
+  `mkdir "$(git rev-parse --git-common-dir)/final-verify.lock"` and writes its branch and start time into `owner` there;
+  it removes the lock when the run ends, pass or fail. If `mkdir` fails, it waits (Monitor, until the directory is gone)
+  and tells the PM if the lock is older than 90 minutes. `pnpm check`, `check-changed` and single tests may overlap.
 
 ## 3. File ownership: what lanes may still share
 | File or area | Only these tasks edit it |
