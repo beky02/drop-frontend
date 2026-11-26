@@ -245,10 +245,12 @@ describe("coverage", () => {
       expect(Object.keys(errors).sort(), op).toEqual(statuses.sort());
       for (const status of statuses) {
         // A code named with another status ("… is 409 TOO_LATE" in the bid's 503, 0.10.1) is that answer's, not this one's.
-        const own = declared(op, Number(status))?.description.replace(
-          /\b(\d{3}) [A-Z][A-Z_]{3,}\b/g,
-          (named, other: string) => (other === status ? named : ""),
-        );
+        const own = declared(op, Number(status))
+          ?.description.replace(/\b(\d{3}) [A-Z][A-Z_]{3,}\b/g, (named, other: string) =>
+            other === status ? named : "",
+          )
+          // "ALREADY_JOINED and a replay answer 200/201 before all of these" (0.13.0): a success, not this status's.
+          .replace(/\b[A-Z][A-Z_]{3,}\b(?= and a replay answer 2\d\d)/g, "");
         // Each code once: 0.13.0's join 409 names ON_BREAK and EXCLUDED twice (the order and the safer-play rule).
         const listed = [...new Set(own?.match(/\b[A-Z][A-Z_]{3,}\b/g) ?? [])].filter((word) =>
           ERROR_CODES.includes(word as ErrorCode),
@@ -297,9 +299,9 @@ describe("coverage", () => {
     // liveTicket 401, 403, 429, 503. 0.11.0, plus 16: award 401, 422; claim and callback 401, 403 ×2, 409, 422, 429,
     // 503 each. 0.12.0, plus 19: bidLog 404, 422, 503; result 401, 403, 404, 409, 422; support 401, 403 ×2, 422, 429,
     // 503; logCsv 404, 422, 503; dailyHash 404, 422. 0.12.2 and 0.13.0, plus 67: the 14 new operations' codes, the
-    // join's 409s (11 now) and 503, bidLog 401, 403 ×2, 429, limits and break 409, logCsv 409 and 429, dailyHash 429,
+    // join's 409s (10 now: ALREADY_JOINED is a 200) and 503, bidLog 401, 403 ×2, 429, limits and break 409, logCsv 409 and 429, dailyHash 429,
     // claim 422 NAME_REQUIRED and NAME_LOCKED.
-    expect(coded).toHaveLength(215);
+    expect(coded).toHaveLength(214);
     expect(SCENARIOS["auth:INTERNAL"].statuses).toEqual([502, 503]);
     expect(SCENARIOS["topup:INTERNAL"].statuses).toEqual([502, 503]);
     const network = USER_OPERATIONS.map((op) => `${OPERATIONS[op].alias}:NETWORK`);
@@ -495,19 +497,33 @@ describe("state-driven answers", () => {
     ],
     [
       "join: closed while PAUSED",
-      () => void (mock.db.drops[galaxy]!.status = "PAUSED"),
+      () => {
+        mock.db.drops[galaxy]!.status = "PAUSED";
+        delete mock.db.myDrops[galaxy];
+      },
       "POST /drops/{dropId}/registrations",
       joinOn(galaxy),
       409,
       "JOIN_CLOSED",
     ],
     [
-      "join: closed once the live clock reaches 0:00, even for a registered user (closed is checked first)",
-      () => void (mock.db.drops[galaxy]!.deadlineAt = new Date(Date.now() - 1000).toISOString()),
+      "join: closed once the live clock reaches 0:00",
+      () => {
+        mock.db.drops[galaxy]!.deadlineAt = new Date(Date.now() - 1000).toISOString();
+        delete mock.db.myDrops[galaxy];
+      },
       "POST /drops/{dropId}/registrations",
       joinOn(galaxy),
       409,
       "JOIN_CLOSED",
+    ],
+    [
+      "join: a registered user's repeat with another key is 200 ALREADY_JOINED before any 409, even while PAUSED (0.13.0)",
+      () => void (mock.db.drops[galaxy]!.status = "PAUSED"),
+      "POST /drops/{dropId}/registrations",
+      joinOn(galaxy),
+      200,
+      null,
     ],
     [
       "join: before registration opens",
@@ -964,4 +980,21 @@ describe("overrides", () => {
       expect(logged?.status).toBeLessThan(300); // the server did it
     },
   );
+});
+
+describe("the mock's log (F23, security review SEC1)", () => {
+  it("keeps no full phone number, OTP code or sign-up token from 0.13's phone login", async () => {
+    for (const op of [
+      "POST /auth/otp/request",
+      "POST /auth/otp/verify",
+      "POST /auth/signup",
+    ] as const) {
+      await REQUESTS[op](api);
+    }
+    const bodies = JSON.stringify(
+      mock.log.filter((entry) => entry.op.startsWith("POST /auth/")).map((entry) => entry.body),
+    );
+    expect(bodies).not.toMatch(/\+251911234567|123456|mock-signup-token/);
+    expect(bodies).toContain("+251 9•• ••• •67");
+  });
 });

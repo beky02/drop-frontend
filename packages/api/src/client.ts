@@ -78,6 +78,8 @@ export function createApiClient({
       }
     },
   });
+  // First: a refused request waits for nothing (no mock start, no token, no refresh) before it fails.
+  if (gateUnimplemented) client.use(notImplementedGate);
   client.use({
     async onRequest({ request }) {
       await ready?.();
@@ -88,6 +90,5 @@ export function createApiClient({
       return request;
     },
   });
-  if (gateUnimplemented) client.use(notImplementedGate);
   return client;
 }

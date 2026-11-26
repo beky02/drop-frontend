@@ -21,7 +21,6 @@ export const OPERATIONS = {
         "INSUFFICIENT_FUNDS",
         "LIMIT_REACHED_DAILY",
         "LIMIT_REACHED_MONTHLY",
-        "ALREADY_JOINED",
       ],
       422: ["VALIDATION"],
       429: ["RATE_LIMITED"],

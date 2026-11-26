@@ -64,18 +64,12 @@ describe("the live-mode gate (F23 AC 2)", () => {
     },
   );
 
-  it("live: a marked enum value in a query is refused (the ledger's group, B24: the parameter and its values)", () => {
-    // `GET /wallet/ledger?group` is marked as a whole; a value mark is checked the same way (`<op>?<name>.<VALUE>`).
+  // The enum-value cases are implemented-values.test.ts's (a marks table with value marks: 0.13.2 has none a request
+  // sends). This one is a whole query parameter, through unimplementedIn.
+  it("a marked query parameter is found whatever its value (the ledger's group, B24)", () => {
     expect(
       unimplementedIn("GET /wallet/ledger", new URLSearchParams({ group: "BIDS" }), undefined),
     ).toEqual(["GET /wallet/ledger?group", "B24"]);
-  });
-
-  it("an enum value mark is keyed by value: a request carrying it is refused, another value is not", () => {
-    const value = Object.keys(NOT_IMPLEMENTED.values).find((key) => key.startsWith("ErrorCode."));
-    expect(value).toBeDefined();
-    // Error codes are answers, never sent; the key form is what the gate reads for a request's own values.
-    expect(taskOf("values", value!)).toMatch(/^B\d+/);
   });
 
   it("live: what is built is sent as usual", async () => {

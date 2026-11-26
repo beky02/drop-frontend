@@ -29,10 +29,14 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
           code: "JOIN_CLOSED" | "INSUFFICIENT_FUNDS",
           extras: Parameters<typeof problemBody>[2] = {},
         ) => info.response(409).json(problemBody(409, code, extras), PROBLEM_INIT);
-        // drop-backend's order, for what the mock models: closed first, then an existing registration, then the
-        // money. Its FLAG_OFF, EXCLUDED and ON_BREAK checks (between closed and the existing registration) come from
+        // drop-backend's order, for what the mock models: an existing registration first (0.13.0), then closed, then
+        // the money. Its FLAG_OFF, EXCLUDED and ON_BREAK checks (between closed and the existing registration) come from
         // scenarios here, not from state. Open (0.13.0, B20, ADR-019): SCHEDULED from registrationOpensAt (also past
         // startAt until the engine starts it), and LIVE before its deadline; closed while PAUSED, cancelled or over.
+        // Already joined with another key: 200 ALREADY_JOINED with the original registration and today's balance
+        // — a screen refetches the wallet rather than trusting either balanceAfterSantim. 0.13.0: it answers before
+        // every 409, closed included (a joined user's repeat on a PAUSED or ended drop is still 200).
+        if (db().myDrops[dropId]) return info.response(200).json(joinResult(dropId));
         const t = now().getTime();
         const liveOpen =
           drop.status === "LIVE" && drop.deadlineAt != null && t < Date.parse(drop.deadlineAt);
@@ -44,9 +48,6 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
             detail: `registration opens at ${drop.registrationOpensAt}`,
           });
         }
-        // Already joined with another key: 200 ALREADY_JOINED with the original registration and today's balance
-        // — a screen refetches the wallet rather than trusting either balanceAfterSantim.
-        if (db().myDrops[dropId]) return info.response(200).json(joinResult(dropId));
         const fee = drop.entryFeeSantim;
         const { balanceSantim } = db().wallet;
         if (balanceSantim < fee) {
