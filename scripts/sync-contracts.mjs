@@ -164,16 +164,16 @@ function markable(seg, inList) {
 }
 
 /**
- * The marks that are malformed or sit where none may: drop-backend's `_check`, except its two rules for its
- * implemented view (a marked property can't be required; an unmarked `$ref` can't point at a marked node), which its
- * CI runs and we don't build on. One rule is ours: a marked `oneOf`/`anyOf` entry must `$ref` its definition, as
- * drop-backend lists nothing for it otherwise (F22c plan D3, D4).
+ * The marks that are malformed or sit where none may: drop-backend's `_check`, except its rule that a marked property
+ * can't be required (it keeps drop-backend's implemented view valid and hides no mark; its CI runs it). One rule is
+ * ours: a marked `oneOf`/`anyOf` entry must `$ref` its definition, as drop-backend lists nothing for it otherwise
+ * (F22c plan D3, D4).
  */
 export function markProblems(doc) {
   const problems = [];
-  const walk = (node, seg, inList) => {
+  const walk = (node, seg, inList, underMark) => {
     if (Array.isArray(node)) {
-      node.forEach((value, i) => walk(value, [...seg, String(i)], seg.at(-1) ?? null));
+      node.forEach((value, i) => walk(value, [...seg, String(i)], seg.at(-1) ?? null, underMark));
       return;
     }
     if (!isObject(node)) return;
@@ -198,6 +198,13 @@ export function markProblems(doc) {
       }
     } else if (TASK in node && !(IMPLEMENTED in node)) {
       problems.push(`${at}: x-task without x-implemented: false`);
+    }
+    const ref = node.$ref;
+    if (!marked && !underMark && typeof ref === "string" && ref.startsWith("#/")) {
+      if (isMarked(resolveRef(doc, ref))) {
+        // Its target is listed and it isn't: a lookup by where it sits would read it as built.
+        problems.push(`${at}: not marked, but ${ref} is (the view would lose its target)`);
+      }
     }
     const values = node[VALUES];
     if (values != null) {
@@ -231,9 +238,11 @@ export function markProblems(doc) {
       if (!good)
         problems.push(`${at}: each x-pending entry needs a task (such as B19) and a change`);
     }
-    for (const [key, value] of Object.entries(node)) walk(value, [...seg, key], null);
+    for (const [key, value] of Object.entries(node)) {
+      walk(value, [...seg, key], null, underMark || marked);
+    }
   };
-  walk(doc, [], null);
+  walk(doc, [], null, false);
   return problems;
 }
 
@@ -251,22 +260,54 @@ function tail(rest) {
   return out;
 }
 
-/** `?name` for a query parameter, ` in:name` for the others; a `$ref` parameter by its target. */
-function paramSuffix(doc, entry, seg) {
+/** `?name` for a query parameter, ` in:name` for the others; a `$ref` parameter by its target. A parameter that has
+ * neither is a problem (`seg` is where it sits). */
+function paramSuffix(doc, entry, seg, problems) {
   const param = deref(doc, entry);
   if (!isObject(param) || typeof param.name !== "string" || typeof param.in !== "string") {
-    throw new Error(`${OPENAPI} ${pointerOf(seg)}: a parameter needs a name and an in`);
+    problems.push(
+      param === undefined
+        ? `${OPENAPI} ${pointerOf(seg)}: $ref ${entry.$ref} doesn't resolve`
+        : `${OPENAPI} ${pointerOf(seg)}: a parameter needs a name and an in`,
+    );
+    return " ?";
   }
   return param.in === "query" ? `?${param.name}` : ` ${param.in}:${param.name}`;
 }
+
+/** Whether operation `op` declares its own parameter of `param`'s name and `in` (OpenAPI: it wins over the path's). */
+const declares = (doc, op, param) =>
+  (Array.isArray(op?.parameters) ? op.parameters : []).some((entry) => {
+    const own = deref(doc, entry);
+    return own?.name === param?.name && own?.in === param?.in;
+  });
 
 const messageType = (doc, name) => {
   const type = doc.$defs?.[name]?.properties?.type?.const;
   return typeof type === "string" && type ? type : null;
 };
 
-/** The key of the node at `seg`: where it sits, the way F23 looks it up (F22c plan D1). */
-function keyOf(doc, seg, file) {
+/**
+ * The keys of the node at `seg`: where it sits, the way F23 looks it up (F22c plan D1). One key, except for a
+ * path-level parameter and what is in it (its enum, its pending): one per operation of the path that isn't marked whole
+ * (listed as such) and doesn't declare its own (D2).
+ */
+function keysOf(doc, seg, file, problems) {
+  if (file !== "openapi" || seg[0] !== "paths" || seg[2] !== "parameters" || seg.length < 4) {
+    return [keyOf(doc, seg, file, problems)];
+  }
+  const [, path, , index, ...rest] = seg;
+  const item = doc.paths[path];
+  const entry = item.parameters[index];
+  const suffix = paramSuffix(doc, entry, seg.slice(0, 4), problems);
+  return Object.entries(item)
+    .filter(([method, op]) => HTTP_METHODS.has(method) && !isMarked(op))
+    .filter(([, op]) => !declares(doc, op, deref(doc, entry)))
+    .map(([method]) => `${method.toUpperCase()} ${path}${suffix}${tail(rest)}`);
+}
+
+/** The key of a node that isn't in a path-level parameter (`keysOf` has those). */
+function keyOf(doc, seg, file, problems) {
   if (file === "ws") {
     if (!seg.length) return WS;
     if (seg[0] === "$defs" && seg.length > 1) {
@@ -278,14 +319,11 @@ function keyOf(doc, seg, file) {
   const [root, name, step, ...rest] = seg;
   if (root === "paths" && name !== undefined) {
     if (step === undefined) return name;
-    const item = doc.paths[name];
-    if (step === "parameters" && rest.length) {
-      return `${name}${paramSuffix(doc, item.parameters[rest[0]], seg)}${tail(rest.slice(1))}`;
-    }
     if (!HTTP_METHODS.has(step)) return `${name}${tail([step, ...rest])}`;
     const head = `${step.toUpperCase()} ${name}`;
     if (rest[0] === "parameters" && rest.length > 1) {
-      return `${head}${paramSuffix(doc, item[step].parameters[rest[1]], seg)}${tail(rest.slice(2))}`;
+      const entry = doc.paths[name][step].parameters[rest[1]];
+      return `${head}${paramSuffix(doc, entry, seg.slice(0, 5), problems)}${tail(rest.slice(2))}`;
     }
     if (rest[0] === "requestBody") return `${head} body${tail(rest.slice(1))}`;
     if (rest[0] === "responses" && rest.length > 1)
@@ -309,15 +347,17 @@ function tableOf(doc, seg, inList, file) {
   }
   if (inList === "parameters") return "parameters";
   if (seg.length === 3 && seg[0] === "paths") return "operations";
+  if (seg.at(-2) === "properties") return "properties"; // even one named `requestBody`
   if (seg.at(-1) === "requestBody") return "requestBodies";
-  return { properties: "properties", responses: "responses" }[seg.at(-2)] ?? "schemas";
+  return seg.at(-2) === "responses" ? "responses" : "schemas";
 }
 
 /**
  * Every mark of both documents, as implemented.gen.ts lists them: `tables` (key → task, keys sorted), `pending`
- * (sorted by `at`) and `found` (each listed mark with its JSON pointer). As drop-backend's `marks()`: nothing inside
- * a marked node, and a marked oneOf/anyOf entry stands for its $def. Throws on a refused mark, or on two marks with
- * one key (F22c plan D3).
+ * (sorted by `at`) and `found` (each listed mark with its key and JSON pointer, for a check against drop-backend's
+ * `marks()`). As `marks()`: nothing inside a marked node, and a marked oneOf/anyOf entry stands for its $def. Two
+ * marks with one key and one task are one entry. Throws once, naming every refused mark, and two marks with one key
+ * but different tasks (F22c plan D3).
  */
 export function readMarks(openapi, ws) {
   const files = { openapi: [OPENAPI, openapi], ws: [WS, ws] };
@@ -330,34 +370,14 @@ export function readMarks(openapi, ws) {
   const add = (file, table, key, task, seg) => {
     const pointer = pointerOf(seg);
     const twin = tables[table].get(key);
-    if (twin) {
+    if (twin && twin.task !== task) {
       problems.push(
-        `${files[file][0]} two marks have the key "${key}" (${table}): ${twin.pointer} and ${pointer}`,
+        `${files[file][0]} two marks have the key "${key}" (${table}) and different tasks: ` +
+          `${twin.pointer} (${twin.task}), ${pointer} (${task})`,
       );
-      return;
     }
-    tables[table].set(key, { task, pointer });
+    if (!twin) tables[table].set(key, { task, pointer });
     found.push({ file, table, key, task, pointer });
-  };
-  const listMark = (doc, node, seg, inList, file) => {
-    const table = tableOf(doc, seg, inList, file);
-    const task = String(node[TASK]);
-    if (file === "openapi" && seg[0] === "paths" && seg[2] === "parameters" && seg.length === 4) {
-      // A path-level parameter: under each operation of the path, unless it is marked whole (listed as such)
-      // or declares its own parameter of that name and `in` (which wins, in OpenAPI).
-      const param = deref(doc, node);
-      const suffix = paramSuffix(doc, node, seg);
-      for (const [method, op] of Object.entries(doc.paths[seg[1]])) {
-        if (!HTTP_METHODS.has(method) || isMarked(op)) continue;
-        const own = (Array.isArray(op?.parameters) ? op.parameters : []).some((p) => {
-          const q = deref(doc, p);
-          return q?.name === param.name && q?.in === param.in;
-        });
-        if (!own) add(file, table, `${method.toUpperCase()} ${seg[1]}${suffix}`, task, seg);
-      }
-      return;
-    }
-    add(file, table, keyOf(doc, seg, file), task, seg);
   };
   const walk = (doc, node, seg, inList, file) => {
     if (Array.isArray(node)) {
@@ -366,27 +386,32 @@ export function readMarks(openapi, ws) {
     }
     if (!isObject(node)) return;
     if (isMarked(node)) {
-      if (!VARIANTS.has(inList)) listMark(doc, node, seg, inList, file);
+      if (VARIANTS.has(inList)) return;
+      const table = tableOf(doc, seg, inList, file);
+      for (const key of keysOf(doc, seg, file, problems))
+        add(file, table, key, String(node[TASK]), seg);
       return;
     }
     if (isObject(node[VALUES])) {
       const table = file === "ws" ? "wsValues" : "values";
-      for (const [value, task] of Object.entries(node[VALUES])) {
-        add(file, table, `${keyOf(doc, seg, file)}.${value}`, String(task), seg);
+      for (const at of keysOf(doc, seg, file, problems)) {
+        for (const [value, task] of Object.entries(node[VALUES])) {
+          add(file, table, `${at}.${value}`, String(task), seg);
+        }
       }
     }
     if (Array.isArray(node[PENDING])) {
-      const at = keyOf(doc, seg, file);
-      for (const { task, change } of node[PENDING])
-        pending.push({ at, task: String(task), change: String(change) });
+      for (const at of keysOf(doc, seg, file, problems)) {
+        for (const entry of node[PENDING].filter(isObject)) {
+          pending.push({ at, task: String(entry.task), change: String(entry.change) });
+        }
+      }
     }
     for (const [key, value] of Object.entries(node)) {
       if (key !== VALUES && key !== PENDING) walk(doc, value, [...seg, key], null, file);
     }
   };
-  if (!problems.length) {
-    for (const [file, [, doc]] of Object.entries(files)) walk(doc, doc, [], null, file);
-  }
+  for (const [file, [, doc]] of Object.entries(files)) walk(doc, doc, [], null, file);
   if (problems.length) {
     throw new Error(
       `the contract's marks are refused:\n${problems.map((p) => `  ${p}`).join("\n")}`,

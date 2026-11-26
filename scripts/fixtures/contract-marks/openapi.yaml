@@ -88,6 +88,16 @@ paths:
         schema: { type: string }
         x-implemented: false
         x-task: B83
+      # path-level, not marked: its enum value and its pending entry are listed under GET too
+      - name: view
+        in: query
+        x-pending:
+          - task: B84
+            change: short by default
+        schema:
+          type: string
+          enum: [full, short]
+          x-unimplemented-values: { short: B84 }
     get:
       parameters:
         - name: thingId
@@ -174,6 +184,10 @@ components:
           type: string
           enum: [OPEN, DONE]
           x-unimplemented-values: { DONE: B21 }
+        requestBody: # a property, whatever its name
+          type: string
+          x-implemented: false
+          x-task: B19
         legacy:
           type: string
           x-pending:

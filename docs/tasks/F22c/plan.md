@@ -31,18 +31,19 @@ No doc conflict. The planner's calls, none of them a product rule:
     `ws-events.schema.json`). Keys are sorted (code-unit order) so a patch sync's diff is the marks it removed.
 - **D2. A path-level parameter** is listed under each operation of its path (`GET /x?p`, `DELETE /x?p`), as F23 looks
   it up, except an operation that is itself marked (listed whole) or declares its own parameter of that name and `in`
-  (OpenAPI: the operation's wins).
-- **D3. Two keys alike fail the sync** (e.g. a property marked in two `allOf` parts), naming both pointers. A marked
+  (OpenAPI: the operation's wins). So are an enum value and a pending entry on it (review Q1/C2: `GET /x?p.VALUE`).
+- **D3. Two marks with one key** (e.g. a property marked in two `allOf` parts) are one entry when they name the same
+  task, as drop-backend lists both (review Q2/C3); with different tasks they fail the sync, naming both pointers. A marked
   `oneOf`/`anyOf` entry stands for its `$def` and isn't listed; drop-backend accepts one without a `$ref` and lists
   nothing for it, so the gate couldn't see it: **we refuse a marked entry without a `$ref`** (stricter than
-  drop-backend on this one point; 0.13.1 has none, AC2 proves it passes). A marked parameter without a name or `in`
-  fails too (invalid OpenAPI).
+  drop-backend on this one point; 0.13.1 has none, AC2 proves it passes). A marked parameter without a name or `in`, or
+  whose `$ref` doesn't resolve, fails too (invalid OpenAPI). Every problem is collected and reported in one refusal.
 - **D4. Checks mirrored** from `_check` (the lead's suggestion): `x-implemented` other than `false`; a mark where
   `_markable` refuses it; a bad `x-task` (`^B\d{2}[a-z]?$`); `x-task` without the mark; `x-unimplemented-values` not a
   mapping, a value not in its enum, a bad task; an `x-pending` entry without a task or a change; a marked `oneOf`/`anyOf`
-  entry whose `$ref` isn't marked. **Not mirrored:** "a marked property can't be required" (also across `allOf`) and
-  "an unmarked `$ref` to a marked target": they keep drop-backend's implemented view consistent, which we don't build,
-  and its CI runs them before a contract reaches us. The messages are drop-backend's.
+  entry whose `$ref` isn't marked; an unmarked `$ref` (outside a marked node) to a marked target (review C4: it would
+  read as built). **Not mirrored:** "a marked property can't be required" (also across `allOf`): it keeps drop-backend's
+  implemented view valid and hides no mark; its CI runs it. The messages are drop-backend's.
 - **D5. The output is formatted by Prettier** with the repo's `.prettierrc` (resolved from this repo, not `--root`, so
   a temp workspace writes the same bytes; the tailwind plugin is dropped: the file has no classes). `.prettierignore`
   stays as it is.
@@ -87,13 +88,13 @@ None (no UI).
 ## Acceptance criteria → tests
 | AC | Test (file › name) | How it proves it |
 |---|---|---|
-| 1 | `sync-contracts.test.mjs` › "the marks" › "lists every mark of the fixture in its table, keyed as F23 looks it up" | `readMarks` on the fixture equals the expected tables and pending list exactly (each kind and place, nested, marks inside a marked node absent, enum values, path-level expansion and override, `ws:` message vs property) |
-| 1 | › "writes them as `as const` tables" | the generated text, transpiled and imported, equals `readMarks`'s tables; banner and version |
-| 1 | › "refuses a misplaced or malformed mark: <case>" (table) | each D3/D4 case throws, naming the pointer |
+| 1 | `sync-contracts.test.mjs` › "the contract's marks: implemented.gen.ts (F22c AC 1)" › "lists every mark of the fixture in its table, keyed as F23 looks it up" | `readMarks` on the fixture equals the expected tables and pending list exactly (each kind and place, nested, marks inside a marked node absent, enum values, path-level expansion and override, `ws:` message vs property) |
+| 1 | › "writes them as `as const` tables, Prettier-clean" | the generated text, transpiled and run, equals the tables; banner and version; `prettier.check` with the repo's config |
+| 1 | › "keeps one entry for two marks with one key and one task, as drop-backend lists both" | D3 |
+| 1 | › "refuses %s, naming where it sits" (`REFUSED`, one per case) | each D3/D4 case throws, naming the pointer; two problems in one refusal |
 | 1 | › "a refused mark fails the sync and writes nothing" | the script exits 1 on a source with a misplaced mark, workspace unchanged |
-| 1 | › "on today's contracts/ every table is empty" | `readMarks` on the repo's `contracts/` → all empty; the committed file is current (existing "passes on this repo") |
-| 1 | `--check-generated` › "fails when a generated file is stale…" (extended) | a stale `implemented.gen.ts` exits 1 and is named |
-| 1 | › "a mark synced from CONTRACTS_SRC lands in implemented.gen.ts" | end to end on a copy of the repo contract with marks added |
+| 1 | › "on today's contracts/ every table is empty, and so is the committed file" | `readMarks` on the repo's `contracts/` → all empty; the committed file equals the generator's output |
+| 1 | › "a mark synced from CONTRACTS_SRC lands in implemented.gen.ts; --check-generated holds it" | end to end on a copy of the repo contract with marks added; a stale `implemented.gen.ts` makes `--check-generated` exit 1 and is named |
 | 2 | report only | `readMarks` on drop-backend `c41e52f`: same pointers and tasks as `contract_marks.marks()` (79/19/38 OpenAPI, 10/5 WS) |
 | 3 | `pnpm verify`, `pnpm size` | green; size-limit figures equal F22b's (nothing imports the file) |
 | 4 | › "where the contract comes from" › "from a linked worktree, defaults to ../drop-backend/contracts next to the main checkout" | temp repo + `git worktree add`; also the main checkout as a git repo; plus `pnpm contract:sync --check` here exits 1, not 2 (report) |

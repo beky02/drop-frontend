@@ -18,6 +18,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { afterEach, describe, expect, it } from "vitest";
+import { check as prettierCheck, resolveConfig } from "prettier";
 import { parse } from "yaml";
 import {
   GENERATED,
@@ -428,10 +429,12 @@ const FIXTURE_TABLES = {
     "POST /things/{thingId}/claim body.recipientName": "B23",
     "Thing.code": "B19",
     "Thing.product.imageSmall": "B19",
+    "Thing.requestBody": "B19", // a property named requestBody is still a property
     "Thing.tags[].label": "B19",
   },
   values: {
     "ErrorCode.ENTRY_FEE_ACK_REQUIRED": "B20",
+    "GET /things/{thingId}?view.short": "B84", // on a path-level parameter: per operation, as its marks
     "GET /things?group.BIDS": "B95",
     "Thing.status.DONE": "B21",
   },
@@ -447,6 +450,7 @@ const FIXTURE_TABLES = {
 const FIXTURE_PENDING = [
   { at: "GET /things", task: "B92", change: "newest first" },
   { at: "GET /things", task: "B92a", change: "twenty a page" },
+  { at: "GET /things/{thingId}?view", task: "B84", change: "short by default" },
   { at: "Thing", task: "B70", change: "id becomes a code" },
   { at: "Thing.legacy", task: "B18a", change: "always empty" },
   { at: "openapi.yaml", task: "B90", change: "a rule for the whole contract" },
@@ -492,7 +496,7 @@ const REFUSED = [
   [
     "a value without a task id",
     (o) => (o.components.schemas.Thing.properties.status["x-unimplemented-values"].DONE = "soon"),
-    'x-unimplemented-values DONE: "soon" is not a task id',
+    '/components/schemas/Thing/properties/status: x-unimplemented-values DONE: "soon" is not a task id',
   ],
   [
     "x-unimplemented-values that isn't a mapping",
@@ -505,6 +509,27 @@ const REFUSED = [
     "/components/schemas/Thing: each x-pending entry needs a task (such as B19) and a change",
   ],
   [
+    "an x-pending that isn't a list",
+    (o) => (o.components.schemas.Thing["x-pending"] = { task: "B70", change: "x" }),
+    "/components/schemas/Thing: each x-pending entry needs a task (such as B19) and a change",
+  ],
+  [
+    "an empty x-pending",
+    (o) => (o.components.schemas.Thing["x-pending"] = []),
+    "/components/schemas/Thing: each x-pending entry needs a task (such as B19) and a change",
+  ],
+  [
+    "an x-pending entry without a task id",
+    (o) => (o.components.schemas.Thing["x-pending"] = [{ task: "F1", change: "x" }]),
+    "/components/schemas/Thing: each x-pending entry needs a task (such as B19) and a change",
+  ],
+  [
+    "an unmarked $ref to a marked schema (it would read as built)",
+    (o) =>
+      (o.components.schemas.Thing.properties.category = { $ref: "#/components/schemas/Category" }),
+    "/components/schemas/Thing/properties/category: not marked, but #/components/schemas/Category is",
+  ],
+  [
     "a marked oneOf entry whose $def isn't marked",
     (o, w) => Object.assign(w.$defs.ServerMessage.oneOf[1], mark("B22")),
     "ws-events.schema.json /$defs/ServerMessage/oneOf/1: marked, but #/$defs/round isn't",
@@ -515,13 +540,13 @@ const REFUSED = [
     "/components/schemas/Pet/oneOf/2: a marked oneOf entry must $ref",
   ],
   [
-    "two marks with one key",
+    "two marks with one key and different tasks",
     (o) =>
       (o.components.schemas.Detail.allOf[0] = {
         type: "object",
-        properties: { endedAt: { type: "string", ...mark("B19") } },
+        properties: { endedAt: { type: "string", ...mark("B20") } },
       }),
-    'two marks have the key "Detail.endedAt" (properties): /components/schemas/Detail/allOf/0/properties/endedAt and /components/schemas/Detail/allOf/1/properties/endedAt',
+    'two marks have the key "Detail.endedAt" (properties) and different tasks: /components/schemas/Detail/allOf/0/properties/endedAt (B20), /components/schemas/Detail/allOf/1/properties/endedAt (B19)',
   ],
   [
     "a marked parameter without a name",
@@ -533,16 +558,35 @@ const REFUSED = [
       }),
     "/paths/~1things/get/parameters/0: a parameter needs a name and an in",
   ],
+  [
+    "a marked parameter whose $ref doesn't resolve",
+    (o) => (o.paths["/things"].get.parameters[1].$ref = "#/components/parameters/Nope"),
+    "/paths/~1things/get/parameters/1: $ref #/components/parameters/Nope doesn't resolve",
+  ],
+  [
+    "two problems at once (both named, in one refusal)",
+    (o) => {
+      Object.assign(o.info, mark("B19"));
+      o.paths["/things"].get.parameters[1].$ref = "#/components/parameters/Nope";
+    },
+    /\/info: x-implemented can't go here[^]*\/paths\/~1things\/get\/parameters\/1: \$ref/,
+  ],
 ];
 
 describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
   it("lists every mark of the fixture in its table, keyed as F23 looks it up", () => {
     const { openapi, ws } = fixture();
 
-    const { tables, pending } = readMarks(openapi, ws);
+    const { tables, pending, found } = readMarks(openapi, ws);
 
     expect(tables).toEqual(FIXTURE_TABLES);
     expect(pending).toEqual(FIXTURE_PENDING);
+    expect(
+      found.filter((f) => f.key.endsWith(" header:tenant")).map((f) => [f.key, f.pointer]),
+    ).toEqual([
+      ["GET /things header:tenant", "/paths/~1things/parameters/0"],
+      ["DELETE /things header:tenant", "/paths/~1things/parameters/0"],
+    ]);
     for (const [name, table] of Object.entries(tables)) {
       expect(Object.keys(table), name).toEqual(Object.keys(table).sort()); // a sync's diff is its marks
     }
@@ -557,9 +601,25 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
       /^\/\/ Generated from contracts\/openapi\.yaml and contracts\/ws-events\.schema\.json \(contract VERSION 9\.0\.0\)/,
     );
     expect(file).toContain("} as const;");
+    const filepath = join(REPO, GENERATED.marks);
+    const config = await resolveConfig(filepath); // the repo's, tailwind plugin included (`pnpm format:check`)
+    expect(await prettierCheck(file, { ...config, filepath })).toBe(true);
     const { NOT_IMPLEMENTED, PENDING } = evaluate(file);
     expect(NOT_IMPLEMENTED).toEqual(FIXTURE_TABLES);
     expect(PENDING).toEqual(FIXTURE_PENDING);
+  });
+
+  it("keeps one entry for two marks with one key and one task, as drop-backend lists both", () => {
+    const { openapi, ws } = fixture();
+    openapi.components.schemas.Detail.allOf[0] = {
+      type: "object",
+      properties: { endedAt: { type: "string", ...mark("B19") } },
+    };
+
+    const { tables, found } = readMarks(openapi, ws);
+
+    expect(tables).toEqual(FIXTURE_TABLES);
+    expect(found.filter((f) => f.key === "Detail.endedAt")).toHaveLength(2);
   });
 
   it.each(REFUSED)("refuses %s, naming where it sits", (_name, edit, message) => {
@@ -573,10 +633,9 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     const openapi = readFileSync(join(REPO, "contracts", "openapi.yaml"), "utf8");
     const ws = readFileSync(join(REPO, "contracts", "ws-events.schema.json"), "utf8");
 
-    expect(readMarks(parse(openapi), JSON.parse(ws))).toMatchObject({
-      tables: EMPTY_TABLES,
-      pending: [],
-    });
+    const { tables, pending } = readMarks(parse(openapi), JSON.parse(ws));
+    expect(tables).toEqual(EMPTY_TABLES);
+    expect(pending).toEqual([]);
     const committed = readFileSync(join(REPO, GENERATED.marks), "utf8");
     expect(committed).toBe(await generateMarks(openapi, ws, CURRENT));
     expect(evaluate(committed)).toEqual({ NOT_IMPLEMENTED: EMPTY_TABLES, PENDING: [] });
