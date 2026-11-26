@@ -46,8 +46,12 @@ const path = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
 if (!path) process.exit(0);
 
 const root = resolve(process.env.CLAUDE_PROJECT_DIR || input.cwd || ".");
-const rel = relative(root, resolve(root, path)).split("\\").join("/");
+let rel = relative(root, resolve(root, path)).split("\\").join("/");
 if (rel.startsWith("..")) process.exit(0); // outside the project: normal rules apply
+// A lane task's worktree lives in .claude/worktrees/<name>/. Judge its files from the worktree's own
+// root, so its source files don't ask as if they were workflow files, and its contracts/ stays blocked.
+const inWorktree = /^\.claude\/worktrees\/[^/]+\/(.+)$/.exec(rel);
+if (inWorktree) rel = inWorktree[1];
 
 const decide = () => {
   const name = basename(rel);
