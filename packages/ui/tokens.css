@@ -1,48 +1,209 @@
 /*
- * Design tokens — docs/design/design-spec.md §2, copied 1:1 (ADR-F06). Change a value here only when the design
- * changes it; src/tokens.test.ts fails when this file and §2 disagree. styles.css maps them to Tailwind utilities
- * (`bg-mint`, `text-v1-secondary`, `shadow-v1-sheet`…). Never write a hex anywhere else.
+ * Design tokens: docs/handoff/tokens/tokens.css (V2), copied 1:1 (ADR-F06), with the deviations named below. Change a
+ * value here only when the design changes it; src/tokens.test.ts fails when this file and the handoff disagree.
+ * styles.css maps them to Tailwind utilities (`bg-stage`, `text-text-2`, `rounded-pill`, `shadow-card`…). Never write
+ * a hex anywhere else.
+ *
+ * Kept over the handoff (design-spec §2.2–2.3, ADR-F07):
+ * - `--tap-min` is 48 px, not 44 (O40);
+ * - `--font` starts with the self-hosted Inter (next/font's `--font-inter`) and loads no Noto Sans Ethiopic: Amharic
+ *   falls through to the phone's own Ethiopic font (O39);
+ * - Amharic body styles are at least 13 px at line-height ≥ 1.5: the `[lang]` blocks at the end (CLAUDE.md rule 8).
+ * Not copied: the Google Fonts import, and the `.tabular`, `.clock-live` and `.btn-*` helpers (the kit is F24's).
  *
  * `::backdrop` too: a dialog's backdrop inherits nothing on WebViews before Chromium 122, so the sheet's scrim
- * (`backdrop:bg-scrim`) would lose `--c-scrim` there.
+ * (`backdrop:bg-scrim`, later `backdrop:bg-overlay`) would lose its colour there.
  */
 :root,
 ::backdrop {
-  --c-indigo: #1b1a3a; /* text, nav pill, dark buttons, clock capsule */
-  --c-indigo-2: #2c2b57; /* secondary dark, practice banner text */
-  --c-mint: #22ddb0; /* primary action buttons */
-  --c-mint-busy: #7fe9cf; /* primary while sending */
-  --c-link: #067a5c; /* links */
-  --c-paper: #f5f6fa; /* page background */
-  --c-surface: #eef1f6; /* image wells, top bars */
-  --c-line: #e3e5ee; /* borders, dividers, empty phase segments */
-  --c-text-2: #55557a; /* secondary text */
-  --c-text-3: #3d3d5c; /* body on light */
-  --c-tag: #ffe55c; /* the single "Winner takes it home" tag only */
-  --c-phase-1: #1fb66b; /* Warm-up (5:00) */
-  --c-phase-2: #f2c230; /* Heating (3:00) */
-  --c-phase-3: #f27a1a; /* Hot (1:00) */
-  --c-phase-4: #d62f33; /* Final (0:30) */
-  --c-final-bg: #b4262a; /* clock capsule in the last 10 s */
-  --c-leading: #11793f; /* status leading */
-  --c-leading-bg: #e3f7ec;
-  --c-outbid: #8a5a00; /* status outbid, warnings */
-  --c-outbid-bg: #fff3dc;
-  --c-offline: #8c8ba8; /* offline clock and icons — not text: 3.3:1 on white (offline text is --c-v1-secondary) */
-  --c-danger-bg: #fdecec; /* payment failed icon background */
-  --c-practice-bg: #e9e8ff; /* practice banner, "you" row highlight */
-  --c-toast: #10112a; /* toasts */
+  /* ---------- Brand ---------- */
+  --c-indigo: #1b1a3a; /* main text, dark surfaces, UPCOMING pill, selected toggles */
+  --c-indigo-2: #2c2b57; /* pressed/hover of indigo surfaces */
+  --c-indigo-tint: #e9e8ff; /* selected chip / preset background, info tone */
+  --c-mint: #22ddb0; /* THE one main action per screen. Text on mint is indigo */
+  --c-mint-pressed: #1cc79e; /* suggested pressed state (not in the mockups) */
+  --c-link: #067a5c; /* text links ("See all ›", "Change") */
 
-  /* Not in §2's table; each is the spec's own value from where it names it. */
-  --c-white: #ffffff; /* §5: the pinned bottom bar, sheets and cards are white */
-  --c-scrim: rgba(16, 17, 42, 0.6); /* §3 Sheet: the scrim */
-  --e-sheet: 0 -8px 28px rgba(27, 26, 58, 0.12); /* §2 Elevation: sheets and the bottom bar */
-  --e-toast: 0 10px 24px rgba(16, 17, 42, 0.35); /* §2 Elevation: toasts */
+  /* ---------- Neutrals ---------- */
+  --c-white: #ffffff;
+  --c-paper: #f5f6fa; /* page background, inner rows */
+  --c-stage: #eef1f6; /* product illustration stage */
+  --c-line: #e3e5ee; /* borders, 1px inset rings */
+  --c-line-soft: #eef0f5; /* row dividers, icon tiles, segmented track */
+  --c-line-strong: #c9cbda;
+  --c-text: #1b1a3a;
+  --c-text-2: #3d3d5c; /* body secondary */
+  --c-text-3: #55557a; /* captions, helper text */
+  --c-muted: #8c8ba8; /* chevrons, placeholders, disabled icons (not for body text) */
+  --c-disabled-bg: #eceef5;
+  --c-disabled-text: #5e5e7a;
+  --c-handle: #d9dbe6; /* sheet grab handle */
+  --c-overlay: rgba(16, 17, 42, 0.45);
 
-  /* V1 role aliases (F20b, until F36). V2 reuses three names with other values (--c-text-2 and --c-text-3 swap,
-     --e-sheet changes), so every V1 screen uses these instead: each keeps V1's value of the name it replaces, and F21
-     can revalue the three names without moving a V1 pixel. Their own values, never var() of the reused names. */
+  /* ---------- Status (use only for their meaning) ---------- */
+  --c-red: #d62f33; /* LIVE pill, final-phase clock panel */
+  --c-red-text: #b4262a; /* error text, final-phase phase line, Log out */
+  --c-red-tint: #fdecec; /* error field background, live-join warning */
+  --c-green-tint: #e3f7ec; /* leading, success, checks */
+  --c-green-text: #11793f;
+  --c-amber-tint: #fff3dc; /* outbid, low balance, warnings */
+  --c-amber-text: #8a5a00;
+  --c-yellow-tint: #fff6cc; /* WINNERS and won states only */
+  --c-yellow-text: #8a6a00;
+  --c-yellow-strong: #ffe55c;
+
+  /* ---------- Avatar palette (initial on a colour; pick by hash of nickname) ---------- */
+  --c-avatar-1: #f27a1a;
+  --c-avatar-1-fg: #10112a;
+  --c-avatar-2: #4c6fff;
+  --c-avatar-2-fg: #ffffff;
+  --c-avatar-3: #22ddb0;
+  --c-avatar-3-fg: #1b1a3a;
+  --c-avatar-4: #8c5cf5;
+  --c-avatar-4-fg: #ffffff;
+
+  /* ---------- Typography ---------- */
+  /* Deviation: the self-hosted Inter, then the phone's Ethiopic font (ADR-F07); the handoff loads both from Google. */
+  --font: var(--font-inter), "Noto Sans Ethiopic", ui-sans-serif, system-ui, sans-serif;
+  --fw-regular: 400;
+  --fw-semibold: 600;
+  --fw-bold: 700; /* max weight for text */
+  --fw-clock: 800; /* clock digits only */
+
+  /* size / line-height pairs (Amharic body styles: the [lang] blocks below) */
+  --t-clock-live: 60px; /* live room clock, letter-spacing -1px, tabular-nums */
+  --lh-clock-live: 64px;
+  --t-clock-card: 30px; /* drop card live clock */
+  --lh-clock-card: 34px;
+  --t-h1: 26px;
+  --lh-h1: 33px;
+  --t-h2: 22px;
+  --lh-h2: 28px;
+  --t-h3: 20px;
+  --lh-h3: 26px;
+  --t-title: 18px;
+  --lh-title: 24px;
+  --t-body-l: 16px; /* main buttons */
+  --lh-body-l: 22px;
+  --t-body: 15px; /* row titles; paragraphs use 22px */
+  --lh-body: 20px;
+  --t-body-s: 14px;
+  --lh-body-s: 20px;
+  --t-caption: 13px;
+  --lh-caption: 18px;
+  --t-micro: 12px; /* minimum size anywhere */
+  --lh-micro: 16px;
+
+  /* ---------- Spacing (4-pt grid) ---------- */
+  --s-1: 4px;
+  --s-2: 6px;
+  --s-3: 8px;
+  --s-4: 10px;
+  --s-5: 12px;
+  --s-6: 14px;
+  --s-7: 16px;
+  --s-8: 20px;
+  --s-9: 24px;
+  --s-10: 32px;
+  --page-x: 16px; /* tab screens */
+  --page-x-auth: 20px; /* auth and sheets */
+
+  /* ---------- Radius ---------- */
+  --r-xs: 4px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-box: 14px;
+  --r-card: 16px;
+  --r-btn: 18px;
+  --r-lg: 20px;
+  --r-sheet: 24px;
+  --r-pill: 999px;
+
+  /* ---------- Elevation ---------- */
+  --e-1: 0 2px 8px rgba(27, 26, 58, 0.12); /* chips, small floating */
+  --e-card: 0 2px 14px rgba(27, 26, 58, 0.08);
+  --e-float: 0 6px 16px rgba(27, 26, 58, 0.12); /* clock panel on cards */
+  --e-sheet: 0 6px 24px rgba(27, 26, 58, 0.16); /* sheets, toasts, sticky bars */
+  --ring-1: inset 0 0 0 1px var(--c-line);
+  --ring-focus: inset 0 0 0 2px var(--c-indigo);
+  --ring-error: inset 0 0 0 2px var(--c-red);
+
+  /* ---------- Sizes ---------- */
+  --frame-w: 360px;
+  --header-h: 56px;
+  --backbar-h: 56px;
+  --bottomnav-h: 64px;
+  --btn-h: 56px; /* primary */
+  --btn-h-2: 48px; /* secondary */
+  --tap-min: 48px; /* deviation: the handoff's 44 px; our targets are at least 48 px (O40) */
+  --field-h: 56px;
+  --phone-field-h: 60px;
+  --otp-box-h: 56px;
+  --chip-h: 36px;
+  --pill-h: 28px;
+
+  /* ---------- Motion ---------- */
+  --m-fast: 150ms;
+  --m-base: 250ms;
+  --m-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /*
+   * ---------- V1 names (until F36 deletes V1) ----------
+   * A V1 name whose V2 counterpart has the same value is an alias of it; one with no counterpart, or another value,
+   * keeps V1's own value. src/tokens.test.ts pins every one to V1's value, so no V1 screen changes colour.
+   */
+  --c-surface: var(--c-stage); /* V1: image wells, top bars */
+  --c-tag: var(--c-yellow-strong); /* V1: the single "Winner takes it home" tag only */
+  --c-leading: var(--c-green-text); /* V1: status leading */
+  --c-leading-bg: var(--c-green-tint);
+  --c-outbid: var(--c-amber-text); /* V1: status outbid, warnings */
+  --c-outbid-bg: var(--c-amber-tint);
+  --c-offline: var(--c-muted); /* V1: offline clock and icons, not text (that's v1-secondary) */
+  --c-danger-bg: var(--c-red-tint); /* V1: payment failed icon background */
+  --c-practice-bg: var(--c-indigo-tint); /* V1: practice banner, "you" row highlight */
+  --c-mint-busy: #7fe9cf; /* V1: primary while sending */
+  --c-phase-1: #1fb66b; /* V1: Warm-up (5:00) */
+  --c-phase-2: #f2c230; /* V1: Heating (3:00) */
+  --c-phase-3: #f27a1a; /* V1: Hot (1:00) */
+  --c-phase-4: #d62f33; /* V1: Final (0:30) */
+  --c-final-bg: #b4262a; /* V1: clock capsule in the last 10 s */
+  --c-toast: #10112a; /* V1: toasts */
+  --c-scrim: rgba(16, 17, 42, 0.6); /* V1: the sheet's scrim */
+  --e-toast: 0 10px 24px rgba(16, 17, 42, 0.35); /* V1: toasts */
+  /* F20b's three: V2 revalues --c-text-2, --c-text-3 (they swap) and --e-sheet, so V1 uses these. Their own values,
+     never var() of the reused names. */
   --c-v1-secondary: #55557a; /* V1 --c-text-2: secondary text */
   --c-v1-body: #3d3d5c; /* V1 --c-text-3: body on light */
   --e-v1-sheet: 0 -8px 28px rgba(27, 26, 58, 0.12); /* V1 --e-sheet: sheets and the bottom bar */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --m-fast: 0ms;
+    --m-base: 0ms;
+  }
+}
+
+/*
+ * Deviation, kept over the handoff: Amharic body styles at least 13 px with line-height ≥ 1.5 (CLAUDE.md rule 8,
+ * design-spec §2.2, "our Amharic line-height override stays"). Headings, titles and clocks keep the design's
+ * line-heights, as V1's do. Only elements that carry `lang` set these (the rest inherit); English restates the
+ * handoff's values, so English inside an Amharic page reads as English. Unlayered and after `:root`, so they win
+ * on `<html lang>`.
+ */
+[lang|="am"] {
+  --t-micro: 13px;
+  --lh-micro: 20px;
+  --lh-caption: 20px;
+  --lh-body-s: 21px;
+  --lh-body: 23px;
+  --lh-body-l: 24px;
+}
+[lang|="en"] {
+  --t-micro: 12px;
+  --lh-micro: 16px;
+  --lh-caption: 18px;
+  --lh-body-s: 20px;
+  --lh-body: 20px;
+  --lh-body-l: 22px;
 }
