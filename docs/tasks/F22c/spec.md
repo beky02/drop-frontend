@@ -1,7 +1,7 @@
 ---
 id: F22c
 title: "The x-implemented gate: the contract's marks as tables"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F20a]
 lane: B # or the free lane: it shares no file with F22a or F22b
 backend: [] # nothing: a generator run on 0.12.1 (no marks)
