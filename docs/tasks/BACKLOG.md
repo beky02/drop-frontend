@@ -42,6 +42,7 @@ touch. Proposed for F12. Not decided yet.
 | F22b | `52f67c0` (code `05eced2`) | spec, quality, contract, money PASS (MINORs only); perf-budget not on the panel (size +0.90 to +0.99 kB per route, below its +3 kB trigger) | `8357fad` (S1/Q1 `areas.test.ts`'s fixed list of query names removed, red then green with a spare query in the report; Q7 the `…Query` naming rule and Q8 the shim's reason and `keys.ts`'s roots in comments; S3 plan D7 reworded) |
 | F22c | `8ce54be` | spec, quality, contract PASS (MINORs only) | `ca92bb1` (script and test code: Q1/C2 a path-level parameter's values and pending keyed per operation; Q2/C3 two marks with one key and one task kept; Q3 every problem in one refusal; C4 an unmarked `$ref` to a marked schema refused; C5 a `requestBody` property; Q4 Prettier asserted; Q5 `toEqual`; Q6 five x-pending cases; Q7 `found` asserted; S1 plan names). Red then green in the report: all (7 tests failing before the fix) |
 | F21a | `e160d39` | spec, quality, design-match, a11y-i18n PASS (MINORs only) | `d8e4ede` (S1 Amharic H1–H3 and Title at 1.5 via `text-v2-title`; Q1 the guard reads `var(--x, …)`, `text-(--x)` and theme variables; Q3 Tailwind's default shadows and `leading-*` reset; Q2, Q4–Q8 guard and contrast tests; A2 reduced motion on `::backdrop`; A4 the exact `muted` list), `b106f3a` docs only (S3, D3, A1, A6). Each proven by a break in the report |
+| F21b | `25e89a9` (code `733c0c0`) | spec, quality, a11y-i18n, perf-budget PASS (MINORs only); design-match not run (no screen or app file) | `175405a` (Q1 `check-i18n` compares every `index.ts` with one template; Q6 a file wrapped in its own namespace refused; A1 folder names are identifiers; Q3 the type case on `liveRoom.noSuchKey`; Q2 `e2e/routes.ts` comment; S1–S4, P1 docs). Red then green in the report: Q1, Q6, A1, Q3 |
 
 ## 2. Waiting on someone outside this repo
 
@@ -51,6 +52,9 @@ touch. Proposed for F12. Not decided yet.
   placeholder text on white; `--ring-focus` invisible on indigo surfaces (also presets' "selected" mark) and `--ring-1`
   as a field boundary 1.26:1 (`F21a A3`): an outer offset outline, for example.
 
+- [ ] **The owner: F21b's AC3 rewording.** The spec said each route's size stays equal; the folders added +2.03–2.05
+  kB gz per route (under the +3 kB trigger), so the implementing session reworded AC3 under docs/v2/plan.md's size
+  rules, not the owner (`F21b S2`). Accept it, or ask for the size back sooner; [F21d](F21d/spec.md)'s AC2 removes it.
 - [ ] **drop-backend, request 014** (top-up final status): blocks [F04g](F04g/spec.md) (F04e's part B and A3), which
   blocks real top-ups. More urgent since 24 Nov 2026: every bid is paid from the balance (ADR-F09).
 - [ ] **drop-backend, request [020](../contract-requests/020-repeat-while-in-progress.md)** (what a repeat of an
@@ -60,7 +64,15 @@ touch. Proposed for F12. Not decided yet.
   confirm", Try again reads again) rather than minting a key in memory. Worst case: a tab whose every read throws never
   joins. The other way: mint in memory and rely on 200 `ALREADY_JOINED` (F04e report, brief and Gaps).
 - [ ] **drop-backend, request [018](../contract-requests/018-paid-bids-only.md)** (paid bids only: stop granting free
-  tokens, deprecate the token fields), written 24 Nov 2026. Accepted into 0.13.0 (B18); lands with [F23](F23/spec.md).
+  tokens, deprecate the token fields), written 24 Nov 2026. In contract 0.13.2: B18a merged into drop-backend's local
+  main `afb6d7c` (main `8012444`, 26 Nov 2026), request `in-contract`; lands with [F23](F23/spec.md)'s sync.
+- [ ] **The owner: a new frontend ADR superseding [ADR-F10](../decisions/ADR-F10-join-while-live.md)'s two stale
+  points** (owner decision O6; drop-backend B17a `8012444` added its ADR-018–021, amended ADR-013 and ADR-016).
+  ADR-F10 says joins close when a drop is postponed (lines 9, 19): now they stay open until the new start
+  (drop-backend ADR-019). It says the funding gate is still checked at the start (line 24): B25 removes it (ADR-020).
+  Accepted ADRs aren't edited. Touches [F25](F25/spec.md) (fake server and sim: a postponed drop's joins, no
+  start-time funding check), [F27](F27/spec.md) (join on a postponed drop), [F29](F29/spec.md) (waiting room:
+  postponed, a start-time cancel); [F23](F23/spec.md) checks its `postponed` handling against it (the PM's reading).
 - [ ] **drop-backend, request [019](../contract-requests/019-join-while-live.md)** (join while LIVE, `joinOpen`),
   written 24 Nov 2026. Accepted into 0.13.0 (B20); lands with [F23](F23/spec.md), built in [F27](F27/spec.md) (F14
   superseded). F27's gate checks 0.13.0's answer to the request's open points (a cut-off, joining while PAUSED).
@@ -98,7 +110,8 @@ touch. Proposed for F12. Not decided yet.
 
 ## 3. Contracts
 
-- [ ] **→ F23:** `contracts: sync 0.12.2` is no longer its own PR: drop-backend's main is at 0.13.1 (`abbbabd`), so
+- [ ] **→ F23:** `contracts: sync 0.12.2` is no longer its own PR: drop-backend's main is at 0.13.2 (`8012444`, B18a
+  merged 26 Nov 2026; F23 syncs whatever main has when it starts, the owner's note), so
   F23's 0.13.x sync carries 0.12.2 (the owner pre-approved the 0.13.0 sync, 25 Nov 2026). For it: drop-backend's changelog says to trust a first 201 when a double-tapped join's retry answers `JOIN_CLOSED`
   at the start; our `VERSION` 0.12.1 names older text than drop-backend's 0.12.1; a repeat of a join key while the
   first runs answers 503 with `Retry-After` (F04f's Retry-After row) (`F04e` contract notes).
@@ -175,7 +188,8 @@ Specs hold their scope. Rows here are the ones they should check at their plan g
   `F07a Q8`, `F08a Q2`), and one shared "not available" state (three local copies). *F10b: `src/lib/drop-id.ts`, used
   by the result screen and F4; Detail, live room, top-up and waiting room keep their copies.*
 - [ ] A waiting-room test for the anonymous way out, with an outside-telebirr session in the harness (`F07a Q5`).
-- [ ] Load only the active locale's messages: both ship on every route (~11 kB gz each; `F07a P4`).
+- [ ] Load only the active locale's messages: both ship on every route (~11 kB gz each; `F07a P4`). **→ F21d's gate**
+  (the owner decides there; same item as `F10a P1` and F12's catalogue row).
 - [ ] A `pnpm dev` fake-live script for the LG TV so B1's countdown reaches `started` in dev. **→ F06h** (the demo drop
   is scheduled from Upcoming and B1 moves to live at its start).
 
@@ -188,6 +202,13 @@ Specs hold their scope. Rows here are the ones they should check at their plan g
 - [ ] A room-level test of a kept PENDING order in C9a ("Check again" from the bar) (`F06c S2`).
 - [ ] Product: copy for C9a's `full` hint (today B2's sentence `topup.full`, with a full stop) (`F06c D1`).
 - [ ] Design: should B2 opened from the live room show the time left (it covers the clock) (`F06c D2`)?
+
+### F37 — B26's golden patch (drop-backend's PM, 26 Nov 2026)
+- [ ] **F37 —** B26 regenerates `contracts/golden/resume_cases.csv` too, not only `clock_cases.csv` and
+  `phase_cases.csv`: its header has `max_duration_s=10800` and `min(…, hard_stop(total))`, and row
+  `capped_at_hard_stop` encodes the hard stop O4 removes. Sync all three in one `contracts: sync 0.13.x`; F37's spec
+  (read-first line 25, Goal, ACs) names two: its plan gate adds the third. No golden test reads `resume_cases.csv`
+  today (`git grep resume_cases` finds none): the gate says whether core-ts's pause/resume maths starts to.
 
 ### F06i — F7, the reality check
 - [ ] F7's contract request (section 2, request 015) moved with F7 to **F06i**.
@@ -285,6 +306,7 @@ Already in its spec: G6's server offset, `EXCLUDED` → `excludedUntil`, no retu
   ("ዲሴም 1 8:00", `F10a D3`; with the Amharic date row in §2).
 - [ ] F10b: `SettingsRow`'s external links (`https:` only, never `//host`) for Terms/Privacy (`F10a SEC1`).
 - [ ] Idea: load the inactive locale on demand; both are bundled on every route today (`F10a P1`, ~6–7 kB gz).
+  **→ F21d's gate** (same item as `F07a P4`).
   *F10b added +3.29 kB gz to every route this way (`F10b P4`).*
 
 ### From F10b — How it works, Fairness (24 Nov 2026)
@@ -412,6 +434,22 @@ Fixes `d8e4ede`, `b106f3a` are in §1; the owner's three contrast calls for F24 
 - [ ] **F36 (the owner, can wait) —** rename `rounded-v2-card`, `rounded-v2-btn`, `text-v2-body`, `text-v2-title` back to
   the plain names once V1 is gone, or keep them; delete `src/v1-files.txt` and its guard.
 
+### From F21b — namespace folders (26 Nov 2026)
+Fixes `175405a` are in §1; the owner's AC3 call is in §2. F21d's spec already carries perf-budget's notes (P2).
+- [ ] **F21d (spec fixes for its gate) —** `owns` misses files the common-only root breaks: `apps/miniapp/app/not-found.tsx`
+  (reads `notFound.title`) and the provider mounts in `packages/ui` (`src/test/render.tsx`, `States.test.tsx`,
+  `ClockCapsule.test.tsx`, `StartCountdown.test.tsx`, `stories.test.tsx`, `.storybook/preview.tsx`); `packages/ui`
+  reads 12 namespaces, not only `common` and `states` (the PM's scope, 26 Nov 2026).
+- [ ] **F21d —** the first app import of `@drop/i18n/messages/<ns>`: its `pnpm build` proves Turbopack resolves the
+  exports pattern (Node, Vitest, tsc and ESLint do today) (`F21b` Gaps).
+- [ ] **F20f —** `e2e/routes.ts`'s `Messages` cast is checked by no gate until the e2e typecheck (`F21b Q5`).
+- [ ] **Every V2 screen task (the PM) —** V1 folders sit beside handoff folders for one screen (`detail`/`dropDetail`,
+  `how`/`howItWorks`, `wait`/`waitingRoom`, `live`/`liveRoom`, `claim`/`claimConfirm`/`claimStatus`, `settings`/`me`):
+  each plan says which it fills and when the V1 one goes (`F21b` a11y-i18n note).
+- [ ] **F34 —** `fairness.pledge` is an object in V1 and a string in the handoff: its call sites change with the copy.
+- [ ] **The PM, on main —** `docs/tasks/F36/spec.md:12` owns `packages/i18n/src/messages/{en,am}.json`, gone since
+  F21b: point it at the V1 folders (`F21b` quality note).
+
 ### Tooling and tests (small chores, no task)
 - [ ] The session: a test for a settled ticket's timer (`F05e LC8/Q8`); drop `attemptGen` for `ticketAbort`
   (`F05c Q6`). `retry()` during a refresh (`F05e Q5`) is under F04f.
@@ -419,7 +457,8 @@ Fixes `d8e4ede`, `b106f3a` are in §1; the owner's three contrast calls for F24 
   (`F06e C2`); clock and limit rules in the mock's bid handler (`F06e C4`); an observable instead of the fixed
   `healthyAfterMs` wait (`F06e Q6`); share the panel's off key with e2e (`F06e Q10`).
 - [ ] The frontend-patterns skill: a live-room section (`F06`) and F04e A14's one line; its two
-  `packages/api/src/queries.ts` lines (~78, ~94) → `queries/<area>.ts` (`F22b`). Editing `.claude/` asks first; F21a's
+  `packages/api/src/queries.ts` lines (~78, ~94) → `queries/<area>.ts` (`F22b`); line ~220's one `en.json` →
+  `messages/<ns>/` folders, which folder a screen task fills, the two lines a new namespace needs (`F21b Q7`). Editing `.claude/` asks first; F21a's
   token line in the same file has merged (`d93f708`), so it can go now.
 - [ ] Lint: no `*Part` import from `@drop/api` in apps, and no value import of `./keys` inside
   `packages/api/src/queries/` (a cycle, which throws at load in every test) (`F22b Q4`, `Q6`).

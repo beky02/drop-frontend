@@ -1,5 +1,5 @@
 ---
-status: accepted # proposed → accepted → in-contract → synced · 0.13.0: token fields deprecated, flag locked off (B18)
+status: in-contract # proposed → accepted → in-contract → synced · 0.13.0: token fields deprecated, flag locked off (B18); 0.13.2: paid bids only (B18a, drop-backend afb6d7c), F23 syncs it
 requested_by: F13
 contract_version: 0.12.0
 ---
