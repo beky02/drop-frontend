@@ -23,6 +23,8 @@ import type {
   Cancelled,
   Closed,
   Error as ChannelError,
+  Lobby,
+  LobbyTick,
   Paused,
   Pong,
   Postponed,
@@ -58,8 +60,18 @@ export interface DropState {
   readonly phaseSoon: PhaseAnnouncement | null;
   /** The `paused` event of the current pause (its `serverTime` is the pause time); null when not known (005). */
   readonly pause: Paused | null;
-  /** How the drop ended: closed, cancelled, or postponed by the funding gate (0.5.0; it never starts). */
+  /**
+   * How the drop ended: closed, cancelled, or postponed by the funding gate (0.5.0; it never starts). A V2 postpone
+   * (0.13.0, B25: `postponed` with `startAt`) ends nothing: it is `moved`.
+   */
   readonly end: DropEnd | null;
+  /**
+   * The lobby (0.13.0, B21): what a user who hasn't joined a LIVE or PAUSED drop is sent instead of the room — the
+   * latest `lobby` or `lobby.tick` (the clock and the counts). Null in the room: a snapshot replaces it.
+   */
+  readonly lobby: Lobby | LobbyTick | null;
+  /** The latest V2 postpone (`postponed` with `startAt`, ADR-F12): the drop stays SCHEDULED with the new start. */
+  readonly moved: Postponed | null;
   /** While resyncing: the newest bid past `snapshot.seq` whose clock and leader are shown (its row isn't yet). */
   readonly aheadSeq: number | null;
 }
@@ -85,6 +97,8 @@ export function emptyState(dropId: string): DropState {
     pause: null,
     end: null,
     aheadSeq: null,
+    lobby: null,
+    moved: null,
   };
 }
 
@@ -105,6 +119,8 @@ const KNOWN = new Set<string>([
   "cancelled",
   "postponed",
   "you",
+  "lobby",
+  "lobby.tick",
 ] satisfies DropMessage["type"][]);
 
 const result = (state: DropState, outcome: Outcome) => ({ state, outcome });
@@ -176,8 +192,19 @@ export function applyMessage(
     return applied({ ...state, you: message, youSeq: message.seq });
   }
 
+  if (message.type === "lobby" || message.type === "lobby.tick") {
+    // A tick replaces what is shown; one older than the lobby held (around a handover) is ignored.
+    const held = state.lobby;
+    if (held !== null && Date.parse(message.serverTime) < Date.parse(held.serverTime)) {
+      return result(state, "ignored");
+    }
+    return applied({ ...state, lobby: message });
+  }
+
   const snapshot = state.snapshot;
-  if (snapshot === null) return result(state, "ignored");
+  // No room: a lobby sub, or a lifecycle-only one (a SCHEDULED drop the user hasn't joined). The gap rule is for room
+  // subs only (0.13.0): lifecycle messages apply as they come.
+  if (snapshot === null) return outsideRoom(state, message);
   const last = snapshot.seq;
 
   if (message.type === "registered") {
@@ -200,7 +227,7 @@ export function applyMessage(
   }
 
   // `pausedAt` is set only while PAUSED (0.6.0): every lifecycle event but `paused` clears it, `paused` sets its own
-  // time, so a snapshot's old pause time never outlives its pause (review C1/S1).
+  // time (0.13.0: its `pausedAt`), so a snapshot's old pause time never outlives its pause (review C1/S1).
   const base = { ...snapshot, seq: message.seq, serverTime: message.serverTime, pausedAt: null };
   switch (message.type) {
     case "started": {
@@ -243,7 +270,7 @@ export function applyMessage(
     case "paused":
       return applied({
         ...state,
-        snapshot: { ...base, status: "PAUSED", pausedAt: message.serverTime },
+        snapshot: { ...base, status: "PAUSED", pausedAt: message.pausedAt ?? message.serverTime },
         pause: message,
       });
     case "resumed": {
@@ -271,9 +298,54 @@ export function applyMessage(
     case "cancelled":
       return applied({ ...state, snapshot: { ...base, status: "CANCELLED" }, end: message });
     case "postponed":
-      // Before the start: every entry fee is back and the drop never starts (a new date is a new drop).
+      // V2 (0.13.0, B25, ADR-F12): a new start; the drop stays SCHEDULED, entries carry over, nothing ends.
+      if (message.startAt !== undefined) {
+        return applied({
+          ...state,
+          snapshot: { ...base, startAt: message.startAt },
+          moved: message,
+        });
+      }
+      // Before B25 (the server's funding gate): every entry fee is back and the drop never starts.
       return applied({ ...state, snapshot: { ...base, status: "POSTPONED" }, end: message });
     default:
+      return result(state, "ignored");
+  }
+}
+
+/**
+ * A lifecycle message for a drop the user follows without its room: in the lobby (LIVE or PAUSED, not joined) or
+ * lifecycle-only (SCHEDULED, not joined). Never a gap; a `lobby` follows `started`, and ticks follow a pause.
+ */
+function outsideRoom(
+  state: DropState,
+  message: DropMessage,
+): { state: DropState; outcome: Outcome } {
+  const { lobby } = state;
+  switch (message.type) {
+    case "closed":
+    case "cancelled":
+      return applied({ ...state, end: message });
+    case "postponed":
+      return message.startAt !== undefined
+        ? applied({ ...state, moved: message })
+        : applied({ ...state, end: message });
+    case "paused":
+      if (lobby === null) return result(state, "ignored");
+      return applied({
+        ...state,
+        lobby: { ...lobby, status: "PAUSED", pausedAt: message.pausedAt ?? message.serverTime },
+        pause: message,
+      });
+    case "resumed":
+      if (lobby === null) return result(state, "ignored");
+      return applied({
+        ...state,
+        lobby: { ...lobby, status: "LIVE", pausedAt: null, deadlineAt: message.deadlineAt },
+        pause: null,
+      });
+    default:
+      // `started` (its lobby follows), `registered`, `phase.soon`: nothing the lobby shows changes until its tick.
       return result(state, "ignored");
   }
 }
@@ -309,6 +381,8 @@ function fromSnapshot(state: DropState, snapshot: Snapshot): DropState {
     pause: samePause ? state.pause : null,
     end,
     aheadSeq: null,
+    // The room now (a join, then `sub` again): the lobby is gone; a moved start is in the snapshot's `startAt`.
+    lobby: null,
   };
 }
 

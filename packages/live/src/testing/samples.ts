@@ -8,6 +8,9 @@ import type {
   BidRow,
   Cancelled,
   Closed,
+  Lobby,
+  LobbyFields,
+  LobbyTick,
   Paused,
   PhaseSoon,
   Postponed,
@@ -47,12 +50,23 @@ export interface LiveStory {
   registered(registeredCount: number, atS: number): Registered;
   started(): Started;
   phaseSoon(seq: number, atS: number, nextPhaseIndex: number): PhaseSoon;
-  paused(seq: number, atS: number): Paused;
+  /** 0.13.0 (B21): with `pausedAt` (at `atS`) and the clock's time left then (`remainingMs`, default the snapshot's 0:52). */
+  paused(seq: number, atS: number, remainingMs?: number): Paused;
   resumed(seq: number, atS: number, pausedTotalMs: number, deadlineAtS: number): Resumed;
   closed(seq: number, atS: number, winnerHandle: string | null): Closed;
   cancelled(seq: number, atS: number): Cancelled;
-  /** 0.5.0: the funding gate found too few registrations, `atS` seconds from the start (negative: before it). */
-  postponed(seq: number, atS: number): Postponed;
+  /**
+   * 0.5.0: the funding gate found too few registrations, `atS` seconds from the start (negative: before it). With
+   * `newStartS` (0.13.0, B25, ADR-F12): an admin moved the start to `newStartS` (the drop stays SCHEDULED).
+   */
+  postponed(seq: number, atS: number, newStartS?: number): Postponed;
+  /**
+   * 0.13.0 (B21): what a user who hasn't joined is sent for the LIVE drop at bid `seq`, `atS` seconds in: the
+   * snapshot's clock and counts, nothing else (no bids, no leader, no `you`).
+   */
+  lobby(seq: number, atS: number, overrides?: Partial<LobbyFields>): Lobby;
+  /** The lobby's update (at most one a second, only on change): the same fields. */
+  lobbyTick(seq: number, atS: number, overrides?: Partial<LobbyFields>): LobbyTick;
 }
 
 const handleOf = (seq: number) => (seq % 2 === 0 ? "Selam_42" : "Meron_19");
@@ -77,6 +91,25 @@ export function liveStory({
     at: at(s),
   });
 
+  /** The lobby's fields for the LIVE drop at bid `seq`, `atS` seconds in: the snapshot's clock and counts. */
+  const lobbyFields = (seq: number, atS: number): LobbyFields => {
+    const { phaseIndex: index, resetS } = phaseAt(atS);
+    const next = SAMPLE_PHASES[index + 1];
+    return {
+      status: "LIVE",
+      deadlineAt: at(atS + 52),
+      pausedAt: null,
+      phase: {
+        index,
+        kind: (["WARMUP", "HEATING", "HOT", "FINAL"] as const)[index] ?? "FINAL",
+        resetS,
+      },
+      nextPhaseAt: next ? at(next.fromS) : null,
+      registeredCount: 1284,
+      bidCount: seq,
+      joinOpen: true,
+    };
+  };
   return {
     dropId,
     startedAtMs,
@@ -194,8 +227,14 @@ export function liveStory({
         newResetS: next.resetS,
       };
     },
-    paused(seq, atS) {
-      return { ...base(seq, atS), type: "paused", reason: "Technical check" };
+    paused(seq, atS, remainingMs = 52_000) {
+      return {
+        ...base(seq, atS),
+        type: "paused",
+        reason: "Technical check",
+        pausedAt: at(atS),
+        remainingMs,
+      };
     },
     resumed(seq, atS, pausedTotalMs, deadlineAtS) {
       return { ...base(seq, atS), type: "resumed", deadlineAt: at(deadlineAtS), pausedTotalMs };
@@ -213,8 +252,21 @@ export function liveStory({
     cancelled(seq, atS) {
       return { ...base(seq, atS), type: "cancelled", reason: "Supplier could not deliver" };
     },
-    postponed(seq, atS) {
-      return { ...base(seq, atS), type: "postponed" };
+    postponed(seq, atS, newStartS) {
+      return newStartS === undefined
+        ? { ...base(seq, atS), type: "postponed" }
+        : {
+            ...base(seq, atS),
+            type: "postponed",
+            startAt: at(newStartS),
+            postponedFromStartAt: at(0),
+          };
+    },
+    lobby(seq, atS, overrides = {}) {
+      return { ...base(seq, atS), type: "lobby", ...lobbyFields(seq, atS), ...overrides };
+    },
+    lobbyTick(seq, atS, overrides = {}) {
+      return { ...base(seq, atS), type: "lobby.tick", ...lobbyFields(seq, atS), ...overrides };
     },
   };
 }

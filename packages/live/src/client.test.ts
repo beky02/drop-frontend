@@ -57,7 +57,8 @@ function setup(fakeOptions: FakeLiveOptions = {}, random = () => 0) {
   });
   const snapshots: number[] = [];
   const client = createLiveClient({
-    api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+    // 0.13.0 (B21): a ticket needs a session.
+    api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
     WebSocket: fake.WebSocket,
     validate: createSchemaValidator(),
     random,
@@ -290,7 +291,10 @@ describe("AC 3 — stale and reconnect", () => {
     ]);
   });
 
-  it("a silent socket goes stale at 3 s and is replaced at 6 s", async () => {
+  // 0.13.0 (request 005's answer): two pings in a row without a pong = dead. The silent socket (quiet from 0.5 s,
+  // pongs too) leaves its pings at 2 s and 4 s unanswered: at 6 s, where a third would go, it is replaced, before the
+  // quiet-socket backstop (6 s after its last frame, about 6.5 s).
+  it("a silent socket goes stale at 3 s and is replaced once two pings in a row go unanswered", async () => {
     const { fake, client, story } = setup();
     fake.play(silentScript(story));
     const drop = follow(client);
@@ -301,13 +305,12 @@ describe("AC 3 — stale and reconnect", () => {
     expect(drop.view.connection).toBe("live");
     await runTo(last + 3000);
     expect(drop.view.connection).toBe("stale");
-    await runTo(last + 5999); // the plan's 6 s, not LIVE_TIMING's
-
     expect(fake.connections).toHaveLength(1);
     expect(fake.connections[0]!.closedAt).toBeNull();
-    await runTo(last + 6000);
-    await run(5);
+
+    await runTo(last + 5999);
     expect(fake.connections[0]!.state).toBe("closed");
+    // (The silent fake records nothing after 0.5 s; the backstop would only fire 6 s after its last frame.)
     await run(LIVE_TIMING.backoffMs[0] + 100);
     expect(fake.connections).toHaveLength(2);
     expect(drop.view.connection).toBe("live");
@@ -411,7 +414,7 @@ describe("AC 3 — stale and reconnect", () => {
       createLiveClient({
         api: createApiClient({
           baseUrl: MOCK_BASE_URL,
-          getToken: () => null,
+          getToken: () => "mock-access-1",
           fetch: async () =>
             Response.json({
               ticket: "t-1",
@@ -723,7 +726,7 @@ describe("review round 1 — minors", () => {
     const client = createLiveClient({
       api: createApiClient({
         baseUrl: MOCK_BASE_URL,
-        getToken: () => null,
+        getToken: () => "mock-access-1",
         fetch: async () =>
           ++calls === 1
             ? Response.json(
@@ -860,7 +863,8 @@ describe("review round 1 — minors", () => {
     const fake = createFakeLive();
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const client = createLiveClient({
-      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+      // 0.13.0 (B21): a ticket needs a session.
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
       WebSocket: fake.WebSocket,
       onSnapshot: () => {
         throw new TypeError("GET /wallet failed: Bearer secret-token");
@@ -890,7 +894,7 @@ describe("F05b — what the app hears from the client", () => {
     const client = createLiveClient({
       api: createApiClient({
         baseUrl: MOCK_BASE_URL,
-        getToken: () => null,
+        getToken: () => "mock-access-1",
         fetch: async () => {
           at.push(Date.now());
           return answers[Math.min(calls++, answers.length - 1)]!();
@@ -928,7 +932,8 @@ describe("F05b — what the app hears from the client", () => {
     const fake = createFakeLive();
     const heard: [string, number, number | null][] = [];
     const client = createLiveClient({
-      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+      // 0.13.0 (B21): a ticket needs a session.
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
       WebSocket: fake.WebSocket,
       validate: createSchemaValidator(),
       random: () => 0,
@@ -960,7 +965,8 @@ describe("F05b — what the app hears from the client", () => {
     const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
     const ends: [string, string][] = [];
     const listening = createLiveClient({
-      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+      // 0.13.0 (B21): a ticket needs a session.
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
       WebSocket: fake.WebSocket,
       validate: createSchemaValidator(),
       onEnd: (dropId, end) => ends.push([dropId, end.type]),
@@ -1129,7 +1135,7 @@ describe("close() is final (F05c)", () => {
       const client: LiveClient = createLiveClient({
         api: createApiClient({
           baseUrl: MOCK_BASE_URL,
-          getToken: () => null,
+          getToken: () => "mock-access-1",
           fetch: slowTickets([0]).fetch, // in memory: a real fetch keeps timers of its own (keep-alive)
         }),
         WebSocket: fake.WebSocket,
@@ -1522,7 +1528,7 @@ describe("contract 0.6.0–0.10.0 (F05g)", () => {
   });
 
   it("R3: after close 4409 no ticket and no socket, whatever the wait; the view says replaced", async () => {
-    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null });
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" });
     const post = vi.spyOn(api, "POST");
     const fake = createFakeLive();
     const client = createLiveClient({ api, WebSocket: fake.WebSocket, random: () => 0 });
