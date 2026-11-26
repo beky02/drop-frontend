@@ -19,6 +19,7 @@ import {
   type ErrorStatusOf,
   type UserOperation,
 } from "./operations";
+import { REQUESTS } from "./areas/requests";
 import { WRITES } from "./respond";
 import { SCENARIOS, SCENARIO_NAMES, type ScenarioName } from "./scenarios";
 import { ledgerEntry, myDropState } from "./store";
@@ -185,84 +186,7 @@ const key = () => idempotencyHeader(newIdempotencyKey());
 const { galaxy, lgTv, won, lost } = FIXTURE_IDS;
 const drop = (dropId: string) => ({ params: { path: { dropId } } });
 
-/** The request each operation's default answer is checked with (sample data, a happy path). */
-const REQUESTS: Record<UserOperation, (client: ApiClient) => Promise<unknown>> = {
-  "POST /auth/telebirr": (c) => c.POST("/auth/telebirr", { body: { authCode: "test-auth-code" } }),
-  // Only a refresh token the mock issued works (F02b): sign in first, then refresh with its token.
-  "POST /auth/refresh": async (c) => {
-    const { data } = await c.POST("/auth/telebirr", { body: { authCode: "test-auth-code" } });
-    return c.POST("/auth/refresh", { body: { refreshToken: data!.refreshToken } });
-  },
-  "GET /me": (c) => c.GET("/me"),
-  "POST /me/consent": (c) =>
-    c.POST("/me/consent", {
-      params: { header: key() },
-      body: { version: "2026-11-19", isAdult: true },
-    }),
-  "PATCH /me/preferences": (c) =>
-    c.PATCH("/me/preferences", { params: { header: key() }, body: { smsReminders: true } }),
-  "PUT /me/limits": (c) =>
-    c.PUT("/me/limits", { params: { header: key() }, body: { dailyLimitSantim: 20000 } }),
-  "POST /me/break": (c) =>
-    c.POST("/me/break", { params: { header: key() }, body: { duration: "24h" } }),
-  "GET /drops": (c) => c.GET("/drops", { params: { query: { status: "live" } } }),
-  "GET /drops/{dropId}": (c) => c.GET("/drops/{dropId}", drop(galaxy)),
-  "POST /drops/{dropId}/registrations": (c) =>
-    c.POST("/drops/{dropId}/registrations", { params: { path: { dropId: lgTv }, header: key() } }),
-  "DELETE /drops/{dropId}/registrations": (c) =>
-    c.DELETE("/drops/{dropId}/registrations", {
-      params: { path: { dropId: lgTv }, header: key() },
-    }),
-  "GET /drops/{dropId}/me": (c) => c.GET("/drops/{dropId}/me", drop(galaxy)),
-  "POST /drops/{dropId}/bids": (c) =>
-    c.POST("/drops/{dropId}/bids", {
-      params: { path: { dropId: galaxy }, header: key() },
-      body: { expectedBidNumber: 5, useFreeToken: false },
-    }),
-  "GET /drops/{dropId}/bids": (c) => c.GET("/drops/{dropId}/bids", drop(galaxy)),
-  "GET /drops/{dropId}/result": (c) => c.GET("/drops/{dropId}/result", drop(won)),
-  "GET /drops/{dropId}/share": (c) => c.GET("/drops/{dropId}/share", drop(galaxy)),
-  "GET /wallet": (c) => c.GET("/wallet"),
-  "GET /wallet/ledger": (c) => c.GET("/wallet/ledger"),
-  "POST /wallet/topups": (c) =>
-    c.POST("/wallet/topups", { params: { header: key() }, body: { amountSantim: 10000 } }),
-  "GET /wallet/topups/{orderId}": async (c) => {
-    const order = await unwrap(
-      c.POST("/wallet/topups", { params: { header: key() }, body: { amountSantim: 10000 } }),
-    );
-    return c.GET("/wallet/topups/{orderId}", { params: { path: { orderId: order.id } } });
-  },
-  "GET /awards/{dropId}": (c) => c.GET("/awards/{dropId}", drop(won)),
-  "POST /awards/{dropId}/claim": (c) =>
-    c.POST("/awards/{dropId}/claim", {
-      params: { path: { dropId: won }, header: key() },
-      body: { contactPhone: "+251912345142" },
-    }),
-  // 0.11.0: "call me again" is 409 until the details are confirmed, so confirm them first.
-  "POST /awards/{dropId}/callback": async (c) => {
-    await unwrap(
-      c.POST("/awards/{dropId}/claim", {
-        params: { path: { dropId: won }, header: key() },
-        body: { contactPhone: "+251912345142" },
-      }),
-    );
-    return c.POST("/awards/{dropId}/callback", {
-      params: { path: { dropId: won }, header: key() },
-    });
-  },
-  "POST /support/cases": (c) =>
-    c.POST("/support/cases", {
-      params: { header: key() },
-      body: { category: "BID", dropId: galaxy, message: "My bid didn't show up." },
-    }),
-  "POST /live/ticket": (c) => c.POST("/live/ticket"),
-  "GET /public/drops/{dropId}/log.csv": (c) =>
-    c.GET("/public/drops/{dropId}/log.csv", { ...drop(galaxy), parseAs: "text" }),
-  "GET /public/hash/daily/{date}": (c) =>
-    c.GET("/public/hash/daily/{date}", { params: { path: { date: "2026-11-17" } } }),
-};
-
-/** Sends an operation's request and returns the raw answer it got. */
+/** Sends an operation's request (its area's REQUESTS row by default) and returns the raw answer it got. */
 async function send(op: UserOperation, client: ApiClient = api, request = REQUESTS[op]) {
   delete seen.response;
   await request(client);
