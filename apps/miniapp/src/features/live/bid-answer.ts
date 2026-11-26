@@ -73,7 +73,7 @@ export function bidAnswerOf(outcome: BidOutcome): BidAnswer {
       return unanswered ? { kind: "unknown" } : { kind: "quiet" };
     default:
       // Any other 409 is the key's first decision (C4, C9a–c, ended: the room's state shows it too). NOT_AVAILABLE_YET
-      // (live mode's gate, F23) sent nothing: it falls through as failed.
+      // (live mode's gate, F23) sent nothing: failed, or unknown after an earlier unanswered send.
       if ("status" in problem && problem.status === 409) return { kind: "failed" };
       return unanswered ? { kind: "unknown" } : { kind: "failed" };
   }

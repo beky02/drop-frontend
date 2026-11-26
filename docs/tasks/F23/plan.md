@@ -56,7 +56,9 @@ rooms keep working, with the room's spectator state becoming the lobby. No new d
   (outside `owns`) falls back to an empty name in one line; `bid-answer.ts`'s default branch reads `status` only where
   a problem has one (`NOT_AVAILABLE_YET` sent nothing). The V1 not-found link takes `min-h-12` and its V1-exempt row,
   pin and self-test go (BACKLOG F20c; plan D6). The test harnesses' API clients carry a mock token (no ticket without
-  a session). `ErrorStatusOf` leaves out 304 (`GET /config`'s cache answer isn't an error).
+  a session). Also outside `owns`, each for 0.13 (ADR-019 §3–4): `features/fairness/drop-log.tsx` and its test (a
+  running drop's refused log isn't shown, no retry), `lib/api.ts` (`gateUnimplemented`), `lib/live.tsx` (`hasSession`),
+  `lib/identity.test.tsx` and `lib/live.test.tsx` (no spectator socket), `e2e/fake-live-server.test.ts` (a token). `ErrorStatusOf` leaves out 304 (`GET /config`'s cache answer isn't an error).
 
 ## Screens and states
 | Frame | Route | State | How | Screenshot |

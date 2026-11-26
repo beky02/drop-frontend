@@ -307,6 +307,9 @@ describe("AC 3 — stale and reconnect", () => {
     expect(drop.view.connection).toBe("stale");
     expect(fake.connections).toHaveLength(1);
     expect(fake.connections[0]!.closedAt).toBeNull();
+    // Not at the first miss: the ping at 4 s finds one unanswered and still goes (review Q4).
+    await runTo(last + 5800);
+    expect(fake.connections[0]!.closedAt).toBeNull();
 
     await runTo(last + 5999);
     expect(fake.connections[0]!.state).toBe("closed");
@@ -1762,7 +1765,12 @@ describe("contract 0.13 (F23)", () => {
     });
     const views: LiveDrop[] = [];
     client.subscribe(DROP, () => views.push(client.view(DROP)), { lifecycleOnly: true });
-    await run(30_000);
+    await run(1000);
+    expect(client.view(DROP).connection).toBe("live"); // its pongs are its sign of life (review Q1, L2)
+    for (let s = 1; s < 30; s += 1) {
+      await run(1000);
+      expect(client.view(DROP).connection, `at ${s + 1} s`).toBe("live");
+    }
     expect(fake.connections).toHaveLength(1);
     expect(fake.connections[0]!.state).toBe("open");
     expect(fake.subs(DROP)).toBe(1);
@@ -1784,6 +1792,11 @@ describe("contract 0.13 (F23)", () => {
     expect(drop.view.snapshot?.startAt).toBe(story.at(86_400));
     expect(drop.view.moved).toMatchObject({ postponedFromStartAt: story.at(0) });
     expect(drop.view.end).toBeNull();
+    // Once it starts, the move is history (review Q5).
+    fake.push(story.started());
+    await run(500);
+    expect(drop.view.status).toBe("LIVE");
+    expect(drop.view.moved).toBeNull();
     client.close();
 
     const old = setup();
@@ -1837,10 +1850,14 @@ describe("contract 0.13 (F23)", () => {
       subReplies: [{ messages: [scheduled.story.scheduled(-600)] }],
       steps: [],
     });
-    follow(scheduled.client);
+    const quiet = follow(scheduled.client);
     await run(100);
     const s0 = scheduled.fake.received.filter((m) => m.type === "ping").length;
-    await run(10_000);
+    for (let s = 0; s < 10; s += 1) {
+      await run(1000);
+      // The stale timer stretches with the cadence: no stale between the 5 s pongs (review L2).
+      expect(quiet.view.connection, `at ${s + 1} s`).toBe("live");
+    }
     expect(scheduled.fake.received.filter((m) => m.type === "ping").length - s0).toBe(2);
   });
 
@@ -1887,5 +1904,69 @@ describe("contract 0.13 (F23)", () => {
     expect(drop.view.maxBids).toBe(10);
     await run(1000);
     expect(drop.view.maxBids).toBe(8);
+  });
+
+  it("at the idle cadence a healthy socket on 3G jitter (100 / 1400 ms down) isn't replaced (review L1)", async () => {
+    let down = 0;
+    const { fake, client, story } = setup({
+      latencyMs: (direction) => (direction === "down" ? ((down += 1) % 2 === 0 ? 1400 : 100) : 50),
+    });
+    fake.play({
+      name: "jitter",
+      dropId: DROP,
+      subReplies: [{ messages: [story.scheduled(-600)] }],
+      steps: [],
+    });
+    follow(client);
+    await run(30_000);
+    expect(fake.connections).toHaveLength(1);
+  });
+
+  it("a fresh paused lobby doesn't read an older pause's remainingMs; a tick sent before the pause is ignored (review L3)", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "lobby-pauses",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.lobby(3410, 2200)] },
+        {
+          messages: [
+            story.lobby(3410, 2260, {
+              status: "PAUSED",
+              pausedAt: story.at(2250),
+              deadlineAt: story.at(2270),
+            }),
+          ],
+        },
+      ],
+      steps: [
+        { afterMs: 500, do: "send", messages: [story.paused(3410, 2201, 41_250)] },
+        // A tick from before the pause, delivered after it (reordered around a handover): older, ignored.
+        { afterMs: 600, do: "send", messages: [story.lobbyTick(3410, 2200)] },
+      ],
+    });
+    const drop = follow(client);
+    await run(1000);
+    expect(drop.view.lobby).toMatchObject({ status: "PAUSED" });
+    expect(drop.view.remainingMs(Date.now())).toBe(41_250);
+    // A re-sub (say after a reconnect) is answered with the lobby of a later pause: 20 s left, not the old 41.25 s.
+    client.resync(DROP);
+    await run(500);
+    expect(drop.view.pause).toBeNull();
+    expect(drop.view.remainingMs(Date.now())).toBe(20_000);
+  });
+
+  it("closed outside the room: the view's status is CLOSED and pings slow to the idle cadence (review L4)", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "lobby-closed",
+      dropId: DROP,
+      subReplies: [{ messages: [story.lobby(3410, 2200)] }],
+      steps: [{ afterMs: 500, do: "send", messages: [story.closed(3410, 2201, "Meron_19")] }],
+    });
+    const drop = follow(client);
+    await run(1000);
+    expect(drop.view.status).toBe("CLOSED");
+    expect(drop.view.end).toMatchObject({ type: "closed" });
   });
 });

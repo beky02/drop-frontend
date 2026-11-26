@@ -17,8 +17,8 @@ decisions of 26 Nov 2026:
 ## Decision
 1. **Postponed means moved, not ended.** The mini-app treats WS `postponed` (with `startAt`, `postponedFromStartAt`)
    as a new start for a drop that is still SCHEDULED: the countdown runs to the new `startAt`, entries and the
-   registered count stay, joining stays open (`joinOpen`), and nothing is refunded or shown as returned. The live
-   client no longer ends a drop on `postponed` (`END_STATUSES` loses POSTPONED). The waiting room and Detail show the
+   registered count stay, joining stays open (`joinOpen`), and nothing is refunded or shown as returned. A `postponed`
+   with `startAt` ends nothing; one without it (the real server before B25 marks it built) keeps today's end. The waiting room and Detail show the
    new start ("Moved to …", the V2 copy belongs to the screen tasks: F27, F29).
 2. **POSTPONED as a status is history.** `DropStatus` keeps POSTPONED for drops postponed before B25; the app reads it
    as today's V1 "postponed" card or result where it already does, and never produces it in its mocks for new

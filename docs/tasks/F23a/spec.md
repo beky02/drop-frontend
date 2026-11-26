@@ -42,7 +42,13 @@ client reads as before.
   `live.liveSub` and `live.bidsLabel`; the `live.spectator` line goes, as joining is no longer closed). No new copy.
 - **Today's waiting room:** the "socket says spectator while REST says joined" re-sub reads the lobby or lifecycle
   mode (`LiveDrop.mode`); a V2 postpone (ADR-F12) shows the new start's countdown with today's strings.
-- **`useDropId()`** in the V1 waiting room and live room once F21c is on main (else F28/F29, BACKLOG).
+- **`useDropId()`** in the V1 waiting room and live room: F21c is on main (`f73ad34`), so it moves here.
+- **`lifecycleOnly` from REST** (F23 review S2): the V1 waiting room and live room pass `useLiveDrop(id, {
+  lifecycleOnly })` when REST says SCHEDULED and not registered, else F23a's fakes (no answer to that `sub`) and B21
+  would loop the 5 s snapshot wait.
+- **`stopped: "noSession"`** (F23 review Q2): both rooms show a state for it (signed out or a failed sign-in) with a
+  retry that starts the session's sign-in; today the room maps any `stopped` to stale and the waiting room to
+  connecting.
 - **Tests:** tests of the spectator room are rewritten for the lobby or deleted (report.md lists each with why).
 
 Out (do not build here):

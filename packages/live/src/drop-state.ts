@@ -198,7 +198,13 @@ export function applyMessage(
     if (held !== null && Date.parse(message.serverTime) < Date.parse(held.serverTime)) {
       return result(state, "ignored");
     }
-    return applied({ ...state, lobby: message });
+    // The pause held belongs to this lobby only while it shows the same pause (review L3): a re-sub's lobby or a
+    // tick after a resume and a new pause replaces it.
+    const samePause =
+      message.status === "PAUSED" &&
+      state.pause !== null &&
+      sameTime(pausedAtOfEvent(state.pause), message.pausedAt);
+    return applied({ ...state, lobby: message, pause: samePause ? state.pause : null });
   }
 
   const snapshot = state.snapshot;
@@ -244,6 +250,7 @@ export function applyMessage(
       return applied({
         ...state,
         snapshot: { ...started, nextPhaseAt: derivedNextPhaseAt(started, nowMs) },
+        moved: null,
       });
     }
     case "bid": {
@@ -334,14 +341,27 @@ function outsideRoom(
       if (lobby === null) return result(state, "ignored");
       return applied({
         ...state,
-        lobby: { ...lobby, status: "PAUSED", pausedAt: message.pausedAt ?? message.serverTime },
+        lobby: {
+          ...lobby,
+          status: "PAUSED",
+          pausedAt: pausedAtOfEvent(message),
+          seq: message.seq,
+          serverTime: message.serverTime, // a tick sent before the pause is older now (L3)
+        },
         pause: message,
       });
     case "resumed":
       if (lobby === null) return result(state, "ignored");
       return applied({
         ...state,
-        lobby: { ...lobby, status: "LIVE", pausedAt: null, deadlineAt: message.deadlineAt },
+        lobby: {
+          ...lobby,
+          status: "LIVE",
+          pausedAt: null,
+          deadlineAt: message.deadlineAt,
+          seq: message.seq,
+          serverTime: message.serverTime,
+        },
         pause: null,
       });
     default:
@@ -381,13 +401,18 @@ function fromSnapshot(state: DropState, snapshot: Snapshot): DropState {
     pause: samePause ? state.pause : null,
     end,
     aheadSeq: null,
-    // The room now (a join, then `sub` again): the lobby is gone; a moved start is in the snapshot's `startAt`.
+    // The room now (a join, then `sub` again): the lobby is gone; a moved start is in the snapshot's `startAt`, and
+    // is news only while the drop is still SCHEDULED (review Q5).
     lobby: null,
+    moved: snapshot.status === "SCHEDULED" ? state.moved : null,
   };
 }
 
 const sameTime = (a: string | null | undefined, b: string | null | undefined) =>
   a != null && b != null && Date.parse(a) === Date.parse(b);
+
+/** When a `paused` event's pause began: its `pausedAt` (0.13.0), else its `serverTime`. */
+export const pausedAtOfEvent = (paused: Paused) => paused.pausedAt ?? paused.serverTime;
 
 /**
  * When the phase after the current one starts, from the drop's start time and pauses (core-ts, the server's rule);

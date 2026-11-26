@@ -259,7 +259,7 @@ export function createLiveClient({
     const held =
       channel.state.snapshot !== null ||
       channel.state.lobby !== null ||
-      (channel.lifecycleOnly && open && unanswered === 0);
+      (channel.lifecycleOnly && channel.syncedOn === generation);
     const shown = held && sync.offsetMs !== null;
     if (shown && !channel.quiet) return "live";
     if (deviceOffline()) return "offline";
@@ -304,13 +304,19 @@ export function createLiveClient({
     }
   }
 
+  /**
+   * The timers that judge a quiet socket stretch with the ping cadence (review L1, L2): at 2 s they are TDD §9's 3 s
+   * stale and the 6 s replace; at the idle 5 s the next pong is 3 s later, so they are 3 s longer.
+   */
+  const cadenceSlackMs = () => pingCadenceMs - LIVE_TIMING.pingActiveMs;
+
   function heard(channel: Channel) {
     channel.quiet = false;
     clearTimeout(channel.staleTimer);
     channel.staleTimer = setTimeout(() => {
       channel.quiet = true;
       refresh(channel);
-    }, LIVE_TIMING.staleAfterMs);
+    }, LIVE_TIMING.staleAfterMs + cadenceSlackMs());
   }
 
   /** Ask for a fresh snapshot (first `sub`, a gap, a new socket): the `you` held may be out of date. */
@@ -320,8 +326,14 @@ export function createLiveClient({
     channel.state = clearYou(channel.state);
     clearTimeout(channel.snapshotTimer);
     // Lifecycle-only (0.13.0): no answer comes, so none is awaited and its lifecycle messages apply as they arrive.
+    // Synced on this socket from the `sub`: its frames (pongs too) are its sign of life (review Q1, L2).
     channel.awaiting = !channel.lifecycleOnly;
-    if (!channel.lifecycleOnly) {
+    if (channel.lifecycleOnly) {
+      if (open) {
+        channel.syncedOn = generation;
+        heard(channel);
+      }
+    } else {
       channel.snapshotTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.snapshotWaitMs);
     }
     send({ type: "sub", dropId: channel.dropId });
@@ -362,7 +374,7 @@ export function createLiveClient({
 
   function onFrame(gen: number, data: unknown) {
     clearTimeout(replaceTimer);
-    replaceTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.replaceAfterMs);
+    replaceTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.replaceAfterMs + cadenceSlackMs());
     // Any frame on the socket a drop is synced on is a sign of life for it — even one we can't use.
     for (const channel of channels.values()) if (channel.syncedOn === gen) heard(channel);
     handle(gen, data);
@@ -421,6 +433,7 @@ export function createLiveClient({
       channel.awaiting = false;
       clearTimeout(channel.snapshotTimer);
       channel.syncedOn = gen;
+      quickenPing(); // first: a running drop's stale and replace timers are the 2 s cadence's
       heard(channel);
       syncedAt ??= Date.now();
       networkFailed = false;
@@ -637,7 +650,10 @@ export function createLiveClient({
       }
       networkFailed = false;
       clearTimeout(replaceTimer);
-      replaceTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.replaceAfterMs);
+      replaceTimer = setTimeout(
+        () => replaceSocket(),
+        LIVE_TIMING.replaceAfterMs + cadenceSlackMs(),
+      );
       ping();
       channels.forEach(subscribeChannel);
     };
@@ -675,6 +691,7 @@ export function createLiveClient({
 
   /** A followed drop is running (LIVE or PAUSED, from the room or the lobby): pings go every 2 s, else 5 s. */
   const running = (channel: Channel) => {
+    if (channel.state.end !== null) return false; // ended outside the room: the lobby's status stays LIVE (L4)
     const status = channel.state.snapshot?.status ?? channel.state.lobby?.status;
     return status === "LIVE" || status === "PAUSED";
   };

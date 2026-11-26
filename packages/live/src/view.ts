@@ -76,6 +76,13 @@ export interface LiveDrop {
 
 const ENDED = new Set<Snapshot["status"]>(["CLOSED", "AWARDED", "NO_WINNER", "CANCELLED"]);
 
+/** The `paused` event is the pause that began at `pausedAt` (or `pausedAt` isn't known, as before 0.6.0). */
+const samePauseTime = (pause: Paused, pausedAt: string | null) =>
+  pausedAt === null || Date.parse(pausedAt) === Date.parse(pause.pausedAt ?? pause.serverTime);
+
+/** The status an end outside the room leaves (the lobby's own status stays LIVE): review L4. */
+const END_STATUS = { closed: "CLOSED", cancelled: "CANCELLED", postponed: "POSTPONED" } as const;
+
 /**
  * When a PAUSED drop's clock stopped (server time, ms): the snapshot's `pausedAt` (0.6.0: set only while PAUSED), else
  * the `paused` event's `serverTime`; null when neither is known.
@@ -128,7 +135,10 @@ export function toView(
       if (lobby === null || state.end !== null || lobby.deadlineAt === null) return null;
       const deadlineMs = Date.parse(lobby.deadlineAt);
       if (lobby.status === "PAUSED") {
-        if (pause?.remainingMs !== undefined) return pause.remainingMs;
+        // The pause's own figure only for this pause (L3); else worked out from the lobby's times.
+        if (pause?.remainingMs !== undefined && samePauseTime(pause, lobby.pausedAt)) {
+          return pause.remainingMs;
+        }
         const pausedAt = Date.parse(lobby.pausedAt ?? "");
         if (Number.isNaN(pausedAt)) return null;
         return remainingOnServer({ deadlineMs, clientNowMs: pausedAt, serverOffsetMs: 0 });
@@ -140,8 +150,10 @@ export function toView(
     if (snapshot.deadlineAt === null) return null;
     const deadlineMs = Date.parse(snapshot.deadlineAt);
     if (snapshot.status === "PAUSED") {
-      // 0.13.0 (B21): the `paused` event says the clock's time left at the pause; read it as it is.
-      if (pause?.remainingMs !== undefined) return pause.remainingMs;
+      // 0.13.0 (B21): the `paused` event says the clock's time left at the pause; read it as it is, for this pause.
+      if (pause?.remainingMs !== undefined && samePauseTime(pause, snapshot.pausedAt ?? null)) {
+        return pause.remainingMs;
+      }
       // Stood still at the pause, on the server's clock (core-ts README, "Clock inputs"): the snapshot's `pausedAt`
       // (0.6.0), else the `paused` event's time.
       const pausedAt = pausedAtOf(snapshot, pause);
@@ -154,7 +166,10 @@ export function toView(
 
   const maxBids = state.you?.maxBids ?? snapshot?.maxBids ?? snapshot?.ladderSantim.length ?? null;
   return Object.freeze({
-    status: snapshot?.status ?? state.lobby?.status ?? null,
+    status:
+      snapshot?.status ??
+      (state.end !== null ? END_STATUS[state.end.type] : state.lobby?.status) ??
+      null,
     snapshot,
     you: state.you,
     connection,
