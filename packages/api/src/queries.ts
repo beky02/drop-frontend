@@ -1,3 +1,3 @@
-// The queries, by area since F22b: `queries/<area>.ts`, listed in `queries/index.ts`. This file stays so `./queries`
-// keeps resolving for its importers (the package entry, queries.test.ts).
+// The queries' old entry, kept as F22b's spec lays it out: the queries are by area now (`queries/<area>.ts`, listed in
+// `queries/index.ts`), and this re-exports them for `./queries`'s importers (the package entry, queries.test.ts).
 export * from "./queries/index";

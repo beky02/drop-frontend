@@ -113,7 +113,9 @@ describe("queries by area (F22b)", () => {
     }
   });
 
-  it("every area with a query has its own test file, with a sample row per query", () => {
+  // Its rows are the area's own (test-kit's "every query the area exports has a sample row here"), so a new query
+  // edits no shared list; a lost one fails queries.test.ts, which imports each by name.
+  it("every area with a query has its own test file", () => {
     for (const [area, module] of Object.entries(MODULES)) {
       if (queriesOf(module).length === 0) continue;
       expect({ area, test: existsSync(join(DIR, `${area}.test.ts`)) }).toEqual({
@@ -121,18 +123,5 @@ describe("queries by area (F22b)", () => {
         test: true,
       });
     }
-    // Today's ten reads, so a move that lost one fails here too.
-    expect(Object.values(MODULES).flatMap(queriesOf).sort()).toEqual([
-      "awardQuery",
-      "bidLogQuery",
-      "dailyRootQuery",
-      "dropMeQuery",
-      "dropQuery",
-      "dropsQuery",
-      "meQuery",
-      "resultQuery",
-      "shareQuery",
-      "walletQuery",
-    ]);
   });
 });

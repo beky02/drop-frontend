@@ -21,7 +21,8 @@ as they are.
   `queries/index.ts` is `export *` of `keys` and of the 13 areas. `package.json` is unchanged.
 - **D2. One part per area.** Each area file exports its query options, its types and constants, and one
   `<area>Part = { keys, spectatorRoots }` that `keys.ts` composes (`queryKeys` spreads the 13 `keys`; the spectator
-  roots go into one set). Areas never import `keys.ts`, so there is no cycle. `export *` can't hide a name, so the 13
+  roots go into one set). Areas import only its `QueryPart` type (erased), so there is no runtime cycle; an area that
+  builds on another's keys imports that area's part (join's `dropMe` from drops' `dropAll`), never `queryKeys`. `export *` can't hide a name, so the 13
   parts are exported from `@drop/api` too; their comment says features read `queryKeys`, never a part.
 - **D3. Where each read goes** (F22a's `areaOf`): `me` → `meQuery`; `wallet` → `walletQuery`; `drops` → `dropsQuery`,
   `dropQuery`, `resultQuery`, `shareQuery` (the deprecated share, `/drops/{dropId}/share`, the PM's note), `DROPS_STALE_MS`,
@@ -45,11 +46,13 @@ as they are.
   request is aborted too. TanStack v5 also aborts a read whose last observer leaves mid-request (its signal is
   consumed), which is A5's intent; React's dev double mount then aborts and resends a first read (dev only). The
   mini-app's tests and the e2e run show whether anything relied on the old behaviour.
-- **D7. A5 whole (project-lead scope, spec fix 1).** F04f AC2's "each screen's reads and what cancels them on unmount"
+- **D7. A5's `packages/api` part, plus the audit (project-lead scope, spec fix 1; reworded after review S3).** F04f AC2's "each screen's reads and what cancels them on unmount"
   is settled here without an app edit: once the signal is consumed, TanStack cancels and reverts a read when its last
   observer unsubscribes, so every `useQuery` read is covered at once. The test-kit proves it per query (an observer
   unsubscribes mid-request and the request is aborted), and report.md lists the reads no unmount cancels (`fetchQuery`
-  / `ensureQueryData` outside a hook) and what cancels each.
+  / `ensureQueryData` outside a hook) and what cancels each. One of them, `use-topup-flow.ts`'s `readRoom`, still has
+  nothing that cancels it at its deadline (app code, outside F22b's files), so A5 is ticked for `packages/api` and
+  that read goes back as a follow-up.
 - **D8. AC1's reading (lead, spec fix 2):** "existing tests unchanged" covers `queries.test.ts` and `entry.test.ts` (the
   barrel keeps `exports` as they are); new test files are added beside them.
 - Backlog rows left (lead): F36's "remove `shareQuery`" (a caller until F31); F26/F31 both owning `queries/winners.ts`
@@ -92,7 +95,7 @@ another lane's files.
 |---|---|---|
 | 1 | every existing suite (`pnpm check`, then `pnpm verify`); `git diff --stat main...HEAD -- '*.test.*'` | only new test files under `queries/`; `queries.test.ts`, `entry.test.ts` and the mini-app's tests untouched and green |
 | 2 | `queries/<area>.test.ts` → test-kit's "cancelling `<query>` aborts its request" and "the last observer of `<query>` leaving mid-request aborts it" (one each per query, 10 + 10) | a transport that never answers records the `Request`; after `queryClient.cancelQueries`, or the only observer unsubscribing, its `signal` is aborted. Red on today's code (the signal never reaches the request) |
-| 3 | `queries/areas.test.ts`: "the 13 areas each have a file, and there is no other", "the barrel and the package entry export every area's exports, as they are", "queryKeys is exactly the areas' keys, and no key is in two areas", "a spectator holds only the roots its areas declare, each a root of that area's own keys", "every area with a query has its own test file, with a sample row per query"; test-kit's "every query the area exports has a sample row here, and no other" and "`<query>` reads paths of the area, under a key root of the area's part" | the file list against F22a's `AREAS`; each query's requests through the mock server mapped by `areaOf` |
+| 3 | `queries/areas.test.ts`: "the 13 areas each have a file, and there is no other", "the barrel and the package entry export every area's exports, as they are", "queryKeys is exactly the areas' keys, and no key is in two areas", "a spectator holds only the roots its areas declare, each a root of that area's own keys", "every area with a query has its own test file"; test-kit's "every query the area exports has a sample row here, and no other" and "`<query>` reads paths of the area, under a key root of the area's part" | the file list against F22a's `AREAS`; each query's requests through the mock server mapped by `areaOf` |
 | 4 | `pnpm verify`; `pnpm size` before (above) and after | report.md, Automated gate |
 
 ## Risks

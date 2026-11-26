@@ -66,8 +66,9 @@ const SPECTATOR_ROOTS = new Set<unknown>(PARTS.flatMap((part) => part.spectatorR
 /**
  * Whether a query holds one user's data (F02d): every query answered for the user's token. The mini-app removes them
  * all when the session hands over to another identity, so the next user never sees the previous one's. The only
- * public ones are the spectator's reads, `drops`/`drop`/`result` with `signedIn: false`, and the public fairness reads
- * (`bidLog`, `dailyRoot`, always without a token); any other key, including one this doesn't know, counts as the user's. A new key in `queryKeys` gets a row in queries.test.ts.
+ * public ones have a root some area lists in its `spectatorRoots` and `false` as their third item (a spectator's
+ * `signedIn: false`, or a read that never sends a token); any other key, including one this doesn't know, counts as the
+ * user's. A new key in `queryKeys` gets a row in queries.test.ts.
  */
 export function isUserScopedKey(queryKey: readonly unknown[]): boolean {
   const [root, , signedIn] = queryKey;
