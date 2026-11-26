@@ -158,13 +158,14 @@ export async function reachResultState(page: Page, locale: Locale, state: Result
   }
   await photosLoaded(page);
   if (state === "celebration") {
-    // Under reduced motion (every am test, F20e) D1 has no confetti: it renders with the outcome and photo shown above,
-    // so its absence is read after the render that would have added it.
+    // Under reduced motion (every am test, F20e) D1 has no confetti. With motion on it mounts in the same render as the
+    // outcome and photo shown above (useReducedMotion is a sync store), so one count now reads that render; a retrying
+    // assertion would also pass once the pieces had landed and the layer had removed itself.
     const reduced = await page.evaluate(
       () => matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
     if (reduced) {
-      await expect(page.locator("[data-confetti]")).toHaveCount(0);
+      expect(await page.locator("[data-confetti]").count()).toBe(0);
       return;
     }
     // D1's confetti caught mid-fall: every piece 0.9 s into its own timeline (its stagger kept), held still.
