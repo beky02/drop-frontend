@@ -2,8 +2,7 @@
 
 import { useLayoutEffect, useSyncExternalStore, type ReactNode } from "react";
 import { IntlProvider } from "use-intl";
-import am from "./messages/am.json";
-import en from "./messages/en.json";
+import { ALL_MESSAGES } from "./all-messages";
 
 /** The languages with messages. */
 export type Locale = "am" | "en";
@@ -24,8 +23,6 @@ export const LOCALE_STORAGE_KEY = "drop.locale.v2";
 
 /** Drops run on Addis Ababa time. */
 export const TIME_ZONE = "Africa/Addis_Ababa";
-
-const MESSAGES = { am, en } as const;
 
 /** The server's locale as one with messages: Afaan Oromo reads Amharic until it has its own (F02b plan). */
 export function toAppLocale(locale: ServerLocale): Locale {
@@ -115,7 +112,7 @@ export function I18nProvider({ children, locale: fixed, store = localeStore }: I
   }, [locale]);
 
   return (
-    <IntlProvider locale={locale} messages={MESSAGES[locale]} timeZone={TIME_ZONE}>
+    <IntlProvider locale={locale} messages={ALL_MESSAGES[locale]} timeZone={TIME_ZONE}>
       {children}
     </IntlProvider>
   );

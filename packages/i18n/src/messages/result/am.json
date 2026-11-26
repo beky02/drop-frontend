@@ -1,0 +1,23 @@
+{
+  "title": "ውጤት",
+  "wonTitle": "{product} አሸንፈዋል!",
+  "wonBody": "በነፃ የእርስዎ ነው። የማድረሻ ሰዓትና ቦታ ለመስማማት እንደውልልዎታለን።",
+  "claim": "ሽልማትዎን ይጠይቁ",
+  "lostTitle": "የ{product} አሸናፊ፦ {handle}",
+  "lostBody": "ስለተሳተፉ እናመሰግናለን።",
+  "yourBids": "የእርስዎ ቢዶች",
+  "spent": "ያወጡት",
+  "totalBids": "በዚህ ጨረታ የተደረጉ ቢዶች",
+  "nextTitle": "ቀጣይ ጨረታ",
+  "cancelledTitle": "ይህ ጨረታ ተሰርዟል",
+  "reason": "ምክንያት",
+  "refunded": "{amount} ወደ ቀሪ ሂሳብዎ ተመልሷል።",
+  "postponedTitle": "ይህ ጨረታ ተራዝሟል",
+  "postponedBody": "እንደታቀደው አይካሄድም።",
+  "noWinnerTitle": "በዚህ ጊዜ አሸናፊ የለም",
+  "noWinnerBody": "በዚህ ጨረታ ማንም አልተጫረተም፤ ስለዚህ አሸናፊ የለም። ምርቱ ወደ ሌላ ጨረታ ይዛወራል።",
+  "pendingTitle": "ውጤቱ ገና አልደረሰም",
+  "pendingLive": "ጨረታው እንዳበቃ እዚህ ይታያል።",
+  "pendingScheduled": "ይህ ጨረታ ገና አልጀመረም።",
+  "bidLog": "የቢድ መዝገቡን ይመልከቱ"
+}
