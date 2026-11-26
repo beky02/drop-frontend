@@ -52,7 +52,7 @@ touch. Proposed for F12. Not decided yet.
   placeholder text on white; `--ring-focus` invisible on indigo surfaces (also presets' "selected" mark) and `--ring-1`
   as a field boundary 1.26:1 (`F21a A3`): an outer offset outline, for example.
 
-- [ ] **The owner: F21b's AC3 rewording.** The spec said each route's size stays equal; the folders added +2.03–2.05
+- [x] **The owner: F21b's AC3 rewording.** Accepted by the owner, 26 Nov 2026 (+2 kB stays; F21d's AC2 wins some back, F36 watches the total). The spec said each route's size stays equal; the folders added +2.03–2.05
   kB gz per route (under the +3 kB trigger), so the implementing session reworded AC3 under docs/v2/plan.md's size
   rules, not the owner (`F21b S2`). Accept it, or ask for the size back sooner; [F21d](F21d/spec.md)'s AC2 removes it.
 - [ ] **drop-backend, request 014** (top-up final status): blocks [F04g](F04g/spec.md) (F04e's part B and A3), which
@@ -66,7 +66,7 @@ touch. Proposed for F12. Not decided yet.
 - [ ] **drop-backend, request [018](../contract-requests/018-paid-bids-only.md)** (paid bids only: stop granting free
   tokens, deprecate the token fields), written 24 Nov 2026. In contract 0.13.2: B18a merged into drop-backend's local
   main `afb6d7c` (main `8012444`, 26 Nov 2026), request `in-contract`; lands with [F23](F23/spec.md)'s sync.
-- [ ] **The owner: a new frontend ADR superseding [ADR-F10](../decisions/ADR-F10-join-while-live.md)'s two stale
+- [ ] **F23 (the owner decided, 26 Nov 2026: F23 drafts it for the owner's OK at its gate): a new frontend ADR superseding [ADR-F10](../decisions/ADR-F10-join-while-live.md)'s two stale
   points** (owner decision O6; drop-backend B17a `8012444` added its ADR-018–021, amended ADR-013 and ADR-016).
   ADR-F10 says joins close when a drop is postponed (lines 9, 19): now they stay open until the new start
   (drop-backend ADR-019). It says the funding gate is still checked at the start (line 24): B25 removes it (ADR-020).

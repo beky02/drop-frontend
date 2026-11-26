@@ -50,7 +50,9 @@ Updated 26 Nov 2026, main `45719ff` ([F21b](F21b/spec.md) merged into local main
 Owner's notes:
 - **Owner's notes (26 Nov 2026):** F23 syncs whatever drop-backend's `main` has when it starts (0.13.2 since B18a merged,
   drop-backend `8012444`), with no new ask. F20c splits into F20c → F20e → F20f. F20c's checks exempt V1's utilities through a
-  pinned list that F36 deletes. One final `pnpm verify` at a time across the lanes ([plan §2](../v2/plan.md)).
+  pinned list that F36 deletes. One final `pnpm verify` at a time across the lanes ([plan §2](../v2/plan.md)). F21d: both languages
+  per page (active-locale-only stays for F12), `not-found.tsx` and `packages/ui`'s provider mounts join its `owns`. F21b's
+  +2 kB accepted. F23 drafts the ADR superseding ADR-F10's postponed-join and funding-gate points, for the owner's OK.
 
 ## All tasks
 
