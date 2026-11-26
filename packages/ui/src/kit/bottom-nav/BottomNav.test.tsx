@@ -1,7 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../../test/render";
-import { BOTTOM_NAV_SPACE, BottomNav, type KitLinkProps, type NavTab } from "./BottomNav";
+import { BOTTOM_NAV_SPACE, BottomNav, type NavTab } from "./BottomNav";
+import { type KitLinkProps } from "../link";
 
 const NAMES: Record<NavTab, string> = {
   home: "Home",

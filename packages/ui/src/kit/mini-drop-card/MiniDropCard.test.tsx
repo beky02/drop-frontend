@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderIntl } from "../../test/render";
-import type { DropLinkProps } from "../drop-card/DropCard";
+import type { KitLinkProps } from "../link";
 import { MiniDropCard } from "./MiniDropCard";
 
 describe("MiniDropCard", () => {
@@ -27,7 +27,7 @@ describe("MiniDropCard", () => {
   });
 
   it("the badge line above the name; neutral state by default; the app's Link", () => {
-    function AppLink(props: DropLinkProps) {
+    function AppLink(props: KitLinkProps) {
       return <a data-app-link {...props} />;
     }
     renderIntl(

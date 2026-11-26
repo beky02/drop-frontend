@@ -1,13 +1,8 @@
 import type { ComponentType, ReactNode } from "react";
 import { ChevronRightIcon } from "../../icons";
+import { PlainLink, type KitLinkProps } from "../link";
 
 /** A router link's props: the app passes `next/link`; packages/ui never imports Next. */
-export type RowLinkAnchorProps = { href: string; className?: string; children: ReactNode };
-
-export function PlainLink({ children, ...props }: RowLinkAnchorProps) {
-  return <a {...props}>{children}</a>;
-}
-
 type RowLinkProps = {
   /** A line icon (24 px grid) in the row's 36 px tile. */
   icon?: ReactNode;
@@ -19,7 +14,7 @@ type RowLinkProps = {
   badge?: ReactNode;
   href: string;
   /** The app's router link (`next/link`); a plain `<a>` by default. */
-  Link?: ComponentType<RowLinkAnchorProps>;
+  Link?: ComponentType<KitLinkProps>;
 };
 
 /**

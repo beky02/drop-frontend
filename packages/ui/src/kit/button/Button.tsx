@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useTapLatch } from "../../button/use-tap-latch";
 import { cx } from "../../cx";
 import { Spinner } from "../../icons";
-import { PlainLink, type KitLink } from "../bottom-nav/BottomNav";
+import { PlainLink, type KitLink } from "../link";
 
 /**
  * `primary` mint, 56 px (the screen's one main action) · `strong` indigo, 56 px ("Top up & join") · `secondary` white

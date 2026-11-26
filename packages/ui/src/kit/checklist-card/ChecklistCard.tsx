@@ -4,7 +4,7 @@ import { useT } from "@drop/i18n";
 import { useId, type ComponentType, type ReactNode } from "react";
 import { cx } from "../../cx";
 import { CheckIcon, ChevronRightIcon } from "../../icons";
-import { PlainLink, type RowLinkAnchorProps } from "../row-link/RowLink";
+import { PlainLink, type KitLinkProps } from "../link";
 
 export type ChecklistRow = {
   id: string;
@@ -42,7 +42,7 @@ type ChecklistCardProps = Fold & {
   /** An action at the card's foot ("Don't show on Home"): the screen's button or link. */
   footer?: ReactNode;
   /** The app's router link (`next/link`) for rows with an `href`; a plain `<a>` by default. */
-  Link?: ComponentType<RowLinkAnchorProps>;
+  Link?: ComponentType<KitLinkProps>;
 };
 
 const MARKER = {

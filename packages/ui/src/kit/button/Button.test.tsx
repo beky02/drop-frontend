@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TAP_LATCH_MS } from "../../button/use-tap-latch";
-import type { KitLinkProps } from "../bottom-nav/BottomNav";
+import type { KitLinkProps } from "../link";
 import { renderIntl } from "../../test/render";
 import { Button, type ButtonVariant } from "./Button";
 

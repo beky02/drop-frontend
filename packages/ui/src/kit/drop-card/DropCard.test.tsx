@@ -2,7 +2,8 @@ import { screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { describe, expect, it } from "vitest";
 import { renderIntl } from "../../test/render";
-import { DropCard, type DropLinkProps } from "./DropCard";
+import { DropCard } from "./DropCard";
+import { type KitLinkProps } from "../link";
 
 const PHOTO = "https://img.test/galaxy.png";
 const DETAIL = "/drop/?id=d_1";
@@ -161,7 +162,7 @@ describe("DropCard", () => {
 
   it("uses the app's Link for both links; heading level 2 when asked", () => {
     const seen: string[] = [];
-    function AppLink(props: DropLinkProps) {
+    function AppLink(props: KitLinkProps) {
       seen.push(props.href);
       return <a data-app-link {...props} />;
     }

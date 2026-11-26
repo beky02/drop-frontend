@@ -2,7 +2,7 @@
 
 import { useT } from "@drop/i18n";
 import { BellIcon } from "../../icons";
-import { PlainLink, type KitLink } from "../bottom-nav/BottomNav";
+import { PlainLink, type KitLink } from "../link";
 import { WalletChip } from "../wallet-chip/WalletChip";
 
 export type AppHeaderProps = {

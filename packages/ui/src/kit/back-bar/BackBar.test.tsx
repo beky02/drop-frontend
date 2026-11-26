@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { KitLinkProps } from "../bottom-nav/BottomNav";
+import type { KitLinkProps } from "../link";
 import { renderIntl } from "../../test/render";
 import { BackBar } from "./BackBar";
 

@@ -9,8 +9,6 @@ export {
   BOTTOM_NAV_SPACE,
   BottomNav,
   type BottomNavProps,
-  type KitLink,
-  type KitLinkProps,
   type NavTab,
 } from "./bottom-nav/BottomNav";
 export { WalletChip, type WalletChipProps } from "./wallet-chip/WalletChip";
@@ -26,14 +24,14 @@ export {
 // Drops (they display the time they're given: the screens pass `remainingMs` from the server-offset clock)
 export { ClockPanel } from "./clock-panel/ClockPanel";
 export { CountdownBoxes } from "./countdown-boxes/CountdownBoxes";
-export { DropCard, type DropLinkProps } from "./drop-card/DropCard";
+export { DropCard } from "./drop-card/DropCard";
 export { MiniDropCard } from "./mini-drop-card/MiniDropCard";
 export { PhaseLabel, isFinalPhase, type PhaseKind } from "./phase-label/PhaseLabel";
 export { PrizeCard } from "./prize-card/PrizeCard";
 export { StatusPill, type StatusKind } from "./status-pill/StatusPill";
 
 // Feedback
-export { Banner, type BannerAction, type BannerLinkProps, type BannerTone } from "./banner/Banner";
+export { Banner, type BannerAction, type BannerTone } from "./banner/Banner";
 export { EmptyState } from "./empty-state/EmptyState";
 export { Sheet } from "./sheet/Sheet";
 export { Skeleton } from "./skeleton/Skeleton";
@@ -47,10 +45,13 @@ export { FilterChips, type FilterChipOption } from "./filter-chips/FilterChips";
 export { MaskedPhone } from "./masked-phone/MaskedPhone";
 export { PhoneField } from "./phone-field/PhoneField";
 export { RowGroup } from "./row-link/RowGroup";
-export { RowLink, type RowLinkAnchorProps } from "./row-link/RowLink";
+export { RowLink } from "./row-link/RowLink";
 export { SearchField } from "./search-field/SearchField";
 export { SupportRow } from "./support-row/SupportRow";
 export { TextField } from "./text-field/TextField";
+
+// Links: the one shape every kit link takes (`next/link` fits)
+export { PlainLink, type KitLink, type KitLinkProps } from "./link";
 
 // Icons the V1 set lacks
 export { CloseIcon, CopyIcon, HelpIcon, HomeIcon, SearchIcon, TrophyIcon, UserIcon } from "./icons";

@@ -5,7 +5,7 @@ import type { ComponentType } from "react";
 import { ChevronRightIcon } from "../../icons";
 import { noBreak } from "../../no-break";
 import { safePhoto } from "../../photo";
-import { PlainDropLink, type DropLinkProps } from "../drop-card/DropCard";
+import { PlainLink, type KitLinkProps } from "../link";
 
 type PrizeCardProps = {
   /** The product's name, cut to one line. */
@@ -19,7 +19,7 @@ type PrizeCardProps = {
   /** The drop's Detail: a "Details ›" link. */
   detailsHref?: string;
   /** The app's link component (`next/link` in the mini-app); a plain `<a>` by default. */
-  Link?: ComponentType<DropLinkProps>;
+  Link?: ComponentType<KitLinkProps>;
 };
 
 /**
@@ -33,7 +33,7 @@ export function PrizeCard({
   prizeSantim,
   code,
   detailsHref,
-  Link = PlainDropLink,
+  Link = PlainLink,
 }: PrizeCardProps) {
   const t = useT("common");
   const etb = useFormatEtb();

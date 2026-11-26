@@ -3,12 +3,11 @@
 import type { ComponentType, ReactNode } from "react";
 import { cx } from "../../cx";
 import { AlertIcon, InfoIcon, WifiOffIcon } from "../../icons";
+import { PlainLink, type KitLinkProps } from "../link";
 
 export type BannerTone = "info" | "warn" | "error" | "offline";
 
 /** A router link's props (the app passes `next/link`; packages/ui never imports Next). */
-export type BannerLinkProps = { href: string; className?: string; children: ReactNode };
-
 export type BannerAction = {
   label: string;
   /** A button… */
@@ -24,7 +23,7 @@ type BannerProps = {
   children?: ReactNode;
   action?: BannerAction;
   /** The app's router link for `action.href`; a plain `<a>` by default. */
-  Link?: ComponentType<BannerLinkProps>;
+  Link?: ComponentType<KitLinkProps>;
 };
 
 /** Each tone's surface, text colour and icon (05-design-system §1); the text always says what it is. */
@@ -37,10 +36,6 @@ const TONES = {
 
 const ACTION =
   "focus-ring -mr-s-3 flex min-h-tap-min min-w-tap-min shrink-0 items-center justify-center rounded-sm px-s-3 text-caption font-bold underline underline-offset-2";
-
-function PlainLink({ children, ...props }: BannerLinkProps) {
-  return <a {...props}>{children}</a>;
-}
 
 /**
  * A full-width strip under the app bar (05-design-system §4 Banner: reconnecting, final phase soon): the tone's icon,

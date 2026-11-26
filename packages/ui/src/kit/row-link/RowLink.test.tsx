@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderIntl } from "../../test/render";
-import type { RowLinkAnchorProps } from "./RowLink";
+import type { KitLinkProps } from "../link";
 import { RowLink } from "./RowLink";
 
 const Icon = () => <svg data-testid="icon" />;
@@ -47,7 +47,7 @@ describe("RowLink", () => {
   });
 
   it("renders through the app's router link", () => {
-    function RouterLink({ children, ...props }: RowLinkAnchorProps) {
+    function RouterLink({ children, ...props }: KitLinkProps) {
       return (
         <a data-router="" {...props}>
           {children}

@@ -1,31 +1,15 @@
 "use client";
 
 import { useT } from "@drop/i18n";
-import type { ComponentType, ReactNode } from "react";
 import { cx } from "../../cx";
 import { DropsIcon } from "../../icons";
 import { HomeIcon, TrophyIcon, UserIcon } from "../icons";
+import { PlainLink, type KitLink } from "../link";
 
 /**
  * What a kit component passes to the app's link: `next/link` fits, so packages/ui never imports Next. Internal paths
  * only (`/…`), never built from data. The kit's chrome (AppHeader, WalletChip, BackBar, BottomNav, Button) shares it.
  */
-export type KitLinkProps = {
-  href: `/${string}`;
-  className?: string;
-  children: ReactNode;
-  "aria-current"?: "page";
-  "aria-label"?: string;
-};
-
-/** The app's link component (`next/link` in the mini-app). */
-export type KitLink = ComponentType<KitLinkProps>;
-
-/** The default link: a plain `<a>`. */
-export function PlainLink({ children, ...props }: KitLinkProps) {
-  return <a {...props}>{children}</a>;
-}
-
 export type NavTab = "home" | "drops" | "winners" | "me";
 
 /**

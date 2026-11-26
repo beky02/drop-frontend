@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import { cx } from "../../cx";
 import { safePhoto } from "../../photo";
-import { PlainDropLink, type DropLinkProps } from "../drop-card/DropCard";
+import { PlainLink, type KitLinkProps } from "../link";
 
 type MiniDropCardProps = {
   /** The product's name, cut to one line. */
@@ -17,7 +17,7 @@ type MiniDropCardProps = {
   /** Where the card goes (the live room, the waiting room). */
   href: string;
   /** The app's link component (`next/link` in the mini-app); a plain `<a>` by default. */
-  Link?: ComponentType<DropLinkProps>;
+  Link?: ComponentType<KitLinkProps>;
 };
 
 const TONE = {
@@ -37,7 +37,7 @@ export function MiniDropCard({
   stateLine,
   tone = "neutral",
   href,
-  Link = PlainDropLink,
+  Link = PlainLink,
 }: MiniDropCardProps) {
   const photo = imageUrl ? safePhoto(imageUrl) : null;
   return (

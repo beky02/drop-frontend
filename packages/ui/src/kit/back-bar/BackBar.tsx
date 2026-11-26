@@ -3,7 +3,7 @@
 import { useT } from "@drop/i18n";
 import type { ReactNode } from "react";
 import { ChevronLeftIcon } from "../../icons";
-import { PlainLink, type KitLink } from "../bottom-nav/BottomNav";
+import { PlainLink, type KitLink } from "../link";
 
 export type BackBarProps = {
   /** The screen's title: its `h1`. */

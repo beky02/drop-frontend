@@ -2,7 +2,8 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../../test/render";
-import { Banner, type BannerLinkProps, type BannerTone } from "./Banner";
+import { Banner, type BannerTone } from "./Banner";
+import { type KitLinkProps } from "../link";
 
 const TONES: [BannerTone, string[]][] = [
   ["info", ["bg-indigo-tint", "text-indigo"]],
@@ -66,7 +67,7 @@ describe("Banner (kit)", () => {
   });
 
   it("an action with href uses the app's Link when given", () => {
-    function AppLink({ href, className, children }: BannerLinkProps) {
+    function AppLink({ href, className, children }: KitLinkProps) {
       return (
         <a href={href} className={className} data-app-link>
           {children}

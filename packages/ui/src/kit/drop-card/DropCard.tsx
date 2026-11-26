@@ -10,20 +10,9 @@ import { ClockPanel } from "../clock-panel/ClockPanel";
 import { CountdownBoxes } from "../countdown-boxes/CountdownBoxes";
 import type { PhaseKind } from "../phase-label/PhaseLabel";
 import { StatusPill } from "../status-pill/StatusPill";
+import { PlainLink, type KitLinkProps } from "../link";
 
 /** What the drop components pass to the app's link: `next/link` fits, so packages/ui never imports Next. */
-export type DropLinkProps = {
-  href: string;
-  className?: string;
-  children: ReactNode;
-  "aria-describedby"?: string;
-};
-
-/** The default link: a plain `<a>`. */
-export function PlainDropLink({ children, ...props }: DropLinkProps) {
-  return <a {...props}>{children}</a>;
-}
-
 type CardProps = {
   /** The product's name (`DropSummary.product.name`): the card's heading, and its link to the drop's Detail. */
   name: string;
@@ -49,7 +38,7 @@ type CardProps = {
   /** The first card above the fold: load its photo at once (the page's largest paint), not lazily. */
   priority?: boolean;
   /** The app's link component (`next/link` in the mini-app); a plain `<a>` by default. */
-  Link?: ComponentType<DropLinkProps>;
+  Link?: ComponentType<KitLinkProps>;
 };
 
 /** The time arrives from the screen's one ticker (core-ts `remainingMs` with the pong offset); the card only shows it. */
@@ -92,7 +81,7 @@ export function DropCard(props: DropCardProps) {
     corner,
     headingLevel = 3,
     priority = false,
-    Link = PlainDropLink,
+    Link = PlainLink,
   } = props;
   const t = useT("common");
   const etb = useFormatEtb();

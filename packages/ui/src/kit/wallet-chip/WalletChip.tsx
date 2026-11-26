@@ -3,7 +3,7 @@
 import { useFormatEtb, useT } from "@drop/i18n";
 import { cx } from "../../cx";
 import { PlusIcon, WalletIcon } from "../../icons";
-import { PlainLink, type KitLink } from "../bottom-nav/BottomNav";
+import { PlainLink, type KitLink } from "../link";
 
 export type WalletChipProps = {
   /** The balance, in santim, from the wallet query (never worked out locally). */
