@@ -23,24 +23,23 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 26 Nov 2026, main `fe412b1` ([F20d](F20d/spec.md) merged into local main; not pushed).
+Updated 26 Nov 2026, main `cf4d5ca` ([F22b](F22b/spec.md) merged into local main; not pushed).
 
-- **In flight:** lane B [F22b](F22b/spec.md) — `verifying` on `task/F22b-queries-per-area` (report `82be2ce`, main
-  `fe412b1` merged in at `52f67c0`): review panel next.
-- **Next:** lane A [F21](F21/spec.md) — V2 base (L, ~5–6 h as one): its scope splits it into F21a tokens → F21b i18n
-  per namespace → F21c routes, links, slots. Lane A's order (F20b → F21 → F24); F24 and every screen wait on it.
-- **Then:** lane B after F22b: [F22c](F22c/spec.md) (S) → [F20c](F20c/spec.md) → [F23](F23/spec.md) →
-  [F25](F25/spec.md); lane A after F21: [F24](F24/spec.md). F21c's e2e (AC3, AC5) needs F20c's `checkScreen()`.
-- **Alongside, own session:** F22b (lane B, in flight) owns `packages/api` only; F21 owns `packages/ui`,
-  `packages/i18n`, app pages and `src/lib/`: no shared file. Low risk.
-- **Your asks:** F21's gate calls before it starts (the split, drop codes before 0.13.0, AC4's wait/live exception);
-  `implemented.gen.ts` in `protect-files.mjs` when F22c lands; the `.claude/` port lines; money-copy.md by F27.
+- **In flight:** lane A [F21](F21/spec.md)'s first split, F21a (tokens) — implementing on `task/F21a-tokens`
+  (`2a6f6df`); the split specs F21a → F21b → F21c are on that branch until it merges.
+- **Next:** lane B [F22c](F22c/spec.md) — the `x-implemented` marks as tables, and the sync from a worktree (M,
+  ~1–1.5 h). Lane B's order (F22 → F20c → F23): it closes the F22 parent, which F23 waits on.
+- **Then:** lane B [F20c](F20c/spec.md) → [F23](F23/spec.md) → [F25](F25/spec.md); lane A F21b → F21c →
+  [F24](F24/spec.md). F21c's e2e (AC3, AC5) needs F20c's `checkScreen()`.
+- **Alongside, own session:** F21a (lane A, in flight) owns `packages/ui` tokens, styles and tests, design-spec-v1.md;
+  F22c owns `scripts/sync-contracts*`, its fixtures, `implemented.gen.ts`: no shared file. Low risk.
+- **Your asks:** the `.claude/` port lines, and frontend-patterns' two `queries.ts` lines (F22b); money-copy.md by F27.
 - **Your asks, design:** the 5 V2 canvas contradictions (design-spec §2 item 17, O41) before F24's shell.
 - **Pre-approved (the owner, 25 Nov 2026):** the 0.13.0 sync (F23) and B26's golden patch (F37).
-- **Waiting on others:** drop-backend's B17 merged 0.13.0 on its local main (`26f3677`) → [F23](F23/spec.md) syncs it
-  with the breaking changes (not on its own: main would go red); B26's golden patch → [F37](F37/spec.md).
+- **Waiting on others:** drop-backend's 0.13.1 on its local main (`abbbabd`) → [F23](F23/spec.md) syncs it with the
+  breaking changes (not on its own: main would go red); B26's golden patch → [F37](F37/spec.md).
 - **Before real users:** BACKLOG §1's combined review pass (now with F20a's `7772e88`, F20b's `a7f6a30`, F22a's
-  `67fd7b6` and F20d's `42e6b56`), proposed for F12.
+  `67fd7b6`, F20d's `42e6b56` and F22b's `8357fad`), proposed for F12.
 - **Deferred:** [F14](F14/spec.md), [F10c](F10c/spec.md), [F10d](F10d/spec.md), [F08b](F08b/spec.md) superseded by V2
   (plan §1); [F04f](F04f/spec.md) folded, closes with F33; [F06i](F06i/spec.md) with safer play (P5);
   [F04g](F04g/spec.md) phase 2 (top-ups); [F11](F11/spec.md), [F12](F12/spec.md) after F36.
@@ -112,9 +111,9 @@ Updated 26 Nov 2026, main `fe412b1` ([F20d](F20d/spec.md) merged into local main
 | [F20c](F20c/spec.md) | checkScreen() and one e2e spec per area | — | F20a | todo |
 | [F20d](F20d/spec.md) | Fake timers in the kept-order and use-join tests | — | F20b | done |
 | [F21](F21/spec.md) | V2 base: tokens, i18n per namespace, every V2 route, links | — | F20b | todo |
-| [F22](F22/spec.md) | Mocks and queries per area, the x-implemented gate (F22a done; F22b, F22c open) | — | F20a | in_progress |
+| [F22](F22/spec.md) | Mocks and queries per area, the x-implemented gate (F22a, F22b done; F22c open) | — | F20a | in_progress |
 | [F22a](F22a/spec.md) | Mocks per area | — | F20a | done |
-| [F22b](F22b/spec.md) | Queries per area, and every read aborts | — | F20a | todo |
+| [F22b](F22b/spec.md) | Queries per area, and every read aborts | — | F20a | done |
 | [F22c](F22c/spec.md) | The x-implemented gate: the contract's marks as tables | — | F20a | todo |
 | [F23](F23/spec.md) | Contract 0.13.0: sync and the breaking changes | — | F22, F20c | todo |
 | [F24](F24/spec.md) | V2 kit, app shell, zustand | V2Home, V2HomeFirst, V2Drops, V2Winners, V2Me, V2Detail, … | F21 | todo |
