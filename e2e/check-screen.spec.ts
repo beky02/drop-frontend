@@ -13,7 +13,7 @@ import { V1_EXEMPT } from "./v1-exempt";
 const html = (body: string, lang: Locale = "en", head = "") =>
   `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">` +
   `<meta name="viewport" content="width=device-width, initial-scale=1"><title>Fixture</title>` +
-  `<style>body{margin:0;font:16px/24px sans-serif} button{min-width:48px;min-height:48px}</style>${head}</head>` +
+  `<style>body{margin:0;font:16px/24px sans-serif} button{font:inherit;min-width:48px;min-height:48px}</style>${head}</head>` +
   `<body><main><h1>Fixture</h1>${body}</main></body></html>`;
 
 /** checkScreen()'s failure lines for the page, after its first line; [] when it passes. */
@@ -81,13 +81,11 @@ test.describe("en (motion on)", () => {
     expect(await failures(page, testInfo)).toEqual([]);
   });
 
-  test("width: an element wider than 360 fails", async ({ page }, testInfo) => {
+  test("width: an element wider than 360 fails, even where a box clips it (no scroll)", async ({
+    page,
+  }, testInfo) => {
     await page.setContent(
-      html(
-        `<div style="width:400px;height:10px"></div>`,
-        "en",
-        "<style>html{overflow-x:hidden}</style>",
-      ),
+      html(`<div style="overflow:hidden"><div style="width:400px;height:10px"></div></div>`),
     );
     expect(await failures(page, testInfo)).toEqual(
       only("wide", /<div style="width:400px.* is 400 px/),
@@ -165,6 +163,7 @@ test.describe("en (motion on)", () => {
     next = logged();
     await page.evaluate(() => {
       const img = new Image();
+      img.alt = "";
       img.src = "http://assets.test/photo.png";
       document.querySelector("main")!.append(img);
     });
@@ -175,8 +174,13 @@ test.describe("en (motion on)", () => {
   });
 
   test("visible TODO(am) fails; hidden text doesn't", async ({ page }, testInfo) => {
-    await page.setContent(html(`<p>TODO(am): Sign in</p><p hidden>TODO(am): later</p>`));
+    await page.setContent(html(`<p>TODO(am): Sign in</p>`));
     expect(await failures(page, testInfo)).toEqual(only("todo", "TODO\\(am\\): Sign in"));
+
+    await page.setContent(
+      html(`<p hidden>TODO(am): later</p><p style="display:none">TODO(am): never</p>`),
+    );
+    expect(await failures(page, testInfo)).toEqual([]);
   });
 
   test("raw key: a namespace's dotted key fails; a domain or an abbreviation passes", async ({
@@ -228,7 +232,9 @@ test.describe("en (motion on)", () => {
   test("phone: a mask, a hash, an alphanumeric run, DR- codes and the copy's example pass", async ({
     page,
   }, testInfo) => {
-    await page.setContent(html(NOT_A_NUMBER.map((text) => `<p>${text}</p>`).join("")));
+    await page.setContent(
+      html(NOT_A_NUMBER.map((text) => `<p style="overflow-wrap:anywhere">${text}</p>`).join("")),
+    );
     expect(await failures(page, testInfo)).toEqual([]);
   });
 
@@ -255,8 +261,8 @@ const SPINNER =
   `<div class="spin"></div>`;
 const transitions = (property: "transform" | "background-color") =>
   `<div id="t" style="width:10px;height:10px;background:white;transition:${property} 60s linear"></div>` +
-  `<script>const t = document.getElementById("t"); getComputedStyle(t).${property === "transform" ? "transform" : "backgroundColor"};` +
-  `t.style.${property === "transform" ? "transform = 'translateX(100px)'" : "background = 'black'"};</script>`;
+  `<script>{ const t = document.getElementById("t"); getComputedStyle(t).${property === "transform" ? "transform" : "backgroundColor"};` +
+  `t.style.${property === "transform" ? "transform = 'translateX(100px)'" : "background = 'black'"} }</script>`;
 
 test.describe("am (reduced motion)", () => {
   test.use(screenUse("am"));
@@ -348,15 +354,22 @@ test.describe("am (reduced motion)", () => {
       only("amharicLineHeight", '"ርዕስ" is 18px/24px'),
     );
 
-    await page.setContent(
-      html(
-        `<div class="text-title" style="font-size:18px;line-height:24px"><span style="font-size:26px;line-height:34px">ማሳያ</span></div>`,
-        "am",
-      ),
-    );
-    expect(await failures(page, testInfo, { locale: "am" })).toEqual(
-      only("amharicLineHeight", '"ማሳያ" is 26px/34px'),
-    );
+    // Inside a V1 Title, only Title's own pair is let off: another size, or another line-height, is checked.
+    for (const [size, line] of [
+      [26, 34], // V1 Display's pair, but not in .text-display
+      [20, 24], // Title's line-height at another size
+      [18, 26], // Title's size at another line-height
+    ]) {
+      await page.setContent(
+        html(
+          `<div class="text-title" style="font-size:18px;line-height:24px"><span style="font-size:${size}px;line-height:${line}px">ማሳያ</span></div>`,
+          "am",
+        ),
+      );
+      expect(await failures(page, testInfo, { locale: "am" })).toEqual(
+        only("amharicLineHeight", `"ማሳያ" is ${size}px/${line}px`),
+      );
+    }
   });
 
   test("V1: the live room's not-found link passes the target rule; another small link fails", async ({

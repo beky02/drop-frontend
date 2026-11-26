@@ -59,7 +59,7 @@ type Found = Partial<Record<Rule, string[]>>;
  * longer run of letters, digits and hyphens (a fairness hash or seed, a `DR-` code). A mask (•) breaks the digits.
  */
 const PHONE =
-  /\+251(?:[  -]?\d){9}(?![\w-])|(?<![\w-])(?:0?[79](?:[  -]?\d){8}|\d{9,10})(?![\w-])/g;
+  /\+251(?:[ \u00a0-]?\d){9}(?![\w-])|(?<![\w-])(?:0?[79](?:[ \u00a0-]?\d){8}|\d{9,10})(?![\w-])/g;
 
 /** A number as its nine national digits, however it is written. */
 const national = (written: string) => written.replace(/\D/g, "").replace(/^(251|0)/, "");
@@ -83,6 +83,8 @@ const COPY_NUMBERS = [
 ];
 
 interface PageInput {
+  /** The screen's width: not the page's `innerWidth`, which a phone grows (zooming out) to fit what overflows. */
+  width: number;
   namespaces: string[];
   exempt: readonly V1Exemption[];
   phone: { source: string; flags: string };
@@ -99,7 +101,7 @@ interface PageInput {
  *   clocks) and Latin words inside an Amharic screen aren't held to it.
  * - "Motion" is anything that moves: every CSS or script animation and every transition but a colour fade.
  */
-function inspect({ namespaces, exempt, phone, allowedNumbers }: PageInput): Found {
+function inspect({ width, namespaces, exempt, phone, allowedNumbers }: PageInput): Found {
   const found: Found = {};
   const add = (rule: Rule, problem: string) => (found[rule] ??= []).push(problem);
   const tag = (el: Element) => el.outerHTML.replace(/\s+/g, " ").slice(0, 100);
@@ -126,7 +128,6 @@ function inspect({ namespaces, exempt, phone, allowedNumbers }: PageInput): Foun
     );
   const all = [...document.body.querySelectorAll("*")].filter(shown);
   const seen = all.filter((el) => !visuallyHidden(el));
-  const width = window.innerWidth;
 
   // Touch targets: everything a finger can hit, at least 48 × 48 (CLAUDE.md rule 10). A checkbox or radio counts with
   // its label, which is what the finger hits (the input itself is often visually hidden).
@@ -139,7 +140,7 @@ function inspect({ namespaces, exempt, phone, allowedNumbers }: PageInput): Foun
     const boxes = [...(visuallyHidden(el) ? [] : [el]), ...labels].map((t) =>
       t.getBoundingClientRect(),
     );
-    if (boxes.length === 0 && labels.length === 0 && visuallyHidden(el)) continue; // not a target anyone sees
+    if (boxes.length === 0) continue; // visually hidden with no label: not a target anyone sees
     const w = Math.max(0, ...boxes.map((b) => b.width));
     const h = Math.max(0, ...boxes.map((b) => b.height));
     if ((w < 47.5 || h < 47.5) && !exempted(el, "target")) add("target", `${tag(el)} is ${w}×${h}`);
@@ -161,7 +162,7 @@ function inspect({ namespaces, exempt, phone, allowedNumbers }: PageInput): Foun
   if (scrollWidth > width + 0.5) add("scroll", `the page is ${scrollWidth} px wide`);
 
   // Amharic: at least 13 px, line-height at least 1.5 (CLAUDE.md rule 8), but for V1's pinned exemptions.
-  const ethiopic = /[ሀ-᎟ⶀ-⷟꬀-꬯]/;
+  const ethiopic = /[\u1200-\u139f\u2d80-\u2ddf\uab00-\uab2f]/;
   for (const el of seen) {
     const own = [...el.childNodes]
       .filter((n) => n.nodeType === Node.TEXT_NODE)
@@ -219,21 +220,23 @@ function inspect({ namespaces, exempt, phone, allowedNumbers }: PageInput): Foun
 export async function checkScreen(page: Page, testInfo: TestInfo, options: CheckScreenOptions) {
   const { name, locale, ownPhone, animations = "disabled", dir = SCREENSHOTS_DIR } = options;
   const log = screenLogOf(page);
+  // A test set up at another size can't be measured against this one: say only that.
+  const viewport = page.viewportSize();
+  if (viewport?.width !== SCREEN.width || viewport.height !== SCREEN.height) {
+    throw new Error(
+      `checkScreen(${name}-${locale}) failed:\n${RULES.viewport}: the page is ${viewport?.width}×${viewport?.height}, not 360×800`,
+    );
+  }
   await page.evaluate(() => document.fonts.ready);
 
   const found: Found = await page.evaluate(inspect, {
+    width: SCREEN.width,
     namespaces: Object.keys(MESSAGES.en),
     exempt: V1_EXEMPT,
     phone: { source: PHONE.source, flags: PHONE.flags },
     allowedNumbers: [...COPY_NUMBERS, ...(ownPhone ? [national(ownPhone)] : [])],
   });
-  const viewport = page.viewportSize();
-  if (viewport?.width !== SCREEN.width || viewport.height !== SCREEN.height) {
-    found.viewport = [`the page is ${viewport?.width}×${viewport?.height}, not 360×800`];
-  }
-  const reduced = await page.evaluate(
-    () => matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
+  const reduced = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   if (locale === "am" && !reduced) {
     found.motionSetup = ["the page runs with motion on: test.use(screenUse('am'))"];
   }
@@ -248,7 +251,8 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
   if (log.missingMessages.length > 0) found.missingMessage = [...log.missingMessages];
 
   const lines = (Object.keys(RULES) as Rule[]).flatMap((rule) =>
-    (found[rule] ?? []).map((problem) => `${RULES[rule]}: ${problem}`),
+    // One line per problem: a console error's stack stays on its line.
+    (found[rule] ?? []).map((problem) => `${RULES[rule]}: ${problem.replace(/\s*\n\s*/g, " ↵ ")}`),
   );
   const file = `${name}-${locale}.png`;
   const png = await page.screenshot({ animations });
