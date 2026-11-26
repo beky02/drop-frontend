@@ -1,7 +1,7 @@
 ---
 id: F21a
 title: "V2 tokens: the handoff's tokens and theme, V1 kept by aliases, contrast"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F20b]
 lane: A
 backend: [] # nothing: CSS tokens and their tests
