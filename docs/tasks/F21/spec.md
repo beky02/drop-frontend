@@ -1,19 +1,11 @@
 ---
 id: F21
 title: "V2 base: tokens, i18n per namespace, every V2 route, links"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: in_progress # todo → in_progress → planned → verifying → done | blocked | superseded (parent: open while a split is)
 depends_on: [F20b]
 lane: A
 backend: [] # nothing: tokens, copy files, routes and links
-owns: [docs/design/design-spec-v1.md, packages/ui/tokens.css, packages/ui/styles.css, packages/ui/src/tokens.test.ts, packages/ui/src/contrast.test.ts,
-  packages/i18n/package.json, packages/i18n/src/**, scripts/check-i18n.mjs, scripts/check-i18n.test.mjs,
-  apps/miniapp/app/**/page.tsx, apps/miniapp/app/layout.tsx, apps/miniapp/app/providers.tsx,
-  apps/miniapp/src/shell/app-shell.tsx, apps/miniapp/src/config/config-gate.tsx, apps/miniapp/src/routes.ts,
-  apps/miniapp/src/routes.test.ts, apps/miniapp/src/lib/links.ts, apps/miniapp/src/lib/links.test.ts,
-  apps/miniapp/src/lib/use-drop-id.ts, apps/miniapp/src/lib/use-drop-id.test.ts,
-  apps/miniapp/src/components/IdRoute.tsx, apps/miniapp/src/components/IdPlaceholder.tsx, apps/admin/app/layout.tsx,
-  e2e/routes.ts (the message imports and `needsDrop`), e2e/smoke.spec.ts (`needsDrop` only),
-  "the one `get(\"id\")` line in each V1 screen: features/{drop/detail,wait/wait,live/live-room,result/result,claim/claim,fairness/fairness}-screen.tsx"]
+owns: [] # the splits own every file: F21a (tokens), F21b (i18n per namespace), F21c (routes, links, slots)
 frames: [] # placeholders only; each screen's boards are its own task's
 touches_money: false
 touches_live: false
@@ -24,6 +16,9 @@ touches_security: false
 # F21 — V2 base
 
 **Design frames:** none (placeholders)  
+**Split** (the owner, 26 Nov 2026), run one after another in lane A, each its own branch and report:
+[F21a](../F21a/spec.md) tokens (ACs 1, 5's before/after PNGs, 7) → [F21b](../F21b/spec.md) i18n per namespace
+(ACs 2, 6, 7) → [F21c](../F21c/spec.md) routes, links, slots (ACs 3, 4, 5's `checkScreen()` part, 7).  
 **Depends on:** F20b (the `v1-*` aliases); its e2e runs on F20c's `checkScreen()` and area specs
 (lane B, see Notes)  
 **Read first:** CLAUDE.md rules 1, 8, 10, docs/design/design-spec.md §2.2–2.4 and §3, docs/v2/routes.md, docs/v2/plan.md
@@ -69,12 +64,14 @@ No user-visible change beyond the new placeholder pages.
   `/how-it-works`, `/fairness`, `/help`) as a placeholder whose h1 is that screen's title from the handoff i18n (en
   and am, under `placeholder.<key>`), and one object literal in `routes.ts` with its boards and task (rows for the
   existing V1 paths stay until their V2 task). `needsId` becomes `needsDrop`.
-- **Links:** `apps/miniapp/src/lib/links.ts`: `dropHref(path, drop, query?)` writes `?code=` when the drop has one,
-  else `?id=`; `readDropRef(searchParams)` returns `{ code }`, `{ id }` or null (codes as in Appendix A3, ids through
-  `isDropId`). Every V2 screen links with `dropHref`; V1 links stay as they are (V1 screens are deleted, not
-  migrated). Every drop page, V1 included, gets its drop through `useDropId()` (`src/lib/use-drop-id.ts`, F25 owns it
-  next), **except the V1 waiting room and live room** (`features/wait`, `features/live`): F23 edits those screens in
-  the other lane, so F23 moves them onto `useDropId()` and F21 doesn't touch them: `?id=` as today; a `?code=` reads as "not available" until F25 resolves codes in that one hook, so a V2 link
+- **Links, `?id=` only for now** (the owner, 26 Nov 2026): contract 0.12.1 has no drop `code`, so
+  `apps/miniapp/src/lib/links.ts`'s `dropHref(path, drop, query?)` writes `?id=` and `readDropRef(searchParams)`
+  returns `{ id }` (through `isDropId`) or null; `?code=` (Appendix A3's codes) comes with F23 or F25 once 0.13.0 is
+  synced. Every V2 screen links with `dropHref`; V1 links stay as they are (V1 screens are deleted, not migrated).
+  Every drop page, V1 included, gets its drop through `useDropId()` (`src/lib/use-drop-id.ts`, F25 owns it next),
+  **except the V1 waiting room and live room** (`features/wait/wait-screen.tsx`, `features/live/live-room-screen.tsx`):
+  F23 edits those screens in the other lane and moves them onto `useDropId()`; until then they keep `get("id")` and
+  F21 doesn't touch them. A `?code=` reads as "not available" until F25 resolves codes in that one hook, so a V2 link
   into a V1 page that isn't rebuilt yet works without touching V1 again.
 - **Slots:** `providers.tsx` renders `<ConfigGate>` (`src/config/config-gate.tsx`, F25 owns it) around `<AppShell>`
   (`src/shell/app-shell.tsx`, F24 owns it) around the session gate's children; both pass children through for now.
@@ -92,8 +89,9 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 3. Every route in docs/v2/routes.md with a task is in `routes.ts` and has a page; `routes.test.ts` keeps the two in
    step; `e2e/routes.spec.ts` (F20c's loop over every row, not edited here) opens each placeholder with
    `checkScreen()` in en and am.
-4. `links.test.ts`: code first, id fallback, garbage refused. `use-drop-id.test.ts`: `?id=` resolves, `?code=` is
-   "not available" for now; `rg 'get\("id"\)'` finds it only in `use-drop-id.ts`.
+4. `links.test.ts`: `?id=` written and read, garbage refused (`?code=` with F23/F25). `use-drop-id.test.ts`: `?id=`
+   resolves, `?code=` is "not available" for now; `rg 'get\("id"\)'` finds it only in `use-drop-id.ts`,
+   `features/wait/wait-screen.tsx` and `features/live/live-room-screen.tsx` (those two until F23 moves them).
 5. Every V1 area spec still passes with `checkScreen()` (no V1 screen changed), and the Home and live-room PNGs match
    before and after by eye (pairs in report.md).
 6. `pnpm size`: each route's first load before and after, in report.md; none grows, and the common-only root shrinks
@@ -101,10 +99,10 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 7. `pnpm verify` passes.
 
 ## Notes
-- F21 depends on F20b only (lane A), but its e2e (AC3, AC5) runs on F20c's `checkScreen()` (lane B). F20c starts
-  about 1.5 h earlier and normally merges first; if not, F21 waits for it before its one full `pnpm verify` (it
-  merges `main` first anyway). The two share no file: F20c reads `e2e/routes.ts` without editing it, and F21 leaves
-  `e2e/routes.spec.ts` to F20c (its loop takes the new rows as they are). Reconciled 25 Nov 2026.
+- F21a and F21b depend on F20b only (lane A). F21c's e2e (AC3, AC5's `checkScreen()` part) runs on F20c's
+  `checkScreen()` (lane B), so **F21c holds its final `pnpm verify` until F20c is merged**; lane B's order stays
+  F22b → F22c → F20c (the owner, 26 Nov 2026). The two share no file: F20c reads `e2e/routes.ts` without editing it,
+  and F21c leaves `e2e/routes.spec.ts` to F20c (its loop takes the new rows as they are).
 - design-spec v2 dropped the `## 2. Tokens` table that `tokens.test.ts` parsed. In planning (25 Nov 2026) the test
   was pointed at `docs/design/design-spec-v1.md`, a kept copy of v1, so `main` stays green. This task points the
   test at the handoff's tokens and deletes `design-spec-v1.md`.
