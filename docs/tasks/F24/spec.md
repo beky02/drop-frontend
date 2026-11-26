@@ -2,7 +2,7 @@
 id: F24
 title: "V2 kit, app shell, zustand"
 status: todo # todo → in_progress → planned → verifying → done | blocked
-depends_on: [F21, F20f] # F20f: F24 edits e2e/home.spec.ts, which F20e creates and F20f touches; never beside F20e or F20f
+depends_on: [F21] # never beside F20e: F24 edits e2e/home.spec.ts, which F20e creates
 lane: A
 backend: []
 owns:
@@ -122,6 +122,8 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 10. `pnpm size` before and after in `report.md`: first load per route, zustand's share (≈ 1 KB), no route over 290 KB.
 
 ## Notes
+- **The owner, 26 Nov 2026 (plan §2 speed-up):** F20f is dropped, so F24 writes the BottomNav real-browser checks
+  (fixed slots, `aria-current`) itself in `e2e/shell.spec.ts`, on the 4-tab shell. One task, no 2-hour split.
 - The separate `@drop/ui/kit` entry is decided here (25 Nov 2026) so V1 screens keep compiling until their tasks
   delete them; plan §3's barrel rule covers both entries.
 - "Tonight" on the boards is shown as "Today" until the owner asks for a fourth word.

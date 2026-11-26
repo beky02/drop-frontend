@@ -1,7 +1,7 @@
 ---
 id: F20f
 title: "Storybook's real-browser checks on today's screens, and a typecheck for e2e/"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: superseded # the owner, 26 Nov 2026: V1-only checks dropped, each moves onto its V2 screen (plan §2 speed-up) · todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F20e]
 lane: B # F22 → F20c → F20e → F20f → F23
 backend: [] # nothing: e2e only
