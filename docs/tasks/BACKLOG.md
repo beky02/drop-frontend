@@ -48,13 +48,13 @@ touch. Proposed for F12. Not decided yet.
 
 ## 2. Waiting on someone outside this repo
 
-- [ ] **The owner, design: three contrast calls before [F24](F24/spec.md) builds the kit** (`F21a` follow-ups):
+- [x] **The owner, design: three contrast calls before [F24](F24/spec.md) builds the kit** (`F21a` follow-ups). Decided 26 Nov 2026, built by F24: avatar-2 and avatar-4 darkened to reach 4.5:1 with white initials as drawn; a darker token for icons and placeholders that carry meaning (decorative icons keep `muted`); focus as an outer offset outline visible on any surface, field borders at 3:1.
   avatar initials (white on `avatar-2` 4.18:1, `avatar-4` 4.23:1: AA only as large text, the boards draw 12–14 px): a
   larger initial or darker colours; `muted` under 3:1 as an icon colour (`stage` 2.91, `line-soft` 2.89) and 3.29:1 as
   placeholder text on white; `--ring-focus` invisible on indigo surfaces (also presets' "selected" mark) and `--ring-1`
   as a field boundary 1.26:1 (`F21a A3`): an outer offset outline, for example.
 
-- [ ] **The owner (or a11y): axe's best-practice rules in `checkScreen()`** (`aria-dialog-name`, `empty-heading`,
+- [x] **The owner (or a11y): axe's best-practice rules in `checkScreen()`** Decided 26 Nov 2026: on V2 routes and the shell only, from F24; V1 screens exempt until F36. (`aria-dialog-name`, `empty-heading`,
   `heading-order`, `landmark-unique`): today it runs WCAG tags only; these may fail V1 screens (`F20c A9`). Take before
   F24's kit, or leave.
 - [ ] **drop-backend, request 014** (top-up final status): blocks [F04g](F04g/spec.md) (F04e's part B and A3), which
