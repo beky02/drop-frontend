@@ -37,6 +37,7 @@ touch. Proposed for F12. Not decided yet.
 | F04e | `9188b58` (code `2a2c757`) | spec FAIL (major S1: a report section only, fixed in the report); quality, money, security, contract PASS | `20ee01b` (Q1/M1 one hold per action through a token or `Retry-After` wait, Q5 every ended key stays ended, Q2, Q3/M2, Q6 in part, Q7, M3, S3/C4 and C1–C6 in request 020) |
 | F20a | `58e71b9` | spec, quality, security: MINORs only (no BLOCKER, no MAJOR); L1 a red gate in the AC1 lane run | `7772e88`: L1 (ports print plain digits under `FORCE_COLOR`), SEC1 (next.config always takes ports.mjs's fake-live port; any loopback `ws:` URL fails a live build), SEC2 (the admin's `start` stays on 3001), Q2–Q5 (fixed test paths, `DROP_PORT_BASE` stubs, `resolveFakeLivePort`, a digit boundary), Q8 (board test title), S2–S5 (docs). Red then green in the report: L1, SEC1, Q3, Q4, Q5; the others are test or doc edits |
 | F20b | `0426b17` | spec, quality, design, a11y PASS (MINORs only) | `a7f6a30` (Q1: the V1 alias pin in `tokens.test.ts` reads design-spec-v1.md itself and fails on a fourth alias; test code only, red then green in the report); `10f4286` docs only (S1, S2, D1) |
+| F22a | `5af0d44` | spec, quality, money, contract PASS (MINORs only) | `67fd7b6` (M1 join's sample spend, wallet's ledger and `me.limits` compared; Q1 every composer lists all 13 areas; Q4 no area value-imports a composer; Q2 co-located area tests allowed; Q3, Q5, Q6 comments). Red then green in the report: M1, Q1, Q4, Q2; C1, S1, S2 report or spec text only |
 
 ## 2. Waiting on someone outside this repo
 
@@ -109,7 +110,7 @@ V2 task, whose plan gate takes or leaves them:
 | F14 | F27 + F28 |
 | F10 / F10c / F10d | F34 |
 | F08 / F08b | F35 |
-| F04f | its spec note: A11 → F20d (was F20a's AC5, the owner's split of 25 Nov 2026), A5 → F22, A13 → F24, A4 → F27, SEC1/SEC2 → F33 |
+| F04f | its spec note: A11 → F20d (was F20a's AC5, the owner's split of 25 Nov 2026), A5 → F22b, A13 → F24, A4 → F27, SEC1/SEC2 → F33 |
 | F04f's M4 | F04g |
 | F06i | parked with safer play (P5) |
 | F11 | after F36 |
@@ -317,6 +318,7 @@ Already in its spec: focus after a hand-over, `LocaleSync` after a hand-over, HT
 - [ ] **Before two lanes run an uncached `pnpm check` at once:** `fairness.test.tsx` › "the bid log pages on from the
   last seq…" takes ≈ 2.9 s alone and 5.7–6.9 s beside another lane's check, over Vitest's 5 s: a red gate in either
   lane. A per-test timeout (a one-line fix on main) or fake timers. F34 replaces the screen, too late for the lanes.
+  *Taken by **F20d** on its branch (a 15 s per-test timeout, the owner, 26 Nov 2026): tick it when F20d merges.*
 - [ ] **F20c —** block `LOCAL_LIVE_*` / `mocks/live-url` imports in `e2e/**` and `scripts/**` (4175 in Node, so a break
   shows only in a lane): a lint rule or a root grep test, with F20c's e2e typecheck (`F20a Q7`).
 - [ ] **F23 —** a stale fake live server: `pnpm dev` keeps the one it started with and Playwright reuses it, so after a
@@ -344,6 +346,18 @@ Already in its spec: focus after a hand-over, `LocaleSync` after a hand-over, HT
   run in three): its area spec waits for them before `checkScreen()` (`F20b D1`).
 - [ ] **F38 —** the stories F20b renamed were never rendered after the rename (`pnpm screens` dropped stories in
   F20a); F38's component tests are their first render since (`F20b` Gaps).
+
+### From F22a — mocks per area (26 Nov 2026)
+F22a's money MINOR (join's spend and wallet's ledger never compared, `F22a M1`) was fixed in `67fd7b6` (§1).
+- [ ] **F12 —** `drop.mocks.sim` among `scripts/api-mode.mjs`'s live-build markers: `live-demo/flag.ts` alone has no
+  marker. First prove `flag.ts` stays out of the live build (`F06h SEC1`, no row until F22a's follow-up).
+- [ ] **F22c —** from a worktree, `scripts/sync-contracts.mjs`'s default `../drop-backend/contracts` resolves from the
+  worktree, so `pnpm contract:sync --check` exits 2 there: resolve it from the main checkout, or the docs say to set
+  `CONTRACTS_SRC` (F22a contract-keeper note, follow-up). F23 syncs from a worktree.
+- [ ] **The owner (`.claude/`, F22c) —** add `packages/api/src/implemented.gen.ts` to `.claude/hooks/protect-files.mjs`'s
+  blocked files when F22c lands (F22a follow-up, F22c's spec note).
+- [ ] **F26, F31 (the PM) —** both own `packages/api/src/queries/winners.ts` and `mocks/areas/winners/**` (F26 lane A,
+  F31 lane B): never run them at once, or split the area's files at F26's scope (F22a contract-keeper note).
 
 ### Tooling and tests (small chores, no task)
 - [ ] The session: a test for a settled ticket's timer (`F05e LC8/Q8`); drop `attemptGen` for `ticketAbort`

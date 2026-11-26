@@ -1,16 +1,13 @@
 ---
 id: F22
 title: "Mocks and queries per area, the x-implemented gate"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: in_progress # todo → in_progress → planned → verifying → done | blocked | superseded (parent: open while a split is)
 depends_on: [F20a]
 lane: B
 backend: [] # nothing: a move, and a generator run on 0.12.1 (no marks)
-owns: [packages/api/src/mocks/**, packages/api/src/queries.ts, packages/api/src/queries/**,
-  packages/api/src/queries.test.ts, packages/api/src/implemented.gen.ts, packages/api/src/index.ts,
-  packages/api/package.json, scripts/sync-contracts.mjs, scripts/sync-contracts.test.mjs,
-  scripts/fixtures/contract-marks/**]
+owns: [] # the splits own every file: F22a (mocks), F22b (queries), F22c (the marks)
 frames: []
-touches_money: false # a pure move: the join, bid and wallet handlers keep every test unchanged
+touches_money: true # union of the splits: F22a moves the join, bid and wallet handlers
 touches_live: false
 touches_ui: false
 touches_api: true # contract-keeper: the mocks still answer the contract; the marks are read as drop-backend writes them
@@ -20,6 +17,13 @@ touches_security: false
 
 **Design frames:** none  
 **Depends on:** F20a (ports per checkout, the e2e glob)  
+**Split:** into F22a (mocks per area: Scope "Areas" and "Mocks", AC1, AC2, AC5), F22b (queries per area and the abort
+signal: "Queries", "Abort", AC1 for queries.test.ts, AC3) and F22c (the marks: "The marks", AC4) on 25 Nov 2026
+(project-lead scope: ~3 h, L, as one task). No file is owned by two of them. F22c's spec corrects "The marks" below:
+marks sit wherever drop-backend's `tools/contract_marks.py` `_markable` allows (whole schemas, request bodies, nested
+properties and non-message `$defs` too), and `x-pending` anywhere. Each split carries its own verify and size-limit AC
+(F22b's records the few bytes its signals add). `packages/api/package.json` (in the old `owns:`) is F22b's, though no
+split needs it today. The parent is done when all three are.  
 **Read first:** CLAUDE.md (Boundaries; `packages/api` is generated), docs/v2/plan.md §3–§4, docs/v2/backend-discussion.md
 §1 (the marks), `../drop-backend/docs/v2-joint-plan.md` §4, `../drop-backend/contracts/openapi.yaml` `info.description`
 (the three marks) and `../drop-backend/tools/contract_marks.py` (where marks may sit), docs/tasks/F04f/spec.md (A5),

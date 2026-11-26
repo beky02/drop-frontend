@@ -1,0 +1,88 @@
+import type { HttpHandler } from "msw";
+import type { components } from "../../../schema";
+import { publicBid } from "../../chain";
+import { PROBLEM_INIT, problemBody, serve } from "../../respond";
+import { mockUuid, unknownDrop, type HandlerKit } from "../kit";
+import { book } from "../wallet/store";
+import type { OPERATIONS } from "./operations";
+import { deadlineAfterBid } from "./store";
+
+type S = components["schemas"];
+
+export function createHandlers({ ctx, http, db, now }: HandlerKit) {
+  return {
+    "POST /drops/{dropId}/bids": http.post("/drops/{dropId}/bids", (info) =>
+      serve(ctx, "POST /drops/{dropId}/bids", info, async () => {
+        const { dropId } = info.params;
+        const state = db();
+        const drop = state.drops[dropId];
+        if (!drop) return unknownDrop();
+        const body = await info.request.json();
+        const reject = (code: S["ErrorCode"], shortfallSantim?: number) =>
+          info
+            .response(409)
+            .json(problemBody(409, code, shortfallSantim ? { shortfallSantim } : {}), PROBLEM_INIT);
+        if (drop.status !== "LIVE") return reject("NOT_LIVE");
+        const mine = state.myDrops[dropId];
+        if (!mine) return reject("NOT_REGISTERED");
+        if (state.leaders[dropId] === state.me.handle) return reject("ALREADY_LEADING");
+        if (mine.bidsUsed >= drop.ladderSantim.length) return reject("NO_BIDS_LEFT");
+        const bidNumber = mine.bidsUsed + 1;
+        if (body.expectedBidNumber !== bidNumber) return reject("FEE_CHANGED");
+        const fee = drop.ladderSantim[bidNumber - 1]!;
+        // Paid bids only (ADR-F09): the balance pays every bid, whatever `useFreeToken` says. This models proposed
+        // request 018 ahead of 0.12.0, which pays a usable token when asked; with the fixtures' 0 tokens both agree.
+        // Check again at the sync that lands 018.
+        if (state.wallet.balanceSantim < fee) {
+          return reject("INSUFFICIENT_FUNDS", fee - state.wallet.balanceSantim);
+        }
+        book(
+          state,
+          now(),
+          "BID_DEBIT",
+          -fee,
+          { kind: "bid", n: bidNumber, product: drop.product.name },
+          dropId,
+        );
+        mine.spentSantim += fee;
+        mine.bidsUsed = bidNumber;
+        const feed = (state.bids[dropId] ??= []);
+        const seq = (feed.at(-1)?.seq ?? drop.bidCount ?? 0) + 1;
+        const acceptedAt = now().toISOString();
+        feed.push(
+          publicBid(feed, {
+            seq,
+            handle: state.me.handle,
+            bidNumber,
+            phoneMask: state.me.preferences.showMaskedPhone ? state.me.phoneMasked : null,
+            acceptedAt,
+          }),
+        );
+        drop.bidCount = seq;
+        drop.deadlineAt = deadlineAfterBid(drop, now());
+        state.leaders[dropId] = state.me.handle;
+        return info.response(201).json({
+          bidId: mockUuid("c", ++state.counters.bid),
+          seq,
+          bidNumber,
+          feeSantim: fee,
+          paidWith: "BALANCE",
+          acceptedAt,
+          deadlineAt: drop.deadlineAt,
+          balanceAfterSantim: state.wallet.balanceSantim,
+        });
+      }),
+    ),
+
+    "GET /drops/{dropId}/bids": http.get("/drops/{dropId}/bids", (info) =>
+      serve(ctx, "GET /drops/{dropId}/bids", info, () => {
+        const { dropId } = info.params;
+        if (!db().drops[dropId]) return unknownDrop();
+        const afterSeq = Number(info.query.get("afterSeq") ?? 0);
+        const limit = Number(info.query.get("limit") ?? 100);
+        const items = (db().bids[dropId] ?? []).filter((bid) => bid.seq > afterSeq).slice(0, limit);
+        return info.response(200).json({ items });
+      }),
+    ),
+  } satisfies Record<keyof typeof OPERATIONS, HttpHandler>;
+}
