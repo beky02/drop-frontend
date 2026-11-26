@@ -1,7 +1,7 @@
 ---
 id: F24a
 title: "V2 kit (@drop/ui/kit), its tokens, copy and dates"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F21]
 lane: A
 backend: []
