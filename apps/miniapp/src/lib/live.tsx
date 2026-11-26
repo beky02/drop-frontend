@@ -124,6 +124,8 @@ export function createAppLive({
     createClient({
       api,
       allowLoopbackWs: devTools,
+      // 0.13.0 (B21): no spectator tickets. Signed out (no telebirr here) → no ticket; signing in or a refresh waits.
+      hasSession: () => session.getSnapshot().status !== "anonymous",
       waitForSession: () => session.pending(), // a slow sign-in or refresh isn't a dead network (F05d)
       onSessionWork: (began) => session.onWork(began), // nor a short one (F05f)
       validate: devTools ? (message) => validator?.(message) ?? null : undefined,

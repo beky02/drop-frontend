@@ -49,17 +49,20 @@ rooms keep working, with the room's spectator state becoming the lobby. No new d
   `paused.remainingMs`; `client.ts`: no ticket without a session (`stopped: "noSession"`), `lifecycleOnly` follows
   arm no snapshot wait, the ping cadence (2 s visible + LIVE/PAUSED, else 5 s; two missed pongs = dead);
   `view.ts`: `maxBids` from `you.maxBids` else the ladder's length; `react.ts`: `useLiveDrop(id, { lifecycleOnly })`.
-- **Fake-live, sim, testing:** samples build lobby, lobby.tick, the new paused and postponed; DEMO_ROOMS `spectator` →
-  `lobby`; the fake server validates against the new schema; the sim sends a non-player the lobby.
-- **V1 rooms:** the live room's spectator state shows the lobby (clock, phase, `live.liveSub`, `live.bidsLabel`; the
-  `live.spectator` line goes); the waiting room's re-sub check reads lobby/lifecycle mode. No new copy, no i18n keys.
+- **Testing:** samples build `lobby`, `lobby.tick`, the new `paused` and `postponed` (here, for AC 3's tests).
+- **→ F23a:** the fake server and the sim send the lobby, DEMO_ROOMS `spectator` → `lobby`, the V1 live room's
+  lobby state and the waiting room's re-sub (split, Sub-tasks).
+- **D9 — found in Phase 2:** the sync's `Claim.recipientName` is nullable (B23, phone accounts): the V1 claim screen
+  (outside `owns`) falls back to an empty name in one line; `bid-answer.ts`'s default branch reads `status` only where
+  a problem has one (`NOT_AVAILABLE_YET` sent nothing). The V1 not-found link takes `min-h-12` and its V1-exempt row,
+  pin and self-test go (BACKLOG F20c; plan D6). The test harnesses' API clients carry a mock token (no ticket without
+  a session). `ErrorStatusOf` leaves out 304 (`GET /config`'s cache answer isn't an error).
 
 ## Screens and states
 | Frame | Route | State | How | Screenshot |
 |---|---|---|---|---|
-| C (V1) | /drop/live | lobby (was spectator) | fake-live `lobby` for a non-player | `live-lobby-{en,am}` (replaces `live-spectator`) |
 | C (V1) | /drop/live | not-found link 48 px | as today | `live-not-found-socket-{en,am}` |
-Every other live/wait/demo state as today, through `checkScreen()`.
+Every other live/wait/demo state as today, through `checkScreen()`. The lobby state (`live-lobby`) is F23a's.
 
 ## Files
 Within `owns` (spec) plus D6's additions. `apps/miniapp/src/features/live/**` covers the not-found link.
@@ -84,4 +87,8 @@ Within `owns` (spec) plus D6's additions. `apps/miniapp/src/features/live/**` co
 V2 screens, `/config` use (F25), by-code links (F25), removing the clamp (F37), joining from the V1 room (F27/F28).
 
 ## Sub-tasks
-None up front (the owner: split only past ~4 h). If the diff runs far past ~1,500 lines, the live part goes to F23a.
+**Split in Phase 2** (26 Nov 2026): at ~1,575 changed lines (generated files aside) with the fakes, the sim, both V1
+rooms and their e2e still to go, the plan passed the owner's ~4 h line. [F23a](../F23a/spec.md) (lane B, after F23)
+takes the fake live server, the sim and demo rooms, today's live room (spectator → lobby) and waiting room, and AC 5's
+e2e. F23 keeps the sync, the gate, MSW, `packages/live` and core-ts, and today's e2e passing unchanged (523/523 on the
+mock build). The README table row for F23a is the PM's (lane mode).

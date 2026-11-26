@@ -969,7 +969,7 @@ function RoomNotFound({ focusTitle = false }: { focusTitle?: boolean }) {
         <Link
           href="/?tab=live"
           prefetch={false}
-          className="text-body font-bold text-link underline"
+          className="flex min-h-12 items-center justify-center text-body font-bold text-link underline"
         >
           {t("states.nextDrops")}
         </Link>
