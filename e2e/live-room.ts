@@ -536,11 +536,22 @@ export async function reachLiveState(
   }
 }
 
+/** The mock build's demo panel (F06e, F06h): its collapsed tab's name, and the two looks the screens check. */
+export const DEMO_PILL = "Live room demo (mock mode)";
+export const DEMO_PANEL_STATES = ["collapsed", "open"] as const;
+export type DemoPanelState = (typeof DEMO_PANEL_STATES)[number];
+
+/** Opens the collapsed panel and waits for its dialog. */
+export async function openDemoPanel(page: Page) {
+  await page.getByRole("button", { name: DEMO_PILL }).click();
+  await expect(page.getByRole("dialog", { name: "Live room demo" })).toBeVisible();
+}
+
 /** F06e: the mock build's demo panel — open it, make one choice, and wait for it to close (or fail with its note). */
 export async function demo(page: Page, choice: string) {
   const panel = page.getByRole("dialog", { name: "Live room demo" });
   if (!(await panel.isVisible())) {
-    await page.getByRole("button", { name: "Live room demo (mock mode)" }).click();
+    await page.getByRole("button", { name: DEMO_PILL }).click();
   }
   await panel.getByRole("button", { name: choice, exact: true }).click();
   // A choice closes the panel; a refusal keeps it open with the reason.

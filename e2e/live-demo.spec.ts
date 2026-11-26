@@ -5,13 +5,21 @@ import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { DEMO_ROOMS, demoRoom, type DemoRoomName } from "../packages/live/src/testing/index";
 import { OPERATIONS } from "../packages/api/src/mocks/operations";
-import { LIVE_DROP, chooseDemoRoom, demo, demoOn, openDemoRoom } from "./live-room";
+import {
+  DEMO_PANEL_STATES,
+  DEMO_PILL,
+  LIVE_DROP,
+  chooseDemoRoom,
+  demo,
+  demoOn,
+  openDemoPanel,
+  openDemoRoom,
+} from "./live-room";
 import { fakeLive, scopeFor, useLiveScope } from "./live";
 import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
 import { LOCALES, MESSAGES, presetLocale } from "./routes";
 
-const PILL = "Live room demo (mock mode)";
 /** The panel's list: every 409 of the bid in the mock's copy of the contract. */
 const BID_CODES = OPERATIONS["POST /drops/{dropId}/bids"].errors[409];
 
@@ -271,7 +279,7 @@ test("collapsed, the tab never covers the bid button, its toast or the leader ro
   test.setTimeout(90_000);
   await skipC1(page);
   const live = await openDemoRoom(page, request, testInfo, "en", "outbid");
-  const pill = page.getByRole("button", { name: PILL });
+  const pill = page.getByRole("button", { name: DEMO_PILL });
   const apart = async (what: string, other: ReturnType<Page["locator"]>) => {
     const [a, b] = [await pill.boundingBox(), await other.boundingBox()];
     expect(a && b, what).toBeTruthy();
@@ -489,14 +497,11 @@ const walletSantim = (page: Page) =>
 for (const locale of LOCALES) {
   test.describe(`the room's demo panel in ${locale}`, () => {
     test.use(screenUse(locale));
-    for (const state of ["collapsed", "open"] as const) {
+    for (const state of DEMO_PANEL_STATES) {
       test(`live-demo-${state}-${locale}`, async ({ page, request }, testInfo) => {
         await openDemoRoom(page, request, testInfo, locale, "outbid");
         await expect(page.locator('[data-status="outbid"]')).toBeVisible();
-        if (state === "open") {
-          await page.getByRole("button", { name: PILL }).click();
-          await expect(page.getByRole("dialog", { name: "Live room demo" })).toBeVisible();
-        }
+        if (state === "open") await openDemoPanel(page);
         await checkScreen(page, testInfo, { name: `live-demo-${state}`, locale });
       });
     }

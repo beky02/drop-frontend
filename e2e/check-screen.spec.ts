@@ -544,6 +544,34 @@ test.describe("am (reduced motion)", () => {
       only("target", 'href="/wallet"'),
     );
   });
+
+  test("V1: the mock demo tab passes the target rule; another label, or the label outside the panel, fails (F20e)", async ({
+    page,
+  }, testInfo) => {
+    const tab = (label: string) =>
+      `<button type="button" aria-label="${label}" style="position:fixed;top:96px;right:0;width:16px;height:64px;min-width:0;min-height:0;padding:0;border:0"><span aria-hidden="true">DEMO</span></button>`;
+    await page.setContent(
+      html(`<div data-drop-demo="x">${tab("Live room demo (mock mode)")}</div>`),
+    );
+    expect(await failures(page, testInfo, { locale: "en" })).toEqual([]);
+
+    // Another control of the panel (its name keeps the visible "DEMO", as axe's label-in-name rule asks).
+    await page.setContent(html(`<div data-drop-demo="x">${tab("Demo settings")}</div>`));
+    expect(await failures(page, testInfo, { locale: "en" })).toEqual(
+      only("target", 'aria-label="Demo settings"'),
+    );
+
+    // Outside the panel's root, or not its direct child: the same label is checked.
+    for (const body of [
+      `<div>${tab("Live room demo (mock mode)")}</div>`,
+      `<div data-drop-demo="x"><div>${tab("Live room demo (mock mode)")}</div></div>`,
+    ]) {
+      await page.setContent(html(body));
+      expect(await failures(page, testInfo, { locale: "en" })).toEqual(
+        only("target", 'aria-label="Live room demo (mock mode)"'),
+      );
+    }
+  });
 });
 
 plain(
@@ -575,8 +603,11 @@ plain(
     for (const entry of V1_EXEMPT) {
       expect(entry.why).toMatch(/V1.*F(23|28|36)/);
       // A V1-only utility, which packages/ui/src/tokens.test.ts keeps out of every V2 file: the class is V1 code. Or
-      // the mock build's demo panel (`[data-drop-demo]`, lib/live-demo), which no live build renders (F20e).
-      expect(entry.selector).toMatch(/\.text-(title|display|body)\b|^\[data-drop-demo\] /);
+      // a target on the mock build's demo panel's own control (`[data-drop-demo] > …`, lib/live-demo), which no live
+      // build renders (F20e).
+      const demoTarget =
+        entry.rule === "target" && entry.selector.startsWith("[data-drop-demo] > ");
+      if (!demoTarget) expect(entry.selector).toMatch(/\.text-(title|display|body)\b/);
     }
   },
 );
