@@ -41,7 +41,8 @@
 | area specs, fake live + self-test | PASS 211/211 (2.5 min, `--retries=0`) | `… e2e/{live-room,wait-room,topup,live-demo,home,check-screen}.spec.ts` |
 | flake check | PASS 342/342 (1.5 min) | `… e2e/{home,result,claim,routes}.spec.ts --repeat-each=3 --retries=0` |
 | after review fixes | PASS 113/114 then 47/47 (the one red was the new self-test's fixture, fixed); home + demo states 96/96 `--repeat-each=3` | `… e2e/{home,live-demo,check-screen,routes}.spec.ts` |
-| final `pnpm verify` | (pending: under the lock, `main` merged in) | |
+| cross-check with F21d | PASS 524/524, no `MISSING_MESSAGE` (3.0 min, `--retries=0`) | a throwaway merge of `task/F21d-with-messages` (`d0506fb`) into this branch (`38206d8`), `pnpm build:mock`, `playwright test --project=static`; the branch then deleted |
+| final `pnpm verify` | PASS in 221 s on `aa6e0ac` (`main` 5933872 merged in; F21d not on main yet, the PM's call), under the lock 16:14–16:18: e2e live 14, static 494, dev 2, none flaky; size-limit unchanged (largest `/drop/live` 283.25 kB, every route as on main) | `pnpm verify` |
 
 ## Acceptance criteria
 | AC | Status | Evidence |
@@ -49,12 +50,12 @@
 | 1 | PASS | Before: main's `screens.spec.ts` names (364) + `a11y.spec.ts`'s 11 built routes × 2 (22) = 386. After: `playwright test --list --project=static` has 386 of those names, none missing (script: the state arrays + `--list`). By spec: routes 28, session 4, welcome 10, home 28, detail 62, live-room 68, live-demo 4, wait-room 28, topup 26, result 28, claim 30, settings 38, fairness 32. All pass (run 1: 270 tests, run 2: 211, see Automated gate); each writes `e2e/screenshots/<name>-<locale>.png` (count below). |
 | 2 | PASS | `playwright test e2e/home.spec.ts --grep home-demo-collapsed --repeat-each=3 --retries=0` → 6 passed; `home-demo-collapsed-en.png` shows the ETB 85 chip, the Galaxy A17 placeholder and both winners' thumbnails. |
 | 3 | PASS | V1 exemptions below: one row. |
-| 4 | (pending) | the final `pnpm verify` under the lock |
+| 4 | PASS | `pnpm verify` green on `aa6e0ac` under the plan §2 lock (Automated gate); size-limit identical to main's figures (no app code changed). |
 
 ## V1 exemptions added (AC3)
 | Rule | Selector | Screen that needs it | Why |
 |---|---|---|---|
-| target | `[data-drop-demo] > button[aria-label="Live room demo (mock mode)"]` | `home-demo-collapsed`, `live-demo-collapsed` (en, am) | The mock build's demo tab is 16 × 64 in the side gutter, narrower than 48 px by the owner's call for dev tooling (F06h plan G3); a live build can't contain the panel (`scripts/api-mode.mjs` fails on `DEMO_MARKER`). F23 or F28 rebuilds the panel. The pin's V1 check accepts `^[data-drop-demo] ` besides a V1 utility (inline styles, no V1 class). |
+| target | `[data-drop-demo] > button[aria-label="Live room demo (mock mode)"]` | `home-demo-collapsed`, `live-demo-collapsed` (en, am) | The mock build's demo tab is 16 × 64 in the side gutter, narrower than 48 px by the owner's call for dev tooling (F06h plan G3); a live build can't contain the panel (`scripts/api-mode.mjs` fails on `DEMO_MARKER`). F23 or F28 rebuilds the panel. The pin's V1 check accepts a `target` row on `[data-drop-demo] > …` besides a V1 utility (inline styles, no V1 class); its self-test shows another label, or the same label outside the panel, still fails. |
 
 The 22 built-route first views (never swept by F20c) pass every rule as they are.
 
@@ -93,7 +94,12 @@ Notes: the verifier's AC4 is pending by design (the final verify); the stale poi
 - The en states run with motion on, as before; `checkScreen()`'s motion rule only reads am.
 
 ## What changed
-(at the end)
+- `e2e/a11y.spec.ts` and `e2e/screens.spec.ts` are gone: their 386 route-states run once each, ending in `checkScreen()`
+  in en and am (am with reduced motion), from one spec per area (8 new, 5 existing with a state loop).
+- `e2e/routes.spec.ts` opens every `ROUTES` row through `e2e/routes.ts`'s exports, so F21c's rows join with no edit.
+- Home settles before it is checked: chip, winners strip, photos (F20b D1); the demo panel's helpers in one place.
+- `result-celebration` in am asserts no confetti; `claim-we-call` passes the user's own number (E2 only).
+- One pinned V1 row (the mock demo tab, the owner's F06h call) with its own self-test.
 
 ## Deviations from the design
 None: no screen changed.

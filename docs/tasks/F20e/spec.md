@@ -1,7 +1,7 @@
 ---
 id: F20e
 title: "One e2e spec per area, every state ending in checkScreen()"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F20c]
 lane: B # F22 → F20c → F20e → F20f → F23
 backend: [] # nothing: e2e only
