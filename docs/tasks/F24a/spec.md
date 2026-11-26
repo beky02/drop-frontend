@@ -19,6 +19,10 @@ owns:
   - packages/core-ts/src/ethiopian-date.ts
   - packages/core-ts/src/ethiopian-date.test.ts
   - packages/core-ts/src/index.ts # exports the conversion
+  - packages/core-ts/src/index.test.ts # its export list is pinned
+  - packages/i18n/src/index.ts # exports useDateLine
+  - packages/i18n/src/date-line.test.tsx # AC6's dateLine cases
+  - packages/i18n/src/messages.test.tsx # AC9's "no plain Wi-Fi" check
   - "docs/tasks/F24a/**"
 frames: ["V2Home", "V2HomeFirst", "V2Drops", "V2Winners", "V2Me", "V2Detail", "V2Live", "V2Waiting", "States"]
 touches_money: false

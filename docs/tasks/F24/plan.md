@@ -102,8 +102,10 @@ render it (Gaps).
 - `packages/ui/package.json`: the `./kit` entry.
 - `packages/ui/tokens.css`, `styles.css`, `src/tokens.test.ts`, `src/contrast.test.ts`: D2–D4, D11, `text-v2-para`.
 - `packages/i18n/src/messages/common/*`, `dropCard/*`, `states/*` (G3).
-- `packages/i18n/src/format.ts` (+ its test file, `src/format.test.tsx` if new): `dateLine`.
-- `packages/core-ts/src/ethiopian-date.ts`, `.test.ts`, `index.ts`.
+- `packages/i18n/src/format.ts`: `useDateLine()` (AC6).
+- `packages/core-ts/src/ethiopian-date.ts`, `.test.ts`, `index.ts`; `index.test.ts` (its export list is pinned).
+- `packages/i18n/src/index.ts` (exports `useDateLine`), `date-line.test.tsx` (AC6), `messages.test.tsx` (AC9's check).
+- `packages/ui/src/kit/icons.tsx`: the V2 icons V1's set lacks (home, trophy, user, search, close, copy, help).
 - `docs/tasks/F24/plan.md`, `docs/tasks/F24a/**`, `docs/tasks/F24b/spec.md`, `docs/tasks/F24/spec.md` (split line).
 
 ## Acceptance criteria → tests (F24a)
