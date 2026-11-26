@@ -24,7 +24,7 @@ touches_security: false
 # F21c — routes, links, slots
 
 **Design frames:** none (placeholders)  
-**Depends on:** F21b; its final `pnpm verify` waits for F20c (`checkScreen()` and `e2e/routes.spec.ts`, lane B)  
+**Depends on:** F21b; its final `pnpm verify` waits for F20e (`e2e/routes.spec.ts` on F20c's `checkScreen()`, lane B)  
 **Read first:** CLAUDE.md rule 1, docs/v2/routes.md, docs/v2/plan.md §3–§4, `apps/miniapp/src/routes.ts`,
 `apps/miniapp/app/providers.tsx`, `apps/miniapp/src/lib/drop-id.ts`, `e2e/routes.ts`, docs/tasks/F21/spec.md (the
 parent). Split from F21 (the owner, 26 Nov 2026).
@@ -62,16 +62,16 @@ Out (do not build here):
 ## Acceptance criteria
 Each criterion is proven by a named test, a command's output or a screenshot in `report.md`.
 1. Every route in docs/v2/routes.md with a task is in `routes.ts` and has a page; `routes.test.ts` keeps the two in
-   step; `e2e/routes.spec.ts` (F20c's loop over every row, not edited here) opens each placeholder with
+   step; `e2e/routes.spec.ts` (F20e's loop over every row, not edited here) opens each placeholder with
    `checkScreen()` in en and am.
 2. `links.test.ts`: `?id=` written and read, garbage refused. `use-drop-id.test.ts`: `?id=` resolves, `?code=` is
    "not available" for now. `rg 'get\("id"\)' apps/miniapp/src` finds it only in `use-drop-id.ts`,
    `features/wait/wait-screen.tsx` and `features/live/live-room-screen.tsx` (those two until F23).
 3. Every V1 area spec still passes with `checkScreen()` (no V1 screen changed).
-4. `pnpm verify` passes (after F20c is merged).
+4. `pnpm verify` passes (after F20e is merged).
 
 ## Notes
 - Parent F21's ACs 3, 4, 5 (the `checkScreen()` part) and 7.
-- F21c holds its final `pnpm verify` until F20c is merged; lane B's order stays F22b → F22c → F20c (the owner,
-  26 Nov 2026). The two share no file: F20c reads `e2e/routes.ts` without editing it, and F21c leaves
-  `e2e/routes.spec.ts` to F20c.
+- F21c holds its final `pnpm verify` until F20e is merged; lane B's order is F22b → F22c → F20c → F20e (the owner,
+  26 Nov 2026: F20c split into F20c → F20e → F20f). The two share no file: F20c and F20e read `e2e/routes.ts` without
+  editing it, and F21c leaves `e2e/routes.spec.ts` to F20e.

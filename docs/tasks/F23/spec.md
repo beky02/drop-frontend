@@ -2,7 +2,7 @@
 id: F23
 title: "Contract 0.13.0: sync and the breaking changes"
 status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
-depends_on: [F22, F20c]
+depends_on: [F22, F20f]
 lane: B
 backend: [B17] # 0.13.0 on drop-backend main; B21 (lobby, tickets) and B20 (live joins) to run it live
 owns: [contracts/** (pnpm contract:sync only), packages/api/src/schema.d.ts, packages/live/src/ws-types.ts,
@@ -24,8 +24,9 @@ touches_security: false
 # F23 — Contract 0.13.0: sync and the breaking changes
 
 **Design frames:** none  
-**Depends on:** F22 (areas, `implemented.gen.ts`), F20c (`checkScreen()` and the live-room, wait-room and live-demo
-area specs this task edits; lane B runs F22 → F20c → F23); drop-backend B17 merged (0.13.0 on its main)  
+**Depends on:** F22 (areas, `implemented.gen.ts`), F20c, F20e, F20f (`checkScreen()`, the live-room, wait-room and
+live-demo area specs this task edits, and F20f's motion checks in `live-room.spec.ts`; lane B runs F22 → F20c → F20e →
+F20f → F23); drop-backend B17 merged (0.13.0 on its main)  
 **Read first:** CLAUDE.md rules 2–5, docs/v2/backend-discussion.md §1–§2, `../drop-backend/docs/v2-joint-plan.md` §4
 and Appendix A3–A6, `../drop-backend/contracts/CHANGELOG.md` 0.13.0 (Frontend notes, the field → task list), `contracts/ws-events.schema.json`'s root
 description (lobby, lifecycle-only subs, the gap rule), docs/contract-requests/005 and 019, docs/tdd.md §6.3 and §9,
