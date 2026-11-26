@@ -15,11 +15,19 @@
   session (`hasSession`, `stopped: "noSession"`), `maxBids`. **core-ts:** `newDeadline` clamps only with a number.
 - **Decisions:** the owner's up front (0.13.2; ADR-F12 drafted `proposed`, accepted at the merge; split past ~4 h).
   Split: **F23a** takes the fakes, the sim, today's rooms and AC 5's lobby e2e. Outside `owns`: one line in the V1
-  claim screen (`recipientName` nullable), `bid-answer.ts`'s guard (plan D9).
+  claim screen (`recipientName` nullable), `bid-answer.ts`'s guard, V1 fairness hides a running drop's refused log
+  (`features/fairness/drop-log.tsx`), the app's `hasSession` (`lib/live.tsx`), harness tokens (plan D9).
 - **Risk:** live/clock (lifecycle-only, the ping rule, gap rule per sub kind), money (live joins in MSW), the gate.
 
 ## Automated gate
-(filled at the end)
+| Check | Result | Command |
+|---|---|---|
+| check | PASS (on `545e98a`'s tree) | `pnpm check` (format fixed after a run; turbo tests, root 179, i18n, generated, static export) |
+| build | PASS | `pnpm build` |
+| size | PASS: largest `/drop/live` 277.41 kB (main before F21d's merge: 283.25; F21d's split counts) | `pnpm size` |
+| e2e static, part A | PASS 523/523 (2.9 min) | `playwright test --project=static` on `3ee7ea1`'s mock build |
+| e2e live specs | PASS 186/186 (2.4 min) | `… e2e/{live-room,wait-room,live-socket,live-demo,topup,check-screen}.spec.ts` on the current mock build |
+| final `pnpm verify` | (pending: under the lock, `main` merged in) | |
 
 ## Acceptance criteria
 | AC | Status | Evidence |
@@ -80,6 +88,10 @@
   screen tasks (F25, F30–F33) make them stateful.
 - The lobby on today's fakes and rooms is F23a's: until then e2e doesn't exercise `lobby` end to end (unit tests do).
 - F22c's AC 2 cross-check against drop-backend's `contract_marks` wasn't re-run by hand (BACKLOG F22c row).
+- One background e2e run of the live specs took 1.1 h with 30 failures (timeouts, `locator.click` 60 s); re-run on the
+  same code, 186/186 in 2.4 min: load from another lane or a sleeping machine, not the code. Watch the final verify.
+- A signed-out session's live client sends at most one ticket (the one that waited for the session to settle, a 401),
+  then waits for a session: by design (identity.test.tsx), noted for the security review.
 
 ## What changed
 (at the end)
