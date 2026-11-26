@@ -72,7 +72,7 @@ page renders, D7):
 
 | Route | `PAGE_MESSAGES` key | Namespaces | Who reads them |
 |---|---|---|---|
-| `/` | `home` | home, detail | home screen, winners, `DropCard`/`Chip` (home, detail) |
+| `/` | `home` | home | home screen, winners, `BalanceChip`, `DropCard` (`detail` is only `TagChip`'s, which only Detail shows: found in Phase 2, the scan works per file) |
 | `/welcome` | `welcome` | welcome | A1 |
 | `/drop` | `drop` | detail, home, join, live, topup | Detail, join sheets (`live.dailyLink`, topup), `PhaseBadge` (live), `Chip` |
 | `/drop/wait` | `wait` | wait, detail, home, join, live, topup | waiting room, `StartCountdown`, top-up sheet, `Chip` |

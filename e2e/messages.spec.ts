@@ -40,7 +40,9 @@ for (const locale of LOCALES) {
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(
         MESSAGES[locale].notFound.title,
       );
-      await expect(page.getByRole("link", { name: MESSAGES[locale].placeholder.home })).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: MESSAGES[locale].placeholder.home }),
+      ).toBeVisible();
       expect(missing).toEqual([]);
     });
   });

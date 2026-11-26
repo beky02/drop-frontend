@@ -24,8 +24,8 @@ import { messages as wait } from "@drop/i18n/messages/wait";
 import { messages as welcome } from "@drop/i18n/messages/welcome";
 
 export const PAGE_MESSAGES = {
-  /** `/`: the list, recent winners; `DropCard` and its `Chip` read `home` and `detail`. */
-  home: { home, detail },
+  /** `/`: the list, recent winners, the balance chip, `DropCard`. (`detail`'s `TagChip` is Detail's only.) */
+  home: { home },
   /** `/welcome` (A1). */
   welcome: { welcome },
   /** `/drop`: Detail, the join sheets (`live.dailyLink`, the top-up), `PhaseBadge` (`live`), `Chip` (`home`). */

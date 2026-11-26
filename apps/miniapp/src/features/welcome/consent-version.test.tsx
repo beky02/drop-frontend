@@ -15,7 +15,9 @@ const TEXT_OF_VERSION: Record<string, string> = {
 /** The consent messages as A1 renders them, in one language. */
 function consentText(locale: Locale) {
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <I18nProvider messages={ALL_NAMESPACES} locale={locale}>{children}</I18nProvider>
+    <I18nProvider messages={ALL_NAMESPACES} locale={locale}>
+      {children}
+    </I18nProvider>
   );
   const { result } = renderHook(
     () => {

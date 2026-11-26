@@ -20,7 +20,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={inter.variable}>
       <body className="font-sans antialiased">
-        <I18nProvider locale="en" messages={MESSAGES}>{children}</I18nProvider>
+        <I18nProvider locale="en" messages={MESSAGES}>
+          {children}
+        </I18nProvider>
       </body>
     </html>
   );
