@@ -343,3 +343,13 @@ export const PENDING = [
     change: "no snapshot of a SCHEDULED, LIVE or PAUSED drop for a sub that isn't registered",
   },
 ] as const;
+
+/**
+ * Each operation whose JSON body is a component schema → its name: a mark on that schema's fields
+ * (`properties`: `PreferencesPatch.homeChecklistHidden`) applies to the operation's body (F22c C1).
+ */
+export const REQUEST_BODY_SCHEMAS = {
+  "PATCH /me/preferences": "PreferencesPatch",
+  "POST /admin/drops": "AdminDropCreate",
+  "POST /drops/{dropId}/bids": "BidRequest",
+} as const;

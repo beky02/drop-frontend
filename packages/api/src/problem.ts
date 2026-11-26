@@ -97,6 +97,11 @@ export type ApiProblem =
   /** fetch got no usable answer: offline, DNS, timeout, a dropped connection (G3, or C10 in the live room). */
   | { code: "NETWORK" }
   /**
+   * Live mode refused the request before sending it (F23): the real server hasn't built `key` yet (`task` builds it;
+   * the contract's `x-implemented` marks). Nothing was sent, so nothing happened.
+   */
+  | { code: "NOT_AVAILABLE_YET"; key: string; task: string }
+  /**
    * No contract code: an answer without one (a proxy's HTML page, a 5xx, `INTERNAL`, a code newer than our
    * contract; `status` and `rawCode` say which), or a failure inside the client itself (no `status`): getToken threw,
    * a 2xx body couldn't be read, a path param was refused.

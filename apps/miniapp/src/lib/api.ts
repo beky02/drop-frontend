@@ -56,13 +56,22 @@ export function createAppApi({
     return starting;
   };
   const gate = startMocks ? ready : undefined;
-  const authApi = createApiClient({ baseUrl, getToken: () => null, ready: gate, fetch: send });
+  // Live mode never sends what the real server hasn't built (F23, the contract's marks); the mocks answer it all.
+  const gateUnimplemented = !startMocks;
+  const authApi = createApiClient({
+    baseUrl,
+    getToken: () => null,
+    ready: gate,
+    fetch: send,
+    gateUnimplemented,
+  });
   const session = createSession({ authApi, baseUrl, loadBridge, storage, send });
   const api = createApiClient({
     baseUrl,
     getToken: () => session.getToken(),
     ready: gate,
     fetch: (request) => session.fetch(request),
+    gateUnimplemented,
   });
   return { api, ready, session };
 }

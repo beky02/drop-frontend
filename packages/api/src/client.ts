@@ -1,6 +1,7 @@
 // The one typed client for the DROP API (ADR-F02): paths, params, bodies and responses come from the
 // generated contract types. Every request goes through it; no hand-written fetch or DTOs.
 import createClient, { defaultPathSerializer, type Client, type Middleware } from "openapi-fetch";
+import { notImplementedGate } from "./implemented";
 import { ApiError } from "./problem";
 import type { paths } from "./schema";
 
@@ -11,7 +12,7 @@ type Token = string | null | undefined;
 export interface ApiClientOptions {
   /** e.g. `https://api.drop.et/v1` (the contract's `servers`). */
   baseUrl: string;
-  /** The current access token, read on every request; none → no Authorization header (spectators). */
+  /** The current access token, read on every request; none → no Authorization header (signed-out reads). */
   getToken: () => Token | Promise<Token>;
   /** Defaults to the global fetch, looked up per request (so MSW's Node interceptor always sees it). */
   fetch?: (request: Request) => Promise<Response>;
@@ -20,12 +21,17 @@ export interface ApiClientOptions {
    * leaves before it can be answered. If it rejects, the request isn't sent and fails as UNKNOWN with its cause.
    */
   ready?: () => Promise<void>;
+  /**
+   * Live mode (F23): refuse, before sending, what the real server hasn't built (`implemented.ts`). Mock mode leaves it
+   * off: the mocks answer every operation.
+   */
+  gateUnimplemented?: boolean;
 }
 
 /**
  * A request as a spectator (F02e): no Authorization header, whatever the session holds. Pass it as a request's
  * `middleware`; it runs after the client's own, which has set the token. Internal to the package: only a query
- * factory whose key says `signedIn: false` uses it (queries.ts), so the key and the header always agree. The contract calls a request anonymous by
+ * factory whose key says `signedIn: false` uses it (`queries/<area>.ts`), so the key and the header always agree. The contract calls a request anonymous by
  * the header it lacks (`GET /drops`, `GET /drops/{dropId}`: "requests without an Authorization header"), so an
  * answer cached for spectators is never one user's.
  */
@@ -48,7 +54,13 @@ function safePathSerializer(pathname: string, pathParams: Record<string, unknown
   return defaultPathSerializer(pathname, pathParams);
 }
 
-export function createApiClient({ baseUrl, getToken, fetch, ready }: ApiClientOptions): ApiClient {
+export function createApiClient({
+  baseUrl,
+  getToken,
+  fetch,
+  ready,
+  gateUnimplemented = false,
+}: ApiClientOptions): ApiClient {
   const send = fetch ?? ((request: Request) => globalThis.fetch(request));
   const api = baseUrl.replace(/\/+$/, "");
   const isApi = (url: string) =>
@@ -76,5 +88,6 @@ export function createApiClient({ baseUrl, getToken, fetch, ready }: ApiClientOp
       return request;
     },
   });
+  if (gateUnimplemented) client.use(notImplementedGate);
   return client;
 }

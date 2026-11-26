@@ -72,8 +72,9 @@ export function bidAnswerOf(outcome: BidOutcome): BidAnswer {
       // A1 opens (the app's QueryClient); a 403 isn't stored, so after an unanswered send it may have bid (C1).
       return unanswered ? { kind: "unknown" } : { kind: "quiet" };
     default:
-      // Any other 409 is the key's first decision (C4, C9a–c, ended, spectator: the room's state shows it too).
-      if (problem.status === 409) return { kind: "failed" };
+      // Any other 409 is the key's first decision (C4, C9a–c, ended: the room's state shows it too). NOT_AVAILABLE_YET
+      // (live mode's gate, F23) sent nothing: it falls through as failed.
+      if ("status" in problem && problem.status === 409) return { kind: "failed" };
       return unanswered ? { kind: "unknown" } : { kind: "failed" };
   }
 }
