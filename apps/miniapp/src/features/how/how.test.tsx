@@ -1,5 +1,6 @@
 // F3 How it works (F10b): static copy, no amounts (plan D4), in both languages.
 import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
+import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -22,7 +23,7 @@ function open(locale: Locale = "en") {
   const store = createLocaleStore(() => memoryStorage());
   store.setLocale(locale);
   return render(
-    <I18nProvider store={store}>
+    <I18nProvider messages={ALL_NAMESPACES} store={store}>
       <HowScreen />
     </I18nProvider>,
   );

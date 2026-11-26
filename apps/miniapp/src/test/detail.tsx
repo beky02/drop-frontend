@@ -1,7 +1,10 @@
 // Test helpers for Detail and the join flow (F04b), never imported by app code: `/drop?id=` as the app mounts it —
 // the app's QueryClient, I18nProvider, its hand-over rule, LocaleSync and SessionGate — against the shared mock API.
+// The copy as the app loads it (F21d): the root's namespaces and Detail's own, and a missing message throws, so a
+// namespace `/drop` leaves out fails these tests in whichever state reads it.
 import { FIXTURE_IDS } from "@drop/api/mocks";
-import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
+import { I18nProvider, WithMessages, createLocaleStore, type Locale } from "@drop/i18n";
+import { throwOnMissing } from "@drop/i18n/testing";
 import type { TelebirrBridge } from "@drop/telebirr";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
@@ -10,7 +13,9 @@ import { DetailRoute } from "../features/drop/detail-screen";
 import { createJoinKeys } from "../features/join/join-key";
 import { createPendingTopups } from "../features/topup/pending-topup";
 import { LocaleSync } from "../features/locale/locale-sync";
+import { PAGE_MESSAGES } from "../lib/page-messages";
 import { createAppQueryClient } from "../lib/query-client";
+import { ROOT_MESSAGES } from "../lib/root-messages";
 import { SessionGate } from "../lib/session-gate";
 import { bootApp, memoryStorage } from "./app";
 import { ForgetPreviousUser } from "./providers";
@@ -54,21 +59,23 @@ export async function renderDetail(
   const tree = (shown: boolean) => (
     <Mode>
       <QueryClientProvider client={client}>
-        <I18nProvider store={store}>
+        <I18nProvider messages={ROOT_MESSAGES} store={store} onError={throwOnMissing}>
           <ForgetPreviousUser client={client} session={app.session}>
             <LocaleSync api={app.api} session={app.session} store={store} />
             <SessionGate session={app.session}>
               {shown && (
-                <DetailRoute
-                  api={app.api}
-                  session={app.session}
-                  keys={keys}
-                  topups={topups}
-                  loadBridge={loadBridge ?? (async () => app.bridge)}
-                  pollMs={pollMs}
-                  pollLimit={pollLimit}
-                  maxWaitMs={maxWaitMs}
-                />
+                <WithMessages add={PAGE_MESSAGES.drop}>
+                  <DetailRoute
+                    api={app.api}
+                    session={app.session}
+                    keys={keys}
+                    topups={topups}
+                    loadBridge={loadBridge ?? (async () => app.bridge)}
+                    pollMs={pollMs}
+                    pollLimit={pollLimit}
+                    maxWaitMs={maxWaitMs}
+                  />
+                </WithMessages>
               )}
             </SessionGate>
           </ForgetPreviousUser>

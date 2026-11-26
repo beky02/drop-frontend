@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { I18nProvider, type Locale } from "@drop/i18n";
+import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { composeStories } from "@storybook/react-vite";
 import { cleanup, render } from "@testing-library/react";
 import type { ComponentType } from "react";
@@ -455,7 +456,7 @@ describe("stories", () => {
       for (const locale of ["am", "en"] satisfies Locale[]) {
         it(`${title} › ${name} renders in ${locale}`, () => {
           const { container } = render(
-            <I18nProvider locale={locale}>
+            <I18nProvider messages={ALL_NAMESPACES} locale={locale}>
               <Story />
             </I18nProvider>,
           );

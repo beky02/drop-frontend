@@ -1,5 +1,6 @@
 import type { ApiClient } from "@drop/api";
 import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
+import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -33,7 +34,7 @@ export async function openScreen(
   prepare?.(client);
   const view = render(
     <QueryClientProvider client={client}>
-      <I18nProvider store={store}>
+      <I18nProvider messages={ALL_NAMESPACES} store={store}>
         <ForgetPreviousUser client={client} session={app.session}>
           <SessionGate session={app.session}>
             {route({ api: app.api, session: app.session })}

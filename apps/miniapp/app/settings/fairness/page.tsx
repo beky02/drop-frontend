@@ -1,5 +1,11 @@
+import { WithMessages } from "@drop/i18n";
 import { FairnessRoute } from "@/features/fairness/fairness-screen";
+import { PAGE_MESSAGES } from "@/lib/page-messages";
 
 export default function Page() {
-  return <FairnessRoute />;
+  return (
+    <WithMessages add={PAGE_MESSAGES.fairness}>
+      <FairnessRoute />
+    </WithMessages>
+  );
 }

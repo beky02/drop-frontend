@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, I18nProvider, type Locale } from "@drop/i18n";
+import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import type { Decorator, Preview } from "@storybook/react-vite";
 import "./storybook.css";
 
@@ -8,7 +9,7 @@ const withLocale: Decorator = (Story, context) => {
   // `parameters.bare`: overlays (sheets, toasts, banners) place themselves on the page.
   const bare = context.parameters.bare === true;
   return (
-    <I18nProvider locale={locale}>
+    <I18nProvider messages={ALL_NAMESPACES} locale={locale}>
       <div className={`min-h-dvh bg-paper font-sans text-indigo ${bare ? "" : "p-4"}`}>
         <Story />
       </div>

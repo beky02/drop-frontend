@@ -1,6 +1,7 @@
 // F02c review Q6: the version sent with POST /me/consent names the exact A1 text. A copy change (the native
 // copywriter's Amharic review included) without a new version — agreed with drop-backend — fails here.
 import { I18nProvider, LOCALES, useT, type Locale } from "@drop/i18n";
+import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
@@ -14,7 +15,7 @@ const TEXT_OF_VERSION: Record<string, string> = {
 /** The consent messages as A1 renders them, in one language. */
 function consentText(locale: Locale) {
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <I18nProvider locale={locale}>{children}</I18nProvider>
+    <I18nProvider messages={ALL_NAMESPACES} locale={locale}>{children}</I18nProvider>
   );
   const { result } = renderHook(
     () => {

@@ -1,6 +1,7 @@
 import { act, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { I18nProvider } from "@drop/i18n";
+import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NO_TIME } from "../hooks/use-now";
 import { renderIntl } from "../test/render";
@@ -85,7 +86,7 @@ describe("StartCountdown (B1)", () => {
 
   it("the exported HTML shows the placeholder, not a countdown from 0", () => {
     const html = renderToString(
-      <I18nProvider locale="en">
+      <I18nProvider messages={ALL_NAMESPACES} locale="en">
         <StartCountdown startAt={iso(NOW + 52_000)} serverOffsetMs={0} />
       </I18nProvider>,
     );

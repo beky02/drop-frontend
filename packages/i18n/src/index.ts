@@ -2,6 +2,7 @@
 import type {} from "./app-config";
 
 export type { Messages } from "./app-config";
+export type { Namespaces } from "./namespaces";
 
 export { useFormatDate, useFormatEtb, useFormatNumber, useT } from "./format";
 export { LOCALES, LOCALE_NAMES } from "./locales";
@@ -18,4 +19,5 @@ export {
   type LocaleStore,
   type ServerLocale,
 } from "./provider";
+export { WithMessages } from "./with-messages";
 export { useLocale, useTranslations } from "use-intl";

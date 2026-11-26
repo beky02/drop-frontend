@@ -5,6 +5,7 @@ import { queryKeys } from "@drop/api";
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { I18nProvider, TIME_ZONE, createLocaleStore, type Locale } from "@drop/i18n";
+import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { createTelebirrBridge } from "@drop/telebirr";
 import { BOTTOM_NAV_SPACE, TAP_LATCH_MS } from "@drop/ui";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
@@ -98,7 +99,7 @@ async function openHome(
   client.setQueryDefaults(["drops"], { retryDelay: 0 });
   render(
     <QueryClientProvider client={client}>
-      <I18nProvider store={store}>
+      <I18nProvider messages={ALL_NAMESPACES} store={store}>
         <ForgetPreviousUser client={client} session={app.session}>
           <LocaleSync api={app.api} session={app.session} store={store} />
           <SessionGate session={app.session}>
@@ -363,7 +364,7 @@ describe("G1 loading", () => {
     store.setLocale("en");
     render(
       <QueryClientProvider client={createAppQueryClient(app.session)}>
-        <I18nProvider store={store}>
+        <I18nProvider messages={ALL_NAMESPACES} store={store}>
           <SessionGate session={app.session}>
             <HomeScreen api={app.api} session={app.session} />
           </SessionGate>

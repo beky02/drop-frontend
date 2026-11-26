@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "@drop/i18n";
+import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { renderToString } from "react-dom/server";
 import { NO_TIME } from "../hooks/use-now";
 import { renderIntl } from "../test/render";
@@ -263,7 +264,7 @@ describe("States", () => {
 
     it("in the exported HTML it shows a placeholder, never a countdown from 0", () => {
       const html = renderToString(
-        <I18nProvider locale="en">
+        <I18nProvider messages={ALL_NAMESPACES} locale="en">
           <States state="onBreak" breakUntil={iso(NOW + 90_000)} serverOffsetMs={0} />
         </I18nProvider>,
       );

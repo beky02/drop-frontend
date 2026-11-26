@@ -3,6 +3,7 @@
 import { isIdempotencyKey } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
+import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { TAP_LATCH_MS } from "@drop/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
@@ -41,7 +42,7 @@ async function openWelcome(options: Parameters<typeof bootApp>[0] = {}, locale: 
   store.setLocale(locale);
   render(
     <QueryClientProvider client={createAppQueryClient(app.session)}>
-      <I18nProvider store={store}>
+      <I18nProvider messages={ALL_NAMESPACES} store={store}>
         <LocaleSync api={app.api} session={app.session} store={store} />
         <SessionGate session={app.session}>
           <WelcomeScreen api={app.api} session={app.session} store={store} />
