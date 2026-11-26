@@ -21,7 +21,9 @@ touches_security: false
 signal: "Queries", "Abort", AC1 for queries.test.ts, AC3) and F22c (the marks: "The marks", AC4) on 25 Nov 2026
 (project-lead scope: ~3 h, L, as one task). No file is owned by two of them. F22c's spec corrects "The marks" below:
 marks sit wherever drop-backend's `tools/contract_marks.py` `_markable` allows (whole schemas, request bodies, nested
-properties and non-message `$defs` too), and `x-pending` anywhere. The parent is done when all three are.  
+properties and non-message `$defs` too), and `x-pending` anywhere. Each split carries its own verify and size-limit AC
+(F22b's records the few bytes its signals add). `packages/api/package.json` (in the old `owns:`) is F22b's, though no
+split needs it today. The parent is done when all three are.  
 **Read first:** CLAUDE.md (Boundaries; `packages/api` is generated), docs/v2/plan.md §3–§4, docs/v2/backend-discussion.md
 §1 (the marks), `../drop-backend/docs/v2-joint-plan.md` §4, `../drop-backend/contracts/openapi.yaml` `info.description`
 (the three marks) and `../drop-backend/tools/contract_marks.py` (where marks may sit), docs/tasks/F04f/spec.md (A5),

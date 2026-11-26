@@ -6,7 +6,7 @@ depends_on: [F20a]
 lane: B # or the free lane: it shares no file with F22a or F22c
 backend: [] # nothing: a move on contract 0.12.1
 owns: [packages/api/src/queries.ts, packages/api/src/queries/**, packages/api/src/queries.test.ts,
-  packages/api/src/index.ts]
+  packages/api/src/index.ts, packages/api/package.json]
 frames: []
 touches_money: false
 touches_live: false
