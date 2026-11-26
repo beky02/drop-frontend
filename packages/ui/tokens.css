@@ -8,7 +8,8 @@
  * - `--tap-min` is 48 px, not 44 (O40);
  * - `--font` starts with the self-hosted Inter (next/font's `--font-inter`) and loads no Noto Sans Ethiopic: Amharic
  *   falls through to the phone's own Ethiopic font (O39);
- * - Amharic body styles are at least 13 px at line-height ≥ 1.5: the `[lang]` blocks at the end (CLAUDE.md rule 8).
+ * - Amharic text styles are at least 13 px at line-height ≥ 1.5: the `[lang]` blocks at the end (design-spec §2.2,
+ *   CLAUDE.md rule 8). The clock digits keep the design's.
  * Not copied: the Google Fonts import, and the `.tabular`, `.clock-live` and `.btn-*` helpers (the kit is F24's).
  *
  * `::backdrop` too: a dialog's backdrop inherits nothing on WebViews before Chromium 122, so the sheet's scrim
@@ -177,22 +178,27 @@
   --e-v1-sheet: 0 -8px 28px rgba(27, 26, 58, 0.12); /* V1 --e-sheet: sheets and the bottom bar */
 }
 
+/* `::backdrop` too, as above: a sheet's scrim fade would otherwise keep its duration under reduced motion. */
 @media (prefers-reduced-motion: reduce) {
-  :root {
+  :root,
+  ::backdrop {
     --m-fast: 0ms;
     --m-base: 0ms;
   }
 }
 
 /*
- * Deviation, kept over the handoff: Amharic body styles at least 13 px with line-height ≥ 1.5 (CLAUDE.md rule 8,
- * design-spec §2.2, "our Amharic line-height override stays"). Headings, titles and clocks keep the design's
- * line-heights, as V1's do. Only elements that carry `lang` set these (the rest inherit); English restates the
- * handoff's values, so English inside an Amharic page reads as English. Unlayered and after `:root`, so they win
- * on `<html lang>`.
+ * Deviation, kept over the handoff: Amharic text at least 13 px with line-height ≥ 1.5 (design-spec §2.2, CLAUDE.md
+ * rule 8), headings included; only the clock digits keep the design's. Only elements that carry `lang` set these (the
+ * rest inherit); English restates the handoff's values, so English inside an Amharic page reads as English.
+ * Unlayered and after `:root`, so they win on `<html lang>`.
  */
 [lang|="am"] {
   --lh-small: var(--lh-caption); /* V1 (until F36): the live-demo panel reads it inline */
+  --lh-h1: 39px;
+  --lh-h2: 33px;
+  --lh-h3: 30px;
+  --lh-title: 27px;
   --t-micro: 13px;
   --lh-micro: 20px;
   --lh-caption: 20px;
@@ -202,6 +208,10 @@
 }
 [lang|="en"] {
   --lh-small: var(--lh-caption); /* V1 (until F36) */
+  --lh-h1: 33px;
+  --lh-h2: 28px;
+  --lh-h3: 26px;
+  --lh-title: 24px;
   --t-micro: 12px;
   --lh-micro: 16px;
   --lh-caption: 18px;

@@ -11,12 +11,17 @@ const handoffCss = read("../../../docs/handoff/tokens/tokens.css");
 const tokensCss = read("../tokens.css");
 const stylesCss = read("../styles.css");
 
-/** Compare CSS values as written: no spaces, any case, `.6` = `0.6` (Prettier adds the zero), `'` = `"`. */
+/**
+ * Compare CSS values as written: any case, `.6` = `0.6` (Prettier adds the zero), `'` = `"`, no space around commas
+ * and parentheses, other runs of space as one (so `0 28px` never equals `02 8px`).
+ */
 const norm = (value: string) =>
   value
-    .replace(/\s+/g, "")
-    .replace(/(^|[^\d])\.(\d)/g, "$10.$2")
+    .trim()
+    .replace(/(^|[^\d])\.(\d)/g, (_, before: string, digit: string) => `${before}0.${digit}`)
     .replaceAll("'", '"')
+    .replace(/\s*([,()])\s*/g, "$1")
+    .replace(/\s+/g, " ")
     .toLowerCase();
 
 type Rule = { at: string | null; selector: string; decls: Map<string, string> };
@@ -69,6 +74,8 @@ const REDUCED = "@media (prefers-reduced-motion: reduce)";
 const handoff = rule(handoffCss, ROOT);
 const tokens = rule(tokensCss, ROOT);
 const theme = declared(stylesCss);
+/** A `[lang]` block of tokens.css (looked up inside each test, so a missing one fails that test, not the file). */
+const langBlock = (lang: "am" | "en") => rule(tokensCss, new RegExp(`^\\[lang\\|="${lang}"\\]$`));
 
 /** Kept over the handoff, each with its source. */
 const DEVIATIONS: Record<string, string> = {
@@ -110,6 +117,18 @@ const V1_SHARED: Record<string, string> = {
   "--c-line": "#e3e5ee",
   "--c-white": "#ffffff",
 };
+/** V1's utilities written as literals in `@theme` (until F36): their names are V1's. */
+const V1_LITERALS = [
+  "--text-display",
+  "--text-body",
+  "--text-title",
+  "--text-clock",
+  "--radius-chip",
+  "--radius-btn",
+  "--radius-card",
+];
+/** V1's own variable a V1 file reads inline, per language (the live-demo panel's `var(--lh-small, 1.5)`). */
+const V1_LANG: Record<string, string> = { "--lh-small": "var(--lh-caption)" };
 
 /** A token's value with `var()` of other tokens resolved (`--c-surface: var(--c-stage)` → `#eef1f6`). */
 const resolve = (value: string, scope: Map<string, string> = tokens): string =>
@@ -137,7 +156,7 @@ describe("tokens.css is the handoff's (docs/handoff/tokens/tokens.css)", () => {
     }
   });
 
-  it("reduced motion is the handoff's", () => {
+  it("reduced motion is the handoff's, on ::backdrop too", () => {
     expect(rule(tokensCss, ROOT, REDUCED)).toEqual(rule(handoffCss, ROOT, REDUCED));
   });
 
@@ -158,44 +177,58 @@ describe("tokens.css is the handoff's (docs/handoff/tokens/tokens.css)", () => {
     expect(selectors).toEqual([
       ":root, ::backdrop",
       REDUCED,
-      ":root",
+      ":root, ::backdrop",
       '[lang|="am"]',
       '[lang|="en"]',
     ]);
   });
+
+  it("the handoff's weights are Tailwind's own font-* weights (no --font-weight-* keys needed)", () => {
+    // If the handoff ever changes one, the theme needs `--font-weight-*` keys: font-semibold would stay 600.
+    const WEIGHTS = {
+      "--fw-regular": "400",
+      "--fw-semibold": "600",
+      "--fw-bold": "700",
+      "--fw-clock": "800",
+    };
+    for (const [name, value] of Object.entries(WEIGHTS))
+      expect(handoff.get(name), name).toBe(value);
+  });
 });
 
 /*
- * CLAUDE.md rule 8, design-spec §2.2: Amharic body text at least 13 px at line-height ≥ 1.5. The body styles get it;
- * headings, titles and the clocks keep the design's line-heights, as V1's do. The blocks must win on `<html lang>`,
- * where the handoff's `:root` values sit too: unlayered, after `:root`, and nothing in styles.css redeclares them.
+ * design-spec §2.2, CLAUDE.md rule 8: Amharic text at least 13 px at line-height ≥ 1.5, headings included; only the
+ * clock digits keep the design's. The blocks must win on `<html lang>`, where the handoff's `:root` values sit too:
+ * unlayered, after `:root`, and nothing in styles.css redeclares them.
  */
-describe("Amharic body styles (kept over the handoff)", () => {
-  const am = rule(tokensCss, /^\[lang\|="am"\]$/);
-  const en = rule(tokensCss, /^\[lang\|="en"\]$/);
+describe("Amharic text styles (kept over the handoff)", () => {
   const px = (value: string) => Number(/^(\d+)px$/.exec(value)?.[1] ?? Number.NaN);
-  const BODY = ["body-l", "body", "body-s", "caption", "micro"];
+  const STYLES = ["h1", "h2", "h3", "title", "body-l", "body", "body-s", "caption", "micro"];
+  const own = (block: Map<string, string>) =>
+    [...block.keys()].filter((name) => !(name in V1_LANG));
 
-  it("each body style is at least 13 px at line-height ≥ 1.5 in Amharic", () => {
-    for (const style of BODY) {
+  it("every text style but the clocks is at least 13 px at line-height ≥ 1.5 in Amharic", () => {
+    const am = langBlock("am");
+    for (const style of STYLES) {
       const size = px(am.get(`--t-${style}`) ?? tokens.get(`--t-${style}`)!);
       const line = px(am.get(`--lh-${style}`) ?? tokens.get(`--lh-${style}`)!);
       expect(size, style).toBeGreaterThanOrEqual(13);
       expect(line / size, style).toBeGreaterThanOrEqual(1.5);
     }
+    // Every handoff text style is one of these or a clock.
+    const styles = [...handoff.keys()].filter((n) => n.startsWith("--t-")).map((n) => n.slice(4));
+    expect(styles.filter((s) => !STYLES.includes(s)).sort()).toEqual(["clock-card", "clock-live"]);
   });
 
-  it("changes only body styles, and English restates the handoff's values", () => {
-    // V1's `--lh-small` (until F36) follows Caption in both languages: the live-demo panel reads it inline.
-    const V1_LANG: Record<string, string> = { "--lh-small": "var(--lh-caption)" };
+  it("changes only text sizes and line-heights, and English restates the handoff's values", () => {
+    const [am, en] = [langBlock("am"), langBlock("en")];
+    // V1's `--lh-small` (until F36) follows Caption in both languages.
     for (const [name, value] of Object.entries(V1_LANG)) {
       expect(am.get(name), name).toBe(value);
       expect(en.get(name), name).toBe(value);
     }
-    const own = (block: Map<string, string>) =>
-      [...block.keys()].filter((name) => !(name in V1_LANG));
     for (const name of own(am))
-      expect(name).toMatch(/^--(t|lh)-(body-l|body|body-s|caption|micro)$/);
+      expect(name).toMatch(new RegExp(`^--(t|lh)-(${STYLES.join("|")})$`));
     expect(own(en).sort()).toEqual(own(am).sort());
     for (const name of own(en)) expect(en.get(name), name).toBe(handoff.get(name));
   });
@@ -204,7 +237,8 @@ describe("Amharic body styles (kept over the handoff)", () => {
     expect(tokensCss).not.toMatch(/@layer/);
     expect(stylesCss).toMatch(/@import "\.\/tokens\.css";/);
     expect(tokensCss.indexOf('[lang|="am"]')).toBeGreaterThan(tokensCss.indexOf(":root"));
-    for (const name of am.keys()) expect(stylesCss).not.toMatch(new RegExp(`${name}\\s*:`));
+    for (const name of langBlock("am").keys())
+      expect(stylesCss).not.toMatch(new RegExp(`${name}\\s*:`));
   });
 });
 
@@ -228,43 +262,60 @@ function utilityOf(token: string): string | null {
   if (kind === "m") return `--transition-duration-${rest}`;
   return `--spacing-${token.slice(2)}`; // --s-1…10, --page-x*, the sizes
 }
-/** V2's utilities for the three names V1 already uses with another value (V1 keeps those until F36). */
+/** V2's utilities for the four names V1 already uses with another value (V1 keeps those until F36). */
 const V2_RENAMED: Record<string, { token: string; v1: string }> = {
   "--radius-v2-card": { token: "--r-card", v1: "--radius-card" },
   "--radius-v2-btn": { token: "--r-btn", v1: "--radius-btn" },
   "--text-v2-body": { token: "--t-body", v1: "--text-body" },
+  "--text-v2-title": { token: "--t-title", v1: "--text-title" }, // 18/24 in both, but 18/27 in Amharic
 };
 const renamedOf = (utility: string) =>
   Object.entries(V2_RENAMED).find(
     ([, { v1 }]) => utility === v1 || utility.startsWith(`${v1}--`),
   )?.[0];
+const keyOf = (utility: string) => {
+  const renamed = renamedOf(utility);
+  return renamed ? utility.replace(V2_RENAMED[renamed]!.v1, renamed) : utility;
+};
 
 describe("the theme", () => {
-  it("every handoff token has its utility under its own name, but the three V1 keeps", () => {
+  it("every handoff token has its utility under its own name, but the four V1 keeps", () => {
     for (const token of handoff.keys()) {
       const utility = utilityOf(token);
       if (utility === null) continue;
-      const renamed = renamedOf(utility);
-      const key = renamed ? utility.replace(V2_RENAMED[renamed]!.v1, renamed) : utility;
-      expect(theme.get(key), `${token} → ${key}`).toBe(`var(${token})`);
+      expect(theme.get(keyOf(utility)), `${token} → ${keyOf(utility)}`).toBe(`var(${token})`);
     }
   });
 
-  it("the three renamed utilities exist because V1 uses their names with V1's values", () => {
-    for (const [, { v1 }] of Object.entries(V2_RENAMED)) {
-      expect(theme.get(v1), v1).toMatch(/^\d+px$/);
-    }
+  it("the renamed utilities exist because V1 uses their names with V1's values", () => {
+    for (const { v1 } of Object.values(V2_RENAMED)) expect(V1_LITERALS, v1).toContain(v1);
     expect(theme.get("--radius-card")).toBe("20px");
     expect(theme.get("--radius-btn")).toBe("16px");
     expect([theme.get("--text-body"), theme.get("--text-body--line-height")]).toEqual([
       "15px",
       "24px",
     ]);
+    expect([theme.get("--text-title"), theme.get("--text-title--line-height")]).toEqual([
+      "18px",
+      "24px",
+    ]);
+  });
+
+  it("every utility that reads a token is in `@theme inline`, so it follows the element's language", () => {
+    // In a plain `@theme` Tailwind resolves the var() once at :root: an Amharic option in an English page
+    // (ToggleGroup's `lang`) or English inside an Amharic page (the drop log) would get the page's line-height.
+    const inline = rule(stylesCss, /^@theme inline$/);
+    const plain = rule(stylesCss, /^@theme$/);
+    for (const [name, value] of plain)
+      if (value.includes("var(--") && name !== "--font-sans")
+        expect(name, "move to @theme inline").toBe("");
+    for (const [name, value] of theme)
+      if (/var\(--(lh|t|c|e|r|s|ring|m)-/.test(value)) expect(inline.get(name), name).toBe(value);
   });
 
   it("the type weights and the clock's tracking are the handoff's (05-design-system §2)", () => {
     for (const style of ["h1", "h2", "h3", "title", "body-l"])
-      expect(theme.get(`--text-${style}--font-weight`), style).toBe("var(--fw-bold)");
+      expect(theme.get(keyOf(`--text-${style}--font-weight`)), style).toBe("var(--fw-bold)");
     for (const style of ["clock-live", "clock-card"])
       expect(theme.get(`--text-${style}--font-weight`), style).toBe("var(--fw-clock)");
     expect(handoffCss).toMatch(/\.clock-live \{[^}]*letter-spacing: -1px/);
@@ -287,27 +338,32 @@ describe("the theme", () => {
       if (name.startsWith("--c-")) expect(mapped.has(`var(${name})`), name).toBe(true);
   });
 
-  it("has no type size, radius or numeric spacing but the design's", () => {
-    // Tailwind's defaults (`text-sm` 14/20, `rounded-2xl`) are off the design scale; `text-sm` would put Amharic below
-    // rule 8's line-height. Tailwind's numeric spacing stays as it is (`p-4` is 16 px on every V1 screen).
-    expect(stylesCss).toMatch(/--text-\*\s*:\s*initial\s*;/);
-    expect(stylesCss).toMatch(/--radius-\*\s*:\s*initial\s*;/);
+  it("has no type size, radius, shadow, line-height or numeric spacing but the design's", () => {
+    // Tailwind's defaults (`text-sm` 14/20, `rounded-2xl`, `shadow-sm`, `leading-tight`) are off the design scale;
+    // `text-sm` or `leading-tight` would put Amharic under rule 8's line-height. Tailwind's numeric spacing stays as it
+    // is (`p-4` is 16 px on every V1 screen).
+    for (const ns of ["text", "radius", "shadow", "inset-shadow", "drop-shadow", "leading"])
+      expect(stylesCss, ns).toMatch(new RegExp(`--${ns}-\\*\\s*:\\s*initial\\s*;`));
     const fromHandoff = (prefix: string) =>
       [...handoff.keys()]
         .map((token) => utilityOf(token))
         .filter((u): u is string => !!u && u.startsWith(prefix) && !u.includes("--line-height"))
-        .map((u) => renamedOf(u) ?? u);
-    const V1_TYPE = ["--text-display", "--text-body", "--text-clock", "--text-small"];
-    const V1_RADII = ["--radius-chip", "--radius-btn", "--radius-card"];
-    const sizes = [...theme.keys()].filter(
-      (name) => /^--text-[a-z\d-]+$/.test(name) && !name.includes("--", 3),
+        .map(keyOf);
+    const names = (prefix: string) =>
+      [...theme.keys()].filter(
+        (name) => name.startsWith(prefix) && !name.endsWith("-*") && !name.includes("--", 3),
+      );
+    const V1_TYPE = V1_LITERALS.filter((n) => n.startsWith("--text-"));
+    expect(names("--text-").sort()).toEqual(
+      [...fromHandoff("--text-"), ...V1_TYPE, "--text-small"].sort(),
     );
-    expect(sizes.sort()).toEqual([...fromHandoff("--text-"), ...V1_TYPE].sort());
-    const radii = [...theme.keys()].filter(
-      (name) => name.startsWith("--radius-") && name !== "--radius-*",
+    const V1_RADII = V1_LITERALS.filter((n) => n.startsWith("--radius-"));
+    expect(names("--radius-").sort()).toEqual([...fromHandoff("--radius-"), ...V1_RADII].sort());
+    expect(names("--shadow-").sort()).toEqual(
+      [...fromHandoff("--shadow-"), "--shadow-toast", "--shadow-v1-sheet"].sort(),
     );
-    expect(radii.sort()).toEqual([...fromHandoff("--radius-"), ...V1_RADII].sort());
-    const spacing = [...theme.keys()].filter((name) => name.startsWith("--spacing"));
+    expect(names("--leading-")).toEqual([]);
+    const spacing = names("--spacing");
     expect(spacing.filter((name) => /^--spacing(-\d|$)/.test(name))).toEqual([]);
     expect(spacing.sort()).toEqual(fromHandoff("--spacing-").sort());
   });
@@ -318,6 +374,10 @@ describe("the theme", () => {
  * its V2 token, which must still carry V1's value; F20b's three keep their own values, never var() of a reused name.
  */
 describe("V1 names keep V1's values (until F36)", () => {
+  /** A theme value resolved in a language. */
+  const at = (name: string, lang: "en" | "am" = "en") =>
+    resolve(theme.get(name) ?? "", new Map([...tokens, ...langBlock(lang)]));
+
   it("every V1 token resolves to V1's value", () => {
     for (const [name, value] of Object.entries({ ...V1_TOKENS, ...V1_SHARED })) {
       expect(tokens.get(name), name).toBeDefined();
@@ -325,14 +385,7 @@ describe("V1 names keep V1's values (until F36)", () => {
     }
   });
 
-  it("every V1 utility keeps V1's value", () => {
-    const at = (name: string, lang: "en" | "am" = "en") => {
-      const scope = new Map([
-        ...tokens,
-        ...rule(tokensCss, new RegExp(`^\\[lang\\|="${lang}"\\]$`)),
-      ]);
-      return resolve(theme.get(name) ?? "", scope);
-    };
+  it("every V1 utility keeps V1's value, in English and Amharic", () => {
     for (const name of Object.keys({ ...V1_TOKENS, ...V1_SHARED }).filter((n) =>
       n.startsWith("--c-"),
     ))
@@ -364,19 +417,17 @@ describe("V1 names keep V1's values (until F36)", () => {
       "--radius-sheet": "24px",
     };
     for (const [name, value] of Object.entries(V1_UTILITIES)) expect(at(name), name).toBe(value);
-    for (const [name, value] of Object.entries({
-      "--text-small": "13px",
+    const AMHARIC: Record<string, string> = {
+      ...V1_UTILITIES,
       "--text-small--line-height": "20px",
       "--text-micro": "13px",
       "--text-micro--line-height": "20px",
-    }))
+    };
+    for (const [name, value] of Object.entries(AMHARIC))
       expect(at(name, "am"), `${name} in Amharic`).toBe(value);
     // The live-demo panel's inline `var(--lh-small, 1.5)`: V1's 18 px, 20 px in Amharic.
     const lhSmall = (lang: "en" | "am") =>
-      resolve(
-        "var(--lh-small)",
-        new Map([...tokens, ...rule(tokensCss, new RegExp(`^\\[lang\\|="${lang}"\\]$`))]),
-      );
+      resolve("var(--lh-small)", new Map([...tokens, ...langBlock(lang)]));
     expect([lhSmall("en"), lhSmall("am")]).toEqual(["18px", "20px"]);
   });
 });
@@ -419,8 +470,9 @@ describe("V1 aliases (F20b, until F36)", () => {
 /*
  * The guard (F20b Q2): until F36 deletes V1, a V1 file never uses a name V2 revalued or added (`text-text-2` is V2's
  * #3d3d5c now; `rounded-v2-card` is V2's 16 px), and any other file never uses a V1-only name (`rounded-card` is V1's
- * 20 px, not the handoff's 16). V1 files are the frozen list in v1-files.txt (every source file at F21a); a V2 task
- * that rewrites a V1 file in place deletes its line, and a deleted file's line is skipped.
+ * 20 px, not the handoff's 16). V1 files are the frozen list in v1-files.txt (every source file at F21a). A V2 task
+ * that rewrites a V1 file in place deletes its line; a new file that belongs to a V1 screen adds one; a deleted file's
+ * line is skipped. Comments don't count.
  */
 const ROOTS = [
   "apps/miniapp/app",
@@ -433,6 +485,11 @@ const SKIP = new Set(["packages/ui/src/tokens.test.ts", "packages/ui/src/contras
 // String paths: under jsdom, `URL` is jsdom's, which `existsSync` quietly refuses (it would see no files at all).
 const REPO = join(fileURLToPath(import.meta.url), "../../../..");
 const repo = (path: string) => join(REPO, path);
+/** A source file without its comments (`//` only at a line start or after a space, so `https://` stays). */
+const code = (path: string) =>
+  readFileSync(repo(path), "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|\s)\/\/[^\n]*/g, "$1");
 
 /** Which class prefixes read each theme namespace. */
 const PREFIXES: Record<string, string> = {
@@ -447,33 +504,39 @@ const PREFIXES: Record<string, string> = {
   "--transition-duration-": "duration",
   "--ease-": "ease",
 };
-/** V1's and V2's utility names and `var()`s, from the theme and the two token sets. */
+/** Both's: same name, same value in V1 and V2 (in both languages). */
+const SHARED_UTILITIES = ["--text-micro", "--radius-sheet"];
+/** V1's and V2's utility names and variables, from the theme and the two token sets. */
 function names() {
   const isV1Token = (token: string) => token in V1_TOKENS;
   const isShared = (token: string) => token in V1_SHARED;
   const v1: string[] = [];
   const v2: string[] = [];
+  const v1Vars = [...Object.keys(V1_TOKENS), ...Object.keys(V1_LANG)];
+  const v2Vars = [...handoff.keys()].filter((token) => !isShared(token));
   for (const [key, value] of theme) {
     const ns = Object.keys(PREFIXES).find((p) => key.startsWith(p));
     if (!ns || key.endsWith("-*") || /--(line-height|font-weight|letter-spacing)$/.test(key))
       continue;
-    const name = key.slice(ns.length);
-    const pattern = `(?:${PREFIXES[ns]})-${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`;
+    if (SHARED_UTILITIES.includes(key)) continue;
+    const pattern = `(?:${PREFIXES[ns]})-${key.slice(ns.length)}`;
     const token = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
-    // V1's literals and V1 Small (an alias of Caption) are V1's; Title, Micro and the sheet radius are both's.
-    if (["--text-title", "--text-micro", "--radius-sheet"].includes(key)) continue;
-    if (!token || isV1Token(token) || key === "--text-small") v1.push(pattern);
+    if (!token && !V1_LITERALS.includes(key))
+      throw new Error(
+        `${key}: a literal theme value; classify this utility (V1_LITERALS or a token)`,
+      );
+    // V1's literals and V1 Small (an alias of Caption) are V1's.
+    const isV1 = !token || isV1Token(token) || key === "--text-small";
+    if (isV1) v1.push(pattern);
     else if (!isShared(token)) v2.push(pattern);
+    // The theme's own variable (`text-[var(--color-text-2)]`) counts as the utility.
+    if (isV1) v1Vars.push(key);
+    else if (!isShared(token!)) v2Vars.push(key);
   }
-  const vars = (list: string[]) => list.map((token) => `var\\(${token}\\)`);
-  const v2Tokens = [...handoff.keys()].filter((token) => !isShared(token));
-  return {
-    v1: new RegExp(
-      `(?<![\\w-])(?:${[...v1, ...vars(Object.keys(V1_TOKENS))].join("|")})(?![\\w-])`,
-      "g",
-    ),
-    v2: new RegExp(`(?<![\\w-])(?:${[...v2, ...vars(v2Tokens)].join("|")})(?![\\w-])`, "g"),
-  };
+  // `var(--x)`, `var( --x, fallback)` and v4's `text-(--x)` shorthand.
+  const vars = (list: string[]) => list.map((name) => `(?:var|[a-z-]+-)\\(\\s*${name}(?=\\s*[,)])`);
+  const pattern = (list: string[]) => new RegExp(`(?<![\\w-])(?:${list.join("|")})(?![\\w-])`, "g");
+  return { v1: pattern([...v1, ...vars(v1Vars)]), v2: pattern([...v2, ...vars(v2Vars)]) };
 }
 const find = (pattern: RegExp, text: string) => [...new Set(text.match(pattern) ?? [])];
 
@@ -493,7 +556,6 @@ function sourceFiles(): string[] {
 }
 
 describe("V1 and V2 names stay in their own files (until F36)", () => {
-  const { v1, v2 } = names();
   const V1_FILES = new Set(
     read("./v1-files.txt")
       .split("\n")
@@ -502,19 +564,39 @@ describe("V1 and V2 names stay in their own files (until F36)", () => {
   );
 
   it("catches each kind of mix (the guard's own check)", () => {
+    const { v1, v2 } = names();
     expect(
-      find(v2, 'className="text-text-2 hover:bg-text-3 shadow-sheet rounded-v2-card"'),
-    ).toEqual(["text-text-2", "bg-text-3", "shadow-sheet", "rounded-v2-card"]);
-    expect(find(v2, "color: var(--c-text-3); box-shadow: var(--e-sheet);")).toEqual([
-      "var(--c-text-3)",
-      "var(--e-sheet)",
+      find(
+        v2,
+        'className="text-text-2 hover:bg-text-3 shadow-sheet rounded-v2-card text-v2-title"',
+      ),
+    ).toEqual(["text-text-2", "bg-text-3", "shadow-sheet", "rounded-v2-card", "text-v2-title"]);
+    expect(
+      find(
+        v2,
+        "color: var(--c-text-3); box-shadow: var( --e-sheet ); x: var(--c-text-2, #55557a); text-(--c-stage) text-[var(--color-text-2)]",
+      ),
+    ).toEqual([
+      "var(--c-text-3",
+      "var( --e-sheet",
+      "var(--c-text-2",
+      "text-(--c-stage",
+      "var(--color-text-2",
     ]);
     expect(
-      find(v1, '"rounded-card text-body p-4 bg-surface shadow-v1-sheet text-v1-body"'),
-    ).toEqual(["rounded-card", "text-body", "bg-surface", "shadow-v1-sheet", "text-v1-body"]);
+      find(v1, '"rounded-card text-body text-title p-4 bg-surface shadow-v1-sheet text-v1-body"'),
+    ).toEqual([
+      "rounded-card",
+      "text-body",
+      "text-title",
+      "bg-surface",
+      "shadow-v1-sheet",
+      "text-v1-body",
+    ]);
+    expect(find(v1, 'lineHeight: "var(--lh-small, 1.5)"')).toEqual(["var(--lh-small"]);
     // Shared names, Tailwind's own and look-alikes are no one's.
     const neutral =
-      '"text-title text-micro rounded-sheet bg-white text-indigo px-4 max-w-md text-v1-bodyx"';
+      '"text-micro rounded-sheet bg-white text-indigo px-4 max-w-md text-v1-bodyx var(--c-indigo)"';
     expect([...find(v1, neutral), ...find(v2, neutral)]).toEqual([]);
   });
 
@@ -547,25 +629,24 @@ describe("V1 and V2 names stay in their own files (until F36)", () => {
   });
 
   it("V1 files use no name V2 revalued or added", () => {
+    const { v2 } = names();
     const hits = sourceFiles()
       .filter((path) => V1_FILES.has(path))
-      .flatMap((path) =>
-        find(v2, readFileSync(repo(path), "utf8")).map((name) => `${path}: ${name}`),
-      );
+      .flatMap((path) => find(v2, code(path)).map((name) => `${path}: ${name}`));
     expect(
       hits,
-      "a V1 file uses the v1-* names; a rewritten V2 file deletes its line in v1-files.txt",
+      "a V1 file uses the v1-* names; a file rewritten as V2 deletes its line in packages/ui/src/v1-files.txt",
     ).toEqual([]);
   });
 
   it("other files use no V1-only name", () => {
+    const { v1 } = names();
     const hits = sourceFiles()
       .filter((path) => !V1_FILES.has(path))
-      .flatMap((path) =>
-        find(v1, readFileSync(repo(path), "utf8")).map((name) => `${path}: ${name}`),
-      );
-    expect(hits, "a V2 file uses the handoff's names (rounded-v2-card, not rounded-card)").toEqual(
-      [],
-    );
+      .flatMap((path) => find(v1, code(path)).map((name) => `${path}: ${name}`));
+    expect(
+      hits,
+      "a V2 file uses the handoff's names (rounded-v2-card, not rounded-card); a new file of a V1 screen adds its line to packages/ui/src/v1-files.txt",
+    ).toEqual([]);
   });
 });

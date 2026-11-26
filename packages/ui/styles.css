@@ -12,15 +12,15 @@
 /*
  * The theme (ADR-F06): only the design tokens. Tailwind's default palette, type sizes and radii are removed, so an
  * off-design utility (`bg-slate-900`, `text-sm`, `rounded-2xl`) produces no CSS at all: every colour is a token from
- * tokens.css, every size and radius one of the design's below. Font weights are Tailwind's own (`font-normal` 400,
- * `font-semibold` 600, `font-bold` 700, `font-extrabold` 800: the handoff's --fw-* values).
+ * tokens.css, every size, radius, shadow and line-height one of the design's below. Font weights are Tailwind's own
+ * (`font-normal` 400, `font-semibold` 600, `font-bold` 700, `font-extrabold` 800: the handoff's --fw-* values, tested).
  *
  * V2 utilities take the handoff's token names (`--c-stage` → `bg-stage`, `--r-pill` → `rounded-pill`, `--e-card` →
- * `shadow-card`, `--t-h1` → `text-h1`, `--s-3` → `p-s-3`, `--tap-min` → `min-h-tap-min`). Three names V1 already uses
+ * `shadow-card`, `--t-h1` → `text-h1`, `--s-3` → `p-s-3`, `--tap-min` → `min-h-tap-min`). Four names V1 already uses
  * with another value keep V1's until F36 deletes V1 (`features/wait` and `features/live` may not be edited before F23,
- * so V1's uses can't be moved as F20b moved the colours): V2 writes `rounded-v2-card` (16), `rounded-v2-btn` (18) and
- * `text-v2-body` (15/20) instead; F36 renames them back or keeps them. src/tokens.test.ts keeps V1 and V2 names out of
- * the same file.
+ * so V1's uses can't be moved as F20b moved the colours): V2 writes `rounded-v2-card` (16), `rounded-v2-btn` (18),
+ * `text-v2-body` (15/20) and `text-v2-title` (18/24, Amharic 18/27) instead; F36 renames them back or keeps them.
+ * src/tokens.test.ts keeps V1 and V2 names out of the same file.
  *
  * Fonts (ADR-F07): Inter comes from next/font in each app (`--font-inter`). Amharic has no web font: Inter has no
  * Ethiopic glyphs, so they fall through to the phone's Ethiopic font (Noto Sans Ethiopic on Android, named in
@@ -30,13 +30,22 @@
   --color-*: initial;
   --font-sans: var(--font);
 
-  /* V1 type (design-spec v1 §2, until F36): Display, Body and the V1 clock have no V2 twin with the same value. */
+  /* Tailwind's default shadows and line-heights are off the design too (`leading-tight` would put Amharic under 1.5). */
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --leading-*: initial;
+
+  /* V1 type (design-spec v1 §2, until F36): Display, Body, Title (18/24 in Amharic too) and the V1 clock. */
   --text-*: initial;
   --text-display: 26px;
   --text-display--line-height: 34px;
   --text-display--font-weight: 700;
   --text-body: 15px;
   --text-body--line-height: 24px;
+  --text-title: 18px;
+  --text-title--line-height: 24px;
+  --text-title--font-weight: 700;
   --text-clock: 56px;
   --text-clock--line-height: 1;
   --text-clock--font-weight: 800;
@@ -149,7 +158,7 @@
   --color-v1-secondary: var(--c-v1-secondary);
   --color-v1-body: var(--c-v1-body);
 
-  /* Type: the handoff's scale. Amharic body styles follow tokens.css's [lang] blocks. */
+  /* Type: the handoff's scale. Amharic line-heights follow tokens.css's [lang] blocks. */
   --text-clock-live: var(--t-clock-live);
   --text-clock-live--line-height: var(--lh-clock-live);
   --text-clock-live--font-weight: var(--fw-clock);
@@ -166,9 +175,9 @@
   --text-h3: var(--t-h3);
   --text-h3--line-height: var(--lh-h3);
   --text-h3--font-weight: var(--fw-bold);
-  --text-title: var(--t-title);
-  --text-title--line-height: var(--lh-title);
-  --text-title--font-weight: var(--fw-bold);
+  --text-v2-title: var(--t-title);
+  --text-v2-title--line-height: var(--lh-title);
+  --text-v2-title--font-weight: var(--fw-bold);
   --text-body-l: var(--t-body-l);
   --text-body-l--line-height: var(--lh-body-l);
   --text-body-l--font-weight: var(--fw-bold);

@@ -84,7 +84,33 @@ never(
   "yellow-strong",
 ); // 4.01–4.48
 
+/** Colours that aren't text or a text surface: icons, lines, the avatar pairs (own test), and V1's (pinned there). */
+const NOT_TEXT = [
+  "muted",
+  "line",
+  "line-strong",
+  "handle",
+  ...[1, 2, 3, 4].flatMap((n) => [`avatar-${n}`, `avatar-${n}-fg`]),
+];
+const V1 = [
+  "mint-busy",
+  "phase-1",
+  "phase-2",
+  "phase-3",
+  "phase-4",
+  "final-bg",
+  "toast",
+  "v1-secondary",
+  "v1-body",
+];
+
 describe("contrast (WCAG AA)", () => {
+  it("every colour token is checked here, or named as not text", () => {
+    // A colour a later handoff copy adds must land in TEXT, a surface list, NOT_TEXT or V1, so it's never unchecked.
+    const known = new Set([...TEXT, ...SURFACES, ...NOT_TEXT, ...V1]);
+    expect([...hex.keys()].filter((name) => !known.has(name))).toEqual([]);
+  });
+
   it("every text token on every surface passes 4.5:1, or is listed as never used together", () => {
     const failing: string[] = [];
     const listedButPasses: string[] = [];
@@ -108,12 +134,29 @@ describe("contrast (WCAG AA)", () => {
     expect(ratio("white", "indigo")).toBeGreaterThan(16);
   });
 
-  it("muted draws icons and placeholders only on white and paper (3:1, not text)", () => {
+  it("muted is for icons on white and paper (3:1); as placeholder text it's under AA", () => {
     for (const surface of ["white", "paper"])
       expect(ratio("muted", surface), surface).toBeGreaterThanOrEqual(NON_TEXT);
-    // Under 3:1 even for an icon: the owner's call (report.md), never muted on these.
-    for (const surface of ["stage", "line-soft", "disabled-bg"])
-      expect(ratio("muted", surface), surface).toBeLessThan(NON_TEXT);
+    // Under 3:1 even for an icon on every other light surface and on mint: never muted there (the owner's call,
+    // report.md). On disabled-bg it's a disabled icon, which WCAG 1.4.11 exempts.
+    const under = SURFACES.filter((surface) => ratio("muted", surface) < NON_TEXT);
+    expect(under).toEqual([
+      "stage",
+      "line-soft",
+      "indigo-tint",
+      "red-tint",
+      "green-tint",
+      "amber-tint",
+      "disabled-bg",
+      "yellow-strong",
+      "mint",
+      "mint-pressed",
+      "red",
+    ]);
+    // Placeholder text is text (1.4.3): 3.29 on white and 3.05 on paper, under AA. The owner's call before F24's
+    // TextField and SearchField (report.md); axe doesn't check placeholders.
+    for (const surface of ["white", "paper"])
+      expect(ratio("muted", surface), surface).toBeLessThan(AA);
   });
 
   it("the avatar initials: two of the handoff's pairs pass only as large text", () => {
