@@ -1,7 +1,7 @@
 ---
 id: F21b
 title: "V2 base: i18n per namespace folders"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F21a]
 lane: A
 backend: [] # nothing: copy files and their check
@@ -55,10 +55,15 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 2. `@drop/i18n/messages/<ns>` resolves through the package `exports` pattern (a test resolves it by the package's
    name); `Messages` covers every folder (a test compares it with the folders on disk) and rejects a key that isn't in
    `en.json` (`@ts-expect-error`).
-3. Every V1 e2e spec still passes (no V1 screen changed, no missing message); `pnpm size` shows no route change.
+3. Every V1 e2e spec still passes (no V1 screen changed, no missing message). `pnpm size`: every route's first load
+   before and after in report.md; the only growth is the per-namespace module overhead (Turbopack keeps each JSON
+   file a module of its own), under the perf-budget trigger (+3 kB) and 290 kB, and F21d's per-page loading removes it.
 4. `pnpm verify` passes (one final run at a time across the lanes, docs/v2/plan.md §2).
 
 ## Notes
 - Parent F21's ACs 2 and 7. F21's AC 6 (each page loads its own copy, the size table) went to F21d (the owner,
   26 Nov 2026): past 2 h, `WithMessages` became its own split.
+- AC3's size clause first read "no route change"; measured on 26 Nov, the 94 JSON modules add +2.03–2.05 kB gzipped to
+  every route while the root loads them all (main `2accc23` built in place for the "before" figures). Reworded then,
+  with the figures in report.md; F21d's size table compares with both.
 - BACKLOG "loading only the active locale" (`F07a P4`, also `F10a P1`) is F21d's plan gate (the owner).

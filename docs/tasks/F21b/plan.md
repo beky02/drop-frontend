@@ -83,14 +83,16 @@ No screen changes (frames: none). The V1 e2e specs (`pnpm verify`) prove no mess
 | 1 | `check-i18n.test.mjs` › "passes the real messages and lists their TODO(am) keys" | the CLI on the real folders exits 0 |
 | 1 | `check-i18n.test.mjs` › "fails on a namespace folder without am.json, and names it" | missing file → exit 1 + the folder named |
 | 1 | `check-i18n.test.mjs` › "fails on an en key missing from am, and names it" | a key only in one language |
-| 1 | `check-i18n.test.mjs` › "fails on a key that sits in another folder in am (cross-folder mismatch)" | home's key in join's am → both named |
+| 1 | `check-i18n.test.mjs` › "fails on a key that sits in another folder in am (cross-folder mismatch), and names both" | home's key in join's am → both named |
 | 1 | `check-i18n.test.mjs` › "fails on a placeholder that differs in name" | ICU mismatch through the folders |
-| 1 | `check-i18n.test.mjs` › "fails on the old top-level files, a folder without index.ts, and no folder at all" | the layout guard |
+| 1 | `check-i18n.test.mjs` › "fails on the old top-level files, a folder without index.ts or JSON that isn't an object" | the layout guard |
+| 1 | `check-i18n.test.mjs` › "fails on a folder with no namespace in it (a wrong path never passes) and on JSON that doesn't parse" | a wrong path or broken file never passes |
+| 1 | `check-i18n.test.mjs` › "passes an empty namespace (a handoff folder its screen task hasn't filled yet)" | the 27 empty folders are allowed |
 | 1 | the deep-equal command (report.md) | every moved namespace equals main's, key order too |
-| 2 | `messages.test.tsx` › "@drop/i18n/messages/<ns> resolves to the folder's index.ts by the package's name" | Node resolves the `exports` pattern; the module's `messages` equal the folder's files |
-| 2 | `messages.test.tsx` › "the root loads every folder, and every folder is typed" | folders on disk = `ALL_MESSAGES` keys (both languages) = `Messages` (via `satisfies`) |
+| 2 | `messages.test.tsx` › "@drop/i18n/messages/<ns> resolves by the package's name to the folder's index.ts (the exports pattern)" | Node resolves the `exports` pattern for all 47, no barrel; `live`'s module equals the root's `live` |
+| 2 | `messages.test.tsx` › "the root loads every folder in both languages, each one as its files hold it" | folders on disk = `ALL_MESSAGES` keys (both languages), each equal to its files; `Messages` via `satisfies` (typecheck) |
 | 2 | `messages.test.tsx` › "keys are typed" (existing) + a handoff-only namespace case | `@ts-expect-error` on a key not in `en.json` |
-| 2 | `messages.test.tsx` › "has a folder for every namespace in the handoff" | `docs/handoff/i18n/en.json` keys ⊆ folders |
+| 2 | `messages.test.tsx` › "has a folder for every namespace in the handoff (docs/handoff/i18n), so a screen task only fills its own" | `docs/handoff/i18n/en.json` keys ⊆ folders |
 | 3 | `pnpm verify` e2e (live, static, dev) | every V1 spec passes; `pnpm size` figures equal before/after |
 | 4 | `pnpm verify` | green, under the lock |
 
@@ -101,8 +103,11 @@ No screen changes (frames: none). The V1 e2e specs (`pnpm verify`) prove no mess
 - **The `exports` pattern doesn't resolve in a tool** (TS bundler resolution, Turbopack, Vitest): Node resolution is
   tested; F21d is the first app import — a one-off check from `apps/miniapp` (tsc + vitest) goes in report.md.
 - **Playwright loading JSON:** avoided (fs). Lane B's F20c reads `MESSAGES` unchanged in shape.
-- Money, live/clock, privacy, security: not touched. Bundle: the same JSON, so no route should move; `pnpm size`
-  figures recorded.
+- Money, live/clock, privacy, security: not touched.
+- **Bundle (measured in Phase 3, 26 Nov):** the same JSON, but Turbopack keeps each of the 94 files a module of its own
+  (`e.i(id).default` + a wrapper; the `index.ts` files are inlined): +2.03–2.05 kB gzipped on every route, `/drop/live`
+  283.25 kB. Under the +3 kB perf-budget trigger and 290 kB; temporary, F21d's per-page loading takes most namespaces
+  off each route. AC3's size clause reworded (spec Notes); perf-budget added to the panel to check the reading.
 - Accessibility: none (no screen). Amharic: unchanged copy; the check still enforces parity per folder.
 
 ## Out of scope

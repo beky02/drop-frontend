@@ -60,3 +60,6 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 - The `useT()` call sites with no namespace (48 on main `2accc23`) read dotted keys from the root (`t("live.bid")`): each page's
   `WithMessages` has to cover the namespaces those keys name, not only the ones passed to `useT(ns)`.
 - `e2e/routes.ts` reads the folders from disk (F21b), so it needs no change here.
+- F21b's folders added +2.03–2.05 kB gzipped to every route (94 JSON modules, each a Turbopack module of its own,
+  while the root loads them all; figures in docs/tasks/F21b/report.md). AC2's "before" is main before F21b
+  (`2accc23`, F21b's table) and after F21b: name both.
