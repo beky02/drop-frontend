@@ -27,7 +27,7 @@
 | size | PASS: largest `/drop/live` 277.41 kB (main before F21d's merge: 283.25; F21d's split counts) | `pnpm size` |
 | e2e static, part A | PASS 523/523 (2.9 min) | `playwright test --project=static` on `3ee7ea1`'s mock build |
 | e2e live specs | PASS 186/186 (2.4 min) | `… e2e/{live-room,wait-room,live-socket,live-demo,topup,check-screen}.spec.ts` on the current mock build |
-| final `pnpm verify` | (pending: under the lock, `main` merged in) | |
+| final `pnpm verify` | PASS in 323 s on `7e65d94` (`main` e6c30c4 merged in at `dc808e2`, F21c included), under the lock 27 Nov 01:29–01:35: e2e live 37, static 661, dev 2, none flaky; size-limit: largest `/drop/live` 277.22 kB | `pnpm verify` |
 
 ## Acceptance criteria
 | AC | Status | Evidence |
@@ -38,7 +38,7 @@
 | 4 | PASS | `clock.test.ts` › newDeadline without a hard stop (13 tests); every golden row as before |
 | 5 | SPLIT → F23a | today's e2e passes unchanged on F23's client and MSW (523/523 static, mock build); the lobby e2e is F23a's AC 1 |
 | 6 | PASS | below: Tests deleted and rewritten |
-| 7 | (pending) | the final `pnpm verify` under the lock |
+| 7 | PASS | `pnpm verify` on `7e65d94` (Automated gate) |
 
 ## Tests proven
 | Test | What was broken | Result |
@@ -83,7 +83,7 @@
 ## Review findings
 Panel on `4c15f41`: security, money PASS; spec, quality, contract, live-clock FAIL (1 BLOCKER, 8 MAJOR). Fixes in
 `5f1b89a` (api) and `3ed2b04` (live), each proven red then green; not re-reviewed (C1's confirmation by contract-keeper
-was started and stopped at the usage limit: **still owed**).
+re-run on that finding alone: **CONFIRMED**, 27 Nov; 1159 tests in `contract.test.ts`).
 
 | Id | Reviewer | Severity | Summary | Decision |
 |---|---|---|---|---|
@@ -110,7 +110,20 @@ was started and stopped at the usage limit: **still owed**).
   then waits for a session: by design (identity.test.tsx), noted for the security review.
 
 ## What changed
-(at the end)
+- `contracts: sync 0.13.2` (from 0.12.1) and ADR-F12 (proposed): a postponed drop moves its start; no funding gate.
+- Live mode never sends what the real server hasn't built (`NOT_AVAILABLE_YET`, the contract's marks, F22c C1).
+- MSW plays 0.13: the 14 new operations, joins while LIVE, no ticket without a session, the bid log for players.
+- The live client follows 0.13's socket rules (lobby, lifecycle-only, moved start, `remainingMs`, cadenced pings
+  with two missed pongs, no ticket without a session); core-ts never clamps without `maxDurationS`.
+- Split: F23a takes the fakes, the sim, today's rooms (lobby, `lifecycleOnly`, `noSession`) and the lobby e2e.
+
+## For F23a, F25 and F33 (the PM, 27 Nov)
+drop-backend's main is at 0.13.4 now; F23 stays on 0.13.2 as reviewed, and F23a starts with the 0.13.4 sync and its
+own contract-keeper pass. From 0.13.3–0.13.4 (drop-backend's CHANGELOG): OTP request, verify and logout are served,
+then sign-up and the handle check/suggest; `flags.otpLogin` true; verify's `Idempotency-Key` must be a v4 UUID; the
+OTP routes answer 404 when phone login isn't served; `RATE_LIMITED` and `OTP_LOCKED` (with `lockedUntil`) on the OTP
+routes; sessions slide 30 days with a 90-day cap; sign-up's demo credit is still `x-pending` (B16a). F33 builds the
+screens on them; F25 reads `/config`.
 
 ## Deviations from the design
 None: no screen changed (the not-found link's height only).
