@@ -186,10 +186,18 @@ describe("Amharic body styles (kept over the handoff)", () => {
   });
 
   it("changes only body styles, and English restates the handoff's values", () => {
-    for (const name of am.keys())
+    // V1's `--lh-small` (until F36) follows Caption in both languages: the live-demo panel reads it inline.
+    const V1_LANG: Record<string, string> = { "--lh-small": "var(--lh-caption)" };
+    for (const [name, value] of Object.entries(V1_LANG)) {
+      expect(am.get(name), name).toBe(value);
+      expect(en.get(name), name).toBe(value);
+    }
+    const own = (block: Map<string, string>) =>
+      [...block.keys()].filter((name) => !(name in V1_LANG));
+    for (const name of own(am))
       expect(name).toMatch(/^--(t|lh)-(body-l|body|body-s|caption|micro)$/);
-    expect([...en.keys()].sort()).toEqual([...am.keys()].sort());
-    for (const [name, value] of en) expect(value, name).toBe(handoff.get(name));
+    expect(own(en).sort()).toEqual(own(am).sort());
+    for (const name of own(en)) expect(en.get(name), name).toBe(handoff.get(name));
   });
 
   it("wins on <html lang>: unlayered, after :root, not redeclared by the theme", () => {
@@ -363,6 +371,13 @@ describe("V1 names keep V1's values (until F36)", () => {
       "--text-micro--line-height": "20px",
     }))
       expect(at(name, "am"), `${name} in Amharic`).toBe(value);
+    // The live-demo panel's inline `var(--lh-small, 1.5)`: V1's 18 px, 20 px in Amharic.
+    const lhSmall = (lang: "en" | "am") =>
+      resolve(
+        "var(--lh-small)",
+        new Map([...tokens, ...rule(tokensCss, new RegExp(`^\\[lang\\|="${lang}"\\]$`))]),
+      );
+    expect([lhSmall("en"), lhSmall("am")]).toEqual(["18px", "20px"]);
   });
 });
 
@@ -509,6 +524,26 @@ describe("V1 and V2 names stay in their own files (until F36)", () => {
     expect(files.filter((path) => V1_FILES.has(path)).length).toBe(
       [...V1_FILES].filter((path) => existsSync(repo(path))).length,
     );
+  });
+
+  it("every token a source file reads with var() is declared", () => {
+    // A token removed from tokens.css or the theme that a file still reads inline (`var(--lh-small, 1.5)`) would
+    // silently fall back. Tailwind's own (`--tw-*`), next/font's `--font-inter` and component variables aren't tokens.
+    const known = new Set([
+      ...rules(tokensCss).flatMap((r) => [...r.decls.keys()]),
+      ...theme.keys(),
+    ]);
+    const TOKEN = /^--(c|e|r|t|lh|fs|fw|s|m|ring|color|text|radius|shadow|spacing|font)-/;
+    const unknown = sourceFiles().flatMap((path) =>
+      [...readFileSync(repo(path), "utf8").matchAll(/var\(\s*(--[\w-]+)/g)]
+        .map((m) => m[1]!)
+        .filter(
+          (name) =>
+            TOKEN.test(name) && !name.endsWith("-") && name !== "--font-inter" && !known.has(name),
+        )
+        .map((name) => `${path}: ${name}`),
+    );
+    expect(unknown).toEqual([]);
   });
 
   it("V1 files use no name V2 revalued or added", () => {

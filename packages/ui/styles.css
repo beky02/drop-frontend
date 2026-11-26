@@ -19,8 +19,8 @@
  * `shadow-card`, `--t-h1` → `text-h1`, `--s-3` → `p-s-3`, `--tap-min` → `min-h-tap-min`). Three names V1 already uses
  * with another value keep V1's until F36 deletes V1 (`features/wait` and `features/live` may not be edited before F23,
  * so V1's uses can't be moved as F20b moved the colours): V2 writes `rounded-v2-card` (16), `rounded-v2-btn` (18) and
- * `text-v2-body` (15/20) instead, and F36 renames them back. src/tokens.test.ts keeps V1 and V2 names out of the same
- * file.
+ * `text-v2-body` (15/20) instead; F36 renames them back or keeps them. src/tokens.test.ts keeps V1 and V2 names out of
+ * the same file.
  *
  * Fonts (ADR-F07): Inter comes from next/font in each app (`--font-inter`). Amharic has no web font: Inter has no
  * Ethiopic glyphs, so they fall through to the phone's Ethiopic font (Noto Sans Ethiopic on Android, named in

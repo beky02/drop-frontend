@@ -192,6 +192,7 @@
  * on `<html lang>`.
  */
 [lang|="am"] {
+  --lh-small: var(--lh-caption); /* V1 (until F36): the live-demo panel reads it inline */
   --t-micro: 13px;
   --lh-micro: 20px;
   --lh-caption: 20px;
@@ -200,6 +201,7 @@
   --lh-body-l: 24px;
 }
 [lang|="en"] {
+  --lh-small: var(--lh-caption); /* V1 (until F36) */
   --t-micro: 12px;
   --lh-micro: 16px;
   --lh-caption: 18px;
