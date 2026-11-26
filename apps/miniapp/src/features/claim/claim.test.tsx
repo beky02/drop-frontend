@@ -8,6 +8,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TAP_LATCH_MS } from "@drop/ui";
+import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { renderLiveRoom } from "../../test/live-room";
 import { ClaimRoute } from "./claim-screen";
 
@@ -74,6 +75,7 @@ async function open(
     delay: options.delay,
     locale: options.locale,
     route: ({ api, session }) => <ClaimRoute api={api} session={session} />,
+    copy: PAGE_MESSAGES.claim,
   });
   await run(50);
   return page;

@@ -1,12 +1,13 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { useMessages, useTranslations, type IntlError } from "use-intl";
+import { useMessages, useTimeZone, useTranslations, type IntlError } from "use-intl";
 import { describe, expect, it, vi } from "vitest";
 import { messages as common } from "./messages/common";
 import { messages as notFound } from "./messages/notFound";
 import { messages as placeholder } from "./messages/placeholder";
-import { I18nProvider, createLocaleStore, type Locale } from "./provider";
-import { WithMessages } from "./with-messages";
+import { I18nProvider, TIME_ZONE, createLocaleStore, type Locale } from "./provider";
+import { inLocale } from "./namespaces";
+import { WithMessages, createMergeCache } from "./with-messages";
 
 const memory = () => {
   const values = new Map<string, string>();
@@ -73,6 +74,26 @@ describe("WithMessages", () => {
     expect(screen.getByRole("heading")).toHaveTextContent("Wallet");
   });
 
+  it("keeps the parent's time zone and error handling", () => {
+    function Zone() {
+      const t = useTranslations();
+      return (
+        <p>
+          {useTimeZone()} {t("live.bid")}
+        </p>
+      );
+    }
+    const { onError } = mount(
+      <WithMessages add={{ notFound }}>
+        <Zone />
+      </WithMessages>,
+    );
+    expect(screen.getByText(new RegExp(`^${TIME_ZONE} `))).toBeInTheDocument();
+    expect(TIME_ZONE).toBe("Africa/Addis_Ababa");
+    // The root's `onError`, not use-intl's default: the strict test mounts rely on it inside each page.
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: "MISSING_MESSAGE" }));
+  });
+
   it("keeps the parent's namespaces, and a namespace the parent already loaded", () => {
     function Both() {
       const t = useTranslations();
@@ -118,5 +139,30 @@ describe("WithMessages", () => {
 
     act(() => store.setLocale("am"));
     expect(seen.at(-1)).not.toBe(seen[0]);
+  });
+
+  it("a page's fresh namespace objects (a new payload) replace its cached set instead of adding to it", () => {
+    const cache = createMergeCache();
+    const parent = inLocale({ common }, "en");
+    // Each client navigation's RSC payload deserialises new objects with the same content.
+    const payload = () => ({ placeholder: structuredClone(placeholder) });
+    const first = cache.merge(parent, payload(), "en");
+    const again = payload();
+    const second = cache.merge(parent, again, "en");
+    cache.merge(parent, payload(), "en");
+    expect(cache.size(parent)).toBe(1);
+    expect(second).not.toBe(first);
+    expect(second.placeholder).toBe(again.placeholder.en);
+    // Another page's set is its own entry; the same objects again are a hit.
+    const other = { notFound };
+    expect(cache.merge(parent, other, "en")).toBe(cache.merge(parent, { ...other }, "en"));
+    expect(cache.size(parent)).toBe(2);
+  });
+
+  it("a parent that keeps one messages object across locales still gets the new language's added namespaces", () => {
+    const cache = createMergeCache();
+    const parent = inLocale({ common }, "en"); // e.g. a plain IntlProvider whose `messages` never changes
+    expect(cache.merge(parent, { placeholder }, "en").placeholder.wallet).toBe("Wallet");
+    expect(cache.merge(parent, { placeholder }, "am").placeholder.wallet).toBe("ዋሌት");
   });
 });

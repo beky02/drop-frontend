@@ -1,8 +1,8 @@
 // Test helpers for the live room (F06a), never imported by app code: `/drop/live?id=` as the app mounts it — the
 // app's API client and session, its QueryClient, its live store (the refetch after snapshots) on F05a's in-memory
 // fake live server, I18nProvider and SessionGate — against the shared mock API, called directly (no interception, so
-// fake timers drive everything). The room's copy as the app loads it (F21d): the root's namespaces and `/drop/live`'s,
-// and a missing message throws; a test that mounts its own route gets every namespace.
+// fake timers drive everything). The copy as the app loads it (F21d, ./copy.tsx): `/drop/live`'s set unless the test
+// names another page's, or "all" for a router over several screens.
 import { MOCK_BASE_URL } from "@drop/api";
 import {
   createMockApi,
@@ -10,8 +10,7 @@ import {
   type ScenarioName,
   type ScenarioOptions,
 } from "@drop/api/mocks";
-import { I18nProvider, WithMessages, createLocaleStore, type Locale } from "@drop/i18n";
-import { ALL_NAMESPACES, throwOnMissing } from "@drop/i18n/testing";
+import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
 import { createLiveClient, type ChannelError, type DropMessage } from "@drop/live";
 import type { FakeLive } from "@drop/live/testing";
 import { FAKE_LIVE_URL } from "@drop/live/testing";
@@ -26,12 +25,12 @@ import { createAppApi } from "../lib/api";
 import { AppLiveProvider, createAppLive, refetchUserState } from "../lib/live";
 import { PAGE_MESSAGES } from "../lib/page-messages";
 import { createAppQueryClient } from "../lib/query-client";
-import { ROOT_MESSAGES } from "../lib/root-messages";
 import type { Session } from "../lib/session";
 import { SessionGate } from "../lib/session-gate";
 import type { ApiClient } from "@drop/api";
 import type { BidPrompts } from "../features/live/bid-prompts";
 import { memoryStorage, problem } from "./app";
+import { PageCopy, rootCopy, type TestCopy } from "./copy";
 
 /** What a route under test is mounted with: the app's API client, session and the room's bid prompts. */
 export interface RouteDeps {
@@ -50,11 +49,10 @@ export interface LiveRoomOptions {
   mock?: MockApi;
   /** This tab's sessionStorage (default: a new one): pass the same one again for a reload. */
   storage?: Storage;
-  /**
-   * The route to mount (default `/drop/live`, with only its own copy): the waiting room (F07a), or a test router over
-   * several, with every namespace.
-   */
+  /** The route to mount (default `/drop/live`): the waiting room (F07a), or a test router over several. */
   route?: (deps: RouteDeps) => ReactNode;
+  /** The page's copy (default `/drop/live`'s, strict): the route's own `PAGE_MESSAGES` set, or "all" for a router. */
+  copy?: TestCopy;
 }
 
 /** One page load of the room (the caller sets `?id=` in its next/navigation mock first). */
@@ -66,7 +64,8 @@ export async function renderLiveRoom(
     delay,
     mock = createMockApi({ liveUrl: FAKE_LIVE_URL }),
     storage = memoryStorage(),
-    route,
+    route = (deps) => <LiveRoute {...deps} />,
+    copy = PAGE_MESSAGES.live,
   }: LiveRoomOptions = {},
 ) {
   /** Every request that left the app, in order: whose token it carried and its key (F06f SEC1). */
@@ -110,28 +109,17 @@ export async function renderLiveRoom(
   store.setLocale(locale);
   const prompts = createBidPrompts(() => storage);
   /** Each mount of the route: a new `n` unmounts the room and mounts it again (Back and forward). */
-  const deps = { api: app.api, session: app.session, prompts };
   const tree = (n: number) => (
     <QueryClientProvider client={client}>
-      {route ? (
-        <I18nProvider messages={ALL_NAMESPACES} store={store}>
-          <AppLiveProvider live={live}>
-            <SessionGate session={app.session}>
-              <Fragment key={n}>{route(deps)}</Fragment>
-            </SessionGate>
-          </AppLiveProvider>
-        </I18nProvider>
-      ) : (
-        <I18nProvider messages={ROOT_MESSAGES} store={store} onError={throwOnMissing}>
-          <AppLiveProvider live={live}>
-            <SessionGate session={app.session}>
-              <WithMessages add={PAGE_MESSAGES.live}>
-                <LiveRoute key={n} {...deps} />
-              </WithMessages>
-            </SessionGate>
-          </AppLiveProvider>
-        </I18nProvider>
-      )}
+      <I18nProvider {...rootCopy(copy)} store={store}>
+        <AppLiveProvider live={live}>
+          <SessionGate session={app.session}>
+            <PageCopy copy={copy}>
+              <Fragment key={n}>{route({ api: app.api, session: app.session, prompts })}</Fragment>
+            </PageCopy>
+          </SessionGate>
+        </AppLiveProvider>
+      </I18nProvider>
     </QueryClientProvider>
   );
   let mounts = 0;

@@ -17,7 +17,9 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveRoute } from "../live/live-room-screen";
+import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { memoryStorage } from "../../test/app";
+import type { TestCopy } from "../../test/copy";
 import { renderLiveRoom, serve, type RouteDeps } from "../../test/live-room";
 import { createPendingTopups } from "../topup/pending-topup";
 import { WaitRoute } from "./wait-screen";
@@ -152,15 +154,19 @@ async function open({
   mock = joinedMock(),
   route,
   delay,
+  copy,
 }: {
   mock?: MockApi;
   route?: (deps: RouteDeps) => ReactNode;
   delay?: (path: string) => Promise<void> | undefined;
+  /** `/drop/wait`'s copy unless the route is a router over several screens ("all"). */
+  copy?: TestCopy;
 } = {}) {
   const app = await renderLiveRoom(fake, {
     mock,
     delay,
     route: route ?? ((deps) => <WaitRoute api={deps.api} session={deps.session} />),
+    copy: copy ?? PAGE_MESSAGES.wait,
   });
   await run(50); // the drop, the ticket, the socket, the sub, its reply, the first pong
   return app;
@@ -261,6 +267,7 @@ describe("B1 — the waiting room from the server's state", () => {
     const held = new Promise<void>((resolve) => (release = resolve));
     const app = await open({
       route: (deps) => <Router {...deps} />,
+      copy: "all",
       delay: (path) => (path === `/drops/${TV}/me` ? held : undefined),
     });
     // What the cache held from before the join: not registered, nothing spent, the ETB 85 before the entry fee.
@@ -484,7 +491,7 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
       const path = useSyncExternalStore(navigation.subscribe, navigation.path);
       return path.startsWith("/drop/live") ? <LiveRoute {...deps} /> : <WaitRoute {...deps} />;
     }
-    await open({ route: (deps) => <Router {...deps} /> });
+    await open({ route: (deps) => <Router {...deps} />, copy: "all" });
     expect(document.querySelector("[data-waiting]")).not.toBeNull();
 
     // Every node added from the `started` on: none may be (or hold) the waiting room.
@@ -584,6 +591,7 @@ describe("registration (plan D4, D5)", () => {
     const held = new Promise<void>((resolve) => (release = resolve));
     const app = await open({
       route: (deps) => <Router {...deps} />,
+      copy: "all",
       delay: (path) => (path === `/drops/${TV}/me` ? held : undefined),
     });
     // What the live room (watching, before the join) left in the cache; the join's refetch is still on its way.
@@ -606,7 +614,7 @@ describe("registration (plan D4, D5)", () => {
       return path.startsWith("/drop/wait") ? <WaitRoute {...deps} /> : null;
     }
     const mock = joinedMock();
-    const app = await open({ mock, route: (deps) => <Router {...deps} /> });
+    const app = await open({ mock, route: (deps) => <Router {...deps} />, copy: "all" });
     app.client.setQueryData(queryKeys.dropMe(TV), PRE_JOIN);
     mock.handlers.unshift(mock.scenario("myDrop:NETWORK"));
     act(() => navigation.setUrl(`/drop/wait/?id=${TV}`));

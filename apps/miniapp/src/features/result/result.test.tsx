@@ -6,6 +6,7 @@ import { FAKE_LIVE_URL, createFakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { renderLiveRoom } from "../../test/live-room";
 import { ResultRoute } from "./result-screen";
 
@@ -91,6 +92,7 @@ async function open(id: string, mock: MockApi = createMockApi({ liveUrl: FAKE_LI
   const page = await renderLiveRoom(createFakeLive(), {
     mock,
     route: ({ api, session }) => <ResultRoute api={api} session={session} />,
+    copy: PAGE_MESSAGES.result,
   });
   await run(50);
   return page;
@@ -401,6 +403,7 @@ describe("the result screen (F08a)", () => {
     await renderLiveRoom(createFakeLive(), {
       delay: (path) => (path.endsWith("/result") ? held : undefined),
       route: ({ api, session }) => <ResultRoute api={api} session={session} />,
+      copy: PAGE_MESSAGES.result,
     });
     await run(50);
     const region = document.querySelector('[aria-live="polite"][data-outcome]');

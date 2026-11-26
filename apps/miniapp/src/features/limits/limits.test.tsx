@@ -8,6 +8,7 @@ import { TAP_LATCH_MS } from "@drop/ui";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { holdRequests, openScreen } from "../../test/screen";
 import { LimitsScreen } from "./limits-screen";
 
@@ -34,7 +35,7 @@ afterEach(() => mock.reset());
 afterAll(() => mock.close());
 
 const open = (options: Parameters<typeof openScreen>[1] = {}) =>
-  openScreen((deps) => <LimitsScreen {...deps} />, options);
+  openScreen((deps) => <LimitsScreen {...deps} />, { copy: PAGE_MESSAGES.limits, ...options });
 /** Text with the no-break spaces that keep amounts whole read as spaces. */
 const text = (node: Element | null | undefined) => node?.textContent?.replaceAll(" ", " ") ?? "";
 const addis = (iso: string) =>

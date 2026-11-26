@@ -9,6 +9,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { publicLinks } from "../../lib/public-links";
+import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { openScreen } from "../../test/screen";
 import { FairnessRoute } from "./fairness-screen";
 import { addisDay } from "./fairness-view";
@@ -58,7 +59,10 @@ const links = publicLinks(MOCK_BASE_URL);
 
 function open(href: string, options: Parameters<typeof openScreen>[1] = {}) {
   navigation.setUrl(href);
-  return openScreen((deps) => <FairnessRoute api={deps.api} links={links} />, options);
+  return openScreen((deps) => <FairnessRoute api={deps.api} links={links} />, {
+    copy: PAGE_MESSAGES.fairness,
+    ...options,
+  });
 }
 /** Past the button's tap latch (F03a), so the next tap counts. */
 const pastLatch = () => new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50));
@@ -406,7 +410,10 @@ describe("F4 Fairness, one drop's log", () => {
 
   it("is in Amharic when the locale is am", async () => {
     navigation.setUrl(`/settings/fairness/?id=${LOST}`);
-    await openScreen((deps) => <FairnessRoute api={deps.api} links={links} />, { locale: "am" });
+    await openScreen((deps) => <FairnessRoute api={deps.api} links={links} />, {
+      locale: "am",
+      copy: PAGE_MESSAGES.fairness,
+    });
     expect(await screen.findByText("ይህ ጨረታ በዚያ ቀን ሃሽ ውስጥ አለ።")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "ፍትሃዊነት" })).toBeInTheDocument();
   });

@@ -1,6 +1,5 @@
 import type { ApiClient } from "@drop/api";
 import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
-import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -8,6 +7,7 @@ import { createAppQueryClient } from "../lib/query-client";
 import type { Session } from "../lib/session";
 import { SessionGate } from "../lib/session-gate";
 import { bootApp, memoryStorage } from "./app";
+import { PageCopy, rootCopy, type TestCopy } from "./copy";
 import { ForgetPreviousUser } from "./providers";
 
 /**
@@ -20,9 +20,12 @@ export async function openScreen(
   {
     locale = "en",
     prepare,
+    copy = "all",
     ...options
   }: Parameters<typeof bootApp>[0] & {
     locale?: Locale;
+    /** The page's `PAGE_MESSAGES` set (strict: a missing message throws), or every namespace (default). */
+    copy?: TestCopy;
     /** Set query defaults before anything is fetched (e.g. no back-off before a retry). */
     prepare?: (client: QueryClient) => void;
   } = {},
@@ -34,10 +37,10 @@ export async function openScreen(
   prepare?.(client);
   const view = render(
     <QueryClientProvider client={client}>
-      <I18nProvider messages={ALL_NAMESPACES} store={store}>
+      <I18nProvider {...rootCopy(copy)} store={store}>
         <ForgetPreviousUser client={client} session={app.session}>
           <SessionGate session={app.session}>
-            {route({ api: app.api, session: app.session })}
+            <PageCopy copy={copy}>{route({ api: app.api, session: app.session })}</PageCopy>
           </SessionGate>
         </ForgetPreviousUser>
       </I18nProvider>

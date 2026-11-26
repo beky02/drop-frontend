@@ -6,36 +6,44 @@ import type { Messages } from "./app-config";
 import { inLocale, type Namespaces } from "./namespaces";
 import type { Locale } from "./provider";
 
-/** Each namespace object's identity, as a number for the cache key. */
-const ids = new WeakMap<object, number>();
-let lastId = 0;
-function idOf(namespace: object): number {
-  let id = ids.get(namespace);
-  if (id === undefined) ids.set(namespace, (id = ++lastId));
-  return id;
-}
-
 /**
- * The merged messages per parent messages object (one per locale: the root's is memoised on it), then per `ns:id,…`:
- * the same namespace objects give the same messages object, so the nested provider's value changes only with the
- * parent (the locale), never with a new `add={{…}}` literal (a client component's re-render, the room's tick above it).
+ * Merged messages per parent messages object, then one entry per set of namespace names, kept while it gets the same
+ * namespace objects in the same locale. A new `add={{…}}` literal (a client component's re-render, the room's tick
+ * above it) gives the same messages object, so the nested provider's value changes only with the parent or the
+ * locale. A page's fresh RSC payload (new objects, same names) replaces its entry, so a session's navigations don't
+ * pile up copies of each page (F21d review P1/Q2). Exported for its test.
  */
-const merged = new WeakMap<Messages, Map<string, Messages>>();
-
-function mergeOnce(parent: Messages, add: Namespaces, locale: Locale): Messages {
-  const key = Object.entries(add)
-    .map(([ns, messages]) => `${ns}:${idOf(messages)}`)
-    .join(",");
-  let byKey = merged.get(parent);
-  if (!byKey) merged.set(parent, (byKey = new Map()));
-  let messages = byKey.get(key);
-  if (!messages) {
-    // A namespace the parent already has is kept, not replaced.
-    messages = { ...inLocale(add, locale), ...parent };
-    byKey.set(key, messages);
-  }
-  return messages;
+export function createMergeCache() {
+  const ids = new WeakMap<object, number>();
+  let lastId = 0;
+  const idOf = (namespace: object): number => {
+    let id = ids.get(namespace);
+    if (id === undefined) ids.set(namespace, (id = ++lastId));
+    return id;
+  };
+  const byParent = new WeakMap<
+    Messages,
+    Map<string, { ids: string; locale: Locale; messages: Messages }>
+  >();
+  return {
+    merge(parent: Messages, add: Namespaces, locale: Locale): Messages {
+      const names = Object.keys(add).join(",");
+      const objects = Object.values(add).map(idOf).join(",");
+      let bySet = byParent.get(parent);
+      if (!bySet) byParent.set(parent, (bySet = new Map()));
+      const kept = bySet.get(names);
+      if (kept?.ids === objects && kept.locale === locale) return kept.messages;
+      // A namespace the parent already has is kept, not replaced.
+      const messages = { ...inLocale(add, locale), ...parent };
+      bySet.set(names, { ids: objects, locale, messages });
+      return messages;
+    },
+    /** How many sets a parent holds. */
+    size: (parent: Messages): number => byParent.get(parent)?.size ?? 0,
+  };
 }
+
+const cache = createMergeCache();
 
 type WithMessagesProps = {
   /** The namespaces this page reads beyond its parent's: `{ live, detail }` from `@drop/i18n/messages/<ns>`. */
@@ -52,7 +60,7 @@ export function WithMessages({ add, children }: WithMessagesProps) {
   const locale = useLocale();
   const parent = useMessages();
   return (
-    <IntlProvider locale={locale} messages={mergeOnce(parent, add, locale)}>
+    <IntlProvider locale={locale} messages={cache.merge(parent, add, locale)}>
       {children}
     </IntlProvider>
   );
