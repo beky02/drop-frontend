@@ -1,4 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 // tokens.css must say exactly what the V2 handoff's tokens.css says (ADR-F06: designers' changes are copied into it),
@@ -413,7 +415,9 @@ const ROOTS = [
   "packages/ui/src",
 ];
 const SKIP = new Set(["packages/ui/src/tokens.test.ts", "packages/ui/src/contrast.test.ts"]);
-const repo = (path: string) => new URL(`../../../${path}`, import.meta.url);
+// String paths: under jsdom, `URL` is jsdom's, which `existsSync` quietly refuses (it would see no files at all).
+const REPO = join(fileURLToPath(import.meta.url), "../../../..");
+const repo = (path: string) => join(REPO, path);
 
 /** Which class prefixes read each theme namespace. */
 const PREFIXES: Record<string, string> = {
@@ -497,6 +501,14 @@ describe("V1 and V2 names stay in their own files (until F36)", () => {
     const neutral =
       '"text-title text-micro rounded-sheet bg-white text-indigo px-4 max-w-md text-v1-bodyx"';
     expect([...find(v1, neutral), ...find(v2, neutral)]).toEqual([]);
+  });
+
+  it("reads every V1 file that still exists, and only source files", () => {
+    const files = sourceFiles();
+    expect(files.length).toBeGreaterThan(250);
+    expect(files.filter((path) => V1_FILES.has(path)).length).toBe(
+      [...V1_FILES].filter((path) => existsSync(repo(path))).length,
+    );
   });
 
   it("V1 files use no name V2 revalued or added", () => {
