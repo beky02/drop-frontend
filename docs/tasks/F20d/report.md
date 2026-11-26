@@ -20,6 +20,28 @@
 - **Not done:** the `pastLatch` sleeps in the other four join/top-up test files (F04b Q8) and `welcome.test.tsx` (F33);
   no app code; no shared helper in `src/test/`.
 
+## Review findings
+Panel on `35cdfe0`: spec-verifier PASS, quality-reviewer PASS, money-reviewer PASS. No BLOCKER or MAJOR. Fixes in
+`42e6b56`, not re-reviewed (MINOR only); each proven below.
+
+| id | reviewer | severity | summary | decision |
+| --- | --- | --- | --- | --- |
+| Q1 | quality | MINOR | use-join 429 case: `resendAt` read from a clock that moves with real time; two `waitFor`s before the jump poll in real time, so a slow run could see the resend early or pass a negative tick | fixed in `42e6b56`: `flush()` + `expect` instead of the `waitFor`s, and `expect(left).toBeGreaterThan(50)` before the jump. Proof: green 3/3; R1 ×0 red (now at the "2 sends" check), R1' ×2 red (no resend 50 ms after) |
+| Q2 | quality | MINOR | `pass` means a single jump in use-join and a stepped one in kept-order; `answer()` and `flush()` wrote the jump two ways | fixed in `42e6b56`: use-join's helper is `jump`, used by both |
+| Q3 | quality | MINOR | the minute cases' comment promised "nothing … is on its way" | fixed in `42e6b56`: it says only what the single jump gives (the limit counts from the tap) |
+| Q4 | quality | MINOR (older than F20d) | 5f "/me never answers": "not resent by itself for another limit" was checked at the first limit, so a resend one limit later was invisible | fixed in `42e6b56`: `pass(SHORT_WAIT_MS)` before the check. Proof: break "the join resends `/me` one limit after its NotSent" (`use-join.ts` onError, temporary) → red with the fix ("length 1 but got 2"), green on the file before it (`4af0256`'s) |
+| M1 | money | MINOR | "nothing more was sent" checks get far fewer real I/O turns than on real timers (5–15 steps for 50–150 ms); only 5f's is proven by a break | measured, no change: N1 with 5f's `pass(100)` cut to `pass(1)` (a single step) is still red 3/3, at the negative check (line 1053). A wrong request one MSW round trip deep lands within one step; the smallest such check (`pass(50)`) has five |
+| S1 | spec | MINOR | the BACKLOG "From F20a" row isn't ticked in the report yet | done: Acceptance criteria "owner" row and Follow-ups below (for the PM to tick in BACKLOG.md) |
+| S2 | spec | MINOR | F22a is on main: kept-order not yet run on its mocks | done: main merged (`6ccd879`), the three files 117/117 twice, then `pnpm verify` below |
+| S3 | spec | MINOR | the plan's L2 row expected 2h to catch it | fixed in `42e6b56`: the row points to the report |
+
+Notes (no decision needed):
+- M6's `if (isBusy(again)) expect(label(again))…` is conditional (older than F20d); on the fake clock "again" arrives
+  ~1.1 s after the tap, inside its 1.5 s limit, so the branch runs (spec, money).
+- The breaks' raw output lives only in the session scratchpad; the Tests proven table is the record (money).
+- L2: whether `Button.test.tsx` covering the latch's existence satisfies AC1's "per latch": the latch kept-order relies
+  on (that it ends) is L1's (spec, quality).
+
 ## Automated gate
 Lean gate before review (docs/v2/plan.md §4), on `4af0256` (lane B's F22a session was working during the first
 measurements and idle later; noted per run).
@@ -34,6 +56,9 @@ measurements and idle later; noted per run).
 | `pnpm build` | PASS (2 tasks, uncached) | `pnpm build` |
 | `pnpm size` | PASS, unchanged: /drop/live 279.55 kB (largest), /drop 273.77, /drop/wait 271.55, /claim 265.61, /drop/result 265.99, /settings/fairness 265.53, /settings/limits 264.6, /settings 263.9, /settings/how 258.35, /welcome 256.42, /settings/help 252.49, /practice 252.47, /wallet 252.45 (limit 300) | `pnpm size` |
 | Area e2e | n/a: no screen changes (`frames: []`, `touches_ui: false`) | none |
+| Two runs at once | each 117 green in 11.5 s (no slowdown; the 5× above comes from a full check's many workers) | the three files twice in parallel, on `35cdfe0` |
+| After the fixes and main merged | the three files 117/117 twice (11.3 s, 11.0 s) on F22a's moved mocks | on `6ccd879` (main `fb13941` merged) |
+| **Final `pnpm verify`** | **PASS** (exit 0, 5m37s) on `6ccd879`: check (30 tasks; miniapp 54 files / 1063 tests, api 1263, ui 501, live 222, core-ts 164 with the golden CSVs, config 57, i18n 19, telebirr 15; root 147), i18n keys, contract types, Prettier, static export (source and out), build, size (unchanged: /drop/live 279.55 kB largest, /drop 273.77, /drop/wait 271.56; limit 300), Playwright 14 + 801 + 2 passed, no retries | `pnpm verify` |
 
 ## Tests proven
 Each break was a temporary edit to the code under test (never committed), run against the converted file, then
@@ -70,3 +95,48 @@ third guard holds).
   and comments. `waitFor`'s own polling still runs in real time (as before).
 - **Static export, boundaries, privacy, copy, screens:** not touched (three test files).
 - **Docs:** plan.md's Files and AC table match the commits (`f98aae9`, `8c5beb6`, `32ca44e`).
+
+## Acceptance criteria
+| AC | Status | Evidence |
+| --- | --- | --- |
+| 1 | PASS | kept-order on fake timers from `beforeEach`; 87 = 87 case names (sorted diff: none); Σ 170.1 s → 10.3–10.7 s (3 runs); breaks D1–D4 and L1 red, restored green (Tests proven); L2 shows the latch was never what held 2h (main's file too); N1 shows a stepped jump still lets a late wrong request show, down to a single step (M1); Q4's break shows 5f now sees a resend one limit later |
+| 2 | PASS | use-join: no `setTimeout` left (`rg`); `answer()`/`flush()` jump 5 ms; the 429 case bounded on both sides of its `Retry-After`, with no `waitFor` before it (Q1); 7 = 7 names; Σ 2.0 s → 1.1 s; R1 (×0) and R1' (×2) red before and after Q1 |
+| 3 | PASS | `pnpm check` on `32ca44e` (miniapp 1063 tests), and the final `pnpm verify` on `6ccd879` (Automated gate) |
+| owner | PASS | fairness "the bid log pages on…" has its own 15 s timeout (`32ca44e`); 2.7 s alone, 3.2 s beside a check. BACKLOG "From F20a" row ("Before two lanes run an uncached `pnpm check` at once…"): **done here**, for the PM to tick |
+
+## Screens
+None: no screen changes (`frames: []`).
+
+## Gaps
+- `waitFor`'s own polling still runs in real time (about 50 ms per unmet check); that is most of what is left of the
+  10 s. Taking it out means a jest global for Testing Library or a loop in place of every `waitFor`/`findBy`: not done
+  (plan).
+- Two lanes' full checks at once were not measured (one check beside the three files was, and two runs of the files in
+  parallel): the 15 s ceilings in kept-order and fairness are the margin.
+- The review fixes (`42e6b56`) were not re-reviewed (MINOR only); each is proven by its break or rerun above.
+- The breaks run against the converted files on this branch; on main's real-time files only L2, N1 and the dropped 1f
+  break were compared.
+
+## What changed
+- `kept-order.test.tsx` (87 cases) runs on fake timers that follow real time: about 170 s → 10.5 s of every uncached
+  `pnpm check`; each wait it slept through is a stepped jump of the fake clock.
+- `use-join.test.tsx` (7 cases) has no real-time wait left, and its 429 case now bounds the resend on both sides of the
+  `Retry-After`.
+- `fairness.test.tsx` › "the bid log pages on…" has its own 15 s timeout (the owner's fold-in).
+- No app code, contract, MSW handler, screen or bundle change.
+
+## Deviations from the design
+None (no screens).
+
+## Contract requests
+None.
+
+## Follow-ups
+- **For the PM's board (BACKLOG.md):** tick "From F20a" › "Before two lanes run an uncached `pnpm check` at once:
+  `fairness.test.tsx` › 'the bid log pages on…'" (done here, `32ca44e`); rewrite the F04f row "fake timers next to
+  A11": the F20d part is done, the rest stays (next bullet, and `welcome.test.tsx` → F33); F04f's A11 → done by F20d.
+- The `pastLatch` sleeps in `join.test.tsx`, `money-actions.test.tsx`, `topup-sheet.test.tsx`,
+  `refresh-handover.test.tsx` (F04b Q8) and `fairness.test.tsx`: the same `pass()` approach (the rest of the F04f row).
+- A shared fake-timer helper in `src/test/` (`pass()`), once a second file needs it.
+- The PM's `docs/v2/plan.md` rows: §1 F20a's title still lists fake timers, §1/§2 have no F20d, §4's "F04f | A11"
+  row → F20d (the lead's scope).

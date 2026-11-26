@@ -1,7 +1,7 @@
 ---
 id: F20d
 title: "Fake timers in the kept-order and use-join tests"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F20b] # lane A, after F20b (the owner, 25 Nov 2026); it needs only F20a's board
 lane: A
 backend: [] # nothing: two test files
