@@ -24,14 +24,17 @@ and waits only on its frontend dependencies.
 
 | ID | Title | Size | Lane | Depends on | Backend |
 |---|---|---|---|---|---|
-| F20 | Parent, split into F20a, F20b, F20c (one task would be ~8 h) | — | — | — | — |
+| F20 | Parent, split into F20a, F20b, F20c, F20d, F20e, F20f (one task would be ~8 h) | — | — | — | — |
 | F20a | Lanes made safe: ports per checkout, `superseded`, fake timers, the e2e glob | M | alone | — | — |
 | F20b | V1 token aliases: free the three names V2 reuses | S | A | F20a | — |
-| F20c | `checkScreen()` and one e2e spec per area | M–L | B | F20a | — |
+| F20c | `checkScreen()` and its self-test (split from F20c → F20e, F20f, the owner 26 Nov) | S | B | F20a | — |
+| F20d | Fake timers in kept-order and use-join (split from F20a) | M | A | F20b | — |
+| F20e | One e2e spec per area, `routes.spec.ts`, the home load race | M | B | F20c | — |
+| F20f | Storybook's checks moved, the e2e typecheck | M | B | F20e | — |
 | F21 | V2 base: tokens, i18n per namespace, every V2 route, links | L | A | F20b | — |
 | F22 | Mocks and queries per area, the `x-implemented` gate | S | B | F20a | — |
-| F23 | Contract 0.13.0: sync and the breaking changes (fake server, live client) | L | B | F22, F20c | B17 |
-| F24 | V2 kit, app shell, zustand | L | A | F21 | — |
+| F23 | Contract 0.13.x (whatever drop-backend's main has; 0.13.2 today): sync and the breaking changes (fake server, live client) | L | B | F22, F20f | B17 |
+| F24 | V2 kit, app shell, zustand | L | A | F21, F20f | — |
 | F25 | Fake server for the core loop, `/config` | M | B | F23 | B17, B18 |
 | F26 | Home and the Drops tab | L | A | F24, F25 | B19, B21, B22, B23 |
 | F27 | Detail, bid prices, join, You're in | L | B | F24, F25 | B19, B20 |
@@ -143,15 +146,15 @@ use it.
   `join-key`, `room-state`, `bid-answer`, `readiness`, `result-view`, `claim-view`).
 - **A route over 290 KB first load blocks its merge** (the budget is 300 KB).
 
-## 5. Storybook's checks, moved (F20b, F20c)
+## 5. Storybook's checks, moved (F20f, F38)
 | What Storybook checked | Where it is checked now |
 |---|---|
 | axe, ≥ 48 px targets, nothing wider than 360, Amharic ≥ 13 px / 1.5 | `checkScreen()` in every route-state e2e test, en and am |
 | Reduced motion (banner, skeleton, clock pulse) | am states run with `reduce`; any running animation outside `[data-essential-motion]` fails |
-| Sheet focus trap, Escape, focus return | today's join sheet (F20c), then C1b (F27) |
-| AmountChips on one line | today's top-up sheet (F20c), then G1's chips (F26) |
-| Tabs arrow keys and End | today's Home (F20c), then G2 (F30) |
-| BottomNav slots and `aria-current` | today's Home (F20c), then the 4-tab shell (F24) |
+| Sheet focus trap, Escape, focus return | today's join sheet (F20f), then C1b (F27) |
+| AmountChips on one line | today's top-up sheet (F20f), then G1's chips (F26) |
+| Tabs arrow keys and End | today's Home (F20f), then G2 (F30) |
+| BottomNav slots and `aria-current` | today's Home (F20f), then the 4-tab shell (F24) |
 | `stories.test.tsx` state checks | each component's own Vitest test |
 | Story screenshots | the per-state PNGs from the same e2e tests |
 

@@ -2,7 +2,7 @@
 id: F24
 title: "V2 kit, app shell, zustand"
 status: todo # todo → in_progress → planned → verifying → done | blocked
-depends_on: [F21]
+depends_on: [F21, F20f] # F20f: F24 edits e2e/home.spec.ts, which F20e creates and F20f touches; never beside F20e or F20f
 lane: A
 backend: []
 owns:
