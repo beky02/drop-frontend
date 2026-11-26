@@ -23,24 +23,24 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 25 Nov 2026, main `1036ecc` ([F20b](F20b/spec.md) merged into local main; not pushed).
+Updated 26 Nov 2026, main `4ed3fec` ([F22a](F22a/spec.md) merged into local main; not pushed).
 
-- **In flight:** lane B [F22](F22/spec.md)'s first split, F22a (mocks per area) — `planned` on its branch
-  `task/F22a-mocks-per-area` (`fbb78bc`, worktree `.claude/worktrees/f22-mocks-per-area-b57603`); then F22b, F22c.
-- **Next:** lane A [F20d](F20d/spec.md) — fake timers in `kept-order.test.tsx` and `use-join.test.tsx` (M, ~1.5 h).
-  The owner's lane A order after F20b; `kept-order` alone holds over two minutes of every `pnpm check`.
-- **Then:** lane A [F21](F21/spec.md) — V2 base (L in plan §1: split at its scope) → [F24](F24/spec.md); lane B
-  F22b, F22c → [F20c](F20c/spec.md) → [F23](F23/spec.md) → [F25](F25/spec.md). After: [plan](../v2/plan.md) §2.
-- **Alongside, own session:** lane B F22a (in flight). F20d owns two mini-app test files, F22a
-  `packages/api/src/mocks/**`: no overlap; `kept-order` runs on mocks F22a moves, whose AC3 keeps them identical.
-- **Your asks:** yes to a one-line `fairness.test.tsx` timeout on main before F20d's gate runs beside F22a's (BACKLOG,
-  From F20a); the `.claude/` port lines (BACKLOG tooling); [money-copy.md](../v2/money-copy.md)'s `pending` lines by F27.
+- **In flight:** lane A [F20d](F20d/spec.md) — `verifying` on `task/F20d-fake-timers` (`35cdfe0`, worktree
+  `.claude/worktrees/f20d-fake-timers-ee05ba`): report written, review panel next.
+- **Next:** lane B [F22b](F22b/spec.md) — queries per area, every `queryFn` passes TanStack's `signal` (S, ~1 h).
+  Lane B's order (F22 → F20c → F23); F22b and F22c both hold F22, so F23; F22b closes F04f's A5.
+- **Then:** lane B [F22c](F22c/spec.md) — the `x-implemented` tables (S, ~1 h) → [F20c](F20c/spec.md) →
+  [F23](F23/spec.md) → [F25](F25/spec.md); lane A after F20d: [F21](F21/spec.md) (L: split at its scope) → [F24](F24/spec.md).
+- **Alongside, own session:** F20d (lane A, in flight): it owns three mini-app tests, F22b `packages/api/src/queries*`,
+  `index.ts`, `package.json`: no overlap. Low risk: a read now aborts on unmount; the second to merge re-runs both.
+- **Your asks:** block `packages/api/src/implemented.gen.ts` in `protect-files.mjs` (with your fix, or when F22c lands);
+  the `.claude/` port lines (BACKLOG tooling); [money-copy.md](../v2/money-copy.md)'s `pending` lines by F27.
 - **Your asks, design:** the 5 V2 canvas contradictions (design-spec §2.17) before the screens they touch.
 - **Pre-approved (the owner, 25 Nov 2026):** the 0.13.0 sync (F23) and B26's golden patch (F37).
 - **Waiting on others:** drop-backend's B17 merged 0.13.0 on its local main (`26f3677`) → [F23](F23/spec.md) syncs it
   with the breaking changes (not on its own: main would go red); B26's golden patch → [F37](F37/spec.md).
-- **Before real users:** BACKLOG §1's combined review pass (now with F20a's `7772e88` and F20b's `a7f6a30`), proposed
-  for F12.
+- **Before real users:** BACKLOG §1's combined review pass (now with F20a's `7772e88`, F20b's `a7f6a30` and F22a's
+  `67fd7b6`), proposed for F12.
 - **Deferred:** [F14](F14/spec.md), [F10c](F10c/spec.md), [F10d](F10d/spec.md), [F08b](F08b/spec.md) superseded by V2
   (plan §1); [F04f](F04f/spec.md) folded, closes with F33; [F06i](F06i/spec.md) with safer play (P5);
   [F04g](F04g/spec.md) phase 2 (top-ups); [F11](F11/spec.md), [F12](F12/spec.md) after F36.
@@ -112,7 +112,10 @@ Updated 25 Nov 2026, main `1036ecc` ([F20b](F20b/spec.md) merged into local main
 | [F20c](F20c/spec.md) | checkScreen() and one e2e spec per area | — | F20a | todo |
 | [F20d](F20d/spec.md) | Fake timers in the kept-order and use-join tests | — | F20b | todo |
 | [F21](F21/spec.md) | V2 base: tokens, i18n per namespace, every V2 route, links | — | F20b | todo |
-| [F22](F22/spec.md) | Mocks and queries per area, the x-implemented gate (split F22a–c on its branch) | — | F20a | in_progress |
+| [F22](F22/spec.md) | Mocks and queries per area, the x-implemented gate (F22a done; F22b, F22c open) | — | F20a | in_progress |
+| [F22a](F22a/spec.md) | Mocks per area | — | F20a | done |
+| [F22b](F22b/spec.md) | Queries per area, and every read aborts | — | F20a | todo |
+| [F22c](F22c/spec.md) | The x-implemented gate: the contract's marks as tables | — | F20a | todo |
 | [F23](F23/spec.md) | Contract 0.13.0: sync and the breaking changes | — | F22, F20c | todo |
 | [F24](F24/spec.md) | V2 kit, app shell, zustand | V2Home, V2HomeFirst, V2Drops, V2Winners, V2Me, V2Detail, … | F21 | todo |
 | [F25](F25/spec.md) | Fake server for the core loop, /config | — | F23 | todo |
