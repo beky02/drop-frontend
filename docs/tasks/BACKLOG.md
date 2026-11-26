@@ -43,6 +43,7 @@ touch. Proposed for F12. Not decided yet.
 | F22c | `8ce54be` | spec, quality, contract PASS (MINORs only) | `ca92bb1` (script and test code: Q1/C2 a path-level parameter's values and pending keyed per operation; Q2/C3 two marks with one key and one task kept; Q3 every problem in one refusal; C4 an unmarked `$ref` to a marked schema refused; C5 a `requestBody` property; Q4 Prettier asserted; Q5 `toEqual`; Q6 five x-pending cases; Q7 `found` asserted; S1 plan names). Red then green in the report: all (7 tests failing before the fix) |
 | F21a | `e160d39` | spec, quality, design-match, a11y-i18n PASS (MINORs only) | `d8e4ede` (S1 Amharic H1–H3 and Title at 1.5 via `text-v2-title`; Q1 the guard reads `var(--x, …)`, `text-(--x)` and theme variables; Q3 Tailwind's default shadows and `leading-*` reset; Q2, Q4–Q8 guard and contrast tests; A2 reduced motion on `::backdrop`; A4 the exact `muted` list), `b106f3a` docs only (S3, D3, A1, A6). Each proven by a break in the report |
 | F21b | `25e89a9` (code `733c0c0`) | spec, quality, a11y-i18n, perf-budget PASS (MINORs only); design-match not run (no screen or app file) | `175405a` (Q1 `check-i18n` compares every `index.ts` with one template; Q6 a file wrapped in its own namespace refused; A1 folder names are identifiers; Q3 the type case on `liveRoom.noSuchKey`; Q2 `e2e/routes.ts` comment; S1–S4, P1 docs). Red then green in the report: Q1, Q6, A1, Q3 |
+| F20c | `4232730` | spec PASS; quality FAIL (MAJOR Q1–Q3), a11y-i18n FAIL (MAJOR A1 = Q1, A2, A3); no BLOCKER. **V2's first MAJOR fixes merged without re-review** | `2f724a5` (e2e only, no app code: Q1/A1 the width rule checks inside vertical scrollers and the Sheet; Q2 MSW's "no handler" and escaped `net::ERR_*` fail; Q3 `251…` without the plus fails the phone rule; A2 the copy rules read `aria-label`, `alt`, `title`, `placeholder`; minors Q4, Q5, Q9–Q12, A5, S1–S5). A3 rejected (`tokens.test.ts` keeps V1 classes in V1 files). Red then green in the report: 13 tests. Re-review: quality, a11y-i18n on `e2e/check-screen.ts`, `e2e/fixtures.ts` |
 
 ## 2. Waiting on someone outside this repo
 
@@ -52,9 +53,9 @@ touch. Proposed for F12. Not decided yet.
   placeholder text on white; `--ring-focus` invisible on indigo surfaces (also presets' "selected" mark) and `--ring-1`
   as a field boundary 1.26:1 (`F21a A3`): an outer offset outline, for example.
 
-- [x] **The owner: F21b's AC3 rewording.** Accepted by the owner, 26 Nov 2026 (+2 kB stays; F21d's AC2 wins some back, F36 watches the total). The spec said each route's size stays equal; the folders added +2.03–2.05
-  kB gz per route (under the +3 kB trigger), so the implementing session reworded AC3 under docs/v2/plan.md's size
-  rules, not the owner (`F21b S2`). Accept it, or ask for the size back sooner; [F21d](F21d/spec.md)'s AC2 removes it.
+- [ ] **The owner (or a11y): axe's best-practice rules in `checkScreen()`** (`aria-dialog-name`, `empty-heading`,
+  `heading-order`, `landmark-unique`): today it runs WCAG tags only; these may fail V1 screens (`F20c A9`). Take before
+  F24's kit, or leave.
 - [ ] **drop-backend, request 014** (top-up final status): blocks [F04g](F04g/spec.md) (F04e's part B and A3), which
   blocks real top-ups. More urgent since 24 Nov 2026: every bid is paid from the balance (ADR-F09).
 - [ ] **drop-backend, request [020](../contract-requests/020-repeat-while-in-progress.md)** (what a repeat of an
@@ -344,11 +345,11 @@ Already in its spec: focus after a hand-over, `LocaleSync` after a hand-over, HT
   (`F02c P1`).
 - [ ] Per-screen localised `<title>`s and the cached-locale flash (`F01 A2`, `A5`).
 - [ ] Consolidate the live client's timers and handle clock jumps (`F05b D7/P3`, `Q5`, `L6`; `F05 L10`).
-- [ ] Cap the fake server's scopes and frame logs (`F05b SEC3`); a typecheck for `e2e/` (`F05b`).
+- [ ] Cap the fake server's scopes and frame logs (`F05b SEC3`). The `e2e/` typecheck (`F05b`) is in F20f's spec.
 
 ### From F20a — lanes and ports (25 Nov 2026)
-- [ ] **F20c —** block `LOCAL_LIVE_*` / `mocks/live-url` imports in `e2e/**` and `scripts/**` (4175 in Node, so a break
-  shows only in a lane): a lint rule or a root grep test, with F20c's e2e typecheck (`F20a Q7`).
+- [ ] **F20f (in its spec) —** block `LOCAL_LIVE_*` / `mocks/live-url` imports in `e2e/**` and `scripts/**` (4175 in Node,
+  so a break shows only in a lane): `e2e/imports.test.ts`, with F20f's e2e typecheck (`F20a Q7`).
 - [ ] **F23 —** a stale fake live server: `pnpm dev` keeps the one it started with and Playwright reuses it, so after a
   change to `e2e/fake-live-server.ts` or `packages/live/src/testing` it runs older code than the tests. A source hash
   on `/health` that the run checks, or a line in the fake server's README (`F20a` Gaps). F23 changes that server most.
@@ -367,8 +368,8 @@ F21a (merged `d93f708`) did the two F21 rows: the V1/V2 guard (`tokens.test.ts` 
 - [ ] **F23 (and any V1 edit) —** V1 code uses `text-v1-secondary`, `text-v1-body` and `shadow-v1-sheet`, never
   `text-text-2`/`text-text-3`/`shadow-sheet`, which carry V2's values since F21a; its guard now fails a V1 file that
   mixes them (`F20b` follow-up). Name it at F23's plan gate.
-- [ ] **F20c —** `home-demo-collapsed` captures before the product images and the balance chip load (a load race, one
-  run in three): its area spec waits for them before `checkScreen()` (`F20b D1`).
+- [ ] **F20e (in its spec) —** `home-demo-collapsed` captures before the product images and the balance chip load (a
+  load race, one run in three): its area spec waits for them before `checkScreen()` (`F20b D1`).
 - [ ] **F38 —** the stories F20b renamed were never rendered after the rename (`pnpm screens` dropped stories in
   F20a); F38's component tests are their first render since (`F20b` Gaps).
 
@@ -422,9 +423,8 @@ Fixes `ca92bb1` are in §1. On 0.12.1 every table in `implemented.gen.ts` is emp
   F22c (`implemented.gen.ts`). `contracts/` is denied to every session (`F22c C6`).
 
 ### From F21a — V2 tokens (26 Nov 2026)
-Fixes `d8e4ede`, `b106f3a` are in §1; the owner's three contrast calls for F24 are in §2.
-- [ ] **F20c (the owner's call at its gate) —** `checkScreen()`'s Amharic line-height ≥ 1.5 rule fails V1's headings
-  (Display 26/34, Title 18/24), which can't change before F36: exempt V1 headings or list them (`F21a` follow-up).
+Fixes `d8e4ede`, `b106f3a` are in §1; the owner's three contrast calls for F24 are in §2. The V1 headings row was done by
+F20c (`e2e/v1-exempt.ts`, merged `c3b004f`) and is removed.
 - [ ] **F24 —** a paragraph style `text-v2-para` (15/22, Amharic 15/23) in `styles.css` and the `[lang]` blocks, not
   `leading-[22px]` (Amharic would sit at 1.47) (`F21a D2`); the handoff's `.tabular`, `.clock-live`, `.btn-primary`,
   `.btn-secondary` become kit components; buttons take a min-height (an Amharic Body L two-line label is 48 px of text);
@@ -435,7 +435,7 @@ Fixes `d8e4ede`, `b106f3a` are in §1; the owner's three contrast calls for F24 
   the plain names once V1 is gone, or keep them; delete `src/v1-files.txt` and its guard.
 
 ### From F21b — namespace folders (26 Nov 2026)
-Fixes `175405a` are in §1; the owner's AC3 call is in §2. F21d's spec already carries perf-budget's notes (P2).
+Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's spec already carries perf-budget's notes (P2).
 - [ ] **F21d (spec fixes for its gate) —** `owns` misses files the common-only root breaks: `apps/miniapp/app/not-found.tsx`
   (reads `notFound.title`) and the provider mounts in `packages/ui` (`src/test/render.tsx`, `States.test.tsx`,
   `ClockCapsule.test.tsx`, `StartCountdown.test.tsx`, `stories.test.tsx`, `.storybook/preview.tsx`); `packages/ui`
@@ -447,8 +447,28 @@ Fixes `175405a` are in §1; the owner's AC3 call is in §2. F21d's spec already 
   `how`/`howItWorks`, `wait`/`waitingRoom`, `live`/`liveRoom`, `claim`/`claimConfirm`/`claimStatus`, `settings`/`me`):
   each plan says which it fills and when the V1 one goes (`F21b` a11y-i18n note).
 - [ ] **F34 —** `fairness.pledge` is an object in V1 and a string in the handoff: its call sites change with the copy.
+- [ ] **Each task's own gate (from F20c's split, 26 Nov 2026) —** specs still name F20c for work now in F20e or F20f:
+  `F21/spec.md` lines 22, 90, 102–105 (→ F20e); `F26` 83 and 116, `F27` 93, `F28` 73, `F30` 107 (→ F20f); `F38` 54
+  (→ "F20a, F20e, F20f"). `F21c/spec.md:27` kept both sides of a docs merge; glance at it at F21c's gate. Done on main
+  by the PM: plan.md §1 rows and §5, F24's `depends_on` (+ F20f).
 - [ ] **The PM, on main —** `docs/tasks/F36/spec.md:12` owns `packages/i18n/src/messages/{en,am}.json`, gone since
   F21b: point it at the V1 folders (`F21b` quality note).
+
+### From F20c — `checkScreen()` (26 Nov 2026)
+Merged `c3b004f`; fixes `2f724a5` are in §1, axe's rule set (A9) is the owner's in §2. F20e's two sweep states
+(`claim-we-call`'s `ownPhone`, `result-celebration` in am) and F20f's typecheck are in their specs.
+- [ ] **F23 (else F28, which replaces the room) —** the V1 live room's not-found link
+  (`features/live/live-room-screen.tsx:972`) gets `min-h-12` like its twin at :760, and its `e2e/v1-exempt.ts` row and
+  pin go; the plan gate adds those two e2e files to `owns` (`F20c` follow-up).
+- [ ] **F24 —** Tailwind's `--default-transition-duration` follows `--m-fast`, so `transition*` utilities without a
+  duration stop under reduced motion (`F20c A7`); the 40 px bell's 48 px hit area as the element's own box, or the target
+  rule taught `::before`/`::after` (`F20c A5`, design-spec O40).
+- [ ] **`checkScreen()`'s next edit (F20f's gate takes or leaves; else F36) —** deterministic motion: a non-colour
+  duration above 0 under reduce, or await finite animations (`F20c Q8, A7`); rAF, SMIL, video (`A6`); Amharic in
+  `placeholder`, input values, options and pseudo-elements (`A4`); cap the fake-live refusals and check their reason
+  (`Q7`); pin the `[data-essential-motion]` uses once one exists (`A8`); a test for `animations: "allow"` (`Q12`).
+- [ ] **F24 (the PM) —** `depends_on` misses F20f: F24 edits `e2e/home.spec.ts`, which F20e creates and F20f adds to
+  (F20c's "Left for the PM"); never run F24 beside F20e or F20f.
 
 ### Tooling and tests (small chores, no task)
 - [ ] The session: a test for a settled ticket's timer (`F05e LC8/Q8`); drop `attemptGen` for `ticketAbort`

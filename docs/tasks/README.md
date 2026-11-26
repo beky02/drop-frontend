@@ -23,26 +23,26 @@ Kept by the `project-lead` agent (`.claude/agents/project-lead.md`). `/task` rew
 starts and when it finishes. `/next` reads it, and `/pm` runs it task by task. To change the order, add a
 line under "Owner's notes" and the agent follows it.
 
-Updated 26 Nov 2026, main `45719ff` ([F21b](F21b/spec.md) merged into local main; not pushed).
+Updated 26 Nov 2026, main `c3b004f` ([F20c](F20c/spec.md) merged into local main; not pushed).
 
-- **In flight:** lane B [F20c](F20c/spec.md) — verifying on `task/F20c-check-screen` (report written; its merge
-  conflicts with main in `docs/tasks/F21c/spec.md`'s Depends-on line, docs only).
-- **Next:** lane A [F21d](F21d/spec.md) — `<WithMessages>`, a `common` + `states` root, the admin on `common` + `admin`,
-  the size table (M, ~1.5–2 h). Lane A's only ready task; F21c and F24 wait on it.
-- **Then:** lane B F20e → F20f → [F23](F23/spec.md) (0.13.2) → [F25](F25/spec.md); lane A [F21c](F21c/spec.md) (its
-  verify after F20e) → [F24](F24/spec.md) → [F26](F26/spec.md) Home, after F24 and F25.
-- **Alongside, own session:** F21d beside F20c/F20e: no `owns` overlap (F21d: `packages/i18n`, app pages, layouts,
-  providers; lane B: `e2e/`). `checkScreen()` fails on a console error, so it guards F21d's missing messages.
-- **Lanes:** one final `pnpm verify` at a time (F21a's ran 39 min and failed under the other lane's load; alone 84 s).
-- **Your asks:** F21b's AC3 size rewording (BACKLOG §2); a new ADR superseding ADR-F10's postponed-join and
-  funding-gate points (O6; before F25, F27, F29); F21d's gate: load only the active locale, take or leave (`F07a P4`).
+- **In flight:** lane A [F21d](F21d/spec.md) — verifying on `task/F21d-with-messages` (report written; lean gate, size
+  table, tests proven).
+- **Next:** lane B [F20e](F20e/spec.md) — one e2e spec per area, each state ending in `checkScreen()`, `routes.spec.ts`,
+  F20b D1's home race (M, ~1.5–2 h). Lane B's only ready task; F20f → F23 and F21c's verify wait on it.
+- **Then:** lane B [F20f](F20f/spec.md) → [F23](F23/spec.md) (0.13.2) → [F25](F25/spec.md); lane A F21d's merge →
+  [F21c](F21c/spec.md) (its verify after F20e) → [F24](F24/spec.md) (after F20f too) → [F26](F26/spec.md), after F25.
+- **Alongside, own session:** F20e beside F21d: no `owns` overlap (F21d: `packages/i18n`, pages, layouts, providers,
+  `not-found.tsx`, `packages/ui` mounts, `e2e/messages.spec.ts`; F20e: area specs, helpers). F24 never beside F20e/F20f.
+- **Lanes:** one final `pnpm verify` at a time. F20e merges main after F21d lands, before its final verify.
+- **Your asks:** OK F23's draft ADR superseding ADR-F10's postponed-join and funding-gate points (O6; before F25, F27,
+  F29); axe's best-practice rules in `checkScreen()`, take or leave (BACKLOG §2, `F20c A9`).
 - **Your asks, also:** money-copy.md's Home rows (§11, before F26); `APP_BUILD` (F25's gate); `contracts/SYNC.md:9`;
   the `.claude/` lines; design before F24: the 5 canvas contradictions (O41), F21a's three contrast calls (§2).
 - **Pre-approved (the owner, 25 Nov 2026):** the 0.13.0 sync (F23) and B26's golden patch (F37).
 - **Waiting on others:** drop-backend B19, B21–B23 unbuilt at 0.13.1 (assumed still at 0.13.2) → [F26](F26/spec.md)
   live mode (mocks meanwhile); B26's golden patch (clock, phase and resume CSVs) → [F37](F37/spec.md).
-- **Before real users:** BACKLOG §1's combined review pass (with F20a's `7772e88`, F20b's `a7f6a30`, F22a's `67fd7b6`,
-  F20d's `42e6b56`, F22b's `8357fad`, F22c's `ca92bb1`, F21a's `d8e4ede`, F21b's `175405a`), proposed for F12.
+- **Before real users:** BACKLOG §1's combined pass (F20a–F21b's fixes, and F20c's `2f724a5`: V2's first MAJOR fixes,
+  Q1–Q3 and A2, merged without re-review; e2e code only), proposed for F12.
 - **Deferred:** [F14](F14/spec.md), [F10c](F10c/spec.md), [F10d](F10d/spec.md), [F08b](F08b/spec.md) superseded by V2
   (plan §1); [F04f](F04f/spec.md) folded, closes with F33; [F06i](F06i/spec.md) with safer play (P5);
   [F04g](F04g/spec.md) phase 2 (top-ups); [F11](F11/spec.md), [F12](F12/spec.md) after F36.
@@ -115,11 +115,13 @@ Owner's notes:
 | [F12](F12/spec.md) | Hardening | all | all | blocked |
 | [F13](F13/spec.md) | Paid bids only: remove free bids from the mini-app | A2, C1, C3, C5 | F06d, F06g | done |
 | [F14](F14/spec.md) | Join a drop while it is live (superseded by F27, join while live, and F28, into the room; request 019 accepted into 0.13.0) | A2, A3, A4, A4b, G5 | F13, F04b, F06a, F07a | superseded |
-| [F20](F20/spec.md) | Storybook out, one screen-quality check, lanes made safe | — | — | in_progress |
+| [F20](F20/spec.md) | Storybook out, one screen-quality check, lanes made safe (F20a–F20d done; F20e, F20f open) | — | — | in_progress |
 | [F20a](F20a/spec.md) | Lanes made safe: ports per checkout, a scope per run, the e2e glob, superseded | — | — | done |
 | [F20b](F20b/spec.md) | V1 token aliases: free the three names V2 reuses | — | F20a | done |
-| [F20c](F20c/spec.md) | checkScreen() and one e2e spec per area | — | F20a | todo |
+| [F20c](F20c/spec.md) | checkScreen() and its self-test | — | F20a | done |
 | [F20d](F20d/spec.md) | Fake timers in the kept-order and use-join tests | — | F20b | done |
+| [F20e](F20e/spec.md) | One e2e spec per area, every state ending in checkScreen() | — | F20c | todo |
+| [F20f](F20f/spec.md) | Storybook's real-browser checks on today's screens, and a typecheck for e2e/ | — | F20e | todo |
 | [F21](F21/spec.md) | V2 base: tokens, i18n per namespace, every V2 route, links (F21a, F21b done; F21d, F21c open) | — | F20b | in_progress |
 | [F21a](F21a/spec.md) | V2 tokens: the handoff's tokens and theme, V1 kept by aliases, contrast | — | F20b | done |
 | [F21b](F21b/spec.md) | V2 base: i18n per namespace folders | — | F21a | done |
@@ -129,7 +131,7 @@ Owner's notes:
 | [F22a](F22a/spec.md) | Mocks per area | — | F20a | done |
 | [F22b](F22b/spec.md) | Queries per area, and every read aborts | — | F20a | done |
 | [F22c](F22c/spec.md) | The x-implemented gate: the contract's marks as tables | — | F20a | done |
-| [F23](F23/spec.md) | Contract 0.13.0: sync and the breaking changes | — | F22, F20c | todo |
+| [F23](F23/spec.md) | Contract 0.13.0: sync and the breaking changes | — | F22, F20f | todo |
 | [F24](F24/spec.md) | V2 kit, app shell, zustand | V2Home, V2HomeFirst, V2Drops, V2Winners, V2Me, V2Detail, … | F21 | todo |
 | [F25](F25/spec.md) | Fake server for the core loop, /config | — | F23 | todo |
 | [F26](F26/spec.md) | Home and the Drops tab | V2Home, V2HomeFirst, V2Drops | F24, F25 | todo |
