@@ -38,6 +38,7 @@ touch. Proposed for F12. Not decided yet.
 | F20a | `58e71b9` | spec, quality, security: MINORs only (no BLOCKER, no MAJOR); L1 a red gate in the AC1 lane run | `7772e88`: L1 (ports print plain digits under `FORCE_COLOR`), SEC1 (next.config always takes ports.mjs's fake-live port; any loopback `ws:` URL fails a live build), SEC2 (the admin's `start` stays on 3001), Q2–Q5 (fixed test paths, `DROP_PORT_BASE` stubs, `resolveFakeLivePort`, a digit boundary), Q8 (board test title), S2–S5 (docs). Red then green in the report: L1, SEC1, Q3, Q4, Q5; the others are test or doc edits |
 | F20b | `0426b17` | spec, quality, design, a11y PASS (MINORs only) | `a7f6a30` (Q1: the V1 alias pin in `tokens.test.ts` reads design-spec-v1.md itself and fails on a fourth alias; test code only, red then green in the report); `10f4286` docs only (S1, S2, D1) |
 | F22a | `5af0d44` | spec, quality, money, contract PASS (MINORs only) | `67fd7b6` (M1 join's sample spend, wallet's ledger and `me.limits` compared; Q1 every composer lists all 13 areas; Q4 no area value-imports a composer; Q2 co-located area tests allowed; Q3, Q5, Q6 comments). Red then green in the report: M1, Q1, Q4, Q2; C1, S1, S2 report or spec text only |
+| F20d | `35cdfe0` | spec, quality, money PASS (MINORs only) | `42e6b56` (test code only: Q1 use-join's 429 resend bounded on both sides of `Retry-After` with no real-time `waitFor` before the jump; Q2 one `jump` helper; Q3 a comment; Q4 kept-order 5f checks a `/me` resend one limit later; S3 a plan row). Red then green in the report: Q1 (R1, R1'), Q4; Q2, Q3, S3 naming, comment or doc edits |
 
 ## 2. Waiting on someone outside this repo
 
@@ -110,7 +111,7 @@ V2 task, whose plan gate takes or leaves them:
 | F14 | F27 + F28 |
 | F10 / F10c / F10d | F34 |
 | F08 / F08b | F35 |
-| F04f | its spec note: A11 → F20d (was F20a's AC5, the owner's split of 25 Nov 2026), A5 → F22b, A13 → F24, A4 → F27, SEC1/SEC2 → F33 |
+| F04f | its spec note: A11 → F20d (done, merged `fe412b1`), A5 → F22b, A13 → F24, A4 → F27, SEC1/SEC2 → F33 |
 | F04f's M4 | F04g |
 | F06i | parked with safer play (P5) |
 | F11 | after F36 |
@@ -193,11 +194,11 @@ is under "After F07b" above. From F04e's report and older rows, for each gate:
 - [ ] **F04f — SEC3** (older than F04e's diff): `forgetPreviousUser` sets the identity before its reset batch, so a
   throw leaves the previous user's cache; set it after (`lib/query-client.ts`, `F04e SEC3`). Else F12.
 - [ ] **F04f —** `retry()` during a refresh (`F05e Q5`), in the same `lib/session.ts`.
-- [ ] **F04f → F20d, F33 —** fake timers next to A11: `use-join.test.tsx`'s helpers (`answer()` and A1's `flush()` keep
-  a 5 ms flush; `F04e Q6`'s rest) and its join cases **moved to [F20d](F20d/spec.md)** (in its spec; the owner, 25 Nov
-  2026). `welcome.test.tsx`'s helper (`F02c Q2`) stays with **F33**. The other `pastLatch` sleeps (`F04b Q8`:
-  `join.test.tsx`, `money-actions.test.tsx`, `topup-sheet.test.tsx`, `refresh-handover.test.tsx`) stay here: F20d's
-  plan says which are in its two files.
+- [ ] **F04f → F27, F33, F34 —** the rest of A11's fake timers. [F20d](F20d/spec.md) did `kept-order.test.tsx` and
+  `use-join.test.tsx` (merged `fe412b1`). The `pastLatch` sleeps in `join.test.tsx`, `money-actions.test.tsx`,
+  `topup-sheet.test.tsx`, `refresh-handover.test.tsx` (`F04b Q8`) take F20d's stepped `pass()` at **F27**'s gate, or go
+  with their V1 files; `fairness.test.tsx`'s with **F34**; `welcome.test.tsx`'s helper (`F02c Q2`) with **F33**. A
+  shared `pass()` in `apps/miniapp/src/test/` once a second file needs it (F20d follow-up).
 - [ ] **F04f —** "Try again" waits for `Retry-After` after a long 429 or a 503 (`F04b C3`, `F04 C7`): likelier for the
   join under 0.12.2 (section 3), so once it is synced.
 - [ ] **F04f — spec fix:** SEC1–SEC3 are security's findings: flip `touches_security: true` (security-reviewer).
@@ -315,10 +316,6 @@ Already in its spec: focus after a hand-over, `LocaleSync` after a hand-over, HT
 - [ ] Cap the fake server's scopes and frame logs (`F05b SEC3`); a typecheck for `e2e/` (`F05b`).
 
 ### From F20a — lanes and ports (25 Nov 2026)
-- [ ] **Before two lanes run an uncached `pnpm check` at once:** `fairness.test.tsx` › "the bid log pages on from the
-  last seq…" takes ≈ 2.9 s alone and 5.7–6.9 s beside another lane's check, over Vitest's 5 s: a red gate in either
-  lane. A per-test timeout (a one-line fix on main) or fake timers. F34 replaces the screen, too late for the lanes.
-  *Taken by **F20d** on its branch (a 15 s per-test timeout, the owner, 26 Nov 2026): tick it when F20d merges.*
 - [ ] **F20c —** block `LOCAL_LIVE_*` / `mocks/live-url` imports in `e2e/**` and `scripts/**` (4175 in Node, so a break
   shows only in a lane): a lint rule or a root grep test, with F20c's e2e typecheck (`F20a Q7`).
 - [ ] **F23 —** a stale fake live server: `pnpm dev` keeps the one it started with and Playwright reuses it, so after a
@@ -359,6 +356,14 @@ F22a's money MINOR (join's spend and wallet's ledger never compared, `F22a M1`) 
 - [ ] **F26, F31 (the PM) —** both own `packages/api/src/queries/winners.ts` and `mocks/areas/winners/**` (F26 lane A,
   F31 lane B): never run them at once, or split the area's files at F26's scope (F22a contract-keeper note).
 
+### From F20d — fake timers (26 Nov 2026)
+The fairness timeout row ("From F20a") was done by F20d (`32ca44e`) and is removed. Fixes `42e6b56` are in §1.
+- [ ] **The PM —** two lanes' uncached `pnpm check` at once was never measured; the 15 s ceilings in `kept-order.test.tsx`
+  and `fairness.test.tsx` are the margin. Note the slowest cases the first time both lanes run a full check (F21 with
+  F22c or F20c); a case past 10 s gets a row (`F20d` Gaps).
+- [ ] **F27 —** most of kept-order's ~10 s left is `waitFor`'s own real-time polling (≈50 ms per unmet check): a
+  Testing Library fake-timer setting or loops in place of `waitFor`/`findBy`, if F27 keeps the file (`F20d` Gaps).
+
 ### Tooling and tests (small chores, no task)
 - [ ] The session: a test for a settled ticket's timer (`F05e LC8/Q8`); drop `attemptGen` for `ticketAbort`
   (`F05c Q6`). `retry()` during a refresh (`F05e Q5`) is under F04f.
@@ -372,7 +377,8 @@ F22a's money MINOR (join's spend and wallet's ledger never compared, `F22a M1`) 
   (`node scripts/ports.mjs`); frontend-patterns' `pnpm screens` now runs the whole static project (`F20a` follow-up).
 - [ ] The PM, on main: [docs/v2/plan.md](../v2/plan.md) still gives Storybook's removal to F20b (§3's dependencies
   row, §5's heading; F38's since `5696c43`); §1's F20a title still lists fake timers, and §1, §2 have no F20d (`F20a
-  S7`); §1's F04f row still folds A11 into F20a (now F20d); §1's "until F20a teaches the board `superseded`" line is
+  S7`, again in F20d's follow-ups); §1's F04f row still folds A11 into F20a (done by F20d), and so does F04f's spec
+  note (line 13: "A11 → F20"); §1's "until F20a teaches the board `superseded`" line is
   done (25 Nov 2026), and its "F08 closes with it" now reads as closed with F08b (F35's AC 7 and F34's AC 9 still
   say "close with this task"). F20b's review found the Storybook lines again (`F20b S3`).
 
