@@ -1,0 +1,27 @@
+// The `join` area's reads (`/drops/{dropId}/registrations`, `/drops/{dropId}/me`, F22a's path rule): the user's own
+// state in a drop.
+import { queryOptions } from "@tanstack/react-query";
+import type { ApiClient } from "../client";
+import { unwrap } from "../problem";
+import { dropsPart } from "./drops";
+import type { QueryPart } from "./keys";
+
+const keys = {
+  /**
+   * `GET /drops/{dropId}/me` (signed in only): under the drop's prefix (`dropAll`), so a join of the drop refreshes it;
+   * the live socket's snapshots and a cancelled or postponed drop invalidate it too (F05b, contract request 005).
+   */
+  dropMe: (id: string) => [...dropsPart.keys.dropAll(id), "me"] as const,
+};
+
+/** `join`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
+export const joinPart = { keys, spectatorRoots: [] } satisfies QueryPart;
+
+/** `GET /drops/{dropId}/me`: the user's own state in a drop (joined, bids used, spent, next fee, leading). */
+export function dropMeQuery(api: ApiClient, id: string) {
+  return queryOptions({
+    queryKey: keys.dropMe(id),
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/drops/{dropId}/me", { params: { path: { dropId: id } }, signal })),
+  });
+}

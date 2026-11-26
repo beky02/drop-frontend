@@ -39,6 +39,7 @@ touch. Proposed for F12. Not decided yet.
 | F20b | `0426b17` | spec, quality, design, a11y PASS (MINORs only) | `a7f6a30` (Q1: the V1 alias pin in `tokens.test.ts` reads design-spec-v1.md itself and fails on a fourth alias; test code only, red then green in the report); `10f4286` docs only (S1, S2, D1) |
 | F22a | `5af0d44` | spec, quality, money, contract PASS (MINORs only) | `67fd7b6` (M1 join's sample spend, wallet's ledger and `me.limits` compared; Q1 every composer lists all 13 areas; Q4 no area value-imports a composer; Q2 co-located area tests allowed; Q3, Q5, Q6 comments). Red then green in the report: M1, Q1, Q4, Q2; C1, S1, S2 report or spec text only |
 | F20d | `35cdfe0` | spec, quality, money PASS (MINORs only) | `42e6b56` (test code only: Q1 use-join's 429 resend bounded on both sides of `Retry-After` with no real-time `waitFor` before the jump; Q2 one `jump` helper; Q3 a comment; Q4 kept-order 5f checks a `/me` resend one limit later; S3 a plan row). Red then green in the report: Q1 (R1, R1'), Q4; Q2, Q3, S3 naming, comment or doc edits |
+| F22b | `52f67c0` (code `05eced2`) | spec, quality, contract, money PASS (MINORs only); perf-budget not on the panel (size +0.90 to +0.99 kB per route, below its +3 kB trigger) | `8357fad` (S1/Q1 `areas.test.ts`'s fixed list of query names removed, red then green with a spare query in the report; Q7 the `…Query` naming rule and Q8 the shim's reason and `keys.ts`'s roots in comments; S3 plan D7 reworded) |
 
 ## 2. Waiting on someone outside this repo
 
@@ -111,7 +112,7 @@ V2 task, whose plan gate takes or leaves them:
 | F14 | F27 + F28 |
 | F10 / F10c / F10d | F34 |
 | F08 / F08b | F35 |
-| F04f | its spec note: A11 → F20d (done, merged `fe412b1`), A5 → F22b, A13 → F24, A4 → F27, SEC1/SEC2 → F33 |
+| F04f | its spec note: A11 → F20d (done, merged `fe412b1`), A5 → F22b (done for `packages/api`, merged `cf4d5ca`; `readRoom`'s remainder → F04g, "From F22b"), A13 → F24, A4 → F27, SEC1/SEC2 → F33 |
 | F04f's M4 | F04g |
 | F06i | parked with safer play (P5) |
 | F11 | after F36 |
@@ -351,10 +352,26 @@ F22a's money MINOR (join's spend and wallet's ledger never compared, `F22a M1`) 
 - [ ] **F22c —** from a worktree, `scripts/sync-contracts.mjs`'s default `../drop-backend/contracts` resolves from the
   worktree, so `pnpm contract:sync --check` exits 2 there: resolve it from the main checkout, or the docs say to set
   `CONTRACTS_SRC` (F22a contract-keeper note, follow-up). F23 syncs from a worktree.
-- [ ] **The owner (`.claude/`, F22c) —** add `packages/api/src/implemented.gen.ts` to `.claude/hooks/protect-files.mjs`'s
-  blocked files when F22c lands (F22a follow-up, F22c's spec note).
 - [ ] **F26, F31 (the PM) —** both own `packages/api/src/queries/winners.ts` and `mocks/areas/winners/**` (F26 lane A,
   F31 lane B): never run them at once, or split the area's files at F26's scope (F22a contract-keeper note).
+
+### From F22b — queries per area (26 Nov 2026)
+F04f's A5 is done for `packages/api` (merged `cf4d5ca`); fixes `8357fad` are in §1. The guard row ("add
+`implemented.gen.ts` to `protect-files.mjs`") is gone: the file was already denied, and since `3bc3a6d` in worktrees too.
+- [ ] **F04g (money-reviewer) —** `use-topup-flow.ts` `readRoom` (~line 186): cancel its wallet read at the deadline,
+  as `owner.ts` and `detail-screen.tsx` do, and never take a joined read's reverted, pre-read answer as the room: null
+  unless the wallet query's `dataUpdateCount` grew, or read `/wallet` with `answerBy`'s signal. Test: BALANCE_CAP, then
+  the last wallet observer leaves mid-read, no cap note from the cache. Latent today; top-ups are phase 2 (`F22b Q3, M1`).
+- [ ] **F27, F28 —** a route change between screens reading the same key (detail → wait `wallet`; wait → live `wallet`,
+  `drop`, `dropMe`) aborts and resends a read in flight: keep one observer above the drop's screens if F12's device run
+  shows the extra round trip (`F22b Q2`, Gaps).
+- [ ] **F25 —** split `queries.test.ts`'s `isUserScopedKey` table per area before lanes add keys (it is one table every
+  new key edits; F25 adds `queries/config.ts`). Its plan gate adds the file to `owns` (`F22b` D5).
+- [ ] **F23 —** `packages/api/src/client.ts:28` says `asSpectator` is used in "(queries.ts)": make it
+  `queries/<area>.ts` (F23 owns `client.ts`; `F22b Q8`).
+- [ ] **F36 (perf-budget) —** F22b's split costs +0.90 to +0.99 kB gz per route (15 query modules Turbopack no longer
+  concatenates; below perf-budget's +3 kB trigger, so not reviewed). If F36's size pass needs it back, fold the empty
+  areas until they have a read (`F22b` Deviations).
 
 ### From F20d — fake timers (26 Nov 2026)
 The fairness timeout row ("From F20a") was done by F20d (`32ca44e`) and is removed. Fixes `42e6b56` are in §1.
@@ -370,8 +387,11 @@ The fairness timeout row ("From F20a") was done by F20d (`32ca44e`) and is remov
 - [ ] The demo panel's mock (**F06h** folds in what touches its files): fold pushes into the fake server's reply (`F06e L1`); refund on `cancelled`
   (`F06e C2`); clock and limit rules in the mock's bid handler (`F06e C4`); an observable instead of the fixed
   `healthyAfterMs` wait (`F06e Q6`); share the panel's off key with e2e (`F06e Q10`).
-- [ ] The frontend-patterns skill: a live-room section (`F06`) and F04e A14's one line. Editing `.claude/` asks
-  first.
+- [ ] The frontend-patterns skill: a live-room section (`F06`) and F04e A14's one line; its two
+  `packages/api/src/queries.ts` lines (~78, ~93) → `queries/<area>.ts` (`F22b`). Editing `.claude/` asks first; F21a
+  edits the same file (its token line), so after F21a merges.
+- [ ] Lint: no `*Part` import from `@drop/api` in apps, and no value import of `./keys` inside
+  `packages/api/src/queries/` (a cycle, which throws at load in every test) (`F22b Q4`, `Q6`).
 - [ ] `.claude/` names the main checkout's ports (asks first): the SessionStart hook's dev-server check (:3000/:3001),
   the task skill's `curl localhost:3000`, `launch.json`, frontend-patterns' 127.0.0.1:4175 → "this checkout's ports"
   (`node scripts/ports.mjs`); frontend-patterns' `pnpm screens` now runs the whole static project (`F20a` follow-up).

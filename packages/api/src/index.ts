@@ -1,4 +1,4 @@
-// @drop/api — the typed DROP API client (F01b). Query hooks arrive with their feature tasks; the MSW mocks are
+// @drop/api — the typed DROP API client (F01b) and the query options by area (F22b); the MSW mocks are
 // the separate `@drop/api/mocks*` entries (F01c, F01d), never imported from here. See README.md.
 export { createApiClient, type ApiClient, type ApiClientOptions } from "./client";
 export { MOCK_BASE_URL } from "./constants";
@@ -19,24 +19,8 @@ export {
   type CodedProblem,
   type ErrorCode,
 } from "./problem";
-export {
-  BID_LOG_PAGE,
-  DROPS_STALE_MS,
-  awardQuery,
-  bidLogQuery,
-  dailyRootQuery,
-  dropMeQuery,
-  dropQuery,
-  dropsQuery,
-  isUserScopedKey,
-  meQuery,
-  queryKeys,
-  resultQuery,
-  shareQuery,
-  walletQuery,
-  type DailyRoot,
-  type DropsTab,
-} from "./queries";
+// Every query, by area (queries/<area>.ts, F22b): re-exported whole, so a new query needs no edit here.
+export * from "./queries";
 export { queryClientConfig } from "./query-client";
 export {
   RATE_LIMIT_MAX_WAIT_S,
