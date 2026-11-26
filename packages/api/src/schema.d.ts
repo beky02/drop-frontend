@@ -2,5225 +2,5101 @@
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
-  "/config": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * What the app needs at boot (flags, login rules, the default drop terms, links)
-     * @description Public: an Authorization header is ignored (never read, so an expired token gets the same 200), and the body is the same for everyone. `Cache-Control: public, max-age=60`, a strong ETag and `Vary: Origin`; an `If-None-Match` holding that ETag (or `*`) → 304 without a body (cross-origin, the browser's cache sends it: see the CORS rule). Its `X-Server-Time` may be up to 60 s old: never take the clock offset from it. Values come from the server's settings and its feature flags (read through their 5-second cache): `flags.topup` and `flags.paidBidding` are TOPUP_ENABLED and PAID_BIDDING_ENABLED, `flags.saferPlay` the safer-play setting, `flags.telebirrLogin` true only where the real telebirr is wired (phase 2), `flags.otpLogin` false until the phone login is served (B16), `money.demo` true everywhere but production (where demo money is refused). `flags` only drive what the app shows: a write that a flag refuses answers 409 `FLAG_OFF` whatever this says. No strings apart from the per-locale URLs: copy lives in the app. `defaultDrop` is what the admin console's create form starts from, checked at the server's start with the admin guardrails (in phase 1 without the safety stop); admin create still takes every term, and a real drop's own terms always win (read them from the drop). Until B26 admin create takes phases without `kind` (drop it) and needs `maxDurationS` (at most 10800, above the last `fromS`); until B25 it needs `minRegistrations`. `minAppBuild`: a cached app build below it reloads (the safety valve for breaking changes). Top-up rules come with phase 2 (not here while `flags.topup` is false), and the safer-play keys come back with safer play (`flags.saferPlay`, off in phase 1). Every value is set per deployment: a flag switched shows within about 65 s (its 5 s cache, then `max-age`), a setting after the processes restart.
-     */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Config */
-        200: {
-          headers: {
-            /** @description The body's version (strong) */
-            ETag?: string;
-            "Cache-Control"?: "public, max-age=60";
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["Config"];
-          };
+    "/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        /** @description Not modified (the ETag matched) */
-        304: {
-          headers: {
-            /** @description The body's version (strong) */
-            ETag?: string;
-            "Cache-Control"?: "public, max-age=60";
-            [name: string]: unknown;
-          };
-          content?: never;
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/auth/telebirr": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Exchange a telebirr mini-app auth code for a DROP session (phase 2)
-     * @description The telebirr login. Phase 1 logs in by phone (`/auth/otp/*`); `flags.telebirrLogin` in `GET /config` says whether this one is offered. How a telebirr login links to an account made by phone is decided after the demo.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            authCode: string;
-          };
-        };
-      };
-      responses: {
-        /** @description Session issued */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["Session"];
-          };
-        };
-        /** @description UNAUTHENTICATED (telebirr refused the auth code, or its phone number is not an Ethiopian mobile) */
-        401: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description AGE_RESTRICTED (telebirr KYC date of birth is under 18, or there is no date of birth and the KYC level is below 2; no account is created) | FORBIDDEN (account suspended or closed) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (missing, empty or too long authCode, or an unknown field) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-        /** @description INTERNAL (telebirr could not be reached or answered something unusable; retry with a fresh auth code) */
-        502: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description INTERNAL: the server is briefly busy, e.g. too many telebirr exchanges in flight (the auth code was not sent), or after the exchange a lock wait timed out or the database couldn't be reached for a moment (the code was used). Retry once after `Retry-After` with the same code; if that answers 401, get a fresh code from the telebirr bridge and log in again. */
-        503: {
-          headers: {
-            "Retry-After": components["headers"]["RetryAfter"];
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/auth/refresh": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Rotate the refresh token and get a new access token */
-    post: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            refreshToken: string;
-          };
-        };
-      };
-      responses: {
-        /** @description New session */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["Session"];
-          };
-        };
-        /** @description UNAUTHENTICATED (unknown, expired or revoked refresh token, or the account is no longer active; a reused token revokes the session). Log in again (by phone, or with POST /auth/telebirr in phase 2). */
-        401: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (missing, empty or too long refreshToken, or an unknown field) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description RATE_LIMITED (per client IP or per session). The refresh token was **not used**: retry once with the same token after `Retry-After`. */
-        429: {
-          headers: {
-            "Retry-After": components["headers"]["RetryAfter"];
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description INTERNAL: briefly busy (a lock wait timed out, or the database couldn't be reached for a moment). Nothing was saved and the token was **not used**: retry once with the same token after `Retry-After`. */
-        503: {
-          headers: {
-            "Retry-After": components["headers"]["RetryAfter"];
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/auth/otp/request": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Send a login code by SMS (A2)
-     * @description `phone` is an Ethiopian mobile number: `+2519…` or `+2517…` (E.164), the same without `+`, the national `09…` / `07…` form, or its 9 digits alone (`9…` / `7…`); the server normalises it. **The same 202 whether or not the number has an account** (no account enumeration). A repeat before `resendAvailableAt` answers the same 202 and sends nothing. A code has `GET /config` `otp.codeLength` digits and lives `otp.ttlS` seconds; a new code voids the last one. The SMS is in `locale` (the app sends `en` by default), at most 70 characters, and ends with a blank line and `@<webHost> #<code>` (WebOTP). No Idempotency-Key. `channel: voice` → 409 `CHANNEL_UNAVAILABLE` (no voice codes in phase 1). The same 202 also for a suspended or closed account's number. Limits per number (B16: 5 codes an hour, 10 a day, a repeat inside `resendAvailableAt` not counted) and per client IP; B16 sets them so that a stranger asking for codes can't keep the number's owner out for long. The code is stored hashed; its plain value goes only to the SMS provider, never into a log, a notice, the outbox or a job's arguments.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            /** @example +251911234567 */
-            phone: string;
-            /** @enum {string} */
-            channel: "sms" | "voice";
-            /**
-             * @description The SMS's language
-             * @enum {string}
-             */
-            locale: "am" | "en" | "om";
-          };
-        };
-      };
-      responses: {
-        /** @description A code is on its way, or one already is (the same answer either way) */
-        202: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              /**
-               * Format: date-time
-               * @description The live code expires then
-               */
-              expiresAt: string;
-              /**
-               * Format: date-time
-               * @description A new code can be asked from then
-               */
-              resendAvailableAt: string;
-              /** @enum {string} */
-              channel: "sms";
+        /**
+         * What the app needs at boot (flags, login rules, the default drop terms, links)
+         * @description Public: an Authorization header is ignored (never read, so an expired token gets the same 200), and the body is the same for everyone. `Cache-Control: public, max-age=60`, a strong ETag and `Vary: Origin`; an `If-None-Match` holding that ETag (or `*`) → 304 without a body (cross-origin, the browser's cache sends it: see the CORS rule). Its `X-Server-Time` may be up to 60 s old: never take the clock offset from it. Values come from the server's settings and its feature flags (read through their 5-second cache): `flags.topup` and `flags.paidBidding` are TOPUP_ENABLED and PAID_BIDDING_ENABLED, `flags.saferPlay` the safer-play setting, `flags.telebirrLogin` true only where the real telebirr is wired (phase 2), `flags.otpLogin` false until the phone login is served (B16), `money.demo` true everywhere but production (where demo money is refused). `flags` only drive what the app shows: a write that a flag refuses answers 409 `FLAG_OFF` whatever this says. No strings apart from the per-locale URLs: copy lives in the app. `defaultDrop` is what the admin console's create form starts from, checked at the server's start with the admin guardrails (in phase 1 without the safety stop); admin create still takes every term, and a real drop's own terms always win (read them from the drop). Until B26 admin create takes phases without `kind` (drop it) and needs `maxDurationS` (at most 10800, above the last `fromS`); until B25 it needs `minRegistrations`. `minAppBuild`: a cached app build below it reloads (the safety valve for breaking changes). Top-up rules come with phase 2 (not here while `flags.topup` is false), and the safer-play keys come back with safer play (`flags.saferPlay`, off in phase 1). Every value is set per deployment: a flag switched shows within about 65 s (its 5 s cache, then `max-age`), a setting after the processes restart.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
             };
-          };
-        };
-        /** @description CHANNEL_UNAVAILABLE (that channel isn't offered; `GET /config` `otp.voice`) */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (with `reason` PHONE_INVALID for a number that isn't an Ethiopian mobile, or a body that isn't exact) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description RATE_LIMITED (per number or per client IP) with `Retry-After` | OTP_LOCKED with `lockedUntil` (3 wrong codes locked the number for `otp.lockoutS` seconds). Nothing was sent. */
-        429: {
-          headers: {
-            "Retry-After": components["headers"]["RetryAfter"];
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        503: components["responses"]["Busy"];
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/auth/otp/verify": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Check the code; sign in, or get a sign-up token for a new number (A2)
-     * @description **Never 401.** `result` says what happened: `SIGNED_IN` with a `session` (the number has an account), or `PROFILE_REQUIRED` with a `signupToken` for `POST /auth/signup` (a new number): 15 minutes, single use, bound to the number (`signupExpiresAt`). A code works once. **A replay** with the same Idempotency-Key, phone and code within 2 minutes never re-sends a secret: SIGNED_IN mints a fresh session and revokes the first one's family, only while that family is live and the account ACTIVE; PROFILE_REQUIRED returns a new sign-up token and voids the first, only while that token is unused. Otherwise the replay answers 400 CODE_EXPIRED. The same key with another body → 422 `VALIDATION`. Each wrong code counts: the 3rd wrong try in a row locks the number (429 `OTP_LOCKED`) for `otp.lockoutS` seconds. A right code for a suspended or closed account → 403 FORBIDDEN, with no session and no token.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            phone: string;
-            /** @description The code from the SMS: `GET /config` `otp.codeLength` (6) ASCII digits. Never logged: the server redacts this field on this route (B16), although `code` is a readable name elsewhere. */
-            code: string;
-          };
-        };
-      };
-      responses: {
-        /** @description Signed in, or a profile is needed */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["OtpVerifyResult"];
-          };
-        };
-        /** @description INVALID_CODE with `triesLeft` | CODE_EXPIRED (the code expired, there is no live code for the number, or the code was already used with another key, or a replay that may no longer mint: ask for a new one) */
-        400: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description FORBIDDEN (a right code, but the account is suspended or closed; no session, no token) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (a body that isn't exact, PHONE_INVALID, or the Idempotency-Key rules) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description OTP_LOCKED with `lockedUntil` (this was the 3rd wrong try, or the number is locked) | RATE_LIMITED (per client IP) with `Retry-After` */
-        429: {
-          headers: {
-            "Retry-After": components["headers"]["RetryAfter"];
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        503: components["responses"]["Busy"];
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/auth/signup": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Create the account of a verified number (A4 new account)
-     * @description Takes the sign-up token from `POST /auth/otp/verify`. Creates the account, records the consent to `consentVersion` (it must be `GET /config` `consent.currentVersion`) and, where demo money is allowed, the demo credit (B16a), all in one transaction: the session it returns has `consentRequired: false`. `handle` follows `GET /config` `handle` (3–16 Ethiopic or Latin letters, one script per name, digits and `_`, starting with a letter; no run of 6 or more digits; not on the blocked list) and is unique ignoring case. `isAdult`: the 18+ tick (an account is for adults only). No name is asked here: the prize claim asks for one. **A replay** with the same Idempotency-Key, token and body within 15 minutes answers 201 with a fresh session (the first one's family is revoked), only while that family is live and the account ACTIVE; otherwise 400 SIGNUP_TOKEN_INVALID. The same key with another body → 422 `VALIDATION`.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            signupToken: string;
-            handle: string;
-            /** @enum {string} */
-            locale: "am" | "en" | "om";
-            /** @description The A4 switch (O14): drop-start SMS reminders (one, 15 minutes before a drop you joined), on in the app by default. `newDropAlerts` (new drops announced) isn't asked here: it starts at the server's default (off) and Me changes it later. */
-            smsReminders: boolean;
-            /** @constant */
-            isAdult: true;
-            consentVersion: string;
-          };
-        };
-      };
-      responses: {
-        /** @description Account created, signed in */
-        201: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["Session"];
-          };
-        };
-        /** @description SIGNUP_TOKEN_INVALID (unknown, expired, already used, voided by a newer one, or the number got an account meanwhile) */
-        400: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description HANDLE_TAKEN (another account has it, ignoring case; `GET /handles/suggest` offers some) */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description HANDLE_INVALID with `reason` (TOO_SHORT, TOO_LONG, BAD_CHARACTERS, MIXED_SCRIPTS, NOT_ALLOWED) | VALIDATION (a `consentVersion` that isn't the current one, a body that isn't exact, or the Idempotency-Key rules) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-        503: components["responses"]["Busy"];
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/auth/logout": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * End this session (its refresh token and every access token of its login)
-     * @description Idempotent: an unknown or revoked token is 204 too. A used (already rotated) token ends its whole family, as reuse detection does, so logging out with an old copy still ends a session someone else refreshed. No Idempotency-Key, no session needed.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            refreshToken: string;
-          };
-        };
-      };
-      responses: {
-        /** @description Ended (or there was nothing to end) */
-        204: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content?: never;
-        };
-        /** @description VALIDATION (a body that isn't exact) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/handles/check": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Is this handle free and valid? (A4 as you type)
-     * @description Needs a `Signup-Token` header (during sign-up) or a session (renaming). Rate limited per token or user. `reason` is null when `available`, else TAKEN or one of HANDLE_INVALID's reasons. A free handle isn't held: sign-up or `PATCH /me/handle` can still answer HANDLE_TAKEN.
-     */
-    get: {
-      parameters: {
-        query: {
-          handle: string;
-        };
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description The answer */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              available: boolean;
-              /** @enum {string|null} */
-              reason:
-                | "TAKEN"
-                | "TOO_SHORT"
-                | "TOO_LONG"
-                | "BAD_CHARACTERS"
-                | "MIXED_SCRIPTS"
-                | "NOT_ALLOWED"
-                | null;
+            requestBody?: never;
+            responses: {
+                /** @description Config */
+                200: {
+                    headers: {
+                        /** @description The body's version (strong) */
+                        ETag?: string;
+                        "Cache-Control"?: "public, max-age=60";
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Config"];
+                    };
+                };
+                /** @description Not modified (the ETag matched) */
+                304: {
+                    headers: {
+                        /** @description The body's version (strong) */
+                        ETag?: string;
+                        "Cache-Control"?: "public, max-age=60";
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
             };
-          };
         };
-        /** @description UNAUTHENTICATED (no valid sign-up token or session) */
-        401: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (`handle` missing) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-      };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/handles/suggest": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Three free handles to pick from
-     * @description As `GET /handles/check` (a sign-up token or a session, rate limited). Suggestions aren't held.
-     */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Suggestions */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              handles: string[];
+    "/auth/telebirr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange a telebirr mini-app auth code for a DROP session (phase 2)
+         * @description The telebirr login. Phase 1 logs in by phone (`/auth/otp/*`); `flags.telebirrLogin` in `GET /config` says whether this one is offered. How a telebirr login links to an account made by phone is decided after the demo.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
             };
-          };
-        };
-        /** @description UNAUTHENTICATED (no valid sign-up token or session) */
-        401: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/me": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Profile, limits, today's spend, preferences, break status */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Me */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["Me"];
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["Forbidden"];
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/me/handle": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    /**
-     * Change your handle (once per 30 days, never while in a live drop)
-     * @description The same rules as sign-up. Not while you are registered in a LIVE or PAUSED drop (409 `HANDLE_LOCKED_LIVE`), and once per 30 days (409 `HANDLE_CHANGE_TOO_SOON` with `nextChangeAt`). Past bids keep the handle they were hashed with (the public log never changes). A retry with the same Idempotency-Key returns the stored response.
-     */
-    patch: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            handle: string;
-          };
-        };
-      };
-      responses: {
-        /** @description Changed */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              handle: string;
-              /**
-               * Format: date-time
-               * @description The next change is allowed from then
-               */
-              handleChangeableAt: string;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        authCode: string;
+                    };
+                };
             };
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["ConsentRequired"];
-        /** @description HANDLE_TAKEN | HANDLE_CHANGE_TOO_SOON (with `nextChangeAt`) | HANDLE_LOCKED_LIVE */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description HANDLE_INVALID (with `reason`) | VALIDATION (a body that isn't exact, or the Idempotency-Key rules) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-      };
-    };
-    trace?: never;
-  };
-  "/me/consent": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Accept rules, 18+ and privacy (A1) */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            /**
-             * @description The rules version shown to the user; must equal `Me.currentConsentVersion`
-             * @example 2026-11-19
-             */
-            version: string;
-            /** @constant */
-            isAdult: true;
-          };
-        };
-      };
-      responses: {
-        /** @description Recorded (also when this version was already accepted) */
-        204: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content?: never;
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["Forbidden"];
-        /** @description VALIDATION (version is not the current one, isAdult missing, or Idempotency-Key reused) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/me/preferences": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    /**
-     * Update settings (F2)
-     * @description From B22, a patch that only turns off `showMaskedPhone`, `smsReminders`, `remindersEnabled` or `newDropAlerts` works without the current consent (withdrawing is never gated); until then every patch needs it.
-     */
-    patch: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": components["schemas"]["PreferencesPatch"];
-        };
-      };
-      responses: {
-        /** @description Updated */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["Preferences"];
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["ConsentRequired"];
-        /** @description VALIDATION (empty body, unknown field, or Idempotency-Key reused) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-      };
-    };
-    trace?: never;
-  };
-  "/me/limits": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    /**
-     * Change daily/monthly limits (lower = immediate, raise = after 24 h)
-     * @description A value at or below the current limit applies at once and cancels a pending raise of that limit. A higher value becomes `pending*` and applies at `pendingEffectiveAt` (24 h later). Both limits share one `pendingEffectiveAt`, so a new raise restarts the wait for any pending raise. A raise to a value at or below the one already pending keeps the existing time. The maximums are the defaults (ETB 300/day, ETB 2,000/month). **Safer play off (phase 1):** while the server's safer-play setting is off (`flags.saferPlay: false`), this answers 409 `FLAG_OFF` and joins and bids check no limits (spend is still counted). Until B20 it is always on.
-     */
-    put: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            dailyLimitSantim?: number;
-            monthlyLimitSantim?: number;
-          };
-        };
-      };
-      responses: {
-        /** @description Current and pending limits */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["Limits"];
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["ConsentRequired"];
-        /** @description FLAG_OFF (safer play is switched off, `GET /config` `flags.saferPlay`; phase 1) */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (empty body, value out of range, or Idempotency-Key reused) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-      };
-    };
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/me/break": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Take a break or self-exclude (F5)
-     * @description 24h, 7d and 30d are breaks; 6m is the 6-month self-exclusion (6 calendar months, Addis time). A break never shortens an existing one (`breakUntil` is the later of the two) and can't be ended early. While it lasts, join, bid and a new top-up return 409 `ON_BREAK` with `breakUntil`, and a replayed top-up hands out no payment sheet. **Safer play off (phase 1):** while the server's safer-play setting is off, this answers 409 `FLAG_OFF` and no break or self-exclusion can start (an exclusion set by DROP operations, `excludedUntil`, still applies). Until B20 it is always on.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            /** @enum {string} */
-            duration: "24h" | "7d" | "30d" | "6m";
-          };
-        };
-      };
-      responses: {
-        /** @description Break set */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              /** Format: date-time */
-              breakUntil: string;
+            responses: {
+                /** @description Session issued */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Session"];
+                    };
+                };
+                /** @description UNAUTHENTICATED (telebirr refused the auth code, or its phone number is not an Ethiopian mobile) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description AGE_RESTRICTED (telebirr KYC date of birth is under 18, or there is no date of birth and the KYC level is below 2; no account is created) | FORBIDDEN (account suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (missing, empty or too long authCode, or an unknown field) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                /** @description INTERNAL (telebirr could not be reached or answered something unusable; retry with a fresh auth code) */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INTERNAL: the server is briefly busy, e.g. too many telebirr exchanges in flight (the auth code was not sent), or after the exchange a lock wait timed out or the database couldn't be reached for a moment (the code was used). Retry once after `Retry-After` with the same code; if that answers 401, get a fresh code from the telebirr bridge and log in again. */
+                503: {
+                    headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
-          };
         };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["ConsentRequired"];
-        /** @description FLAG_OFF (safer play is switched off, `GET /config` `flags.saferPlay`; phase 1) */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (unknown duration, or Idempotency-Key reused) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-      };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/me/drops": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * My drops (Active and Finished tabs)
-     * @description The caller's registrations. `active`: SCHEDULED, LIVE and PAUSED drops, live first, then the soonest start (a postponed drop by its new start); `finished`: the rest, newest end first. Pages of 20; pass `nextCursor` back as `cursor` with the same `tab`.
-     */
-    get: {
-      parameters: {
-        query: {
-          tab: "active" | "finished";
-          cursor?: string;
+    "/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Page of my drops */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              items: components["schemas"]["MyDropRow"][];
-              nextCursor: string | null;
+        get?: never;
+        put?: never;
+        /** Rotate the refresh token and get a new access token */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
             };
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["Forbidden"];
-        /** @description VALIDATION (unknown tab, or a cursor that is malformed or from another tab) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/me/notifications": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * The notifications inbox, newest first
-     * @description In-app notices, kept 90 days. OUTBID is one row per drop, updated in place (it becomes unread again and moves to the top). WINNER_ANNOUNCED goes to the drop's players only. `unread=true` keeps the unread ones. `unreadCount` is for the bell (also `Me.unreadNotifications`); refetch on focus and every 60 s (no live updates in phase 1). Pages of 50; pass `nextCursor` back as `cursor`.
-     */
-    get: {
-      parameters: {
-        query?: {
-          cursor?: string;
-          unread?: boolean;
-        };
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Page of notifications */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              items: components["schemas"]["Notification"][];
-              nextCursor: string | null;
-              unreadCount: number;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        refreshToken: string;
+                    };
+                };
             };
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["Forbidden"];
-        /** @description VALIDATION (a malformed cursor) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/me/notifications/read": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Mark notifications read
-     * @description `{ids}` marks those (unknown or someone else's ids are ignored), or `{all: true, upTo}` marks every one whose `createdAt` is at or before that of `upTo`, the newest item the client has seen (inbox order; an OUTBID updated since has a later `createdAt`), so a notice that arrived or changed after the user last looked stays unread. A retry with the same Idempotency-Key changes nothing more.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json":
-            | {
-                ids: string[];
-              }
-            | {
-                /** @constant */
-                all: true;
-                /** Format: uuid */
-                upTo: string;
-              };
-        };
-      };
-      responses: {
-        /** @description Marked */
-        204: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content?: never;
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["ConsentRequired"];
-        /** @description VALIDATION (a body that isn't one of the two, or the Idempotency-Key rules) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/drops": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Lists for Home tabs (A2)
-     * @description live = LIVE, PAUSED (oldest start first); upcoming = SCHEDULED (soonest start first); results = CLOSED, AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED, POSTPONED (newest start first: every final status). A postponed drop stays SCHEDULED with its new start and `postponedFromStartAt` (B25), so it stays among the upcoming ones; until B25 the funding gate can still make one POSTPONED, listed in results. DRAFT drops are never listed. Pages of 20; pass `nextCursor` back as `cursor` with the same `status`. The bearer token is optional: with a valid one, every item carries `isRegistered`.
-     */
-    get: {
-      parameters: {
-        query: {
-          status: "live" | "upcoming" | "results";
-          cursor?: string;
-        };
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Page of drops */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              items: components["schemas"]["DropSummary"][];
-              nextCursor: string | null;
+            responses: {
+                /** @description New session */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Session"];
+                    };
+                };
+                /** @description UNAUTHENTICATED (unknown, expired or revoked refresh token, or the account is no longer active; a reused token revokes the session). Log in again (by phone, or with POST /auth/telebirr in phase 2). */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (missing, empty or too long refreshToken, or an unknown field) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description RATE_LIMITED (per client IP or per session). The refresh token was **not used**: retry once with the same token after `Retry-After`. */
+                429: {
+                    headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INTERNAL: briefly busy (a lock wait timed out, or the database couldn't be reached for a moment). Nothing was saved and the token was **not used**: retry once with the same token after `Retry-After`. */
+                503: {
+                    headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
-          };
         };
-        /** @description UNAUTHENTICATED (a bearer token was sent but is invalid, expired or revoked; omit it or refresh) */
-        401: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description FORBIDDEN (a token was sent for a suspended or closed account) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (unknown status, or a cursor that is malformed or from another status) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/drops/by-code/{code}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * The drop a code names (links, the share page, typing a code)
-     * @description `code` is the drop's `code` (`DR-` and 5 Crockford base32 characters), case-insensitive, with or without `DR-`; Crockford's look-alikes are read as such (O → 0, I and L → 1). Answers as `GET /drops/{dropId}` (the token is optional, the same caching). Every link DROP sends uses `<webHost>/drop?code=<code>`.
-     */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          code: string;
+    "/auth/otp/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Drop */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["DropDetail"];
-          };
-        };
-        /** @description UNAUTHENTICATED (a bearer token was sent but is invalid, expired or revoked) */
-        401: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description FORBIDDEN (a token was sent for a suspended or closed account) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description NOT_FOUND (no drop has this code, it isn't published yet, or it isn't a code) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/drops/{dropId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-      };
-      cookie?: never;
-    };
-    /**
-     * Drop detail with product, ladder, phases and rules (A3)
-     * @description The bearer token is optional; with a valid one the body carries `isRegistered`.
-     */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          dropId: components["parameters"]["DropId"];
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Drop */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["DropDetail"];
-          };
-        };
-        /** @description UNAUTHENTICATED (a bearer token was sent but is invalid, expired or revoked) */
-        401: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description FORBIDDEN (a token was sent for a suspended or closed account) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description NOT_FOUND (no such drop, or not published yet) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/drops/{dropId}/registrations": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-      };
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Join the drop and pay the entry fee from DROP balance (A4), also while it is live
-     * @description **V2 (B20): open until the end.** A join is accepted while the drop is SCHEDULED from `registrationOpensAt` (also past `startAt`, until the engine starts it) and while it is LIVE before `deadlineAt`, decided under the drop's lock on the database clock: a join that arrives as the clock hits 0:00 is JOIN_CLOSED and nothing is charged. Closed while PAUSED, CANCELLED or over. A postponed drop keeps taking joins until its new start, and its entries carry over (B25). `joinOpen` on the drop says whether joining is open now. A live join can answer 503 when the wallet is busy: retry with the same key. **Until B20:** open from `registrationOpensAt` until `registrationClosesAt` (the start) while SCHEDULED only. **The entry fee is not refundable** (except when the drop is cancelled: every fee comes back). An account acknowledges that once, with `{acknowledgeNonRefundable: true}` (until then 409 ENTRY_FEE_ACK_REQUIRED; `Me.entryFeeAcknowledged`; B20). The entry fee is charged once and counts toward the daily and monthly limits (spend is counted also while safer play is off, when no limit is checked). After a 409 INSUFFICIENT_FUNDS (A4b): top up at least max(100, shortfallSantim) and at most `Wallet.topupRoomSantim` (a preset never above that room) with that top-up's **own** key. If the room is less than that minimum, don't offer a new top-up: reopen a pending one with its key, or say what fills the room. Wait until the order is PAID with `notCreditedReason` null, then call again with this join's **original** Idempotency-Key. Failures are not stored, so the retry is evaluated again and the user can never be charged twice. The top-up can itself be refused (e.g. TOPUP_CLOSED_FINAL_PHASE, if the user is in another drop's final phase). While one join of the user to this drop is in progress, another one, with the same key or another, answers 503 `INTERNAL` with `Retry-After` at once (nothing charged or stored); retry it with its key. A join that finds the user's wallet busy waits at most 50 ms for it, then answers the same 503.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path: {
-          dropId: components["parameters"]["DropId"];
-        };
-        cookie?: never;
-      };
-      /** @description Optional. Send it once per account, when the user ticks "the entry fee is not refundable". */
-      requestBody?: {
-        content: {
-          "application/json": {
-            /** @constant */
-            acknowledgeNonRefundable: true;
-          };
-        };
-      };
-      responses: {
-        /** @description ALREADY_JOINED: the user was already registered (a different Idempotency-Key). Nothing is charged; the body describes the existing registration and `balanceAfterSantim` is the current balance. */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["JoinResult"];
-          };
-        };
-        /** @description Joined. A retry with the same Idempotency-Key returns this stored response again (status 201, same body). */
-        201: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["JoinResult"];
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["ConsentRequired"];
-        /** @description NOT_FOUND (no such drop, or not published yet) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description Checked in this order (B20), the first that applies is the code: FLAG_OFF (paid entry while paid bidding is off) | JOIN_CLOSED (registration not open yet, PAUSED, CANCELLED, over, or LIVE past `deadlineAt`; until B20 also any drop that has started) | ON_BREAK (with breakUntil) | EXCLUDED | ENTRY_FEE_ACK_REQUIRED (the account hasn't acknowledged that the entry fee isn't refundable) | INSUFFICIENT_FUNDS (with shortfallSantim) | LIMIT_REACHED_DAILY | LIMIT_REACHED_MONTHLY. While safer play is off, ON_BREAK and LIMIT_REACHED_* are never answered (EXCLUDED is). ALREADY_JOINED and a replay answer 200/201 before all of these. Nothing was charged or stored. */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID, missing or malformed Idempotency-Key, or the key was used for a different request) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-        503: components["responses"]["Busy"];
-      };
-    };
-    /** Leave before start (only if no entry fee was paid) */
-    delete: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path: {
-          dropId: components["parameters"]["DropId"];
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Left (also when the user was not registered) */
-        204: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content?: never;
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["ConsentRequired"];
-        /** @description NOT_FOUND (no such drop, or not published yet) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description JOIN_CLOSED (the drop has started or ended) | CANNOT_LEAVE_PAID (an entry fee was paid) */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID, missing or malformed Idempotency-Key, or the key was used for a different request) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-      };
-    };
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/drops/{dropId}/me": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-      };
-      cookie?: never;
-    };
-    /** My state in this drop */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          dropId: components["parameters"]["DropId"];
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description State */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["MyDropState"];
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["Forbidden"];
-        /** @description NOT_FOUND (no such drop, or not published yet) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/drops/{dropId}/bids": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-      };
-      cookie?: never;
-    };
-    /**
-     * The bid log (paged by sequence); players only while the drop is live
-     * @description **V2 (B21): while the drop is LIVE or PAUSED only its players read it**: without a session 401, with one but no registration 403 `NOT_REGISTERED`. Before and after (SCHEDULED, and once it ends) it is public. Until B21: no session needed and an Authorization header is ignored, at any status. The drop's accepted bids with `seq` greater than `afterSeq`, in `seq` order, at most `limit` of them: page on with the last item's `seq`. **Newest first** (B19): `order=desc` with `beforeSeq` (exclusive; omit it for the newest page), paged on with the last item's `seq`; `afterSeq` with `order=desc` → 422. Fewer than `limit` items means the log ends there for now (a LIVE drop gets more). Each bid carries what its hash covers (`handle` as hashed, `bidNumber`, `acceptedAt`), its `prevHash` and its `hash`: the rows of `GET /public/drops/{dropId}/log.csv` (TDD §8.1). Any published drop: a SCHEDULED or POSTPONED drop has no bids. `phoneMask` follows the bidder's current choice (null unless they opted in).
-     */
-    get: {
-      parameters: {
-        query?: {
-          afterSeq?: number;
-          limit?: number;
-          order?: "asc" | "desc";
-          /** @description With `order=desc` only (exclusive) */
-          beforeSeq?: number;
-        };
-        header?: never;
-        path: {
-          dropId: components["parameters"]["DropId"];
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Bids */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              items: components["schemas"]["PublicBid"][];
+        get?: never;
+        put?: never;
+        /**
+         * Send a login code by SMS (A2)
+         * @description `phone` is an Ethiopian mobile number: `+2519…` or `+2517…` (E.164), the same without `+`, the national `09…` / `07…` form, or its 9 digits alone (`9…` / `7…`); the server normalises it. **The same 202 whether or not the number has an account** (no account enumeration). A repeat before `resendAvailableAt` answers the same 202 and sends nothing. A code has `GET /config` `otp.codeLength` digits and lives `otp.ttlS` seconds; a new code voids the last one. The SMS is in `locale` (the app sends `en` by default), at most 70 characters, and ends with a blank line and `@<webHost> #<code>` (WebOTP). No Idempotency-Key. `channel: voice` → 409 `CHANNEL_UNAVAILABLE` (no voice codes in phase 1). The same 202 also for a suspended or closed account's number. Limits per number (B16: 5 codes an hour, 10 a day, a repeat inside `resendAvailableAt` not counted) and per client IP; B16 sets them so that a stranger asking for codes can't keep the number's owner out for long. The code is stored hashed; its plain value goes only to the SMS provider, never into a log, a notice, the outbox or a job's arguments.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
             };
-          };
-        };
-        /** @description UNAUTHENTICATED (the drop is LIVE or PAUSED and there is no valid session) */
-        401: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description NOT_REGISTERED (the drop is LIVE or PAUSED and you aren't registered in it) | FORBIDDEN (a suspended or closed account) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description NOT_FOUND (no such drop, or not published yet) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID, `afterSeq` below 0, `limit` outside 1–500, not an integer; B19: `afterSeq` with `order=desc`, `beforeSeq` without it) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-        503: components["responses"]["Busy"];
-      };
-    };
-    put?: never;
-    /**
-     * Place a bid (one tap; client locks the button until this answers)
-     * @description The server looks up the fee (`ladderSantim[expectedBidNumber - 1]`); the client never sends an amount. Every check runs on the database clock under the drop's lock, so a bid and the close can never both win: a bid accepted before the deadline resets the clock, and anything after it is TOO_LATE. **Idempotency (bids differ from the global rule):** the first decision for a key is final. A retry with the same key returns the stored answer, 201 or 409, with the same status and body, even if things have changed since (e.g. a 409 INSUFFICIENT_FUNDS stays 409 after a top-up). Use a new key per tap, and reuse it only to retry a request whose answer you didn't get or that answered 500. 401, 403, 404, 422, 429 and 503 are never stored: a retry is evaluated again. Bid keys are their own namespace: a key used on another route isn't compared with a bid's. **Decided within 3 s** (B21): a bid is decided within `GET /config` `bid.decisionCeilingMs` (3000) of arriving, or answered 503 with nothing stored; a same-key repeat while the first is running gets the first one's decision. Show "Still checking your bid…" meanwhile, never a second tap's own result. **Paid bids only** (request 018, 0.13.2): free tokens are never granted or spent, so every bid is paid from the balance at its ladder fee and needs paid bidding on. `useFreeToken` is deprecated and ignored: send `false` or leave it out (true, false and absent with one Idempotency-Key are the same request; a key first used before 0.13.2 matches the body it was sent with). **Safer play off (phase 1, B20):** while the server's safer-play setting is off, ON_BREAK and LIMIT_REACHED_* are never answered (spend is still counted); EXCLUDED is.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path: {
-          dropId: components["parameters"]["DropId"];
-        };
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": components["schemas"]["BidRequest"];
-        };
-      };
-      responses: {
-        /** @description Accepted. A retry with the same Idempotency-Key returns this stored response again (status 201, same body). */
-        201: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["BidAccepted"];
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["ConsentRequired"];
-        /** @description NOT_FOUND (no such drop, or not published yet) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description Rejected; never charged. Checked in this order, and the first that applies is the code: NOT_LIVE (not LIVE: not started, paused or over) | TOO_LATE (with lateByMs: how long after the deadline the server decided) | ALREADY_LEADING | NOT_REGISTERED (not registered in the drop, or the registration was refunded) | NO_BIDS_LEFT (all `maxBids` bids used: the ladder's length) | FEE_CHANGED (expectedBidNumber isn't the next bid number: the UI showed a stale fee; refresh `GET /drops/{dropId}/me`) | EXCLUDED | ON_BREAK (with breakUntil) | INSUFFICIENT_FUNDS (with shortfallSantim) | LIMIT_REACHED_DAILY | LIMIT_REACHED_MONTHLY. FLAG_OFF (paid bidding is switched off, whatever `useFreeToken` says) is checked before all of these and again when the fee is paid; while a flag is off it may answer even for a drop that doesn't exist. A retry with the same Idempotency-Key returns this stored response again. */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID, a body that isn't exactly BidRequest, missing or malformed Idempotency-Key, or the key was used for a different request: another `expectedBidNumber` or another drop) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-        /** @description INTERNAL: briefly busy: a lock didn't come free in time, or the database couldn't be reached for a moment. Nothing was changed or stored: retry after `Retry-After` with the same Idempotency-Key. The causes include a busy drop (other bids, the engine, an admin command) and the bidder's own wallet held by something else: one of their top-ups being settled or credited, their bid or join in another drop, the refunds of a cancelled or postponed drop (which hold each refunded participant's wallet until all of them commit), or telebirr's report of a refund being recorded. A bid never waits for that wallet while it holds the drop: it lets the drop go and tries twice more within about 70 ms, so the drop's other bids never wait for it. Each try is decided when it runs, so one that runs after the deadline is 409 TOO_LATE. Each try counts against the per-user cap across drops (see Rate limits): once that is used up, the bid answers this 503 without trying again. */
-        503: {
-          headers: {
-            "Retry-After": components["headers"]["RetryAfter"];
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/drops/{dropId}/result": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-      };
-      cookie?: never;
-    };
-    /**
-     * Result (D1-D4)
-     * @description For a drop that is over: AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED or POSTPONED (POSTPONED only until B25: a postponed drop then stays SCHEDULED). Any other status is 409 `INVALID_STATE` (no result yet; a LIVE drop past its `deadlineAt` reads "result coming" until `closed`). NO_WINNER: nobody bid, and the entries aren't refunded. Public without a session; with one, the response adds the caller's `mine` and `refundedSantim`. An Authorization header that doesn't verify → 401 (call without one).
-     */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          dropId: components["parameters"]["DropId"];
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Result */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["DropResult"];
-          };
-        };
-        /** @description UNAUTHENTICATED (an Authorization header was sent but doesn't verify; call without one) */
-        401: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description FORBIDDEN (with a session, when the account is suspended or closed) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description NOT_FOUND (no such drop, or not published yet) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description INVALID_STATE (SCHEDULED, LIVE or PAUSED, so the drop isn't over) */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/drops/{dropId}/share": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-      };
-      cookie?: never;
-    };
-    /**
-     * The drop's share link (and, deprecated, a share text). Deprecated (0.13.0)
-     * @deprecated
-     * @description **Deprecated (0.13.0):** kept and still working, but optional: the app builds the share link itself, `https://<GET /config links.shareHost>/d/<code>`, so signed-out visitors can share too. `url` opens the drop page in the mini-app. **V2 (B23):** `url` is the share page `https://<links.shareHost>/d/<code>` (exactly that: no query, so nothing about the sharer): an HTML page with Open Graph tags from the drop's state (product, image, start, entry fee; English by default, no sharer's name, so the preview is the same for everyone and cacheable 60 s) that redirects (302) to `<links.webHost>/drop?code=<code>`. It isn't an API operation (not under `/v1`). Until B23 the deep link's format is a server setting (`/drop?id=`, B19 makes it `/drop?code=`), and https only outside development. `text` is deprecated (the app writes its own share copy): in the user's locale (`om` falls back to English for now), it names the product, the start time (Addis) and the entry fee.
-     */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          dropId: components["parameters"]["DropId"];
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Share */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              /** Format: uri */
-              url: string;
-              /**
-               * @deprecated
-               * @description Deprecated (0.13.0); the app writes its own copy
-               */
-              text: string;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @example +251911234567 */
+                        phone: string;
+                        /** @enum {string} */
+                        channel: "sms" | "voice";
+                        /**
+                         * @description The SMS's language
+                         * @enum {string}
+                         */
+                        locale: "am" | "en" | "om";
+                    };
+                };
             };
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["Forbidden"];
-        /** @description NOT_FOUND (no such drop, or not published yet) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/wallet": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Balance, today's spend (F1) */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Wallet */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["Wallet"];
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["Forbidden"];
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/wallet/ledger": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * History in plain language
-     * @description The caller's own entries, newest first, 50 a page. Omit `cursor` for the first page and pass `nextCursor` back unchanged for the next (treat it as opaque); entries added meanwhile never shift the pages. `label` is in the user's saved locale (am, en; om gets English for now). A top-up waiting for room appears only when it is credited (`Wallet.waitingTopupSantim` until then). **Filters (B24):** `group` keeps one `LedgerEntry.group`; `q` keeps the entries whose `reference` starts with it, ignoring case. Both keep the same cursor rules (pass them unchanged with the cursor).
-     */
-    get: {
-      parameters: {
-        query?: {
-          cursor?: string;
-          group?: "TOPUP" | "ENTRY" | "BID" | "REFUND" | "OTHER";
-          /** @description A reference prefix, e.g. `DRP-7K2Q9` */
-          q?: string;
-        };
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Entries (newest first) */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              items: components["schemas"]["LedgerEntry"][];
-              nextCursor: string | null;
+            responses: {
+                /** @description A code is on its way, or one already is (the same answer either way) */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /**
+                             * Format: date-time
+                             * @description The live code expires then
+                             */
+                            expiresAt: string;
+                            /**
+                             * Format: date-time
+                             * @description A new code can be asked from then
+                             */
+                            resendAvailableAt: string;
+                            /** @enum {string} */
+                            channel: "sms";
+                        };
+                    };
+                };
+                /** @description CHANNEL_UNAVAILABLE (that channel isn't offered; `GET /config` `otp.voice`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (with `reason` PHONE_INVALID for a number that isn't an Ethiopian mobile, or a body that isn't exact) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description RATE_LIMITED (per number or per client IP) with `Retry-After` | OTP_LOCKED with `lockedUntil` (3 wrong codes locked the number for `otp.lockoutS` seconds). Nothing was sent. */
+                429: {
+                    headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                503: components["responses"]["Busy"];
             };
-          };
         };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["Forbidden"];
-        /** @description VALIDATION (a malformed or empty cursor; omit it for the first page) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/wallet/topups": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Create a telebirr top-up order (B2/B3; phase 2)
-     * @description Phase 2: top-ups are off in phase 1 (`flags.topup` false, 409 `FLAG_OFF`); phase-1 money is demo money. Creates an order and returns the payload for the telebirr payment sheet. We ask telebirr to take no payment after `payableUntil` (15 minutes after the order was created). **A top-up can't be returned to telebirr:** say so before the sheet opens. Nothing is credited here and the client never decides success: after the sheet closes, poll `GET /wallet/topups/{orderId}`. **Crediting:** the balance is credited when telebirr confirms a payment of the order's amount that can be applied and it fits, unless telebirr reported the order refunded: a refund notify, whatever status it carries, or a settlement refund row (see Cap). telebirr's notify says so, or the server finds out by asking. It asks from about 2 minutes after the order was created until it has processed telebirr's answer to a query sent once the order is 24 hours old. A query that failed, or whose answer it couldn't read or process, is repeated at any age. It stops earlier when the order is PAID, or when a fresh notify or an answer reports a payment that can't be applied (another amount, a trade number another PAID order has), or an answer reports a pending order failed or expired with another amount. It starts asking again at any age, also after it stopped, if the order isn't PAID and either a payment notify that the server processes (not a later copy: see the webhook's Copies) comes with an old, future-dated or unreadable `notifyTime`, or the daily settlement check (the last three days) lists a payment of the order's amount. That check never credits by itself. A credit usually takes a few minutes but has no time bound (longer under load or in a telebirr outage), so don't promise one. There is no live event: refetch `GET /wallet`, and send `sub` again in a live drop to refresh `you`. **Cap:** the amount must fit `Wallet.topupRoomSantim`. An open order holds its amount of that room until it is no longer PENDING or is 20 minutes old (5 minutes after `payableUntil`: it may still be paid later), so after a failed attempt to open the sheet retry with the same key instead of creating another. A payment that doesn't fit when it arrives (for example, a drop's refund came in meanwhile) waits: PAID with `notCreditedReason`, and it is credited automatically once the balance has room. A payment for an order that telebirr reported refunded from its side (as above) before it was credited waits too, also if it fits, and is never credited: finance has to settle it (no tool does that yet: show "contact support"). **Final phase:** while the user is registered in a drop that is LIVE or PAUSED in the last of its `phases` (the whole drop if it has one), every new top-up of that user is refused, on any screen, and a replay hands out no payload. An order created earlier is still credited.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+    "/auth/otp/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            amountSantim: number;
-          };
-        };
-      };
-      responses: {
-        /** @description Order created, or this key's order continued. Open the sheet only if `telebirrPayload` is not null: it is null when a retry continued an order that is already paid, closed or past `payableUntil`. **A retry with the same Idempotency-Key** returns this stored response again (201, same order), with every field as it was except `telebirrPayload`: that is returned only if the order is still PENDING, before `payableUntil` and passes the checks listed under 409 now. Otherwise it is null, still 201 and with no reason, and it can come back if the top-up becomes allowed again before `payableUntil`. The other fields of a replay can be old (`status` still PENDING after the payment): poll the order. **To reopen a sheet, send this POST again with the same key** and open only what it returns: not a payload you kept. If you compare `payableUntil`, do it on server time (`pong.serverTime` of the live socket), never on the device's clock. A new attempt (also after FAILED or EXPIRED) takes a new key. */
-        201: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["TopupOrder"];
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["ConsentRequired"];
-        /** @description FLAG_OFF (top-ups are switched off) | EXCLUDED | ON_BREAK (with breakUntil) | TOPUP_CLOSED_FINAL_PHASE (registered in a drop that is in its final phase) | BALANCE_CAP (more than `Wallet.topupRoomSantim`, which open orders use up too). Checked for a new order and for a retry that continues a payable order, before and again after the call to telebirr (a retry doesn't count its own order). A replay of a stored 201 never answers these: its payload is null instead. This answer moved no money and holds no payload. An order may already be recorded for the key (a check failed after the call, or this is a retry): it keeps the key and holds its room as Cap says, so retry with the same key. */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (amountSantim outside 100..100000, or the Idempotency-Key rules) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-        /** @description INTERNAL (telebirr could not be reached or refused the order). This answer moved no money and holds no payload. The order is recorded: it keeps the key, and holds its room as Cap says. Retry with the **same** Idempotency-Key: it continues the same order, so there can never be two. */
-        502: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description INTERNAL (briefly busy, or the database couldn't be reached for a moment, or a request with this Idempotency-Key is still in progress: B21). This answer moved no money and holds no payload. An order may already be recorded for the key, and then holds its room as Cap says. Retry after `Retry-After` with the same Idempotency-Key: that order is continued. */
-        503: {
-          headers: {
-            "Retry-After": components["headers"]["RetryAfter"];
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/wallet/topups/{orderId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        orderId: string;
-      };
-      cookie?: never;
-    };
-    /** Poll top-up status after the payment sheet closes (B4/G4) */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          orderId: string;
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Order */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["TopupOrder"];
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["Forbidden"];
-        /** @description NOT_FOUND (no such order of this user) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (orderId is not a UUID) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/awards/{dropId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-      };
-      cookie?: never;
-    };
-    /**
-     * Prize claim status for the winner (E1–E3, G7)
-     * @description Only the winner of the drop gets an answer. Everyone else gets 403 FORBIDDEN, also for a drop that has no award (not closed yet, no winner, cancelled) or doesn't exist: the answer never says which. While UNCLAIMED, `recipientName` is the account's telebirr KYC name (null for an account made by phone, which has none: the winner types it at the claim, B23) and `contactPhone` the account's own number (the prefill for E1).
-     */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          dropId: components["parameters"]["DropId"];
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Claim */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["Claim"];
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        /** @description FORBIDDEN (not the winner of this drop, or the account is suspended or closed) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/awards/{dropId}/claim": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-      };
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Confirm details (E1); for a phone account, also the recipient's name
-     * @description **V2 (B23):** an account without a telebirr KYC name (made by phone) sends `recipientName` (3–60 Ethiopic or Latin letters, spaces and `. ' -`; `GET /config` `claimName`): missing → 422 NAME_REQUIRED. It can be changed by calling again while `nameEditable`; a KYC name can't be changed (`recipientName` sent → 422 NAME_LOCKED). The contact phone stays changeable while `detailsEditable`. Calls are accepted until DELIVERY_AGREED; from then every call is 409 INVALID_STATE, checked before the name. A typed name is personal data like the contact phone: it never goes into the audit log or a log line, and it is deleted with the phone and the place. The first call confirms the details: the recipient name is copied from the account's telebirr KYC name (it is checked against an ID at handover) and `contactPhone` is the number the call desk will call (it may differ from the account's number) → DETAILS_CONFIRMED (E2). Later calls change the contact phone while the status is DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED or UNREACHABLE; a call while UNREACHABLE (a new number or the same one) also asks for a call (CALLBACK_REQUESTED). From DELIVERY_AGREED on, the number can only be changed on the phone with the call desk. Not after `claimDeadline`. A retry with the same Idempotency-Key returns the stored response, with `recipientName`, `contactPhone` and `agreedSlot.place` as they are now (the server doesn't keep personal data with the key: after the 90-day deletion they are empty).
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path: {
-          dropId: components["parameters"]["DropId"];
-        };
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            /** @description An Ethiopian mobile number in E.164 form (+2519… or +2517…), ASCII digits */
-            contactPhone: string;
-            /** @description Only for an account without a KYC name (`GET /config` `claimName`) */
-            recipientName?: string;
-          };
-        };
-      };
-      responses: {
-        /** @description Claim */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["Claim"];
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        /** @description CONSENT_REQUIRED | FORBIDDEN (not the winner of this drop, or the account is suspended or closed) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description INVALID_STATE: the claim is past DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED and UNREACHABLE (from DELIVERY_AGREED on, or ended), or `claimDeadline` has passed. Nothing was changed. */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID, a contactPhone that isn't an Ethiopian mobile number, another field, a missing or malformed Idempotency-Key, or the key was used for a different request) | NAME_REQUIRED | NAME_LOCKED (B23) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-        503: components["responses"]["Busy"];
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/awards/{dropId}/callback": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-      };
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * "Call me again" (G7)
-     * @description From UNREACHABLE or CALLING → CALLBACK_REQUESTED: the call desk calls again, and two more unanswered calls are needed before the claim is UNREACHABLE again. While DETAILS_CONFIRMED or CALLBACK_REQUESTED a call is already due: 200 with nothing changed. Not after `claimDeadline`. Takes no body. A retry with the same Idempotency-Key returns the stored response, with the personal fields as they are now (see `…/claim`).
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path: {
-          dropId: components["parameters"]["DropId"];
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Claim */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["Claim"];
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        /** @description CONSENT_REQUIRED | FORBIDDEN (not the winner of this drop, or the account is suspended or closed) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description INVALID_STATE: UNCLAIMED (confirm the details first), from DELIVERY_AGREED on, ended, or `claimDeadline` has passed. Nothing was changed. */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID, missing or malformed Idempotency-Key, or the key was used for a different request) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-        503: components["responses"]["Busy"];
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/awards/{dropId}/photo-consent": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-      };
-      cookie?: never;
-    };
-    get?: never;
-    /**
-     * Show or hide your delivery photo on the winners page (O24)
-     * @description The winner's opt-in for the publishable delivery photo (a second photo, never the ID check's). Changeable any time; `show: false` withdraws it: within a minute it is gone from `GET /winners` and its public URL stops resolving (the object is deleted or moved, cached at most 60 s). `show: false` needs no current consent. A retry with the same Idempotency-Key returns the stored response.
-     */
-    put: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path: {
-          dropId: components["parameters"]["DropId"];
-        };
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            show: boolean;
-          };
-        };
-      };
-      responses: {
-        /** @description Claim */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["Claim"];
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        /** @description CONSENT_REQUIRED (only for `show: true`) | FORBIDDEN (not the winner of this drop, or the account is suspended or closed) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID, a body that isn't exact, or the Idempotency-Key rules) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-      };
-    };
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/winners": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Recent winners (the Winners tab), newest first
-     * @description Public (an Authorization header is ignored). Drops won (AWARDED, FULFILLED, and FORFEITED: forfeited wins are listed, without a photo), newest `closedAt` first, pages of 20. `q` searches the product name or the drop code, never a phone number. `winnerPhoneMask` only if the winner opted in, `deliveryPhotoUrl` only while the winner consents (`PUT /awards/{dropId}/photo-consent`).
-     */
-    get: {
-      parameters: {
-        query?: {
-          cursor?: string;
-          q?: string;
-        };
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Page of winners */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              items: components["schemas"]["Winner"][];
-              nextCursor: string | null;
+        get?: never;
+        put?: never;
+        /**
+         * Check the code; sign in, or get a sign-up token for a new number (A2)
+         * @description **Never 401.** `result` says what happened: `SIGNED_IN` with a `session` (the number has an account), or `PROFILE_REQUIRED` with a `signupToken` for `POST /auth/signup` (a new number): 15 minutes, single use, bound to the number (`signupExpiresAt`). A code works once. **A replay** with the same Idempotency-Key, phone and code within 2 minutes never re-sends a secret: SIGNED_IN mints a fresh session and revokes the first one's family, only while that family is live and the account ACTIVE; PROFILE_REQUIRED returns a new sign-up token and voids the first, only while that token is unused. Otherwise the replay answers 400 CODE_EXPIRED. The same key with another body → 422 `VALIDATION`. Each wrong code counts: the 3rd wrong try in a row locks the number (429 `OTP_LOCKED`) for `otp.lockoutS` seconds. A right code for a suspended or closed account → 403 FORBIDDEN, with no session and no token.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
             };
-          };
-        };
-        /** @description VALIDATION (a malformed cursor) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/support/cases": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Report a problem (F6), optionally with bid receipt ids
-     * @description Consent-gated and rate limited per user. `bidIds` are receipt ids (`BidAccepted.bidId`) of the caller's own bids: at most 10, no repeats. An id that isn't one of the caller's bids, or doesn't exist, is 422 `VALIDATION` (the same answer either way). With `dropId`, every listed bid must be in that drop; a `dropId` that isn't a published drop is 422 too. `message`: 1–2000 characters, not only spaces; control characters other than line breaks and tabs → 422. The case is kept for the support team, who may contact the user; the message is never shown to other users. A retry with the same Idempotency-Key returns the stored 201.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            /** @enum {string} */
-            category: "BID" | "PAYMENT" | "PRIZE" | "ACCOUNT" | "OTHER";
-            /** Format: uuid */
-            dropId?: string;
-            bidIds?: string[];
-            message: string;
-          };
-        };
-      };
-      responses: {
-        /** @description Case created. A retry with the same Idempotency-Key returns this stored response. */
-        201: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              /** Format: uuid */
-              caseId: string;
-              /** Format: date-time */
-              createdAt: string;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        phone: string;
+                        /** @description The code from the SMS: `GET /config` `otp.codeLength` (6) ASCII digits. Never logged: the server redacts this field on this route (B16), although `code` is a readable name elsewhere. */
+                        code: string;
+                    };
+                };
             };
-          };
-        };
-        401: components["responses"]["Unauthenticated"];
-        403: components["responses"]["ConsentRequired"];
-        /** @description VALIDATION (a body that isn't exact, a bid id that isn't the caller's, bids of another drop, an unknown drop, a bad message, a missing or malformed Idempotency-Key, or the key was used for a different request) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-        503: components["responses"]["Busy"];
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/live/ticket": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * One-time WebSocket ticket (60 s). Open its url (wss://…/v1/live?ticket=…)
-     * @description Get one ticket per connection, right before connecting: it works once, within 60 s
-     *     (`ws-events.schema.json` has the messages and close codes).
-     *     - **V2 (B21): a session is needed** (no watching without paying): without one, 401. A drop you are
-     *       registered in gives the room (snapshot, bids, `you`); a LIVE or PAUSED one you aren't in gives the lobby
-     *       (its clock only), and a SCHEDULED one its lifecycle messages. Until B21: no Authorization header → a
-     *       spectator ticket (public messages only).
-     *     - With a session → a ticket bound to it. The connection also gets your own `you` messages for drops you
-     *       are registered in, and is closed (4401) when the session ends or the account stops being active.
-     *       Consent isn't needed. An Authorization header that doesn't verify → 401.
-     *     - No Idempotency-Key: every call returns a new ticket. Rate limited per user (until B21, without a session,
-     *       per client IP).
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Ticket */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              /** @description The one-time ticket alone */
-              ticket: string;
-              /** @description The URL to open, ticket included (`wss://…/v1/live?ticket=…`) */
-              url: string;
-              /**
-               * Format: date-time
-               * @description Connect before this time
-               */
-              expiresAt: string;
+            responses: {
+                /** @description Signed in, or a profile is needed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OtpVerifyResult"];
+                    };
+                };
+                /** @description INVALID_CODE with `triesLeft` | CODE_EXPIRED (the code expired, there is no live code for the number, or the code was already used with another key, or a replay that may no longer mint: ask for a new one) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description FORBIDDEN (a right code, but the account is suspended or closed; no session, no token) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (a body that isn't exact, PHONE_INVALID, or the Idempotency-Key rules) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description OTP_LOCKED with `lockedUntil` (this was the 3rd wrong try, or the number is locked) | RATE_LIMITED (per client IP) with `Retry-After` */
+                429: {
+                    headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                503: components["responses"]["Busy"];
             };
-          };
         };
-        /** @description UNAUTHENTICATED: no session, or an Authorization header that doesn't verify (expired or revoked session). Until B21 a call without an Authorization header gets a spectator ticket. */
-        401: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description FORBIDDEN (the account is suspended or closed) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-        503: components["responses"]["Busy"];
-      };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/public/drops/{dropId}/log.csv": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-      };
-      cookie?: never;
-    };
-    /**
-     * Full bid log with its hash chain (CSV)
-     * @description No session needed (an Authorization header is ignored). `text/csv; charset=utf-8`, RFC 4180, CRLF line ends.
-     *     Header `seq,handle,bid_number,accepted_at,prev_hash,hash`. Row 0 is the genesis, `0,,,,,<hash_0>`, then one
-     *     row per accepted bid in `seq` order (the same values as `GET /drops/{dropId}/bids`; times as
-     *     `YYYY-MM-DDTHH:MM:SS.mmmZ`, hashes lowercase hex). The last row's `hash` is the drop's `finalHash`. Before
-     *     the drop starts (no genesis yet: SCHEDULED, POSTPONED, cancelled before the start) the header alone.
-     *     **V2 (B21):** 409 `INVALID_STATE` until the drop ends (SCHEDULED, LIVE, PAUSED): the log is published once
-     *     it ends; its players read `GET /drops/{dropId}/bids` meanwhile. A drop cancelled before its start gives the
-     *     header alone. Until B21 a LIVE drop gives the log so far.
-     *     - `hash_0 = sha256(dropId|startAt|ladderSantim|phases)` and
-     *       `hash_n = sha256(hash_{n-1}|dropId|seq|handle|bid_number|accepted_at)`: fields joined with `|`, UTF-8;
-     *       `ladderSantim` comma-separated, `phases` as `[[fromS,resetS],…]` without spaces, `startAt` the drop's
-     *       scheduled `startAt` (see `contracts/README.md` and `golden/hash_chain_cases.csv`).
-     *     - Check it with `python tools/verify_hash_chain.py log.csv --terms drop.json --final <finalHash>`, where
-     *       `drop.json` is the saved body of `GET /drops/{dropId}` and `finalHash` the drop's line in the daily root
-     *       (see `contracts/README.md`; without `--final` an OK isn't anchored to anything published).
-     */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          dropId: components["parameters"]["DropId"];
+    "/auth/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description CSV */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "text/csv": string;
-          };
-        };
-        /** @description NOT_FOUND (no such drop, or not published yet) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description INVALID_STATE (the drop hasn't ended; the log is published once it ends) */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-        503: components["responses"]["Busy"];
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/public/hash/daily/{date}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Daily root hash over the drops that ended that day (Addis time)
-     * @description No session needed. `date` is an Africa/Addis_Ababa calendar day. The server publishes a day once it is over:
-     *     from 00:05 Addis the next day, later if a drop due to end that day is still running. Before that, and for days
-     *     before the first drop ended, 404 `NOT_FOUND`. Once published, a day's root never changes.
-     *     - **The day's drops** are those that ended that day and have a hash chain: drops that closed (AWARDED,
-     *       NO_WINNER, and later FULFILLED or FORFEITED) by their `closedAt`, and drops cancelled after their start by
-     *       the time of the cancel. POSTPONED drops and drops cancelled before the start have no chain and are in no
-     *       root. Each drop is in exactly one day's root. `status` is the drop's status when the root was published.
-     *     - `rootHash` = sha256 of the drops' `finalHash`es (lowercase hex) sorted ascending and joined with `|`, as
-     *       UTF-8, in lowercase hex. A day without drops has the hash of the empty string,
-     *       `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`. `drops` is in that sorted order.
-     *     - Each `finalHash` equals that drop's `GET /drops/{dropId}/result` `finalHash` and the last row of its
-     *       `log.csv`. Check a root with `python tools/verify_daily_root.py root.json` (the body saved as a file).
-     */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          date: string;
-        };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Root */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              /** Format: date */
-              date: string;
-              rootHash: string;
-              /** Format: date-time */
-              publishedAt: string;
-              drops: {
-                /** Format: uuid */
-                dropId: string;
-                finalHash: string;
-                /** @enum {string} */
-                status: "AWARDED" | "NO_WINNER" | "FULFILLED" | "FORFEITED" | "CANCELLED";
-                /** Format: date-time */
-                endedAt: string;
-              }[];
+        get?: never;
+        put?: never;
+        /**
+         * Create the account of a verified number (A4 new account)
+         * @description Takes the sign-up token from `POST /auth/otp/verify`. Creates the account, records the consent to `consentVersion` (it must be `GET /config` `consent.currentVersion`) and, where demo money is allowed, the demo credit (B16a), all in one transaction: the session it returns has `consentRequired: false`. `handle` follows `GET /config` `handle` (3–16 Ethiopic or Latin letters, one script per name, digits and `_`, starting with a letter; no run of 6 or more digits; not on the blocked list) and is unique ignoring case. `isAdult`: the 18+ tick (an account is for adults only). No name is asked here: the prize claim asks for one. **A replay** with the same Idempotency-Key, token and body within 15 minutes answers 201 with a fresh session (the first one's family is revoked), only while that family is live and the account ACTIVE; otherwise 400 SIGNUP_TOKEN_INVALID. The same key with another body → 422 `VALIDATION`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
             };
-          };
-        };
-        /** @description NOT_FOUND (that day isn't published yet, or is before the first drop ended) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (not a `YYYY-MM-DD` date) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/webhooks/telebirr/payment": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * telebirr payment notify (signature checked, credited at most once)
-     * @description Called by telebirr, not by clients: no session, consent or Idempotency-Key. An order is credited at most once, however often a message comes. **Verified** means: signed by telebirr, within the size limit (8 KiB by default; a larger body is never verified), for this merchant, and a payment or refund notify. Any other body that arrived counts as unverified: over the rate limit it is answered 429 and not stored, else its first KiB is stored, with its size and hash if it was within the size limit, and it is answered 400. (These rules are the API's: the ingress in front of it answers a body over 8 KiB with 413, and a sender that isn't telebirr's with 403, itself.) **Copies** (the same signed fields): a verified message is stored as received for its first 3 copies, and each of those is processed. So is a later copy while none has been processed. Once 3 copies are stored and one was processed (or, for one answered 400, flagged), later copies are answered again without being stored or processed. A copy that can be read when none of the stored ones could is stored once more and processed. **Only this spelling of the path** reaches the operation: any percent-encoding, another case, an empty segment or a trailing slash is 404 at the API (400 at the ingress for an encoded `/` or `//`), and nothing is stored. **A payment notify** decides only if its `notifyTime` is fresh (at most 24 hours old and 5 minutes ahead). One with an older, future-dated or unreadable `notifyTime` only makes the server ask telebirr if it names an order of ours that isn't PAID (an unknown order is flagged, below), and that answer decides: the notify's amount isn't judged. If the order is PAID, nothing is asked and the notify is compared with the payment (see below). One without a `notifyTime` field is malformed. **Flagged to finance and answered 200:** an unknown order; another amount, in a fresh notify or about a PAID order; a fresh notify that would make the order PAID with a trade number another PAID order has (not credited); a message that contradicts a PAID order; a payment that has to wait for room; a fresh notify timed after `payableUntil` that makes the order PAID (credited or waiting all the same). **Answered 400:** a verified message that is malformed is stored and flagged. A refund notify is never applied as a payment (DROP makes no refunds): it is stored and flagged, and if it names an order of ours that isn't credited yet, it holds that credit.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            [key: string]: unknown;
-          };
-        };
-      };
-      responses: {
-        /** @description Taken in, only after commit: applied, flagged, left for a query to telebirr, changing nothing, or a copy of one that was processed. Empty body. */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content?: never;
-        };
-        /** @description VALIDATION: unverified, verified but malformed, a refund notify, or the body didn't arrive within a few seconds. No payment is applied, but a verified one can still open cases and hold a credit (see above). Stored if it arrived: an unverified one in part, a verified one for its first 3 copies. After a body that didn't arrive whole (too large, or too slow), the server closes the connection. */
-        400: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description RATE_LIMITED: too many unverified bodies (from this address, its network or overall). The body isn't stored. A verified message (as defined above) is never limited. After a body that didn't arrive whole, the server closes the connection. */
-        429: {
-          headers: {
-            "Retry-After": components["headers"]["RetryAfter"];
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description INTERNAL: briefly busy, also when this server has too many notifies in progress or can't reach its database for a moment. The message may have been stored, and applied in part or in full (credited or flagged): send it again. A repeat never credits twice. */
-        503: {
-          headers: {
-            "Retry-After": components["headers"]["RetryAfter"];
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/drops": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * All drops with ops fields
-     * @description Roles ADMIN, OPS, FINANCE, COMPLIANCE. Newest start first.
-     */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Drops */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["AdminDropRow"][];
-          };
-        };
-        401: components["responses"]["AdminUnauthenticated"];
-        /** @description FORBIDDEN (the admin role may not list drops) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    /**
-     * Create a drop (validates ladder and phases against guardrails)
-     * @description Roles ADMIN, OPS. The drop starts as DRAFT; users see it only after publish. The server gives it its `code` (B19). `GET /config` `defaultDrop` holds the default terms to start from. **V2:** phases carry a `kind` and resets go down to 10 s, and there is no maximum length (B26: `maxDurationS` is refused); there is no funding gate (B25: `minRegistrations` is refused). Until then both stay required, as `AdminDropCreate` says.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": components["schemas"]["AdminDropCreate"];
-        };
-      };
-      responses: {
-        /** @description Created (DRAFT). A retry with the same Idempotency-Key returns this stored response. */
-        201: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["DropDetail"];
-          };
-        };
-        401: components["responses"]["AdminUnauthenticated"];
-        /** @description FORBIDDEN (the admin role may not create drops) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description LADDER_INVALID (with `reason`: the first fee-ladder or entry-fee guardrail broken, same order as `ladder_validation_cases.csv`) | VALIDATION (a phase or schedule rule, an unknown product or one with no image, a malformed body, or Idempotency-Key reuse; `errors[].loc` names the field) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/drops/{dropId}/{action}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-        action: "publish" | "pause" | "resume" | "cancel";
-      };
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Lifecycle command. pause/resume/cancel need a second approver.
-     * @description publish (roles ADMIN, OPS): DRAFT → SCHEDULED, only while `startAt` is at least 30 minutes away (the funding gate runs at T−30 min; B25 removes the gate) and the product has an image (else 409 INVALID_STATE); the guardrails are checked again. Once published, a drop's product, entry fee, ladder, phases and safety stop never change (B26 removes the safety stop: `maxDurationS` null). publish ignores `approvalId`. To move a SCHEDULED drop's start, use `POST /admin/drops/{dropId}/postpone` (B25). **pause, resume and cancel** (roles ADMIN, OPS) need two different admins. The first sends the command without `approvalId` → 202 with a PENDING `AdminApproval`; nothing changes yet, and the request expires at its `expiresAt`. Another admin sends the same command for the same drop with that `approvalId` → the command is applied (200 `AdminDropRow`). Approving your own request, or the cancel of a drop you created (scheduled; PRD §8), answers 409 NEEDS_APPROVAL. The admin who published it may approve its cancel, so two admins can always cancel a drop: its creator requests, the other approves. Each admin may have one pending request per command and drop (a second one answers 409 INVALID_STATE); other admins may make their own, so nobody can hold a command for everyone. Once one request is applied, the other requests for that command on the drop are set aside (SUPERSEDED): approving one answers 409 INVALID_STATE. pause: a LIVE drop before its deadline → PAUSED; bids answer NOT_LIVE, and the clock, the phases and the safety stop stop counting. resume: PAUSED → LIVE; the paused time is excluded from the phases and the safety stop, and the deadline becomes now + the longer of the time that was left at the pause and the current reset, capped at the safety stop. cancel: a SCHEDULED, PAUSED, or LIVE (before its deadline) drop → CANCELLED; every entry fee and bid fee paid in it is refunded at once. A LIVE drop whose deadline has passed is being closed: it can't be paused or cancelled (409 INVALID_STATE), and its last bidder wins. The requester's `reason` of a pause or a cancel is shown to users (WS `paused` / `cancelled`, `DropResult.cancelReason`); the approver's `reason` is their note in the audit log. Every `reason` goes into the hash-chained audit log, which can't be erased: it must not contain phone numbers, runs of 7 or more digits (whatever separates them, after Unicode NFKC), emails (also spelled "(at)"), links, control or format characters, or other personal data (422).
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path: {
-          dropId: components["parameters"]["DropId"];
-          action: "publish" | "pause" | "resume" | "cancel";
-        };
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            reason: string;
-            /**
-             * Format: uuid
-             * @description pause, resume and cancel only: the `approvalId` of another admin's pending request for this drop and command, to approve and apply it. Omit it to request the command. A UUID (else 422).
-             */
-            approvalId?: string;
-          };
-        };
-      };
-      responses: {
-        /** @description Applied. A retry with the same Idempotency-Key returns this stored response. */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["AdminDropRow"];
-          };
-        };
-        /** @description Requested (pause, resume or cancel without `approvalId`): waiting for a second admin. A retry with the same Idempotency-Key returns this stored response. */
-        202: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["AdminApproval"];
-          };
-        };
-        401: components["responses"]["AdminUnauthenticated"];
-        /** @description FORBIDDEN (the admin role may not run this command) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description NOT_FOUND (no such drop) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description INVALID_STATE (the drop's status, its start time, its deadline or its product doesn't allow this command, e.g. not a DRAFT, the start is less than 30 minutes away, the deadline has passed or the product has no image; or you already have a request for this command pending; or the approval has expired, was already used, or was set aside because another request for the command was applied; `detail` says why) | NEEDS_APPROVAL (another admin must approve it: you made this request, or you created the drop you are cancelling) | BALANCE_CAP (cancel only, rare: one participant's refund would take their balance over the 200000 hard ceiling. Nothing was cancelled or refunded, and the request stays PENDING until its `expiresAt`: approve it again with the same approvalId once that balance has room, or make a new request after it expired. No admin route or tool makes room yet (the user's own paid join or bid in another drop can): escalate to finance. Meanwhile a LIVE drop can be paused before its deadline and cancelled from PAUSED later; a SCHEDULED one can't be paused) */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description LADDER_INVALID (with `reason`) | VALIDATION (unknown action, a reason that is too short or holds personal data, a phase or schedule rule, an `approvalId` that is malformed, unknown, or for another drop or command, or Idempotency-Key reuse) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        503: components["responses"]["Busy"];
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/drops/{dropId}/postpone": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-      };
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Move a scheduled drop's start to a later date; entries carry over (O6). Needs a second admin.
-     * @description Roles ADMIN, OPS, **two different admins** (the owner, 25 Nov 2026), as pause, resume and cancel: the first sends `{startAt, reason}` → 202 with a PENDING `AdminApproval` (nothing changes yet); another sends the same `startAt` with that `approvalId` → applied (200 `AdminDropRow`). Approving your own request → 409 NEEDS_APPROVAL; another `startAt` than the request's → 422. The request rules of `/{action}` apply (one pending per admin, expiry, SUPERSEDED). A SCHEDULED drop only (else 409 INVALID_STATE), any time before it starts, to any later `startAt` (the schedule rules of admin create apply to it). The drop stays SCHEDULED with the new `startAt`; `postponedFromStartAt` keeps the first start. Every registration and entry fee carries over: **nothing is refunded**, and joining stays open until the new start. Every registrant gets DROP_POSTPONED (an SMS by their settings, and the inbox); the live socket sends `postponed` with the new start. The hash chain's genesis uses the start the drop actually starts at. `reason` goes into the hash-chained audit log (the same rules as the lifecycle commands' reason: no personal data, 422); it isn't shown to users (the postpone message says the new date). A retry with the same Idempotency-Key returns the stored response.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path: {
-          dropId: components["parameters"]["DropId"];
-        };
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            /**
-             * Format: date-time
-             * @description The new start, later than the current one
-             */
-            startAt: string;
-            reason: string;
-            /**
-             * Format: uuid
-             * @description Another admin's pending postpone request for this drop, to approve and apply it
-             */
-            approvalId?: string;
-          };
-        };
-      };
-      responses: {
-        /** @description Postponed */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["AdminDropRow"];
-          };
-        };
-        /** @description Requested, waiting for a second admin. A retry with the same Idempotency-Key returns this stored response. */
-        202: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["AdminApproval"];
-          };
-        };
-        401: components["responses"]["AdminUnauthenticated"];
-        /** @description FORBIDDEN (the admin role may not postpone) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description NOT_FOUND (no such drop) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description INVALID_STATE (not SCHEDULED, it has started, you already have a pending postpone for it, or the approval expired, was used or was set aside) | NEEDS_APPROVAL (another admin must approve it) */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (a `startAt` that isn't later than the current one or breaks a schedule rule, a reason that is too short or holds personal data, or the Idempotency-Key rules) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        503: components["responses"]["Busy"];
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/claims": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Call queue (waiting, callback requested, unreachable, delivery in progress)
-     * @description Roles OPS and SUPPORT only: the rows carry winners' contact phones (every other role → 403). Claims that are not ended, in this order: CALLBACK_REQUESTED, DETAILS_CONFIRMED, CALLING, UNREACHABLE, DELIVERY_AGREED, OUT_FOR_DELIVERY; within a status, the earliest `claimDeadline` first. At most 500 rows. Awards nobody has claimed yet (UNCLAIMED) are not listed: there is no contact phone to call. `overdue`: the deadline has passed and the claim isn't ended. The 14-day job forfeits UNCLAIMED and UNREACHABLE awards at the deadline; an overdue claim in another status waits for OPS (deliver it, or forfeit it with a reason).
-     */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Claims */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["AdminClaimRow"][];
-          };
-        };
-        401: components["responses"]["AdminUnauthenticated"];
-        /** @description FORBIDDEN (not OPS or SUPPORT) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/claims/{dropId}/attempts": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-      };
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Log a call attempt
-     * @description Roles OPS and SUPPORT. The attempt is stored with the admin's id and the server time. In DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED or UNREACHABLE: REACHED and BUSY → CALLING; WRONG_NUMBER → UNREACHABLE; NO_ANSWER → UNREACHABLE when this round of calls (since the details were confirmed or the last "call me again") has at least two NO_ANSWER attempts after its last REACHED, the first and the last at least 2 hours apart, else CALLING. From UNREACHABLE, NO_ANSWER and WRONG_NUMBER leave it UNREACHABLE. On entering UNREACHABLE the winner gets an SMS (to the account's own number) and sees G7, once per round. In DELIVERY_AGREED or OUT_FOR_DELIVERY the attempt is logged and the status is unchanged. Also after `claimDeadline`. A retry with the same Idempotency-Key returns the stored response, with the personal fields as they are now.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path: {
-          dropId: components["parameters"]["DropId"];
-        };
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            /** @enum {string} */
-            outcome: "REACHED" | "NO_ANSWER" | "BUSY" | "WRONG_NUMBER";
-            /** @description For the call desk. No phone numbers or other personal data (→ 422). */
-            note?: string;
-          };
-        };
-      };
-      responses: {
-        /** @description Updated claim */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["Claim"];
-          };
-        };
-        401: components["responses"]["AdminUnauthenticated"];
-        /** @description FORBIDDEN (not OPS or SUPPORT) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description NOT_FOUND (the drop has no award) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description INVALID_STATE (UNCLAIMED, DELIVERED or FORFEITED). Nothing was stored. */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID, an unknown outcome or field, a note that is empty, too long or holds personal data, a missing or malformed Idempotency-Key, or the key was used for a different request) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        503: components["responses"]["Busy"];
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/claims/{dropId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-      };
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    /**
-     * Agreed slot, out for delivery, delivered (photo + ID check), forfeited
-     * @description Role OPS only. `status` says what happens; the other fields are required with it and refused without it: **DELIVERY_AGREED** with `agreedSlot`: from CALLING once this round has a REACHED attempt, or from DELIVERY_AGREED / OUT_FOR_DELIVERY (a new slot). **OUT_FOR_DELIVERY**: from DELIVERY_AGREED. **DELIVERED** with `proof` (`idChecked` must be true: the recipient's ID matched the KYC name): from OUT_FOR_DELIVERY; the award and the drop become FULFILLED. **FORFEITED** with `reason`: from any status that hasn't ended, UNCLAIMED included; the award and the drop become FORFEITED. Also after `claimDeadline`. Every change is audited (without the place or the phone). While the `PRIZE_FULFILLMENT_ENABLED` flag is OFF (the default), OUT_FOR_DELIVERY answers 409 FLAG_OFF: no real prize ships. Recording the delivery of a prize already OUT_FOR_DELIVERY is allowed with the flag OFF. A retry with the same Idempotency-Key returns the stored response, with the personal fields as they are now.
-     */
-    patch: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path: {
-          dropId: components["parameters"]["DropId"];
-        };
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            /** @enum {string} */
-            status: "DELIVERY_AGREED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "FORFEITED";
-            agreedSlot?: {
-              /** Format: date-time */
-              at: string;
-              place: string;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        signupToken: string;
+                        handle: string;
+                        /** @enum {string} */
+                        locale: "am" | "en" | "om";
+                        /** @description The A4 switch (O14): drop-start SMS reminders (one, 15 minutes before a drop you joined), on in the app by default. `newDropAlerts` (new drops announced) isn't asked here: it starts at the server's default (off) and Me changes it later. */
+                        smsReminders: boolean;
+                        /** @constant */
+                        isAdult: true;
+                        consentVersion: string;
+                    };
+                };
             };
-            proof?: {
-              /** Format: uri */
-              photoUrl: string;
-              /**
-               * @description The recipient's ID matched the claim's recipientName (the KYC name, or the typed one: B23)
-               * @constant
-               */
-              idChecked: true;
+            responses: {
+                /** @description Account created, signed in */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Session"];
+                    };
+                };
+                /** @description SIGNUP_TOKEN_INVALID (unknown, expired, already used, voided by a newer one, or the number got an account meanwhile) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description HANDLE_TAKEN (another account has it, ignoring case; `GET /handles/suggest` offers some) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description HANDLE_INVALID with `reason` (TOO_SHORT, TOO_LONG, BAD_CHARACTERS, MIXED_SCRIPTS, NOT_ALLOWED) | VALIDATION (a `consentVersion` that isn't the current one, a body that isn't exact, or the Idempotency-Key rules) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
             };
-            /**
-             * Format: uri
-             * @description A second, publishable delivery photo (O24), separate from `proof.photoUrl` (the ID check's, never published): the same URL as any proof photo of the claim → 422, and only DROP's media host is taken. Before it is public the server re-encodes it without its metadata (no EXIF or XMP, so no GPS position). Shown on `GET /winners` only while the winner consents. B23 says with which status it is sent.
-             */
-            publicPhotoUrl?: string;
-            /** @description Only with FORFEITED. Audited; no phone numbers or other personal data (→ 422). */
-            reason?: string;
-          };
         };
-      };
-      responses: {
-        /** @description Updated claim */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["Claim"];
-          };
-        };
-        401: components["responses"]["AdminUnauthenticated"];
-        /** @description FORBIDDEN (not OPS) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description NOT_FOUND (the drop has no award) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description INVALID_STATE (the status doesn't allow it, or DELIVERY_AGREED without a REACHED attempt in this round) | FLAG_OFF (OUT_FOR_DELIVERY while PRIZE_FULFILLMENT_ENABLED is OFF: no real prize ships; checked after the 404). Nothing was changed. */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID, a field missing for the status or sent with another one, `idChecked` false, a photo URL that isn't https, a place with control or formatting characters, a reason that is too short or holds personal data, a missing or malformed Idempotency-Key, or the key was used for a different request) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        503: components["responses"]["Busy"];
-      };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    trace?: never;
-  };
-  "/admin/reports/drops/{dropId}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        dropId: components["parameters"]["DropId"];
-      };
-      cookie?: never;
-    };
-    /**
-     * Per-drop report (registrations, bidders, bids, fees from the ledger, cost, net, winner, delivery)
-     * @description Roles ADMIN, OPS, FINANCE, COMPLIANCE. Any drop, DRAFT included. Read in one snapshot. Money comes from the ledger, whatever the entries' dates: see `AdminDropReport`.
-     */
-    get: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path: {
-          dropId: components["parameters"]["DropId"];
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Report */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": components["schemas"]["AdminDropReport"];
-          };
-        };
-        401: components["responses"]["AdminUnauthenticated"];
-        /** @description FORBIDDEN (SUPPORT) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description NOT_FOUND (no such drop) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (dropId is not a UUID) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/reports/drops": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * The month's drops, one CSV row each
-     * @description Roles ADMIN, OPS, FINANCE, COMPLIANCE. `text/csv; charset=utf-8`, RFC 4180, CRLF. One row per drop that ended in that Africa/Addis_Ababa month (closed, cancelled or postponed), ordered by `endedAt` then `dropId`. The columns are the fields of `AdminDropReport`, in its `required` order, named as there; null is an empty cell and `fundingRatio` a decimal with 4 places. Each row's money covers the drop's own ledger entries whatever their dates, so the month's ledger totals (`/admin/reports/compliance`) differ from the sum of these rows by design.
-     */
-    get: {
-      parameters: {
-        query: {
-          /** @description An Africa/Addis_Ababa month, `YYYY-MM` */
-          month: components["parameters"]["ReportMonth"];
-        };
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description CSV */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "text/csv": string;
-          };
-        };
-        401: components["responses"]["AdminUnauthenticated"];
-        /** @description FORBIDDEN (SUPPORT) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (`month` missing or not `YYYY-MM` between 2000-01 and 2099-12) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/reports/compliance": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Monthly compliance pack for Ethio Telecom and the regulator (CSV)
-     * @description Roles ADMIN, FINANCE, COMPLIANCE. `text/csv; charset=utf-8`, RFC 4180, CRLF, header `section,metric,value`,
-     *     read in one snapshot. The period is the Africa/Addis_Ababa month, `[start, next month's start)`; money is
-     *     integer santim; ratios are basis points (1/100 of a percent) rounded half up from integers, or a decimal with
-     *     4 places for `funding.ratio`. Every metric below is always present (0 when nothing happened); `fairness` has
-     *     one row per published day of the month.
-     *     - `meta`: `month`, `period_start`, `period_end` (UTC), `generated_at`, `contract_version`, `complete`
-     *       (`true` once the month is over by the server's clock plus 5 minutes, no drop is still due to end in it
-     *       and no transaction from before its end is open; until then the numbers may still change).
-     *     - `drops`: `started`; `ended.<STATUS>` for AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED, POSTPONED (by
-     *       when they ended: closed, cancelled or postponed, counted under their status now).
-     *     - `people`: `new_users`, `joined_users` (distinct users who joined a drop), `bidders` (distinct users with an
-     *       accepted bid), `spenders` (distinct users whose net fees in the period are above 0) and
-     *       `spenders_net_santim` (Σ of those spenders' net fees).
-     *     - `ledger`: `<TYPE>.count` and `<TYPE>.santim` (signed sum) for every ledger type, entries created in the
-     *       period; `fees.gross_santim` (entry + bid fee debits), `fees.refunded_santim` (reversals of fee debits
-     *       created in the period, whatever the debit's date) and `fees.net_santim`.
-     *     - `free_tokens`: `granted`, `used`, `expired`. Deprecated (0.13.0, paid bids only): the rows stay, always 0
-     *       (0.13.2: no token is granted or used).
-     *     - `responsible_play`: `daily_limit_refused_users` and `monthly_limit_refused_users` (distinct users with a bid
-     *       refused by that limit), and `daily_limit_refused_users_bp` and `monthly_limit_refused_users_bp`, their
-     *       share of the users who tried to bid (accepted or refused); `breaks_started.24h`, `.7d`, `.30d` and
-     *       `self_exclusions_started` (6 months); `top1pct.users` and `top1pct.share_bp`, `top5pct.users` and
-     *       `top5pct.share_bp`: the top ceil(n × p) spenders by net fees and their share of `spenders_net_santim`
-     *       (PRD §7.2). That total leaves out users whose net is 0 or below (a refund this month of an earlier
-     *       month's fee), so it can exceed `fees.net_santim`.
-     *     - `funding`: `fees_santim` and `cost_santim` (Σ `feesCollectedSantim` and `costCountedSantim` of the drops
-     *       that ended in the period, as in `/admin/reports/drops`) and `ratio` (empty when the cost is 0).
-     *     - `winners`: `awards` (drops won), `delivered`, `forfeited`.
-     *     - `support`: `cases.<CATEGORY>` for every category.
-     *     - `fairness`: `root.<YYYY-MM-DD>` = that day's published `rootHash`.
-     */
-    get: {
-      parameters: {
-        query: {
-          /** @description An Africa/Addis_Ababa month, `YYYY-MM` */
-          month: components["parameters"]["ReportMonth"];
-        };
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description CSV */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "text/csv": string;
-          };
-        };
-        401: components["responses"]["AdminUnauthenticated"];
-        /** @description FORBIDDEN (OPS, SUPPORT) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (`month` missing or not `YYYY-MM` between 2000-01 and 2099-12) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/support/cases": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Support cases, newest first
-     * @description Roles SUPPORT and OPS only (the rows carry users' messages; every other role → 403). Pages of 100, newest first; pass `nextCursor` back as `cursor` (null on the last page). A cursor is opaque: a malformed one → 422. The user is named by id and handle, never by phone number. Each read is logged with the admin's id and the number of rows.
-     */
-    get: {
-      parameters: {
-        query?: {
-          cursor?: string;
-        };
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody?: never;
-      responses: {
-        /** @description Cases */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              items: components["schemas"]["AdminSupportCase"][];
-              nextCursor: string | null;
+        get?: never;
+        put?: never;
+        /**
+         * End this session (its refresh token and every access token of its login)
+         * @description Idempotent: an unknown or revoked token is 204 too. A used (already rotated) token ends its whole family, as reuse detection does, so logging out with an old copy still ends a session someone else refreshed. No Idempotency-Key, no session needed.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
             };
-          };
-        };
-        401: components["responses"]["AdminUnauthenticated"];
-        /** @description FORBIDDEN (not SUPPORT or OPS) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (a malformed cursor) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
-    };
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/users/search": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Find a user by phone number (support, demo credit)
-     * @description Roles OPS, FINANCE. A read: no Idempotency-Key (nothing about the number is kept with a key). The number is in the body, never in the URL, and never logged; each search is audited with the admin, the `reason` and the matched `userId` (or none), without the number. Rate limited per admin (429). An Ethiopian mobile in any form `POST /auth/otp/request` takes. No match → 200 with `user: null`.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header?: never;
-        path?: never;
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            phone: string;
-            /** @description Why (a support case id, a demo account); audited, no personal data (→ 422) */
-            reason: string;
-          };
-        };
-      };
-      responses: {
-        /** @description The user, if any */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              user: {
-                /** Format: uuid */
-                userId: string;
-                handle: string;
-                /** @enum {string} */
-                status: "ACTIVE" | "SUSPENDED" | "CLOSED";
-                /** Format: date-time */
-                createdAt: string;
-                balanceSantim: number;
-              } | null;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        refreshToken: string;
+                    };
+                };
             };
-          };
-        };
-        401: components["responses"]["AdminUnauthenticated"];
-        /** @description FORBIDDEN (the admin role may not search users) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (a body that isn't exact, PHONE_INVALID, or a reason with personal data) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        429: components["responses"]["RateLimited"];
-      };
-    };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/users/{userId}/test-credit": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        userId: components["parameters"]["UserId"];
-      };
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Add demo money to a user's balance (not where test credit is refused)
-     * @description Roles OPS, FINANCE; one admin; audited. A `TEST_CREDIT` ledger entry ("Demo money"). Refused where test credit isn't allowed (the database refuses it in production: 409 FLAG_OFF). Over the balance cap → 409 BALANCE_CAP, nothing credited. `reason` goes into the audit log: no personal data (422). A retry with the same Idempotency-Key returns the stored response.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-        };
-        path: {
-          userId: components["parameters"]["UserId"];
-        };
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            amountSantim: number;
-            reason: string;
-          };
-        };
-      };
-      responses: {
-        /** @description Credited */
-        200: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/json": {
-              /** Format: uuid */
-              entryId: string;
-              balanceAfterSantim: number;
+            responses: {
+                /** @description Ended (or there was nothing to end) */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description VALIDATION (a body that isn't exact) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
             };
-          };
         };
-        401: components["responses"]["AdminUnauthenticated"];
-        /** @description FORBIDDEN (the admin role may not credit) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description NOT_FOUND (no such user) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description BALANCE_CAP (over the cap; nothing credited) | FLAG_OFF (test credit isn't allowed here) */
-        409: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (a body that isn't exact, a reason with personal data, or the Idempotency-Key rules) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        503: components["responses"]["Busy"];
-      };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/users/{userId}/sessions/revoke": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        userId: components["parameters"]["UserId"];
-      };
-      cookie?: never;
+    "/handles/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Is this handle free and valid? (A4 as you type)
+         * @description Needs a `Signup-Token` header (during sign-up) or a session (renaming). Rate limited per token or user. `reason` is null when `available`, else TAKEN or one of HANDLE_INVALID's reasons. A free handle isn't held: sign-up or `PATCH /me/handle` can still answer HANDLE_TAKEN.
+         */
+        get: {
+            parameters: {
+                query: {
+                    handle: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The answer */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            available: boolean;
+                            /** @enum {string|null} */
+                            reason: "TAKEN" | "TOO_SHORT" | "TOO_LONG" | "BAD_CHARACTERS" | "MIXED_SCRIPTS" | "NOT_ALLOWED" | null;
+                        };
+                    };
+                };
+                /** @description UNAUTHENTICATED (no valid sign-up token or session) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (`handle` missing) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    get?: never;
-    put?: never;
-    /**
-     * End every session of a user (support, a lost phone)
-     * @description Roles SUPPORT, OPS; one admin; audited with its `reason`. Every refresh token and access token of the user stops working at once; their live sockets close with 4401 within about a minute (the socket's session check). Idempotent: a user without sessions is 204 too.
-     */
-    post: {
-      parameters: {
-        query?: never;
-        header: {
-          "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+    "/handles/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
         };
-        path: {
-          userId: components["parameters"]["UserId"];
+        /**
+         * Three free handles to pick from
+         * @description As `GET /handles/check` (a sign-up token or a session, rate limited). Suggestions aren't held.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Suggestions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            handles: string[];
+                        };
+                    };
+                };
+                /** @description UNAUTHENTICATED (no valid sign-up token or session) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
         };
-        cookie?: never;
-      };
-      requestBody: {
-        content: {
-          "application/json": {
-            /** @description Audited; no personal data (→ 422) */
-            reason: string;
-          };
-        };
-      };
-      responses: {
-        /** @description Revoked */
-        204: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content?: never;
-        };
-        401: components["responses"]["AdminUnauthenticated"];
-        /** @description FORBIDDEN (the admin role may not revoke sessions) */
-        403: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description NOT_FOUND (no such user) */
-        404: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-        /** @description VALIDATION (userId is not a UUID, a reason that is too short or holds personal data, or the Idempotency-Key rules) */
-        422: {
-          headers: {
-            [name: string]: unknown;
-          };
-          content: {
-            "application/problem+json": components["schemas"]["Problem"];
-          };
-        };
-      };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
+    "/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profile, limits, today's spend, preferences, break status */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Me */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Me"];
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/handle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change your handle (once per 30 days, never while in a live drop)
+         * @description The same rules as sign-up. Not while you are registered in a LIVE or PAUSED drop (409 `HANDLE_LOCKED_LIVE`), and once per 30 days (409 `HANDLE_CHANGE_TOO_SOON` with `nextChangeAt`). Past bids keep the handle they were hashed with (the public log never changes). A retry with the same Idempotency-Key returns the stored response.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        handle: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Changed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            handle: string;
+                            /**
+                             * Format: date-time
+                             * @description The next change is allowed from then
+                             */
+                            handleChangeableAt: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["ConsentRequired"];
+                /** @description HANDLE_TAKEN | HANDLE_CHANGE_TOO_SOON (with `nextChangeAt`) | HANDLE_LOCKED_LIVE */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description HANDLE_INVALID (with `reason`) | VALIDATION (a body that isn't exact, or the Idempotency-Key rules) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        trace?: never;
+    };
+    "/me/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept rules, 18+ and privacy (A1) */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description The rules version shown to the user; must equal `Me.currentConsentVersion`
+                         * @example 2026-11-19
+                         */
+                        version: string;
+                        /** @constant */
+                        isAdult: true;
+                    };
+                };
+            };
+            responses: {
+                /** @description Recorded (also when this version was already accepted) */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+                /** @description VALIDATION (version is not the current one, isAdult missing, or Idempotency-Key reused) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update settings (F2)
+         * @description From B22, a patch that only turns off `showMaskedPhone`, `smsReminders`, `remindersEnabled` or `newDropAlerts` works without the current consent (withdrawing is never gated); until then every patch needs it.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PreferencesPatch"];
+                };
+            };
+            responses: {
+                /** @description Updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Preferences"];
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["ConsentRequired"];
+                /** @description VALIDATION (empty body, unknown field, or Idempotency-Key reused) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        trace?: never;
+    };
+    "/me/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change daily/monthly limits (lower = immediate, raise = after 24 h)
+         * @description A value at or below the current limit applies at once and cancels a pending raise of that limit. A higher value becomes `pending*` and applies at `pendingEffectiveAt` (24 h later). Both limits share one `pendingEffectiveAt`, so a new raise restarts the wait for any pending raise. A raise to a value at or below the one already pending keeps the existing time. The maximums are the defaults (ETB 300/day, ETB 2,000/month). **Safer play off (phase 1):** while the server's safer-play setting is off (`flags.saferPlay: false`), this answers 409 `FLAG_OFF` and joins and bids check no limits (spend is still counted). Until B20 it is always on.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        dailyLimitSantim?: number;
+                        monthlyLimitSantim?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Current and pending limits */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Limits"];
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["ConsentRequired"];
+                /** @description FLAG_OFF (safer play is switched off, `GET /config` `flags.saferPlay`; phase 1) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (empty body, value out of range, or Idempotency-Key reused) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/break": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a break or self-exclude (F5)
+         * @description 24h, 7d and 30d are breaks; 6m is the 6-month self-exclusion (6 calendar months, Addis time). A break never shortens an existing one (`breakUntil` is the later of the two) and can't be ended early. While it lasts, join, bid and a new top-up return 409 `ON_BREAK` with `breakUntil`, and a replayed top-up hands out no payment sheet. **Safer play off (phase 1):** while the server's safer-play setting is off, this answers 409 `FLAG_OFF` and no break or self-exclusion can start (an exclusion set by DROP operations, `excludedUntil`, still applies). Until B20 it is always on.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        duration: "24h" | "7d" | "30d" | "6m";
+                    };
+                };
+            };
+            responses: {
+                /** @description Break set */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date-time */
+                            breakUntil: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["ConsentRequired"];
+                /** @description FLAG_OFF (safer play is switched off, `GET /config` `flags.saferPlay`; phase 1) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (unknown duration, or Idempotency-Key reused) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/drops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My drops (Active and Finished tabs)
+         * @description The caller's registrations. `active`: SCHEDULED, LIVE and PAUSED drops, live first, then the soonest start (a postponed drop by its new start); `finished`: the rest, newest end first. Pages of 20; pass `nextCursor` back as `cursor` with the same `tab`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    tab: "active" | "finished";
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Page of my drops */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["MyDropRow"][];
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+                /** @description VALIDATION (unknown tab, or a cursor that is malformed or from another tab) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The notifications inbox, newest first
+         * @description In-app notices, kept 90 days. OUTBID is one row per drop, updated in place (it becomes unread again and moves to the top). WINNER_ANNOUNCED goes to the drop's players only. `unread=true` keeps the unread ones. `unreadCount` is for the bell (also `Me.unreadNotifications`); refetch on focus and every 60 s (no live updates in phase 1). Pages of 50; pass `nextCursor` back as `cursor`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                    unread?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Page of notifications */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["Notification"][];
+                            nextCursor: string | null;
+                            unreadCount: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+                /** @description VALIDATION (a malformed cursor) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark notifications read
+         * @description `{ids}` marks those (unknown or someone else's ids are ignored), or `{all: true, upTo}` marks every one whose `createdAt` is at or before that of `upTo`, the newest item the client has seen (inbox order; an OUTBID updated since has a later `createdAt`), so a notice that arrived or changed after the user last looked stays unread. A retry with the same Idempotency-Key changes nothing more.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        ids: string[];
+                    } | {
+                        /** @constant */
+                        all: true;
+                        /** Format: uuid */
+                        upTo: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Marked */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["ConsentRequired"];
+                /** @description VALIDATION (a body that isn't one of the two, or the Idempotency-Key rules) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists for Home tabs (A2)
+         * @description live = LIVE, PAUSED (oldest start first); upcoming = SCHEDULED (soonest start first); results = CLOSED, AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED, POSTPONED (newest start first: every final status). A postponed drop stays SCHEDULED with its new start and `postponedFromStartAt` (B25), so it stays among the upcoming ones; until B25 the funding gate can still make one POSTPONED, listed in results. DRAFT drops are never listed. Pages of 20; pass `nextCursor` back as `cursor` with the same `status`. The bearer token is optional: with a valid one, every item carries `isRegistered`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    status: "live" | "upcoming" | "results";
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Page of drops */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["DropSummary"][];
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description UNAUTHENTICATED (a bearer token was sent but is invalid, expired or revoked; omit it or refresh) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description FORBIDDEN (a token was sent for a suspended or closed account) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (unknown status, or a cursor that is malformed or from another status) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drops/by-code/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The drop a code names (links, the share page, typing a code)
+         * @description `code` is the drop's `code` (`DR-` and 5 Crockford base32 characters), case-insensitive, with or without `DR-`; Crockford's look-alikes are read as such (O → 0, I and L → 1). Answers as `GET /drops/{dropId}` (the token is optional, the same caching). Every link DROP sends uses `<webHost>/drop?code=<code>`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Drop */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DropDetail"];
+                    };
+                };
+                /** @description UNAUTHENTICATED (a bearer token was sent but is invalid, expired or revoked) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description FORBIDDEN (a token was sent for a suspended or closed account) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no drop has this code, it isn't published yet, or it isn't a code) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drops/{dropId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Drop detail with product, ladder, phases and rules (A3)
+         * @description The bearer token is optional; with a valid one the body carries `isRegistered`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Drop */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DropDetail"];
+                    };
+                };
+                /** @description UNAUTHENTICATED (a bearer token was sent but is invalid, expired or revoked) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description FORBIDDEN (a token was sent for a suspended or closed account) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drops/{dropId}/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join the drop and pay the entry fee from DROP balance (A4), also while it is live
+         * @description **V2 (B20): open until the end.** A join is accepted while the drop is SCHEDULED from `registrationOpensAt` (also past `startAt`, until the engine starts it) and while it is LIVE before `deadlineAt`, decided under the drop's lock on the database clock: a join that arrives as the clock hits 0:00 is JOIN_CLOSED and nothing is charged. Closed while PAUSED, CANCELLED or over. A postponed drop keeps taking joins until its new start, and its entries carry over (B25). `joinOpen` on the drop says whether joining is open now. A live join can answer 503 when the wallet is busy: retry with the same key. **Until B20:** open from `registrationOpensAt` until `registrationClosesAt` (the start) while SCHEDULED only. **The entry fee is not refundable** (except when the drop is cancelled: every fee comes back). An account acknowledges that once, with `{acknowledgeNonRefundable: true}` (until then 409 ENTRY_FEE_ACK_REQUIRED; `Me.entryFeeAcknowledged`; B20). The entry fee is charged once and counts toward the daily and monthly limits (spend is counted also while safer play is off, when no limit is checked). After a 409 INSUFFICIENT_FUNDS (A4b): top up at least max(100, shortfallSantim) and at most `Wallet.topupRoomSantim` (a preset never above that room) with that top-up's **own** key. If the room is less than that minimum, don't offer a new top-up: reopen a pending one with its key, or say what fills the room. Wait until the order is PAID with `notCreditedReason` null, then call again with this join's **original** Idempotency-Key. Failures are not stored, so the retry is evaluated again and the user can never be charged twice. The top-up can itself be refused (e.g. TOPUP_CLOSED_FINAL_PHASE, if the user is in another drop's final phase). While one join of the user to this drop is in progress, another one, with the same key or another, answers 503 `INTERNAL` with `Retry-After` at once (nothing charged or stored); retry it with its key. A join that finds the user's wallet busy waits at most 50 ms for it, then answers the same 503.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            /** @description Optional. Send it once per account, when the user ticks "the entry fee is not refundable". */
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        acknowledgeNonRefundable: true;
+                    };
+                };
+            };
+            responses: {
+                /** @description ALREADY_JOINED: the user was already registered (a different Idempotency-Key). Nothing is charged; the body describes the existing registration and `balanceAfterSantim` is the current balance. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JoinResult"];
+                    };
+                };
+                /** @description Joined. A retry with the same Idempotency-Key returns this stored response again (status 201, same body). */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JoinResult"];
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["ConsentRequired"];
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Checked in this order (B20), the first that applies is the code: FLAG_OFF (paid entry while paid bidding is off) | JOIN_CLOSED (registration not open yet, PAUSED, CANCELLED, over, or LIVE past `deadlineAt`; until B20 also any drop that has started) | ON_BREAK (with breakUntil) | EXCLUDED | ENTRY_FEE_ACK_REQUIRED (the account hasn't acknowledged that the entry fee isn't refundable) | INSUFFICIENT_FUNDS (with shortfallSantim) | LIMIT_REACHED_DAILY | LIMIT_REACHED_MONTHLY. While safer play is off, ON_BREAK and LIMIT_REACHED_* are never answered (EXCLUDED is). ALREADY_JOINED and a replay answer 200/201 before all of these. Nothing was charged or stored. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID, missing or malformed Idempotency-Key, or the key was used for a different request) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
+            };
+        };
+        /** Leave before start (only if no entry fee was paid) */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Left (also when the user was not registered) */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["ConsentRequired"];
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description JOIN_CLOSED (the drop has started or ended) | CANNOT_LEAVE_PAID (an entry fee was paid) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID, missing or malformed Idempotency-Key, or the key was used for a different request) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drops/{dropId}/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        /** My state in this drop */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description State */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MyDropState"];
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drops/{dropId}/bids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The bid log (paged by sequence); players only while the drop is live
+         * @description **V2 (B21): while the drop is LIVE or PAUSED only its players read it**: without a session 401, with one but no registration 403 `NOT_REGISTERED`. Before and after (SCHEDULED, and once it ends) it is public. Until B21: no session needed and an Authorization header is ignored, at any status. The drop's accepted bids with `seq` greater than `afterSeq`, in `seq` order, at most `limit` of them: page on with the last item's `seq`. **Newest first** (B19): `order=desc` with `beforeSeq` (exclusive; omit it for the newest page), paged on with the last item's `seq`; `afterSeq` with `order=desc` → 422. Fewer than `limit` items means the log ends there for now (a LIVE drop gets more). Each bid carries what its hash covers (`handle` as hashed, `bidNumber`, `acceptedAt`), its `prevHash` and its `hash`: the rows of `GET /public/drops/{dropId}/log.csv` (TDD §8.1). Any published drop: a SCHEDULED or POSTPONED drop has no bids. `phoneMask` follows the bidder's current choice (null unless they opted in).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    afterSeq?: number;
+                    limit?: number;
+                    order?: "asc" | "desc";
+                    /** @description With `order=desc` only (exclusive) */
+                    beforeSeq?: number;
+                };
+                header?: never;
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Bids */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["PublicBid"][];
+                        };
+                    };
+                };
+                /** @description UNAUTHENTICATED (the drop is LIVE or PAUSED and there is no valid session) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_REGISTERED (the drop is LIVE or PAUSED and you aren't registered in it) | FORBIDDEN (a suspended or closed account) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID, `afterSeq` below 0, `limit` outside 1–500, not an integer; B19: `afterSeq` with `order=desc`, `beforeSeq` without it) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
+            };
+        };
+        put?: never;
+        /**
+         * Place a bid (one tap; client locks the button until this answers)
+         * @description The server looks up the fee (`ladderSantim[expectedBidNumber - 1]`); the client never sends an amount. Every check runs on the database clock under the drop's lock, so a bid and the close can never both win: a bid accepted before the deadline resets the clock, and anything after it is TOO_LATE. **Idempotency (bids differ from the global rule):** the first decision for a key is final. A retry with the same key returns the stored answer, 201 or 409, with the same status and body, even if things have changed since (e.g. a 409 INSUFFICIENT_FUNDS stays 409 after a top-up). Use a new key per tap, and reuse it only to retry a request whose answer you didn't get or that answered 500. 401, 403, 404, 422, 429 and 503 are never stored: a retry is evaluated again. Bid keys are their own namespace: a key used on another route isn't compared with a bid's. **Decided within 3 s** (B21): a bid is decided within `GET /config` `bid.decisionCeilingMs` (3000) of arriving, or answered 503 with nothing stored; a same-key repeat while the first is running gets the first one's decision. Show "Still checking your bid…" meanwhile, never a second tap's own result. **Paid bids only** (request 018, 0.13.2): free tokens are never granted or spent, so every bid is paid from the balance at its ladder fee and needs paid bidding on. `useFreeToken` is deprecated and ignored: send `false` or leave it out (true, false and absent with one Idempotency-Key are the same request; a key first used before 0.13.2 matches the body it was sent with). **Safer play off (phase 1, B20):** while the server's safer-play setting is off, ON_BREAK and LIMIT_REACHED_* are never answered (spend is still counted); EXCLUDED is.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BidRequest"];
+                };
+            };
+            responses: {
+                /** @description Accepted. A retry with the same Idempotency-Key returns this stored response again (status 201, same body). */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BidAccepted"];
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["ConsentRequired"];
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description Rejected; never charged. Checked in this order, and the first that applies is the code: NOT_LIVE (not LIVE: not started, paused or over) | TOO_LATE (with lateByMs: how long after the deadline the server decided) | ALREADY_LEADING | NOT_REGISTERED (not registered in the drop, or the registration was refunded) | NO_BIDS_LEFT (all `maxBids` bids used: the ladder's length) | FEE_CHANGED (expectedBidNumber isn't the next bid number: the UI showed a stale fee; refresh `GET /drops/{dropId}/me`) | EXCLUDED | ON_BREAK (with breakUntil) | INSUFFICIENT_FUNDS (with shortfallSantim) | LIMIT_REACHED_DAILY | LIMIT_REACHED_MONTHLY. FLAG_OFF (paid bidding is switched off, whatever `useFreeToken` says) is checked before all of these and again when the fee is paid; while a flag is off it may answer even for a drop that doesn't exist. A retry with the same Idempotency-Key returns this stored response again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID, a body that isn't exactly BidRequest, missing or malformed Idempotency-Key, or the key was used for a different request: another `expectedBidNumber` or another drop) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                /** @description INTERNAL: briefly busy: a lock didn't come free in time, or the database couldn't be reached for a moment. Nothing was changed or stored: retry after `Retry-After` with the same Idempotency-Key. The causes include a busy drop (other bids, the engine, an admin command) and the bidder's own wallet held by something else: one of their top-ups being settled or credited, their bid or join in another drop, the refunds of a cancelled or postponed drop (which hold each refunded participant's wallet until all of them commit), or telebirr's report of a refund being recorded. A bid never waits for that wallet while it holds the drop: it lets the drop go and tries twice more within about 70 ms, so the drop's other bids never wait for it. Each try is decided when it runs, so one that runs after the deadline is 409 TOO_LATE. Each try counts against the per-user cap across drops (see Rate limits): once that is used up, the bid answers this 503 without trying again. */
+                503: {
+                    headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drops/{dropId}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Result (D1-D4)
+         * @description For a drop that is over: AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED or POSTPONED (POSTPONED only until B25: a postponed drop then stays SCHEDULED). Any other status is 409 `INVALID_STATE` (no result yet; a LIVE drop past its `deadlineAt` reads "result coming" until `closed`). NO_WINNER: nobody bid, and the entries aren't refunded. Public without a session; with one, the response adds the caller's `mine` and `refundedSantim`. An Authorization header that doesn't verify → 401 (call without one).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Result */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DropResult"];
+                    };
+                };
+                /** @description UNAUTHENTICATED (an Authorization header was sent but doesn't verify; call without one) */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description FORBIDDEN (with a session, when the account is suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE (SCHEDULED, LIVE or PAUSED, so the drop isn't over) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drops/{dropId}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The drop's share link (and, deprecated, a share text). Deprecated (0.13.0)
+         * @deprecated
+         * @description **Deprecated (0.13.0):** kept and still working, but optional: the app builds the share link itself, `https://<GET /config links.shareHost>/d/<code>`, so signed-out visitors can share too. `url` opens the drop page in the mini-app. **V2 (B23):** `url` is the share page `https://<links.shareHost>/d/<code>` (exactly that: no query, so nothing about the sharer): an HTML page with Open Graph tags from the drop's state (product, image, start, entry fee; English by default, no sharer's name, so the preview is the same for everyone and cacheable 60 s) that redirects (302) to `<links.webHost>/drop?code=<code>`. It isn't an API operation (not under `/v1`). Until B23 the deep link's format is a server setting (`/drop?id=`, B19 makes it `/drop?code=`), and https only outside development. `text` is deprecated (the app writes its own share copy): in the user's locale (`om` falls back to English for now), it names the product, the start time (Addis) and the entry fee.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Share */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uri */
+                            url: string;
+                            /**
+                             * @deprecated
+                             * @description Deprecated (0.13.0); the app writes its own copy
+                             */
+                            text: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Balance, today's spend (F1) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Wallet */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Wallet"];
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wallet/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History in plain language
+         * @description The caller's own entries, newest first, 50 a page. Omit `cursor` for the first page and pass `nextCursor` back unchanged for the next (treat it as opaque); entries added meanwhile never shift the pages. `label` is in the user's saved locale (am, en; om gets English for now). A top-up waiting for room appears only when it is credited (`Wallet.waitingTopupSantim` until then). **Filters (B24):** `group` keeps one `LedgerEntry.group`; `q` keeps the entries whose `reference` starts with it, ignoring case. Both keep the same cursor rules (pass them unchanged with the cursor).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                    group?: "TOPUP" | "ENTRY" | "BID" | "REFUND" | "OTHER";
+                    /** @description A reference prefix, e.g. `DRP-7K2Q9` */
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Entries (newest first) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["LedgerEntry"][];
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+                /** @description VALIDATION (a malformed or empty cursor; omit it for the first page) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wallet/topups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a telebirr top-up order (B2/B3; phase 2)
+         * @description Phase 2: top-ups are off in phase 1 (`flags.topup` false, 409 `FLAG_OFF`); phase-1 money is demo money. Creates an order and returns the payload for the telebirr payment sheet. We ask telebirr to take no payment after `payableUntil` (15 minutes after the order was created). **A top-up can't be returned to telebirr:** say so before the sheet opens. Nothing is credited here and the client never decides success: after the sheet closes, poll `GET /wallet/topups/{orderId}`. **Crediting:** the balance is credited when telebirr confirms a payment of the order's amount that can be applied and it fits, unless telebirr reported the order refunded: a refund notify, whatever status it carries, or a settlement refund row (see Cap). telebirr's notify says so, or the server finds out by asking. It asks from about 2 minutes after the order was created until it has processed telebirr's answer to a query sent once the order is 24 hours old. A query that failed, or whose answer it couldn't read or process, is repeated at any age. It stops earlier when the order is PAID, or when a fresh notify or an answer reports a payment that can't be applied (another amount, a trade number another PAID order has), or an answer reports a pending order failed or expired with another amount. It starts asking again at any age, also after it stopped, if the order isn't PAID and either a payment notify that the server processes (not a later copy: see the webhook's Copies) comes with an old, future-dated or unreadable `notifyTime`, or the daily settlement check (the last three days) lists a payment of the order's amount. That check never credits by itself. A credit usually takes a few minutes but has no time bound (longer under load or in a telebirr outage), so don't promise one. There is no live event: refetch `GET /wallet`, and send `sub` again in a live drop to refresh `you`. **Cap:** the amount must fit `Wallet.topupRoomSantim`. An open order holds its amount of that room until it is no longer PENDING or is 20 minutes old (5 minutes after `payableUntil`: it may still be paid later), so after a failed attempt to open the sheet retry with the same key instead of creating another. A payment that doesn't fit when it arrives (for example, a drop's refund came in meanwhile) waits: PAID with `notCreditedReason`, and it is credited automatically once the balance has room. A payment for an order that telebirr reported refunded from its side (as above) before it was credited waits too, also if it fits, and is never credited: finance has to settle it (no tool does that yet: show "contact support"). **Final phase:** while the user is registered in a drop that is LIVE or PAUSED in the last of its `phases` (the whole drop if it has one), every new top-up of that user is refused, on any screen, and a replay hands out no payload. An order created earlier is still credited.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        amountSantim: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Order created, or this key's order continued. Open the sheet only if `telebirrPayload` is not null: it is null when a retry continued an order that is already paid, closed or past `payableUntil`. **A retry with the same Idempotency-Key** returns this stored response again (201, same order), with every field as it was except `telebirrPayload`: that is returned only if the order is still PENDING, before `payableUntil` and passes the checks listed under 409 now. Otherwise it is null, still 201 and with no reason, and it can come back if the top-up becomes allowed again before `payableUntil`. The other fields of a replay can be old (`status` still PENDING after the payment): poll the order. **To reopen a sheet, send this POST again with the same key** and open only what it returns: not a payload you kept. If you compare `payableUntil`, do it on server time (`pong.serverTime` of the live socket), never on the device's clock. A new attempt (also after FAILED or EXPIRED) takes a new key. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TopupOrder"];
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["ConsentRequired"];
+                /** @description FLAG_OFF (top-ups are switched off) | EXCLUDED | ON_BREAK (with breakUntil) | TOPUP_CLOSED_FINAL_PHASE (registered in a drop that is in its final phase) | BALANCE_CAP (more than `Wallet.topupRoomSantim`, which open orders use up too). Checked for a new order and for a retry that continues a payable order, before and again after the call to telebirr (a retry doesn't count its own order). A replay of a stored 201 never answers these: its payload is null instead. This answer moved no money and holds no payload. An order may already be recorded for the key (a check failed after the call, or this is a retry): it keeps the key and holds its room as Cap says, so retry with the same key. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (amountSantim outside 100..100000, or the Idempotency-Key rules) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                /** @description INTERNAL (telebirr could not be reached or refused the order). This answer moved no money and holds no payload. The order is recorded: it keeps the key, and holds its room as Cap says. Retry with the **same** Idempotency-Key: it continues the same order, so there can never be two. */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INTERNAL (briefly busy, or the database couldn't be reached for a moment, or a request with this Idempotency-Key is still in progress: B21). This answer moved no money and holds no payload. An order may already be recorded for the key, and then holds its room as Cap says. Retry after `Retry-After` with the same Idempotency-Key: that order is continued. */
+                503: {
+                    headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wallet/topups/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        /** Poll top-up status after the payment sheet closes (B4/G4) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Order */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TopupOrder"];
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["Forbidden"];
+                /** @description NOT_FOUND (no such order of this user) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (orderId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/awards/{dropId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Prize claim status for the winner (E1–E3, G7)
+         * @description Only the winner of the drop gets an answer. Everyone else gets 403 FORBIDDEN, also for a drop that has no award (not closed yet, no winner, cancelled) or doesn't exist: the answer never says which. While UNCLAIMED, `recipientName` is the account's telebirr KYC name (null for an account made by phone, which has none: the winner types it at the claim, B23) and `contactPhone` the account's own number (the prefill for E1).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Claim */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Claim"];
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                /** @description FORBIDDEN (not the winner of this drop, or the account is suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/awards/{dropId}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm details (E1); for a phone account, also the recipient's name
+         * @description **V2 (B23):** an account without a telebirr KYC name (made by phone) sends `recipientName` (3–60 Ethiopic or Latin letters, spaces and `. ' -`; `GET /config` `claimName`): missing → 422 NAME_REQUIRED. It can be changed by calling again while `nameEditable`; a KYC name can't be changed (`recipientName` sent → 422 NAME_LOCKED). The contact phone stays changeable while `detailsEditable`. Calls are accepted until DELIVERY_AGREED; from then every call is 409 INVALID_STATE, checked before the name. A typed name is personal data like the contact phone: it never goes into the audit log or a log line, and it is deleted with the phone and the place. The first call confirms the details: the recipient name is copied from the account's telebirr KYC name (it is checked against an ID at handover) and `contactPhone` is the number the call desk will call (it may differ from the account's number) → DETAILS_CONFIRMED (E2). Later calls change the contact phone while the status is DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED or UNREACHABLE; a call while UNREACHABLE (a new number or the same one) also asks for a call (CALLBACK_REQUESTED). From DELIVERY_AGREED on, the number can only be changed on the phone with the call desk. Not after `claimDeadline`. A retry with the same Idempotency-Key returns the stored response, with `recipientName`, `contactPhone` and `agreedSlot.place` as they are now (the server doesn't keep personal data with the key: after the 90-day deletion they are empty).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description An Ethiopian mobile number in E.164 form (+2519… or +2517…), ASCII digits */
+                        contactPhone: string;
+                        /** @description Only for an account without a KYC name (`GET /config` `claimName`) */
+                        recipientName?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Claim */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Claim"];
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                /** @description CONSENT_REQUIRED | FORBIDDEN (not the winner of this drop, or the account is suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE: the claim is past DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED and UNREACHABLE (from DELIVERY_AGREED on, or ended), or `claimDeadline` has passed. Nothing was changed. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID, a contactPhone that isn't an Ethiopian mobile number, another field, a missing or malformed Idempotency-Key, or the key was used for a different request) | NAME_REQUIRED | NAME_LOCKED (B23) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/awards/{dropId}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * "Call me again" (G7)
+         * @description From UNREACHABLE or CALLING → CALLBACK_REQUESTED: the call desk calls again, and two more unanswered calls are needed before the claim is UNREACHABLE again. While DETAILS_CONFIRMED or CALLBACK_REQUESTED a call is already due: 200 with nothing changed. Not after `claimDeadline`. Takes no body. A retry with the same Idempotency-Key returns the stored response, with the personal fields as they are now (see `…/claim`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Claim */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Claim"];
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                /** @description CONSENT_REQUIRED | FORBIDDEN (not the winner of this drop, or the account is suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE: UNCLAIMED (confirm the details first), from DELIVERY_AGREED on, ended, or `claimDeadline` has passed. Nothing was changed. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID, missing or malformed Idempotency-Key, or the key was used for a different request) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/awards/{dropId}/photo-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Show or hide your delivery photo on the winners page (O24)
+         * @description The winner's opt-in for the publishable delivery photo (a second photo, never the ID check's). Changeable any time; `show: false` withdraws it: within a minute it is gone from `GET /winners` and its public URL stops resolving (the object is deleted or moved, cached at most 60 s). `show: false` needs no current consent. A retry with the same Idempotency-Key returns the stored response.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        show: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Claim */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Claim"];
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                /** @description CONSENT_REQUIRED (only for `show: true`) | FORBIDDEN (not the winner of this drop, or the account is suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID, a body that isn't exact, or the Idempotency-Key rules) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/winners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recent winners (the Winners tab), newest first
+         * @description Public (an Authorization header is ignored). Drops won (AWARDED, FULFILLED, and FORFEITED: forfeited wins are listed, without a photo), newest `closedAt` first, pages of 20. `q` searches the product name or the drop code, never a phone number. `winnerPhoneMask` only if the winner opted in, `deliveryPhotoUrl` only while the winner consents (`PUT /awards/{dropId}/photo-consent`).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Page of winners */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["Winner"][];
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description VALIDATION (a malformed cursor) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a problem (F6), optionally with bid receipt ids
+         * @description Consent-gated and rate limited per user. `bidIds` are receipt ids (`BidAccepted.bidId`) of the caller's own bids: at most 10, no repeats. An id that isn't one of the caller's bids, or doesn't exist, is 422 `VALIDATION` (the same answer either way). With `dropId`, every listed bid must be in that drop; a `dropId` that isn't a published drop is 422 too. `message`: 1–2000 characters, not only spaces; control characters other than line breaks and tabs → 422. The case is kept for the support team, who may contact the user; the message is never shown to other users. A retry with the same Idempotency-Key returns the stored 201.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        category: "BID" | "PAYMENT" | "PRIZE" | "ACCOUNT" | "OTHER";
+                        /** Format: uuid */
+                        dropId?: string;
+                        bidIds?: string[];
+                        message: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Case created. A retry with the same Idempotency-Key returns this stored response. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            caseId: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthenticated"];
+                403: components["responses"]["ConsentRequired"];
+                /** @description VALIDATION (a body that isn't exact, a bid id that isn't the caller's, bids of another drop, an unknown drop, a bad message, a missing or malformed Idempotency-Key, or the key was used for a different request) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One-time WebSocket ticket (60 s). Open its url (wss://…/v1/live?ticket=…)
+         * @description Get one ticket per connection, right before connecting: it works once, within 60 s
+         *     (`ws-events.schema.json` has the messages and close codes).
+         *     - **V2 (B21): a session is needed** (no watching without paying): without one, 401. A drop you are
+         *       registered in gives the room (snapshot, bids, `you`); a LIVE or PAUSED one you aren't in gives the lobby
+         *       (its clock only), and a SCHEDULED one its lifecycle messages. Until B21: no Authorization header → a
+         *       spectator ticket (public messages only).
+         *     - With a session → a ticket bound to it. The connection also gets your own `you` messages for drops you
+         *       are registered in, and is closed (4401) when the session ends or the account stops being active.
+         *       Consent isn't needed. An Authorization header that doesn't verify → 401.
+         *     - No Idempotency-Key: every call returns a new ticket. Rate limited per user (until B21, without a session,
+         *       per client IP).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ticket */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description The one-time ticket alone */
+                            ticket: string;
+                            /** @description The URL to open, ticket included (`wss://…/v1/live?ticket=…`) */
+                            url: string;
+                            /**
+                             * Format: date-time
+                             * @description Connect before this time
+                             */
+                            expiresAt: string;
+                        };
+                    };
+                };
+                /** @description UNAUTHENTICATED: no session, or an Authorization header that doesn't verify (expired or revoked session). Until B21 a call without an Authorization header gets a spectator ticket. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description FORBIDDEN (the account is suspended or closed) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/drops/{dropId}/log.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Full bid log with its hash chain (CSV)
+         * @description No session needed (an Authorization header is ignored). `text/csv; charset=utf-8`, RFC 4180, CRLF line ends.
+         *     Header `seq,handle,bid_number,accepted_at,prev_hash,hash`. Row 0 is the genesis, `0,,,,,<hash_0>`, then one
+         *     row per accepted bid in `seq` order (the same values as `GET /drops/{dropId}/bids`; times as
+         *     `YYYY-MM-DDTHH:MM:SS.mmmZ`, hashes lowercase hex). The last row's `hash` is the drop's `finalHash`. Before
+         *     the drop starts (no genesis yet: SCHEDULED, POSTPONED, cancelled before the start) the header alone.
+         *     **V2 (B21):** 409 `INVALID_STATE` until the drop ends (SCHEDULED, LIVE, PAUSED): the log is published once
+         *     it ends; its players read `GET /drops/{dropId}/bids` meanwhile. A drop cancelled before its start gives the
+         *     header alone. Until B21 a LIVE drop gives the log so far.
+         *     - `hash_0 = sha256(dropId|startAt|ladderSantim|phases)` and
+         *       `hash_n = sha256(hash_{n-1}|dropId|seq|handle|bid_number|accepted_at)`: fields joined with `|`, UTF-8;
+         *       `ladderSantim` comma-separated, `phases` as `[[fromS,resetS],…]` without spaces, `startAt` the drop's
+         *       scheduled `startAt` (see `contracts/README.md` and `golden/hash_chain_cases.csv`).
+         *     - Check it with `python tools/verify_hash_chain.py log.csv --terms drop.json --final <finalHash>`, where
+         *       `drop.json` is the saved body of `GET /drops/{dropId}` and `finalHash` the drop's line in the daily root
+         *       (see `contracts/README.md`; without `--final` an OK isn't anchored to anything published).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description CSV */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                    };
+                };
+                /** @description NOT_FOUND (no such drop, or not published yet) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE (the drop hasn't ended; the log is published once it ends) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/hash/daily/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daily root hash over the drops that ended that day (Addis time)
+         * @description No session needed. `date` is an Africa/Addis_Ababa calendar day. The server publishes a day once it is over:
+         *     from 00:05 Addis the next day, later if a drop due to end that day is still running. Before that, and for days
+         *     before the first drop ended, 404 `NOT_FOUND`. Once published, a day's root never changes.
+         *     - **The day's drops** are those that ended that day and have a hash chain: drops that closed (AWARDED,
+         *       NO_WINNER, and later FULFILLED or FORFEITED) by their `closedAt`, and drops cancelled after their start by
+         *       the time of the cancel. POSTPONED drops and drops cancelled before the start have no chain and are in no
+         *       root. Each drop is in exactly one day's root. `status` is the drop's status when the root was published.
+         *     - `rootHash` = sha256 of the drops' `finalHash`es (lowercase hex) sorted ascending and joined with `|`, as
+         *       UTF-8, in lowercase hex. A day without drops has the hash of the empty string,
+         *       `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`. `drops` is in that sorted order.
+         *     - Each `finalHash` equals that drop's `GET /drops/{dropId}/result` `finalHash` and the last row of its
+         *       `log.csv`. Check a root with `python tools/verify_daily_root.py root.json` (the body saved as a file).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    date: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Root */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: date */
+                            date: string;
+                            rootHash: string;
+                            /** Format: date-time */
+                            publishedAt: string;
+                            drops: {
+                                /** Format: uuid */
+                                dropId: string;
+                                finalHash: string;
+                                /** @enum {string} */
+                                status: "AWARDED" | "NO_WINNER" | "FULFILLED" | "FORFEITED" | "CANCELLED";
+                                /** Format: date-time */
+                                endedAt: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description NOT_FOUND (that day isn't published yet, or is before the first drop ended) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (not a `YYYY-MM-DD` date) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/telebirr/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * telebirr payment notify (signature checked, credited at most once)
+         * @description Called by telebirr, not by clients: no session, consent or Idempotency-Key. An order is credited at most once, however often a message comes. **Verified** means: signed by telebirr, within the size limit (8 KiB by default; a larger body is never verified), for this merchant, and a payment or refund notify. Any other body that arrived counts as unverified: over the rate limit it is answered 429 and not stored, else its first KiB is stored, with its size and hash if it was within the size limit, and it is answered 400. (These rules are the API's: the ingress in front of it answers a body over 8 KiB with 413, and a sender that isn't telebirr's with 403, itself.) **Copies** (the same signed fields): a verified message is stored as received for its first 3 copies, and each of those is processed. So is a later copy while none has been processed. Once 3 copies are stored and one was processed (or, for one answered 400, flagged), later copies are answered again without being stored or processed. A copy that can be read when none of the stored ones could is stored once more and processed. **Only this spelling of the path** reaches the operation: any percent-encoding, another case, an empty segment or a trailing slash is 404 at the API (400 at the ingress for an encoded `/` or `//`), and nothing is stored. **A payment notify** decides only if its `notifyTime` is fresh (at most 24 hours old and 5 minutes ahead). One with an older, future-dated or unreadable `notifyTime` only makes the server ask telebirr if it names an order of ours that isn't PAID (an unknown order is flagged, below), and that answer decides: the notify's amount isn't judged. If the order is PAID, nothing is asked and the notify is compared with the payment (see below). One without a `notifyTime` field is malformed. **Flagged to finance and answered 200:** an unknown order; another amount, in a fresh notify or about a PAID order; a fresh notify that would make the order PAID with a trade number another PAID order has (not credited); a message that contradicts a PAID order; a payment that has to wait for room; a fresh notify timed after `payableUntil` that makes the order PAID (credited or waiting all the same). **Answered 400:** a verified message that is malformed is stored and flagged. A refund notify is never applied as a payment (DROP makes no refunds): it is stored and flagged, and if it names an order of ours that isn't credited yet, it holds that credit.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            responses: {
+                /** @description Taken in, only after commit: applied, flagged, left for a query to telebirr, changing nothing, or a copy of one that was processed. Empty body. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description VALIDATION: unverified, verified but malformed, a refund notify, or the body didn't arrive within a few seconds. No payment is applied, but a verified one can still open cases and hold a credit (see above). Stored if it arrived: an unverified one in part, a verified one for its first 3 copies. After a body that didn't arrive whole (too large, or too slow), the server closes the connection. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many unverified bodies (from this address, its network or overall). The body isn't stored. A verified message (as defined above) is never limited. After a body that didn't arrive whole, the server closes the connection. */
+                429: {
+                    headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INTERNAL: briefly busy, also when this server has too many notifies in progress or can't reach its database for a moment. The message may have been stored, and applied in part or in full (credited or flagged): send it again. A repeat never credits twice. */
+                503: {
+                    headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All drops with ops fields
+         * @description Roles ADMIN, OPS, FINANCE, COMPLIANCE. Newest start first.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Drops */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminDropRow"][];
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (the admin role may not list drops) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create a drop (validates ladder and phases against guardrails)
+         * @description Roles ADMIN, OPS. The drop starts as DRAFT; users see it only after publish. The server gives it its `code` (B19). `GET /config` `defaultDrop` holds the default terms to start from. **V2:** phases carry a `kind` and resets go down to 10 s, and there is no maximum length (B26: `maxDurationS` is refused); there is no funding gate (B25: `minRegistrations` is refused). Until then both stay required, as `AdminDropCreate` says.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdminDropCreate"];
+                };
+            };
+            responses: {
+                /** @description Created (DRAFT). A retry with the same Idempotency-Key returns this stored response. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DropDetail"];
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (the admin role may not create drops) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description LADDER_INVALID (with `reason`: the first fee-ladder or entry-fee guardrail broken, same order as `ladder_validation_cases.csv`) | VALIDATION (a phase or schedule rule, an unknown product or one with no image, a malformed body, or Idempotency-Key reuse; `errors[].loc` names the field) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drops/{dropId}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+                action: "publish" | "pause" | "resume" | "cancel";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lifecycle command. pause/resume/cancel need a second approver.
+         * @description publish (roles ADMIN, OPS): DRAFT → SCHEDULED, only while `startAt` is at least 30 minutes away (the funding gate runs at T−30 min; B25 removes the gate) and the product has an image (else 409 INVALID_STATE); the guardrails are checked again. Once published, a drop's product, entry fee, ladder, phases and safety stop never change (B26 removes the safety stop: `maxDurationS` null). publish ignores `approvalId`. To move a SCHEDULED drop's start, use `POST /admin/drops/{dropId}/postpone` (B25). **pause, resume and cancel** (roles ADMIN, OPS) need two different admins. The first sends the command without `approvalId` → 202 with a PENDING `AdminApproval`; nothing changes yet, and the request expires at its `expiresAt`. Another admin sends the same command for the same drop with that `approvalId` → the command is applied (200 `AdminDropRow`). Approving your own request, or the cancel of a drop you created (scheduled; PRD §8), answers 409 NEEDS_APPROVAL. The admin who published it may approve its cancel, so two admins can always cancel a drop: its creator requests, the other approves. Each admin may have one pending request per command and drop (a second one answers 409 INVALID_STATE); other admins may make their own, so nobody can hold a command for everyone. Once one request is applied, the other requests for that command on the drop are set aside (SUPERSEDED): approving one answers 409 INVALID_STATE. pause: a LIVE drop before its deadline → PAUSED; bids answer NOT_LIVE, and the clock, the phases and the safety stop stop counting. resume: PAUSED → LIVE; the paused time is excluded from the phases and the safety stop, and the deadline becomes now + the longer of the time that was left at the pause and the current reset, capped at the safety stop. cancel: a SCHEDULED, PAUSED, or LIVE (before its deadline) drop → CANCELLED; every entry fee and bid fee paid in it is refunded at once. A LIVE drop whose deadline has passed is being closed: it can't be paused or cancelled (409 INVALID_STATE), and its last bidder wins. The requester's `reason` of a pause or a cancel is shown to users (WS `paused` / `cancelled`, `DropResult.cancelReason`); the approver's `reason` is their note in the audit log. Every `reason` goes into the hash-chained audit log, which can't be erased: it must not contain phone numbers, runs of 7 or more digits (whatever separates them, after Unicode NFKC), emails (also spelled "(at)"), links, control or format characters, or other personal data (422).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                    action: "publish" | "pause" | "resume" | "cancel";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                        /**
+                         * Format: uuid
+                         * @description pause, resume and cancel only: the `approvalId` of another admin's pending request for this drop and command, to approve and apply it. Omit it to request the command. A UUID (else 422).
+                         */
+                        approvalId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Applied. A retry with the same Idempotency-Key returns this stored response. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminDropRow"];
+                    };
+                };
+                /** @description Requested (pause, resume or cancel without `approvalId`): waiting for a second admin. A retry with the same Idempotency-Key returns this stored response. */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminApproval"];
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (the admin role may not run this command) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such drop) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE (the drop's status, its start time, its deadline or its product doesn't allow this command, e.g. not a DRAFT, the start is less than 30 minutes away, the deadline has passed or the product has no image; or you already have a request for this command pending; or the approval has expired, was already used, or was set aside because another request for the command was applied; `detail` says why) | NEEDS_APPROVAL (another admin must approve it: you made this request, or you created the drop you are cancelling) | BALANCE_CAP (cancel only, rare: one participant's refund would take their balance over the 200000 hard ceiling. Nothing was cancelled or refunded, and the request stays PENDING until its `expiresAt`: approve it again with the same approvalId once that balance has room, or make a new request after it expired. No admin route or tool makes room yet (the user's own paid join or bid in another drop can): escalate to finance. Meanwhile a LIVE drop can be paused before its deadline and cancelled from PAUSED later; a SCHEDULED one can't be paused) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description LADDER_INVALID (with `reason`) | VALIDATION (unknown action, a reason that is too short or holds personal data, a phase or schedule rule, an `approvalId` that is malformed, unknown, or for another drop or command, or Idempotency-Key reuse) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                503: components["responses"]["Busy"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drops/{dropId}/postpone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a scheduled drop's start to a later date; entries carry over (O6). Needs a second admin.
+         * @description Roles ADMIN, OPS, **two different admins** (the owner, 25 Nov 2026), as pause, resume and cancel: the first sends `{startAt, reason}` → 202 with a PENDING `AdminApproval` (nothing changes yet); another sends the same `startAt` with that `approvalId` → applied (200 `AdminDropRow`). Approving your own request → 409 NEEDS_APPROVAL; another `startAt` than the request's → 422. The request rules of `/{action}` apply (one pending per admin, expiry, SUPERSEDED). A SCHEDULED drop only (else 409 INVALID_STATE), any time before it starts, to any later `startAt` (the schedule rules of admin create apply to it). The drop stays SCHEDULED with the new `startAt`; `postponedFromStartAt` keeps the first start. Every registration and entry fee carries over: **nothing is refunded**, and joining stays open until the new start. Every registrant gets DROP_POSTPONED (an SMS by their settings, and the inbox); the live socket sends `postponed` with the new start. The hash chain's genesis uses the start the drop actually starts at. `reason` goes into the hash-chained audit log (the same rules as the lifecycle commands' reason: no personal data, 422); it isn't shown to users (the postpone message says the new date). A retry with the same Idempotency-Key returns the stored response.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: date-time
+                         * @description The new start, later than the current one
+                         */
+                        startAt: string;
+                        reason: string;
+                        /**
+                         * Format: uuid
+                         * @description Another admin's pending postpone request for this drop, to approve and apply it
+                         */
+                        approvalId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Postponed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminDropRow"];
+                    };
+                };
+                /** @description Requested, waiting for a second admin. A retry with the same Idempotency-Key returns this stored response. */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminApproval"];
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (the admin role may not postpone) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such drop) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE (not SCHEDULED, it has started, you already have a pending postpone for it, or the approval expired, was used or was set aside) | NEEDS_APPROVAL (another admin must approve it) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (a `startAt` that isn't later than the current one or breaks a schedule rule, a reason that is too short or holds personal data, or the Idempotency-Key rules) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                503: components["responses"]["Busy"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Call queue (waiting, callback requested, unreachable, delivery in progress)
+         * @description Roles OPS and SUPPORT only: the rows carry winners' contact phones (every other role → 403). Claims that are not ended, in this order: CALLBACK_REQUESTED, DETAILS_CONFIRMED, CALLING, UNREACHABLE, DELIVERY_AGREED, OUT_FOR_DELIVERY; within a status, the earliest `claimDeadline` first. At most 500 rows. Awards nobody has claimed yet (UNCLAIMED) are not listed: there is no contact phone to call. `overdue`: the deadline has passed and the claim isn't ended. The 14-day job forfeits UNCLAIMED and UNREACHABLE awards at the deadline; an overdue claim in another status waits for OPS (deliver it, or forfeit it with a reason).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Claims */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminClaimRow"][];
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (not OPS or SUPPORT) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/claims/{dropId}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log a call attempt
+         * @description Roles OPS and SUPPORT. The attempt is stored with the admin's id and the server time. In DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED or UNREACHABLE: REACHED and BUSY → CALLING; WRONG_NUMBER → UNREACHABLE; NO_ANSWER → UNREACHABLE when this round of calls (since the details were confirmed or the last "call me again") has at least two NO_ANSWER attempts after its last REACHED, the first and the last at least 2 hours apart, else CALLING. From UNREACHABLE, NO_ANSWER and WRONG_NUMBER leave it UNREACHABLE. On entering UNREACHABLE the winner gets an SMS (to the account's own number) and sees G7, once per round. In DELIVERY_AGREED or OUT_FOR_DELIVERY the attempt is logged and the status is unchanged. Also after `claimDeadline`. A retry with the same Idempotency-Key returns the stored response, with the personal fields as they are now.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        outcome: "REACHED" | "NO_ANSWER" | "BUSY" | "WRONG_NUMBER";
+                        /** @description For the call desk. No phone numbers or other personal data (→ 422). */
+                        note?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated claim */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Claim"];
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (not OPS or SUPPORT) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (the drop has no award) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE (UNCLAIMED, DELIVERED or FORFEITED). Nothing was stored. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID, an unknown outcome or field, a note that is empty, too long or holds personal data, a missing or malformed Idempotency-Key, or the key was used for a different request) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                503: components["responses"]["Busy"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/claims/{dropId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Agreed slot, out for delivery, delivered (photo + ID check), forfeited
+         * @description Role OPS only. `status` says what happens; the other fields are required with it and refused without it: **DELIVERY_AGREED** with `agreedSlot`: from CALLING once this round has a REACHED attempt, or from DELIVERY_AGREED / OUT_FOR_DELIVERY (a new slot). **OUT_FOR_DELIVERY**: from DELIVERY_AGREED. **DELIVERED** with `proof` (`idChecked` must be true: the recipient's ID matched the KYC name): from OUT_FOR_DELIVERY; the award and the drop become FULFILLED. **FORFEITED** with `reason`: from any status that hasn't ended, UNCLAIMED included; the award and the drop become FORFEITED. Also after `claimDeadline`. Every change is audited (without the place or the phone). While the `PRIZE_FULFILLMENT_ENABLED` flag is OFF (the default), OUT_FOR_DELIVERY answers 409 FLAG_OFF: no real prize ships. Recording the delivery of a prize already OUT_FOR_DELIVERY is allowed with the flag OFF. A retry with the same Idempotency-Key returns the stored response, with the personal fields as they are now.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "DELIVERY_AGREED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "FORFEITED";
+                        agreedSlot?: {
+                            /** Format: date-time */
+                            at: string;
+                            place: string;
+                        };
+                        proof?: {
+                            /** Format: uri */
+                            photoUrl: string;
+                            /**
+                             * @description The recipient's ID matched the claim's recipientName (the KYC name, or the typed one: B23)
+                             * @constant
+                             */
+                            idChecked: true;
+                        };
+                        /**
+                         * Format: uri
+                         * @description A second, publishable delivery photo (O24), separate from `proof.photoUrl` (the ID check's, never published): the same URL as any proof photo of the claim → 422, and only DROP's media host is taken. Before it is public the server re-encodes it without its metadata (no EXIF or XMP, so no GPS position). Shown on `GET /winners` only while the winner consents. B23 says with which status it is sent.
+                         */
+                        publicPhotoUrl?: string;
+                        /** @description Only with FORFEITED. Audited; no phone numbers or other personal data (→ 422). */
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated claim */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Claim"];
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (not OPS) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (the drop has no award) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description INVALID_STATE (the status doesn't allow it, or DELIVERY_AGREED without a REACHED attempt in this round) | FLAG_OFF (OUT_FOR_DELIVERY while PRIZE_FULFILLMENT_ENABLED is OFF: no real prize ships; checked after the 404). Nothing was changed. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID, a field missing for the status or sent with another one, `idChecked` false, a photo URL that isn't https, a place with control or formatting characters, a reason that is too short or holds personal data, a missing or malformed Idempotency-Key, or the key was used for a different request) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                503: components["responses"]["Busy"];
+            };
+        };
+        trace?: never;
+    };
+    "/admin/reports/drops/{dropId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dropId: components["parameters"]["DropId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Per-drop report (registrations, bidders, bids, fees from the ledger, cost, net, winner, delivery)
+         * @description Roles ADMIN, OPS, FINANCE, COMPLIANCE. Any drop, DRAFT included. Read in one snapshot. Money comes from the ledger, whatever the entries' dates: see `AdminDropReport`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    dropId: components["parameters"]["DropId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Report */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminDropReport"];
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (SUPPORT) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such drop) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (dropId is not a UUID) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reports/drops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The month's drops, one CSV row each
+         * @description Roles ADMIN, OPS, FINANCE, COMPLIANCE. `text/csv; charset=utf-8`, RFC 4180, CRLF. One row per drop that ended in that Africa/Addis_Ababa month (closed, cancelled or postponed), ordered by `endedAt` then `dropId`. The columns are the fields of `AdminDropReport`, in its `required` order, named as there; null is an empty cell and `fundingRatio` a decimal with 4 places. Each row's money covers the drop's own ledger entries whatever their dates, so the month's ledger totals (`/admin/reports/compliance`) differ from the sum of these rows by design.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description An Africa/Addis_Ababa month, `YYYY-MM` */
+                    month: components["parameters"]["ReportMonth"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description CSV */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (SUPPORT) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (`month` missing or not `YYYY-MM` between 2000-01 and 2099-12) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/reports/compliance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Monthly compliance pack for Ethio Telecom and the regulator (CSV)
+         * @description Roles ADMIN, FINANCE, COMPLIANCE. `text/csv; charset=utf-8`, RFC 4180, CRLF, header `section,metric,value`,
+         *     read in one snapshot. The period is the Africa/Addis_Ababa month, `[start, next month's start)`; money is
+         *     integer santim; ratios are basis points (1/100 of a percent) rounded half up from integers, or a decimal with
+         *     4 places for `funding.ratio`. Every metric below is always present (0 when nothing happened); `fairness` has
+         *     one row per published day of the month.
+         *     - `meta`: `month`, `period_start`, `period_end` (UTC), `generated_at`, `contract_version`, `complete`
+         *       (`true` once the month is over by the server's clock plus 5 minutes, no drop is still due to end in it
+         *       and no transaction from before its end is open; until then the numbers may still change).
+         *     - `drops`: `started`; `ended.<STATUS>` for AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED, POSTPONED (by
+         *       when they ended: closed, cancelled or postponed, counted under their status now).
+         *     - `people`: `new_users`, `joined_users` (distinct users who joined a drop), `bidders` (distinct users with an
+         *       accepted bid), `spenders` (distinct users whose net fees in the period are above 0) and
+         *       `spenders_net_santim` (Σ of those spenders' net fees).
+         *     - `ledger`: `<TYPE>.count` and `<TYPE>.santim` (signed sum) for every ledger type, entries created in the
+         *       period; `fees.gross_santim` (entry + bid fee debits), `fees.refunded_santim` (reversals of fee debits
+         *       created in the period, whatever the debit's date) and `fees.net_santim`.
+         *     - `free_tokens`: `granted`, `used`, `expired`. Deprecated (0.13.0, paid bids only): the rows stay, always 0
+         *       (0.13.2: no token is granted or used).
+         *     - `responsible_play`: `daily_limit_refused_users` and `monthly_limit_refused_users` (distinct users with a bid
+         *       refused by that limit), and `daily_limit_refused_users_bp` and `monthly_limit_refused_users_bp`, their
+         *       share of the users who tried to bid (accepted or refused); `breaks_started.24h`, `.7d`, `.30d` and
+         *       `self_exclusions_started` (6 months); `top1pct.users` and `top1pct.share_bp`, `top5pct.users` and
+         *       `top5pct.share_bp`: the top ceil(n × p) spenders by net fees and their share of `spenders_net_santim`
+         *       (PRD §7.2). That total leaves out users whose net is 0 or below (a refund this month of an earlier
+         *       month's fee), so it can exceed `fees.net_santim`.
+         *     - `funding`: `fees_santim` and `cost_santim` (Σ `feesCollectedSantim` and `costCountedSantim` of the drops
+         *       that ended in the period, as in `/admin/reports/drops`) and `ratio` (empty when the cost is 0).
+         *     - `winners`: `awards` (drops won), `delivered`, `forfeited`.
+         *     - `support`: `cases.<CATEGORY>` for every category.
+         *     - `fairness`: `root.<YYYY-MM-DD>` = that day's published `rootHash`.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description An Africa/Addis_Ababa month, `YYYY-MM` */
+                    month: components["parameters"]["ReportMonth"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description CSV */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/csv": string;
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (OPS, SUPPORT) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (`month` missing or not `YYYY-MM` between 2000-01 and 2099-12) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/support/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Support cases, newest first
+         * @description Roles SUPPORT and OPS only (the rows carry users' messages; every other role → 403). Pages of 100, newest first; pass `nextCursor` back as `cursor` (null on the last page). A cursor is opaque: a malformed one → 422. The user is named by id and handle, never by phone number. Each read is logged with the admin's id and the number of rows.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cases */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items: components["schemas"]["AdminSupportCase"][];
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (not SUPPORT or OPS) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (a malformed cursor) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find a user by phone number (support, demo credit)
+         * @description Roles OPS, FINANCE. A read: no Idempotency-Key (nothing about the number is kept with a key). The number is in the body, never in the URL, and never logged; each search is audited with the admin, the `reason` and the matched `userId` (or none), without the number. Rate limited per admin (429). An Ethiopian mobile in any form `POST /auth/otp/request` takes. No match → 200 with `user: null`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        phone: string;
+                        /** @description Why (a support case id, a demo account); audited, no personal data (→ 422) */
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The user, if any */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            user: {
+                                /** Format: uuid */
+                                userId: string;
+                                handle: string;
+                                /** @enum {string} */
+                                status: "ACTIVE" | "SUSPENDED" | "CLOSED";
+                                /** Format: date-time */
+                                createdAt: string;
+                                balanceSantim: number;
+                            } | null;
+                        };
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (the admin role may not search users) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (a body that isn't exact, PHONE_INVALID, or a reason with personal data) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{userId}/test-credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add demo money to a user's balance (not where test credit is refused)
+         * @description Roles OPS, FINANCE; one admin; audited. A `TEST_CREDIT` ledger entry ("Demo money"). Refused where test credit isn't allowed (the database refuses it in production: 409 FLAG_OFF). Over the balance cap → 409 BALANCE_CAP, nothing credited. `reason` goes into the audit log: no personal data (422). A retry with the same Idempotency-Key returns the stored response.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    userId: components["parameters"]["UserId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        amountSantim: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Credited */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            entryId: string;
+                            balanceAfterSantim: number;
+                        };
+                    };
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (the admin role may not credit) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such user) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description BALANCE_CAP (over the cap; nothing credited) | FLAG_OFF (test credit isn't allowed here) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (a body that isn't exact, a reason with personal data, or the Idempotency-Key rules) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                503: components["responses"]["Busy"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{userId}/sessions/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End every session of a user (support, a lost phone)
+         * @description Roles SUPPORT, OPS; one admin; audited with its `reason`. Every refresh token and access token of the user stops working at once; their live sockets close with 4401 within about a minute (the socket's session check). Idempotent: a user without sessions is 204 too.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                };
+                path: {
+                    userId: components["parameters"]["UserId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Audited; no personal data (→ 422) */
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Revoked */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["AdminUnauthenticated"];
+                /** @description FORBIDDEN (the admin role may not revoke sessions) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description NOT_FOUND (no such user) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description VALIDATION (userId is not a UUID, a reason that is too short or holds personal data, or the Idempotency-Key rules) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-  schemas: {
-    /** @enum {string} */
-    ErrorCode:
-      | "UNAUTHENTICATED"
-      | "FORBIDDEN"
-      | "NOT_FOUND"
-      | "VALIDATION"
-      | "RATE_LIMITED"
-      | "FLAG_OFF"
-      | "NOT_LIVE"
-      | "TOO_LATE"
-      | "NOT_REGISTERED"
-      | "ALREADY_LEADING"
-      | "NO_BIDS_LEFT"
-      | "INSUFFICIENT_FUNDS"
-      | "LIMIT_REACHED_DAILY"
-      | "LIMIT_REACHED_MONTHLY"
-      | "ON_BREAK"
-      | "EXCLUDED"
-      | "FEE_CHANGED"
-      | "JOIN_CLOSED"
-      | "ALREADY_JOINED"
-      | "CANNOT_LEAVE_PAID"
-      | "BALANCE_CAP"
-      | "TOPUP_CLOSED_FINAL_PHASE"
-      | "LADDER_INVALID"
-      | "NEEDS_APPROVAL"
-      | "CONSENT_REQUIRED"
-      | "AGE_RESTRICTED"
-      | "INVALID_STATE"
-      | "INTERNAL"
-      | "CHANNEL_UNAVAILABLE"
-      | "OTP_LOCKED"
-      | "INVALID_CODE"
-      | "CODE_EXPIRED"
-      | "SIGNUP_TOKEN_INVALID"
-      | "HANDLE_TAKEN"
-      | "HANDLE_INVALID"
-      | "HANDLE_CHANGE_TOO_SOON"
-      | "HANDLE_LOCKED_LIVE"
-      | "ENTRY_FEE_ACK_REQUIRED"
-      | "NAME_REQUIRED"
-      | "NAME_LOCKED";
-    Problem: {
-      /** @example https://drop.et/problems/too-late */
-      type: string;
-      title: string;
-      status: number;
-      code: components["schemas"]["ErrorCode"];
-      detail?: string;
-      /** @description Only for INSUFFICIENT_FUNDS */
-      shortfallSantim?: number;
-      /** @description Only for TOO_LATE: how long after the deadline the server decided */
-      lateByMs?: number;
-      /**
-       * Format: date-time
-       * @description Only for ON_BREAK
-       */
-      breakUntil?: string;
-      /** @description Only for INVALID_CODE */
-      triesLeft?: number;
-      /**
-       * Format: date-time
-       * @description Only for OTP_LOCKED
-       */
-      lockedUntil?: string;
-      /**
-       * Format: date-time
-       * @description Only for HANDLE_CHANGE_TOO_SOON
-       */
-      nextChangeAt?: string;
-      /**
-       * @description One field, its values documented per code (0.13.0). **LADDER_INVALID** (always present with it): NOT_WHOLE_ETB is checked first: a fee or entry fee that isn't a multiple of 100 santim. Then the first guardrail the ladder or entry fee breaks, in the order of golden/ladder_validation_cases.csv (whole ETB): LADDER_LENGTH, FEE_NOT_POSITIVE, FEE_ABOVE_50, NOT_NON_DECREASING / STEP_ABOVE_1_7X (pair by pair), ENTRY_OUT_OF_RANGE, TOTAL_ABOVE_200. **HANDLE_INVALID** (B16, always present with it): TOO_SHORT, TOO_LONG, BAD_CHARACTERS, MIXED_SCRIPTS (Ethiopic and Latin letters in one name), NOT_ALLOWED (a run of 6 or more digits, or a blocked word). **VALIDATION** of a phone number (B16): PHONE_INVALID. Any other code carries no `reason`.
-       * @enum {string}
-       */
-      reason?:
-        | "LADDER_LENGTH"
-        | "FEE_NOT_POSITIVE"
-        | "FEE_ABOVE_50"
-        | "NOT_NON_DECREASING"
-        | "STEP_ABOVE_1_7X"
-        | "ENTRY_OUT_OF_RANGE"
-        | "TOTAL_ABOVE_200"
-        | "NOT_WHOLE_ETB"
-        | "TOO_SHORT"
-        | "TOO_LONG"
-        | "BAD_CHARACTERS"
-        | "MIXED_SCRIPTS"
-        | "NOT_ALLOWED"
-        | "PHONE_INVALID";
-      /** @description Only for VALIDATION — which fields failed (inputs are never echoed) */
-      errors?: {
-        loc: (string | number)[];
-        msg: string;
-        type: string;
-      }[];
-    };
-    Session: {
-      accessToken: string;
-      refreshToken: string;
-      /** @description Access token lifetime in seconds (900) */
-      expiresIn: number;
-      /** @description True until the current rules version is accepted */
-      consentRequired: boolean;
-    };
-    Preferences: {
-      /**
-       * @description en by default for a new account (B16)
-       * @enum {string}
-       */
-      locale: "am" | "en" | "om";
-      /** @description Opt-in; default false. On: others see the last 2 digits; off: "Verified · number hidden". */
-      showMaskedPhone: boolean;
-      remindersEnabled: boolean;
-      /** @description Drop-start SMS reminders (one, 15 minutes before a drop you joined): set by sign-up's switch (B16), on by default for other new accounts (B22) */
-      smsReminders: boolean;
-      newDropAlerts: boolean;
-      /** @description The user closed Home's "Get started" checklist */
-      homeChecklistHidden?: boolean;
-    };
-    PreferencesPatch: {
-      /** @enum {string} */
-      locale?: "am" | "en" | "om";
-      showMaskedPhone?: boolean;
-      remindersEnabled?: boolean;
-      smsReminders?: boolean;
-      newDropAlerts?: boolean;
-      homeChecklistHidden?: boolean;
-    };
-    Limits: {
-      dailyLimitSantim: number;
-      monthlyLimitSantim: number;
-      todaySpentSantim: number;
-      monthSpentSantim: number;
-      pendingDailyLimitSantim: number | null;
-      pendingMonthlyLimitSantim: number | null;
-      /** Format: date-time */
-      pendingEffectiveAt: string | null;
-    };
-    Me: {
-      /** Format: uuid */
-      userId: string;
-      /** @example Selam_42 */
-      handle: string;
-      /** @description KYC name, private (only ever sent to its owner); null for an account made by phone (B16) */
-      displayName: string | null;
-      /** @example +251 9•• ••• •42 */
-      phoneMasked: string;
-      /**
-       * @description Your own number with its last 3 digits, for your own screens only (O15)
-       * @example +251 9•• ••• 642
-       */
-      phoneMaskedOwn?: string;
-      /**
-       * @description How the account was proved (SMS = a phone login; TELEBIRR_KYC from phase 2)
-       * @enum {string}
-       */
-      verification?: "SMS" | "TELEBIRR_KYC";
-      kycLevel: number;
-      /** @description The rules version this user accepted */
-      consentVersion: string | null;
-      /** @description True while consentVersion != currentConsentVersion */
-      consentRequired: boolean;
-      /** @description The version POST /me/consent expects */
-      currentConsentVersion: string;
-      preferences: components["schemas"]["Preferences"];
-      limits: components["schemas"]["Limits"];
-      /**
-       * Format: date-time
-       * @description End of a break or of the 6-month self-exclusion (both from POST /me/break), while in the future. Join, bid and a new top-up answer 409 ON_BREAK until then, and a replayed top-up has no payment sheet.
-       */
-      breakUntil: string | null;
-      /**
-       * Format: date-time
-       * @description End of an exclusion set by DROP operations (never by POST /me/break), while in the future. Join, new top-up and bid answer 409 EXCLUDED until then, and a replayed top-up has no payment sheet.
-       */
-      excludedUntil: string | null;
-      /**
-       * @deprecated
-       * @description Deprecated (0.13.0, paid bids only): always 0 (0.13.2)
-       */
-      freeTokens: number;
-      stats?: {
-        dropsJoined: number;
-        wins: number;
-        /** @description This Addis Ababa month */
-        monthWins: number;
-      };
-      /** @description Home's 2-step "Get started" (O42) */
-      onboarding?: {
-        dropJoined: boolean;
-        /** @description = preferences.homeChecklistHidden */
-        checklistHidden: boolean;
-      };
-      /** @description A prize waiting for the winner's action (the oldest), or null */
-      pendingClaim?: {
-        /** Format: uuid */
-        dropId: string;
-        code: string;
-        productName: string;
+    schemas: {
+        /** @enum {string} */
+        ErrorCode: "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION" | "RATE_LIMITED" | "FLAG_OFF" | "NOT_LIVE" | "TOO_LATE" | "NOT_REGISTERED" | "ALREADY_LEADING" | "NO_BIDS_LEFT" | "INSUFFICIENT_FUNDS" | "LIMIT_REACHED_DAILY" | "LIMIT_REACHED_MONTHLY" | "ON_BREAK" | "EXCLUDED" | "FEE_CHANGED" | "JOIN_CLOSED" | "ALREADY_JOINED" | "CANNOT_LEAVE_PAID" | "BALANCE_CAP" | "TOPUP_CLOSED_FINAL_PHASE" | "LADDER_INVALID" | "NEEDS_APPROVAL" | "CONSENT_REQUIRED" | "AGE_RESTRICTED" | "INVALID_STATE" | "INTERNAL" | "CHANNEL_UNAVAILABLE" | "OTP_LOCKED" | "INVALID_CODE" | "CODE_EXPIRED" | "SIGNUP_TOKEN_INVALID" | "HANDLE_TAKEN" | "HANDLE_INVALID" | "HANDLE_CHANGE_TOO_SOON" | "HANDLE_LOCKED_LIVE" | "ENTRY_FEE_ACK_REQUIRED" | "NAME_REQUIRED" | "NAME_LOCKED";
+        Problem: {
+            /** @example https://drop.et/problems/too-late */
+            type: string;
+            title: string;
+            status: number;
+            code: components["schemas"]["ErrorCode"];
+            detail?: string;
+            /** @description Only for INSUFFICIENT_FUNDS */
+            shortfallSantim?: number;
+            /** @description Only for TOO_LATE: how long after the deadline the server decided */
+            lateByMs?: number;
+            /**
+             * Format: date-time
+             * @description Only for ON_BREAK
+             */
+            breakUntil?: string;
+            /** @description Only for INVALID_CODE */
+            triesLeft?: number;
+            /**
+             * Format: date-time
+             * @description Only for OTP_LOCKED
+             */
+            lockedUntil?: string;
+            /**
+             * Format: date-time
+             * @description Only for HANDLE_CHANGE_TOO_SOON
+             */
+            nextChangeAt?: string;
+            /**
+             * @description One field, its values documented per code (0.13.0). **LADDER_INVALID** (always present with it): NOT_WHOLE_ETB is checked first: a fee or entry fee that isn't a multiple of 100 santim. Then the first guardrail the ladder or entry fee breaks, in the order of golden/ladder_validation_cases.csv (whole ETB): LADDER_LENGTH, FEE_NOT_POSITIVE, FEE_ABOVE_50, NOT_NON_DECREASING / STEP_ABOVE_1_7X (pair by pair), ENTRY_OUT_OF_RANGE, TOTAL_ABOVE_200. **HANDLE_INVALID** (B16, always present with it): TOO_SHORT, TOO_LONG, BAD_CHARACTERS, MIXED_SCRIPTS (Ethiopic and Latin letters in one name), NOT_ALLOWED (a run of 6 or more digits, or a blocked word). **VALIDATION** of a phone number (B16): PHONE_INVALID. Any other code carries no `reason`.
+             * @enum {string}
+             */
+            reason?: "LADDER_LENGTH" | "FEE_NOT_POSITIVE" | "FEE_ABOVE_50" | "NOT_NON_DECREASING" | "STEP_ABOVE_1_7X" | "ENTRY_OUT_OF_RANGE" | "TOTAL_ABOVE_200" | "NOT_WHOLE_ETB" | "TOO_SHORT" | "TOO_LONG" | "BAD_CHARACTERS" | "MIXED_SCRIPTS" | "NOT_ALLOWED" | "PHONE_INVALID";
+            /** @description Only for VALIDATION — which fields failed (inputs are never echoed) */
+            errors?: {
+                loc: (string | number)[];
+                msg: string;
+                type: string;
+            }[];
+        };
+        Session: {
+            accessToken: string;
+            refreshToken: string;
+            /** @description Access token lifetime in seconds (900) */
+            expiresIn: number;
+            /** @description True until the current rules version is accepted */
+            consentRequired: boolean;
+        };
+        Preferences: {
+            /**
+             * @description en by default for a new account (B16)
+             * @enum {string}
+             */
+            locale: "am" | "en" | "om";
+            /** @description Opt-in; default false. On: others see the last 2 digits; off: "Verified · number hidden". */
+            showMaskedPhone: boolean;
+            remindersEnabled: boolean;
+            /** @description Drop-start SMS reminders (one, 15 minutes before a drop you joined): set by sign-up's switch (B16), on by default for other new accounts (B22) */
+            smsReminders: boolean;
+            newDropAlerts: boolean;
+            /** @description The user closed Home's "Get started" checklist */
+            homeChecklistHidden?: boolean;
+        };
+        PreferencesPatch: {
+            /** @enum {string} */
+            locale?: "am" | "en" | "om";
+            showMaskedPhone?: boolean;
+            remindersEnabled?: boolean;
+            smsReminders?: boolean;
+            newDropAlerts?: boolean;
+            homeChecklistHidden?: boolean;
+        };
+        Limits: {
+            dailyLimitSantim: number;
+            monthlyLimitSantim: number;
+            todaySpentSantim: number;
+            monthSpentSantim: number;
+            pendingDailyLimitSantim: number | null;
+            pendingMonthlyLimitSantim: number | null;
+            /** Format: date-time */
+            pendingEffectiveAt: string | null;
+        };
+        Me: {
+            /** Format: uuid */
+            userId: string;
+            /** @example Selam_42 */
+            handle: string;
+            /** @description KYC name, private (only ever sent to its owner); null for an account made by phone (B16) */
+            displayName: string | null;
+            /** @example +251 9•• ••• •42 */
+            phoneMasked: string;
+            /**
+             * @description Your own number with its last 3 digits, for your own screens only (O15)
+             * @example +251 9•• ••• 642
+             */
+            phoneMaskedOwn?: string;
+            /**
+             * @description How the account was proved (SMS = a phone login; TELEBIRR_KYC from phase 2)
+             * @enum {string}
+             */
+            verification?: "SMS" | "TELEBIRR_KYC";
+            kycLevel: number;
+            /** @description The rules version this user accepted */
+            consentVersion: string | null;
+            /** @description True while consentVersion != currentConsentVersion */
+            consentRequired: boolean;
+            /** @description The version POST /me/consent expects */
+            currentConsentVersion: string;
+            preferences: components["schemas"]["Preferences"];
+            limits: components["schemas"]["Limits"];
+            /**
+             * Format: date-time
+             * @description End of a break or of the 6-month self-exclusion (both from POST /me/break), while in the future. Join, bid and a new top-up answer 409 ON_BREAK until then, and a replayed top-up has no payment sheet.
+             */
+            breakUntil: string | null;
+            /**
+             * Format: date-time
+             * @description End of an exclusion set by DROP operations (never by POST /me/break), while in the future. Join, new top-up and bid answer 409 EXCLUDED until then, and a replayed top-up has no payment sheet.
+             */
+            excludedUntil: string | null;
+            /**
+             * @deprecated
+             * @description Deprecated (0.13.0, paid bids only): always 0 (0.13.2)
+             */
+            freeTokens: number;
+            stats?: {
+                dropsJoined: number;
+                wins: number;
+                /** @description This Addis Ababa month */
+                monthWins: number;
+            };
+            /** @description Home's 2-step "Get started" (O42) */
+            onboarding?: {
+                dropJoined: boolean;
+                /** @description = preferences.homeChecklistHidden */
+                checklistHidden: boolean;
+            };
+            /** @description A prize waiting for the winner's action (the oldest), or null */
+            pendingClaim?: {
+                /** Format: uuid */
+                dropId: string;
+                code: string;
+                productName: string;
+                /**
+                 * @description The claim's `Claim.status` (not ended)
+                 * @enum {string}
+                 */
+                status: "UNCLAIMED" | "DETAILS_CONFIRMED" | "CALLING" | "UNREACHABLE" | "CALLBACK_REQUESTED" | "DELIVERY_AGREED" | "OUT_FOR_DELIVERY";
+                /** Format: date-time */
+                claimDeadline: string;
+            } | null;
+            /** @description The account has acknowledged once that entry fees aren't refundable (a join sends it) */
+            entryFeeAcknowledged?: boolean;
+            /**
+             * Format: date-time
+             * @description When `PATCH /me/handle` is next allowed (in the past = now)
+             */
+            handleChangeableAt?: string;
+            unreadNotifications?: number;
+        };
+        Phase: {
+            /** @description Seconds since start (pauses excluded) */
+            fromS: number;
+            /** @description The clock's reset in this phase: at least 30 s, 10 s from B26 */
+            resetS: number;
+            /**
+             * @description The phase's name (B26): in this order, each at most once, the last phase FINAL or LAST, so 1–5 phases. Show it by `kind`, not by index (FINAL and LAST in red; LAST is "Last call": read its `resetS`, 10 s by default). Never hashed: the genesis hash keeps `phases` as `[[fromS,resetS],…]`. The defaults (`GET /config` `defaultDrop`): Warm-up 5:00 from 0, Heating 3:00 from 20 min, Hot 1:00 from 35, Final 0:30 from 45, Last call 0:10 from 60.
+             * @enum {string}
+             */
+            kind?: "WARMUP" | "HEATING" | "HOT" | "FINAL" | "LAST";
+        };
+        Product: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * Format: uri
+             * @description The main image (= images[0])
+             */
+            image: string;
+            images: string[];
+            /**
+             * Format: uri
+             * @description A thumbnail of the main image, for lists (an admin-given https URL; `image` when absent)
+             */
+            imageSmall?: string;
+            /**
+             * Format: uri
+             * @description The main image for cards and the drop page (`image` when absent)
+             */
+            imageMedium?: string;
+            category?: components["schemas"]["ProductCategory"];
+            specs?: {
+                [key: string]: string;
+            };
+            /** @enum {string} */
+            condition: "NEW" | "USED" | "REFURBISHED";
+            warranty?: string | null;
+            referencePriceSantim?: number | null;
+            /** @example Avg of 3 Addis retailers, 12 Nov */
+            referenceSource?: string | null;
+            retailerReference?: string | null;
+            deliveryTerms?: string;
+        };
+        /** @enum {string} */
+        ProductCategory: "PHONE" | "TV" | "APPLIANCE" | "AIRTIME" | "OTHER";
         /**
-         * @description The claim's `Claim.status` (not ended)
+         * @description DRAFT appears only in /admin/* responses; user endpoints never return a DRAFT drop. A drop that ends goes straight to AWARDED (it had bids) or NO_WINNER, so CLOSED is reserved and not produced. **The V2 words:** SCHEDULED → upcoming (a postponed one is SCHEDULED with `postponedFromStartAt`: "Moved to …"); LIVE → live (LIVE past `deadlineAt` = "result coming" until `closed`); PAUSED → paused; AWARDED, FULFILLED, FORFEITED → settled; NO_WINNER → nobody bid (entries aren't refunded); CANCELLED → cancelled (everything refunded). **POSTPONED is no longer produced (B25)** and stays in the enum for old drops; until B25 it is final: the funding gate found too few registrations and refunded every entry fee.
          * @enum {string}
          */
-        status:
-          | "UNCLAIMED"
-          | "DETAILS_CONFIRMED"
-          | "CALLING"
-          | "UNREACHABLE"
-          | "CALLBACK_REQUESTED"
-          | "DELIVERY_AGREED"
-          | "OUT_FOR_DELIVERY";
-        /** Format: date-time */
-        claimDeadline: string;
-      } | null;
-      /** @description The account has acknowledged once that entry fees aren't refundable (a join sends it) */
-      entryFeeAcknowledged?: boolean;
-      /**
-       * Format: date-time
-       * @description When `PATCH /me/handle` is next allowed (in the past = now)
-       */
-      handleChangeableAt?: string;
-      unreadNotifications?: number;
-    };
-    Phase: {
-      /** @description Seconds since start (pauses excluded) */
-      fromS: number;
-      /** @description The clock's reset in this phase: at least 30 s, 10 s from B26 */
-      resetS: number;
-      /**
-       * @description The phase's name (B26): in this order, each at most once, the last phase FINAL or LAST, so 1–5 phases. Show it by `kind`, not by index (FINAL and LAST in red; LAST is "Last call": read its `resetS`, 10 s by default). Never hashed: the genesis hash keeps `phases` as `[[fromS,resetS],…]`. The defaults (`GET /config` `defaultDrop`): Warm-up 5:00 from 0, Heating 3:00 from 20 min, Hot 1:00 from 35, Final 0:30 from 45, Last call 0:10 from 60.
-       * @enum {string}
-       */
-      kind?: "WARMUP" | "HEATING" | "HOT" | "FINAL" | "LAST";
-    };
-    Product: {
-      /** Format: uuid */
-      id: string;
-      name: string;
-      /**
-       * Format: uri
-       * @description The main image (= images[0])
-       */
-      image: string;
-      images: string[];
-      /**
-       * Format: uri
-       * @description A thumbnail of the main image, for lists (an admin-given https URL; `image` when absent)
-       */
-      imageSmall?: string;
-      /**
-       * Format: uri
-       * @description The main image for cards and the drop page (`image` when absent)
-       */
-      imageMedium?: string;
-      category?: components["schemas"]["ProductCategory"];
-      specs?: {
-        [key: string]: string;
-      };
-      /** @enum {string} */
-      condition: "NEW" | "USED" | "REFURBISHED";
-      warranty?: string | null;
-      referencePriceSantim?: number | null;
-      /** @example Avg of 3 Addis retailers, 12 Nov */
-      referenceSource?: string | null;
-      retailerReference?: string | null;
-      deliveryTerms?: string;
-    };
-    /** @enum {string} */
-    ProductCategory: "PHONE" | "TV" | "APPLIANCE" | "AIRTIME" | "OTHER";
-    /**
-     * @description DRAFT appears only in /admin/* responses; user endpoints never return a DRAFT drop. A drop that ends goes straight to AWARDED (it had bids) or NO_WINNER, so CLOSED is reserved and not produced. **The V2 words:** SCHEDULED → upcoming (a postponed one is SCHEDULED with `postponedFromStartAt`: "Moved to …"); LIVE → live (LIVE past `deadlineAt` = "result coming" until `closed`); PAUSED → paused; AWARDED, FULFILLED, FORFEITED → settled; NO_WINNER → nobody bid (entries aren't refunded); CANCELLED → cancelled (everything refunded). **POSTPONED is no longer produced (B25)** and stays in the enum for old drops; until B25 it is final: the funding gate found too few registrations and refunded every entry fee.
-     * @enum {string}
-     */
-    DropStatus:
-      | "DRAFT"
-      | "SCHEDULED"
-      | "POSTPONED"
-      | "LIVE"
-      | "PAUSED"
-      | "CLOSED"
-      | "AWARDED"
-      | "NO_WINNER"
-      | "FULFILLED"
-      | "FORFEITED"
-      | "CANCELLED";
-    DropSummary: {
-      /** Format: uuid */
-      id: string;
-      /**
-       * @description The drop's code (`DR-` and 5 Crockford base32 characters), unique and never changed
-       * @example DR-7K2Q9
-       */
-      code?: string;
-      status: components["schemas"]["DropStatus"];
-      /**
-       * Format: date-time
-       * @description The start (after a postpone, the new one)
-       */
-      startAt: string;
-      /**
-       * Format: date-time
-       * @description The first start of a drop an admin postponed (null unless moved)
-       */
-      postponedFromStartAt?: string | null;
-      /**
-       * Format: date-time
-       * @description Joining opens here; before it the drop is visible but join answers 409 JOIN_CLOSED
-       */
-      registrationOpensAt: string;
-      /** @description Joining is open now: SCHEDULED from `registrationOpensAt`, or LIVE before `deadlineAt` (the join itself decides on the server's clock) */
-      joinOpen?: boolean;
-      /** Format: date-time */
-      deadlineAt?: string | null;
-      product: {
-        name: string;
-        /** Format: uri */
-        image: string;
-        /** Format: uri */
-        imageSmall?: string;
-        /** Format: uri */
-        imageMedium?: string;
-        category?: components["schemas"]["ProductCategory"];
-        referencePriceSantim?: number | null;
-      };
-      entryFeeSantim: number;
-      registeredCount: number;
-      bidCount?: number;
-      winnerHandle?: string | null;
-      /** @description Only when the request carried a valid bearer token */
-      isRegistered?: boolean;
-    };
-    DropDetail: components["schemas"]["DropSummary"] & {
-      product: components["schemas"]["Product"];
-      ladderSantim: number[];
-      phases: components["schemas"]["Phase"][];
-      /**
-       * @deprecated
-       * @description Deprecated (0.13.0): drops have no hard stop. Null from B26 (every drop still ends: the clock runs out in its last phase, whose reset is short, 10 s by default, and each player has at most `maxBids` bids); until then the old safety stop.
-       */
-      maxDurationS: number | null;
-      /** @description entry + sum(ladder) */
-      maxSpendSantim: number;
-      /**
-       * Format: date-time
-       * @description The start time. Until B20 joining closes here; from B20 a LIVE drop takes joins until its `deadlineAt` (`joinOpen`), so this is only when the drop starts.
-       */
-      registrationClosesAt: string;
-    };
-    JoinResult: {
-      /** Format: uuid */
-      dropId: string;
-      entryFeeSantim: number;
-      balanceAfterSantim: number;
-      /** Format: date-time */
-      registeredAt: string;
-    };
-    MyDropState: {
-      isRegistered: boolean;
-      entryPaidSantim: number;
-      bidsUsed: number;
-      /** @description The ladder's length (NO_BIDS_LEFT once bidsUsed reaches it) */
-      maxBids?: number;
-      /** @description Your bid receipts in this drop, oldest first (quote a `bidId` in support cases) */
-      bids?: components["schemas"]["MyBidReceipt"][];
-      /** @description entry fee + bid fees paid from the balance */
-      spentSantim: number;
-      nextBidNumber: number | null;
-      nextFeeSantim: number | null;
-      /** @description LIVE or PAUSED: you made the last bid. AWARDED, FULFILLED, FORFEITED: you won. Always false on a CANCELLED drop (nobody wins it). */
-      isLeader: boolean;
-    };
-    BidRequest: {
-      /** @description Must equal the bid number the UI showed; else FEE_CHANGED */
-      expectedBidNumber: number;
-      /**
-       * @deprecated
-       * @description Deprecated since 0.13.0, ignored since 0.13.2 (paid bids only): every bid is paid from the balance. Send false or leave it out; if sent, it must be a boolean.
-       */
-      useFreeToken?: boolean;
-    };
-    BidAccepted: {
-      /**
-       * Format: uuid
-       * @description The bid receipt id (quote it in support cases)
-       */
-      bidId: string;
-      seq: number;
-      bidNumber: number;
-      /** @description The ladder fee of this bid number, paid from the balance */
-      feeSantim: number;
-      /**
-       * @description Always BALANCE (paid bids only, 0.13.2). FREE_TOKEN is deprecated (0.13.0) and never sent for a bid decided from 0.13.2 (a replay of an older one returns its stored body: test data only); it stays in the enum until a later major version, for clients' generated types.
-       * @enum {string}
-       */
-      paidWith: "BALANCE" | "FREE_TOKEN";
-      /**
-       * Format: date-time
-       * @description Server (database) time the bid was decided
-       */
-      acceptedAt: string;
-      /**
-       * Format: date-time
-       * @description The drop's deadline after this bid
-       */
-      deadlineAt: string;
-      /** @description The balance after the fee */
-      balanceAfterSantim: number;
-    };
-    PublicBid: {
-      seq: number;
-      /** @description The handle as it was hashed with the bid */
-      handle: string;
-      bidNumber: number;
-      /** Format: date-time */
-      acceptedAt: string;
-      /** @description The genesis hash for seq 1 */
-      prevHash: string;
-      hash: string;
-      /** @description Only if the bidder opted in (their current choice) */
-      phoneMask: string | null;
-    };
-    DropResult: {
-      /** Format: uuid */
-      dropId: string;
-      /** @description The drop's code */
-      code?: string;
-      /**
-       * @description POSTPONED only until B25 (then a postponed drop stays SCHEDULED and has no result yet)
-       * @enum {string}
-       */
-      status: "AWARDED" | "NO_WINNER" | "FULFILLED" | "FORFEITED" | "CANCELLED" | "POSTPONED";
-      /** @description The handle hashed with the winning bid; null without a winner */
-      winnerHandle: string | null;
-      /**
-       * Format: date-time
-       * @description When the drop ended (closed, or cancelled); null for a drop that never started. Its Africa/Addis_Ababa day is the daily root (`GET /public/hash/daily/{date}`) that holds `finalHash`.
-       */
-      endedAt?: string | null;
-      /** @description The last bid, which won; null without a winner. There is no end reason: a drop ends when its clock runs out, or by an admin's cancel (status CANCELLED, `cancelReason`) */
-      winningBid?: {
-        seq: number;
-        handle: string;
-        /** Format: date-time */
-        acceptedAt: string;
-      } | null;
-      /** @description Distinct bidders */
-      bidderCount?: number;
-      winnerBidsUsed?: number | null;
-      /** @description The winner's entry fee + bid fees (null without a winner) */
-      winnerSpentSantim?: number | null;
-      /** @description Only if the winner opted in (`showMaskedPhone`), their current choice */
-      winnerPhoneMask?: string | null;
-      /**
-       * Format: date-time
-       * @description When the clock ran out (the last deadline); null for CANCELLED and POSTPONED
-       */
-      closedAt: string | null;
-      totalBids: number;
-      /** @description The head of the drop's hash chain: the last bid's hash, or the genesis hash when there were no bids. The value in that day's root and the last row of `log.csv`. Null when the drop never started (POSTPONED, cancelled before the start). */
-      finalHash: string | null;
-      /** @description The admin's public reason, when cancelled */
-      cancelReason: string | null;
-      /** @description For the caller, on a CANCELLED or POSTPONED drop: what came back to their DROP balance (entry fee and bid fees); 0 with a session but no registration. Null otherwise and without a session. */
-      refundedSantim: number | null;
-      /** @description The caller's registration in this drop; null without a session or a registration */
-      mine: {
-        /** @description True for the winning bidder of an AWARDED, FULFILLED or FORFEITED drop (check `status`: a FORFEITED prize wasn't claimed in time) */
-        won: boolean;
-        bidsUsed: number;
-        /** @description Entry fee + bid fees paid from the balance, as `MyDropState`, before any refund */
-        spentSantim: number;
-      } | null;
-    };
-    Wallet: {
-      balanceSantim: number;
-      /**
-       * @description Cap on new money (top-ups, admin credits). Refunds of money the user already had may push balanceSantim above it (hard ceiling 200000), so never assume balanceSantim <= cap: clamp progress bars. The room for a top-up is `topupRoomSantim`, not "cap - balance".
-       * @example 100000
-       */
-      balanceCapSantim: number;
-      /**
-       * @deprecated
-       * @description Deprecated (0.13.0, paid bids only): always 0 (0.13.2)
-       */
-      freeTokens: number;
-      todaySpentSantim: number;
-      dailyLimitSantim: number;
-      /** @description Paid top-ups waiting for room under the cap (`TopupOrder.notCreditedReason`). Not in balanceSantim and can't be spent yet: show it as "paid, waiting". Each is added whole, automatically, normally within about 10 seconds of the balance having room for it, longer under load: don't promise a time. One that telebirr reported refunded from its side is never added: it takes up no room, but still shows here until finance settles it (no tool does that yet: show "contact support"). */
-      waitingTopupSantim: number;
-      /** @description The most a new top-up may be as far as the cap goes: the cap minus the balance, minus waiting payments that will still be added, and minus open top-ups (PENDING and under 20 minutes old), never below 0. The flag, a break, an exclusion, the final phase and the order limits can still refuse it, and the room can change before the create. Don't compute it from the other fields. Top-ups start at 100: below that, hide them. */
-      topupRoomSantim: number;
-    };
-    LedgerEntry: {
-      /** Format: uuid */
-      id: string;
-      /** @enum {string} */
-      type:
-        | "TOPUP_CREDIT"
-        | "ENTRY_FEE_DEBIT"
-        | "ENTRY_FEE_REFUND"
-        | "BID_DEBIT"
-        | "DROP_CANCEL_REFUND"
-        | "DISPUTE_REFUND"
-        | "ADMIN_ADJUSTMENT"
-        | "TEST_CREDIT";
-      /** @description Signed */
-      amountSantim: number;
-      balanceAfterSantim: number;
-      /** Format: date-time */
-      createdAt: string;
-      /** @description Localised plain-language label, e.g. "Bid #3 · Galaxy A17" (the fallback once `group` and `reference` exist) */
-      label: string;
-      /**
-       * Format: uuid
-       * @description The drop of a BID_DEBIT, ENTRY_FEE_DEBIT, DROP_CANCEL_REFUND or ENTRY_FEE_REFUND; null for every other type
-       */
-      dropId: string | null;
-      /**
-       * @description For the history's tabs. TEST_CREDIT is TOPUP ("Demo money"), ADMIN_ADJUSTMENT is OTHER
-       * @enum {string}
-       */
-      group?: "TOPUP" | "ENTRY" | "BID" | "REFUND" | "OTHER";
-      /**
-       * @description A reference to quote: a bid `DRP-<the drop code's 5 characters>-B<bid number, 2 digits>`, an entry `DRP-<5 characters>-E`, a refund the reference of what it refunds, demo money `DEMO-xxxxxx`, an adjustment `ADJ-xxxxxx` (telebirr `TB-…` in phase 2)
-       * @example DRP-7K2Q9-B04
-       */
-      reference?: string;
-      dropCode?: string | null;
-      productName?: string | null;
-      bidNumber?: number | null;
-    };
-    TopupOrder: {
-      /** Format: uuid */
-      id: string;
-      amountSantim: number;
-      /**
-       * @description PAID is final. FAILED and EXPIRED can still become PAID (telebirr may confirm late): then credited, or waiting (`notCreditedReason`). A PENDING order becomes FAILED or EXPIRED when a fresh notify or an answer says so for the order's amount, or EXPIRED when a query sent once it is 24 hours old is answered pending or no such order, unless a message about the order came in meanwhile. So PENDING can last longer than 24 hours. A payment that can't be applied (another amount, a trade number another PAID order has) in a fresh notify or an answer is flagged and doesn't change the status by itself. A later valid notify or answer can still change it, as above. So FAILED or EXPIRED doesn't prove that no money was taken. No tool lets finance settle one yet. Poll with backoff for a few minutes, then stop without saying it failed, and offer "contact support".
-       * @enum {string}
-       */
-      status: "PENDING" | "PAID" | "FAILED" | "EXPIRED";
-      /**
-       * Format: date-time
-       * @description Don't open or reopen the payment sheet after this, on the server's clock. We ask telebirr to refuse a payment after it (not yet confirmed by telebirr). One made later anyway is handled like any other payment. It is flagged to finance as late only if the message that made the order PAID has a time after this: the `paidAt` of telebirr's answer, or a fresh notify's `notifyTime` (when it was sent, so a payment made in time can be flagged too).
-       */
-      payableUntil: string;
-      /** @description Opaque payload for the telebirr JS bridge. Only in an answer of `POST /wallet/topups`, replays included, and only if the sheet was payable and allowed at that moment. Always null from `GET /wallet/topups/{orderId}`. */
-      telebirrPayload: {
-        [key: string]: string;
-      } | null;
-      /** @description The balance right after this top-up was credited; null until then, also while it waits for room */
-      balanceAfterSantim: number | null;
-      /**
-       * @description Set only on a PAID order that isn't credited. It waits for room under the cap and is credited automatically, whole, once the balance has room: then this becomes null. DROP never sends it back to telebirr. The exception: one telebirr reported refunded from its side is never credited, also with room. It stays set until finance settles it (no tool does that yet: show "contact support").
-       * @enum {string|null}
-       */
-      notCreditedReason: "BALANCE_CAP" | null;
-    };
-    /** @description The winner's prize claim. Status → screen: UNCLAIMED → E1 (confirm the details); DETAILS_CONFIRMED and CALLBACK_REQUESTED → E2 ("we'll call you"); CALLING, DELIVERY_AGREED, OUT_FOR_DELIVERY and DELIVERED → E3 (status, with `agreedSlot` and `deliveredAt`); UNREACHABLE → G7 ("we couldn't reach you", with "call me again"); FORFEITED → the prize was forfeited (the claim period ended, or the call desk ended it). An unclaimed prize is re-dropped as a new drop. */
-    Claim: {
-      /** Format: uuid */
-      dropId: string;
-      /** @enum {string} */
-      status:
-        | "UNCLAIMED"
-        | "DETAILS_CONFIRMED"
-        | "CALLING"
-        | "UNREACHABLE"
-        | "CALLBACK_REQUESTED"
-        | "DELIVERY_AGREED"
-        | "OUT_FOR_DELIVERY"
-        | "DELIVERED"
-        | "FORFEITED";
-      /** @description Checked against an ID at handover. From telebirr KYC, read-only: while UNCLAIMED, the account's current KYC name. An account made by phone has none: null while UNCLAIMED, then the name typed at the claim (B23), changeable while `nameEditable`; a typed name is deleted with `contactPhone` (null then too). */
-      recipientName: string | null;
-      /** @description The claim may still change `recipientName` (a typed name, until DELIVERY_AGREED) */
-      nameEditable?: boolean;
-      /** @description The claim may still be posted (contact phone, name), until DELIVERY_AGREED and `claimDeadline` */
-      detailsEditable?: boolean;
-      /**
-       * Format: date-time
-       * @description When the details were first confirmed
-       */
-      confirmedAt?: string | null;
-      /** @description The winner lets `GET /winners` show the delivery photo (`PUT /awards/{dropId}/photo-consent`) */
-      showDeliveryPhoto?: boolean;
-      /** @description The number the call desk calls (E.164). While UNCLAIMED, the account's own number (the prefill for E1). Null once deleted, 90 days after the claim ended (DELIVERED or FORFEITED), and for an award forfeited before anyone confirmed it. */
-      contactPhone: string | null;
-      /** @description Calls the call desk has logged */
-      attempts: number;
-      /** Format: date-time */
-      lastAttemptAt: string | null;
-      /** @description The delivery or pickup agreed on the call. `place` is null once deleted (with the phone). */
-      agreedSlot: {
-        /** Format: date-time */
-        at: string;
-        place: string | null;
-      } | null;
-      /** Format: date-time */
-      deliveredAt: string | null;
-      /**
-       * Format: date-time
-       * @description 14 days after the close. Until then the winner can confirm details and ask for a call; at the deadline an UNCLAIMED or UNREACHABLE award is forfeited.
-       */
-      claimDeadline: string;
-      /** @description The DROP support line (may be empty outside production) */
-      supportNumber: string;
-    };
-    /** @description Ladder and entry fee: checked by the guardrails, not by this schema (→ 422 LADDER_INVALID with `reason`): 1–10 fees, each a whole ETB amount of ETB 1–50, never decreasing, each step at most 1.7× the previous, entry fee ETB 0–50, entry + ladder at most ETB 200. Phases (→ 422 VALIDATION): 1–8 phases, the first at fromS 0, fromS strictly increasing and before maxDurationS, resetS at least 30 and never increasing. maxDurationS (the safety stop) is between the first resetS and 10800. **V2 (B26):** each phase has a `kind` (in order, each at most once, the last FINAL or LAST: 1–5 phases), resetS at least 10, and no `maxDurationS` (refused). **V2 (B25):** no funding gate, so no `minRegistrations` (refused) and no T−30 rule for registration. Schedule (→ 422 VALIDATION): startAt at least 30 minutes in the future and registrationOpensAt at least 30 minutes before startAt (the funding gate counts registrations at T−30 min); both between 2000 and 2099 UTC. Their `errors[].type`: `guardrail.start_not_in_future`, `guardrail.start_too_soon`, `guardrail.registration_not_before_start`, `guardrail.registration_after_funding_gate`. publish checks them again. Times are stored to the millisecond. The product must exist and have at least one image. */
-    AdminDropCreate: {
-      /** Format: uuid */
-      productId: string;
-      /** Format: date-time */
-      startAt: string;
-      /** Format: date-time */
-      registrationOpensAt: string;
-      ladderSantim: number[];
-      entryFeeSantim: number;
-      phases: components["schemas"]["Phase"][];
-      /**
-       * @deprecated
-       * @description Deprecated (0.13.0); B26 refuses it (no hard stop)
-       * @example 10800
-       */
-      maxDurationS: number;
-      /**
-       * @deprecated
-       * @description Deprecated (0.13.0); B25 refuses it (no funding gate)
-       */
-      minRegistrations: number;
-    };
-    AdminDropRow: {
-      /** Format: uuid */
-      id: string;
-      status: components["schemas"]["DropStatus"];
-      productName: string;
-      /** Format: date-time */
-      startAt: string;
-      registeredCount: number;
-      /**
-       * @deprecated
-       * @description Deprecated (0.13.0): no funding gate from B25, which leaves it out
-       */
-      minRegistrations?: number;
-      /**
-       * Format: date-time
-       * @description The first start of a drop an admin postponed (null unless moved)
-       */
-      postponedFromStartAt?: string | null;
-      bidCount: number;
-      /** @description Entry fees + bid fees paid from the balance, of ACTIVE registrations (free-token bids move no money and aren't counted). Gross of dispute refunds (no route books one yet; `AdminDropReport` is net); refunded (postponed/cancelled) registrations are not counted. */
-      feesCollectedSantim: number;
-      productCostSantim: number;
-      /** @description feesCollectedSantim / productCostSantim, rounded half-up to 4 places; omitted when the cost is 0 */
-      fundingRatio?: number;
-      /** @description pause, resume and cancel requests for this drop that wait for a second admin (expired ones are left out), oldest first */
-      pendingApprovals: components["schemas"]["AdminApproval"][];
-    };
-    /** @description One drop's numbers. Counts come from the tables; money from the ledger, the drop's own entries whatever their dates: its `ENTRY_FEE_DEBIT`s (ref the drop) and `BID_DEBIT`s (ref its bids), and the reversals that point at them. Free-token bids move no money. The product cost counts only for AWARDED and FULFILLED drops (the product is given away); delivery cost isn't recorded yet. */
-    AdminDropReport: {
-      /** Format: uuid */
-      dropId: string;
-      status: components["schemas"]["DropStatus"];
-      productName: string;
-      /** Format: date-time */
-      startAt: string;
-      /** Format: date-time */
-      startedAt: string | null;
-      /**
-       * Format: date-time
-       * @description When it closed (`closedAt`), was cancelled or was postponed; null while it runs
-       */
-      endedAt: string | null;
-      /** @description Every registration, refunded ones included */
-      registrations: number;
-      activeRegistrations: number;
-      refundedRegistrations: number;
-      /** @description Distinct users with at least one bid */
-      activeBidders: number;
-      bids: number;
-      balanceBids: number;
-      /**
-       * @deprecated
-       * @description Free tokens used. Deprecated (0.13.0, paid bids only): always 0 (0.13.2). A drop with token bids from before 0.13.2 (test data only) counts them in `bids`, not in `balanceBids`
-       */
-      tokenBids: number;
-      entryFeesSantim: number;
-      bidFeesSantim: number;
-      /** @description entryFeesSantim + bidFeesSantim */
-      feesGrossSantim: number;
-      entryFeeRefundsSantim: number;
-      cancelRefundsSantim: number;
-      disputeRefundsSantim: number;
-      /** @description The three refund kinds together */
-      feesRefundedSantim: number;
-      /** @description feesGrossSantim − feesRefundedSantim */
-      feesCollectedSantim: number;
-      /**
-       * @deprecated
-       * @description What the token bids would have cost (not money). Deprecated (0.13.0): always 0 (0.13.2)
-       */
-      tokenFaceValueSantim: number;
-      productCostSantim: number;
-      /** @description The product cost for AWARDED and FULFILLED, else 0 */
-      costCountedSantim: number;
-      /** @description feesCollectedSantim − costCountedSantim (may be negative) */
-      netSantim: number;
-      /** @description feesCollectedSantim / productCostSantim, rounded half up to 4 places; null when the cost is 0 */
-      fundingRatio: number | null;
-      winnerHandle: string | null;
-      /**
-       * @description The prize claim's status (UNCLAIMED before the winner confirms); null without a winner
-       * @enum {string|null}
-       */
-      deliveryStatus:
-        | "UNCLAIMED"
-        | "DETAILS_CONFIRMED"
-        | "CALLING"
-        | "UNREACHABLE"
-        | "CALLBACK_REQUESTED"
-        | "DELIVERY_AGREED"
-        | "OUT_FOR_DELIVERY"
-        | "DELIVERED"
-        | "FORFEITED"
-        | null;
-      finalHash: string | null;
-    };
-    AdminSupportCase: {
-      /** Format: uuid */
-      caseId: string;
-      /** Format: uuid */
-      userId: string;
-      handle: string;
-      /** @enum {string} */
-      category: "BID" | "PAYMENT" | "PRIZE" | "ACCOUNT" | "OTHER";
-      /** Format: uuid */
-      dropId: string | null;
-      bidIds: string[];
-      message: string;
-      /** @enum {string} */
-      status: "OPEN";
-      /** Format: date-time */
-      createdAt: string;
-    };
-    /** @description A pause, resume, cancel or (B25) postpone request and its approval. Another admin approves it by sending the same command with `approvalId`. `requestedBy` and `approvedBy` are admin ids (the admin token's `sub`). 202 responses and `AdminDropRow.pendingApprovals` carry PENDING requests. */
-    AdminApproval: {
-      /** Format: uuid */
-      approvalId: string;
-      /** Format: uuid */
-      dropId: string;
-      /** @enum {string} */
-      action: "pause" | "resume" | "cancel" | "postpone";
-      /**
-       * Format: date-time
-       * @description postpone only, the requested new start
-       */
-      startAt?: string;
-      /**
-       * @description APPROVED means the command was applied; a request past `expiresAt` can no longer be approved; SUPERSEDED: another admin's request for the same command on the drop was applied. Requests are open for at most 24 h.
-       * @enum {string}
-       */
-      status: "PENDING" | "APPROVED" | "EXPIRED" | "SUPERSEDED";
-      /** Format: uuid */
-      requestedBy: string;
-      /** Format: date-time */
-      requestedAt: string;
-      /** Format: date-time */
-      expiresAt: string;
-      /** @description The requester's reason (shown to users for pause and cancel) */
-      reason: string;
-      /** Format: uuid */
-      approvedBy: string | null;
-      /** Format: date-time */
-      approvedAt: string | null;
-    };
-    AdminClaimRow: {
-      /** Format: uuid */
-      dropId: string;
-      productName: string;
-      winnerHandle: string;
-      /** @description Null for an account made by phone until its winner types a name at the claim (B23) */
-      recipientName: string | null;
-      contactPhone: string | null;
-      /** @enum {string} */
-      status:
-        | "DETAILS_CONFIRMED"
-        | "CALLING"
-        | "UNREACHABLE"
-        | "CALLBACK_REQUESTED"
-        | "DELIVERY_AGREED"
-        | "OUT_FOR_DELIVERY";
-      attempts: number;
-      /** Format: date-time */
-      lastAttemptAt: string | null;
-      /** Format: date-time */
-      claimDeadline: string;
-      /** @description The deadline has passed and the claim hasn't ended */
-      overdue: boolean;
-    };
-    /** @description `GET /config` (A1). No personal data, no copy: the app has its strings. */
-    Config: {
-      /** @description What the app shows. A write a flag refuses answers 409 FLAG_OFF whatever this says. */
-      flags: {
-        /** @description The phone login (`/auth/otp/*`): false until it is served (B16) */
-        otpLogin: boolean;
-        /** @description true only where the real telebirr is wired (production, phase 2; staging on telebirr's testbed). While it and `otpLogin` are both false (where `TELEBIRR_MODE` is mock, until B16), dev and demo builds keep today's sign-in (`POST /auth/telebirr` on the telebirr mock) */
-        telebirrLogin: boolean;
-        /** @description TOPUP_ENABLED (false in phase 1) */
-        topup: boolean;
-        /** @description PAID_BIDDING_ENABLED */
-        paidBidding: boolean;
-        /** @description false in phase 1: no limits, breaks, self-exclusion or reality check (their screens are hidden) */
-        saferPlay: boolean;
-      };
-      money: {
-        /** @description The balance is demo money (phase 1): label it so, never as ETB to withdraw */
-        demo: boolean;
-      };
-      consent: {
-        /** @description What `POST /auth/signup` and `POST /me/consent` expect */
-        currentVersion: string;
-        termsUrl: components["schemas"]["LocaleUrls"];
-        privacyUrl: components["schemas"]["LocaleUrls"];
-      };
-      phone: {
-        /** @constant */
-        countryCode: "+251";
-        /** @constant */
-        nationalLength: 9;
-        /**
-         * @example [
-         *       "9",
-         *       "7"
-         *     ]
-         */
-        leadingDigits: string[];
-      };
-      otp: {
-        /** @constant */
-        codeLength: 6;
-        /** @example 300 */
-        ttlS: number;
-        /** @example 60 */
-        resendAfterS: number;
-        /**
-         * @description Wrong codes before the number is locked
-         * @example 3
-         */
-        maxTries: number;
-        /** @example 600 */
-        lockoutS: number;
-        /** @description Voice codes offered (false in phase 1) */
-        voice: boolean;
-      };
-      /** @description The handle rule (B16 enforces it): 3–16 characters, Latin (A–Z, a–z) or Ethiopic letters, one script per name, digits and `_`, starting with a letter, no run of 6 or more digits. The server also refuses a handle taken ignoring case or on its blocked list */
-      handle: components["schemas"]["TextRule"];
-      /** @description The claim's recipient name (B23 enforces it): 3–60 characters, Latin or Ethiopic letters, spaces and . ' -, starting with a letter */
-      claimName: components["schemas"]["TextRule"];
-      bid: {
-        /**
-         * @description A bid is decided within this, or 503 (B21; until then, the bid's own rules)
-         * @example 3000
-         */
-        decisionCeilingMs: number;
-      };
-      live: {
-        /**
-         * @description Ping the live socket at most this often
-         * @example 2000
-         */
-        minPingIntervalMs: number;
-      };
-      support: {
-        /** @description The DROP support line */
-        phone: string;
-        /** @description The number the call desk calls from */
-        callsFrom: string;
-        /** Format: uri */
-        chatUrl: string | null;
-      };
-      links: {
-        /**
-         * @description The app's host (links: `https://<webHost>/drop?code=`)
-         * @example app.drop.et
-         */
-        webHost: string;
-        /**
-         * @description The share page's host (`https://<shareHost>/d/<code>`). Until B23 serves it, share with `GET /drops/{dropId}/share`'s url
-         * @example s.drop.et
-         */
-        shareHost: string;
-      };
-      /** @description The default terms admin create starts from (a real drop's own terms always win). No hard stop. Four phases today (WARMUP, HEATING, HOT, FINAL); B26 adds "Last call" (LAST, 0:10 from 60 min) */
-      defaultDrop: {
-        entryFeeSantim: number;
-        ladderSantim: number[];
-        phases: {
-          fromS: number;
-          resetS: number;
-          /** @enum {string} */
-          kind: "WARMUP" | "HEATING" | "HOT" | "FINAL" | "LAST";
-        }[];
-        maxSpendSantim: number;
-      };
-      /** @description A cached app build below this reloads (the safety valve for breaking changes) */
-      minAppBuild: number;
-    };
-    LocaleUrls: {
-      /** Format: uri */
-      am: string;
-      /** Format: uri */
-      en: string;
-    };
-    /** @description A text field's rule (lengths in characters; `pattern` a Unicode regular expression, `u` flag) */
-    TextRule: {
-      minLength: number;
-      maxLength: number;
-      pattern: string;
-    };
-    /** @description `POST /auth/otp/verify`, tagged by `result` */
-    OtpVerifyResult:
-      | {
-          /** @constant */
-          result: "SIGNED_IN";
-          session: components["schemas"]["Session"];
-        }
-      | {
-          /** @constant */
-          result: "PROFILE_REQUIRED";
-          /** @description For `POST /auth/signup` (single use, bound to the number) */
-          signupToken: string;
-          /** Format: date-time */
-          signupExpiresAt: string;
+        DropStatus: "DRAFT" | "SCHEDULED" | "POSTPONED" | "LIVE" | "PAUSED" | "CLOSED" | "AWARDED" | "NO_WINNER" | "FULFILLED" | "FORFEITED" | "CANCELLED";
+        DropSummary: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description The drop's code (`DR-` and 5 Crockford base32 characters), unique and never changed
+             * @example DR-7K2Q9
+             */
+            code?: string;
+            status: components["schemas"]["DropStatus"];
+            /**
+             * Format: date-time
+             * @description The start (after a postpone, the new one)
+             */
+            startAt: string;
+            /**
+             * Format: date-time
+             * @description The first start of a drop an admin postponed (null unless moved)
+             */
+            postponedFromStartAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Joining opens here; before it the drop is visible but join answers 409 JOIN_CLOSED
+             */
+            registrationOpensAt: string;
+            /** @description Joining is open now: SCHEDULED from `registrationOpensAt`, or LIVE before `deadlineAt` (the join itself decides on the server's clock) */
+            joinOpen?: boolean;
+            /** Format: date-time */
+            deadlineAt?: string | null;
+            product: {
+                name: string;
+                /** Format: uri */
+                image: string;
+                /** Format: uri */
+                imageSmall?: string;
+                /** Format: uri */
+                imageMedium?: string;
+                category?: components["schemas"]["ProductCategory"];
+                referencePriceSantim?: number | null;
+            };
+            entryFeeSantim: number;
+            registeredCount: number;
+            bidCount?: number;
+            winnerHandle?: string | null;
+            /** @description Only when the request carried a valid bearer token */
+            isRegistered?: boolean;
         };
-    MyBidReceipt: {
-      /** Format: uuid */
-      bidId: string;
-      seq: number;
-      bidNumber: number;
-      feeSantim: number;
-      /**
-       * @description FREE_TOKEN only for bids made before 0.13.2 (test data)
-       * @enum {string}
-       */
-      paidWith: "BALANCE" | "FREE_TOKEN";
-      /** Format: date-time */
-      acceptedAt: string;
+        DropDetail: components["schemas"]["DropSummary"] & {
+            product: components["schemas"]["Product"];
+            ladderSantim: number[];
+            phases: components["schemas"]["Phase"][];
+            /**
+             * @deprecated
+             * @description Deprecated (0.13.0): drops have no hard stop. Null from B26 (every drop still ends: the clock runs out in its last phase, whose reset is short, 10 s by default, and each player has at most `maxBids` bids); until then the old safety stop.
+             */
+            maxDurationS: number | null;
+            /** @description entry + sum(ladder) */
+            maxSpendSantim: number;
+            /**
+             * Format: date-time
+             * @description The start time. Until B20 joining closes here; from B20 a LIVE drop takes joins until its `deadlineAt` (`joinOpen`), so this is only when the drop starts.
+             */
+            registrationClosesAt: string;
+        };
+        JoinResult: {
+            /** Format: uuid */
+            dropId: string;
+            entryFeeSantim: number;
+            balanceAfterSantim: number;
+            /** Format: date-time */
+            registeredAt: string;
+        };
+        MyDropState: {
+            isRegistered: boolean;
+            entryPaidSantim: number;
+            bidsUsed: number;
+            /** @description The ladder's length (NO_BIDS_LEFT once bidsUsed reaches it) */
+            maxBids?: number;
+            /** @description Your bid receipts in this drop, oldest first (quote a `bidId` in support cases) */
+            bids?: components["schemas"]["MyBidReceipt"][];
+            /** @description entry fee + bid fees paid from the balance */
+            spentSantim: number;
+            nextBidNumber: number | null;
+            nextFeeSantim: number | null;
+            /** @description LIVE or PAUSED: you made the last bid. AWARDED, FULFILLED, FORFEITED: you won. Always false on a CANCELLED drop (nobody wins it). */
+            isLeader: boolean;
+        };
+        BidRequest: {
+            /** @description Must equal the bid number the UI showed; else FEE_CHANGED */
+            expectedBidNumber: number;
+            /**
+             * @deprecated
+             * @description Deprecated since 0.13.0, ignored since 0.13.2 (paid bids only): every bid is paid from the balance. Send false or leave it out; if sent, it must be a boolean.
+             */
+            useFreeToken?: boolean;
+        };
+        BidAccepted: {
+            /**
+             * Format: uuid
+             * @description The bid receipt id (quote it in support cases)
+             */
+            bidId: string;
+            seq: number;
+            bidNumber: number;
+            /** @description The ladder fee of this bid number, paid from the balance */
+            feeSantim: number;
+            /**
+             * @description Always BALANCE (paid bids only, 0.13.2). FREE_TOKEN is deprecated (0.13.0) and never sent for a bid decided from 0.13.2 (a replay of an older one returns its stored body: test data only); it stays in the enum until a later major version, for clients' generated types.
+             * @enum {string}
+             */
+            paidWith: "BALANCE" | "FREE_TOKEN";
+            /**
+             * Format: date-time
+             * @description Server (database) time the bid was decided
+             */
+            acceptedAt: string;
+            /**
+             * Format: date-time
+             * @description The drop's deadline after this bid
+             */
+            deadlineAt: string;
+            /** @description The balance after the fee */
+            balanceAfterSantim: number;
+        };
+        PublicBid: {
+            seq: number;
+            /** @description The handle as it was hashed with the bid */
+            handle: string;
+            bidNumber: number;
+            /** Format: date-time */
+            acceptedAt: string;
+            /** @description The genesis hash for seq 1 */
+            prevHash: string;
+            hash: string;
+            /** @description Only if the bidder opted in (their current choice) */
+            phoneMask: string | null;
+        };
+        DropResult: {
+            /** Format: uuid */
+            dropId: string;
+            /** @description The drop's code */
+            code?: string;
+            /**
+             * @description POSTPONED only until B25 (then a postponed drop stays SCHEDULED and has no result yet)
+             * @enum {string}
+             */
+            status: "AWARDED" | "NO_WINNER" | "FULFILLED" | "FORFEITED" | "CANCELLED" | "POSTPONED";
+            /** @description The handle hashed with the winning bid; null without a winner */
+            winnerHandle: string | null;
+            /**
+             * Format: date-time
+             * @description When the drop ended (closed, or cancelled); null for a drop that never started. Its Africa/Addis_Ababa day is the daily root (`GET /public/hash/daily/{date}`) that holds `finalHash`.
+             */
+            endedAt?: string | null;
+            /** @description The last bid, which won; null without a winner. There is no end reason: a drop ends when its clock runs out, or by an admin's cancel (status CANCELLED, `cancelReason`) */
+            winningBid?: {
+                seq: number;
+                handle: string;
+                /** Format: date-time */
+                acceptedAt: string;
+            } | null;
+            /** @description Distinct bidders */
+            bidderCount?: number;
+            winnerBidsUsed?: number | null;
+            /** @description The winner's entry fee + bid fees (null without a winner) */
+            winnerSpentSantim?: number | null;
+            /** @description Only if the winner opted in (`showMaskedPhone`), their current choice */
+            winnerPhoneMask?: string | null;
+            /**
+             * Format: date-time
+             * @description When the clock ran out (the last deadline); null for CANCELLED and POSTPONED
+             */
+            closedAt: string | null;
+            totalBids: number;
+            /** @description The head of the drop's hash chain: the last bid's hash, or the genesis hash when there were no bids. The value in that day's root and the last row of `log.csv`. Null when the drop never started (POSTPONED, cancelled before the start). */
+            finalHash: string | null;
+            /** @description The admin's public reason, when cancelled */
+            cancelReason: string | null;
+            /** @description For the caller, on a CANCELLED or POSTPONED drop: what came back to their DROP balance (entry fee and bid fees); 0 with a session but no registration. Null otherwise and without a session. */
+            refundedSantim: number | null;
+            /** @description The caller's registration in this drop; null without a session or a registration */
+            mine: {
+                /** @description True for the winning bidder of an AWARDED, FULFILLED or FORFEITED drop (check `status`: a FORFEITED prize wasn't claimed in time) */
+                won: boolean;
+                bidsUsed: number;
+                /** @description Entry fee + bid fees paid from the balance, as `MyDropState`, before any refund */
+                spentSantim: number;
+            } | null;
+        };
+        Wallet: {
+            balanceSantim: number;
+            /**
+             * @description Cap on new money (top-ups, admin credits). Refunds of money the user already had may push balanceSantim above it (hard ceiling 200000), so never assume balanceSantim <= cap: clamp progress bars. The room for a top-up is `topupRoomSantim`, not "cap - balance".
+             * @example 100000
+             */
+            balanceCapSantim: number;
+            /**
+             * @deprecated
+             * @description Deprecated (0.13.0, paid bids only): always 0 (0.13.2)
+             */
+            freeTokens: number;
+            todaySpentSantim: number;
+            dailyLimitSantim: number;
+            /** @description Paid top-ups waiting for room under the cap (`TopupOrder.notCreditedReason`). Not in balanceSantim and can't be spent yet: show it as "paid, waiting". Each is added whole, automatically, normally within about 10 seconds of the balance having room for it, longer under load: don't promise a time. One that telebirr reported refunded from its side is never added: it takes up no room, but still shows here until finance settles it (no tool does that yet: show "contact support"). */
+            waitingTopupSantim: number;
+            /** @description The most a new top-up may be as far as the cap goes: the cap minus the balance, minus waiting payments that will still be added, and minus open top-ups (PENDING and under 20 minutes old), never below 0. The flag, a break, an exclusion, the final phase and the order limits can still refuse it, and the room can change before the create. Don't compute it from the other fields. Top-ups start at 100: below that, hide them. */
+            topupRoomSantim: number;
+        };
+        LedgerEntry: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "TOPUP_CREDIT" | "ENTRY_FEE_DEBIT" | "ENTRY_FEE_REFUND" | "BID_DEBIT" | "DROP_CANCEL_REFUND" | "DISPUTE_REFUND" | "ADMIN_ADJUSTMENT" | "TEST_CREDIT";
+            /** @description Signed */
+            amountSantim: number;
+            balanceAfterSantim: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Localised plain-language label, e.g. "Bid #3 · Galaxy A17" (the fallback once `group` and `reference` exist) */
+            label: string;
+            /**
+             * Format: uuid
+             * @description The drop of a BID_DEBIT, ENTRY_FEE_DEBIT, DROP_CANCEL_REFUND or ENTRY_FEE_REFUND; null for every other type
+             */
+            dropId: string | null;
+            /**
+             * @description For the history's tabs. TEST_CREDIT is TOPUP ("Demo money"), ADMIN_ADJUSTMENT is OTHER
+             * @enum {string}
+             */
+            group?: "TOPUP" | "ENTRY" | "BID" | "REFUND" | "OTHER";
+            /**
+             * @description A reference to quote: a bid `DRP-<the drop code's 5 characters>-B<bid number, 2 digits>`, an entry `DRP-<5 characters>-E`, a refund the reference of what it refunds, demo money `DEMO-xxxxxx`, an adjustment `ADJ-xxxxxx` (telebirr `TB-…` in phase 2)
+             * @example DRP-7K2Q9-B04
+             */
+            reference?: string;
+            dropCode?: string | null;
+            productName?: string | null;
+            bidNumber?: number | null;
+        };
+        TopupOrder: {
+            /** Format: uuid */
+            id: string;
+            amountSantim: number;
+            /**
+             * @description PAID is final. FAILED and EXPIRED can still become PAID (telebirr may confirm late): then credited, or waiting (`notCreditedReason`). A PENDING order becomes FAILED or EXPIRED when a fresh notify or an answer says so for the order's amount, or EXPIRED when a query sent once it is 24 hours old is answered pending or no such order, unless a message about the order came in meanwhile. So PENDING can last longer than 24 hours. A payment that can't be applied (another amount, a trade number another PAID order has) in a fresh notify or an answer is flagged and doesn't change the status by itself. A later valid notify or answer can still change it, as above. So FAILED or EXPIRED doesn't prove that no money was taken. No tool lets finance settle one yet. Poll with backoff for a few minutes, then stop without saying it failed, and offer "contact support".
+             * @enum {string}
+             */
+            status: "PENDING" | "PAID" | "FAILED" | "EXPIRED";
+            /**
+             * Format: date-time
+             * @description Don't open or reopen the payment sheet after this, on the server's clock. We ask telebirr to refuse a payment after it (not yet confirmed by telebirr). One made later anyway is handled like any other payment. It is flagged to finance as late only if the message that made the order PAID has a time after this: the `paidAt` of telebirr's answer, or a fresh notify's `notifyTime` (when it was sent, so a payment made in time can be flagged too).
+             */
+            payableUntil: string;
+            /** @description Opaque payload for the telebirr JS bridge. Only in an answer of `POST /wallet/topups`, replays included, and only if the sheet was payable and allowed at that moment. Always null from `GET /wallet/topups/{orderId}`. */
+            telebirrPayload: {
+                [key: string]: string;
+            } | null;
+            /** @description The balance right after this top-up was credited; null until then, also while it waits for room */
+            balanceAfterSantim: number | null;
+            /**
+             * @description Set only on a PAID order that isn't credited. It waits for room under the cap and is credited automatically, whole, once the balance has room: then this becomes null. DROP never sends it back to telebirr. The exception: one telebirr reported refunded from its side is never credited, also with room. It stays set until finance settles it (no tool does that yet: show "contact support").
+             * @enum {string|null}
+             */
+            notCreditedReason: "BALANCE_CAP" | null;
+        };
+        /** @description The winner's prize claim. Status → screen: UNCLAIMED → E1 (confirm the details); DETAILS_CONFIRMED and CALLBACK_REQUESTED → E2 ("we'll call you"); CALLING, DELIVERY_AGREED, OUT_FOR_DELIVERY and DELIVERED → E3 (status, with `agreedSlot` and `deliveredAt`); UNREACHABLE → G7 ("we couldn't reach you", with "call me again"); FORFEITED → the prize was forfeited (the claim period ended, or the call desk ended it). An unclaimed prize is re-dropped as a new drop. */
+        Claim: {
+            /** Format: uuid */
+            dropId: string;
+            /** @enum {string} */
+            status: "UNCLAIMED" | "DETAILS_CONFIRMED" | "CALLING" | "UNREACHABLE" | "CALLBACK_REQUESTED" | "DELIVERY_AGREED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "FORFEITED";
+            /** @description Checked against an ID at handover. From telebirr KYC, read-only: while UNCLAIMED, the account's current KYC name. An account made by phone has none: null while UNCLAIMED, then the name typed at the claim (B23), changeable while `nameEditable`; a typed name is deleted with `contactPhone` (null then too). */
+            recipientName: string | null;
+            /** @description The claim may still change `recipientName` (a typed name, until DELIVERY_AGREED) */
+            nameEditable?: boolean;
+            /** @description The claim may still be posted (contact phone, name), until DELIVERY_AGREED and `claimDeadline` */
+            detailsEditable?: boolean;
+            /**
+             * Format: date-time
+             * @description When the details were first confirmed
+             */
+            confirmedAt?: string | null;
+            /** @description The winner lets `GET /winners` show the delivery photo (`PUT /awards/{dropId}/photo-consent`) */
+            showDeliveryPhoto?: boolean;
+            /** @description The number the call desk calls (E.164). While UNCLAIMED, the account's own number (the prefill for E1). Null once deleted, 90 days after the claim ended (DELIVERED or FORFEITED), and for an award forfeited before anyone confirmed it. */
+            contactPhone: string | null;
+            /** @description Calls the call desk has logged */
+            attempts: number;
+            /** Format: date-time */
+            lastAttemptAt: string | null;
+            /** @description The delivery or pickup agreed on the call. `place` is null once deleted (with the phone). */
+            agreedSlot: {
+                /** Format: date-time */
+                at: string;
+                place: string | null;
+            } | null;
+            /** Format: date-time */
+            deliveredAt: string | null;
+            /**
+             * Format: date-time
+             * @description 14 days after the close. Until then the winner can confirm details and ask for a call; at the deadline an UNCLAIMED or UNREACHABLE award is forfeited.
+             */
+            claimDeadline: string;
+            /** @description The DROP support line (may be empty outside production) */
+            supportNumber: string;
+        };
+        /** @description Ladder and entry fee: checked by the guardrails, not by this schema (→ 422 LADDER_INVALID with `reason`): 1–10 fees, each a whole ETB amount of ETB 1–50, never decreasing, each step at most 1.7× the previous, entry fee ETB 0–50, entry + ladder at most ETB 200. Phases (→ 422 VALIDATION): 1–8 phases, the first at fromS 0, fromS strictly increasing and before maxDurationS, resetS at least 30 and never increasing. maxDurationS (the safety stop) is between the first resetS and 10800. **V2 (B26):** each phase has a `kind` (in order, each at most once, the last FINAL or LAST: 1–5 phases), resetS at least 10, and no `maxDurationS` (refused). **V2 (B25):** no funding gate, so no `minRegistrations` (refused) and no T−30 rule for registration. Schedule (→ 422 VALIDATION): startAt at least 30 minutes in the future and registrationOpensAt at least 30 minutes before startAt (the funding gate counts registrations at T−30 min); both between 2000 and 2099 UTC. Their `errors[].type`: `guardrail.start_not_in_future`, `guardrail.start_too_soon`, `guardrail.registration_not_before_start`, `guardrail.registration_after_funding_gate`. publish checks them again. Times are stored to the millisecond. The product must exist and have at least one image. */
+        AdminDropCreate: {
+            /** Format: uuid */
+            productId: string;
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            registrationOpensAt: string;
+            ladderSantim: number[];
+            entryFeeSantim: number;
+            phases: components["schemas"]["Phase"][];
+            /**
+             * @deprecated
+             * @description Deprecated (0.13.0); B26 refuses it (no hard stop)
+             * @example 10800
+             */
+            maxDurationS: number;
+            /**
+             * @deprecated
+             * @description Deprecated (0.13.0); B25 refuses it (no funding gate)
+             */
+            minRegistrations: number;
+        };
+        AdminDropRow: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["DropStatus"];
+            productName: string;
+            /** Format: date-time */
+            startAt: string;
+            registeredCount: number;
+            /**
+             * @deprecated
+             * @description Deprecated (0.13.0): no funding gate from B25, which leaves it out
+             */
+            minRegistrations?: number;
+            /**
+             * Format: date-time
+             * @description The first start of a drop an admin postponed (null unless moved)
+             */
+            postponedFromStartAt?: string | null;
+            bidCount: number;
+            /** @description Entry fees + bid fees paid from the balance, of ACTIVE registrations (free-token bids move no money and aren't counted). Gross of dispute refunds (no route books one yet; `AdminDropReport` is net); refunded (postponed/cancelled) registrations are not counted. */
+            feesCollectedSantim: number;
+            productCostSantim: number;
+            /** @description feesCollectedSantim / productCostSantim, rounded half-up to 4 places; omitted when the cost is 0 */
+            fundingRatio?: number;
+            /** @description pause, resume and cancel requests for this drop that wait for a second admin (expired ones are left out), oldest first */
+            pendingApprovals: components["schemas"]["AdminApproval"][];
+        };
+        /** @description One drop's numbers. Counts come from the tables; money from the ledger, the drop's own entries whatever their dates: its `ENTRY_FEE_DEBIT`s (ref the drop) and `BID_DEBIT`s (ref its bids), and the reversals that point at them. Free-token bids move no money. The product cost counts only for AWARDED and FULFILLED drops (the product is given away); delivery cost isn't recorded yet. */
+        AdminDropReport: {
+            /** Format: uuid */
+            dropId: string;
+            status: components["schemas"]["DropStatus"];
+            productName: string;
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When it closed (`closedAt`), was cancelled or was postponed; null while it runs
+             */
+            endedAt: string | null;
+            /** @description Every registration, refunded ones included */
+            registrations: number;
+            activeRegistrations: number;
+            refundedRegistrations: number;
+            /** @description Distinct users with at least one bid */
+            activeBidders: number;
+            bids: number;
+            balanceBids: number;
+            /**
+             * @deprecated
+             * @description Free tokens used. Deprecated (0.13.0, paid bids only): always 0 (0.13.2). A drop with token bids from before 0.13.2 (test data only) counts them in `bids`, not in `balanceBids`
+             */
+            tokenBids: number;
+            entryFeesSantim: number;
+            bidFeesSantim: number;
+            /** @description entryFeesSantim + bidFeesSantim */
+            feesGrossSantim: number;
+            entryFeeRefundsSantim: number;
+            cancelRefundsSantim: number;
+            disputeRefundsSantim: number;
+            /** @description The three refund kinds together */
+            feesRefundedSantim: number;
+            /** @description feesGrossSantim − feesRefundedSantim */
+            feesCollectedSantim: number;
+            /**
+             * @deprecated
+             * @description What the token bids would have cost (not money). Deprecated (0.13.0): always 0 (0.13.2)
+             */
+            tokenFaceValueSantim: number;
+            productCostSantim: number;
+            /** @description The product cost for AWARDED and FULFILLED, else 0 */
+            costCountedSantim: number;
+            /** @description feesCollectedSantim − costCountedSantim (may be negative) */
+            netSantim: number;
+            /** @description feesCollectedSantim / productCostSantim, rounded half up to 4 places; null when the cost is 0 */
+            fundingRatio: number | null;
+            winnerHandle: string | null;
+            /**
+             * @description The prize claim's status (UNCLAIMED before the winner confirms); null without a winner
+             * @enum {string|null}
+             */
+            deliveryStatus: "UNCLAIMED" | "DETAILS_CONFIRMED" | "CALLING" | "UNREACHABLE" | "CALLBACK_REQUESTED" | "DELIVERY_AGREED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "FORFEITED" | null;
+            finalHash: string | null;
+        };
+        AdminSupportCase: {
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            userId: string;
+            handle: string;
+            /** @enum {string} */
+            category: "BID" | "PAYMENT" | "PRIZE" | "ACCOUNT" | "OTHER";
+            /** Format: uuid */
+            dropId: string | null;
+            bidIds: string[];
+            message: string;
+            /** @enum {string} */
+            status: "OPEN";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description A pause, resume, cancel or (B25) postpone request and its approval. Another admin approves it by sending the same command with `approvalId`. `requestedBy` and `approvedBy` are admin ids (the admin token's `sub`). 202 responses and `AdminDropRow.pendingApprovals` carry PENDING requests. */
+        AdminApproval: {
+            /** Format: uuid */
+            approvalId: string;
+            /** Format: uuid */
+            dropId: string;
+            /** @enum {string} */
+            action: "pause" | "resume" | "cancel" | "postpone";
+            /**
+             * Format: date-time
+             * @description postpone only, the requested new start
+             */
+            startAt?: string;
+            /**
+             * @description APPROVED means the command was applied; a request past `expiresAt` can no longer be approved; SUPERSEDED: another admin's request for the same command on the drop was applied. Requests are open for at most 24 h.
+             * @enum {string}
+             */
+            status: "PENDING" | "APPROVED" | "EXPIRED" | "SUPERSEDED";
+            /** Format: uuid */
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description The requester's reason (shown to users for pause and cancel) */
+            reason: string;
+            /** Format: uuid */
+            approvedBy: string | null;
+            /** Format: date-time */
+            approvedAt: string | null;
+        };
+        AdminClaimRow: {
+            /** Format: uuid */
+            dropId: string;
+            productName: string;
+            winnerHandle: string;
+            /** @description Null for an account made by phone until its winner types a name at the claim (B23) */
+            recipientName: string | null;
+            contactPhone: string | null;
+            /** @enum {string} */
+            status: "DETAILS_CONFIRMED" | "CALLING" | "UNREACHABLE" | "CALLBACK_REQUESTED" | "DELIVERY_AGREED" | "OUT_FOR_DELIVERY";
+            attempts: number;
+            /** Format: date-time */
+            lastAttemptAt: string | null;
+            /** Format: date-time */
+            claimDeadline: string;
+            /** @description The deadline has passed and the claim hasn't ended */
+            overdue: boolean;
+        };
+        /** @description `GET /config` (A1). No personal data, no copy: the app has its strings. */
+        Config: {
+            /** @description What the app shows. A write a flag refuses answers 409 FLAG_OFF whatever this says. */
+            flags: {
+                /** @description The phone login (`/auth/otp/*`): false until it is served (B16) */
+                otpLogin: boolean;
+                /** @description true only where the real telebirr is wired (production, phase 2; staging on telebirr's testbed). While it and `otpLogin` are both false (where `TELEBIRR_MODE` is mock, until B16), dev and demo builds keep today's sign-in (`POST /auth/telebirr` on the telebirr mock) */
+                telebirrLogin: boolean;
+                /** @description TOPUP_ENABLED (false in phase 1) */
+                topup: boolean;
+                /** @description PAID_BIDDING_ENABLED */
+                paidBidding: boolean;
+                /** @description false in phase 1: no limits, breaks, self-exclusion or reality check (their screens are hidden) */
+                saferPlay: boolean;
+            };
+            money: {
+                /** @description The balance is demo money (phase 1): label it so, never as ETB to withdraw */
+                demo: boolean;
+            };
+            consent: {
+                /** @description What `POST /auth/signup` and `POST /me/consent` expect */
+                currentVersion: string;
+                termsUrl: components["schemas"]["LocaleUrls"];
+                privacyUrl: components["schemas"]["LocaleUrls"];
+            };
+            phone: {
+                /** @constant */
+                countryCode: "+251";
+                /** @constant */
+                nationalLength: 9;
+                /**
+                 * @example [
+                 *       "9",
+                 *       "7"
+                 *     ]
+                 */
+                leadingDigits: string[];
+            };
+            otp: {
+                /** @constant */
+                codeLength: 6;
+                /** @example 300 */
+                ttlS: number;
+                /** @example 60 */
+                resendAfterS: number;
+                /**
+                 * @description Wrong codes before the number is locked
+                 * @example 3
+                 */
+                maxTries: number;
+                /** @example 600 */
+                lockoutS: number;
+                /** @description Voice codes offered (false in phase 1) */
+                voice: boolean;
+            };
+            /** @description The handle rule (B16 enforces it): 3–16 characters, Latin (A–Z, a–z) or Ethiopic letters, one script per name, digits and `_`, starting with a letter, no run of 6 or more digits. The server also refuses a handle taken ignoring case or on its blocked list */
+            handle: components["schemas"]["TextRule"];
+            /** @description The claim's recipient name (B23 enforces it): 3–60 characters, Latin or Ethiopic letters, spaces and . ' -, starting with a letter */
+            claimName: components["schemas"]["TextRule"];
+            bid: {
+                /**
+                 * @description A bid is decided within this, or 503 (B21; until then, the bid's own rules)
+                 * @example 3000
+                 */
+                decisionCeilingMs: number;
+            };
+            live: {
+                /**
+                 * @description Ping the live socket at most this often
+                 * @example 2000
+                 */
+                minPingIntervalMs: number;
+            };
+            support: {
+                /** @description The DROP support line */
+                phone: string;
+                /** @description The number the call desk calls from */
+                callsFrom: string;
+                /** Format: uri */
+                chatUrl: string | null;
+            };
+            links: {
+                /**
+                 * @description The app's host (links: `https://<webHost>/drop?code=`)
+                 * @example app.drop.et
+                 */
+                webHost: string;
+                /**
+                 * @description The share page's host (`https://<shareHost>/d/<code>`). Until B23 serves it, share with `GET /drops/{dropId}/share`'s url
+                 * @example s.drop.et
+                 */
+                shareHost: string;
+            };
+            /** @description The default terms admin create starts from (a real drop's own terms always win). No hard stop. Four phases today (WARMUP, HEATING, HOT, FINAL); B26 adds "Last call" (LAST, 0:10 from 60 min) */
+            defaultDrop: {
+                entryFeeSantim: number;
+                ladderSantim: number[];
+                phases: {
+                    fromS: number;
+                    resetS: number;
+                    /** @enum {string} */
+                    kind: "WARMUP" | "HEATING" | "HOT" | "FINAL" | "LAST";
+                }[];
+                maxSpendSantim: number;
+            };
+            /** @description A cached app build below this reloads (the safety valve for breaking changes) */
+            minAppBuild: number;
+        };
+        LocaleUrls: {
+            /** Format: uri */
+            am: string;
+            /** Format: uri */
+            en: string;
+        };
+        /** @description A text field's rule (lengths in characters; `pattern` a Unicode regular expression, `u` flag) */
+        TextRule: {
+            minLength: number;
+            maxLength: number;
+            pattern: string;
+        };
+        /** @description `POST /auth/otp/verify`, tagged by `result` */
+        OtpVerifyResult: {
+            /** @constant */
+            result: "SIGNED_IN";
+            session: components["schemas"]["Session"];
+        } | {
+            /** @constant */
+            result: "PROFILE_REQUIRED";
+            /** @description For `POST /auth/signup` (single use, bound to the number) */
+            signupToken: string;
+            /** Format: date-time */
+            signupExpiresAt: string;
+        };
+        MyBidReceipt: {
+            /** Format: uuid */
+            bidId: string;
+            seq: number;
+            bidNumber: number;
+            feeSantim: number;
+            /**
+             * @description FREE_TOKEN only for bids made before 0.13.2 (test data)
+             * @enum {string}
+             */
+            paidWith: "BALANCE" | "FREE_TOKEN";
+            /** Format: date-time */
+            acceptedAt: string;
+        };
+        MyDropRow: {
+            /** Format: uuid */
+            dropId: string;
+            code: string;
+            status: components["schemas"]["DropStatus"];
+            /** Format: date-time */
+            postponedFromStartAt: string | null;
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            deadlineAt: string | null;
+            product: {
+                name: string;
+                /**
+                 * Format: uri
+                 * @description Null without one: use the product's image
+                 */
+                imageSmall: string | null;
+                category: components["schemas"]["ProductCategory"];
+                referencePriceSantim: number | null;
+            };
+            mine: {
+                bidsUsed: number;
+                maxBids: number;
+                spentSantim: number;
+                /** @description The drop's entry + sum(ladder), as DropDetail's ("Spent ETB 28 of 168") */
+                maxSpendSantim: number;
+                isLeader: boolean;
+                nextFeeSantim: number | null;
+            };
+            leaderHandle: string | null;
+            /** @description Null while the drop runs */
+            outcome: {
+                won: boolean;
+                /** @description What came back to the balance (a cancel) */
+                refundedSantim: number;
+                /** @description The prize claim's `Claim.status` when you won */
+                claimStatus: string | null;
+            } | null;
+        };
+        Notification: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description OUTBID: one per drop, updated in place (unread again). DROP_STARTING: the drop starts in 15 minutes. WINNER_ANNOUNCED: to the drop's players only. DROP_POSTPONED: `params.startAt` is the new start and `params.previousStartAt` the old one; the entry carries over and isn't refunded. DEMO_CREDIT: demo money was added (TOPUP_RECEIVED comes with phase 2). The app writes the text from `type` and `params`.
+             * @enum {string}
+             */
+            type: "OUTBID" | "PRIZE_WAITING" | "DROP_STARTING" | "WINNER_ANNOUNCED" | "DROP_CANCELLED" | "DROP_POSTPONED" | "CLAIM_UPDATE" | "DEMO_CREDIT";
+            /**
+             * Format: date-time
+             * @description For OUTBID: the last update
+             */
+            createdAt: string;
+            /** Format: date-time */
+            readAt: string | null;
+            /** Format: uuid */
+            dropId: string | null;
+            dropCode: string | null;
+            productName: string | null;
+            /** @description The type's values (only those it uses) */
+            params: {
+                /** @description OUTBID: who bid; WINNER_ANNOUNCED: the winner */
+                handle?: string;
+                /** @description DEMO_CREDIT: how much */
+                amountSantim?: number;
+                /** Format: date-time */
+                startAt?: string;
+                /** Format: date-time */
+                previousStartAt?: string;
+                /** @description OUTBID: your next bid's fee */
+                nextFeeSantim?: number | null;
+                /** @description CLAIM_UPDATE: the claim's `Claim.status` */
+                status?: string;
+            };
+        };
+        Winner: {
+            /** Format: uuid */
+            dropId: string;
+            code: string;
+            productName: string;
+            /**
+             * Format: uri
+             * @description The product's main image
+             */
+            image: string;
+            /**
+             * Format: uri
+             * @description Null without one: use image
+             */
+            imageSmall: string | null;
+            /**
+             * Format: uri
+             * @description Null without one: use image
+             */
+            imageMedium: string | null;
+            referencePriceSantim: number | null;
+            category: components["schemas"]["ProductCategory"];
+            winnerHandle: string;
+            /** @description Only if the winner opted in, their current choice */
+            winnerPhoneMask: string | null;
+            winnerBidsUsed: number;
+            winnerSpentSantim: number;
+            /** Format: date-time */
+            closedAt: string;
+            /**
+             * Format: uri
+             * @description The publishable delivery photo, only while the winner consents (never for a forfeited win)
+             */
+            deliveryPhotoUrl: string | null;
+        };
     };
-    MyDropRow: {
-      /** Format: uuid */
-      dropId: string;
-      code: string;
-      status: components["schemas"]["DropStatus"];
-      /** Format: date-time */
-      postponedFromStartAt: string | null;
-      /** Format: date-time */
-      startAt: string;
-      /** Format: date-time */
-      deadlineAt: string | null;
-      product: {
-        name: string;
-        /**
-         * Format: uri
-         * @description Null without one: use the product's image
-         */
-        imageSmall: string | null;
-        category: components["schemas"]["ProductCategory"];
-        referencePriceSantim: number | null;
-      };
-      mine: {
-        bidsUsed: number;
-        maxBids: number;
-        spentSantim: number;
-        /** @description The drop's entry + sum(ladder), as DropDetail's ("Spent ETB 28 of 168") */
-        maxSpendSantim: number;
-        isLeader: boolean;
-        nextFeeSantim: number | null;
-      };
-      leaderHandle: string | null;
-      /** @description Null while the drop runs */
-      outcome: {
-        won: boolean;
-        /** @description What came back to the balance (a cancel) */
-        refundedSantim: number;
-        /** @description The prize claim's `Claim.status` when you won */
-        claimStatus: string | null;
-      } | null;
+    responses: {
+        /** @description Error */
+        Problem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description UNAUTHENTICATED: no access token, or one that is invalid, expired or revoked. The session is checked first, so nothing was done or stored: refresh the session once (one refresh at a time) and send the request again as it was, with the same Idempotency-Key and body. If the refresh answers 401, sign in again. */
+        Unauthenticated: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://drop.et/problems/unauthenticated",
+                 *       "title": "Unauthenticated",
+                 *       "status": 401,
+                 *       "code": "UNAUTHENTICATED"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description UNAUTHENTICATED: no admin token, or one that is invalid or expired (admin tokens come from the admin identity proxy; a user token never passes). Nothing was done. */
+        AdminUnauthenticated: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://drop.et/problems/unauthenticated",
+                 *       "title": "Unauthenticated",
+                 *       "status": 401,
+                 *       "code": "UNAUTHENTICATED"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description CONSENT_REQUIRED: the user hasn't accepted the current rules. Compare `Me.currentConsentVersion` (`GET /config` `consent.currentVersion`) with the version of the rules text the app ships: equal, show the rules screen, `POST /me/consent` with it and send the request again; different, reload the app (see the consent gate). | FORBIDDEN: the account is suspended or closed. Both are checked before anything is done. */
+        ConsentRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://drop.et/problems/consent-required",
+                 *       "title": "Consent required",
+                 *       "status": 403,
+                 *       "code": "CONSENT_REQUIRED"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description FORBIDDEN (the account is suspended or closed). Nothing was done. */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "type": "https://drop.et/problems/forbidden",
+                 *       "title": "Forbidden",
+                 *       "status": 403,
+                 *       "code": "FORBIDDEN"
+                 *     }
+                 */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description RATE_LIMITED: too many requests for this user, session, drop or client IP (from the API), or for this client address (from the ingress). Nothing was changed or stored; retry the same request after `Retry-After` (with the same Idempotency-Key where the route takes one). */
+        RateLimited: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description INTERNAL: the server is briefly busy (e.g. a lock wait timed out, or the database couldn't be reached for a moment). Nothing was changed; retry after `Retry-After` (with the same Idempotency-Key where the route takes one). */
+        Busy: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
     };
-    Notification: {
-      /** Format: uuid */
-      id: string;
-      /**
-       * @description OUTBID: one per drop, updated in place (unread again). DROP_STARTING: the drop starts in 15 minutes. WINNER_ANNOUNCED: to the drop's players only. DROP_POSTPONED: `params.startAt` is the new start and `params.previousStartAt` the old one; the entry carries over and isn't refunded. DEMO_CREDIT: demo money was added (TOPUP_RECEIVED comes with phase 2). The app writes the text from `type` and `params`.
-       * @enum {string}
-       */
-      type:
-        | "OUTBID"
-        | "PRIZE_WAITING"
-        | "DROP_STARTING"
-        | "WINNER_ANNOUNCED"
-        | "DROP_CANCELLED"
-        | "DROP_POSTPONED"
-        | "CLAIM_UPDATE"
-        | "DEMO_CREDIT";
-      /**
-       * Format: date-time
-       * @description For OUTBID: the last update
-       */
-      createdAt: string;
-      /** Format: date-time */
-      readAt: string | null;
-      /** Format: uuid */
-      dropId: string | null;
-      dropCode: string | null;
-      productName: string | null;
-      /** @description The type's values (only those it uses) */
-      params: {
-        /** @description OUTBID: who bid; WINNER_ANNOUNCED: the winner */
-        handle?: string;
-        /** @description DEMO_CREDIT: how much */
-        amountSantim?: number;
-        /** Format: date-time */
-        startAt?: string;
-        /** Format: date-time */
-        previousStartAt?: string;
-        /** @description OUTBID: your next bid's fee */
-        nextFeeSantim?: number | null;
-        /** @description CLAIM_UPDATE: the claim's `Claim.status` */
-        status?: string;
-      };
+    parameters: {
+        UserId: string;
+        DropId: string;
+        /** @description An Africa/Addis_Ababa month, `YYYY-MM` */
+        ReportMonth: string;
+        IdempotencyKey: string;
     };
-    Winner: {
-      /** Format: uuid */
-      dropId: string;
-      code: string;
-      productName: string;
-      /**
-       * Format: uri
-       * @description The product's main image
-       */
-      image: string;
-      /**
-       * Format: uri
-       * @description Null without one: use image
-       */
-      imageSmall: string | null;
-      /**
-       * Format: uri
-       * @description Null without one: use image
-       */
-      imageMedium: string | null;
-      referencePriceSantim: number | null;
-      category: components["schemas"]["ProductCategory"];
-      winnerHandle: string;
-      /** @description Only if the winner opted in, their current choice */
-      winnerPhoneMask: string | null;
-      winnerBidsUsed: number;
-      winnerSpentSantim: number;
-      /** Format: date-time */
-      closedAt: string;
-      /**
-       * Format: uri
-       * @description The publishable delivery photo, only while the winner consents (never for a forfeited win)
-       */
-      deliveryPhotoUrl: string | null;
+    requestBodies: never;
+    headers: {
+        /** @description Whole seconds to wait before retrying (at least 1) */
+        RetryAfter: number;
     };
-  };
-  responses: {
-    /** @description Error */
-    Problem: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-    /** @description UNAUTHENTICATED: no access token, or one that is invalid, expired or revoked. The session is checked first, so nothing was done or stored: refresh the session once (one refresh at a time) and send the request again as it was, with the same Idempotency-Key and body. If the refresh answers 401, sign in again. */
-    Unauthenticated: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        /**
-         * @example {
-         *       "type": "https://drop.et/problems/unauthenticated",
-         *       "title": "Unauthenticated",
-         *       "status": 401,
-         *       "code": "UNAUTHENTICATED"
-         *     }
-         */
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-    /** @description UNAUTHENTICATED: no admin token, or one that is invalid or expired (admin tokens come from the admin identity proxy; a user token never passes). Nothing was done. */
-    AdminUnauthenticated: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        /**
-         * @example {
-         *       "type": "https://drop.et/problems/unauthenticated",
-         *       "title": "Unauthenticated",
-         *       "status": 401,
-         *       "code": "UNAUTHENTICATED"
-         *     }
-         */
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-    /** @description CONSENT_REQUIRED: the user hasn't accepted the current rules. Compare `Me.currentConsentVersion` (`GET /config` `consent.currentVersion`) with the version of the rules text the app ships: equal, show the rules screen, `POST /me/consent` with it and send the request again; different, reload the app (see the consent gate). | FORBIDDEN: the account is suspended or closed. Both are checked before anything is done. */
-    ConsentRequired: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        /**
-         * @example {
-         *       "type": "https://drop.et/problems/consent-required",
-         *       "title": "Consent required",
-         *       "status": 403,
-         *       "code": "CONSENT_REQUIRED"
-         *     }
-         */
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-    /** @description FORBIDDEN (the account is suspended or closed). Nothing was done. */
-    Forbidden: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        /**
-         * @example {
-         *       "type": "https://drop.et/problems/forbidden",
-         *       "title": "Forbidden",
-         *       "status": 403,
-         *       "code": "FORBIDDEN"
-         *     }
-         */
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-    /** @description RATE_LIMITED: too many requests for this user, session, drop or client IP (from the API), or for this client address (from the ingress). Nothing was changed or stored; retry the same request after `Retry-After` (with the same Idempotency-Key where the route takes one). */
-    RateLimited: {
-      headers: {
-        "Retry-After": components["headers"]["RetryAfter"];
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-    /** @description INTERNAL: the server is briefly busy (e.g. a lock wait timed out, or the database couldn't be reached for a moment). Nothing was changed; retry after `Retry-After` (with the same Idempotency-Key where the route takes one). */
-    Busy: {
-      headers: {
-        "Retry-After": components["headers"]["RetryAfter"];
-        [name: string]: unknown;
-      };
-      content: {
-        "application/problem+json": components["schemas"]["Problem"];
-      };
-    };
-  };
-  parameters: {
-    UserId: string;
-    DropId: string;
-    /** @description An Africa/Addis_Ababa month, `YYYY-MM` */
-    ReportMonth: string;
-    IdempotencyKey: string;
-  };
-  requestBodies: never;
-  headers: {
-    /** @description Whole seconds to wait before retrying (at least 1) */
-    RetryAfter: number;
-  };
-  pathItems: never;
+    pathItems: never;
 }
 export type $defs = Record<string, never>;
 export type operations = Record<string, never>;

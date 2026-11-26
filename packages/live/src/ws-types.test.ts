@@ -76,7 +76,14 @@ const server = {
     at: at(2700),
     newResetS: 30,
   },
-  paused: { ...base(3413, 2215), type: "paused", reason: "Technical check" },
+  // 0.13.0 (B21): when the pause began, and the clock's time left then (2270 − 2215 s).
+  paused: {
+    ...base(3413, 2215),
+    type: "paused",
+    reason: "Technical check",
+    pausedAt: at(2215),
+    remainingMs: 55_000,
+  },
   resumed: { ...base(3413, 2227), type: "resumed", deadlineAt: at(2282), pausedTotalMs: 12000 },
   closed: {
     ...base(3413, 2282),
@@ -88,7 +95,38 @@ const server = {
   },
   cancelled: { ...base(3413, 2230), type: "cancelled", reason: "Supplier could not deliver" },
   // 0.5.0: the funding gate found too few registrations (sent before the start: no bids, seq 0).
-  postponed: { ...base(0, -1800), type: "postponed" },
+  // 0.13.0 (B25): moved a day later; still SCHEDULED, nothing refunded.
+  postponed: {
+    ...base(0, -1800),
+    type: "postponed",
+    startAt: at(86_400),
+    postponedFromStartAt: at(0),
+  },
+  // 0.13.0 (B21): what a player who hasn't joined sees of the same drop at 2,210 s: the clock and the counts only.
+  lobby: {
+    ...base(3413, 2210),
+    type: "lobby",
+    status: "LIVE",
+    deadlineAt: at(2270),
+    pausedAt: null,
+    phase: { index: 2, kind: "HOT", resetS: 60 },
+    nextPhaseAt: at(2700),
+    registeredCount: 1284,
+    bidCount: 3413,
+    joinOpen: true,
+  },
+  "lobby.tick": {
+    ...base(3414, 2212),
+    type: "lobby.tick",
+    status: "LIVE",
+    deadlineAt: at(2272),
+    pausedAt: null,
+    phase: { index: 2, kind: "HOT", resetS: 60 },
+    nextPhaseAt: at(2700),
+    registeredCount: 1285,
+    bidCount: 3414,
+    joinOpen: true,
+  },
   you: {
     ...base(3413, 2210),
     type: "you",

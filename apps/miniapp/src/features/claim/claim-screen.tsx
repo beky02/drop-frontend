@@ -541,7 +541,9 @@ function WeCall({
         {t("title")}
       </Title>
       {notice}
-      <p className="text-body text-v1-body">{t("body", { name: claim.recipientName, product })}</p>
+      <p className="text-body text-v1-body">
+        {t("body", { name: claim.recipientName ?? "", product })}
+      </p>
       {claim.contactPhone !== null ? (
         <p className="rounded-card bg-white p-4 text-title text-indigo">
           {spaced(claim.contactPhone)}
