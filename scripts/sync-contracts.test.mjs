@@ -1,5 +1,5 @@
-// `pnpm contract:sync` (F01b AC 1 and AC 2). Every test acts on temporary copies: the repo's contracts/ is only
-// read, never written (CLAUDE.md: never hand-edit contracts/).
+// `pnpm contract:sync` (F01b AC 1 and AC 2; the marks and the worktree default: F22c AC 1 and AC 4). Every test acts
+// on temporary copies: the repo's contracts/ is only read, never written (CLAUDE.md: never hand-edit contracts/).
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
@@ -18,11 +18,19 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { afterEach, describe, expect, it } from "vitest";
-import { GENERATED, compareSemver, readVersion } from "./sync-contracts.mjs";
+import { parse } from "yaml";
+import {
+  GENERATED,
+  compareSemver,
+  generateMarks,
+  readMarks,
+  readVersion,
+} from "./sync-contracts.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = join(REPO, "scripts", "sync-contracts.mjs");
 const SLOW = { timeout: 90_000 }; // a run generates both type files; the AC 2 tests also build TS programs
+const MARKS = join(REPO, "scripts", "fixtures", "contract-marks");
 
 /** The repo's contract version (the tests work on copies of it, whatever the last sync brought) and the next minor. */
 const CURRENT = readFileSync(join(REPO, "contracts", "VERSION"), "utf8").trim();
@@ -91,6 +99,26 @@ function sync(root, { src, args = [] } = {}) {
     encoding: "utf8",
   });
   return { status: run.status, out: `${run.stdout}${run.stderr}` };
+}
+
+/** git in a temp repo, with no identity, signing or hooks from the user's config. */
+function git(cwd, ...args) {
+  const run = spawnSync(
+    "git",
+    [
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.invalid",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ],
+    { cwd, encoding: "utf8" },
+  );
+  expect(run.status, `git ${args.join(" ")}: ${run.stderr}`).toBe(0);
 }
 
 describe("versions", () => {
@@ -257,6 +285,35 @@ describe("where the contract comes from", () => {
     },
   );
 
+  it(
+    "from a linked worktree, defaults to ../drop-backend/contracts next to the main checkout",
+    SLOW,
+    () => {
+      const parent = tempDir("contract-parent-");
+      const main = join(parent, "drop-frontend");
+      cpSync(join(REPO, "contracts"), join(main, "contracts"), { recursive: true });
+      cpSync(source({ version: NEXT }), join(parent, "drop-backend", "contracts"), {
+        recursive: true,
+      });
+      git(main, "init", "-q");
+      git(main, "add", "contracts");
+      git(main, "commit", "-q", "-m", "contracts");
+      const worktree = join(main, ".claude", "worktrees", "lane-b");
+      git(main, "worktree", "add", "-q", "-b", "lane-b", worktree);
+
+      // From the main checkout (a git repo now), as before: the contract next to it.
+      const fromMain = sync(main, { args: ["--check"] }); // CONTRACTS_SRC unset
+      expect(fromMain.status, fromMain.out).toBe(1); // drift (NEXT), not 2 (not found)
+      expect(fromMain.out).toContain(join("drop-backend", "contracts"));
+
+      // From the worktree: the same contract, not .claude/worktrees/drop-backend.
+      const run = sync(worktree); // CONTRACTS_SRC unset
+      expect(run.status, run.out).toBe(0);
+      expect(readFileSync(join(worktree, "contracts", "VERSION"), "utf8")).toBe(`${NEXT}\n`);
+      expect(readFileSync(join(main, "contracts", "VERSION"), "utf8")).toBe(`${CURRENT}\n`);
+    },
+  );
+
   it("refuses a symlink in the source or in contracts/, and writes nothing", SLOW, () => {
     const outside = join(tempDir("outside-"), "secret.csv");
     writeFileSync(outside, "private,data\n");
@@ -328,6 +385,258 @@ describe("--check-generated (part of pnpm check)", () => {
     });
     expect(run.status, run.out).toBe(0);
   });
+});
+
+/** The marks fixture as parsed documents (each call a fresh copy the test may edit), and as text. */
+function fixture() {
+  const text = {
+    openapi: readFileSync(join(MARKS, "openapi.yaml"), "utf8"),
+    ws: readFileSync(join(MARKS, "ws-events.schema.json"), "utf8"),
+  };
+  return { text, openapi: parse(text.openapi), ws: JSON.parse(text.ws) };
+}
+
+/** Runs implemented.gen.ts's TypeScript and returns its exports. */
+function evaluate(tsText) {
+  const { outputText } = ts.transpileModule(tsText, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const exports = {};
+  new Function("exports", outputText)(exports);
+  return exports;
+}
+
+/** What the fixture's marks must give, table by table (F22c plan D1, D2). */
+const FIXTURE_TABLES = {
+  operations: { "PUT /things/{thingId}": "B99" },
+  responses: { "#/components/responses/Gone": "B90", "GET /things 403": "B96" },
+  requestBodies: { "POST /things body": "B97" },
+  parameters: {
+    "DELETE /things header:tenant": "B91", // path-level, under each operation that doesn't declare its own
+    "GET /things header:tenant": "B91",
+    "GET /things/{thingId} cookie:session": "B82",
+    "GET /things/{thingId} header:X-Region": "B83", // path-level; PUT is marked whole
+    "GET /things/{thingId} header:X-Trace": "B81",
+    "GET /things/{thingId} path:thingId": "B80",
+    "GET /things?cursor": "B94", // a $ref parameter, by its target's name
+    "GET /things?order": "B93",
+  },
+  schemas: { "Box/$defs/Inner": "B31", Category: "B19", Dog: "B30", Kite: "B32" },
+  properties: {
+    "Detail.endedAt": "B19",
+    "GET /things 200.cursor": "B94",
+    "POST /things/{thingId}/claim body.recipientName": "B23",
+    "Thing.code": "B19",
+    "Thing.product.imageSmall": "B19",
+    "Thing.tags[].label": "B19",
+  },
+  values: {
+    "ErrorCode.ENTRY_FEE_ACK_REQUIRED": "B20",
+    "GET /things?group.BIDS": "B95",
+    "Thing.status.DONE": "B21",
+  },
+  wsMessages: { "ws:hello": "B40", "ws:lobby": "B21", "ws:round.tick": "B21" },
+  wsDefs: { "ws:lobbyFields": "B21" },
+  wsProperties: {
+    "ws:round.tick": "B22", // the property `tick` of `round`, beside the message `round.tick`
+    "ws:snapshot.maxBids": "B20",
+    "ws:snapshot.phase.kind": "B26",
+  },
+  wsValues: { "ws:snapshot.status.ENDED": "B21" },
+};
+const FIXTURE_PENDING = [
+  { at: "GET /things", task: "B92", change: "newest first" },
+  { at: "GET /things", task: "B92a", change: "twenty a page" },
+  { at: "Thing", task: "B70", change: "id becomes a code" },
+  { at: "Thing.legacy", task: "B18a", change: "always empty" },
+  { at: "openapi.yaml", task: "B90", change: "a rule for the whole contract" },
+  { at: "ws-events.schema.json", task: "B50", change: "pings every 2 s" },
+  { at: "ws:snapshot", task: "B21", change: "no snapshot for a lobby sub" },
+];
+const EMPTY_TABLES = Object.fromEntries(Object.keys(FIXTURE_TABLES).map((name) => [name, {}]));
+
+const mark = (task) => ({ "x-implemented": false, "x-task": task });
+
+/** A misplaced or malformed mark: the edit that makes it, and what the refusal must say. */
+const REFUSED = [
+  [
+    "x-implemented on a node that can't carry it",
+    (o) => Object.assign(o.info, mark("B19")),
+    "openapi.yaml /info: x-implemented can't go here",
+  ],
+  [
+    "x-implemented on the WS root",
+    (o, w) => Object.assign(w, mark("B21")),
+    "ws-events.schema.json /: x-implemented can't go here",
+  ],
+  [
+    "x-implemented: true",
+    (o) => (o.components.schemas.Thing.properties.id["x-implemented"] = true),
+    "/components/schemas/Thing/properties/id: x-implemented must be false",
+  ],
+  [
+    "x-task without the mark",
+    (o) => (o.components.schemas.Thing.properties.id["x-task"] = "B19"),
+    "/components/schemas/Thing/properties/id: x-task without x-implemented: false",
+  ],
+  [
+    "a task id that isn't drop-backend's",
+    (o) => (o.components.schemas.Thing.properties.code["x-task"] = "F23"),
+    "/components/schemas/Thing/properties/code: x-task must name a task",
+  ],
+  [
+    "a value that isn't in its enum",
+    (o) => (o.components.schemas.ErrorCode["x-unimplemented-values"].HANDLE_TAKEN = "B16"),
+    "/components/schemas/ErrorCode: x-unimplemented-values names HANDLE_TAKEN, which isn't in its enum",
+  ],
+  [
+    "a value without a task id",
+    (o) => (o.components.schemas.Thing.properties.status["x-unimplemented-values"].DONE = "soon"),
+    'x-unimplemented-values DONE: "soon" is not a task id',
+  ],
+  [
+    "x-unimplemented-values that isn't a mapping",
+    (o) => (o.components.schemas.Thing.properties.status["x-unimplemented-values"] = ["DONE"]),
+    "/components/schemas/Thing/properties/status: x-unimplemented-values must map each enum value",
+  ],
+  [
+    "an x-pending entry without a change",
+    (o) => (o.components.schemas.Thing["x-pending"] = [{ task: "B70" }]),
+    "/components/schemas/Thing: each x-pending entry needs a task (such as B19) and a change",
+  ],
+  [
+    "a marked oneOf entry whose $def isn't marked",
+    (o, w) => Object.assign(w.$defs.ServerMessage.oneOf[1], mark("B22")),
+    "ws-events.schema.json /$defs/ServerMessage/oneOf/1: marked, but #/$defs/round isn't",
+  ],
+  [
+    "a marked oneOf entry without a $ref (stricter than drop-backend: it would list nothing)",
+    (o) => o.components.schemas.Pet.oneOf.push({ type: "object", ...mark("B30") }),
+    "/components/schemas/Pet/oneOf/2: a marked oneOf entry must $ref",
+  ],
+  [
+    "two marks with one key",
+    (o) =>
+      (o.components.schemas.Detail.allOf[0] = {
+        type: "object",
+        properties: { endedAt: { type: "string", ...mark("B19") } },
+      }),
+    'two marks have the key "Detail.endedAt" (properties): /components/schemas/Detail/allOf/0/properties/endedAt and /components/schemas/Detail/allOf/1/properties/endedAt',
+  ],
+  [
+    "a marked parameter without a name",
+    (o) =>
+      (o.paths["/things"].get.parameters[0] = {
+        in: "query",
+        schema: { type: "string" },
+        ...mark("B93"),
+      }),
+    "/paths/~1things/get/parameters/0: a parameter needs a name and an in",
+  ],
+];
+
+describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
+  it("lists every mark of the fixture in its table, keyed as F23 looks it up", () => {
+    const { openapi, ws } = fixture();
+
+    const { tables, pending } = readMarks(openapi, ws);
+
+    expect(tables).toEqual(FIXTURE_TABLES);
+    expect(pending).toEqual(FIXTURE_PENDING);
+    for (const [name, table] of Object.entries(tables)) {
+      expect(Object.keys(table), name).toEqual(Object.keys(table).sort()); // a sync's diff is its marks
+    }
+  });
+
+  it("writes them as `as const` tables, Prettier-clean", async () => {
+    const { text } = fixture();
+
+    const file = await generateMarks(text.openapi, text.ws, "9.0.0");
+
+    expect(file).toMatch(
+      /^\/\/ Generated from contracts\/openapi\.yaml and contracts\/ws-events\.schema\.json \(contract VERSION 9\.0\.0\)/,
+    );
+    expect(file).toContain("} as const;");
+    const { NOT_IMPLEMENTED, PENDING } = evaluate(file);
+    expect(NOT_IMPLEMENTED).toEqual(FIXTURE_TABLES);
+    expect(PENDING).toEqual(FIXTURE_PENDING);
+  });
+
+  it.each(REFUSED)("refuses %s, naming where it sits", (_name, edit, message) => {
+    const { openapi, ws } = fixture();
+    edit(openapi, ws);
+
+    expect(() => readMarks(openapi, ws)).toThrow(message);
+  });
+
+  it("on today's contracts/ every table is empty, and so is the committed file", async () => {
+    const openapi = readFileSync(join(REPO, "contracts", "openapi.yaml"), "utf8");
+    const ws = readFileSync(join(REPO, "contracts", "ws-events.schema.json"), "utf8");
+
+    expect(readMarks(parse(openapi), JSON.parse(ws))).toMatchObject({
+      tables: EMPTY_TABLES,
+      pending: [],
+    });
+    const committed = readFileSync(join(REPO, GENERATED.marks), "utf8");
+    expect(committed).toBe(await generateMarks(openapi, ws, CURRENT));
+    expect(evaluate(committed)).toEqual({ NOT_IMPLEMENTED: EMPTY_TABLES, PENDING: [] });
+  });
+
+  it("a refused mark fails the sync and writes nothing", SLOW, () => {
+    const src = source({
+      version: NEXT,
+      edit: (name, text) =>
+        name === "openapi.yaml"
+          ? text.replace("lateByMs: { type: integer", "lateByMs: { x-task: B21, type: integer")
+          : text,
+    });
+    const root = workspace();
+    const before = snapshot(root);
+
+    const run = sync(root, { src });
+
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(
+      "openapi.yaml /components/schemas/Problem/properties/lateByMs: x-task without x-implemented: false",
+    );
+    expect(snapshot(root)).toEqual(before);
+  });
+
+  it(
+    "a mark synced from CONTRACTS_SRC lands in implemented.gen.ts; --check-generated holds it",
+    SLOW,
+    () => {
+      const src = source({
+        version: NEXT,
+        edit: (name, text) =>
+          name === "openapi.yaml"
+            ? text
+                .replace(
+                  "  /drops:\n    get:\n",
+                  "  /drops:\n    get:\n      x-implemented: false\n      x-task: B19\n",
+                )
+                .replace(
+                  "lateByMs: { type: integer",
+                  "lateByMs: { x-implemented: false, x-task: B21, type: integer",
+                )
+            : text,
+      });
+      const root = workspace();
+
+      const run = sync(root, { src });
+
+      expect(run.status, run.out).toBe(0);
+      const { NOT_IMPLEMENTED } = evaluate(readFileSync(join(root, GENERATED.marks), "utf8"));
+      expect(NOT_IMPLEMENTED.operations).toEqual({ "GET /drops": "B19" });
+      expect(NOT_IMPLEMENTED.properties).toEqual({ "Problem.lateByMs": "B21" });
+      expect(sync(root, { args: ["--check-generated"] }).status).toBe(0);
+
+      rewrite(root, GENERATED.marks, (t) => t.replace('"B19"', '"B20"'));
+      const stale = sync(root, { args: ["--check-generated"] });
+      expect(stale.status).toBe(1);
+      expect(stale.out).toContain(GENERATED.marks);
+    },
+  );
 });
 
 /**

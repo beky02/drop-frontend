@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/contract-marks/ws-events.schema.json",
+  "title": "Marks fixture (F22c): the WS side",
+  "description": "A message keyed by its type const (round.tick), a property of another message with the same key (round's tick), a non-message $defs entry, nested and enum-value marks, marked oneOf and anyOf entries (they stand for their $def), marks inside a marked $def (never listed), pending entries.",
+  "x-pending": [{ "task": "B50", "change": "pings every 2 s" }],
+  "oneOf": [{ "$ref": "#/$defs/ClientMessage" }, { "$ref": "#/$defs/ServerMessage" }],
+  "$defs": {
+    "ClientMessage": {
+      "anyOf": [
+        { "$ref": "#/$defs/sub" },
+        { "$ref": "#/$defs/hello", "x-implemented": false, "x-task": "B40" }
+      ]
+    },
+    "ServerMessage": {
+      "oneOf": [
+        { "$ref": "#/$defs/snapshot" },
+        { "$ref": "#/$defs/round" },
+        { "$ref": "#/$defs/roundTick", "x-implemented": false, "x-task": "B21" },
+        { "$ref": "#/$defs/lobby", "x-implemented": false, "x-task": "B21" }
+      ]
+    },
+    "sub": {
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "const": "sub" } }
+    },
+    "hello": {
+      "x-implemented": false,
+      "x-task": "B40",
+      "type": "object",
+      "properties": { "type": { "const": "hello" } }
+    },
+    "snapshot": {
+      "type": "object",
+      "required": ["type"],
+      "x-pending": [{ "task": "B21", "change": "no snapshot for a lobby sub" }],
+      "properties": {
+        "type": { "const": "snapshot" },
+        "maxBids": { "type": "integer", "x-implemented": false, "x-task": "B20" },
+        "phase": {
+          "type": "object",
+          "properties": { "kind": { "type": "string", "x-implemented": false, "x-task": "B26" } }
+        },
+        "status": {
+          "enum": ["LIVE", "PAUSED", "ENDED"],
+          "x-unimplemented-values": { "ENDED": "B21" }
+        }
+      }
+    },
+    "round": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "round" },
+        "tick": { "type": "integer", "x-implemented": false, "x-task": "B22" }
+      }
+    },
+    "roundTick": {
+      "x-implemented": false,
+      "x-task": "B21",
+      "type": "object",
+      "properties": { "type": { "const": "round.tick" }, "n": { "type": "integer" } }
+    },
+    "lobbyFields": {
+      "x-implemented": false,
+      "x-task": "B21",
+      "type": "object",
+      "properties": {
+        "joinOpen": { "type": "boolean", "x-implemented": false, "x-task": "B22" }
+      }
+    },
+    "lobby": {
+      "x-implemented": false,
+      "x-task": "B21",
+      "allOf": [{ "$ref": "#/$defs/lobbyFields" }],
+      "type": "object",
+      "properties": { "type": { "const": "lobby" } }
+    }
+  }
+}

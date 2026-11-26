@@ -1,27 +1,32 @@
 #!/usr/bin/env node
-// Copies drop-backend's contract into contracts/ and regenerates the types the frontend builds on
-// (contracts/SYNC.md, ADR-F02). contracts/ is never edited by hand; this script is the only writer.
+// Copies drop-backend's contract into contracts/ and regenerates what the frontend builds on from it
+// (contracts/SYNC.md, ADR-F02): the API and WS types, and the tables of what the server hasn't built yet (F22c).
+// contracts/ is never edited by hand; this script is the only writer of it and of the generated files.
 //
-//   pnpm contract:sync                    copy CONTRACTS_SRC → contracts/, write VERSION, regenerate both type files
+//   pnpm contract:sync                    copy CONTRACTS_SRC → contracts/, write VERSION, regenerate the three files
 //   pnpm contract:sync --check            report drift (source ↔ contracts/ ↔ generated files); write nothing
 //   pnpm contract:sync --check-generated  generated files current with contracts/ (in `pnpm check`; no backend needed)
 //   --root <dir>                          workspace to act on (default: this repo; the tests use temp copies)
 //
-// CONTRACTS_SRC defaults to ../drop-backend/contracts, resolved from the root. Exit codes: 0 ok, 1 drift or
-// refused, 2 source not found.
+// CONTRACTS_SRC defaults to ../drop-backend/contracts next to the main checkout, so a linked worktree
+// (.claude/worktrees/…) finds the same one; outside git, next to the root. Exit codes: 0 ok, 1 drift or refused,
+// 2 source not found.
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compile } from "json-schema-to-typescript";
 import openapiTS, { astToString } from "openapi-typescript";
+import { format, resolveConfig } from "prettier";
 import { parse } from "yaml";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -31,6 +36,7 @@ const VERSION = "contracts/VERSION";
 export const GENERATED = {
   api: "packages/api/src/schema.d.ts",
   ws: "packages/live/src/ws-types.ts",
+  marks: "packages/api/src/implemented.gen.ts",
 };
 
 const SEMVER =
@@ -68,14 +74,14 @@ export function compareSemver(a, b) {
   return ia.length - ib.length;
 }
 
-const banner = (source, version) =>
-  `// Generated from contracts/${source} (contract VERSION ${version}) by \`pnpm contract:sync\`.\n` +
+const banner = (sources, version) =>
+  `// Generated from ${sources.map((s) => `contracts/${s}`).join(" and ")} (contract VERSION ${version}) by \`pnpm contract:sync\`.\n` +
   `// Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).\n\n`;
 
 /** packages/api/src/schema.d.ts: `paths`, `components` and `operations` for openapi-fetch. */
 export async function generateApiTypes(openapiText, version) {
   const ast = await openapiTS(openapiText, { silent: true });
-  return banner(OPENAPI, version) + astToString(ast);
+  return banner([OPENAPI], version) + astToString(ast);
 }
 
 /** packages/live/src/ws-types.ts: one type per message in ws-events.schema.json. */
@@ -90,7 +96,352 @@ export async function generateWsTypes(schemaText, version) {
     // The contract's $refs are all internal; never fetch one over the network (this runs in CI).
     $refOptions: { resolve: { http: false } },
   });
-  return banner(WS, version) + types;
+  return banner([WS], version) + types;
+}
+
+// ---------------------------------------------------------------- the contract's marks (F22c)
+// drop-backend marks what its server hasn't built yet (its tools/contract_marks.py, contract 0.13.0):
+// `x-implemented: false` with `x-task: B19` where `_markable` allows it, `x-unimplemented-values: {VALUE: B16}` on an
+// enum, and `x-pending: [{task, change}]` on what is served today but changes later. The sync refuses a bad mark as
+// drop-backend's check does and writes the rest to implemented.gen.ts, the tables F23's gate reads.
+const IMPLEMENTED = "x-implemented";
+const TASK = "x-task";
+const VALUES = "x-unimplemented-values";
+const PENDING = "x-pending";
+const TASK_ID = /^B\d{2}[a-z]?$/;
+const HTTP_METHODS = new Set(["get", "put", "post", "delete", "patch", "head", "options", "trace"]);
+const MARKABLE_IN = new Set(["properties", "$defs", "schemas", "responses"]); // a child of these mappings
+const MARKABLE_LISTS = new Set(["parameters", "oneOf", "anyOf"]); // an entry of these lists
+const VARIANTS = new Set(["oneOf", "anyOf"]); // a marked entry stands for its $def, which is listed instead
+
+/** implemented.gen.ts's tables, in its order, with what each key names (F22c plan D1). */
+const TABLES = {
+  operations: "An operation: `GET /drops/{dropId}/bids`",
+  responses:
+    "A response: `GET /drops/{dropId}/bids 401`, or a component one: `#/components/responses/Name`",
+  requestBodies: "A request body: `POST /drops/{dropId}/registrations body`",
+  parameters:
+    "A parameter: `GET /drops/{dropId}/bids?order` (query), `… path:dropId`, `… header:Name`, `… cookie:name`;\n" +
+    "a path-level one under each operation of its path that isn't marked and doesn't declare its own",
+  schemas: "A whole schema: `ProductCategory` (an OpenAPI `$defs` entry: `Schema/$defs/Name`)",
+  properties:
+    "A property, at any depth: `DropSummary.code`, `DropSummary.product.imageSmall`, `Schema.list[].field`,\n" +
+    "`POST /awards/{dropId}/claim body.recipientName`, `GET /path 200.field`",
+  values:
+    "An enum value (`x-unimplemented-values`): `ErrorCode.ENTRY_FEE_ACK_REQUIRED`, `Problem.reason.TOO_SHORT`,\n" +
+    "`GET /wallet/ledger?group.VALUE`",
+  wsMessages: "A WS message, by its `type`: `ws:lobby`, `ws:lobby.tick`",
+  wsDefs: "A WS `$defs` entry that isn't a message: `ws:lobbyFields`",
+  wsProperties: "A WS property: `ws:snapshot.maxBids`, `ws:snapshot.phase.kind`",
+  wsValues: "A WS enum value: `ws:phase.kind.VALUE`",
+};
+
+const isObject = (node) => node !== null && typeof node === "object" && !Array.isArray(node);
+const isMarked = (node) => isObject(node) && node[IMPLEMENTED] === false;
+const pointerOf = (seg) =>
+  `/${seg.map((s) => s.replaceAll("~", "~0").replaceAll("/", "~1")).join("/")}`;
+
+function resolveRef(doc, ref) {
+  let node = doc;
+  for (const part of ref.slice(2).split("/")) {
+    const key = part.replaceAll("~1", "/").replaceAll("~0", "~");
+    if (!isObject(node) || !(key in node)) return undefined;
+    node = node[key];
+  }
+  return node;
+}
+
+const deref = (doc, node) =>
+  typeof node?.$ref === "string" && node.$ref.startsWith("#/") ? resolveRef(doc, node.$ref) : node;
+
+/** drop-backend's `_markable`: a child of `properties`, `$defs`, `schemas` or `responses`, a `requestBody`, an
+ * operation, or an entry of `parameters`, `oneOf` or `anyOf`. */
+function markable(seg, inList) {
+  if (inList !== null) return MARKABLE_LISTS.has(inList);
+  if (seg.length < 2) return false;
+  if (MARKABLE_IN.has(seg.at(-2)) || seg.at(-1) === "requestBody") return true;
+  return seg.length === 3 && seg[0] === "paths" && HTTP_METHODS.has(seg[2]);
+}
+
+/**
+ * The marks that are malformed or sit where none may: drop-backend's `_check`, except its two rules for its
+ * implemented view (a marked property can't be required; an unmarked `$ref` can't point at a marked node), which its
+ * CI runs and we don't build on. One rule is ours: a marked `oneOf`/`anyOf` entry must `$ref` its definition, as
+ * drop-backend lists nothing for it otherwise (F22c plan D3, D4).
+ */
+export function markProblems(doc) {
+  const problems = [];
+  const walk = (node, seg, inList) => {
+    if (Array.isArray(node)) {
+      node.forEach((value, i) => walk(value, [...seg, String(i)], seg.at(-1) ?? null));
+      return;
+    }
+    if (!isObject(node)) return;
+    const at = pointerOf(seg);
+    const marked = isMarked(node);
+    if (IMPLEMENTED in node && !marked) {
+      problems.push(`${at}: x-implemented must be false (drop the key once it is built)`);
+    }
+    if (marked) {
+      if (!markable(seg, inList))
+        problems.push(`${at}: x-implemented can't go here (not a markable node)`);
+      if (!TASK_ID.test(String(node[TASK] ?? ""))) {
+        problems.push(`${at}: x-task must name a task, such as B19`);
+      }
+      if (VARIANTS.has(inList)) {
+        const ref = node.$ref;
+        if (typeof ref !== "string" || !ref.startsWith("#/")) {
+          problems.push(`${at}: a marked ${inList} entry must $ref its definition, marked too`);
+        } else if (!isMarked(resolveRef(doc, ref))) {
+          problems.push(`${at}: marked, but ${ref} isn't`);
+        }
+      }
+    } else if (TASK in node && !(IMPLEMENTED in node)) {
+      problems.push(`${at}: x-task without x-implemented: false`);
+    }
+    const values = node[VALUES];
+    if (values != null) {
+      if (!isObject(values)) {
+        problems.push(`${at}: x-unimplemented-values must map each enum value to its task`);
+      } else {
+        const allowed = (Array.isArray(node.enum) ? node.enum : []).map(String);
+        for (const [value, task] of Object.entries(values)) {
+          if (!allowed.includes(value)) {
+            problems.push(`${at}: x-unimplemented-values names ${value}, which isn't in its enum`);
+          }
+          if (!TASK_ID.test(String(task))) {
+            problems.push(
+              `${at}: x-unimplemented-values ${value}: ${JSON.stringify(task)} is not a task id`,
+            );
+          }
+        }
+      }
+    }
+    const entries = node[PENDING];
+    if (entries != null) {
+      const good =
+        Array.isArray(entries) &&
+        entries.length > 0 &&
+        entries.every(
+          (e) =>
+            isObject(e) &&
+            TASK_ID.test(String(e.task ?? "")) &&
+            String("change" in e ? e.change : "").trim(),
+        );
+      if (!good)
+        problems.push(`${at}: each x-pending entry needs a task (such as B19) and a change`);
+    }
+    for (const [key, value] of Object.entries(node)) walk(value, [...seg, key], null);
+  };
+  walk(doc, [], null);
+  return problems;
+}
+
+/** The key's tail: `.name` per `properties` step, `[]` per `items`; media types, `schema` and allOf/oneOf/anyOf
+ * indexes say nothing a lookup needs (as drop-backend's labels); any other step stays, as `/step`. */
+function tail(rest) {
+  let out = "";
+  for (let i = 0; i < rest.length; i++) {
+    const part = rest[i];
+    if (part === "properties" && i + 1 < rest.length) out += `.${rest[++i]}`;
+    else if (part === "items") out += "[]";
+    else if (["content", "allOf", "oneOf", "anyOf"].includes(part)) i++;
+    else if (part !== "schema") out += `/${part}`;
+  }
+  return out;
+}
+
+/** `?name` for a query parameter, ` in:name` for the others; a `$ref` parameter by its target. */
+function paramSuffix(doc, entry, seg) {
+  const param = deref(doc, entry);
+  if (!isObject(param) || typeof param.name !== "string" || typeof param.in !== "string") {
+    throw new Error(`${OPENAPI} ${pointerOf(seg)}: a parameter needs a name and an in`);
+  }
+  return param.in === "query" ? `?${param.name}` : ` ${param.in}:${param.name}`;
+}
+
+const messageType = (doc, name) => {
+  const type = doc.$defs?.[name]?.properties?.type?.const;
+  return typeof type === "string" && type ? type : null;
+};
+
+/** The key of the node at `seg`: where it sits, the way F23 looks it up (F22c plan D1). */
+function keyOf(doc, seg, file) {
+  if (file === "ws") {
+    if (!seg.length) return WS;
+    if (seg[0] === "$defs" && seg.length > 1) {
+      return `ws:${messageType(doc, seg[1]) ?? seg[1]}${tail(seg.slice(2))}`;
+    }
+    return `ws:#${pointerOf(seg)}`;
+  }
+  if (!seg.length) return OPENAPI;
+  const [root, name, step, ...rest] = seg;
+  if (root === "paths" && name !== undefined) {
+    if (step === undefined) return name;
+    const item = doc.paths[name];
+    if (step === "parameters" && rest.length) {
+      return `${name}${paramSuffix(doc, item.parameters[rest[0]], seg)}${tail(rest.slice(1))}`;
+    }
+    if (!HTTP_METHODS.has(step)) return `${name}${tail([step, ...rest])}`;
+    const head = `${step.toUpperCase()} ${name}`;
+    if (rest[0] === "parameters" && rest.length > 1) {
+      return `${head}${paramSuffix(doc, item[step].parameters[rest[1]], seg)}${tail(rest.slice(2))}`;
+    }
+    if (rest[0] === "requestBody") return `${head} body${tail(rest.slice(1))}`;
+    if (rest[0] === "responses" && rest.length > 1)
+      return `${head} ${rest[1]}${tail(rest.slice(2))}`;
+    return `${head}${tail(rest)}`;
+  }
+  if (root === "components" && step !== undefined) {
+    return name === "schemas"
+      ? `${step}${tail(rest)}`
+      : `#/components/${name}/${step}${tail(rest)}`;
+  }
+  return `#${pointerOf(seg)}`;
+}
+
+/** The table a marked node goes to (only a markable one gets here). */
+function tableOf(doc, seg, inList, file) {
+  if (file === "ws") {
+    if (seg.length === 2 && seg[0] === "$defs")
+      return messageType(doc, seg[1]) ? "wsMessages" : "wsDefs";
+    return seg.at(-2) === "properties" ? "wsProperties" : "wsDefs";
+  }
+  if (inList === "parameters") return "parameters";
+  if (seg.length === 3 && seg[0] === "paths") return "operations";
+  if (seg.at(-1) === "requestBody") return "requestBodies";
+  return { properties: "properties", responses: "responses" }[seg.at(-2)] ?? "schemas";
+}
+
+/**
+ * Every mark of both documents, as implemented.gen.ts lists them: `tables` (key → task, keys sorted), `pending`
+ * (sorted by `at`) and `found` (each listed mark with its JSON pointer). As drop-backend's `marks()`: nothing inside
+ * a marked node, and a marked oneOf/anyOf entry stands for its $def. Throws on a refused mark, or on two marks with
+ * one key (F22c plan D3).
+ */
+export function readMarks(openapi, ws) {
+  const files = { openapi: [OPENAPI, openapi], ws: [WS, ws] };
+  const problems = Object.values(files).flatMap(([name, doc]) =>
+    markProblems(doc).map((p) => `${name} ${p}`),
+  );
+  const tables = Object.fromEntries(Object.keys(TABLES).map((name) => [name, new Map()]));
+  const pending = [];
+  const found = [];
+  const add = (file, table, key, task, seg) => {
+    const pointer = pointerOf(seg);
+    const twin = tables[table].get(key);
+    if (twin) {
+      problems.push(
+        `${files[file][0]} two marks have the key "${key}" (${table}): ${twin.pointer} and ${pointer}`,
+      );
+      return;
+    }
+    tables[table].set(key, { task, pointer });
+    found.push({ file, table, key, task, pointer });
+  };
+  const listMark = (doc, node, seg, inList, file) => {
+    const table = tableOf(doc, seg, inList, file);
+    const task = String(node[TASK]);
+    if (file === "openapi" && seg[0] === "paths" && seg[2] === "parameters" && seg.length === 4) {
+      // A path-level parameter: under each operation of the path, unless it is marked whole (listed as such)
+      // or declares its own parameter of that name and `in` (which wins, in OpenAPI).
+      const param = deref(doc, node);
+      const suffix = paramSuffix(doc, node, seg);
+      for (const [method, op] of Object.entries(doc.paths[seg[1]])) {
+        if (!HTTP_METHODS.has(method) || isMarked(op)) continue;
+        const own = (Array.isArray(op?.parameters) ? op.parameters : []).some((p) => {
+          const q = deref(doc, p);
+          return q?.name === param.name && q?.in === param.in;
+        });
+        if (!own) add(file, table, `${method.toUpperCase()} ${seg[1]}${suffix}`, task, seg);
+      }
+      return;
+    }
+    add(file, table, keyOf(doc, seg, file), task, seg);
+  };
+  const walk = (doc, node, seg, inList, file) => {
+    if (Array.isArray(node)) {
+      node.forEach((value, i) => walk(doc, value, [...seg, String(i)], seg.at(-1) ?? null, file));
+      return;
+    }
+    if (!isObject(node)) return;
+    if (isMarked(node)) {
+      if (!VARIANTS.has(inList)) listMark(doc, node, seg, inList, file);
+      return;
+    }
+    if (isObject(node[VALUES])) {
+      const table = file === "ws" ? "wsValues" : "values";
+      for (const [value, task] of Object.entries(node[VALUES])) {
+        add(file, table, `${keyOf(doc, seg, file)}.${value}`, String(task), seg);
+      }
+    }
+    if (Array.isArray(node[PENDING])) {
+      const at = keyOf(doc, seg, file);
+      for (const { task, change } of node[PENDING])
+        pending.push({ at, task: String(task), change: String(change) });
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key !== VALUES && key !== PENDING) walk(doc, value, [...seg, key], null, file);
+    }
+  };
+  if (!problems.length) {
+    for (const [file, [, doc]] of Object.entries(files)) walk(doc, doc, [], null, file);
+  }
+  if (problems.length) {
+    throw new Error(
+      `the contract's marks are refused:\n${problems.map((p) => `  ${p}`).join("\n")}`,
+    );
+  }
+  const byKey = ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0);
+  return {
+    tables: Object.fromEntries(
+      Object.entries(tables).map(([name, map]) => [
+        name,
+        Object.fromEntries([...map].sort(byKey).map(([key, { task }]) => [key, task])),
+      ]),
+    ),
+    pending: pending.sort((a, b) => byKey([a.at], [b.at])),
+    found,
+  };
+}
+
+/** packages/api/src/implemented.gen.ts: the marks as `as const` tables, formatted with this repo's Prettier config
+ * (resolved here, not from `--root`, so a temp workspace writes the same bytes; it has no classes to sort). */
+export async function generateMarks(openapiText, wsText, version) {
+  const { tables, pending } = readMarks(parse(openapiText), JSON.parse(wsText));
+  const doc = (text, indent) =>
+    text.includes("\n")
+      ? `${indent}/**\n${text
+          .split("\n")
+          .map((line) => `${indent} * ${line}`)
+          .join("\n")}\n${indent} */\n`
+      : `${indent}/** ${text} */\n`;
+  const body = Object.entries(TABLES)
+    .map(
+      ([name, what]) =>
+        `${doc(`${what}.`, "  ")}  ${name}: ${JSON.stringify(tables[name], null, 2)},`,
+    )
+    .join("\n");
+  const text =
+    banner([OPENAPI, WS], version) +
+    doc(
+      "What the real server hasn't built yet, from the contract's `x-implemented: false` + `x-task` and\n" +
+        "`x-unimplemented-values` marks (drop-backend's tools/contract_marks.py): key → the task that builds it.\n" +
+        "A key that isn't listed is built. One table per kind, so a WS message and a WS property never collide.",
+      "",
+    ) +
+    `export const NOT_IMPLEMENTED = {\n${body}\n} as const;\n\n` +
+    doc(
+      "`x-pending`: served today, changing later (`at` is the key of where it sits). For docs only; never gate on it.",
+      "",
+    ) +
+    `export const PENDING = ${JSON.stringify(pending, null, 2)} as const;\n`;
+  const {
+    plugins: _plugins,
+    tailwindStylesheet: _tailwind,
+    ...options
+  } = (await resolveConfig(join(REPO, GENERATED.marks))) ?? {};
+  return format(text, { ...options, parser: "typescript" });
 }
 
 /**
@@ -120,19 +471,40 @@ function contractFiles(dir, label) {
   return files;
 }
 
-/** The generated files and VERSION that a contract folder implies, keyed by path from the root. */
+/** The generated files and VERSION that a contract folder implies, keyed by path from the root. The marks go first:
+ * a refused one fails before anything is generated or written. */
 async function generatedFrom(dir) {
   for (const name of [OPENAPI, WS]) assertRegular(join(dir, name), `${dir}/${name}`);
   const openapi = readFileSync(join(dir, OPENAPI), "utf8");
+  const ws = readFileSync(join(dir, WS), "utf8");
   const version = readVersion(openapi);
+  const marks = await generateMarks(openapi, ws, version);
   return {
     version,
     files: {
       [VERSION]: `${version}\n`,
       [GENERATED.api]: await generateApiTypes(openapi, version),
-      [GENERATED.ws]: await generateWsTypes(readFileSync(join(dir, WS), "utf8"), version),
+      [GENERATED.ws]: await generateWsTypes(ws, version),
+      [GENERATED.marks]: marks,
     },
   };
+}
+
+/**
+ * CONTRACTS_SRC's default: ../drop-backend/contracts next to the main checkout. From a linked worktree
+ * (.claude/worktrees/…) git's common dir is the main checkout's `.git`, so every checkout finds the same one. When
+ * the root isn't a checkout's top level (the tests' temp copies), next to the root.
+ */
+function defaultSource(root) {
+  const git = spawnSync(
+    "git",
+    ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"],
+    { cwd: root, encoding: "utf8" },
+  );
+  const [top, common] = git.status === 0 ? git.stdout.trim().split("\n") : [];
+  const checkout =
+    top && top === realpathSync(root) && basename(common) === ".git" ? dirname(common) : root;
+  return resolve(checkout, "../drop-backend/contracts");
 }
 
 /** Paths whose content on disk differs from `files` (or is missing). */
@@ -166,10 +538,13 @@ async function main(argv) {
     return 0;
   }
 
-  const src = resolve(root, process.env.CONTRACTS_SRC || "../drop-backend/contracts");
+  const src = process.env.CONTRACTS_SRC
+    ? resolve(root, process.env.CONTRACTS_SRC)
+    : defaultSource(root);
   if (!existsSync(join(src, OPENAPI)) || !existsSync(join(src, WS))) {
     console.error(
-      `contract source not found: ${src} (set CONTRACTS_SRC to drop-backend/contracts).`,
+      `contract source not found: ${src} (the default is ../drop-backend/contracts next to the main checkout;\n` +
+        "set CONTRACTS_SRC to drop-backend/contracts).",
     );
     return 2;
   }
