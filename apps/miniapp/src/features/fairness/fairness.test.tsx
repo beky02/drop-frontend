@@ -228,7 +228,9 @@ describe("F4 Fairness, one drop's log", () => {
     expect(screen.getByText("0 bids")).toBeInTheDocument();
   });
 
-  it("a drop that isn't over shows the log so far, without a final hash, linked by the drop's own id", async () => {
+  // 0.13.0 (B21, ADR-019 §4): while LIVE or PAUSED the bid log is its players' only; the page's public read is refused,
+  // so the rows aren't shown (no error to retry). The CSV and the drop links stay.
+  it("a drop that isn't over: no final hash, linked by the drop's own id, and no rows (the log is the players' while live)", async () => {
     await open(`/settings/fairness/?id=${galaxy}`);
     expect(
       await screen.findByText("This drop hasn't ended. Here is the log so far."),
@@ -239,11 +241,13 @@ describe("F4 Fairness, one drop's log", () => {
       `${MOCK_BASE_URL}/public/drops/${galaxy}/log.csv`,
       `${MOCK_BASE_URL}/drops/${galaxy}`,
     ]);
-    // The live feed's rows so far: the mock keeps the last 12 (seq 301–312), Meron_19 last.
-    const rows = within(await screen.findByRole("list", { name: "Bids" })).getAllByRole("listitem");
-    expect(rows).toHaveLength(12);
-    expect(rows[0]?.textContent).toMatch(/^#301Abel_77/);
-    expect(rows.at(-1)?.textContent).toMatch(/^#312Meron_19/);
+    await waitFor(() =>
+      expect(
+        mock.log.filter((entry) => entry.op === "GET /drops/{dropId}/bids").map((e) => e.status),
+      ).toEqual([401]),
+    );
+    expect(screen.queryByRole("list", { name: "Bids" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
   it("an upcoming drop hasn't started: no log, no links", async () => {

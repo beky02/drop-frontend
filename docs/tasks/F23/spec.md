@@ -1,7 +1,7 @@
 ---
 id: F23
 title: "Contract 0.13.0: sync and the breaking changes"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F22, F20e] # F20f dropped (the owner, 26 Nov 2026)
 lane: B
 backend: [B17] # 0.13.0 on drop-backend main; B21 (lobby, tickets) and B20 (live joins) to run it live

@@ -387,6 +387,10 @@ function Bids({ dropId, api, ended }: { dropId: string; api: ApiClient; ended: b
 
   if (log.isPending) return <States state="loading" count={1} />;
   if (!log.data) {
+    // 0.13.0 (B21, ADR-019 §4): a running drop's log is its players' only; to this public read it isn't open yet, so
+    // the rows aren't shown (F34 decides what the V2 page says). Not an error to retry.
+    const code = toProblem(log.error).code;
+    if (code === "UNAUTHENTICATED" || code === "NOT_REGISTERED") return null;
     return <ReadFailed error={log.error} retry={() => void log.refetch()} busy={log.isFetching} />;
   }
   if (rows.length === 0) {

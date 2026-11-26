@@ -42,7 +42,12 @@ function connect() {
   const scope = `ac1-${++scopes}`;
   const mock = createMockApi({ liveUrl: `${server.url}?scope=${scope}` });
   const client = createLiveClient({
-    api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null, fetch: mock.fetch }),
+    // 0.13.0 (B21): a ticket needs a session.
+    api: createApiClient({
+      baseUrl: MOCK_BASE_URL,
+      getToken: () => "mock-access-1",
+      fetch: mock.fetch,
+    }),
     validate: createSchemaValidator(),
     allowLoopbackWs: true,
   });

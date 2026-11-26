@@ -1,0 +1,97 @@
+# F23 — report
+
+## Review brief
+- **Sync:** `d26e975 contracts: sync 0.13.2` alone (0.12.1 → 0.13.2; the owner: whatever drop-backend's main has).
+- **The gate (live mode):** `packages/api/src/implemented.ts` — `isImplemented(kind, key)`, `notImplementedGate`
+  (refuses a marked operation, body, body field, query parameter or enum value with `NOT_AVAILABLE_YET` before fetch);
+  `REQUEST_BODY_SCHEMAS` from `scripts/sync-contracts.mjs` links a `$ref`'d body's marks (F22c C1); `client.ts`
+  `gateUnimplemented`, set by `apps/miniapp/src/lib/api.ts` when no mocks start.
+- **MSW:** the 14 new operations (config, OTP request/verify, sign-up, logout, handles ×2, `PATCH /me/handle`,
+  `/me/drops`, notifications ×2, winners, by-code, photo-consent), the changed statuses and codes, joins while LIVE
+  before the deadline, no ticket without a session, the bid log for players only while LIVE/PAUSED, no safety stop.
+- **packages/live:** the lobby (`LiveDrop.lobby`, `mode`), lifecycle messages outside the room never a gap,
+  lifecycle-only follows (`useLiveDrop(id, { lifecycleOnly })`: no snapshot wait), `postponed` with `startAt` moves
+  the start (ADR-F12), `paused.remainingMs`, pings 2 s / 5 s with two missed pongs = dead, no ticket without a
+  session (`hasSession`, `stopped: "noSession"`), `maxBids`. **core-ts:** `newDeadline` clamps only with a number.
+- **Decisions:** the owner's up front (0.13.2; ADR-F12 drafted `proposed`, accepted at the merge; split past ~4 h).
+  Split: **F23a** takes the fakes, the sim, today's rooms and AC 5's lobby e2e. Outside `owns`: one line in the V1
+  claim screen (`recipientName` nullable), `bid-answer.ts`'s guard (plan D9).
+- **Risk:** live/clock (lifecycle-only, the ping rule, gap rule per sub kind), money (live joins in MSW), the gate.
+
+## Automated gate
+(filled at the end)
+
+## Acceptance criteria
+| AC | Status | Evidence |
+|---|---|---|
+| 1 | PASS | `d26e975` holds only the sync's 6 files; `pnpm contract:sync --check` clean; `contract.test.ts` coverage: 41 user operations (27 + 14), every default answer through Ajv (1158 tests in that file) |
+| 2 | PASS | `implemented.test.ts` 9/9: live refuses an operation, an inline body, a `$ref`'d body field, a query parameter (and an enum value via `unimplementedIn`) with `NOT_AVAILABLE_YET`, `fetch` never called; mock sends all four |
+| 3 | PASS | `client.test.ts` › contract 0.13 (F23), 8 tests; the silent-socket test rewritten to two missed pongs |
+| 4 | PASS | `clock.test.ts` › newDeadline without a hard stop (13 tests); every golden row as before |
+| 5 | SPLIT → F23a | today's e2e passes unchanged on F23's client and MSW (523/523 static, mock build); the lobby e2e is F23a's AC 1 |
+| 6 | PASS | below: Tests deleted and rewritten |
+| 7 | (pending) | the final `pnpm verify` under the lock |
+
+## Tests proven
+| Test | What was broken | Result |
+|---|---|---|
+| `clock.test.ts` › newDeadline without a hard stop (13 tests) | null treated as the 3 h stop (`?? 10800`) | 3 failed (hard_stop_caps, hard_stop_with_pause, never clamps); restored 176/176 |
+| `implemented.test.ts` (4 live refusals) | the gate lets every request through (`if (hit && false)`) | 4 failed; restored 9/9 |
+| `contract.test.ts` › join: open while LIVE (a late join) | the 0.12 rule (`status !== "SCHEDULED"` closes) | failed; restored |
+| `contract.test.ts` › bidLog: while PAUSED, 403 NOT_REGISTERED | no player check | failed; restored 1158/1158 |
+| `client.test.ts` › silent socket … two pings unanswered | the missed-pong rule removed | failed; restored |
+| contract 0.13 › lobby answers the sub; lifecycle ahead isn't a gap | `lobby` not treated as the sub's answer | 2 failed |
+| contract 0.13 › lifecycle ahead of the lobby isn't a gap | a lifecycle message outside the room counted as a gap | 2 failed |
+| contract 0.13 › lifecycle-only for 30 s | the snapshot wait armed for it | 1 failed |
+| contract 0.13 › postponed moves the start; lifecycle-only takes it | `startAt` ignored | 2 failed |
+| contract 0.13 › paused remainingMs | the view ignores `remainingMs` | 1 failed |
+| contract 0.13 › ping cadence | the idle cadence 2 s | 1 failed |
+| contract 0.13 › no ticket without a session | the session check removed | 1 failed |
+| contract 0.13 › maxBids | `you.maxBids` ignored | 1 failed; restored 232/232 |
+
+## Tests deleted and rewritten (AC 6)
+| File | Change | Why |
+|---|---|---|
+| `packages/api/src/mocks/contract.test.ts` | "join: closed once the drop is live" → three cases (open while LIVE before the deadline, closed while PAUSED, closed at 0:00); counts 27 → 41 operations, 146 → 215 coded scenarios, 11 → 16 LOST; codes deduped; `unknownFields` follows `oneOf`; the mark keywords added to Ajv; new ticket and bid-log cases | JOIN_CLOSED no longer means "started" (B20); 0.13's operations and codes; `OtpVerifyResult` is a `oneOf` |
+| `packages/api/src/mocks/browser-support.test.ts` | the ticket request carries a session | no spectator tickets (B21) |
+| `packages/live/src/client.test.ts`, `react.test.tsx` | the harnesses' API clients carry a mock token; "a silent socket … replaced at 6 s" → "… once two pings in a row go unanswered" | no ticket without a session; the 0.13 ping rule |
+| `packages/live/src/view.test.ts` | two pause tests send the pre-B21 `paused` (`beforeB21`) | they test the worked-out frozen clock; `remainingMs` now wins when sent |
+| `packages/live/src/ws-types.test.ts` | `lobby`, `lobby.tick` samples; `paused` and `postponed` in their 0.13 shape | every server message has a sample |
+| `scripts/sync-contracts.test.mjs` | "every table is empty" → "the tables hold 0.13's marks"; two `toEqual` → `toMatchObject` | 0.12.1 had no marks; 0.13.2 has them |
+| `apps/miniapp/src/lib/live-demo/sim.test.ts` | the deadline check without `maxDurationS` | the sim plays no hard stop (F37 touches no caller) |
+| `e2e/check-screen.spec.ts` | the not-found link's self-test and pin entry deleted | its V1-exempt row is gone (the link is 48 px now) |
+| new | `packages/api/src/implemented.test.ts`; `clock.test.ts` and `client.test.ts` blocks | AC 2–4 |
+
+## Self-review
+- Server is right, idempotency, money: no screen changed what it shows; MSW decides joins on its clock; no santim
+  maths added. The gate refuses before sending, so a refused write consumed no key on the server.
+- Clock: `newDeadline` stays the only deadline maths (core-ts); the sim calls it without the cap.
+- Static export, boundaries: no route, `next.config` or package boundary change; `packages/api` takes no new
+  dependency (plan D3).
+- Privacy: no phone number shown; MSW's handle and OTP answers carry no number.
+- Copy: none added (the V1 claim screen's empty-name fallback adds no string).
+- Docs: plan Files/D9 and the split match the commits.
+
+## Review findings
+(after the panel)
+
+## Gaps
+- `GET /config`, OTP, sign-up, handles, notifications, winners, my drops and by-code answer stateless defaults; their
+  screen tasks (F25, F30–F33) make them stateful.
+- The lobby on today's fakes and rooms is F23a's: until then e2e doesn't exercise `lobby` end to end (unit tests do).
+- F22c's AC 2 cross-check against drop-backend's `contract_marks` wasn't re-run by hand (BACKLOG F22c row).
+
+## What changed
+(at the end)
+
+## Deviations from the design
+None: no screen changed (the not-found link's height only).
+
+## Contract requests
+None. The request statuses (001–020) are the PM's to update (BACKLOG).
+
+## Follow-ups
+- F23a (split): the fakes, the sim, today's rooms, the lobby e2e.
+- The owner: accept ADR-F12 (proposed) at the merge.
+- `.prettierignore` doesn't list `packages/api/src/schema.d.ts`: a `prettier --write` over `src` reformats it and
+  `--check-generated` then fails (found here; regenerated with `CONTRACTS_SRC=contracts pnpm contract:sync`).

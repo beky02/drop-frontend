@@ -440,7 +440,8 @@ export function requestBodySchemas(openapi) {
   for (const [path, item] of Object.entries(openapi.paths ?? {})) {
     for (const method of ["get", "put", "post", "delete", "patch"]) {
       const ref = item?.[method]?.requestBody?.content?.["application/json"]?.schema?.$ref;
-      const name = typeof ref === "string" ? /^#\/components\/schemas\/([^/]+)$/.exec(ref)?.[1] : undefined;
+      const name =
+        typeof ref === "string" ? /^#\/components\/schemas\/([^/]+)$/.exec(ref)?.[1] : undefined;
       if (name) out[`${method.toUpperCase()} ${path}`] = name;
     }
   }

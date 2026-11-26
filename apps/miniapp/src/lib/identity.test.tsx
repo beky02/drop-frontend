@@ -137,7 +137,10 @@ async function mount(bridge: MockTelebirr = createMockTelebirr(), { chip = false
   );
   await act(() => app.session.start());
   const signedIn = app.session.getSnapshot().status === "signed-in";
-  await screen.findByText(signedIn ? `live ${mock.db.wallet.balanceSantim}` : "live no balance");
+  // Signed out there is no socket (0.13.0: no spectator tickets), so nothing goes live.
+  await screen.findByText(
+    signedIn ? `live ${mock.db.wallet.balanceSantim}` : "connecting no balance",
+  );
   seed(queryClient);
   return { app, queryClient, live, renders, chips };
 }
@@ -198,18 +201,21 @@ describe("a hand-over to another identity", () => {
     expect(chips.slice(fromChip).map((r) => r.balance)).not.toContain(previous);
   });
 
-  it("a fall to anonymous: the same, and the new socket's ticket has no token", async () => {
+  // 0.13.0 (B21): no spectator tickets: signed out, the new client asks for none and opens no socket.
+  it("a fall to anonymous: the same, and the new client asks for no ticket (no spectators)", async () => {
     const bridge = createMockTelebirr();
-    const { app, queryClient, renders } = await mount(bridge);
+    const { app, queryClient, renders, live } = await mount(bridge);
     const previous = mock.db.wallet.balanceSantim;
     const from = renders.length;
     refuseNextRefresh(mock);
     bridge.isInTelebirr = () => false;
     await request(queryClient);
-    await waitFor(() => expect(sockets()).toEqual(["closed", "open"]));
-    await screen.findByText("live no balance");
+    await waitFor(() => expect(sockets()).toEqual(["closed"]));
+    await screen.findByText("connecting no balance");
 
     expect(app.session.getSnapshot()).toMatchObject({ status: "anonymous", identity: 1 });
+    // The new client's one ticket waited for the session, which settled signed out (a 401): then it waits for one.
+    await waitFor(() => expect(live.getClient().view(DROP).stopped).toBe("noSession"));
     expect(tickets()).toEqual([true, false]);
     expect(cachedSeeds(queryClient)).toEqual(PUBLIC);
     expect(shownSinceHandOver(renders, from)).not.toContain(previous);
@@ -219,13 +225,16 @@ describe("a hand-over to another identity", () => {
     ["anonymous", (bridge: MockTelebirr) => (bridge.isInTelebirr = () => false)],
     ["an error", (bridge: MockTelebirr) => (bridge.authOutcome = "failed")],
   ])(
-    "a sign-in after %s: the spectator's socket is replaced by the user's, whose ticket waits for the sign-in",
+    "a sign-in after %s: no socket before it (0.13.0: no spectators), then the user's, whose ticket waits for the sign-in",
     async (_, unavailable) => {
       const bridge = createMockTelebirr();
       const undo = { isInTelebirr: bridge.isInTelebirr, authOutcome: bridge.authOutcome };
       unavailable(bridge);
       const { app, queryClient, live } = await mount(bridge);
+      // Its ticket waited for the session, which settled without one (a 401): then no socket, no retry.
+      await waitFor(() => expect(live.getClient().view(DROP).stopped).toBe("noSession"));
       expect(tickets()).toEqual([false]);
+      expect(sockets()).toEqual([]);
       Object.assign(bridge, undo);
       // telebirr takes its time: the new client subscribes and asks for a ticket meanwhile (review L2).
       let release = () => {};
@@ -236,15 +245,18 @@ describe("a hand-over to another identity", () => {
         return getAuthCode();
       };
       const retried = app.session.retry();
-      await waitFor(() => expect(sockets()).toEqual(["closed"]));
-      await waitFor(() => expect(live.getClient().view(DROP).connection).toBe("connecting"));
-      expect(app.sent.filter((r) => r.path === "/live/ticket")).toHaveLength(1);
+      await waitFor(() =>
+        // The mount's refused ticket; the new client's waits inside the sign-in (not sent yet).
+        expect(app.sent.filter((r) => r.path === "/live/ticket")).toHaveLength(1),
+      );
+      expect(live.getClient().view(DROP).connection).toBe("connecting");
+      expect(sockets()).toEqual([]);
       release();
       await act(() => retried);
       await screen.findByText(`live ${mock.db.wallet.balanceSantim}`);
 
       expect(app.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
-      expect(sockets()).toEqual(["closed", "open"]);
+      expect(sockets()).toEqual(["open"]);
       expect(tickets()).toEqual([false, true]);
       expect(cachedSeeds(queryClient)).toEqual(PUBLIC);
     },

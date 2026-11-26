@@ -43,15 +43,7 @@ export type ServerMessage =
  */
 export type Snapshot = Base & {
   type: "snapshot";
-  status:
-    | "SCHEDULED"
-    | "POSTPONED"
-    | "LIVE"
-    | "PAUSED"
-    | "CLOSED"
-    | "AWARDED"
-    | "NO_WINNER"
-    | "CANCELLED";
+  status: "SCHEDULED" | "POSTPONED" | "LIVE" | "PAUSED" | "CLOSED" | "AWARDED" | "NO_WINNER" | "CANCELLED";
   startAt: IsoTime;
   startedAt?: string | null;
   pausedTotalMs?: number;

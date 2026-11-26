@@ -598,6 +598,13 @@ export function createLiveClient({
     if (gen !== generation) return;
     if (ticket === null) {
       const problem = toProblem(failure);
+      // The session settled signed out while the ticket waited for it (0.13.0: a 401): wait for a session, no backoff.
+      if (hasSession !== undefined && !hasSession()) {
+        noSession = true;
+        watchForSession();
+        refreshAll();
+        return;
+      }
       if (problem.code !== "NETWORK") tell("onTicketError", () => onTicketError?.(problem));
       // A busy 503 (or a 429) says when to come back: never sooner (the contract's Retry-After).
       const retryAfterS = "retryAfterS" in problem ? (problem.retryAfterS ?? 0) : 0;

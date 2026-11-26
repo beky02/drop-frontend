@@ -462,7 +462,8 @@ describe("a new client when the session's identity changes (SEC2, F02d)", () => 
     expect(mock.log.map((entry) => [entry.op, entry.authenticated])).toEqual([
       ["POST /live/ticket", true],
     ]);
-    session.publish("anonymous", { handOver: true });
+    // Another identity signs in (0.13.0: a hand-over to signed-out opens no socket at all, identity.test.tsx).
+    session.publish("signed-in", { handOver: true });
     await run(50);
     expect(fake.connections.map((c) => [c.ticket, c.state])).toEqual([
       ["mock-ticket-1", "closed"],

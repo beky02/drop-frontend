@@ -648,7 +648,13 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     expect(pending.length).toBeGreaterThan(0);
     const committed = readFileSync(join(REPO, GENERATED.marks), "utf8");
     expect(committed).toBe(await generateMarks(openapi, ws, CURRENT));
-    expect(evaluate(committed)).toEqual({ NOT_IMPLEMENTED: tables, PENDING: pending });
+    const generated = evaluate(committed);
+    expect(generated.NOT_IMPLEMENTED).toEqual(tables);
+    expect(generated.PENDING).toEqual(pending);
+    // F22c C1: a `$ref`'d body's component, so its marked fields gate the operation (PreferencesPatch, B22).
+    expect(generated.REQUEST_BODY_SCHEMAS).toMatchObject({
+      "PATCH /me/preferences": "PreferencesPatch",
+    });
   });
 
   it("a refused mark fails the sync and writes nothing", SLOW, () => {
