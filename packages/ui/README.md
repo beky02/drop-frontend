@@ -1,7 +1,7 @@
 # @drop/ui
 
-The design system: `tokens.css` (design-spec §2), `styles.css` (Tailwind v4 entry: the tokens as the only theme
-colours, type, radii, motion) and the components from design-spec §3, each with a Storybook story per state and a
+The design system: `tokens.css` (the V2 handoff's `docs/handoff/tokens/tokens.css`, F21a), `styles.css` (Tailwind v4
+entry: the tokens as the only theme colours, type, radii, shadows, spacing, motion) and the components from design-spec §3, each with a Storybook story per state and a
 behaviour test.
 
 **Built in:** F01a (Tailwind entry, font stacks, Storybook setup); F03a (tokens, harness, primitives); F02c
@@ -12,20 +12,45 @@ phases, bid button, status, spend, feed and leader rows, haptics); F04a (`DropCa
 
 ## Tokens → utilities
 
-`tokens.css` declares the spec's names (`--c-indigo`, `--c-phase-3`…); `styles.css` maps each to a utility and
-removes Tailwind's default palette, so only token colours exist (`bg-slate-900` produces nothing).
-`src/tokens.test.ts` fails when `tokens.css` and design-spec §2 disagree.
+`tokens.css` is the handoff's file as written (`--c-stage`, `--r-pill`, `--t-h1`…) with three deviations: 48 px taps,
+the self-hosted Inter, Amharic text at line-height 1.5. `styles.css` maps every token to a utility under its own
+name and removes Tailwind's default palette, type sizes and radii (`bg-slate-900` produces nothing).
+`src/tokens.test.ts` fails when `tokens.css` and the handoff disagree, when a V1 name changes value, or when a file
+mixes V1 and V2 names; `src/contrast.test.ts` when a text colour drops under AA on a surface it may sit on.
+
+**V2 (new code) uses the handoff's names:**
 
 | Kind | Utilities |
 | --- | --- |
-| Colour | `bg-` / `text-` / `border-` + `indigo`, `indigo-2`, `mint`, `mint-busy`, `link`, `paper`, `surface`, `line`, `text-2`, `text-3`, `tag`, `phase-1…4`, `final-bg`, `leading(-bg)`, `outbid(-bg)`, `offline`, `danger-bg`, `practice-bg`, `toast`, `white`, `scrim` |
-| Type | `text-display` 26/34/700 · `text-title` 18/24/700 · `text-body` 15/24 · `text-small` 13/18 (Amharic 13/20) · `text-micro` timestamps 12/16 (Amharic 13/20) · `text-clock` 56/800/−1 px (+ `tabular-nums`) |
-| Shape | `rounded-chip` 12 · `rounded-btn` 16 · `rounded-card` 20 · `rounded-sheet` 24 · `min-h-14` (56, the big button) / `min-h-13` (52) / `min-h-12` (48, the minimum target) |
-| Elevation | `shadow-sheet` (sheets, the bottom bar) · `shadow-toast` |
-| Motion | `motion-safe:animate-sheet-in` · `motion-safe:animate-banner-in` · `motion-safe:animate-clock-pulse` (1 → 1.06 each second) · `motion-safe:animate-confetti` (one fall, F08a) — always behind `motion-safe:` |
+| Colour | `bg-` / `text-` / `border-` / `fill-`… + `indigo(-2, -tint)`, `mint(-pressed)`, `link`, `white`, `paper`, `stage`, `line(-soft, -strong)`, `text`, `text-2` (body secondary #3d3d5c), `text-3` (captions #55557a), `muted` (icons on white or paper only; placeholders: the owner's call, 3.3:1), `disabled-bg`, `disabled-text`, `handle`, `overlay`, `red(-text, -tint)`, `green-tint`, `green-text`, `amber-tint`, `amber-text`, `yellow-tint`, `yellow-text`, `yellow-strong`, `avatar-1…4(-fg)` |
+| Type | `text-clock-live` 60/64/800/−1 px · `text-clock-card` 30/34/800 · `text-h1` 26/33 · `text-h2` 22/28 · `text-h3` 20/26 · **`text-v2-title`** 18/24 · `text-body-l` 16/22 (all 700) · **`text-v2-body`** 15/20 (rows; paragraphs want 22: F24) · `text-body-s` 14/20 · `text-caption` 13/18 · `text-micro` 12/16. Amharic (line-height ≥ 1.5, design-spec §2.2): H1 26/39, H2 22/33, H3 20/30, Title 18/27, Body L 16/24, Body 15/23, Body S 14/21, Caption 13/20, Micro 13/20; the clocks keep theirs |
+| Shape | `rounded-xs` 4 · `rounded-sm` 8 · `rounded-md` 12 · `rounded-box` 14 · **`rounded-v2-card`** 16 · **`rounded-v2-btn`** 18 · `rounded-lg` 20 · `rounded-sheet` 24 · `rounded-pill` |
+| Elevation | `shadow-1` · `shadow-card` · `shadow-float` · `shadow-sheet` (sheets, toasts, sticky bars) · `inset-shadow-ring-1` / `-ring-focus` / `-ring-error` (stack with a shadow) |
+| Spacing, sizes | `p-s-1…s-10` (4, 6, 8, 10, 12, 14, 16, 20, 24, 32) · `px-page-x` / `px-page-x-auth` · `h-header-h`, `h-backbar-h`, `h-bottomnav-h`, `h-btn-h` (56), `h-btn-h-2` (48), `min-h-tap-min` (48), `h-field-h`, `h-phone-field-h`, `h-otp-box-h`, `h-chip-h`, `h-pill-h`, `max-w-frame-w`. Tailwind's numeric scale stays (`p-4` is 16) |
+| Motion | `duration-fast` 150 ms · `duration-base` 250 ms (0 under reduced motion) · `ease-standard` |
 
-Contrast: `offline` is for icons, bars and the large clock only (3.3:1); offline text is `text-2`. Mint buttons
-carry `indigo` text.
+The four **bold** names differ from the handoff's (`--r-card`, `--r-btn`, `--t-body`, `--t-title`) because V1 holds
+`rounded-card`, `rounded-btn`, `text-body` and `text-title` (18/24 in Amharic too) with other values until F36. Weights are Tailwind's `font-normal`,
+`font-semibold`, `font-bold`, `font-extrabold` (clock digits and the prize amounts the boards show at 800,
+design-spec §2.3). Tailwind's default shadows, inset shadows, drop shadows and `leading-*` are off, like its palette.
+
+**V1 code (until F36) keeps its names:** the colours above that V1 shares (`indigo`, `indigo-2`, `mint`, `link`,
+`white`, `paper`, `line`), `v1-secondary` and `v1-body` (never `text-2`/`text-3`), `shadow-v1-sheet` (never
+`shadow-sheet`), `surface`, `tag`, `mint-busy`, `phase-1…4`, `final-bg`, `leading(-bg)`, `outbid(-bg)`, `offline`,
+`danger-bg`, `practice-bg`, `toast`, `scrim`, `shadow-toast`; `text-display` 26/34/700, `text-title` 18/24/700, `text-body`
+15/24, `text-small` 13/18 (Amharic 13/20), `text-micro`, `text-clock` 56/800; `rounded-chip` 12, `rounded-btn` 16,
+`rounded-card` 20, `rounded-sheet`; `min-h-14` / `min-h-13` / `min-h-12` (48, the minimum target). V1's files are
+listed in `src/v1-files.txt`: a V2 task that rewrites one in place deletes its line, a new file of a V1 screen adds
+one.
+
+Motion (both): `motion-safe:animate-sheet-in` · `motion-safe:animate-banner-in` · `motion-safe:animate-clock-pulse`
+(1 → 1.06 each second) · `motion-safe:animate-confetti` (one fall, F08a), always behind `motion-safe:`. Under
+reduced motion `duration-fast`/`-base` are 0 ms, so no `transitionend` fires: never wait on it.
+
+Contrast (`src/contrast.test.ts`): `offline` (V1) and `muted` are for icons, bars and the large clock only (3.3:1 on
+white, under 3:1 on every other light surface); V1's offline text is `v1-secondary`. Mint buttons carry `indigo` text.
+Open for the owner before F24: white initials on `avatar-2` and `avatar-4` (AA only as large text), `muted`
+placeholders (under AA), the focus ring on indigo surfaces (1:1).
 
 ## Components
 
