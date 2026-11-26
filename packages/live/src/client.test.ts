@@ -1684,3 +1684,208 @@ describe("resync: the user's state again after joining while watching (F07a)", (
     ).toBeNull();
   });
 });
+
+// F23 AC 3: contract 0.13's socket rules (B21, B25): the lobby, lifecycle-only subs, a postpone that moves the start,
+// a paused clock from `remainingMs`, the ping cadence and the missed pongs, and no ticket without a session.
+describe("contract 0.13 (F23)", () => {
+  it("a lobby answers the sub and its ticks replace it: the view is the lobby's clock and counts, no room", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "lobby",
+      dropId: DROP,
+      subReplies: [{ messages: [story.lobby(3410, 2200)] }],
+      steps: [
+        {
+          afterMs: 1000,
+          do: "send",
+          messages: [story.lobbyTick(3411, 2201, { registeredCount: 1290 })],
+        },
+      ],
+    });
+    const drop = follow(client);
+    await run(500);
+    expect(drop.view).toMatchObject({ mode: "lobby", snapshot: null, you: null, status: "LIVE" });
+    expect(drop.view.lobby).toMatchObject({
+      bidCount: 3410,
+      registeredCount: 1284,
+      joinOpen: true,
+    });
+    expect(drop.view.connection).toBe("live");
+    await run(1000);
+    expect(drop.view.lobby).toMatchObject({
+      type: "lobby.tick",
+      bidCount: 3411,
+      registeredCount: 1290,
+    });
+    // The clock: the tick's deadline (2201 + 52 s) on the server's clock.
+    expect(Math.round(drop.view.remainingMs(Date.now())! / 1000)).toBe(52);
+    // No snapshot wait replaced the socket: the lobby answered the sub.
+    await run(10_000);
+    expect(fake.connections).toHaveLength(1);
+    expect(fake.subs(DROP)).toBe(1);
+  });
+
+  it("a lifecycle message ahead of the lobby's seq isn't a gap (no re-sub); on a room sub it is one", async () => {
+    const lobby = setup();
+    lobby.fake.play({
+      name: "lobby-ahead",
+      dropId: DROP,
+      subReplies: [{ messages: [lobby.story.lobby(3410, 2200)] }],
+      steps: [{ afterMs: 500, do: "send", messages: [lobby.story.paused(3415, 2201)] }],
+    });
+    const inLobby = follow(lobby.client);
+    await run(2000);
+    expect(lobby.fake.subs(DROP)).toBe(1);
+    expect(inLobby.view.lobby).toMatchObject({ status: "PAUSED" });
+    expect(inLobby.view.remainingMs(Date.now())).toBe(52_000); // the pause's own remainingMs
+    lobby.client.close();
+
+    const room = setup();
+    room.fake.play({
+      name: "room-ahead",
+      dropId: DROP,
+      subReplies: [{ messages: [room.story.snapshot(3410, 2200)] }],
+      steps: [{ afterMs: 500, do: "send", messages: [room.story.paused(3415, 2201)] }],
+    });
+    follow(room.client);
+    await run(2000);
+    expect(room.fake.subs(DROP)).toBe(2); // the gap's re-sub
+  });
+
+  it("a lifecycle-only sub (SCHEDULED, not joined) never replaces its socket in 30 s, and takes its lifecycle messages", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "lifecycle-only",
+      dropId: DROP,
+      subReplies: [{ messages: [] }],
+      steps: [{ afterMs: 20_000, do: "send", messages: [story.postponed(0, -600, 86_400)] }],
+    });
+    const views: LiveDrop[] = [];
+    client.subscribe(DROP, () => views.push(client.view(DROP)), { lifecycleOnly: true });
+    await run(30_000);
+    expect(fake.connections).toHaveLength(1);
+    expect(fake.connections[0]!.state).toBe("open");
+    expect(fake.subs(DROP)).toBe(1);
+    expect(client.view(DROP).moved).toMatchObject({ startAt: story.at(86_400) });
+    expect(client.view(DROP).end).toBeNull();
+  });
+
+  it("postponed with a new start moves the room's start and ends nothing; without one (before B25) it ends the drop", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "moved",
+      dropId: DROP,
+      subReplies: [{ messages: [story.scheduled(-600)] }],
+      steps: [{ afterMs: 500, do: "send", messages: [story.postponed(0, -599, 86_400)] }],
+    });
+    const drop = follow(client);
+    await run(1500);
+    expect(drop.view.status).toBe("SCHEDULED");
+    expect(drop.view.snapshot?.startAt).toBe(story.at(86_400));
+    expect(drop.view.moved).toMatchObject({ postponedFromStartAt: story.at(0) });
+    expect(drop.view.end).toBeNull();
+    client.close();
+
+    const old = setup();
+    old.fake.play({
+      name: "funding-gate",
+      dropId: DROP,
+      subReplies: [{ messages: [old.story.scheduled(-1800)] }],
+      steps: [{ afterMs: 500, do: "send", messages: [old.story.postponed(0, -1799)] }],
+    });
+    const ended = follow(old.client);
+    await run(1500);
+    expect(ended.view.status).toBe("POSTPONED");
+    expect(ended.view.end).toMatchObject({ type: "postponed" });
+  });
+
+  it("a paused room reads the clock's time left from the pause's remainingMs", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "paused",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [{ afterMs: 500, do: "send", messages: [story.paused(3410, 2201, 41_250)] }],
+    });
+    const drop = follow(client);
+    await run(1500);
+    expect(drop.view.status).toBe("PAUSED");
+    expect(drop.view.remainingMs(Date.now())).toBe(41_250);
+    await run(10_000);
+    expect(drop.view.remainingMs(Date.now())).toBe(41_250); // frozen
+  });
+
+  it("pings every 2 s while a followed drop runs and the page is visible, every 5 s otherwise", async () => {
+    const running = setup();
+    running.fake.play({
+      name: "running",
+      dropId: DROP,
+      subReplies: [{ messages: [running.story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    follow(running.client);
+    await run(100);
+    const at0 = running.fake.received.filter((m) => m.type === "ping").length;
+    await run(10_000);
+    expect(running.fake.received.filter((m) => m.type === "ping").length - at0).toBe(5);
+    running.client.close();
+
+    const scheduled = setup();
+    scheduled.fake.play({
+      name: "scheduled",
+      dropId: DROP,
+      subReplies: [{ messages: [scheduled.story.scheduled(-600)] }],
+      steps: [],
+    });
+    follow(scheduled.client);
+    await run(100);
+    const s0 = scheduled.fake.received.filter((m) => m.type === "ping").length;
+    await run(10_000);
+    expect(scheduled.fake.received.filter((m) => m.type === "ping").length - s0).toBe(2);
+  });
+
+  it("asks for no ticket without a session; the session's sign-in work wakes it and it connects", async () => {
+    const fake = createFakeLive({ validateClient: createSchemaValidator("ClientMessage") });
+    let token: string | null = null;
+    let wake: (() => void) | undefined;
+    const client = createLiveClient({
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => token }),
+      WebSocket: fake.WebSocket,
+      validate: createSchemaValidator(),
+      random: () => 0,
+      hasSession: () => token !== null,
+      waitForSession: () => null,
+      onSessionWork: (began) => {
+        wake = began;
+        return () => (wake = undefined);
+      },
+    });
+    clients.push(client);
+    const drop = follow(client);
+    await run(5000);
+    expect(drop.view.stopped).toBe("noSession");
+    expect(fake.connections).toHaveLength(0);
+    expect(mock.log.filter((entry) => entry.op === "POST /live/ticket")).toEqual([]);
+
+    token = "mock-access-1";
+    wake?.();
+    await run(1000);
+    expect(fake.connections).toHaveLength(1);
+    expect(drop.view.stopped).toBeNull();
+  });
+
+  it("maxBids comes from you.maxBids (B20), else the ladder's length", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "max-bids",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [{ afterMs: 500, do: "send", messages: [story.you(3410, 2200, { maxBids: 8 })] }],
+    });
+    const drop = follow(client);
+    await run(200);
+    expect(drop.view.maxBids).toBe(10);
+    await run(1000);
+    expect(drop.view.maxBids).toBe(8);
+  });
+});
