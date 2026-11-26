@@ -448,9 +448,62 @@ describe("state-driven answers", () => {
       409,
       "JOIN_CLOSED",
     ],
+    // 0.13.0 (B21, ADR-019 §3–4): no spectator ticket; the bid log while LIVE or PAUSED is for the drop's players.
     [
-      "join: closed once the drop is live, even for a registered user (drop-backend checks closed first)",
+      "liveTicket: 401 without a session",
       () => {},
+      "POST /live/ticket",
+      () => anonymous.POST("/live/ticket"),
+      401,
+      "UNAUTHENTICATED",
+    ],
+    [
+      "bidLog: while LIVE, 401 without a session",
+      () => {},
+      "GET /drops/{dropId}/bids",
+      () => anonymous.GET("/drops/{dropId}/bids", drop(galaxy)),
+      401,
+      "UNAUTHENTICATED",
+    ],
+    [
+      "bidLog: while PAUSED, 403 NOT_REGISTERED for a user who hasn't joined",
+      () => {
+        mock.db.drops[galaxy]!.status = "PAUSED";
+        delete mock.db.myDrops[galaxy];
+      },
+      "GET /drops/{dropId}/bids",
+      (c) => c.GET("/drops/{dropId}/bids", drop(galaxy)),
+      403,
+      "NOT_REGISTERED",
+    ],
+    [
+      "bidLog: public once the drop has ended",
+      () => {},
+      "GET /drops/{dropId}/bids",
+      () => anonymous.GET("/drops/{dropId}/bids", drop(won)),
+      200,
+      null,
+    ],
+    // 0.13.0 (B20, ADR-019): joining stays open while LIVE before the deadline; closed while PAUSED or at 0:00.
+    [
+      "join: open while LIVE before its deadline (a late join)",
+      () => void delete mock.db.myDrops[galaxy],
+      "POST /drops/{dropId}/registrations",
+      joinOn(galaxy),
+      201,
+      null,
+    ],
+    [
+      "join: closed while PAUSED",
+      () => void (mock.db.drops[galaxy]!.status = "PAUSED"),
+      "POST /drops/{dropId}/registrations",
+      joinOn(galaxy),
+      409,
+      "JOIN_CLOSED",
+    ],
+    [
+      "join: closed once the live clock reaches 0:00, even for a registered user (closed is checked first)",
+      () => void (mock.db.drops[galaxy]!.deadlineAt = new Date(Date.now() - 1000).toISOString()),
       "POST /drops/{dropId}/registrations",
       joinOn(galaxy),
       409,

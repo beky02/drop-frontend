@@ -29,14 +29,17 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
           code: "JOIN_CLOSED" | "INSUFFICIENT_FUNDS",
           extras: Parameters<typeof problemBody>[2] = {},
         ) => info.response(409).json(problemBody(409, code, extras), PROBLEM_INIT);
-        // drop-backend's order, for what the mock models: closed first (open from registrationOpensAt to the start,
-        // while SCHEDULED), then an existing registration, then the money. Its FLAG_OFF, EXCLUDED and ON_BREAK checks
-        // (between closed and the existing registration) come from scenarios here, not from state.
+        // drop-backend's order, for what the mock models: closed first, then an existing registration, then the
+        // money. Its FLAG_OFF, EXCLUDED and ON_BREAK checks (between closed and the existing registration) come from
+        // scenarios here, not from state. Open (0.13.0, B20, ADR-019): SCHEDULED from registrationOpensAt (also past
+        // startAt until the engine starts it), and LIVE before its deadline; closed while PAUSED, cancelled or over.
         const t = now().getTime();
-        if (drop.status !== "SCHEDULED" || t >= Date.parse(drop.registrationClosesAt)) {
+        const liveOpen =
+          drop.status === "LIVE" && drop.deadlineAt != null && t < Date.parse(drop.deadlineAt);
+        if (drop.status !== "SCHEDULED" && !liveOpen) {
           return reject("JOIN_CLOSED", { detail: "registration for this drop is closed" });
         }
-        if (t < Date.parse(drop.registrationOpensAt)) {
+        if (drop.status === "SCHEDULED" && t < Date.parse(drop.registrationOpensAt)) {
           return reject("JOIN_CLOSED", {
             detail: `registration opens at ${drop.registrationOpensAt}`,
           });

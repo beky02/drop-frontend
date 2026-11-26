@@ -120,7 +120,14 @@ describe("where mock tickets point (F05b)", () => {
 
   it("a mock answers a request without intercepting the network (fetch), so a Node test can open real sockets too", async () => {
     const api = createMockApi({ liveUrl: `${LOCAL_LIVE_URL}?scope=t1` });
-    const post = () => api.fetch(new Request(`${MOCK_BASE_URL}/live/ticket`, { method: "POST" }));
+    // 0.13.0 (B21): a ticket needs a session.
+    const post = () =>
+      api.fetch(
+        new Request(`${MOCK_BASE_URL}/live/ticket`, {
+          method: "POST",
+          headers: { Authorization: "Bearer mock-access-1" },
+        }),
+      );
     const first = await (await post()).json();
     const second = await (await post()).json();
     expect(first).toMatchObject({ ticket: "mock-ticket-1", url: `${LOCAL_LIVE_URL}?scope=t1` });
