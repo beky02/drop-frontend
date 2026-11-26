@@ -1,0 +1,127 @@
+// The `drops` area's reads (`/drops…` but a drop's registrations, the user's own state in it and its bids, F22a's path
+// rule): Home's lists, a drop's detail, its share text and its result.
+import { queryOptions } from "@tanstack/react-query";
+import { asSpectator, type ApiClient } from "../client";
+import { toProblem, unwrap } from "../problem";
+import type { paths } from "../schema";
+import type { QueryPart } from "./keys";
+
+/**
+ * A Home tab: `GET /drops?status=` (contract 0.5.0: live = LIVE, PAUSED; upcoming = SCHEDULED; results = every final
+ * status, POSTPONED included).
+ */
+export type DropsTab = NonNullable<paths["/drops"]["get"]["parameters"]["query"]>["status"];
+
+const keys = {
+  /** Every tab, with or without a session: what a join invalidates. */
+  allDrops: ["drops"] as const,
+  /**
+   * One tab. `signedIn` is part of the key because a bearer token changes the answer (every item then carries
+   * `isRegistered`): an anonymous answer is never served to a signed-in user.
+   */
+  drops: (tab: DropsTab, signedIn: boolean) => ["drops", tab, signedIn] as const,
+  /** One drop's detail, with or without a session: what a join of that drop invalidates. */
+  dropAll: (id: string) => ["drop", id] as const,
+  /** `GET /drops/{dropId}`; `signedIn` for the same reason as `drops` (`isRegistered`). */
+  drop: (id: string, signedIn: boolean) => ["drop", id, signedIn] as const,
+  /**
+   * `GET /drops/{dropId}/result` (D1–D4, F08a). `signedIn` is part of the key because a bearer token adds the caller's
+   * part (`mine`, `refundedSantim`): an anonymous answer is never served to a signed-in user, nor the reverse.
+   */
+  result: (id: string, signedIn: boolean) => ["result", id, signedIn] as const,
+  /** `GET /drops/{dropId}/share`: its text is in the user's language, so the locale is part of the key. */
+  share: (id: string, locale: string) => ["share", id, locale] as const,
+};
+
+/**
+ * `drops`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). A spectator holds the lists, the
+ * detail and the result with `signedIn: false`.
+ */
+export const dropsPart = {
+  keys,
+  spectatorRoots: ["drops", "drop", "result"],
+} satisfies QueryPart;
+
+/** How long a tab's list counts as fresh: a quick app switch or Back doesn't refetch three tabs on 3G (perf P1). */
+export const DROPS_STALE_MS = 30_000;
+
+/**
+ * The first page (20) of one Home tab. `signedIn` must say whether `api` sends a bearer token now: pass the session's
+ * state, and enable the query only once the session has settled. With `signedIn: false` the request never carries a
+ * token (`asSpectator`), so the spectator's key never holds one user's answer (F02e). Fresh for {@link DROPS_STALE_MS}; after that a
+ * focus or a remount refetches it (a "Live" badge is corrected then). A join invalidates it at once.
+ */
+export function dropsQuery(api: ApiClient, tab: DropsTab, signedIn: boolean) {
+  return queryOptions({
+    queryKey: keys.drops(tab, signedIn),
+    staleTime: DROPS_STALE_MS,
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/drops", {
+          params: { query: { status: tab } },
+          middleware: signedIn ? [] : [asSpectator],
+          signal,
+        }),
+      ),
+  });
+}
+
+/**
+ * A3's drop (`GET /drops/{dropId}`): product, ladder, phases, max spend, the registration window and, with a session,
+ * `isRegistered`. `signedIn` must say whether `api` sends a bearer token now; enable it once the session has settled.
+ * With `signedIn: false` the request never carries a token (`asSpectator`, F02e).
+ */
+export function dropQuery(api: ApiClient, id: string, signedIn: boolean) {
+  return queryOptions({
+    queryKey: keys.drop(id, signedIn),
+    // Coming back from telebirr's sheet or the share sheet doesn't refetch it on 3G (perf P2); a join invalidates it.
+    staleTime: DROPS_STALE_MS,
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/drops/{dropId}", {
+          params: { path: { dropId: id } },
+          middleware: signedIn ? [] : [asSpectator],
+          signal,
+        }),
+      ),
+  });
+}
+
+/**
+ * A3's share link and text (`GET /drops/{dropId}/share`, a session only). The answer only changes with the drop's
+ * start or fee, which never change once published, so it is fetched once per drop and locale.
+ */
+export function shareQuery(api: ApiClient, id: string, locale: string) {
+  return queryOptions({
+    queryKey: keys.share(id, locale),
+    staleTime: Infinity,
+    queryFn: ({ signal }) =>
+      unwrap(api.GET("/drops/{dropId}/share", { params: { path: { dropId: id } }, signal })),
+  });
+}
+
+/**
+ * D1–D4's result (`GET /drops/{dropId}/result`): the status, the winner's handle, the total bids, the cancel reason and,
+ * with a session, the caller's part (`mine`, `refundedSantim`). `signedIn` must say whether `api` sends a bearer token
+ * now; enable it once the session has settled. With `signedIn: false` the request never carries a token (`asSpectator`,
+ * F02e). Fresh for {@link DROPS_STALE_MS}: an ended result only changes when its prize is delivered or forfeited.
+ */
+export function resultQuery(api: ApiClient, id: string, signedIn: boolean) {
+  return queryOptions({
+    queryKey: keys.result(id, signedIn),
+    staleTime: DROPS_STALE_MS,
+    // `null`: the drop isn't over, so there is no result yet (409 INVALID_STATE, contract 0.12.0). Every other
+    // refusal stays an error.
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/drops/{dropId}/result", {
+          params: { path: { dropId: id } },
+          middleware: signedIn ? [] : [asSpectator],
+          signal,
+        }),
+      ).catch((error: unknown) => {
+        if (toProblem(error).code === "INVALID_STATE") return null;
+        throw error;
+      }),
+  });
+}
