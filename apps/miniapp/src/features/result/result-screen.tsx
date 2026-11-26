@@ -22,7 +22,6 @@ import {
 } from "@drop/ui";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { Suspense, useId, type ReactNode } from "react";
 import { DropBadge } from "../../components/drop-badge";
 import { GenericError } from "../../components/generic-error";
@@ -32,6 +31,7 @@ import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { cardAction } from "../home/card-action";
 import { resultView, type ResultView } from "./result-view";
+import { useV1DropId } from "../../lib/use-drop-id";
 
 export interface ResultDeps {
   api?: ApiClient;
@@ -58,7 +58,7 @@ export function ResultRoute(deps: ResultDeps) {
 }
 
 function ResultFromUrl(deps: ResultDeps) {
-  const id = useSearchParams().get("id");
+  const id = useV1DropId();
   // Another drop is another result: nothing of this one's state carries over.
   return <ResultScreen key={id ?? ""} dropId={id} {...deps} />;
 }

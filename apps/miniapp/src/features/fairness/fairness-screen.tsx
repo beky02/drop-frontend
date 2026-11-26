@@ -5,7 +5,6 @@ import { useT } from "@drop/i18n";
 import { SettingsRow, States, type RowLinkProps } from "@drop/ui";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { Suspense, useId, type ReactNode } from "react";
 import { BackHeader } from "../../components/back-header";
 import { GenericError } from "../../components/generic-error";
@@ -13,6 +12,7 @@ import { API_BASE_URL, api as appApi } from "../../lib/api";
 import { isDropId } from "../../lib/drop-id";
 import { publicLinks, type PublicLinks } from "../../lib/public-links";
 import { DropLog } from "./drop-log";
+import { useV1DropId } from "../../lib/use-drop-id";
 
 export interface FairnessDeps {
   api?: ApiClient;
@@ -43,7 +43,7 @@ export function FairnessRoute({ api = appApi, links }: FairnessDeps) {
 }
 
 function FairnessFromUrl(deps: Deps) {
-  const id = useSearchParams().get("id");
+  const id = useV1DropId();
   if (id === null) {
     return (
       <Shell back="/settings/">

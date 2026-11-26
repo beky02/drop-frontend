@@ -6,7 +6,6 @@ import { useFormatDate, useT } from "@drop/i18n";
 import { Button, ChevronLeftIcon, LockIcon, States, Stepper, buttonClass, noBreak } from "@drop/ui";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import {
   Suspense,
   useId,
@@ -23,6 +22,7 @@ import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { E3_STEPS, canChangePhone, claimPollMs, claimView } from "./claim-view";
 import { useClaimWrites, type ClaimWrites } from "./use-claim-writes";
+import { useV1DropId } from "../../lib/use-drop-id";
 
 export interface ClaimDeps {
   api?: ApiClient;
@@ -55,7 +55,7 @@ export function ClaimRoute(deps: ClaimDeps) {
 }
 
 function ClaimFromUrl(deps: ClaimDeps) {
-  const id = useSearchParams().get("id");
+  const id = useV1DropId();
   // Another drop is another claim: nothing of this one's state carries over.
   return <ClaimScreen key={id ?? ""} dropId={id} {...deps} />;
 }

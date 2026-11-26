@@ -20,7 +20,7 @@ touches_security: false
 [F21a](../F21a/spec.md) tokens (ACs 1, 5's before/after PNGs, 7) → [F21b](../F21b/spec.md) i18n per namespace
 folders (ACs 2, 7) → [F21d](../F21d/spec.md) each page loads its own copy (ACs 6, 7; split from F21b, the owner,
 26 Nov 2026) → [F21c](../F21c/spec.md) routes, links, slots (ACs 3, 4, 5's `checkScreen()` part, 7).  
-**Depends on:** F20b (the `v1-*` aliases); its e2e runs on F20c's `checkScreen()` and area specs
+**Depends on:** F20b (the `v1-*` aliases); its e2e runs on F20c's `checkScreen()` and F20e's area specs
 (lane B, see Notes)  
 **Read first:** CLAUDE.md rules 1, 8, 10, docs/design/design-spec.md §2.2–2.4 and §3, docs/v2/routes.md, docs/v2/plan.md
 §3–§4, docs/handoff/05-design-system.md, `docs/handoff/tokens/tokens.css`, `docs/handoff/i18n/{en,am}.json` (keys
@@ -88,7 +88,7 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 2. `node scripts/check-i18n.mjs` passes; its tests fail on a missing `am.json`, a key only in one language, and an
    ICU mismatch; `git diff --word-diff` of the moved messages shows no copy change.
 3. Every route in docs/v2/routes.md with a task is in `routes.ts` and has a page; `routes.test.ts` keeps the two in
-   step; `e2e/routes.spec.ts` (F20c's loop over every row, not edited here) opens each placeholder with
+   step; `e2e/routes.spec.ts` (F20e's loop over every row, not edited here) opens each placeholder with
    `checkScreen()` in en and am.
 4. `links.test.ts`: `?id=` written and read, garbage refused (`?code=` with F23/F25). `use-drop-id.test.ts`: `?id=`
    resolves, `?code=` is "not available" for now; `rg 'get\("id"\)'` finds it only in `use-drop-id.ts`,
@@ -101,9 +101,10 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 
 ## Notes
 - F21a and F21b depend on F20b only (lane A). F21c's e2e (AC3, AC5's `checkScreen()` part) runs on F20c's
-  `checkScreen()` (lane B), so **F21c holds its final `pnpm verify` until F20c is merged**; lane B's order stays
-  F22b → F22c → F20c (the owner, 26 Nov 2026). The two share no file: F20c reads `e2e/routes.ts` without editing it,
-  and F21c leaves `e2e/routes.spec.ts` to F20c (its loop takes the new rows as they are).
+  `checkScreen()` and F20e's area specs (lane B), so **F21c holds its final `pnpm verify` until F20e is merged**; lane
+  B's order is F22b → F22c → F20c → F20e (the owner, 26 Nov 2026). The two share no file: F20c and F20e read
+  `e2e/routes.ts` without editing it, and F21c leaves `e2e/routes.spec.ts` to F20e (its loop takes the new rows as they
+  are).
 - design-spec v2 dropped the `## 2. Tokens` table that `tokens.test.ts` parsed. In planning (25 Nov 2026) the test
   was pointed at `docs/design/design-spec-v1.md`, a kept copy of v1, so `main` stays green. This task points the
   test at the handoff's tokens and deletes `design-spec-v1.md`.

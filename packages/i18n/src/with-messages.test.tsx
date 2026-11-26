@@ -103,7 +103,10 @@ describe("WithMessages", () => {
         </p>
       );
     }
-    const changed = { en: { title: "Replaced" }, am: { title: "Replaced" } };
+    const changed = {
+      en: { title: "Replaced", home: "Replaced" },
+      am: { title: "Replaced", home: "Replaced" },
+    };
     const { onError } = mount(
       <WithMessages add={{ notFound }}>
         <WithMessages add={{ notFound: changed, common }}>
