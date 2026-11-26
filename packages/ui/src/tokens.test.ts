@@ -571,6 +571,12 @@ function sourceFiles(): string[] {
   return out;
 }
 
+/**
+ * The scans read every source file of both apps and packages/ui (the kit added ~60): about 1 s alone, past Vitest's
+ * 5 s default when the other lane's suite loads the machine (F24a's gate). The assertions are unchanged.
+ */
+const SCAN_TIMEOUT_MS = 20_000;
+
 describe("V1 and V2 names stay in their own files (until F36)", () => {
   const V1_FILES = new Set(
     read("./v1-files.txt")
@@ -624,47 +630,62 @@ describe("V1 and V2 names stay in their own files (until F36)", () => {
     );
   });
 
-  it("every token a source file reads with var() is declared", () => {
-    // A token removed from tokens.css or the theme that a file still reads inline (`var(--lh-small, 1.5)`) would
-    // silently fall back. Tailwind's own (`--tw-*`), next/font's `--font-inter` and component variables aren't tokens.
-    const known = new Set([
-      ...rules(tokensCss).flatMap((r) => [...r.decls.keys()]),
-      ...theme.keys(),
-    ]);
-    const TOKEN = /^--(c|e|r|t|lh|fs|fw|s|m|ring|color|text|radius|shadow|spacing|font)-/;
-    const unknown = sourceFiles().flatMap((path) =>
-      [...readFileSync(repo(path), "utf8").matchAll(/var\(\s*(--[\w-]+)/g)]
-        .map((m) => m[1]!)
-        .filter(
-          (name) =>
-            TOKEN.test(name) && !name.endsWith("-") && name !== "--font-inter" && !known.has(name),
-        )
-        .map((name) => `${path}: ${name}`),
-    );
-    expect(unknown).toEqual([]);
-  });
+  it(
+    "every token a source file reads with var() is declared",
+    () => {
+      // A token removed from tokens.css or the theme that a file still reads inline (`var(--lh-small, 1.5)`) would
+      // silently fall back. Tailwind's own (`--tw-*`), next/font's `--font-inter` and component variables aren't tokens.
+      const known = new Set([
+        ...rules(tokensCss).flatMap((r) => [...r.decls.keys()]),
+        ...theme.keys(),
+      ]);
+      const TOKEN = /^--(c|e|r|t|lh|fs|fw|s|m|ring|color|text|radius|shadow|spacing|font)-/;
+      const unknown = sourceFiles().flatMap((path) =>
+        [...readFileSync(repo(path), "utf8").matchAll(/var\(\s*(--[\w-]+)/g)]
+          .map((m) => m[1]!)
+          .filter(
+            (name) =>
+              TOKEN.test(name) &&
+              !name.endsWith("-") &&
+              name !== "--font-inter" &&
+              !known.has(name),
+          )
+          .map((name) => `${path}: ${name}`),
+      );
+      expect(unknown).toEqual([]);
+    },
+    SCAN_TIMEOUT_MS,
+  );
 
-  it("V1 files use no name V2 revalued or added", () => {
-    const { v2 } = names();
-    const hits = sourceFiles()
-      .filter((path) => V1_FILES.has(path))
-      .flatMap((path) => find(v2, code(path)).map((name) => `${path}: ${name}`));
-    expect(
-      hits,
-      "a V1 file uses the v1-* names; a file rewritten as V2 deletes its line in packages/ui/src/v1-files.txt",
-    ).toEqual([]);
-  });
+  it(
+    "V1 files use no name V2 revalued or added",
+    () => {
+      const { v2 } = names();
+      const hits = sourceFiles()
+        .filter((path) => V1_FILES.has(path))
+        .flatMap((path) => find(v2, code(path)).map((name) => `${path}: ${name}`));
+      expect(
+        hits,
+        "a V1 file uses the v1-* names; a file rewritten as V2 deletes its line in packages/ui/src/v1-files.txt",
+      ).toEqual([]);
+    },
+    SCAN_TIMEOUT_MS,
+  );
 
-  it("other files use no V1-only name", () => {
-    const { v1 } = names();
-    const hits = sourceFiles()
-      .filter((path) => !V1_FILES.has(path))
-      .flatMap((path) => find(v1, code(path)).map((name) => `${path}: ${name}`));
-    expect(
-      hits,
-      "a V2 file uses the handoff's names (rounded-v2-card, not rounded-card); a new file of a V1 screen adds its line to packages/ui/src/v1-files.txt",
-    ).toEqual([]);
-  });
+  it(
+    "other files use no V1-only name",
+    () => {
+      const { v1 } = names();
+      const hits = sourceFiles()
+        .filter((path) => !V1_FILES.has(path))
+        .flatMap((path) => find(v1, code(path)).map((name) => `${path}: ${name}`));
+      expect(
+        hits,
+        "a V2 file uses the handoff's names (rounded-v2-card, not rounded-card); a new file of a V1 screen adds its line to packages/ui/src/v1-files.txt",
+      ).toEqual([]);
+    },
+    SCAN_TIMEOUT_MS,
+  );
 });
 
 /*
@@ -701,20 +722,24 @@ describe("the kit's motion follows reduced motion (F24a)", () => {
     expect(motionBreaks("transition-[opacity]")).toHaveLength(1); // an arbitrary value too (quality Q9)
   });
 
-  it("every kit file's transitions name a --m-* duration, and animations are motion-safe", () => {
-    const files: string[] = [];
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(repo(dir))) {
-        const path = `${dir}/${entry}`;
-        if (statSync(repo(path)).isDirectory()) walk(path);
-        else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) files.push(path);
-      }
-    };
-    walk(KIT);
-    expect(files.length).toBeGreaterThan(0);
-    const breaks = files.flatMap((path) =>
-      literals(code(path)).flatMap((s) => motionBreaks(s).map((b) => `${path}: ${b}`)),
-    );
-    expect(breaks).toEqual([]);
-  });
+  it(
+    "every kit file's transitions name a --m-* duration, and animations are motion-safe",
+    () => {
+      const files: string[] = [];
+      const walk = (dir: string) => {
+        for (const entry of readdirSync(repo(dir))) {
+          const path = `${dir}/${entry}`;
+          if (statSync(repo(path)).isDirectory()) walk(path);
+          else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) files.push(path);
+        }
+      };
+      walk(KIT);
+      expect(files.length).toBeGreaterThan(0);
+      const breaks = files.flatMap((path) =>
+        literals(code(path)).flatMap((s) => motionBreaks(s).map((b) => `${path}: ${b}`)),
+      );
+      expect(breaks).toEqual([]);
+    },
+    SCAN_TIMEOUT_MS,
+  );
 });
