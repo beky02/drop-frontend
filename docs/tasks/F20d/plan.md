@@ -83,7 +83,7 @@ only.
 | D3 | `use-topup.ts:144` the polls, the limit from the sheet's close | `maxWaitMs * 10` | 3a a poll never answers, the minute from the sheet's close |
 | D4 | `use-join.ts:141` the join's wait for `/me` | `maxWaitMs * 10` | 5f /me never answers before a join |
 | L1 | `use-tap-latch.ts:37` the latch's timer | `TAP_LATCH_MS * 3` (longer than `pastLatch`) | every case that taps after `pastLatch` |
-| L2 | `use-tap-latch.ts:34` the latch | never latches | 2h two taps in one batch |
+| L2 | `use-tap-latch.ts:34` the latch | never latches | 2h two taps in one batch (it didn't, on main either: 2h is held by the kept create; see report "Tests proven" L2) |
 | R1 | `use-join.ts:208` the 429's resend | `Retry-After` × 0 and × 2 | use-join's 429 case |
 
 Idempotency keys, money and the server-is-right rules are untouched: every key, amount and "nothing sent" assertion

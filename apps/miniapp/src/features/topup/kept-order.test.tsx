@@ -1084,6 +1084,7 @@ describe("join keys and open sends are their owner's (F04d D5)", () => {
     expect(
       await screen.findByRole("heading", { name: "You're offline" }, { timeout: 1500 }),
     ).toBeInTheDocument();
+    await pass(SHORT_WAIT_MS); // another limit
     expect(sent(app, "/me")).toHaveLength(reads); // one wait: not resent by itself for another limit
     expect(screen.getByRole("button", { name: "Try again · ETB 10" })).toBeInTheDocument();
     expect(sent(app, JOIN)).toEqual([]);
@@ -1249,7 +1250,10 @@ describe("one read where one is enough (F04d review P1)", () => {
 });
 
 describe("the app's own limit is a minute (F04d AC 3, review S1)", () => {
-  /** One jump over most of a minute: nothing the test lets answer is on its way, and 10 ms steps would take seconds. */
+  /**
+   * One jump per wait, as before F20d: 10 ms steps over a minute would take seconds. The limit counts from the tap, so
+   * an answer still on its way when the jump starts can't stretch it.
+   */
   const jump = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
   it.each([
