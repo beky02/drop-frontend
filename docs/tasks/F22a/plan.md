@@ -26,8 +26,8 @@ answers, same state.
 - **Path → area for 0.13.1** (lead, fix 3): `/me/notifications…` → notifications (not me), `/handles…` → auth (sign-up
   picks a handle, F33), `/me/drops` → me (F30), `/drops/by-code/…` → drops, `/awards/{dropId}/photo-consent` → awards,
   `/winners` → winners, `/config` → config. Written in `areas/index.ts` now, so F23 never edits it.
-- **D1. No import cycles.** The composers import each area's file directly; `areas/index.ts` holds the list and the path
-  rule only. Area files import `respond.ts`, `chain.ts`, the shared `areas/sample.ts` and `areas/kit.ts`, and each
+- **D1. No import cycles.** The composers import each area's file directly; `areas/index.ts` holds the list, the path
+  rule and `build` (D3) only, and imports nothing. Area files import `respond.ts`, `chain.ts`, the shared `areas/sample.ts` and `areas/kit.ts`, and each
   other's helpers (`book` from wallet in join and bids), and the composers only as `import type`.
 - **D2. Shared, not per area:** `areas/sample.ts` (the design's story that several areas' sample data share: the ids,
   the user's own number, time units, the default rules, the live drop's timeline), `areas/kit.ts` (what handlers
@@ -36,7 +36,9 @@ answers, same state.
 - **D3. One shape for every area**, empty ones too: `operations.ts` exports `OPERATIONS` (`satisfies
   Partial<OperationTable>`, so a row's error statuses are still checked exactly); `fixtures.ts` `createFixtures(sample)`;
   `store.ts` `createStore(fixtures)` and `createCounters(fixtures)`; `handlers.ts` `createHandlers(kit)` `satisfies
-  Record<its operations, HttpHandler>`; `requests.ts` `REQUESTS` `satisfies Record<its operations, Send>`. The
+  Record<its operations, HttpHandler>`; `requests.ts` `REQUESTS` `satisfies Record<its operations, Send>`. A part
+  that doesn't read its input takes no argument (no unused `_fixtures`), and the composers call every part through
+  `build(part, input)`, so filling an empty area later never edits a composer. The
   composers' types (`Record<UserOperation, …>`, `OperationTable`) still fail typecheck on a missing operation.
 - **D4. Order:** the composed `OPERATIONS` (so `USER_OPERATIONS`, `SCENARIO_NAMES`) and `createMockDb`'s keys come in
   area order, not today's: `GET /drops/{dropId}/result` and `/share` now come with `drops`, before the registrations.
@@ -91,8 +93,8 @@ None: no screen changes (`touches_ui: false`). The e2e suites run unchanged in `
 | AC | Test | How it proves it |
 |---|---|---|
 | 1 | every existing Vitest file, `pnpm check`; `contract.test.ts` "every user-facing operation in openapi.yaml has a handler, and no other" (27) | unchanged files pass; `git diff --stat main -- '*.test.*'` lists only `contract.test.ts` (rows moved) and the new `areas.test.ts` |
-| 2 | `areas/areas.test.ts`: "the 13 areas are listed, each with its five files"; "every operation row, handler and test request sits in its path's area"; "the composed tables are exactly the areas' rows, none in two areas"; "no two areas share a sample, state or counter name"; "0.13.1's paths map to their areas" | reads the folders, imports each area, checks each key's path with `areaOf` |
-| 3 | scratch snapshot (`zz-snapshot`, not committed) on main and on the branch at a fixed clock | the sorted JSON of `createMockDb`, `OPERATIONS`, `SCENARIOS`, `WRITES` and the handlers' routes is byte-identical (`cmp`) |
+| 2 | `areas/areas.test.ts`: "the 13 areas are listed, each with its five files, and no other folder"; "every operation row, handler and test request sits in the area its path belongs to"; "the composed tables are exactly the areas' rows, none in two areas"; "no two areas share a sample, state or counter name, and the mock's state is exactly theirs"; "0.13.1's user-facing paths map to their areas, and a path no area claims throws" | reads the folders, imports each area, checks each key's path with `areaOf` |
+| 3 | scratch snapshot (`zz-snapshot`, not committed) on main and on the branch at a fixed clock | the key-sorted JSON of `createMockDb`, `OPERATIONS`, `SCENARIOS`, `WRITES` and the handlers' routes is identical; only the state's top-level key order differs (D4) |
 | 4 | `pnpm verify`; `pnpm size`; `node scripts/api-mode.mjs check` in the live build | green; size-limit figures equal to main's |
 
 ## Risks

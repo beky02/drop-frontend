@@ -1,7 +1,7 @@
 ---
 id: F22a
 title: "Mocks per area"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F20a]
 lane: B
 backend: [] # nothing: a move on contract 0.12.1
