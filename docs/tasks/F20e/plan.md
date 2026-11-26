@@ -92,10 +92,11 @@ Total 193 per locale, 386 `checkScreen()` calls (364 PNGs before, the 22 built-r
 - `e2e/a11y.spec.ts`, `e2e/screens.spec.ts`: deleted.
 - `e2e/home.ts`: `homeSettled`, `HOME_DEMO_STATES`/`reachHomeDemo` (D4); header comment.
 - `e2e/result.ts`: celebration under reduce (D5); header comment.
-- `e2e/{detail,topup,claim,settings,fairness,welcome,live-room,wait-room}.ts`: header comments only.
+- `e2e/{detail,topup,claim,settings,fairness,welcome,live-room,wait-room}.ts`: header comments.
 - `e2e/v1-exempt.ts`: the demo tab's `target` row (D8).
-- `e2e/check-screen.spec.ts`: the pin lists the row, and its V1 check accepts `[data-drop-demo]` (D8; outside "rows
-  only" by that one regex).
+- `e2e/check-screen.spec.ts`: the pin lists the row, and its V1 check accepts a `target` row on `[data-drop-demo] > …`;
+  one self-test for the row (review Q2/A1). Both are outside "rows only" (D8; the reviewers asked for them).
+- `e2e/live-room.ts` (review Q4): `DEMO_PILL`, `DEMO_PANEL_STATES`, `openDemoPanel` for the two demo-panel specs.
 - `docs/tasks/F20e/{spec,plan,report}.md`.
 
 ## Acceptance criteria → tests

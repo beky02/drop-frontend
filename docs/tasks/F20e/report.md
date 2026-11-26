@@ -31,7 +31,16 @@
 - Docs: plan Files and AC table match the commits (the pin's regex is listed under Files, D8).
 
 ## Automated gate
-(filled at the end)
+| Check | Result | Command |
+|---|---|---|
+| check | PASS | `pnpm check` (on main before the branch, and on 3c3de91) |
+| build | PASS | `pnpm build` |
+| size | PASS, unchanged vs main (before F21d): largest `/drop/live` 283.25 kB; `/` 269.36, `/wallet` 256.08 | `pnpm size` |
+| area specs, no fake live | PASS 270/270 (49 s, `--retries=0`) | `playwright test --project=static e2e/{routes,home,detail,result,claim,settings,fairness,welcome,session}.spec.ts` |
+| area specs, fake live + self-test | PASS 211/211 (2.5 min, `--retries=0`) | `… e2e/{live-room,wait-room,topup,live-demo,home,check-screen}.spec.ts` |
+| flake check | PASS 342/342 (1.5 min) | `… e2e/{home,result,claim,routes}.spec.ts --repeat-each=3 --retries=0` |
+| after review fixes | PASS 113/114 then 47/47 (the one red was the new self-test's fixture, fixed); home + demo states 96/96 `--repeat-each=3` | `… e2e/{home,live-demo,check-screen,routes}.spec.ts` |
+| final `pnpm verify` | (pending: under the lock, `main` merged in) | |
 
 ## Acceptance criteria
 | AC | Status | Evidence |
@@ -55,6 +64,8 @@ The 22 built-route first views (never swept by F20c) pass every rule as they are
 | `claim-we-call-en` (`ownPhone` is what lets E2 pass) | `ownPhone` not passed | fails: `full phone number: "+251 912 345 142"` |
 | `result-celebration` (no confetti under reduce) | the reduced branch forced in en (motion on) | first version (`toHaveCount(0)`, retrying) **stayed green**: it waited for the pieces to land. Rewritten to one `count()`: fails 3/3, `Expected: 0, Received: 1`; restored, en + am pass 3× each |
 | `home-demo-collapsed-{en,am}` (the V1 row) | run before the row existed | fails: `touch target under 48 × 48: <button … aria-label="Live room demo (mock mode)" … is 16×64` |
+| `V1: the mock demo tab passes the target rule; …` (Q2) | the demo row removed from `v1-exempt.ts` | fails: `touch target under 48 × 48: <button type="button" aria-label="Live room demo (mock mode)" … is 16×64`. Its first version **stayed green on every case**: the fixture page's `button{min-width:48px}` made the tab 48 wide; `min-width:0` added, then red as above, green restored (47/47) |
+| `home-*` winners wait (Q1) | `empty` (no drops, no winners) added to `WITH_WINNERS` | `home-empty-en` fails: `getByRole('heading', { name: 'Recent winners' })` not attached; restored, home + demo states 96/96 with `--repeat-each=3` |
 
 ## Screens
 No screen changes. Every state's PNG comes from `checkScreen()`; names are unchanged but for the 22 new
@@ -62,7 +73,20 @@ No screen changes. Every state's PNG comes from `checkScreen()`; names are uncha
 `animations: "disabled"` (placeholders, session, welcome, home) or am now runs with reduced motion.
 
 ## Review findings
-(after the panel)
+Panel (on `22ff609`): spec-verifier PASS, quality-reviewer PASS, a11y-i18n PASS. No BLOCKER or MAJOR. Fixes in
+`08830cb`, not re-reviewed (MINORs: no re-review), each proven below.
+
+| Id | Reviewer | Severity | Summary | Decision |
+|---|---|---|---|---|
+| Q1 | quality | MINOR | Home's `live`, `upcoming`, `upcoming-joined`, `free`, `postponed` called the photo check before the winners strip (its own list) had rows | fixed in `08830cb`: every state with drops waits for the strip's heading first (`WITH_WINNERS`) |
+| Q2 | quality (= a11y A2) | MINOR | the demo tab row had no self-test showing it is narrow | fixed in `08830cb`: `V1: the mock demo tab passes the target rule; another label, or the label outside the panel, fails` |
+| A1 | a11y (= spec S2) | MINOR | the pin's V1 check accepted any `[data-drop-demo] ` selector, any rule | fixed in `08830cb`: only a `target` row on `[data-drop-demo] > …` (the panel's direct child) |
+| Q3 | quality | MINOR | `route-<slug>` is checked at its h1, before data settles; its PNG can vary | fixed in `08830cb`: `routes.spec.ts`'s header says so (first view, not a reviewed state; the area spec settles it) |
+| Q4 | quality | MINOR | the demo tab's name, its two looks and how it opens were written in two specs | fixed in `08830cb`: `DEMO_PILL`, `DEMO_PANEL_STATES`, `openDemoPanel` in `e2e/live-room.ts` |
+| S1 | spec | MINOR | the Automated gate section was still "(filled at the end)" | fixed (this report) |
+| A3 | a11y | MINOR (already in the code) | the demo panel is English-only with no `lang="en"` on its root inside am pages (WCAG 3.1.2) | follow-up: F23/F28 when they rebuild the panel (mock-only dev tooling) |
+
+Notes: the verifier's AC4 is pending by design (the final verify); the stale pointers outside `owns` are follow-ups.
 
 ## Gaps
 - The en states run with motion on, as before; `checkScreen()`'s motion rule only reads am.
@@ -77,6 +101,7 @@ None: no screen changed.
 None.
 
 ## Follow-ups
+- F23/F28: the demo panel's root gets `lang="en"` (English-only dev tooling inside am pages, WCAG 3.1.2; `F20e A3`).
 - `playwright.config.ts:42`'s comment names `screens.spec.ts` (F20a's file; out of `owns`).
 - `.claude/agents/design-match.md:32`, `.claude/skills/task/SKILL.md:161`, `.claude/skills/frontend-patterns/SKILL.md:275`
   name `e2e/screens.spec.ts` (`.claude/` asks first).
