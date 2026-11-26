@@ -49,6 +49,10 @@ vi.mock("next/link", () => ({
   },
 }));
 
+// A ceiling, not a wait: the cases that keep polling take ≈ 0.3 s alone but 1.7 s beside one `pnpm check` (F20d), and
+// two lanes may run two checks at once.
+vi.setConfig({ testTimeout: 15_000 });
+
 const { lgTv, user: A_USER } = FIXTURE_IDS;
 const B_USER = "b0000000-0000-4000-8000-00000000000b";
 const JOIN = `/drops/${lgTv}/registrations`;

@@ -42,8 +42,10 @@ on breaks. Only the two test files change (and one timeout in a third); no app c
 - **The afterEach's 30 ms** stays a wait the auto-advance drives (about 30 ms real), before real timers come back: it
   lets requests already on their way land before `mock.reset()` (the file's comment: a late poll must not reach the
   next test's mock). Real timers return after it, so the next test starts clean.
-- **`vi.setConfig({ testTimeout: 20_000 })`** in kept-order goes (its comment says it exists for the real-time latch);
-  the default 5 s applies. If two lanes' load pushes any case near 5 s in the measurements, it stays with a new reason.
+- **`vi.setConfig({ testTimeout: 20_000 })`** in kept-order: its reason (the real-time latch) goes. Measured beside one
+  `pnpm check`, the continuous-polling cases ("1a/1c … during the polling") take 1.7 s (0.3 s alone, a 5× slowdown),
+  so two lanes' checks at once could bring them near Vitest's 5 s, the failure the owner's fairness fold-in fixes. It
+  becomes a 15 s ceiling with that reason: a limit, never a wait, so it costs nothing when the cases are fast.
 - **Which F04b Q8 sleeps are in these two files:** `kept-order.test.tsx` has `pastLatch` and `sleep`;
   `use-join.test.tsx` has no `pastLatch` (its waits are `answer()`/`flush()`'s 5 ms and the 1 s `Retry-After`).
   `join.test.tsx`, `money-actions.test.tsx`, `topup-sheet.test.tsx` and `refresh-handover.test.tsx` keep theirs: a
