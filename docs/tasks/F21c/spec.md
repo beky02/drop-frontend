@@ -1,7 +1,7 @@
 ---
 id: F21c
 title: "V2 base: every V2 route, drop links in one place, the shell slots"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F21d]
 lane: A
 backend: [] # nothing: placeholder pages and links, on contract 0.12.1
@@ -14,7 +14,8 @@ owns: ["apps/miniapp/app/**/page.tsx (the 23 new placeholders)", "apps/miniapp/a
   "e2e/routes.ts (`needsDrop`)", "e2e/smoke.spec.ts (`needsDrop` only)",
   "the one `get(\"id\")` line in each V1 screen: features/{drop/detail,result/result,claim/claim,fairness/fairness}-screen.tsx",
   "docs/tasks/F21c/**",
-  apps/miniapp/app/providers.test.tsx, "apps/miniapp/src/lib/page-messages.ts (its placeholder comment)",
+  apps/miniapp/app/providers.test.tsx, apps/miniapp/app/providers-slots.test.tsx,
+  "apps/miniapp/app/not-found.tsx (its link's key, plan Files)", "apps/miniapp/src/lib/page-messages.ts (its placeholder comment)",
   "e2e/smoke.spec.ts (the drop placeholder branch)", "docs/tasks/F21/spec.md (F20c → F20e)"] # plan.md D5–D10
 frames: [] # placeholders only; each screen's boards are its own task's
 touches_money: false

@@ -80,6 +80,10 @@ No contract operation, query, idempotency key or amount.
 - `apps/miniapp/src/lib/use-drop-id.ts`, `use-drop-id.test.ts` (new): the hook.
 - `apps/miniapp/src/components/IdPlaceholder.tsx`, `IdRoute.tsx`: `useDropId()`, the drop routes' type.
 - `apps/miniapp/src/features/{drop/detail,result/result,claim/claim,fairness/fairness}-screen.tsx`: the one line.
+- `apps/miniapp/app/not-found.tsx` — **outside owns** (found at the lean gate): Next loads the not-found boundary's
+  chunk on every route, and it imported all of `placeholder`, which this task grows by 21 titles × 2 languages (+0.5 kB
+  on every route). Its link reads `common.nav.drops` instead (word for word `placeholder.home` in both languages; the
+  root has `common`). No copy change.
 - `apps/miniapp/src/lib/page-messages.ts` — **outside owns** (comment only): `placeholder` serves every placeholder page.
 - `packages/i18n/src/messages/placeholder/{en,am}.json`: 21 keys.
 - `e2e/routes.ts`: `needsDrop`. `e2e/smoke.spec.ts`: `needsDrop` and the placeholder branch (D7, beyond "rename only").
