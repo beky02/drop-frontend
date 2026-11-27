@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.5) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.9) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -772,7 +772,7 @@ export interface paths {
         head?: never;
         /**
          * Change your handle (once per 30 days, never while in a live drop)
-         * @description The same rules as sign-up. Not while you are registered in a LIVE or PAUSED drop (409 `HANDLE_LOCKED_LIVE`), and once per 30 days (409 `HANDLE_CHANGE_TOO_SOON` with `nextChangeAt`). Past bids keep the handle they were hashed with (the public log never changes). A retry with the same Idempotency-Key returns the stored response.
+         * @description The same rule as sign-up (`Config.handle`, 422 `HANDLE_INVALID` with `reason`). Not while you are registered in a LIVE or PAUSED drop, or in the minute before a SCHEDULED drop you joined starts (409 `HANDLE_LOCKED_LIVE`; earlier, a SCHEDULED or POSTPONED drop you joined doesn't lock it), and once per 30 days on the server's clock (409 `HANDLE_CHANGE_TOO_SOON` with `nextChangeAt`); the first rename after sign-up may come at once. Taken ignoring case by another account, or exactly your own handle, is 409 `HANDLE_TAKEN` (as `GET /handles/check` answers TAKEN). **A change of case only of your own handle (`selam_42` → `Selam_42`) is a rename: the 30 days start.** A retry with the key of a 200 returns it first; then, in this order: the rule, LOCKED_LIVE, your own handle, TOO_SOON, another account's. Past bids keep the handle they were hashed with (the public log and the bid list never change); new bids, the live room, `GET /me` and a drop's `winnerHandle` show the new one. A retry with the same Idempotency-Key returns the stored 200 (the same key with another body is 422); an error is never stored, so a retry decides again. 503 + `Retry-After` when you joined a drop while the rename ran, or the account is busy for a moment: nothing changed, retry with the same key.
          */
         patch: {
             parameters: {
@@ -828,6 +828,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
             };
         };
         trace?: never;
@@ -1346,13 +1347,14 @@ export interface paths {
         };
         /**
          * The drop a code names (links, the share page, typing a code)
-         * @description `code` is the drop's `code` (`DR-` and 5 Crockford base32 characters), case-insensitive, with or without `DR-`; Crockford's look-alikes are read as such (O → 0, I and L → 1). Answers as `GET /drops/{dropId}` (the token is optional, the same caching). Every link DROP sends uses `<webHost>/drop?code=<code>`.
+         * @description `code` is the drop's `code` (`DR-` and 5 Crockford base32 characters), case-insensitive, with or without `DR-` (`DR-7K2Q9`, `dr-7k2q9`, `7K2Q9` and `DR7K2Q9` name the same drop); Crockford's look-alikes are read as such (O → 0, I and L → 1). Answers as `GET /drops/{dropId}` (the token is optional, the same caching). Anything else in the path (another length, U, a space or other punctuation) isn't a code: 404, never 422, and answered without a database read. Paths are logged: send what was typed only once it reads as a code (normalise it first), never other typed text such as a phone number; the ingress logs a path that isn't code-shaped as `/v1/drops/by-code/-`. Every link DROP sends uses `<webHost>/drop?code=<code>`.
          */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
+                    /** @description Any string; one that isn't a code is 404 (the server reads at most 12 characters as one) */
                     code: string;
                 };
                 cookie?: never;
@@ -1700,15 +1702,17 @@ export interface paths {
         };
         /**
          * The bid log (paged by sequence); players only while the drop is live
-         * @description **V2 (B21): while the drop is LIVE or PAUSED only its players read it**: without a session 401, with one but no registration 403 `NOT_REGISTERED`. Before and after (SCHEDULED, and once it ends) it is public. Until B21: no session needed and an Authorization header is ignored, at any status. The drop's accepted bids with `seq` greater than `afterSeq`, in `seq` order, at most `limit` of them: page on with the last item's `seq`. **Newest first** (B19): `order=desc` with `beforeSeq` (exclusive; omit it for the newest page), paged on with the last item's `seq`; `afterSeq` with `order=desc` → 422. Fewer than `limit` items means the log ends there for now (a LIVE drop gets more). Each bid carries what its hash covers (`handle` as hashed, `bidNumber`, `acceptedAt`), its `prevHash` and its `hash`: the rows of `GET /public/drops/{dropId}/log.csv` (TDD §8.1). Any published drop: a SCHEDULED or POSTPONED drop has no bids. `phoneMask` follows the bidder's current choice (null unless they opted in).
+         * @description **V2 (B21): while the drop is LIVE or PAUSED only its players read it**: without a session 401, with one but no registration 403 `NOT_REGISTERED`. Before and after (SCHEDULED, and once it ends) it is public. Until B21: no session needed and an Authorization header is ignored, at any status. The drop's accepted bids with `seq` greater than `afterSeq`, in `seq` order, at most `limit` of them: page on with the last item's `seq`. **Newest first:** `order=desc` with `beforeSeq` (exclusive; omit it for the newest page), in descending `seq` order, paged on with the last item's `seq` as the next `beforeSeq`. Don't mix them: any `afterSeq` with `order=desc` (even 0), or `beforeSeq` without `order=desc`, is 422. Fewer than `limit` items means the log ends there for now (oldest first: a LIVE drop gets more; newest first: the first bid was reached). A LIVE drop's newest-first pages have no gaps (a later bid only adds a newer seq). Each bid carries what its hash covers (`handle` as hashed, `bidNumber`, `acceptedAt`), its `prevHash` and its `hash`: the rows of `GET /public/drops/{dropId}/log.csv` (TDD §8.1). Any published drop: a SCHEDULED or POSTPONED drop has no bids. `phoneMask` follows the bidder's current choice (null unless they opted in).
          */
         get: {
             parameters: {
                 query?: {
+                    /** @description Oldest first only (exclusive). The default is for `order=asc`: never send `afterSeq` with `order=desc` (even 0, 422) */
                     afterSeq?: number;
                     limit?: number;
+                    /** @description `asc` (oldest first, with `afterSeq`) or `desc` (newest first, with `beforeSeq`) */
                     order?: "asc" | "desc";
-                    /** @description With `order=desc` only (exclusive) */
+                    /** @description With `order=desc` only (exclusive); omit it for the newest page */
                     beforeSeq?: number;
                 };
                 header?: never;
@@ -1757,7 +1761,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description VALIDATION (dropId is not a UUID, `afterSeq` below 0, `limit` outside 1–500, not an integer; B19: `afterSeq` with `order=desc`, `beforeSeq` without it) */
+                /** @description VALIDATION (dropId is not a UUID, `afterSeq` below 0, `beforeSeq` below 1, `limit` outside 1–500, not an integer, `order` not `asc` or `desc`; `afterSeq` with `order=desc`, `beforeSeq` without it: `errors[].loc` names the parameter) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -1949,7 +1953,7 @@ export interface paths {
         /**
          * The drop's share link (and, deprecated, a share text). Deprecated (0.13.0)
          * @deprecated
-         * @description **Deprecated (0.13.0):** kept and still working, but optional: the app builds the share link itself, `https://<GET /config links.shareHost>/d/<code>`, so signed-out visitors can share too. `url` opens the drop page in the mini-app. **V2 (B23):** `url` is the share page `https://<links.shareHost>/d/<code>` (exactly that: no query, so nothing about the sharer): an HTML page with Open Graph tags from the drop's state (product, image, start, entry fee; English by default, no sharer's name, so the preview is the same for everyone and cacheable 60 s) that redirects (302) to `<links.webHost>/drop?code=<code>`. It isn't an API operation (not under `/v1`). Until B23 the deep link's format is a server setting (`/drop?id=`, B19 makes it `/drop?code=`), and https only outside development. `text` is deprecated (the app writes its own share copy): in the user's locale (`om` falls back to English for now), it names the product, the start time (Addis) and the entry fee.
+         * @description **Deprecated (0.13.0):** kept and still working, but optional: the app builds the share link itself, `https://<GET /config links.shareHost>/d/<code>`, so signed-out visitors can share too. `url` opens the drop page in the mini-app. **V2 (B23):** `url` is the share page `https://<links.shareHost>/d/<code>` (exactly that: no query, so nothing about the sharer): an HTML page with Open Graph tags from the drop's state (product, image, start, entry fee; English by default, no sharer's name, so the preview is the same for everyone and cacheable 60 s) that redirects (302) to `<links.webHost>/drop?code=<code>`. It isn't an API operation (not under `/v1`). Until B23 `url` is the deep link `<links.webHost>/drop?code=<code>` (since B19a; it was `/drop?id=`), its format a server setting, https only outside development. `text` is deprecated (the app writes its own share copy): in the user's locale (`om` falls back to English for now), it names the product, the start time (Addis) and the entry fee.
          */
         get: {
             parameters: {
@@ -3036,7 +3040,7 @@ export interface paths {
         put?: never;
         /**
          * Create a drop (validates ladder and phases against guardrails)
-         * @description Roles ADMIN, OPS. The drop starts as DRAFT; users see it only after publish. The server gives it its `code` (B19). `GET /config` `defaultDrop` holds the default terms to start from. **V2:** phases carry a `kind` and resets go down to 10 s, and there is no maximum length (B26: `maxDurationS` is refused); there is no funding gate (B25: `minRegistrations` is refused). Until then both stay required, as `AdminDropCreate` says.
+         * @description Roles ADMIN, OPS. The drop starts as DRAFT; users see it only after publish. The server gives it its `code` at once (the 201 carries it; never changed). The product (`productId`) comes from DROP's catalogue, which has no admin route yet: its `category` and image sizes are set there. `GET /config` `defaultDrop` holds the default terms to start from. **V2:** phases carry a `kind` and resets go down to 10 s, and there is no maximum length (B26: `maxDurationS` is refused); there is no funding gate (B25: `minRegistrations` is refused). Until then both stay required, as `AdminDropCreate` says.
          */
         post: {
             parameters: {
@@ -4024,7 +4028,7 @@ export interface paths {
         put?: never;
         /**
          * End every session of a user (support, a lost phone)
-         * @description Roles SUPPORT, OPS; one admin; audited with its `reason`. Every refresh token and access token of the user stops working at once; their live sockets close with 4401 within about a minute (the socket's session check). Idempotent: a user without sessions is 204 too.
+         * @description Roles SUPPORT, OPS; one admin; audited with its `reason` and how many sessions it revoked. Every refresh token and access token of the user's sessions stops working at once; their live sockets close with 4401 within about a minute (the socket's session check). A sign-in that completes while the revoke finishes, or after it, may keep its new session (revoke again). Idempotent: a user without sessions is 204 too, and a retry with the same Idempotency-Key returns the stored answer (the same key with another body or user is 422 `VALIDATION`).
          */
         post: {
             parameters: {
@@ -4072,7 +4076,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description VALIDATION (userId is not a UUID, a reason that is too short or holds personal data, or the Idempotency-Key rules) */
+                /** @description VALIDATION (userId is not a UUID, a body that isn't exact, a reason under 5 or over 500 characters or holding personal data, or the Idempotency-Key rules) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -4081,6 +4085,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
+                503: components["responses"]["Busy"];
             };
         };
         delete?: never;
@@ -4120,7 +4125,7 @@ export interface components {
             lockedUntil?: string;
             /**
              * Format: date-time
-             * @description Only for HANDLE_CHANGE_TOO_SOON
+             * @description Only for HANDLE_CHANGE_TOO_SOON (always present with it): when the next rename is allowed
              */
             nextChangeAt?: string;
             /**
@@ -4278,28 +4283,31 @@ export interface components {
             images: string[];
             /**
              * Format: uri
-             * @description A thumbnail of the main image, for lists (an admin-given https URL; `image` when absent)
+             * @description The main image 160 px wide (WebP), for thumbnails and lists. Given by DROP's catalogue as an https URL; the server doesn't resize or check the size. Absent when the catalogue has none: show `image`.
              */
             imageSmall?: string;
             /**
              * Format: uri
-             * @description The main image for cards and the drop page (`image` when absent)
+             * @description The main image 720 px wide (WebP), for cards and the drop page. Given by DROP's catalogue as an https URL; the server doesn't resize or check the size. Absent when the catalogue has none: show `image`.
              */
             imageMedium?: string;
-            category?: components["schemas"]["ProductCategory"];
+            category: components["schemas"]["ProductCategory"];
             specs?: {
                 [key: string]: string;
             };
             /** @enum {string} */
             condition: "NEW" | "USED" | "REFURBISHED";
             warranty?: string | null;
-            referencePriceSantim?: number | null;
+            referencePriceSantim: number | null;
             /** @example Avg of 3 Addis retailers, 12 Nov */
             referenceSource?: string | null;
             retailerReference?: string | null;
             deliveryTerms?: string;
         };
-        /** @enum {string} */
+        /**
+         * @description The product's kind, for filters and icons. OTHER for anything else (and every product made before 0.13.7). AIRTIME is kept for the parked starter drop's prize; no phase-1 product uses it.
+         * @enum {string}
+         */
         ProductCategory: "PHONE" | "TV" | "APPLIANCE" | "AIRTIME" | "OTHER";
         /**
          * @description DRAFT appears only in /admin/* responses; user endpoints never return a DRAFT drop. A drop that ends goes straight to AWARDED (it had bids) or NO_WINNER, so CLOSED is reserved and not produced. **The V2 words:** SCHEDULED → upcoming (a postponed one is SCHEDULED with `postponedFromStartAt`: "Moved to …"); LIVE → live (LIVE past `deadlineAt` = "result coming" until `closed`); PAUSED → paused; AWARDED, FULFILLED, FORFEITED → settled; NO_WINNER → nobody bid (entries aren't refunded); CANCELLED → cancelled (everything refunded). **POSTPONED is no longer produced (B25)** and stays in the enum for old drops; until B25 it is final: the funding gate found too few registrations and refunded every entry fee.
@@ -4310,10 +4318,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description The drop's code (`DR-` and 5 Crockford base32 characters), unique and never changed
+             * @description The drop's code (`DR-` and 5 Crockford base32 characters), unique and never changed, given when the drop is made: `GET /drops/by-code/{code}` reads it back, and every link uses it
              * @example DR-7K2Q9
              */
-            code?: string;
+            code: string;
             status: components["schemas"]["DropStatus"];
             /**
              * Format: date-time
@@ -4338,12 +4346,19 @@ export interface components {
                 name: string;
                 /** Format: uri */
                 image: string;
-                /** Format: uri */
+                /**
+                 * Format: uri
+                 * @description As `Product.imageSmall` (160 px)
+                 */
                 imageSmall?: string;
-                /** Format: uri */
+                /**
+                 * Format: uri
+                 * @description As `Product.imageMedium` (720 px)
+                 */
                 imageMedium?: string;
-                category?: components["schemas"]["ProductCategory"];
-                referencePriceSantim?: number | null;
+                category: components["schemas"]["ProductCategory"];
+                /** @description As `Product.referencePriceSantim` */
+                referencePriceSantim: number | null;
             };
             entryFeeSantim: number;
             registeredCount: number;
@@ -4445,8 +4460,11 @@ export interface components {
         DropResult: {
             /** Format: uuid */
             dropId: string;
-            /** @description The drop's code */
-            code?: string;
+            /**
+             * @description The drop's code, as `DropSummary.code`
+             * @example DR-7K2Q9
+             */
+            code: string;
             /**
              * @description POSTPONED only until B25 (then a postponed drop stays SCHEDULED and has no result yet)
              * @enum {string}
@@ -4456,23 +4474,29 @@ export interface components {
             winnerHandle: string | null;
             /**
              * Format: date-time
-             * @description When the drop ended (closed, or cancelled); null for a drop that never started. Its Africa/Addis_Ababa day is the daily root (`GET /public/hash/daily/{date}`) that holds `finalHash`.
+             * @description When the drop ended: `closedAt` for a drop that closed (AWARDED, NO_WINNER, FULFILLED, FORFEITED), the time of the cancel for a drop cancelled after its start; null for a drop that never started (POSTPONED, or cancelled before its start). Its Africa/Addis_Ababa day is the daily root (`GET /public/hash/daily/{date}`) that holds `finalHash`, and it equals that root's `drops[].endedAt` for this drop.
              */
-            endedAt?: string | null;
+            endedAt: string | null;
             /** @description The last bid, which won; null without a winner. There is no end reason: a drop ends when its clock runs out, or by an admin's cancel (status CANCELLED, `cancelReason`) */
-            winningBid?: {
+            winningBid: {
+                /** @description The drop's last bid: `totalBids` */
                 seq: number;
+                /** @description The handle hashed with the bid, as `DropResult.winnerHandle` and the bid log (a later rename doesn't change it; `DropSummary.winnerHandle` shows the current handle since 0.13.8) */
                 handle: string;
-                /** Format: date-time */
+                /**
+                 * Format: date-time
+                 * @description Server (database) time the bid was decided
+                 */
                 acceptedAt: string;
             } | null;
-            /** @description Distinct bidders */
-            bidderCount?: number;
-            winnerBidsUsed?: number | null;
-            /** @description The winner's entry fee + bid fees (null without a winner) */
-            winnerSpentSantim?: number | null;
-            /** @description Only if the winner opted in (`showMaskedPhone`), their current choice */
-            winnerPhoneMask?: string | null;
+            /** @description Distinct bidders (accounts with at least one accepted bid in this drop); 0 without bids */
+            bidderCount: number;
+            /** @description The winner's bids in this drop (null without a winner) */
+            winnerBidsUsed: number | null;
+            /** @description The winner's entry fee + bid fees paid from the balance, as their own `mine.spentSantim`: before any refund (a later dispute refund isn't subtracted). Null without a winner */
+            winnerSpentSantim: number | null;
+            /** @description Only if the winner opted in (`showMaskedPhone`), their current choice (an opt-out hides it at once); null otherwise and without a winner */
+            winnerPhoneMask: string | null;
             /**
              * Format: date-time
              * @description When the clock ran out (the last deadline); null for CANCELLED and POSTPONED
@@ -4841,7 +4865,7 @@ export interface components {
                 /** @description Voice codes offered (false in phase 1) */
                 voice: boolean;
             };
-            /** @description The handle rule (sign-up and `GET /handles/check` enforce it; the rename too, B16d): 3–16 characters, Latin (A–Z, a–z) or Ethiopic letters, one script per name, digits and `_`, starting with a letter, at most 5 digits in all (0.13.4: a phone number split by `_` was let through by "no run of 6"). The server also refuses a handle taken ignoring case or on its blocked list */
+            /** @description The handle rule (sign-up, `GET /handles/check` and the rename, `PATCH /me/handle`, enforce it): 3–16 characters, Latin (A–Z, a–z) or Ethiopic letters, one script per name, digits and `_`, starting with a letter, at most 5 digits in all (0.13.4: a phone number split by `_` was let through by "no run of 6"). The server also refuses a handle taken ignoring case or on its blocked list */
             handle: components["schemas"]["TextRule"];
             /** @description The claim's recipient name (B23 enforces it): 3–60 characters, Latin or Ethiopic letters, spaces and . ' -, starting with a letter */
             claimName: components["schemas"]["TextRule"];
