@@ -1,7 +1,7 @@
 ---
 id: F24
 title: "V2 kit, app shell, zustand"
-status: in_progress # split: F24a, F24b
+status: done # split: F24a, F24b
 depends_on: [F21] # never beside F20e: F24 edits e2e/home.spec.ts, which F20e creates
 lane: A
 backend: []
