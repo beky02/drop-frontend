@@ -52,6 +52,9 @@ Owner's notes:
   rolling lane sessions (the PM messages a lane's session its next task), no 2-hour splits for screen tasks (split past
   ~4 h), `checkScreen()` and size-limit replace the `a11y-i18n` and `perf-budget` reviewers, light board closes, F20f
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
+- **Owner's notes (27 Nov 2026, F26b):** the Drops tab's chips cover Phones and TVs only (the board's labels);
+  APPLIANCE, AIRTIME and OTHER chips wait for the owner's en and am labels. One page per status (20) is enough for
+  phase 1.
 - **Owner's notes (27 Nov 2026, F27b):** join refusals ship without a "not charged" line for now (`join.notCharged`
   pending in money-copy); the "Entry fees aren't refunded" tick shows on every join, free entries included (the
   contract), and on every live join until drop-backend's B20 records it; "drop alerts are on" means
