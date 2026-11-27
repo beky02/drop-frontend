@@ -23,7 +23,7 @@ the shell.
 - **D4 (spec, F24 Scope):** Home shows the DROP wordmark; Drops, Winners and Me are titled (`common.navDrops`,
   `navWinners`, `navMe`). The AppHeader's title is the page's h1, so on those three routes, still placeholders,
   `RoutePlaceholder` leaves its own h1 out when the shell titles the page (`useShellTitle()`; same words, so e2e's
-  `titleFor` still finds exactly one h1). Outside F24b's owns: `RoutePlaceholder.tsx`.
+  `titleFor` still finds exactly one h1). `RoutePlaceholder.tsx` was outside F24b's owns; added to them for this.
 - **D5 (V1 Home under the shell):** `/` keeps V1 Home's h1 "Drops" as its page heading, but its own balance chip goes
   (the AppHeader's WalletChip replaces it: one chip per screen), and so do its BottomNav and V1 nav padding (the shell
   pads tab pages). Owns says "BottomNav only": the chip is the same change (two chips otherwise).
@@ -32,7 +32,8 @@ the shell.
   `e2e/settings.ts`'s alert-above-the-nav check becomes "the alert is in view" (there is no nav to clear).
 - **D7 (persistence, ADR-F11 rule 3):** device prefs persist in `localStorage["drop.devicePrefs.v1"]` through
   `src/state/storage.ts`. The lint forbids `localStorage` in the apps but the locale cache; `packages/config/eslint.mjs`
-  gains the same narrow exception for `apps/miniapp/src/state/storage.ts` (and its test), outside F24b's owns. No
+  gains the same narrow exception for `apps/miniapp/src/state/storage.ts` (added to F24b's owns), pinned in
+  `eslint.test.ts`; the wrapper is tested through the stores' tests (no test file of its own). No
   personal data: `{ sound, hideBalance }` only.
 - **D8 (toasts under a sheet, F24a Q11):** one `ToastHost` in the shell, on every route; a kit Sheet is a modal dialog
   (top layer), so a toast raised while one is open would sit under it: recorded as a rule for screens (no toast while a
@@ -73,13 +74,20 @@ Home uses (shared cache), enabled only when `useSettledSession().signedIn`.
 
 ## Files
 - `apps/miniapp/src/shell/app-shell.tsx`, `shell-link.tsx`, `use-shell-data.ts` (+ `app-shell.test.tsx`).
-- `apps/miniapp/src/state/storage.ts`, `toasts.ts`, `device-prefs.ts` (+ tests).
+- `apps/miniapp/src/state/storage.ts`, `toasts.ts`, `device-prefs.ts`; `toasts.test.ts`, `device-prefs.test.ts` (the
+  wrapper is tested through them).
 - `apps/miniapp/package.json`, `pnpm-lock.yaml`: zustand v5.
 - `apps/miniapp/src/features/home/home-screen.tsx` (D5), `settings/settings-screen.tsx` (D6) and their tests if they
   assert the nav or chip.
-- `apps/miniapp/src/components/RoutePlaceholder.tsx` — **outside owns** (D4): no second h1 under a shell title.
-- `packages/config/eslint.mjs` — **outside owns** (D7): the storage wrapper's `localStorage` exception.
-- `apps/miniapp/app/providers.test.tsx` — **outside owns** (found at the gate): F02d's hand-over test now checks that the previous identity's *answers* are gone; the shell's mounted wallet chip fetches the wallet again for the new identity, so the key alone no longer says whose data it is.
+- `apps/miniapp/src/components/RoutePlaceholder.tsx` (D4, added to owns): no second h1 under a shell title.
+- `packages/config/eslint.mjs` + `eslint.test.ts` (D7, added to owns): the storage wrapper's `localStorage` exception
+  and, after review SEC2, no `zustand/middleware` in the mini-app; both pinned.
+- **Outside owns, from the gate and the review:**
+  - `apps/miniapp/app/providers.test.tsx`: F02d's hand-over test runs on a non-tab route (`/drop/`), so the shell
+    mounts no wallet reader that would fetch the wallet again for the new identity; its key-level assertion is
+    unchanged. The shell's own hand-over is in `app-shell.test.tsx`.
+  - `apps/miniapp/src/features/home/use-home.ts`: `useWallet` loses its only caller with D5; removed (review Q8).
+  - `packages/i18n/src/provider.tsx`: a comment that said the locale was the apps' only `localStorage` key.
 - `e2e/shell.spec.ts` (new), `e2e/check-screen.ts` + `check-screen.spec.ts` (D2), `e2e/settings.ts` (D6),
   `e2e/home.spec.ts` / `home.ts` if a screenshot or check needs it.
 - `docs/tasks/F24b/**`.

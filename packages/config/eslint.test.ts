@@ -156,6 +156,19 @@ describe("no I/O where it doesn't belong", () => {
     );
   });
 
+  it("keeps zustand's persist middleware out of the mini-app: it would write localStorage out of sight", async () => {
+    const code = `import { persist } from "zustand/middleware";\nexport const p = persist;\n`;
+    expect(await ruleIds("apps/miniapp/src/state/device-prefs.ts", code)).toContain(
+      "no-restricted-imports",
+    );
+    expect(
+      await ruleIds(
+        "apps/miniapp/src/state/toasts.ts",
+        `import { create } from "zustand";\nexport const c = create;\n`,
+      ),
+    ).toEqual([]);
+  });
+
   it("fails when packages/ui fetches or imports a data library", async () => {
     expect(
       await ruleIds("packages/ui/src/Card.tsx", `export const load = () => fetch("/drops");\n`),

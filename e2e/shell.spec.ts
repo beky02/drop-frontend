@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { SCREEN, checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
+import { homeSettled } from "./home";
 import { LOCALES, MESSAGES, presetLocale } from "./routes";
 
 // F24b: the V2 shell on the four tab routes, in a real browser (the BottomNav checks F20f would have moved; the
@@ -14,6 +15,32 @@ const TABS = [
   { path: "/winners/", tab: "winners", label: "navWinners" },
   { path: "/me/", tab: "me", label: "navMe" },
 ] as const;
+
+/** The first painted background under a point, walking up from the element there (the body's if nothing paints). */
+function backdropAt(page: Page, x: number, y: number) {
+  return page.evaluate(
+    ([px, py]) => {
+      for (let el = document.elementFromPoint(px!, py!); el; el = el.parentElement) {
+        const colour = getComputedStyle(el).backgroundColor;
+        if (colour !== "rgba(0, 0, 0, 0)") return colour;
+      }
+      return getComputedStyle(document.body).backgroundColor;
+    },
+    [x, y],
+  );
+}
+
+/** The `--c-paper` token as the browser paints it (a `bg-paper` probe), so the check doesn't copy the hex. */
+function paper(page: Page) {
+  return page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.className = "bg-paper";
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return colour;
+  });
+}
 
 /** The nav's four links' boxes, left to right. */
 async function slots(page: Page, navLabel: string) {
@@ -47,6 +74,9 @@ for (const locale of LOCALES) {
         await expect(
           banner.getByRole("link", { name: new RegExp(`^${copy.nav.wallet} ETB`) }),
         ).toBeVisible();
+        await expect(banner.locator('a[href="/me/notifications/"]')).toHaveAccessibleName(/\S/);
+        // The paper page (05 §1) to the bottom of the screen, around the floating nav too.
+        expect(await backdropAt(page, 4, SCREEN.height - 4)).toBe(await paper(page));
         // The header on top, the nav fully on screen at the bottom.
         expect((await banner.boundingBox())!.y).toBe(0);
         await expect(nav).toBeInViewport({ ratio: 1 });
@@ -71,6 +101,21 @@ for (const locale of LOCALES) {
         expect(box.height).toBeGreaterThanOrEqual(48);
         expect(box.width).toBeGreaterThanOrEqual(48);
       }
+    });
+
+    test(`Home's last row clears the floating nav, scrolled to the bottom (${locale})`, async ({
+      page,
+    }) => {
+      // A 640 px phone: Home's content runs past the screen (at 800 it fits, and nothing would reach the nav).
+      await page.setViewportSize({ width: SCREEN.width, height: 640 });
+      await presetLocale(page, locale);
+      await page.goto("/");
+      await homeSettled(page, locale);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      const last = (await page.locator("main > *").last().boundingBox())!;
+      const nav = (await page.getByRole("navigation", { name: copy.navLabel }).boundingBox())!;
+      expect(last.y + last.height).toBeLessThanOrEqual(nav.y);
     });
 
     test(`a drop's page has neither the AppHeader nor the BottomNav (${locale})`, async ({

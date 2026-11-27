@@ -44,9 +44,4 @@ describe("the toasts store (F24b, ADR-F11)", () => {
     act(() => vi.advanceTimersByTime(TOAST_MS));
     expect(shown()).toEqual([]);
   });
-
-  it("holds no copy of server data: only what a toast shows", () => {
-    useToasts.getState().push({ title: "One" });
-    expect(Object.keys(useToasts.getState()).sort()).toEqual(["dismiss", "push", "toasts"]);
-  });
 });

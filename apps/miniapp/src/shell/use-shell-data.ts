@@ -19,12 +19,17 @@ export interface ShellDeps {
 export function useShellAccount({ api = appApi, session = appSession }: ShellDeps = {}) {
   const { signedIn } = useSettledSession(session);
   const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
-  // `/me` changes only through the app's own writes, which invalidate it (as Home's useMe).
+  // The rest of `/me` changes only through the app's own writes, which invalidate it (as Home's useMe). The unread
+  // count is the server's (B22, not implemented): the contract's bell refetches on focus and every 60 s, which F32's
+  // notifications query brings; until then the count is the one `/me` gave (a follow-up).
   const me = useQuery({ ...meQuery(api), enabled: signedIn, staleTime: Infinity });
   const unread = me.data?.unreadNotifications;
   return {
     signedIn,
-    /** `undefined` while it loads: the chip shows "ETB •••", never a made-up amount. */
+    /**
+     * `undefined` while it loads or when the read failed: the chip shows "ETB •••" (never a made-up amount) and still
+     * leads to the wallet, whose screen shows the error and its retry (G3).
+     */
     balanceSantim: wallet.data?.balanceSantim,
     unread: typeof unread === "number" ? unread : undefined,
   };

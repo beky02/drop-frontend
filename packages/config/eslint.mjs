@@ -69,6 +69,8 @@ const DEMO_IMPORT = {
   message: demoOnlyLazily,
 };
 
+const persistOnlyThroughTheWrapper =
+  "No zustand middleware in the mini-app: `persist` writes to localStorage itself, out of the lint's sight. A store persists only through apps/miniapp/src/state/storage.ts (ADR-F11 rule 3, F24b security review SEC2).";
 const testHelpersOnlyInTests =
   "apps/miniapp/src/test holds test helpers that import the mocks: only tests may import them (F02b). Shipping code that did would carry the mock bridge into a live build.";
 
@@ -147,7 +149,8 @@ export default defineConfig([
     },
   },
 
-  // No localStorage anywhere in the apps and packages (tokens never go there), except the locale cache.
+  // No localStorage anywhere in the apps and packages (tokens never go there), except the locale cache and the client
+  // stores' wrapper (below).
   {
     files: ["apps/**/*.{ts,tsx,mts,js,mjs}", "packages/**/*.{ts,tsx,mts,js,mjs}"],
     rules: {
@@ -327,6 +330,10 @@ export default defineConfig([
             {
               group: ["**/live-demo", "**/live-demo/*", "@/lib/live-demo", "@/lib/live-demo/*"],
               message: demoOnlyLazily,
+            },
+            {
+              group: ["zustand/middleware", "zustand/middleware/*"],
+              message: persistOnlyThroughTheWrapper,
             },
           ],
         },

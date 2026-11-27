@@ -2,12 +2,13 @@
 
 // This phone's preferences (ADR-F11): sound and "hide balance". PERSISTED through ./storage.ts under
 // `drop.devicePrefs.v1` — per device, not per user, and nothing personal. Me's toggles write them (F30); the shell's
-// WalletChip reads `hideBalance` (F24b). Read once when the store is made: the exported HTML has the defaults, and the
-// chip that reads it only renders once a session is signed in, after hydration.
+// WalletChip reads `hideBalance` (F24b). The store starts with the defaults, the exported HTML's values, so a reader
+// hydrates without a mismatch; the saved value is read once after mount (`hydrate()`, the shell's effect) or before
+// the first change, whichever comes first.
 import { create } from "zustand";
-import { browserStorage, readJson, writeJson, type KeyValueStorage } from "./storage";
+import { readJson, writeJson, type KeyValueStorage, type StoreKey } from "./storage";
 
-export const DEVICE_PREFS_KEY = "drop.devicePrefs.v1";
+export const DEVICE_PREFS_KEY: StoreKey = "drop.devicePrefs.v1";
 
 type Prefs = { sound: boolean; hideBalance: boolean };
 
@@ -23,24 +24,37 @@ function parsePrefs(value: unknown): Prefs | null {
 }
 
 export type DevicePrefsState = Prefs & {
+  /** The saved value has been read (a reset with `getInitialState()` clears it, so a test can read again). */
+  hydrated: boolean;
+  /** Reads the saved value into the store, once; later calls do nothing. */
+  hydrate: () => void;
   setSound: (sound: boolean) => void;
   setHideBalance: (hideBalance: boolean) => void;
 };
 
-/** A prefs store over `getStorage` (a fake in tests). */
-export function createDevicePrefs(getStorage: () => KeyValueStorage | undefined) {
+/** A prefs store over `getStorage` (a fake in tests; the browser's storage by default). */
+export function createDevicePrefs(getStorage?: () => KeyValueStorage | undefined) {
   return create<DevicePrefsState>()((set, get) => {
+    const load = () => {
+      if (get().hydrated) return;
+      set({ ...readJson(DEVICE_PREFS_KEY, parsePrefs, DEFAULTS, getStorage), hydrated: true });
+    };
     const save = () => {
       const { sound, hideBalance } = get();
       writeJson(DEVICE_PREFS_KEY, { sound, hideBalance }, getStorage);
     };
     return {
-      ...readJson(DEVICE_PREFS_KEY, parsePrefs, DEFAULTS, getStorage),
+      ...DEFAULTS,
+      hydrated: false,
+      hydrate: load,
+      // A change before the read would save the other preference's default over its saved value: read first.
       setSound(sound) {
+        load();
         set({ sound });
         save();
       },
       setHideBalance(hideBalance) {
+        load();
         set({ hideBalance });
         save();
       },
@@ -49,4 +63,4 @@ export function createDevicePrefs(getStorage: () => KeyValueStorage | undefined)
 }
 
 /** The app's prefs: read through selectors (`useDevicePrefs((s) => s.hideBalance)`). */
-export const useDevicePrefs = createDevicePrefs(browserStorage);
+export const useDevicePrefs = createDevicePrefs();

@@ -10,8 +10,10 @@ import { session } from "../src/lib/api";
 import { refuseNextRefresh } from "../src/test/app";
 import { Providers } from "./providers";
 
+// A route outside the tabs: the shell mounts no reader of its own (its wallet chip would fetch the wallet again for the
+// next identity, F24b; app-shell.test covers that), so every key here must be gone after the hand-over.
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/",
+  usePathname: () => "/drop/",
   useRouter: () => ({ replace: vi.fn() }),
 }));
 vi.mock("../src/lib/api", async (importOriginal) => {
@@ -56,12 +58,8 @@ it("a hand-over removes the previous identity's queries from the app's cache, an
   ];
   const spectator = [queryKeys.drops("live", false), queryKeys.drop("d1", false)];
   for (const key of [...user, ...spectator]) queryClient!.setQueryData(key, { seeded: true });
-  // The previous identity's answers, the seeded ones. A query a mounted screen observes (the shell's wallet chip,
-  // F24b) is fetched again for the new identity: a new answer, not the old one kept.
   const cached = () =>
-    [...user, ...spectator].filter(
-      (key) => (queryClient!.getQueryData(key) as { seeded?: boolean } | undefined)?.seeded,
-    );
+    [...user, ...spectator].filter((key) => queryClient!.getQueryData(key) !== undefined);
   expect(cached()).toEqual([...user, ...spectator]);
 
   // The next request's refresh is refused: the session signs in again through telebirr, maybe as someone else.

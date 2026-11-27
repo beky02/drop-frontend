@@ -54,8 +54,8 @@ best-practice pass. F23's 0.13.2 live client and mocks raised nothing new on the
 ## Acceptance criteria (F24's 7, 8, 10's shell part)
 | AC | Status | Evidence |
 |---|---|---|
-| 7 | PASS | `src/state/toasts.test.ts` (4: push, 4 s auto-hide with fake timers, dismiss, ids) and `src/state/device-prefs.test.ts` (12: defaults, saved value restored, throwing storage on read and write, v0 / malformed / wrong-typed → defaults, never a throw), each reset with `getInitialState()`; the wrapper `storage.ts` is exercised through them (a throwing storage, malformed JSON) |
-| 8 | PASS | `e2e/shell.spec.ts` 12 passed: `shell-{home,drops,winners,me}-{en,am}` (one banner, one nav, its tab `aria-current`, wallet chip, header at y 0, nav fully in view, `checkScreen()`), the four slots identical on every tab and ≥ 48 px, `/drop/?id=demo-drop` with neither; `app-shell.test.tsx` 14 passed |
+| 7 | PASS | `src/state/toasts.test.ts` (3: push, 4 s auto-hide with fake timers, dismiss) and `src/state/device-prefs.test.ts` (13: defaults, the first render has the defaults and `hydrate()` reads the saved value, a change before `hydrate()` keeps the other saved value, saved value restored, throwing storage on read and write, v0 / malformed / wrong-typed → defaults, never a throw, only the two fields saved), each store fresh or reset with `getInitialState()`; the wrapper `storage.ts` is exercised through them (a throwing storage, malformed JSON) |
+| 8 | PASS | `e2e/shell.spec.ts` 14 passed: `shell-{home,drops,winners,me}-{en,am}` (one banner, one nav, its tab `aria-current`, the bell and the wallet chip, the paper page to the bottom, header at y 0, nav fully in view, `checkScreen()`), the four slots identical on every tab and ≥ 48 px, Home's last row above the nav at 360 × 640, `/drop/?id=demo-drop` with neither; `app-shell.test.tsx` 19 passed |
 | 8 (D2) | PASS | `e2e/check-screen.spec.ts` › the owner's best-practice axe rules (4 passed) |
 | 10 | PASS | see Size: zustand's share, no route over 290 |
 
@@ -73,6 +73,48 @@ best-practice pass. F23's 0.13.2 live client and mocks raised nothing new on the
 | check-screen › on a V2 route the whole page is checked | `isV2Route` always `false` → 2 failed |
 | providers › a hand-over removes the previous identity's queries | the identity-change forget step skipped → 1 failed (dropping only `removeQueries` stays green: `reset()` already clears the data) |
 | shell.spec | the `Me` link matched "Home" without `exact`, and the am run looked the nav up by its English name: both seen red, fixed |
+
+## Review findings
+Panel: spec-verifier, quality-reviewer, design-match, security-reviewer. All four PASS with no BLOCKER or MAJOR.
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| SEC1 | security | MINOR | `storage.ts` exported the raw `browserStorage()` and took any key: any module could persist anything with lint green | fixed: `browserStorage` private, keys typed `StoreKey` (a new key shows in the one file lint lets touch storage) |
+| SEC2 | security | MINOR | zustand's `persist` writes `localStorage` from node_modules, out of the lint's sight | fixed: `zustand/middleware` restricted in the mini-app's import rule (added to the existing block, nothing overridden), pinned |
+| S1 / Q5 | spec, quality | MINOR | the bell's count rides `/me` with `staleTime: Infinity`; the contract's bell refetches on focus and every 60 s | follow-up (B22 not implemented: polling `/me` for a field the server doesn't send costs 3G users); comment corrected |
+| S2 | spec | MINOR | plan drift: `eslint.test.ts` not listed, "(+ tests)" for `storage.ts`, stale "outside owns" notes | fixed: plan Files and D4/D7, spec owns |
+| D1 | design | MINOR | white page under the shell on Drops/Winners/Me (the boards' screen is paper) | fixed: the tab page box is `min-h-dvh bg-paper`; Home's own `min-h-dvh` dropped (no 56 px extra scroll); e2e checks the backdrop at the screen's bottom against a `bg-paper` probe |
+| D2 | design | MINOR | the BottomNav's mint dot overlaps the icon's top by ~2 px | follow-up (the kit's `BottomNav`, F24a's file, not touched here) |
+| D3 | design | MINOR | the nav's Drops icon is a cube; the boards draw a drop | follow-up (the kit's `BottomNav`) |
+| D4 | design | MINOR | only the signed-in chip is screenshotted; loading, low balance, hidden, signed out aren't | follow-up (each is unit-tested in the shell or the kit; screenshots with V2 Home, F26) |
+| Q1 | quality | MINOR | the hide-balance test could pass on the loading chip | fixed: waits for the wallet's answer first |
+| Q2 | quality | MINOR | nothing checked the page clears the floating nav | fixed: unit (the page box has the kit's padding on tab routes only) and e2e (Home's last row above the nav at 360 × 640) |
+| Q3 | quality | MINOR | toasts subscribed at the shell's top; the tree changed shape between tab and other routes (page and toasts remount) | fixed: `ShellToasts` leaf; one tree on every route |
+| Q4 | quality | MINOR | prefs read from storage when the module loads: a reader in the exported HTML would mismatch on hydration | fixed: the store starts with the defaults; `hydrate()` after mount (the shell's effect) or before the first change |
+| Q6 | quality | MINOR | a failed wallet read looks like loading or hidden | decided and encoded: the masked chip, still leading to the wallet, whose screen shows the error (G3); comment and test |
+| Q7 | quality | MINOR | F02d's test was loosened; the shell had no hand-over test | fixed: F02d's test back to its key-level assertion on a non-tab route; new shell hand-over test (new balance, new token) |
+| Q8 | quality | MINOR | `useWallet` dead after D5 | fixed: removed |
+| Q9 | quality | MINOR | two store tests tested zustand, not ours; shell.spec claimed the bell without asserting it | fixed: both dropped; the bell asserted |
+
+Notes: the toasts store sits above SessionGate, so a toast raised for the previous identity can stay up to 4 s after a
+hand-over (no data in it; a follow-up if a toast ever carries any). The Amharic nav labels are 13/18 (F24a's kit
+decision; single-line labels, not body text). The +4.13 kB on non-tab routes is in Size.
+
+## Tests proven (review fixes)
+| Test | Broken to see it fail |
+|---|---|
+| app-shell › hide-balance masks the chip, with the balance already known | `balanceHidden` not passed → 2 failed |
+| app-shell › reads the device's saved preferences after mount | the hydrate effect removed → 1 failed |
+| app-shell › a failed wallet read: the masked chip | no chip without a balance → 1 failed |
+| app-shell › a hand-over: the next identity's balance, with its token | the forget step skipped **and** the shell's wallet `staleTime: Infinity` → 1 failed (skipping the forget step alone stays green: SessionGate's identity key remounts the tree and the stale wallet refetches) |
+| app-shell › the tab routes' page is padded clear of the nav | the padding class removed → 1 failed |
+| app-shell › moving between a tab and another route keeps the page and toasts mounted | the page box keyed by tab → 1 failed |
+| device-prefs › the first render has the defaults | the store reading storage when made → 1 failed |
+| device-prefs › a change before hydrate() keeps the other saved value | setters without the read → 2 failed |
+| eslint › keeps zustand's persist middleware out | the pattern removed → 1 failed |
+| providers › a hand-over removes the previous identity's queries (on `/drop/`) | the forget step skipped → 1 failed |
+| shell.spec › the paper page to the bottom | the page box without `bg-paper` → 8 failed |
+| shell.spec › Home's last row clears the nav | the padding removed → 2 failed (at 360 × 800 it stayed green: Home's mock content fits, so the check runs at 640) |
 
 ## Self-review
 - Server is right: the chip shows the wallet query's balance only, "ETB •••" while it loads; nothing optimistic.
@@ -105,11 +147,14 @@ best-practice pass. F23's 0.13.2 live client and mocks raised nothing new on the
 
 ## Follow-ups
 - F26: the logo's mark in the AppHeader (D9).
+- Kit `BottomNav` (with F26): the mint dot clear of the icon (D2); the boards' drop glyph for Drops (D3).
+- F26: screenshots of the header's chip states (loading, low balance, hidden, signed out) on V2 Home (D4).
+- F32 / B22: the bell's count refetched on focus and every 60 s (the contract), from the notifications query (S1/Q5).
 - Screens: no toast while a kit Sheet is open (it would sit under the dialog's top layer, D8); a follow-up if a screen
   ever needs one.
 
 ## For the owner
 1. The eslint `localStorage` ban now has a narrow exception for `apps/miniapp/src/state/storage.ts` (ADR-F11's
-   versioned wrapper), pinned by a lint test.
+   versioned wrapper; every persisted key listed there), and `zustand/middleware` is barred in the mini-app; both pinned.
 2. V1 Settings and Wallet have no nav entry until F30 (by URL only); nothing reaches testers before F36.
 3. The bell shows no count until drop-backend implements `Me.unreadNotifications` (B22).

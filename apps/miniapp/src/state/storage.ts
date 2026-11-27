@@ -6,8 +6,15 @@
 /** The part of `Storage` the wrapper uses: a fake in tests. */
 export type KeyValueStorage = Pick<Storage, "getItem" | "setItem">;
 
-/** The browser's storage, or nothing (the exported HTML; a WebView where touching it throws). */
-export function browserStorage(): KeyValueStorage | undefined {
+/**
+ * Every key a store persists, listed here: a new one shows in this file's diff, the only file the lint lets touch
+ * `localStorage` (F24b security review SEC1).
+ */
+export type StoreKey = "drop.devicePrefs.v1";
+
+/** The browser's storage, or nothing (the exported HTML; a WebView where touching it throws). Not exported: the
+ * stores reach it only through `readJson`/`writeJson`. */
+function browserStorage(): KeyValueStorage | undefined {
   try {
     return typeof window === "undefined" ? undefined : window.localStorage;
   } catch {
@@ -17,7 +24,7 @@ export function browserStorage(): KeyValueStorage | undefined {
 
 /** `key`'s value if it parses and `parse` accepts its shape, else `fallback`. Never throws. */
 export function readJson<T>(
-  key: string,
+  key: StoreKey,
   parse: (value: unknown) => T | null,
   fallback: T,
   getStorage: () => KeyValueStorage | undefined = browserStorage,
@@ -33,7 +40,7 @@ export function readJson<T>(
 
 /** Saves `value` under `key` if the storage lets us. Never throws: the screen already shows the change. */
 export function writeJson(
-  key: string,
+  key: StoreKey,
   value: unknown,
   getStorage: () => KeyValueStorage | undefined = browserStorage,
 ): void {

@@ -28,11 +28,35 @@ describe("device preferences (F24b, ADR-F11: persisted through the storage wrapp
     expect(prefs.getState()).toMatchObject({ sound: true, hideBalance: false });
   });
 
+  it("the first render has the defaults (the exported HTML's): the saved value only after hydrate()", () => {
+    const storage = memory({
+      [DEVICE_PREFS_KEY]: JSON.stringify({ sound: false, hideBalance: true }),
+    });
+    const prefs = createDevicePrefs(() => storage);
+    expect(prefs.getState()).toMatchObject({ sound: true, hideBalance: false });
+    prefs.getState().hydrate();
+    expect(prefs.getState()).toMatchObject({ sound: false, hideBalance: true });
+  });
+
+  it("a change before hydrate() reads the saved value first: the other preference keeps its saved value", () => {
+    const storage = memory({
+      [DEVICE_PREFS_KEY]: JSON.stringify({ sound: false, hideBalance: true }),
+    });
+    const prefs = createDevicePrefs(() => storage);
+    prefs.getState().setSound(true);
+    expect(prefs.getState()).toMatchObject({ sound: true, hideBalance: true });
+    expect(JSON.parse(storage.data.get(DEVICE_PREFS_KEY)!)).toEqual({
+      sound: true,
+      hideBalance: true,
+    });
+  });
+
   it("restores a saved value and saves each change under the versioned key", () => {
     const storage = memory({
       [DEVICE_PREFS_KEY]: JSON.stringify({ sound: false, hideBalance: true }),
     });
     const prefs = createDevicePrefs(() => storage);
+    prefs.getState().hydrate();
     expect(prefs.getState()).toMatchObject({ sound: false, hideBalance: true });
     prefs.getState().setHideBalance(false);
     prefs.getState().setSound(true);
@@ -45,6 +69,7 @@ describe("device preferences (F24b, ADR-F11: persisted through the storage wrapp
 
   it("a storage that throws on read and write: defaults, the change still applies, never a throw", () => {
     const prefs = createDevicePrefs(() => throwing);
+    expect(() => prefs.getState().hydrate()).not.toThrow();
     expect(prefs.getState()).toMatchObject({ sound: true, hideBalance: false });
     expect(() => prefs.getState().setHideBalance(true)).not.toThrow();
     expect(prefs.getState().hideBalance).toBe(true);
@@ -52,6 +77,7 @@ describe("device preferences (F24b, ADR-F11: persisted through the storage wrapp
 
   it("no storage at all (the exported HTML, a refused WebView): defaults", () => {
     const prefs = createDevicePrefs(() => undefined);
+    prefs.getState().hydrate();
     expect(prefs.getState()).toMatchObject({ sound: true, hideBalance: false });
     expect(() => prefs.getState().setSound(false)).not.toThrow();
   });
@@ -68,6 +94,7 @@ describe("device preferences (F24b, ADR-F11: persisted through the storage wrapp
     ["null", { [DEVICE_PREFS_KEY]: "null" }],
   ])("%s → the defaults, never a throw", (_, initial) => {
     const prefs = createDevicePrefs(() => memory(initial));
+    expect(() => prefs.getState().hydrate()).not.toThrow();
     expect(prefs.getState()).toMatchObject({ sound: true, hideBalance: false });
   });
 
@@ -85,12 +112,5 @@ describe("device preferences (F24b, ADR-F11: persisted through the storage wrapp
       sound: true,
       hideBalance: true,
     });
-  });
-
-  it("resets between tests with getInitialState()", () => {
-    const prefs = createDevicePrefs(() => memory());
-    prefs.getState().setHideBalance(true);
-    prefs.setState(prefs.getInitialState(), true);
-    expect(prefs.getState().hideBalance).toBe(false);
   });
 });

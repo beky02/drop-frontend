@@ -3,7 +3,7 @@
 import { useT } from "@drop/i18n";
 import { AppHeader, BOTTOM_NAV_SPACE, BottomNav, ToastHost, type NavTab } from "@drop/ui/kit";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { useDevicePrefs } from "../state/device-prefs";
 import { useToasts } from "../state/toasts";
 import { ShellLink } from "./shell-link";
@@ -39,34 +39,39 @@ export function useShellTitle(): boolean {
 
 /**
  * The app shell (F24b, F21c's slot): on the four tab routes the AppHeader on top and the floating BottomNav at the
- * bottom, the page padded so nothing hides under the nav; on every other route nothing (each screen places its own
- * BackBar). The bell and the WalletChip only with a session (signed out: the wordmark or title alone). The toasts on
- * every route. Each chrome part sits in a `[data-shell]` box, which `checkScreen()`'s best-practice axe pass reads on
- * V1 routes too.
+ * bottom, on the paper page, padded so nothing hides under the nav; on every other route nothing (each screen places
+ * its own BackBar). The bell and the WalletChip only with a session (signed out: the wordmark or title alone). The toasts
+ * on every route. One tree on every route (only the chrome and the classes change), so crossing between a tab and
+ * another route doesn't remount the page or the toasts. Each chrome part sits in a `[data-shell]` box, which
+ * `checkScreen()`'s best-practice axe pass reads on V1 routes too.
  */
 export function AppShell({ children, ...deps }: { children: ReactNode } & ShellDeps) {
   const tab = tabFor(usePathname());
-  const toasts = useToasts((state) => state.toasts);
-  const dismiss = useToasts((state) => state.dismiss);
-  const host = <ToastHost toasts={toasts} onDismiss={dismiss} />;
-  if (!tab) {
-    return (
-      <>
-        {children}
-        {host}
-      </>
-    );
-  }
+  // The device's saved preferences, read once after mount: the exported HTML and the first render have the defaults.
+  useEffect(() => useDevicePrefs.getState().hydrate(), []);
   return (
-    <ShellTitle.Provider value={tab !== "home"}>
-      <ShellHeader tab={tab} deps={deps} />
-      <div className={BOTTOM_NAV_SPACE}>{children}</div>
-      <div data-shell="nav">
-        <BottomNav active={tab} Link={ShellLink} />
+    <ShellTitle.Provider value={tab !== null && tab !== "home"}>
+      <div className={tab ? "min-h-dvh bg-paper" : undefined}>
+        {tab ? <ShellHeader tab={tab} deps={deps} /> : null}
+        <div data-shell-page="" className={tab ? BOTTOM_NAV_SPACE : undefined}>
+          {children}
+        </div>
+        {tab ? (
+          <div data-shell="nav">
+            <BottomNav active={tab} Link={ShellLink} />
+          </div>
+        ) : null}
       </div>
-      {host}
+      <ShellToasts />
     </ShellTitle.Provider>
   );
+}
+
+/** The toasts, subscribed here alone: a toast coming or going re-renders this host, not the header or the page. */
+function ShellToasts() {
+  const toasts = useToasts((state) => state.toasts);
+  const dismiss = useToasts((state) => state.dismiss);
+  return <ToastHost toasts={toasts} onDismiss={dismiss} />;
 }
 
 function ShellHeader({ tab, deps }: { tab: NavTab; deps: ShellDeps }) {

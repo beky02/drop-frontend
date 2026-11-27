@@ -1,20 +1,45 @@
+import { queryKeys } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
+import { BOTTOM_NAV_SPACE } from "@drop/ui/kit";
 import { createTelebirrBridge } from "@drop/telebirr";
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { RoutePlaceholder } from "../components/RoutePlaceholder";
-import { useDevicePrefs } from "../state/device-prefs";
+import { DEVICE_PREFS_KEY, useDevicePrefs } from "../state/device-prefs";
+import { writeJson } from "../state/storage";
 import { useToasts } from "../state/toasts";
+import { refuseNextRefresh } from "../test/app";
 import { openScreen } from "../test/screen";
 import { AppShell, tabFor } from "./app-shell";
 
-const where = vi.hoisted(() => ({ path: "/" }));
-vi.mock("next/navigation", () => ({
-  usePathname: () => where.path,
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
-}));
+// The path, as a tiny store: `go()` moves to another route in the same render, as a client-side navigation does.
+const where = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  return {
+    path: "/",
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    go(path: string) {
+      this.path = path;
+      for (const listener of listeners) listener();
+    },
+  };
+});
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    usePathname: () =>
+      useSyncExternalStore(
+        (listener) => where.subscribe(listener),
+        () => where.path,
+      ),
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+    useSearchParams: () => new URLSearchParams(),
+  };
+});
 // next/link needs Next's router; a plain anchor keeps the href the shell built.
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
@@ -33,6 +58,7 @@ beforeAll(() => mock.listen());
 afterEach(() => {
   mock.reset();
   useDevicePrefs.setState(useDevicePrefs.getInitialState(), true);
+  writeJson(DEVICE_PREFS_KEY, { sound: true, hideBalance: false });
   useToasts.setState(useToasts.getInitialState(), true);
 });
 afterAll(() => mock.close());
@@ -120,12 +146,68 @@ describe("AppShell (F24b)", () => {
     expect(screen.queryByRole("link", { name: /^Wallet/ })).toBeNull();
   });
 
-  it("the device's hide-balance preference masks the chip", async () => {
+  it("the device's hide-balance preference masks the chip, with the balance already known", async () => {
     useDevicePrefs.getState().setHideBalance(true);
-    await open("/");
-    const chip = await screen.findByRole("link", { name: "Wallet" });
+    const { client } = await open("/");
+    // The chip looks the same while the wallet loads: assert once the server's answer is in.
+    await waitFor(() => expect(client.getQueryData(queryKeys.wallet)).toBeDefined());
+    const chip = screen.getByRole("link", { name: "Wallet" });
     expect(chip).toHaveTextContent("ETB •••");
     expect(chip).not.toHaveTextContent("85");
+  });
+
+  it("reads the device's saved preferences after mount: a saved hide-balance masks the chip", async () => {
+    writeJson(DEVICE_PREFS_KEY, { sound: true, hideBalance: true });
+    const { client } = await open("/");
+    await waitFor(() => expect(client.getQueryData(queryKeys.wallet)).toBeDefined());
+    expect(useDevicePrefs.getState()).toMatchObject({ hydrated: true, hideBalance: true });
+    expect(screen.getByRole("link", { name: "Wallet" })).toHaveTextContent("ETB •••");
+  });
+
+  it("a failed wallet read: the masked chip, still leading to the wallet (its screen shows the error)", async () => {
+    mock.use("wallet:NETWORK");
+    const { sent } = await open("/drops/", {
+      prepare: (client) => client.setDefaultOptions({ queries: { retry: false } }),
+    });
+    await waitFor(() => expect(sent.some((request) => request.path === "/wallet")).toBe(true));
+    const chip = await screen.findByRole("link", { name: "Wallet" });
+    expect(chip).toHaveTextContent("ETB •••");
+    expect(chip).toHaveAttribute("href", "/me/wallet/");
+  });
+
+  it("a hand-over: the chip shows the next identity's balance, fetched with its token", async () => {
+    const { client, sent, session } = await open("/");
+    expect(await screen.findByRole("link", { name: "Wallet ETB 85" })).toBeInTheDocument();
+    const before = sent.filter((request) => request.path === "/wallet").at(-1)!.authorization;
+    mock.db.wallet.balanceSantim = 4200;
+    refuseNextRefresh(mock);
+    await act(() => client.refetchQueries({ queryKey: queryKeys.me }));
+    await waitFor(() => expect(session.getSnapshot()).toMatchObject({ identity: 1 }));
+    expect(await screen.findByRole("link", { name: "Wallet ETB 42" })).toBeInTheDocument();
+    const after = sent.filter((request) => request.path === "/wallet").at(-1)!.authorization;
+    expect(after).not.toBe(before);
+  });
+
+  it("the tab routes' page is padded clear of the floating nav; other routes are not", async () => {
+    const tabbed = await open("/winners/");
+    expect(screen.getByText("the page").parentElement!.className).toContain(BOTTOM_NAV_SPACE);
+    tabbed.view.unmount();
+    await open("/drop/");
+    expect(screen.getByText("the page").parentElement!.className).not.toContain(BOTTOM_NAV_SPACE);
+  });
+
+  it("moving between a tab and another route keeps the page and the toasts mounted", async () => {
+    await open("/");
+    act(() => void useToasts.getState().push({ title: "You're in", tone: "success" }));
+    const page = screen.getByText("the page");
+    const toast = screen.getByRole("status");
+    act(() => where.go("/drop/"));
+    expect(header()).toHaveLength(0);
+    expect(screen.getByText("the page")).toBe(page);
+    expect(screen.getByRole("status")).toBe(toast);
+    act(() => where.go("/me/"));
+    expect(header()).toHaveLength(1);
+    expect(screen.getByText("the page")).toBe(page);
   });
 
   it("toasts from the store show on any route, the tab routes and the others", async () => {

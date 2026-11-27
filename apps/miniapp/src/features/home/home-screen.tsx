@@ -48,9 +48,9 @@ export function HomeScreen(deps: HomeDeps) {
   const alerts = useDropAlerts(deps);
 
   return (
-    // Under the V2 shell (F24b): its AppHeader carries the wallet chip and its BottomNav the tabs, and it pads the page
-    // above the nav. The h1 stays this page's heading until V2 Home (F26).
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper px-4 pt-4 pb-6">
+    // Under the V2 shell (F24b): its AppHeader carries the wallet chip and its BottomNav the tabs; it gives the page its
+    // full height and pads it above the nav. The h1 stays this page's heading until V2 Home (F26).
+    <main className="mx-auto flex max-w-md flex-col bg-paper px-4 pt-4 pb-6">
       <h1 className="text-display text-indigo">{t("title")}</h1>
 
       <div className="mt-4">
