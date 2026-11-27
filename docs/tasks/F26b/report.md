@@ -33,6 +33,14 @@
 | `pnpm size` | PASS: `/drops` **268 kB** (the placeholder's 255.68: the cards and the live client), `/` 276.87, largest `/drop/live` 284.73; none over 290 |
 | e2e (mock build) | PASS: drops (20), home, shell, routes, smoke, check-screen, messages — 337 |
 
+## Final gate (after the review fixes)
+`pnpm verify` at `e7e0a7a` (main `5dc4545` merged in), under the shared lock, 18:28–18:32 on 27 Nov: **PASS** (exit 0).
+- check: typecheck, lint, unit, golden, i18n keys (47 namespaces), contract types, Prettier, static-export source: PASS
+- build (live) + size-limit: PASS: `/drops` **268.21 kB**, `/` 277.33, largest `/drop/live` 284.73; none over 290
+- Playwright live 37 passed; mock build, static **707 passed** (drops 26: 11 states × en/am + the chips and the card
+  actions, each language); dev 2 passed
+- The lock was taken at 15:50 and held idle until 18:28: the session hit the usage limit right after taking it.
+
 ## Self-review
 - Server is right: counts, Joined and the cards from the server's lists; the filter is UI only.
 - Money: the sub line's fee from the cheapest open drop (santim → `formatEtb`, kept on one line); each card from its
