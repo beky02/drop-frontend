@@ -631,7 +631,7 @@ describe("a join belongs to the identity that tapped it (F04c AC 1, AC 4)", () =
     expect(app.keys.get(lgTv)).toBeNull();
   });
 
-  it("J19 a busy 503 changed nothing: a 403 on Try again is a refusal", async () => {
+  it("J19 a busy 503 changed nothing: the resend after its Retry-After (F27a) answered 403 is a refusal", async () => {
     let sends = 0;
     const app = await openDetail({
       answer: (path) => {
@@ -648,10 +648,8 @@ describe("a join belongs to the identity that tapped it (F04c AC 1, AC 4)", () =
       },
     });
     await tapPay();
-    expect(await screen.findByText(NOT_CONFIRMED)).toBeInTheDocument();
-    await pastLatch();
-    fireEvent.click(screen.getByRole("button", { name: "Try again · ETB 10" }));
-    await waitFor(() => expect(sends).toBe(2));
+    // F27a: a short busy answer is sent again by itself, with the same key, once its Retry-After has passed.
+    await waitFor(() => expect(sends).toBe(2), { timeout: 3000 });
     await settled(app);
     expect(await screen.findByText(REFUSED)).toBeInTheDocument();
   });

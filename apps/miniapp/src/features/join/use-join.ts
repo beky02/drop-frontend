@@ -2,7 +2,9 @@
 
 import {
   ApiError,
+  RATE_LIMIT_MAX_WAIT_S,
   idempotencyHeader,
+  isImplemented,
   isOutcomeUnknown,
   newIdempotencyKey,
   queryKeys,
@@ -16,16 +18,45 @@ import {
   type Schemas,
 } from "@drop/api";
 import { useMutation, useQueryClient, type MutateOptions } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useActingAs, type Acting } from "../../lib/acting-as";
-import { api as appApi, session as appSession } from "../../lib/api";
+import { API_MODE, api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
-import { deadlineIn } from "../../lib/answer-by";
+import { deadlineIn, monoNow, type Deadline } from "../../lib/answer-by";
 import { knownOwner, ownerOf } from "../../lib/owner";
 import { joinKeys as appJoinKeys, type JoinKeys } from "./join-key";
 
 /** How long a join waits for `/me` (whose key to send). The join's own request has no limit (rule 2, F04d Q6). */
 const OWNER_MAX_WAIT_MS = 60_000;
+
+/**
+ * Whether the server takes the one-time tick's body (B20): mock mode always (it asks for it); live mode once the
+ * contract marks the body built — before that the live-mode gate would refuse the request, and the server never asks.
+ */
+const SENDS_ACK =
+  API_MODE === "mock" || isImplemented("requestBodies", "POST /drops/{dropId}/registrations body");
+
+/**
+ * The contract's busy answer (503 `INTERNAL` with `Retry-After`: nothing charged or stored, "retry it with its key"),
+ * in seconds, else undefined.
+ */
+function busyFor(error: unknown): number | undefined {
+  const problem = toProblem(error);
+  return error instanceof ApiError && problem.code === "UNKNOWN" ? problem.retryAfterS : undefined;
+}
+
+/** The wait before resending a short busy answer on its own (like a short 429), or null. */
+function busyDelayMs(error: unknown): number | null {
+  const seconds = busyFor(error);
+  return seconds !== undefined && seconds <= RATE_LIMIT_MAX_WAIT_S ? seconds * 1000 : null;
+}
+
+/** How long a final answer asks "Try again" to wait (a 429 or the busy 503's `Retry-After`), in seconds. */
+function holdFor(error: unknown): number | undefined {
+  const problem = toProblem(error);
+  if (problem.code === "RATE_LIMITED") return problem.retryAfterS ?? 1;
+  return busyFor(error);
+}
 
 /**
  * The join that didn't leave: `/me` didn't say whose it is, or storage can't read that owner's kept key (F04e A1).
@@ -59,6 +90,11 @@ export interface JoinVariables {
    * what holds when storage refuses.
    */
   attempts: { mayHaveCharged: boolean };
+  /**
+   * The user ticked "Entry fees aren't refunded" on this tap (F27a): its body goes with every send of the action, where
+   * the server takes it (`sendsAck`).
+   */
+  acknowledge: boolean;
 }
 
 export type JoinCallbacks = MutateOptions<Schemas["JoinResult"], Error, JoinVariables>;
@@ -79,6 +115,8 @@ export interface JoinDeps {
   session?: Session;
   /** Tests shorten the wait for `/me`; the app uses a minute. */
   maxWaitMs?: number;
+  /** Whether the server takes the tick's body (default: mock mode, or the contract marks it built). */
+  sendsAck?: boolean;
 }
 
 /**
@@ -131,12 +169,17 @@ export function useJoin(
     keys: allKeys = appJoinKeys,
     session = appSession,
     maxWaitMs = OWNER_MAX_WAIT_MS,
+    sendsAck = SENDS_ACK,
   }: JoinDeps = {},
 ) {
   const acting = useActingAs(session);
   const queryClient = useQueryClient();
+  /** A tap (or Try again) is on its way: a second one before React re-renders sends nothing (F27a). */
+  const inFlight = useRef(false);
+  /** "Try again" waits for the last answer's `Retry-After` (F27a; F04f's row), on the monotonic clock. */
+  const [heldUntil, setHeldUntil] = useState<Deadline | null>(null);
   const mutation = useMutation({
-    mutationFn: async ({ action, as, attempts }: JoinVariables) => {
+    mutationFn: async ({ action, as, attempts, acknowledge }: JoinVariables) => {
       if (!action.owner) {
         try {
           action.owner = await ownerOf(queryClient, api, as, deadlineIn(maxWaitMs));
@@ -160,6 +203,9 @@ export function useJoin(
         const joined = await unwrap(
           api.POST("/drops/{dropId}/registrations", {
             params: { path: { dropId }, header: idempotencyHeader(key) },
+            ...(acknowledge && sendsAck
+              ? { body: { acknowledgeNonRefundable: true as const } }
+              : {}),
             middleware: [
               ...as.middleware,
               {
@@ -203,11 +249,16 @@ export function useJoin(
         throw error;
       }
     },
+    // One resend after a lost answer, a short 429 or a short busy 503, with the same variables (the same key).
     retry: (failures, error) =>
       !(error instanceof NotSent) &&
-      (shouldRetryMutation(failures, error) || shouldRetryRateLimited(failures, error)),
-    retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
+      (shouldRetryMutation(failures, error) ||
+        shouldRetryRateLimited(failures, error) ||
+        (failures < 1 && busyDelayMs(error) !== null)),
+    retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? busyDelayMs(error) ?? 0,
     onError: (error, { action, as, attempts }) => {
+      const seconds = error instanceof NotSent ? undefined : holdFor(error);
+      setHeldUntil(seconds === undefined ? null : deadlineIn(seconds * 1000));
       letGo(action); // before inUse: only the others' sends count
       if (!action.owner || !action.settled) return; // nothing was sent
       const keys = allKeys.of(action.owner);
@@ -217,6 +268,7 @@ export function useJoin(
     // Fire and forget: TanStack awaits a returned promise before it reports the answer, so returning the refetches
     // would keep the button busy — and G3 or "You're in!" hidden — until they finish, retries and all (review Q1).
     onSettled: (_data, _error, { action }) => {
+      inFlight.current = false;
       letGo(action); // answered (onError let go already)
       for (const queryKey of [queryKeys.wallet, queryKeys.allDrops, queryKeys.dropAll(dropId)]) {
         void queryClient.invalidateQueries({ queryKey });
@@ -229,9 +281,23 @@ export function useJoin(
   const open =
     isError && (keepsJoinKey(error) || variables.attempts.mayHaveCharged) ? variables : null;
 
+  // The hold ends by itself: one timer, measured on the monotonic clock.
+  useEffect(() => {
+    if (heldUntil === null) return;
+    const left = heldUntil - monoNow();
+    if (left <= 0) {
+      setHeldUntil(null);
+      return;
+    }
+    const timer = setTimeout(() => setHeldUntil(null), left);
+    return () => clearTimeout(timer);
+  }, [heldUntil]);
+
   const join = useCallback(
-    (callbacks?: JoinCallbacks) => {
-      if (isPending) return;
+    (callbacks?: JoinCallbacks, { acknowledge = false }: { acknowledge?: boolean } = {}) => {
+      if (isPending || inFlight.current) return;
+      inFlight.current = true;
+      setHeldUntil(null);
       const owner = knownOwner(queryClient, api, acting);
       const keys = owner ? allKeys.of(owner) : null;
       // Settled now only from keys storage can read: else before the first send, or not sent (F04e A1).
@@ -241,18 +307,30 @@ export function useJoin(
       const attempts = {
         mayHaveCharged: open?.action.key === key && open.attempts.mayHaveCharged,
       };
-      mutate({ action: { key, owner, settled }, as: acting, attempts }, callbacks);
+      mutate({ action: { key, owner, settled }, as: acting, attempts, acknowledge }, callbacks);
     },
     [acting, allKeys, api, dropId, isPending, mutate, open, queryClient],
   );
 
   const retry = useCallback(
     (callbacks?: JoinCallbacks) => {
-      if (isPending || !variables) return;
+      if (isPending || inFlight.current || !variables) return;
+      if (heldUntil !== null && monoNow() < heldUntil) return; // the server said when: not before
+      inFlight.current = true;
       mutate(variables, callbacks);
     },
-    [isPending, mutate, variables],
+    [heldUntil, isPending, mutate, variables],
   );
 
-  return { join, retry, isPending };
+  return {
+    join,
+    retry,
+    isPending,
+    /** "Try again" waits for the server's `Retry-After` until then (the button stays locked). */
+    retryHeld: heldUntil !== null,
+    /** When the hold ends, on the monotonic clock; null when Try again may go now. */
+    retryAt: heldUntil,
+    /** Whether a send of the last failed tap may have charged (for "nothing was charged", `joinRefusal`). */
+    mayHaveCharged: isError ? variables.attempts.mayHaveCharged : false,
+  };
 }
