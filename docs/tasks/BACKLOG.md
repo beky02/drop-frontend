@@ -65,6 +65,11 @@ touch. Proposed for F12. Not decided yet.
   `imageSmall`, `imageMedium`, `referencePriceSantim`) come from the catalogue seed or SQL; no admin product route.
   Admin create's 201 carries the drop's `code` and the product's category and sizes. F11's V1 line "Products CRUD
   with reference-price evidence upload" is out unless the owner reopens it at F11's scope (then a contract request).
+- [ ] **Contract 0.13.8 (drop-backend's B16e, `8ba1971`): `PATCH /me/handle` is served.** Whoever syncs next takes it
+  with 0.13.7 (the owner: whatever drop-backend's main has): the marks table loses the operation, its two error codes
+  and `Problem.nextChangeAt`; the mocks answer `503: ["INTERNAL"]` on it. The rule (O13): once per 30 days on the DB
+  clock, a case-only rename counts, none while a joined drop is LIVE or PAUSED or in the minute before a joined
+  SCHEDULED drop starts (409 `HANDLE_LOCKED_LIVE`). The rename screen is F30's (Me).
 - [ ] **The next contract sync (0.13.7, drop-backend's B19a: drop codes and catalogue fields):** normalise a typed
   drop code before calling by-code (paths are logged; `dropByCodeQuery` and `useDropId` from F25); pair the server
   deploy with our 0.13.7 sync (an older mini-app can't open the new `?code=` share links); request 012's images are
