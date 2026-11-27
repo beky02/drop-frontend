@@ -27,7 +27,7 @@ import {
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { useActingAs, type Acting } from "../../lib/acting-as";
-import { answerBy } from "../../lib/answer-by";
+import { answerBy, deadlineIn, monoNow, type Deadline } from "../../lib/answer-by";
 import { knownOwner } from "../../lib/owner";
 import type { Session } from "../../lib/session";
 import { bidAnswerOf, type BidAnswer } from "./bid-answer";
@@ -55,7 +55,8 @@ export interface BidVariables {
   as: Acting;
   /** `Me.userId` at the tap, if `/me` had answered: the lock and the answer stay this user's after a hand-over. */
   owner: string | null;
-  tappedAt: number;
+  /** The end of the tap's resend window, on the monotonic clock (F27a: the wall clock can't stretch it). */
+  sendBy: Deadline;
   /** Set when one of this tap's sends left and got no answer: a later refusal doesn't say it didn't bid (B4). */
   attempts: { unanswered: boolean };
 }
@@ -199,13 +200,13 @@ export function useBid(dropId: string, deps: BidDeps) {
       key,
       expectedBidNumber,
       as,
-      tappedAt,
+      sendBy,
       attempts,
     }: BidVariables): Promise<BidResult> => {
       let left = false;
       try {
         // No answer by the end of the tap's window: NETWORK, so unanswered once it left (review Q2, L2).
-        const accepted = await answerBy(tappedAt + BID_RESEND_WINDOW_MS, (signal) =>
+        const accepted = await answerBy(sendBy, (signal) =>
           unwrap(
             api.POST("/drops/{dropId}/bids", {
               params: { path: { dropId }, header: idempotencyHeader(key) },
@@ -218,7 +219,7 @@ export function useBid(dropId: string, deps: BidDeps) {
                 {
                   onRequest({ request }) {
                     // After the identity's check and the token: only a request that really leaves counts as sent.
-                    if (Date.now() - tappedAt > BID_RESEND_WINDOW_MS) {
+                    if (monoNow() > sendBy) {
                       throw new ApiError(
                         { code: "UNKNOWN" },
                         { cause: new Error("not sent: too long after the tap") },
@@ -268,7 +269,7 @@ export function useBid(dropId: string, deps: BidDeps) {
         expectedBidNumber,
         as: acting,
         owner,
-        tappedAt: Date.now(),
+        sendBy: deadlineIn(BID_RESEND_WINDOW_MS),
         attempts: { unanswered: false },
       });
     },

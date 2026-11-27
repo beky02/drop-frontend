@@ -2,7 +2,7 @@
 import { MOCK_BASE_URL, createApiClient, unwrap } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { answerBy } from "./answer-by";
+import { answerBy, deadlineIn, earliest, monoNow } from "./answer-by";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
@@ -13,13 +13,13 @@ const never = () => new Promise<never>(() => {});
 
 describe("answerBy (F04d AC 3)", () => {
   it("an answer in time is the answer", async () => {
-    expect(await answerBy(Date.now() + 1000, async () => 7)).toBe(7);
+    expect(await answerBy(deadlineIn(1000), async () => 7)).toBe(7);
   });
 
   it("a failure in time is that failure", async () => {
     const error = new Error("refused");
     await expect(
-      answerBy(Date.now() + 1000, async () => {
+      answerBy(deadlineIn(1000), async () => {
         throw error;
       }),
     ).rejects.toBe(error);
@@ -29,7 +29,7 @@ describe("answerBy (F04d AC 3)", () => {
     let signal!: AbortSignal;
     const started = Date.now();
     await expect(
-      answerBy(started + 40, (given) => {
+      answerBy(deadlineIn(40), (given) => {
         signal = given;
         return never();
       }),
@@ -40,7 +40,7 @@ describe("answerBy (F04d AC 3)", () => {
 
   it("past the deadline nothing is started", async () => {
     const run = vi.fn(async () => 7);
-    await expect(answerBy(Date.now() - 1, run)).rejects.toMatchObject({
+    await expect(answerBy(deadlineIn(-1), run)).rejects.toMatchObject({
       problem: { code: "NETWORK" },
     });
     expect(run).not.toHaveBeenCalled();
@@ -60,7 +60,7 @@ describe("answerBy (F04d AC 3)", () => {
       },
     });
     await expect(
-      answerBy(Date.now() + 40, (signal) => unwrap(api.GET("/wallet", { signal }))),
+      answerBy(deadlineIn(40), (signal) => unwrap(api.GET("/wallet", { signal }))),
     ).rejects.toMatchObject({ problem: { code: "NETWORK" } });
     giveToken("t");
     await new Promise((resolve) => setTimeout(resolve, 80));
@@ -71,10 +71,45 @@ describe("answerBy (F04d AC 3)", () => {
   it("an answer in time leaves no timer behind", async () => {
     vi.useFakeTimers();
     try {
-      await answerBy(Date.now() + 1000, async () => 7);
+      await answerBy(deadlineIn(1000), async () => 7);
       expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+// F27a AC 5 (F04f A4): a deadline runs on the monotonic clock, so the phone's wall clock moving can't stretch it.
+describe("monotonic deadlines (F27a)", () => {
+  it("moving Date.now() back after the deadline was set doesn't stretch it", async () => {
+    const deadline = deadlineIn(60);
+    const wall = Date.now();
+    const back = vi.spyOn(Date, "now").mockReturnValue(wall - 10 * 60_000); // the clock jumps 10 minutes back
+    try {
+      const started = monoNow();
+      await expect(answerBy(deadline, () => never())).rejects.toMatchObject({
+        problem: { code: "NETWORK" },
+      });
+      expect(monoNow() - started).toBeLessThan(1000);
+    } finally {
+      back.mockRestore();
+    }
+  });
+
+  it("moving Date.now() forward doesn't end it early", async () => {
+    const deadline = deadlineIn(1000);
+    const ahead = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 10 * 60_000);
+    try {
+      expect(await answerBy(deadline, async () => 7)).toBe(7);
+    } finally {
+      ahead.mockRestore();
+    }
+  });
+
+  it("earliest() is the sooner of two deadlines", () => {
+    const soon = deadlineIn(10);
+    const later = deadlineIn(10_000);
+    expect(earliest(later, soon)).toBe(soon);
+    expect(earliest(soon, later)).toBe(soon);
   });
 });

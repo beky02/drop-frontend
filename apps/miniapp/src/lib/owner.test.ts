@@ -5,6 +5,7 @@ import { setupMockServer } from "@drop/api/mocks/node";
 import { QueryClient } from "@tanstack/react-query";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { actingAs } from "./acting-as";
+import { deadlineIn } from "./answer-by";
 import { knownOwner, ownerOf } from "./owner";
 
 const mock = setupMockServer();
@@ -23,7 +24,7 @@ function world(getToken: () => Promise<string> = async () => "t") {
 }
 const meReads = () => mock.log.filter((entry) => entry.op === "GET /me").length;
 const never = () => new Promise<string>(() => {});
-const soon = () => Date.now() + 1000;
+const soon = () => deadlineIn(1000);
 
 describe("the tap's owner (F04d D1, D5)", () => {
   it("is /me's userId, read once", async () => {
@@ -67,7 +68,7 @@ describe("the tap's owner (F04d D1, D5)", () => {
 
   it("a /me that never answers ends by the deadline and doesn't hold the next tap", async () => {
     const { api, client, as } = world(never);
-    await expect(ownerOf(client, api, as, Date.now() + 40)).rejects.toMatchObject({
+    await expect(ownerOf(client, api, as, deadlineIn(40))).rejects.toMatchObject({
       problem: { code: "NETWORK" },
     });
     expect(client.isFetching()).toBe(0);
@@ -75,7 +76,7 @@ describe("the tap's owner (F04d D1, D5)", () => {
 
   it("its deadline doesn't cancel the next identity's read", async () => {
     const { api, client, as, handOver } = world(never);
-    const owner = ownerOf(client, api, as, Date.now() + 40);
+    const owner = ownerOf(client, api, as, deadlineIn(40));
     handOver();
     await expect(owner).rejects.toBeDefined();
     expect(client.isFetching()).toBe(1);
@@ -87,7 +88,7 @@ describe("the tap's owner (F04d D1, D5)", () => {
     // The timer fires with the clock a step behind it.
     const clock = vi.spyOn(Date, "now").mockReturnValue(now);
     try {
-      await expect(ownerOf(client, api, as, now + 40)).rejects.toMatchObject({
+      await expect(ownerOf(client, api, as, deadlineIn(40))).rejects.toMatchObject({
         problem: { code: "NETWORK" },
       });
       expect(client.isFetching()).toBe(0);
@@ -100,8 +101,8 @@ describe("the tap's owner (F04d D1, D5)", () => {
     let give!: (token: string) => void;
     const token = new Promise<string>((resolve) => (give = resolve));
     const { api, client, as } = world(() => token);
-    const first = ownerOf(client, api, as, Date.now() + 40);
-    const second = ownerOf(client, api, as, Date.now() + 2000);
+    const first = ownerOf(client, api, as, deadlineIn(40));
+    const second = ownerOf(client, api, as, deadlineIn(2000));
     await expect(first).rejects.toMatchObject({ problem: { code: "NETWORK" } });
     give("t");
     expect(await second).toBe(FIXTURE_IDS.user);

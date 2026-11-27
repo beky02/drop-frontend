@@ -20,6 +20,7 @@ import { useCallback } from "react";
 import { useActingAs, type Acting } from "../../lib/acting-as";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
+import { deadlineIn } from "../../lib/answer-by";
 import { knownOwner, ownerOf } from "../../lib/owner";
 import { joinKeys as appJoinKeys, type JoinKeys } from "./join-key";
 
@@ -138,7 +139,7 @@ export function useJoin(
     mutationFn: async ({ action, as, attempts }: JoinVariables) => {
       if (!action.owner) {
         try {
-          action.owner = await ownerOf(queryClient, api, as, Date.now() + maxWaitMs);
+          action.owner = await ownerOf(queryClient, api, as, deadlineIn(maxWaitMs));
         } catch (error) {
           throw new NotSent(error);
         }
