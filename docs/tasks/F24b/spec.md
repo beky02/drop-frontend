@@ -23,6 +23,8 @@ owns:
   - "apps/miniapp/src/components/RoutePlaceholder.tsx (no second h1 under a shell title, plan D4)"
   - "packages/config/eslint.mjs (the storage wrapper's localStorage exception, ADR-F11, plan D7)"
   - "packages/config/eslint.test.ts (pins that exception, plan D7)"
+  - "packages/ui/src/kit/bottom-nav/** (design-match D2/D3: the PM, 27 Nov 2026 — F24a is merged and no one else touches it)"
+  - "packages/ui/src/kit/icons.tsx (the boards' drop glyph, DropIcon, for D3)"
   - e2e/home.ts # if a Home state's check needs the shell
 frames: ["V2Home", "V2Drops", "V2Winners", "V2Me"]
 touches_money: false

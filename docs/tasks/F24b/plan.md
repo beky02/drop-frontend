@@ -82,6 +82,9 @@ Home uses (shared cache), enabled only when `useSettledSession().signedIn`.
 - `apps/miniapp/src/components/RoutePlaceholder.tsx` (D4, added to owns): no second h1 under a shell title.
 - `packages/config/eslint.mjs` + `eslint.test.ts` (D7, added to owns): the storage wrapper's `localStorage` exception
   and, after review SEC2, no `zustand/middleware` in the mini-app; both pinned.
+- `packages/ui/src/kit/bottom-nav/BottomNav.tsx` (+ test), `packages/ui/src/kit/icons.tsx` (added to owns at the PM's
+  request, 27 Nov 2026): the mint dot in the column above the icon (design-match D2) and the boards' drop glyph for
+  Drops (D3).
 - **Outside owns, from the gate and the review:**
   - `apps/miniapp/app/providers.test.tsx`: F02d's hand-over test runs on a non-tab route (`/drop/`), so the shell
     mounts no wallet reader that would fetch the wallet again for the new identity; its key-level assertion is

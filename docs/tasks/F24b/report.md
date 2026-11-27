@@ -20,6 +20,8 @@
   identity's *answers* are gone.
 - **Risk:** the shell is in every route's first load (+the kit's header/nav, zustand). The hand-over refetch above. The
   `localStorage` exception.
+- **Kit (at the PM's request, 27 Nov):** `packages/ui/src/kit/bottom-nav/**` and `kit/icons.tsx` added to owns for
+  design-match D2/D3: the mint dot above the icon, the boards' drop glyph for Drops.
 - **Not done:** the logo's mark (F26), the WalletChip's `+` (topup off until F25), V2 screens (F25+).
 
 ## Size (`pnpm size`, gzipped first load, kB; before = the merge base `16da2e4` built the same way, F23 included)
@@ -84,9 +86,9 @@ Panel: spec-verifier, quality-reviewer, design-match, security-reviewer. All fou
 | S1 / Q5 | spec, quality | MINOR | the bell's count rides `/me` with `staleTime: Infinity`; the contract's bell refetches on focus and every 60 s | follow-up (B22 not implemented: polling `/me` for a field the server doesn't send costs 3G users); comment corrected |
 | S2 | spec | MINOR | plan drift: `eslint.test.ts` not listed, "(+ tests)" for `storage.ts`, stale "outside owns" notes | fixed: plan Files and D4/D7, spec owns |
 | D1 | design | MINOR | white page under the shell on Drops/Winners/Me (the boards' screen is paper) | fixed: the tab page box is `min-h-dvh bg-paper`; Home's own `min-h-dvh` dropped (no 56 px extra scroll); e2e checks the backdrop at the screen's bottom against a `bg-paper` probe |
-| D2 | design | MINOR | the BottomNav's mint dot overlaps the icon's top by ~2 px | follow-up (the kit's `BottomNav`, F24a's file, not touched here) |
-| D3 | design | MINOR | the nav's Drops icon is a cube; the boards draw a drop | follow-up (the kit's `BottomNav`) |
-| D4 | design | MINOR | only the signed-in chip is screenshotted; loading, low balance, hidden, signed out aren't | follow-up (each is unit-tested in the shell or the kit; screenshots with V2 Home, F26) |
+| D2 | design | MINOR | the BottomNav's mint dot overlaps the icon's top by ~2 px | fixed at the PM's request (27 Nov: the kit's `bottom-nav/**` added to owns): the dot in the column above the icon (6 + 2 + 20 + 2 + 18 = 48 px in the 50 px tile), an empty space of its size on the other tabs so the icons sit level |
+| D3 | design | MINOR | the nav's Drops icon is a cube; the boards draw a drop | fixed (same request): `DropIcon` in `kit/icons.tsx` (also added to owns) with the boards' path |
+| D4 | design | MINOR | only the signed-in chip is screenshotted; loading, low balance, hidden, signed out aren't | follow-up: not a kit change (the PM's condition), and the shots need the browser's mock held or changed per state; each state is unit-tested in the shell or the kit; screenshots with V2 Home (F26) |
 | Q1 | quality | MINOR | the hide-balance test could pass on the loading chip | fixed: waits for the wallet's answer first |
 | Q2 | quality | MINOR | nothing checked the page clears the floating nav | fixed: unit (the page box has the kit's padding on tab routes only) and e2e (Home's last row above the nav at 360 × 640) |
 | Q3 | quality | MINOR | toasts subscribed at the shell's top; the tree changed shape between tab and other routes (page and toasts remount) | fixed: `ShellToasts` leaf; one tree on every route |
@@ -114,6 +116,8 @@ decision; single-line labels, not body text). The +4.13 kB on non-tab routes is 
 | eslint › keeps zustand's persist middleware out | the pattern removed → 1 failed |
 | providers › a hand-over removes the previous identity's queries (on `/drop/`) | the forget step skipped → 1 failed |
 | shell.spec › the paper page to the bottom | the page box without `bg-paper` → 8 failed |
+| BottomNav › the mint dot sits in the column above the icon | the dot absolute at the tile's top again → 1 failed (unit); `shell.spec` › one AppHeader… (the dot's bottom ≤ the icon's top, icons level) → 8 failed |
+| BottomNav › Drops is the boards' drop glyph | the trophy for Drops → 1 failed |
 | shell.spec › Home's last row clears the nav | the padding removed → 2 failed (at 360 × 800 it stayed green: Home's mock content fits, so the check runs at 640) |
 
 ## Self-review
@@ -147,7 +151,6 @@ decision; single-line labels, not body text). The +4.13 kB on non-tab routes is 
 
 ## Follow-ups
 - F26: the logo's mark in the AppHeader (D9).
-- Kit `BottomNav` (with F26): the mint dot clear of the icon (D2); the boards' drop glyph for Drops (D3).
 - F26: screenshots of the header's chip states (loading, low balance, hidden, signed out) on V2 Home (D4).
 - F32 / B22: the bell's count refetched on focus and every 60 s (the contract), from the notifications query (S1/Q5).
 - Screens: no toast while a kit Sheet is open (it would sit under the dialog's top layer, D8); a follow-up if a screen

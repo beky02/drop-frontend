@@ -70,6 +70,17 @@ for (const locale of LOCALES) {
           "page",
         );
         await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+        // The mint dot clear of the icon (design-match D2), and the four icons level.
+        const current = nav.getByRole("link", { name: copy[label], exact: true });
+        const dot = (await current.locator("[data-indicator]").boundingBox())!;
+        const glyph = (await current.locator("svg").boundingBox())!;
+        expect(dot.y + dot.height).toBeLessThanOrEqual(glyph.y);
+        const tops = await nav
+          .locator("svg")
+          .evaluateAll((icons) =>
+            icons.map((icon) => Math.round(icon.getBoundingClientRect().top)),
+          );
+        expect(new Set(tops).size).toBe(1);
         // Signed in (the mock user): the bell and the wallet chip are in the header.
         await expect(
           banner.getByRole("link", { name: new RegExp(`^${copy.nav.wallet} ETB`) }),
