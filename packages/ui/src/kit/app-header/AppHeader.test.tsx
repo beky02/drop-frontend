@@ -15,6 +15,16 @@ describe("AppHeader", () => {
     expect(screen.queryByRole("heading")).toBeNull();
   });
 
+  it("Home's logo: the mark (a mint drop on an indigo tile, hidden from screen readers) before the wordmark", () => {
+    const { container } = renderIntl(<AppHeader />);
+    const logo = container.querySelector("[data-logo]")!;
+    const mark = logo.querySelector("[data-mark]")!;
+    expect(mark).toHaveAttribute("aria-hidden", "true");
+    expect(mark).toHaveClass("bg-indigo");
+    expect(mark.querySelector("path.fill-mint")).not.toBeNull();
+    expect(logo).toHaveTextContent(/^DROP$/);
+  });
+
   it("a tab's title is the page's h1, in place of the wordmark", () => {
     renderIntl(<AppHeader title="Drops" />);
     expect(screen.getByRole("heading", { level: 1, name: "Drops" })).toHaveClass("text-h2");

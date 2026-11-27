@@ -78,6 +78,20 @@ describe("ClockPanel", () => {
     expect(timer()).toHaveTextContent("1:02:05");
   });
 
+  it("stale (a last value, not a live one): the digits dimmed and marked", () => {
+    renderIntl(<ClockPanel size="card" remainingMs={37_000} phaseKind="HOT" resetS={60} stale />);
+    expect(screen.getByRole("timer")).toHaveAttribute("data-stale");
+    expect(screen.getByRole("timer")).toHaveClass("opacity-60");
+  });
+
+  it("no phase yet (a card before its first lobby value): the plain panel, no phase words, never red", () => {
+    const { container } = renderIntl(<ClockPanel size="card" remainingMs={null} />);
+    expect(screen.getByRole("timer")).not.toHaveTextContent(/\d/);
+    expect(container.querySelector("[data-panel]")).toHaveAttribute("data-panel", "normal");
+    expect(container.querySelector("[data-phase]")).toBeNull();
+    expect(container).not.toHaveTextContent(/resets/i);
+  });
+
   it("null: the clock's shape, no digits", () => {
     renderIntl(<ClockPanel size="card" remainingMs={null} phaseKind="HOT" resetS={60} />);
     expect(timer().textContent).toBe(NO_TIME);

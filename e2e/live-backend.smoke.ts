@@ -113,6 +113,38 @@ test("the live app's Home lists drop-backend's drops", async ({ page }) => {
   await expect(page.getByText(items[0]!.product.name).first()).toBeVisible();
 });
 
+test("F26a: V2 Home on drop-backend — each card priced from the server's fee; Your drops and winners wait for B22/B23", async ({
+  page,
+}) => {
+  const answers = new Map<string, { items: { entryFeeSantim: number; status: string }[] }>();
+  page.on("response", async (response) => {
+    const url = new URL(response.url());
+    if (response.url().startsWith(`${API}/drops?`) && response.ok()) {
+      answers.set(url.searchParams.get("status") ?? "", await response.json());
+    }
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeAttached();
+  await expect.poll(() => answers.size, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+  const live = answers.get("live")?.items ?? [];
+  const upcoming = answers.get("upcoming")?.items ?? [];
+  console.log(`Home: ${live.length} live, ${upcoming.length} upcoming from drop-backend`);
+  if (upcoming.length > 0) {
+    const soon = page.getByRole("region", { name: /^Starting soon/ });
+    await expect(soon).toBeVisible();
+    // Every Join on Home names its own drop's fee, from the server (rule 7).
+    const fees = new Set(upcoming.map((drop) => `ETB ${drop.entryFeeSantim / 100}`));
+    const ctas = await soon.getByRole("link", { name: /^Join · ETB/ }).allTextContents();
+    for (const cta of ctas)
+      expect([...fees].some((fee) => cta.replace(/\s/g, " ").endsWith(fee))).toBe(true);
+    console.log(`Starting soon CTAs: ${ctas.join(" | ")}`);
+  }
+  // Not built yet on the server (live mode never sends them): the sections stay hidden, no error on screen.
+  await expect(page.getByRole("region", { name: "Your drops" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Recent winners" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+});
+
 test("a new phone account signs up with the SMS code", async ({ request }) => {
   const verified = await verifyByPhone(request);
   expect(verified.result).toBe("PROFILE_REQUIRED");

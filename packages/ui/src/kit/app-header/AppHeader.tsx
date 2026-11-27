@@ -54,8 +54,29 @@ export function AppHeader({
       {title ? (
         <h1 className="min-w-0 truncate text-h2 text-text">{title}</h1>
       ) : (
-        <span data-logo className="text-v2-title font-bold tracking-wider text-indigo">
-          DROP
+        // The logo (the boards' V2Home header; F24b D9): the mark, a mint drop with a clock hand on an indigo tile,
+        // then the wordmark, the part a screen reader reads.
+        <span data-logo className="flex items-center gap-s-3">
+          <span
+            aria-hidden="true"
+            data-mark
+            className="flex size-8.5 shrink-0 items-center justify-center rounded-md bg-indigo"
+          >
+            <svg viewBox="0 0 24 24" className="size-5" focusable="false">
+              <path
+                className="fill-mint"
+                d="M12 2.5s7 7.4 7 12.5a7 7 0 0 1-14 0c0-5.1 7-12.5 7-12.5z"
+              />
+              <path
+                d="M12 11v4.5l2.5 1.5"
+                fill="none"
+                className="stroke-indigo"
+                strokeWidth={2}
+                strokeLinecap="round"
+              />
+            </svg>
+          </span>
+          <span className="text-v2-title font-bold tracking-wider text-indigo">DROP</span>
         </span>
       )}
       <div className="flex shrink-0 items-center gap-s-3">

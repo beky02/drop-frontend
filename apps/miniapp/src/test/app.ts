@@ -35,6 +35,7 @@ export function bootApp({
   storage = memoryStorage(),
   delay,
   answer,
+  mocked = false,
 }: {
   bridge?: TelebirrBridge;
   storage?: Storage;
@@ -46,6 +47,11 @@ export function bootApp({
    * the mock's log.
    */
   answer?: (path: string, request: Request) => Response | undefined;
+  /**
+   * The app as the mock build runs it (F26a): what drop-backend hasn't built yet (the contract's marks: `/me/drops`,
+   * `/winners`, `homeChecklistHidden`…) is sent to the mock instead of refused as NOT_AVAILABLE_YET (live mode).
+   */
+  mocked?: boolean;
 } = {}) {
   const sent: Sent[] = [];
   const send = async (request: Request) => {
@@ -64,6 +70,7 @@ export function bootApp({
     loadBridge: async () => bridge,
     storage: () => storage,
     send,
+    ...(mocked ? { startMocks: () => Promise.resolve() } : {}),
   });
   return { ...app, bridge, storage, sent };
 }

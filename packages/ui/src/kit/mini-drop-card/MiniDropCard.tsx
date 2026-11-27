@@ -63,7 +63,8 @@ export function MiniDropCard({
         <span className={cx("truncate text-body-s font-bold", badge ? "mt-s-1" : undefined)}>
           {name}
         </span>{" "}
-        <span className={cx("mt-0.5 truncate text-caption font-bold", TONE[tone])}>
+        {/* Up to two lines, never cut: the line can carry an amount ("Outbid · bid back ETB 10", F26a). */}
+        <span className={cx("mt-0.5 line-clamp-2 text-caption font-bold", TONE[tone])}>
           {stateLine}
         </span>
       </span>

@@ -1,20 +1,64 @@
-// The `me` area's reads (`/me…`, F22a's path rule): the user's own profile.
+// The `me` area's reads (`/me…`, F22a's path rule): the user's own profile and drops, and the preferences write.
 import { queryOptions } from "@tanstack/react-query";
+import type { Middleware } from "openapi-fetch";
 import type { ApiClient } from "../client";
+import { idempotencyHeader, type IdempotencyKey } from "../idempotency";
 import { unwrap } from "../problem";
+import type { components } from "../schema";
 import type { QueryPart } from "./keys";
+
+/** `GET /me/drops`'s tabs. */
+export type MyDropsTab = "active" | "finished";
 
 const keys = {
   me: ["me"] as const,
+  /** `GET /me/drops?tab=`: the user's own drops (B22). */
+  myDrops: (tab: MyDropsTab) => ["myDrops", tab] as const,
 };
 
 /** `me`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
 export const mePart = { keys, spectatorRoots: [] } satisfies QueryPart;
 
-/** `GET /me`: profile, limits, today's spend, preferences (the locale), break status. */
+/** `GET /me`: profile, limits, today's spend, preferences (the locale), break status, onboarding (B22). */
 export function meQuery(api: ApiClient) {
   return queryOptions({
     queryKey: keys.me,
     queryFn: ({ signal }) => unwrap(api.GET("/me", { signal })),
   });
+}
+
+/**
+ * The user's drops (`GET /me/drops`, B22): `active` = scheduled, live and paused, live first then soonest start;
+ * the first page (20), which is what Home's strip shows (F30's My drops pages on).
+ */
+export function myDropsQuery(api: ApiClient, tab: MyDropsTab) {
+  return queryOptions({
+    queryKey: keys.myDrops(tab),
+    queryFn: ({ signal }) => unwrap(api.GET("/me/drops", { params: { query: { tab } }, signal })),
+  });
+}
+
+/**
+ * `PATCH /me/preferences` (one `Idempotency-Key` per user action, reused on its retries): the answer is the saved
+ * preferences. The caller invalidates `/me` after it (the server is right; never patch the cache).
+ */
+export function patchPreferences(
+  api: ApiClient,
+  {
+    key,
+    body,
+    middleware,
+  }: {
+    key: IdempotencyKey;
+    body: components["schemas"]["PreferencesPatch"];
+    middleware?: Middleware[];
+  },
+) {
+  return unwrap(
+    api.PATCH("/me/preferences", {
+      params: { header: idempotencyHeader(key) },
+      body,
+      ...(middleware ? { middleware } : {}),
+    }),
+  );
 }

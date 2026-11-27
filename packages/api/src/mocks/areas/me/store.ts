@@ -1,6 +1,8 @@
 // The user's own record as a preset can set it, and as it survives a browser reload (F02b).
 import type { components } from "../../../schema";
 import type { MockDb } from "../../store";
+import { dropCode } from "../drops/handlers";
+import { myDropState } from "../join/store";
 import { consentRequiredOf } from "./fixtures";
 
 type S = components["schemas"];
@@ -21,6 +23,7 @@ const BOOLEAN_PREFERENCES = [
   "remindersEnabled",
   "smsReminders",
   "newDropAlerts",
+  "homeChecklistHidden",
 ] as const;
 
 /**
@@ -74,7 +77,76 @@ export function applyMockUser(db: MockDb, user: MockUser | undefined): MockDb {
     db.me.consentRequired = consentRequiredOf(db.me);
   }
   if (preferences) Object.assign(db.me.preferences, preferences);
+  if (preferences?.homeChecklistHidden !== undefined) {
+    hideChecklist(db, preferences.homeChecklistHidden);
+  }
   return db;
+}
+
+/** `Me.onboarding.checklistHidden` = `preferences.homeChecklistHidden` (the contract, B22; F26a). */
+export function hideChecklist(db: MockDb, hidden: boolean) {
+  db.me.onboarding = { dropJoined: db.me.onboarding?.dropJoined ?? false, checklistHidden: hidden };
+}
+
+const RUNNING: readonly S["DropStatus"][] = ["LIVE", "PAUSED"];
+const ACTIVE: readonly S["DropStatus"][] = ["SCHEDULED", ...RUNNING];
+
+/**
+ * `GET /me/drops` (B22; F26a): the user's drops as rows, from what they joined (`myDrops`) and the drops themselves.
+ * `active` = scheduled, live and paused, live first, then the soonest start; `finished` = the rest, the latest close
+ * first, with the outcome. The user's numbers come from the same state the room reads (`myDropState`).
+ */
+export function myDropRows(db: MockDb, tab: "active" | "finished"): S["MyDropRow"][] {
+  const rows = Object.keys(db.myDrops).flatMap((dropId) => {
+    const drop = db.drops[dropId];
+    if (!drop || ACTIVE.includes(drop.status) !== (tab === "active")) return [];
+    const mine = db.myDrops[dropId]!;
+    const state = myDropState(db, dropId);
+    const result = db.results[dropId];
+    const row: S["MyDropRow"] = {
+      dropId,
+      code: drop.code ?? dropCode(dropId),
+      status: drop.status,
+      postponedFromStartAt: drop.postponedFromStartAt ?? null,
+      startAt: drop.startAt,
+      deadlineAt: drop.deadlineAt ?? null,
+      product: {
+        name: drop.product.name,
+        imageSmall: drop.product.imageSmall ?? null,
+        category: drop.product.category ?? "OTHER",
+        referencePriceSantim: drop.product.referencePriceSantim ?? null,
+      },
+      mine: {
+        bidsUsed: mine.bidsUsed,
+        maxBids: drop.ladderSantim.length,
+        spentSantim: mine.spentSantim,
+        maxSpendSantim: drop.maxSpendSantim,
+        isLeader: state.isLeader,
+        nextFeeSantim: state.nextFeeSantim,
+      },
+      leaderHandle: db.leaders[dropId] ?? null,
+      outcome:
+        tab === "active"
+          ? null
+          : {
+              won: result?.mine?.won ?? false,
+              refundedSantim: result?.refundedSantim ?? 0,
+              claimStatus: null,
+            },
+    };
+    return [{ row, closedAt: result?.closedAt ?? null }];
+  });
+  return tab === "active"
+    ? rows
+        .map(({ row }) => row)
+        .sort(
+          (a, b) =>
+            Number(RUNNING.includes(b.status)) - Number(RUNNING.includes(a.status)) ||
+            Date.parse(a.startAt) - Date.parse(b.startAt),
+        )
+    : rows
+        .sort((a, b) => Date.parse(b.closedAt ?? "0") - Date.parse(a.closedAt ?? "0"))
+        .map(({ row }) => row);
 }
 
 /** The user's own record as it is now (a copy). */

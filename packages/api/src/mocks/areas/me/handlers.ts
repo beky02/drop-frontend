@@ -3,6 +3,7 @@ import { problemResponse, serve } from "../../respond";
 import { badAmount, type HandlerKit } from "../kit";
 import { DAY } from "../sample";
 import { consentRequiredOf } from "./fixtures";
+import { hideChecklist, myDropRows } from "./store";
 import type { OPERATIONS } from "./operations";
 
 const BREAKS = { "24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY } as const;
@@ -13,6 +14,7 @@ const PREFERENCE_FIELDS = [
   "remindersEnabled",
   "smsReminders",
   "newDropAlerts",
+  "homeChecklistHidden",
 ] as const;
 
 export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
@@ -47,6 +49,10 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
         for (const field of PREFERENCE_FIELDS) {
           if (body[field] !== undefined)
             Object.assign(db().me.preferences, { [field]: body[field] });
+        }
+        // Hiding Get started (F26a): `Me.onboarding.checklistHidden` follows the preference.
+        if (typeof body.homeChecklistHidden === "boolean") {
+          hideChecklist(db(), body.homeChecklistHidden);
         }
         ctx.onUserChange?.();
         return info.response(200).json(db().me.preferences);
@@ -132,9 +138,17 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
     ),
 
     "GET /me/drops": http.get("/me/drops", (info) =>
-      serve(ctx, "GET /me/drops", info, () =>
-        info.response(200).json({ items: [], nextCursor: null }),
-      ),
+      serve(ctx, "GET /me/drops", info, () => {
+        const tab = new URL(info.request.url).searchParams.get("tab");
+        // The contract: only `active` or `finished`; anything else is VALIDATION (review C2).
+        if (tab !== "active" && tab !== "finished") {
+          return problemResponse(422, "VALIDATION", { detail: "unknown tab" });
+        }
+        // One page: a user's drops fit in it here (F30 adds paging).
+        return info
+          .response(200)
+          .json({ items: myDropRows(db(), tab).slice(0, 20), nextCursor: null });
+      }),
     ),
   } satisfies Record<keyof typeof OPERATIONS, HttpHandler>;
 }

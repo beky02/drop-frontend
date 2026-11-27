@@ -15,7 +15,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { useDropAlerts } from "../features/home/use-home";
+import { useHideChecklist } from "../features/home/home-data";
 import { createJoinKeys } from "../features/join/join-key";
 import { useJoin } from "../features/join/use-join";
 import { useSmsReminders } from "../features/join/use-sms-reminders";
@@ -83,7 +83,12 @@ async function open<T>(
 ) {
   if (!consented) mock.db.me.consentVersion = null;
   const revocable = revocableSession(mock);
-  const app = bootApp({ answer: (path) => answer?.(path) ?? revocable.answer(path), delay });
+  // Mocked (F26a): Get started's hide is a field drop-backend hasn't built yet (B22), sent to the mock here.
+  const app = bootApp({
+    answer: (path) => answer?.(path) ?? revocable.answer(path),
+    delay,
+    mocked: true,
+  });
   await act(() => app.session.start());
   const client = createAppQueryClient(app.session);
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -105,7 +110,7 @@ const useJoinTap = (app: App) => {
   });
   return () => tap();
 };
-const useAlertsTap = (app: App) => useDropAlerts({ api: app.api, session: app.session }).turnOn;
+const useHideTap = (app: App) => useHideChecklist({ api: app.api, session: app.session }).hide;
 const useSmsTap = (app: App) => {
   const { set } = useSmsReminders({ api: app.api, session: app.session });
   return () => set(true);
@@ -126,7 +131,7 @@ const useLocaleTap = (app: App) => {
 describe("every write hook", () => {
   it.each([
     ["join", useJoinTap, `/drops/${FIXTURE_IDS.lgTv}/registrations`, true],
-    ["drop alerts", useAlertsTap, "/me/preferences", true],
+    ["hide Get started", useHideTap, "/me/preferences", true],
     ["SMS reminders", useSmsTap, "/me/preferences", true],
     ["consent", useConsentTap, "/me/consent", false],
     ["language", useLocaleTap, "/me/preferences", true],
@@ -144,7 +149,7 @@ describe("every write hook", () => {
   );
 
   it.each([
-    ["drop alerts", useAlertsTap],
+    ["hide Get started", useHideTap],
     ["SMS reminders", useSmsTap],
   ] as const)(
     "%s: a resend after a 429 never goes out for the next identity",

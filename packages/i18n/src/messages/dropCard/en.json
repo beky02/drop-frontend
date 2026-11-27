@@ -14,5 +14,7 @@
   "phaseWarmup": "Warm-up · resets to {time}",
   "phaseHeating": "Heating · resets to {time}",
   "phaseHot": "Hot · resets to {time}",
-  "phaseFinal": "Final · resets to {time}"
+  "phaseFinal": "Final · resets to {time}",
+  "moved": "Moved to {when} · your entry carries over and isn't refunded",
+  "movedOpen": "Moved to {when}"
 }

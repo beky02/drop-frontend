@@ -78,6 +78,17 @@ describe("product placeholder images", () => {
     expect(await response?.text()).toContain(">Galaxy A17<");
     expect(placeholderImageResponse("https://cdn.drop.test/products/unknown.svg", db)).toBeNull();
   });
+
+  it("answers the card and row sizes too (imageMedium, imageSmall: the cards show them, F26a)", async () => {
+    const { db } = createMockApi();
+    const galaxy = Object.values(db.drops).find((drop) => drop.product.name === "Galaxy A17")!;
+    for (const url of [galaxy.product.imageMedium, galaxy.product.imageSmall]) {
+      expect(url).toBeTruthy();
+      const response = placeholderImageResponse(url!, db);
+      expect(response?.status).toBe(200);
+      expect(await response?.text()).toContain(">Galaxy A17<");
+    }
+  });
 });
 
 describe("where mock tickets point (F05b)", () => {

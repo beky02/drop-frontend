@@ -310,6 +310,8 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
     ],
     byCode: [[queryKeys.byCode("DR-7K2Q9"), false]],
     dropMe: [[queryKeys.dropMe(id), true]],
+    // The user's own drops (F26a).
+    myDrops: [[queryKeys.myDrops("active"), true]],
     // `mine` and `refundedSantim` are the caller's: only the spectator's answer is nobody's.
     result: [
       [queryKeys.result(id, true), true],
@@ -321,6 +323,8 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
     award: [[queryKeys.award(id), true]],
     // Public reads, always without a token (F10b): nobody's.
     bidLog: [[queryKeys.bidLog(id), false]],
+    // The winners list is public (F26a): nobody's.
+    winners: [[queryKeys.winners(), false]],
     dailyRoot: [[queryKeys.dailyRoot("2026-11-17"), false]],
   };
 
