@@ -139,8 +139,11 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
 
     "GET /me/drops": http.get("/me/drops", (info) =>
       serve(ctx, "GET /me/drops", info, () => {
-        const tab =
-          new URL(info.request.url).searchParams.get("tab") === "finished" ? "finished" : "active";
+        const tab = new URL(info.request.url).searchParams.get("tab");
+        // The contract: only `active` or `finished`; anything else is VALIDATION (review C2).
+        if (tab !== "active" && tab !== "finished") {
+          return problemResponse(422, "VALIDATION", { detail: "unknown tab" });
+        }
         // One page: a user's drops fit in it here (F30 adds paging).
         return info
           .response(200)

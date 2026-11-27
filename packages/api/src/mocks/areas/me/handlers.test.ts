@@ -68,6 +68,13 @@ describe("GET /me/drops (mock)", () => {
   });
 });
 
+describe("GET /me/drops' tab (mock)", () => {
+  it("anything but active or finished is VALIDATION (the contract's 422)", async () => {
+    const answer = await api.GET("/me/drops", { params: { query: { tab: "all" as "active" } } });
+    expect(answer.response.status).toBe(422);
+  });
+});
+
 describe("hiding Get started (mock)", () => {
   it("PATCH /me/preferences {homeChecklistHidden: true} hides it: /me's onboarding follows", async () => {
     expect(mock.db.me.onboarding?.checklistHidden).toBe(false);

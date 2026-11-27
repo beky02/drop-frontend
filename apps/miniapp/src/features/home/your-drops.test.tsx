@@ -1,6 +1,6 @@
 // F26a: Your drops — the server's state line per row (leading, outbid, in), each row to its room or waiting room,
 // and a section that hides when empty or when its read fails.
-import type { Schemas } from "@drop/api";
+import { queryKeys, type Schemas } from "@drop/api";
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -149,21 +149,25 @@ describe("Your drops (F26a)", () => {
   });
 
   it("no drops: no section", async () => {
-    const { sent } = await openScreen((deps) => <YourDrops {...deps} />, {
+    const { client } = await openScreen((deps) => <YourDrops {...deps} />, {
       mocked: true,
       answer: answering([]),
     });
-    await waitFor(() => expect(sent.some((r) => r.path === "/me/drops")).toBe(true));
+    await waitFor(() =>
+      expect(client.getQueryState(queryKeys.myDrops("active"))?.status).toBe("success"),
+    );
     expect(screen.queryByRole("region", { name: "Your drops" })).toBeNull();
   });
 
-  it("a failed read hides the section and nothing else", async () => {
+  it("a failed read hides the section (once the read has failed, not while it waits)", async () => {
     mock.use("myDrops:NETWORK");
-    const { sent } = await openScreen((deps) => <YourDrops {...deps} />, {
+    const { client } = await openScreen((deps) => <YourDrops {...deps} />, {
       mocked: true,
       prepare: (client) => client.setDefaultOptions({ queries: { retry: false } }),
     });
-    await waitFor(() => expect(sent.some((r) => r.path === "/me/drops")).toBe(true));
+    await waitFor(() =>
+      expect(client.getQueryState(queryKeys.myDrops("active"))?.status).toBe("error"),
+    );
     expect(screen.queryByRole("region", { name: "Your drops" })).toBeNull();
   });
 });

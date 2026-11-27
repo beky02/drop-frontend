@@ -25,12 +25,35 @@ describe("GET /winners (mock)", () => {
     expect(nextCursor).toBeNull();
   });
 
-  it("the phone mask only for a winner who opted in; the spend and bids from the winner's record", async () => {
+  it("the winner's numbers and mask are the result's own: the card and the result it opens agree (review C1)", async () => {
     const { items } = await unwrap(anonymous.GET("/winners", { params: { query: {} } }));
-    const [abel, selam] = items;
-    expect(abel).toMatchObject({ winnerPhoneMask: "+251 9•• ••• •77", winnerBidsUsed: 3 });
-    expect(selam).toMatchObject({ winnerPhoneMask: null, winnerBidsUsed: 2 });
-    expect(selam!.winnerSpentSantim).toBe(1000 + 200 + 300);
+    for (const row of items) {
+      const result = mock.db.results[row.dropId]!;
+      expect(row.winnerBidsUsed).toBe(result.winnerBidsUsed);
+      expect(row.winnerSpentSantim).toBe(result.winnerSpentSantim);
+      expect(row.winnerPhoneMask).toBe(result.winnerPhoneMask ?? null);
+    }
+    mock.db.results[FIXTURE_IDS.lost]!.winnerPhoneMask = "+251 9•• ••• •77";
+    const again = await unwrap(anonymous.GET("/winners", { params: { query: {} } }));
+    expect(again.items.find((row) => row.dropId === FIXTURE_IDS.lost)!.winnerPhoneMask).toBe(
+      "+251 9•• ••• •77",
+    );
+  });
+
+  it("a drop the mock closed itself (no numbers in its result): counted from its log, or left out — never made up", async () => {
+    const result = mock.db.results[FIXTURE_IDS.won]!;
+    result.winnerBidsUsed = null;
+    result.winnerSpentSantim = null;
+    const counted = (mock.db.bids[FIXTURE_IDS.won] ?? []).filter(
+      (bid) => bid.handle === "Selam_42",
+    ).length;
+    const { items } = await unwrap(anonymous.GET("/winners", { params: { query: {} } }));
+    const row = items.find((item) => item.dropId === FIXTURE_IDS.won);
+    if (counted === 0) expect(row).toBeUndefined();
+    else expect(row!.winnerBidsUsed).toBe(counted);
+    mock.db.bids[FIXTURE_IDS.won] = [];
+    const none = await unwrap(anonymous.GET("/winners", { params: { query: {} } }));
+    expect(none.items.map((item) => item.dropId)).not.toContain(FIXTURE_IDS.won);
   });
 
   it("q matches the product name or the code, never anything else", async () => {

@@ -1,5 +1,6 @@
 // F26a AC6: Home's winners strip — the phone mask only when the API sends one (the winner opted in), else "Verified ·
 // number hidden"; "Won for" read with the amount; each to its result; a failed read hides only this section.
+import { queryKeys, type Schemas } from "@drop/api";
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -30,8 +31,49 @@ beforeAll(() => mock.listen());
 afterEach(() => mock.reset());
 afterAll(() => mock.close());
 
+const winner = (over: Partial<Schemas["Winner"]>): Schemas["Winner"] => ({
+  dropId: FIXTURE_IDS.lost,
+  code: "DR-3M8XA",
+  productName: "Tecno Spark 30",
+  image: "https://cdn.drop.test/products/tecno.svg",
+  imageSmall: null,
+  imageMedium: null,
+  referencePriceSantim: 1_650_000,
+  category: "PHONE",
+  winnerHandle: "Abel_77",
+  winnerPhoneMask: "+251 9•• ••• •77",
+  winnerBidsUsed: 6,
+  winnerSpentSantim: 6300,
+  closedAt: "2026-11-26T20:11:00.000Z",
+  deliveryPhotoUrl: null,
+  ...over,
+});
+/** `/winners` answering two winners: one who opted in to show a mask, one who didn't. */
+const twoWinners = (path: string): Response | undefined =>
+  path === "/winners"
+    ? Response.json({
+        items: [
+          winner({}),
+          winner({
+            dropId: FIXTURE_IDS.won,
+            code: "DR-7K2Q9",
+            productName: "Galaxy A17",
+            winnerHandle: "Selam_42",
+            winnerPhoneMask: null,
+            winnerBidsUsed: 2,
+            winnerSpentSantim: 1500,
+          }),
+        ],
+        nextCursor: null,
+      })
+    : undefined;
+
 const open = (options: Parameters<typeof openScreen>[1] = {}) =>
-  openScreen((deps) => <WinnersStrip {...deps} />, { mocked: true, ...options });
+  openScreen((deps) => <WinnersStrip {...deps} />, {
+    mocked: true,
+    answer: twoWinners,
+    ...options,
+  });
 
 describe("Recent winners (F26a AC6)", () => {
   it("the mask only for the winner who opted in; the other reads Verified · number hidden", async () => {
@@ -58,12 +100,13 @@ describe("Recent winners (F26a AC6)", () => {
     );
   });
 
-  it("a failed read hides the section and nothing else", async () => {
+  it("a failed read hides the section (once the read has failed, not while it waits)", async () => {
     mock.use("winners:NETWORK");
-    const { sent } = await open({
+    const { client } = await open({
+      answer: () => undefined,
       prepare: (client) => client.setDefaultOptions({ queries: { retry: false } }),
     });
-    await waitFor(() => expect(sent.some((request) => request.path === "/winners")).toBe(true));
+    await waitFor(() => expect(client.getQueryState(queryKeys.winners())?.status).toBe("error"));
     expect(screen.queryByRole("region", { name: "Recent winners" })).toBeNull();
   });
 });
