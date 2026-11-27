@@ -48,6 +48,7 @@ touch. Proposed for F12. Not decided yet.
 | F25 | `51f5628`, `fa759bc` | money BLOCKER M1, quality BLOCKER Q1, MAJOR S1=Q3, Q2, L1 | `6ee116a` (M1: `useConfig()` never hands out `defaultDrop`; Q1: a failed code lookup never suspends V1 pages again; S1=Q3: no reload without a tab store; Q2: offline is a retryable error) and the commit after `fa759bc` (L1: ConfigGate decides once per page load, never in the live room). **Two BLOCKER fixes not re-reviewed** (the owner's no-re-review rule). Re-review: money and quality on `apps/miniapp/src/config/**`, `use-drop-id.ts` |
 | F26a | panel on F26a's review commit | contract BLOCKER C1 (the winners mock invented bids, spend, mask), MINOR/MAJOR rest | `79a13d5` (C1: winners from the drop's result, counted from the log for a demo close, left out otherwise) and the other fixes, proven red then green. **A BLOCKER fix not re-reviewed** (the owner's rule). Re-review: contract, money on `mocks/areas/winners/**` |
 | F27a | `d74a8df` | quality Q1, money M1–M3, live-clock L1 MAJOR | `b6ef608` (L1: a resend window ends when either clock says so), `f2515ee` (Q1: join waits out Retry-After; M2: the tick travels with a kept key; M3: any open send counts), `7d77454` (M1: a 422 isn't "nothing charged"; the busy 503 never says it), proven red then green, not re-reviewed. Re-review: money on `features/join/**`, `lib/owner.ts`, `features/live/use-bid.ts` |
+| F26b | the 27 Nov panel | money M1, design D1, D2, live-clock L1, quality Q1 MAJOR | the "F26b: review fixes" commit (M1: a free cheapest drop hides the sub line, no "ETB 0"; D1: the end card alone is the empty state; D2: the kit DropCard CTA keeps one line in am; L1: core-ts `serverNowMs`, no tick → nothing is today; Q1: the chip checks measure the pills), proven by breaks, not re-reviewed. Follow-ups: paging past 20 per status; APPLIANCE, AIRTIME, OTHER chips wait for the owner's labels |
 
 ## 2. Waiting on someone outside this repo
 
@@ -65,6 +66,11 @@ touch. Proposed for F12. Not decided yet.
   `imageSmall`, `imageMedium`, `referencePriceSantim`) come from the catalogue seed or SQL; no admin product route.
   Admin create's 201 carries the drop's `code` and the product's category and sizes. F11's V1 line "Products CRUD
   with reference-price evidence upload" is out unless the owner reopens it at F11's scope (then a contract request).
+- [ ] **Contract 0.13.8 (drop-backend's B16e, `8ba1971`): `PATCH /me/handle` is served.** Whoever syncs next takes it
+  with 0.13.7 (the owner: whatever drop-backend's main has): the marks table loses the operation, its two error codes
+  and `Problem.nextChangeAt`; the mocks answer `503: ["INTERNAL"]` on it. The rule (O13): once per 30 days on the DB
+  clock, a case-only rename counts, none while a joined drop is LIVE or PAUSED or in the minute before a joined
+  SCHEDULED drop starts (409 `HANDLE_LOCKED_LIVE`). The rename screen is F30's (Me).
 - [ ] **The next contract sync (0.13.7, drop-backend's B19a: drop codes and catalogue fields):** normalise a typed
   drop code before calling by-code (paths are logged; `dropByCodeQuery` and `useDropId` from F25); pair the server
   deploy with our 0.13.7 sync (an older mini-app can't open the new `?code=` share links); request 012's images are

@@ -34,6 +34,9 @@ luck, jackpot, win big.
   `moved`'s Amharic still goes to the native review). Get started keeps "1 of 1 done" while practice is hidden (F35 makes it 1 of 2).
 - **27 Nov 2026, the owner (F27):** `join.consent`, `join.doneSub`, `join.moved` (Amharic to the native review) and
   `money.demoLow` as written, the file's Amharic confirmed. The live join sheet adds the max-spend row (rule 7, O38).
+- **27 Nov 2026, the owner (F30):** `meSmartButton.demoLow` (opens Help & support), `meSmartButton.find` (opens
+  the Drops tab), `me.walletSub`, `money.demo` (Amharic to the native review), `money.demoNote` (shown) and
+  `me.verification`, the file's Amharic checked by machine.
 
 ## 1. Join sheet (C2) and You're in (C4)
 
@@ -164,9 +167,9 @@ luck, jackpot, win big.
 | `me.sBal` | Balance | ቀሪ ሂሳብ | existing | profile stat; value `ETB {balance}` |
 | `meSmartButton.low` · `lowSub` | Top up · Balance ETB {balance} · not enough to join a drop | ይሙሉ · ቀሪ ሂሳብ ETB {balance} · ጨረታ ለመቀላቀል አይበቃም | pending | 03-flows §9 priority 3 (en only in the handoff); phase 2, hidden while `flags.topup` is off. TODO(am-review) |
 | `meSmartButton.topup` · `topupSub` | Top up · Balance ETB {balance} · pay with telebirr | ይሙሉ · ቀሪ ሂሳብ ETB {balance} · በtelebirr ይክፈሉ | pending | priority 4; phase 2, hidden in phase 1 |
-| `meSmartButton.demoLow` · `demoLowSub` | Demo balance used up · Ask the DROP team for more | የሙከራ ቀሪ ሂሳብ አልቋል · ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ | pending | O30, phase 1 priority 3. Owner: where it opens (Help & support?) |
-| `meSmartButton.find` · `findSub` | Find a drop · Balance ETB {balance} · demo money | ጨረታ ይፈልጉ · ቀሪ ሂሳብ ETB {balance} · የሙከራ ገንዘብ | pending | O30, phase 1 priority 4 (no top-up to offer). Owner: confirm the action |
-| `me.walletSub` (phase 1) | Balance ETB {balance} · demo money | ቀሪ ሂሳብ ETB {balance} · የሙከራ ገንዘብ | pending | O30; the handoff's "· telebirr" is phase 2 |
+| `meSmartButton.demoLow` · `demoLowSub` | Demo balance used up · Ask the DROP team for more | የሙከራ ቀሪ ሂሳብ አልቋል · ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ | approved (the owner, 27 Nov 2026; opens Help & support) | O30, phase 1 priority 3. Owner: where it opens (Help & support?) |
+| `meSmartButton.find` · `findSub` | Find a drop · Balance ETB {balance} · demo money | ጨረታ ይፈልጉ · ቀሪ ሂሳብ ETB {balance} · የሙከራ ገንዘብ | approved (the owner, 27 Nov 2026; opens the Drops tab) | O30, phase 1 priority 4 (no top-up to offer). Owner: confirm the action |
+| `me.walletSub` (phase 1) | Balance ETB {balance} · demo money | ቀሪ ሂሳብ ETB {balance} · የሙከራ ገንዘብ | approved (the owner, 27 Nov 2026) | O30; the handoff's "· telebirr" is phase 2 |
 | `me.wallet` · `me.walletSub` (handoff) | Wallet & top up · Balance ETB {balance} · telebirr | ዋሌት እና መሙያ · ቀሪ ሂሳብ ETB {balance} · telebirr | hidden | phase 2 |
 | `me.gSafe` · `me.limits` · `me.limitsSub` · `me.reality` · `me.realitySub` | Play safe · My limits · Daily ETB {limit} · breaks · Reality check · A reminder every 30 minutes | (handoff am, unchanged) | hidden | "Play safe" group: hidden in phase 1 (O20) |
 
@@ -196,12 +199,12 @@ The postpone inbox row and SMS are in §8.
 
 | key | en | am | status | note |
 |---|---|---|---|---|
-| `money.demo` | Demo money | የሙከራ ገንዘብ | pending | O30: wallet balance label while `/config` says the money is demo. TODO(am-review) |
-| `money.demoNote` | Demo money is for trying DROP. It isn't real money. | የሙከራ ገንዘብ DROPን ለመሞከር ብቻ ነው። እውነተኛ ገንዘብ አይደለም። | pending | O30, optional line under the wallet balance; drop it if you prefer |
+| `money.demo` | Demo money | የሙከራ ገንዘብ | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O30: wallet balance label while `/config` says the money is demo. TODO(am-review) |
+| `money.demoNote` | Demo money is for trying DROP. It isn't real money. | የሙከራ ገንዘብ DROPን ለመሞከር ብቻ ነው። እውነተኛ ገንዘብ አይደለም። | approved (the owner, 27 Nov 2026; shown) | O30, optional line under the wallet balance; drop it if you prefer |
 | `money.demoLow` | Your demo balance is used up. Ask the DROP team for more. | የሙከራ ቀሪ ሂሳብዎ አልቋል። ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ። | approved (the owner, 27 Nov 2026) | O30: join low mode, live room, waiting room checklist, wallet. Shown when the balance can't cover the next charge, so "used up" may not be literal; alternative "is too low for this" |
 | `liveRoom.demoLowBtn` | Not enough demo balance | በቂ የሙከራ ቀሪ ሂሳብ የለም | pending | O30: the disabled bid button where phase 2 offers "Top up ETB {amount} with telebirr" |
 | `transactions.rowDemo` | Demo money · added at sign-up | የሙከራ ገንዘብ · ሲመዘገቡ የተጨመረ | pending | O30, B16a: the ETB 1,000 `TEST_CREDIT` row |
-| `me.verification` | Verified by SMS | በSMS የተረጋገጠ | pending | O30: Me profile card and wallet; replaces "Verified with telebirr" in phase 1 |
+| `me.verification` | Verified by SMS | በSMS የተረጋገጠ | approved (the owner, 27 Nov 2026) | O30: Me profile card and wallet; replaces "Verified with telebirr" in phase 1 |
 | `me.verified` · `wallet.verified` (telebirr) | Verified with telebirr · Verified | በtelebirr የተረጋገጠ · የተረጋገጠ | hidden | phase 2 (`flags.telebirrLogin`) |
 
 ## 11. Welcome (A1) and Get started

@@ -1,7 +1,7 @@
 ---
 id: F26
 title: "Home and the Drops tab"
-status: in_progress # split into F26a (Home) and F26b (Drops), 27 Nov 2026; todo → in_progress → planned → verifying → done | blocked
+status: done # split into F26a (Home) and F26b (Drops), 27 Nov 2026; todo → in_progress → planned → verifying → done | blocked
 depends_on: [F24, F25]
 lane: A
 backend: [B19, B21, B22, B23]
