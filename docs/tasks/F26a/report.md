@@ -24,3 +24,7 @@
 | card action › each state's target (AC3) | code links ignored → 6 failed |
 | card action › joinOpen false: no action | `joinOpen` ignored → 1 failed |
 | card action › the fee is the drop's own entryFeeSantim (LIVE, SCHEDULED) | a fixed ETB 10 → 1 failed each (the LIVE case was added after a fixed live fee stayed green) |
+| Home › the list fails: the G-state, announced politely (F04 A8) | the status line emptied → 1 failed |
+| Home › no drops: the end card's copy | the empty state without it → 1 failed |
+| Home › loading, then the slow note after SLOW_MS | no slow note → 1 failed |
+| Home › a first visit shows Get started | Get started never shown → 1 failed |

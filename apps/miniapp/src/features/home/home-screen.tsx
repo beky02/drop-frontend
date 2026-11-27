@@ -1,201 +1,172 @@
 "use client";
 
-import { toProblem, type DropsTab, type Schemas } from "@drop/api";
+// V2 Home (B1; the boards V2Home and V2HomeFirst; F26a), inside the shell's AppHeader and BottomNav: Get started on a
+// first visit, Your drops, the stories, Live now and Starting soon as DropCards (the lobby view only, design-spec
+// §2.7), and the latest winners. Every amount from the API; the live clocks through the cards' slots (at most 10 drops
+// followed). A failed winners or Your drops read hides only that section; a failed list read is the G-state with its
+// retry, announced politely (F04 A8).
+import { dropsQuery, toProblem, type Schemas } from "@drop/api";
 import { useT } from "@drop/i18n";
-import { DropCard, States, Tabs, type CardLinkProps } from "@drop/ui";
-import type { UseQueryResult } from "@tanstack/react-query";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useLayoutEffect, useRef, useState } from "react";
-import { DropBadge } from "../../components/drop-badge";
+import { States } from "@drop/ui";
+import { Banner, Button, EmptyState, Skeleton } from "@drop/ui/kit";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useId, useSyncExternalStore } from "react";
 import { GenericError } from "../../components/generic-error";
+import { api as appApi, session as appSession } from "../../lib/api";
 import { useSettledSession } from "../../lib/use-settled-session";
-import { cardAction } from "./card-action";
-import { RecentWinners } from "./recent-winners";
-import { useDropAlerts, useDrops, useMe, type DropAlerts, type HomeDeps } from "./use-home";
+import { DropListCard } from "../drops/drop-card";
+import { LiveSlotsProvider } from "../drops/live-slots";
+import { GetStarted, useShowsGetStarted } from "./get-started";
+import type { HomeDeps } from "./home-data";
+import { SectionHeader } from "./section-header";
+import { StoriesRow } from "./stories-row";
 import { useSlow } from "./use-slow";
+import { WinnersStrip } from "./winners-strip";
+import { YourDrops } from "./your-drops";
 
-const TABS = ["live", "upcoming", "results"] as const satisfies readonly DropsTab[];
+/** Upcoming cards on Home before "See all N drops" (the board's two; Drops lists them all). */
+export const HOME_UPCOMING = 2;
 
-const isTab = (value: string | null): value is DropsTab =>
-  (TABS as readonly string[]).includes(value ?? "");
+type List = UseQueryResult<{ items: Schemas["DropSummary"][] }>;
 
-/**
- * The app's link for the cards. No prefetch: on 3G the RSC payloads of every card's route would compete with the page's
- * own data (CLAUDE.md rule 10); the route's HTML loads when tapped.
- */
-function AppLink({ href, ...props }: CardLinkProps) {
-  return <Link href={href} prefetch={false} {...props} />;
+function useList(tab: "live" | "upcoming", { api = appApi, session = appSession }: HomeDeps): List {
+  const { settled, signedIn } = useSettledSession(session);
+  return useQuery({ ...dropsQuery(api, tab, signedIn), enabled: settled });
 }
 
-type DropsList = Schemas["DropSummary"][];
-type Lists = Record<DropsTab, UseQueryResult<{ items: DropsList }>>;
-
-/**
- * A2 Home (design-spec §3, §4): the balance chip (paid bids only, §8.7), the Live now · Upcoming · Results
- * tabs, a card per drop whose one action names its price or where it goes, the recent winners and the bottom nav.
- * G1 while the session or a tab's first page loads, G2 when a tab is empty, G3 offline. Every number comes from the
- * server.
- */
-export function HomeScreen(deps: HomeDeps) {
-  const t = useT("home");
-  const lists: Lists = {
-    live: useDrops("live", deps),
-    upcoming: useDrops("upcoming", deps),
-    results: useDrops("results", deps),
+const subscribeOnline = (listener: () => void) => {
+  window.addEventListener("online", listener);
+  window.addEventListener("offline", listener);
+  return () => {
+    window.removeEventListener("online", listener);
+    window.removeEventListener("offline", listener);
   };
-  // One alerts action for the page: a tab switch remounts the empty state, never the action (review Q3).
-  const alerts = useDropAlerts(deps);
+};
 
-  return (
-    // Under the V2 shell (F24b): its AppHeader carries the wallet chip and its BottomNav the tabs; it gives the page its
-    // full height and pads it above the nav. The h1 stays this page's heading until V2 Home (F26).
-    <main className="mx-auto flex max-w-md flex-col bg-paper px-4 pt-4 pb-6">
-      <h1 className="text-display text-indigo">{t("title")}</h1>
-
-      <div className="mt-4">
-        {/* The tab is read from `?tab=` (static export: useSearchParams needs a Suspense boundary; the exported HTML
-            shows the G1 skeleton until the script runs). */}
-        <Suspense fallback={<States state="loading" />}>
-          <HomeTabs lists={lists} deps={deps} alerts={alerts} />
-        </Suspense>
-      </div>
-
-      <RecentWinners drops={lists.results.data?.items} />
-    </main>
+/** The phone's network state (`navigator.onLine`); online in the exported HTML. */
+function useOnline() {
+  return useSyncExternalStore(
+    subscribeOnline,
+    () => navigator.onLine,
+    () => true,
   );
 }
 
-/**
- * The tabs, with the selected one in the URL (`/?tab=upcoming`), so Back from a card's page — or a reload after
- * telebirr — opens the same tab (review Q1). Without `?tab=` Home opens on Live now, or on Upcoming when Live now
- * came back empty: decided once, on the first live answer, so a later refetch never moves the panel (review Q2).
- */
-function HomeTabs({ lists, deps, alerts }: { lists: Lists; deps: HomeDeps; alerts: DropAlerts }) {
+function Lists({ live, upcoming }: { live: List; upcoming: List }) {
   const t = useT("home");
-  const router = useRouter();
-  const param = useSearchParams().get("tab");
-  const [opening, setOpening] = useState<DropsTab | null>(null);
-  const firstLive = lists.live.data;
-  if (opening === null && firstLive) setOpening(firstLive.items.length === 0 ? "upcoming" : "live");
-  const tab = isTab(param) ? param : (opening ?? "live");
+  const drops = useT("drops");
+  const states = useT("states");
+  const liveId = useId();
+  const soonId = useId();
+  const pending = live.isPending || upcoming.isPending;
+  const slow = useSlow(pending && !live.isError && !upcoming.isError);
+  const failed = live.isError ? live : upcoming.isError ? upcoming : null;
 
-  return (
-    <Tabs
-      label={t("title")}
-      items={TABS.map((id) => ({ id, label: t(`tabs.${id}`) }))}
-      value={tab}
-      onChange={(id) => router.replace(`/?tab=${id}`, { scroll: false })}
-    >
-      <TabPanel key={tab} list={lists[tab]} deps={deps} alerts={alerts} />
-    </Tabs>
-  );
-}
-
-type Card = Schemas["DropSummary"] & NonNullable<ReturnType<typeof cardAction>>;
-
-/** One tab's content: its cards, or the state it is in. A list already shown stays while a refetch fails. */
-function TabPanel({
-  list,
-  deps,
-  alerts,
-}: {
-  list: UseQueryResult<{ items: DropsList }>;
-  deps: HomeDeps;
-  alerts: DropAlerts;
-}) {
-  const slow = useSlow(list.isPending);
-  const panel = useRef<HTMLDivElement>(null);
-  const retried = useRef(false);
-  const shown = list.data ? "list" : list.isError ? "error" : "loading";
-  // "Try again" worked: its focused button is gone, so focus would fall to the page. Give it to the tab's content
-  // instead — only after a retry, and only when focus was lost (review A2).
-  useLayoutEffect(() => {
-    if (shown !== "list" || !retried.current) return;
-    retried.current = false;
-    if (document.activeElement === document.body) panel.current?.focus();
-  }, [shown]);
-
-  let content;
-  if (list.data) {
-    const cards = list.data.items.flatMap((drop): Card[] => {
-      const action = cardAction(drop);
-      return action ? [{ ...drop, ...action }] : [];
-    });
-    content =
-      cards.length > 0 ? <DropList cards={cards} /> : <EmptyTab deps={deps} alerts={alerts} />;
-  } else if (list.isError) {
+  if (failed) {
     const retry = () => {
-      retried.current = true;
-      void list.refetch();
+      void live.refetch();
+      void upcoming.refetch();
     };
-    content =
-      toProblem(list.error).code === "NETWORK" ? (
-        <States state="offline" onRetry={retry} retryBusy={list.isFetching} />
-      ) : (
-        <GenericError onRetry={retry} busy={list.isFetching} />
-      );
-  } else {
-    content = <States state="loading" slow={slow} />;
+    const busy = live.isFetching || upcoming.isFetching;
+    return (
+      <div className="mt-s-9">
+        {toProblem(failed.error).code === "NETWORK" ? (
+          <States state="offline" onRetry={retry} retryBusy={busy} />
+        ) : (
+          <GenericError onRetry={retry} busy={busy} />
+        )}
+      </div>
+    );
+  }
+  if (pending) {
+    return (
+      <div className="mt-s-9 flex flex-col gap-s-7" aria-busy="true">
+        <Skeleton variant="card" count={2} />
+        {slow ? (
+          <p className="text-center text-body-s text-text-3">{states("loadingSlow")}</p>
+        ) : null}
+      </div>
+    );
+  }
+  const liveDrops = live.data!.items;
+  const soonDrops = upcoming.data!.items;
+  if (liveDrops.length === 0 && soonDrops.length === 0) {
+    return (
+      <div className="mt-s-9">
+        <EmptyState title={drops("endTitle")} body={drops("endSub")} />
+      </div>
+    );
   }
   return (
-    <div ref={panel} tabIndex={-1} data-tab-content className="outline-none">
-      {content}
-    </div>
-  );
-}
-
-/** A card's badge counts toward something only before the start: no clock icon on a postponed, paused or ended drop. */
-const counts = (status: Schemas["DropStatus"]) => status === "SCHEDULED";
-
-function DropList({ cards }: { cards: Card[] }) {
-  return (
-    // role="list": Safari drops a list's role when list-style is none.
-    <ul role="list" className="flex flex-col gap-3">
-      {cards.map((card, index) => (
-        <li key={card.id}>
-          <DropCard
-            name={card.product.name}
-            imageUrl={card.product.image}
-            badge={<DropBadge drop={card} />}
-            badgeIcon={counts(card.status) ? "clock" : "none"}
-            live={card.status === "LIVE"}
-            joinedCount={card.registeredCount}
-            entryFeeSantim={card.entryFeeSantim}
-            action={card.action}
-            href={card.href}
-            Link={AppLink}
-            // Straight under the page's h1 (a11y A3).
-            headingLevel={2}
-            priority={index === 0}
+    <>
+      {liveDrops.length > 0 ? (
+        <section aria-labelledby={liveId} className="mt-s-9">
+          <SectionHeader
+            id={liveId}
+            title={t("liveNow")}
+            count={liveDrops.length}
+            tone="live"
+            seeAllHref="/drops/"
           />
-        </li>
-      ))}
-    </ul>
+          <ul className="mt-s-5 flex flex-col gap-s-7">
+            {liveDrops.map((drop, i) => (
+              <li key={drop.id}>
+                <DropListCard drop={drop} priority={i === 0} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {soonDrops.length > 0 ? (
+        <section aria-labelledby={soonId} className="mt-s-10">
+          <SectionHeader
+            id={soonId}
+            title={t("soon")}
+            count={soonDrops.length}
+            seeAllHref="/drops/"
+          />
+          <ul className="mt-s-5 flex flex-col gap-s-7">
+            {soonDrops.slice(0, HOME_UPCOMING).map((drop, i) => (
+              <li key={drop.id}>
+                <DropListCard drop={drop} priority={liveDrops.length === 0 && i === 0} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      <div className="mt-s-7">
+        <Button variant="secondary" href="/drops/">
+          {t("allDrops", { count: liveDrops.length + soonDrops.length })}
+        </Button>
+      </div>
+    </>
   );
 }
 
-/**
- * G2. "Turn on drop alerts" only with a session and while `/me` says they are off; once the server has them on (its
- * PATCH answer, or `/me`), the button goes and the note in its place says so. A failed save keeps the button and the
- * note says why. The action belongs to the page, so a tab switch while it runs shows it still busy.
- */
-function EmptyTab({ deps, alerts }: { deps: HomeDeps; alerts: DropAlerts }) {
-  const t = useT("home");
-  const router = useRouter();
-  const { signedIn } = useSettledSession(deps.session);
-  const me = useMe(deps);
-  const alertsOn = me.data?.preferences.newDropAlerts === true || alerts.isSuccess;
-  const canTurnOn = signedIn && me.data !== undefined && !alertsOn;
-  const note = alertsOn ? t("alertsOn") : alerts.isError ? t("alertsError") : undefined;
-
+export function HomeScreen(deps: HomeDeps) {
+  const common = useT("common");
+  const states = useT("states");
+  const online = useOnline();
+  const live = useList("live", deps);
+  const upcoming = useList("upcoming", deps);
+  const firstVisit = useShowsGetStarted(deps);
   return (
-    <States
-      state="empty"
-      onAlerts={canTurnOn ? alerts.turnOn : undefined}
-      alertsBusy={alerts.isPending}
-      onPractice={() => router.push("/practice/")}
-      note={note}
-    />
+    <LiveSlotsProvider>
+      <main className="mx-auto flex max-w-md flex-col px-page-x pt-s-5 pb-s-7">
+        <h1 className="sr-only">{common("navHome")}</h1>
+        {/* The list's first load failing, read out once, politely (F04 A8). */}
+        <p role="status" className="sr-only">
+          {live.isError || upcoming.isError ? common("errorTitle") : ""}
+        </p>
+        {online ? null : <Banner tone="offline" text={states("offTitle")} />}
+        {firstVisit ? <GetStarted {...deps} /> : null}
+        <YourDrops {...deps} />
+        <div className="mt-s-7">
+          <StoriesRow />
+        </div>
+        <Lists live={live} upcoming={upcoming} />
+        <WinnersStrip {...deps} />
+      </main>
+    </LiveSlotsProvider>
   );
 }

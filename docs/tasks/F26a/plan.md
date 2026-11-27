@@ -165,6 +165,13 @@ load-race lesson).
 - Built names (step 3): `features/home/home-data.ts` (the V2 hooks; V1's `use-home.ts` goes with V1 Home),
   `winners-strip.tsx` (V1's `recent-winners.tsx` goes), `home-ui.ts`, `section-header.tsx`, `stories-row.tsx`,
   `winner-card.tsx`, `get-started.tsx`, `your-drops.tsx`; `features/drops/live-slots.tsx`, `live-clock.tsx`.
+- **V1 files that stay for now:** `features/home/card-action.ts` (the V1 result screen, F29's, imports it: it goes
+  when F29 rewrites that screen; AC9 notes it) and `use-home.ts` (until `acting-as.test.tsx`'s "every write hook"
+  row moves from V1's drop alerts to the hide-checklist write, after F25's `areas/me`). `home.test.tsx` and
+  `recent-winners.tsx` are deleted.
+- `apps/miniapp/src/test/live-room.tsx` (outside owns): the same opt-in `mocked` as `bootApp`.
+- WalletChip `low` waits on the PM (F25's `useConfig` strips `defaultDrop`; options a/b/c asked): until then no amber
+  ring (option c).
 - **Outside owns, found while building:** `apps/miniapp/src/test/app.ts` (an opt-in `mocked` boot: tests of what
   drop-backend hasn't built yet reach the mock instead of the live-mode gate; default unchanged) and
   `packages/ui/src/kit/index.ts` (exports the kit's `safePhoto` for the winner card's API photo).

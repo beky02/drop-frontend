@@ -14,5 +14,7 @@
   "phaseWarmup": "ማሟሟቂያ · ወደ {time}",
   "phaseHeating": "እየሞቀ · ወደ {time}",
   "phaseHot": "ሞቃት · ወደ {time}",
-  "phaseFinal": "መጨረሻ · ወደ {time}"
+  "phaseFinal": "መጨረሻ · ወደ {time}",
+  "moved": "ወደ {when} ተላልፏል · መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም",
+  "movedOpen": "ወደ {when} ተላልፏል"
 }
