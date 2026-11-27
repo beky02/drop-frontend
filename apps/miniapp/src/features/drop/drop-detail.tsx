@@ -3,25 +3,27 @@
 // C1 Detail (`/drop?code=`, else `?id=`; the boards V2Detail, V2DetailLow, V2DetailJoined, A3cLive; F27b), with C1b
 // (`?sheet=prices`) and C2 (`?sheet=join`) over it. What the drop can cost comes before anything else; the sticky bar is
 // F27a's `detailBar` on the server's now; the join is F27a's `useJoin`, owned here so its key and its Retry-After hold
-// outlive the sheet. A pay join lands on the waiting room (You're in is F27c's); a live join lands in the room with the toast
-// and no extra sheet (design-spec §2.8). Nothing shows joined, a lower balance or a charge before the server says so.
-// (A pay join lands on You're in once F27c builds it; until then on the waiting room.)
+// outlive the sheet. A pay join lands on the waiting room until F27c builds You're in; a live join lands in the room with
+// the toast and no extra sheet (design-spec §2.8). Nothing shows joined, a lower balance or a charge before the server
+// says so. The drop's socket (lifecycle or lobby) gives the server's now and, on a start, pause or end, a fresh read.
 import {
   dropQuery,
   meQuery,
+  queryKeys,
   toProblem,
   walletQuery,
   type ApiClient,
   type Schemas,
 } from "@drop/api";
+import { serverNowMs } from "@drop/core-ts";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { useLiveDrop } from "@drop/live";
 import { ChevronLeftIcon, ShareIcon, States, noBreak, useNow } from "@drop/ui";
-import { EmptyState, STICKY_ACTION_BAR_SPACE, Skeleton, SupportRow } from "@drop/ui/kit";
-import { useQuery } from "@tanstack/react-query";
+import { Button, EmptyState, STICKY_ACTION_BAR_SPACE, Skeleton, SupportRow } from "@drop/ui/kit";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { GenericError } from "../../components/generic-error";
 import { useConfig } from "../../config/use-config";
 import { API_MODE, api as appApi, session as appSession } from "../../lib/api";
@@ -35,6 +37,13 @@ import { joinRefusal, type JoinRefusal } from "../join/join-view";
 import { sendsAckIn, useJoin } from "../join/use-join";
 import { BidPricesSheet } from "./components/bid-prices-sheet";
 import { detailBar } from "./cta";
+import {
+  closedAnswer,
+  joinClosedHolds,
+  saysNothingCharged,
+  withRead,
+  type ClosedAnswer,
+} from "./join-closed";
 import { DetailBar } from "./detail-bar";
 import { DetailStage } from "./detail-stage";
 import { useShareDrop } from "./use-share";
@@ -156,21 +165,50 @@ function Detail({
   const running = drop.status === "LIVE" || drop.status === "PAUSED";
   // The lobby (a running drop, design-spec §2.7) or its lifecycle (a scheduled one), for the clock and the server's now.
   const live = useLiveDrop(signedIn ? drop.id : null, { lifecycleOnly: !running });
+  // The bar and the dates switch on the second (the clocks in the stage read their own 250 ms tick, review L3); the
+  // server's now via core-ts (rule 4). Before the first pong (or signed out: no socket) the phone's clock.
   const clientNow = useNow(1000);
-  const serverNow = clientNow === null ? null : clientNow + (live.serverOffsetMs ?? 0);
+  const serverNow =
+    clientNow === null
+      ? null
+      : serverNowMs({ clientNowMs: clientNow, serverOffsetMs: live.serverOffsetMs ?? 0 });
   const join = useJoin(drop.id, { api, session, ...(sendsAck === undefined ? {} : { sendsAck }) });
   const [refusal, setRefusal] = useState<(JoinRefusal & { nothingCharged: boolean }) | null>(null);
-  const [closed, setClosed] = useState<{ readAt: number; nothingCharged: boolean } | null>(null);
+  const [closed, setClosed] = useState<ClosedAnswer | null>(null);
   const share = useShareDrop(drop.id, { api, enabled: signedIn });
   const push = useToasts((state) => state.push);
+  const queryClient = useQueryClient();
+  // What the page shows when an answer comes (a refetch may land while the join is in flight).
+  const shown = useRef({ readAt, status: drop.status, serverNow });
+  useEffect(() => {
+    shown.current = { readAt, status: drop.status, serverNow };
+  });
+
+  // The socket says the drop started, paused, resumed, ended or moved: read it again, the server's drop decides the
+  // stage, the pill and the bar (review L2). Once per change: the read that agrees (or not) changes none of these.
+  const liveStatus = live.status;
+  const ended = live.end !== null;
+  const movedTo = live.moved?.startAt ?? null;
+  useEffect(() => {
+    const disagrees =
+      (liveStatus !== null && liveStatus !== drop.status) ||
+      ended ||
+      (movedTo !== null && movedTo !== drop.startAt);
+    if (disagrees) void queryClient.invalidateQueries({ queryKey: queryKeys.dropAll(drop.id) });
+  }, [liveStatus, ended, movedTo, drop.status, drop.startAt, drop.id, queryClient]);
+
+  // The first read after a JOIN_CLOSED answer (F27a's join refetches the drop) is the one `closedBody` waits for:
+  // recorded as it renders (state from a new read, not an effect).
+  if (closed !== null && closed.reread === null && readAt > closed.readAt) {
+    setClosed(withRead(closed, { status: drop.status, readAt }));
+  }
 
   const balance = wallet.data?.balanceSantim ?? null;
-  // A JOIN_CLOSED answer closes the bar until the drop is read again (F27a's join refetches it) — or until the server's
-  // now passes the opening, for a refusal that came before it (review L3).
-  const joinClosed =
-    closed !== null &&
-    closed.readAt === readAt &&
-    !(serverNow !== null && serverNow >= Date.parse(drop.registrationOpensAt) && !running);
+  const joinClosed = joinClosedHolds(closed, {
+    status: drop.status,
+    opensAtMs: Date.parse(drop.registrationOpensAt),
+    serverNowMs: serverNow,
+  });
   const bar = detailBar(drop, {
     signedIn,
     balanceSantim: balance,
@@ -183,8 +221,8 @@ function Detail({
   const links = useMemo(
     () => ({
       // The V1 waiting room and live room read `?id=` until F29 and F28 (the PM's call, 27 Nov 2026).
-      wait: `/drop/wait/?id=${drop.id}`,
-      live: `/drop/live/?id=${drop.id}`,
+      wait: dropHref("/drop/wait", { id: drop.id }) ?? "/",
+      live: dropHref("/drop/live", { id: drop.id }) ?? "/",
       result: dropHref("/drop/result", drop) ?? "/",
     }),
     [drop],
@@ -217,7 +255,15 @@ function Detail({
         onError: (error, variables) => {
           const answer = joinRefusal(error, variables.attempts.mayHaveCharged);
           if (answer.view === "closed") {
-            setClosed({ readAt, nothingCharged: answer.nothingCharged });
+            const now = shown.current;
+            setClosed(
+              closedAnswer({
+                atMs: now.serverNow ?? Date.parse(drop.registrationOpensAt),
+                status: now.status,
+                readAt: now.readAt,
+                nothingCharged: answer.nothingCharged,
+              }),
+            );
             setSheet(null);
           } else {
             setRefusal(answer);
@@ -245,13 +291,7 @@ function Detail({
   return (
     <div className={`flex min-h-dvh flex-col bg-white ${STICKY_ACTION_BAR_SPACE}`}>
       <div className="flex h-13 items-center justify-between px-s-2">
-        <Link
-          href="/"
-          aria-label={t("back")}
-          className="flex size-12 items-center justify-center rounded-full text-text focus-ring"
-        >
-          <ChevronLeftIcon className="size-6" />
-        </Link>
+        <BackLink />
         {signedIn ? (
           <button
             type="button"
@@ -264,7 +304,7 @@ function Detail({
         ) : null}
       </div>
       <main className="flex flex-col px-s-6">
-        <DetailStage drop={drop} live={live} clientNowMs={clientNow} serverNowMs={serverNow} />
+        <DetailStage drop={drop} live={live} />
         <section
           className="mt-s-6 rounded-v2-card bg-paper px-s-6 py-s-5"
           aria-labelledby="cost-title"
@@ -319,7 +359,7 @@ function Detail({
         smsReminders={me.data?.preferences.smsReminders === true}
         nowMs={serverNow ?? Date.parse(drop.startAt)}
         busy={join.isPending || join.retryHeld}
-        closedNote={closed?.nothingCharged ? join_("sheet.closedBody") : null}
+        closedNote={saysNothingCharged(closed) ? join_("sheet.closedBody") : null}
         onJoin={() => setSheet("join")}
         links={links}
       />
@@ -348,19 +388,37 @@ function Detail({
   );
 }
 
-function Page({ children }: { children: React.ReactNode }) {
+function BackLink() {
+  const t = useT("dropDetail");
+  return (
+    <Link
+      href="/"
+      aria-label={t("back")}
+      className="flex size-12 items-center justify-center rounded-full text-text focus-ring"
+    >
+      <ChevronLeftIcon className="size-6" />
+    </Link>
+  );
+}
+
+/** The page around a state with no drop to show (loading, not found, error, offline): its title and, but while it
+ * loads, the way back (review D4, D5). */
+function Page({ children, back = true }: { children: React.ReactNode; back?: boolean }) {
   const detail = useT("detail");
   return (
-    <main className="flex min-h-dvh flex-col bg-white px-s-6 pt-s-6">
-      <h1 className="sr-only">{detail("title")}</h1>
-      {children}
-    </main>
+    <div className="flex min-h-dvh flex-col bg-white">
+      <div className="flex h-13 items-center px-s-2">{back ? <BackLink /> : null}</div>
+      <main className="flex flex-col px-s-6">
+        <h1 className="sr-only">{detail("title")}</h1>
+        {children}
+      </main>
+    </div>
   );
 }
 
 function DetailLoading() {
   return (
-    <Page>
+    <Page back={false}>
       <div aria-busy="true">
         <Skeleton variant="card" />
         <Skeleton variant="line" count={3} className="mt-s-6" />
@@ -371,12 +429,19 @@ function DetailLoading() {
 
 function NotFound() {
   const detail = useT("detail");
-  // The page's h1 stays its title (as in the exported HTML and every read state); the visible heading says why.
+  const states = useT("states");
+  // The page's h1 stays its title (as in the exported HTML and every read state); the visible heading says why, and
+  // the list of drops is the way on.
   return (
     <Page>
-      <div className="pt-s-6">
-        <EmptyState title={detail("notFound")} />
-      </div>
+      <EmptyState
+        title={detail("notFound")}
+        cta={
+          <Button href="/drops/" Link={Link} variant="secondary">
+            {states("nextDrops")}
+          </Button>
+        }
+      />
     </Page>
   );
 }

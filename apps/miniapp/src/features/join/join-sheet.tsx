@@ -73,6 +73,9 @@ export function JoinSheet({
   const asksTick = !acknowledged || refusal?.view === "tick";
   const low = refusal?.view === "low" || (balanceSantim !== null && balanceSantim < fee);
   const live = mode === "live";
+  // After a send with no answer (offline, unknown), Pay is Try again with the same key (rule 5): it only learns the
+  // outcome, so a balance that now looks low (that send may have charged) doesn't lock it (review Q4).
+  const retries = refusal?.view === "unknown" || refusal?.view === "offline";
   const photo = safeUrl(drop.product.imageSmall ?? drop.product.image);
   const rows: [label: string, value: string, big?: boolean][] = [
     [t("sheet.entry"), etb(fee), true],
@@ -117,12 +120,12 @@ export function JoinSheet({
         ) : undefined
       }
       footer={
-        low && refusal?.view !== "unknown" && refusal?.view !== "offline" ? null : (
+        low && !retries ? null : (
           <div className="flex flex-col gap-s-2">
             <Button
               onClick={() => onPay(asksTick && ticked)}
               loading={busy}
-              disabled={(asksTick && !ticked) || low}
+              disabled={(asksTick && !ticked) || (low && !retries)}
               describedBy={refusal ? alertId : undefined}
             >
               {live ? t("sheet.payLive", { entry: etb(fee) }) : t("sheet.pay", { entry: etb(fee) })}
@@ -175,7 +178,7 @@ export function JoinSheet({
       ) : null}
       {asksTick ? (
         <div
-          className={`mt-s-5 rounded-v2-btn bg-white px-s-5 shadow-[inset_0_0_0_1.5px_var(--color-indigo)] ${
+          className={`mt-s-5 rounded-v2-btn bg-white px-s-5 py-s-5 shadow-[inset_0_0_0_1.5px_var(--color-indigo)] ${
             refusal?.view === "tick" ? "ring-2 ring-amber-text" : ""
           }`}
         >

@@ -231,6 +231,60 @@ describe("review fixes (F27b)", () => {
   });
 });
 
+describe("Detail on the server's clock and the drop's socket (F27b review)", () => {
+  it("JOIN_CLOSED while the drop still reads open: the bar says joining has closed, not Join again (review S1/D3)", async () => {
+    const room = await open(`id=${lgTv}&sheet=join`);
+    room.use("join:JOIN_CLOSED");
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    await run(1000);
+    expect(joins(room.mock)).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Join · ETB 10" })).toBeNull();
+    expect(screen.getByText("Joining has closed")).toBeInTheDocument();
+    expect(screen.queryByText(/nothing was charged/)).toBeNull(); // not ended: no closedBody
+  });
+
+  it("the start countdown is on the server's clock: the pong's offset, not the phone's (review L4)", async () => {
+    fake = createFakeLive({ serverOffsetMs: 90_000 }); // the server is 90 s ahead of the phone
+    const startMs = Date.now() + 7_530_000; // 2 h 5 min 30 s on the phone's clock: 2 h 4 min 0 s on the server's
+    await open(`id=${lgTv}`, (mock) => {
+      mock.db.drops[lgTv]!.startAt = new Date(startMs).toISOString();
+    });
+    await run(1700); // 2 s in all since the page opened
+    expect(Date.now() - (startMs - 7_530_000)).toBe(2000);
+    expect(screen.getByRole("timer")).toHaveAttribute("aria-label", "2 hrs 3 min 58 sec"); // the phone's: 2 hrs 5 min 28 sec
+  });
+
+  it("the drop starts while the page is open: the socket's start reads it again, the stage shows it live (review L2)", async () => {
+    const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
+    serve(fake, lgTv, [story.scheduled(-600)]);
+    const room = await open(`id=${lgTv}`);
+    const reads = () => room.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
+    expect(screen.getByText("UPCOMING")).toBeInTheDocument();
+    const before = reads();
+    room.mock.db.drops[lgTv]!.status = "LIVE";
+    fake.push(story.started());
+    await run(1000);
+    expect(reads()).toBeGreaterThan(before);
+    expect(screen.getByText("LIVE")).toBeInTheDocument();
+  });
+
+  it("a paused drop shows no LIVE pill (review D2)", async () => {
+    await open(`id=${galaxy}`, (mock) => {
+      mock.db.drops[galaxy]!.status = "PAUSED";
+    });
+    expect(screen.getByText("The drop is paused. The clock stands still.")).toBeInTheDocument();
+    expect(screen.queryByText("LIVE")).toBeNull();
+  });
+
+  it("a drop that isn't there has a way back (review D4)", async () => {
+    await open("code=DR-ZZZZZ");
+    await run(1000);
+    expect(screen.getByRole("heading", { name: "This drop isn't available" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "See upcoming drops" })).toBeInTheDocument();
+  });
+});
+
 describe("dropHref by code (F27b)", () => {
   it("a drop with a code links by ?code=, else by ?id=; the query can't add another", () => {
     expect(dropHref("/drop", { id: lgTv, code: "dr-0am00" }, { sheet: "join", code: "x" })).toBe(
