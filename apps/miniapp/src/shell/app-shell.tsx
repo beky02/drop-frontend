@@ -4,6 +4,7 @@ import { useT } from "@drop/i18n";
 import { AppHeader, BOTTOM_NAV_SPACE, BottomNav, ToastHost, type NavTab } from "@drop/ui/kit";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { isBalanceLow, useCheapestOpenFee } from "../features/drops/cheapest-fee";
 import { useDevicePrefs } from "../state/device-prefs";
 import { useToasts } from "../state/toasts";
 import { ShellLink } from "./shell-link";
@@ -77,6 +78,8 @@ function ShellToasts() {
 function ShellHeader({ tab, deps }: { tab: NavTab; deps: ShellDeps }) {
   const t = useT("common");
   const { signedIn, balanceSantim, unread } = useShellAccount(deps);
+  // Amber when the balance can't cover the cheapest open drop the app has loaded (the owner, 27 Nov 2026).
+  const cheapest = useCheapestOpenFee(deps);
   const hideBalance = useDevicePrefs((state) => state.hideBalance);
   return (
     // The box is the sticky one: the header sticks to the top of the page, not of this box.
@@ -88,6 +91,7 @@ function ShellHeader({ tab, deps }: { tab: NavTab; deps: ShellDeps }) {
         // Signed out: no chip. Signed in, balance not known yet: `null`, the masked chip.
         balanceSantim={signedIn ? (balanceSantim ?? null) : undefined}
         balanceHidden={hideBalance}
+        balanceLow={signedIn && isBalanceLow(balanceSantim, cheapest)}
         Link={ShellLink}
       />
     </div>

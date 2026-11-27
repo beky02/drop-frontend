@@ -37,3 +37,11 @@
   inline padding make the box 49 px without moving the line.
 - Screenshots now wait for the live card's clock (each state has its own fake live scope answering the sample live
   drop with its lobby).
+
+## Tests proven (the owner's low-balance rule, 27 Nov)
+| Test | Broken to see it fail |
+|---|---|
+| cheapest fee › exactly the fee: not low; shell › equal covers it | `<=` for `<` → 2 failed |
+| cheapest fee › a closed drop doesn't count (joining closed, paused, ended, already joined) | joined drops counted → 1 failed |
+| shell › amber under the cheapest open drop loaded; no list fetched for it | the shell fetching the list → 1 failed |
+| shell › amber under the cheapest open drop loaded | `balanceLow` not wired → 1 failed |

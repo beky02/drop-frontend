@@ -146,6 +146,44 @@ describe("AppShell (F24b)", () => {
     expect(screen.queryByRole("link", { name: /^Wallet/ })).toBeNull();
   });
 
+  it("the chip turns amber when the balance can't cover the cheapest open drop loaded; no list fetched for it", async () => {
+    const dear = (entryFeeSantim: number) => ({
+      items: [
+        {
+          id: "d1",
+          status: "SCHEDULED",
+          startAt: "2026-11-28T17:00:00.000Z",
+          registrationOpensAt: "2026-11-27T00:00:00.000Z",
+          product: { name: "TV", image: "https://img.test/tv.png" },
+          entryFeeSantim,
+          registeredCount: 1,
+          isRegistered: false,
+          joinOpen: true,
+        },
+      ],
+      nextCursor: null,
+    });
+    const { client, sent } = await open("/winners/", {
+      prepare: (client) => client.setQueryData(queryKeys.drops("upcoming", true), dear(9000)),
+    });
+    const chip = await screen.findByRole("link", { name: /^Wallet ETB 85/ });
+    expect(chip.querySelector("[data-chip]")).toHaveClass("bg-amber-tint");
+    expect(sent.some((request) => request.path === "/drops")).toBe(false);
+    // ETB 85 covers an ETB 85 drop exactly: not low.
+    act(() => client.setQueryData(queryKeys.drops("upcoming", true), dear(8500)));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("link", { name: /^Wallet ETB 85/ }).querySelector("[data-chip]"),
+      ).not.toHaveClass("bg-amber-tint"),
+    );
+  });
+
+  it("no open drop loaded: never amber", async () => {
+    await open("/");
+    const chip = await screen.findByRole("link", { name: /^Wallet ETB 85/ });
+    expect(chip.querySelector("[data-chip]")).not.toHaveClass("bg-amber-tint");
+  });
+
   it("the device's hide-balance preference masks the chip, with the balance already known", async () => {
     useDevicePrefs.getState().setHideBalance(true);
     const { client } = await open("/");

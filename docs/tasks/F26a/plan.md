@@ -30,8 +30,11 @@ Asked (PM message, 27 Nov) and **answered by the owner** (money-copy, main `eaef
   `mocks/areas/drops/list-scenarios.ts` + its `scenarios.ts` lines after F25 merges (Home needs none; F26b may).
 - **Q6 panel** (PM): spec-verifier, quality-reviewer, design-match, money-reviewer, live-clock-reviewer,
   contract-keeper; no security-reviewer (AC6 and checkScreen's phone rule cover the masks).
-- **Q7 `defaultDrop`** (asked 27 Nov): F25's `useConfig` strips `defaultDrop`, which WalletChip `low` and F26b's
-  `drops.sub` read. Until answered, no amber ring (option c).
+- **Q7 `defaultDrop`** — **the owner, 27 Nov:** F25 is right; the app never reads `defaultDrop`. Option (b): WalletChip's
+  amber `low` = the balance can't cover the cheapest entry fee among the open drops the app has loaded, and F26b's
+  `drops.sub` `{entry}` is that same fee; none loaded → no `low`, no `{entry}` line. One selector,
+  `features/drops/cheapest-fee.ts` (open = scheduled or live, `joinOpen` not false, not joined already); the shell
+  reads the lists from the cache (`enabled: false`), never fetching them.
 
 Decided here (the order of truth: design-spec §2 > 05-design-system and the kit > boards; the contract for data):
 - **D1 Lists on Home:** every live card (AC4's 14 live drops need them), the first **2** upcoming (as the board), the
@@ -176,8 +179,6 @@ load-race lesson).
   row moves from V1's drop alerts to the hide-checklist write, after F25's `areas/me`). `home.test.tsx` and
   `recent-winners.tsx` are deleted.
 - `apps/miniapp/src/test/live-room.tsx` (outside owns): the same opt-in `mocked` as `bootApp`.
-- WalletChip `low` waits on the PM (F25's `useConfig` strips `defaultDrop`; options a/b/c asked): until then no amber
-  ring (option c).
 - **Outside owns, found while building:** `apps/miniapp/src/test/app.ts` (an opt-in `mocked` boot: tests of what
   drop-backend hasn't built yet reach the mock instead of the live-mode gate; default unchanged) and
   `packages/ui/src/kit/index.ts` (exports the kit's `safePhoto` for the winner card's API photo).
