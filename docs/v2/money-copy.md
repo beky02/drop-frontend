@@ -38,8 +38,8 @@ luck, jackpot, win big.
   the Drops tab), `me.walletSub`, `money.demo` (Amharic to the native review), `money.demoNote` (shown) and
   `me.verification`, the file's Amharic checked by machine.
 - **27 Nov 2026, the owner (F28):** `liveRoom.checking`, `liveRoom.refused`, the LAST phase line and
-  `liveRoom.demoLowBtn`, checked by machine. `liveRoom.hCheck` stays pending: the question showed its Amharic with a
-  wrong first letter (ኤ for ኔ), so it needs the owner's yes again.
+  `liveRoom.demoLowBtn`, checked by machine. `liveRoom.hCheck` was asked again with the file's text and approved (checked by
+  machine).
 
 ## 1. Join sheet (C2) and You're in (C4)
 
@@ -100,7 +100,7 @@ luck, jackpot, win big.
 | `myDrops.spent` | Spent ETB {spent} of {maxSpend} | ወጪ ETB {spent} ከ{maxSpend} | existing | My drops live card |
 | `liveRoom.loading` · `liveRoom.hLoad` | Placing bid… · Locked until we confirm, so you can't pay twice | ቢድ በማስገባት ላይ… · እስክናረጋግጥ ይቆለፋል፤ ሁለት ጊዜ አይከፈልም | existing | until `bid.decisionCeilingMs` + 1 s (O26) |
 | `liveRoom.checking` | Still checking your bid… | ቢድዎን አሁንም እያረጋገጥን ነው… | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O26: after the ceiling; retries with the same key. TODO(am-review) |
-| `liveRoom.hCheck` | Slow network. We're still checking, and this bid can't be charged twice. | ኔትወርኩ ቀርፋፋ ነው። አሁንም እያረጋገጥን ነው፤ ይህ ቢድ ሁለት ጊዜ አይከፈልም። | pending | O26: hint under "Still checking". TODO(am-review) |
+| `liveRoom.hCheck` | Slow network. We're still checking, and this bid can't be charged twice. | ኔትወርኩ ቀርፋፋ ነው። አሁንም እያረጋገጥን ነው፤ ይህ ቢድ ሁለት ጊዜ አይከፈልም። | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O26: hint under "Still checking". TODO(am-review) |
 | `liveRoom.refused` | Bid not placed. You weren't charged. | ቢዱ አልገባም። አልተከፈለዎትም። | approved (the owner, 27 Nov 2026) | O26: only after a definite refusal, never after a timeout; the reason line comes from the error code. Replaces today's `live.failedTitle` + `live.notCharged` pair |
 | `live.unknownTitle` · `live.unknownBody` (today's app) | We couldn't confirm your bid. · If it went through, it shows in the latest bids. Tapping again can't charge you twice for it. | ቢድዎን ማረጋገጥ አልቻልንም። · ከገባ በቅርብ ቢዶች ውስጥ ይታያል። እንደገና መንካት ለእሱ ሁለት ጊዜ አያስከፍልዎትም። | existing | last fallback when "Still checking" runs out; it never says "not charged" (O26) |
 | `liveRoomEdgeCases.placedTitle` · `placedBody` | Bid #{n} placed. · ETB {fee} · you're leading | ቢድ #{n} ገብቷል። · ETB {fee} · እየመሩ ነው | existing | only after `201` (rule 2) |
