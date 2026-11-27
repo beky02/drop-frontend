@@ -37,6 +37,9 @@ luck, jackpot, win big.
 - **27 Nov 2026, the owner (F30):** `meSmartButton.demoLow` (opens Help & support), `meSmartButton.find` (opens
   the Drops tab), `me.walletSub`, `money.demo` (Amharic to the native review), `money.demoNote` (shown) and
   `me.verification`, the file's Amharic checked by machine.
+- **27 Nov 2026, the owner (F28):** `liveRoom.checking`, `liveRoom.refused`, the LAST phase line and
+  `liveRoom.demoLowBtn`, checked by machine. `liveRoom.hCheck` was asked again with the file's text and approved (checked by
+  machine).
 
 ## 1. Join sheet (C2) and You're in (C4)
 
@@ -96,9 +99,9 @@ luck, jackpot, win big.
 | `liveRoom.spend` | {left} of {maxBids} bids left · spent ETB {spent} of {maxSpend} | ከ{maxBids} ቢዶች {left} ቀርተዋል · ወጪ ETB {spent} ከ{maxSpend} | existing | spend line; spent includes the entry |
 | `myDrops.spent` | Spent ETB {spent} of {maxSpend} | ወጪ ETB {spent} ከ{maxSpend} | existing | My drops live card |
 | `liveRoom.loading` · `liveRoom.hLoad` | Placing bid… · Locked until we confirm, so you can't pay twice | ቢድ በማስገባት ላይ… · እስክናረጋግጥ ይቆለፋል፤ ሁለት ጊዜ አይከፈልም | existing | until `bid.decisionCeilingMs` + 1 s (O26) |
-| `liveRoom.checking` | Still checking your bid… | ቢድዎን አሁንም እያረጋገጥን ነው… | pending | O26: after the ceiling; retries with the same key. TODO(am-review) |
-| `liveRoom.hCheck` | Slow network. We're still checking, and this bid can't be charged twice. | ኔትወርኩ ቀርፋፋ ነው። አሁንም እያረጋገጥን ነው፤ ይህ ቢድ ሁለት ጊዜ አይከፈልም። | pending | O26: hint under "Still checking". TODO(am-review) |
-| `liveRoom.refused` | Bid not placed. You weren't charged. | ቢዱ አልገባም። አልተከፈለዎትም። | pending | O26: only after a definite refusal, never after a timeout; the reason line comes from the error code. Replaces today's `live.failedTitle` + `live.notCharged` pair |
+| `liveRoom.checking` | Still checking your bid… | ቢድዎን አሁንም እያረጋገጥን ነው… | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O26: after the ceiling; retries with the same key. TODO(am-review) |
+| `liveRoom.hCheck` | Slow network. We're still checking, and this bid can't be charged twice. | ኔትወርኩ ቀርፋፋ ነው። አሁንም እያረጋገጥን ነው፤ ይህ ቢድ ሁለት ጊዜ አይከፈልም። | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O26: hint under "Still checking". TODO(am-review) |
+| `liveRoom.refused` | Bid not placed. You weren't charged. | ቢዱ አልገባም። አልተከፈለዎትም። | approved (the owner, 27 Nov 2026) | O26: only after a definite refusal, never after a timeout; the reason line comes from the error code. Replaces today's `live.failedTitle` + `live.notCharged` pair |
 | `live.unknownTitle` · `live.unknownBody` (today's app) | We couldn't confirm your bid. · If it went through, it shows in the latest bids. Tapping again can't charge you twice for it. | ቢድዎን ማረጋገጥ አልቻልንም። · ከገባ በቅርብ ቢዶች ውስጥ ይታያል። እንደገና መንካት ለእሱ ሁለት ጊዜ አያስከፍልዎትም። | existing | last fallback when "Still checking" runs out; it never says "not charged" (O26) |
 | `liveRoomEdgeCases.placedTitle` · `placedBody` | Bid #{n} placed. · ETB {fee} · you're leading | ቢድ #{n} ገብቷል። · ETB {fee} · እየመሩ ነው | existing | only after `201` (rule 2) |
 | `liveRoomEdgeCases.toastTitle` · `toastBody` | Too late. · The clock hit zero {seconds} s before your bid arrived. You weren't charged. | ዘግይቷል። · ሰዓቱ ቢድዎ ከመድረሱ {seconds} ሰከንድ በፊት ዜሮ ደርሷል። አልተከፈለዎትም። | existing | the "Too late" toast |
@@ -108,7 +111,7 @@ luck, jackpot, win big.
 | `liveRoomEdgeCases.topupStatus` | Balance ETB {balance} · next bid ETB {fee} | ቀሪ ሂሳብ ETB {balance} · ቀጣዩ ቢድ ETB {fee} | existing | low balance, both phases |
 | `liveRoomEdgeCases.offBanner` | Reconnecting… your bids are safe | እንደገና በመገናኘት ላይ… ቢዶችዎ ደህና ናቸው | existing | |
 | `liveRoom.phases.4` | Last call | የመጨረሻ ጥሪ | approved (the owner, 27 Nov 2026) | O18: the LAST phase (0:10), red like Final. TODO(am-review): keep it clearly apart from Final "መጨረሻ" |
-| phase line (`phases.4` + `liveRoom.resets`) | Last call · each bid puts the clock back to {time} | የመጨረሻ ጥሪ · እያንዳንዱ ቢድ ሰዓቱን ወደ {time} ይመልሳል | pending | O18; `{time}` = 0:10 from the phase's `resetS`. The `phase.soon` banner reuses `live.phaseBanner` |
+| phase line (`phases.4` + `liveRoom.resets`) | Last call · each bid puts the clock back to {time} | የመጨረሻ ጥሪ · እያንዳንዱ ቢድ ሰዓቱን ወደ {time} ይመልሳል | approved (the owner, 27 Nov 2026) | O18; `{time}` = 0:10 from the phase's `resetS`. The `phase.soon` banner reuses `live.phaseBanner` |
 | `dropCard.phaseLast` | Last call · resets to {time} | የመጨረሻ ጥሪ · ወደ {time} | approved (the owner, 27 Nov 2026) | O18; card and lobby phase chip |
 | `liveRoom.topup` · `liveRoom.hTop` · `liveRoom.lLow` · `liveRoomEdgeCases.topupBtn` · `quickTopup` · `hintTopup` | Top up ETB {amount} with telebirr · You come straight back here · Top up to bid back. Your next bid is ETB {fee}. · … | (handoff am, unchanged) | hidden | top-up in the room: hidden in phase 1 (`flags.topup`); phase 1 shows `liveRoom.demoLowBtn` (§10) |
 | `liveRoomEdgeCases.dailyStatus` · `dailyBtn` · `dailyLink` · `today` | You've reached your daily limit (ETB {limit}) · Daily limit reached · See my limits · Today ETB {spent} of your ETB {limit} limit | (handoff am, unchanged) | hidden | near-limit and daily-limit states: hidden in phase 1 (O20). The handoff's `today` wrongly uses `{seconds}` for the amount |
@@ -202,7 +205,7 @@ The postpone inbox row and SMS are in §8.
 | `money.demo` | Demo money | የሙከራ ገንዘብ | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O30: wallet balance label while `/config` says the money is demo. TODO(am-review) |
 | `money.demoNote` | Demo money is for trying DROP. It isn't real money. | የሙከራ ገንዘብ DROPን ለመሞከር ብቻ ነው። እውነተኛ ገንዘብ አይደለም። | approved (the owner, 27 Nov 2026; shown) | O30, optional line under the wallet balance; drop it if you prefer |
 | `money.demoLow` | Your demo balance is used up. Ask the DROP team for more. | የሙከራ ቀሪ ሂሳብዎ አልቋል። ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ። | approved (the owner, 27 Nov 2026) | O30: join low mode, live room, waiting room checklist, wallet. Shown when the balance can't cover the next charge, so "used up" may not be literal; alternative "is too low for this" |
-| `liveRoom.demoLowBtn` | Not enough demo balance | በቂ የሙከራ ቀሪ ሂሳብ የለም | pending | O30: the disabled bid button where phase 2 offers "Top up ETB {amount} with telebirr" |
+| `liveRoom.demoLowBtn` | Not enough demo balance | በቂ የሙከራ ቀሪ ሂሳብ የለም | approved (the owner, 27 Nov 2026) | O30: the disabled bid button where phase 2 offers "Top up ETB {amount} with telebirr" |
 | `transactions.rowDemo` | Demo money · added at sign-up | የሙከራ ገንዘብ · ሲመዘገቡ የተጨመረ | pending | O30, B16a: the ETB 1,000 `TEST_CREDIT` row |
 | `me.verification` | Verified by SMS | በSMS የተረጋገጠ | approved (the owner, 27 Nov 2026) | O30: Me profile card and wallet; replaces "Verified with telebirr" in phase 1 |
 | `me.verified` · `wallet.verified` (telebirr) | Verified with telebirr · Verified | በtelebirr የተረጋገጠ · የተረጋገጠ | hidden | phase 2 (`flags.telebirrLogin`) |

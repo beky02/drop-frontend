@@ -91,7 +91,7 @@ describe("F4 Fairness, the general page", () => {
       expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
     }
     expect(screen.getByText(/^No house bidding\./)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/settings/");
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/me/");
   });
 
   it("lists the recent drops with their winner or outcome, each opening its log, read without a token", async () => {

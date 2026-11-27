@@ -1,5 +1,5 @@
 import type { ApiClient } from "@drop/api";
-import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
+import { I18nProvider, createLocaleStore, type Locale, type LocaleStore } from "@drop/i18n";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -13,10 +13,11 @@ import { ForgetPreviousUser } from "./providers";
 /**
  * One page load of a screen on the app's real wiring (F10a): the session (signed in through the mock telebirr bridge
  * unless `bridge` says otherwise), the app's QueryClient, SessionGate and the shared mock server the test file set up.
- * Pass `delay` to hold a request by path.
+ * Pass `delay` to hold a request by path. The route gets the page's locale store too (a screen that changes the
+ * language, F30a).
  */
 export async function openScreen(
-  route: (deps: { api: ApiClient; session: Session }) => ReactNode,
+  route: (deps: { api: ApiClient; session: Session; store: LocaleStore }) => ReactNode,
   {
     locale = "en",
     prepare,
@@ -40,7 +41,7 @@ export async function openScreen(
       <I18nProvider {...rootCopy(copy)} store={store}>
         <ForgetPreviousUser client={client} session={app.session}>
           <SessionGate session={app.session}>
-            <PageCopy copy={copy}>{route({ api: app.api, session: app.session })}</PageCopy>
+            <PageCopy copy={copy}>{route({ api: app.api, session: app.session, store })}</PageCopy>
           </SessionGate>
         </ForgetPreviousUser>
       </I18nProvider>

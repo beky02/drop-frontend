@@ -1,1 +1,10 @@
-{}
+{
+  "claim": "ሽልማትዎን ይቀበሉ",
+  "claimSub": "{product} · ያረጋግጡ፣ እንደውልልዎታለን",
+  "outbid": "ወደ ቀጥታ ጨረታው ይመለሱ",
+  "outbidSub": "{product} · ተበልጠዋል · {time}",
+  "demoLow": "የሙከራ ቀሪ ሂሳብ አልቋል",
+  "demoLowSub": "ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ",
+  "find": "ጨረታ ይፈልጉ",
+  "findSub": "ቀሪ ሂሳብ {balance} · የሙከራ ገንዘብ"
+}

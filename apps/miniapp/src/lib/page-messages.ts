@@ -18,6 +18,8 @@ import { messages as drops } from "@drop/i18n/messages/drops";
 import { messages as home } from "@drop/i18n/messages/home";
 import { messages as how } from "@drop/i18n/messages/how";
 import { messages as join } from "@drop/i18n/messages/join";
+import { messages as me } from "@drop/i18n/messages/me";
+import { messages as meSmartButton } from "@drop/i18n/messages/meSmartButton";
 import { messages as limits } from "@drop/i18n/messages/limits";
 import { messages as live } from "@drop/i18n/messages/live";
 import { messages as placeholder } from "@drop/i18n/messages/placeholder";
@@ -45,8 +47,8 @@ export const PAGE_MESSAGES = {
   result: { result, claim, detail, home },
   /** `/claim`, and its G7 (`claim.editPhone`). */
   claim: { claim },
-  /** `/settings`. */
-  settings: { settings },
+  /** `/me`: Me (F30a): its own lines and the smart button's. */
+  me: { me, meSmartButton },
   /** `/settings/limits`: the screen, its sheets (`settings`), `LimitBar`. Its G6 has no limits link. */
   limits: { limits, settings },
   /** `/settings/how`. */

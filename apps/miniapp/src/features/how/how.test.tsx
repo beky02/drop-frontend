@@ -70,7 +70,7 @@ describe("F3 How it works", () => {
       "href",
       "/settings/limits/",
     );
-    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/settings/");
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/me/");
   });
 
   it("is in Amharic when the locale is am", () => {
