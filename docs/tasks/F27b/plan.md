@@ -87,6 +87,8 @@ room with a toast. F27a built the logic (`detailBar`, `useJoin`, `joinRefusal`);
 - `e2e/detail.ts`, `e2e/detail.spec.ts` (V2 states, the Sheet check); `packages/ui/src/v1-files.txt` (lines of files
   rewritten in place).
 - Kept, unrouted: V1 `detail-screen.tsx`, `detail-content.tsx`, `join-sheets.tsx` and their tests (D4).
+- **Outside `owns`, found in Phase 2:** `apps/miniapp/src/test/detail.tsx` (the V1 hosts' helper mounts V1 Detail with
+  its own copy set, since `/drop`'s page set is V2's now).
 
 ## Acceptance criteria → tests
 | AC (parent) | Test | Proves |

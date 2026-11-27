@@ -11,7 +11,17 @@ import { DetailRoute } from "../features/drop/detail-screen";
 import { createJoinKeys } from "../features/join/join-key";
 import { createPendingTopups } from "../features/topup/pending-topup";
 import { LocaleSync } from "../features/locale/locale-sync";
-import { PAGE_MESSAGES } from "../lib/page-messages";
+import { messages as detail } from "@drop/i18n/messages/detail";
+import { messages as home } from "@drop/i18n/messages/home";
+import { messages as join } from "@drop/i18n/messages/join";
+import { messages as live } from "@drop/i18n/messages/live";
+import { messages as topup } from "@drop/i18n/messages/topup";
+
+/**
+ * V1 Detail's copy, as `/drop` loaded it before F27b: the V1 screen stays (unrouted) as the host of the top-up and
+ * join tests until F04g (the PM's call, 27 Nov 2026), so it mounts with its own set, not V2's page.
+ */
+const V1_DETAIL_COPY = { detail, home, join, live, topup };
 import { createAppQueryClient } from "../lib/query-client";
 import { SessionGate } from "../lib/session-gate";
 import { bootApp, memoryStorage } from "./app";
@@ -57,12 +67,12 @@ export async function renderDetail(
   const tree = (shown: boolean) => (
     <Mode>
       <QueryClientProvider client={client}>
-        <I18nProvider {...rootCopy(PAGE_MESSAGES.drop)} store={store}>
+        <I18nProvider {...rootCopy(V1_DETAIL_COPY)} store={store}>
           <ForgetPreviousUser client={client} session={app.session}>
             <LocaleSync api={app.api} session={app.session} store={store} />
             <SessionGate session={app.session}>
               {shown && (
-                <PageCopy copy={PAGE_MESSAGES.drop}>
+                <PageCopy copy={V1_DETAIL_COPY}>
                   <DetailRoute
                     api={app.api}
                     session={app.session}

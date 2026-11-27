@@ -26,6 +26,7 @@
   "enterLive": "Enter live drop",
   "players": "{count} players",
   "share": "Share",
+  "back": "Back",
   "paused": "The drop is paused. The clock stands still.",
   "opensAt": "Joining opens {time}",
   "closed": "Joining has closed",
