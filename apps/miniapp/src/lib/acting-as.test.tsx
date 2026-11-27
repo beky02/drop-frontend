@@ -20,6 +20,7 @@ import { createJoinKeys } from "../features/join/join-key";
 import { useJoin } from "../features/join/use-join";
 import { useSmsReminders } from "../features/join/use-sms-reminders";
 import { useChangeLocale } from "../features/locale/use-change-locale";
+import { useSavePreference } from "../features/me/use-save-preference";
 import { useAcceptConsent } from "../features/welcome/use-accept-consent";
 import { bootApp, memoryStorage, problem, revocableSession } from "../test/app";
 import { actingAs } from "./acting-as";
@@ -115,6 +116,15 @@ const useSmsTap = (app: App) => {
   const { set } = useSmsReminders({ api: app.api, session: app.session });
   return () => set(true);
 };
+// Me's two switches (F30a; review SEC1): each write as the identity that tapped.
+const usePhoneTap = (app: App) => {
+  const { save } = useSavePreference("showMaskedPhone", { api: app.api, session: app.session });
+  return () => save(true);
+};
+const useAlertsTap = (app: App) => {
+  const { save } = useSavePreference("newDropAlerts", { api: app.api, session: app.session });
+  return () => save(true);
+};
 const useConsentTap = (app: App) => {
   const { accept } = useAcceptConsent({ api: app.api, session: app.session });
   return () => accept(true);
@@ -135,6 +145,8 @@ describe("every write hook", () => {
     ["SMS reminders", useSmsTap, "/me/preferences", true],
     ["consent", useConsentTap, "/me/consent", false],
     ["language", useLocaleTap, "/me/preferences", true],
+    ["Show my phone", usePhoneTap, "/me/preferences", true],
+    ["Drop alerts", useAlertsTap, "/me/preferences", true],
   ] as const)(
     "%s: a tap on the previous identity's screen sends nothing",
     async (_, useTap, path, consented) => {
@@ -151,6 +163,8 @@ describe("every write hook", () => {
   it.each([
     ["hide Get started", useHideTap],
     ["SMS reminders", useSmsTap],
+    ["Show my phone", usePhoneTap],
+    ["Drop alerts", useAlertsTap],
   ] as const)(
     "%s: a resend after a 429 never goes out for the next identity",
     async (_, useTap) => {
@@ -208,27 +222,43 @@ describe("every write hook", () => {
   });
 
   it.each([
-    ["200", (): Response | undefined => undefined],
+    // The server answers Amharic to the request for English: only a callback that ran could put it on screen.
+    [
+      "200",
+      (): Response | undefined =>
+        Response.json({
+          locale: "am",
+          showMaskedPhone: false,
+          remindersEnabled: true,
+          smsReminders: true,
+          newDropAlerts: false,
+        }),
+    ],
     ["401", () => problem(401, "UNAUTHENTICATED")],
   ] as const)(
-    "language: a %s that lands after a hand-over doesn't set the next identity's language",
+    "language: a %s that lands after a hand-over changes nothing on the next identity's screen",
     async (_, answer) => {
       const { release, options } = late("/me/preferences", answer);
       const store = createLocaleStore(() => memoryStorage());
       store.setLocale("am");
+      const failed = vi.fn();
       const useTap = (app: App) => {
         const { changeLocale } = useChangeLocale({ api: app.api, session: app.session, store });
-        // what LocaleSync does when the choice can't be saved: back to that user's language
-        return () => changeLocale("en", { onError: () => store.setLocale("en") });
+        return () => changeLocale("en", { onError: failed });
       };
       const { app, client, result, handOver } = await open<() => void>(useTap, options);
       act(() => result.current());
+      // The tapper's screen changed at once (F30a); the save is on its way.
+      expect(store.getLocale()).toBe("en");
       await waitFor(() => expect(app.sent.map((r) => r.path)).toContain("/me/preferences"));
       await handOver();
       release();
       await waitFor(() => expect(client.isMutating()).toBe(0));
       await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0))); // the per-call callback
-      expect(store.getLocale()).toBe("am");
+      // Neither the answer's locale nor the failure reaches the next identity (in the app, LocaleSync then puts that
+      // identity's own saved language on screen from its /me).
+      expect(store.getLocale()).toBe("en");
+      expect(failed).not.toHaveBeenCalled();
     },
   );
 });

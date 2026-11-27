@@ -23,7 +23,6 @@ apps/miniapp/app/settings/fairness/page.tsx
 apps/miniapp/app/settings/help/page.tsx
 apps/miniapp/app/settings/how/page.tsx
 apps/miniapp/app/settings/limits/page.tsx
-apps/miniapp/app/settings/page.tsx
 apps/miniapp/app/wallet/page.tsx
 apps/miniapp/app/welcome/page.tsx
 apps/miniapp/src/components/IdPlaceholder.tsx
@@ -94,9 +93,6 @@ apps/miniapp/src/features/result/result-screen.tsx
 apps/miniapp/src/features/result/result-view.test.ts
 apps/miniapp/src/features/result/result-view.ts
 apps/miniapp/src/features/result/result.test.tsx
-apps/miniapp/src/features/settings/settings-screen.tsx
-apps/miniapp/src/features/settings/settings.test.tsx
-apps/miniapp/src/features/settings/use-save-preference.ts
 apps/miniapp/src/features/topup/amounts.test.ts
 apps/miniapp/src/features/topup/amounts.ts
 apps/miniapp/src/features/topup/kept-order.test.tsx

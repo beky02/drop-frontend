@@ -1,0 +1,381 @@
+"use client";
+
+// H0 Me (the boards V2Me, V2MeStates, V2MeLanguage; F30a) in the shell's titled AppHeader: the profile card with the
+// one smart button, then the groups (Play, Money, Play safe while safer play is on, Account with three switches,
+// Help), the footer, and the language sheet at `?sheet=language`. Every value from the server: `/me`, `/wallet`, My
+// drops' active rows and the drop lists (the smart button), `/config` (flags, links). Without a session only what
+// needs no account (the language and Help).
+import {
+  dropsQuery,
+  meQuery,
+  myDropsQuery,
+  toProblem,
+  walletQuery,
+  type ApiClient,
+  type Schemas,
+} from "@drop/api";
+import { useFormatEtb, useLocale, useT, type Locale, type LocaleStore } from "@drop/i18n";
+import { States, noBreak } from "@drop/ui";
+import { RowGroup, RowLink, Skeleton, type KitLinkProps } from "@drop/ui/kit";
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { GenericError } from "../../components/generic-error";
+import { useConfig } from "../../config/use-config";
+import { api as appApi, session as appSession } from "../../lib/api";
+import type { Session } from "../../lib/session";
+import { useSettledSession } from "../../lib/use-settled-session";
+import { ROUTES } from "../../routes";
+import { ShellLink } from "../../shell/shell-link";
+import { useDevicePrefs } from "../../state/device-prefs";
+import { useToasts } from "../../state/toasts";
+import { cheapestOpenFeeSantim } from "../drops/cheapest-fee";
+import { merged } from "../drops/drops-filter";
+import { LiveSlotsProvider } from "../drops/live-slots";
+import { LanguageSheet } from "./components/language-sheet";
+import { LANGUAGE_NAMES } from "./components/language-names";
+import {
+  BellIcon,
+  ChatIcon,
+  DropIcon,
+  GlobeIcon,
+  PeopleIcon,
+  PlayIcon,
+  ReceiptIcon,
+  ShieldIcon,
+  SpeakerIcon,
+  TicketIcon,
+  TrophyIcon,
+  WalletIcon,
+} from "./components/me-icons";
+import { ProfileCard } from "./components/profile-card";
+import { SmartButtonLink } from "./components/smart-button-link";
+import { SwitchRow } from "./components/switch-row";
+import { smartButton } from "./smart-button";
+import { useSavePreference } from "./use-save-preference";
+
+export interface MeDeps {
+  api?: ApiClient;
+  session?: Session;
+  /** The app's locale store by default (a test passes its page's). */
+  store?: LocaleStore;
+}
+
+type Me = Schemas["Me"];
+
+/** The Practice row waits for the real practice screen (F35 gives `/practice` its `headingKey`). */
+const PRACTICE_READY = ROUTES.some((route) => route.path === "/practice" && "headingKey" in route);
+
+/** A link `/config` gives, only if it is `https:` (backlog F10a SEC1); anything else is shown as plain text. */
+function safeHttps(url: string | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The language row opens its sheet in place of /me, and closing replaces it back: one /me in history (review Q7). */
+function ReplaceLink({ href, ...props }: KitLinkProps) {
+  return <Link href={href} prefetch={false} replace {...props} />;
+}
+
+/** The phone sample ("+251 9•• ••• •42") kept on one line inside a sub that may wrap (review D1). */
+const keepSample = (text: string) => text.replace(/\+251.*$/, (sample) => noBreak(sample));
+
+function Badge({ tone, children }: { tone: "yellow" | "red"; children: string }) {
+  return (
+    <span
+      className={`inline-flex h-5.5 min-w-5.5 items-center justify-center rounded-pill px-s-3 text-micro font-bold ${
+        tone === "yellow" ? "bg-yellow-tint text-yellow-text" : "bg-red text-white"
+      }`}
+    >
+      {children}
+    </span>
+  );
+}
+
+function Footer({ api }: { api: ApiClient }) {
+  const t = useT("me");
+  const locale = useLocale() as Locale;
+  const config = useConfig(api);
+  const terms = safeHttps(config.consent.termsUrl[locale]);
+  const privacy = safeHttps(config.consent.privacyUrl[locale]);
+  const link = (href: string | null, text: string) =>
+    href ? (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex min-h-12 min-w-12 items-center justify-center underline focus-ring"
+      >
+        {text}
+      </a>
+    ) : (
+      <span>{text}</span>
+    );
+  return (
+    <p className="mt-s-7 flex items-center justify-center gap-s-2 text-micro text-text-3">
+      {/* The wordmark, not copy (as the header's logo). */}
+      <span>DROP</span>
+      <span aria-hidden="true">·</span>
+      {link(terms, t("terms"))}
+      <span aria-hidden="true">·</span>
+      {link(privacy, t("privacy"))}
+    </p>
+  );
+}
+
+/** Account and Help: the groups anyone can use, with or without a session. */
+function AccountAndHelp({
+  me,
+  api,
+  session,
+}: {
+  me: Me | undefined;
+  api: ApiClient;
+  session: Session;
+}) {
+  const t = useT("me");
+  const locale = useLocale() as Locale;
+  const push = useToasts((state) => state.push);
+  const failed = () => push({ title: t("saveFailed"), tone: "error" });
+  const alerts = useSavePreference("newDropAlerts", { api, session, onError: failed });
+  const phone = useSavePreference("showMaskedPhone", { api, session, onError: failed });
+  const sound = useDevicePrefs((state) => state.sound);
+  const setSound = useDevicePrefs((state) => state.setSound);
+  return (
+    <>
+      <div className="mt-s-8">
+        <RowGroup title={t("gAccount")}>
+          <RowLink
+            icon={<GlobeIcon />}
+            title={t("lang")}
+            sub={LANGUAGE_NAMES[locale]}
+            href="/me/?sheet=language"
+            Link={ReplaceLink}
+          />
+          {me ? (
+            <SwitchRow
+              icon={<BellIcon />}
+              title={t("alerts")}
+              checked={me.preferences.newDropAlerts}
+              busy={alerts.busy}
+              onChange={alerts.save}
+            />
+          ) : null}
+          {me ? (
+            <SwitchRow
+              icon={<PeopleIcon />}
+              title={t("phone")}
+              sub={keepSample(t("phoneSub"))}
+              checked={me.preferences.showMaskedPhone}
+              busy={phone.busy}
+              onChange={phone.save}
+            />
+          ) : null}
+          <SwitchRow
+            icon={<SpeakerIcon />}
+            title={t("sound")}
+            checked={sound}
+            onChange={setSound}
+          />
+        </RowGroup>
+      </div>
+      <div className="mt-s-8">
+        <RowGroup title={t("gHelp")}>
+          <RowLink icon={<PlayIcon />} title={t("how")} href="/how-it-works/" Link={ShellLink} />
+          {PRACTICE_READY ? (
+            <RowLink
+              icon={<DropIcon />}
+              title={t("practice")}
+              sub={t("practiceSub")}
+              href="/practice/"
+              Link={ShellLink}
+            />
+          ) : null}
+          <RowLink
+            icon={<ShieldIcon />}
+            title={t("fair")}
+            sub={t("fairSub")}
+            href="/fairness/"
+            Link={ShellLink}
+          />
+          <RowLink
+            icon={<ChatIcon />}
+            title={t("help")}
+            sub={t("helpSub")}
+            href="/help/"
+            Link={ShellLink}
+          />
+        </RowGroup>
+      </div>
+    </>
+  );
+}
+
+/** The signed-in page: the profile card, its smart button, Play and Money (and Play safe while it's on). */
+function Profile({ me, api, signedIn }: { me: Me; api: ApiClient; signedIn: boolean }) {
+  const t = useT("me");
+  const common = useT("common");
+  const etb = useFormatEtb();
+  const config = useConfig(api);
+  const { flags } = config;
+  const wallet = useQuery(walletQuery(api));
+  const active = useQuery(myDropsQuery(api, "active"));
+  const live = useQuery(dropsQuery(api, "live", signedIn));
+  const upcoming = useQuery(dropsQuery(api, "upcoming", signedIn));
+  // Both lists in: a failed one leaves the cheapest open fee unknown, never priced from the other alone (review M3).
+  const listsKnown = live.isSuccess && upcoming.isSuccess;
+  const button = smartButton({
+    pendingClaim: me.pendingClaim,
+    // A failed read is "none": a button that never comes is worse than the next priority.
+    activeRows: active.isPending ? undefined : (active.data?.items ?? []),
+    balanceSantim: wallet.data?.balanceSantim,
+    cheapestFeeSantim: listsKnown
+      ? cheapestOpenFeeSantim(merged(live.data?.items ?? [], upcoming.data?.items ?? []))
+      : undefined,
+    topup: flags.topup,
+    demo: config.money.demo,
+  });
+  // Phase 1: `/config` says the balance is demo money (O30): the tile says so, with the note under it.
+  const demo = config.money.demo;
+  const balance = wallet.data?.balanceSantim;
+  const unread = me.unreadNotifications ?? 0;
+  return (
+    <>
+      <ProfileCard me={me} balanceSantim={balance} telebirrLogin={flags.telebirrLogin} demo={demo}>
+        {button ? <SmartButtonLink button={button} /> : null}
+      </ProfileCard>
+      <div className="mt-s-8">
+        <RowGroup title={t("gPlay")}>
+          <RowLink
+            icon={<TicketIcon />}
+            title={t("myDrops")}
+            sub={t("myDropsSub")}
+            href="/me/drops/"
+            Link={ShellLink}
+          />
+          <RowLink
+            icon={<TrophyIcon />}
+            title={t("myWins")}
+            sub={me.pendingClaim ? t("myWinsSub") : undefined}
+            badge={me.pendingClaim ? <Badge tone="yellow">1</Badge> : undefined}
+            href="/me/drops/?tab=finished"
+            Link={ShellLink}
+          />
+          <RowLink
+            icon={<BellIcon />}
+            title={t("notif")}
+            sub={t("notifSub")}
+            badge={unread > 0 ? <Badge tone="red">{String(unread)}</Badge> : undefined}
+            href="/me/notifications/"
+            Link={ShellLink}
+          />
+        </RowGroup>
+      </div>
+      <div className="mt-s-8">
+        <RowGroup title={t("gMoney")}>
+          <RowLink
+            icon={<WalletIcon />}
+            title={common("nav.wallet")}
+            sub={
+              demo && balance !== undefined
+                ? t("walletSub", { balance: noBreak(etb(balance)) })
+                : undefined
+            }
+            href="/me/wallet/"
+            Link={ShellLink}
+          />
+          <RowLink
+            icon={<ReceiptIcon />}
+            title={t("tx")}
+            sub={t("txSub")}
+            href="/me/transactions/"
+            Link={ShellLink}
+          />
+        </RowGroup>
+      </div>
+      {flags.saferPlay ? (
+        <div className="mt-s-8">
+          <RowGroup title={t("gSafe")}>
+            <RowLink
+              icon={<ShieldIcon />}
+              title={t("limits")}
+              sub={t("limitsSub", { limit: noBreak(etb(me.limits.dailyLimitSantim)) })}
+              href="/me/limits/"
+              Link={ShellLink}
+            />
+          </RowGroup>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function MeBody({ api, session, store }: Required<Omit<MeDeps, "store">> & Pick<MeDeps, "store">) {
+  const common = useT("common");
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const { settled, signedIn } = useSettledSession(session);
+  const me = useQuery({ ...meQuery(api), enabled: signedIn });
+
+  let body;
+  if (!settled || (signedIn && me.isPending)) {
+    body = (
+      <div className="mt-s-6 flex flex-col gap-s-7" aria-busy="true">
+        <Skeleton variant="card" count={1} />
+        <Skeleton variant="row" count={3} />
+      </div>
+    );
+  } else if (signedIn && !me.data) {
+    const retry = () => void me.refetch();
+    body = (
+      <div className="mt-s-9">
+        {toProblem(me.error).code === "NETWORK" ? (
+          <States state="offline" onRetry={retry} retryBusy={me.isFetching} />
+        ) : (
+          <GenericError onRetry={retry} busy={me.isFetching} />
+        )}
+      </div>
+    );
+  } else {
+    body = (
+      <>
+        {me.data ? <Profile me={me.data} api={api} signedIn={signedIn} /> : null}
+        <AccountAndHelp me={me.data} api={api} session={session} />
+        <Footer api={api} />
+      </>
+    );
+  }
+
+  return (
+    <main className="mx-auto flex max-w-md flex-col px-page-x pt-s-2 pb-s-7">
+      {/* The profile's first load failing, read out once, politely (as Home and Drops). */}
+      <p role="status" className="sr-only">
+        {signedIn && me.isError && !me.data ? common("errorTitle") : ""}
+      </p>
+      {body}
+      <LanguageSheet
+        open={params.get("sheet") === "language"}
+        onClose={() => router.replace(pathname)}
+        api={api}
+        session={session}
+        {...(store ? { store } : {})}
+      />
+    </main>
+  );
+}
+
+export function MeScreen({ api = appApi, session = appSession, store }: MeDeps) {
+  return (
+    <LiveSlotsProvider>
+      <Suspense fallback={null}>
+        <MeBody api={api} session={session} store={store} />
+      </Suspense>
+    </LiveSlotsProvider>
+  );
+}

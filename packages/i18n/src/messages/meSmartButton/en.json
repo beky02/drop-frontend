@@ -1,1 +1,10 @@
-{}
+{
+  "claim": "Claim your prize",
+  "claimSub": "{product} · confirm and we call you",
+  "outbid": "Back to the live drop",
+  "outbidSub": "{product} · you were outbid · {time}",
+  "demoLow": "Demo balance used up",
+  "demoLowSub": "Ask the DROP team for more",
+  "find": "Find a drop",
+  "findSub": "Balance {balance} · demo money"
+}

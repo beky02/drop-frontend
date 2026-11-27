@@ -80,7 +80,7 @@ describe("F5 — limits (F10a AC 1)", () => {
     expect(
       screen.getByText("Lowering a limit applies now. Raising one takes effect 24 h later."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/settings/");
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/me/");
   });
 
   it("lowering applies at once: the sheet says so, and the page shows the server's new limit", async () => {

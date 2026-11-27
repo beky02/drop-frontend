@@ -1,7 +1,7 @@
 ---
 id: F30
 title: "Me, My drops, language"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F26]
 lane: A
 backend: [B22, B16]

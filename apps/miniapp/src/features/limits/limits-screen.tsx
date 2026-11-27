@@ -64,7 +64,7 @@ export function LimitsScreen({ api = appApi, session = appSession }: LimitsDeps)
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-paper px-4 pb-6">
       <header className="grid min-h-14 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2">
         <Link
-          href="/settings/"
+          href="/me/"
           prefetch={false}
           aria-label={t("common.back")}
           className="-ml-3 flex size-12 items-center justify-center rounded-full text-indigo focus-visible:outline-2 focus-visible:outline-indigo"

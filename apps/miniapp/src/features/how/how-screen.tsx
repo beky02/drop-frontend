@@ -32,7 +32,7 @@ export function HowScreen() {
   const moreId = useId();
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-paper px-4 pb-6">
-      <BackHeader back="/settings/">{t("title")}</BackHeader>
+      <BackHeader back="/me/">{t("title")}</BackHeader>
       <p className="text-body text-v1-body">{t("intro")}</p>
       {SECTIONS.map((section) => (
         <Section key={section.title} title={t(section.title)}>
