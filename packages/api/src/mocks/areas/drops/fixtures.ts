@@ -10,13 +10,30 @@ const PRODUCT_IDS = {
   lgTv: "b0000000-0000-4000-8000-000000055000",
 } as const;
 
+/** The four phases of the drops made before B26, named (0.13.0 `Phase.kind`). */
 const PHASES: S["Phase"][] = [
-  { fromS: 0, resetS: 300 },
-  { fromS: 1200, resetS: 180 },
-  { fromS: 2100, resetS: 60 },
-  { fromS: 2700, resetS: 30 },
+  { fromS: 0, resetS: 300, kind: "WARMUP" },
+  { fromS: 1200, resetS: 180, kind: "HEATING" },
+  { fromS: 2100, resetS: 60, kind: "HOT" },
+  { fromS: 2700, resetS: 30, kind: "FINAL" },
 ];
+/** The five defaults (`GET /config` `defaultDrop`, B26): the four above, then Last call 0:10 from 60 min. */
+const PHASES_V2: S["Phase"][] = [...PHASES, { fromS: 3600, resetS: 10, kind: "LAST" }];
 const MAX_DURATION_S = 10800;
+
+/** Crockford's base 32 without I, L, O, U (the contract's code alphabet). */
+const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+/** A stable `DR-XXXXX` for a fixture drop, from its uuid's last 25 bits (the fixture ids differ at the end). */
+export function dropCode(dropId: string): string {
+  let bits = parseInt(dropId.replace(/-/g, "").slice(-7), 16) & 0x1ffffff;
+  let code = "";
+  for (let i = 0; i < 5; i += 1) {
+    code = CROCKFORD[bits & 31] + code;
+    bits >>>= 5;
+  }
+  return `DR-${code}`;
+}
 
 /**
  * Product images are https URLs on a `.test` host, like the API's (an image allow-list never has to admit
@@ -43,7 +60,7 @@ export function placeholderImageSvg(label: string): string {
 function product(
   id: string,
   name: string,
-  extra: Pick<S["Product"], "specs" | "referencePriceSantim" | "warranty">,
+  extra: Pick<S["Product"], "specs" | "referencePriceSantim" | "warranty" | "category">,
 ) {
   const images = [placeholderImage(name), placeholderImage(`${name} 2`)];
   return {
@@ -52,6 +69,9 @@ function product(
     // DropSummary.product needs `image`, Product needs `images`; DropDetail is both (contract request 003).
     image: images[0]!,
     images,
+    // 0.13.0 (B19): the list's thumbnail and the card's image, admin-given https URLs.
+    imageSmall: placeholderImage(`${name} small`),
+    imageMedium: placeholderImage(`${name} medium`),
     condition: "NEW" as const,
     referenceSource: "Avg of 3 Addis retailers, 12 Nov",
     retailerReference: "[STORE]",
@@ -66,25 +86,34 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
     specs: { Display: '6.7"', Storage: "128 GB", Memory: "6 GB", Camera: "50 MP" },
     referencePriceSantim: ETB(33000),
     warranty: "1 year",
+    category: "PHONE",
   });
   const lgTv = product(PRODUCT_IDS.lgTv, 'LG 55" TV', {
     specs: { Screen: '55" 4K UHD', Smart: "webOS", HDMI: "3 ports" },
     referencePriceSantim: ETB(150000),
     warranty: "2 years",
+    category: "TV",
   });
 
-  const rules = (entryFeeSantim: number) => ({
+  const rules = (entryFeeSantim: number, phases = PHASES) => ({
     entryFeeSantim,
     ladderSantim: [...LADDER],
-    phases: PHASES.map((phase) => ({ ...phase })),
+    phases: phases.map((phase) => ({ ...phase })),
     maxDurationS: MAX_DURATION_S,
     maxSpendSantim: entryFeeSantim + sum(LADDER),
+  });
+  /** 0.13.0's summary fields (B19, B20, B25): the drop's code, whether joining is open now, the first start. */
+  const extra = (id: string, joinOpen: boolean) => ({
+    code: dropCode(id),
+    joinOpen,
+    postponedFromStartAt: null,
   });
 
   // Joining opens two days before each start (0.3.0 `registrationOpensAt`; ops pick it, the design shows none).
   const drops: Record<string, S["DropDetail"]> = {
     [FIXTURE_IDS.galaxy]: {
       id: FIXTURE_IDS.galaxy,
+      ...extra(FIXTURE_IDS.galaxy, true),
       status: "LIVE",
       startAt: at(galaxyStart),
       registrationOpensAt: at(galaxyStart - 2 * DAY),
@@ -94,10 +123,13 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
       bidCount: 312,
       winnerHandle: null,
       registrationClosesAt: at(galaxyStart),
-      ...rules(ETB(10)),
+      // A V2 drop (0.13.0, B26): the five default phases and no hard stop.
+      ...rules(ETB(10), PHASES_V2),
+      maxDurationS: null,
     },
     [FIXTURE_IDS.lgTv]: {
       id: FIXTURE_IDS.lgTv,
+      ...extra(FIXTURE_IDS.lgTv, true),
       status: "SCHEDULED",
       startAt: at(5 * HOUR + 14 * MIN + 30 * SEC),
       registrationOpensAt: at(5 * HOUR + 14 * MIN + 30 * SEC - 2 * DAY),
@@ -111,6 +143,7 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
     },
     [FIXTURE_IDS.won]: {
       id: FIXTURE_IDS.won,
+      ...extra(FIXTURE_IDS.won, false),
       status: "AWARDED",
       startAt: at(-3 * DAY),
       registrationOpensAt: at(-3 * DAY - 2 * DAY),
@@ -124,6 +157,7 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
     },
     [FIXTURE_IDS.lost]: {
       id: FIXTURE_IDS.lost,
+      ...extra(FIXTURE_IDS.lost, false),
       status: "AWARDED",
       startAt: at(-2 * DAY),
       registrationOpensAt: at(-2 * DAY - 2 * DAY),
@@ -137,6 +171,7 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
     },
     [FIXTURE_IDS.cancelled]: {
       id: FIXTURE_IDS.cancelled,
+      ...extra(FIXTURE_IDS.cancelled, false),
       status: "CANCELLED",
       startAt: at(-1 * DAY),
       registrationOpensAt: at(-1 * DAY - 2 * DAY),
@@ -150,6 +185,7 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
     },
     [FIXTURE_IDS.noWinner]: {
       id: FIXTURE_IDS.noWinner,
+      ...extra(FIXTURE_IDS.noWinner, false),
       status: "NO_WINNER",
       startAt: at(-6 * HOUR),
       registrationOpensAt: at(-6 * HOUR - 2 * DAY),
@@ -163,6 +199,14 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
     },
   };
 
+  /** 0.13.0's result fields (B19): the code, when it ended, how many bid. */
+  const ended = (id: string, endedAt: string, bidderCount: number) => ({
+    code: dropCode(id),
+    endedAt,
+    bidderCount,
+  });
+  const noWinner = { winningBid: null, winnerBidsUsed: null, winnerSpentSantim: null };
+
   const results: Record<string, S["DropResult"]> = {
     [FIXTURE_IDS.won]: {
       dropId: FIXTURE_IDS.won,
@@ -174,6 +218,10 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
       cancelReason: null,
       refundedSantim: null,
       mine: { won: true, bidsUsed: 2, spentSantim: ETB(10) + LADDER[0]! + LADDER[1]! },
+      ...ended(FIXTURE_IDS.won, at(-3 * DAY + 52 * MIN), 96),
+      winningBid: { seq: 287, handle: "Selam_42", acceptedAt: at(-3 * DAY + 51 * MIN) }, // her bid #2, as the ledger has it
+      winnerBidsUsed: 2,
+      winnerSpentSantim: ETB(10) + LADDER[0]! + LADDER[1]!,
     },
     [FIXTURE_IDS.lost]: {
       dropId: FIXTURE_IDS.lost,
@@ -185,6 +233,10 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
       cancelReason: null,
       refundedSantim: null,
       mine: { won: false, bidsUsed: 1, spentSantim: ETB(20) + LADDER[0]! },
+      ...ended(FIXTURE_IDS.lost, at(-2 * DAY + 71 * MIN), 133),
+      winningBid: { seq: 412, handle: "Abel_77", acceptedAt: at(-2 * DAY + 71 * MIN - 30 * SEC) },
+      winnerBidsUsed: 6,
+      winnerSpentSantim: ETB(20) + sum(LADDER.slice(0, 6)),
     },
     // Selam_42 wasn't in D3, so there is no refund for her (the design copy has no ledger label for one). Cancelled
     // after its start (0.12.0): no `closedAt`, and a chain whose head is its last bid (F10b D10).
@@ -198,6 +250,8 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
       cancelReason: "[CANCEL REASON]", // entered by ops when cancelling (PRD §8)
       refundedSantim: null,
       mine: null,
+      ...ended(FIXTURE_IDS.cancelled, at(-1 * DAY + 25 * MIN), 19),
+      ...noWinner,
     },
     [FIXTURE_IDS.noWinner]: {
       dropId: FIXTURE_IDS.noWinner,
@@ -209,6 +263,8 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
       cancelReason: null,
       refundedSantim: null,
       mine: null,
+      ...ended(FIXTURE_IDS.noWinner, at(-6 * HOUR + 5 * MIN), 0),
+      ...noWinner,
     },
   };
 

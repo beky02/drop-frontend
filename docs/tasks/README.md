@@ -52,6 +52,9 @@ Owner's notes:
   rolling lane sessions (the PM messages a lane's session its next task), no 2-hour splits for screen tasks (split past
   ~4 h), `checkScreen()` and size-limit replace the `a11y-i18n` and `perf-budget` reviewers, light board closes, F20f
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
+- **Owner's notes (27 Nov 2026):** the app never reads `/config`'s `defaultDrop` (the admin form's starting point;
+  a drop's own terms win). WalletChip's amber `low` and the Drops tab's `drops.sub` `{entry}` both use the cheapest entry
+  fee among the open drops the app has loaded (F26).
 - **Owner's notes (26 Nov 2026):** F23 syncs whatever drop-backend's `main` has when it starts (0.13.2 since B18a merged,
   drop-backend `8012444`), with no new ask. F20c splits into F20c → F20e → F20f. F20c's checks exempt V1's utilities through a
   pinned list that F36 deletes. One final `pnpm verify` at a time across the lanes ([plan §2](../v2/plan.md)). F21d: both languages
@@ -140,7 +143,7 @@ Owner's notes:
 | [F24](F24/spec.md) | V2 kit, app shell, zustand (F24a, F24b done) | V2Home, V2HomeFirst, V2Drops, V2Winners, V2Me, V2Detail, … | F21 | done |
 | [F24a](F24a/spec.md) | V2 kit (@drop/ui/kit), its tokens, copy and dates | — | F21 | done |
 | [F24b](F24b/spec.md) | V2 app shell, zustand stores, e2e/shell.spec.ts | — | F24a | done |
-| [F25](F25/spec.md) | Fake server for the core loop, /config | — | F23 | todo |
+| [F25](F25/spec.md) | Fake server for the core loop, /config, the real-backend smoke (`pnpm smoke`) | — | F23 | done |
 | [F26](F26/spec.md) | Home and the Drops tab | V2Home, V2HomeFirst, V2Drops | F24, F25 | todo |
 | [F27](F27/spec.md) | Detail, bid prices, join, You're in | V2Detail, V2DetailLow, V2DetailJoined, A3cLive, … | F24, F25 | todo |
 | [F28](F28/spec.md) | Live room V2 | V2LiveJoined, V2Live, V2LiveLeading, V2LiveLoading, … | F27 | todo |

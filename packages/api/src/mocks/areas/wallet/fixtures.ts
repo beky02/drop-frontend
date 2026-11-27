@@ -1,4 +1,5 @@
-// The sample wallet: ETB 85, and the ledger that adds up to it.
+// The sample wallet: ETB 85, and the ledger that adds up to it; and a new phone account's (F25): ETB 1,000 of demo
+// money.
 import type { components } from "../../../schema";
 import { DAY, ETB, FIXTURE_IDS, HOUR, LADDER, MIN, type Sample } from "../sample";
 
@@ -8,6 +9,7 @@ type S = components["schemas"];
 export type LedgerRow = Omit<S["LedgerEntry"], "label"> & {
   labelOf:
     | { kind: "topup" }
+    | { kind: "demo" }
     | { kind: "entry"; product: string }
     | { kind: "bid"; n: number; product: string };
 };
@@ -70,5 +72,46 @@ export function createFixtures({ at, galaxyStart, myLastBidAt }: Sample) {
     /** freeTokens (always 0) and today's spend live on `me`; the wallet answer is assembled from both. */
     wallet: { balanceSantim: balance, balanceCapSantim: ETB(1000), waitingTopupSantim: 0 },
     ledger,
+  };
+}
+
+/** The demo money every new phone account gets at sign-up (phase 1, B16a): ETB 1,000 of `TEST_CREDIT`. */
+export const DEMO_CREDIT_SANTIM = ETB(1000);
+
+/**
+ * A phone account just signed up (phase 1, O30; 0.13.5): one `TEST_CREDIT` row of ETB 1,000 (the history's TOPUP
+ * tab, a `DEMO-` reference), the balance it makes, and Me as a new account's (nothing spent, joined or won). The
+ * design's sample story keeps its ETB 85 (plan D6): a test or a screen that shows a new account sets `db.wallet`,
+ * `db.ledger` and `db.me = me(db.me)` from this.
+ */
+export function createDemoAccount({ at }: Pick<Sample, "at">) {
+  const ledger: LedgerRow[] = [
+    {
+      id: "e0000000-0000-4000-8000-0000000de000",
+      type: "TEST_CREDIT",
+      amountSantim: DEMO_CREDIT_SANTIM,
+      balanceAfterSantim: DEMO_CREDIT_SANTIM,
+      createdAt: at(-10 * MIN),
+      dropId: null,
+      reference: "DEMO-7K2Q9A",
+      labelOf: { kind: "demo" },
+    },
+  ];
+  const me = (sample: S["Me"]): S["Me"] => ({
+    ...sample,
+    limits: { ...sample.limits, todaySpentSantim: 0, monthSpentSantim: 0 },
+    stats: { dropsJoined: 0, wins: 0, monthWins: 0 },
+    onboarding: { dropJoined: false, checklistHidden: false },
+    pendingClaim: null,
+    entryFeeAcknowledged: false,
+  });
+  return {
+    wallet: {
+      balanceSantim: DEMO_CREDIT_SANTIM,
+      balanceCapSantim: ETB(1000),
+      waitingTopupSantim: 0,
+    },
+    ledger,
+    me,
   };
 }

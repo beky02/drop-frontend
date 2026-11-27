@@ -13,13 +13,26 @@ import { LOCALES, MESSAGES, ROUTES, presetLocale, titleFor } from "./routes";
 const welcome = ROUTES.find((route) => route.path === "/welcome")!;
 const wallet = ROUTES.find((route) => route.path === "/wallet")!;
 
-/** The mock API's log once the page's session has read /me (LocaleSync asks for it after sign-in). */
+/**
+ * The mock API's session requests once the page's session has read /me (LocaleSync asks for it after sign-in).
+ * ConfigGate's public `GET /config` (F25) runs beside them in any order: `configReads` counts it.
+ */
 async function logAfterMe(page: Page) {
   await page.waitForFunction(() =>
     window.__dropMocks?.log.some((entry) => entry.op === "GET /me" && entry.status === 200),
   );
-  return page.evaluate(() =>
+  const log = await page.evaluate(() =>
     window.__dropMocks!.log.map(({ op, status, authenticated }) => ({ op, status, authenticated })),
+  );
+  return log.filter((entry) => entry.op !== "GET /config");
+}
+
+/** ConfigGate's `GET /config` reads so far: public, so never with a token (F25). */
+async function configReads(page: Page) {
+  return page.evaluate(() =>
+    window
+      .__dropMocks!.log.filter((entry) => entry.op === "GET /config")
+      .map(({ status, authenticated }) => ({ status, authenticated })),
   );
 }
 
@@ -33,6 +46,7 @@ test.describe("session", () => {
       { op: "GET /me", status: 200, authenticated: true },
     ]);
     expect(await page.evaluate(() => window.__dropTelebirr?.calls.getAuthCode)).toBe(1);
+    await expect.poll(() => configReads(page)).toEqual([{ status: 200, authenticated: false }]);
 
     await page.reload();
     expect(await logAfterMe(page)).toEqual([{ op: "GET /me", status: 200, authenticated: true }]);

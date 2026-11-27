@@ -29,6 +29,9 @@ luck, jackpot, win big.
 - **27 Nov 2026, the owner:** Home's Get started lines as written: `home.gsDone` "{done} of {total} done" /
   "ከ{total} ደረጃዎች {done} ተጠናቋል" (the file's Amharic, confirmed), and `home.gs1` · `home.gs1s` (the Amharic still goes to the
   native review).
+- **27 Nov 2026, the owner (F26):** `home.mOut` "Outbid · bid back ETB {fee}" / "ተበልጠዋል · መልሰው ይጫረቱ ETB {fee}";
+  `dropCard.phaseLast` "Last call · resets to {time}" / "የመጨረሻ ጥሪ · ወደ {time}"; `dropCard.moved` and `dropCard.movedOpen` (ADR-F12;
+  `moved`'s Amharic still goes to the native review). Get started keeps "1 of 1 done" while practice is hidden (F35 makes it 1 of 2).
 
 ## 1. Join sheet (C2) and You're in (C4)
 
@@ -100,7 +103,7 @@ luck, jackpot, win big.
 | `liveRoomEdgeCases.offBanner` | Reconnecting… your bids are safe | እንደገና በመገናኘት ላይ… ቢዶችዎ ደህና ናቸው | existing | |
 | `liveRoom.phases.4` | Last call | የመጨረሻ ጥሪ | approved (the owner, 27 Nov 2026) | O18: the LAST phase (0:10), red like Final. TODO(am-review): keep it clearly apart from Final "መጨረሻ" |
 | phase line (`phases.4` + `liveRoom.resets`) | Last call · each bid puts the clock back to {time} | የመጨረሻ ጥሪ · እያንዳንዱ ቢድ ሰዓቱን ወደ {time} ይመልሳል | pending | O18; `{time}` = 0:10 from the phase's `resetS`. The `phase.soon` banner reuses `live.phaseBanner` |
-| `dropCard.phaseLast` | Last call · resets to {time} | የመጨረሻ ጥሪ · ወደ {time} | pending | O18; card and lobby phase chip |
+| `dropCard.phaseLast` | Last call · resets to {time} | የመጨረሻ ጥሪ · ወደ {time} | approved (the owner, 27 Nov 2026) | O18; card and lobby phase chip |
 | `liveRoom.topup` · `liveRoom.hTop` · `liveRoom.lLow` · `liveRoomEdgeCases.topupBtn` · `quickTopup` · `hintTopup` | Top up ETB {amount} with telebirr · You come straight back here · Top up to bid back. Your next bid is ETB {fee}. · … | (handoff am, unchanged) | hidden | top-up in the room: hidden in phase 1 (`flags.topup`); phase 1 shows `liveRoom.demoLowBtn` (§10) |
 | `liveRoomEdgeCases.dailyStatus` · `dailyBtn` · `dailyLink` · `today` | You've reached your daily limit (ETB {limit}) · Daily limit reached · See my limits · Today ETB {spent} of your ETB {limit} limit | (handoff am, unchanged) | hidden | near-limit and daily-limit states: hidden in phase 1 (O20). The handoff's `today` wrongly uses `{seconds}` for the amount |
 | `liveRoomEdgeCases.sheetTitle` … `sheetNo` · today's `live.sheet*` | Before your first bid · Entry fee (paid) · 10 bids, at most · Most this drop can cost · … · Got it, bid ETB 2 | (handoff am, unchanged) | removed | no sheet in the live room (O38); costs are shown in the join sheet and the waiting room |
@@ -168,8 +171,8 @@ luck, jackpot, win big.
 
 | key | en | am | status | note |
 |---|---|---|---|---|
-| `dropCard.moved` | Moved to {when} · your entry carries over and isn't refunded | ወደ {when} ተላልፏል · መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም | pending | O6; card and Detail sticky note (`dropDetail.noteMoved`, same text) for a joined player. TODO(am-review) |
-| `dropCard.movedOpen` | Moved to {when} | ወደ {when} ተላልፏል | pending | O6; card for someone who hasn't joined (no entry to mention) |
+| `dropCard.moved` | Moved to {when} · your entry carries over and isn't refunded | ወደ {when} ተላልፏል · መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O6; card and Detail sticky note (`dropDetail.noteMoved`, same text) for a joined player. TODO(am-review) |
+| `dropCard.movedOpen` | Moved to {when} | ወደ {when} ተላልፏል | approved (the owner, 27 Nov 2026) | O6; card for someone who hasn't joined (no entry to mention) |
 | `join.moved` | Moved from {from}. If it moves again, your entry carries over and isn't refunded. | ከ{from} ተላልፏል። እንደገና ቢተላለፍ መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም። | pending | O28: the join sheet on a postponed drop says it plainly. TODO(am-review) |
 | `waitingRoom.moved` | This drop moved to {when}. Your entry carries over and isn't refunded, even if you can't make the new time. | ይህ ጨረታ ወደ {when} ተላልፏል። በአዲሱ ሰዓት መገኘት ባይችሉም መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም። | pending | O6/O28: banner on WS `postponed`, above the new countdown. TODO(am-review) |
 | `notifications.moved` · `movedSub` | {product} moved to {when} · Your entry carries over and isn't refunded | {product} ወደ {when} ተላልፏል · መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም | pending | O6: inbox row (DROP_POSTPONED); opens the waiting room |
@@ -206,6 +209,7 @@ The postpone inbox row and SMS are in §8.
 | `auth.facts.0` (handoff) | Join a drop from ETB 5 | ከETB 5 ጀምሮ ጨረታ ይቀላቀሉ | removed | ETB 5 was the starter entry (O2) |
 | `home.gsDone` | {done} of {total} done | ከ{total} ደረጃዎች {done} ተጠናቋል | approved (the owner, 27 Nov 2026) | O42: 2 steps; step 2 (practice) shows from F35/V12 (O37) |
 | `home.gs1` · `home.gs1s` | Signed in with your phone number · Your number is verified by SMS | በስልክ ቁጥርዎ ገብተዋል · ቁጥርዎ በSMS ተረጋግጧል | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O42/O30: phase-1 step 1 (the handoff's says telebirr). TODO(am-review) |
+| `home.mOut` | Outbid · bid back ETB {fee} | ተበልጠዋል · መልሰው ይጫረቱ ETB {fee} | approved (the owner, 27 Nov 2026) | B1 Your drops, an outbid player's card; built from `liveRoom.back2`; `{fee}` is the next bid's fee from the API (rule 7) |
 | `home.gs2` · `home.gs2s` | Try a free practice drop · 1 minute · nothing to pay | ነፃ የልምምድ ጨረታ ይሞክሩ · 1 ደቂቃ · ምንም አይከፈልም | existing | step 2 |
 | `home.gs3` · `home.gs3s` | Join the starter drop · ETB 10 at most · win ETB 1,000 airtime | ጀማሪውን ጨረታ ይቀላቀሉ · ቢበዛ ETB 10 · ETB 1,000 የአየር ሰዓት ያሸንፉ | removed | starter step 3 (O2) |
 | `home.stTag` · `stTitle` · `stE` · `stB` · `stM` · `stBody` · `stCta` | Starter · new players only · Your first drop: ETB 10 at most · Entry · Each bid · Most you spend · … · Join starter · ETB 5 | (handoff am, unchanged) | removed | starter card on Home (O2) |

@@ -2,6 +2,7 @@
 import type { components } from "../../../schema";
 import type { Fixtures } from "../../fixtures";
 import type { MockDb } from "../../store";
+import { dropCode } from "../drops/fixtures";
 import { mockUuid } from "../kit";
 import type { LedgerRow } from "./fixtures";
 
@@ -29,13 +30,43 @@ const LABELS = {
     topup: () => "Top-up · telebirr",
     entry: (product: string) => `Entry fee · ${product}`,
     bid: (n: number, product: string) => `Bid #${n} · ${product}`,
+    demo: () => "Demo money", // drop-backend app/core/ledger_labels.py (0.13.5)
   },
   am: {
     topup: () => "ሙሌት · telebirr",
     entry: (product: string) => `የመግቢያ ክፍያ · ${product}`,
     bid: (n: number, product: string) => `ቢድ #${n} · ${product}`,
+    demo: () => "የሙከራ ገንዘብ",
   },
 };
+
+/** The history's tab for each type (0.13.0 `LedgerEntry.group`, B24). */
+const GROUP: Record<S["LedgerEntry"]["type"], NonNullable<S["LedgerEntry"]["group"]>> = {
+  TOPUP_CREDIT: "TOPUP",
+  TEST_CREDIT: "TOPUP",
+  ENTRY_FEE_DEBIT: "ENTRY",
+  BID_DEBIT: "BID",
+  ENTRY_FEE_REFUND: "REFUND",
+  DROP_CANCEL_REFUND: "REFUND",
+  DISPUTE_REFUND: "REFUND",
+  ADMIN_ADJUSTMENT: "OTHER",
+};
+
+/** A drop row's 0.13.0 fields (B24): `DRP-<code>-E` for an entry, `DRP-<code>-B04` for bid 4. */
+function dropFields(row: LedgerRow): Partial<S["LedgerEntry"]> {
+  const { labelOf, dropId } = row;
+  if (!dropId || (labelOf.kind !== "entry" && labelOf.kind !== "bid")) return {};
+  const code = dropCode(dropId);
+  const short = code.slice(3);
+  return labelOf.kind === "entry"
+    ? { dropCode: code, productName: labelOf.product, bidNumber: null, reference: `DRP-${short}-E` }
+    : {
+        dropCode: code,
+        productName: labelOf.product,
+        bidNumber: labelOf.n,
+        reference: `DRP-${short}-B${String(labelOf.n).padStart(2, "0")}`,
+      };
+}
 
 export function ledgerEntry(row: LedgerRow, locale: S["Preferences"]["locale"]): S["LedgerEntry"] {
   const labels = locale === "am" ? LABELS.am : LABELS.en;
@@ -43,10 +74,12 @@ export function ledgerEntry(row: LedgerRow, locale: S["Preferences"]["locale"]):
   const label =
     labelOf.kind === "topup"
       ? labels.topup()
-      : labelOf.kind === "entry"
-        ? labels.entry(labelOf.product)
-        : labels.bid(labelOf.n, labelOf.product);
-  return { ...entry, label };
+      : labelOf.kind === "demo"
+        ? labels.demo()
+        : labelOf.kind === "entry"
+          ? labels.entry(labelOf.product)
+          : labels.bid(labelOf.n, labelOf.product);
+  return { ...entry, group: GROUP[entry.type], ...dropFields(row), label };
 }
 
 /** Moves money and keeps the ledger, today's and this month's spend in step. Positive = credit. */

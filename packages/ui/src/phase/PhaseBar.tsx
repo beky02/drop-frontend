@@ -5,7 +5,7 @@ import { cx } from "../cx";
 import { PHASE_BG, PHASE_NAMES, assertPhase } from "./phases";
 
 export type PhaseBarProps = {
-  /** The drop's number of phases (`phases.length`, 1–4). */
+  /** The drop's number of phases (`phases.length`, 1–5). */
   count: number;
   /** The phase the drop is in (`phaseIndex`). */
   current: number;

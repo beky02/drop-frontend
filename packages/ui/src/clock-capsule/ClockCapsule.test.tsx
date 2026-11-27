@@ -87,6 +87,11 @@ describe("ClockCapsule", () => {
     );
     expect(capsule()).toHaveClass("ring-phase-4");
     expect(capsule()).not.toHaveClass("ring-phase-1");
+    // A V2 drop's fifth phase (Last call) rings as Final until F27/F28 (F25 D4).
+    rerender(
+      <ClockCapsule mode="live" deadlineAt={iso(NOW + 52_000)} serverOffsetMs={0} phaseIndex={4} />,
+    );
+    expect(capsule()).toHaveClass("ring-phase-4");
   });
 
   it("final from 10 s left, not at 10.001 s; it pulses only where motion is allowed; grey at 0", () => {
@@ -211,7 +216,7 @@ describe("ClockCapsule", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(() =>
       renderIntl(
-        <ClockCapsule mode="live" deadlineAt={iso(NOW)} serverOffsetMs={0} phaseIndex={4} />,
+        <ClockCapsule mode="live" deadlineAt={iso(NOW)} serverOffsetMs={0} phaseIndex={5} />,
       ),
     ).toThrow(RangeError);
   });
