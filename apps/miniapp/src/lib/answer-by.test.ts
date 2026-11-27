@@ -2,7 +2,7 @@
 import { MOCK_BASE_URL, createApiClient, unwrap } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { answerBy, deadlineIn, earliest, monoNow } from "./answer-by";
+import { answerBy, deadlineIn, earliest, msLeft, passed } from "./answer-by";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
@@ -79,31 +79,46 @@ describe("answerBy (F04d AC 3)", () => {
   });
 });
 
-// F27a AC 5 (F04f A4): a deadline runs on the monotonic clock, so the phone's wall clock moving can't stretch it.
-describe("monotonic deadlines (F27a)", () => {
-  it("moving Date.now() back after the deadline was set doesn't stretch it", async () => {
-    const deadline = deadlineIn(60);
-    const wall = Date.now();
-    const back = vi.spyOn(Date, "now").mockReturnValue(wall - 10 * 60_000); // the clock jumps 10 minutes back
+// F27a AC 5 (F04f A4, review L1): a deadline ends when either clock says so. Moving the wall clock back can't stretch
+// it (the monotonic clock still runs); a phone asleep can't either (the monotonic clock stands still in a WebView's
+// suspend, the wall clock doesn't).
+describe("deadlines on both clocks (F27a)", () => {
+  it(
+    "moving Date.now() back after the deadline was set doesn't stretch it",
+    { timeout: 1000 },
+    async () => {
+      const deadline = deadlineIn(60);
+      const wall = Date.now();
+      const back = vi.spyOn(Date, "now").mockReturnValue(wall - 10 * 60_000); // 10 minutes back
+      try {
+        await expect(answerBy(deadline, () => never())).rejects.toMatchObject({
+          problem: { code: "NETWORK" },
+        });
+      } finally {
+        back.mockRestore();
+      }
+    },
+  );
+
+  it("a sleep (the wall clock moved on, the monotonic clock didn't) ends it, and nothing is started", async () => {
+    const deadline = deadlineIn(15_000);
+    expect(passed(deadline)).toBe(false);
+    const asleep = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 3 * 60_000);
     try {
-      const started = monoNow();
-      await expect(answerBy(deadline, () => never())).rejects.toMatchObject({
-        problem: { code: "NETWORK" },
-      });
-      expect(monoNow() - started).toBeLessThan(1000);
+      expect(passed(deadline)).toBe(true);
+      expect(msLeft(deadline)).toBeLessThanOrEqual(0);
+      const run = vi.fn(async () => 7);
+      await expect(answerBy(deadline, run)).rejects.toMatchObject({ problem: { code: "NETWORK" } });
+      expect(run).not.toHaveBeenCalled();
     } finally {
-      back.mockRestore();
+      asleep.mockRestore();
     }
   });
 
-  it("moving Date.now() forward doesn't end it early", async () => {
+  it("msLeft is the nearer of the two clocks' answers", () => {
     const deadline = deadlineIn(1000);
-    const ahead = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 10 * 60_000);
-    try {
-      expect(await answerBy(deadline, async () => 7)).toBe(7);
-    } finally {
-      ahead.mockRestore();
-    }
+    expect(msLeft(deadline)).toBeGreaterThan(900);
+    expect(msLeft(deadline)).toBeLessThanOrEqual(1000);
   });
 
   it("earliest() is the sooner of two deadlines", () => {

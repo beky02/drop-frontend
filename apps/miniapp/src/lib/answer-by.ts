@@ -1,20 +1,29 @@
 import { ApiError } from "@drop/api";
 
+declare const DEADLINE: unique symbol;
+
 /**
- * A point in time on the monotonic clock (`performance.now()`, F04f A4): the phone's wall clock can move back or
- * forward (a user's setting, a network time update), this one can't, so a wait measured on it is never stretched or cut
- * short. Make one with {@link deadlineIn}; never mix it with `Date.now()` (the brand makes that a type error).
+ * When a wait must end (F04f A4, review L1), held on two clocks: the monotonic one (`performance.now()`), which the
+ * phone's settings can't move back, and the wall clock (`Date.now()`), which keeps running while a WebView is asleep
+ * (the monotonic clock stands still in a suspend). It has passed as soon as either clock says so: moving the clock back
+ * can't stretch it, and a sleep can't either; at worst a wall clock moved forward ends it early (never late). Opaque:
+ * read it only through {@link msLeft} and {@link passed}, never with `Date.now()` arithmetic.
  */
-export type Deadline = number & { readonly __monotonic: unique symbol };
+export type Deadline = { readonly mono: number; readonly wall: number; readonly [DEADLINE]: true };
 
-/** The monotonic clock now, in ms. */
-export const monoNow = (): number => performance.now();
+/** The deadline `ms` from now. */
+export const deadlineIn = (ms: number): Deadline =>
+  ({ mono: performance.now() + ms, wall: Date.now() + ms }) as Deadline;
 
-/** The deadline `ms` from now on the monotonic clock. */
-export const deadlineIn = (ms: number): Deadline => (monoNow() + ms) as Deadline;
+/** How long is left before the deadline, in ms (≤ 0 once it has passed): the nearer of the two clocks' answers. */
+export const msLeft = (deadline: Deadline): number =>
+  Math.min(deadline.mono - performance.now(), deadline.wall - Date.now());
+
+/** Whether the deadline has passed on either clock. */
+export const passed = (deadline: Deadline): boolean => msLeft(deadline) <= 0;
 
 /** The sooner of two deadlines. */
-export const earliest = (a: Deadline, b: Deadline): Deadline => (a <= b ? a : b);
+export const earliest = (a: Deadline, b: Deadline): Deadline => (msLeft(a) <= msLeft(b) ? a : b);
 
 const noAnswer = () =>
   new ApiError({ code: "NETWORK" }, { cause: new Error("no answer by the deadline") });
@@ -28,7 +37,7 @@ export async function answerBy<T>(
   deadline: Deadline,
   run: (signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
-  const left = deadline - monoNow();
+  const left = msLeft(deadline);
   if (left <= 0) throw noAnswer();
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;

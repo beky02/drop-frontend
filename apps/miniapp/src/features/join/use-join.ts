@@ -22,7 +22,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useActingAs, type Acting } from "../../lib/acting-as";
 import { API_MODE, api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
-import { deadlineIn, monoNow, type Deadline } from "../../lib/answer-by";
+import { deadlineIn, msLeft, passed, type Deadline } from "../../lib/answer-by";
 import { knownOwner, ownerOf } from "../../lib/owner";
 import { joinKeys as appJoinKeys, type JoinKeys } from "./join-key";
 
@@ -176,7 +176,7 @@ export function useJoin(
   const queryClient = useQueryClient();
   /** A tap (or Try again) is on its way: a second one before React re-renders sends nothing (F27a). */
   const inFlight = useRef(false);
-  /** "Try again" waits for the last answer's `Retry-After` (F27a; F04f's row), on the monotonic clock. */
+  /** "Try again" waits for the last answer's `Retry-After` (F27a; F04f's row), as a deadline on both clocks. */
   const [heldUntil, setHeldUntil] = useState<Deadline | null>(null);
   const mutation = useMutation({
     mutationFn: async ({ action, as, attempts, acknowledge }: JoinVariables) => {
@@ -281,10 +281,10 @@ export function useJoin(
   const open =
     isError && (keepsJoinKey(error) || variables.attempts.mayHaveCharged) ? variables : null;
 
-  // The hold ends by itself: one timer, measured on the monotonic clock.
+  // The hold ends by itself: one timer (`retry()` also checks the deadline, which a sleep can't stretch).
   useEffect(() => {
     if (heldUntil === null) return;
-    const timer = setTimeout(() => setHeldUntil(null), Math.max(0, heldUntil - monoNow()));
+    const timer = setTimeout(() => setHeldUntil(null), Math.max(0, msLeft(heldUntil)));
     return () => clearTimeout(timer);
   }, [heldUntil]);
 
@@ -310,7 +310,7 @@ export function useJoin(
   const retry = useCallback(
     (callbacks?: JoinCallbacks) => {
       if (isPending || inFlight.current || !variables) return;
-      if (heldUntil !== null && monoNow() < heldUntil) return; // the server said when: not before
+      if (heldUntil !== null && !passed(heldUntil)) return; // the server said when: not before
       inFlight.current = true;
       mutate(variables, callbacks);
     },
@@ -323,7 +323,7 @@ export function useJoin(
     isPending,
     /** "Try again" waits for the server's `Retry-After` until then (the button stays locked). */
     retryHeld: heldUntil !== null,
-    /** When the hold ends, on the monotonic clock; null when Try again may go now. */
+    /** When the hold ends (read it with `msLeft`); null when Try again may go now. */
     retryAt: heldUntil,
     /** Whether a send of the last failed tap may have charged (for "nothing was charged", `joinRefusal`). */
     mayHaveCharged: isError ? variables.attempts.mayHaveCharged : false,

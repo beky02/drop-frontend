@@ -13,7 +13,7 @@ import {
 import { TelebirrError, type PayOutcome, type TelebirrBridge } from "@drop/telebirr";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Acting } from "../../lib/acting-as";
-import { answerBy, deadlineIn, earliest, monoNow, type Deadline } from "../../lib/answer-by";
+import { answerBy, deadlineIn, earliest, passed, type Deadline } from "../../lib/answer-by";
 import { api as appApi, loadTelebirr } from "../../lib/api";
 import { isOrderId, type OwnerTopups } from "./pending-topup";
 
@@ -144,7 +144,7 @@ export async function runTopup({
   const deadline = deadlineIn(maxWaitMs);
   for (let poll = 0; poll < polls; poll += 1) {
     if (poll > 0) {
-      if (monoNow() >= deadline) break;
+      if (passed(deadline)) break;
       await sleep(pollMs);
     }
     if (!as.current()) break;

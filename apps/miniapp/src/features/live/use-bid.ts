@@ -27,7 +27,7 @@ import {
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { useActingAs, type Acting } from "../../lib/acting-as";
-import { answerBy, deadlineIn, monoNow, type Deadline } from "../../lib/answer-by";
+import { answerBy, deadlineIn, passed, type Deadline } from "../../lib/answer-by";
 import { knownOwner } from "../../lib/owner";
 import type { Session } from "../../lib/session";
 import { bidAnswerOf, type BidAnswer } from "./bid-answer";
@@ -55,7 +55,7 @@ export interface BidVariables {
   as: Acting;
   /** `Me.userId` at the tap, if `/me` had answered: the lock and the answer stay this user's after a hand-over. */
   owner: string | null;
-  /** The end of the tap's resend window, on the monotonic clock (F27a: the wall clock can't stretch it). */
+  /** The end of the tap's resend window (F27a): moving the clock back can't stretch it, nor can a sleep. */
   sendBy: Deadline;
   /** Set when one of this tap's sends left and got no answer: a later refusal doesn't say it didn't bid (B4). */
   attempts: { unanswered: boolean };
@@ -219,7 +219,7 @@ export function useBid(dropId: string, deps: BidDeps) {
                 {
                   onRequest({ request }) {
                     // After the identity's check and the token: only a request that really leaves counts as sent.
-                    if (monoNow() > sendBy) {
+                    if (passed(sendBy)) {
                       throw new ApiError(
                         { code: "UNKNOWN" },
                         { cause: new Error("not sent: too long after the tap") },
