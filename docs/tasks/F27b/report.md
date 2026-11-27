@@ -37,6 +37,35 @@
 - Copy: every string via `dropDetail`, `bidPricesSheet`, `join` (en and am) — money lines copied by script (list below).
 - Screens: every Screens-and-states row in en and am (`e2e/detail.spec.ts`); checked by eye against the boards.
 
+## Automated gate
+| Check | Result | Command |
+|---|---|---|
+| check | PASS (after the V2 type names: `tokens.test.ts` refused V1's `text-body` in V2 files) | `pnpm check` |
+| build, size | PASS; `/drop` 277.27 kB (V1 Detail's was 277.7), largest route 285.07 kB | `pnpm build`, `pnpm size` |
+| e2e | PASS: live 37, static 663/663 (Detail, C1b, C2 in en and am; the Sheet check; the demo journey) | `playwright test --project=live`, `--project=static` |
+| final `pnpm verify` | pending | under the lock |
+
+## Acceptance criteria (the parent's, F27b's part)
+| AC | Status | Evidence |
+|---|---|---|
+| 1 | PASS | `e2e/detail.spec.ts`: detail-{enough, low, joined, live, live-joined, paused, ended, moved, moved-joined, loading, notfound, error, offline, prices, prices-error} and join-{tick, pay, live, closed, ack, failed}, en and am, `checkScreen()` |
+| 3 | PASS | `bid-prices-sheet.test.tsx` (4) |
+| 4 (screen) | PASS | `drop-detail.test.tsx` › the tick gates Pay; ticked, the body reaches the server (the mock records the tick) |
+| 5 (views) | PASS | `drop-detail.test.tsx` › FLAG_OFF / EXCLUDED / no answer (no "charged"), ENTRY_FEE_ACK_REQUIRED (the tick), INSUFFICIENT_FUNDS (the demo line, no Pay), JOIN_CLOSED (the sheet closes) |
+| 7 | PASS | `drop-detail.test.tsx` › a live join lands in the room with the 201's amount (a fee changed after the read) and no sheet; e2e journey |
+| 8 | PASS | `drop-detail.test.tsx` › no limit meter while safer play is off; with it on |
+| 10 | PASS | `e2e/detail.spec.ts` › the Sheet holds focus, closes on Escape and gives focus back (C1b, C2), en and am |
+| 11 | PASS | the key-to-line list below; `/drop` 277.27 kB |
+
+## Tests proven
+| Test | What was broken | Result |
+|---|---|---|
+| bid-prices › a mismatch shows the error | the rows returned whatever the total | failed; restored |
+| drop-detail › the live toast is the 201's amount | the page's fee in the toast | failed; restored |
+| drop-detail › the tick gates Pay (and ENTRY_FEE_ACK_REQUIRED) | Pay not gated by the tick | 2 failed; restored |
+| drop-detail › the server asks for the tick | the tick only from `/me` | failed; restored |
+| drop-detail › the limit meter only with safer play | the meter always | failed; restored |
+
 ## Key-to-line list (F27 AC 11)
 | Key | Line (money-copy.md row, or source) | Status there |
 |---|---|---|
