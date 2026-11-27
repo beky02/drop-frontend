@@ -50,8 +50,8 @@ first: its Goal, Scope (B1 Home) and Notes stand; this spec narrows them.
 - The FilterChips one-line check moves to F26b; the skeleton's reduced-motion check (F20f, `home.spec.ts`) stays on
   the V2 Home.
 
-Out: F26's Out list, plus the postponed card's "Moved to {when}" lines (`dropCard.moved` / `movedOpen`, pending),
-and `dropCard.phaseLast`'s reset clause (pending: a LAST card says "Last call").
+Out: F26's Out list. (The postponed card's "Moved to {when}" lines and `dropCard.phaseLast` were approved by the owner
+on 27 Nov and ship.)
 
 ## Acceptance criteria
 F26's AC 1–6, and AC 9 for `/`, with these readings:

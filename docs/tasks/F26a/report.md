@@ -60,11 +60,82 @@ stands in for perf-budget (the owner, 26 Nov).
 - **Real-backend smoke not run:** drop-backend's `make dev` needs 127.0.0.1:5432, held by the owner's local Postgres
   (PID 1070); the port is fixed in drop-backend's compose file. F26a's flow is in `e2e/live-backend.smoke.ts` (each
   Join priced from the server's fee; Your drops and winners hidden until B22/B23), ready to run.
-- Upcoming countdowns use phone time (no server clock from REST); a skewed phone shows a skewed countdown until a live
-  drop is followed.
+- Upcoming countdowns use phone time until a live drop on the screen has been followed (then its offset, review L3).
 - Home reads the lists' first page (20; F25's query): enough for Home; F26b raises paging for its chip counts.
 
+## Review findings
+Panel: spec-verifier (PASS), quality-reviewer, design-match, money-reviewer, live-clock-reviewer, contract-keeper.
+
+| id | reviewer(s) | severity | summary | decision |
+|---|---|---|---|---|
+| C1 | contract (money note) | BLOCKER | the winners mock invented bids/spend/mask that contradicted the drop's result | fixed `79a13d5`: from the result; counted from the log for a demo close; left out otherwise |
+| Q1/L1 | quality, live-clock | MAJOR | a released slot went to the next card while the client still lingered: 11 subs for ~1 s | fixed `976d2ee`: the slot stays counted (not followed) for the linger + 250 ms; peak ≤ 10 tested |
+| L2 | live-clock | MAJOR | a frozen last value looked live | fixed `976d2ee`: dimmed and marked stale; an ended drop refreshes the lists |
+| L3 | live-clock (spec S2) | MAJOR | upcoming countdowns ignored a known offset (D9) | fixed `976d2ee`: the offset a followed drop saw |
+| Q2 | quality | MAJOR | "You're leading" from REST only, stale while the room channel knew | fixed `976d2ee`: the room's `you` first |
+| Q3 | quality | MAJOR | failed-read tests asserted before the error | fixed `79a13d5`: wait for the query's error state |
+| M1 | money | MAJOR | a free drop read "Join · ETB 0" | fixed `4137a9c`: "Join · Free" (the app's existing line, as Detail) |
+| M2 | money (spec S1, quality Q8) | MAJOR | no exact CTA text tested | fixed `4137a9c`: exact "Enter live drop", "Join · ETB 20", "Join · Free" |
+| D1 | design | MAJOR | no screenshot of the lower half | fixed `4137a9c`: `home-returning-soon`, `home-returning-winners` |
+| D2 | design | MAJOR | first visit showed joined drops | fixed `4137a9c`: nothing joined on a first visit |
+| D3 | design | MAJOR | the slow note below the fold | fixed `4137a9c`: above the cards |
+| D4 | design | MAJOR | the winner's mask cut | fixed `4137a9c`: the pill beside the prize line, the mask its full line |
+| D5 | design | MAJOR | "ETB" / "10" split across lines | fixed `976d2ee`: no-break in the fee |
+| C2 | contract | MINOR | `/me/drops` accepted any tab | fixed `79a13d5`: 422 VALIDATION |
+| C5 | contract (money note) | MINOR | missing `joinOpen` (before B20) treated as open | fixed `4137a9c`: upcoming open, running closed |
+| C6 | contract | MINOR | "0 bids" made up | fixed `4137a9c`: no line without a count |
+| M3 | money | MINOR | loose prefix asserts; fixture off the ladder | fixed `9104ba1` |
+| D6 | design | MINOR | "You're offline" twice | fixed `4137a9c` |
+| D7 | design | MINOR | section rows taller than the board | fixed `4137a9c` |
+| Q4/Q5/Q6/Q7 | quality | MINOR | `/me` stale after a join; the hide awaited `/me`; key kept after a refusal; a failed refetch replaced the list | fixed `4137a9c` |
+| (privacy note) | money | MINOR | amber while the balance is hidden | fixed `4137a9c` |
+| Q10 | quality | MINOR | Your drops linked by id | fixed `976d2ee` (by code); moving the builder into `lib/links.ts` is a follow-up (F27 edits it) |
+| C4, C7 | contract | MINOR | no image fallback on MyDropRow; no delivery status on Winner | contract requests 021, 022 |
+| C3, M4, M5, Q9, L4–L7, D8–D11, S3–S10 | various | MINOR | see Follow-ups | follow-up (not in five minutes, or outside owns) |
+
+## Tests proven (review fixes)
+| Fix | Broken to see it fail |
+|---|---|
+| C1 winners from the result | bids not the result's → 2 failed |
+| C2 422 on an unknown tab | any tab accepted → 1 failed |
+| Q3 wait for the error | a section on error → 1 failed |
+| Q1/L1 linger | a lingering slot still followed → 1 failed; the slot freed before the unsub → 1 failed |
+| Q2 `you` first | `you` ignored → 1 failed |
+| L2 stale | a last value not marked → 1 failed; kit: no dimming → 1 failed |
+| L3 offset | no offset kept → 1 failed |
+| M1 free | free shows ETB 0 → 1 failed |
+| M2 exact prices | the wrong key on Join → 2 failed |
+| C5 joinOpen | missing joinOpen open → 1 failed |
+| Q7 refetch | a failed refetch replaces the list → 1 failed |
+| Q6 new key | the key kept after a refusal → 1 failed |
+| Q5 no wait | the hide awaits /me → 1 failed |
+| D3 slow note | the note under the cards → 1 failed |
+| D6 one offline | the banner over the G-state → 1 failed |
+| privacy | amber while hidden → 1 failed |
+
+## Screens
+`e2e/screenshots/home-<state>-<en|am>.png`, 360 × 800, for: first, first-folded, returning, returning-leading,
+returning-soon, returning-winners, empty, loading, slow, error, offline, winners-failed, mine-failed (13 states × 2);
+`shell-home-<en|am>.png`. Deviations: plan D2–D8 (no bid range, no Delivered pill, kit sizes and radius, kit avatar
+colours, Today not Tonight, all story rings indigo, the hidden h1), the date line in one pill (D8 of the review), no
+players/bids icons, the kit's link style for "Don't show on Home".
+
+## Contract requests
+- [021: a photo for every My drops row](../../contract-requests/021-my-drop-row-image.md)
+- [022: a delivery status on Winner](../../contract-requests/022-winner-delivery-status.md)
+
 ## Follow-ups
+- F27/links: one code-first link builder in `lib/links.ts` for cards, Your drops and winners (Q10).
+- F30: My drops' finished rows: `claimStatus` from the claim, categories always in the fixtures (C3).
+- Join: invalidate `/me` and refetch the lists with `refetchType: "all"` after a join (Q4, M4: the shell's `low` reads
+  cached lists).
+- Smoke: build the expected fee with `formatEtb` and match each card to its drop (M5); run it once 5432 is free.
+- Live: a fake server that enforces the 10-sub cap and refuses the 11th (L4); debounce slot churn (L5); a horizontal
+  root margin for Your drops' rows (L7); upcoming cards following lifecycle-only within the budget (L6).
+- Design: the date line's day word in the pill and the time beside it (D8); players/bids icons (D9); "Don't show on
+  Home" grey with the eye-off icon (D10, a kit variant); the empty state's link to Me (D11).
+- Tests: fake timers for the latch wait (Q9); a room-sub case among the 14 (S4); the moved lines' two variants (S5).
+
 - F29: remove `features/home/card-action.ts` with the V1 result screen.
 - F35: Get started's practice step (1 of 2), the stories' "seen" ring.
 - F31: winners' search and paging (the query and mock are ready to extend).

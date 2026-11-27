@@ -59,16 +59,17 @@ Decided here (the order of truth: design-spec §2 > 05-design-system and the kit
   (`common.navHome` "Home"); `routes.ts` `/` row: task F26a, frames V2Home + V2HomeFirst, headingKey `common.navHome`
   (Home becomes a V2 route: checkScreen's best-practice rules apply).
 - **D9 Offset for upcoming countdowns:** REST has no server time. Live cards use `LiveDrop.remainingMs` (the pong
-  offset). Upcoming countdowns use the offset of any followed drop when there is one, else none (phone time): said
-  in Risks.
+  offset). Upcoming countdowns use the offset a followed drop last saw (kept in the screen's slots, review L3); phone
+  time only before any drop is followed.
 - **D10 "Leading"** (spec, not on the board): `home.mLead` "You're leading", from `mine.isLeader` (server data, not
   optimistic), green like "You're in"; am from `liveRoom`'s existing line.
 - **D11 Errors:** the lists' first load failing: NETWORK → the offline G-state, else GenericError, with retry and a
   polite announcement (F04 A8); a failed winners or Your drops read hides only that section; `navigator.onLine`
   false → the kit's offline Banner above the content.
-- **D12 Hide the checklist:** one key per "Don't show on Home" action, kept until it succeeds (the automatic
-  rate-limit retry and the error line's retry reuse it); the card goes when the server answers 200 (then `/me` is
-  invalidated, never patched); a failure (incl. 403 CONSENT_REQUIRED) keeps the card with an error line.
+- **D12 Hide the checklist:** one key per "Don't show on Home" action, kept while the outcome is unknown (the
+  rate-limit retry and the error line's Try again reuse it) and dropped after a definite refusal (review Q6); the card
+  goes on the server's 200 (`/me` invalidated after, not awaited); a network failure keeps the card with an error
+  line; a 403 CONSENT_REQUIRED asks for consent again (the app-wide rule, F02c → A1), nothing saved.
 - **D13 Contract drift:** drop-backend is on 0.13.5 (B16a demo money); F25's branch carries that sync. F26a builds on
   whatever F25 merges.
 
@@ -83,8 +84,8 @@ Decided here (the order of truth: design-spec §2 > 05-design-system and the kit
   `spectatorRoots`, fetched as a spectator (`asSpectator`) so a hand-over keeps it; F31 adds `q` and paging.
 - Hide the checklist: `preferencesMutation` options in `queries/me.ts` (PATCH `/me/preferences`
   `{homeChecklistHidden: true}`, `Idempotency-Key`), used by `useHideChecklist` (key in a ref until success).
-- Config: F25's config hook for `defaultDrop.entryFeeSantim` (WalletChip low in the shell: balance <
-  that fee).
+- WalletChip low: `features/drops/cheapest-fee.ts` (the owner, Q7): the balance under the cheapest open drop the app
+  has loaded, read from the cache; never `defaultDrop`; not while the balance is hidden.
 - `queries.test.ts`: rows for `myDrops` and `winners`.
 
 **Mocks** (`packages/api/src/mocks/areas/`):
@@ -179,6 +180,9 @@ load-race lesson).
   row moves from V1's drop alerts to the hide-checklist write, after F25's `areas/me`). `home.test.tsx` and
   `recent-winners.tsx` are deleted.
 - `apps/miniapp/src/test/live-room.tsx` (outside owns): the same opt-in `mocked` as `bootApp`.
+- `packages/i18n/src/messages/dropCard/*`: the approved `moved` / `movedOpen` lines (Q3).
+- `e2e/live-backend.smoke.ts`: F26a's real-backend flow (each screen task from F25 adds its own, README).
+- `docs/contract-requests/021-my-drop-row-image.md`, `022-winner-delivery-status.md` (review C4, C7).
 - **After F25's merge (e2e on its fixtures):** `packages/api/src/mocks/browser-support.ts` (+ test): the browser mock
   serves the card and row photo sizes (`imageMedium`, `imageSmall`) F25's fixtures carry, which the cards show (they
   failed to load: a console error in every checkScreen); `e2e/check-screen.spec.ts`: `/` is a V2 route now;
@@ -201,8 +205,7 @@ load-race lesson).
 
 ## Risks
 - **Money:** every fee from the drop (`entryFeeSantim`) or config, through `formatEtb`; the outbid fee from
-  `mine.nextFeeSantim` only if Q1 approves the line; WalletChip low compares with the config's default fee, so a
-  dearer drop can be unaffordable while the chip isn't amber (05's rule, accepted).
+  `mine.nextFeeSantim` only if Q1 approves the line; WalletChip low compares with the cheapest open drop loaded (Q7).
 - **Live:** the 10-per-connection cap is the app's only guard (`client.ts` only logs the refusal); slots release on
   unmount, view exit and page hide; no per-card timers (one `useNow`). Signed out: no lobby before B21 → "–:––".
 - **Clock skew:** upcoming countdowns use phone time when nothing is followed (D9).
@@ -212,8 +215,7 @@ load-race lesson).
   is changed by adding only (F27–F29 read V1 keys from it).
 
 ## Out of scope
-F26's Out list; the Drops tab (F26b); `dropCard.moved`/`movedOpen`, `dropCard.phaseLast`'s clause, `home.mOut`'s
-amount (unless approved); the Delivered pill; "Bids ETB 2–40"; a "seen" state for stories; the WalletChip "+" (topup
+F26's Out list; the Drops tab (F26b); the Delivered pill; "Bids ETB 2–40"; a "seen" state for stories; the WalletChip "+" (topup
 off); real-backend runs of Home's B21–B23 parts (only the drop list, once F25's `pnpm smoke` is on main).
 
 ## Sub-tasks
