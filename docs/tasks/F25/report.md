@@ -69,6 +69,12 @@
 | use-drop-id › four spellings, no-request cases (5) | `normalizeDropCode` skipped | 5 failed; restored |
 | use-drop-id › suspends while a ?code= is looked up | the suspend removed | failed; restored |
 | use-drop-id › offline / live-mode gate (2) | `isError` not read as unavailable | 2 failed; restored |
+| use-config › never hands out defaultDrop | (before the M1 fix) the fallback and answer carried it | failed; passes with `AppSettings` |
+| use-config › a tab with no storage at all never reloads | (before the S1 fix) `store?.` calls | failed; passes |
+| use-config › only the page load's first answer can reload; never in the live room | (before the L1 fix) any answer reloaded | 2 failed; pass |
+| use-drop-id › V1 offline / live gate never suspends again | `retryOnMount: true` (the Q1 loop) | 2 failed; restored |
+| use-drop-id › live mode before B19 is not available | the gate's code read as `error` | failed; restored |
+| drops.test, contract › Crockford's look-alikes (4) | (before the C1 fix) look-alikes refused | 4 failed; pass |
 | Phase.test › five segments, Last call as Final; PhaseBadge › Final · 0:10 | (before the change) `assertPhase` refused 5 phases | threw; passes with the fifth phase |
 
 ## Review findings
