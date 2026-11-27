@@ -18,7 +18,8 @@ function aligned(name: DemoRoomName) {
     getToken: () => "mock-access-1",
     fetch: mock.fetch,
   });
-  const you = room.messages.find((message): message is You => message.type === "you")!;
+  // The lobby room (0.13.0) has no `you`: the user isn't in the drop.
+  const you = room.messages.find((message): message is You => message.type === "you") ?? null;
   const bid = async () => {
     const mine = await api.GET("/drops/{dropId}/me", { params: { path: { dropId: DROP } } });
     const { data, error, response } = await api.POST("/drops/{dropId}/bids", {
@@ -50,7 +51,7 @@ const ANSWERS: Record<DemoRoomName, { status: number; code?: string; bidNumber?:
   daily: { status: 201, bidNumber: 5 },
   monthly: { status: 201, bidNumber: 5 },
   "near-limit": { status: 201, bidNumber: 5 },
-  spectator: { status: 409, code: "NOT_REGISTERED" },
+  lobby: { status: 409, code: "NOT_REGISTERED" },
   paused: { status: 409, code: "NOT_LIVE" },
 };
 
@@ -58,6 +59,10 @@ describe("F06e — the browser mock kept in step with the demo room (plan D1)", 
   it.each(DEMO_ROOMS)("%s: the mock's REST state is the room's you", async (name) => {
     const { api, you } = aligned(name);
     const mine = await api.GET("/drops/{dropId}/me", { params: { path: { dropId: DROP } } });
+    if (you === null) {
+      expect(mine.data).toMatchObject({ isRegistered: false, bidsUsed: 0, nextBidNumber: null });
+      return;
+    }
     expect(mine.data).toEqual({
       isRegistered: you.isRegistered,
       entryPaidSantim: you.isRegistered ? you.entryPaidSantim : 0,
@@ -92,13 +97,13 @@ describe("F06e — the browser mock kept in step with the demo room (plan D1)", 
       expect(answer.data).toMatchObject({
         seq: room.seq + 1,
         bidNumber: expected.bidNumber,
-        feeSantim: you.nextFeeSantim,
+        feeSantim: you?.nextFeeSantim,
         paidWith: "BALANCE",
       });
     }
     if (answer.code === "INSUFFICIENT_FUNDS") {
       expect(answer.error).toMatchObject({
-        shortfallSantim: you.nextFeeSantim! - you.balanceSantim,
+        shortfallSantim: you!.nextFeeSantim! - you!.balanceSantim,
       });
     }
   });

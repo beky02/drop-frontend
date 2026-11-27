@@ -59,6 +59,15 @@ export function alignMock(
         db.leaders[dropId] = message.leaderHandle;
         break;
       }
+      // 0.13.0 (B21): the lobby is what a user who hasn't joined gets: the drop's clock and counts, and no entry.
+      case "lobby":
+      case "lobby.tick":
+        drop.status = message.status;
+        drop.deadlineAt = message.deadlineAt;
+        drop.bidCount = message.bidCount;
+        drop.registeredCount = message.registeredCount;
+        delete db.myDrops[dropId];
+        break;
       case "you":
         if (message.isRegistered) {
           db.myDrops[dropId] = {

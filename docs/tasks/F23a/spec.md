@@ -1,7 +1,7 @@
 ---
 id: F23a
 title: "Contract 0.13: the lobby in today's rooms, the fake live server and the sim"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F23]
 lane: B # split from F23 at its plan gate (26 Nov 2026): F23 → F23a → F25
 backend: [B21] # what the fakes play before drop-backend serves it

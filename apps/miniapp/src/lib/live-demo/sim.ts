@@ -12,6 +12,8 @@ import type {
   Bid,
   Closed,
   DropMessage,
+  Lobby,
+  LobbyTick,
   Phase,
   PhaseSoon,
   Registered,
@@ -183,10 +185,92 @@ export function youOf(db: MockDb, dropId: string, view: RoomView, nowMs: number)
   };
 }
 
-/** The reply every new `sub` gets: the snapshot, then the user's `you` when they joined. */
+const PHASE_KINDS = ["WARMUP", "HEATING", "HOT", "FINAL"] as const;
+
+/**
+ * The `lobby` (or `lobby.tick`) a user who hasn't joined gets for a LIVE or PAUSED drop (0.13.0, B21): the
+ * snapshot's clock and counts, nothing else (no feed, no leader, no `you`).
+ */
+export function lobbyOf(
+  db: MockDb,
+  dropId: string,
+  view: RoomView,
+  nowMs: number,
+  type: "lobby" | "lobby.tick" = "lobby",
+): Lobby | LobbyTick {
+  const snapshot = snapshotOf(db, dropId, view, nowMs);
+  const index = snapshot.phaseIndex ?? 0;
+  const last = view.phases.length - 1;
+  const deadlineMs = snapshot.deadlineAt === null ? null : Date.parse(snapshot.deadlineAt);
+  return {
+    type,
+    dropId,
+    seq: snapshot.seq,
+    serverTime: snapshot.serverTime,
+    status: view.status === "PAUSED" ? "PAUSED" : "LIVE",
+    deadlineAt: snapshot.deadlineAt,
+    pausedAt: snapshot.pausedAt ?? null,
+    phase: {
+      index,
+      // The last phase is FINAL; the ones before it in order (`kind` is B26's: nothing keys on it yet).
+      kind: index === last ? "FINAL" : (PHASE_KINDS[Math.min(index, 2)] ?? "HOT"),
+      resetS: snapshot.resetS ?? view.phases[index]?.resetS ?? 0,
+    },
+    nextPhaseAt: snapshot.nextPhaseAt,
+    registeredCount: snapshot.registeredCount,
+    bidCount: snapshot.bidCount,
+    joinOpen: view.status === "LIVE" && deadlineMs !== null && nowMs < deadlineMs,
+  } as Lobby | LobbyTick;
+}
+
+/** The lifecycle messages a user who hasn't joined still gets (0.13.0): never bids, `you` or `registered`. */
+const LIFECYCLE = new Set<DropMessage["type"]>([
+  "started",
+  "phase.soon",
+  "paused",
+  "resumed",
+  "closed",
+  "cancelled",
+  "postponed",
+]);
+
+/**
+ * The reply every new `sub` gets (0.13.0, B21): a user in the drop gets the snapshot, then their `you`; one who hasn't
+ * joined gets the lobby while it runs, nothing before the start (lifecycle messages only) and the snapshot once ended.
+ */
 export function replyOf(db: MockDb, dropId: string, view: RoomView, nowMs: number): DropMessage[] {
   const you = youOf(db, dropId, view, nowMs);
-  return you ? [snapshotOf(db, dropId, view, nowMs), you] : [snapshotOf(db, dropId, view, nowMs)];
+  if (you) return [snapshotOf(db, dropId, view, nowMs), you];
+  if (view.status === "LIVE" || view.status === "PAUSED") return [lobbyOf(db, dropId, view, nowMs)];
+  if (view.status === "SCHEDULED") return [];
+  return [snapshotOf(db, dropId, view, nowMs)];
+}
+
+/**
+ * What a push sends a user who hasn't joined (0.13.0): its lifecycle messages, then the lobby's update — a `lobby`
+ * after `started`, else a `lobby.tick` at most once a second (`lastTickMs`, the caller's).
+ */
+export function pushFor(
+  db: MockDb,
+  dropId: string,
+  view: RoomView,
+  nowMs: number,
+  messages: readonly DropMessage[],
+  lastTickMs: number,
+): { messages: DropMessage[]; tickedAt: number } {
+  if (db.myDrops[dropId]) return { messages: [...messages], tickedAt: lastTickMs };
+  const lifecycle = messages.filter((message) => LIFECYCLE.has(message.type));
+  const running = view.status === "LIVE" || view.status === "PAUSED";
+  if (!running) return { messages: lifecycle, tickedAt: lastTickMs };
+  if (lifecycle.some((message) => message.type === "started")) {
+    return { messages: [...lifecycle, lobbyOf(db, dropId, view, nowMs)], tickedAt: nowMs };
+  }
+  if (lifecycle.length === 0 && nowMs - lastTickMs < 1000)
+    return { messages: [], tickedAt: lastTickMs };
+  return {
+    messages: [...lifecycle, lobbyOf(db, dropId, view, nowMs, "lobby.tick")],
+    tickedAt: nowMs,
+  };
 }
 
 /** The drop as the mock holds it (a fresh page's fixtures: F06h plan D1's reload alignment). */
@@ -263,6 +347,8 @@ export function createSimulatedDrop({
   let error: string | null = null;
   /** The highest seq sent to the page in any drop: a new drop starts there (the client ignores an older `you`). */
   let sentSeq = 0;
+  /** When the last `lobby.tick` went to a user who hasn't joined (≤ 1/s, 0.13.0). */
+  let lastTickMs = 0;
   const timers = new Set<ReturnType<typeof setTimeout>>();
   let botTimer: ReturnType<typeof setTimeout> | null = null;
   let deadlineTimer: ReturnType<typeof setTimeout> | null = null;
@@ -364,7 +450,10 @@ export function createSimulatedDrop({
   function send(r: Run, messages: DropMessage[], nowMs: number) {
     sentSeq = Math.max(sentSeq, ...messages.map((message) => message.seq));
     void call({ do: "reply", dropId, messages: replyOf(db(), dropId, viewOf(r), nowMs) });
-    void call({ do: "push", messages });
+    // A user who hasn't joined gets the lifecycle messages and the lobby's ticks, not the room (0.13.0).
+    const pushed = pushFor(db(), dropId, viewOf(r), nowMs, messages, lastTickMs);
+    lastTickMs = pushed.tickedAt;
+    if (pushed.messages.length > 0) void call({ do: "push", messages: pushed.messages });
     onChange();
   }
 

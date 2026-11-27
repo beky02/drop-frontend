@@ -14,6 +14,7 @@ import { act, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderLiveRoom, serve } from "../../test/live-room";
+import { createMockTelebirr } from "@drop/telebirr/mock";
 
 const navigation = vi.hoisted(() => {
   let search = new URLSearchParams();
@@ -165,15 +166,57 @@ describe("the live room from the server's state (F06a)", () => {
     }
   });
 
-  it("a spectator gets no bid bar, only the clock and 'Joining closed — watching live' (AC 4)", async () => {
+  // F23a (0.13.0, B21): a user who hasn't joined gets the lobby — the clock, the phase and the counts, never the feed,
+  // the leader or a bid bar; no "Joining closed" (joining stays open while live, ADR-F10).
+  it("the lobby: no bid bar, no feed, no leader; the clock, the joined count and the bid count", async () => {
+    world();
+    serve(fake, DROP, [story.lobby(3412, AT, { registeredCount: 1290 })]);
+    await open();
+    expect(screen.queryByRole("button", { name: /bid/i })).toBeNull();
+    expect(screen.queryByText("Joining closed — watching live")).toBeNull();
+    expect(screen.queryByText(/Meron_19|Selam_42/)).toBeNull();
+    expect(screen.getByText("Live · 1,290 joined")).toBeInTheDocument();
+    expect(screen.getByText("3,412")).toBeInTheDocument();
+    expect(digits()).toMatch(/^0:5\d$/);
+  });
+
+  it("no session (outside telebirr): no ticket, and the sign-in error with Try again instead of a room (F23 Q2)", async () => {
+    world();
+    serve(fake, DROP, [story.lobby(3412, AT)]);
+    await open({
+      bridge: () => Object.assign(createMockTelebirr(), { isInTelebirr: () => false }),
+    });
+    await run(500);
+    expect(
+      screen.getByText(
+        "Something went wrong while signing you in with telebirr. Please try again.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(fake.connections).toHaveLength(0);
+  });
+
+  it("the lobby, then close 4409: the replaced screen, not a lobby stuck offline (F23a review Q1)", async () => {
+    world();
+    serve(fake, DROP, [story.lobby(3412, AT)]);
+    await open();
+    expect(document.querySelector("[data-lobby]")).not.toBeNull();
+    act(() => fake.drop(4409));
+    await run(50);
+    expect(document.querySelector("[data-lobby]")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Something went wrong" })).toBeInTheDocument();
+  });
+
+  it("before B21, a non-player's snapshot shows the same lobby, not the room (rule 11)", async () => {
     world();
     serve(fake, DROP, [
       story.snapshot(3412, AT, { isRegistered: false }),
       story.you(3412, AT, { isRegistered: false }),
     ]);
     await open();
-    expect(screen.getByText("Joining closed — watching live")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /bid/i })).toBeNull();
+    expect(screen.queryByText(/Meron_19|Selam_42/)).toBeNull();
+    expect(screen.getByText("Live · 1,284 joined")).toBeInTheDocument();
     expect(digits()).toMatch(/^0:5\d$/);
   });
 

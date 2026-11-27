@@ -10,7 +10,7 @@
 // a reset, then the fixture's reply), which replaces a state set before it. The page reconnects and gets this one.
 //
 // Room states (the page reconnects and gets them): leading, not-yet, outbid, final, ended, topup, topup-final,
-// all-used, daily, monthly, near-limit, spectator, paused. The user pays for every bid (ADR-F09).
+// all-used, daily, monthly, near-limit, lobby, paused. The user pays for every bid (ADR-F09).
 // Events on the open room: bid (Meron_19 outbids now), accepted / accepted-first (the server's `you` after the user's
 // bid 5 / first bid: C3), phase (final phase in 1:00), silence (C10, back in ~6 s), closed, cancelled. Being
 // stateless, it sends each event at a fixed seq (bid 313, accepted* 312, the others 313): the panel follows the room.

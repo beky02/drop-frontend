@@ -23,7 +23,9 @@ where the amount goes; in the code the key takes the whole `formatEtb()` output 
 luck, jackpot, win big.
 
 ## Approvals
-_(none yet)_
+- **27 Nov 2026, the owner:** the LAST phase's label "Last call" / "የመጨረሻ ጥሪ" as written, no other wording
+  (`liveRoom.phases.4`, and the kit's `common.phaseLast` from F24a). The longer lines that add a reset clause
+  (`dropCard.phaseLast`, the phase line) stay pending for their own review.
 
 ## 1. Join sheet (C2) and You're in (C4)
 
@@ -93,7 +95,7 @@ _(none yet)_
 | `liveRoomEdgeCases.hintAll` | You've reached the ETB {maxSpend} max for this drop | የዚህ ጨረታ ከፍተኛው ETB {maxSpend} ደርሷል | existing | |
 | `liveRoomEdgeCases.topupStatus` | Balance ETB {balance} · next bid ETB {fee} | ቀሪ ሂሳብ ETB {balance} · ቀጣዩ ቢድ ETB {fee} | existing | low balance, both phases |
 | `liveRoomEdgeCases.offBanner` | Reconnecting… your bids are safe | እንደገና በመገናኘት ላይ… ቢዶችዎ ደህና ናቸው | existing | |
-| `liveRoom.phases.4` | Last call | የመጨረሻ ጥሪ | pending | O18: the LAST phase (0:10), red like Final. TODO(am-review): keep it clearly apart from Final "መጨረሻ" |
+| `liveRoom.phases.4` | Last call | የመጨረሻ ጥሪ | approved (the owner, 27 Nov 2026) | O18: the LAST phase (0:10), red like Final. TODO(am-review): keep it clearly apart from Final "መጨረሻ" |
 | phase line (`phases.4` + `liveRoom.resets`) | Last call · each bid puts the clock back to {time} | የመጨረሻ ጥሪ · እያንዳንዱ ቢድ ሰዓቱን ወደ {time} ይመልሳል | pending | O18; `{time}` = 0:10 from the phase's `resetS`. The `phase.soon` banner reuses `live.phaseBanner` |
 | `dropCard.phaseLast` | Last call · resets to {time} | የመጨረሻ ጥሪ · ወደ {time} | pending | O18; card and lobby phase chip |
 | `liveRoom.topup` · `liveRoom.hTop` · `liveRoom.lLow` · `liveRoomEdgeCases.topupBtn` · `quickTopup` · `hintTopup` | Top up ETB {amount} with telebirr · You come straight back here · Top up to bid back. Your next bid is ETB {fee}. · … | (handoff am, unchanged) | hidden | top-up in the room: hidden in phase 1 (`flags.topup`); phase 1 shows `liveRoom.demoLowBtn` (§10) |
