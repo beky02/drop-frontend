@@ -45,7 +45,7 @@
 | build, size | PASS; `/drop` 277.27 kB (V1 Detail's was 277.7), largest route 285.07 kB | `pnpm build`, `pnpm size` |
 | e2e | PASS: live 37, static 663/663 (Detail, C1b, C2 in en and am; the Sheet check; the demo journey) | `playwright test --project=live`, `--project=static` |
 | after the review fixes | PASS: `pnpm vitest` drop + join 251; e2e static: detail 46/46, check-screen, drop-code, messages, live-demo, mocks, shell, routes, smoke 311/311 | `playwright test --project=static <specs>` |
-| final `pnpm verify` | pending | under the lock |
+| final `pnpm verify` | PASS on `30784eb` (main with F26b merged in), under the lock: check (unit 1,276 miniapp + packages, golden 181, i18n keys, contract types, Prettier), both builds, size-limit 37/37 (`/drop` 277.81 kB, largest route 285.14 kB), e2e live 37, static 691, dev 2, none flaky. The first run failed only on Prettier (3 files edited by script); formatted in `30784eb` | `pnpm verify` |
 
 ## Acceptance criteria (the parent's, F27b's part)
 | AC | Status | Evidence |
