@@ -15,10 +15,14 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { LIVE_TIMING } from "@drop/live";
 import type { PhaseKind } from "@drop/ui/kit";
 
 /** The server's subscriptions per connection (ws-events: "10 by default"). */
 export const LIVE_SLOTS = 10;
+
+/** Past the client's linger, so the old drop's `unsub` has gone out before the next card's `sub`. */
+export const SLOT_MARGIN_MS = 250;
 
 /** What a card last showed of a drop's clock: kept when its slot goes, so the card shows it frozen. */
 export type LastShown = {
@@ -33,6 +37,9 @@ export interface LiveSlots {
   granted(dropId: string): boolean;
   setHidden(hidden: boolean): void;
   subscribe(listener: () => void): () => void;
+  /** The server's clock offset a followed drop last saw (the pong's), for the countdowns that follow no drop. */
+  rememberOffset(offsetMs: number): void;
+  offsetMs(): number | null;
   /** Keep what a card shows of `dropId` now (after each render while it is followed). */
   remember(dropId: string, shown: LastShown): void;
   recall(dropId: string): LastShown | undefined;
@@ -44,6 +51,9 @@ export function createLiveSlots(limit = LIVE_SLOTS): LiveSlots {
   const order: string[] = [];
   const listeners = new Set<() => void>();
   const last = new Map<string, LastShown>();
+  /** A released drop's slot stays taken while the client lingers before its `unsub` (review Q1/L1). */
+  const lingering = new Map<string, ReturnType<typeof setTimeout>>();
+  let offset: number | null = null;
   let hidden = false;
   const emit = () => {
     for (const listener of listeners) listener();
@@ -52,7 +62,12 @@ export function createLiveSlots(limit = LIVE_SLOTS): LiveSlots {
     want(dropId) {
       const count = holders.get(dropId) ?? 0;
       holders.set(dropId, count + 1);
-      if (count === 0) {
+      const linger = lingering.get(dropId);
+      if (linger !== undefined) {
+        // Asked again before its unsub went out: the same slot, never a second sub.
+        clearTimeout(linger);
+        lingering.delete(dropId);
+      } else if (count === 0) {
         order.push(dropId);
         emit();
       }
@@ -66,12 +81,22 @@ export function createLiveSlots(limit = LIVE_SLOTS): LiveSlots {
           return;
         }
         holders.delete(dropId);
-        order.splice(order.indexOf(dropId), 1);
-        emit();
+        // The client sends this drop's `unsub` only after its linger: until then the slot stays counted, so no
+        // waiting card subscribes an 11th drop on the connection.
+        lingering.set(
+          dropId,
+          setTimeout(() => {
+            lingering.delete(dropId);
+            order.splice(order.indexOf(dropId), 1);
+            emit();
+          }, LIVE_TIMING.lingerMs + SLOT_MARGIN_MS),
+        );
       };
     },
     granted(dropId) {
-      if (hidden) return false;
+      // A lingering drop keeps its place (no one else takes it) but isn't followed: its card stops listening at
+      // once, so the client's linger starts and its `unsub` goes out before the slot is free.
+      if (hidden || (holders.get(dropId) ?? 0) === 0) return false;
       const at = order.indexOf(dropId);
       return at !== -1 && at < limit;
     },
@@ -83,6 +108,12 @@ export function createLiveSlots(limit = LIVE_SLOTS): LiveSlots {
     subscribe(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
+    },
+    rememberOffset(offsetMs) {
+      offset = offsetMs;
+    },
+    offsetMs() {
+      return offset;
     },
     remember(dropId, shown) {
       last.set(dropId, shown);

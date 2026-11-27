@@ -22,6 +22,8 @@ type ClockPanelProps = {
   phaseKind?: PhaseKind;
   /** What each bid puts the clock back to in this phase, in whole seconds (`resetS`); with `phaseKind`. */
   resetS?: number;
+  /** A last value, not a live one (TDD §9): the digits dimmed, so it never looks like a running clock. */
+  stale?: boolean;
 };
 
 /**
@@ -31,9 +33,15 @@ type ClockPanelProps = {
  * and LAST only, keyed on the kind (design-spec §2 item 5). Display only: the screen passes `remainingMs` from its one
  * ticker. A `timer` named "Time left" that never announces its ticks (TDD §9).
  */
-export function ClockPanel({ size, remainingMs, phaseKind, resetS }: ClockPanelProps) {
+export function ClockPanel({
+  size,
+  remainingMs,
+  phaseKind,
+  resetS,
+  stale = false,
+}: ClockPanelProps) {
   const text = remainingMs === null ? null : formatCountdown(remainingMs);
-  return <Face size={size} text={text} phaseKind={phaseKind} resetS={resetS} />;
+  return <Face size={size} text={text} phaseKind={phaseKind} resetS={resetS} stale={stale} />;
 }
 
 /** What the clock shows. Memoised: three of every four ticks change nothing, so they don't touch the DOM. */
@@ -42,6 +50,7 @@ const Face = memo(function Face({
   text,
   phaseKind,
   resetS,
+  stale,
 }: Omit<ClockPanelProps, "remainingMs"> & { text: string | null }) {
   const t = useT("common");
   const final = phaseKind !== undefined && isFinalPhase(phaseKind);
@@ -51,10 +60,12 @@ const Face = memo(function Face({
       role="timer"
       aria-live="off"
       aria-label={t("clockLabel")}
+      data-stale={stale || undefined}
       className={cx(
         size === "card" ? "text-clock-card" : "text-clock-live",
         "tabular-nums",
         final ? "text-white" : "text-indigo",
+        stale ? "opacity-60" : undefined,
       )}
     >
       {text === null ? <span aria-hidden="true">{NO_TIME}</span> : <span data-digits>{text}</span>}

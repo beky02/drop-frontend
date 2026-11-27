@@ -4,29 +4,39 @@
 // (design-spec §2.7): a live drop's clock, phase and counts through the cards' slots, an upcoming drop's countdown to
 // its start; one action priced from the drop (drop-card-action.ts); "Moved to …" for a postponed drop (the owner,
 // 27 Nov: `dropCard.moved` / `movedOpen`).
-import type { Schemas } from "@drop/api";
+import { queryKeys, type Schemas } from "@drop/api";
 import { remainingMs } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
 import { CountdownBoxes, DropCard } from "@drop/ui/kit";
-import type { ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, type ReactNode } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { cardAction, detailHref } from "./drop-card-action";
 import { LiveCardClock, useFollowedDrop } from "./live-clock";
+import { useLiveSlots } from "./live-slots";
 
 type Drop = Schemas["DropSummary"];
 
 const isRunning = (drop: Drop) => drop.status === "LIVE" || drop.status === "PAUSED";
 
-/** The countdown to an upcoming drop's start, on the shared ticker (phone time: REST has no server clock, plan D9). */
+/**
+ * The countdown to an upcoming drop's start, on the shared ticker, with the server's offset a followed drop last saw
+ * (plan D9); phone time only before any (REST has no server clock).
+ */
 function StartCountdown({ startAt }: { startAt: string }) {
+  const slots = useLiveSlots();
   const now = useNow();
   return (
     <CountdownBoxes
       remainingMs={
         now === null
           ? null
-          : remainingMs({ deadlineMs: Date.parse(startAt), clientNowMs: now, serverOffsetMs: 0 })
+          : remainingMs({
+              deadlineMs: Date.parse(startAt),
+              clientNowMs: now,
+              serverOffsetMs: slots.offsetMs() ?? 0,
+            })
       }
     />
   );
@@ -89,6 +99,12 @@ function Frame({
 function LiveDropCard({ drop, priority }: { drop: Drop; priority: boolean }) {
   const { ref, live, followed } = useFollowedDrop(drop.id);
   const cta = useCta(drop);
+  const queryClient = useQueryClient();
+  const ended = live.end !== null;
+  // The drop ended (closed, cancelled) on the socket: the lists again, so the card leaves Live now (review L2).
+  useEffect(() => {
+    if (ended) void queryClient.invalidateQueries({ queryKey: queryKeys.allDrops });
+  }, [ended, queryClient]);
   // The lobby's counts once it has them (B21), else the list's.
   const players = live.lobby?.registeredCount ?? drop.registeredCount;
   const bids = live.lobby?.bidCount ?? drop.bidCount ?? 0;

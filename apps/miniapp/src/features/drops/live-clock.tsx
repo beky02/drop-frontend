@@ -35,8 +35,9 @@ export function useFollowedDrop(dropId: string) {
 }
 
 /**
- * A followed drop's time left and phase on the one ticker; once not followed, the last value it showed (kept in the
- * screen's slots), frozen; nulls before any.
+ * A followed drop's time left and phase on the one ticker. Without a live value (not followed, reconnecting, or the
+ * drop ended) the last value it showed, frozen and marked `stale` (dimmed, TDD §9: never a live-looking clock); nulls
+ * before any. Also keeps the server's offset for the countdowns that follow no drop (plan D9).
  */
 export function useCardClock(dropId: string, live: LiveDrop, followed: boolean) {
   const slots = useLiveSlots();
@@ -47,10 +48,13 @@ export function useCardClock(dropId: string, live: LiveDrop, followed: boolean) 
     remainingMs === null
       ? null
       : { remainingMs, phase: cardPhase(live) ?? recalled?.phase ?? null };
+  const offsetMs = live.serverOffsetMs;
   useEffect(() => {
     if (current !== null) slots.remember(dropId, current);
+    if (offsetMs !== null) slots.rememberOffset(offsetMs);
   });
-  return current ?? recalled ?? { remainingMs: null, phase: null };
+  if (current !== null) return { ...current, stale: false };
+  return recalled ? { ...recalled, stale: true } : { remainingMs: null, phase: null, stale: false };
 }
 
 /** The card's ClockPanel: ticking while followed, the last value when not, "–:––" before any. */
@@ -63,8 +67,8 @@ export function LiveCardClock({
   live: LiveDrop;
   followed: boolean;
 }) {
-  const { remainingMs, phase } = useCardClock(dropId, live, followed);
-  return <ClockPanel size="card" remainingMs={remainingMs} {...(phase ?? {})} />;
+  const { remainingMs, phase, stale } = useCardClock(dropId, live, followed);
+  return <ClockPanel size="card" remainingMs={remainingMs} stale={stale} {...(phase ?? {})} />;
 }
 
 /** The same clock as text ("0:47", "–:––" before any): Your drops' mini card. */
@@ -77,10 +81,12 @@ export function LiveClockText({
   live: LiveDrop;
   followed: boolean;
 }) {
-  const { remainingMs } = useCardClock(dropId, live, followed);
+  const { remainingMs, stale } = useCardClock(dropId, live, followed);
   return remainingMs === null ? (
     <span aria-hidden="true">{NO_TIME}</span>
   ) : (
-    <span data-digits>{formatCountdown(remainingMs)}</span>
+    <span data-digits data-stale={stale || undefined} className={stale ? "opacity-60" : undefined}>
+      {formatCountdown(remainingMs)}
+    </span>
   );
 }

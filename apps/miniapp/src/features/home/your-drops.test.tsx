@@ -111,6 +111,23 @@ describe("Your drops' state line (F26a): the server's numbers only", () => {
   });
 });
 
+describe("Your drops' state line follows the room's you over the row (review Q2)", () => {
+  it("the row says leading, the room's you says outbid: Outbid · bid back with you's fee", () => {
+    const leading = row({
+      status: "LIVE",
+      deadlineAt: "2026-11-27T12:00:00.000Z",
+      mine: { isLeader: true, bidsUsed: 2 },
+      leaderHandle: "Selam_42",
+    });
+    expect(rowState(leading, { isLeader: false, bidsUsed: 2, nextFeeSantim: 500 })).toEqual({
+      key: "mOut",
+      tone: "amber",
+      feeSantim: 500,
+    });
+    expect(rowState(leading, null)).toEqual({ key: "mLead", tone: "green" });
+  });
+});
+
 describe("Your drops (F26a)", () => {
   it("an upcoming drop: You're in, to its waiting room; See all to My drops", async () => {
     await openScreen((deps) => <YourDrops {...deps} />, {
@@ -120,7 +137,7 @@ describe("Your drops (F26a)", () => {
     const section = await screen.findByRole("region", { name: "Your drops" });
     const card = within(section).getByRole("link", { name: /LG 55/ });
     expect(card).toHaveTextContent("You're in");
-    expect(card.getAttribute("href")).toMatch(new RegExp(`^/drop/wait/\\?id=${FIXTURE_IDS.lgTv}`));
+    expect(card).toHaveAttribute("href", "/drop/wait/?code=DR-3M8XA");
     expect(within(section).getByRole("link", { name: "See all" })).toHaveAttribute(
       "href",
       "/me/drops/",

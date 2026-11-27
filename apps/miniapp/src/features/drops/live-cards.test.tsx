@@ -7,7 +7,8 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderLiveRoom, serve } from "../../test/live-room";
 import { LiveCardClock, useFollowedDrop } from "./live-clock";
-import { LIVE_SLOTS, LiveSlotsProvider } from "./live-slots";
+import { useNow } from "@drop/ui";
+import { LIVE_SLOTS, LiveSlotsProvider, useLiveSlots } from "./live-slots";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
@@ -133,11 +134,21 @@ describe("live cards on one connection (F26a AC4)", () => {
     screenArea.show(IDS);
     await openCards();
     act(() => screenArea.show(IDS.slice(1)));
-    await run(1500); // the client's unsub linger (1 s)
+    // Never 11 on the connection: the waiting card subscribes only after the old drop's unsub (review Q1/L1).
+    for (let ms = 0; ms < 1500; ms += 100) {
+      await run(100);
+      expect(followed().length).toBeLessThanOrEqual(LIVE_SLOTS);
+    }
     expect(fake.received.some((m) => m.type === "unsub" && m.dropId === IDS[0])).toBe(true);
     expect(followed()).toEqual(IDS.slice(1, 11));
-    // Its clock keeps the last value, frozen, not the clock's shape.
+    // Its clock keeps the last value, frozen and marked stale (dimmed), never a live-looking clock (review L2).
     expect(document.querySelector(`[data-drop="${IDS[0]}"] [data-digits]`)).not.toBeNull();
+    expect(document.querySelector(`[data-drop="${IDS[0]}"] [role="timer"]`)).toHaveAttribute(
+      "data-stale",
+    );
+    expect(document.querySelector(`[data-drop="${IDS[1]}"] [role="timer"]`)).not.toHaveAttribute(
+      "data-stale",
+    );
   });
 
   it("only cards near the screen are followed", async () => {
@@ -157,6 +168,30 @@ describe("live cards on one connection (F26a AC4)", () => {
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
     await run(100);
     expect(followed()).toEqual(IDS.slice(0, 3));
+  });
+
+  it("the slots keep the server's offset a followed drop saw: the upcoming countdowns use it (review L3)", async () => {
+    fake = createFakeLive({ serverOffsetMs: 300_000 });
+    const story = liveStory({ dropId: IDS[0]!, startedAtMs: fake.serverNow() - AT * 1000 });
+    serve(fake, IDS[0]!, [story.lobby(100, AT)]);
+    screenArea.show(IDS.slice(0, 1));
+    function OffsetProbe() {
+      const slots = useLiveSlots();
+      useNow();
+      return <p data-offset={String(slots.offsetMs())} />;
+    }
+    await renderLiveRoom(fake, {
+      copy: "all",
+      route: () => (
+        <LiveSlotsProvider>
+          <Card id={IDS[0]!} />
+          <OffsetProbe />
+        </LiveSlotsProvider>
+      ),
+    });
+    await run(500);
+    const offset = Number(document.querySelector("[data-offset]")!.getAttribute("data-offset"));
+    expect(Math.abs(offset - 300_000)).toBeLessThan(1000);
   });
 
   it("the panel turns red in FINAL and LAST only (keyed on the kind)", async () => {
