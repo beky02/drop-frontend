@@ -16,7 +16,7 @@ import { TAP_LATCH_MS } from "@drop/ui";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LiveRoute } from "../live/live-room-screen";
+import { LiveRoute } from "../live/room-screen";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { memoryStorage } from "../../test/app";
 import type { TestCopy } from "../../test/copy";

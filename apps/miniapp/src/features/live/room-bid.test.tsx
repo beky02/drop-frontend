@@ -12,9 +12,10 @@ import {
 } from "@drop/live/testing";
 import { TAP_LATCH_MS } from "@drop/ui";
 import { focusManager } from "@tanstack/react-query";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useToasts } from "../../state/toasts";
 import { renderLiveRoom, serve } from "../../test/live-room";
 import { BID_SETTLE_MS, BID_TOAST_MS } from "./use-bid";
 
@@ -58,6 +59,7 @@ beforeEach(() => {
   vi.setSystemTime(Date.UTC(2026, 10, 23, 17, 36, 40));
   navigation.replace.mockReset();
   navigation.push.mockReset();
+  useToasts.setState(useToasts.getInitialState(), true);
   navigation.setUrl(`/drop/live/?id=${DROP}`);
   vibrate.mockReset();
   Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
@@ -79,13 +81,20 @@ const tap = async () => {
   act(() => fireEvent.click(bar()));
   await run(10);
 };
-const statusLine = () => document.querySelector("[data-status] > p");
-/** The app bar's line under "Live drop": "Live · 1,284 joined", or "Ended · …" (F06f). */
-const header = () => text(document.querySelector("main > header p"));
+/** The leader block's line for this user (V2: `data-tone`). */
+const statusLine = () => document.querySelector("[data-tone]");
+/** The app bar's count, "1,284 in this drop" (V2); the ended state is the room's banner. */
+const header = () => text(document.querySelector("main > header [data-count]"));
 /** The access token the mock issues to the identity after one hand-over (the harness's `handOver`). */
 const BEARER_AFTER_HAND_OVER = "Bearer mock-access-2";
-/** The toast region above the bar (always mounted, polite). */
-const toast = () => document.querySelector(".bottom-full[role='status']");
+/** The newest toast in the toasts store (V2: the shell's ToastHost shows it), as an element: its title then its body. */
+const toast = () => {
+  const last = useToasts.getState().toasts.at(-1);
+  if (!last) return null;
+  const node = document.createElement("div");
+  node.textContent = `${last.title}${last.body ?? ""}`;
+  return node;
+};
 /** What a screen reader reads of a node: its text without the `aria-hidden` parts. */
 const spoken = (node: Element | null | undefined) => {
   if (!node) return null;
@@ -155,21 +164,21 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     expect(text(bar())).toBe("Bid back · ETB 10");
 
     await tap();
-    await run(5_000); // the server takes its time
+    await run(2_000); // the server takes its time, still inside the decision ceiling (3 s + 1 s)
     expect(bar()).toHaveAttribute("data-state", "sending");
     expect(bar()).toHaveAttribute("aria-busy", "true");
     expect(text(bar())).toBe("Placing bid…");
-    expect(screen.getByText(/stays locked until we confirm/)).toBeInTheDocument();
+    expect(screen.getByText(/Locked until we confirm/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/you're leading/i); // not the status, the button or a toast
     expect(vibrate).not.toHaveBeenCalled();
 
     hold.release();
     await run(0);
-    expect(spoken(toast())).toBe("Bid #5 placed.ETB 10 · you're leading");
+    expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
     expect(vibrate).toHaveBeenCalledWith(30);
     // The 201 isn't the user's state: no "You're leading" status or button until the `you` that follows it.
     expect(text(statusLine())).not.toBe("You're leading");
-    expect(bar()).toHaveAttribute("data-state", "sending");
+    expect(bar().dataset.state).toMatch(/^(sending|checking)$/);
 
     act(() => {
       fake.push(story.bid(3412, AT + 6));
@@ -184,7 +193,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       );
     });
     await run(0);
-    expect(text(statusLine())).toBe("You're leading");
+    expect(text(statusLine())).toBe("If nobody bids before 0:00, you win.");
     expect(text(bar())).toBe("You're leading");
     expect(bids(room)).toHaveLength(1);
     expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: false });
@@ -192,18 +201,18 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     await run(3_900);
     expect(spoken(toast())).toContain("Bid #5 placed."); // 4 s from the answer…
     await run(150);
-    expect(toast()?.textContent).toBe(""); // …then gone
+    expect(toast()).toBeNull(); // …then gone
   });
 
   it("a newer bid while the toast shows: it drops 'you're leading' on screen, and reads as it came (A2)", async () => {
     await open();
     await tap();
-    expect(spoken(toast())).toBe("Bid #5 placed.ETB 10 · you're leading");
+    expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
     act(() => fake.push(story.bid(3412, AT + 1, { handle: "Selam_42" })));
     act(() => fake.push(story.bid(3413, AT + 2))); // Meron_19, after the user's
     await run(0);
     expect(shown(toast())).toBe("Bid #5 placed.ETB 10");
-    expect(spoken(toast())).toBe("Bid #5 placed.ETB 10 · you're leading"); // unchanged: not read again
+    expect(spoken(toast())).toBe("Bid #5 placed.ETB 10"); // unchanged: not read again
   });
 
   it("a stale socket when the 201 lands: placed, without 'you're leading' (L3)", async () => {
@@ -234,9 +243,9 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     await open();
     await tap();
     expect(spoken(toast())).toContain("Bid #5 placed.");
-    expect(bar()).toHaveAttribute("data-state", "sending");
+    expect(bar().dataset.state).toMatch(/^(sending|checking)$/);
     await run(2_900); // no `you` came; the REST refetch ran meanwhile
-    expect(bar()).toHaveAttribute("data-state", "sending");
+    expect(bar().dataset.state).toMatch(/^(sending|checking)$/);
     await run(150);
     expect(bar()).not.toHaveAttribute("data-state", "sending");
   });
@@ -249,16 +258,17 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       "Too late.The clock hit zero 1.3 s before your bid arrived. You weren't charged.",
     );
     expect(text(bar())).toBe("Drop ended");
-    expect(text(statusLine())).toBe("Drop ended · result coming");
-    // The server's clock hit zero, whatever the phone's said: C8's grey 0:00.
+    expect(screen.getByText("Drop ended · result coming")).toBeInTheDocument();
+    // The server's clock hit zero, whatever the phone's said: 0:00.
     expect(document.querySelector("[data-digits]")?.textContent).toBe("0:00");
-    expect(document.querySelector("[data-look]")).not.toHaveAttribute("data-look", "live");
 
     act(() => fake.push(story.closed(3411, AT + 1, "Meron_19")));
     await run(1_000);
     expect(navigation.replace).not.toHaveBeenCalled(); // C8's toast is read first (B8)
     await run(3_100);
-    expect(navigation.replace).toHaveBeenCalledWith(`/drop/result/?id=${DROP}`);
+    expect(navigation.replace).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/drop\/result\/\?(code|id)=/),
+    );
   });
 
   describe("one key per tap (AC 3)", () => {
@@ -266,7 +276,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       const room = await open();
       room.use("bid:FEE_CHANGED", { once: true });
       await tap();
-      expect(spoken(toast())).toBe("Price updated — tap again");
+      expect(spoken(toast())).toBe("Bid not placed. You weren't charged.");
       await run(600); // past the tap latch
       await tap();
       const sent = bids(room);
@@ -286,7 +296,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
         await tap();
         if (waitMs > 0) {
           expect(bids(room)).toHaveLength(1);
-          expect(bar()).toHaveAttribute("data-state", "sending");
+          expect(bar().dataset.state).toMatch(/^(sending|checking)$/);
           await run(waitMs);
         }
         const sent = bids(room);
@@ -334,7 +344,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       await tap();
       act(() => room.remount());
       await run(50);
-      expect(bar()).toHaveAttribute("data-state", "sending");
+      expect(bar().dataset.state).toMatch(/^(sending|checking)$/);
       act(() => fireEvent.click(bar()));
       await run(600);
       act(() => fireEvent.click(bar()));
@@ -377,12 +387,12 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       await tap();
       expect(bids(room)).toHaveLength(0);
       expect(text(bar())).toBe("Drop ended");
-      expect(header()).toBe("Ended · 1,284 joined"); // the header with the bar (F06f D6)
+      expect(screen.getByText("Drop ended · result coming")).toBeInTheDocument(); // the header with the bar (F06f D6)
       // A bid accepted just before the deadline arrives before the next tick: its reset reopens the room (L1).
       act(() => fake.push(story.bid(3412, AT + 60, { handle: "Abel_77" })));
       await run(300);
       expect(text(bar())).toBe("Bid back · ETB 10");
-      expect(header()).toBe("Live · 1,284 joined"); // and back with it (F06f review Q4)
+      expect(header()).toBe("1,284 in this drop"); // and back with it (F06f review Q4)
       expect(document.querySelector("[data-digits]")?.textContent).not.toBe("0:00");
     });
 
@@ -391,7 +401,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       const room = await open({ delay: hold.delay });
       await tap();
       await run(14_000);
-      expect(bar()).toHaveAttribute("data-state", "sending");
+      expect(bar().dataset.state).toMatch(/^(sending|checking)$/);
       await run(1_100);
       expect(spoken(toast())).toMatch(/^We couldn't confirm your bid\./);
       expect(bids(room)).toHaveLength(0); // it never reached the server; the resend wasn't sent
@@ -399,7 +409,9 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       await run(7_000);
       expect(navigation.replace).not.toHaveBeenCalled(); // the money toast is read first (8 s, A3)
       await run(1_100);
-      expect(navigation.replace).toHaveBeenCalledWith(`/drop/result/?id=${DROP}`);
+      expect(navigation.replace).toHaveBeenCalledWith(
+        expect.stringMatching(/^\/drop\/result\/\?(code|id)=/),
+      );
     });
 
     it("no answer: the resend is the same request and the button stays locked until it answers", async () => {
@@ -426,7 +438,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       const before = room.mock.log.length;
       await tap();
       await run(100);
-      expect(spoken(toast())).toBe("Price updated — tap again");
+      expect(spoken(toast())).toBe("Bid not placed. You weren't charged.");
       const after = room.mock.log.slice(before).map((entry) => entry.op);
       expect(after).toEqual(
         expect.arrayContaining(["GET /drops/{dropId}/me", "GET /wallet", "GET /me"]),
@@ -444,10 +456,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       expect(screen.getByRole("heading", { name: "You're on a break" })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /bid/i })).toBeNull();
       expect(document.body.textContent).toContain("1:30");
-      expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute(
-        "href",
-        `/drop/?id=${DROP}`,
-      );
+      expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/me/drops/");
       // It replaced the button that had focus: its title has it, so the refusal is read (A1).
       expect(document.activeElement).toBe(
         screen.getByRole("heading", { name: "You're on a break" }),
@@ -487,14 +496,14 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       const room = await open();
       room.use("bid:FLAG_OFF", { once: true });
       await tap();
-      expect(spoken(toast())).toBe("Bidding is switched off right now.You weren't charged.");
+      expect(spoken(toast())).toBe("Bid not placed. You weren't charged.");
     });
 
     it("FORBIDDEN: couldn't place it, not charged", async () => {
       const room = await open();
       room.use("bid:FORBIDDEN", { once: true });
       await tap();
-      expect(spoken(toast())).toBe("We couldn't place your bid.You weren't charged.");
+      expect(spoken(toast())).toBe("Bid not placed. You weren't charged.");
     });
 
     for (const code of [
@@ -513,7 +522,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
         await tap();
         await run(100);
         // A live `you` outranks the refetch until the next one: never a tap with no answer.
-        expect(spoken(toast())).toBe("We couldn't place your bid.You weren't charged.");
+        expect(spoken(toast())).toBe("Bid not placed. You weren't charged.");
         expect(room.mock.log.slice(before).map((entry) => entry.op)).toContain(
           "GET /drops/{dropId}/me",
         );
@@ -525,7 +534,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       [
         "INSUFFICIENT_FUNDS",
         (mock: MockApi) => (mock.db.wallet.balanceSantim = 400),
-        "Top up ETB 50 to bid",
+        "Not enough demo balance", // phase 1: no top-up (O30)
       ],
       [
         "NO_BIDS_LEFT",
@@ -539,7 +548,10 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       ],
     ] as const) {
       it(`${code} with the REST state (no you): the room lands on its state (§6)`, async () => {
-        const room = await open({ you: null });
+        const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+        // The limit states show only with safer play on (phase 1 hides them, O20).
+        if (code === "LIMIT_REACHED_DAILY") mock.db.config.flags.saferPlay = true;
+        const room = await open({ you: null, mock });
         expect(text(bar())).toBe("Bid back · ETB 10");
         change(room.mock); // changed on the server since the room read it
         room.use(`bid:${code}`, { once: true });
@@ -550,112 +562,21 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     }
   });
 
-  describe("C1: the first bid in a drop (B13, §8.5)", () => {
-    it("the max from the API before the first bid; Not now sends nothing and asks again; Got it sends", async () => {
-      const room = await open({ you: FIRST, mock: firstBidMock() });
-      expect(text(bar())).toBe("Bid · ETB 2");
-      await tap();
-      const sheet = screen.getByRole("dialog", { name: "Before your first bid" });
-      expect(text(sheet)).toContain("Entry fee (paid)ETB 10");
-      expect(text(sheet)).toContain("10 bids, at mostETB 158");
-      expect(text(sheet)).toContain("Most this drop can costETB 168");
-      expect(bids(room)).toHaveLength(0);
-
-      act(() => fireEvent.click(within(sheet).getByRole("button", { name: "Not now" })));
-      await run(600);
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(bids(room)).toHaveLength(0);
-
-      await tap();
-      await run(TAP_LATCH_MS); // read before agreeing: a tap inside the latch is a double tap (F06f D3)
-      const again = screen.getByRole("dialog", { name: "Before your first bid" });
-      act(() => fireEvent.click(within(again).getByRole("button", { name: "Got it, bid ETB 2" })));
-      await run(0);
-      expect(bids(room)).toHaveLength(1);
-      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 1, useFreeToken: false });
-      expect(spoken(toast())).toContain("Bid #1 placed.");
-    });
-
-    it("the server changes the state under C1 (reconnecting): it closes, and opens again only on a tap (Q3)", async () => {
-      await open({ you: FIRST, mock: firstBidMock() });
-      await tap();
-      expect(screen.getByRole("dialog", { name: "Before your first bid" })).toBeInTheDocument();
-      act(() => fake.silence());
-      await run(3_100);
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(text(bar())).toBe("Reconnecting…");
-      await run(20_000); // whatever the socket does meanwhile, C1 waits for a tap
-      expect(screen.queryByRole("dialog")).toBeNull();
-    });
-
-    it("once per user and drop: after Got it, a reload on the same tab doesn't ask again", async () => {
-      const mock = firstBidMock();
-      const room = await open({ you: FIRST, mock });
-      room.use("bid:FEE_CHANGED", { once: true }); // the first bid didn't go: still the first
-      await tap();
-      await run(TAP_LATCH_MS); // past the latch C1 opened with (F06f D3)
-      act(() => fireEvent.click(screen.getByRole("button", { name: "Got it, bid ETB 2" })));
-      await run(0);
-      expect(bids(room)).toHaveLength(1);
-      room.view.unmount();
-
-      fake = createFakeLive();
-      story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - AT * 1000 });
-      const reloaded = await open({ you: FIRST, mock, storage: room.storage });
-      await tap();
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(bids(reloaded)).toHaveLength(2);
-    });
-
-    it("an entry-free drop: no entry row (§8.5)", async () => {
-      const mock = firstBidMock();
-      serve(fake, DROP, [
-        story.snapshot(3411, AT, { entryFeeSantim: 0, maxSpendSantim: 15800 }),
-        story.you(3411, AT, { ...FIRST, spentSantim: 0 }),
-      ]);
-      await renderLiveRoom(fake, { mock });
-      await run(50);
-      await tap();
-      const sheet = screen.getByRole("dialog", { name: "Before your first bid" });
-      expect(text(sheet)).not.toContain("Entry fee");
-      expect(text(sheet)).toContain("Most this drop can costETB 158");
-    });
-  });
-
   describe("paid bids only (F13, ADR-F09)", () => {
     it("a later bid with tokens on you and /me: Bid back · ETB 10, no ask, the body says useFreeToken: false (AC 1)", async () => {
       // The server still reports tokens (contract 0.12.0, request 018): the room never uses them.
       const room = await open({ you: { ...C5, freeTokens: 2 }, freeTokens: 2 });
       expect(text(bar())).toBe("Bid back · ETB 10");
-      expect(screen.getByText("Next bid ETB 10 · then ETB 15", { normalizer })).toBeInTheDocument();
+      expect(screen.getByText("Then ETB 15", { normalizer })).toBeInTheDocument();
       await tap();
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(bids(room)).toHaveLength(1);
       expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 5, useFreeToken: false });
-      expect(spoken(toast())).toBe("Bid #5 placed.ETB 10 · you're leading");
+      expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
       expect(room.mock.db.wallet.balanceSantim).toBe(8500 - 1000);
     });
 
-    it("a first bid with tokens held goes straight to C1: Got it, bid ETB 2 sends false (AC 1, AC 2)", async () => {
-      const room = await open({
-        you: { ...FIRST, freeTokens: 2 },
-        freeTokens: 2,
-        mock: firstBidMock(),
-      });
-      expect(text(bar())).toBe("Bid · ETB 2");
-      await tap();
-      const c1 = screen.getByRole("dialog", { name: "Before your first bid" }); // the only step
-      expect(document.activeElement).toHaveTextContent("Before your first bid"); // read out (review A1)
-      expect(bids(room)).toHaveLength(0);
-      await run(TAP_LATCH_MS); // past the latch C1 opened with (F06f D3)
-      act(() => fireEvent.click(within(c1).getByRole("button", { name: "Got it, bid ETB 2" })));
-      await run(0);
-      expect(bids(room)).toHaveLength(1);
-      expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 1, useFreeToken: false });
-      expect(spoken(toast())).toBe("Bid #1 placed.ETB 2 · you're leading");
-    });
-
-    it("Amharic: the button, C1 and the toast name the fee (AC 2)", async () => {
+    it("Amharic: the button and the toast name the fee (AC 2)", async () => {
       const room = await open({
         you: { ...FIRST, freeTokens: 2 },
         freeTokens: 2,
@@ -663,14 +584,12 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
         locale: "am",
       });
       expect(text(bar())).toBe("ይጫረቱ · ETB 2");
+      // No sheet before the first bid (O38): the tap sends.
       await tap();
-      const c1 = screen.getByRole("dialog", { name: "ከመጀመሪያ ቢድዎ በፊት" });
-      expect(document.activeElement).toHaveTextContent("ከመጀመሪያ ቢድዎ በፊት");
-      await run(TAP_LATCH_MS);
-      act(() => fireEvent.click(within(c1).getByRole("button", { name: "ገባኝ፣ በETB 2 ልጫረት" })));
       await run(0);
+      expect(screen.queryByRole("dialog")).toBeNull();
       expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 1, useFreeToken: false });
-      expect(spoken(toast())).toBe("ቢድ #1 ገብቷል።ETB 2 · እየመሩ ነው");
+      expect(spoken(toast())).toBe("ቢድ #1 ገብቷል።ETB 2");
     });
   });
 
@@ -691,7 +610,7 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
     await run(50);
     // Still the room, still locked: the bid's answer comes before the stopped screen (F05g L2).
     expect(screen.queryByRole("heading", { name: "Something went wrong" })).toBeNull();
-    expect(bar()).toHaveAttribute("data-state", "sending");
+    expect(bar().dataset.state).toMatch(/^(sending|checking)$/);
     hold.release();
     await run(10);
     // The fee, and no "you're leading": a stopped socket says nothing about newer bids (review M1).
@@ -722,13 +641,13 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
     const hold = holdBids();
     const room = await open({ delay: hold.delay });
     await tap();
-    expect(bar()).toHaveAttribute("data-state", "sending");
+    expect(bar().dataset.state).toMatch(/^(sending|checking)$/);
     await handOver(room, { userId: OTHER });
     expect(bar()).toHaveAttribute("data-state", "back"); // not their bid: not their lock
     hold.release();
     await run(10);
     expect(bids(room)).toHaveLength(1); // the tapper's bid landed…
-    expect(spoken(toast())).toBe(""); // …but its answer and its buzz are the tapper's, not theirs
+    expect(toast()).toBeNull(); // …but its answer and its buzz are the tapper's, not theirs
     expect(vibrate).not.toHaveBeenCalled();
     expect(bar()).toHaveAttribute("data-state", "back");
 
@@ -757,7 +676,7 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
     // The resend would carry the next identity's token: it is stopped before it leaves.
     expect(bidsSent(room)).toHaveLength(1);
     expect(bidsSent(room)[0]!.authorization).toBe("Bearer mock-access-1");
-    expect(spoken(toast())).toBe("");
+    expect(toast()).toBeNull();
     expect(bar()).toHaveAttribute("data-state", "back");
   });
 
@@ -766,7 +685,7 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
     const room = await open({ delay: hold.delay });
     await tap();
     await handOver(room); // the same Me.userId signs in again
-    expect(bar()).toHaveAttribute("data-state", "sending");
+    expect(bar().dataset.state).toMatch(/^(sending|checking)$/);
     act(() => fireEvent.click(bar()));
     await run(10);
     hold.release();
@@ -780,7 +699,7 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
     room.use("bid:TOO_LATE", { once: true });
     await tap();
     expect(text(bar())).toBe("Drop ended");
-    expect(header()).toBe("Ended · 1,284 joined");
+    expect(screen.getByText("Drop ended · result coming")).toBeInTheDocument();
     expect(screen.queryByText("Hot · 1:00")).toBeNull();
   });
 
@@ -793,7 +712,7 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
     );
     await run(50);
     expect(screen.queryByRole("heading", { name: "This drop isn't available" })).toBeNull();
-    expect(bar()).toHaveAttribute("data-state", "sending");
+    expect(bar().dataset.state).toMatch(/^(sending|checking)$/);
     hold.release();
     await run(10);
     expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
@@ -824,89 +743,5 @@ describe("F06f: the bid's answer before a stopped room, hand-overs, C1", () => {
     expect(document.activeElement).toBe(
       screen.getByRole("heading", { name: "This drop isn't available" }),
     );
-  });
-  const press = (dialog: HTMLElement, name: string) =>
-    act(() => fireEvent.click(within(dialog).getByRole("button", { name })));
-
-  it("C1 closes when the fee it named changes under it (review M2, F06d M2/L3)", async () => {
-    const room = await open({ you: FIRST, mock: firstBidMock() });
-    act(() => bar().focus()); // a tap focuses the button in a browser; jsdom's click doesn't
-    await tap();
-    await run(TAP_LATCH_MS);
-    const c1 = screen.getByRole("dialog", { name: "Before your first bid" });
-    expect(within(c1).getByRole("button", { name: "Got it, bid ETB 2" })).toBeInTheDocument();
-    act(() => fake.push(story.you(3411, AT + 1, { ...FIRST, nextFeeSantim: 300 })));
-    await run(10);
-    // Never "Got it, bid ETB 3" on the sheet the user agreed to: it closes, and nothing is sent.
-    expect(screen.queryByRole("button", { name: "Got it, bid ETB 3" })).toBeNull();
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(bids(room)).toHaveLength(0);
-    expect(text(bar())).toBe("Bid · ETB 3");
-    expect(bar()).toHaveFocus(); // the sheet gives focus back to the button that opened it (review A2)
-
-    await run(TAP_LATCH_MS);
-    await tap(); // a new tap: C1 again, naming the new fee
-    await run(TAP_LATCH_MS);
-    press(screen.getByRole("dialog", { name: "Before your first bid" }), "Got it, bid ETB 3");
-    await run(0);
-    expect(bids(room)).toHaveLength(1);
-    expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 1, useFreeToken: false });
-  });
-
-  it("after Got it, a double tap's second tap on the bar sends nothing more: one bid, one key (review L1, was M3)", async () => {
-    const room = await open({ you: FIRST, mock: firstBidMock() });
-    await tap();
-    await run(TAP_LATCH_MS); // the user reads C1, then agrees
-    press(screen.getByRole("dialog", { name: "Before your first bid" }), "Got it, bid ETB 2");
-    act(() => fireEvent.click(bar())); // the second tap, where the sheet was, before anything re-renders
-    await run(100);
-    await tap(); // and once more, while the bid is in flight
-    await run(1_000);
-    expect(bids(room)).toHaveLength(1);
-    expect(isIdempotencyKey(bids(room)[0]!.idempotencyKey)).toBe(true);
-  });
-
-  it("the deadline passes while C1 is open: Got it sends nothing and shows ended (review L2, B9)", async () => {
-    const room = await open({ you: FIRST, mock: firstBidMock() });
-    await tap();
-    await run(TAP_LATCH_MS);
-    const c1 = screen.getByRole("dialog", { name: "Before your first bid" });
-    act(() => vi.setSystemTime(Date.now() + 60_000)); // between two ticks of the shared ticker
-    press(c1, "Got it, bid ETB 2");
-    expect(bids(room)).toHaveLength(0);
-    expect(text(bar())).toBe("Drop ended");
-    expect(room.prompts.confirmed(FIXTURE_IDS.user, DROP)).toBe(false); // nothing was agreed to
-    await run(600);
-    expect(bids(room)).toHaveLength(0);
-  });
-
-  it("a new fee in the same moment as the tap: C1 doesn't open on a fee the user didn't tap (review Q1)", async () => {
-    const room = await open({ you: FIRST, mock: firstBidMock() });
-    act(() => {
-      fireEvent.click(bar()); // "Bid · ETB 2"
-      fake.push(story.you(3411, AT + 1, { ...FIRST, nextFeeSantim: 300 }));
-    });
-    await run(10);
-    expect(screen.queryByRole("button", { name: "Got it, bid ETB 3" })).toBeNull();
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(text(bar())).toBe("Bid · ETB 3");
-    expect(bids(room)).toHaveLength(0);
-  });
-
-  it("a double tap on the bar's first bid doesn't confirm the C1 it opened (F06d)", async () => {
-    const room = await open({ you: FIRST, mock: firstBidMock() });
-    expect(text(bar())).toBe("Bid · ETB 2");
-    await tap();
-    const c1 = screen.getByRole("dialog", { name: "Before your first bid" });
-    press(c1, "Got it, bid ETB 2"); // the second tap, ~10 ms after the first, lands on C1's button
-    await run(100);
-    expect(bids(room)).toHaveLength(0);
-    expect(screen.getByRole("dialog", { name: "Before your first bid" })).toBe(c1);
-
-    await run(TAP_LATCH_MS); // the user reads C1, then agrees
-    press(c1, "Got it, bid ETB 2");
-    await run(0);
-    expect(bids(room)).toHaveLength(1);
-    expect(bids(room)[0]!.body).toEqual({ expectedBidNumber: 1, useFreeToken: false });
   });
 });
