@@ -56,5 +56,15 @@
 
 AC2 (`home-checklist.test.tsx`, 4 passed): one PATCH with one key, the card going on the 200; a 429 resent with the
 same key; a network failure keeps the card with the error line and Try again sends the same key; a 403
-CONSENT_REQUIRED asks for consent again (the app-wide rule, F02c → A1) and saves nothing. Their breaks are still to
-run (next session).
+CONSENT_REQUIRED asks for consent again (the app-wide rule, F02c → A1) and saves nothing.
+
+| Test | Broken to see it fail |
+|---|---|
+| AC2 › the network fails; Try again sends the same key | a new key every tap → 1 failed |
+| AC2 › a 429 is resent with the same key | no rate-limit resend → 1 failed |
+| AC2 › one PATCH; the card stays until the answer | the card hidden while pending → 2 failed |
+| AC2 › one PATCH with homeChecklistHidden | the wrong preference sent → 1 failed |
+| acting-as › hide Get started: a tap on the previous identity's screen sends nothing; a 429 resend never goes out for the next | the write without the acting-as middleware → 2 failed |
+
+V1's `use-home.ts` is gone: `acting-as.test.tsx`'s "every write hook" row moved from V1's drop alerts to the
+hide-checklist write (on the opt-in mocked boot: the field is B22's).
