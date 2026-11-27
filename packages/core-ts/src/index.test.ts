@@ -24,6 +24,7 @@ describe("@drop/core-ts", () => {
       "remainingMs",
       "resetSeconds",
       "serverNowMs",
+      "toEthiopian",
       "validateLadder",
     ]);
   });
