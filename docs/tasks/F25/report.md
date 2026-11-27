@@ -32,7 +32,7 @@
   catches the code lookup.
 - Privacy: `phoneMaskedOwn` shows the last three digits only (the contract's pattern); the smoke checks `/me` never
   carries the number and logs only the mask.
-- Copy: no app copy added; the mock's demo ledger label is the server's text (money-copy §10, pending).
+- Copy: no app copy added; the mock's demo ledger label is drop-backend's own ("Demo money" / "የሙከራ ገንዘብ"), shown by no screen in F25 (the PM's rule).
 
 ## Automated gate
 | Check | Result | Command |
