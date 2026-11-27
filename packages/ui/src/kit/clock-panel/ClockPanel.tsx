@@ -15,9 +15,13 @@ type ClockPanelProps = {
    * `null` before there is a time to count from (the exported HTML, no pong yet): the clock's shape, never digits.
    */
   remainingMs: number | null;
-  phaseKind: PhaseKind;
-  /** What each bid puts the clock back to in this phase, in whole seconds (`resetS`). */
-  resetS: number;
+  /**
+   * The phase, keyed on its kind. Absent before the screen knows it (a card with no lobby value yet: signed out
+   * before B21, or before the first message): no phase words, the plain panel.
+   */
+  phaseKind?: PhaseKind;
+  /** What each bid puts the clock back to in this phase, in whole seconds (`resetS`); with `phaseKind`. */
+  resetS?: number;
 };
 
 /**
@@ -40,7 +44,8 @@ const Face = memo(function Face({
   resetS,
 }: Omit<ClockPanelProps, "remainingMs"> & { text: string | null }) {
   const t = useT("common");
-  const final = isFinalPhase(phaseKind);
+  const final = phaseKind !== undefined && isFinalPhase(phaseKind);
+  const phase = phaseKind !== undefined && resetS !== undefined ? { phaseKind, resetS } : null;
   const digits = (
     <p
       role="timer"
@@ -76,7 +81,7 @@ const Face = memo(function Face({
           </p>
           {digits}
         </div>
-        <PhaseLabel phaseKind={phaseKind} resetS={resetS} />
+        {phase ? <PhaseLabel {...phase} /> : null}
       </div>
     );
   }
@@ -92,7 +97,7 @@ const Face = memo(function Face({
       >
         {digits}
       </div>
-      <PhaseLabel phaseKind={phaseKind} resetS={resetS} look="line" />
+      {phase ? <PhaseLabel {...phase} look="line" /> : null}
     </div>
   );
 });

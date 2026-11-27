@@ -51,6 +51,35 @@ const nameLink = () => screen.getByRole("link", { name: base.name });
 const status = () => card().querySelector("[data-status]");
 
 describe("DropCard", () => {
+  it("no CTA (a paused drop the user hasn't joined): the card still opens the Detail, no other link", () => {
+    renderIntl(
+      <DropCard
+        {...base}
+        variant="live"
+        clock={<ClockPanel size="card" remainingMs={47_000} phaseKind="HOT" resetS={60} />}
+      />,
+    );
+    expect(within(card()).getAllByRole("link")).toEqual([nameLink()]);
+    expect(nameLink()).toHaveAttribute("href", DETAIL);
+  });
+
+  it("no prize from the API (null): no prize column, the counts take the box", () => {
+    renderIntl(
+      <DropCard
+        {...base}
+        prizeSantim={null}
+        variant="upcoming"
+        clock={<CountdownBoxes remainingMs={3_600_000} />}
+        meta={<span>1,284 players</span>}
+        cta={{ label: "Join · ETB 10", href: "/drop/?code=DR-7K2Q9&sheet=join" }}
+      />,
+    );
+    expect(within(card()).queryByText("Prize worth")).toBeNull();
+    expect(within(card()).queryByText(/ETB 35,000/)).toBeNull();
+    const counts = within(card()).getByText("1,284 players").parentElement!;
+    expect(counts).not.toHaveClass("border-l");
+  });
+
   it("live: LIVE, the card's clock with the phase, the CTA to its own target", () => {
     renderIntl(
       <DropCard
