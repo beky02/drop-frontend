@@ -144,8 +144,12 @@ Owner's notes:
 | [F24a](F24a/spec.md) | V2 kit (@drop/ui/kit), its tokens, copy and dates | — | F21 | done |
 | [F24b](F24b/spec.md) | V2 app shell, zustand stores, e2e/shell.spec.ts | — | F24a | done |
 | [F25](F25/spec.md) | Fake server for the core loop, /config, the real-backend smoke (`pnpm smoke`) | — | F23 | done |
-| [F26](F26/spec.md) | Home and the Drops tab | V2Home, V2HomeFirst, V2Drops | F24, F25 | todo |
-| [F27](F27/spec.md) | Detail, bid prices, join, You're in | V2Detail, V2DetailLow, V2DetailJoined, A3cLive, … | F24, F25 | todo |
+| [F26](F26/spec.md) | Home and the Drops tab (F26a done; F26b open) | V2Home, V2HomeFirst, V2Drops | F24, F25 | in_progress |
+| [F26a](F26a/spec.md) | Home (V2Home, V2HomeFirst) | — | F24, F25 | done |
+| [F26b](F26b/spec.md) | The Drops tab (V2Drops) | — | F26a | todo |
+| [F27](F27/spec.md) | Detail, bid prices, join, You're in (F27a done; F27b open) | V2Detail, V2DetailLow, V2DetailJoined, A3cLive, … | F24, F25 | in_progress |
+| [F27a](F27a/spec.md) | The join's money logic: the tick, the 409 order, Retry-After, monotonic deadlines, V2's bar | — | F24, F25 | done |
+| [F27b](F27b/spec.md) | Detail, bid prices, join sheet, You're in (the screens) | — | F27a | todo |
 | [F28](F28/spec.md) | Live room V2 | V2LiveJoined, V2Live, V2LiveLeading, V2LiveLoading, … | F27 | todo |
 | [F29](F29/spec.md) | Waiting room and result | V2Waiting, V2Result, D1Won, D3Cancelled, D4NoWinner | F24, F25, F27 | todo |
 | [F30](F30/spec.md) | Me, My drops, language | V2Me, V2MeStates, V2MeLanguage, V2MyDrops, … | F26 | todo |
