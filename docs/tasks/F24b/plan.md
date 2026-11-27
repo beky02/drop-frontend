@@ -79,6 +79,7 @@ Home uses (shared cache), enabled only when `useSettledSession().signedIn`.
   assert the nav or chip.
 - `apps/miniapp/src/components/RoutePlaceholder.tsx` — **outside owns** (D4): no second h1 under a shell title.
 - `packages/config/eslint.mjs` — **outside owns** (D7): the storage wrapper's `localStorage` exception.
+- `apps/miniapp/app/providers.test.tsx` — **outside owns** (found at the gate): F02d's hand-over test now checks that the previous identity's *answers* are gone; the shell's mounted wallet chip fetches the wallet again for the new identity, so the key alone no longer says whose data it is.
 - `e2e/shell.spec.ts` (new), `e2e/check-screen.ts` + `check-screen.spec.ts` (D2), `e2e/settings.ts` (D6),
   `e2e/home.spec.ts` / `home.ts` if a screenshot or check needs it.
 - `docs/tasks/F24b/**`.

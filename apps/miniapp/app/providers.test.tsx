@@ -56,8 +56,12 @@ it("a hand-over removes the previous identity's queries from the app's cache, an
   ];
   const spectator = [queryKeys.drops("live", false), queryKeys.drop("d1", false)];
   for (const key of [...user, ...spectator]) queryClient!.setQueryData(key, { seeded: true });
+  // The previous identity's answers, the seeded ones. A query a mounted screen observes (the shell's wallet chip,
+  // F24b) is fetched again for the new identity: a new answer, not the old one kept.
   const cached = () =>
-    [...user, ...spectator].filter((key) => queryClient!.getQueryData(key) !== undefined);
+    [...user, ...spectator].filter(
+      (key) => (queryClient!.getQueryData(key) as { seeded?: boolean } | undefined)?.seeded,
+    );
   expect(cached()).toEqual([...user, ...spectator]);
 
   // The next request's refresh is refused: the session signs in again through telebirr, maybe as someone else.
