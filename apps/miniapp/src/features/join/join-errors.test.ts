@@ -55,11 +55,18 @@ describe("joinRefusal (F27a)", () => {
     expect(joinRefusal(new Error("a bug"))).toEqual({ view: "unknown", nothingCharged: false });
   });
 
-  it("the busy 503 and a 429 stored nothing: unknown views that may say nothing was charged", () => {
+  it("a 429 stored nothing; the busy 503 means another join of the user is under way, which may charge (review M3)", () => {
     const busy = new ApiError({ status: 503, code: "UNKNOWN", retryAfterS: 30 });
-    expect(joinRefusal(busy)).toEqual({ view: "unknown", nothingCharged: true });
+    expect(joinRefusal(busy)).toEqual({ view: "unknown", nothingCharged: false });
     const limited = new ApiError({ status: 429, code: "RATE_LIMITED", retryAfterS: 60 });
     expect(joinRefusal(limited)).toEqual({ view: "unknown", nothingCharged: true });
+  });
+
+  it("a 422 VALIDATION: the key may hold a stored answer (a different request with it), so never 'nothing charged' (review M1)", () => {
+    expect(joinRefusal(coded(422, "VALIDATION"))).toEqual({
+      view: "unknown",
+      nothingCharged: false,
+    });
   });
 
   it("an earlier send of the same tap may have charged: a refusal then never says nothing was charged", () => {
@@ -108,6 +115,11 @@ describe("the tick before the low state, in the mock's order (F27a)", () => {
     mock.db.me.entryFeeAcknowledged = false;
     mock.db.wallet.balanceSantim = 100;
     expect(await join(false)).toEqual({ view: "tick", nothingCharged: true });
-    expect(await join(true)).toMatchObject({ view: "low", nothingCharged: true });
+    const fee = mock.db.drops[FIXTURE_IDS.lgTv]!.entryFeeSantim;
+    expect(await join(true)).toEqual({
+      view: "low",
+      shortfallSantim: fee - 100,
+      nothingCharged: true,
+    });
   });
 });

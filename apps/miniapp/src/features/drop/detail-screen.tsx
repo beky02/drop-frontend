@@ -476,14 +476,14 @@ function DropDetail({
       <States
         state="offline"
         onRetry={() => join.retry(answer)}
-        retryBusy={join.isPending}
+        retryBusy={join.isPending || join.retryHeld}
         retryAmountSantim={fee > 0 ? fee : undefined}
       />
     ) : view.view === "unknown" ? (
       <GenericError
         body={t("join.errorBody")}
         onRetry={() => join.retry(answer)}
-        busy={join.isPending}
+        busy={join.isPending || join.retryHeld}
         retryAmountSantim={fee}
       />
     ) : view.view === "onBreak" ? (

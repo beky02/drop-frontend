@@ -1,4 +1,4 @@
-import { ApiError, toProblem } from "@drop/api";
+import { toProblem } from "@drop/api";
 import { presetFor } from "./preset";
 
 /** Where the join flow is: a sheet over Detail, or a page in place of Detail's content (plan decision 5). */
@@ -95,9 +95,9 @@ export type JoinRefusal =
 
 /**
  * The view, and whether "nothing was charged" may be said (design-spec §6, O26): only for an answer that stored
- * nothing — a coded refusal, the busy 503 or a 429 — and only when no earlier send of the same tap may have charged
- * (`mayHaveCharged`, the join's `attempts`). No answer, an answer without a code, a 401 or a 403 (checked before the
- * replay) never say it.
+ * nothing — a coded refusal or a 429 — and only when no earlier send may have charged (`mayHaveCharged`, the join's).
+ * No answer, an answer without a code (the busy 503 too: another join is under way), a 422 (the key may hold an
+ * answer), a 401 or a 403 (checked before the replay) never say it.
  */
 export function joinRefusal(
   error: unknown,
@@ -112,11 +112,12 @@ export function joinRefusal(
     case "NETWORK":
       return said({ view: "offline" }, false);
     case "UNKNOWN":
-      // The contract's busy 503 (INTERNAL, with Retry-After) changed nothing; any other answer without a code may have.
-      return said(
-        { view: "unknown" },
-        error instanceof ApiError && problem.retryAfterS !== undefined,
-      );
+      // Any answer without a code may have acted. The contract's busy 503 (INTERNAL, with Retry-After) changed nothing
+      // itself, but it means another join of this user to this drop is under way, which may charge (review M3).
+      return said({ view: "unknown" }, false);
+    case "VALIDATION":
+      // On a join, the key was used for a different request: it may hold a stored answer, a 201 included (review M1).
+      return said({ view: "unknown" }, false);
     case "RATE_LIMITED":
       return said({ view: "unknown" });
     case "UNAUTHENTICATED":

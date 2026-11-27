@@ -1,6 +1,6 @@
 import type { HttpHandler } from "msw";
 import type { components } from "../../../schema";
-import { PROBLEM_INIT, problemBody, serve } from "../../respond";
+import { PROBLEM_INIT, problemBody, problemResponse, serve } from "../../respond";
 import { unknownDrop, type HandlerKit } from "../kit";
 import { book } from "../wallet/store";
 import type { OPERATIONS } from "./operations";
@@ -19,15 +19,23 @@ type Refusal =
   | "LIMIT_REACHED_DAILY"
   | "LIMIT_REACHED_MONTHLY";
 
-/** The join's optional body (`{ acknowledgeNonRefundable: true }`, B20), or null when there is none. */
-async function bodyOf(request: Request): Promise<{ acknowledgeNonRefundable?: unknown } | null> {
+/** The join's optional body: the tick (`{ acknowledgeNonRefundable: true }`, B20), none (null), or anything else. */
+async function bodyOf(
+  request: Request,
+): Promise<{ acknowledgeNonRefundable: true } | null | "invalid"> {
   const text = await request.clone().text();
   if (text === "") return null;
   try {
     const body: unknown = JSON.parse(text);
-    return body && typeof body === "object" ? body : null;
+    const exact =
+      body !== null &&
+      typeof body === "object" &&
+      !Array.isArray(body) &&
+      Object.keys(body).length === 1 &&
+      (body as { acknowledgeNonRefundable?: unknown }).acknowledgeNonRefundable === true;
+    return exact ? { acknowledgeNonRefundable: true } : "invalid";
   } catch {
-    return null;
+    return "invalid";
   }
 }
 
@@ -48,6 +56,15 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
         const { dropId } = info.params;
         const drop = db().drops[dropId];
         if (!drop) return unknownDrop();
+        // The body is exactly `{ acknowledgeNonRefundable: true }` or absent (contract: `additionalProperties: false`,
+        // `const: true`); anything else is 422 VALIDATION, before every other answer (review C2).
+        const body = await bodyOf(info.request);
+        if (body === "invalid") {
+          return problemResponse(422, "VALIDATION", {
+            detail: "the body is {acknowledgeNonRefundable: true} or nothing",
+          });
+        }
+        const acknowledging = body !== null;
         const reject = (code: Refusal, extras: Parameters<typeof problemBody>[2] = {}) =>
           info.response(409).json(problemBody(409, code, extras), PROBLEM_INIT);
         // drop-backend's order (contract 0.13.5): an existing registration (and a replay, answered by `serve`) first,
@@ -83,7 +100,6 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
         }
         if (ahead(me.excludedUntil)) return reject("EXCLUDED");
         // The one-time tick (B20): until the account has acknowledged once, a join must carry it. Absent counts as not.
-        const acknowledging = (await bodyOf(info.request))?.acknowledgeNonRefundable === true;
         if (me.entryFeeAcknowledged !== true && !acknowledging) {
           return reject("ENTRY_FEE_ACK_REQUIRED");
         }

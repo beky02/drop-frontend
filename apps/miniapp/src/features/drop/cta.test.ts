@@ -188,6 +188,23 @@ describe("detailBar: V2's sticky bar (F27a)", () => {
     expect(detailBar(live, ctx)).toEqual({ kind: "closed" });
   });
 
+  it("a balance of exactly the fee pays it: Join (review Q9)", () => {
+    expect(detailBar(v2(), { ...ctx, balanceSantim: FEE })).toEqual({
+      kind: "join",
+      feeSantim: FEE,
+    });
+  });
+
+  it("no joinOpen and joining hasn't opened (before B20): when it opens (review Q9)", () => {
+    const later = v2({ registrationOpensAt: iso(HOUR) });
+    delete later.joinOpen;
+    expect(detailBar(later, ctx)).toEqual({ kind: "opensAt", at: iso(HOUR) });
+  });
+
+  it("DRAFT (never sent to users): closed (review Q9)", () => {
+    expect(detailBar(v2({ status: "DRAFT" }), ctx)).toEqual({ kind: "closed" });
+  });
+
   it("the last join was answered JOIN_CLOSED: closed until the drop is read again", () => {
     expect(detailBar(v2(), { ...ctx, joinClosed: true })).toEqual({ kind: "closed" });
   });

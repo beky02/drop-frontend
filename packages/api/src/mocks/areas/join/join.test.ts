@@ -112,6 +112,29 @@ describe("the join mock's check order (F27a)", () => {
   });
 });
 
+describe("the join's body (F27a, review C2)", () => {
+  it.each([
+    ["acknowledgeNonRefundable false", { acknowledgeNonRefundable: false }],
+    ["an extra field", { acknowledgeNonRefundable: true, other: 1 }],
+    ["a list", [true]],
+  ])("%s is 422 VALIDATION, before every other answer, and records nothing", async (_, body) => {
+    mock.db.me.entryFeeAcknowledged = false;
+    mock.db.drops[lgTv]!.registrationOpensAt = FUTURE; // JOIN_CLOSED would come next
+    const result = await fetch(`${MOCK_BASE_URL}/drops/${lgTv}/registrations`, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer mock-access-token",
+        "Content-Type": "application/json",
+        "Idempotency-Key": newIdempotencyKey(),
+      },
+      body: JSON.stringify(body),
+    });
+    expect(result.status).toBe(422);
+    expect((await result.json()).code).toBe("VALIDATION");
+    expect((await me()).entryFeeAcknowledged).toBe(false);
+  });
+});
+
 describe("the one-time tick (F27a)", () => {
   it("unacknowledged: 409 without the body, 201 with it, then acknowledged for good", async () => {
     mock.db.me.entryFeeAcknowledged = false;
