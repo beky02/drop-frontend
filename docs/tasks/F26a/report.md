@@ -21,3 +21,6 @@
 | Get started › hidden for good: no card | `checklistHidden` ignored → 1 failed |
 | Get started › folding hides the steps for this visit | folding does nothing → 1 failed |
 | Your drops › outbid: Outbid · bid back with the next bid's fee | the spent amount in place of `nextFeeSantim` → 1 failed |
+| card action › each state's target (AC3) | code links ignored → 6 failed |
+| card action › joinOpen false: no action | `joinOpen` ignored → 1 failed |
+| card action › the fee is the drop's own entryFeeSantim (LIVE, SCHEDULED) | a fixed ETB 10 → 1 failed each (the LIVE case was added after a fixed live fee stayed green) |
