@@ -33,7 +33,7 @@ session", and read their drop through `useDropId()`. First, the 0.13.4 sync, wit
 `packages/live/src/testing/demo.ts` (`lobby` room), `apps/miniapp/src/lib/live-demo/sim.ts` (`replyOf` and `send` for a
 non-player), `panel.tsx` (the room's label), `e2e/live-room.ts` (`lobby` state), `live-room-screen.tsx` (`RoomLobby`,
 `noSession`, `lifecycleOnly`, `useDropId`), `wait-screen.tsx` (re-sub on `mode`, `noSession`, `lifecycleOnly`,
-`useDropId`), `room-state.ts` (`spectator` → `lobby` kind). No contract operation, query key, idempotency key or
+`useDropId`); `room-state.ts`'s `spectator` kind stays (the gate shows the lobby before the room renders). No contract operation, query key, idempotency key or
 amount changes.
 
 ## Screens and states

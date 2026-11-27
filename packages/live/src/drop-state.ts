@@ -198,6 +198,11 @@ export function applyMessage(
     if (held !== null && Date.parse(message.serverTime) < Date.parse(held.serverTime)) {
       return result(state, "ignored");
     }
+    // Older than the room held (a superseded sub's answer, delivered again or late): the newer room wins (F23a L1).
+    const room = state.snapshot;
+    if (room !== null && Date.parse(message.serverTime) < Date.parse(room.serverTime)) {
+      return result(state, "ignored");
+    }
     // The pause held belongs to this lobby only while it shows the same pause (review L3): a re-sub's lobby or a
     // tick after a resume and a new pause replaces it.
     const samePause =

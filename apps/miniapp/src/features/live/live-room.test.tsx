@@ -196,6 +196,17 @@ describe("the live room from the server's state (F06a)", () => {
     expect(fake.connections).toHaveLength(0);
   });
 
+  it("the lobby, then close 4409: the replaced screen, not a lobby stuck offline (F23a review Q1)", async () => {
+    world();
+    serve(fake, DROP, [story.lobby(3412, AT)]);
+    await open();
+    expect(document.querySelector("[data-lobby]")).not.toBeNull();
+    act(() => fake.drop(4409));
+    await run(50);
+    expect(document.querySelector("[data-lobby]")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Something went wrong" })).toBeInTheDocument();
+  });
+
   it("before B21, a non-player's snapshot shows the same lobby, not the room (rule 11)", async () => {
     world();
     serve(fake, DROP, [

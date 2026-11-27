@@ -172,18 +172,22 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
   if (live.stopped === "noSession") return <RoomNoSession session={deps.session} />;
   // Not joined: the lobby, from the server's `lobby` (B21) or, before B21, from a snapshot that says not registered
   // (CLAUDE.md rule 11: no watching without paying; the feed and the leader aren't shown).
-  if (
-    live.serverOffsetMs !== null &&
-    (live.mode === "lobby" || live.snapshot?.isRegistered === false)
-  ) {
-    return <RoomLobby dropId={dropId} />;
-  }
   const shown = live.snapshot !== null && live.serverOffsetMs !== null;
   // The socket's own answers (contract 0.6.0, F05g): no such drop, or this connection was replaced (4409). Like the
-  // way out, they wait for the bid's answer and its toast when the room is there to show them (F05g L2).
+  // way out, they wait for the bid's answer and its toast when the room is there to show them (F05g L2). Before the
+  // lobby: a non-player's socket can be refused or replaced too (F23a review Q1).
   const stopped = hold && shown ? null : live.stopped;
   if (stopped === "notFound") return <RoomNotFound focusTitle />;
   if (stopped === "replaced") return <RoomReplaced />;
+  // Not joined (the lobby), unless a bid of the user is in flight or its toast shows: the room stays for its answer
+  // (F23a review L1).
+  if (
+    !hold &&
+    live.serverOffsetMs !== null &&
+    (live.mode === "lobby" || live.snapshot?.isRegistered === false)
+  ) {
+    return <RoomLobby live={live} dropId={dropId} />;
+  }
   if (!shown) {
     // G3 only when nothing was ever shown: once there is a snapshot, a lost socket is C10 in the room.
     if (live.connection === "offline") return <RoomOffline />;
@@ -918,14 +922,13 @@ function BidToast({
   }
 }
 
-/** The loading state (G1) with the room's heading: the exported HTML, and while the socket brings the snapshot. */
 /**
  * The lobby (0.13.0, B21): a drop the user hasn't joined, LIVE or PAUSED — its clock, phase and counts, never the
  * feed, the leader or a bid bar. From `LiveDrop.lobby`, or before B21 from the snapshot of a non-player.
  */
-function RoomLobby({ dropId }: { dropId: string }) {
+function RoomLobby({ live, dropId }: { live: LiveDrop; dropId: string }) {
+  // The gate's read (not a second `useLiveDrop`, which would follow the drop as a room listener: review Q2).
   const t = useT();
-  const live = useLiveDrop(dropId);
   const formatNumber = useFormatNumber();
   const fields = lobbyOf(live);
   if (fields === null) return <RoomLoading />;
@@ -1022,6 +1025,7 @@ function RoomNoSession({ session }: { session: Session }) {
   );
 }
 
+/** The loading state (G1) with the room's heading: the exported HTML, and while the socket brings the snapshot. */
 function RoomLoading() {
   const t = useT();
   return (

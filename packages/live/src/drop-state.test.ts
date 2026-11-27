@@ -463,4 +463,16 @@ describe("a lobby after a room (F23a)", () => {
     state = applyMessage(state, story.lobbyTick(3412, 2202)).state;
     expect(state.lobby).toMatchObject({ type: "lobby.tick", bidCount: 3412 });
   });
+
+  it("a lobby older than the room held (a superseded sub's answer, again or late) is ignored: the room wins (L1)", () => {
+    const story = liveStory({ dropId: "d0000000-0000-4000-8000-0000000a1700", startedAtMs: 0 });
+    let state = emptyState(story.dropId);
+    for (const message of [story.snapshot(3415, 2210), story.you(3415, 2210)]) {
+      state = applyMessage(state, message).state;
+    }
+    const late = applyMessage(state, story.lobby(3410, 2200));
+    expect(late.outcome).toBe("ignored");
+    expect(late.state.snapshot?.seq).toBe(3415);
+    expect(late.state.you).not.toBeNull();
+  });
 });

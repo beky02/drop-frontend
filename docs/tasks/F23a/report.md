@@ -68,6 +68,12 @@
 - Sessions slide 30 days with a 90-day cap. **No demo credit at sign-up yet** (`x-pending` B16a): a new account
   starts at ETB 0. Rename (`PATCH /me/handle`) and session revoke are B16d (still not built).
 - Dev builds whose codes go to the backend's test sink: it lists what it got (no real SMS until B16b).
+- Also (contract-keeper C3): a number's cap is 20 codes in 24 hours whatever the network; verify allows 6 checks of a
+  number from one network in 10 minutes (429); a request's 503 → ask again after `Retry-After`; a second verify, or a
+  second sign-up with the same token, while one runs → 503 at once; a sign-up replay within 15 minutes mints a fresh
+  session and revokes the first's family; a failed sign-up stores nothing (retry the key with a new handle); handles
+  are unique ignoring case, `TOO_SHORT` under 3, `TOO_LONG` over 16; a telebirr login whose number belongs to another
+  account → 403 `FORBIDDEN`; new accounts default to `locale: en`.
 
 ## Self-review
 - Server is right / money / idempotency: nothing optimistic added; no amounts; no keys.
@@ -77,7 +83,19 @@
 - Copy: none added (`live.liveSub`, `live.bidsLabel`, `session.errorBody`, `common.tryAgain`).
 
 ## Review findings
-(after the panel)
+Panel on `588ce7e`: spec-verifier PASS, contract-keeper PASS, quality FAIL (Q1 MAJOR), live-clock FAIL (L1 MAJOR).
+Fixes in the commit after it, each proven red then green; not re-reviewed (no BLOCKER).
+
+| Id | Reviewer | Severity | Summary | Decision |
+|---|---|---|---|---|
+| Q1 | quality | MAJOR | the lobby branch hid notFound/replaced (a non-player stuck on an offline lobby) | fixed: stopped checks first; test "the lobby, then close 4409" |
+| L1 | live-clock | MAJOR | a late/duplicate `lobby` wiped a newer room; the lobby unmounted a bid in flight | fixed: a lobby older than the held snapshot is ignored; the lobby waits while `hold`; drop-state test |
+| Q2 | quality | MINOR | RoomLobby's second `useLiveDrop` added a room listener | fixed: the gate passes `live` |
+| Q6 | quality | MINOR | RoomLoading's JSDoc moved | fixed |
+| C3 | contract | MINOR | auth rules missing for F33 | fixed (report above) |
+| S2 | spec | MINOR | plan said `room-state` kind renamed; it wasn't (the gate shows the lobby first) | plan corrected |
+| Q3 = L4 | quality, live-clock | MINOR | no client unit tests for `setLifecycleOnly` both ways | follow-up |
+| Q4, Q5, Q7–Q12, C1, C2, L2, L3, L5, S1, S3–S5 | various | MINOR | spectator kind's empty bar; one REST source; NoSession dup; waiting room's noSession branch untested (the way out wins); sim snapshot shape assert; vacuous handle assert; slow 6 s test; `as` casts and phase kinds in the sim; sub-kind switching in the sim; pausedAt helper; trailing tick; exact clock asserts; README row; a V2 postpone test in the waiting room; D2's narrowing | follow-ups |
 
 ## Gaps
 - The no-session state is unit-tested only: the e2e mock build always signs in through the mock bridge.
