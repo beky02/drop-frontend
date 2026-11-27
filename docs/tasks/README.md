@@ -163,7 +163,9 @@ Owner's notes:
 | [F27c](F27c/spec.md) | You're in (C4) and the real-backend join flow | — | F27b | todo |
 | [F28](F28/spec.md) | Live room V2 | V2LiveJoined, V2Live, V2LiveLeading, V2LiveLoading, … | F27 | todo |
 | [F29](F29/spec.md) | Waiting room and result | V2Waiting, V2Result, D1Won, D3Cancelled, D4NoWinner | F24, F25, F27 | todo |
-| [F30](F30/spec.md) | Me, My drops, language | V2Me, V2MeStates, V2MeLanguage, V2MyDrops, … | F26 | todo |
+| [F30](F30/spec.md) | Me, My drops, language (F30a done; F30b open) | V2Me, V2MeStates, V2MeLanguage, V2MyDrops, … | F26 | in_progress |
+| [F30a](F30a/spec.md) | Me (H0) and the language sheet; /settings goes | — | F26 | done |
+| [F30b](F30b/spec.md) | My drops (G2) and the handle change | — | F30a, F23b | todo |
 | [F31](F31/spec.md) | Bid log, share sheet, Winners | A8BidLog, V2Share, V2Winners | F27, F29 | todo |
 | [F32](F32/spec.md) | Notifications inbox and claim | V2Notifications, V2NotificationsEmpty, E1Confirm, … | F30 | todo |
 | [F33](F33/spec.md) | Login: welcome, phone, code, new account, logout | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F30, F31 | todo |
