@@ -1,0 +1,61 @@
+// The Me tab's one smart button (H0; 03-flows §9 as the owner set it for phase 1, 27 Nov 2026: money-copy §7): the
+// most urgent thing first, and only one. Pure: the screen passes what it has loaded; `undefined` means "not known
+// yet", and the button waits (no flicker from one priority to another while the reads land).
+//   1. a prize waiting for the winner (`Me.pendingClaim`) → Claim your prize;
+//   2. a live drop the user bid in and is no longer leading → Back to the live drop;
+//   3. phase 1 (no top-up, `flags.topup` off): the balance can't cover the cheapest open drop's entry (the owner's
+//      "low" rule, F26a's cheapest-fee.ts) → Demo balance used up (opens Help & support);
+//   4. phase 1, otherwise → Find a drop (opens the Drops tab).
+// Phase 2's top-up buttons (3 and 4 in the handoff) need approved lines: none yet, so with top-ups on nothing shows
+// after 1 and 2.
+import type { Schemas } from "@drop/api";
+import { isBalanceLow } from "../drops/cheapest-fee";
+
+type Row = Pick<
+  Schemas["MyDropRow"],
+  "dropId" | "code" | "status" | "deadlineAt" | "product" | "mine"
+>;
+
+export type SmartButton =
+  | { kind: "claim"; dropId: string; productName: string }
+  | { kind: "outbid"; dropId: string; productName: string }
+  | { kind: "demoLow" }
+  | { kind: "find"; balanceSantim: number };
+
+export interface SmartButtonInputs {
+  /** `Me.pendingClaim`: the oldest prize waiting, `null` for none, `undefined` while the field isn't served (B22). */
+  pendingClaim: Schemas["Me"]["pendingClaim"] | undefined;
+  /** `GET /me/drops?tab=active`'s rows; `undefined` until they load (a failed read passes `[]`). */
+  activeRows: readonly Row[] | undefined;
+  /** `GET /wallet`'s balance; `undefined` until it loads. */
+  balanceSantim: number | undefined;
+  /** The cheapest open drop's entry fee (`null`: none open); `undefined` until the lists load. */
+  cheapestFeeSantim: number | null | undefined;
+  /** `/config`'s `flags.topup` (phase 2). */
+  topup: boolean;
+}
+
+/** Outbid in a live drop: bid at least once, not leading now. A leading or zero-bid row is never urgent. */
+export const isOutbidLive = (row: Row) =>
+  row.status === "LIVE" && row.mine.bidsUsed > 0 && !row.mine.isLeader;
+
+export function smartButton({
+  pendingClaim,
+  activeRows,
+  balanceSantim,
+  cheapestFeeSantim,
+  topup,
+}: SmartButtonInputs): SmartButton | null {
+  if (pendingClaim) {
+    return { kind: "claim", dropId: pendingClaim.dropId, productName: pendingClaim.productName };
+  }
+  if (activeRows === undefined) return null;
+  const outbid = activeRows.find(isOutbidLive);
+  if (outbid) return { kind: "outbid", dropId: outbid.dropId, productName: outbid.product.name };
+  // Top-ups on: phase 2's lines aren't approved, so nothing (never the demo-money lines in phase 2).
+  if (topup) return null;
+  if (balanceSantim === undefined || cheapestFeeSantim === undefined) return null;
+  return isBalanceLow(balanceSantim, cheapestFeeSantim)
+    ? { kind: "demoLow" }
+    : { kind: "find", balanceSantim };
+}
