@@ -341,7 +341,10 @@ export async function reachLiveState(
     }
     case "ended": {
       const opened = await room({
-        messages: (s) => [s.snapshot(3412, AT, { deadlineAt: s.at(AT - 1) }), s.you(3412, AT, LEADING_YOU)],
+        messages: (s) => [
+          s.snapshot(3412, AT, { deadlineAt: s.at(AT - 1) }),
+          s.you(3412, AT, LEADING_YOU),
+        ],
       });
       await button(page, "ended");
       await expect(page.getByText(copy.live.endedStatus)).toBeVisible();
