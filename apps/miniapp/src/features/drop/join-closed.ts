@@ -30,9 +30,10 @@ export interface ClosedAnswer {
   reread: Status | null;
 }
 
-export const closedAnswer = (
-  answer: Omit<ClosedAnswer, "reread">,
-): ClosedAnswer => ({ ...answer, reread: null });
+export const closedAnswer = (answer: Omit<ClosedAnswer, "reread">): ClosedAnswer => ({
+  ...answer,
+  reread: null,
+});
 
 /** Records the first read after the answer (the join's own refetch, F27a). */
 export const withRead = (
@@ -46,7 +47,11 @@ export const withRead = (
 /** Whether the bar is still closed by the answer. */
 export function joinClosedHolds(
   closed: ClosedAnswer | null,
-  { status, opensAtMs, serverNowMs }: { status: Status; opensAtMs: number; serverNowMs: number | null },
+  {
+    status,
+    opensAtMs,
+    serverNowMs,
+  }: { status: Status; opensAtMs: number; serverNowMs: number | null },
 ): boolean {
   if (closed === null || closed.status !== status) return false;
   return !(closed.atMs < opensAtMs && serverNowMs !== null && serverNowMs >= opensAtMs);

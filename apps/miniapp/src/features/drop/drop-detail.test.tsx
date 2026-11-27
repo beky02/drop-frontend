@@ -209,7 +209,9 @@ describe("review fixes (F27b)", () => {
     room.mock.db.drops[lgTv]!.status = "AWARDED"; // it ended before the tap reached the server
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
     await run(1000);
-    expect(screen.getByText("This drop ended before you joined, so nothing was charged.")).toBeInTheDocument();
+    expect(
+      screen.getByText("This drop ended before you joined, so nothing was charged."),
+    ).toBeInTheDocument();
   });
 
   it("JOIN_CLOSED after a send that may have charged: no 'nothing was charged' (review S2/M3)", async () => {

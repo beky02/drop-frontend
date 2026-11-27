@@ -144,12 +144,7 @@ async function photosLoaded(page: Page) {
 const name = (id: string) => (id === lgTv ? 'LG 55" TV' : "Galaxy A17");
 
 /** Brings Detail (or C1b) to `state`. */
-export async function reachDetailState(
-  page: Page,
-  locale: Locale,
-  state: DetailState,
-  ctx: Ctx,
-) {
+export async function reachDetailState(page: Page, locale: Locale, state: DetailState, ctx: Ctx) {
   const copy = MESSAGES[locale];
   switch (state) {
     case "loading":
@@ -185,9 +180,9 @@ export async function reachDetailState(
       ? state
       : state === "live-final"
         ? "live"
-      : state === "moved" || state === "moved-joined" || state === "prices-error"
-        ? state
-        : "none";
+        : state === "moved" || state === "moved-joined" || state === "prices-error"
+          ? state
+          : "none";
   const query = state === "prices" || state === "prices-error" ? "&sheet=prices" : "";
   const socket: Socket =
     state === "live"
