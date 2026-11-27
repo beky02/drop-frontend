@@ -10,3 +10,9 @@
 ## Tests proven
 | Test | Broken to see it fail |
 |---|---|
+| roomExit › the lobby → the join sheet (AC2) | the not-joined check removed → 2 failed |
+| roomExit › joining closed → Detail (AC2) | the join sheet always → 1 failed |
+| roomState › safer play off: no limit state (AC3) | the safer-play gate removed → 1 failed |
+| roomState › top-ups off: the demo button (AC3) | the top-up offered in phase 1 → 1 failed |
+| roomState › past the ceiling: Still checking (AC3/AC4) | no checking state → 1 failed |
+| roomState › the spend line against maxBids (AC3) | maxBids ignored → 1 failed |
