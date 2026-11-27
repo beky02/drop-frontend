@@ -13,7 +13,7 @@ import {
 import { TelebirrError, type PayOutcome, type TelebirrBridge } from "@drop/telebirr";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Acting } from "../../lib/acting-as";
-import { answerBy } from "../../lib/answer-by";
+import { answerBy, deadlineIn, earliest, passed, type Deadline } from "../../lib/answer-by";
 import { api as appApi, loadTelebirr } from "../../lib/api";
 import { isOrderId, type OwnerTopups } from "./pending-topup";
 
@@ -36,7 +36,7 @@ export interface TopupVariables {
   /** Whether the tapped screen still shows. Left during the create: no sheet opens (plan Q3). */
   onScreen?: () => boolean;
   /** The tap's deadline for everything before the sheet. */
-  until?: number;
+  until?: Deadline;
 }
 
 export interface TopupResult {
@@ -95,7 +95,7 @@ export async function runTopup({
   pollLimit = TOPUP_POLL_LIMIT,
   maxWaitMs = TOPUP_MAX_WAIT_MS,
   pollAnswerMs = TOPUP_POLL_ANSWER_MS,
-  until = Date.now() + maxWaitMs,
+  until = deadlineIn(maxWaitMs),
 }: TopupVariables & {
   api: ApiClient;
   bridge: TelebirrBridge;
@@ -141,17 +141,17 @@ export async function runTopup({
   let order: Schemas["TopupOrder"] = created;
   const polls = sheet === "cancelled" ? 1 : pollLimit;
   // A minute from when the sheet closed: on 3G sixty polls a second apart would take two (perf P3).
-  const deadline = Date.now() + maxWaitMs;
+  const deadline = deadlineIn(maxWaitMs);
   for (let poll = 0; poll < polls; poll += 1) {
     if (poll > 0) {
-      if (Date.now() >= deadline) break;
+      if (passed(deadline)) break;
       await sleep(pollMs);
     }
     if (!as.current()) break;
     // Another screen's check ended it (F04e A6): nothing is left for these polls to decide.
     if (pending.released(created.id)) break;
     try {
-      order = await answerBy(Math.min(deadline, Date.now() + pollAnswerMs), (signal) =>
+      order = await answerBy(earliest(deadline, deadlineIn(pollAnswerMs)), (signal) =>
         checkTopup(api, created.id, as, signal),
       );
     } catch (error) {
@@ -223,7 +223,7 @@ export function useTopup({
   const mutation = useMutation({
     ...TOPUP,
     mutationFn: async (variables: TopupVariables) => {
-      const until = variables.until ?? Date.now() + maxWaitMs;
+      const until = variables.until ?? deadlineIn(maxWaitMs);
       const bridge = await answerBy(until, () => loadBridge());
       return runTopup({ api, bridge, ...variables, until, pollMs, pollLimit, maxWaitMs });
     },

@@ -31,7 +31,7 @@ import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type React
 import { DropBadge } from "../../components/drop-badge";
 import { GenericError } from "../../components/generic-error";
 import { useActingAs } from "../../lib/acting-as";
-import { answerBy } from "../../lib/answer-by";
+import { answerBy, deadlineIn, type Deadline } from "../../lib/answer-by";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { ownerOf } from "../../lib/owner";
 import type { Session } from "../../lib/session";
@@ -338,7 +338,7 @@ function DropDetail({
   const here = () => mounted.current && acting.current();
 
   /** The wallet as the server says by `until`, else null. */
-  const readWallet = async (until: number) => {
+  const readWallet = async (until: Deadline) => {
     try {
       const fresh = await answerBy(until, async () => {
         // Never join a read that left before this tap or before a PAID (money M3): a first load isn't replaced by
@@ -362,7 +362,7 @@ function DropDetail({
    */
   const checkAgain = async (low: LowView, order: PendingTopup) => {
     if (lowBusy || !own) return;
-    const until = Date.now() + maxWaitMs;
+    const until = deadlineIn(maxWaitMs);
     setPreparing({ check: true, amountSantim: order.amountSantim });
     let status: Schemas["TopupOrder"]["status"] | "gone" | null = null;
     try {
@@ -408,7 +408,7 @@ function DropDetail({
    */
   const topUpAndJoin = async (low: LowView) => {
     if (lowBusy) return;
-    const until = Date.now() + maxWaitMs;
+    const until = deadlineIn(maxWaitMs);
     const { amountSantim } = low;
     setPreparing({ check: false, amountSantim });
     const [whose, fresh] = await Promise.all([
@@ -476,14 +476,14 @@ function DropDetail({
       <States
         state="offline"
         onRetry={() => join.retry(answer)}
-        retryBusy={join.isPending}
+        retryBusy={join.isPending || join.retryHeld}
         retryAmountSantim={fee > 0 ? fee : undefined}
       />
     ) : view.view === "unknown" ? (
       <GenericError
         body={t("join.errorBody")}
         onRetry={() => join.retry(answer)}
-        busy={join.isPending}
+        busy={join.isPending || join.retryHeld}
         retryAmountSantim={fee}
       />
     ) : view.view === "onBreak" ? (

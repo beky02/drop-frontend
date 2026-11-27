@@ -57,3 +57,82 @@ export function detailCta(drop: Schemas["DropDetail"], context: CtaContext): Det
       return { kind: "join", feeSantim: drop.entryFeeSantim };
   }
 }
+
+/** V2's sticky bar on Detail (F27a; F27b draws it): what it offers, from the server's drop, the wallet and `/config`. */
+export type DetailBar =
+  /** "Join · ETB 10": opens the join sheet (pay). */
+  | { kind: "join"; feeSantim: number }
+  /** "Join live · ETB 10": opens the join sheet (live). */
+  | { kind: "joinLive"; feeSantim: number }
+  /**
+   * The balance can't pay the entry: with top-ups off (phase 1) the owner's demo line and no button; with them on,
+   * "Top up & join" (F04g).
+   */
+  | { kind: "low"; topup: boolean; shortfallSantim: number }
+  /** Joined, not started: "Open waiting room", and when it starts. */
+  | { kind: "joined"; startAt: string }
+  /** Joined and live: "Enter live drop". */
+  | { kind: "enterLive" }
+  /** Joining hasn't opened: when it does, nothing to tap. */
+  | { kind: "opensAt"; at: string }
+  /** Joining is closed (live past its deadline, or the server said JOIN_CLOSED): no button, the lobby only. */
+  | { kind: "closed" }
+  /** Paused: no button, the paused line. */
+  | { kind: "paused" }
+  /** Over or cancelled: "See the result". */
+  | { kind: "ended" }
+  /** No session: sign in first. */
+  | { kind: "signIn" };
+
+export interface BarContext {
+  /** A session sends a bearer token (`isRegistered` is in the answer). */
+  signedIn: boolean;
+  /** The wallet's balance, or null while it isn't known (then the join is offered: the server decides). */
+  balanceSantim: number | null;
+  /** `/config`'s `flags.topup`. */
+  topupOn: boolean;
+  /** The phone's clock: only for "opens at" and the pre-B20 rule when the server sends no `joinOpen`. */
+  nowMs: number;
+  /** The last join of this drop was answered `JOIN_CLOSED` (until the drop is read again). */
+  joinClosed: boolean;
+}
+
+const ENDED: ReadonlySet<Schemas["DropStatus"]> = new Set([
+  "CLOSED",
+  "AWARDED",
+  "NO_WINNER",
+  "FULFILLED",
+  "FORFEITED",
+  "CANCELLED",
+  // Final until B25 (then a postponed drop stays SCHEDULED): its result says postponed.
+  "POSTPONED",
+]);
+
+/**
+ * The bar. The server decides whether joining is open (`joinOpen`, B20: SCHEDULED from `registrationOpensAt`, LIVE
+ * before `deadlineAt`); a server that doesn't send it yet closes joins at the start (pre-B20), so then only a scheduled
+ * drop past `registrationOpensAt` is open. The fee is always the drop's `entryFeeSantim` (CLAUDE.md rules 3, 7).
+ */
+export function detailBar(drop: Schemas["DropDetail"], context: BarContext): DetailBar {
+  if (ENDED.has(drop.status)) return { kind: "ended" };
+  if (drop.status === "PAUSED") return { kind: "paused" };
+  if (drop.status === "DRAFT") return { kind: "closed" }; // never sent to users (contract 0.3.0)
+  const live = drop.status === "LIVE";
+  if (drop.isRegistered === true) {
+    return live ? { kind: "enterLive" } : { kind: "joined", startAt: drop.startAt };
+  }
+  if (!context.signedIn) return { kind: "signIn" };
+  const opened = context.nowMs >= Date.parse(drop.registrationOpensAt);
+  const open = drop.joinOpen ?? (!live && opened);
+  if (!open) {
+    return !live && !opened
+      ? { kind: "opensAt", at: drop.registrationOpensAt }
+      : { kind: "closed" };
+  }
+  if (context.joinClosed) return { kind: "closed" };
+  const fee = drop.entryFeeSantim;
+  if (context.balanceSantim !== null && context.balanceSantim < fee) {
+    return { kind: "low", topup: context.topupOn, shortfallSantim: fee - context.balanceSantim };
+  }
+  return live ? { kind: "joinLive", feeSantim: fee } : { kind: "join", feeSantim: fee };
+}

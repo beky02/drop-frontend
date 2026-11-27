@@ -1,6 +1,6 @@
 ---
 id: F25a
-title: "Safer play hidden by /config, the join's tick and check order"
+title: "Safer play hidden by /config (the join's tick and order moved to F27a)"
 status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F25]
 lane: B # split from F25 at its plan gate (27 Nov 2026): F25 → F25a → F25b
@@ -16,7 +16,7 @@ touches_ui: false # hides today's limit rows and states (design-spec §2.10)
 touches_api: true
 touches_security: false
 ---
-# F25a — safer play hidden by `/config`, the join's tick and check order
+# F25a — safer play hidden by `/config`
 
 **Depends on:** F25 (`useConfig()`, MSW `GET /config` served from `db.config` state: node tests flip `mock.db.config.flags`; a browser page needs a preset set before boot, which F25 didn't build — see Scope)  
 **Read first:** docs/tasks/F25/spec.md (the parent: its "flags.saferPlay off" and "The join" bullets), design-spec v2
@@ -34,6 +34,12 @@ field only once the gate says B20 built it.
 
 ## Acceptance criteria
 1. The parent's AC 3 (each hidden item hidden off, shown on; `e2e/config.spec.ts` Settings both ways, en and am).
-2. The parent's AC 4 (one test per step of the check order, ALREADY_JOINED first, the tick's 409 then 201,
+2. **Moved to F27a (27 Nov 2026).** The parent's AC 4 (one test per step of the check order, ALREADY_JOINED first, the tick's 409 then 201,
    `entryFeeAcknowledged` after).
 3. `pnpm verify` passes.
+
+## Moved (27 Nov 2026, F27's plan gate)
+The join half of this task (the optional body, ENTRY_FEE_ACK_REQUIRED, the check order, ALREADY_JOINED first, and AC 2)
+moved to [F27a](../F27a/spec.md), which owns the join mock. This task keeps safer-play hiding; the PM drops
+`mocks/areas/join/**`, `features/join/join-sheets.tsx` and `e2e/detail.ts` from its `owns`.
+

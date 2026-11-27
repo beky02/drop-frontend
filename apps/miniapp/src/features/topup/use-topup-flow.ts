@@ -12,7 +12,7 @@ import type { TelebirrBridge } from "@drop/telebirr";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useActingAs } from "../../lib/acting-as";
-import { answerBy } from "../../lib/answer-by";
+import { answerBy, deadlineIn } from "../../lib/answer-by";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { ownerOf } from "../../lib/owner";
 import type { Session } from "../../lib/session";
@@ -159,7 +159,7 @@ export function useTopupFlow({
    */
   const check = async (order: PendingTopup) => {
     if (busy || !own) return;
-    const until = Date.now() + maxWaitMs;
+    const until = deadlineIn(maxWaitMs);
     setPreparing({ check: true, amountSantim: order.amountSantim });
     let look: Schemas["TopupOrder"] | "gone" | null = null;
     try {
@@ -183,7 +183,7 @@ export function useTopupFlow({
   /** The wallet's room as the server says it now, or null without an answer (a read of its own, not the cache's). */
   const readRoom = async (): Promise<number | null> => {
     try {
-      const wallet = await answerBy(Date.now() + TOPUP_POLL_ANSWER_MS, () =>
+      const wallet = await answerBy(deadlineIn(TOPUP_POLL_ANSWER_MS), () =>
         queryClient.fetchQuery({ ...walletQuery(api), staleTime: 0 }),
       );
       return Number.isSafeInteger(wallet.topupRoomSantim) ? wallet.topupRoomSantim : null;
@@ -200,7 +200,7 @@ export function useTopupFlow({
    */
   const start = async (amountSantim: number) => {
     if (busy) return;
-    const until = Date.now() + maxWaitMs;
+    const until = deadlineIn(maxWaitMs);
     setPreparing({ check: false, amountSantim });
     const whose = await ownerOf(queryClient, api, acting, until).catch(() => null);
     if (!here()) return;

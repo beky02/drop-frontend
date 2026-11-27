@@ -3,6 +3,7 @@ import { createTabStore, tabStorage } from "../../lib/tab-store";
 
 const PREFIX = "drop.join.";
 const SENT = "drop.join.sent.";
+const ACK = "drop.join.ack.";
 
 /**
  * One owner's join keys. A join's Idempotency-Key is kept by drop id so it outlives the sheet, the page and a reload
@@ -25,8 +26,15 @@ export interface JoinKeyStore {
   markSent(dropId: string, key: IdempotencyKey, send: string): void;
   /** This send was answered. The others stay open. */
   unmarkSent(dropId: string, send: string): void;
-  /** The join is over: the key and the mark. */
+  /** The join is over: the key, the mark and the tick. */
   clear(dropId: string): void;
+  /**
+   * The kept key was sent with the one-time tick's body (F27a, review M2): every later send with that key carries it
+   * too, so a replay is the same request and the re-join after a top-up keeps the tick. Ask `readable()` first.
+   */
+  acknowledged(dropId: string): boolean;
+  /** This drop's key goes with the tick from now on (until `clear`). */
+  markAcknowledged(dropId: string): void;
   /**
    * Whether the key and the open sends can be read, or are known in this page. False only when storage is there and
    * its read failed: a kept key or an open send may be there, so none may be minted over it (F04e A1).
@@ -87,6 +95,7 @@ export function createJoinKeys(storage: () => Storage | undefined): JoinKeys {
   function of(owner: string): JoinKeyStore {
     const keyName = (dropId: string) => `${PREFIX}${owner}.${dropId}`;
     const sentName = (dropId: string) => `${SENT}${owner}.${dropId}`;
+    const ackName = (dropId: string) => `${ACK}${owner}.${dropId}`;
     const openSends = (dropId: string) => (read(sentName(dropId)) ?? "").split(",").filter(Boolean);
     const over = (dropId: string, key: IdempotencyKey) => !!ended.get(keyName(dropId))?.has(key);
     const set = (dropId: string, key: IdempotencyKey) => {
@@ -118,6 +127,11 @@ export function createJoinKeys(storage: () => Storage | undefined): JoinKeys {
       clear(dropId) {
         write(keyName(dropId), null);
         write(sentName(dropId), null);
+        write(ackName(dropId), null);
+      },
+      acknowledged: (dropId) => read(ackName(dropId)) === "1",
+      markAcknowledged(dropId) {
+        write(ackName(dropId), "1");
       },
       readable: (dropId) => readable(keyName(dropId)) && readable(sentName(dropId)),
       joined(dropId, key) {

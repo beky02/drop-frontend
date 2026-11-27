@@ -9,6 +9,7 @@ import { actingAs } from "../../lib/acting-as";
 import { memoryStorage, problem } from "../../test/app";
 import { createPendingTopups, type OwnerTopups } from "./pending-topup";
 import { checkTopup, runTopup as runBegun } from "./use-topup";
+import { deadlineIn } from "../../lib/answer-by";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
@@ -613,7 +614,7 @@ describe("runTopup never waits on the server for good (F04d AC 3)", () => {
     const options = base();
     const started = Date.now();
     await expect(
-      runTopup({ ...options, api: silent("POST "), until: started + 50 }),
+      runTopup({ ...options, api: silent("POST "), until: deadlineIn(50) }),
     ).rejects.toMatchObject({ problem: { code: "NETWORK" } });
     expect(Date.now() - started).toBeLessThan(1000);
     expect(options.pending.opening()).toEqual({ key: options.key, amountSantim: 5000 });
@@ -660,7 +661,8 @@ describe("runTopup never waits on the server for good (F04d AC 3)", () => {
     };
     vi.useFakeTimers({ toFake: ["Date"], now });
     try {
-      const result = await runTopup({ ...options, api, until: now + 60_000 });
+      // The deadline is monotonic (F27a): the sheet's wall-clock time can't reach it at all.
+      const result = await runTopup({ ...options, api, until: deadlineIn(60_000) });
       expect(result.order.status).toBe("PAID");
     } finally {
       vi.useRealTimers();

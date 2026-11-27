@@ -3,7 +3,7 @@
 import { ApiError, meQuery, queryKeys, type ApiClient } from "@drop/api";
 import { isCancelledError, type QueryClient } from "@tanstack/react-query";
 import type { Acting } from "./acting-as";
-import { answerBy } from "./answer-by";
+import { answerBy, passed, type Deadline } from "./answer-by";
 
 const noOwner = (why: string) => new ApiError({ code: "UNKNOWN" }, { cause: new Error(why) });
 
@@ -21,7 +21,7 @@ export async function ownerOf(
   queryClient: QueryClient,
   api: ApiClient,
   as: Acting,
-  deadline: number,
+  deadline: Deadline,
 ): Promise<string> {
   for (;;) {
     if (!as.current()) throw noOwner("the session handed over after the tap");
@@ -40,7 +40,7 @@ export async function ownerOf(
       return userId;
     } catch (error) {
       // Another tap's deadline cancelled the read they shared: this one still has time, so it reads again.
-      if (isCancelledError(error) && Date.now() < deadline) continue;
+      if (isCancelledError(error) && !passed(deadline)) continue;
       throw error;
     }
   }

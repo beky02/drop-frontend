@@ -1,12 +1,43 @@
 import type { HttpHandler } from "msw";
 import type { components } from "../../../schema";
-import { PROBLEM_INIT, problemBody, serve } from "../../respond";
+import { PROBLEM_INIT, problemBody, problemResponse, serve } from "../../respond";
 import { unknownDrop, type HandlerKit } from "../kit";
 import { book } from "../wallet/store";
 import type { OPERATIONS } from "./operations";
 import { myDropState } from "./store";
 
 type S = components["schemas"];
+
+/** The join's 409s the mock answers from its state (FLAG_OFF … LIMIT_REACHED_MONTHLY, in drop-backend's order). */
+type Refusal =
+  | "FLAG_OFF"
+  | "JOIN_CLOSED"
+  | "ON_BREAK"
+  | "EXCLUDED"
+  | "ENTRY_FEE_ACK_REQUIRED"
+  | "INSUFFICIENT_FUNDS"
+  | "LIMIT_REACHED_DAILY"
+  | "LIMIT_REACHED_MONTHLY";
+
+/** The join's optional body: the tick (`{ acknowledgeNonRefundable: true }`, B20), none (null), or anything else. */
+async function bodyOf(
+  request: Request,
+): Promise<{ acknowledgeNonRefundable: true } | null | "invalid"> {
+  const text = await request.clone().text();
+  if (text === "") return null;
+  try {
+    const body: unknown = JSON.parse(text);
+    const exact =
+      body !== null &&
+      typeof body === "object" &&
+      !Array.isArray(body) &&
+      Object.keys(body).length === 1 &&
+      (body as { acknowledgeNonRefundable?: unknown }).acknowledgeNonRefundable === true;
+    return exact ? { acknowledgeNonRefundable: true } : "invalid";
+  } catch {
+    return "invalid";
+  }
+}
 
 export function createHandlers({ ctx, http, db, now }: HandlerKit) {
   const joinResult = (dropId: string): S["JoinResult"] => {
@@ -21,23 +52,39 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
 
   return {
     "POST /drops/{dropId}/registrations": http.post("/drops/{dropId}/registrations", (info) =>
-      serve(ctx, "POST /drops/{dropId}/registrations", info, () => {
+      serve(ctx, "POST /drops/{dropId}/registrations", info, async () => {
         const { dropId } = info.params;
         const drop = db().drops[dropId];
         if (!drop) return unknownDrop();
-        const reject = (
-          code: "JOIN_CLOSED" | "INSUFFICIENT_FUNDS",
-          extras: Parameters<typeof problemBody>[2] = {},
-        ) => info.response(409).json(problemBody(409, code, extras), PROBLEM_INIT);
-        // drop-backend's order, for what the mock models: an existing registration first (0.13.0), then closed, then
-        // the money. Its FLAG_OFF, EXCLUDED and ON_BREAK checks (between closed and the existing registration) come from
-        // scenarios here, not from state. Open (0.13.0, B20, ADR-019): SCHEDULED from registrationOpensAt (also past
-        // startAt until the engine starts it), and LIVE before its deadline; closed while PAUSED, cancelled or over.
+        // The body is exactly `{ acknowledgeNonRefundable: true }` or absent (contract: `additionalProperties: false`,
+        // `const: true`); anything else is 422 VALIDATION, before every other answer (review C2).
+        const body = await bodyOf(info.request);
+        if (body === "invalid") {
+          return problemResponse(422, "VALIDATION", {
+            detail: "the body is {acknowledgeNonRefundable: true} or nothing",
+          });
+        }
+        const acknowledging = body !== null;
+        const reject = (code: Refusal, extras: Parameters<typeof problemBody>[2] = {}) =>
+          info.response(409).json(problemBody(409, code, extras), PROBLEM_INIT);
+        // drop-backend's order (contract 0.13.5): an existing registration (and a replay, answered by `serve`) first,
+        // then FLAG_OFF → JOIN_CLOSED → ON_BREAK / EXCLUDED → ENTRY_FEE_ACK_REQUIRED → INSUFFICIENT_FUNDS →
+        // LIMIT_REACHED_DAILY → LIMIT_REACHED_MONTHLY. While safer play is off, ON_BREAK and LIMIT_* are never answered
+        // (EXCLUDED is). Scenarios answer before all of this.
         // Already joined with another key: 200 ALREADY_JOINED with the original registration and today's balance
-        // — a screen refetches the wallet rather than trusting either balanceAfterSantim. 0.13.0: it answers before
-        // every 409, closed included (a joined user's repeat on a PAUSED or ended drop is still 200).
+        // — a screen refetches the wallet rather than trusting either balanceAfterSantim. It answers before every 409,
+        // closed included (a joined user's repeat on a PAUSED or ended drop is still 200).
         if (db().myDrops[dropId]) return info.response(200).json(joinResult(dropId));
+        const { flags } = db().config;
+        const me = db().me;
+        const fee = drop.entryFeeSantim;
         const t = now().getTime();
+        const ahead = (iso: string | null | undefined) => iso != null && Date.parse(iso) > t;
+        if (fee > 0 && !flags.paidBidding) {
+          return reject("FLAG_OFF", { detail: "paid entry while paid bidding is off" });
+        }
+        // Open (0.13.0, B20, ADR-019): SCHEDULED from registrationOpensAt (also past startAt until the engine starts
+        // it), and LIVE before its deadline; closed while PAUSED, cancelled or over.
         const liveOpen =
           drop.status === "LIVE" && drop.deadlineAt != null && t < Date.parse(drop.deadlineAt);
         if (drop.status !== "SCHEDULED" && !liveOpen) {
@@ -48,10 +95,28 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
             detail: `registration opens at ${drop.registrationOpensAt}`,
           });
         }
-        const fee = drop.entryFeeSantim;
+        if (flags.saferPlay && ahead(me.breakUntil)) {
+          return reject("ON_BREAK", { breakUntil: me.breakUntil! });
+        }
+        if (ahead(me.excludedUntil)) return reject("EXCLUDED");
+        // The one-time tick (B20): until the account has acknowledged once, a join must carry it. Absent counts as not.
+        if (me.entryFeeAcknowledged !== true && !acknowledging) {
+          return reject("ENTRY_FEE_ACK_REQUIRED");
+        }
         const { balanceSantim } = db().wallet;
         if (balanceSantim < fee) {
           return reject("INSUFFICIENT_FUNDS", { shortfallSantim: fee - balanceSantim });
+        }
+        if (flags.saferPlay) {
+          const { limits } = me;
+          const over = (limit: number | null, spent: number) =>
+            limit !== null && spent + fee > limit;
+          if (over(limits.dailyLimitSantim, limits.todaySpentSantim)) {
+            return reject("LIMIT_REACHED_DAILY");
+          }
+          if (over(limits.monthlyLimitSantim, limits.monthSpentSantim)) {
+            return reject("LIMIT_REACHED_MONTHLY");
+          }
         }
         if (fee > 0) {
           book(
@@ -70,6 +135,8 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
           spentSantim: fee,
         };
         drop.registeredCount += 1;
+        // Only a join that succeeds records the tick (a refusal stores nothing).
+        if (acknowledging) me.entryFeeAcknowledged = true;
         return info.response(201).json(joinResult(dropId));
       }),
     ),

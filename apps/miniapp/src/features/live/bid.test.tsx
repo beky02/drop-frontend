@@ -357,6 +357,19 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       expect(spoken(toast())).toMatch(/^We couldn't confirm your bid\./);
     });
 
+    it("a resend held over a sleep isn't sent minutes after the tap (F27a review L1)", async () => {
+      const room = await open();
+      room.use("bid:NETWORK", { once: true });
+      act(() => focusManager.setFocused(false)); // the screen goes off
+      await tap();
+      expect(bids(room)).toHaveLength(1);
+      // Asleep 3 minutes: the wall clock moves on, the monotonic clock (and every timer) stands still.
+      act(() => vi.setSystemTime(Date.now() + 3 * 60_000));
+      act(() => focusManager.setFocused(true)); // awake: TanStack sends the resend now
+      await run(0);
+      expect(bids(room)).toHaveLength(1);
+    });
+
     it("a tap at 0:00 sends nothing and shows ended, before the tick does (B9)", async () => {
       const room = await open();
       // The deadline passes between two ticks of the shared ticker.

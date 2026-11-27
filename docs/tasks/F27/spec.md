@@ -1,7 +1,7 @@
 ---
 id: F27
 title: "Detail, bid prices, join, You're in"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # split into F27a, F27b at the plan gate (27 Nov 2026); todo → in_progress → planned → verifying → done | blocked
 depends_on: [F24, F25]
 lane: B
 backend: [B19, B20]
@@ -18,13 +18,13 @@ owns:
   - packages/i18n/src/messages/join/*
   - packages/api/src/queries/join.ts
   - packages/api/src/queries/drops.ts # by-code and the drop's own reads, only where a test needs a change
-  - packages/api/src/mocks/areas/join/** # the join handler's cases this task's tests need; F25 built the tick and the 409 order
+  - packages/api/src/mocks/areas/join/** # the tick and the 409 order: F27a builds them (F25a's join half, moved 27 Nov)
   - packages/api/src/mocks/areas/drops/** # by-code cases, only where a test needs one
   - e2e/detail.ts # deleted
   - e2e/detail.spec.ts
 frames: ["V2Detail", "V2DetailLow", "V2DetailJoined", "A3cLive", "A3bPrices", "V2Join", "V2JoinLive", "V2Joined"]
 touches_money: true # true → money-reviewer (the entry fee, the one-time tick, one key per tap, price on the button)
-touches_live: false # true → live-clock-reviewer (Detail shows the lobby clock F24/F23 provide; nothing computed here)
+touches_live: true # the monotonic deadline, the Retry-After hold, C4's server-offset countdown, the lobby clock
 touches_ui: true # true → design-match + a11y-i18n
 touches_api: true # true → contract-keeper (the join body and its 409 order, Me.entryFeeAcknowledged, by-code links)
 touches_security: false # true → security-reviewer
@@ -123,3 +123,8 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 - The live sheet's max row isn't on V2JoinLive; it is added because the live room has no first-bid sheet (O38) and
   rule 7 asks for the worst case before paying. Confirm with the owner at the plan gate.
 - Gate: docs/v2/plan.md §4. Copy: English and Amharic in the task's own namespace; money lines only from docs/v2/money-copy.md (pending lines don't ship).
+- **Split at the plan gate (27 Nov 2026, ~5–6 h, past the owner's ~4 h line):** [F27a](../F27a/spec.md) the join's
+  money logic (AC 2, 5's logic, 6, 9, 4's body half), no screen; [F27b](../F27b/spec.md) the screens (AC 1, 3, 4's
+  screen half, 5's views, 7, 8, 10, 11) and the V1 removal, with the owner's questions in its Notes. F25a's join half
+  (its AC 2) moved to F27a.
+
