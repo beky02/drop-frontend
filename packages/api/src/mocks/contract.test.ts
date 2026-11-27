@@ -272,7 +272,10 @@ describe("coverage", () => {
   it("the writes that need an Idempotency-Key are exactly the operations whose contract requires one", () => {
     const required = USER_OPERATIONS.filter((op) =>
       (operationSpec(op).spec.parameters ?? []).some(
-        (p) => p.$ref === "#/components/parameters/IdempotencyKey",
+        // 0.13.3: verify and sign-up take `IdempotencyKeyV4` (a v4 UUID only; every mock write already checks v4).
+        (p) =>
+          p.$ref === "#/components/parameters/IdempotencyKey" ||
+          p.$ref === "#/components/parameters/IdempotencyKeyV4",
       ),
     );
     expect([...WRITES].sort()).toEqual(required.sort());
@@ -301,7 +304,8 @@ describe("coverage", () => {
     // 503; logCsv 404, 422, 503; dailyHash 404, 422. 0.12.2 and 0.13.0, plus 67: the 14 new operations' codes, the
     // join's 409s (10 now: ALREADY_JOINED is a 200) and 503, bidLog 401, 403 ×2, 429, limits and break 409, logCsv 409 and 429, dailyHash 429,
     // claim 422 NAME_REQUIRED and NAME_LOCKED.
-    expect(coded).toHaveLength(214);
+    // 0.13.3–0.13.4, plus 7: 404 on auth, otpRequest, otpVerify, signup; logout 503; handleCheck and handleSuggest 403.
+    expect(coded).toHaveLength(221);
     expect(SCENARIOS["auth:INTERNAL"].statuses).toEqual([502, 503]);
     expect(SCENARIOS["topup:INTERNAL"].statuses).toEqual([502, 503]);
     const network = USER_OPERATIONS.map((op) => `${OPERATIONS[op].alias}:NETWORK`);
