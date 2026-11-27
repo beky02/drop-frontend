@@ -22,4 +22,47 @@ export const OPERATIONS = {
       503: ["INTERNAL"],
     },
   },
+  // 0.13.0, the phone login (B16): stateless defaults here; F33 makes them stateful.
+  "POST /auth/otp/request": {
+    alias: "otpRequest",
+    errors: {
+      409: ["CHANNEL_UNAVAILABLE"],
+      422: ["VALIDATION"],
+      429: ["RATE_LIMITED", "OTP_LOCKED"],
+      503: ["INTERNAL"],
+    },
+  },
+  "POST /auth/otp/verify": {
+    alias: "otpVerify",
+    errors: {
+      400: ["INVALID_CODE", "CODE_EXPIRED"],
+      403: ["FORBIDDEN"],
+      422: ["VALIDATION"],
+      429: ["OTP_LOCKED", "RATE_LIMITED"],
+      503: ["INTERNAL"],
+    },
+  },
+  "POST /auth/signup": {
+    alias: "signup",
+    errors: {
+      400: ["SIGNUP_TOKEN_INVALID"],
+      409: ["HANDLE_TAKEN"],
+      422: ["HANDLE_INVALID", "VALIDATION"],
+      429: ["RATE_LIMITED"],
+      503: ["INTERNAL"],
+    },
+  },
+  "POST /auth/logout": {
+    alias: "logout",
+    errors: { 422: ["VALIDATION"], 429: ["RATE_LIMITED"] },
+  },
+  // 0.13.0 (B16): the handle, checked and suggested at sign-up (a Signup-Token or a session).
+  "GET /handles/check": {
+    alias: "handleCheck",
+    errors: { 401: ["UNAUTHENTICATED"], 422: ["VALIDATION"], 429: ["RATE_LIMITED"] },
+  },
+  "GET /handles/suggest": {
+    alias: "handleSuggest",
+    errors: { 401: ["UNAUTHENTICATED"], 429: ["RATE_LIMITED"] },
+  },
 } as const satisfies AreaOperations;

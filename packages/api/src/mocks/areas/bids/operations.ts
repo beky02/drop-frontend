@@ -28,9 +28,16 @@ export const OPERATIONS = {
       503: ["INTERNAL"],
     },
   },
-  // 0.12.0 declared the bid log's errors.
+  // 0.12.0 declared the bid log's errors; 0.13.0 (B21): 401 and 403 NOT_REGISTERED while LIVE or PAUSED, 0.12.2: 429.
   "GET /drops/{dropId}/bids": {
     alias: "bidLog",
-    errors: { 404: ["NOT_FOUND"], 422: ["VALIDATION"], 503: ["INTERNAL"] },
+    errors: {
+      401: ["UNAUTHENTICATED"],
+      403: ["NOT_REGISTERED", "FORBIDDEN"],
+      404: ["NOT_FOUND"],
+      422: ["VALIDATION"],
+      429: ["RATE_LIMITED"],
+      503: ["INTERNAL"],
+    },
   },
 } as const satisfies AreaOperations;

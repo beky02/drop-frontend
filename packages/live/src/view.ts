@@ -3,7 +3,7 @@
 // nothing in it ticks — a countdown calls `remainingMs(now)` with the shared `useNow(250)`.
 import { remainingMs as remainingOnServer } from "@drop/core-ts";
 import type { DropEnd, DropState, PhaseAnnouncement } from "./drop-state";
-import type { Paused, Snapshot, You } from "./ws-types";
+import type { Lobby, LobbyTick, Paused, Postponed, Snapshot, You } from "./ws-types";
 
 /**
  * - `connecting`: no snapshot yet, still trying.
@@ -18,8 +18,15 @@ export type Connection = "connecting" | "live" | "stale" | "offline";
  * - `notFound`: the server answered the `sub` with `error` NOT_FOUND (no such drop, or not published): no retry.
  * - `replaced`: the server closed this connection with 4409 (the same user opened too many; this was the oldest):
  *   the client doesn't reconnect by itself (the contract). Following again takes a new client (a reload).
+ * - `noSession`: there is no session, so no ticket (0.13.0, B21: no spectators); it connects once there is one.
  */
-export type Stopped = "notFound" | "replaced" | null;
+export type Stopped = "notFound" | "replaced" | "noSession" | null;
+
+/**
+ * What the server sends this user for the drop (0.13.0): `room` (registered: the snapshot, bids, `you`), `lobby` (a
+ * LIVE or PAUSED drop not joined: the clock and the counts only), or null before either (or a lifecycle-only sub).
+ */
+export type LiveMode = "room" | "lobby" | null;
 
 export interface LivePhase {
   /** 0-based, the server's (`phaseIndex`), moved on at the announced `nextAt`. */
@@ -49,8 +56,16 @@ export interface LiveDrop {
   readonly pause: Paused | null;
   /** The `closed`, `cancelled` or `postponed` event, once received. */
   readonly end: DropEnd | null;
-  /** The client stopped following this drop for good (F05g). */
+  /** The client stopped following this drop for good (F05g), or waits for a session. */
   readonly stopped: Stopped;
+  /** Room or lobby (0.13.0). */
+  readonly mode: LiveMode;
+  /** The lobby's latest fields (status, deadline, phase, counts, `joinOpen`); null in the room. */
+  readonly lobby: Lobby | LobbyTick | null;
+  /** A V2 postpone (ADR-F12): the new start is `moved.startAt`; nothing ended. */
+  readonly moved: Postponed | null;
+  /** Bids each player may make: `you.maxBids` (B20), else the snapshot's, else the ladder's length; null before. */
+  readonly maxBids: number | null;
   /**
    * Time left on the server's clock at the client's `clientNowMs` (its `Date.now()`), via core-ts: frozen at the pause
    * while PAUSED, 0 once ended. `null` when there is nothing to count: before the start, no deadline, no server offset
@@ -60,6 +75,13 @@ export interface LiveDrop {
 }
 
 const ENDED = new Set<Snapshot["status"]>(["CLOSED", "AWARDED", "NO_WINNER", "CANCELLED"]);
+
+/** The `paused` event is the pause that began at `pausedAt` (or `pausedAt` isn't known, as before 0.6.0). */
+const samePauseTime = (pause: Paused, pausedAt: string | null) =>
+  pausedAt === null || Date.parse(pausedAt) === Date.parse(pause.pausedAt ?? pause.serverTime);
+
+/** The status an end outside the room leaves (the lobby's own status stays LIVE): review L4. */
+const END_STATUS = { closed: "CLOSED", cancelled: "CANCELLED", postponed: "POSTPONED" } as const;
 
 /**
  * When a PAUSED drop's clock stopped (server time, ms): the snapshot's `pausedAt` (0.6.0: set only while PAUSED), else
@@ -102,14 +124,36 @@ export function toView(
     previous !== undefined &&
     previous.snapshot === snapshot &&
     previous.pause === pause &&
+    previous.lobby === state.lobby &&
+    previous.end === state.end &&
     previous.serverOffsetMs === serverOffsetMs;
 
+  const { lobby } = state;
   function remainingMs(clientNowMs: number): number | null {
-    if (snapshot === null) return null;
+    if (snapshot === null) {
+      // The lobby's clock (0.13.0): the same rules, from its own fields.
+      if (lobby === null || state.end !== null || lobby.deadlineAt === null) return null;
+      const deadlineMs = Date.parse(lobby.deadlineAt);
+      if (lobby.status === "PAUSED") {
+        // The pause's own figure only for this pause (L3); else worked out from the lobby's times.
+        if (pause?.remainingMs !== undefined && samePauseTime(pause, lobby.pausedAt)) {
+          return pause.remainingMs;
+        }
+        const pausedAt = Date.parse(lobby.pausedAt ?? "");
+        if (Number.isNaN(pausedAt)) return null;
+        return remainingOnServer({ deadlineMs, clientNowMs: pausedAt, serverOffsetMs: 0 });
+      }
+      if (serverOffsetMs === null) return null;
+      return remainingOnServer({ deadlineMs, clientNowMs, serverOffsetMs });
+    }
     if (ENDED.has(snapshot.status)) return 0;
     if (snapshot.deadlineAt === null) return null;
     const deadlineMs = Date.parse(snapshot.deadlineAt);
     if (snapshot.status === "PAUSED") {
+      // 0.13.0 (B21): the `paused` event says the clock's time left at the pause; read it as it is, for this pause.
+      if (pause?.remainingMs !== undefined && samePauseTime(pause, snapshot.pausedAt ?? null)) {
+        return pause.remainingMs;
+      }
       // Stood still at the pause, on the server's clock (core-ts README, "Clock inputs"): the snapshot's `pausedAt`
       // (0.6.0), else the `paused` event's time.
       const pausedAt = pausedAtOf(snapshot, pause);
@@ -120,8 +164,12 @@ export function toView(
     return remainingOnServer({ deadlineMs, clientNowMs, serverOffsetMs });
   }
 
+  const maxBids = state.you?.maxBids ?? snapshot?.maxBids ?? snapshot?.ladderSantim.length ?? null;
   return Object.freeze({
-    status: snapshot?.status ?? null,
+    status:
+      snapshot?.status ??
+      (state.end !== null ? END_STATUS[state.end.type] : state.lobby?.status) ??
+      null,
     snapshot,
     you: state.you,
     connection,
@@ -131,6 +179,10 @@ export function toView(
     pause,
     end: state.end,
     stopped,
+    mode: snapshot !== null ? "room" : state.lobby !== null ? "lobby" : null,
+    lobby: state.lobby,
+    moved: state.moved,
+    maxBids,
     remainingMs: sameClock ? previous.remainingMs : remainingMs,
   });
 }

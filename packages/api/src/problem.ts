@@ -35,6 +35,19 @@ const CODES = {
   AGE_RESTRICTED: true,
   INVALID_STATE: true,
   INTERNAL: true,
+  // 0.13.0 (every one marked until its task: B16, B20, B23).
+  CHANNEL_UNAVAILABLE: true,
+  OTP_LOCKED: true,
+  INVALID_CODE: true,
+  CODE_EXPIRED: true,
+  SIGNUP_TOKEN_INVALID: true,
+  HANDLE_TAKEN: true,
+  HANDLE_INVALID: true,
+  HANDLE_CHANGE_TOO_SOON: true,
+  HANDLE_LOCKED_LIVE: true,
+  ENTRY_FEE_ACK_REQUIRED: true,
+  NAME_REQUIRED: true,
+  NAME_LOCKED: true,
 } as const satisfies Record<ErrorCode, true>;
 
 /** Every contract error code, at runtime (the contract's order). */
@@ -83,6 +96,11 @@ export type ApiProblem =
   | CodedProblem
   /** fetch got no usable answer: offline, DNS, timeout, a dropped connection (G3, or C10 in the live room). */
   | { code: "NETWORK" }
+  /**
+   * Live mode refused the request before sending it (F23): the real server hasn't built `key` yet (`task` builds it;
+   * the contract's `x-implemented` marks). Nothing was sent, so nothing happened.
+   */
+  | { code: "NOT_AVAILABLE_YET"; key: string; task: string }
   /**
    * No contract code: an answer without one (a proxy's HTML page, a 5xx, `INTERNAL`, a code newer than our
    * contract; `status` and `rawCode` say which), or a failure inside the client itself (no `status`): getToken threw,
@@ -171,7 +189,8 @@ export function toProblem(error: unknown, response?: Response): ApiProblem {
           ? { ...common, code, breakUntil: dateTime(body.breakUntil) }
           : code === "RATE_LIMITED"
             ? { ...common, code, retryAfterS: retryAfter(response.headers.get("Retry-After")) }
-            : { ...common, code };
+            : // More than 25 codes: TypeScript no longer checks a union `code` against each member (0.13.0 has 39).
+              ({ ...common, code } as CodedProblem);
   // Drop absent optional fields so a problem compares equal to its plain form.
   return Object.fromEntries(
     Object.entries(problem).filter(([, value]) => value !== undefined),

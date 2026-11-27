@@ -1,7 +1,7 @@
 import type { HttpHandler } from "msw";
 import type { components } from "../../../schema";
 import { publicBid } from "../../chain";
-import { PROBLEM_INIT, problemBody, serve } from "../../respond";
+import { PROBLEM_INIT, isSignedIn, problemBody, problemResponse, serve } from "../../respond";
 import { mockUuid, unknownDrop, type HandlerKit } from "../kit";
 import { book } from "../wallet/store";
 import type { OPERATIONS } from "./operations";
@@ -77,7 +77,13 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
     "GET /drops/{dropId}/bids": http.get("/drops/{dropId}/bids", (info) =>
       serve(ctx, "GET /drops/{dropId}/bids", info, () => {
         const { dropId } = info.params;
-        if (!db().drops[dropId]) return unknownDrop();
+        const drop = db().drops[dropId];
+        if (!drop) return unknownDrop();
+        // 0.13.0 (B21, ADR-019 §4): while LIVE or PAUSED the log is for the drop's players only; public before and after.
+        if (drop.status === "LIVE" || drop.status === "PAUSED") {
+          if (!isSignedIn(info.request)) return problemResponse(401, "UNAUTHENTICATED");
+          if (!db().myDrops[dropId]) return problemResponse(403, "NOT_REGISTERED");
+        }
         const afterSeq = Number(info.query.get("afterSeq") ?? 0);
         const limit = Number(info.query.get("limit") ?? 100);
         const items = (db().bids[dropId] ?? []).filter((bid) => bid.seq > afterSeq).slice(0, limit);

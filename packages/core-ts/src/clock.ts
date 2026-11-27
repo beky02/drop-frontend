@@ -91,20 +91,23 @@ export function hardStop({
  * The deadline after an **accepted** bid: `min(max(current, now + reset), hardStop)`. A bid never shortens the
  * clock (even right after a phase change) and never runs past the safety stop. It doesn't decide acceptance: a bid
  * at or after the current deadline is `TOO_LATE` (the server checks first; the practice engine must too).
+ * `maxDurationS` null or absent (contract 0.13.0: no hard stop from B26) never clamps; F37 removes the clamp.
  */
 export function newDeadline(
   input: RunningClock & {
     currentDeadlineMs: number;
     phases: readonly Phase[];
-    maxDurationS: number;
+    maxDurationS?: number | null;
   },
 ): { resetS: number; deadlineMs: number } {
   assertSafeInteger("currentDeadlineMs", input.currentDeadlineMs);
   const resetS = resetSeconds(elapsedMs(input), input.phases);
-  const deadlineMs = Math.min(
-    Math.max(input.currentDeadlineMs, input.nowMs + resetS * 1000),
-    hardStop(input),
-  );
+  const reset = Math.max(input.currentDeadlineMs, input.nowMs + resetS * 1000);
+  const { maxDurationS } = input;
+  const deadlineMs =
+    typeof maxDurationS === "number"
+      ? Math.min(reset, hardStop({ ...input, maxDurationS }))
+      : reset;
   return { resetS, deadlineMs };
 }
 

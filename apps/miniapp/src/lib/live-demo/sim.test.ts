@@ -308,7 +308,6 @@ describe("the simulated drop (F06g, F06h)", () => {
         nowMs: Date.parse(message.bid.at),
         currentDeadlineMs: Date.parse(message.deadlineAt),
         phases: SIM_PHASES.fast,
-        maxDurationS: 600,
       });
       expect(Date.parse(message.deadlineAt)).toBe(shown.deadlineMs); // core-ts's rule, never shorter
     }

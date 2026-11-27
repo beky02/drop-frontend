@@ -430,6 +430,24 @@ export function readMarks(openapi, ws) {
   };
 }
 
+/**
+ * Each operation whose JSON body is a `$ref` to a component schema → that schema's name (F22c C1): a mark on the
+ * component (`PreferencesPatch.homeChecklistHidden`) is keyed at the component, so the request gate reads this to
+ * know which component a body is. Inline bodies are keyed `<op> body.<field>` already.
+ */
+export function requestBodySchemas(openapi) {
+  const out = {};
+  for (const [path, item] of Object.entries(openapi.paths ?? {})) {
+    for (const method of ["get", "put", "post", "delete", "patch"]) {
+      const ref = item?.[method]?.requestBody?.content?.["application/json"]?.schema?.$ref;
+      const name =
+        typeof ref === "string" ? /^#\/components\/schemas\/([^/]+)$/.exec(ref)?.[1] : undefined;
+      if (name) out[`${method.toUpperCase()} ${path}`] = name;
+    }
+  }
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
 /** packages/api/src/implemented.gen.ts: the marks as `as const` tables, formatted with this repo's Prettier config
  * (resolved here, not from `--root`, so a temp workspace writes the same bytes; it has no classes to sort). */
 export async function generateMarks(openapiText, wsText, version) {
@@ -460,7 +478,13 @@ export async function generateMarks(openapiText, wsText, version) {
       "`x-pending`: served today, changing later (`at` is the key of where it sits). For docs only; never gate on it.",
       "",
     ) +
-    `export const PENDING = ${JSON.stringify(pending, null, 2)} as const;\n`;
+    `export const PENDING = ${JSON.stringify(pending, null, 2)} as const;\n\n` +
+    doc(
+      "Each operation whose JSON body is a component schema → its name: a mark on that schema's fields\n" +
+        "(`properties`: `PreferencesPatch.homeChecklistHidden`) applies to the operation's body (F22c C1).",
+      "",
+    ) +
+    `export const REQUEST_BODY_SCHEMAS = ${JSON.stringify(requestBodySchemas(parse(openapiText)), null, 2)} as const;\n`;
   const {
     plugins: _plugins,
     tailwindStylesheet: _tailwind,

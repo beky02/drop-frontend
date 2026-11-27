@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { applyMessage, emptyState, type DropMessage } from "./drop-state";
 import { liveStory } from "./testing/samples";
 import { toView } from "./view";
+import type { Paused } from "./ws-types";
 
 const DROP = "6f1c2a7e-3b4d-4c5e-8f90-1a2b3c4d5e6f";
 const story = liveStory({ dropId: DROP, startedAtMs: Date.UTC(2026, 10, 19, 17, 0, 0) });
@@ -13,6 +14,9 @@ const at = (s: number) => Date.parse(story.at(s));
 // The phone's clock runs 90 s ahead of the server's: serverTime − Date.now() = −90,000.
 const OFFSET = -90_000;
 const client = (serverS: number) => at(serverS) - OFFSET;
+
+/** A `paused` as the server sends it before B21 (no `pausedAt`, no `remainingMs`): the clock is worked out. */
+const beforeB21 = ({ pausedAt: _at, remainingMs: _left, ...paused }: Paused): Paused => paused;
 
 describe("toView", () => {
   it("is empty and connecting before a snapshot", () => {
@@ -48,7 +52,7 @@ describe("toView", () => {
 
   it("stands still at the pause time while paused, whatever the clock says", () => {
     const view = toView(
-      state(story.snapshot(3412, 2200), story.paused(3412, 2215)),
+      state(story.snapshot(3412, 2200), beforeB21(story.paused(3412, 2215))),
       "live",
       OFFSET,
     );
@@ -80,7 +84,11 @@ describe("toView", () => {
     const resumed = story.resumed(3412, 2240, 25_000, 2292);
     const live = state(snapshot, resumed);
     expect(live.snapshot?.pausedAt ?? null).toBeNull(); // set only while PAUSED (the contract)
-    const view = toView(state(snapshot, resumed, story.paused(3412, 2250)), "live", OFFSET);
+    const view = toView(
+      state(snapshot, resumed, beforeB21(story.paused(3412, 2250))),
+      "live",
+      OFFSET,
+    );
     expect(view.remainingMs(client(2260))).toBe(42_000); // 2,292 − 2,250
   });
 

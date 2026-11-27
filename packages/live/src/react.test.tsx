@@ -25,7 +25,7 @@ beforeEach(() => {
   vi.setSystemTime(Date.UTC(2026, 10, 21, 17, 36, 40));
   fake = createFakeLive();
   client = createLiveClient({
-    api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+    api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
     WebSocket: fake.WebSocket,
     validate: createSchemaValidator(),
     random: () => 0,
@@ -275,7 +275,7 @@ describe("the window's signals", () => {
     client = createLiveClient({
       api: createApiClient({
         baseUrl: MOCK_BASE_URL,
-        getToken: () => null,
+        getToken: () => "mock-access-1",
         fetch: async () =>
           ++calls === 1
             ? Response.json(
@@ -311,7 +311,7 @@ describe("the window's signals", () => {
     client = createLiveClient({
       api: createApiClient({
         baseUrl: MOCK_BASE_URL,
-        getToken: () => null,
+        getToken: () => "mock-access-1",
         fetch: async () =>
           ++calls === 1
             ? Response.json(
@@ -412,7 +412,7 @@ describe("a closed client (F05c)", () => {
     client = createLiveClient({
       api: createApiClient({
         baseUrl: MOCK_BASE_URL,
-        getToken: () => null,
+        getToken: () => "mock-access-1",
         fetch: (request) =>
           new Promise<Response>((_resolve, reject) => {
             requests.push(request);

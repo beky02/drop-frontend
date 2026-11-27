@@ -13,6 +13,14 @@ export type { MessageValidator };
 const addFormats = ((addFormatsModule as unknown as { default?: typeof addFormatsModule })
   .default ?? addFormatsModule) as typeof addFormatsModule;
 
+/** The contract's mark keywords (0.13.0): with `strict: true`, Ajv refuses a schema with an unknown one. */
+export const MARK_KEYWORDS = [
+  "x-implemented",
+  "x-task",
+  "x-pending",
+  "x-unimplemented-values",
+] as const;
+
 /** Checks server messages by default; `"ClientMessage"` checks what a client sends (the fake server's side). */
 export function createSchemaValidator(
   which: "ServerMessage" | "ClientMessage" = "ServerMessage",
@@ -20,6 +28,8 @@ export function createSchemaValidator(
   // strictRequired off: the schema's `base` requires `type`, which each message declares (contract request 006).
   const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
   addFormats(ajv);
+  // The contract's marks (0.13.0, x-implemented and friends) annotate; they validate nothing.
+  for (const keyword of MARK_KEYWORDS) ajv.addKeyword(keyword);
   ajv.addSchema(schema);
   const validate = ajv.compile({ $ref: `${schema.$id}#/$defs/${which}` });
   return (message) => {

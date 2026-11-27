@@ -40,8 +40,11 @@ export type PathOf<Op> = Op extends `${string} ${infer P}` ? P & keyof paths : n
 /** The contract's definition of an operation: parameters, request body and responses. */
 export type OperationDef<Op extends Operation> = NonNullable<paths[PathOf<Op>][MethodOf<Op>]>;
 
-/** The statuses in a responses map that aren't a success (anything but 2xx). */
-export type ErrorStatusOf<Responses> = Exclude<keyof Responses, 200 | 201 | 202 | 203 | 204 | 206>;
+/** The statuses in a responses map that aren't a success (anything but 2xx, and 304: `GET /config`'s cache answer). */
+export type ErrorStatusOf<Responses> = Exclude<
+  keyof Responses,
+  200 | 201 | 202 | 203 | 204 | 206 | 304
+>;
 
 /** The HTTP statuses an operation declares for a failure (4xx/5xx). */
 export type ErrorStatus<Op extends Operation> = ErrorStatusOf<OperationDef<Op>["responses"]>;

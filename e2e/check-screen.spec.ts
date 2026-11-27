@@ -531,20 +531,6 @@ test.describe("am (reduced motion)", () => {
     }
   });
 
-  test("V1: the live room's not-found link passes the target rule; another small link fails", async ({
-    page,
-  }, testInfo) => {
-    const link = (href: string) =>
-      `<a class="text-body font-bold text-link underline" href="${href}" style="line-height:24px">የሚመጡ ጨረታዎችን ይመልከቱ</a>`;
-    await page.setContent(html(`<p>${link("/?tab=live")}</p>`, "am"));
-    expect(await failures(page, testInfo, { locale: "am" })).toEqual([]);
-
-    await page.setContent(html(`<p>${link("/wallet")}</p>`, "am"));
-    expect(await failures(page, testInfo, { locale: "am" })).toEqual(
-      only("target", 'href="/wallet"'),
-    );
-  });
-
   test("V1: the mock demo tab passes the target rule; another label, or the label outside the panel, fails (F20e)", async ({
     page,
   }, testInfo) => {
@@ -587,12 +573,6 @@ plain(
     ).toEqual([
       { rule: "amharic-line-height", selector: ".text-display", fontSize: 26, lineHeight: 34 },
       { rule: "amharic-line-height", selector: ".text-title", fontSize: 18, lineHeight: 24 },
-      {
-        rule: "target",
-        selector: 'a.text-body.font-bold.text-link.underline[href="/?tab=live"]',
-        fontSize: undefined,
-        lineHeight: undefined,
-      },
       {
         rule: "target",
         selector: '[data-drop-demo] > button[aria-label="Live room demo (mock mode)"]',

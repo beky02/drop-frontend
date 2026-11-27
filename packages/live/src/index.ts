@@ -6,13 +6,14 @@ export {
   LIVE_TIMING,
   createLiveClient,
   type LiveClient,
+  type FollowOptions,
   type LiveClientOptions,
   type MessageValidator,
 } from "./client";
 export type { DropEnd, DropMessage, PhaseAnnouncement } from "./drop-state";
 export { LiveProvider, useLiveDrop, useLiveResync } from "./react";
 export type { LiveSocket, LiveSocketConstructor } from "./socket";
-export type { Connection, LiveDrop, LivePhase, Stopped } from "./view";
+export type { Connection, LiveDrop, LiveMode, LivePhase, Stopped } from "./view";
 
 export type {
   Base,

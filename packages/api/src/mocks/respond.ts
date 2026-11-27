@@ -68,6 +68,12 @@ export const WRITES: ReadonlySet<UserOperation> = new Set<WriteOperation>([
   "POST /awards/{dropId}/claim",
   "POST /awards/{dropId}/callback",
   "POST /support/cases",
+  // 0.13.0
+  "POST /auth/otp/verify",
+  "POST /auth/signup",
+  "PATCH /me/handle",
+  "POST /me/notifications/read",
+  "PUT /awards/{dropId}/photo-consent",
 ]);
 
 /** A request with a session: any bearer token will do (the mock doesn't enforce auth; contract request 001). */
@@ -79,6 +85,10 @@ export function isSignedIn(request: Request): boolean {
 const AUTH_OPERATIONS: ReadonlySet<UserOperation> = new Set<UserOperation>([
   "POST /auth/telebirr",
   "POST /auth/refresh",
+  "POST /auth/otp/request",
+  "POST /auth/otp/verify",
+  "POST /auth/signup",
+  "POST /auth/logout",
 ]);
 
 /**
@@ -109,8 +119,13 @@ function maskPhone(value: string): string {
 function redact(body: unknown): unknown {
   if (!body || typeof body !== "object" || Array.isArray(body)) return body;
   const copy: Record<string, unknown> = { ...(body as Record<string, unknown>) };
-  for (const field of ["authCode", "refreshToken"]) if (field in copy) copy[field] = "[redacted]";
-  if (typeof copy.contactPhone === "string") copy.contactPhone = maskPhone(copy.contactPhone);
+  // 0.13.0's phone login: the OTP code and the sign-up token are credentials, the number is someone's (rule 9).
+  for (const field of ["authCode", "refreshToken", "code", "signupToken"]) {
+    if (field in copy) copy[field] = "[redacted]";
+  }
+  for (const field of ["contactPhone", "phone"]) {
+    if (typeof copy[field] === "string") copy[field] = maskPhone(copy[field]);
+  }
   return copy;
 }
 

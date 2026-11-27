@@ -26,8 +26,14 @@ export type MessageValidator = (message: unknown) => string | null;
 
 /** The client's timings (ms). */
 export const LIVE_TIMING = {
-  /** Time sync and the sign of life a quiet drop needs (005: the server sends no heartbeat). */
-  pingEveryMs: 2000,
+  /**
+   * Time sync and the sign of life a quiet drop needs (005: the server sends no heartbeat): every 2 s while the page
+   * is visible and a followed drop is LIVE or PAUSED (0.13.0: `live.minPingIntervalMs`), every 5 s otherwise.
+   */
+  pingActiveMs: 2000,
+  pingIdleMs: 5000,
+  /** This many pings in a row without a pong: the socket is dead and replaced (0.13.0's ping rule, request 005). */
+  pongsMissedDead: 2,
   /** No message for this long → `stale` (TDD §9: the bid button goes `off`). */
   staleAfterMs: 3000,
   /** No message at all on a socket for this long → it is closed and replaced. */
@@ -61,8 +67,13 @@ export const LIVE_TIMING = {
 } as const;
 
 export interface LiveClientOptions {
-  /** The app's API client: `POST /live/ticket` before every connection attempt (no session → a spectator's). */
+  /** The app's API client: `POST /live/ticket` before every connection attempt (it needs a session, 0.13.0). */
   api: ApiClient;
+  /**
+   * Whether there is a session now (0.13.0, B21: no spectator tickets). Without one the client asks for no ticket and
+   * its drops show `stopped: "noSession"`; it connects once there is one (`onSessionWork` wakes it). Absent: always.
+   */
+  hasSession?: () => boolean;
   /** Default: the global WebSocket. */
   WebSocket?: LiveSocketConstructor;
   /** Check every server message against the contract (tests; development in F05b): `@drop/live/validate`. */
@@ -103,12 +114,21 @@ export interface LiveClientOptions {
   onSessionWork?: (began: () => void) => () => void;
 }
 
+export interface FollowOptions {
+  /**
+   * The drop is SCHEDULED and the user isn't registered (from REST): the server sends that `sub` its lifecycle
+   * messages only and never a snapshot (0.13.0), so no snapshot wait is armed for it (else it would replace the socket
+   * every 5 s) and the socket is judged by its pongs. Any follower without it turns the channel back into a room sub.
+   */
+  lifecycleOnly?: boolean;
+}
+
 export interface LiveClient {
   /**
    * Follow a drop: the first listener opens its channel (and the socket). Returns the unsubscribe. On a closed client
    * it opens nothing (F05c).
    */
-  subscribe(dropId: string, listener: () => void): () => void;
+  subscribe(dropId: string, listener: () => void, options?: FollowOptions): () => void;
   /** The drop's current view: the same object until something changes. */
   view(dropId: string): LiveDrop;
   /**
@@ -145,6 +165,8 @@ interface Channel {
   quiet: boolean;
   /** The server answered its `sub` with NOT_FOUND: never subscribed again (F05g R2). */
   notFound: boolean;
+  /** Followed lifecycle-only (`FollowOptions`): its `sub` gets no answer, so nothing waits for one. */
+  lifecycleOnly: boolean;
   staleTimer?: ReturnType<typeof setTimeout>;
   snapshotTimer?: ReturnType<typeof setTimeout>;
   lingerTimer?: ReturnType<typeof setTimeout>;
@@ -175,6 +197,7 @@ function socketUrl(
 
 export function createLiveClient({
   api,
+  hasSession,
   WebSocket: Socket = globalThis.WebSocket,
   validate,
   onSnapshot,
@@ -200,7 +223,16 @@ export function createLiveClient({
   /** The last attempt failed before a socket opened: on the network (G3 / C10 until data is fresh). */
   let networkFailed = false;
   let attempt = 0;
-  let pingTimer: ReturnType<typeof setInterval> | undefined;
+  let pingTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Pings sent on this socket since its last pong. */
+  let unanswered = 0;
+  /** When the last ping went (Date.now), and the cadence the next one was scheduled at. */
+  let lastPingAt = 0;
+  let pingCadenceMs: number = LIVE_TIMING.pingIdleMs;
+  /** No session at the last attempt: nothing connects until there is one (0.13.0). */
+  let noSession = false;
+  /** While `noSession`: the unsubscribe of the watch on the session's work. */
+  let sessionWatch: (() => void) | undefined;
   let replaceTimer: ReturnType<typeof setTimeout> | undefined;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
@@ -223,7 +255,12 @@ export function createLiveClient({
   const attempting = () => attemptGen !== null && attemptGen === generation;
 
   function connectionOf(channel: Channel): Connection {
-    const shown = channel.state.snapshot !== null && sync.offsetMs !== null;
+    // Something to show: the room, the lobby, or (lifecycle-only) a synced socket, with the server's clock known.
+    const held =
+      channel.state.snapshot !== null ||
+      channel.state.lobby !== null ||
+      (channel.lifecycleOnly && channel.syncedOn === generation);
+    const shown = held && sync.offsetMs !== null;
     if (shown && !channel.quiet) return "live";
     if (deviceOffline()) return "offline";
     if (shown) return "stale";
@@ -231,7 +268,7 @@ export function createLiveClient({
   }
 
   const stoppedOf = (channel: Channel): Stopped =>
-    channel.notFound ? "notFound" : replaced ? "replaced" : null;
+    channel.notFound ? "notFound" : replaced ? "replaced" : noSession ? "noSession" : null;
 
   function refresh(channel: Channel) {
     const connection = connectionOf(channel);
@@ -245,7 +282,9 @@ export function createLiveClient({
       view.you === channel.state.you &&
       view.phaseSoon === channel.state.phaseSoon &&
       view.pause === channel.state.pause &&
-      view.end === channel.state.end;
+      view.end === channel.state.end &&
+      view.lobby === channel.state.lobby &&
+      view.moved === channel.state.moved;
     if (same) return;
     channel.view = toView(channel.state, connection, sync.offsetMs, channel.view, stopped);
     for (const listener of [...channel.listeners]) {
@@ -265,23 +304,38 @@ export function createLiveClient({
     }
   }
 
+  /**
+   * The timers that judge a quiet socket stretch with the ping cadence (review L1, L2): at 2 s they are TDD §9's 3 s
+   * stale and the 6 s replace; at the idle 5 s the next pong is 3 s later, so they are 3 s longer.
+   */
+  const cadenceSlackMs = () => pingCadenceMs - LIVE_TIMING.pingActiveMs;
+
   function heard(channel: Channel) {
     channel.quiet = false;
     clearTimeout(channel.staleTimer);
     channel.staleTimer = setTimeout(() => {
       channel.quiet = true;
       refresh(channel);
-    }, LIVE_TIMING.staleAfterMs);
+    }, LIVE_TIMING.staleAfterMs + cadenceSlackMs());
   }
 
   /** Ask for a fresh snapshot (first `sub`, a gap, a new socket): the `you` held may be out of date. */
   function subscribeChannel(channel: Channel) {
     if (channel.notFound) return; // the server doesn't know it: asking again only counts toward its 1008 (R2)
-    channel.awaiting = true;
     channel.resyncAgain = false;
     channel.state = clearYou(channel.state);
     clearTimeout(channel.snapshotTimer);
-    channel.snapshotTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.snapshotWaitMs);
+    // Lifecycle-only (0.13.0): no answer comes, so none is awaited and its lifecycle messages apply as they arrive.
+    // Synced on this socket from the `sub`: its frames (pongs too) are its sign of life (review Q1, L2).
+    channel.awaiting = !channel.lifecycleOnly;
+    if (channel.lifecycleOnly) {
+      if (open) {
+        channel.syncedOn = generation;
+        heard(channel);
+      }
+    } else {
+      channel.snapshotTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.snapshotWaitMs);
+    }
     send({ type: "sub", dropId: channel.dropId });
     refresh(channel);
   }
@@ -320,7 +374,7 @@ export function createLiveClient({
 
   function onFrame(gen: number, data: unknown) {
     clearTimeout(replaceTimer);
-    replaceTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.replaceAfterMs);
+    replaceTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.replaceAfterMs + cadenceSlackMs());
     // Any frame on the socket a drop is synced on is a sign of life for it — even one we can't use.
     for (const channel of channels.values()) if (channel.syncedOn === gen) heard(channel);
     handle(gen, data);
@@ -343,6 +397,7 @@ export function createLiveClient({
     }
 
     if (message.type === "pong") {
+      unanswered = 0;
       const before = sync.offsetMs;
       sync.pong(message, Date.now());
       if (sync.offsetMs !== before) channels.forEach(schedulePhaseForce);
@@ -352,7 +407,12 @@ export function createLiveClient({
     const channel = channels.get(message.dropId);
     if (!channel) return;
     // Resyncing: drop events are in the snapshot that answers the `sub` — but a newer bid's clock and leader show now.
-    if (channel.awaiting && message.type !== "snapshot" && message.type !== "you") {
+    if (
+      channel.awaiting &&
+      message.type !== "snapshot" &&
+      message.type !== "you" &&
+      message.type !== "lobby"
+    ) {
       if (message.type === "bid") {
         channel.state = foldAhead(channel.state, message);
         schedulePhase(channel);
@@ -368,17 +428,24 @@ export function createLiveClient({
       return;
     }
     channel.state = state;
-    if (outcome === "applied" && message.type === "snapshot") {
+    // A `lobby` answers a `sub` too (0.13.0: a LIVE or PAUSED drop the user hasn't joined), without a `you`.
+    if (outcome === "applied" && (message.type === "snapshot" || message.type === "lobby")) {
       channel.awaiting = false;
       clearTimeout(channel.snapshotTimer);
       channel.syncedOn = gen;
+      quickenPing(); // first: a running drop's stale and replace timers are the 2 s cadence's
       heard(channel);
       syncedAt ??= Date.now();
       networkFailed = false;
-      tell("onSnapshot", () => onSnapshot?.(channel.dropId, message, channel.state.you));
+      if (message.type === "snapshot") {
+        tell("onSnapshot", () => onSnapshot?.(channel.dropId, message, channel.state.you));
+      }
+      quickenPing();
       // A resync asked while this answer was on its way: ask again (the `you` that follows still applies).
       if (channel.resyncAgain && !closed) subscribeChannel(channel);
     }
+    // `started`, `resumed`: the drop runs now.
+    if (outcome === "applied") quickenPing();
     const end = channel.state.end;
     if (outcome === "applied" && end !== null && end.type !== before.end?.type) {
       tell("onEnd", () => onEnd?.(channel.dropId, end));
@@ -428,7 +495,8 @@ export function createLiveClient({
     // single-use ticket and a round trip on 3G), or go out for the next identity after waiting for its token.
     ticketAbort?.abort();
     ticketAbort = null;
-    clearInterval(pingTimer);
+    clearTimeout(pingTimer);
+    unanswered = 0;
     clearTimeout(replaceTimer);
     for (const channel of channels.values()) {
       channel.awaiting = false;
@@ -472,6 +540,13 @@ export function createLiveClient({
 
   async function connect() {
     if (replaced || attempting() || socket !== null || channels.size === 0) return;
+    // 0.13.0 (B21): no ticket without a session. The session's next work (a sign-in) wakes the client.
+    noSession = hasSession !== undefined && !hasSession();
+    if (noSession) {
+      watchForSession();
+      refreshAll();
+      return;
+    }
     const gen = ++generation;
     attemptGen = gen;
     const abort = new AbortController();
@@ -536,6 +611,13 @@ export function createLiveClient({
     if (gen !== generation) return;
     if (ticket === null) {
       const problem = toProblem(failure);
+      // The session settled signed out while the ticket waited for it (0.13.0: a 401): wait for a session, no backoff.
+      if (hasSession !== undefined && !hasSession()) {
+        noSession = true;
+        watchForSession();
+        refreshAll();
+        return;
+      }
       if (problem.code !== "NETWORK") tell("onTicketError", () => onTicketError?.(problem));
       // A busy 503 (or a 429) says when to come back: never sooner (the contract's Retry-After).
       const retryAfterS = "retryAfterS" in problem ? (problem.retryAfterS ?? 0) : 0;
@@ -568,12 +650,11 @@ export function createLiveClient({
       }
       networkFailed = false;
       clearTimeout(replaceTimer);
-      replaceTimer = setTimeout(() => replaceSocket(), LIVE_TIMING.replaceAfterMs);
-      send({ type: "ping", t0: sync.ping(Date.now()) });
-      pingTimer = setInterval(
-        () => send({ type: "ping", t0: sync.ping(Date.now()) }),
-        LIVE_TIMING.pingEveryMs,
+      replaceTimer = setTimeout(
+        () => replaceSocket(),
+        LIVE_TIMING.replaceAfterMs + cadenceSlackMs(),
       );
+      ping();
       channels.forEach(subscribeChannel);
     };
     next.onmessage = (event) => {
@@ -590,6 +671,57 @@ export function createLiveClient({
       if (event.code === 4409) replaced = true;
       retry(!wasOpen);
     };
+  }
+
+  /** No session: when the session next works (a sign-in) and then has one, connect at once. */
+  function watchForSession() {
+    if (sessionWatch !== undefined || onSessionWork === undefined) return;
+    sessionWatch = onSessionWork(() => {
+      void Promise.resolve(waitForSession?.() ?? undefined)
+        .catch(() => undefined)
+        .then(() => {
+          if (closed || !hasSession?.()) return;
+          sessionWatch?.();
+          sessionWatch = undefined;
+          noSession = false;
+          retryNow();
+        });
+    });
+  }
+
+  /** A followed drop is running (LIVE or PAUSED, from the room or the lobby): pings go every 2 s, else 5 s. */
+  const running = (channel: Channel) => {
+    if (channel.state.end !== null) return false; // ended outside the room: the lobby's status stays LIVE (L4)
+    const status = channel.state.snapshot?.status ?? channel.state.lobby?.status;
+    return status === "LIVE" || status === "PAUSED";
+  };
+  const pingEveryMs = () =>
+    !pageHidden() && [...channels.values()].some(running)
+      ? LIVE_TIMING.pingActiveMs
+      : LIVE_TIMING.pingIdleMs;
+
+  /**
+   * One ping, then the next at the cadence that holds then. `pongsMissedDead` pings in a row without a pong: the
+   * socket is dead (0.13.0's rule; a lifecycle-only sub has nothing else to judge it by).
+   */
+  function ping() {
+    clearTimeout(pingTimer);
+    if (!open) return;
+    if (unanswered >= LIVE_TIMING.pongsMissedDead) return replaceSocket();
+    unanswered += 1;
+    lastPingAt = Date.now();
+    send({ type: "ping", t0: sync.ping(lastPingAt) });
+    pingCadenceMs = pingEveryMs();
+    pingTimer = setTimeout(ping, pingCadenceMs);
+  }
+
+  /** A drop started running (or the page came back): bring the next ping forward to the 2 s cadence. */
+  function quickenPing() {
+    if (!open || pingCadenceMs === LIVE_TIMING.pingActiveMs) return;
+    if (pingEveryMs() !== LIVE_TIMING.pingActiveMs) return;
+    clearTimeout(pingTimer);
+    pingCadenceMs = LIVE_TIMING.pingActiveMs;
+    pingTimer = setTimeout(ping, Math.max(0, lastPingAt + pingCadenceMs - Date.now()));
   }
 
   /** Back online, or the page is visible again: don't wait out the backoff. */
@@ -635,7 +767,7 @@ export function createLiveClient({
     clearTimeout(hiddenTimer);
     hiddenTimer = undefined;
     // A socket that slept in the background: ask for a sign of life now rather than at the next (throttled) ping.
-    if (open) send({ type: "ping", t0: sync.ping(Date.now()) });
+    if (open) ping();
     retryNow();
   };
   const onOffline = () => refreshAll();
@@ -688,7 +820,7 @@ export function createLiveClient({
   }
 
   return {
-    subscribe(dropId, listener) {
+    subscribe(dropId, listener, options = {}) {
       // A closed client stays closed (a subscribe from an effect committed before the rebuild, say): nothing opens.
       if (closed) return () => {};
       let channel = channels.get(dropId);
@@ -703,6 +835,7 @@ export function createLiveClient({
           syncedOn: -1,
           quiet: true,
           notFound: false,
+          lifecycleOnly: options.lifecycleOnly === true,
         };
         channels.set(dropId, channel);
         idle.delete(dropId); // the channel holds that view now
@@ -715,6 +848,11 @@ export function createLiveClient({
           refresh(channel); // 4409: it shows why nothing connects (R3)
         else if (open) subscribeChannel(channel);
         else if (reconnectTimer === undefined) connectWhenAllowed(); // else the backoff's attempt subscribes it
+      }
+      // A room follower on a lifecycle-only channel (the user joined): ask for the room now.
+      else if (channel.lifecycleOnly && options.lifecycleOnly !== true) {
+        channel.lifecycleOnly = false;
+        if (open) subscribeChannel(channel);
       }
       const current = channel;
       clearTimeout(current.lingerTimer);
@@ -737,6 +875,8 @@ export function createLiveClient({
     },
     close() {
       closed = true;
+      sessionWatch?.();
+      sessionWatch = undefined;
       for (const channel of [...channels.values()]) {
         clearTimeout(channel.lingerTimer);
         channel.listeners.clear();

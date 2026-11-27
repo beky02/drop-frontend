@@ -57,7 +57,8 @@ function setup(fakeOptions: FakeLiveOptions = {}, random = () => 0) {
   });
   const snapshots: number[] = [];
   const client = createLiveClient({
-    api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+    // 0.13.0 (B21): a ticket needs a session.
+    api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
     WebSocket: fake.WebSocket,
     validate: createSchemaValidator(),
     random,
@@ -290,7 +291,10 @@ describe("AC 3 — stale and reconnect", () => {
     ]);
   });
 
-  it("a silent socket goes stale at 3 s and is replaced at 6 s", async () => {
+  // 0.13.0 (request 005's answer): two pings in a row without a pong = dead. The silent socket (quiet from 0.5 s,
+  // pongs too) leaves its pings at 2 s and 4 s unanswered: at 6 s, where a third would go, it is replaced, before the
+  // quiet-socket backstop (6 s after its last frame, about 6.5 s).
+  it("a silent socket goes stale at 3 s and is replaced once two pings in a row go unanswered", async () => {
     const { fake, client, story } = setup();
     fake.play(silentScript(story));
     const drop = follow(client);
@@ -301,13 +305,15 @@ describe("AC 3 — stale and reconnect", () => {
     expect(drop.view.connection).toBe("live");
     await runTo(last + 3000);
     expect(drop.view.connection).toBe("stale");
-    await runTo(last + 5999); // the plan's 6 s, not LIVE_TIMING's
-
     expect(fake.connections).toHaveLength(1);
     expect(fake.connections[0]!.closedAt).toBeNull();
-    await runTo(last + 6000);
-    await run(5);
+    // Not at the first miss: the ping at 4 s finds one unanswered and still goes (review Q4).
+    await runTo(last + 5800);
+    expect(fake.connections[0]!.closedAt).toBeNull();
+
+    await runTo(last + 5999);
     expect(fake.connections[0]!.state).toBe("closed");
+    // (The silent fake records nothing after 0.5 s; the backstop would only fire 6 s after its last frame.)
     await run(LIVE_TIMING.backoffMs[0] + 100);
     expect(fake.connections).toHaveLength(2);
     expect(drop.view.connection).toBe("live");
@@ -411,7 +417,7 @@ describe("AC 3 — stale and reconnect", () => {
       createLiveClient({
         api: createApiClient({
           baseUrl: MOCK_BASE_URL,
-          getToken: () => null,
+          getToken: () => "mock-access-1",
           fetch: async () =>
             Response.json({
               ticket: "t-1",
@@ -723,7 +729,7 @@ describe("review round 1 — minors", () => {
     const client = createLiveClient({
       api: createApiClient({
         baseUrl: MOCK_BASE_URL,
-        getToken: () => null,
+        getToken: () => "mock-access-1",
         fetch: async () =>
           ++calls === 1
             ? Response.json(
@@ -860,7 +866,8 @@ describe("review round 1 — minors", () => {
     const fake = createFakeLive();
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const client = createLiveClient({
-      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+      // 0.13.0 (B21): a ticket needs a session.
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
       WebSocket: fake.WebSocket,
       onSnapshot: () => {
         throw new TypeError("GET /wallet failed: Bearer secret-token");
@@ -890,7 +897,7 @@ describe("F05b — what the app hears from the client", () => {
     const client = createLiveClient({
       api: createApiClient({
         baseUrl: MOCK_BASE_URL,
-        getToken: () => null,
+        getToken: () => "mock-access-1",
         fetch: async () => {
           at.push(Date.now());
           return answers[Math.min(calls++, answers.length - 1)]!();
@@ -928,7 +935,8 @@ describe("F05b — what the app hears from the client", () => {
     const fake = createFakeLive();
     const heard: [string, number, number | null][] = [];
     const client = createLiveClient({
-      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+      // 0.13.0 (B21): a ticket needs a session.
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
       WebSocket: fake.WebSocket,
       validate: createSchemaValidator(),
       random: () => 0,
@@ -960,7 +968,8 @@ describe("F05b — what the app hears from the client", () => {
     const story = liveStory({ dropId: DROP, startedAtMs: fake.serverNow() - 2_200_000 });
     const ends: [string, string][] = [];
     const listening = createLiveClient({
-      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null }),
+      // 0.13.0 (B21): a ticket needs a session.
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" }),
       WebSocket: fake.WebSocket,
       validate: createSchemaValidator(),
       onEnd: (dropId, end) => ends.push([dropId, end.type]),
@@ -1129,7 +1138,7 @@ describe("close() is final (F05c)", () => {
       const client: LiveClient = createLiveClient({
         api: createApiClient({
           baseUrl: MOCK_BASE_URL,
-          getToken: () => null,
+          getToken: () => "mock-access-1",
           fetch: slowTickets([0]).fetch, // in memory: a real fetch keeps timers of its own (keep-alive)
         }),
         WebSocket: fake.WebSocket,
@@ -1522,7 +1531,7 @@ describe("contract 0.6.0–0.10.0 (F05g)", () => {
   });
 
   it("R3: after close 4409 no ticket and no socket, whatever the wait; the view says replaced", async () => {
-    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null });
+    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "mock-access-1" });
     const post = vi.spyOn(api, "POST");
     const fake = createFakeLive();
     const client = createLiveClient({ api, WebSocket: fake.WebSocket, random: () => 0 });
@@ -1676,5 +1685,288 @@ describe("resync: the user's state again after joining while watching (F07a)", (
     expect(
       validate(story.scheduled(-600, { isRegistered: false, registeredCount: 2141 })),
     ).toBeNull();
+  });
+});
+
+// F23 AC 3: contract 0.13's socket rules (B21, B25): the lobby, lifecycle-only subs, a postpone that moves the start,
+// a paused clock from `remainingMs`, the ping cadence and the missed pongs, and no ticket without a session.
+describe("contract 0.13 (F23)", () => {
+  it("a lobby answers the sub and its ticks replace it: the view is the lobby's clock and counts, no room", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "lobby",
+      dropId: DROP,
+      subReplies: [{ messages: [story.lobby(3410, 2200)] }],
+      steps: [
+        {
+          afterMs: 1000,
+          do: "send",
+          messages: [story.lobbyTick(3411, 2201, { registeredCount: 1290 })],
+        },
+      ],
+    });
+    const drop = follow(client);
+    await run(500);
+    expect(drop.view).toMatchObject({ mode: "lobby", snapshot: null, you: null, status: "LIVE" });
+    expect(drop.view.lobby).toMatchObject({
+      bidCount: 3410,
+      registeredCount: 1284,
+      joinOpen: true,
+    });
+    expect(drop.view.connection).toBe("live");
+    await run(1000);
+    expect(drop.view.lobby).toMatchObject({
+      type: "lobby.tick",
+      bidCount: 3411,
+      registeredCount: 1290,
+    });
+    // The clock: the tick's deadline (2201 + 52 s) on the server's clock.
+    expect(Math.round(drop.view.remainingMs(Date.now())! / 1000)).toBe(52);
+    // No snapshot wait replaced the socket: the lobby answered the sub.
+    await run(10_000);
+    expect(fake.connections).toHaveLength(1);
+    expect(fake.subs(DROP)).toBe(1);
+  });
+
+  it("a lifecycle message ahead of the lobby's seq isn't a gap (no re-sub); on a room sub it is one", async () => {
+    const lobby = setup();
+    lobby.fake.play({
+      name: "lobby-ahead",
+      dropId: DROP,
+      subReplies: [{ messages: [lobby.story.lobby(3410, 2200)] }],
+      steps: [{ afterMs: 500, do: "send", messages: [lobby.story.paused(3415, 2201)] }],
+    });
+    const inLobby = follow(lobby.client);
+    await run(2000);
+    expect(lobby.fake.subs(DROP)).toBe(1);
+    expect(inLobby.view.lobby).toMatchObject({ status: "PAUSED" });
+    expect(inLobby.view.remainingMs(Date.now())).toBe(52_000); // the pause's own remainingMs
+    lobby.client.close();
+
+    const room = setup();
+    room.fake.play({
+      name: "room-ahead",
+      dropId: DROP,
+      subReplies: [{ messages: [room.story.snapshot(3410, 2200)] }],
+      steps: [{ afterMs: 500, do: "send", messages: [room.story.paused(3415, 2201)] }],
+    });
+    follow(room.client);
+    await run(2000);
+    expect(room.fake.subs(DROP)).toBe(2); // the gap's re-sub
+  });
+
+  it("a lifecycle-only sub (SCHEDULED, not joined) never replaces its socket in 30 s, and takes its lifecycle messages", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "lifecycle-only",
+      dropId: DROP,
+      subReplies: [{ messages: [] }],
+      steps: [{ afterMs: 20_000, do: "send", messages: [story.postponed(0, -600, 86_400)] }],
+    });
+    const views: LiveDrop[] = [];
+    client.subscribe(DROP, () => views.push(client.view(DROP)), { lifecycleOnly: true });
+    await run(1000);
+    expect(client.view(DROP).connection).toBe("live"); // its pongs are its sign of life (review Q1, L2)
+    for (let s = 1; s < 30; s += 1) {
+      await run(1000);
+      expect(client.view(DROP).connection, `at ${s + 1} s`).toBe("live");
+    }
+    expect(fake.connections).toHaveLength(1);
+    expect(fake.connections[0]!.state).toBe("open");
+    expect(fake.subs(DROP)).toBe(1);
+    expect(client.view(DROP).moved).toMatchObject({ startAt: story.at(86_400) });
+    expect(client.view(DROP).end).toBeNull();
+  });
+
+  it("postponed with a new start moves the room's start and ends nothing; without one (before B25) it ends the drop", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "moved",
+      dropId: DROP,
+      subReplies: [{ messages: [story.scheduled(-600)] }],
+      steps: [{ afterMs: 500, do: "send", messages: [story.postponed(0, -599, 86_400)] }],
+    });
+    const drop = follow(client);
+    await run(1500);
+    expect(drop.view.status).toBe("SCHEDULED");
+    expect(drop.view.snapshot?.startAt).toBe(story.at(86_400));
+    expect(drop.view.moved).toMatchObject({ postponedFromStartAt: story.at(0) });
+    expect(drop.view.end).toBeNull();
+    // Once it starts, the move is history (review Q5).
+    fake.push(story.started());
+    await run(500);
+    expect(drop.view.status).toBe("LIVE");
+    expect(drop.view.moved).toBeNull();
+    client.close();
+
+    const old = setup();
+    old.fake.play({
+      name: "funding-gate",
+      dropId: DROP,
+      subReplies: [{ messages: [old.story.scheduled(-1800)] }],
+      steps: [{ afterMs: 500, do: "send", messages: [old.story.postponed(0, -1799)] }],
+    });
+    const ended = follow(old.client);
+    await run(1500);
+    expect(ended.view.status).toBe("POSTPONED");
+    expect(ended.view.end).toMatchObject({ type: "postponed" });
+  });
+
+  it("a paused room reads the clock's time left from the pause's remainingMs", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "paused",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [{ afterMs: 500, do: "send", messages: [story.paused(3410, 2201, 41_250)] }],
+    });
+    const drop = follow(client);
+    await run(1500);
+    expect(drop.view.status).toBe("PAUSED");
+    expect(drop.view.remainingMs(Date.now())).toBe(41_250);
+    await run(10_000);
+    expect(drop.view.remainingMs(Date.now())).toBe(41_250); // frozen
+  });
+
+  it("pings every 2 s while a followed drop runs and the page is visible, every 5 s otherwise", async () => {
+    const running = setup();
+    running.fake.play({
+      name: "running",
+      dropId: DROP,
+      subReplies: [{ messages: [running.story.snapshot(3410, 2200)] }],
+      steps: [],
+    });
+    follow(running.client);
+    await run(100);
+    const at0 = running.fake.received.filter((m) => m.type === "ping").length;
+    await run(10_000);
+    expect(running.fake.received.filter((m) => m.type === "ping").length - at0).toBe(5);
+    running.client.close();
+
+    const scheduled = setup();
+    scheduled.fake.play({
+      name: "scheduled",
+      dropId: DROP,
+      subReplies: [{ messages: [scheduled.story.scheduled(-600)] }],
+      steps: [],
+    });
+    const quiet = follow(scheduled.client);
+    await run(100);
+    const s0 = scheduled.fake.received.filter((m) => m.type === "ping").length;
+    for (let s = 0; s < 10; s += 1) {
+      await run(1000);
+      // The stale timer stretches with the cadence: no stale between the 5 s pongs (review L2).
+      expect(quiet.view.connection, `at ${s + 1} s`).toBe("live");
+    }
+    expect(scheduled.fake.received.filter((m) => m.type === "ping").length - s0).toBe(2);
+  });
+
+  it("asks for no ticket without a session; the session's sign-in work wakes it and it connects", async () => {
+    const fake = createFakeLive({ validateClient: createSchemaValidator("ClientMessage") });
+    let token: string | null = null;
+    let wake: (() => void) | undefined;
+    const client = createLiveClient({
+      api: createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => token }),
+      WebSocket: fake.WebSocket,
+      validate: createSchemaValidator(),
+      random: () => 0,
+      hasSession: () => token !== null,
+      waitForSession: () => null,
+      onSessionWork: (began) => {
+        wake = began;
+        return () => (wake = undefined);
+      },
+    });
+    clients.push(client);
+    const drop = follow(client);
+    await run(5000);
+    expect(drop.view.stopped).toBe("noSession");
+    expect(fake.connections).toHaveLength(0);
+    expect(mock.log.filter((entry) => entry.op === "POST /live/ticket")).toEqual([]);
+
+    token = "mock-access-1";
+    wake?.();
+    await run(1000);
+    expect(fake.connections).toHaveLength(1);
+    expect(drop.view.stopped).toBeNull();
+  });
+
+  it("maxBids comes from you.maxBids (B20), else the ladder's length", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "max-bids",
+      dropId: DROP,
+      subReplies: [{ messages: [story.snapshot(3410, 2200)] }],
+      steps: [{ afterMs: 500, do: "send", messages: [story.you(3410, 2200, { maxBids: 8 })] }],
+    });
+    const drop = follow(client);
+    await run(200);
+    expect(drop.view.maxBids).toBe(10);
+    await run(1000);
+    expect(drop.view.maxBids).toBe(8);
+  });
+
+  it("at the idle cadence a healthy socket on 3G jitter (100 / 1400 ms down) isn't replaced (review L1)", async () => {
+    let down = 0;
+    const { fake, client, story } = setup({
+      latencyMs: (direction) => (direction === "down" ? ((down += 1) % 2 === 0 ? 1400 : 100) : 50),
+    });
+    fake.play({
+      name: "jitter",
+      dropId: DROP,
+      subReplies: [{ messages: [story.scheduled(-600)] }],
+      steps: [],
+    });
+    follow(client);
+    await run(30_000);
+    expect(fake.connections).toHaveLength(1);
+  });
+
+  it("a fresh paused lobby doesn't read an older pause's remainingMs; a tick sent before the pause is ignored (review L3)", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "lobby-pauses",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.lobby(3410, 2200)] },
+        {
+          messages: [
+            story.lobby(3410, 2260, {
+              status: "PAUSED",
+              pausedAt: story.at(2250),
+              deadlineAt: story.at(2270),
+            }),
+          ],
+        },
+      ],
+      steps: [
+        { afterMs: 500, do: "send", messages: [story.paused(3410, 2201, 41_250)] },
+        // A tick from before the pause, delivered after it (reordered around a handover): older, ignored.
+        { afterMs: 600, do: "send", messages: [story.lobbyTick(3410, 2200)] },
+      ],
+    });
+    const drop = follow(client);
+    await run(1000);
+    expect(drop.view.lobby).toMatchObject({ status: "PAUSED" });
+    expect(drop.view.remainingMs(Date.now())).toBe(41_250);
+    // A re-sub (say after a reconnect) is answered with the lobby of a later pause: 20 s left, not the old 41.25 s.
+    client.resync(DROP);
+    await run(500);
+    expect(drop.view.pause).toBeNull();
+    expect(drop.view.remainingMs(Date.now())).toBe(20_000);
+  });
+
+  it("closed outside the room: the view's status is CLOSED and pings slow to the idle cadence (review L4)", async () => {
+    const { fake, client, story } = setup();
+    fake.play({
+      name: "lobby-closed",
+      dropId: DROP,
+      subReplies: [{ messages: [story.lobby(3410, 2200)] }],
+      steps: [{ afterMs: 500, do: "send", messages: [story.closed(3410, 2201, "Meron_19")] }],
+    });
+    const drop = follow(client);
+    await run(1000);
+    expect(drop.view.status).toBe("CLOSED");
+    expect(drop.view.end).toMatchObject({ type: "closed" });
   });
 });

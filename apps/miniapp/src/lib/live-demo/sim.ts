@@ -41,7 +41,10 @@ export const SIM_PHASES: Record<SimSpeed, readonly Phase[]> = {
 };
 /** From "Run a drop" to the start (F06h plan D2): time to find it on Home, join it and wait in the waiting room. */
 export const SIM_LEAD_S: Record<SimSpeed, number> = { fast: 45, real: 120 };
-/** The hard stop (contract `maxDurationS`): far past where the bots give up. Real keeps the mock drop's own. */
+/**
+ * The drop's `maxDurationS` as served until B26 (far past where the bots give up; real keeps the mock drop's own).
+ * The sim plays the V2 rule already: no bid is clamped by it (F23, so F37 touches no caller).
+ */
 const FAST_MAX_DURATION_S = 600;
 /**
  * How long before a phase starts its `phase.soon` goes out. The contract says 60 s; the fast drop's phases are 20–30 s
@@ -215,7 +218,7 @@ export function mockView(db: MockDb, dropId: string): RoomView {
 interface Run {
   readonly speed: SimSpeed;
   readonly phases: readonly Phase[];
-  readonly maxDurationS: number;
+  readonly maxDurationS: number | null;
   /** When the drop starts (scheduled) or started. */
   readonly startAtMs: number;
   /** The seq the drop started at (above every seq sent before): its bid count is `seq − base`. */
@@ -474,7 +477,6 @@ export function createSimulatedDrop({
       ...clock(r, nowMs),
       currentDeadlineMs: r.deadlineMs,
       phases: r.phases,
-      maxDurationS: r.maxDurationS,
     }).deadlineMs;
     r.leader = handle;
     const message = bid(r, nowMs, handle, null);

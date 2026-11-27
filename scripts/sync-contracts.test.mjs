@@ -629,16 +629,32 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     expect(() => readMarks(openapi, ws)).toThrow(message);
   });
 
-  it("on today's contracts/ every table is empty, and so is the committed file", async () => {
+  // Empty on 0.12.1 (F22c); 0.13.x carries drop-backend's marks (its CHANGELOG lists each with its task).
+  it("on today's contracts/ the tables hold 0.13's marks, and the committed file is exactly them", async () => {
     const openapi = readFileSync(join(REPO, "contracts", "openapi.yaml"), "utf8");
     const ws = readFileSync(join(REPO, "contracts", "ws-events.schema.json"), "utf8");
 
     const { tables, pending } = readMarks(parse(openapi), JSON.parse(ws));
-    expect(tables).toEqual(EMPTY_TABLES);
-    expect(pending).toEqual([]);
+    expect(Object.keys(tables).sort()).toEqual(Object.keys(EMPTY_TABLES).sort());
+    expect(tables.operations).toMatchObject({
+      "GET /winners": "B23",
+      "POST /auth/otp/verify": "B16",
+    });
+    expect(tables.wsMessages).toEqual({ "ws:lobby": "B21", "ws:lobby.tick": "B21" });
+    expect(tables.wsProperties).toMatchObject({
+      "ws:paused.remainingMs": "B21",
+      "ws:postponed.startAt": "B25",
+    });
+    expect(pending.length).toBeGreaterThan(0);
     const committed = readFileSync(join(REPO, GENERATED.marks), "utf8");
     expect(committed).toBe(await generateMarks(openapi, ws, CURRENT));
-    expect(evaluate(committed)).toEqual({ NOT_IMPLEMENTED: EMPTY_TABLES, PENDING: [] });
+    const generated = evaluate(committed);
+    expect(generated.NOT_IMPLEMENTED).toEqual(tables);
+    expect(generated.PENDING).toEqual(pending);
+    // F22c C1: a `$ref`'d body's component, so its marked fields gate the operation (PreferencesPatch, B22).
+    expect(generated.REQUEST_BODY_SCHEMAS).toMatchObject({
+      "PATCH /me/preferences": "PreferencesPatch",
+    });
   });
 
   it("a refused mark fails the sync and writes nothing", SLOW, () => {
@@ -686,8 +702,8 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
 
       expect(run.status, run.out).toBe(0);
       const { NOT_IMPLEMENTED } = evaluate(readFileSync(join(root, GENERATED.marks), "utf8"));
-      expect(NOT_IMPLEMENTED.operations).toEqual({ "GET /drops": "B19" });
-      expect(NOT_IMPLEMENTED.properties).toEqual({ "Problem.lateByMs": "B21" });
+      expect(NOT_IMPLEMENTED.operations).toMatchObject({ "GET /drops": "B19" });
+      expect(NOT_IMPLEMENTED.properties).toMatchObject({ "Problem.lateByMs": "B21" });
       expect(sync(root, { args: ["--check-generated"] }).status).toBe(0);
 
       rewrite(root, GENERATED.marks, (t) => t.replace('"B19"', '"B20"'));

@@ -2,6 +2,7 @@
 // the separate `@drop/api/mocks*` entries (F01c, F01d), never imported from here. See README.md.
 export { createApiClient, type ApiClient, type ApiClientOptions } from "./client";
 export { MOCK_BASE_URL } from "./constants";
+export { isImplemented, taskOf, type MarkKind } from "./implemented";
 export {
   idempotencyHeader,
   isIdempotencyKey,

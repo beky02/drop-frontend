@@ -1,7 +1,7 @@
 ---
 id: F23
 title: "Contract 0.13.0: sync and the breaking changes"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F22, F20e] # F20f dropped (the owner, 26 Nov 2026)
 lane: B
 backend: [B17] # 0.13.0 on drop-backend main; B21 (lobby, tickets) and B20 (live joins) to run it live
@@ -99,10 +99,16 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
    without a session.
 4. `clock.test.ts`: `newDeadline` with `maxDurationS: null` never clamps; with a number, every golden row passes as
    before.
-5. e2e: today's live room shows the lobby for a non-player (`checkScreen()` en and am); the waiting room, the demo
-   panel's rooms and the sim run on the new shapes (`live-room.spec.ts`, `wait-room.spec.ts`, `live-demo.spec.ts`).
+5. ~~e2e: today's live room shows the lobby…~~ → [F23a](../F23a/spec.md) AC 1 (split at the plan gate, 26 Nov 2026).
+   Here: today's e2e (live room, waiting room, demo panel, sim) still passes on F23's client and MSW.
 6. The list of deleted and rewritten test files, each with one line on why, is in report.md.
 7. `pnpm verify` passes.
+
+## Split (the plan gate, 26 Nov 2026)
+The diff passed ~1,500 lines and the plan ~4 h (the owner's speed-up line), so the Notes' split applies, moved one
+step: F23 keeps the sync, the gate, MSW, `packages/live`'s client rules and core-ts; [F23a](../F23a/spec.md) takes the
+fake live server, the sim, the demo rooms, today's live room and waiting room, and their e2e (AC 5). Main stays green:
+today's fakes (and the real server before B21) still send everyone a snapshot, which F23's client reads as before.
 
 ## Notes
 - If the diff passes about 1,500 lines, the plan gate splits the live part (`packages/live`, fake-live, sim, today's

@@ -34,6 +34,20 @@ function summary(db: MockDb, drop: S["DropDetail"], signedIn: boolean): S["DropS
 const endedAt = (db: MockDb, drop: S["DropDetail"]) =>
   Date.parse(db.results[drop.id]?.closedAt ?? drop.deadlineAt ?? drop.startAt);
 
+/** Crockford's base 32 without I, L, O, U (the contract's code alphabet). */
+const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+/** A stable `DR-XXXXX` for a fixture drop, from its uuid's first 25 bits (F25 gives the fixtures real codes). */
+export function dropCode(dropId: string): string {
+  let bits = parseInt(dropId.replace(/-/g, "").slice(0, 7), 16) >>> 3;
+  let code = "";
+  for (let i = 0; i < 5; i += 1) {
+    code = CROCKFORD[bits & 31] + code;
+    bits >>>= 5;
+  }
+  return `DR-${code}`;
+}
+
 export function createHandlers({ ctx, http, db }: HandlerKit) {
   return {
     "GET /drops": http.get("/drops", (info) =>
@@ -97,6 +111,20 @@ export function createHandlers({ ctx, http, db }: HandlerKit) {
         return info.response(200).json({
           url: `https://drop.test/drop/?id=${drop.id}`,
           text: `${drop.product.name} · DROP`,
+        });
+      }),
+    ),
+
+    // The fixtures carry no `code` until F25: each drop's is derived from its id (`dropCode`), so a code still
+    // finds one drop, as the server's does.
+    "GET /drops/by-code/{code}": http.get("/drops/by-code/{code}", (info) =>
+      serve(ctx, "GET /drops/by-code/{code}", info, () => {
+        const drop = Object.values(db().drops).find((d) => dropCode(d.id) === info.params.code);
+        if (!drop) return info.response(404).json(problemBody(404, "NOT_FOUND"), PROBLEM_INIT);
+        const signedIn = isSignedIn(info.request);
+        return info.response(200).json({
+          ...drop,
+          ...(signedIn ? { isRegistered: Boolean(db().myDrops[drop.id]) } : {}),
         });
       }),
     ),

@@ -14,4 +14,7 @@ export const REQUESTS = {
     c.PUT("/me/limits", { params: { header: key() }, body: { dailyLimitSantim: 20000 } }),
   "POST /me/break": (c) =>
     c.POST("/me/break", { params: { header: key() }, body: { duration: "24h" } }),
+  "PATCH /me/handle": (c) =>
+    c.PATCH("/me/handle", { params: { header: key() }, body: { handle: "Selam_43" } }),
+  "GET /me/drops": (c) => c.GET("/me/drops", { params: { query: { tab: "active" } } }),
 } satisfies Record<keyof typeof OPERATIONS, Send>;
