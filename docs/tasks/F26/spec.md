@@ -1,7 +1,7 @@
 ---
 id: F26
 title: "Home and the Drops tab"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # split into F26a (Home) and F26b (Drops), 27 Nov 2026; todo → in_progress → planned → verifying → done | blocked
 depends_on: [F24, F25]
 lane: A
 backend: [B19, B21, B22, B23]
@@ -24,7 +24,7 @@ owns:
 frames: ["V2Home", "V2HomeFirst", "V2Drops"]
 touches_money: true # money-reviewer: fees on the CTAs, the `nextFeeSantim` lines, WalletChip's low threshold, money copy
 touches_live: true # true → live-clock-reviewer (live cards' lobby clocks, ≤ 10 subscriptions)
-touches_ui: true # true → design-match + a11y-i18n
+touches_ui: true # true → design-match (checkScreen() replaces a11y-i18n, the owner 26 Nov)
 touches_api: true # true → contract-keeper (`GET /me/drops`, `GET /winners`, `PATCH /me/preferences`, lobby messages)
 touches_security: true # true → security-reviewer (winners' masks)
 ---
@@ -80,7 +80,7 @@ the API and never shows a live room to someone who hasn't paid.
   which runs alongside). The lists come from F25's `GET /drops` query, which already pages to the last page; list
   fixtures come from F25's `areas/drops/`, or from a test-local `server.use` in this task's own tests.
 - **Moved check (plan §5):** the FilterChips one-line check (no wrap, scrolls sideways) at 360 px in am and en. The
-  skeleton's reduced-motion check (F20c, `home.spec.ts`) stays on the V2 Home.
+  skeleton's reduced-motion check (F20f, `home.spec.ts`) stays on the V2 Home.
 
 Out (do not build here):
 - The starter card and starter step (parked, O2); the practice step (F35); `/me/drops` itself (F30); `/winners` (F31).
@@ -113,8 +113,9 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 - Step 1's copy ("Signed in with telebirr") is reworded for phase 1 from `Me.verification`; draft en + am here.
 - This task adds the `/me/drops` and `/winners` handlers (Home needs them first); F30 and F31 extend them (F25's
   Out line says so).
-- V1 Home's Tabs check (F20c) goes with V1 Home; no real-browser Tabs check until F30.
+- V1 Home's Tabs check (F20f) goes with V1 Home; no real-browser Tabs check until F30.
 - WalletChip low (balance under the entry fee) comes from 05-design-system's WalletChip states.
+- **Split (27 Nov 2026):** F26a Home (AC1–6, AC9 for `/`) and F26b Drops (AC7–8, AC9 for `/drops`); see their specs.
 - Proposed split for the plan gate: F26a Home (AC1–6, AC9 for `/`) and F26b Drops tab (AC7–8, AC9 for `/drops`).
 - BACKLOG rows to consider at the gate: F04 A8 (announce a failed first load), F04 D6 (chip height and header across
   languages), F05g Q6 (`TOO_MANY_SUBSCRIPTIONS`: lobby subs count toward the 10-per-connection cap).
