@@ -1,4 +1,21 @@
 {
   "endTitle": "New drops every Monday",
-  "endSub": "Turn on drop alerts in Me to hear first."
+  "endSub": "Turn on drop alerts in Me to hear first.",
+  "sub": "Pay {entry} to join a drop, before it starts or while it is live. The last bid before 0:00 wins.",
+  "howLink": "How it works",
+  "filterLabel": "Filter drops",
+  "count": "{count, plural, one {# drop this week} other {# drops this week}}",
+  "sort": "Sort: Starting soon",
+  "liveNow": "Live now",
+  "soon": "Starting soon",
+  "filter": {
+    "all": "All",
+    "live": "Live now",
+    "joined": "Joined",
+    "today": "Today"
+  },
+  "category": {
+    "PHONE": "Phones",
+    "TV": "TVs"
+  }
 }
