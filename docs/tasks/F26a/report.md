@@ -45,3 +45,16 @@
 | cheapest fee › a closed drop doesn't count (joining closed, paused, ended, already joined) | joined drops counted → 1 failed |
 | shell › amber under the cheapest open drop loaded; no list fetched for it | the shell fetching the list → 1 failed |
 | shell › amber under the cheapest open drop loaded | `balanceLow` not wired → 1 failed |
+
+## Tests proven (after F25's merge)
+| Test | Broken to see it fail |
+|---|---|
+| me mock › live first, then the soonest start | the live-first clause removed → 1 failed (added a late-to-start scheduled drop after it stayed green) |
+| me mock › leading: isLeader from the drop's leader | `isLeader` false always → 1 failed |
+| me mock › PATCH homeChecklistHidden hides it | the PATCH leaving onboarding → 1 failed |
+| me mock › the preference survives a reload | the preset leaving onboarding → 1 failed |
+
+AC2 (`home-checklist.test.tsx`, 4 passed): one PATCH with one key, the card going on the 200; a 429 resent with the
+same key; a network failure keeps the card with the error line and Try again sends the same key; a 403
+CONSENT_REQUIRED asks for consent again (the app-wide rule, F02c → A1) and saves nothing. Their breaks are still to
+run (next session).
