@@ -54,7 +54,7 @@ export function WinnerCard({ winner }: { winner: Schemas["Winner"] }) {
         ) : null}
       </span>
       <span className="flex flex-col p-s-5">
-        <span className="truncate text-body font-bold">{winner.productName}</span>
+        <span className="truncate text-v2-body font-bold">{winner.productName}</span>
         {winner.referencePriceSantim !== null ? (
           <span className="mt-0.5 text-caption text-text-3">
             {common("prizeWorth")} {etb(winner.referencePriceSantim)}

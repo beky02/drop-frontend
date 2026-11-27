@@ -49,9 +49,6 @@ apps/miniapp/src/features/fairness/fairness-view.test.ts
 apps/miniapp/src/features/fairness/fairness-view.ts
 apps/miniapp/src/features/fairness/fairness.test.tsx
 apps/miniapp/src/features/home/card-action.ts
-apps/miniapp/src/features/home/home-screen.tsx
-apps/miniapp/src/features/home/home.test.tsx
-apps/miniapp/src/features/home/recent-winners.tsx
 apps/miniapp/src/features/home/use-home.ts
 apps/miniapp/src/features/home/use-slow.test.ts
 apps/miniapp/src/features/home/use-slow.ts
