@@ -52,6 +52,8 @@ export const OPERATIONS = {
       409: ["HANDLE_TAKEN", "HANDLE_CHANGE_TOO_SOON", "HANDLE_LOCKED_LIVE"],
       422: ["HANDLE_INVALID", "VALIDATION"],
       429: ["RATE_LIMITED"],
+      // 0.13.8 (B16e): you joined a drop while the rename ran, or the account was busy; nothing changed.
+      503: ["INTERNAL"],
     },
   },
   // 0.13.0 (B22): My drops, Active / Finished. An empty page here; F30 fills it.

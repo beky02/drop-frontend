@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createApiClient } from "./client";
 import { MOCK_BASE_URL } from "./constants";
 import { setupMockServer } from "./mocks/node";
+import { dropCode } from "./mocks/areas/drops/fixtures";
 import { FIXTURE_IDS } from "./mocks/fixtures";
 import {
   BID_LOG_PAGE,
@@ -121,7 +122,11 @@ describe("query options", () => {
     expect(shareQuery(api, id, "am").queryKey).toEqual(["share", id, "am"]);
     expect(queryKeys.share(id, "en")).toEqual(["share", id, "en"]);
     const share = await new QueryClient().fetchQuery(shareQuery(api, id, "en"));
-    expect(share).toEqual({ url: `https://drop.test/drop/?id=${id}`, text: 'LG 55" TV · DROP' });
+    // 0.13.7: the link carries the drop's code.
+    expect(share).toEqual({
+      url: `https://drop.test/drop/?code=${dropCode(id)}`,
+      text: 'LG 55" TV · DROP',
+    });
     expect(mock.log.map((entry) => entry.op)).toEqual(["GET /drops/{dropId}/share"]);
   });
 });

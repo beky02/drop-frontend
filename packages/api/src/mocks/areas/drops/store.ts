@@ -45,13 +45,55 @@ export function closeDrop(db: MockDb, dropId: string, close: DropClose): void {
     db.bids[dropId]?.at(-1)?.hash ?? (HASH.test(close.finalHash) ? close.finalHash : mockHash(0));
   const mine = db.myDrops[dropId];
   const won = mine !== undefined && close.winnerHandle === db.me.handle;
+  // 0.13.9's fields (B19b), from the mock's own feed: the last bid won; the winner's bids and spend are the user's own
+  // when they won, else counted from the feed (at least one: they won with a bid) on the drop's ladder.
+  const feed = db.bids[dropId] ?? [];
+  const last = feed.at(-1);
+  const winner = close.winnerHandle;
+  const winnerBids = winner === null ? [] : feed.filter((bid) => bid.handle === winner);
+  const winnerBidsUsed =
+    winner === null
+      ? null
+      : won
+        ? mine.bidsUsed
+        : Math.min(drop.ladderSantim.length, Math.max(1, winnerBids.length));
+  const winnerSpentSantim =
+    winnerBidsUsed === null
+      ? null
+      : won
+        ? mine.spentSantim
+        : drop.entryFeeSantim +
+          drop.ladderSantim.slice(0, winnerBidsUsed).reduce((total, fee) => total + fee, 0);
+  const bidders = new Set(feed.map((bid) => bid.handle)).size;
   db.results[dropId] = {
     dropId,
+    code: drop.code,
     status,
-    winnerHandle: close.winnerHandle,
+    winnerHandle: winner,
     closedAt: close.closedAt,
+    endedAt: close.closedAt,
     totalBids: close.totalBids,
     finalHash,
+    winningBid:
+      winner === null
+        ? null
+        : {
+            seq: close.totalBids,
+            handle: winner,
+            acceptedAt: last?.seq === close.totalBids ? last.acceptedAt : close.closedAt,
+          },
+    bidderCount: close.totalBids === 0 ? 0 : Math.max(bidders, winner === null ? 0 : 1),
+    winnerBidsUsed,
+    winnerSpentSantim,
+    // Only with the winner's opt-in: the user's own choice, else the mask their bids carried.
+    winnerPhoneMask:
+      winner === null
+        ? null
+        : won
+          ? db.me.preferences.showMaskedPhone
+            ? db.me.phoneMasked
+            : null
+          : (winnerBids.at(-1)?.phoneMask ?? null),
     cancelReason: null,
     refundedSantim: null,
     mine: mine ? { won, bidsUsed: mine.bidsUsed, spentSantim: mine.spentSantim } : null,

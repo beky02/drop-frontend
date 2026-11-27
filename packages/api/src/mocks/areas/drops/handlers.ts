@@ -35,12 +35,17 @@ function summary(db: MockDb, drop: S["DropDetail"], signedIn: boolean): S["DropS
     startAt: drop.startAt,
     registrationOpensAt: drop.registrationOpensAt,
     deadlineAt: drop.deadlineAt ?? null,
+    // 0.13.7 (B19a): the code, the category and the reference price are always sent; the sizes only when the
+    // catalogue has them.
     product: {
       name: drop.product.name,
       image: drop.product.image,
-      ...pick(drop.product, ["imageSmall", "imageMedium", "category", "referencePriceSantim"]),
+      category: drop.product.category,
+      referencePriceSantim: drop.product.referencePriceSantim,
+      ...pick(drop.product, ["imageSmall", "imageMedium"]),
     },
-    ...pick(drop, ["code", "joinOpen", "postponedFromStartAt"]),
+    code: drop.code,
+    ...pick(drop, ["joinOpen", "postponedFromStartAt"]),
     entryFeeSantim: drop.entryFeeSantim,
     registeredCount: drop.registeredCount,
     bidCount: drop.bidCount ?? 0,
@@ -97,8 +102,17 @@ export function createHandlers({ ctx, http, db }: HandlerKit) {
         if (!drop) return unknownDrop();
         // `mine` and `refundedSantim` are "for the caller": a request without a token is nobody's.
         const signedIn = isSignedIn(info.request);
-        const result = db().results[dropId];
-        if (result) {
+        const stored = db().results[dropId];
+        if (stored) {
+          // 0.13.9: the winner's masked number follows their current choice (an opt-out hides it at once).
+          const me = db().me;
+          const result =
+            stored.winnerHandle !== null && stored.winnerHandle === me.handle
+              ? {
+                  ...stored,
+                  winnerPhoneMask: me.preferences.showMaskedPhone ? me.phoneMasked : null,
+                }
+              : stored;
           return info
             .response(200)
             .json(signedIn ? result : { ...result, refundedSantim: null, mine: null });
@@ -112,9 +126,10 @@ export function createHandlers({ ctx, http, db }: HandlerKit) {
       serve(ctx, "GET /drops/{dropId}/share", info, () => {
         const drop = db().drops[info.params.dropId];
         if (!drop) return unknownDrop();
-        // No share copy in the design: the product name only, which reads the same in every locale.
+        // No share copy in the design: the product name only, which reads the same in every locale. 0.13.7: the link
+        // carries the drop's code.
         return info.response(200).json({
-          url: `https://drop.test/drop/?id=${drop.id}`,
+          url: `https://drop.test/drop/?code=${drop.code}`,
           text: `${drop.product.name} · DROP`,
         });
       }),
@@ -124,8 +139,7 @@ export function createHandlers({ ctx, http, db }: HandlerKit) {
     "GET /drops/by-code/{code}": http.get("/drops/by-code/{code}", (info) =>
       serve(ctx, "GET /drops/by-code/{code}", info, () => {
         const wanted = normalizeDropCode(info.params.code);
-        const drop =
-          wanted && Object.values(db().drops).find((d) => (d.code ?? dropCode(d.id)) === wanted);
+        const drop = wanted && Object.values(db().drops).find((d) => d.code === wanted);
         if (!drop) return info.response(404).json(problemBody(404, "NOT_FOUND"), PROBLEM_INIT);
         const signedIn = isSignedIn(info.request);
         return info.response(200).json({

@@ -25,7 +25,7 @@ export interface MockContext {
 
 /** The fields the contract lets a problem carry besides its code (each only on its own code). */
 export type ProblemExtras = Partial<
-  Pick<Problem, "detail" | "shortfallSantim" | "lateByMs" | "breakUntil">
+  Pick<Problem, "detail" | "shortfallSantim" | "lateByMs" | "breakUntil" | "errors">
 >;
 
 export const PROBLEM_INIT = { headers: { "Content-Type": "application/problem+json" } };

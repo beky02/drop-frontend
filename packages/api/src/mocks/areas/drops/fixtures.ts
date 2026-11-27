@@ -199,11 +199,15 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
     },
   };
 
-  /** 0.13.0's result fields (B19): the code, when it ended, how many bid. */
-  const ended = (id: string, endedAt: string, bidderCount: number) => ({
+  /**
+   * 0.13.9's result fields (B19b): the code, when it ended, how many bid, and the winner's masked number only if they
+   * opted in (`showMaskedPhone`; the sample winners, Selam_42 and Abel_77, didn't: the bids fixtures' masks).
+   */
+  const ended = (id: string, endedAt: string | null, bidderCount: number) => ({
     code: dropCode(id),
     endedAt,
     bidderCount,
+    winnerPhoneMask: null,
   });
   const noWinner = { winningBid: null, winnerBidsUsed: null, winnerSpentSantim: null };
 

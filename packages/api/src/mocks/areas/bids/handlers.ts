@@ -76,6 +76,8 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
 
     "GET /drops/{dropId}/bids": http.get("/drops/{dropId}/bids", (info) =>
       serve(ctx, "GET /drops/{dropId}/bids", info, () => {
+        const page = readPage(info.query);
+        if ("invalid" in page) return page.invalid;
         const { dropId } = info.params;
         const drop = db().drops[dropId];
         if (!drop) return unknownDrop();
@@ -84,11 +86,56 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
           if (!isSignedIn(info.request)) return problemResponse(401, "UNAUTHENTICATED");
           if (!db().myDrops[dropId]) return problemResponse(403, "NOT_REGISTERED");
         }
-        const afterSeq = Number(info.query.get("afterSeq") ?? 0);
-        const limit = Number(info.query.get("limit") ?? 100);
-        const items = (db().bids[dropId] ?? []).filter((bid) => bid.seq > afterSeq).slice(0, limit);
+        const feed = db().bids[dropId] ?? [];
+        const items =
+          page.order === "desc"
+            ? feed
+                .filter((bid) => page.beforeSeq === undefined || bid.seq < page.beforeSeq)
+                .slice(-page.limit)
+                .reverse()
+            : feed.filter((bid) => bid.seq > page.afterSeq).slice(0, page.limit);
         return info.response(200).json({ items });
       }),
     ),
   } satisfies Record<keyof typeof OPERATIONS, HttpHandler>;
+}
+
+type Page =
+  | { order: "asc"; afterSeq: number; limit: number }
+  | { order: "desc"; beforeSeq: number | undefined; limit: number }
+  | { invalid: Response };
+
+/**
+ * The bid log's query (0.13.9, B19b): oldest first after `afterSeq` (default 0), or `order=desc` newest first before
+ * `beforeSeq` (exclusive; none for the newest page). 422 VALIDATION, `errors[].loc` naming the parameter, for a value
+ * out of range or not an integer, `afterSeq` with `order=desc` (even 0) and `beforeSeq` without it.
+ */
+function readPage(query: URLSearchParams): Page {
+  const invalid = (parameter: string, msg: string): Page => ({
+    invalid: problemResponse(422, "VALIDATION", {
+      errors: [{ loc: ["query", parameter], msg, type: "value_error" }],
+    }),
+  });
+  const integer = (name: string): number | undefined => {
+    const raw = query.get(name);
+    if (raw === null) return undefined;
+    return /^-?\d+$/.test(raw) ? Number(raw) : Number.NaN;
+  };
+  const order = query.get("order") ?? "asc";
+  if (order !== "asc" && order !== "desc") return invalid("order", "order is asc or desc");
+  const afterSeq = integer("afterSeq");
+  const beforeSeq = integer("beforeSeq");
+  const limit = integer("limit") ?? 100;
+  if (afterSeq !== undefined && !(afterSeq >= 0))
+    return invalid("afterSeq", "afterSeq is 0 or more");
+  if (order === "desc" && afterSeq !== undefined) {
+    return invalid("afterSeq", "afterSeq is for order=asc");
+  }
+  if (beforeSeq !== undefined && order !== "desc") {
+    return invalid("beforeSeq", "beforeSeq is for order=desc");
+  }
+  if (beforeSeq !== undefined && !(beforeSeq >= 1))
+    return invalid("beforeSeq", "beforeSeq is 1 or more");
+  if (!(limit >= 1 && limit <= 500)) return invalid("limit", "limit is 1 to 500");
+  return order === "desc" ? { order, beforeSeq, limit } : { order, afterSeq: afterSeq ?? 0, limit };
 }

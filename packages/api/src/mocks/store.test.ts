@@ -529,11 +529,19 @@ describe("the close (F06h)", () => {
     close("Selam_42");
     expect(await result()).toEqual({
       dropId: galaxy,
+      code: mock.db.drops[galaxy]!.code,
       status: "AWARDED",
       winnerHandle: "Selam_42",
       closedAt: CLOSED_AT,
+      endedAt: CLOSED_AT, // 0.13.9: the close
       totalBids: 7,
       finalHash: mockHash(312), // the head of the mock's feed (review C1), as log.csv ends
+      // 0.13.9: the last bid won (`seq` = totalBids); the winner's bids and spend are the user's own.
+      winningBid: { seq: 7, handle: "Selam_42", acceptedAt: CLOSED_AT },
+      bidderCount: new Set((mock.db.bids[galaxy] ?? []).map((bid) => bid.handle)).size,
+      winnerBidsUsed: 4,
+      winnerSpentSantim: 2800,
+      winnerPhoneMask: null, // she hasn't opted in
       cancelReason: null,
       refundedSantim: null,
       mine: { won: true, bidsUsed: 4, spentSantim: 2800 },
@@ -1063,5 +1071,76 @@ describe("unhandled requests", () => {
     expect(mock.unhandled).toEqual(["GET https://api.drop.test/v2/me"]);
     expect(() => mock.reset()).toThrow(/api\.drop\.test\/v2\/me/);
     expect(mock.unhandled).toEqual([]);
+  });
+});
+
+describe("the result's 0.13.9 fields (F23b)", () => {
+  const { cancelled } = FIXTURE_IDS;
+  const read = (dropId: string, client = api) =>
+    unwrap(client.GET("/drops/{dropId}/result", { params: { path: { dropId } } }));
+
+  it("winnerPhoneMask follows the winner's current choice: hidden until the user opts in, hidden again at once", async () => {
+    expect((await read(won)).winnerPhoneMask).toBeNull(); // Selam_42 won D1 and hasn't opted in
+    mock.db.me.preferences.showMaskedPhone = true;
+    expect((await read(won)).winnerPhoneMask).toBe(mock.db.me.phoneMasked);
+    expect((await read(won, anonymous)).winnerPhoneMask).toBe(mock.db.me.phoneMasked); // public, as on a bid
+    mock.db.me.preferences.showMaskedPhone = false;
+    expect((await read(won)).winnerPhoneMask).toBeNull();
+    // Someone else's win, and no winner: null (the sample winners didn't opt in).
+    expect((await read(lost)).winnerPhoneMask).toBeNull();
+    expect((await read(noWinner)).winnerPhoneMask).toBeNull();
+  });
+
+  it("a close won by someone who opted in carries their mask, their bids and spend from the feed and the ladder", async () => {
+    const feed = mock.db.bids[galaxy]!;
+    const last = feed.at(-1)!;
+    const drop = mock.db.drops[galaxy]!;
+    closeDrop(mock.db, galaxy, {
+      closedAt: last.acceptedAt,
+      winnerHandle: last.handle,
+      totalBids: last.seq,
+      finalHash: last.hash,
+    });
+    const theirs = feed.filter((bid) => bid.handle === last.handle);
+    const used = Math.min(drop.ladderSantim.length, Math.max(1, theirs.length));
+    expect(await read(galaxy)).toMatchObject({
+      endedAt: last.acceptedAt,
+      winningBid: { seq: last.seq, handle: last.handle, acceptedAt: last.acceptedAt },
+      winnerBidsUsed: used,
+      winnerSpentSantim:
+        drop.entryFeeSantim + drop.ladderSantim.slice(0, used).reduce((a, b) => a + b, 0),
+      winnerPhoneMask: theirs.at(-1)!.phoneMask,
+      bidderCount: new Set(feed.map((bid) => bid.handle)).size,
+    });
+  });
+
+  it("a NO_WINNER close has no winning bid, no winner's numbers and no mask", async () => {
+    closeDrop(mock.db, galaxy, {
+      closedAt: NOW.toISOString(),
+      winnerHandle: null,
+      totalBids: 0,
+      finalHash: mockHash(0),
+    });
+    expect(await read(galaxy)).toMatchObject({
+      winningBid: null,
+      winnerBidsUsed: null,
+      winnerSpentSantim: null,
+      winnerPhoneMask: null,
+      bidderCount: 0,
+    });
+  });
+
+  it("the daily root lists a drop cancelled after its start on the day of its endedAt (request 017)", async () => {
+    const result = mock.db.results[cancelled]!;
+    const day = new Date(Date.parse(result.endedAt!) + 3 * 3600_000).toISOString().slice(0, 10);
+    const root = await unwrap(
+      anonymous.GET("/public/hash/daily/{date}", { params: { path: { date: day } } }),
+    );
+    expect(root.drops).toContainEqual({
+      dropId: cancelled,
+      finalHash: result.finalHash,
+      status: "CANCELLED",
+      endedAt: result.endedAt,
+    });
   });
 });

@@ -43,10 +43,9 @@ const MARKED = {
       params: { header: { "Idempotency-Key": crypto.randomUUID() } },
       body: { homeChecklistHidden: true },
     }),
+  // A marked query parameter (B24's ledger filter; 0.13.9 built the bid log's `order`, which this used to be).
   query: (api: ReturnType<typeof clientFor>["api"]) =>
-    api.GET("/drops/{dropId}/bids", {
-      params: { path: { dropId: DROP }, query: { order: "desc" } },
-    }),
+    api.GET("/wallet/ledger", { params: { query: { group: "BIDS" } } }),
 } as const;
 
 describe("the live-mode gate (F23 AC 2)", () => {
@@ -54,7 +53,7 @@ describe("the live-mode gate (F23 AC 2)", () => {
     ["operation", "GET /winners", "B23"],
     ["body", "POST /drops/{dropId}/registrations body", "B20"],
     ["refField", "PreferencesPatch.homeChecklistHidden", "B22"],
-    ["query", "GET /drops/{dropId}/bids?order", "B19"],
+    ["query", "GET /wallet/ledger?group", "B24"],
   ] as const)(
     "live: a marked %s is refused with NOT_AVAILABLE_YET and never reaches fetch",
     async (kind, key, task) => {
