@@ -75,7 +75,7 @@ const testHelpersOnlyInTests =
 // Shared lists: a later, narrower block replaces a rule's options for its files (flat config doesn't
 // merge them), so every block that sets one of these rules spreads the lists it must keep.
 const noLocalStorage =
-  "No localStorage: session tokens live in memory + sessionStorage only (F02, CLAUDE.md). The one exception is the locale cache in packages/i18n/src/provider.tsx.";
+  "No localStorage: session tokens live in memory + sessionStorage only (F02, CLAUDE.md). The exceptions are the locale cache in packages/i18n/src/provider.tsx and the client stores' wrapper apps/miniapp/src/state/storage.ts (ADR-F11: versioned, nothing personal).";
 const STORAGE_GLOBALS = [{ name: "localStorage", message: noLocalStorage }];
 const STORAGE_PROPERTIES = ["window", "globalThis", "self"].map((object) => ({
   object,
@@ -156,7 +156,13 @@ export default defineConfig([
     },
   },
   {
-    files: ["packages/i18n/src/provider.tsx", "packages/i18n/src/provider.test.tsx"],
+    // The locale cache (ADR-F05) and the client stores' one persistence wrapper (ADR-F11 rule 3, F24b): nothing else.
+    files: [
+      "packages/i18n/src/provider.tsx",
+      "packages/i18n/src/provider.test.tsx",
+      "apps/miniapp/src/state/storage.ts",
+      "apps/miniapp/src/state/storage.test.ts",
+    ],
     rules: { "no-restricted-globals": "off", "no-restricted-properties": "off" },
   },
 
