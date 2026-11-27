@@ -26,6 +26,9 @@ luck, jackpot, win big.
 - **27 Nov 2026, the owner:** the LAST phase's label "Last call" / "የመጨረሻ ጥሪ" as written, no other wording
   (`liveRoom.phases.4`, and the kit's `common.phaseLast` from F24a). The longer lines that add a reset clause
   (`dropCard.phaseLast`, the phase line) stay pending for their own review.
+- **27 Nov 2026, the owner:** Home's Get started lines as written: `home.gsDone` "{done} of {total} done" /
+  "ከ{total} ደረጃዎች {done} ተጠናቋል" (the file's Amharic, confirmed), and `home.gs1` · `home.gs1s` (the Amharic still goes to the
+  native review).
 
 ## 1. Join sheet (C2) and You're in (C4)
 
@@ -201,8 +204,8 @@ The postpone inbox row and SMS are in §8.
 |---|---|---|---|---|
 | `auth.facts.0` | Join a drop from ETB {minEntry} | ከETB {minEntry} ጀምሮ ጨረታ ይቀላቀሉ | pending | O42: shows ETB 10. `{minEntry}` needs a source in `/config` (no hard-coded 10, rule 13) |
 | `auth.facts.0` (handoff) | Join a drop from ETB 5 | ከETB 5 ጀምሮ ጨረታ ይቀላቀሉ | removed | ETB 5 was the starter entry (O2) |
-| `home.gsDone` | {done} of {total} done | ከ{total} ደረጃዎች {done} ተጠናቋል | pending | O42: 2 steps; step 2 (practice) shows from F35/V12 (O37) |
-| `home.gs1` · `home.gs1s` | Signed in with your phone number · Your number is verified by SMS | በስልክ ቁጥርዎ ገብተዋል · ቁጥርዎ በSMS ተረጋግጧል | pending | O42/O30: phase-1 step 1 (the handoff's says telebirr). TODO(am-review) |
+| `home.gsDone` | {done} of {total} done | ከ{total} ደረጃዎች {done} ተጠናቋል | approved (the owner, 27 Nov 2026) | O42: 2 steps; step 2 (practice) shows from F35/V12 (O37) |
+| `home.gs1` · `home.gs1s` | Signed in with your phone number · Your number is verified by SMS | በስልክ ቁጥርዎ ገብተዋል · ቁጥርዎ በSMS ተረጋግጧል | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O42/O30: phase-1 step 1 (the handoff's says telebirr). TODO(am-review) |
 | `home.gs2` · `home.gs2s` | Try a free practice drop · 1 minute · nothing to pay | ነፃ የልምምድ ጨረታ ይሞክሩ · 1 ደቂቃ · ምንም አይከፈልም | existing | step 2 |
 | `home.gs3` · `home.gs3s` | Join the starter drop · ETB 10 at most · win ETB 1,000 airtime | ጀማሪውን ጨረታ ይቀላቀሉ · ቢበዛ ETB 10 · ETB 1,000 የአየር ሰዓት ያሸንፉ | removed | starter step 3 (O2) |
 | `home.stTag` · `stTitle` · `stE` · `stB` · `stM` · `stBody` · `stCta` | Starter · new players only · Your first drop: ETB 10 at most · Entry · Each bid · Most you spend · … · Join starter · ETB 5 | (handoff am, unchanged) | removed | starter card on Home (O2) |
