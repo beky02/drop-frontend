@@ -3,7 +3,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page, TestInfo } from "@playwright/test";
 import { screenLogOf } from "./fixtures";
-import { MESSAGES, WCAG, type Locale } from "./routes";
+import { MESSAGES, ROUTES, WCAG, type Locale } from "./routes";
 import { V1_EXEMPT, type V1Exemption } from "./v1-exempt";
 
 // `checkScreen()` (F20c): the one check at the end of every route-state e2e test, in en and am. It proves what
@@ -36,6 +36,7 @@ export const RULES = {
   viewport: "viewport",
   lang: "page language",
   axe: "axe",
+  bestPractice: "axe best practice",
   target: "touch target under 48 × 48",
   wide: "wider than 360",
   scroll: "horizontal scroll",
@@ -51,6 +52,32 @@ export const RULES = {
   phone: "full phone number",
 } as const;
 type Rule = keyof typeof RULES;
+
+/**
+ * The owner's axe best-practice rules (26 Nov 2026, F24b): for V2 routes and the shell only — V1 screens are exempt
+ * until F36 deletes them.
+ */
+export const BEST_PRACTICE = [
+  "aria-dialog-name",
+  "empty-heading",
+  "heading-order",
+  "landmark-unique",
+] as const;
+
+/** A routes.ts row a V2 task builds (F21–F39); a V1 row keeps its V1 task until its V2 task replaces it. */
+const V2_TASK = /^F(2[1-9]|3\d)/;
+
+/** Whether a page's URL is a V2 route (its path, the export's trailing slash aside). */
+export function isV2Route(url: string): boolean {
+  let path: string;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    return false;
+  }
+  const route = path === "/" ? path : path.replace(/\/+$/, "");
+  return ROUTES.some((row) => row.path === route && V2_TASK.test(row.task));
+}
 
 /** What the checks found: one line per problem, by rule. */
 type Found = Partial<Record<Rule, string[]>>;
@@ -302,6 +329,19 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
     found.axe = violations.map(
       (v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`,
     );
+  }
+  // The best-practice pass: the whole page on a V2 route; elsewhere only the shell's own chrome (`[data-shell]`, the
+  // AppHeader and the BottomNav F24b puts on V1 Home), never V1 content.
+  const v2 = isV2Route(page.url());
+  if (v2 || (await page.locator("[data-shell]").count()) > 0) {
+    const pass = new AxeBuilder({ page }).withRules([...BEST_PRACTICE]);
+    if (!v2) pass.include("[data-shell]");
+    const { violations: bestPractice } = await pass.analyze();
+    if (bestPractice.length > 0) {
+      found.bestPractice = bestPractice.map(
+        (v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`,
+      );
+    }
   }
   const png = await page.screenshot({ animations });
   // The log last, so what the page logged while the checks and the screenshot ran counts too.

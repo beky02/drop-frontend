@@ -2,18 +2,7 @@
 
 import { meQuery, toProblem, type ApiClient, type Schemas } from "@drop/api";
 import { LOCALES, LOCALE_NAMES, useFormatEtb, useLocale, useT, type Locale } from "@drop/i18n";
-import {
-  BOTTOM_NAV_SPACE,
-  BottomNav,
-  SettingsRow,
-  States,
-  Switch,
-  ToggleGroup,
-  noBreak,
-  type NavItem,
-  type NavLinkProps,
-  type RowLinkProps,
-} from "@drop/ui";
+import { SettingsRow, States, Switch, ToggleGroup, noBreak, type RowLinkProps } from "@drop/ui";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useId, useRef, type ReactNode } from "react";
@@ -29,13 +18,6 @@ export interface SettingsDeps {
   session?: Session;
 }
 
-/** The bottom nav's routes (trailing slash: the static export's own paths). */
-const NAV: Record<NavItem, `/${string}`> = {
-  drops: "/",
-  wallet: "/wallet/",
-  settings: "/settings/",
-};
-
 /** The language switch's options, each named in its own language (as A1's). */
 const LANGUAGES = LOCALES.map((locale) => ({
   value: locale,
@@ -44,7 +26,7 @@ const LANGUAGES = LOCALES.map((locale) => ({
 }));
 
 /** No prefetch: on 3G a route's payload would compete with the page's own data (CLAUDE.md rule 10). */
-function AppLink({ href, ...props }: NavLinkProps | RowLinkProps) {
+function AppLink({ href, ...props }: RowLinkProps) {
   return <Link href={href} prefetch={false} {...props} />;
 }
 
@@ -77,12 +59,9 @@ export function SettingsScreen({ api = appApi, session = appSession }: SettingsD
   }
 
   return (
-    <main
-      className={`mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-paper px-4 pt-4 ${BOTTOM_NAV_SPACE}`}
-    >
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-paper px-4 pt-4 pb-6">
       <h1 className="text-display text-indigo">{t("settings.title")}</h1>
       {body}
-      <BottomNav current="settings" hrefs={NAV} Link={AppLink} />
     </main>
   );
 }

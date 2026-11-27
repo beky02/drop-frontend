@@ -281,16 +281,14 @@ describe("free entry (F04a AC 2, F04 AC 4)", () => {
 });
 
 describe("header chips (F04a AC 6)", () => {
-  it("the server's balance goes to the wallet; no free-bids chip, even when the server reports some (F13 AC 3)", async () => {
+  it("no balance chip of its own (the shell's AppHeader carries the wallet chip, F24b); no free-bids chip, even when the server reports some (F13 AC 3)", async () => {
     mock.db.wallet.balanceSantim = 125050;
     mock.db.me.freeTokens = 3; // contract 0.12.0 still carries the field (request 018): never shown (ADR-F09)
     await openHome();
-    const balance = await screen.findByRole("button", { name: "Balance ETB 1,250.50" });
-    // The header shows the title and the balance chip, nothing else (review Q2).
-    expect(balance.closest("header")!.textContent).toBe(`Drops${balance.textContent}`);
+    expect(await screen.findByRole("article", { name: "Galaxy A17" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Drops" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Balance/ })).toBeNull();
     expect(screen.queryByText(/free bid/i)).toBeNull();
-    fireEvent.click(balance);
-    expect(navigation.push).toHaveBeenCalledWith("/wallet/");
   });
 
   it("outside telebirr: the public lists only — no chips, no wallet or /me request, no isRegistered", async () => {
@@ -571,15 +569,11 @@ describe("G3 offline and the generic error (F04a AC 5)", () => {
 });
 
 describe("navigation", () => {
-  it("the bottom nav marks Drops as the current page; the page leaves room for it", async () => {
+  it("Home draws no nav of its own: the shell's BottomNav is the tabs, and the shell pads the page (F24b)", async () => {
     await openHome();
-    const nav = await screen.findByRole("navigation");
-    expect(within(nav).getByRole("link", { name: "Drops" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    expect(within(nav).getByRole("link", { name: "Wallet" })).toHaveAttribute("href", "/wallet/");
-    expect(screen.getByRole("main").className).toContain(BOTTOM_NAV_SPACE);
+    expect(await screen.findByRole("article", { name: "Galaxy A17" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.getByRole("main").className).not.toContain(BOTTOM_NAV_SPACE);
   });
 });
 

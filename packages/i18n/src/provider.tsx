@@ -15,7 +15,8 @@ export const DEFAULT_LOCALE: Locale = "en";
 
 /**
  * Where the last locale is cached for the first paint, before `/me` answers (ADR-F05). It holds the locale and
- * nothing else from `/me` (F02a security review). The only `localStorage` key in the apps (lint). `.v2` since English
+ * nothing else from `/me` (F02a security review). One of the two `localStorage` keys in the apps (lint; the other is
+ * the client stores' `drop.devicePrefs.v1`, through apps/miniapp/src/state/storage.ts). `.v2` since English
  * became the default (ADR-F08): `drop.locale` also holds the old default, which would read as the user's choice.
  * Change the key again if the default changes again.
  */

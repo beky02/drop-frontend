@@ -9,7 +9,6 @@ import {
   rateLimitDelayMs,
   shouldRetryRateLimited,
   unwrap,
-  walletQuery,
   type ApiClient,
   type DropsTab,
   type IdempotencyKey,
@@ -30,12 +29,6 @@ export interface HomeDeps {
 export function useDrops(tab: DropsTab, { api = appApi, session = appSession }: HomeDeps = {}) {
   const { settled, signedIn } = useSettledSession(session);
   return useQuery({ ...dropsQuery(api, tab, signedIn), enabled: settled });
-}
-
-/** The balance for the header chip: only with a session (`GET /wallet` needs one). */
-export function useWallet({ api = appApi, session = appSession }: HomeDeps = {}) {
-  const { signedIn } = useSettledSession(session);
-  return useQuery({ ...walletQuery(api), enabled: signedIn });
 }
 
 /** `/me` (shared with LocaleSync): whether drop alerts are already on. */

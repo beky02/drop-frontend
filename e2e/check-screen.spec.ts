@@ -1,6 +1,12 @@
 import { existsSync } from "node:fs";
 import { test as plain, type Page, type TestInfo } from "@playwright/test";
-import { RULES, checkScreen, type CheckScreenOptions } from "./check-screen";
+import {
+  BEST_PRACTICE,
+  RULES,
+  checkScreen,
+  isV2Route,
+  type CheckScreenOptions,
+} from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
 import { portsFor } from "../scripts/ports.mjs";
 import type { Locale } from "./routes";
@@ -599,4 +605,42 @@ plain("a page not from e2e/fixtures.ts is refused", async ({ page }, testInfo) =
       checkScreen(page, testInfo, { name: "fixture", locale: "en", dir: testInfo.outputPath() }),
     )
     .rejects.toThrow("import { test, expect } from './fixtures'");
+});
+
+test.describe("the owner's best-practice axe rules (F24b): V2 routes and the shell only", () => {
+  test("the four rules, and which routes are V2", () => {
+    expect([...BEST_PRACTICE]).toEqual([
+      "aria-dialog-name",
+      "empty-heading",
+      "heading-order",
+      "landmark-unique",
+    ]);
+    expect(isV2Route("http://drop.test/drops/")).toBe(true);
+    expect(isV2Route("http://drop.test/me/wallet/")).toBe(true);
+    expect(isV2Route("http://drop.test/")).toBe(false); // V1 Home until F26
+    expect(isV2Route("http://drop.test/settings/")).toBe(false);
+    expect(isV2Route("about:blank")).toBe(false);
+  });
+
+  test("an empty heading in the shell's chrome fails, on a V1 page too", async ({
+    page,
+  }, testInfo) => {
+    await page.setContent(html(`<div data-shell="header"><h2></h2></div>`));
+    expect(await failures(page, testInfo)).toEqual(only("bestPractice", "empty-heading"));
+  });
+
+  test("the same in a V1 screen's own content passes (V1 exempt until F36)", async ({
+    page,
+  }, testInfo) => {
+    await page.setContent(html(`<h2></h2><div data-shell="nav"><p>Nav</p></div>`));
+    expect(await failures(page, testInfo)).toEqual([]);
+  });
+
+  test("on a V2 route the whole page is checked", async ({ page }, testInfo) => {
+    await page.route("http://drop.test/drops/", (route) =>
+      route.fulfill({ contentType: "text/html", body: html(`<h2></h2>`) }),
+    );
+    await page.goto("http://drop.test/drops/");
+    expect(await failures(page, testInfo)).toEqual(only("bestPractice", "empty-heading"));
+  });
 });
