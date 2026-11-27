@@ -32,7 +32,7 @@ own flow the same way.
 - **D6 — the ETB 1,000 sign-up credit (Phase 2):** the design's sample story keeps Selam_42's ETB 85 (14 files, the
   V1 screens and their screenshots read it). A new phone account is its own fixture, `createDemoAccount()` in
   `areas/wallet/fixtures.ts`: one `TEST_CREDIT` row of ETB 1,000 (group TOPUP, `DEMO-7K2Q9A`, the label from
-  money-copy §10's `transactions.rowDemo`) and the balance it makes; a test or screen that shows a new account sets
+  drop-backend's own label, "Demo money") and the balance it makes; a test or screen that shows a new account sets
   `db.wallet` and `db.ledger` from it (F33's sign-up screens, F30's history). Every ledger row gets its `group`; drop
   rows also get `dropCode`, `productName`, `bidNumber` and the `DRP-…-E` / `DRP-…-B04` reference.
 - **D7 — fixture codes (Phase 2):** F23's `dropCode()` read the uuid's first 25 bits, which every fixture id shares

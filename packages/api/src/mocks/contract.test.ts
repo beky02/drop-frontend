@@ -307,7 +307,8 @@ describe("coverage", () => {
     // join's 409s (10 now: ALREADY_JOINED is a 200) and 503, bidLog 401, 403 ×2, 429, limits and break 409, logCsv 409 and 429, dailyHash 429,
     // claim 422 NAME_REQUIRED and NAME_LOCKED.
     // 0.13.3–0.13.4, plus 7: 404 on auth, otpRequest, otpVerify, signup; logout 503; handleCheck and handleSuggest 403.
-    expect(coded).toHaveLength(221);
+    // 0.13.5, plus 1: signup's 409 FLAG_OFF (a database that refuses demo money).
+    expect(coded).toHaveLength(222);
     expect(SCENARIOS["auth:INTERNAL"].statuses).toEqual([502, 503]);
     expect(SCENARIOS["topup:INTERNAL"].statuses).toEqual([502, 503]);
     const network = USER_OPERATIONS.map((op) => `${OPERATIONS[op].alias}:NETWORK`);
@@ -1204,7 +1205,7 @@ describe("the core loop's 0.13 fixtures (F25)", () => {
         balanceAfterSantim: DEMO_CREDIT_SANTIM,
         reference: expect.stringMatching(/^DEMO-[0-9A-Z]{6}$/),
         dropId: null,
-        label: "Demo money · added at sign-up",
+        label: "Demo money",
       }),
     ]);
     expect(wallet.balanceSantim).toBe(DEMO_CREDIT_SANTIM);

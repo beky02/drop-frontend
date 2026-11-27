@@ -30,13 +30,13 @@ const LABELS = {
     topup: () => "Top-up · telebirr",
     entry: (product: string) => `Entry fee · ${product}`,
     bid: (n: number, product: string) => `Bid #${n} · ${product}`,
-    demo: () => "Demo money · added at sign-up",
+    demo: () => "Demo money", // drop-backend app/core/ledger_labels.py (0.13.5)
   },
   am: {
     topup: () => "ሙሌት · telebirr",
     entry: (product: string) => `የመግቢያ ክፍያ · ${product}`,
     bid: (n: number, product: string) => `ቢድ #${n} · ${product}`,
-    demo: () => "የሙከራ ገንዘብ · ሲመዘገቡ የተጨመረ",
+    demo: () => "የሙከራ ገንዘብ",
   },
 };
 
