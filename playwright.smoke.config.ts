@@ -23,7 +23,8 @@ export default defineConfig({
     ...devices["Pixel 5"],
     viewport: { width: 360, height: 800 },
     baseURL: SMOKE_ORIGIN,
-    trace: "retain-on-failure",
+    // No traces: a failed run's trace would hold the session tokens, the OTP code and the test number.
+    trace: "off",
   },
   webServer: {
     command: `node scripts/serve-static.mjs apps/miniapp/out ${SMOKE_PORT}`,

@@ -3,6 +3,7 @@ import type { components } from "../../../schema";
 import { PROBLEM_INIT, isSignedIn, problemBody, problemResponse, serve } from "../../respond";
 import type { MockDb } from "../../store";
 import { unknownDrop, type HandlerKit } from "../kit";
+import { normalizeDropCode } from "../../../queries/drops";
 import { dropCode } from "./fixtures";
 import type { OPERATIONS } from "./operations";
 
@@ -25,13 +26,6 @@ function pick<T extends object, K extends keyof T>(
   return Object.fromEntries(
     keys.filter((key) => from[key] !== undefined).map((key) => [key, from[key]]),
   ) as Partial<Pick<T, K>>;
-}
-
-/** `DR-7K2Q9` from `dr-7k2q9`, `7K2Q9` or `7k2q9`; null for anything that isn't a code. */
-function normalCode(raw: string): string | null {
-  const upper = raw.trim().toUpperCase();
-  const code = upper.startsWith("DR-") ? upper : `DR-${upper}`;
-  return /^DR-[0-9A-HJKMNP-TV-Z]{5}$/.test(code) ? code : null;
 }
 
 function summary(db: MockDb, drop: S["DropDetail"], signedIn: boolean): S["DropSummary"] {
@@ -129,7 +123,7 @@ export function createHandlers({ ctx, http, db }: HandlerKit) {
     // The code as a person types it (F25): any case, with or without `DR-`; anything else is 404.
     "GET /drops/by-code/{code}": http.get("/drops/by-code/{code}", (info) =>
       serve(ctx, "GET /drops/by-code/{code}", info, () => {
-        const wanted = normalCode(info.params.code);
+        const wanted = normalizeDropCode(info.params.code);
         const drop =
           wanted && Object.values(db().drops).find((d) => (d.code ?? dropCode(d.id)) === wanted);
         if (!drop) return info.response(404).json(problemBody(404, "NOT_FOUND"), PROBLEM_INIT);

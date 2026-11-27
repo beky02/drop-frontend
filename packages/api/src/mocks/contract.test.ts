@@ -1142,6 +1142,15 @@ describe("the core loop's 0.13 fixtures (F25)", () => {
     }
   });
 
+  it("the lost drop's winner used 6 bids: ETB 20 entry + ETB 2–10 = ETB 63", async () => {
+    const result = await (
+      await send("GET /drops/{dropId}/result", api, (c) =>
+        c.GET("/drops/{dropId}/result", { params: { path: { dropId: FIXTURE_IDS.lost } } }),
+      )
+    ).json();
+    expect(result).toMatchObject({ winnerBidsUsed: 6, winnerSpentSantim: 6300 });
+  });
+
   it("the won result's winner figures are what the winner's own `mine` says", async () => {
     const result = await (
       await send("GET /drops/{dropId}/result", api, (c) =>
@@ -1192,6 +1201,7 @@ describe("the core loop's 0.13 fixtures (F25)", () => {
     const account = createDemoAccount({ at: (ms) => new Date(Date.now() + ms).toISOString() });
     mock.db.wallet = { ...mock.db.wallet, ...account.wallet };
     mock.db.ledger = account.ledger;
+    mock.db.me = account.me(mock.db.me);
     const ledgerResponse = await send("GET /wallet/ledger");
     await checkAnswer("GET /wallet/ledger", ledgerResponse.clone());
     const walletResponse = await send("GET /wallet");
@@ -1201,13 +1211,23 @@ describe("the core loop's 0.13 fixtures (F25)", () => {
       expect.objectContaining({
         type: "TEST_CREDIT",
         group: "TOPUP",
-        amountSantim: DEMO_CREDIT_SANTIM,
-        balanceAfterSantim: DEMO_CREDIT_SANTIM,
+        amountSantim: 100_000, // ETB 1,000: drop-backend's sign-up default, the balance cap
+        balanceAfterSantim: 100_000,
         reference: expect.stringMatching(/^DEMO-[0-9A-Z]{6}$/),
         dropId: null,
         label: "Demo money",
       }),
     ]);
-    expect(wallet.balanceSantim).toBe(DEMO_CREDIT_SANTIM);
+    expect(wallet.balanceSantim).toBe(100_000);
+    expect(DEMO_CREDIT_SANTIM).toBe(100_000);
+    // A new account has spent nothing and joined nothing: Me agrees with the ledger.
+    const me = await (await send("GET /me")).json();
+    expect(me.limits).toMatchObject({ todaySpentSantim: 0, monthSpentSantim: 0 });
+    expect(me).toMatchObject({
+      stats: { dropsJoined: 0, wins: 0, monthWins: 0 },
+      onboarding: { dropJoined: false },
+      pendingClaim: null,
+      entryFeeAcknowledged: false,
+    });
   });
 });

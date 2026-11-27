@@ -44,6 +44,33 @@
 | smoke | PASS 4, 1 skipped (B16a) | `pnpm smoke`, below |
 | final `pnpm verify` | pending | under the lock |
 
+## Acceptance criteria (F25's part; AC 3, 4 → F25a; AC 5's paging/bid log, AC 7 → F25b)
+| AC | Status | Evidence |
+|---|---|---|
+| 1 | PASS | `contract.test.ts` › GET /config's variants (F25) (7) and the core loop's 0.13 fixtures (F25) (21): every flag flipped, `money.demo`, `minAppBuild`, by-code, the lists, the live drop's phases, the four results, Me, the ledger, the demo account |
+| 2 | PASS | `config/use-config.test.tsx` 9/9: fallback while loading and on a 503; one request in the fresh minute; reload once, not twice for the same value, again for a higher one, never at/below the build or when the tab can't store; no zustand import |
+| 5 (by-code) | PASS | `contract.test.ts` › by-code finds the drop (4 spellings), is 404 (4); `queries/drops.test.ts` › normalizeDropCode (12), dropByCodeQuery (2); `use-drop-id.test.ts` 15/15; `e2e/drop-code.spec.ts` 3/3 (`?code=` as given and lower case without `dr-` open the TV's Detail; an unknown code is not available) |
+| 6 | PASS | `contract.test.ts` › a new phone account: the ETB 1,000 TEST_CREDIT row validates and the balance agrees |
+| 8 | pending | the final `pnpm verify` |
+| smoke | PASS | below |
+
+## Tests proven
+| Test | What was broken | Result |
+|---|---|---|
+| use-config › reloads once …, never again for the same value | the stored-value check removed | failed; restored |
+| use-config › a tab that can't store never reloads | reload despite the failed write | failed; restored |
+| use-config › never reloads at or below this build | `>` → `>=` | failed; restored |
+| use-config › fresh for a minute | `staleTime: 0` | first stayed green (asserted too early): rewritten to wait, then failed; restored |
+| contract › by-code lower case (2) | the handler's `toUpperCase()` removed | 2 failed; restored |
+| contract › by-code without DR- (2) | the `DR-` prefixing removed | 2 failed; restored |
+| contract › every sample ledger row has its group | TEST_CREDIT → OTHER | failed; restored |
+| contract › a new phone account … the balance agrees | `balanceAfterSantim` off by one | failed; restored |
+| contract › every sample drop has its own code | F23's `dropCode()` (first 25 bits) | the by-code e2e opened Galaxy for the TV's code; the test added with the fix |
+| use-drop-id › four spellings, no-request cases (5) | `normalizeDropCode` skipped | 5 failed; restored |
+| use-drop-id › suspends while a ?code= is looked up | the suspend removed | failed; restored |
+| use-drop-id › offline / live-mode gate (2) | `isError` not read as unavailable | 2 failed; restored |
+| Phase.test › five segments, Last call as Final; PhaseBadge › Final · 0:10 | (before the change) `assertPhase` refused 5 phases | threw; passes with the fifth phase |
+
 ## Real-backend smoke (`pnpm smoke`, run once, 27 Nov 2026)
 drop-backend `main` `12a1bd2` (contract 0.13.5) run locally. This machine's own Postgres holds 5432, so the infra ran
 from a copy of drop-backend's compose file with postgres on 5433 (same project and volume; migrated to head), and the

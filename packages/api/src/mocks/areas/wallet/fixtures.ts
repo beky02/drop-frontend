@@ -79,9 +79,10 @@ export function createFixtures({ at, galaxyStart, myLastBidAt }: Sample) {
 export const DEMO_CREDIT_SANTIM = ETB(1000);
 
 /**
- * A phone account just signed up (phase 1, O30): one `TEST_CREDIT` row of ETB 1,000 (the history's TOPUP tab, a
- * `DEMO-` reference) and the balance it makes. The design's sample story keeps its ETB 85 (plan D6): a test or a
- * screen that shows a new account sets `db.wallet` and `db.ledger` from this.
+ * A phone account just signed up (phase 1, O30; 0.13.5): one `TEST_CREDIT` row of ETB 1,000 (the history's TOPUP
+ * tab, a `DEMO-` reference), the balance it makes, and Me as a new account's (nothing spent, joined or won). The
+ * design's sample story keeps its ETB 85 (plan D6): a test or a screen that shows a new account sets `db.wallet`,
+ * `db.ledger` and `db.me = me(db.me)` from this.
  */
 export function createDemoAccount({ at }: Pick<Sample, "at">) {
   const ledger: LedgerRow[] = [
@@ -96,6 +97,14 @@ export function createDemoAccount({ at }: Pick<Sample, "at">) {
       labelOf: { kind: "demo" },
     },
   ];
+  const me = (sample: S["Me"]): S["Me"] => ({
+    ...sample,
+    limits: { ...sample.limits, todaySpentSantim: 0, monthSpentSantim: 0 },
+    stats: { dropsJoined: 0, wins: 0, monthWins: 0 },
+    onboarding: { dropJoined: false, checklistHidden: false },
+    pendingClaim: null,
+    entryFeeAcknowledged: false,
+  });
   return {
     wallet: {
       balanceSantim: DEMO_CREDIT_SANTIM,
@@ -103,5 +112,6 @@ export function createDemoAccount({ at }: Pick<Sample, "at">) {
       waitingTopupSantim: 0,
     },
     ledger,
+    me,
   };
 }

@@ -31,10 +31,12 @@ export const defaultConfig = (): S["Config"] => ({
   },
   phone: { countryCode: "+251", nationalLength: 9, leadingDigits: ["7", "9"] },
   otp: { codeLength: 6, ttlS: 300, resendAfterS: 60, maxTries: 3, lockoutS: 600, voice: false },
+  // 0.13.4's rule: 3–16, Latin or Ethiopic letters, digits and `_`, starting with a letter (the server checks the
+  // rest: one script, at most 5 digits, the blocked list).
   handle: {
     minLength: 3,
-    maxLength: 20,
-    pattern: "^[\\u0041-\\u005a\\u0061-\\u007a\\u0030-\\u0039_]+$",
+    maxLength: 16,
+    pattern: "^[A-Za-z\\u1200-\\u137F][A-Za-z0-9_\\u1200-\\u137F]*$",
   },
   claimName: { minLength: 2, maxLength: 60, pattern: "^[^\\u0000-\\u001f]+$" },
   bid: { decisionCeilingMs: 3000 },

@@ -50,7 +50,10 @@ async function codeFor(request: APIRequestContext, phone: string, since: number)
         code = mine.at(-1)?.text.match(/\b(\d{6})\b/)?.[1];
         return code;
       },
-      { message: `no code reached the SMS sink for ${phone}`, timeout: 10_000 },
+      {
+        message: `no code reached the SMS sink for the number ending ${phone.slice(-3)}`,
+        timeout: 10_000,
+      },
     )
     .toMatch(/^\d{6}$/);
   return code!;

@@ -5,6 +5,8 @@ import { setupMockServer } from "@drop/api/mocks/node";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import { spawnSync } from "node:child_process";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { bootApp, memoryStorage, problem } from "../test/app";
@@ -55,8 +57,18 @@ describe("useConfig", () => {
     await waitFor(() => expect(first.result.current.fromServer).toBe(true));
     expect(CONFIG_STALE_MS).toBe(60_000);
     renderHook(() => useConfig(app.api), { wrapper: wrap(qc) });
-    await new Promise((resolve) => setTimeout(resolve, 50)); // a stale query would refetch on this mount
+    // A stale query starts its refetch as the second reader mounts (inside renderHook's act): none started.
+    expect(qc.isFetching()).toBe(0);
     expect(app.sent.filter((s) => s.path === "/config")).toHaveLength(1);
+  });
+
+  it("never hands out defaultDrop: a drop's own terms always win (fees, ladder, max spend come from the drop)", async () => {
+    const app = bootApp();
+    const { result } = renderHook(() => useConfig(app.api), { wrapper: wrap(client()) });
+    expect("defaultDrop" in result.current).toBe(false);
+    expect("defaultDrop" in FALLBACK_CONFIG).toBe(false);
+    await waitFor(() => expect(result.current.fromServer).toBe(true));
+    expect("defaultDrop" in result.current).toBe(false);
   });
 
   it("the fallback is phase 1 and never asks for a reload", () => {
@@ -72,42 +84,44 @@ describe("useConfig", () => {
   });
 
   it("nothing in config/ uses zustand (ADR-F11)", () => {
-    const grep = spawnSync(
-      "grep",
-      ["-rlE", "from [\"']zustand", "src/config", "--exclude=*.test.tsx"],
-      { encoding: "utf8" },
-    );
+    const here = dirname(fileURLToPath(import.meta.url)); // this folder, wherever Vitest runs from
+    const grep = spawnSync("grep", ["-rlE", "from [\"']zustand", here, "--exclude=*.test.tsx"], {
+      encoding: "utf8",
+    });
     expect(grep.status).toBe(1); // grep: 1 = nothing found
     expect(grep.stdout).toBe("");
   });
 });
 
 describe("ConfigGate", () => {
-  function gate(storage: Storage, reload: () => void, qc = client()) {
+  /** Shows which config the app below the gate has: the gate's effect has run once "from server" is on screen. */
+  function Probe({ api }: { api: ReturnType<typeof bootApp>["api"] }) {
+    return <p>{useConfig(api).fromServer ? "from server" : "fallback"}</p>;
+  }
+  function gate(storage: Storage | undefined, reload: () => void, qc = client()) {
     const app = bootApp();
-    render(
+    const view = render(
       <QueryClientProvider client={qc}>
         <ConfigGate api={app.api} reload={reload} storage={() => storage}>
-          <p>app</p>
+          <Probe api={app.api} />
         </ConfigGate>
       </QueryClientProvider>,
     );
-    return app;
+    return { app, served: () => screen.findByText("from server"), unmount: view.unmount };
   }
 
   it("reloads once when minAppBuild is above this build, and never again for the same value", async () => {
     mock.db.config.minAppBuild = APP_BUILD + 1;
     const storage = memoryStorage();
     const reload = vi.fn();
-    gate(storage, reload);
-    expect(screen.getByText("app")).toBeTruthy();
+    const first = gate(storage, reload);
+    expect(screen.getByText("fallback")).toBeTruthy(); // the app renders while /config loads
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(storage.getItem(RELOADED_FOR_KEY)).toBe(String(APP_BUILD + 1));
+    first.unmount();
     // The reloaded page (a new app on the same tab) gets the same answer: no second reload.
     const again = vi.fn();
-    const app = gate(storage, again);
-    await waitFor(() => expect(app.sent.some((s) => s.path === "/config")).toBe(true));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await gate(storage, again).served();
     expect(again).not.toHaveBeenCalled();
   });
 
@@ -123,9 +137,7 @@ describe("ConfigGate", () => {
   it("never reloads at or below this build, nor on the fallback", async () => {
     mock.db.config.minAppBuild = APP_BUILD;
     const reload = vi.fn();
-    const app = gate(memoryStorage(), reload);
-    await waitFor(() => expect(app.sent.some((s) => s.path === "/config")).toBe(true));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await gate(memoryStorage(), reload).served();
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -136,9 +148,14 @@ describe("ConfigGate", () => {
       throw new Error("quota");
     };
     const reload = vi.fn();
-    const app = gate(broken, reload);
-    await waitFor(() => expect(app.sent.some((s) => s.path === "/config")).toBe(true));
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await gate(broken, reload).served();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("a tab with no storage at all (blocked or switched off) never reloads (no loop)", async () => {
+    mock.db.config.minAppBuild = APP_BUILD + 1;
+    const reload = vi.fn();
+    await gate(undefined, reload).served();
     expect(reload).not.toHaveBeenCalled();
   });
 });

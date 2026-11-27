@@ -38,18 +38,17 @@ export function ConfigGate({
   const needed = config.fromServer && config.minAppBuild > APP_BUILD ? config.minAppBuild : null;
   useEffect(() => {
     if (needed === null) return;
+    // A tab that can't remember what it reloaded for never reloads: the next load would reload again, forever (a
+    // WebView with storage off or blocked, or a write that fails).
     const store = storage();
-    let last: string | null = null;
+    if (!store) return;
+    let last: string | null;
     try {
-      last = store?.getItem(RELOADED_FOR_KEY) ?? null;
+      last = store.getItem(RELOADED_FOR_KEY);
+      if (last === String(needed)) return;
+      store.setItem(RELOADED_FOR_KEY, String(needed));
     } catch {
-      // A tab that can't store can't remember: it reloads at most once per page load (this effect's own run).
-    }
-    if (last === String(needed)) return;
-    try {
-      store?.setItem(RELOADED_FOR_KEY, String(needed));
-    } catch {
-      return; // can't remember it: never reload, or the next load would reload again
+      return;
     }
     reload();
   }, [needed, reload, storage]);

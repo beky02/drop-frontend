@@ -1,6 +1,7 @@
 // The drops area's queries, one sample row each (F22b): test-kit.ts makes the abort and path tests from them.
 import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../client";
+import { toProblem } from "../problem";
 import { dropCode } from "../mocks/areas/drops/fixtures";
 import { FIXTURE_IDS } from "../mocks/fixtures";
 import * as drops from "./drops";
@@ -67,10 +68,15 @@ describe("dropByCodeQuery (F25)", () => {
     expect(await run(drops.dropByCodeQuery(notFound.api, "DR-ZZZZZ"))).toBeNull();
     const busy = answering(503, {
       type: "about:blank",
-      title: "UNAVAILABLE",
+      title: "INTERNAL",
       status: 503,
-      code: "UNAVAILABLE",
+      code: "INTERNAL",
     });
-    await expect(run(drops.dropByCodeQuery(busy.api, "DR-ZZZZZ"))).rejects.toBeTruthy();
+    const refused = await Promise.resolve(run(drops.dropByCodeQuery(busy.api, "DR-ZZZZZ"))).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    // The busy answer itself, not some other failure (a 5xx reads as UNKNOWN: problem.ts).
+    expect(toProblem(refused)).toMatchObject({ status: 503, code: "UNKNOWN" });
   });
 });

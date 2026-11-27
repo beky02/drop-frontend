@@ -2,7 +2,7 @@
 
 // The drop a page is for, from its URL (F21c). Every drop page gets its drop here. A `?code=` link (F25) is resolved
 // through `GET /drops/by-code/{code}` to the drop's id; the page then reads the drop by id, as from an `?id=` link.
-import { dropByCodeQuery, normalizeDropCode, type ApiClient } from "@drop/api";
+import { dropByCodeQuery, normalizeDropCode, toProblem, type ApiClient } from "@drop/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { api as appApi } from "./api";
@@ -15,7 +15,12 @@ export type DropFromUrl =
   | { kind: "id"; id: string }
   /** A `?code=` being looked up: the page shows its loading state. */
   | { kind: "resolving" }
-  /** An `?id=` that isn't a drop id, a `?code=` no drop has, or one that couldn't be looked up: "not available". */
+  /** A `?code=` lookup that failed (offline, a 5xx): the page's offline or error state, with Try again. */
+  | { kind: "error"; retry: () => void }
+  /**
+   * An `?id=` that isn't a drop id, a `?code=` that can't be one or that no drop has (404), or a build whose backend
+   * doesn't serve codes yet (live mode before B19: the contract's gate refuses the lookup): "not available".
+   */
   | { kind: "unavailable" };
 
 /** What the URL says, before a code is looked up. A valid `?id=` wins over a `?code=`. */
@@ -48,12 +53,23 @@ export function dropFromParams(
 function useResolved(api: ApiClient) {
   const ref = urlRef(useSearchParams());
   const code = ref.kind === "code" ? ref.code : null;
-  const lookup = useQuery({ ...dropByCodeQuery(api, code ?? ""), enabled: code !== null });
+  // A failed lookup stays failed until the page's Try again (`retryOnMount: false`): a suspended V1 page that mounted
+  // again would otherwise start it over, and suspend again, forever.
+  const lookup = useQuery({
+    ...dropByCodeQuery(api, code ?? ""),
+    enabled: code !== null,
+    retryOnMount: false,
+  });
   let drop: DropFromUrl;
   if (ref.kind !== "code") drop = ref;
   else if (lookup.data) drop = { kind: "id", id: lookup.data.id };
-  else if (lookup.data === null || lookup.isError) drop = { kind: "unavailable" };
-  else drop = { kind: "resolving" };
+  else if (lookup.data === null) drop = { kind: "unavailable" };
+  else if (lookup.isError) {
+    drop =
+      toProblem(lookup.error).code === "NOT_AVAILABLE_YET"
+        ? { kind: "unavailable" }
+        : { kind: "error", retry: () => void lookup.refetch() };
+  } else drop = { kind: "resolving" };
   return { drop, code };
 }
 
@@ -68,15 +84,16 @@ export function useDropId(api: ApiClient = appApi): DropFromUrl {
 /**
  * The V1 screens' string, until they're deleted (F36): the drop id; `null` for no drop; `""` for one that isn't
  * available, which every V1 screen already reads as "not available" (a non-UUID string). While a `?code=` is looked
- * up it suspends: the page's `<Suspense>` shows its fallback, never a flash of "not available".
+ * up it suspends: the page's `<Suspense>` shows its fallback, never a flash of "not available". A failed lookup is
+ * `""` too: V1 screens have no retry for a link (V2 pages read `useDropId()`'s `error`).
  */
 export function useV1DropId(api: ApiClient = appApi): string | null {
   const client = useQueryClient();
   const { drop, code } = useResolved(api);
   if (drop.kind === "resolving" && code !== null) {
-    // The same in-flight request as the query's (TanStack dedupes it); a failure resolves too and reads as not
-    // available on the next render (the query's error).
-    throw client.fetchQuery({ ...dropByCodeQuery(api, code), retry: 2 }).catch(() => null);
+    // The same in-flight request as the query's (TanStack dedupes it), with the client's retry policy. A failure
+    // resolves the promise too: the next render reads the query's error (kept by `retryOnMount: false`), never suspends.
+    throw client.fetchQuery(dropByCodeQuery(api, code)).catch(() => null);
   }
   return drop.kind === "id" ? drop.id : drop.kind === "none" ? null : "";
 }

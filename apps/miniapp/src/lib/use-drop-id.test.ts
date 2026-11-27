@@ -2,7 +2,7 @@
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { Suspense, createElement, type ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MOCK_BASE_URL, createApiClient, type ApiClient } from "@drop/api";
@@ -108,12 +108,16 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
     expect(byCode()).toHaveLength(0);
   });
 
-  it("a ?code= that can't be looked up (offline) is not available", async () => {
-    const { app, wrapper } = setup();
-    mock.use("dropByCode:NETWORK");
+  it("a ?code= that can't be looked up (offline) is an error the page can retry, not 'not available'", async () => {
+    const { app, wrapper, byCode } = setup();
+    mock.use("dropByCode:NETWORK", { once: true });
     at(`code=${galaxyCode()}`);
     const { result } = renderHook(() => useDropId(app.api), { wrapper });
-    await waitFor(() => expect(result.current).toEqual({ kind: "unavailable" }));
+    await waitFor(() => expect(result.current.kind).toBe("error"));
+    // Back online: Try again looks it up once more and opens the drop.
+    act(() => (result.current as { retry: () => void }).retry());
+    await waitFor(() => expect(result.current).toEqual({ kind: "id", id: FIXTURE_IDS.galaxy }));
+    expect(byCode()).toHaveLength(2);
   });
 
   it("live mode before B19: the gate refuses by-code, so a ?code= is not available and nothing is sent", async () => {
@@ -188,5 +192,37 @@ describe("useV1DropId (the V1 screens' string, until they're deleted)", () => {
       },
     );
     expect(await screen.findByText("drop:")).toBeTruthy();
+  });
+
+  it("offline: suspends, then gives '' (V1 reads it as not available), and never suspends again", async () => {
+    const { app, wrapper } = setup();
+    mock.use("dropByCode:NETWORK");
+    at(`code=${galaxyCode()}`);
+    render(
+      createElement(
+        Suspense,
+        { fallback: createElement("p", null, "loading") },
+        createElement(Page, { api: app.api }),
+      ),
+      { wrapper },
+    );
+    expect(await screen.findByText("drop:")).toBeTruthy();
+    expect(screen.queryByText("loading")).toBeNull();
+  });
+
+  it("live mode before B19 (the gate refuses by-code): gives '' and sends nothing", async () => {
+    const live = bootApp();
+    const { wrapper } = setup();
+    at(`code=${galaxyCode()}`);
+    render(
+      createElement(
+        Suspense,
+        { fallback: createElement("p", null, "loading") },
+        createElement(Page, { api: live.api }),
+      ),
+      { wrapper },
+    );
+    expect(await screen.findByText("drop:")).toBeTruthy();
+    expect(live.sent).toHaveLength(0);
   });
 });
