@@ -617,7 +617,7 @@ test.describe("the owner's best-practice axe rules (F24b): V2 routes and the she
     ]);
     expect(isV2Route("http://drop.test/drops/")).toBe(true);
     expect(isV2Route("http://drop.test/me/wallet/")).toBe(true);
-    expect(isV2Route("http://drop.test/")).toBe(false); // V1 Home until F26
+    expect(isV2Route("http://drop.test/")).toBe(true); // V2 Home (F26a)
     expect(isV2Route("http://drop.test/settings/")).toBe(false);
     expect(isV2Route("about:blank")).toBe(false);
   });

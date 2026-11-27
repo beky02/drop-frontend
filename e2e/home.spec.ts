@@ -18,6 +18,7 @@ const STATES = [
   "first",
   "first-folded",
   "returning",
+  "returning-leading",
   "empty",
   "loading",
   "slow",
@@ -92,10 +93,21 @@ async function reach(
     if (state === "slow") await page.waitForTimeout(SLOW_MS + 300);
     return;
   }
+  // The `/drops` hold also holds `/me/drops` (it matches the path's end): both lists see these changes.
   await page.evaluate(
-    ({ first, empty }) => {
+    ({ first, empty, returning, leading, ids }) => {
       const db = window.__dropMocks!.db;
       if (first) db.me.onboarding = { dropJoined: false, checklistHidden: false };
+      if (returning) {
+        // Your drops: the live drop (outbid, or leading) and a joined upcoming one.
+        db.myDrops[ids.lgTv] = {
+          registeredAt: new Date().toISOString(),
+          entryPaidSantim: db.drops[ids.lgTv]!.entryFeeSantim,
+          bidsUsed: 0,
+          spentSantim: db.drops[ids.lgTv]!.entryFeeSantim,
+        };
+      }
+      if (leading) db.leaders[ids.galaxy] = db.me.handle;
       if (empty) {
         for (const [id, drop] of Object.entries(db.drops)) {
           if (drop.status === "LIVE" || drop.status === "PAUSED" || drop.status === "SCHEDULED") {
@@ -104,7 +116,13 @@ async function reach(
         }
       }
     },
-    { first, empty: state === "empty" },
+    {
+      first,
+      empty: state === "empty",
+      returning: state === "returning" || state === "returning-leading",
+      leading: state === "returning-leading",
+      ids: FIXTURE_IDS,
+    },
   );
   await held.release();
 
@@ -128,6 +146,13 @@ async function reach(
   }
   if (state === "winners-failed") {
     await expect(page.getByRole("region", { name: copy.home.winners })).toHaveCount(0);
+  }
+  if (state === "returning" || state === "returning-leading") {
+    const mine = page.getByRole("region", { name: copy.home.yours });
+    await expect(mine.getByRole("link")).toHaveCount(3); // two rows and See all
+    await expect(mine).toContainText(
+      state === "returning" ? copy.home.mOut.split(" {")[0]! : copy.home.mLead,
+    );
   }
   if (state === "mine-failed") {
     await expect(page.getByRole("region", { name: copy.home.yours })).toHaveCount(0);

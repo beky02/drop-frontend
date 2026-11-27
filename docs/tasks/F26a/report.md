@@ -68,3 +68,13 @@ CONSENT_REQUIRED asks for consent again (the app-wide rule, F02c → A1) and sav
 
 V1's `use-home.ts` is gone: `acting-as.test.tsx`'s "every write hook" row moved from V1's drop alerts to the
 hide-checklist write (on the opt-in mocked boot: the field is B22's).
+
+## Found by the e2e on F25's fixtures
+- Every Home state failed checkScreen on "Failed to load resource": F25's fixtures carry `imageMedium`/`imageSmall`
+  URLs the browser mock didn't answer, and the V2 cards show those sizes. The mock now serves them (a test fails
+  without it).
+- Your drops' outbid line was cut ("Outbid · bid back E…"): the kit MiniDropCard's state line now wraps to two lines
+  (a test pins it), so the amount always shows.
+- The demo journey: the demo reschedules the sample drop before it goes live, so the test waits for it under
+  Starting soon, then Live now; the card's text runs its lines together, so the bids check has no word boundaries;
+  the bot-handle check looks at the card only (Recent winners may name a past winner).

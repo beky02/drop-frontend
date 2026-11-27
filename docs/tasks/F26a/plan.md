@@ -179,6 +179,11 @@ load-race lesson).
   row moves from V1's drop alerts to the hide-checklist write, after F25's `areas/me`). `home.test.tsx` and
   `recent-winners.tsx` are deleted.
 - `apps/miniapp/src/test/live-room.tsx` (outside owns): the same opt-in `mocked` as `bootApp`.
+- **After F25's merge (e2e on its fixtures):** `packages/api/src/mocks/browser-support.ts` (+ test): the browser mock
+  serves the card and row photo sizes (`imageMedium`, `imageSmall`) F25's fixtures carry, which the cards show (they
+  failed to load: a console error in every checkScreen); `e2e/check-screen.spec.ts`: `/` is a V2 route now;
+  `packages/ui/src/kit/mini-drop-card/**`: the state line wraps to two lines rather than cut its amount ("Outbid ·
+  bid back E…" at 216 px).
 - **Outside owns, found while building:** `apps/miniapp/src/test/app.ts` (an opt-in `mocked` boot: tests of what
   drop-backend hasn't built yet reach the mock instead of the live-mode gate; default unchanged) and
   `packages/ui/src/kit/index.ts` (exports the kit's `safePhoto` for the winner card's API photo).

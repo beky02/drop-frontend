@@ -444,10 +444,14 @@ test("a reload mid-drop and a fresh fake live server: the room shows the drop, n
   // Not joined this time: under Live now once it starts (Home's lists follow the start), the card is the lobby view —
   // the clock and the counts, the bots' bids counted, never their handles (0.13.0, B21; design-spec §2.7): no way
   // into the room without paying (rule 11).
+  // The demo reschedules the drop (Starting soon) before it goes live (~2 min): wait for it there, then live.
+  await expect(galaxyCard(page, "soon")).toBeVisible({ timeout: 30_000 });
   const lobby = galaxyCard(page, "live");
-  await expect(lobby).toBeVisible({ timeout: 60_000 });
-  await expect(lobby).toContainText(/\b[1-9][\d,]* bids?\b/, { timeout: 30_000 });
-  await expect(page.getByText(/^(Meron_19|Abel_77|Hana_8)$/)).toHaveCount(0);
+  await expect(lobby).toBeVisible({ timeout: 150_000 });
+  // The card's lines run together in its text ("1,284 players5 bidsJoin live…"): no word boundaries to lean on.
+  await expect(lobby).toContainText(/[1-9][\d,]* bids?/, { timeout: 60_000 });
+  // No bot's handle on the card (Recent winners may name a past winner: that's a finished drop's public record).
+  await expect(lobby.getByText(/(Meron_19|Abel_77|Hana_8)/)).toHaveCount(0);
   // The room by its link (a reload there below resets the mock to its fixture anyway).
   await page.goto(`/drop/live/?id=${LIVE_DROP}`);
 

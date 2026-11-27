@@ -5,6 +5,20 @@ import type { KitLinkProps } from "../link";
 import { MiniDropCard } from "./MiniDropCard";
 
 describe("MiniDropCard", () => {
+  it("the state line wraps to two lines rather than cut its amount (F26a)", () => {
+    renderIntl(
+      <MiniDropCard
+        name="Galaxy A17"
+        stateLine="Outbid · bid back ETB 10"
+        tone="amber"
+        href="/x"
+      />,
+    );
+    const line = screen.getByText("Outbid · bid back ETB 10");
+    expect(line).toHaveClass("line-clamp-2");
+    expect(line).not.toHaveClass("truncate");
+  });
+
   it("one link to its target, named by the name and the state line", () => {
     renderIntl(
       <MiniDropCard
