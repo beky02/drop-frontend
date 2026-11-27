@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.2) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.4) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -10,20 +10,14 @@ export const NOT_IMPLEMENTED = {
   /** An operation: `GET /drops/{dropId}/bids`. */
   operations: {
     "GET /drops/by-code/{code}": "B19",
-    "GET /handles/check": "B16",
-    "GET /handles/suggest": "B16",
     "GET /me/drops": "B22",
     "GET /me/notifications": "B22",
     "GET /winners": "B23",
-    "PATCH /me/handle": "B16",
+    "PATCH /me/handle": "B16d",
     "POST /admin/drops/{dropId}/postpone": "B25",
     "POST /admin/users/search": "B16a",
-    "POST /admin/users/{userId}/sessions/revoke": "B16",
+    "POST /admin/users/{userId}/sessions/revoke": "B16d",
     "POST /admin/users/{userId}/test-credit": "B16a",
-    "POST /auth/logout": "B16",
-    "POST /auth/otp/request": "B16",
-    "POST /auth/otp/verify": "B16",
-    "POST /auth/signup": "B16",
     "POST /me/notifications/read": "B22",
     "PUT /awards/{dropId}/photo-consent": "B23",
   },
@@ -54,7 +48,6 @@ export const NOT_IMPLEMENTED = {
     MyBidReceipt: "B23",
     MyDropRow: "B22",
     Notification: "B22",
-    OtpVerifyResult: "B16",
     ProductCategory: "B19",
     Winner: "B23",
   },
@@ -103,9 +96,7 @@ export const NOT_IMPLEMENTED = {
     "Phase.kind": "B26",
     "Preferences.homeChecklistHidden": "B22",
     "PreferencesPatch.homeChecklistHidden": "B22",
-    "Problem.lockedUntil": "B16",
-    "Problem.nextChangeAt": "B16",
-    "Problem.triesLeft": "B16",
+    "Problem.nextChangeAt": "B16d",
     "Product.category": "B19",
     "Product.imageMedium": "B19",
     "Product.imageSmall": "B19",
@@ -116,24 +107,11 @@ export const NOT_IMPLEMENTED = {
    */
   values: {
     "AdminApproval.action.postpone": "B25",
-    "ErrorCode.CHANNEL_UNAVAILABLE": "B16",
-    "ErrorCode.CODE_EXPIRED": "B16",
     "ErrorCode.ENTRY_FEE_ACK_REQUIRED": "B20",
-    "ErrorCode.HANDLE_CHANGE_TOO_SOON": "B16",
-    "ErrorCode.HANDLE_INVALID": "B16",
-    "ErrorCode.HANDLE_LOCKED_LIVE": "B16",
-    "ErrorCode.HANDLE_TAKEN": "B16",
-    "ErrorCode.INVALID_CODE": "B16",
+    "ErrorCode.HANDLE_CHANGE_TOO_SOON": "B16d",
+    "ErrorCode.HANDLE_LOCKED_LIVE": "B16d",
     "ErrorCode.NAME_LOCKED": "B23",
     "ErrorCode.NAME_REQUIRED": "B23",
-    "ErrorCode.OTP_LOCKED": "B16",
-    "ErrorCode.SIGNUP_TOKEN_INVALID": "B16",
-    "Problem.reason.BAD_CHARACTERS": "B16",
-    "Problem.reason.MIXED_SCRIPTS": "B16",
-    "Problem.reason.NOT_ALLOWED": "B16",
-    "Problem.reason.PHONE_INVALID": "B16",
-    "Problem.reason.TOO_LONG": "B16",
-    "Problem.reason.TOO_SHORT": "B16",
   },
   /** A WS message, by its `type`: `ws:lobby`, `ws:lobby.tick`. */
   wsMessages: {
@@ -258,6 +236,11 @@ export const PENDING = [
     change: "no safety stop: resume's deadline isn't capped",
   },
   {
+    at: "POST /auth/signup",
+    task: "B16a",
+    change: "the demo credit, where demo money is allowed, in the sign-up transaction",
+  },
+  {
     at: "POST /awards/{dropId}/claim",
     task: "B23",
     change: "the recipient's name typed at the claim for phone accounts",
@@ -300,16 +283,6 @@ export const PENDING = [
     task: "B22",
     change:
       "smsReminders on by default for accounts not made by sign-up (sign-up sets it from its switch)",
-  },
-  {
-    at: "Preferences",
-    task: "B16",
-    change: "locale en by default for new accounts",
-  },
-  {
-    at: "openapi.yaml",
-    task: "B16",
-    change: "the session's 30-day sliding refresh and 90-day cap; the phone login's replay rule",
   },
   {
     at: "openapi.yaml",
