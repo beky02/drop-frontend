@@ -92,9 +92,11 @@ test("every room state from the panel: the room shows it, the mock agrees (AC 1)
     await chooseDemoRoom(page, live, name);
     await SHOWS[name](page);
     const room = demoRoom(name, { dropId: LIVE_DROP, nowMs: Date.now() });
-    const you = room.messages.find((message) => message.type === "you")!;
+    const you = room.messages.find((message) => message.type === "you");
     const mock = await mockState(page);
-    expect(mock, name).toMatchObject({ bidsUsed: you.isRegistered ? you.bidsUsed : null });
+    // The lobby (0.13.0) has no `you`: the user isn't in the drop, and the mock's feed is the last room's.
+    expect(mock, name).toMatchObject({ bidsUsed: you?.isRegistered ? you.bidsUsed : null });
+    if (!you) continue;
     // Each room above the last (the client ignores an older `you`); the next 201 follows it.
     expect(mock.lastSeq!, name).toBeGreaterThan(lastSeq);
     lastSeq = mock.lastSeq!;

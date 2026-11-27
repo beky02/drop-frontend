@@ -204,6 +204,21 @@ export function applyMessage(
       message.status === "PAUSED" &&
       state.pause !== null &&
       sameTime(pausedAtOfEvent(state.pause), message.pausedAt);
+    // A `lobby` answers a `sub` as a snapshot does: it replaces the room held before (the user isn't in the drop now,
+    // F23a); a tick only updates it.
+    if (message.type === "lobby") {
+      return applied({
+        ...state,
+        snapshot: null,
+        you: null,
+        youSeq: -1,
+        phaseSoon: null,
+        aheadSeq: null,
+        end: null,
+        lobby: message,
+        pause: samePause ? state.pause : null,
+      });
+    }
     return applied({ ...state, lobby: message, pause: samePause ? state.pause : null });
   }
 

@@ -46,6 +46,11 @@ amount changes.
 ## Files
 The spec's `owns`, plus the 0.13.4 adaptation in `packages/api/src/mocks/**`, `scripts/sync-contracts.test.mjs`
 (the sync's own tests) and `contracts/**` by `pnpm contract:sync`.
+- **D8 — outside `owns`, found in Phase 2:** `packages/live/src/drop-state.ts` (a `lobby` answering a `sub` replaces
+  the room held before, as a snapshot does; F23 kept the old snapshot beside it), `packages/live/src/client.ts` (a channel is lifecycle-only while every
+  listener asks for it: F23's client turned lifecycle → room but never room → lifecycle, so the waiting room's room
+  sub, made before REST answered "not joined", looped the 5 s snapshot wait), `packages/live/src/index.ts` (the
+  `Lobby` types exported), `apps/miniapp/src/test/live-room.tsx` (a `bridge` option for the no-session tests).
 
 ## Acceptance criteria → tests
 | AC | Test | Proves |
