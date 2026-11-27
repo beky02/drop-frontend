@@ -96,7 +96,7 @@ function LiveDropCard({ drop, priority }: { drop: Drop; priority: boolean }) {
     <Frame refFor={ref}>
       <DropCard
         variant="live"
-        clock={<LiveCardClock live={live} followed={followed} />}
+        clock={<LiveCardClock dropId={drop.id} live={live} followed={followed} />}
         name={drop.product.name}
         imageUrl={drop.product.imageMedium ?? drop.product.image}
         prizeSantim={drop.product.referencePriceSantim ?? null}

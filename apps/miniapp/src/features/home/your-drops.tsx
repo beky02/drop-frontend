@@ -45,7 +45,7 @@ function LiveBadge({ row }: { row: Row }) {
         {common("statusLive")}
       </span>
       <span className="text-micro font-extrabold text-text-2 tabular-nums">
-        <LiveClockText live={live} followed={followed} />
+        <LiveClockText dropId={row.dropId} live={live} followed={followed} />
       </span>
     </span>
   );

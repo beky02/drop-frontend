@@ -8,8 +8,8 @@ import { formatCountdown } from "@drop/core-ts";
 import { useLiveDrop, type LiveDrop } from "@drop/live";
 import { NO_TIME, useNow } from "@drop/ui";
 import { ClockPanel, type PhaseKind } from "@drop/ui/kit";
-import { useRef } from "react";
-import { useLiveSlot } from "./live-slots";
+import { useEffect } from "react";
+import { useLiveSlot, useLiveSlots } from "./live-slots";
 
 export type CardPhase = { phaseKind: PhaseKind; resetS: number };
 
@@ -34,31 +34,50 @@ export function useFollowedDrop(dropId: string) {
   return { ref, live, followed: granted };
 }
 
-/** A followed drop's time left and phase on the one ticker; the last value once not followed; nulls before any. */
-export function useCardClock(live: LiveDrop, followed: boolean) {
+/**
+ * A followed drop's time left and phase on the one ticker; once not followed, the last value it showed (kept in the
+ * screen's slots), frozen; nulls before any.
+ */
+export function useCardClock(dropId: string, live: LiveDrop, followed: boolean) {
+  const slots = useLiveSlots();
   const now = useNow();
-  const last = useRef<{ remainingMs: number | null; phase: CardPhase | null }>({
-    remainingMs: null,
-    phase: null,
+  const remainingMs = followed && now !== null ? live.remainingMs(now) : null;
+  const recalled = slots.recall(dropId);
+  const current =
+    remainingMs === null
+      ? null
+      : { remainingMs, phase: cardPhase(live) ?? recalled?.phase ?? null };
+  useEffect(() => {
+    if (current !== null) slots.remember(dropId, current);
   });
-  if (followed && now !== null) {
-    const remainingMs = live.remainingMs(now);
-    if (remainingMs !== null) {
-      last.current = { remainingMs, phase: cardPhase(live) ?? last.current.phase };
-    }
-  }
-  return last.current;
+  return current ?? recalled ?? { remainingMs: null, phase: null };
 }
 
 /** The card's ClockPanel: ticking while followed, the last value when not, "–:––" before any. */
-export function LiveCardClock({ live, followed }: { live: LiveDrop; followed: boolean }) {
-  const { remainingMs, phase } = useCardClock(live, followed);
+export function LiveCardClock({
+  dropId,
+  live,
+  followed,
+}: {
+  dropId: string;
+  live: LiveDrop;
+  followed: boolean;
+}) {
+  const { remainingMs, phase } = useCardClock(dropId, live, followed);
   return <ClockPanel size="card" remainingMs={remainingMs} {...(phase ?? {})} />;
 }
 
 /** The same clock as text ("0:47", "–:––" before any): Your drops' mini card. */
-export function LiveClockText({ live, followed }: { live: LiveDrop; followed: boolean }) {
-  const { remainingMs } = useCardClock(live, followed);
+export function LiveClockText({
+  dropId,
+  live,
+  followed,
+}: {
+  dropId: string;
+  live: LiveDrop;
+  followed: boolean;
+}) {
+  const { remainingMs } = useCardClock(dropId, live, followed);
   return remainingMs === null ? (
     <span aria-hidden="true">{NO_TIME}</span>
   ) : (

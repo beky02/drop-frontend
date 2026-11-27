@@ -15,9 +15,16 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import type { PhaseKind } from "@drop/ui/kit";
 
 /** The server's subscriptions per connection (ws-events: "10 by default"). */
 export const LIVE_SLOTS = 10;
+
+/** What a card last showed of a drop's clock: kept when its slot goes, so the card shows it frozen. */
+export type LastShown = {
+  remainingMs: number;
+  phase: { phaseKind: PhaseKind; resetS: number } | null;
+};
 
 export interface LiveSlots {
   /** Ask for `dropId`'s slot; the returned function gives it back. Several holders of one drop count once. */
@@ -26,6 +33,9 @@ export interface LiveSlots {
   granted(dropId: string): boolean;
   setHidden(hidden: boolean): void;
   subscribe(listener: () => void): () => void;
+  /** Keep what a card shows of `dropId` now (after each render while it is followed). */
+  remember(dropId: string, shown: LastShown): void;
+  recall(dropId: string): LastShown | undefined;
 }
 
 export function createLiveSlots(limit = LIVE_SLOTS): LiveSlots {
@@ -33,6 +43,7 @@ export function createLiveSlots(limit = LIVE_SLOTS): LiveSlots {
   /** The drops asked for, oldest first: the first `limit` are granted. */
   const order: string[] = [];
   const listeners = new Set<() => void>();
+  const last = new Map<string, LastShown>();
   let hidden = false;
   const emit = () => {
     for (const listener of listeners) listener();
@@ -73,6 +84,12 @@ export function createLiveSlots(limit = LIVE_SLOTS): LiveSlots {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
+    remember(dropId, shown) {
+      last.set(dropId, shown);
+    },
+    recall(dropId) {
+      return last.get(dropId);
+    },
   };
 }
 
@@ -96,6 +113,13 @@ export function LiveSlotsProvider({
   return <SlotsContext.Provider value={slots}>{children}</SlotsContext.Provider>;
 }
 
+/** The screen's slots (a card's clock keeps its last value there). */
+export function useLiveSlots(): LiveSlots {
+  const slots = useContext(SlotsContext);
+  if (slots === null) throw new Error("the live cards need a <LiveSlotsProvider> above them");
+  return slots;
+}
+
 /** How far outside the screen a card still counts as near it: one screen above and below. */
 const NEAR = "100% 0px";
 
@@ -104,16 +128,12 @@ const NEAR = "100% 0px";
  * null)`). Without IntersectionObserver (tests, old WebViews) a mounted card counts as near the screen.
  */
 export function useLiveSlot(dropId: string | null) {
-  const slots = useContext(SlotsContext);
-  if (slots === null) throw new Error("useLiveSlot needs a <LiveSlotsProvider> above it");
+  const slots = useLiveSlots();
   const [element, setElement] = useState<Element | null>(null);
-  const [near, setNear] = useState(false);
+  // Without IntersectionObserver every mounted card counts as near the screen.
+  const [near, setNear] = useState(() => typeof IntersectionObserver === "undefined");
   useEffect(() => {
-    if (element === null) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setNear(true);
-      return;
-    }
+    if (element === null || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries.at(-1);

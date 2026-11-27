@@ -62,7 +62,7 @@ function Card({ id }: { id: string }) {
   const { ref, live, followed } = useFollowedDrop(id);
   return (
     <div ref={ref} data-drop={id}>
-      <LiveCardClock live={live} followed={followed} />
+      <LiveCardClock dropId={id} live={live} followed={followed} />
     </div>
   );
 }

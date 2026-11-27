@@ -7,6 +7,7 @@
 import type { Schemas } from "@drop/api";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { Avatar, MaskedPhone, safePhoto } from "@drop/ui/kit";
+import Image from "next/image";
 import { ShellLink } from "../../shell/shell-link";
 import { dropHref } from "../../lib/links";
 
@@ -41,13 +42,14 @@ export function WinnerCard({ winner }: { winner: Schemas["Winner"] }) {
     >
       <span className="relative block h-33 bg-stage">
         {photo ? (
-          <img
+          <Image
             src={photo}
             alt=""
-            loading="lazy"
-            decoding="async"
+            fill
+            sizes="256px"
+            unoptimized
             referrerPolicy="no-referrer"
-            className="size-full object-contain p-s-3"
+            className="object-contain p-s-3"
           />
         ) : null}
       </span>

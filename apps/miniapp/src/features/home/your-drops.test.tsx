@@ -7,6 +7,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { openScreen } from "../../test/screen";
+import { LiveSlotsProvider } from "../drops/live-slots";
 import { YourDrops, rowState } from "./your-drops";
 
 vi.mock("next/navigation", () => ({
@@ -133,10 +134,14 @@ describe("Your drops (F26a)", () => {
       mine: { bidsUsed: 3, nextFeeSantim: 500 },
       leaderHandle: "Meron_19",
     });
-    await openScreen((deps) => <YourDrops {...deps} />, {
-      mocked: true,
-      answer: answering([live]),
-    });
+    await openScreen(
+      (deps) => (
+        <LiveSlotsProvider>
+          <YourDrops {...deps} />
+        </LiveSlotsProvider>
+      ),
+      { mocked: true, answer: answering([live]) },
+    );
     const section = await screen.findByRole("region", { name: "Your drops" });
     const card = within(section).getByRole("link", { name: /LG 55/ });
     expect(card.textContent?.replaceAll("\u00a0", " ")).toContain("Outbid · bid back ETB 5");
