@@ -1,7 +1,7 @@
 ---
 id: F27b
 title: "Detail, bid prices, join sheet, You're in (the screens)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F27a]
 lane: B # split from F27 at its plan gate (27 Nov 2026): F27 → F27a → F27b
 backend: [B19, B20]
