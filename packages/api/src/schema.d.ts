@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.4) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.5) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -456,7 +456,7 @@ export interface paths {
         put?: never;
         /**
          * Create the account of a verified number (A4 new account)
-         * @description Takes the sign-up token from `POST /auth/otp/verify`. Creates the account and records the consent to `consentVersion` (it must be `GET /config` `consent.currentVersion`) in one transaction: the session it returns has `consentRequired: false`. A new account's balance is 0 until B16a adds the demo credit (where demo money is allowed) to this transaction. `handle` follows `GET /config` `handle` (3–16 Ethiopic or Latin letters, one script per name, digits and `_`, starting with a letter; at most 5 digits in all; not on the blocked list) and is unique ignoring case. `isAdult`: the 18+ tick (an account is for adults only). No name is asked here: the prize claim asks for one. **A replay** with the same Idempotency-Key, token and body within 15 minutes answers 201 with a fresh session (the first one's family is revoked), only while that family is live and the account ACTIVE; otherwise 400 SIGNUP_TOKEN_INVALID. The same key with another body → 422 `VALIDATION`. **The Idempotency-Key must be a version-4 UUID here** (random: on this route it is half of a credential), else 422 `VALIDATION`. A sign-up that fails (409, 422) stores nothing: the token stays usable, and a retry with the same key and a new body is evaluated afresh. A second sign-up with the same token while one is running answers 503 at once. Once used, the token's number is no longer kept with it (0.13.4). Answers 404 where the phone login isn't served (as `/auth/otp/*`).
+         * @description Takes the sign-up token from `POST /auth/otp/verify`. Creates the account and records the consent to `consentVersion` (it must be `GET /config` `consent.currentVersion`) in one transaction: the session it returns has `consentRequired: false`. **Demo money** (0.13.5): where demo money is allowed (`GET /config` `money.demo`: every deployment but production), the same transaction credits the new account demo money (a `TEST_CREDIT` entry, "Demo money" in the history), once per account; a replay credits nothing again. The amount is a server setting: ETB 1,000 by default, which is the balance cap. In production a new account starts at 0. `handle` follows `GET /config` `handle` (3–16 Ethiopic or Latin letters, one script per name, digits and `_`, starting with a letter; at most 5 digits in all; not on the blocked list) and is unique ignoring case. `isAdult`: the 18+ tick (an account is for adults only). No name is asked here: the prize claim asks for one. **A replay** with the same Idempotency-Key, token and body within 15 minutes answers 201 with a fresh session (the first one's family is revoked), only while that family is live and the account ACTIVE; otherwise 400 SIGNUP_TOKEN_INVALID. The same key with another body → 422 `VALIDATION`. **The Idempotency-Key must be a version-4 UUID here** (random: on this route it is half of a credential), else 422 `VALIDATION`. A sign-up that fails (409, 422) stores nothing: the token stays usable, and a retry with the same key and a new body is evaluated afresh. A second sign-up with the same token while one is running answers 503 at once. Once used, the token's number is no longer kept with it (0.13.4). Answers 404 where the phone login isn't served (as `/auth/otp/*`).
          */
         post: {
             parameters: {
@@ -511,7 +511,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description HANDLE_TAKEN (another account has it, ignoring case; `GET /handles/suggest` offers some). The token stays usable */
+                /** @description HANDLE_TAKEN (another account has it, ignoring case; `GET /handles/suggest` offers some) | FLAG_OFF (this deployment's database refuses demo money: a misconfiguration the server refuses at start-up; nothing is made). The token stays usable */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3930,7 +3930,7 @@ export interface paths {
         put?: never;
         /**
          * Add demo money to a user's balance (not where test credit is refused)
-         * @description Roles OPS, FINANCE; one admin; audited. A `TEST_CREDIT` ledger entry ("Demo money"). Refused where test credit isn't allowed (the database refuses it in production: 409 FLAG_OFF). Over the balance cap → 409 BALANCE_CAP, nothing credited. `reason` goes into the audit log: no personal data (422). A retry with the same Idempotency-Key returns the stored response.
+         * @description Roles OPS, FINANCE; one admin; audited. A `TEST_CREDIT` ledger entry ("Demo money"). Refused where test credit isn't allowed (the database refuses it in production: 409 FLAG_OFF). Over the balance cap → 409 BALANCE_CAP, nothing credited: an account fresh from sign-up holds ETB 1,000 by default, the cap, until it spends. `reason` goes into the audit log: no personal data (422). A retry with the same Idempotency-Key returns the stored response.
          */
         post: {
             parameters: {

@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.4) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.5) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -15,9 +15,7 @@ export const NOT_IMPLEMENTED = {
     "GET /winners": "B23",
     "PATCH /me/handle": "B16d",
     "POST /admin/drops/{dropId}/postpone": "B25",
-    "POST /admin/users/search": "B16a",
     "POST /admin/users/{userId}/sessions/revoke": "B16d",
-    "POST /admin/users/{userId}/test-credit": "B16a",
     "POST /me/notifications/read": "B22",
     "PUT /awards/{dropId}/photo-consent": "B23",
   },
@@ -234,11 +232,6 @@ export const PENDING = [
     at: "POST /admin/drops/{dropId}/{action}",
     task: "B26",
     change: "no safety stop: resume's deadline isn't capped",
-  },
-  {
-    at: "POST /auth/signup",
-    task: "B16a",
-    change: "the demo credit, where demo money is allowed, in the sign-up transaction",
   },
   {
     at: "POST /awards/{dropId}/claim",
