@@ -135,7 +135,8 @@ Owner's notes:
 | [F22a](F22a/spec.md) | Mocks per area | — | F20a | done |
 | [F22b](F22b/spec.md) | Queries per area, and every read aborts | — | F20a | done |
 | [F22c](F22c/spec.md) | The x-implemented gate: the contract's marks as tables | — | F20a | done |
-| [F23](F23/spec.md) | Contract 0.13.x (0.13.2): sync and the breaking changes | — | F22, F20e | todo |
+| [F23](F23/spec.md) | Contract 0.13.x (0.13.2): sync and the breaking changes | — | F22, F20e | done |
+| [F23a](F23a/spec.md) | Contract 0.13: the lobby in today's rooms, the fake live server and the sim (with the 0.13.4 sync) | — | F23 | todo |
 | [F24](F24/spec.md) | V2 kit, app shell, zustand | V2Home, V2HomeFirst, V2Drops, V2Winners, V2Me, V2Detail, … | F21 | todo |
 | [F25](F25/spec.md) | Fake server for the core loop, /config | — | F23 | todo |
 | [F26](F26/spec.md) | Home and the Drops tab | V2Home, V2HomeFirst, V2Drops | F24, F25 | todo |

@@ -1,6 +1,6 @@
 # A postponed drop moves its start; no funding gate at the start
 
-**Status:** proposed · 26 Nov 2026 · F23 · supersedes two points of [ADR-F10](ADR-F10-join-while-live.md) · follows
+**Status:** accepted (the owner, 27 Nov 2026, at F23's merge) · proposed 26 Nov 2026 · F23 · supersedes two points of [ADR-F10](ADR-F10-join-while-live.md) · follows
 drop-backend's ADR-019 (join while live, the lobby) and ADR-020 (no hard stop, admin postpone instead of the funding
 gate), contract 0.13.0–0.13.2
 
@@ -41,4 +41,4 @@ decisions of 26 Nov 2026:
   without `startAt` keeps today's ending behaviour.
 
 ## Open
-- The owner accepts this record at F23's merge (proposed until then).
+- Accepted by the owner at F23's merge, 27 Nov 2026.
