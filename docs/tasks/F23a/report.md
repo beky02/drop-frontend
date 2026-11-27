@@ -24,15 +24,15 @@
 | check | PASS | `pnpm check` |
 | build, size | PASS (largest `/drop/live` see below) | `pnpm build`, `pnpm size` |
 | e2e live specs | PASS 139/140 then, after the lobby-replaces-room fix, live-demo + live-room 82/82 | `playwright test --project=static e2e/{live-room,wait-room,live-demo,live-socket,topup}.spec.ts` |
-| final `pnpm verify` | (pending: under the lock, `main` merged in) | |
+| final `pnpm verify` | PASS in 340 s on `a8b45c9` (`main` merged in), under the lock (removed): e2e live 37, static 661, dev 2, none flaky; largest `/drop/live` 280.93 kB (lane A's kit came with `main`) | `pnpm verify` |
 
 ## Acceptance criteria
 | AC | Status | Evidence |
 |---|---|---|
-| 1 | (e2e pending) | `live-room.spec.ts` `live-lobby-{en,am}`; `wait-room.spec.ts`; `live-demo.spec.ts` (the `lobby` room, the not-joined journey) |
+| 1 | PASS | `live-room.spec.ts` `live-lobby-{en,am}`; `wait-room.spec.ts`; `live-demo.spec.ts` (the `lobby` room, the not-joined journey) |
 | 2 | PASS | `fake-live-server.test.ts` › F23a: a lobby answers the sub and a tick reaches the client, no violations; a lifecycle-only sub gets nothing and its socket stays (13/13) |
 | 3 | PASS | below |
-| 4 | (pending) | final `pnpm verify` under the lock |
+| 4 | PASS | `pnpm verify` on `a8b45c9` |
 
 ## Tests proven
 | Test | What was broken | Result |
@@ -101,7 +101,11 @@ Fixes in the commit after it, each proven red then green; not re-reviewed (no BL
 - The no-session state is unit-tested only: the e2e mock build always signs in through the mock bridge.
 
 ## What changed
-(at the end)
+- `contracts: sync 0.13.4`, the mocks honest to it; the auth rules for F25 and F33 recorded.
+- Today's live room shows a non-player the lobby (from `lobby`, or a non-player's snapshot before B21), a no-session
+  state, follows lifecycle-only from REST and reads its drop through `useV1DropId()`; the waiting room likewise.
+- The sim and the demo panel give a non-player the lobby and lifecycle messages only.
+- `packages/live`: a channel is lifecycle-only while every listener asks; a `lobby` replaces the room unless older.
 
 ## Deviations from the design
 None: the V1 lobby view is interim (F28 builds the V2 one).
