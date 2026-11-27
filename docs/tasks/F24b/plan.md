@@ -91,6 +91,8 @@ Home uses (shared cache), enabled only when `useSettledSession().signedIn`.
     unchanged. The shell's own hand-over is in `app-shell.test.tsx`.
   - `apps/miniapp/src/features/home/use-home.ts`: `useWallet` loses its only caller with D5; removed (review Q8).
   - `packages/i18n/src/provider.tsx`: a comment that said the locale was the apps' only `localStorage` key.
+  - `e2e/live-demo.spec.ts` (found by the final verify): F06h's demo journey read the balance from V1 Home's own
+    chip (a button "Balance…", gone with D5); it now reads the AppHeader's WalletChip.
 - `e2e/shell.spec.ts` (new), `e2e/check-screen.ts` + `check-screen.spec.ts` (D2), `e2e/settings.ts` (D6),
   `e2e/home.spec.ts` / `home.ts` if a screenshot or check needs it.
 - `docs/tasks/F24b/**`.
