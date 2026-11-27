@@ -52,6 +52,10 @@ Owner's notes:
   rolling lane sessions (the PM messages a lane's session its next task), no 2-hour splits for screen tasks (split past
   ~4 h), `checkScreen()` and size-limit replace the `a11y-i18n` and `perf-budget` reviewers, light board closes, F20f
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
+- **Owner's notes (27 Nov 2026, F27b):** join refusals ship without a "not charged" line for now (`join.notCharged`
+  pending in money-copy); the "Entry fees aren't refunded" tick shows on every join, free entries included (the
+  contract), and on every live join until drop-backend's B20 records it; "drop alerts are on" means
+  `Preferences.smsReminders` only.
 - **Owner's notes (27 Nov 2026):** the app never reads `/config`'s `defaultDrop` (the admin form's starting point;
   a drop's own terms win). WalletChip's amber `low` and the Drops tab's `drops.sub` `{entry}` both use the cheapest entry
   fee among the open drops the app has loaded (F26).
