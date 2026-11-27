@@ -3,7 +3,10 @@ import type { components } from "../../../schema";
 import { PROBLEM_INIT, isSignedIn, problemBody, problemResponse, serve } from "../../respond";
 import type { MockDb } from "../../store";
 import { unknownDrop, type HandlerKit } from "../kit";
+import { dropCode } from "./fixtures";
 import type { OPERATIONS } from "./operations";
+
+export { dropCode };
 
 type S = components["schemas"];
 
@@ -14,6 +17,23 @@ const TABS: Record<"live" | "upcoming" | "results", readonly S["DropStatus"][]> 
   results: ["CLOSED", "AWARDED", "NO_WINNER", "FULFILLED", "FORFEITED", "CANCELLED", "POSTPONED"],
 };
 
+/** The keys of `from` that are set (0.13.0's optional fields stay absent when a drop has none). */
+function pick<T extends object, K extends keyof T>(
+  from: T,
+  keys: readonly K[],
+): Partial<Pick<T, K>> {
+  return Object.fromEntries(
+    keys.filter((key) => from[key] !== undefined).map((key) => [key, from[key]]),
+  ) as Partial<Pick<T, K>>;
+}
+
+/** `DR-7K2Q9` from `dr-7k2q9`, `7K2Q9` or `7k2q9`; null for anything that isn't a code. */
+function normalCode(raw: string): string | null {
+  const upper = raw.trim().toUpperCase();
+  const code = upper.startsWith("DR-") ? upper : `DR-${upper}`;
+  return /^DR-[0-9A-HJKMNP-TV-Z]{5}$/.test(code) ? code : null;
+}
+
 function summary(db: MockDb, drop: S["DropDetail"], signedIn: boolean): S["DropSummary"] {
   return {
     id: drop.id,
@@ -21,7 +41,12 @@ function summary(db: MockDb, drop: S["DropDetail"], signedIn: boolean): S["DropS
     startAt: drop.startAt,
     registrationOpensAt: drop.registrationOpensAt,
     deadlineAt: drop.deadlineAt ?? null,
-    product: { name: drop.product.name, image: drop.product.image },
+    product: {
+      name: drop.product.name,
+      image: drop.product.image,
+      ...pick(drop.product, ["imageSmall", "imageMedium", "category", "referencePriceSantim"]),
+    },
+    ...pick(drop, ["code", "joinOpen", "postponedFromStartAt"]),
     entryFeeSantim: drop.entryFeeSantim,
     registeredCount: drop.registeredCount,
     bidCount: drop.bidCount ?? 0,
@@ -33,20 +58,6 @@ function summary(db: MockDb, drop: S["DropDetail"], signedIn: boolean): S["DropS
 
 const endedAt = (db: MockDb, drop: S["DropDetail"]) =>
   Date.parse(db.results[drop.id]?.closedAt ?? drop.deadlineAt ?? drop.startAt);
-
-/** Crockford's base 32 without I, L, O, U (the contract's code alphabet). */
-const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-
-/** A stable `DR-XXXXX` for a fixture drop, from its uuid's first 25 bits (F25 gives the fixtures real codes). */
-export function dropCode(dropId: string): string {
-  let bits = parseInt(dropId.replace(/-/g, "").slice(0, 7), 16) >>> 3;
-  let code = "";
-  for (let i = 0; i < 5; i += 1) {
-    code = CROCKFORD[bits & 31] + code;
-    bits >>>= 5;
-  }
-  return `DR-${code}`;
-}
 
 export function createHandlers({ ctx, http, db }: HandlerKit) {
   return {
@@ -115,11 +126,12 @@ export function createHandlers({ ctx, http, db }: HandlerKit) {
       }),
     ),
 
-    // The fixtures carry no `code` until F25: each drop's is derived from its id (`dropCode`), so a code still
-    // finds one drop, as the server's does.
+    // The code as a person types it (F25): any case, with or without `DR-`; anything else is 404.
     "GET /drops/by-code/{code}": http.get("/drops/by-code/{code}", (info) =>
       serve(ctx, "GET /drops/by-code/{code}", info, () => {
-        const drop = Object.values(db().drops).find((d) => dropCode(d.id) === info.params.code);
+        const wanted = normalCode(info.params.code);
+        const drop =
+          wanted && Object.values(db().drops).find((d) => (d.code ?? dropCode(d.id)) === wanted);
         if (!drop) return info.response(404).json(problemBody(404, "NOT_FOUND"), PROBLEM_INIT);
         const signedIn = isSignedIn(info.request);
         return info.response(200).json({

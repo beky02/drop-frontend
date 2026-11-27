@@ -37,10 +37,20 @@ describe("PhaseBar", () => {
 
   it("refuses a phase count or index it has no names and colours for", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(() => renderIntl(<PhaseBar count={5} current={0} />)).toThrow(RangeError);
+    expect(() => renderIntl(<PhaseBar count={6} current={0} />)).toThrow(RangeError);
     expect(() => renderIntl(<PhaseBar count={0} current={0} />)).toThrow(RangeError);
     expect(() => renderIntl(<PhaseBar count={4} current={4} />)).toThrow(RangeError);
     expect(() => renderIntl(<PhaseBar count={3} current={-1} />)).toThrow(RangeError);
+    expect(() => renderIntl(<PhaseBar count={5} current={5} />)).toThrow(RangeError);
+  });
+
+  it("a V2 drop's five phases (F25): five segments, Last call named and coloured as Final", () => {
+    const { container, getByRole } = renderIntl(<PhaseBar count={5} current={4} />);
+    const segments = container.querySelectorAll("[data-segment]");
+    expect(segments).toHaveLength(5);
+    expect(segments[4]).toHaveAttribute("data-segment", "current");
+    expect(segments[4]).toHaveClass("bg-phase-4");
+    expect(getByRole("img")).toHaveAccessibleName("Final");
   });
 });
 
@@ -57,5 +67,11 @@ describe("PhaseBadge", () => {
     unmount();
     const am = renderIntl(<PhaseBadge phaseIndex={0} resetS={300} />, "am");
     expect(am.container.textContent).toBe("ማሟሟቂያ · 5:00");
+  });
+
+  it("Last call (a fifth phase) reads as Final until F27/F28: Final · 0:10, Final's dot", () => {
+    const { container } = renderIntl(<PhaseBadge phaseIndex={4} resetS={10} />);
+    expect(container.textContent).toBe("Final · 0:10");
+    expect(container.querySelector('[aria-hidden="true"]')).toHaveClass("bg-phase-4");
   });
 });

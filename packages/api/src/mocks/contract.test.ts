@@ -20,6 +20,8 @@ import {
   type UserOperation,
 } from "./operations";
 import { REQUESTS } from "./areas/requests";
+import { dropCode } from "./areas/drops/fixtures";
+import { DEMO_CREDIT_SANTIM, createDemoAccount } from "./areas/wallet/fixtures";
 import { WRITES } from "./respond";
 import { SCENARIOS, SCENARIO_NAMES, type ScenarioName } from "./scenarios";
 import { ledgerEntry, myDropState } from "./store";
@@ -1029,5 +1031,177 @@ describe("GET /config's variants (F25)", () => {
       "LAST",
     ]);
     expect(config.defaultDrop.phases.at(-1)).toEqual({ fromS: 3600, resetS: 10, kind: "LAST" });
+  });
+});
+
+// F25 AC 1, 5, 6: the 0.13 fields the core loop's screens read, as served, are the contract's.
+describe("the core loop's 0.13 fixtures (F25)", () => {
+  const galaxyCode = dropCode(FIXTURE_IDS.galaxy);
+  const byCode = (code: string) =>
+    send("GET /drops/by-code/{code}", api, (c) =>
+      c.GET("/drops/by-code/{code}", { params: { path: { code } } }),
+    );
+
+  it.each([
+    ["the code as given", galaxyCode],
+    ["lower case", galaxyCode.toLowerCase()],
+    ["without DR-", galaxyCode.slice(3)],
+    ["lower case without dr-", galaxyCode.slice(3).toLowerCase()],
+  ])("by-code finds the drop: %s", async (_, code) => {
+    const response = await byCode(code);
+    await checkAnswer("GET /drops/by-code/{code}", response.clone());
+    expect(await response.json()).toMatchObject({ id: FIXTURE_IDS.galaxy, code: galaxyCode });
+  });
+
+  it.each(["DR-ZZZZZ", "DR-7K2Q", "GALAXY", "DR-I0000"])(
+    "by-code %s is 404 NOT_FOUND",
+    async (code) => {
+      const response = await byCode(code);
+      await checkAnswer("GET /drops/by-code/{code}", response.clone());
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({ code: "NOT_FOUND" });
+    },
+  );
+
+  it.each(["live", "upcoming", "results"] as const)(
+    "GET /drops?status=%s: every summary has its code, joinOpen and the product's category and images",
+    async (status) => {
+      const response = await send("GET /drops", api, (c) =>
+        c.GET("/drops", { params: { query: { status } } }),
+      );
+      await checkAnswer("GET /drops", response.clone());
+      const { items } = await response.json();
+      expect(items.length).toBeGreaterThan(0);
+      for (const item of items) {
+        expect(item.code).toBe(dropCode(item.id));
+        expect(typeof item.joinOpen).toBe("boolean");
+        expect(item.postponedFromStartAt).toBeNull();
+        expect(item.product).toMatchObject({
+          category: expect.any(String),
+          imageSmall: expect.stringMatching(/^https:/),
+          imageMedium: expect.stringMatching(/^https:/),
+          referencePriceSantim: expect.any(Number),
+        });
+      }
+      // Joining is open for a live or upcoming drop past its opening, never for an ended one.
+      expect(
+        items.every((item: { joinOpen: boolean }) => item.joinOpen === (status !== "results")),
+      ).toBe(true);
+    },
+  );
+
+  it("the live drop is a V2 drop: five named phases ending LAST at 0:10, no hard stop", async () => {
+    const detail = await (
+      await send("GET /drops/{dropId}", api, (c) =>
+        c.GET("/drops/{dropId}", { params: { path: { dropId: FIXTURE_IDS.galaxy } } }),
+      )
+    ).json();
+    expect(detail.phases.map((p: { kind: string }) => p.kind)).toEqual([
+      "WARMUP",
+      "HEATING",
+      "HOT",
+      "FINAL",
+      "LAST",
+    ]);
+    expect(detail.phases.at(-1)).toEqual({ fromS: 3600, resetS: 10, kind: "LAST" });
+    expect(detail.maxDurationS).toBeNull();
+  });
+
+  it.each([
+    ["won", FIXTURE_IDS.won, "Selam_42"],
+    ["lost", FIXTURE_IDS.lost, "Abel_77"],
+    ["cancelled", FIXTURE_IDS.cancelled, null],
+    ["no winner", FIXTURE_IDS.noWinner, null],
+  ])("the %s result carries 0.13's fields and validates", async (_, dropId, winner) => {
+    const response = await send("GET /drops/{dropId}/result", api, (c) =>
+      c.GET("/drops/{dropId}/result", { params: { path: { dropId } } }),
+    );
+    await checkAnswer("GET /drops/{dropId}/result", response.clone());
+    const result = await response.json();
+    expect(result).toMatchObject({
+      code: dropCode(dropId),
+      endedAt: expect.any(String),
+      bidderCount: expect.any(Number),
+    });
+    if (winner) {
+      expect(result.winningBid).toMatchObject({ seq: result.totalBids, handle: winner });
+      expect(result.winnerBidsUsed).toBeGreaterThan(0);
+      expect(result.winnerSpentSantim).toBeGreaterThan(0);
+    } else {
+      expect(result).toMatchObject({
+        winningBid: null,
+        winnerBidsUsed: null,
+        winnerSpentSantim: null,
+      });
+    }
+  });
+
+  it("the won result's winner figures are what the winner's own `mine` says", async () => {
+    const result = await (
+      await send("GET /drops/{dropId}/result", api, (c) =>
+        c.GET("/drops/{dropId}/result", { params: { path: { dropId: FIXTURE_IDS.won } } }),
+      )
+    ).json();
+    expect(result.winnerBidsUsed).toBe(result.mine.bidsUsed);
+    expect(result.winnerSpentSantim).toBe(result.mine.spentSantim);
+  });
+
+  it("Me carries her own masked number, a phone login, stats, onboarding and the pending claim", async () => {
+    const response = await send("GET /me");
+    await checkAnswer("GET /me", response.clone());
+    const me = await response.json();
+    expect(me).toMatchObject({
+      phoneMaskedOwn: "+251 9•• ••• 142",
+      verification: "SMS",
+      stats: { dropsJoined: 3, wins: 1 },
+      onboarding: { dropJoined: true, checklistHidden: false },
+      pendingClaim: {
+        dropId: FIXTURE_IDS.won,
+        code: dropCode(FIXTURE_IDS.won),
+        status: "UNCLAIMED",
+      },
+      entryFeeAcknowledged: true,
+      unreadNotifications: 0,
+    });
+  });
+
+  it("every sample ledger row has its group; drop rows their code, product and reference", async () => {
+    const response = await send("GET /wallet/ledger");
+    await checkAnswer("GET /wallet/ledger", response.clone());
+    const { items } = await response.json();
+    for (const row of items) {
+      expect(row.group, row.type).toBe(
+        { TOPUP_CREDIT: "TOPUP", ENTRY_FEE_DEBIT: "ENTRY", BID_DEBIT: "BID" }[row.type as string],
+      );
+      if (row.type === "BID_DEBIT") {
+        const short = dropCode(row.dropId).slice(3);
+        expect(row.reference).toBe(`DRP-${short}-B${String(row.bidNumber).padStart(2, "0")}`);
+      }
+      if (row.type === "ENTRY_FEE_DEBIT")
+        expect(row.reference).toBe(`DRP-${dropCode(row.dropId).slice(3)}-E`);
+    }
+  });
+
+  it("a new phone account: the ETB 1,000 TEST_CREDIT row validates and the balance agrees", async () => {
+    const account = createDemoAccount({ at: (ms) => new Date(Date.now() + ms).toISOString() });
+    mock.db.wallet = { ...mock.db.wallet, ...account.wallet };
+    mock.db.ledger = account.ledger;
+    const ledgerResponse = await send("GET /wallet/ledger");
+    await checkAnswer("GET /wallet/ledger", ledgerResponse.clone());
+    const walletResponse = await send("GET /wallet");
+    await checkAnswer("GET /wallet", walletResponse.clone());
+    const [{ items }, wallet] = [await ledgerResponse.json(), await walletResponse.json()];
+    expect(items).toEqual([
+      expect.objectContaining({
+        type: "TEST_CREDIT",
+        group: "TOPUP",
+        amountSantim: DEMO_CREDIT_SANTIM,
+        balanceAfterSantim: DEMO_CREDIT_SANTIM,
+        reference: expect.stringMatching(/^DEMO-[0-9A-Z]{6}$/),
+        dropId: null,
+        label: "Demo money · added at sign-up",
+      }),
+    ]);
+    expect(wallet.balanceSantim).toBe(DEMO_CREDIT_SANTIM);
   });
 });
