@@ -204,7 +204,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     expect(toast()).toBeNull(); // …then gone
   });
 
-  it("a newer bid while the toast shows: it drops 'you're leading' on screen, and reads as it came (A2)", async () => {
+  it("a newer bid while the toast shows: the toast (title and fee only, rule 2) stays as it came, not read again (A2)", async () => {
     await open();
     await tap();
     expect(spoken(toast())).toBe("Bid #5 placed.ETB 10");
