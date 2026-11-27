@@ -130,3 +130,11 @@ Fixes after the panel are proven by breaks (Tests proven) and not re-reviewed (n
   `dropCard.phaseLast` as pending (plan D7); `dropCard.phaseLast` and `dropCard.bidRange` stay out until the sheet
   approves them.
 - **Size:** +3.09 kB on every route (kit CSS + `common` copy), under the 290 line.
+
+## Final `pnpm verify`
+On `0762358` (main `e6c30c4` already in the branch), under the cross-lane lock (taken 07:06:55, removed at the end):
+**exit 0, 3 m 45 s**. check PASS (ui 774, miniapp 1082, i18n 36, core-ts 170, api 1305, live 222, config 57, telebirr
+15, scripts 179); build PASS; size PASS (every route +3.15 kB against main, largest `/drop/live` 277.89 kB, smallest
+245.79; the review fixes' classes added 0.06 kB to the lean gate's +3.09); e2e live 37, static 662, dev 2 passed; no
+flaky test. `tokens.test.ts`'s four file scans now have a 20 s timeout: twice they passed 5 s by a few hundred ms while
+the other lane's suite loaded the machine (load average 11–19); alone they take about 1 s, and no assertion changed.
