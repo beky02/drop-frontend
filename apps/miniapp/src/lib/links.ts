@@ -1,25 +1,29 @@
-// Every drop link is built here, and every drop page reads its drop here (F21c). `?id=` only for now: contract 0.12.1
-// has no drop `code`; `?code=` (routes.md, Appendix A3) comes with F23/F25 once 0.13.x is synced, in these two
-// functions and `useDropId()`. V1 screens keep their own links until they're deleted.
+// Every drop link is built here, and every drop page reads its drop here (F21c). A drop the API sends with its `code`
+// (0.13, B19) is linked by `?code=` (routes.md, Appendix A3; F27b), else by `?id=`; `useDropId()` reads both. V1 screens
+// keep their own links until they're deleted.
 import type { ROUTES } from "../routes";
+import { normalizeDropCode } from "@drop/api";
 import { isDropId } from "./drop-id";
 
 /** The pages that show one drop (`needsDrop` in routes.ts). */
 export type DropPath = Extract<(typeof ROUTES)[number], { needsDrop: true }>["path"];
 
 /**
- * The link to a drop's page: `/drop/joined/?id=<id>` (the trailing slash the export writes pages with), then `query`,
- * encoded. `null` for an id that isn't a drop id: it is never linked (V1's rule, F09 Q8). The drop always comes first
- * and once: `query` can't carry another `id`.
+ * The link to a drop's page: `/drop/joined/?code=DR-7K2Q9` when the drop has a code, else `?id=<id>` (the trailing slash
+ * the export writes pages with), then `query`, encoded. `null` for a drop with neither a code nor a drop id: it is never
+ * linked (V1's rule, F09 Q8). The drop always comes first and once: `query` can't carry another `id` or `code`.
  */
 export function dropHref(
   path: DropPath,
-  drop: { id: string },
+  drop: { id: string; code?: string | null },
   query: Record<string, string> = {},
 ): string | null {
-  if (!isDropId(drop.id)) return null;
-  const params = new URLSearchParams({ id: drop.id });
-  for (const [name, value] of Object.entries(query)) if (name !== "id") params.append(name, value);
+  const code = drop.code ? normalizeDropCode(drop.code) : null;
+  if (!code && !isDropId(drop.id)) return null;
+  const params = new URLSearchParams(code ? { code } : { id: drop.id });
+  for (const [name, value] of Object.entries(query)) {
+    if (name !== "id" && name !== "code") params.append(name, value);
+  }
   return `${path}/?${params}`;
 }
 
