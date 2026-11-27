@@ -96,7 +96,10 @@ Each en + am at 360 × 800, `checkScreen()`.
 
 ## Files
 - `apps/miniapp/app/me/page.tsx`; `app/settings/page.tsx` (deleted); `src/lib/page-messages.ts`; `src/routes.ts`.
-- `apps/miniapp/src/features/me/**` (screen, smart-button + test, use-save-preference, components, tests).
+- `apps/miniapp/src/features/me/**` (me-screen, smart-button + test, use-save-preference, components: profile-card,
+  smart-button-link, switch-row, language-sheet, language-names, me-icons; me.test, language-sheet.test).
+- `apps/miniapp/src/test/screen.tsx` (openScreen hands the route its locale store); `src/lib/acting-as.test.tsx`
+  (the language case: the switch is immediate); `features/{how,limits,fairness}/*.test.tsx` (the back-link checks).
 - `apps/miniapp/src/features/settings/**` (deleted); `features/locale/use-change-locale.ts` + `locale.test.tsx`.
 - `features/how/how-screen.tsx`, `features/limits/limits-screen.tsx`, `features/fairness/fairness-screen.tsx`: back
   link `/settings/` → `/me/` only.
