@@ -20,6 +20,7 @@ import { createJoinKeys } from "../features/join/join-key";
 import { useJoin } from "../features/join/use-join";
 import { useSmsReminders } from "../features/join/use-sms-reminders";
 import { useChangeLocale } from "../features/locale/use-change-locale";
+import { useSavePreference } from "../features/me/use-save-preference";
 import { useAcceptConsent } from "../features/welcome/use-accept-consent";
 import { bootApp, memoryStorage, problem, revocableSession } from "../test/app";
 import { actingAs } from "./acting-as";
@@ -115,6 +116,15 @@ const useSmsTap = (app: App) => {
   const { set } = useSmsReminders({ api: app.api, session: app.session });
   return () => set(true);
 };
+// Me's two switches (F30a; review SEC1): each write as the identity that tapped.
+const usePhoneTap = (app: App) => {
+  const { save } = useSavePreference("showMaskedPhone", { api: app.api, session: app.session });
+  return () => save(true);
+};
+const useAlertsTap = (app: App) => {
+  const { save } = useSavePreference("newDropAlerts", { api: app.api, session: app.session });
+  return () => save(true);
+};
 const useConsentTap = (app: App) => {
   const { accept } = useAcceptConsent({ api: app.api, session: app.session });
   return () => accept(true);
@@ -135,6 +145,8 @@ describe("every write hook", () => {
     ["SMS reminders", useSmsTap, "/me/preferences", true],
     ["consent", useConsentTap, "/me/consent", false],
     ["language", useLocaleTap, "/me/preferences", true],
+    ["Show my phone", usePhoneTap, "/me/preferences", true],
+    ["Drop alerts", useAlertsTap, "/me/preferences", true],
   ] as const)(
     "%s: a tap on the previous identity's screen sends nothing",
     async (_, useTap, path, consented) => {
@@ -151,6 +163,8 @@ describe("every write hook", () => {
   it.each([
     ["hide Get started", useHideTap],
     ["SMS reminders", useSmsTap],
+    ["Show my phone", usePhoneTap],
+    ["Drop alerts", useAlertsTap],
   ] as const)(
     "%s: a resend after a 429 never goes out for the next identity",
     async (_, useTap) => {

@@ -13,7 +13,7 @@ import type { LocaleDeps } from "../../locale/use-change-locale";
 import { useChangeLocale } from "../../locale/use-change-locale";
 import { useToasts } from "../../../state/toasts";
 import { LANGUAGE_NAMES } from "./language-names";
-import { CheckIcon } from "./me-icons";
+import { CheckIcon, GlobeIcon } from "./me-icons";
 
 /** The board's order: Amharic first, in both languages. */
 const LANGUAGES = ["am", "en", "om", "ti", "so"] as const;
@@ -68,7 +68,7 @@ export function LanguageSheet({
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={t("langTitle")}>
+    <Sheet open={open} onClose={onClose} title={t("langTitle")} thumbnail={<GlobeIcon size={20} />}>
       <p id="me-lang-sub" className="text-caption text-text-3">
         {t("langSub")}
       </p>

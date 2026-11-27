@@ -40,6 +40,7 @@ const base: SmartButtonInputs = {
   balanceSantim: 8500,
   cheapestFeeSantim: 1000,
   topup: false,
+  demo: true,
 };
 
 describe("smartButton (F30a AC1)", () => {
@@ -92,6 +93,12 @@ describe("smartButton (F30a AC1)", () => {
     expect(smartButton({ ...base, topup: true })).toBeNull();
     expect(smartButton({ ...base, topup: true, balanceSantim: 0 })).toBeNull();
     expect(smartButton({ ...base, topup: true, pendingClaim: claim })?.kind).toBe("claim");
+  });
+
+  it("real money with top-ups off (production): no demo-money line, nothing after 1 and 2 (review M1)", () => {
+    expect(smartButton({ ...base, demo: false })).toBeNull();
+    expect(smartButton({ ...base, demo: false, balanceSantim: 0 })).toBeNull();
+    expect(smartButton({ ...base, demo: false, activeRows: [row()] })?.kind).toBe("outbid");
   });
 
   it("waits for what it doesn't know yet: no lower priority shows while a higher one may still apply", () => {

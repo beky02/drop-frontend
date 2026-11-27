@@ -19,6 +19,7 @@ vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
     const attributes: Record<string, unknown> = { ...rest };
     delete attributes.prefetch;
+    delete attributes.replace;
     return (
       <a href={href} {...attributes}>
         {children}

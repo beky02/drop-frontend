@@ -4,13 +4,15 @@ import {
   idempotencyHeader,
   newIdempotencyKey,
   queryKeys,
+  rateLimitDelayMs,
+  shouldRetryRateLimited,
   unwrap,
   type ApiClient,
   type IdempotencyKey,
 } from "@drop/api";
 import { localeStore, toAppLocale, type Locale, type LocaleStore } from "@drop/i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { useActingAs, type Acting } from "../../lib/acting-as";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
@@ -41,6 +43,9 @@ export function useChangeLocale({
   const queryClient = useQueryClient();
   const acting = useActingAs(session);
   const { status, consentRequired } = useSession(session);
+  // Only the latest change speaks for the screen: an earlier answer (the sheet stays open, so two quick taps race)
+  // neither puts its locale back nor re-reads /me under the newer choice (review Q5/L6).
+  const latest = useRef<IdempotencyKey | null>(null);
   const mutation = useMutation({
     mutationFn: ({ locale, key, as }: { locale: Locale; key: IdempotencyKey; as: Acting }) =>
       unwrap(
@@ -50,25 +55,32 @@ export function useChangeLocale({
           middleware: as.middleware,
         }),
       ),
-    onSuccess: (preferences, { as }) => {
-      if (as.current()) store.setLocale(toAppLocale(preferences.locale));
+    // One change at a time: a quick second choice waits for the first to settle, so the server's last write is the
+    // user's last tap (review Q5/L6).
+    scope: { id: "me-locale" },
+    // A short 429 is sent again with the same key after `Retry-After`, as the switches (review C2).
+    retry: shouldRetryRateLimited,
+    retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
+    onSuccess: (preferences, { as, key }) => {
+      if (as.current() && latest.current === key) store.setLocale(toAppLocale(preferences.locale));
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.me }),
+    onSettled: (_answer, _error, { key }) => {
+      if (latest.current === key) void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+    },
   });
   const { mutate } = mutation;
 
   const changeLocale = useCallback(
     (locale: Locale, options?: { onError?: () => void }) => {
-      if (status !== "signed-in" || consentRequired) {
-        store.setLocale(locale);
-        return;
-      }
       store.setLocale(locale);
+      if (status !== "signed-in" || consentRequired) return;
+      const key = newIdempotencyKey();
+      latest.current = key;
       mutate(
-        { locale, key: newIdempotencyKey(), as: acting },
+        { locale, key, as: acting },
         {
           onError: () => {
-            if (acting.current()) options?.onError?.();
+            if (acting.current() && latest.current === key) options?.onError?.();
           },
         },
       );

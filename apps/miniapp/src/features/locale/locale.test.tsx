@@ -162,6 +162,47 @@ describe("changing the locale (AC 5)", () => {
     expect(cache.getItem(LOCALE_STORAGE_KEY)).toBe("en");
   });
 
+  it("two quick changes: an earlier answer doesn't put its locale back; the screen ends on the last tap (review Q5/L6)", async () => {
+    // Each save held on its way by its own gate.
+    const gates: (() => void)[] = [];
+    const answers = [0, 1].map(() => new Promise<void>((resolve) => gates.push(resolve)));
+    let sends = 0;
+    const { app } = await open({
+      delay: (path) => (path === "/me/preferences" ? answers[sends++] : undefined),
+    });
+    await meAnswered();
+    fireEvent.click(screen.getByRole("button", { name: "en" }));
+    fireEvent.click(screen.getByRole("button", { name: "am" }));
+    expect(heading()).toBe("ዋሌት");
+    act(() => gates[0]!()); // the first change (en) is saved and answered while the second waits
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    await waitFor(() =>
+      expect(sentPaths(app).filter((path) => path === "/me/preferences")).toHaveLength(2),
+    );
+    expect(heading()).toBe("ዋሌት"); // the earlier answer didn't put English back
+    act(() => gates[1]!());
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    await meAnswered(2);
+    expect(heading()).toBe("ዋሌት");
+    expect(patches().map((entry) => (entry.body as { locale: string }).locale)).toEqual([
+      "en",
+      "am",
+    ]);
+    expect(mock.db.me.preferences.locale).toBe("am");
+  });
+
+  it("a short 429 is sent again with the same key after Retry-After (review C2)", async () => {
+    await open();
+    await meAnswered();
+    mock.use("preferences:RATE_LIMITED", { once: true, retryAfterS: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "en" }));
+    await waitFor(() => expect(patches()).toHaveLength(2), { timeout: 4000 });
+    const [first, second] = patches();
+    expect(first?.status).toBe(429);
+    expect(second?.idempotencyKey).toBe(first?.idempotencyKey);
+    expect(mock.db.me.preferences.locale).toBe("en");
+  });
+
   it("survives a reload: the next page load paints it from the cache and /me confirms it", async () => {
     const storage = memoryStorage();
     const first = await open({ storage });

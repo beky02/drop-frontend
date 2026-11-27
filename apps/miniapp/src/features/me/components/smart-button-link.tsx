@@ -19,6 +19,19 @@ import { ArrowUpIcon, ChatIcon, ChevronIcon, DropIcon, TrophyIcon } from "./me-i
 
 type Tone = "claim" | "mint" | "indigo";
 
+/**
+ * A drop that is over, by its status as well as by an end event: a snapshot after a reconnect can already be ended
+ * while the `closed` it missed never comes (review L1; the room's `leaveFor` checks both). POSTPONED is V1's final
+ * status (B25 stops producing it).
+ */
+const ENDED_STATUSES: ReadonlySet<string> = new Set([
+  "CLOSED",
+  "AWARDED",
+  "NO_WINNER",
+  "CANCELLED",
+  "POSTPONED",
+]);
+
 const TONES: Record<Tone, { box: string; circle: string }> = {
   claim: { box: "bg-yellow-tint text-yellow-text", circle: "bg-yellow-text/15" },
   mint: { box: "bg-mint text-text", circle: "bg-text/12" },
@@ -64,9 +77,11 @@ function OutbidButton({ dropId, productName }: { dropId: string; productName: st
   const t = useT("meSmartButton");
   const queryClient = useQueryClient();
   const { ref, live, followed } = useFollowedDrop(dropId);
-  const { remainingMs } = useCardClock(dropId, live, followed);
-  // The socket says the user leads again, or the drop is over: My drops is read again (never patched).
-  const moved = followed && (live.you?.isLeader === true || live.end !== null);
+  const { remainingMs, stale } = useCardClock(dropId, live, followed);
+  // The socket says the user leads again, or the drop is over (an end event or an ended status): My drops is read
+  // again (never patched).
+  const ended = live.end !== null || (live.status !== null && ENDED_STATUSES.has(live.status));
+  const moved = followed && (live.you?.isLeader === true || ended);
   useEffect(() => {
     if (moved) void queryClient.invalidateQueries({ queryKey: queryKeys.myDrops("active") });
   }, [moved, queryClient]);
@@ -79,7 +94,8 @@ function OutbidButton({ dropId, productName }: { dropId: string; productName: st
         title={t("outbid")}
         sub={t("outbidSub", {
           product: productName,
-          time: remainingMs === null ? NO_TIME : formatCountdown(remainingMs),
+          // A frozen value (slot lost, page hidden) is never shown as a live clock (TDD §9; review L4).
+          time: remainingMs === null || stale ? NO_TIME : formatCountdown(remainingMs),
         })}
       />
     </div>

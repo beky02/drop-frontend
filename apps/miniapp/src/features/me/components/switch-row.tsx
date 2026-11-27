@@ -56,9 +56,12 @@ export function SwitchRow({
       >
         <span
           aria-hidden="true"
-          className={`flex h-8 w-13 items-center rounded-pill p-1 transition-colors duration-fast ease-standard ${
-            checked ? "justify-end bg-indigo" : "justify-start bg-muted"
-          }${busy ? "opacity-60" : ""}`}
+          // Joined as a list: a leading space in a class string is trimmed by the formatter (review Q1 came from it).
+          className={[
+            "flex h-8 w-13 items-center rounded-pill p-1 transition-colors duration-fast ease-standard",
+            checked ? "justify-end bg-indigo" : "justify-start bg-muted",
+            busy ? "opacity-60" : "",
+          ].join(" ")}
         >
           <span className="size-6 rounded-pill bg-white" />
         </span>

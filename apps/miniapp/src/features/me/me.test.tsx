@@ -1,9 +1,10 @@
 // F30a: the Me tab — only the user's own mask (AC3), "Show my phone" off for a new account (AC3), a switch locked until
 // the server answers and showing the server's value, a failed save toasting (AC4), the language switching before its
 // save answers and keeping the choice on a failure (AC4), Play safe and Practice hidden (AC5), the smart button wired.
-import { createMockApi } from "@drop/api/mocks";
+import { FIXTURE_IDS, createMockApi } from "@drop/api/mocks";
 import { isIdempotencyKey } from "@drop/api";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
+import { createMockTelebirr } from "@drop/telebirr/mock";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,6 +24,7 @@ vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
     const attributes: Record<string, unknown> = { ...rest };
     delete attributes.prefetch;
+    delete attributes.replace;
     return (
       <a href={href} {...attributes}>
         {children}
@@ -32,6 +34,11 @@ vi.mock("next/link", () => ({
 }));
 
 const NBSP = String.fromCharCode(160);
+const GALAXY = FIXTURE_IDS.galaxy;
+const LG_TV = FIXTURE_IDS.lgTv;
+let lastMock: Mock | null = null;
+/** The operations the last opened page's mock served. */
+const mockOps = () => (lastMock?.log ?? []).map((entry) => entry.op);
 let fake: FakeLive;
 beforeEach(() => {
   fake = createFakeLive();
@@ -46,11 +53,19 @@ type Mock = ReturnType<typeof createMockApi>;
 async function openMe({
   prepare = () => {},
   delay,
+  locale,
+  bridge,
+  ready = true,
 }: {
   prepare?: (mock: Mock) => void;
   delay?: (path: string) => Promise<void> | undefined;
+  locale?: "en" | "am";
+  bridge?: () => ReturnType<typeof createMockTelebirr>;
+  /** Wait for the profile (the handle) before returning. */
+  ready?: boolean;
 } = {}) {
   const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+  lastMock = mock;
   prepare(mock);
   const room = await renderLiveRoom(fake, {
     mock,
@@ -58,8 +73,10 @@ async function openMe({
     copy: PAGE_MESSAGES.me,
     route: (deps) => <MeScreen {...deps} />,
     ...(delay ? { delay } : {}),
+    ...(locale ? { locale } : {}),
+    ...(bridge ? { bridge } : {}),
   });
-  await screen.findByText(mock.db.me.handle);
+  if (ready) await screen.findByText(mock.db.me.handle);
   return { ...room, mock };
 }
 
@@ -149,7 +166,7 @@ describe("Me (F30a)", () => {
     });
     const button = await screen.findByRole("link", { name: /Find a drop/ });
     expect(button).toHaveAttribute("href", "/drops/");
-    expect(button).toHaveTextContent(/Balance ETB [\d,]+ · demo money/);
+    expect(button).toHaveTextContent("Balance ETB 85 · demo money");
     // "ETB" and its amount kept on one line.
     expect(button.textContent).toContain(`ETB${NBSP}`);
   });
@@ -164,5 +181,157 @@ describe("Me (F30a)", () => {
     });
     const button = await screen.findByRole("link", { name: /Demo balance used up/ });
     expect(button).toHaveAttribute("href", "/help/");
+  });
+});
+
+/** The text of the element with that text's row (a RowLink, a tile), no-break spaces read as spaces. */
+const rowText = (name: RegExp) =>
+  (screen.getByRole("link", { name }).textContent ?? "").replaceAll(NBSP, " ");
+/** No prize, nothing live to go back to: the phase-1 buttons decide. */
+const quiet = (m: Mock) => {
+  m.db.me.pendingClaim = null;
+  m.db.leaders[GALAXY] = m.db.me.handle; // the user leads the live drop: not outbid
+};
+
+describe("Me, review fixes (F30a)", () => {
+  it("the money lines, exact: the Balance tile, its demo label and note, the Wallet row (review M2)", async () => {
+    await openMe();
+    await waitFor(() => expect(rowText(/Demo money/)).toBe("ETB 85Demo money"));
+    expect(pageText()).toContain("Demo money is for trying DROP. It isn't real money.");
+    expect(rowText(/^Wallet/)).toBe("WalletBalance ETB 85 · demo money");
+  });
+
+  it("the money lines in Amharic, exact (review M2)", async () => {
+    await openMe({ locale: "am" });
+    await waitFor(() => expect(rowText(/^ዋሌት/)).toBe("ዋሌትቀሪ ሂሳብ ETB 85 · የሙከራ ገንዘብ"));
+    expect(rowText(/^ETB.85/)).toBe("ETB 85የሙከራ ገንዘብ");
+  });
+
+  it("real money (money.demo off): 'Balance', no note, no demo line, no phase-1 button (review M1)", async () => {
+    await openMe({
+      prepare: (m) => {
+        quiet(m);
+        m.db.config.money.demo = false;
+      },
+    });
+    await waitFor(() => expect(rowText(/^ETB.85/)).toBe("ETB 85Balance"));
+    expect(pageText()).not.toContain("Demo money");
+    expect(pageText()).not.toContain("demo money");
+    expect(screen.queryByRole("link", { name: /Find a drop|Demo balance used up/ })).toBeNull();
+  });
+
+  it("telebirr KYC while telebirr login is off: neither verification line (review S3)", async () => {
+    await openMe({ prepare: (m) => void (m.db.me.verification = "TELEBIRR_KYC") });
+    expect(pageText()).not.toContain("Verified with telebirr");
+    expect(pageText()).not.toContain("Verified by SMS");
+  });
+
+  it("the footer links only https: pages, in a new tab; anything else is plain text (review SEC2)", async () => {
+    const first = await openMe();
+    const terms = screen.getByRole("link", { name: "Terms" });
+    expect(terms.getAttribute("href")).toMatch(/^https:/);
+    expect(terms).toHaveAttribute("target", "_blank");
+    expect(terms).toHaveAttribute("rel", "noopener noreferrer");
+    first.view.unmount();
+    await openMe({
+      prepare: (m) => {
+        m.db.config.consent.termsUrl.en = "javascript:alert(1)";
+        m.db.config.consent.privacyUrl.en = "http://drop.test/privacy";
+      },
+    });
+    // Once /config answers (the bundled copy's https links show until then).
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Terms" })).toBeNull());
+    expect(screen.queryByRole("link", { name: "Privacy" })).toBeNull();
+    expect(screen.getByText("Terms")).toBeInTheDocument();
+  });
+
+  it(
+    "a failed list read leaves the cheapest fee unknown: no demo-low or find button (review M3/Q4)",
+    { timeout: 20_000 },
+    async () => {
+      const { client } = await openMe({
+        prepare: (m) => {
+          quiet(m);
+          m.db.wallet.balanceSantim = 0;
+          m.handlers.unshift(m.scenario("drops:NETWORK"));
+        },
+      });
+      // The lists have failed for good (after the app's own retries), not merely still loading.
+      await waitFor(() =>
+        expect(mockOps().filter((op) => op === "GET /drops").length).toBeGreaterThan(0),
+      );
+      await waitFor(() => expect(client.isFetching()).toBe(0), { timeout: 15_000 });
+      expect(screen.getByRole("link", { name: /^ETB.0/ })).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /Find a drop|Demo balance used up/ })).toBeNull();
+    },
+  );
+
+  it("demo low prices against the cheapest open drop: a joined drop's fee doesn't count (review M4)", async () => {
+    const low = await openMe({
+      prepare: (m) => {
+        quiet(m);
+        m.db.drops[GALAXY]!.entryFeeSantim = 300; // joined: not open to the user
+        m.db.drops[LG_TV]!.entryFeeSantim = 500;
+        m.db.wallet.balanceSantim = 400;
+      },
+    });
+    expect(await screen.findByRole("link", { name: /Demo balance used up/ })).toBeInTheDocument();
+    low.view.unmount();
+    await openMe({
+      prepare: (m) => {
+        quiet(m);
+        m.db.drops[GALAXY]!.entryFeeSantim = 300;
+        m.db.drops[LG_TV]!.entryFeeSantim = 500;
+        m.db.wallet.balanceSantim = 700;
+      },
+    });
+    const find = await screen.findByRole("link", { name: /Find a drop/ });
+    expect((find.textContent ?? "").replaceAll(NBSP, " ")).toContain("Balance ETB 7 · demo money");
+  });
+
+  it("while saving, the switch keeps its colour and dims (review Q1)", async () => {
+    const gate = holdRequests("/me/preferences");
+    await openMe({ delay: gate.delay });
+    const alerts = toggle("Drop alerts");
+    act(() => alerts.click());
+    await waitFor(() => expect(alerts).toHaveAttribute("aria-busy", "true"));
+    const track = alerts.firstElementChild!;
+    expect(track).toHaveClass("bg-muted", "opacity-60");
+    act(() => gate.release());
+  });
+
+  it("no switch before /me has answered; then the server's values (review Q3)", async () => {
+    const gate = holdRequests("/me");
+    await openMe({ delay: gate.delay, ready: false });
+    expect(screen.queryByRole("switch", { name: "Drop alerts" })).toBeNull();
+    act(() => gate.release());
+    expect(await screen.findByRole("switch", { name: "Drop alerts" })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+  });
+
+  it("/me offline: the offline state, and Try again reads it again (review Q3)", async () => {
+    const { mock } = await openMe({
+      prepare: (m) => m.handlers.unshift(m.scenario("me:NETWORK")),
+      ready: false,
+    });
+    const retry = await screen.findByRole("button", { name: "Try again" }, { timeout: 8000 });
+    mock.handlers.shift(); // the network is back
+    act(() => retry.click());
+    expect(await screen.findByText(mock.db.me.handle)).toBeInTheDocument();
+  });
+
+  it("outside telebirr (no session): no profile, nothing read for a user; the language and Help stay (review Q3)", async () => {
+    const { mock } = await openMe({
+      bridge: () => Object.assign(createMockTelebirr(), { isInTelebirr: () => false }),
+      ready: false,
+    });
+    expect(await screen.findByRole("link", { name: /Language/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Help & support/ })).toBeInTheDocument();
+    expect(screen.queryByText(mock.db.me.handle)).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Drop alerts" })).toBeNull();
+    const ops = mock.log.map((entry) => entry.op);
+    for (const op of ["GET /me", "GET /wallet", "GET /me/drops"]) expect(ops).not.toContain(op);
   });
 });

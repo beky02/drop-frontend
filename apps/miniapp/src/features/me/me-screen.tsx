@@ -16,8 +16,9 @@ import {
 } from "@drop/api";
 import { useFormatEtb, useLocale, useT, type Locale, type LocaleStore } from "@drop/i18n";
 import { States, noBreak } from "@drop/ui";
-import { RowGroup, RowLink, Skeleton } from "@drop/ui/kit";
+import { RowGroup, RowLink, Skeleton, type KitLinkProps } from "@drop/ui/kit";
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { GenericError } from "../../components/generic-error";
@@ -76,6 +77,14 @@ function safeHttps(url: string | undefined): string | null {
   }
 }
 
+/** The language row opens its sheet in place of /me, and closing replaces it back: one /me in history (review Q7). */
+function ReplaceLink({ href, ...props }: KitLinkProps) {
+  return <Link href={href} prefetch={false} replace {...props} />;
+}
+
+/** The phone sample ("+251 9•• ••• •42") kept on one line inside a sub that may wrap (review D1). */
+const keepSample = (text: string) => text.replace(/\+251.*$/, (sample) => noBreak(sample));
+
 function Badge({ tone, children }: { tone: "yellow" | "red"; children: string }) {
   return (
     <span
@@ -108,9 +117,13 @@ function Footer({ api }: { api: ApiClient }) {
       <span>{text}</span>
     );
   return (
-    <p className="mt-s-7 text-center text-micro text-text-3">
+    <p className="mt-s-7 flex items-center justify-center gap-s-2 text-micro text-text-3">
       {/* The wordmark, not copy (as the header's logo). */}
-      DROP · {link(terms, t("terms"))} · {link(privacy, t("privacy"))}
+      <span>DROP</span>
+      <span aria-hidden="true">·</span>
+      {link(terms, t("terms"))}
+      <span aria-hidden="true">·</span>
+      {link(privacy, t("privacy"))}
     </p>
   );
 }
@@ -142,7 +155,7 @@ function AccountAndHelp({
             title={t("lang")}
             sub={LANGUAGE_NAMES[locale]}
             href="/me/?sheet=language"
-            Link={ShellLink}
+            Link={ReplaceLink}
           />
           {me ? (
             <SwitchRow
@@ -157,7 +170,7 @@ function AccountAndHelp({
             <SwitchRow
               icon={<PeopleIcon />}
               title={t("phone")}
-              sub={t("phoneSub")}
+              sub={keepSample(t("phoneSub"))}
               checked={me.preferences.showMaskedPhone}
               busy={phone.busy}
               onChange={phone.save}
@@ -204,7 +217,7 @@ function AccountAndHelp({
 }
 
 /** The signed-in page: the profile card, its smart button, Play and Money (and Play safe while it's on). */
-function Profile({ me, api }: { me: Me; api: ApiClient }) {
+function Profile({ me, api, signedIn }: { me: Me; api: ApiClient; signedIn: boolean }) {
   const t = useT("me");
   const common = useT("common");
   const etb = useFormatEtb();
@@ -212,9 +225,10 @@ function Profile({ me, api }: { me: Me; api: ApiClient }) {
   const { flags } = config;
   const wallet = useQuery(walletQuery(api));
   const active = useQuery(myDropsQuery(api, "active"));
-  const live = useQuery(dropsQuery(api, "live", true));
-  const upcoming = useQuery(dropsQuery(api, "upcoming", true));
-  const listsKnown = !live.isPending && !upcoming.isPending;
+  const live = useQuery(dropsQuery(api, "live", signedIn));
+  const upcoming = useQuery(dropsQuery(api, "upcoming", signedIn));
+  // Both lists in: a failed one leaves the cheapest open fee unknown, never priced from the other alone (review M3).
+  const listsKnown = live.isSuccess && upcoming.isSuccess;
   const button = smartButton({
     pendingClaim: me.pendingClaim,
     // A failed read is "none": a button that never comes is worse than the next priority.
@@ -224,6 +238,7 @@ function Profile({ me, api }: { me: Me; api: ApiClient }) {
       ? cheapestOpenFeeSantim(merged(live.data?.items ?? [], upcoming.data?.items ?? []))
       : undefined,
     topup: flags.topup,
+    demo: config.money.demo,
   });
   // Phase 1: `/config` says the balance is demo money (O30): the tile says so, with the note under it.
   const demo = config.money.demo;
@@ -330,7 +345,7 @@ function MeBody({ api, session, store }: Required<Omit<MeDeps, "store">> & Pick<
   } else {
     body = (
       <>
-        {me.data ? <Profile me={me.data} api={api} /> : null}
+        {me.data ? <Profile me={me.data} api={api} signedIn={signedIn} /> : null}
         <AccountAndHelp me={me.data} api={api} session={session} />
         <Footer api={api} />
       </>

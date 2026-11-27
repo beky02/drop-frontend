@@ -9,6 +9,7 @@ import {
   unwrap,
   type ApiClient,
   type IdempotencyKey,
+  type Schemas,
 } from "@drop/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
@@ -17,6 +18,10 @@ import type { Session } from "../../lib/session";
 
 /** Me's two account switches (H0 Account): "Drop alerts" and "Show my phone to others". */
 export type SwitchPreference = "newDropAlerts" | "showMaskedPhone";
+
+/** The PATCH body for one switch, typed against the contract field by field (review Q8). */
+const bodyOf = (field: SwitchPreference, value: boolean): Schemas["PreferencesPatch"] =>
+  field === "newDropAlerts" ? { newDropAlerts: value } : { showMaskedPhone: value };
 
 /**
  * One switch's save (moved from V1 Settings, F10a; F30a): `PATCH /me/preferences` with only that field and a new
@@ -37,7 +42,7 @@ export function useSavePreference(
       unwrap(
         api.PATCH("/me/preferences", {
           params: { header: idempotencyHeader(key) },
-          body: { [field]: value },
+          body: bodyOf(field, value),
           middleware: as.middleware,
         }),
       ),

@@ -3,11 +3,12 @@
 // yet", and the button waits (no flicker from one priority to another while the reads land).
 //   1. a prize waiting for the winner (`Me.pendingClaim`) → Claim your prize;
 //   2. a live drop the user bid in and is no longer leading → Back to the live drop;
-//   3. phase 1 (no top-up, `flags.topup` off): the balance can't cover the cheapest open drop's entry (the owner's
-//      "low" rule, F26a's cheapest-fee.ts) → Demo balance used up (opens Help & support);
+//   3. phase 1 (demo money, `config.money.demo`, and no top-up): the balance can't cover the cheapest open drop's entry
+//      (the owner's "low" rule, F26a's cheapest-fee.ts) → Demo balance used up (opens Help & support);
 //   4. phase 1, otherwise → Find a drop (opens the Drops tab).
-// Phase 2's top-up buttons (3 and 4 in the handoff) need approved lines: none yet, so with top-ups on nothing shows
-// after 1 and 2.
+// Both phase-1 lines speak of demo money, so they show only while `/config` says the money is demo (review M1). Phase
+// 2's top-up buttons (3 and 4 in the handoff) need approved lines: none yet, so with top-ups on, or real money, nothing
+// shows after 1 and 2.
 import type { Schemas } from "@drop/api";
 import { isBalanceLow } from "../drops/cheapest-fee";
 
@@ -33,6 +34,8 @@ export interface SmartButtonInputs {
   cheapestFeeSantim: number | null | undefined;
   /** `/config`'s `flags.topup` (phase 2). */
   topup: boolean;
+  /** `/config`'s `money.demo`: the balance is demo money (phase 1). */
+  demo: boolean;
 }
 
 /** Outbid in a live drop: bid at least once, not leading now. A leading or zero-bid row is never urgent. */
@@ -45,6 +48,7 @@ export function smartButton({
   balanceSantim,
   cheapestFeeSantim,
   topup,
+  demo,
 }: SmartButtonInputs): SmartButton | null {
   if (pendingClaim) {
     return { kind: "claim", dropId: pendingClaim.dropId, productName: pendingClaim.productName };
@@ -52,8 +56,8 @@ export function smartButton({
   if (activeRows === undefined) return null;
   const outbid = activeRows.find(isOutbidLive);
   if (outbid) return { kind: "outbid", dropId: outbid.dropId, productName: outbid.product.name };
-  // Top-ups on: phase 2's lines aren't approved, so nothing (never the demo-money lines in phase 2).
-  if (topup) return null;
+  // Top-ups on or real money: phase 2's lines aren't approved, and the demo lines would be wrong, so nothing.
+  if (topup || !demo) return null;
   if (balanceSantim === undefined || cheapestFeeSantim === undefined) return null;
   return isBalanceLow(balanceSantim, cheapestFeeSantim)
     ? { kind: "demoLow" }

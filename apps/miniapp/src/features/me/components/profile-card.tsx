@@ -34,7 +34,7 @@ function Stat({ href, value, label }: { href: string; value: string; label: stri
   return (
     <ShellLink
       href={href}
-      className="flex min-h-12 min-w-0 flex-col justify-center rounded-box bg-paper px-s-5 py-s-4 text-text focus-ring"
+      className="flex min-h-12 min-w-0 flex-col justify-start rounded-box bg-paper px-s-5 py-s-4 text-text focus-ring"
     >
       <span className="text-body-l font-bold whitespace-nowrap tabular-nums">{value}</span>
       <span className="text-micro text-text-3">{label}</span>

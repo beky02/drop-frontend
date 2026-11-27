@@ -10,7 +10,8 @@ import { holdRequests } from "./welcome";
 
 // F30a AC2: Me (V2Me, V2MeStates, V2MeLanguage) at 360 × 800 in en and am — the smart button's four states (claim,
 // live outbid, demo low, find a drop), verified with telebirr (telebirr login on), the language sheet, loading, error
-// and offline — each ending in checkScreen() (its phone check: only the user's own mask); AC6: /settings is gone.
+// and offline; the Account group scrolled into view, a switch saving and a failed save (review D6/Q1) — each ending in
+// checkScreen() (its phone check: only the user's own mask); AC6: /settings is gone.
 
 const STATES = [
   "claim",
@@ -22,6 +23,9 @@ const STATES = [
   "loading",
   "error",
   "offline",
+  "account",
+  "saving",
+  "save-failed",
 ] as const;
 type State = (typeof STATES)[number];
 
@@ -45,6 +49,29 @@ async function reach(
   const copy = MESSAGES[locale];
   await liveLobby(page, request, testInfo);
   await presetLocale(page, locale);
+  if (state === "account" || state === "saving" || state === "save-failed") {
+    if (state === "save-failed") {
+      await page.addInitScript(
+        (value) => window.sessionStorage.setItem("drop.mocks", JSON.stringify([value])),
+        "preferences:NETWORK",
+      );
+    }
+    const saving = state === "saving" ? await holdRequests(page, "/me/preferences") : null;
+    await page.goto("/me/");
+    const alerts = page.getByRole("switch", { name: copy.me.alerts });
+    await alerts.scrollIntoViewIfNeeded();
+    await expect(alerts).toBeVisible();
+    if (state === "account") return;
+    await alerts.click();
+    if (saving) {
+      await saving.held();
+      await expect(alerts).toHaveAttribute("aria-busy", "true");
+      return;
+    }
+    await expect(page.getByText(copy.me.saveFailed)).toBeVisible();
+    await expect(alerts).not.toHaveAttribute("aria-busy", "true");
+    return;
+  }
   if (state === "offline" || state === "error") {
     await page.addInitScript(
       (value) => window.sessionStorage.setItem("drop.mocks", JSON.stringify([value])),
