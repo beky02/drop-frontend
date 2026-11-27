@@ -74,7 +74,9 @@ here for the PM), a README section. `docs/tasks/F25{,a,b}/**`.
 
 **Outside `owns`, found in Phase 2:** `packages/api/src/mocks/fixtures.test.ts` (the Galaxy drop's phases are now
 the golden four plus LAST, no hard stop), `packages/api/src/mocks/contract.test.ts` and `packages/api/src/queries.test.ts`
-(tests for the new fields, keys and scenarios), `e2e/live-build.spec.ts` (D9), `e2e/drop-code.spec.ts` (new: the
+(tests for the new fields, keys and scenarios), `e2e/live-build.spec.ts` (D9), `packages/ui/src/clock-capsule/ClockCapsule.test.tsx` (index 4 is a phase now: the refused index is 5, and index 4
+rings as Final), `e2e/session.spec.ts` (its exact boot log now has ConfigGate's public `GET /config`: checked apart, unauthenticated),
+`e2e/drop-code.spec.ts` (new: the
 `?code=` e2e), `e2e/live-backend.smoke.ts` and `playwright.smoke.config.ts` (new, D10), root `package.json` (`smoke`,
 F20a's scripts), `README.md` (the smoke's section).
 
