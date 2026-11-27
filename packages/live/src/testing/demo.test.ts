@@ -15,10 +15,11 @@ const NOW = Date.parse("2026-11-23T10:00:00Z");
 const check = createSchemaValidator();
 
 describe("F06e — the live room's demo states and events", () => {
-  it.each(DEMO_ROOMS)("%s: contract messages for the drop, snapshot first", (name) => {
+  it.each(DEMO_ROOMS)("%s: contract messages for the drop, the sub's answer first", (name) => {
     const room = demoRoom(name, { dropId: DROP, nowMs: NOW });
     expect(room.messages.map(check).filter(Boolean)).toEqual([]);
-    expect(room.messages[0]!.type).toBe("snapshot");
+    // The snapshot, or the lobby (0.13.0) for a user who hasn't joined.
+    expect(room.messages[0]!.type).toBe(name === "lobby" ? "lobby" : "snapshot");
     expect(room.messages.every((message) => message.dropId === DROP)).toBe(true);
     expect(room.seq).toBe(room.messages[0]!.seq);
     // The snapshot's server time is now: the story continues from `startedAtMs`.
@@ -54,7 +55,8 @@ describe("F06e — the live room's demo states and events", () => {
         message.type === "you" ? [message.freeTokens] : [],
       );
     for (const name of DEMO_ROOMS) {
-      expect(tokens(name), name).toEqual([0]);
+      // The lobby (0.13.0) has no `you`: the user isn't in the drop.
+      expect(tokens(name), name).toEqual(name === "lobby" ? [] : [0]);
     }
   });
 

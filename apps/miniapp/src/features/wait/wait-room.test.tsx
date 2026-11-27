@@ -155,8 +155,10 @@ async function open({
   route,
   delay,
   copy,
+  bridge,
 }: {
   mock?: MockApi;
+  bridge?: () => ReturnType<typeof createMockTelebirr>;
   route?: (deps: RouteDeps) => ReactNode;
   delay?: (path: string) => Promise<void> | undefined;
   /** `/drop/wait`'s copy unless the route is a router over several screens ("all"). */
@@ -167,6 +169,7 @@ async function open({
     delay,
     route: route ?? ((deps) => <WaitRoute api={deps.api} session={deps.session} />),
     copy: copy ?? PAGE_MESSAGES.wait,
+    bridge,
   });
   await run(50); // the drop, the ticket, the socket, the sub, its reply, the first pong
   return app;
@@ -671,6 +674,30 @@ describe("registration (plan D4, D5)", () => {
     expect(fake.subs(TV)).toBe(2);
     // REST says joined: the page stays.
     expect(navigation.replace).not.toHaveBeenCalled();
+  });
+});
+
+// F23a (0.13.0, B21): no snapshot for a SCHEDULED drop the user hasn't joined; no ticket without a session.
+describe("0.13's socket rules in the waiting room (F23a)", () => {
+  it("REST says SCHEDULED and not joined: a lifecycle-only sub, no snapshot wait looping the socket; off to the drop's page", async () => {
+    world();
+    fake.play({ name: "lifecycle only", dropId: TV, subReplies: [{ messages: [] }], steps: [] });
+    await open({ mock: joinedMock({ registered: false }) });
+    await run(12_000);
+    expect(fake.connections).toHaveLength(1);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/?id=${TV}`]]);
+  });
+
+  // Outside telebirr nobody is registered (plan D4): the drop's page comes first, and no ticket goes (no session).
+  it("no session (outside telebirr): no ticket, and the way out to the drop's page (F23 Q2)", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    await open({
+      bridge: () => Object.assign(createMockTelebirr(), { isInTelebirr: () => false }),
+    });
+    await run(500);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/?id=${TV}`]]);
+    expect(fake.connections).toHaveLength(0);
   });
 });
 

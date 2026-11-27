@@ -25,13 +25,14 @@ import {
 } from "@drop/ui";
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { reloadPage } from "../../lib/reload";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
+import { useV1DropId } from "../../lib/use-drop-id";
 import { useSmsReminders } from "../join/use-sms-reminders";
 import { TopupSheet } from "../topup/topup-sheet";
 import type { TopupFlowDeps } from "../topup/use-topup-flow";
@@ -66,8 +67,25 @@ export function WaitRoute(deps: WaitDeps) {
   );
 }
 
+/** The sign-in error with Try again, which signs in again (the live socket follows a session). */
+function NoSession({ session }: { session: Session }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  return (
+    <GenericError
+      body={t("session.errorBody")}
+      busy={busy}
+      onRetry={() => {
+        setBusy(true);
+        void session.retry().finally(() => setBusy(false));
+      }}
+    />
+  );
+}
+
 function WaitFromUrl(deps: WaitDeps) {
-  const id = useSearchParams().get("id");
+  // F21c's one reader of the drop in the URL (F23a): "" is a drop that isn't available (a `?code=` until F25).
+  const id = useV1DropId();
   // Another drop is another waiting room: nothing of this one's state carries over.
   return <WaitScreen key={id ?? ""} dropId={id} {...deps} />;
 }
@@ -112,13 +130,16 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
   const drop = useQuery({ ...dropQuery(api, dropId, signedIn), enabled: settled });
   const dropMe = useQuery({ ...dropMeQuery(api, dropId), enabled: signedIn });
   const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
-  const live = useLiveDrop(dropId);
+  // REST says SCHEDULED and not registered: that `sub` gets lifecycle messages only (0.13.0), no snapshot to wait for.
+  const dropMeHere = useAnsweredHere(queryKeys.dropMe(dropId));
+  const lifecycleOnly =
+    drop.data?.status === "SCHEDULED" && dropMeHere && dropMe.data?.isRegistered === false;
+  const live = useLiveDrop(dropId, { lifecycleOnly });
   const resync = useLiveResync(dropId);
   // Started here, not in the waiting room below: `/wallet` and `/me` go out with the drop's read, not after it (perf P3).
   const room = useRoomUser(dropId, live, { api, session });
   // REST's word only once it answered *for this page*: a cached answer can be from before the join (the live room's,
   // watching), the join's refetch may still be on its way, and a failed refetch keeps the old data (money M1, quality Q1).
-  const dropMeHere = useAnsweredHere(queryKeys.dropMe(dropId));
   const walletHere = useAnsweredHere(queryKeys.wallet);
 
   const snapshot = live.snapshot;
@@ -149,9 +170,11 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
     router.replace(leaving);
   }, [leaving, router]);
 
-  // D5: the socket says spectator while REST says joined (joined while watching): ask it again, once per visit.
+  // D5: the socket gives the lobby (0.13.0), or a non-player's snapshot (before B21), while REST says joined (joined
+  // meanwhile): ask it again for the room, once per visit.
   const resynced = useRef(false);
-  const askAgain = snapshot?.isRegistered === false && registeredNow === true;
+  const askAgain =
+    (live.mode === "lobby" || snapshot?.isRegistered === false) && registeredNow === true;
   useEffect(() => {
     if (!askAgain || resynced.current) return;
     resynced.current = true;
@@ -159,6 +182,14 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
   }, [askAgain, resync]);
 
   if (leaving !== null) return <Leaving toLive={leaving.startsWith("/drop/live/")} />;
+  if (live.stopped === "noSession") {
+    // No session, so no live ticket (0.13.0, F23 Q2): the sign-in error; Try again signs in again.
+    return (
+      <Shell>
+        <NoSession session={session} />
+      </Shell>
+    );
+  }
   if (live.stopped === "notFound") {
     return (
       <Shell>

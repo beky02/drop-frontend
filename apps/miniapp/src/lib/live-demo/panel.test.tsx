@@ -324,7 +324,8 @@ describe("F06g — the simulated drop from the panel", () => {
     expect(atFirstReset).toEqual({ resets: 1, bidsUsed: undefined });
     expect(sent.map((s) => s.do)).toEqual(["reset", "reply"]);
     expect(sent.every((s) => s.scope === "t1")).toBe(true);
-    expect(sent[1]!.messages!.map((m) => m.type)).toEqual(["snapshot"]);
+    // 0.13.0 (B21): not joined and SCHEDULED, so the reply is empty (lifecycle messages only).
+    expect(sent[1]!.messages).toEqual([]);
     expect(mocks.db.drops[DROP]!.status).toBe("SCHEDULED");
 
     fireEvent.click(pill());
@@ -348,8 +349,12 @@ describe("F06g — the simulated drop from the panel", () => {
 
   it("a demo room after a simulated drop starts above its seqs: the room applies its you (review L1)", async () => {
     renderPanel();
+    // The sim's drop starts above the fixture's feed; its own reply to a user who hasn't joined is empty (0.13.0).
+    const simSeq = Math.max(
+      mocks.db.drops[DROP]!.bidCount ?? 0,
+      ...(mocks.db.bids[DROP] ?? []).map((row) => row.seq),
+    );
     await choose("Fast drop (~2 min)");
-    const simSeq = sent[1]!.messages![0]!.seq; // the drop's start, above the fixture's feed
     await choose("Stop");
     sent = [];
     await choose("outbid");

@@ -13,7 +13,16 @@ import { newDeadline } from "@drop/core-ts";
 import type { DropMessage } from "@drop/live";
 import { createSchemaValidator } from "@drop/live/validate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SIM_LEAD_S, SIM_PHASES, createSimulatedDrop, type SimulatedDrop } from "./sim";
+import {
+  SIM_LEAD_S,
+  SIM_PHASES,
+  createSimulatedDrop,
+  pushFor,
+  replyOf,
+  type RoomView,
+  type SimulatedDrop,
+} from "./sim";
+import { liveStory } from "@drop/live/testing";
 
 const DROP = FIXTURE_IDS.galaxy;
 /** The fast drop's start: "Run a drop" is tapped the lead before it. */
@@ -97,28 +106,11 @@ async function userBids() {
 }
 
 describe("the simulated drop (F06g, F06h)", () => {
-  it("Run a drop schedules the Galaxy A17: SCHEDULED in the mock and the reply, the user not in it (F06h)", async () => {
+  it("Run a drop schedules the Galaxy A17: SCHEDULED in the mock; the user isn't in it, so the reply is empty (0.13.0)", async () => {
     await schedule();
     expect(operations.map((op) => op.do)).toEqual(["reset", "reply"]);
-    const reply = lastReply();
-    expect(reply).toHaveLength(1); // a spectator gets no `you` (contract)
-    expect(reply[0]).toMatchObject({
-      type: "snapshot",
-      status: "SCHEDULED",
-      startAt: at(0),
-      startedAt: null,
-      deadlineAt: null,
-      phaseIndex: null,
-      resetS: null,
-      nextPhaseAt: null,
-      phases: SIM_PHASES.fast,
-      bidCount: 0,
-      registeredCount: 1284,
-      leaderHandle: null,
-      recentBids: [],
-      isRegistered: false,
-    });
-    expect(reply.map(checkServer)).toEqual([null]);
+    // 0.13.0 (B21): a SCHEDULED drop the user hasn't joined gets lifecycle messages only, no snapshot.
+    expect(lastReply()).toEqual([]);
     expect(mock.db.drops[DROP]).toMatchObject({
       status: "SCHEDULED",
       startAt: at(0),
@@ -148,9 +140,9 @@ describe("the simulated drop (F06g, F06h)", () => {
 
   it("a join through the mock is pushed as registered, and the reply gets the user's you (F06h)", async () => {
     await schedule();
-    const [scheduled] = lastReply();
     expect(await userJoins()).toBe(201);
     await run(100);
+    const [scheduled] = lastReply();
     expect(pushed()).toEqual([
       expect.objectContaining({ type: "registered", registeredCount: 1285, seq: scheduled!.seq }),
     ]);
@@ -179,9 +171,10 @@ describe("the simulated drop (F06g, F06h)", () => {
 
   it("at startAt the drop goes LIVE: started at the snapshot's seq, the LIVE reply, then the bots (F06h)", async () => {
     await schedule();
-    const [scheduled] = lastReply();
     expect(await userJoins()).toBe(201);
-    await run(LEAD_MS);
+    await run(100);
+    const [scheduled] = lastReply(); // the joined user's snapshot (a non-player's reply is empty, 0.13.0)
+    await run(LEAD_MS - 100);
     const [started] = ofType("started");
     expect(started).toMatchObject({
       seq: scheduled!.seq, // the client applies a lifecycle event only at the seq it holds
@@ -462,21 +455,23 @@ describe("the simulated drop (F06g, F06h)", () => {
     await run(60_000);
     expect(pushed()).toHaveLength(count); // nothing sent after Stop (review S1/Q2)
     await sim.start("fast");
-    const [snapshot, you] = lastReply();
+    expect(lastReply()).toEqual([]); // a new drop: not joined yet, so lifecycle messages only (0.13.0)
+    expect(mock.db.myDrops[DROP]).toBeUndefined();
+    expect(await userJoins()).toBe(201);
+    await run(100);
+    const [snapshot] = lastReply();
     expect(snapshot!.seq).toBeGreaterThanOrEqual(highest);
     expect(snapshot).toMatchObject({ status: "SCHEDULED", bidCount: 0 });
-    expect(you).toBeUndefined(); // a new drop: not joined yet
-    expect(mock.db.myDrops[DROP]).toBeUndefined();
   });
 
   it("a new drop starts above the seq the room was shown before (a demo room the mock was aligned to)", async () => {
     mock.db.drops[DROP]!.bidCount = 3411; // a room above the fixture's feed, as alignMock left the mock
     await schedule();
-    expect(lastReply()[0]).toMatchObject({ seq: 3411, bidCount: 0, leaderHandle: null }); // review Q3/C2
+    expect(lastReply()).toEqual([]); // not joined: lifecycle messages only (0.13.0)
     expect(await userJoins()).toBe(201);
     await run(100);
     const [snapshot, you] = lastReply();
-    expect(snapshot!.seq).toBe(3411);
+    expect(snapshot).toMatchObject({ seq: 3411, bidCount: 0, leaderHandle: null }); // review Q3/C2
     expect(you!.seq).toBe(3411); // not older than the room's last `you`: the client applies it
     expect(ofType("registered")[0]!.seq).toBe(3411);
     await run(LEAD_MS - 100);
@@ -545,5 +540,69 @@ describe("the simulated drop (F06g, F06h)", () => {
     // The mock as the page had it (the fixture's live drop), not a scheduled drop that never starts (review Q4).
     expect(mock.db.drops[DROP]!.status).toBe("LIVE");
     expect(mock.db.myDrops[DROP]).toMatchObject({ bidsUsed: 4 });
+  });
+});
+
+// F23a (0.13.0, B21): what a user who hasn't joined gets from the sim — the lobby, never the room.
+describe("the sim for a user who hasn't joined (F23a)", () => {
+  const T = Date.parse("2026-11-27T10:00:00.000Z");
+  const viewAt = (status: "LIVE" | "PAUSED" | "SCHEDULED" | "AWARDED"): RoomView => ({
+    status,
+    startAtMs: T - 30_000,
+    startedAtMs: status === "SCHEDULED" ? null : T - 30_000,
+    deadlineMs: status === "SCHEDULED" ? null : T + 15_000,
+    phases: SIM_PHASES.fast,
+    seq: 40,
+    bidCount: 40,
+    leader: "Meron_19",
+  });
+  const freshDb = () => {
+    const db = createMockApi().db;
+    delete db.myDrops[DROP];
+    return db;
+  };
+
+  it("a sub gets the lobby while LIVE or PAUSED, nothing while SCHEDULED, the snapshot once ended", () => {
+    const db = freshDb();
+    const [lobby] = replyOf(db, DROP, viewAt("LIVE"), T);
+    expect(replyOf(db, DROP, viewAt("LIVE"), T)).toHaveLength(1);
+    expect(lobby).toMatchObject({ type: "lobby", status: "LIVE", bidCount: 40, joinOpen: true });
+    expect(lobby).not.toHaveProperty("leaderHandle");
+    expect(checkServer(lobby!)).toBeNull();
+    expect(replyOf(db, DROP, viewAt("PAUSED"), T)[0]).toMatchObject({
+      type: "lobby",
+      status: "PAUSED",
+    });
+    expect(replyOf(db, DROP, viewAt("SCHEDULED"), T)).toEqual([]);
+    expect(replyOf(db, DROP, viewAt("AWARDED"), T)[0]).toMatchObject({ type: "snapshot" });
+  });
+
+  it("a push: lifecycle messages pass, bids never; a lobby after started; ticks at most once a second", () => {
+    const db = freshDb();
+    const story = liveStory({ dropId: DROP, startedAtMs: T - 30_000 });
+    const started = pushFor(db, DROP, viewAt("LIVE"), T, [story.started()], 0);
+    expect(started.messages.map((m) => m.type)).toEqual(["started", "lobby"]);
+    const bid = pushFor(db, DROP, viewAt("LIVE"), T + 500, [story.bid(41, 30)], started.tickedAt);
+    expect(bid.messages).toEqual([]); // within the second: nothing, and never the bid itself
+    const later = pushFor(
+      db,
+      DROP,
+      viewAt("LIVE"),
+      T + 1000,
+      [story.bid(42, 31)],
+      started.tickedAt,
+    );
+    expect(later.messages.map((m) => m.type)).toEqual(["lobby.tick"]);
+    expect(later.messages.every((m) => checkServer(m) === null)).toBe(true);
+    // Joined: the room's messages as they are.
+    db.myDrops[DROP] = {
+      registeredAt: new Date(T).toISOString(),
+      entryPaidSantim: 1000,
+      bidsUsed: 0,
+      spentSantim: 1000,
+    };
+    expect(
+      pushFor(db, DROP, viewAt("LIVE"), T, [story.bid(43, 32)], 0).messages.map((m) => m.type),
+    ).toEqual(["bid"]);
   });
 });
