@@ -81,6 +81,17 @@ const langBlock = (lang: "am" | "en") => rule(tokensCss, new RegExp(`^\\[lang\\|
 const DEVIATIONS: Record<string, string> = {
   "--tap-min": "48px", // design-spec §2.2, O40: every target at least 48 px
   "--font": 'var(--font-inter), "Noto Sans Ethiopic", ui-sans-serif, system-ui, sans-serif', // ADR-F07, O39
+  // The owner, 26 Nov 2026 (F24a): white initials at 4.5:1 at the drawn 12–14 px (contrast.test.ts).
+  "--c-avatar-2": "#3d5ef0",
+  "--c-avatar-4": "#7a48ec",
+};
+
+/** Added over the handoff, each with its source (the owner's contrast calls, 26 Nov 2026, F24a). */
+const ADDITIONS: Record<string, string> = {
+  "--c-muted-strong": "#6c6b8a", // icons and placeholders that carry meaning, 4.5:1 on white and paper
+  "--c-field-line": "#8584a3", // field borders, 3:1 on white and paper
+  "--ring-field": "inset 0 0 0 1px var(--c-field-line)", // a field's resting border
+  "--lh-para": "22px", // 05-design-system §2: Body paragraphs 15/22 (Amharic 15/23, the [lang] block)
 };
 
 /** V1's names (until F36): each one's V1 value (design-spec v1 §2, the values on main before F21a). */
@@ -162,7 +173,9 @@ describe("tokens.css is the handoff's (docs/handoff/tokens/tokens.css)", () => {
 
   it("nothing else is declared but V1's names", () => {
     const extra = [...tokens.keys()].filter((name) => !handoff.has(name));
-    expect(extra.sort()).toEqual(Object.keys(V1_TOKENS).sort());
+    expect(extra.sort()).toEqual([...Object.keys(V1_TOKENS), ...Object.keys(ADDITIONS)].sort());
+    for (const [name, value] of Object.entries(ADDITIONS))
+      expect(norm(tokens.get(name) ?? ""), name).toBe(norm(value));
     // V1's shared names are the handoff's tokens with V1's value.
     for (const [name, value] of Object.entries(V1_SHARED))
       expect(norm(handoff.get(name) ?? ""), name).toBe(norm(value));
@@ -227,10 +240,12 @@ describe("Amharic text styles (kept over the handoff)", () => {
       expect(am.get(name), name).toBe(value);
       expect(en.get(name), name).toBe(value);
     }
+    // `--lh-para` (F24a, 05-design-system §2's paragraph line) is the one addition.
     for (const name of own(am))
-      expect(name).toMatch(new RegExp(`^--(t|lh)-(${STYLES.join("|")})$`));
+      expect(name).toMatch(new RegExp(`^--(t|lh)-(${[...STYLES, "para"].join("|")})$`));
     expect(own(en).sort()).toEqual(own(am).sort());
-    for (const name of own(en)) expect(en.get(name), name).toBe(handoff.get(name));
+    for (const name of own(en))
+      expect(en.get(name), name).toBe(handoff.get(name) ?? ADDITIONS[name]);
   });
 
   it("wins on <html lang>: unlayered, after :root, not redeclared by the theme", () => {
@@ -354,8 +369,9 @@ describe("the theme", () => {
         (name) => name.startsWith(prefix) && !name.endsWith("-*") && !name.includes("--", 3),
       );
     const V1_TYPE = V1_LITERALS.filter((n) => n.startsWith("--text-"));
+    // `text-v2-para` (F24a): Body at the paragraph line-height (05-design-system §2), over --lh-para.
     expect(names("--text-").sort()).toEqual(
-      [...fromHandoff("--text-"), ...V1_TYPE, "--text-small"].sort(),
+      [...fromHandoff("--text-"), ...V1_TYPE, "--text-small", "--text-v2-para"].sort(),
     );
     const V1_RADII = V1_LITERALS.filter((n) => n.startsWith("--radius-"));
     expect(names("--radius-").sort()).toEqual([...fromHandoff("--radius-"), ...V1_RADII].sort());
@@ -555,6 +571,12 @@ function sourceFiles(): string[] {
   return out;
 }
 
+/**
+ * The scans read every source file of both apps and packages/ui (the kit added ~60): about 1 s alone, past Vitest's
+ * 5 s default when the other lane's suite loads the machine (F24a's gate). The assertions are unchanged.
+ */
+const SCAN_TIMEOUT_MS = 20_000;
+
 describe("V1 and V2 names stay in their own files (until F36)", () => {
   const V1_FILES = new Set(
     read("./v1-files.txt")
@@ -608,45 +630,116 @@ describe("V1 and V2 names stay in their own files (until F36)", () => {
     );
   });
 
-  it("every token a source file reads with var() is declared", () => {
-    // A token removed from tokens.css or the theme that a file still reads inline (`var(--lh-small, 1.5)`) would
-    // silently fall back. Tailwind's own (`--tw-*`), next/font's `--font-inter` and component variables aren't tokens.
-    const known = new Set([
-      ...rules(tokensCss).flatMap((r) => [...r.decls.keys()]),
-      ...theme.keys(),
-    ]);
-    const TOKEN = /^--(c|e|r|t|lh|fs|fw|s|m|ring|color|text|radius|shadow|spacing|font)-/;
-    const unknown = sourceFiles().flatMap((path) =>
-      [...readFileSync(repo(path), "utf8").matchAll(/var\(\s*(--[\w-]+)/g)]
-        .map((m) => m[1]!)
-        .filter(
-          (name) =>
-            TOKEN.test(name) && !name.endsWith("-") && name !== "--font-inter" && !known.has(name),
-        )
-        .map((name) => `${path}: ${name}`),
-    );
-    expect(unknown).toEqual([]);
+  it(
+    "every token a source file reads with var() is declared",
+    () => {
+      // A token removed from tokens.css or the theme that a file still reads inline (`var(--lh-small, 1.5)`) would
+      // silently fall back. Tailwind's own (`--tw-*`), next/font's `--font-inter` and component variables aren't tokens.
+      const known = new Set([
+        ...rules(tokensCss).flatMap((r) => [...r.decls.keys()]),
+        ...theme.keys(),
+      ]);
+      const TOKEN = /^--(c|e|r|t|lh|fs|fw|s|m|ring|color|text|radius|shadow|spacing|font)-/;
+      const unknown = sourceFiles().flatMap((path) =>
+        [...readFileSync(repo(path), "utf8").matchAll(/var\(\s*(--[\w-]+)/g)]
+          .map((m) => m[1]!)
+          .filter(
+            (name) =>
+              TOKEN.test(name) &&
+              !name.endsWith("-") &&
+              name !== "--font-inter" &&
+              !known.has(name),
+          )
+          .map((name) => `${path}: ${name}`),
+      );
+      expect(unknown).toEqual([]);
+    },
+    SCAN_TIMEOUT_MS,
+  );
+
+  it(
+    "V1 files use no name V2 revalued or added",
+    () => {
+      const { v2 } = names();
+      const hits = sourceFiles()
+        .filter((path) => V1_FILES.has(path))
+        .flatMap((path) => find(v2, code(path)).map((name) => `${path}: ${name}`));
+      expect(
+        hits,
+        "a V1 file uses the v1-* names; a file rewritten as V2 deletes its line in packages/ui/src/v1-files.txt",
+      ).toEqual([]);
+    },
+    SCAN_TIMEOUT_MS,
+  );
+
+  it(
+    "other files use no V1-only name",
+    () => {
+      const { v1 } = names();
+      const hits = sourceFiles()
+        .filter((path) => !V1_FILES.has(path))
+        .flatMap((path) => find(v1, code(path)).map((name) => `${path}: ${name}`));
+      expect(
+        hits,
+        "a V2 file uses the handoff's names (rounded-v2-card, not rounded-card); a new file of a V1 screen adds its line to packages/ui/src/v1-files.txt",
+      ).toEqual([]);
+    },
+    SCAN_TIMEOUT_MS,
+  );
+});
+
+/*
+ * The kit's motion (F24a; F20c A7, kit only): every transition names a `--m-*` duration (`duration-fast`,
+ * `duration-base`), which tokens.css sets to 0 ms under reduced motion; a keyframe animation only runs as
+ * `motion-safe:animate-*`. Tailwind's own default duration (150 ms, not reduced) changes for every file in F36.
+ */
+const KIT = "packages/ui/src/kit";
+/** The string literals of a kit file (read through `code()`, so comments are already removed). */
+const literals = (source: string) =>
+  [...source.matchAll(/"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`/g)].map((m) => m[1] ?? m[2] ?? m[3] ?? "");
+/** What a class string breaks of the kit's motion rule. */
+function motionBreaks(classes: string): string[] {
+  const tokens = classes.split(/\s+/).filter(Boolean);
+  const breaks: string[] = [];
+  const named = tokens.some((t) => /(^|:)duration-(fast|base)$/.test(t));
+  for (const token of tokens) {
+    const bare = token.replace(/^([a-z-]+:)*/, "");
+    if (/^transition(-[a-z]+|-\[[^\]]+\])?$/.test(bare) && !named)
+      breaks.push(`${token} without duration-fast/base`);
+    if (/^animate-/.test(bare) && !/(^|:)motion-safe:/.test(token.replace(bare, "")))
+      breaks.push(`${token} outside motion-safe:`);
+  }
+  return breaks;
+}
+
+describe("the kit's motion follows reduced motion (F24a)", () => {
+  it("catches a bare transition and an animation outside motion-safe (the guard's own check)", () => {
+    expect(motionBreaks("transition-colors")).toHaveLength(1);
+    expect(motionBreaks("transition-colors duration-fast ease-standard")).toEqual([]);
+    expect(motionBreaks("animate-pulse")).toHaveLength(1);
+    expect(motionBreaks("motion-safe:animate-pulse")).toEqual([]);
+    expect(motionBreaks("hover:transition duration-base")).toEqual([]);
+    expect(motionBreaks("transition-[opacity]")).toHaveLength(1); // an arbitrary value too (quality Q9)
   });
 
-  it("V1 files use no name V2 revalued or added", () => {
-    const { v2 } = names();
-    const hits = sourceFiles()
-      .filter((path) => V1_FILES.has(path))
-      .flatMap((path) => find(v2, code(path)).map((name) => `${path}: ${name}`));
-    expect(
-      hits,
-      "a V1 file uses the v1-* names; a file rewritten as V2 deletes its line in packages/ui/src/v1-files.txt",
-    ).toEqual([]);
-  });
-
-  it("other files use no V1-only name", () => {
-    const { v1 } = names();
-    const hits = sourceFiles()
-      .filter((path) => !V1_FILES.has(path))
-      .flatMap((path) => find(v1, code(path)).map((name) => `${path}: ${name}`));
-    expect(
-      hits,
-      "a V2 file uses the handoff's names (rounded-v2-card, not rounded-card); a new file of a V1 screen adds its line to packages/ui/src/v1-files.txt",
-    ).toEqual([]);
-  });
+  it(
+    "every kit file's transitions name a --m-* duration, and animations are motion-safe",
+    () => {
+      const files: string[] = [];
+      const walk = (dir: string) => {
+        for (const entry of readdirSync(repo(dir))) {
+          const path = `${dir}/${entry}`;
+          if (statSync(repo(path)).isDirectory()) walk(path);
+          else if (/\.tsx?$/.test(entry) && !/\.test\.tsx?$/.test(entry)) files.push(path);
+        }
+      };
+      walk(KIT);
+      expect(files.length).toBeGreaterThan(0);
+      const breaks = files.flatMap((path) =>
+        literals(code(path)).flatMap((s) => motionBreaks(s).map((b) => `${path}: ${b}`)),
+      );
+      expect(breaks).toEqual([]);
+    },
+    SCAN_TIMEOUT_MS,
+  );
 });

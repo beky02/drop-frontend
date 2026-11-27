@@ -35,7 +35,11 @@
   --c-text: #1b1a3a;
   --c-text-2: #3d3d5c; /* body secondary */
   --c-text-3: #55557a; /* captions, helper text */
-  --c-muted: #8c8ba8; /* chevrons, placeholders, disabled icons (not for body text) */
+  --c-muted: #8c8ba8; /* chevrons, decorative icons, disabled icons (not for body text or a placeholder) */
+  /* The owner, 26 Nov 2026 (F24a): icons and placeholders that carry meaning, ≥ 4.5:1 on white and paper. */
+  --c-muted-strong: #6c6b8a;
+  /* The owner, 26 Nov 2026 (F24a): field borders (TextField, PhoneField, SearchField), ≥ 3:1 on white and paper. */
+  --c-field-line: #8584a3;
   --c-disabled-bg: #eceef5;
   --c-disabled-text: #5e5e7a;
   --c-handle: #d9dbe6; /* sheet grab handle */
@@ -56,11 +60,11 @@
   /* ---------- Avatar palette (initial on a colour; pick by hash of nickname) ---------- */
   --c-avatar-1: #f27a1a;
   --c-avatar-1-fg: #10112a;
-  --c-avatar-2: #4c6fff;
+  --c-avatar-2: #3d5ef0; /* the owner, 26 Nov 2026 (F24a): the handoff's #4c6fff darkened to 4.5:1 with white */
   --c-avatar-2-fg: #ffffff;
   --c-avatar-3: #22ddb0;
   --c-avatar-3-fg: #1b1a3a;
-  --c-avatar-4: #8c5cf5;
+  --c-avatar-4: #7a48ec; /* the owner, 26 Nov 2026 (F24a): the handoff's #8c5cf5 darkened to 4.5:1 with white */
   --c-avatar-4-fg: #ffffff;
 
   /* ---------- Typography ---------- */
@@ -88,6 +92,7 @@
   --lh-body-l: 22px;
   --t-body: 15px; /* row titles; paragraphs use 22px */
   --lh-body: 20px;
+  --lh-para: 22px; /* Body for paragraphs (05-design-system §2), F24a */
   --t-body-s: 14px;
   --lh-body-s: 20px;
   --t-caption: 13px;
@@ -128,6 +133,7 @@
   --ring-1: inset 0 0 0 1px var(--c-line);
   --ring-focus: inset 0 0 0 2px var(--c-indigo);
   --ring-error: inset 0 0 0 2px var(--c-red);
+  --ring-field: inset 0 0 0 1px var(--c-field-line); /* F24a: a field's resting border, 3:1 */
 
   /* ---------- Sizes ---------- */
   --frame-w: 360px;
@@ -204,6 +210,7 @@
   --lh-caption: 20px;
   --lh-body-s: 21px;
   --lh-body: 23px;
+  --lh-para: 23px;
   --lh-body-l: 24px;
 }
 [lang|="en"] {
@@ -217,5 +224,6 @@
   --lh-caption: 18px;
   --lh-body-s: 20px;
   --lh-body: 20px;
+  --lh-para: 22px;
   --lh-body-l: 22px;
 }

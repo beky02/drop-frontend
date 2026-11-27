@@ -1,7 +1,7 @@
 ---
 id: F24
 title: "V2 kit, app shell, zustand"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # split: F24a, F24b
 depends_on: [F21] # never beside F20e: F24 edits e2e/home.spec.ts, which F20e creates
 lane: A
 backend: []
@@ -29,6 +29,10 @@ touches_api: false # true → contract-keeper
 touches_security: true # true → security-reviewer (MaskedPhone: the phone masks every V2 screen shows; the device-prefs storage)
 ---
 # F24 — V2 kit, app shell, zustand
+
+**Split** (the owner's speed-up, 26 Nov 2026: past ~4 h, kit first, then shell): [F24a](../F24a/spec.md) the kit,
+its tokens, copy and dates (ACs 1–6, 9, 10's kit part) → [F24b](../F24b/spec.md) the shell, zustand and
+`e2e/shell.spec.ts` (ACs 7, 8, 10's shell part). Plan: `plan.md`.
 
 **Design frames:** the kit as V2Home, V2Drops, V2Winners, V2Me, V2Detail and V2Live draw it; ChecklistCard as
 V2HomeFirst (Get started) and V2Waiting (Get ready) draw it; G1–G7 from `States`  

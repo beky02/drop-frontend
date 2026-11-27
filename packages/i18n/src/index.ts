@@ -4,7 +4,7 @@ import type {} from "./app-config";
 export type { Messages } from "./app-config";
 export type { Namespaces } from "./namespaces";
 
-export { useFormatDate, useFormatEtb, useFormatNumber, useT } from "./format";
+export { useDateLine, useFormatDate, useFormatEtb, useFormatNumber, useT } from "./format";
 export { LOCALES, LOCALE_NAMES } from "./locales";
 export {
   DEFAULT_LOCALE,

@@ -170,3 +170,16 @@ describe("one folder per namespace (F21b)", () => {
     expect(folders()).toEqual(expect.arrayContaining(handoff));
   });
 });
+
+describe("G3's Wi‑Fi (F24a, F04f A13)", () => {
+  it("stays whole when the offline line wraps: no plain hyphen in common or states, in either language", () => {
+    for (const ns of ["common", "states"] as const) {
+      for (const locale of LOCALES) {
+        const text = leaves(ALL_NAMESPACES[ns][locale]).join("\n");
+        expect(text, `${ns}/${locale}`).not.toContain("Wi-Fi");
+      }
+    }
+    expect(ALL_NAMESPACES.states.en.offBody).toContain("Wi‑Fi");
+    expect(ALL_NAMESPACES.states.am.offBody).toContain("Wi‑Fi");
+  });
+});

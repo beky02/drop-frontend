@@ -1,1 +1,18 @@
-{}
+{
+  "live": "ቀጥታ",
+  "upcoming": "የሚመጣ",
+  "remindMe": "አስታውሱኝ",
+  "startsIn": "ለመጀመር",
+  "liveClock": "የቀጥታ ሰዓት",
+  "prizeWorth": "የሽልማቱ ዋጋ",
+  "players": "{count, plural, other {# ተሳታፊ}}",
+  "bids": "{count, plural, other {# ቢድ}}",
+  "join": "ይቀላቀሉ · {entry}",
+  "enterLive": "ወደ ቀጥታ ጨረታው ይግቡ",
+  "joinLive": "ቀጥታውን ይቀላቀሉ · {entry}",
+  "inSoon": "ገብተዋል · መጠባበቂያ ክፍል",
+  "phaseWarmup": "ማሟሟቂያ · ወደ {time}",
+  "phaseHeating": "እየሞቀ · ወደ {time}",
+  "phaseHot": "ሞቃት · ወደ {time}",
+  "phaseFinal": "መጨረሻ · ወደ {time}"
+}
