@@ -16,7 +16,7 @@ import {
 } from "@drop/api";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { useLiveDrop } from "@drop/live";
-import { ChevronLeftIcon, ShareIcon, States, useNow } from "@drop/ui";
+import { ChevronLeftIcon, ShareIcon, States, noBreak, useNow } from "@drop/ui";
 import { EmptyState, STICKY_ACTION_BAR_SPACE, Skeleton, SupportRow } from "@drop/ui/kit";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -274,10 +274,10 @@ function Detail({
           </h2>
           <p className="mt-s-2 text-body font-bold text-text tabular-nums">
             {t("costLine", {
-              entry: etb(drop.entryFeeSantim),
-              minBid: etb(Math.min(...ladder)),
+              entry: noBreak(etb(drop.entryFeeSantim)),
+              minBid: noBreak(etb(Math.min(...ladder))),
               maxBid: etb(Math.max(...ladder)).replace(/^ETB\s/, ""),
-              maxSpend: etb(drop.maxSpendSantim),
+              maxSpend: noBreak(etb(drop.maxSpendSantim)),
             })}
           </p>
           <button

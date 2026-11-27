@@ -13,7 +13,7 @@
 // Every amount is the API's: the entry, the ladder, the max spend, the wallet's balance.
 import type { Schemas } from "@drop/api";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
-import { Checkbox } from "@drop/ui";
+import { Checkbox, noBreak } from "@drop/ui";
 import { Button, Sheet } from "@drop/ui/kit";
 import { useId, useState } from "react";
 import type { JoinRefusal } from "./join-view";
@@ -77,7 +77,10 @@ export function JoinSheet({
       ? ([
           [
             t("sheet.from"),
-            t("sheet.fromValue", { balance: etb(balanceSantim), after: etb(balanceSantim - fee) }),
+            t("sheet.fromValue", {
+              balance: noBreak(etb(balanceSantim)),
+              after: noBreak(etb(balanceSantim - fee)),
+            }),
           ],
         ] as [string, string][])
       : []),
@@ -86,9 +89,9 @@ export function JoinSheet({
       : [
           t("sheet.during"),
           t("sheet.duringValue", {
-            minBid: etb(minBid),
+            minBid: noBreak(etb(minBid)),
             maxBid: etb(maxBid).replace(/^ETB\s/, ""),
-            maxSpend: etb(drop.maxSpendSantim),
+            maxSpend: noBreak(etb(drop.maxSpendSantim)),
           }),
         ],
     ...(live ? ([[t("sheet.maxL"), etb(drop.maxSpendSantim)]] as [string, string][]) : []),
@@ -125,7 +128,12 @@ export function JoinSheet({
         )
       }
     >
-      <p className="text-body text-text-3">{dateLine(drop.startAt, nowMs, { ethiopian: true })}</p>
+      {live ? null : (
+        // A live drop has no start to show here (the board's "Live now · …" line has no approved copy).
+        <p className="text-body text-text-3">
+          {dateLine(drop.startAt, nowMs, { ethiopian: true })}
+        </p>
+      )}
       {drop.postponedFromStartAt ? (
         <p className="mt-s-3 text-body text-text-2">
           {t("sheet.moved", { from: dateLine(drop.postponedFromStartAt, nowMs) })}

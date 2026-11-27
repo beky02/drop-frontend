@@ -19,6 +19,24 @@
 - **Risk:** money (the tick, the toast's amount, `closedBody` only when nothing may have charged), live (the server's
   now, the lobby only for a non-player), the bundle (`/drop`).
 
+## Self-review
+- Server is right: no "joined", lower balance or charge before the answer; the bar and the sheet's button are busy
+  through the join and its Retry-After hold; a live join's toast says the 201's `entryFeeSantim` (a fee changed after
+  the page read it is the 201's, test); F27a's join refetches the wallet, the lists, the drop and `/me`.
+- Money: every amount from the API through `useFormatEtb()` (with `noBreak` so "ETB 168" never splits); the bar's fee is
+  `detailBar`'s (the drop's); the sheet's "before → after" is the wallet's balance and the drop's fee, shown before
+  paying as the preview the board draws; no literal fee.
+- Clock: the countdown and `detailBar`'s now are the shared ticker's `useNow()` plus the socket's `serverOffsetMs`; the
+  lobby clock is `LiveDrop.remainingMs` (core-ts); no `Date.now()` during render (lint).
+- Idempotency: F27a's `useJoin` (one key per tap, kept with its tick), owned by the Detail, so a sheet closed and
+  reopened keeps the same join.
+- New values: `mayHaveCharged` read from the failed tap's variables in `onError`; `closedBody` only when it holds.
+- Async tests: each waits on the answer (`run()` on fake timers) before asserting the push, the toast or the view.
+- Static export: `useSearchParams` inside `<Suspense>`; sheets by `?sheet=` with `router.replace`; no dynamic segment.
+- Privacy: no phone number shown.
+- Copy: every string via `dropDetail`, `bidPricesSheet`, `join` (en and am) — money lines copied by script (list below).
+- Screens: every Screens-and-states row in en and am (`e2e/detail.spec.ts`); checked by eye against the boards.
+
 ## Key-to-line list (F27 AC 11)
 | Key | Line (money-copy.md row, or source) | Status there |
 |---|---|---|
