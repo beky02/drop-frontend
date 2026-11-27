@@ -1,0 +1,175 @@
+// F26a AC4: the cards' live clocks on the one connection — at most 10 drops followed (the server's per-connection
+// cap, room subs included), opened near the screen, closed when a card leaves it or the page hides; the panel red only
+// in FINAL and LAST. The app's live client on the in-memory fake server (renderLiveRoom), IntersectionObserver faked.
+import { createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
+import { act } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { renderLiveRoom, serve } from "../../test/live-room";
+import { LiveCardClock, useFollowedDrop } from "./live-clock";
+import { LIVE_SLOTS, LiveSlotsProvider } from "./live-slots";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("next/link", () => ({
+  default: ({ href, children }: { href: string; children: ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
+
+/** The screen as IntersectionObserver reports it: which cards are near it, by drop id. */
+const screenArea = vi.hoisted(() => {
+  const near = new Set<string>();
+  const observed = new Map<Element, (entries: { isIntersecting: boolean }[]) => void>();
+  const report = (element: Element) =>
+    observed.get(element)?.([{ isIntersecting: near.has((element as HTMLElement).dataset.drop!) }]);
+  return {
+    near,
+    observed,
+    /** Scroll: these drops' cards are near the screen now, the rest aren't. */
+    show(ids: string[]) {
+      near.clear();
+      for (const id of ids) near.add(id);
+      for (const element of observed.keys()) report(element);
+    },
+    report,
+  };
+});
+class FakeIntersectionObserver {
+  constructor(private readonly callback: (entries: { isIntersecting: boolean }[]) => void) {}
+  observe(element: Element) {
+    screenArea.observed.set(element, this.callback);
+    screenArea.report(element);
+  }
+  disconnect() {
+    for (const [element, callback] of screenArea.observed) {
+      if (callback === this.callback) screenArea.observed.delete(element);
+    }
+  }
+}
+
+const IDS = Array.from(
+  { length: 14 },
+  (_, i) => `e0000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+);
+const AT = 2200;
+let fake: FakeLive;
+
+function Card({ id }: { id: string }) {
+  const { ref, live, followed } = useFollowedDrop(id);
+  return (
+    <div ref={ref} data-drop={id}>
+      <LiveCardClock live={live} followed={followed} />
+    </div>
+  );
+}
+
+const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+/** The drops with a `sub` and no `unsub` after it on the fake server: what the connection follows. */
+function followed() {
+  const open = new Map<string, number>();
+  for (const message of fake.received) {
+    if (message.type === "sub") open.set(message.dropId, (open.get(message.dropId) ?? 0) + 1);
+    if (message.type === "unsub") open.set(message.dropId, (open.get(message.dropId) ?? 0) - 1);
+  }
+  return [...open].filter(([, count]) => count > 0).map(([id]) => id);
+}
+
+const panel = (id: string) =>
+  document.querySelector(`[data-drop="${id}"] [data-panel]`)?.getAttribute("data-panel");
+
+async function openCards(ids = IDS) {
+  const room = await renderLiveRoom(fake, {
+    copy: "all",
+    route: () => (
+      <LiveSlotsProvider>
+        {ids.map((id) => (
+          <Card key={id} id={id} />
+        ))}
+      </LiveSlotsProvider>
+    ),
+  });
+  await run(100);
+  return room;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(Date.UTC(2026, 10, 23, 17, 36, 40));
+  vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
+  Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+  screenArea.near.clear();
+  screenArea.observed.clear();
+  fake = createFakeLive();
+  for (const id of IDS) {
+    const story = liveStory({ dropId: id, startedAtMs: fake.serverNow() - AT * 1000 });
+    serve(fake, id, [story.lobby(100, AT)]);
+  }
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("live cards on one connection (F26a AC4)", () => {
+  it("14 live cards near the screen: 10 followed, never an 11th, and no TOO_MANY_SUBSCRIPTIONS", async () => {
+    const refused = vi.spyOn(console, "error");
+    screenArea.show(IDS);
+    await openCards();
+    expect(LIVE_SLOTS).toBe(10);
+    expect(followed()).toEqual(IDS.slice(0, 10));
+    for (const id of IDS.slice(10)) expect(fake.subs(id)).toBe(0);
+    expect(refused.mock.calls.flat().join(" ")).not.toContain("TOO_MANY_SUBSCRIPTIONS");
+    // A followed card ticks; one waiting for a slot shows the clock's shape.
+    expect(document.querySelector(`[data-drop="${IDS[0]}"] [data-digits]`)).not.toBeNull();
+    expect(document.querySelector(`[data-drop="${IDS[13]}"] [data-digits]`)).toBeNull();
+  });
+
+  it("a card scrolled away gives its slot back (unsub), and the next card waiting takes it", async () => {
+    screenArea.show(IDS);
+    await openCards();
+    act(() => screenArea.show(IDS.slice(1)));
+    await run(1500); // the client's unsub linger (1 s)
+    expect(fake.received.some((m) => m.type === "unsub" && m.dropId === IDS[0])).toBe(true);
+    expect(followed()).toEqual(IDS.slice(1, 11));
+    // Its clock keeps the last value, frozen, not the clock's shape.
+    expect(document.querySelector(`[data-drop="${IDS[0]}"] [data-digits]`)).not.toBeNull();
+  });
+
+  it("only cards near the screen are followed", async () => {
+    screenArea.show(IDS.slice(4, 7));
+    await openCards();
+    expect(followed()).toEqual(IDS.slice(4, 7));
+  });
+
+  it("a hidden page follows nothing; visible again, the cards near the screen follow again", async () => {
+    screenArea.show(IDS.slice(0, 3));
+    await openCards();
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    await run(1500);
+    expect(followed()).toEqual([]);
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    await run(100);
+    expect(followed()).toEqual(IDS.slice(0, 3));
+  });
+
+  it("the panel turns red in FINAL and LAST only (keyed on the kind)", async () => {
+    const kinds = ["HOT", "FINAL", "LAST", "WARMUP"] as const;
+    fake = createFakeLive();
+    kinds.forEach((kind, i) => {
+      const story = liveStory({ dropId: IDS[i]!, startedAtMs: fake.serverNow() - AT * 1000 });
+      serve(fake, IDS[i]!, [
+        story.lobby(100, AT, { phase: { index: i, kind, resetS: kind === "LAST" ? 10 : 30 } }),
+      ]);
+    });
+    screenArea.show(IDS.slice(0, 4));
+    await openCards(IDS.slice(0, 4));
+    expect(kinds.map((_, i) => panel(IDS[i]!))).toEqual(["normal", "final", "final", "normal"]);
+  });
+});

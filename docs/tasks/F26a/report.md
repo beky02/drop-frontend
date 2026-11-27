@@ -10,3 +10,8 @@
 | DropCard › no prize from the API (null) | the prize column always → 1 failed |
 | ClockPanel › no phase yet: the plain panel, no phase words, never red | a phase always (WARMUP) → 1 failed |
 | AppHeader › Home's logo: the mark before the wordmark | the mark's marker removed → 1 failed |
+| live cards › 14 near the screen: 10 followed, never an 11th, no TOO_MANY_SUBSCRIPTIONS | no cap (100 slots) → 2 failed |
+| live cards › only cards near the screen are followed | the near-the-screen check ignored → 2 failed |
+| live cards › a hidden page follows nothing | page visibility ignored → 1 failed |
+| live cards › the panel red in FINAL and LAST only | the lobby's phase kind ignored (always HOT) → 1 failed |
+| live cards › a card scrolled away gives its slot back; its clock keeps the last value | no frozen last value → 1 failed |
