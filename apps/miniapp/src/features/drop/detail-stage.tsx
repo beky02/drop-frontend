@@ -97,16 +97,16 @@ export function DetailStage({
               {drop.code}
             </span>
           ) : null}
-          <span className="text-body text-text-3">
+          <span className="text-v2-body text-text-3">
             {t("players", { count: number(drop.registeredCount) })}
           </span>
         </div>
       </div>
-      <p className="mt-s-4 text-body text-text-2">
+      <p className="mt-s-4 text-v2-body text-text-2">
         {dateLine(drop.startAt, nowForDates, { ethiopian: true })}
       </p>
       {drop.postponedFromStartAt ? (
-        <p className="mt-s-2 text-body font-semibold text-amber-text" data-testid="moved">
+        <p className="mt-s-2 text-v2-body font-semibold text-amber-text" data-testid="moved">
           {drop.isRegistered
             ? t("noteMoved", { when: dateLine(drop.startAt, nowForDates) })
             : t("movedOpen", { when: dateLine(drop.startAt, nowForDates) })}

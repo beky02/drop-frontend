@@ -49,18 +49,18 @@ export function BidPricesSheet({
       {rows === null ? (
         <div role="alert" className="flex flex-col gap-s-2 py-s-4">
           <p className="text-v2-title text-text">{common("errorTitle")}</p>
-          <p className="text-body text-text-3">{common("errorBody")}</p>
+          <p className="text-v2-body text-text-3">{common("errorBody")}</p>
         </div>
       ) : (
         <>
-          <p className="text-body text-text-3">
+          <p className="text-v2-body text-text-3">
             {t("sheetSub", {
               firstBid: etb(rows[0]!.priceSantim),
               maxBids: rows.length,
               maxSpend: etb(drop.maxSpendSantim),
             })}
           </p>
-          <table className="mt-s-5 w-full overflow-hidden rounded-v2-btn text-left text-body tabular-nums shadow-[inset_0_0_0_1px_var(--color-line)]">
+          <table className="mt-s-5 w-full overflow-hidden rounded-v2-btn text-left text-v2-body tabular-nums shadow-[inset_0_0_0_1px_var(--color-line)]">
             <thead className="bg-paper text-caption font-bold text-text-3">
               <tr>
                 <th scope="col" className="px-s-5 py-s-3">

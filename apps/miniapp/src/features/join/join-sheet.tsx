@@ -130,16 +130,16 @@ export function JoinSheet({
     >
       {live ? null : (
         // A live drop has no start to show here (the board's "Live now · …" line has no approved copy).
-        <p className="text-body text-text-3">
+        <p className="text-v2-body text-text-3">
           {dateLine(drop.startAt, nowMs, { ethiopian: true })}
         </p>
       )}
       {drop.postponedFromStartAt ? (
-        <p className="mt-s-3 text-body text-text-2">
+        <p className="mt-s-3 text-v2-body text-text-2">
           {t("sheet.moved", { from: dateLine(drop.postponedFromStartAt, nowMs) })}
         </p>
       ) : null}
-      <dl className="mt-s-5 rounded-v2-card bg-paper px-s-6 text-body tabular-nums">
+      <dl className="mt-s-5 rounded-v2-card bg-paper px-s-6 text-v2-body tabular-nums">
         {rows.map(([label, value, big], i) => (
           <div
             key={label}
@@ -152,7 +152,7 @@ export function JoinSheet({
       </dl>
       {saferPlay && limits?.dailyLimitSantim != null ? (
         <div className="mt-s-5 flex flex-col gap-s-2" data-testid="limit-meter">
-          <div className="flex justify-between gap-s-4 text-body">
+          <div className="flex justify-between gap-s-4 text-v2-body">
             <span className="text-text-3">{t("sheet.limitL")}</span>
             <b className="tabular-nums">
               {t("sheet.limitV", {
@@ -176,7 +176,7 @@ export function JoinSheet({
             checked={ticked}
             onChange={setTicked}
             label={
-              <span className="text-body">
+              <span className="text-v2-body">
                 {t("sheet.consent")} <span className="text-text-3">{t("sheet.consentOnce")}</span>
               </span>
             }
@@ -184,14 +184,14 @@ export function JoinSheet({
         </div>
       ) : null}
       {live ? (
-        <p className="mt-s-5 rounded-v2-btn bg-red-tint px-s-5 py-s-4 text-body font-semibold text-red-text">
+        <p className="mt-s-5 rounded-v2-btn bg-red-tint px-s-5 py-s-4 text-v2-body font-semibold text-red-text">
           {t("sheet.liveWarn")}
         </p>
       ) : null}
       {refusal ? (
         <RefusalLine id={alertId} refusal={refusal} lowNow={low} t={t} states={states} />
       ) : low ? (
-        <p role="status" className="mt-s-5 text-body font-semibold text-amber-text">
+        <p role="status" className="mt-s-5 text-v2-body font-semibold text-amber-text">
           {t("sheet.demoLow")}
         </p>
       ) : null}
@@ -241,7 +241,7 @@ function RefusalLine({
       id={id}
       role="alert"
       data-refusal={refusal.view}
-      className={`mt-s-5 text-body font-semibold ${
+      className={`mt-s-5 text-v2-body font-semibold ${
         refusal.view === "low" || lowNow ? "text-amber-text" : "text-red-text"
       }`}
     >

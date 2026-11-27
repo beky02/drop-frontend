@@ -272,7 +272,7 @@ function Detail({
           <h2 id="cost-title" className="text-caption font-normal text-text-3">
             {t("costTitle")}
           </h2>
-          <p className="mt-s-2 text-body font-bold text-text tabular-nums">
+          <p className="mt-s-2 text-v2-body font-bold text-text tabular-nums">
             {t("costLine", {
               entry: noBreak(etb(drop.entryFeeSantim)),
               minBid: noBreak(etb(Math.min(...ladder))),
@@ -283,17 +283,17 @@ function Detail({
           <button
             type="button"
             onClick={() => setSheet("prices")}
-            className="mt-s-2 min-h-12 text-body font-bold text-link focus-ring"
+            className="mt-s-2 min-h-12 text-v2-body font-bold text-link focus-ring"
           >
             {t("seePrices")} ›
           </button>
         </section>
         {about.length > 0 ? (
           <>
-            <h2 className="mt-s-6 text-body font-bold text-text">{t("aboutTitle")}</h2>
+            <h2 className="mt-s-6 text-v2-body font-bold text-text">{t("aboutTitle")}</h2>
             <ul className="mt-s-3 flex flex-col gap-s-2">
               {about.map((line) => (
-                <li key={line} className="flex gap-s-4 text-body text-text-2">
+                <li key={line} className="flex gap-s-4 text-v2-body text-text-2">
                   <span
                     aria-hidden="true"
                     className="mt-2 size-1.5 shrink-0 rounded-full bg-text"
