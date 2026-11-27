@@ -58,6 +58,10 @@ touch. Proposed for F12. Not decided yet.
 - [x] **The owner (or a11y): axe's best-practice rules in `checkScreen()`** Decided 26 Nov 2026: on V2 routes and the shell only, from F24; V1 screens exempt until F36. (`aria-dialog-name`, `empty-heading`,
   `heading-order`, `landmark-unique`): today it runs WCAG tags only; these may fail V1 screens (`F20c A9`). Take before
   F24's kit, or leave.
+- [ ] **The owner, at F11's scope (admin, V14): a reusable product library?** F11's V1 spec lists "Products CRUD with
+  reference-price evidence upload"; drop-backend's B19 (27 Nov 2026) has admin create take `product.category`,
+  `imageSmall`, `imageMedium` and `referencePriceSantim` inline, with no `/admin/products` route. We told B19 inline is
+  fine for now; if the owner wants a product library or an evidence upload, F11 raises a contract request then.
 - [ ] **drop-backend, request 014** (top-up final status): blocks [F04g](F04g/spec.md) (F04e's part B and A3), which
   blocks real top-ups. More urgent since 24 Nov 2026: every bid is paid from the balance (ADR-F09).
 - [ ] **drop-backend, request [020](../contract-requests/020-repeat-while-in-progress.md)** (what a repeat of an
