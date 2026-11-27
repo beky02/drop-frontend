@@ -36,6 +36,14 @@
 | `pnpm size` | PASS: `/me` **269.65 kB** (the placeholder 255.9: the live client for the outbid clock, the sheet), `/drops` 268.46, largest `/drop/live` 284.95; none over 290 |
 | e2e (mock build, static) | PASS: 710 (me 19, limits, routes, shell, home, drops…) |
 
+## Final gate (after the review fixes)
+`pnpm verify` at `3bc74b8` (main `6d06f64` merged in, F27b included), under the shared lock, 20:19–20:25 on 27 Nov:
+**PASS** (exit 0), no flaky retries.
+- check (typecheck, lint, unit, golden, i18n keys, contract types, Prettier, static-export source): PASS
+- build (live) + size-limit: PASS: `/me` **270.77 kB**, `/drop` 278.36, `/drops` 269.41, largest `/drop/live` 285.91;
+  none over 290
+- Playwright live 36 passed; mock build, static **700 passed** (me 25: 12 states × en/am + `/settings` gone); dev 2
+
 ## Screens
 `e2e/screenshots/me-<state>-<en|am>.png` at 360 × 800 (not committed), each through `checkScreen()`.
 
@@ -48,6 +56,7 @@
 | V2Me | verified with telebirr | me-telebirr-en | me-telebirr-am | yes (with `flags.telebirrLogin` on) |
 | V2MeLanguage | sheet | me-language-en | me-language-am | yes; no English sub-lines (D16), names at 16/24 |
 | — | loading / error / offline | me-loading-*, me-error-*, me-offline-* | | as Home's states |
+| V2Me | Account group (scrolled), a switch saving, a failed save | me-account-*, me-saving-*, me-save-failed-* | | switch rows not drawn on the board (D5); saving dims the track |
 
 ## Decisions made while building (beyond the plan)
 - D16 Language names are endonyms in code (`language-names.ts`, as `LOCALE_NAMES`); the board's English sub-lines
