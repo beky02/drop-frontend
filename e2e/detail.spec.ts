@@ -10,23 +10,24 @@ for (const locale of LOCALES) {
   test.describe(`Detail and join in ${locale}`, () => {
     test.use(screenUse(locale));
     for (const state of DETAIL_STATES) {
-      test(`detail-${state}-${locale}`, async ({ page }, testInfo) => {
-        await reachDetailState(page, locale, state);
+      test(`detail-${state}-${locale}`, async ({ page, request }, testInfo) => {
+        await reachDetailState(page, locale, state, { request, testInfo });
         await checkScreen(page, testInfo, { name: `detail-${state}`, locale });
       });
     }
     for (const state of JOIN_STATES) {
-      test(`join-${state}-${locale}`, async ({ page }, testInfo) => {
-        await reachJoinState(page, locale, state);
+      test(`join-${state}-${locale}`, async ({ page, request }, testInfo) => {
+        await reachJoinState(page, locale, state, { request, testInfo });
         await checkScreen(page, testInfo, { name: `join-${state}`, locale });
       });
     }
 
     test(`the Sheet holds focus, closes on Escape and gives focus back (C1b, C2) in ${locale}`, async ({
       page,
-    }) => {
+      request,
+    }, testInfo) => {
       const copy = MESSAGES[locale];
-      await reachDetailState(page, locale, "enough");
+      await reachDetailState(page, locale, "enough", { request, testInfo });
       for (const opener of [
         page.getByRole("button", { name: new RegExp(copy.dropDetail.seePrices) }),
         page.getByRole("button", { name: copy.dropDetail.join.replace("{entry}", "ETB 10") }),
