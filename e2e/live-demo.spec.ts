@@ -322,10 +322,9 @@ test("the demo journey: Home → join → waiting room → live → result → H
   const live = await openHome(page, request, testInfo);
   await demo(page, "Fast drop (~2 min)");
 
-  // A2 Upcoming → A3 → A4: the entry fee from the mock's balance.
-  await page.getByRole("tab", { name: "Upcoming" }).click();
-  await galaxyCard(page).getByRole("link", { name: "Join · ETB 10" }).click();
-  await expect(page).toHaveURL(new RegExp(`/drop/\\?id=${LIVE_DROP}`));
+  // Home's Starting soon (V2, F26a) → A3 → A4: the entry fee from the mock's balance.
+  await galaxyCard(page, "soon").getByRole("link", { name: "Join · ETB 10" }).click();
+  await expect(page).toHaveURL(new RegExp(`/drop/\\?(id=${LIVE_DROP}|code=DR-)`));
   await page.getByRole("button", { name: "Join drop · ETB 10" }).click();
   const a4 = page.getByRole("dialog", { name: "Pay the entry fee to join" });
   await a4.getByRole("button", { name: "Pay ETB 10 & join" }).click();
@@ -414,9 +413,10 @@ test("the demo journey: Home → join → waiting room → live → result → H
     expect(key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   }
 
-  // Back to Home, in-app: under Results (first), not Live now; the balance is ETB 85 less what the user paid.
+  // Back to Home, in-app: no longer live or starting soon, first under Recent winners; the balance is ETB 85 less
+  // what the user paid.
   await page.getByRole("link", { name: "Back" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Drops" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeAttached();
   // The AppHeader's WalletChip (F24b: V1 Home's own balance chip is gone).
   await expect(
     page
@@ -424,11 +424,11 @@ test("the demo journey: Home → join → waiting room → live → result → H
       .getByRole("link", { name: new RegExp(`^${MESSAGES.en.common.nav.wallet} ETB`) }),
   ).toContainText(new RegExp(`ETB\\s${(8500 - spent) / 100}(?!\\d)`));
   expect(await walletSantim(page)).toBe(8500 - spent);
-  await page.getByRole("tab", { name: "Live now" }).click();
-  await expect(galaxyCard(page)).toHaveCount(0);
-  await page.getByRole("tab", { name: "Results" }).click();
-  await expect(page.getByRole("list").getByRole("listitem").first()).toContainText("Galaxy A17");
-  await galaxyCard(page).first().getByRole("link", { name: "See result" }).click();
+  await expect(galaxyCard(page, "live")).toHaveCount(0);
+  await expect(galaxyCard(page, "soon")).toHaveCount(0);
+  const winners = page.getByRole("region", { name: "Recent winners" });
+  await expect(winners.getByRole("listitem").first()).toContainText("Galaxy A17");
+  await winners.getByRole("listitem").first().getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/drop/result/\\?id=${LIVE_DROP}`));
   await expect(page.getByText("The result isn't in yet")).toHaveCount(0);
   expect((await live.state()).violations).toEqual([]);
@@ -441,15 +441,15 @@ test("a reload mid-drop and a fresh fake live server: the room shows the drop, n
   test.setTimeout(150_000);
   const fake = await openHome(page, request, testInfo);
   await demo(page, "Fast drop (~2 min)");
-  // Not joined this time: into the room from Live now once it starts (Home's lists follow the start). 0.13.0 (B21):
-  // the lobby — the clock and the counts, the bots' bids counted, never their handles (F23a).
-  await page.getByRole("tab", { name: "Live now" }).click();
-  await galaxyCard(page).getByRole("link", { name: "Enter live" }).click({ timeout: 60_000 });
-  await expect(page.locator("[data-lobby]")).toBeVisible();
-  await expect(page.locator("[data-lobby]")).toContainText(/\b[1-9]\d* bids?\b/, {
-    timeout: 30_000,
-  });
+  // Not joined this time: under Live now once it starts (Home's lists follow the start), the card is the lobby view —
+  // the clock and the counts, the bots' bids counted, never their handles (0.13.0, B21; design-spec §2.7): no way
+  // into the room without paying (rule 11).
+  const lobby = galaxyCard(page, "live");
+  await expect(lobby).toBeVisible({ timeout: 60_000 });
+  await expect(lobby).toContainText(/\b[1-9][\d,]* bids?\b/, { timeout: 30_000 });
   await expect(page.getByText(/^(Meron_19|Abel_77|Hana_8)$/)).toHaveCount(0);
+  // The room by its link (a reload there below resets the mock to its fixture anyway).
+  await page.goto(`/drop/live/?id=${LIVE_DROP}`);
 
   // A reload mid-drop: the mock is back to its fixture, and so is the fake server (the tab's alignment).
   const roomShowsTheFixture = async () => {
@@ -473,8 +473,7 @@ test("a reload mid-drop and a fresh fake live server: the room shows the drop, n
   // Home's panel starts a new drop.
   await page.goto("/");
   await demo(page, "Fast drop (~2 min)");
-  await page.getByRole("tab", { name: "Upcoming" }).click();
-  await expect(galaxyCard(page).getByRole("link", { name: "Join · ETB 10" })).toBeVisible();
+  await expect(galaxyCard(page, "soon").getByRole("link", { name: "Join · ETB 10" })).toBeVisible();
   expect((await fake.state()).violations).toEqual([]);
 });
 
@@ -487,15 +486,15 @@ async function openHome(page: Page, request: APIRequestContext, testInfo: TestIn
   const fake = fakeLive(request, scope);
   await fake.reset();
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Drops" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeAttached();
   return fake;
 }
 
-/** The Galaxy A17's card in Home's list (not its row under Recent winners). */
-const galaxyCard = (page: Page) =>
+/** The Galaxy A17's DropCard under Home's Live now or Starting soon (V2, F26a; not its row under Recent winners). */
+const galaxyCard = (page: Page, section: "live" | "soon") =>
   page
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("heading", { level: 2, name: "Galaxy A17" }) });
+    .getByRole("region", { name: section === "live" ? /^Live now/ : /^Starting soon/ })
+    .getByRole("article", { name: /Galaxy A17/ });
 
 const walletSantim = (page: Page) =>
   page.evaluate(() => window.__dropMocks!.db.wallet.balanceSantim);

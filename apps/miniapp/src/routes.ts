@@ -20,9 +20,10 @@ export const ROUTES = [
   {
     path: "/",
     titleKey: "home",
-    headingKey: "home.title",
-    frames: ["A2", "G1", "G2", "G3"],
-    task: "F04a",
+    // V2 Home's visually hidden h1 (the AppHeader shows the wordmark there, F26a D8).
+    headingKey: "common.navHome",
+    frames: ["V2Home", "V2HomeFirst"],
+    task: "F26a",
     needsDrop: false,
   },
   {

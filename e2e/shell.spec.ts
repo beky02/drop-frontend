@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
 import { SCREEN, checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
-import { homeSettled } from "./home";
 import { LOCALES, MESSAGES, presetLocale } from "./routes";
 
 // F24b: the V2 shell on the four tab routes, in a real browser (the BottomNav checks F20f would have moved; the
@@ -15,6 +14,18 @@ const TABS = [
   { path: "/winners/", tab: "winners", label: "navWinners" },
   { path: "/me/", tab: "me", label: "navMe" },
 ] as const;
+
+/** Home has loaded: the AppHeader's WalletChip with its amount, and every photo near the screen painted. */
+async function homeSettled(page: Page, locale: (typeof LOCALES)[number]) {
+  await expect(
+    page.getByRole("link", { name: new RegExp(`^${MESSAGES[locale].common.nav.wallet} ETB`) }),
+  ).toBeVisible();
+  await page.waitForFunction(() =>
+    [...document.images]
+      .filter((image) => image.getBoundingClientRect().top < window.innerHeight * 2)
+      .every((image) => image.complete),
+  );
+}
 
 /** The first painted background under a point, walking up from the element there (the body's if nothing paints). */
 function backdropAt(page: Page, x: number, y: number) {

@@ -57,7 +57,8 @@ test.describe("static export", () => {
     expect(await page.locator("title").count()).toBe(1);
 
     await page.getByRole("link", { name: MESSAGES.en.notFound.home }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.placeholder.home);
+    // Home (V2, F26a): its visually hidden h1.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.common.navHome);
   });
 
   test("a user whose locale is Amharic gets Amharic and <html lang>", async ({ page }) => {
