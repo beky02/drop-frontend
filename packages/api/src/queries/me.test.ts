@@ -4,4 +4,5 @@ import { describeQueries } from "./test-kit";
 
 describeQueries("me", me, {
   meQuery: (api) => me.meQuery(api),
+  myDropsQuery: (api) => me.myDropsQuery(api, "active"),
 });

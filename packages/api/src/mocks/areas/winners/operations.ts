@@ -1,4 +1,4 @@
-// The public winners list (`GET /winners`, 0.13.0, B23): an empty first page here; F31 fills it.
+// The public winners list (`GET /winners`, 0.13.0, B23): the sample's awarded drops (F26a); F31 adds paging.
 import type { AreaOperations } from "../../operations";
 
 export const OPERATIONS = {
