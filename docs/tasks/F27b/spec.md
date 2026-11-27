@@ -72,3 +72,12 @@ The parent's AC 1, 3, 4 (the screen half), 5 (the views on screen), 7, 8, 10 and
   list (`liveRoom/` is F28's); Detail's not-joined "Moved to …" is a `dropDetail` twin of `dropCard.movedOpen`.
 - `join/` stays shared: `topup-sheet.tsx`, `wait-screen.tsx` and two stories read V1 keys. Only keys nothing reads go.
 - Share before F31: `?sheet=share` opens nothing until F31; keep `use-share.ts`'s native share meanwhile.
+- From F27a's review (27 Nov 2026), for this task's screens:
+  - The sheet passes `useJoin().mayHaveCharged` as `joinRefusal`'s second argument (else "nothing was charged" can be
+    wrong after a remount), and shows the hold from `retryHeld` on every join entry, Try again and the bar's Join; a
+    "try again in N s" line reads `msLeft(retryAt)`, never `Date.now()` arithmetic.
+  - `detailBar` gets the phone's clock (`nowMs`): pass a server-corrected now (the REST `X-Server-Time` offset) from the
+    shared ticker, and drop `joinClosed` (or refetch the drop) once `registrationOpensAt` passes (live-clock L3).
+  - **For the owner:** does a free entry (`entryFeeSantim` 0) ask for the "Entry fees aren't refunded" tick? The mock
+    and the contract ask for it on any join; design-spec §8.5 shows a free join without entry rows.
+
