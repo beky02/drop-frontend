@@ -40,15 +40,15 @@
 | check | PASS (api 1,544, live 237, ui 785, miniapp, golden, i18n keys, contract types) | `pnpm check` |
 | build, size | PASS; `/drop` 277.61 kB (277.81 before), `/settings/fairness` 270.08 kB, largest route 284.93 kB (285.14 before) | `pnpm build`, `pnpm size` |
 | e2e | PASS 180/180: detail, drop-code, drops, fairness, home, live-demo, mocks, result (static) | `playwright test --project=static <specs>` |
-| final `pnpm verify` | pending | under the lock |
+| final `pnpm verify` | PASS on `990754e` (main with F30a merged in, no conflict), under the lock: check (api 1,551, miniapp 1,312, live, ui, golden 181, i18n keys, contract types, Prettier), both builds, size-limit 36/36 (`/drop` 278.19 kB, `/settings/fairness` 270.91 kB, largest route 285.75 kB: F23b took 0.21 kB off before the merge, 284.93 vs 285.14; the rest is F30a's), e2e live 36, static 700, dev 2, none flaky. The first run failed only on stale generated route types (`.next/types` still naming F30a's removed `/settings` page); cleared, not code | `pnpm verify` |
 
 ## Acceptance criteria
 | AC | Status | Evidence |
 |---|---|---|
-| 1 | PASS | `contracts/VERSION` 0.13.9; `pnpm contract:sync --check`: no drift |
+| 1 | PASS | `contracts/VERSION` 0.13.9; `pnpm contract:sync --check`: no drift against drop-backend main `ebcdb1c` (0.13.10 since: F31's, the PM's call) |
 | 2 | PASS | `mocks/contract.test.ts` (every required field, 223 scenarios with `handle:INTERNAL`), the typed fixtures (`pnpm typecheck`), `areas/bids/bids.test.ts` (11: asc, desc + `beforeSeq`, 9 × 422 with `loc`) |
 | 3 | PASS | `use-drop-id.test.ts` › live mode: a typed code (any case, spaces, no DR-) is sent normalised; a phone number is never sent; F25's 12 `normalizeDropCode` cases |
-| 4 | pending | the final `pnpm verify`; sizes unchanged or smaller (above) |
+| 4 | PASS | the final `pnpm verify` above, under the lock; F23b's own size change is −0.21 kB |
 
 ## Tests proven
 | Test | What was broken | Result |
@@ -110,7 +110,9 @@ it). The bids mock answers 422 before 404/401/403 (the contract gives no order).
 - `GET /winners` is still marked (B23): its mask rule is mock-only until then.
 
 ## Contract
-Synced to **0.13.9**. **Deploy order:** drop-backend's server first, our sync with it or after: a mini-app on 0.13.6 or
+Synced to **0.13.9** (drop-backend main `ebcdb1c`; `--check` reported no drift then). drop-backend has since reached
+**0.13.10** (B23a: `GET /winners` served): not synced here (the PM's call, 27 Nov 2026); that delta goes to the task
+that builds Winners (F31), so `pnpm contract:sync --check` now reports it. **Deploy order:** drop-backend's server first, our sync with it or after: a mini-app on 0.13.6 or
 older opens no new `?code=` share link, and the server no longer sends `?id=` links (0.13.7). The 0.13.7 fallbacks
 stay (`dropHref`'s `?id=` for a drop without `code`, reading `?id=`, `imageSmall ?? image`) until F36. Reading the bid
 log newest first waits for a server that answers 0.13.9 (F31).

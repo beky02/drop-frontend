@@ -1,7 +1,7 @@
 ---
 id: F23b
 title: "Contract 0.13.5 → 0.13.9: sync and what it changes"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F25]
 lane: B # the PM, 27 Nov 2026: before F28 and F29, so both build on the current contract
 backend: [B16d, B16e, B19a, B19b]
