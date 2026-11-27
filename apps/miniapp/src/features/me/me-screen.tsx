@@ -100,7 +100,7 @@ function Footer({ api }: { api: ApiClient }) {
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="py-4 underline focus-ring"
+        className="inline-flex min-h-12 min-w-12 items-center justify-center underline focus-ring"
       >
         {text}
       </a>

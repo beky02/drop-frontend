@@ -4,7 +4,8 @@
 // five languages, each named in its own script; English and አማርኛ can be chosen, the other three are marked "Coming
 // soon". A choice changes the screen at once and is saved to the account (plan D6); a failed save keeps it and toasts.
 // Arrow keys, Home and End move between the two languages that can be chosen; Space, Enter or a tap chooses one, so
-// moving through the list never sends a save per key.
+// moving through the list never sends a save per key. Names at 16/24: Ge'ez script needs a line-height of 1.5 at least
+// (rule 8; the board's 16/22).
 import { useLocale, useT, type Locale } from "@drop/i18n";
 import { Sheet } from "@drop/ui/kit";
 import { useEffect, useRef, type KeyboardEvent } from "react";
@@ -75,7 +76,7 @@ export function LanguageSheet({
         role="radiogroup"
         aria-label={t("langTitle")}
         aria-describedby="me-lang-sub"
-        className="mt-s-6 divide-y divide-line-soft overflow-hidden rounded-v2-card inset-shadow-ring-1"
+        className="mt-s-6 divide-y divide-line-soft overflow-hidden rounded-v2-card border border-line"
       >
         {LANGUAGES.map((code) => {
           const name = LANGUAGE_NAMES[code];
@@ -89,7 +90,10 @@ export function LanguageSheet({
                 className="flex min-h-15 items-center gap-s-5 px-s-7"
               >
                 <span className="min-w-0 flex-1">
-                  <span lang={code} className="block text-body-l font-bold text-disabled-text">
+                  <span
+                    lang={code}
+                    className="block text-body-l leading-6 font-bold text-disabled-text"
+                  >
                     {name}
                   </span>
                 </span>
@@ -116,7 +120,7 @@ export function LanguageSheet({
               }`}
             >
               <span className="min-w-0 flex-1">
-                <span lang={code} className="block text-body-l font-bold text-text">
+                <span lang={code} className="block text-body-l leading-6 font-bold text-text">
                   {name}
                 </span>
               </span>
