@@ -284,12 +284,7 @@ export function useJoin(
   // The hold ends by itself: one timer, measured on the monotonic clock.
   useEffect(() => {
     if (heldUntil === null) return;
-    const left = heldUntil - monoNow();
-    if (left <= 0) {
-      setHeldUntil(null);
-      return;
-    }
-    const timer = setTimeout(() => setHeldUntil(null), left);
+    const timer = setTimeout(() => setHeldUntil(null), Math.max(0, heldUntil - monoNow()));
     return () => clearTimeout(timer);
   }, [heldUntil]);
 

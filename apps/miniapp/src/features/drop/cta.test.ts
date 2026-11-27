@@ -178,12 +178,13 @@ describe("detailBar: V2's sticky bar (F27a)", () => {
   });
 
   it("no joinOpen from the server (before B20): open from registrationOpensAt while scheduled, never live", () => {
-    const { joinOpen: _, ...scheduled } = v2();
-    expect(detailBar(scheduled as Schemas["DropDetail"], ctx)).toEqual({
+    const scheduled = v2();
+    delete scheduled.joinOpen;
+    expect(detailBar(scheduled, ctx)).toEqual({
       kind: "join",
       feeSantim: FEE,
     });
-    const live = { ...scheduled, status: "LIVE", deadlineAt: iso(60_000) } as Schemas["DropDetail"];
+    const live: Schemas["DropDetail"] = { ...scheduled, status: "LIVE", deadlineAt: iso(60_000) };
     expect(detailBar(live, ctx)).toEqual({ kind: "closed" });
   });
 

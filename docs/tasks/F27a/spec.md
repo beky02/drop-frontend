@@ -1,7 +1,7 @@
 ---
 id: F27a
 title: "The join's money logic: the tick, the 409 order, Retry-After, monotonic deadlines, V2's bar"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F24, F25]
 lane: B # split from F27 at its plan gate (27 Nov 2026): F27 → F27a → F27b
 backend: [B20]
