@@ -46,7 +46,10 @@ The V1 screen, its first-bid sheet and their tests go; `/drop/live` stays under 
 - **D12 Layout:** the content above the bar scrolls inside its area (padding for the bar); nothing scrolls under it.
 - **D13 Files outside F28's owns** (lead §4): `test/live-room.tsx` (the harness), `wait-room.test.tsx` (one import),
   `e2e/v1-exempt.ts`, `packages/i18n/src/messages/live/*` (the sheet keys go), `page-messages.ts`'s row, `lib/drop-id.ts`
-  (one `isDropId`), `v1-files.txt` — in F28a's spec.
+  (one `isDropId`), `v1-files.txt` — in F28a's spec. Found while building: the kit's `PrizeCard` Details link drew
+  its 48 px target as an `::after` box, which `checkScreen()` (it measures the element's own box) fails in the room; the
+  link's own box is now 48 px (`py-4` with `-my-4`, so nothing moves). One class string, `packages/ui/src/kit/prize-card/**`
+  added to the spec's owns; the room is the card's only user.
 - **D14 Mocks:** F23b owns `packages/api/src/mocks/**` until it merges: no mock edit here; tests set state through the
   mock db and the fake live server; main is merged before the final verify.
 

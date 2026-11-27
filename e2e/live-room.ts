@@ -13,43 +13,27 @@ import { holdRequests } from "./welcome";
 // Galaxy A17); the socket is the fake live server, set up per test with `reply` and moved with `push`.
 
 export const LIVE_STATES = [
-  "c1-not-yet",
-  "c4-leading",
-  "c5-outbid",
-  "c6-phase",
-  "c7-final",
-  "c8-ended",
-  "c9a-topup",
-  "c9a-final",
-  // F06c: C9a's top-up through the sheet, and back in the room.
-  "c9a-full",
-  "c9a-sheet",
-  "c9a-chip",
-  "c9a-sheet-final",
-  "c9a-done",
-  "c9a-back",
-  "c9b-all-used",
-  "c9c-daily",
-  "c9c-monthly",
-  "c10-reconnecting",
-  "c11-near-limit",
-  "lobby",
+  "joined",
+  "outbid",
+  "leading",
+  "placing",
+  "checking",
+  "placed",
+  "too-late",
+  "final",
+  "last-call",
+  "banner-final",
+  "banner-last",
+  "demo-low",
+  "all-used",
+  "reconnecting",
   "paused",
-  "syncing",
+  "ended",
   "loading",
+  "syncing",
   "offline",
-  // F05g: the socket's own answers (contract 0.6.0).
-  "paused-snapshot",
   "not-found-socket",
   "replaced",
-  // F06b: the bid.
-  "c1-sheet",
-  "c2-sending",
-  "c3-accepted",
-  "c8-too-late",
-  "on-break",
-  "fee-changed",
-  "bid-unknown",
 ] as const;
 export type LiveState = (typeof LIVE_STATES)[number];
 
@@ -58,10 +42,6 @@ export const LIVE_DROP = FIXTURE_IDS.galaxy;
 const AT = 2200;
 /** 2,750 s in: phase 4 "Final". */
 const FINAL_AT = 2750;
-/** 6 s before phase 4 (from 2,700 s): the sheet is open when the final phase starts. */
-const BEFORE_FINAL_AT = 2694;
-/** The sheet's primary button ignores a second tap for 500 ms after the one that opened it (the tap latch). */
-const LATCH_MS = 600;
 
 /** C1's feed: other people's bids only (the stories' even seqs are the user's). */
 // Oldest first (as the server sends them): the newest row, the last, is the leader's.
@@ -150,13 +130,42 @@ async function c5Room(
   return opened;
 }
 
+/** A toast in the shell's ToastHost (the toasts store, F24b). */
 const toast = (page: Page, text: RegExp) =>
-  expect(page.locator(".bottom-full[role='status']")).toContainText(text);
+  expect(page.getByRole("status").filter({ hasText: text }).first()).toBeVisible();
 
 const button = (page: Page, state: string) =>
   expect(page.locator(`button[data-state="${state}"]`)).toBeVisible();
-const status = (page: Page, value: string) =>
-  expect(page.locator(`[data-status="${value}"]`)).toBeVisible();
+/** The leader block's line for this user (V2: `data-tone`). */
+const tone = (page: Page, value: string) =>
+  expect(page.locator(`[data-tone="${value}"]`)).toBeVisible();
+
+/** The drop's phases with their names (B26): the room's Last call is a fifth phase, LAST at 0:10. */
+const PHASES_WITH_LAST = [
+  { fromS: 0, resetS: 300, kind: "WARMUP" },
+  { fromS: 1200, resetS: 180, kind: "HEATING" },
+  { fromS: 2100, resetS: 60, kind: "HOT" },
+  { fromS: 2700, resetS: 30, kind: "FINAL" },
+  { fromS: 2790, resetS: 10, kind: "LAST" },
+] as const;
+/** 2,795 s in: the LAST phase. */
+const LAST_AT = 2795;
+/** Outbid by Meron_19 after bid 4 (ETB 28): the board's outbid room. */
+const OUTBID_YOU = {
+  bidsUsed: 4,
+  spentSantim: 2800,
+  nextBidNumber: 5,
+  nextFeeSantim: 1000,
+} as const;
+const LEADING_YOU = {
+  isLeader: true,
+  bidsUsed: 5,
+  spentSantim: 3800,
+  nextBidNumber: 6,
+  nextFeeSantim: 1500,
+} as const;
+/** The seconds since the story's start, now. */
+const nowS = (story: LiveStory) => (Date.now() - story.startedAtMs) / 1000;
 
 export async function reachLiveState(
   page: Page,
@@ -167,8 +176,9 @@ export async function reachLiveState(
 ): Promise<LiveRoom | null> {
   const room = (options: Parameters<typeof openRoom>[4]) =>
     openRoom(page, request, testInfo, locale, options);
+  const copy = MESSAGES[locale];
   switch (state) {
-    case "c1-not-yet": {
+    case "joined": {
       const opened = await room({
         messages: (s) => {
           const snapshot = s.snapshot(3411, AT);
@@ -184,157 +194,124 @@ export async function reachLiveState(
         },
       });
       await button(page, "ready");
-      await status(page, "notYet");
+      await tone(page, "joined");
       return opened;
     }
-    case "c4-leading":
-    case "c5-outbid":
-    case "c6-phase":
-    case "c10-reconnecting": {
+    case "outbid":
+    case "banner-final": {
       const opened = await room({
-        messages: (s) => [
-          s.snapshot(3412, AT),
-          s.you(3412, AT, {
-            isLeader: true,
-            bidsUsed: 5,
-            spentSantim: 3800,
-            nextBidNumber: 6,
-            nextFeeSantim: 1500,
-          }),
-        ],
+        messages: (s) => [s.snapshot(3411, AT), s.you(3411, AT, OUTBID_YOU)],
+      });
+      await button(page, "back");
+      await tone(page, "outbid");
+      if (state === "outbid") return opened;
+      const { story, live } = opened;
+      const now = nowS(story);
+      // 60 s before the final phase (contract `phase.soon`).
+      await live.push({ ...story.phaseSoon(3411, now, 3), at: story.at(now + 60) });
+      await expect(page.getByText(/Final phase in|መጨረሻ/).first()).toBeVisible();
+      return opened;
+    }
+    case "leading":
+    case "reconnecting": {
+      const opened = await room({
+        messages: (s) => [s.snapshot(3412, AT), s.you(3412, AT, LEADING_YOU)],
       });
       await button(page, "leading");
-      if (state === "c4-leading") return opened;
-      if (state === "c10-reconnecting") {
-        await opened.live.silence();
-        await button(page, "off");
-        await expect(page.getByRole("status").filter({ hasText: /\S/ }).first()).toBeVisible();
-        return opened;
-      }
-      const { story, live } = opened;
-      // Meron_19 outbids the user now; their `you` follows.
-      const bidAt = (Date.now() - story.startedAtMs) / 1000;
-      await live.push(
-        story.bid(3413, bidAt),
-        story.you(3413, bidAt, {
-          bidsUsed: 5,
-          spentSantim: 3800,
-          nextBidNumber: 6,
-          nextFeeSantim: 1500,
-        }),
-      );
-      await button(page, "back");
-      await status(page, "outbid");
-      if (state === "c5-outbid") return opened;
-      // 60 s before the final phase (contract `phase.soon`).
-      const now = (Date.now() - story.startedAtMs) / 1000;
-      await live.push({ ...story.phaseSoon(3413, now, 3), at: story.at(now + 60) });
-      const banner = page.locator('[role="alert"].bg-phase-3');
-      await expect(banner).toBeVisible();
-      // It slides in: check it where it comes to rest (axe read it mid-fade as low contrast).
-      await banner.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      await tone(page, "leading");
+      if (state === "leading") return opened;
+      await opened.live.silence();
+      await button(page, "off");
+      await expect(page.getByText(copy.live.offBanner)).toBeVisible({ timeout: 10_000 });
       return opened;
     }
-    case "c7-final": {
+    case "placing":
+    case "checking": {
+      await holdRequests(page, `/drops/${LIVE_DROP}/bids`);
+      const opened = await c5Room(room, page);
+      await page.locator('button[data-state="back"]').click();
+      await button(page, "sending");
+      // Past the decision ceiling + 1 s (`/config`): still locked, "Still checking your bid…" (O26).
+      if (state === "checking")
+        await expect(page.locator('button[data-state="checking"]')).toBeVisible({ timeout: 8_000 });
+      return opened;
+    }
+    case "placed": {
+      const opened = await c5Room(room, page);
+      await page.locator('button[data-state="back"]').click();
+      await toast(page, /#5/);
+      const { story, live } = opened;
+      const bidAt = nowS(story);
+      await live.push(story.bid(3412, bidAt), story.you(3412, bidAt, LEADING_YOU));
+      await button(page, "leading");
+      return opened;
+    }
+    case "too-late": {
+      const opened = await c5Room(room, page);
+      await page.evaluate(() => window.__dropMocks!.use("bid:TOO_LATE", { once: true }));
+      await page.locator('button[data-state="back"]').click();
+      await button(page, "ended");
+      await toast(page, /0\.4/);
+      return opened;
+    }
+    case "final": {
       const opened = await room({
         at: FINAL_AT,
         messages: (s) => [
-          s.snapshot(3412, FINAL_AT, { deadlineAt: s.at(FINAL_AT + 8) }),
-          s.you(3412, FINAL_AT),
+          s.snapshot(3411, FINAL_AT, { deadlineAt: s.at(FINAL_AT + 8) }),
+          s.you(3411, FINAL_AT, OUTBID_YOU),
         ],
       });
-      await expect(page.locator('[data-look="final"]')).toBeVisible();
+      await expect(page.locator('[data-phase="FINAL"]')).toBeVisible();
       return opened;
     }
-    case "c8-ended": {
-      const opened = await room({
-        messages: (s) => [s.snapshot(3412, AT, { deadlineAt: s.at(AT - 1) }), s.you(3412, AT)],
-      });
-      await button(page, "ended");
-      await status(page, "ended");
-      return opened;
-    }
-    case "c9a-topup":
-    case "c9a-final": {
-      const at = state === "c9a-final" ? FINAL_AT : AT;
+    case "last-call":
+    case "banner-last": {
+      const at = state === "last-call" ? LAST_AT : 2725;
       const opened = await room({
         at,
-        // The clock within the phase's reset (30 s in the final phase, 60 s in "Hot").
         messages: (s) => [
-          s.snapshot(3411, at, { deadlineAt: s.at(at + (at === FINAL_AT ? 24 : 52)) }),
-          s.you(3411, at, { balanceSantim: 400 }),
+          // 3411: an odd seq is Meron_19's bid (the stories'), so the snapshot's leader and the user's `you` agree.
+          s.snapshot(3411, at, {
+            phases: [...PHASES_WITH_LAST],
+            phaseIndex: state === "last-call" ? 4 : 3,
+            resetS: state === "last-call" ? 10 : 30,
+            nextPhaseAt: state === "last-call" ? null : s.at(2790),
+            deadlineAt: s.at(at + (state === "last-call" ? 8 : 40)),
+          }),
+          s.you(3411, at, OUTBID_YOU),
         ],
       });
-      await button(page, "topup");
-      await status(page, "topup");
-      if (state === "c9a-final") {
-        // Phase 4 reached: locked, no amount, the paused line (design-spec §8.6).
-        await expect(page.getByText(MESSAGES[locale].live.finalTopupPaused)).toBeVisible();
-        await expect(page.locator('button[data-state="topup"]')).toHaveAttribute(
-          "aria-disabled",
-          "true",
-        );
-      }
-      return opened;
-    }
-    case "c9a-full":
-    case "c9a-sheet":
-    case "c9a-chip":
-    case "c9a-sheet-final":
-    case "c9a-done":
-    case "c9a-back": {
-      const copy = MESSAGES[locale];
-      const at = state === "c9a-sheet-final" ? BEFORE_FINAL_AT : AT;
-      const short = (s: LiveStory, balanceSantim: number) => [
-        s.snapshot(3411, at),
-        s.you(3411, at, { balanceSantim }),
-      ];
-      const opened = await room({
-        at,
-        messages: (s) => short(s, 400),
-        // ETB 4, as the `you`; "full": ETB 991 waiting for room under the ETB 1,000 cap leaves ETB 5.
-        wallet: { balanceSantim: 400, waitingTopupSantim: state === "c9a-full" ? 99100 : 0 },
-      });
-      await button(page, "topup");
-      await status(page, "topup");
-      const chips = page.getByRole("group", { name: copy.live.quickTopup });
-      if (state === "c9a-full") {
-        await expect(page.getByText(copy.topup.full)).toBeVisible();
-        await expect(chips).toHaveCount(0);
+      if (state === "last-call") {
+        await expect(page.locator('[data-phase="LAST"]')).toBeVisible();
         return opened;
       }
-      await expect(chips).toBeVisible();
-      if (state === "c9a-chip") await chips.getByRole("button", { name: "ETB 100" }).click();
-      else await page.locator('button[data-state="topup"]').click();
-      const sheet = page.getByRole("dialog", { name: copy.topup.title });
-      const pay = (etb: string) =>
-        sheet.getByRole("button", { name: copy.topup.pay.replace("{amount}", etb) });
-      await expect(pay(state === "c9a-chip" ? "ETB 100" : "ETB 50")).toBeVisible();
-      await expect(sheet.getByText(copy.topup.balance, { exact: true })).toBeVisible();
-      if (state === "c9a-sheet" || state === "c9a-chip") return opened;
-      if (state === "c9a-sheet-final") {
-        // Phase 4 starts 6 s in on the server's clock: the sheet stops offering (design-spec §8.6).
-        await expect(sheet.getByRole("status")).toHaveText(copy.live.finalTopupPaused, {
-          timeout: 10_000,
-        });
-        await expect(chips).toHaveCount(0);
-        return opened;
-      }
-      // The re-sub after PAID gets the server's balance with the top-up in it (no live event for it).
-      await opened.live.reply(LIVE_DROP, short(opened.story, 5400));
-      await page.waitForTimeout(LATCH_MS);
-      await pay("ETB 50").click();
-      const done = page.getByRole("dialog", { name: copy.topup.doneTitle });
-      await expect(done).toBeVisible({ timeout: 10_000 });
+      // The room first (subscribed): a push before it reaches no one.
+      await expect(page.locator('[data-phase="FINAL"]')).toBeVisible();
       await button(page, "back");
-      if (state === "c9a-done") return opened;
-      await page.waitForTimeout(LATCH_MS);
-      await done.getByRole("button", { name: copy.topup.done }).click();
-      await expect(done).toBeHidden();
-      await expect(page.locator('button[data-state="back"]')).toBeFocused();
+      const { story, live } = opened;
+      const now = nowS(story);
+      await live.push({
+        ...story.phaseSoon(3411, now, 3),
+        nextPhaseIndex: 4,
+        newResetS: 10,
+        at: story.at(now + 60),
+      });
+      await expect(page.getByText(/Last call phase in|የመጨረሻ ጥሪ/).first()).toBeVisible();
       return opened;
     }
-    case "c9b-all-used": {
+    case "demo-low": {
+      const opened = await room({
+        messages: (s) => [
+          s.snapshot(3411, AT),
+          s.you(3411, AT, { ...OUTBID_YOU, balanceSantim: 400 }),
+        ],
+      });
+      await button(page, "demoLow");
+      await tone(page, "low");
+      return opened;
+    }
+    case "all-used": {
       const opened = await room({
         messages: (s) => [
           s.snapshot(3411, AT),
@@ -349,41 +326,30 @@ export async function reachLiveState(
       await button(page, "allused");
       return opened;
     }
-    case "c9c-daily":
-    case "c9c-monthly": {
-      const over =
-        state === "c9c-daily" ? { todaySpentSantim: 29_500 } : { monthSpentSantim: 199_500 };
-      const opened = await room({
-        messages: (s) => [s.snapshot(3411, AT), s.you(3411, AT, over)],
-      });
-      await button(page, state === "c9c-daily" ? "daily" : "monthly");
-      return opened;
-    }
-    case "c11-near-limit": {
-      const opened = await room({
-        messages: (s) => [s.snapshot(3411, AT), s.you(3411, AT, { todaySpentSantim: 24_600 })],
-      });
-      await expect(page.locator('[data-today="near"]')).toBeVisible();
-      return opened;
-    }
-    // F23a (0.13.0, B21): a user who hasn't joined gets the lobby: the clock and the counts, no feed, no bid bar.
-    case "lobby": {
-      const opened = await room({ messages: (s) => [s.lobby(3412, AT)] });
-      await expect(page.locator("[data-lobby]")).toBeVisible();
-      await expect(page.locator('[data-look="live"]')).toBeVisible();
-      await expect(page.locator("button[data-state]")).toHaveCount(0);
-      return opened;
-    }
     case "paused": {
       const opened = await room({
         messages: (s) => [
           s.snapshot(3412, AT, { status: "PAUSED" }),
           s.paused(3412, AT),
-          s.you(3412, AT),
+          // 3412 is the user's bid (even seqs): their `you` agrees that they lead.
+          s.you(3412, AT, LEADING_YOU),
         ],
       });
       await button(page, "paused");
-      await status(page, "paused");
+      await expect(page.getByText(copy.live.pausedStatus)).toBeVisible();
+      return opened;
+    }
+    case "ended": {
+      const opened = await room({
+        messages: (s) => [s.snapshot(3412, AT, { deadlineAt: s.at(AT - 1) }), s.you(3412, AT, LEADING_YOU)],
+      });
+      await button(page, "ended");
+      await expect(page.getByText(copy.live.endedStatus)).toBeVisible();
+      return opened;
+    }
+    case "loading": {
+      const opened = await room({});
+      await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
       return opened;
     }
     case "syncing": {
@@ -392,32 +358,11 @@ export async function reachLiveState(
       await button(page, "syncing");
       return opened;
     }
-    case "loading": {
-      const opened = await room({});
-      await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
-      return opened;
-    }
     case "offline": {
       const opened = await room({ before: (live) => live.refuse(60_000) });
-      await expect(
-        page.getByRole("heading", { name: MESSAGES[locale].states.offTitle }),
-      ).toBeVisible({ timeout: 15_000 });
-      return opened;
-    }
-    case "paused-snapshot": {
-      // Paused 15 s before the snapshot with 0:52 left, and no `paused` event: the snapshot's `pausedAt` (R4).
-      const opened = await room({
-        messages: (s) => [
-          s.snapshot(3412, AT, {
-            status: "PAUSED",
-            deadlineAt: s.at(AT + 37),
-            pausedAt: s.at(AT - 15),
-          }),
-          s.you(3412, AT),
-        ],
+      await expect(page.getByRole("heading", { name: copy.states.offTitle })).toBeVisible({
+        timeout: 15_000,
       });
-      await button(page, "paused");
-      await expect(page.locator("[data-digits]")).toHaveText("0:52");
       return opened;
     }
     case "not-found-socket": {
@@ -426,110 +371,19 @@ export async function reachLiveState(
           { type: "error", code: "NOT_FOUND", dropId: LIVE_DROP, serverTime: s.at(AT) },
         ],
       });
-      await expect(
-        page.getByRole("heading", { name: MESSAGES[locale].detail.notFound }),
-      ).toBeVisible();
+      await expect(page.getByRole("heading", { name: copy.detail.notFound })).toBeVisible();
       return opened;
     }
     case "replaced": {
       const opened = await room({ messages: (s) => [s.snapshot(3412, AT), s.you(3412, AT)] });
       await expect(page.getByRole("list")).toBeVisible(); // the room, live
       await opened.live.drop(4409);
-      await expect(
-        page.getByRole("heading", { name: MESSAGES[locale].common.errorTitle }),
-      ).toBeVisible();
-      return opened;
-    }
-    case "c1-sheet": {
-      const opened = await reachLiveState(page, request, testInfo, locale, "c1-not-yet");
-      await alignMock(page, { bidsUsed: 0 });
-      await page.locator('button[data-state="ready"]').click();
-      await expect(
-        page.getByRole("dialog", { name: MESSAGES[locale].live.sheetTitle }),
-      ).toBeVisible();
-      return opened;
-    }
-    case "c2-sending": {
-      await holdRequests(page, `/drops/${LIVE_DROP}/bids`);
-      const opened = await c5Room(room, page);
-      await page.locator('button[data-state="back"]').click();
-      await button(page, "sending");
-      return opened;
-    }
-    case "c3-accepted": {
-      const opened = await c5Room(room, page);
-      await page.locator('button[data-state="back"]').click();
-      await toast(page, /#5/);
-      // The user's own `you` after their bid: the state is the server's, not the 201's (rule 2).
-      const { story, live } = opened;
-      const bidAt = (Date.now() - story.startedAtMs) / 1000;
-      await live.push(
-        story.bid(3412, bidAt),
-        story.you(3412, bidAt, {
-          isLeader: true,
-          bidsUsed: 5,
-          spentSantim: 3800,
-          nextBidNumber: 6,
-          nextFeeSantim: 1500,
-        }),
-      );
-      await button(page, "leading");
-      await status(page, "leading");
-      return opened;
-    }
-    case "c8-too-late": {
-      const opened = await c5Room(room, page);
-      await page.evaluate(() => window.__dropMocks!.use("bid:TOO_LATE", { once: true }));
-      await page.locator('button[data-state="back"]').click();
-      await button(page, "ended");
-      await toast(page, /0\.4/);
-      return opened;
-    }
-    case "on-break": {
-      const opened = await c5Room(room, page);
-      await page.evaluate(() => window.__dropMocks!.use("bid:ON_BREAK", { once: true }));
-      await page.locator('button[data-state="back"]').click();
-      await expect(
-        page.getByRole("heading", { name: MESSAGES[locale].states.breakTitle }),
-      ).toBeVisible();
-      return opened;
-    }
-    case "fee-changed": {
-      const opened = await c5Room(room, page);
-      await page.evaluate(() => window.__dropMocks!.use("bid:FEE_CHANGED", { once: true }));
-      await page.locator('button[data-state="back"]').click();
-      await toast(page, new RegExp(MESSAGES[locale].live.feeChanged.slice(0, 6)));
-      // Why the fee changed: the user's bid 5 from another device; the server's next `you` has bid 6's price.
-      const { story, live } = opened;
-      const bidAt = (Date.now() - story.startedAtMs) / 1000;
-      await live.push(
-        story.bid(3412, bidAt),
-        story.bid(3413, bidAt + 1),
-        story.you(3413, bidAt + 1, {
-          bidsUsed: 5,
-          spentSantim: 3800,
-          nextBidNumber: 6,
-          nextFeeSantim: 1500,
-        }),
-      );
-      await expect(page.locator('button[data-state="back"]')).toContainText("15");
-      return opened;
-    }
-    case "bid-unknown": {
-      const opened = await c5Room(room, page);
-      // No answer to the tap nor to its resend.
-      await page.evaluate(() => {
-        window.__dropMocks!.use("bid:NETWORK", { once: true });
-        window.__dropMocks!.use("bid:NETWORK", { once: true });
-      });
-      await page.locator('button[data-state="back"]').click();
-      await toast(page, new RegExp(MESSAGES[locale].live.unknownTitle.slice(0, 6)));
+      await expect(page.getByRole("heading", { name: copy.common.errorTitle })).toBeVisible();
       return opened;
     }
   }
 }
 
-/** The mock build's demo panel (F06e, F06h): its collapsed tab's name, and the two looks the screens check. */
 export const DEMO_PILL = "Live room demo (mock mode)";
 export const DEMO_PANEL_STATES = ["collapsed", "open"] as const;
 export type DemoPanelState = (typeof DEMO_PANEL_STATES)[number];

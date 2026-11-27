@@ -20,6 +20,7 @@ owns:
   - apps/miniapp/src/features/wait/wait-room.test.tsx # its LiveRoute import only
   - apps/miniapp/src/lib/drop-id.ts # one `isDropId` (backlog)
   - packages/ui/src/v1-files.txt # the deleted V1 files' lines only
+  - packages/ui/src/kit/prize-card/** # the Details link's 48 px target is its own box (checkScreen measures it, not ::after); only the room uses it
   - docs/tasks/F28a/**
 frames: ["V2LiveJoined", "V2Live", "V2LiveLeading", "V2LiveLoading", "V2LiveFinal", "V2LiveLowBal"]
 touches_money: true # the fee on the button, one key per bid, "not charged" only on a refusal
