@@ -303,13 +303,21 @@ describe("the result screen (F08a)", () => {
 
     // The server closes the drop: the next read says how it ended.
     mock.db.drops[galaxy]!.status = "AWARDED";
+    const closedAt = new Date().toISOString();
     mock.db.results[galaxy] = {
       dropId: galaxy,
+      code: mock.db.drops[galaxy]!.code,
       status: "AWARDED",
       winnerHandle: "Meron_19",
-      closedAt: new Date().toISOString(),
+      closedAt,
+      endedAt: closedAt,
       totalBids: 3412,
       finalHash: "h",
+      winningBid: { seq: 3412, handle: "Meron_19", acceptedAt: closedAt },
+      bidderCount: 1284,
+      winnerBidsUsed: 5,
+      winnerSpentSantim: 3000,
+      winnerPhoneMask: null,
       cancelReason: null,
       refundedSantim: null,
       mine: { won: false, bidsUsed: 4, spentSantim: 2800 },

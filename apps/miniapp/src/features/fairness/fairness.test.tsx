@@ -206,20 +206,15 @@ describe("F4 Fairness, one drop's log", () => {
     ).toBeInTheDocument();
   });
 
-  it("a cancelled drop: its final hash and log, but no day (no cancel time in any read; plan D6)", async () => {
+  // 0.13.9 (B19b, request 017): `endedAt` gives a drop cancelled after its start its day. (A server older than 0.13.9
+  // sends none: the "can't be shown here yet" line, e2e/fairness.ts's dayUnknown.)
+  it("a drop cancelled after its start: its final hash, its log and its day's hash (0.13.9's endedAt)", async () => {
     await open(`/settings/fairness/?id=${CANCELLED}`);
+    expect(await screen.findByText("This drop is in that day's hash.")).toBeInTheDocument();
+    expect(reads().some(([op]) => op === "GET /public/hash/daily/{date}")).toBe(true);
     expect(
-      await screen.findByText("This drop was cancelled. Its day's hash can't be shown here yet."),
-    ).toBeInTheDocument();
-    expect(apiLinks()).toEqual([
-      `${MOCK_BASE_URL}/public/drops/${CANCELLED}/log.csv`,
-      `${MOCK_BASE_URL}/drops/${CANCELLED}`,
-    ]);
-    expect(screen.queryByText(/verify_/)).not.toBeInTheDocument();
-    expect(
-      screen.getByText("The commands appear once that day's hash is published."),
-    ).toBeInTheDocument();
-    expect(reads().some(([op]) => op === "GET /public/hash/daily/{date}")).toBe(false);
+      screen.queryByText("This drop was cancelled. Its day's hash can't be shown here yet."),
+    ).not.toBeInTheDocument();
   });
 
   it("a drop that ended without bids: its genesis hash, 0 bids, nobody bid", async () => {

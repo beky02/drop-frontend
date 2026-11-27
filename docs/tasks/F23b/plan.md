@@ -79,7 +79,15 @@ No screen changes. One e2e state's setup changes (fairness `dayUnknown`, D3); it
   - `apps/miniapp/src/features/drops/drop-card-action.test.ts` (F26b's, lane A's done task): `code` now required on
     the test drops;
   - `apps/miniapp/src/features/result/result-view.test.ts`, `result.test.tsx`: the seven fields on their test results;
-  - `e2e/fairness.ts`: the `dayUnknown` state's setup (D3).
+  - `e2e/fairness.ts`: the `dayUnknown` state's setup (D3);
+  - `apps/miniapp/src/features/fairness/drop-log.tsx`: F4's day line reads `endedAt ?? closedAt` as `dayOf` does (it
+    keyed on `closedAt`, so a cancelled drop's day never showed); `fairness.test.tsx`: the cancelled drop now shows its
+    day's hash (lane A's F30a also edits this file: a merge to watch);
+  - `apps/miniapp/src/features/drop/detail.test.tsx` (V1 Detail's share tests) and `packages/api/src/queries.test.ts`:
+    the share link by code (D5);
+  - `apps/miniapp/src/lib/live-demo/sim.test.ts`: the simulated close's result with the seven fields.
+- **D7 — the mock's winning bid is the log's last row** when the winner bid it (the mock's feed numbers its seqs on
+  from the seeded count, so `seq` = `totalBids` only on the real server); else `totalBids` and the close.
 
 ## Acceptance criteria → tests
 | AC | Test | Proves |

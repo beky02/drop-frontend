@@ -74,14 +74,14 @@ export function closeDrop(db: MockDb, dropId: string, close: DropClose): void {
     endedAt: close.closedAt,
     totalBids: close.totalBids,
     finalHash,
+    // The winning bid is the log's last row (the mock's feed numbers on from its seeded count, so its `seq` is the row
+    // the log shows); `totalBids` and the close without one.
     winningBid:
       winner === null
         ? null
-        : {
-            seq: close.totalBids,
-            handle: winner,
-            acceptedAt: last?.seq === close.totalBids ? last.acceptedAt : close.closedAt,
-          },
+        : last?.handle === winner
+          ? { seq: last.seq, handle: winner, acceptedAt: last.acceptedAt }
+          : { seq: close.totalBids, handle: winner, acceptedAt: close.closedAt },
     bidderCount: close.totalBids === 0 ? 0 : Math.max(bidders, winner === null ? 0 : 1),
     winnerBidsUsed,
     winnerSpentSantim,

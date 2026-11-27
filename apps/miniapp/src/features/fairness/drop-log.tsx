@@ -215,7 +215,9 @@ function Day({
   const t = useT("fairness");
   const tc = useT("common");
   const formatDate = useFormatDate();
-  if (view.kind === "unknown" || result.closedAt === null) {
+  // The day it ended (0.13.9's `endedAt`, as `dayOf`; the close on an older server).
+  const ended = result.endedAt ?? result.closedAt;
+  if (view.kind === "unknown" || ended === null) {
     return <DayLine tone="neutral">{t("dayUnknown")}</DayLine>;
   }
 
@@ -257,7 +259,7 @@ function Day({
   return (
     <div>
       <h3 className="text-small font-bold text-v1-secondary">
-        {t("dayTitle", { date: noBreak(formatDate(result.closedAt, "day")) })}
+        {t("dayTitle", { date: noBreak(formatDate(ended, "day")) })}
       </h3>
       {body}
     </div>

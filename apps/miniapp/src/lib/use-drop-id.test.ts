@@ -120,13 +120,30 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
     expect(byCode()).toHaveLength(2);
   });
 
-  it("live mode before B19: the gate refuses by-code, so a ?code= is not available and nothing is sent", async () => {
-    const live = bootApp(); // the app's live wiring: the contract's marks gate unbuilt operations
+  // 0.13.7 (B19a) built by-code, so a live build sends it now. Paths are logged: only text that reads as a code leaves,
+  // and only in its normal form (F23b AC 3).
+  const byCodeSent = (sent: { path: string }[]) =>
+    sent.filter((request) => request.path.includes("/drops/by-code/")).map((r) => r.path);
+
+  it("live mode: a typed code (any case, spaces, no DR-) is sent normalised, and opens the drop", async () => {
+    const live = bootApp(); // the app's live wiring: the contract's marks gate what isn't built
     const { wrapper } = setup();
-    at(`code=${galaxyCode()}`);
+    const code = galaxyCode();
+    at(`code=${encodeURIComponent(` ${code.slice(3).toLowerCase()} `)}`);
+    const { result } = renderHook(() => useDropId(live.api), { wrapper });
+    await waitFor(() => expect(result.current).toEqual({ kind: "id", id: FIXTURE_IDS.galaxy }));
+    expect(byCodeSent(live.sent)).toEqual([
+      expect.stringMatching(new RegExp(`/drops/by-code/${code}$`)),
+    ]);
+  });
+
+  it("live mode: text that isn't a code (a phone number) is never sent", async () => {
+    const live = bootApp();
+    const { wrapper } = setup();
+    at("code=0911234567");
     const { result } = renderHook(() => useDropId(live.api), { wrapper });
     await waitFor(() => expect(result.current).toEqual({ kind: "unavailable" }));
-    expect(live.sent).toHaveLength(0);
+    expect(byCodeSent(live.sent)).toEqual([]);
   });
 
   it("a valid ?id= wins over a ?code=; an invalid ?id= stays not available", () => {
@@ -210,7 +227,7 @@ describe("useV1DropId (the V1 screens' string, until they're deleted)", () => {
     expect(screen.queryByText("loading")).toBeNull();
   });
 
-  it("live mode before B19 (the gate refuses by-code): gives '' and sends nothing", async () => {
+  it("live mode (0.13.7: by-code served): gives the drop's id from a ?code=", async () => {
     const live = bootApp();
     const { wrapper } = setup();
     at(`code=${galaxyCode()}`);
@@ -222,7 +239,6 @@ describe("useV1DropId (the V1 screens' string, until they're deleted)", () => {
       ),
       { wrapper },
     );
-    expect(await screen.findByText("drop:")).toBeTruthy();
-    expect(live.sent).toHaveLength(0);
+    expect(await screen.findByText(`drop:${FIXTURE_IDS.galaxy}`)).toBeTruthy();
   });
 });

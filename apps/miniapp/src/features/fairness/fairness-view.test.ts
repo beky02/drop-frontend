@@ -7,11 +7,18 @@ const HASH = "a".repeat(64);
 
 const result = (over: Partial<Schemas["DropResult"]> = {}): Schemas["DropResult"] => ({
   dropId: D2,
+  code: "DR-0AM02",
   status: "AWARDED",
   winnerHandle: "Abel_77",
   closedAt: "2026-11-18T09:11:00.000Z",
+  endedAt: "2026-11-18T09:11:00.000Z",
   totalBids: 412,
   finalHash: HASH,
+  winningBid: { seq: 412, handle: "Abel_77", acceptedAt: "2026-11-18T09:10:30.000Z" },
+  bidderCount: 133,
+  winnerBidsUsed: 6,
+  winnerSpentSantim: 13_000,
+  winnerPhoneMask: null,
   cancelReason: null,
   refundedSantim: null,
   mine: null,
@@ -27,9 +34,23 @@ describe("addisDay: the Africa/Addis_Ababa day of a server time (UTC+3)", () => 
 });
 
 describe("dayOf: which day's root holds a drop", () => {
-  it("the day its clock ran out; none for a cancelled drop, whose cancel time no read gives (D6)", () => {
+  it("the day it ended (0.13.9's endedAt): its close, or a cancel after its start (request 017)", () => {
     expect(dayOf(result())).toBe("2026-11-18");
-    expect(dayOf(result({ status: "CANCELLED", closedAt: null }))).toBeNull();
+    // Cancelled after its start at 21:30Z: no close, but its cancel is in the next Addis day's root.
+    expect(
+      dayOf(result({ status: "CANCELLED", closedAt: null, endedAt: "2026-11-18T21:30:00.000Z" })),
+    ).toBe("2026-11-19");
+  });
+
+  it("none without endedAt: postponed, or cancelled before its start (no chain, no day)", () => {
+    expect(dayOf(result({ status: "POSTPONED", closedAt: null, endedAt: null }))).toBeNull();
+    expect(dayOf(result({ status: "CANCELLED", closedAt: null, endedAt: null }))).toBeNull();
+  });
+
+  it("a server older than 0.13.9 (no endedAt, deploy order): the close's day still", () => {
+    const older = { ...result() } as Partial<Schemas["DropResult"]>;
+    delete older.endedAt;
+    expect(dayOf(older as Schemas["DropResult"])).toBe("2026-11-18");
   });
 });
 

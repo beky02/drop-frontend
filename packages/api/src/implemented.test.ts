@@ -45,7 +45,7 @@ const MARKED = {
     }),
   // A marked query parameter (B24's ledger filter; 0.13.9 built the bid log's `order`, which this used to be).
   query: (api: ReturnType<typeof clientFor>["api"]) =>
-    api.GET("/wallet/ledger", { params: { query: { group: "BIDS" } } }),
+    api.GET("/wallet/ledger", { params: { query: { group: "BID" } } }),
 } as const;
 
 describe("the live-mode gate (F23 AC 2)", () => {

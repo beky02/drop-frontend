@@ -345,7 +345,7 @@ describe("Share", () => {
     await waitFor(() =>
       expect(share).toHaveBeenCalledWith({
         text: 'LG 55" TV · DROP',
-        url: `https://drop.test/drop/?id=${lgTv}`,
+        url: `https://drop.test/drop/?code=${mock.db.drops[lgTv]!.code}`, // 0.13.7: links by code
       }),
     );
     await act(async () => {}); // let the share's outcome land before saying no toast came (review Q7)
@@ -358,7 +358,9 @@ describe("Share", () => {
     await openLgTv();
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     expect(await screen.findByText("Link copied")).toBeInTheDocument();
-    expect(writeText).toHaveBeenCalledWith(`LG 55" TV · DROP https://drop.test/drop/?id=${lgTv}`);
+    expect(writeText).toHaveBeenCalledWith(
+      `LG 55" TV · DROP https://drop.test/drop/?code=${mock.db.drops[lgTv]!.code}`,
+    );
     // In the toast region that is always there, so it is read out.
     expect(screen.getByText("Link copied").closest('[role="status"]')).not.toBeNull();
   });

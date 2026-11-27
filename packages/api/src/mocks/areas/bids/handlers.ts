@@ -110,7 +110,7 @@ type Page =
  * `beforeSeq` (exclusive; none for the newest page). 422 VALIDATION, `errors[].loc` naming the parameter, for a value
  * out of range or not an integer, `afterSeq` with `order=desc` (even 0) and `beforeSeq` without it.
  */
-function readPage(query: URLSearchParams): Page {
+function readPage(query: { get(name: string): string | null }): Page {
   const invalid = (parameter: string, msg: string): Page => ({
     invalid: problemResponse(422, "VALIDATION", {
       errors: [{ loc: ["query", parameter], msg, type: "value_error" }],

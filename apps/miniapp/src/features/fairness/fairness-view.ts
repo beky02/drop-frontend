@@ -20,12 +20,13 @@ export function addisDay(iso: string): string {
 }
 
 /**
- * The day whose root holds this drop: the Addis day its clock ran out (`closedAt`). A drop cancelled after its start
- * is in the root of the day of its cancel, which no read gives (`closedAt` is null for CANCELLED; plan D6, request
- * 017), so `null`.
+ * The day whose root holds this drop: the Addis day it ended (0.13.9's `endedAt`: its close, or a cancel after its
+ * start, request 017). `null` for a drop with no chain (POSTPONED, cancelled before its start). A server older than
+ * 0.13.9 sends no `endedAt` (deploy order: server first), so the close's day then.
  */
 export function dayOf(result: Result): string | null {
-  return result.closedAt ? addisDay(result.closedAt) : null;
+  const ended = result.endedAt ?? result.closedAt;
+  return ended ? addisDay(ended) : null;
 }
 
 /**

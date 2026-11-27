@@ -64,7 +64,16 @@ const SETUPS: Record<FairnessState, Setup> = {
     scenarios: ["dailyHash:NOT_FOUND"],
     ready: (c) => c.fairness.dayPending,
   },
-  dayUnknown: { id: (ids) => ids.cancelled, ready: (c) => c.fairness.dayUnknown },
+  // A server older than 0.13.9 (deploy order): a drop cancelled after its start has no `endedAt` (nor `closedAt`), so
+  // its day isn't known. On 0.13.9 it has one (request 017), and F4 shows that day's hash.
+  dayUnknown: {
+    id: (ids) => ids.cancelled,
+    hold: "/result",
+    db: (ids) => {
+      Reflect.deleteProperty(window.__dropMocks!.db.results[ids.cancelled]!, "endedAt");
+    },
+    ready: (c) => c.fairness.dayUnknown,
+  },
   noBids: { id: (ids) => ids.noWinner, ready: (c) => c.fairness.noBids },
   notOver: { id: (ids) => ids.galaxy, ready: (c) => c.fairness.notOver },
   upcoming: { id: (ids) => ids.lgTv, ready: (c) => c.result.pendingScheduled },

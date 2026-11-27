@@ -524,6 +524,14 @@ describe("the close (F06h)", () => {
       finalHash: mockHash(319),
     });
 
+  /** The log's last row when the winner bid it (the mock's feed numbers on from its seeded count), else totalBids. */
+  const winningRow = (handle: string, totalBids: number) => {
+    const last = mock.db.bids[galaxy]?.at(-1);
+    return last?.handle === handle
+      ? { seq: last.seq, handle, acceptedAt: last.acceptedAt }
+      : { seq: totalBids, handle, acceptedAt: CLOSED_AT };
+  };
+
   it("closeDrop: the user's win is AWARDED with their result and a new unclaimed award; the drop moves to Results", async () => {
     // Selam_42 joined the live Galaxy A17 with 4 bids (ETB 10 + 2 + 3 + 5 + 8).
     close("Selam_42");
@@ -537,7 +545,7 @@ describe("the close (F06h)", () => {
       totalBids: 7,
       finalHash: mockHash(312), // the head of the mock's feed (review C1), as log.csv ends
       // 0.13.9: the last bid won (`seq` = totalBids); the winner's bids and spend are the user's own.
-      winningBid: { seq: 7, handle: "Selam_42", acceptedAt: CLOSED_AT },
+      winningBid: winningRow("Selam_42", 7),
       bidderCount: new Set((mock.db.bids[galaxy] ?? []).map((bid) => bid.handle)).size,
       winnerBidsUsed: 4,
       winnerSpentSantim: 2800,
