@@ -116,8 +116,9 @@ export function DropCard({
       </div>
       {corner ? <div className="absolute top-s-9 right-s-9 z-10">{corner}</div> : null}
       <Heading id={nameId} className="mx-s-1 text-v2-title text-text">
-        {/* The stretched link: its ::after covers the card, so a tap anywhere opens the Detail. */}
-        <Link href={href} className="rounded-xs focus-ring after:absolute after:inset-0">
+        {/* The stretched link: its ::after covers the card, so a tap anywhere opens the Detail. The inline link's own
+            box gets 14 px above and below (no change to the line's layout), so it is a 48 px target too. */}
+        <Link href={href} className="rounded-xs py-3.5 focus-ring after:absolute after:inset-0">
           {name}
         </Link>
       </Heading>

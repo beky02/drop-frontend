@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
 import type {} from "../packages/api/src/mocks/browser";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { liveStory } from "../packages/live/src/testing/index";
@@ -45,11 +45,37 @@ async function settled(page: Page, locale: Locale) {
       .filter((image) => image.getBoundingClientRect().top < window.innerHeight * 2)
       .every((image) => image.complete),
   );
+  // A live card on screen: its clock from the fake live server's first message, not the clock's shape.
+  const liveCard = page.getByRole("region", {
+    name: new RegExp(`^${MESSAGES[locale].home.liveNow}`),
+  });
+  if ((await liveCard.count()) > 0) {
+    await expect(liveCard.locator("[data-digits]").first()).toBeVisible({ timeout: 10_000 });
+  }
+}
+
+/** The test's own fake live scope, answering the sample live drop's sub with its lobby (the card's clock). */
+async function liveLobby(page: Page, request: APIRequestContext, testInfo: TestInfo) {
+  const scope = scopeFor(testInfo);
+  await useLiveScope(page, scope);
+  const fake = fakeLive(request, scope);
+  await fake.reset();
+  const story = liveStory({ dropId: FIXTURE_IDS.galaxy, startedAtMs: Date.now() - 2_200_000 });
+  const lobby = story.lobby(100, 2200);
+  await fake.reply(FIXTURE_IDS.galaxy, [lobby]);
+  return lobby;
 }
 
 /** Opens `/` as the mock user in `locale` and brings Home to `state`. */
-async function reach(page: Page, locale: Locale, state: State) {
+async function reach(
+  page: Page,
+  request: APIRequestContext,
+  testInfo: TestInfo,
+  locale: Locale,
+  state: State,
+) {
   const copy = MESSAGES[locale];
+  await liveLobby(page, request, testInfo);
   await presetLocale(page, locale);
   const scenario = SCENARIOS[state];
   if (scenario) {
@@ -113,8 +139,8 @@ for (const locale of LOCALES) {
   test.describe(`V2 Home in ${locale}`, () => {
     test.use(screenUse(locale));
     for (const state of STATES) {
-      test(`home-${state}-${locale}`, async ({ page }, testInfo) => {
-        await reach(page, locale, state);
+      test(`home-${state}-${locale}`, async ({ page, request }, testInfo) => {
+        await reach(page, request, testInfo, locale, state);
         await checkScreen(page, testInfo, { name: `home-${state}`, locale });
       });
     }
@@ -125,13 +151,7 @@ test("AC5: a live card's clock matches deadlineAt − serverNow within 1 s with 
   page,
   request,
 }, testInfo) => {
-  const scope = scopeFor(testInfo);
-  await useLiveScope(page, scope);
-  const fake = fakeLive(request, scope);
-  await fake.reset();
-  const story = liveStory({ dropId: FIXTURE_IDS.galaxy, startedAtMs: Date.now() - 2_200_000 });
-  const lobby = story.lobby(100, 2200);
-  await fake.reply(FIXTURE_IDS.galaxy, [lobby]);
+  const lobby = await liveLobby(page, request, testInfo);
   await page.clock.install({ time: Date.now() + 5 * 60_000 });
   await page.clock.resume();
   await presetLocale(page, "en");

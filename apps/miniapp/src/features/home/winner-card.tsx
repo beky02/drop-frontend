@@ -38,7 +38,7 @@ export function WinnerCard({ winner }: { winner: Schemas["Winner"] }) {
   return (
     <ShellLink
       href={href}
-      className="flex w-64 shrink-0 flex-col overflow-hidden rounded-lg bg-white text-text shadow-card focus-ring"
+      className="relative flex w-64 shrink-0 flex-col overflow-hidden rounded-lg bg-white text-text shadow-card focus-ring"
     >
       <span className="relative block h-33 bg-stage">
         {photo ? (

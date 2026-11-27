@@ -28,3 +28,12 @@
 | Home › no drops: the end card's copy | the empty state without it → 1 failed |
 | Home › loading, then the slow note after SLOW_MS | no slow note → 1 failed |
 | Home › a first visit shows Get started | Get started never shown → 1 failed |
+
+## Found by the first e2e run (before review)
+- The winner card's visually hidden "Won for" (absolute) had the page as its containing block, so the strip's
+  scroll box didn't clip it: the page grew to 463 px and the phone zoomed out (the shell's nav checks failed with it).
+  Fixed: the card link is `relative`. checkScreen's horizontal-scroll rule caught it in every state.
+- The kit DropCard's stretched name link was a 21 px target by its own box (its `::after` covers the card): 14 px of
+  inline padding make the box 49 px without moving the line.
+- Screenshots now wait for the live card's clock (each state has its own fake live scope answering the sample live
+  drop with its lobby).
