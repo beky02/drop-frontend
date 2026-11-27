@@ -91,3 +91,10 @@
 | `dropDetail.paused` | today's `live.pausedStatus` (no money claim) | — |
 | `join.sheet.flagOff` | today's `live.flagOffTitle` (no money claim) | — |
 | Not shipped | `join.notCharged` (pending), `dropDetail.topJoin` / `noteLow` (hidden, phase 2), the reminder chips (removed) | — |
+
+## Contract
+F27b is built and reviewed on contract 0.13.5 (the PM's call, 27 Nov 2026): drop-backend's main has since reached 0.13.8
+(0.13.7's B19a serves drop codes, `GET /drops/by-code/{code}`, product categories and image sizes). That sync, the
+typed-code normalisation before by-code and request 012's image sizes go to lane B's next task (F29) as its first
+commit. `dropHref` already links by `?code=` on 0.13.5's `code` field where a drop has one. **Deploy note:** the server
+that sends codes must ship with (or after) our 0.13.7+ sync: an older mini-app can't open a `?code=` share link.
