@@ -44,6 +44,7 @@ luck, jackpot, win big.
 | `join.during` | Bids during the drop | በጨረታው ጊዜ ቢዶች | existing | value `ETB {minBid}–{maxBid} · max ETB {maxSpend}` |
 | `join.firstBid` | Your first bid | የመጀመሪያ ቢድዎ | existing | live mode; value `ETB {fee}` |
 | `join.consent` | Entry fees aren't refunded, even if you don't bid. | የመግቢያ ክፍያዎች ባይጫረቱም እንኳ አይመለሱም። | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O27: the account-wide tick, no amount. TODO(am-review) |
+| `join.notCharged` | You weren't charged. | TODO(am) | pending | the owner, 27 Nov 2026: left out of F27b for now; would follow a join refusal (FLAG_OFF, EXCLUDED, ENTRY_FEE_ACK_REQUIRED, INSUFFICIENT_FUNDS, JOIN_CLOSED while PAUSED, full). Needs the owner's wording and the Amharic from the native copywriter |
 | `join.consentOnce` | (Asked only on your first join.) | (የሚጠየቀው በመጀመሪያ ሲቀላቀሉ ብቻ ነው።) | existing | under the tick |
 | `join.liveWarn` | It's already running and can end before you bid. The entry fee isn't refunded. | ጨረታው እየተካሄደ ነው፤ ከመጫረትዎ በፊት ሊያልቅ ይችላል። የመግቢያ ክፍያው አይመለስም። | existing | red-tinted live warning (O3) |
 | `join.pay` | Pay ETB {entry} & join | ETB {entry} ከፍዬ ልቀላቀል | existing | upcoming drop |

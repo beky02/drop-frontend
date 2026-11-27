@@ -170,7 +170,7 @@ Specs hold their scope. Rows here are the ones they should check at their plan g
 - [ ] **F06h:** F06g's gaps C5 (the mock's result at the close) and D9 (the mock's TOO_LATE), "a reload stops the
   bots", F06g L6 (tests for the bot-timer flush and the last-100 ms re-arm), the "Demo" pill over the leader row at
   360 px.
-- [ ] **F14 → F27** (F14 superseded): A3's "Joining closes at…" line and the join sheet's closing note need product
+- [x] **F14 → F27** (moot in V2, closed by the PM 27 Nov 2026: joins stay open until the end, `join.liveWarn`; ADR-F10/F12): A3's "Joining closes at…" line and the join sheet's closing note need product
   copy (am and en).
 
 ### After F07b — the join and top-up flows
