@@ -6,7 +6,7 @@ import { smartButton, type SmartButtonInputs } from "./smart-button";
 
 type Row = NonNullable<SmartButtonInputs["activeRows"]>[number];
 let n = 0;
-const row = (over: Partial<Row> & { mine?: Partial<Row["mine"]> } = {}): Row => {
+const row = (over: Omit<Partial<Row>, "mine"> & { mine?: Partial<Row["mine"]> } = {}): Row => {
   n += 1;
   const { mine, ...rest } = over;
   return {

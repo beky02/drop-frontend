@@ -4,19 +4,10 @@ import type { Schemas } from "../packages/api/src";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
-// F2 Settings and F5 My limits with G6 (F10a), in a mock build: how e2e/settings.spec.ts reaches
-// each row of the plan's Screens and states. Data a state needs is set on the mock's db while
-// `/me` is held, so the page loads with it. (Outside telebirr has no session, which a mock build can't show: it is
-// covered by settings.test.tsx and limits.test.tsx.)
-
-export const SETTINGS_STATES = [
-  "default",
-  "number-on",
-  "saving",
-  "save-failed",
-  "offline",
-] as const;
-export type SettingsState = (typeof SETTINGS_STATES)[number];
+// F5 My limits with G6 (F10a), in a mock build: how e2e/settings.spec.ts reaches each row of the plan's Screens and
+// states. Data a state needs is set on the mock's db while `/me` is held, so the page loads with it. (Outside telebirr
+// has no session, which a mock build can't show: it is covered by limits.test.tsx.) F2 Settings went with F30a: its
+// rows are Me's (e2e/me.spec.ts).
 
 export const LIMITS_STATES = [
   "default",
@@ -60,38 +51,6 @@ async function scenarios(page: Page, list: string[]) {
     (value) => window.sessionStorage.setItem("drop.mocks", JSON.stringify(value)),
     list,
   );
-}
-
-export async function reachSettingsState(page: Page, locale: Locale, state: SettingsState) {
-  const copy = MESSAGES[locale];
-  await presetLocale(page, locale);
-  if (state === "save-failed") await scenarios(page, ["preferences:NETWORK"]);
-  if (state === "offline") await scenarios(page, ["me:NETWORK"]);
-  const saving = state === "saving" ? await holdRequests(page, "/me/preferences") : null;
-  await page.goto("/settings/");
-  await expect(page.getByRole("heading", { level: 1, name: copy.settings.title })).toBeVisible();
-  if (state === "offline") {
-    await expect(page.getByRole("heading", { name: copy.states.offTitle })).toBeVisible();
-    return;
-  }
-  const phone = page.getByRole("switch", { name: copy.settings.showPhone });
-  await expect(phone).toHaveAttribute("aria-checked", "false");
-  if (state === "default") return;
-  await phone.click();
-  if (state === "number-on") {
-    await expect(phone).toHaveAttribute("aria-checked", "true");
-    await expect(phone).not.toHaveAttribute("aria-busy", "true");
-    return;
-  }
-  if (state === "saving") {
-    await saving!.held();
-    await expect(phone).toHaveAttribute("aria-busy", "true");
-    return;
-  }
-  const alert = page.getByRole("main").getByRole("alert");
-  await expect(alert).toHaveText(copy.settings.saveFailed);
-  // Seen where it happened (review D1). /settings has no bottom nav since F24b (not a tab route).
-  await expect(alert).toBeInViewport({ ratio: 1 });
 }
 
 const SETUPS: Partial<Record<LimitsState, { limits?: Limits; me?: Partial<Me> }>> = {

@@ -83,7 +83,7 @@ describe("tabFor", () => {
     expect(tabFor("/drops/")).toBe("drops");
     expect(tabFor("/winners")).toBe("winners");
     expect(tabFor("/me/")).toBe("me");
-    for (const path of ["/me/wallet/", "/drop/", "/drop/live/", "/settings/", "/dropsx/", null])
+    for (const path of ["/me/wallet/", "/drop/", "/drop/live/", "/settings/how/", "/dropsx/", null])
       expect(tabFor(path)).toBeNull();
   });
 });
@@ -113,7 +113,7 @@ describe("AppShell (F24b)", () => {
   });
 
   it("every other route: no AppHeader and no BottomNav (each screen places its own BackBar)", async () => {
-    for (const path of ["/drop/", "/me/wallet/", "/settings/"]) {
+    for (const path of ["/drop/", "/me/wallet/", "/settings/how/"]) {
       const { view } = await open(path);
       expect(header()).toHaveLength(0);
       expect(nav()).toHaveLength(0);

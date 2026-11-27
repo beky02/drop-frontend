@@ -44,8 +44,8 @@ How it works, Fairness and Help. `/settings` and its feature go; its subpages st
 - **D8 Hidden rows:** Play safe (`flags.saferPlay` off); Practice until `/practice` has a `headingKey` (F35); the
   Wallet row reads "Wallet" (`common` nav label) with `me.walletSub` (phase 1, approved) while `flags.topup` is off.
 - **D9 Demo money:** `money.demo` "Demo money" labels the Balance tile while `/config` says the money is demo; `money.demoNote`
-  shows under the stats row (the PM: "shown under the balance"). The demo signal is `flags.topup` off (phase 1, O30;
-  no other config field says so) — said in Gaps.
+  shows under the stats row (the PM: "shown under the balance"). The demo signal is `config.money.demo` ("The balance is demo money
+  (phase 1)", contract).
 - **D10 Log out → F33:** the session has no sign-out (`lib/session.ts`, F33's file); a button that can't sign out is
   worse than none. Log out and its note come with F33 (follow-up). Not asked: the spec says "F33 puts POST
   /auth/logout behind it", and F33 owns the session.

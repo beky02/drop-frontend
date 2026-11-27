@@ -32,7 +32,7 @@ export function FairnessRoute({ api = appApi, links }: FairnessDeps) {
   return (
     <Suspense
       fallback={
-        <Shell back="/settings/">
+        <Shell back="/me/">
           <States state="loading" count={1} />
         </Shell>
       }
@@ -46,7 +46,7 @@ function FairnessFromUrl(deps: Deps) {
   const id = useV1DropId();
   if (id === null) {
     return (
-      <Shell back="/settings/">
+      <Shell back="/me/">
         <General api={deps.api} />
       </Shell>
     );

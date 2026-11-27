@@ -22,6 +22,9 @@ owns:
   - apps/miniapp/src/features/how/how-screen.tsx # the back link only (/settings → /me)
   - apps/miniapp/src/features/limits/limits-screen.tsx # the back link only
   - apps/miniapp/src/features/fairness/fairness-screen.tsx # the back links only
+  - apps/miniapp/src/features/{how,limits,fairness}/*.test.tsx # the back-link assertions only
+  - apps/miniapp/src/lib/acting-as.test.tsx # the language rows only (the switch is immediate now; F27b edits the join row)
+  - apps/miniapp/src/test/screen.tsx # openScreen hands the route its locale store (additive)
   - docs/tasks/F30a/**
 frames: ["V2Me", "V2MeStates", "V2MeLanguage"]
 touches_money: true # the balance, the demo-money lines, the smart button's low state

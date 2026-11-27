@@ -1,5 +1,6 @@
 // F02b AC 5: the locale follows /me, a change is PATCHed and the screen follows the server's answer, and it survives
-// a reload. Against the shared mock API through the app's real wiring.
+// a reload; F30a AC4: the screen changes at once, before the answer, and a failed save keeps it for this visit. Against
+// the shared mock API through the app's real wiring.
 import { isIdempotencyKey, queryKeys, unwrap } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import {
@@ -14,6 +15,7 @@ import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { createTelebirrBridge } from "@drop/telebirr";
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bootApp, memoryStorage, refuseNextRefresh } from "../../test/app";
 import { ForgetPreviousUser } from "../../test/providers";
@@ -44,6 +46,7 @@ function Screen({ app, store }: { app: App; store: LocaleStore }) {
     session: app.session,
     store,
   });
+  const [failed, setFailed] = useState(0);
   return (
     <>
       <h1>{t("placeholder.wallet")}</h1>
@@ -52,11 +55,12 @@ function Screen({ app, store }: { app: App; store: LocaleStore }) {
           key={locale}
           type="button"
           aria-busy={isPending}
-          onClick={() => changeLocale(locale)}
+          onClick={() => changeLocale(locale, { onError: () => setFailed((n) => n + 1) })}
         >
           {locale}
         </button>
       ))}
+      <p role="status">{failed > 0 ? `failed ${failed}` : ""}</p>
     </>
   );
 }
@@ -105,7 +109,7 @@ describe("the locale from /me", () => {
 });
 
 describe("changing the locale (AC 5)", () => {
-  it("is sent with PATCH /me/preferences, and the screen changes only with the server's answer", async () => {
+  it("the screen changes at once, then the choice is sent with PATCH /me/preferences (F30a AC4)", async () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     const { app } = await open({
@@ -115,14 +119,17 @@ describe("changing the locale (AC 5)", () => {
     expect(heading()).toBe("ዋሌት");
 
     fireEvent.click(screen.getByRole("button", { name: "en" }));
-    // Sent, and held on its way to the server: no answer yet.
+    // Sent, and held on its way to the server: no answer yet, and the screen already reads English.
     await waitFor(() => expect(app.sent.map((r) => r.path)).toContain("/me/preferences"));
     expect(patches()).toHaveLength(0);
     expect(screen.getByRole("button", { name: "en" })).toHaveAttribute("aria-busy", "true");
-    expect(heading()).toBe("ዋሌት");
+    expect(heading()).toBe("Wallet");
 
     release();
-    await waitFor(() => expect(heading()).toBe("Wallet"));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "en" })).toHaveAttribute("aria-busy", "false"),
+    );
+    expect(heading()).toBe("Wallet");
     const [patch] = patches();
     expect(patch?.body).toEqual({ locale: "en" });
     expect(isIdempotencyKey(patch?.idempotencyKey)).toBe(true);
@@ -142,17 +149,17 @@ describe("changing the locale (AC 5)", () => {
     expect(new Set(keys).size).toBe(2);
   });
 
-  it("a failed change keeps the current locale", async () => {
+  it("a failed save keeps the choice for this visit and reports it; /me's old locale doesn't undo it (F30a AC4)", async () => {
     await open();
     await meAnswered();
     mock.use("preferences:NETWORK");
     fireEvent.click(screen.getByRole("button", { name: "en" }));
     await waitFor(() => expect(patches()).toHaveLength(1));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "en" })).toHaveAttribute("aria-busy", "false"),
-    );
-    expect(heading()).toBe("ዋሌት");
-    expect(cache.getItem(LOCALE_STORAGE_KEY)).not.toBe("en");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("failed 1"));
+    // /me is read again after the failure and still says Amharic: the screen keeps the user's choice.
+    await meAnswered(2);
+    expect(heading()).toBe("Wallet");
+    expect(cache.getItem(LOCALE_STORAGE_KEY)).toBe("en");
   });
 
   it("survives a reload: the next page load paints it from the cache and /me confirms it", async () => {

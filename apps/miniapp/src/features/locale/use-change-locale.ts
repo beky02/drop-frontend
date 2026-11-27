@@ -23,9 +23,12 @@ export interface LocaleDeps {
 }
 
 /**
- * Change the language (F2 Settings, A1's switch in F02c). Signed in and consented: `PATCH /me/preferences` with a
- * new Idempotency-Key per change; the screen changes only on the `200`, to the locale the server answered, then
- * `/me` is invalidated (never patched). Before consent the server refuses writes (drop-backend B04), so the change
+ * Change the language (Me's language sheet, F30a; A1's switch in F02c). Signed in and consented: the screen changes at
+ * once (the handoff's H0: "re-renders immediately"; the locale is no money or live state), then `PATCH
+ * /me/preferences` with a new Idempotency-Key per change; on the `200` the screen takes the locale the server
+ * answered, then `/me` is invalidated (never patched). A failed save keeps the choice on screen for this visit and
+ * calls `onError` (the sheet toasts); LocaleSync's own send after consent passes an `onError` that puts the server's
+ * locale back. Before consent the server refuses writes (drop-backend B04), so the change
  * is local — screen and cache — and LocaleSync sends it right after consent (F02b plan, C3). Without a session
  * (outside telebirr, a failed sign-in) it is local too: there is nothing to save it with. The PATCH is sent only as
  * the identity that chose (F04c K1), and an answer that lands after a hand-over changes nothing on the screen (K6).
@@ -60,6 +63,7 @@ export function useChangeLocale({
         store.setLocale(locale);
         return;
       }
+      store.setLocale(locale);
       mutate(
         { locale, key: newIdempotencyKey(), as: acting },
         {

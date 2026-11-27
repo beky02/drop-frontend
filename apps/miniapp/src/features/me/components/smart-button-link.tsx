@@ -1,0 +1,126 @@
+"use client";
+
+// The smart button as drawn (V2Me §1.2, V2MeStates; boards.md §2): a two-line link with an icon circle and a chevron.
+// Claim is yellow-accented (design-spec §2.17: the winners colour), live outbid mint, phase 1's demo low and find a
+// drop indigo (the board's 3 and 4). The outbid button follows its drop (F26's slots and clock: the time left comes
+// from the socket with the server's offset, never a REST snapshot) and, once the socket says the user leads again or
+// the drop has ended, reads My drops again so the button moves on by the server's word.
+import { queryKeys } from "@drop/api";
+import { formatCountdown } from "@drop/core-ts";
+import { useFormatEtb, useT } from "@drop/i18n";
+import { NO_TIME, noBreak } from "@drop/ui";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, type ReactNode } from "react";
+import { dropHref } from "../../../lib/links";
+import { ShellLink } from "../../../shell/shell-link";
+import { useCardClock, useFollowedDrop } from "../../drops/live-clock";
+import type { SmartButton } from "../smart-button";
+import { ArrowUpIcon, ChatIcon, ChevronIcon, DropIcon, TrophyIcon } from "./me-icons";
+
+type Tone = "claim" | "mint" | "indigo";
+
+const TONES: Record<Tone, { box: string; circle: string }> = {
+  claim: { box: "bg-yellow-tint text-yellow-text", circle: "bg-yellow-text/15" },
+  mint: { box: "bg-mint text-text", circle: "bg-text/12" },
+  indigo: { box: "bg-indigo text-white", circle: "bg-white/16" },
+};
+
+function Shape({
+  href,
+  tone,
+  icon,
+  title,
+  sub,
+}: {
+  href: string;
+  tone: Tone;
+  icon: ReactNode;
+  title: string;
+  sub: string;
+}) {
+  const look = TONES[tone];
+  return (
+    <ShellLink
+      href={href}
+      data-smart={tone}
+      className={`mt-s-5 flex min-h-16 items-center gap-s-5 rounded-v2-card px-s-5 py-s-4 focus-ring ${look.box}`}
+    >
+      <span
+        aria-hidden="true"
+        className={`flex size-10 shrink-0 items-center justify-center rounded-pill ${look.circle}`}
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-body-l font-bold">{title}</span>
+        <span className="block text-micro">{sub}</span>
+      </span>
+      <ChevronIcon size={20} />
+    </ShellLink>
+  );
+}
+
+function OutbidButton({ dropId, productName }: { dropId: string; productName: string }) {
+  const t = useT("meSmartButton");
+  const queryClient = useQueryClient();
+  const { ref, live, followed } = useFollowedDrop(dropId);
+  const { remainingMs } = useCardClock(dropId, live, followed);
+  // The socket says the user leads again, or the drop is over: My drops is read again (never patched).
+  const moved = followed && (live.you?.isLeader === true || live.end !== null);
+  useEffect(() => {
+    if (moved) void queryClient.invalidateQueries({ queryKey: queryKeys.myDrops("active") });
+  }, [moved, queryClient]);
+  return (
+    <div ref={ref}>
+      <Shape
+        href={dropHref("/drop/live", { id: dropId }) ?? "/drops/"}
+        tone="mint"
+        icon={<ArrowUpIcon size={20} />}
+        title={t("outbid")}
+        sub={t("outbidSub", {
+          product: productName,
+          time: remainingMs === null ? NO_TIME : formatCountdown(remainingMs),
+        })}
+      />
+    </div>
+  );
+}
+
+export function SmartButtonLink({ button }: { button: SmartButton }) {
+  const t = useT("meSmartButton");
+  const etb = useFormatEtb();
+  switch (button.kind) {
+    case "claim":
+      return (
+        <Shape
+          href={dropHref("/claim", { id: button.dropId }) ?? "/me/drops/?tab=finished"}
+          tone="claim"
+          icon={<TrophyIcon size={20} />}
+          title={t("claim")}
+          sub={t("claimSub", { product: button.productName })}
+        />
+      );
+    case "outbid":
+      return <OutbidButton dropId={button.dropId} productName={button.productName} />;
+    case "demoLow":
+      return (
+        <Shape
+          href="/help/"
+          tone="indigo"
+          icon={<ChatIcon size={20} />}
+          title={t("demoLow")}
+          sub={t("demoLowSub")}
+        />
+      );
+    case "find":
+      return (
+        <Shape
+          href="/drops/"
+          tone="indigo"
+          icon={<DropIcon size={20} />}
+          title={t("find")}
+          sub={t("findSub", { balance: noBreak(etb(button.balanceSantim)) })}
+        />
+      );
+  }
+}

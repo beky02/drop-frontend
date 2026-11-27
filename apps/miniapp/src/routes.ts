@@ -83,15 +83,6 @@ export const ROUTES = [
   },
   { path: "/wallet", titleKey: "wallet", frames: ["F1"], task: "F10", needsDrop: false },
   {
-    path: "/settings",
-    titleKey: "settings",
-    // The visible h1 in every state, the exported HTML's included (F10a).
-    headingKey: "settings.title",
-    frames: ["F2"],
-    task: "F10a",
-    needsDrop: false,
-  },
-  {
     path: "/settings/how",
     titleKey: "how",
     // The visible h1, the exported HTML's included (F10b).
