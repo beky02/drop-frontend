@@ -1,7 +1,7 @@
 ---
 id: F24b
 title: "V2 app shell, zustand stores, e2e/shell.spec.ts"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F24a]
 lane: A
 backend: []

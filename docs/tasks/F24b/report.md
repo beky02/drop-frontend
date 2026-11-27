@@ -161,3 +161,19 @@ decision; single-line labels, not body text). The +4.13 kB on non-tab routes is 
    versioned wrapper; every persisted key listed there), and `zustand/middleware` is barred in the mini-app; both pinned.
 2. V1 Settings and Wallet have no nav entry until F30 (by URL only); nothing reaches testers before F36.
 3. The bell shows no count until drop-backend implements `Me.unreadNotifications` (B22).
+
+## Final `pnpm verify`
+Run under the lock on `d7aeb7c` (main `565ea72` merged in: F23a, contract 0.13.4): **PASS**.
+
+- check: 30/30 tasks (miniapp 1124, @drop/ui 776, @drop/live 237, @drop/api, @drop/config 59, golden, i18n keys, contract types, Prettier)
+- build: static export OK
+- size-limit: 37 routes passed; largest `/drop/live` 280.84 kB, smallest `/fairness` 252.45 kB; `/` 259.39, `/drops` 253.17,
+  `/me` 253.18, `/settings` 257.74 (F23a's merge adds ≈ 0.7 kB to `/drop/live` over the lean gate's 280.11)
+- e2e: 679 passed (static), plus 2 passed
+- An earlier run (before `d7aeb7c`) failed 1 of 679: F06h's demo journey read the balance from V1 Home's own chip,
+  gone with D5. It now reads the AppHeader's WalletChip (passes: the chip shows ETB 65 after the join and bids, the
+  server's balance). That run had been started once before the PM's D2/D3 request and stopped (lock released) to take
+  the kit change.
+
+Not re-reviewed: the review fixes (`9f558bd`), the kit BottomNav change (`c82ba5d`) and the demo journey's assertion
+(`d7aeb7c`); each proven by a break (Tests proven, review fixes) and covered by this run.
