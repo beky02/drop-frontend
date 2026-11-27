@@ -38,6 +38,8 @@ const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const { galaxy, lgTv } = FIXTURE_IDS;
 
 beforeEach(() => {
+  // The join keys and their open sends live in sessionStorage (they outlive a reload): one test's must not reach the next.
+  window.sessionStorage.clear();
   vi.useFakeTimers();
   vi.setSystemTime(Date.UTC(2026, 10, 27, 9, 0, 0));
   fake = createFakeLive();
@@ -178,6 +180,54 @@ describe("Detail's join sheet (F27b)", () => {
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
     await run(500);
     expect(replace).toHaveBeenCalledWith(expect.not.stringContaining("sheet="), { scroll: false });
+  });
+});
+
+describe("review fixes (F27b)", () => {
+  it("a balance below the fee never shows a negative 'after' (review M1)", async () => {
+    await open(`id=${lgTv}&sheet=join`, (mock) => {
+      mock.db.wallet.balanceSantim = 600;
+    });
+    expect(sheet().textContent).not.toMatch(/−|-ETB/);
+    expect(within(sheet()).queryByText("From your balance")).toBeNull();
+    expect(within(sheet()).getByText(/Your demo balance is used up/)).toBeInTheDocument();
+  });
+
+  it("the limit meter claims 'plenty left' only when the day's limit covers the max spend (review M2)", async () => {
+    await open(`id=${lgTv}&sheet=join`, (mock) => {
+      mock.db.config.flags.saferPlay = true;
+      mock.db.me.limits.dailyLimitSantim = 30_000;
+      mock.db.me.limits.todaySpentSantim = 29_000; // ETB 10 left, the drop can cost ETB 168
+    });
+    const meter = screen.getByTestId("limit-meter");
+    expect(meter).toHaveTextContent("Today's spending limit");
+    expect(meter.textContent).not.toMatch(/Plenty left/);
+  });
+
+  it("JOIN_CLOSED and the drop read again as ended: the bar says nothing was charged (review S2/M3)", async () => {
+    const room = await open(`id=${lgTv}&sheet=join`);
+    room.mock.db.drops[lgTv]!.status = "AWARDED"; // it ended before the tap reached the server
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    await run(1000);
+    expect(screen.getByText("This drop ended before you joined, so nothing was charged.")).toBeInTheDocument();
+  });
+
+  it("JOIN_CLOSED after a send that may have charged: no 'nothing was charged' (review S2/M3)", async () => {
+    const room = await open(`id=${lgTv}&sheet=join`);
+    room.use("join:NETWORK", { once: true }); // the first send got no answer, the resend is refused
+    room.mock.db.drops[lgTv]!.status = "AWARDED";
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    await run(3000);
+    expect(screen.queryByText(/nothing was charged/)).toBeNull();
+  });
+
+  it("JOIN_CLOSED on a drop that stopped taking joins: the bar shows why, not Join again (review S1)", async () => {
+    const room = await open(`id=${lgTv}&sheet=join`);
+    room.mock.db.drops[lgTv]!.status = "PAUSED";
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" }));
+    await run(1000);
+    expect(screen.queryByRole("button", { name: "Join · ETB 10" })).toBeNull();
+    expect(screen.getByText("The drop is paused. The clock stands still.")).toBeInTheDocument();
   });
 });
 

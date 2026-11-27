@@ -27,6 +27,8 @@ export type JoinSheetProps = {
   balanceSantim: number | null;
   /** `Me.entryFeeAcknowledged === true`. */
   acknowledged: boolean;
+  /** The server records the tick (`sendsAckIn`, B20): only then is "asked only on your first join" true. */
+  remembersTick: boolean;
   /** `/config`'s `flags.saferPlay`, and the user's limits (the meter shows only with both). */
   saferPlay: boolean;
   limits: Schemas["Limits"] | null;
@@ -49,6 +51,7 @@ export function JoinSheet({
   mode,
   balanceSantim,
   acknowledged,
+  remembersTick,
   saferPlay,
   limits,
   refusal,
@@ -73,7 +76,8 @@ export function JoinSheet({
   const photo = safeUrl(drop.product.imageSmall ?? drop.product.image);
   const rows: [label: string, value: string, big?: boolean][] = [
     [t("sheet.entry"), etb(fee), true],
-    ...(balanceSantim !== null
+    // Before → after only when the balance covers the fee: never a negative balance (the demo line says why instead).
+    ...(balanceSantim !== null && !low
       ? ([
           [
             t("sheet.from"),
@@ -161,9 +165,12 @@ export function JoinSheet({
               })}
             </b>
           </div>
-          <p className="text-caption font-bold text-green-text">
-            {t("sheet.limitOk", { maxSpend: etb(drop.maxSpendSantim) })}
-          </p>
+          {limits.dailyLimitSantim - limits.todaySpentSantim >= drop.maxSpendSantim ? (
+            // "Plenty left" only when what is left today covers the most this drop can cost.
+            <p className="text-caption font-bold text-green-text">
+              {t("sheet.limitOk", { maxSpend: etb(drop.maxSpendSantim) })}
+            </p>
+          ) : null}
         </div>
       ) : null}
       {asksTick ? (
@@ -177,7 +184,13 @@ export function JoinSheet({
             onChange={setTicked}
             label={
               <span className="text-v2-body">
-                {t("sheet.consent")} <span className="text-text-3">{t("sheet.consentOnce")}</span>
+                {t("sheet.consent")}
+                {remembersTick ? (
+                  <>
+                    {" "}
+                    <span className="text-text-3">{t("sheet.consentOnce")}</span>
+                  </>
+                ) : null}
               </span>
             }
           />

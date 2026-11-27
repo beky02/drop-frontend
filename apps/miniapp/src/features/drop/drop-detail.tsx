@@ -24,7 +24,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { GenericError } from "../../components/generic-error";
 import { useConfig } from "../../config/use-config";
-import { api as appApi, session as appSession } from "../../lib/api";
+import { API_MODE, api as appApi, session as appSession } from "../../lib/api";
 import { dropHref } from "../../lib/links";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
@@ -32,7 +32,7 @@ import { useSettledSession } from "../../lib/use-settled-session";
 import { useToasts } from "../../state/toasts";
 import { JoinSheet } from "../join/join-sheet";
 import { joinRefusal, type JoinRefusal } from "../join/join-view";
-import { useJoin } from "../join/use-join";
+import { sendsAckIn, useJoin } from "../join/use-join";
 import { BidPricesSheet } from "./components/bid-prices-sheet";
 import { detailBar } from "./cta";
 import { DetailBar } from "./detail-bar";
@@ -335,6 +335,7 @@ function Detail({
           mode={drop.status === "LIVE" ? "live" : "pay"}
           balanceSantim={balance}
           acknowledged={me.data?.entryFeeAcknowledged === true}
+          remembersTick={sendsAck ?? sendsAckIn(API_MODE)}
           saferPlay={config.flags.saferPlay}
           limits={me.data?.limits ?? null}
           refusal={refusal}
