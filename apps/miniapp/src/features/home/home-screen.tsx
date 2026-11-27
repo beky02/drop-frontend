@@ -60,7 +60,13 @@ function Lists({ live, upcoming }: { live: List; upcoming: List }) {
   const soonId = useId();
   const pending = live.isPending || upcoming.isPending;
   const slow = useSlow(pending && !live.isError && !upcoming.isError);
-  const failed = live.isError ? live : upcoming.isError ? upcoming : null;
+  // A failed refetch keeps the loaded list (the offline banner says why): the G-state only without a list (review Q7).
+  const failed =
+    live.isError && live.data === undefined
+      ? live
+      : upcoming.isError && upcoming.data === undefined
+        ? upcoming
+        : null;
 
   if (failed) {
     const retry = () => {
@@ -81,10 +87,11 @@ function Lists({ live, upcoming }: { live: List; upcoming: List }) {
   if (pending) {
     return (
       <div className="mt-s-9 flex flex-col gap-s-7" aria-busy="true">
-        <Skeleton variant="card" count={2} />
+        {/* Above the cards, where it is seen (review D3). */}
         {slow ? (
           <p className="text-center text-body-s text-text-3">{states("loadingSlow")}</p>
         ) : null}
+        <Skeleton variant="card" count={2} />
       </div>
     );
   }
@@ -158,7 +165,10 @@ export function HomeScreen(deps: HomeDeps) {
         <p role="status" className="sr-only">
           {live.isError || upcoming.isError ? common("errorTitle") : ""}
         </p>
-        {online ? null : <Banner tone="offline" text={states("offTitle")} />}
+        {/* Above a list that loaded; without one the offline G-state says it (review D6). */}
+        {online || (live.data === undefined && upcoming.data === undefined) ? null : (
+          <Banner tone="offline" text={states("offTitle")} />
+        )}
         {firstVisit ? <GetStarted {...deps} /> : null}
         <YourDrops {...deps} />
         <div className="mt-s-7">

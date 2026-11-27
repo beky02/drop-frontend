@@ -178,6 +178,32 @@ describe("AppShell (F24b)", () => {
     );
   });
 
+  it("never amber while the balance is hidden (amber would hint at it)", async () => {
+    useDevicePrefs.getState().setHideBalance(true);
+    const { client } = await open("/winners/", {
+      prepare: (client) =>
+        client.setQueryData(queryKeys.drops("upcoming", true), {
+          items: [
+            {
+              id: "d1",
+              status: "SCHEDULED",
+              startAt: "2026-11-28T17:00:00.000Z",
+              registrationOpensAt: "2026-11-27T00:00:00.000Z",
+              product: { name: "TV", image: "https://img.test/tv.png" },
+              entryFeeSantim: 9000,
+              registeredCount: 1,
+              isRegistered: false,
+              joinOpen: true,
+            },
+          ],
+          nextCursor: null,
+        }),
+    });
+    await waitFor(() => expect(client.getQueryData(queryKeys.wallet)).toBeDefined());
+    const chip = screen.getByRole("link", { name: "Wallet" });
+    expect(chip.querySelector("[data-chip]")).not.toHaveClass("bg-amber-tint");
+  });
+
   it("no open drop loaded: never amber", async () => {
     await open("/");
     const chip = await screen.findByRole("link", { name: /^Wallet ETB 85/ });

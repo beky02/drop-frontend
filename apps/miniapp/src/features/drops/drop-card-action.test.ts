@@ -47,15 +47,19 @@ describe("cardAction (F26a AC3)", () => {
     expect(detailHref(base)).toBe("/drop/?code=DR-7K2Q9");
   });
 
-  it("joining stays open while live (ADR-F10): no joinOpen from the API is open; signed out is not joined", () => {
-    expect(cardAction({ ...base, status: "LIVE" })).toMatchObject({ kind: "joinLive" });
+  it("no joinOpen from the API (drop-backend before B20): upcoming open, running closed (review C5)", () => {
+    expect(cardAction({ ...base, status: "SCHEDULED" })).toMatchObject({ kind: "join" });
+    expect(cardAction({ ...base, status: "LIVE" })).toBeNull();
+    expect(cardAction({ ...base, status: "LIVE", joinOpen: true })).toMatchObject({
+      kind: "joinLive",
+    });
   });
 
   it.each(["LIVE", "SCHEDULED"] as const)(
     "the fee is the drop's own entryFeeSantim (%s)",
     (status) => {
       expect(
-        cardAction({ ...base, entryFeeSantim: 2000, status, isRegistered: false }),
+        cardAction({ ...base, entryFeeSantim: 2000, status, isRegistered: false, joinOpen: true }),
       ).toMatchObject({
         feeSantim: 2000,
       });

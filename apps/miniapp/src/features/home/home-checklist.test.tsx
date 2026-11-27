@@ -100,6 +100,29 @@ describe("Don't show on Home (F26a AC2)", () => {
     expect(new Set(keys).size).toBe(1);
   });
 
+  it("a definite refusal (422): the error line; the next tap is a new action with a new key (review Q6)", async () => {
+    mock.use("preferences:VALIDATION", { once: true });
+    const { sent } = await open();
+    hide();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+    await new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50));
+    act(() => screen.getByRole("button", { name: "Try again" }).click());
+    await waitFor(() => expect(card()).toBeNull());
+    const keys = keysSent(sent);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it("the card goes on the 200, without waiting for /me's refetch (review Q5)", async () => {
+    const gate = holdRequests();
+    const { session } = await open({ delay: gate.delay });
+    gate.hold("/me");
+    hide();
+    await waitFor(() => expect(card()).toBeNull());
+    expect(session.getSnapshot().status).toBe("signed-in");
+    gate.release();
+  });
+
   it("403 CONSENT_REQUIRED: the app asks for consent again (A1); nothing is saved, the card isn't hidden", async () => {
     mock.use("preferences:CONSENT_REQUIRED", { once: true });
     const { session } = await open();

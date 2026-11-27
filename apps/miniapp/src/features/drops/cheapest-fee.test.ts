@@ -42,10 +42,11 @@ describe("cheapestOpenFeeSantim", () => {
     expect(cheapestOpenFeeSantim([drop({ joinOpen: false })])).toBeNull();
   });
 
-  it("joining stays open while live (ADR-F10): no joinOpen from the API counts as open", () => {
+  it("no joinOpen from the API (before B20): an upcoming drop counts, a live one doesn't (review C5)", () => {
     expect(
       cheapestOpenFeeSantim([drop({ status: "LIVE", joinOpen: undefined, entryFeeSantim: 700 })]),
-    ).toBe(700);
+    ).toBeNull();
+    expect(cheapestOpenFeeSantim([drop({ joinOpen: undefined, entryFeeSantim: 700 })])).toBe(700);
   });
 });
 

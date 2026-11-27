@@ -48,7 +48,7 @@ export function SectionHeader({
         <ShellLink
           href={seeAllHref}
           aria-describedby={id}
-          className="inline-flex min-h-tap-min shrink-0 items-center rounded-xs text-body-s font-semibold text-link focus-ring"
+          className="-my-2.5 inline-flex min-h-tap-min shrink-0 items-center rounded-xs text-body-s font-semibold text-link focus-ring"
         >
           {t("seeAll")}
           <span aria-hidden="true">&nbsp;›</span>

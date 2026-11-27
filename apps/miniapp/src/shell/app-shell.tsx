@@ -91,7 +91,8 @@ function ShellHeader({ tab, deps }: { tab: NavTab; deps: ShellDeps }) {
         // Signed out: no chip. Signed in, balance not known yet: `null`, the masked chip.
         balanceSantim={signedIn ? (balanceSantim ?? null) : undefined}
         balanceHidden={hideBalance}
-        balanceLow={signedIn && isBalanceLow(balanceSantim, cheapest)}
+        // Not while the balance is hidden: amber would hint at it.
+        balanceLow={signedIn && !hideBalance && isBalanceLow(balanceSantim, cheapest)}
         Link={ShellLink}
       />
     </div>

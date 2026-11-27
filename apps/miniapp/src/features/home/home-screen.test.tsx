@@ -130,4 +130,57 @@ describe("V2 Home (F26a)", () => {
     await run(200);
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
   });
+
+  it("exact prices on the cards: the joined live drop Enter live drop; an upcoming one at ETB 20 Join · ETB 20; a free one Join · Free (review M1, M2)", async () => {
+    const name = (link: HTMLElement) => link.textContent!.replaceAll("\u00a0", " ");
+    await openHome((mock) => {
+      mock.db.drops[FIXTURE_IDS.lgTv]!.entryFeeSantim = 2000;
+    });
+    const live = screen.getByRole("region", { name: /Live now/ });
+    expect(within(live).getAllByRole("link").map(name)).toContain("Enter live drop");
+    const soon = screen.getByRole("region", { name: /Starting soon/ });
+    expect(within(soon).getAllByRole("link").map(name)).toContain("Join · ETB 20");
+    expect(within(soon).getAllByRole("link").map(name)).not.toContain("Join · ETB 10");
+  });
+
+  it("a free drop says Join · Free, never ETB 0 (review M1)", async () => {
+    const name = (link: HTMLElement) => link.textContent!.replaceAll("\u00a0", " ");
+    await openHome((mock) => {
+      mock.db.drops[FIXTURE_IDS.lgTv]!.entryFeeSantim = 0;
+    });
+    const soon = screen.getByRole("region", { name: /Starting soon/ });
+    const labels = within(soon).getAllByRole("link").map(name);
+    expect(labels).toContain("Join · Free");
+    expect(labels.some((label) => label.includes("ETB 0"))).toBe(false);
+  });
+
+  it("the slow note sits above the skeleton cards, where it is seen (review D3)", async () => {
+    const held = new Promise<void>(() => {});
+    await openHome(undefined, { delay: (path) => (path === "/drops" ? held : undefined) });
+    await run(SLOW_MS + 100);
+    const note = screen.getByText("Slow network? Drops will appear in a moment.");
+    const skeleton = document.querySelector('[aria-busy="true"] [aria-hidden="true"]')!;
+    expect(note.compareDocumentPosition(skeleton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("a failed refetch keeps the loaded cards (no full-page G-state over them) (review Q7)", async () => {
+    const room = await openHome();
+    expect(screen.getByRole("region", { name: /Live now/ })).toBeInTheDocument();
+    room.mock.handlers.unshift(room.mock.scenario("drops:FORBIDDEN"));
+    await act(() => room.client.refetchQueries({ queryKey: ["drops"] }).catch(() => {}));
+    await run(500);
+    expect(screen.getByRole("region", { name: /Live now/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("offline with nothing loaded: You're offline once, the G-state's, not the banner's too (review D6)", async () => {
+    Object.defineProperty(window.navigator, "onLine", { value: false, configurable: true });
+    try {
+      await openHome((mock) => mock.handlers.unshift(mock.scenario("drops:NETWORK")));
+      await run(5000);
+      expect(screen.getAllByText("You're offline")).toHaveLength(1);
+    } finally {
+      Object.defineProperty(window.navigator, "onLine", { value: true, configurable: true });
+    }
+  });
 });

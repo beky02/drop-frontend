@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
+import { joinable } from "./drop-card-action";
 
 type Drop = Pick<Schemas["DropSummary"], "status" | "joinOpen" | "isRegistered" | "entryFeeSantim">;
 
@@ -18,7 +19,7 @@ type Drop = Pick<Schemas["DropSummary"], "status" | "joinOpen" | "isRegistered" 
  */
 export const isOpenToJoin = (drop: Drop) =>
   (drop.status === "SCHEDULED" || drop.status === "LIVE") &&
-  drop.joinOpen !== false &&
+  joinable(drop) &&
   drop.isRegistered !== true;
 
 /** The lowest entry fee among `drops` the user can join now, in santim; `null` when there is none. */

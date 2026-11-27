@@ -4,6 +4,7 @@
 import {
   meQuery,
   myDropsQuery,
+  isOutcomeUnknown,
   newIdempotencyKey,
   patchPreferences,
   queryKeys,
@@ -28,8 +29,8 @@ export interface HomeDeps {
 /** `/me` (shared with the shell and LocaleSync): onboarding decides the Get started card. */
 export function useMe({ api = appApi, session = appSession }: HomeDeps = {}) {
   const { signedIn } = useSettledSession(session);
-  // `/me` changes only through the app's own writes, which invalidate it.
-  return useQuery({ ...meQuery(api), enabled: signedIn, staleTime: Infinity });
+  // Read again on each visit: a join elsewhere changes `onboarding.dropJoined` without invalidating `/me` (review Q4).
+  return useQuery({ ...meQuery(api), enabled: signedIn });
 }
 
 /** Your drops (`GET /me/drops?tab=active`, B22): only with a session. */
@@ -64,7 +65,12 @@ export function useHideChecklist({ api = appApi, session = appSession }: HomeDep
     retryDelay: (_failures, error) => rateLimitDelayMs(error) ?? 0,
     onSuccess: () => {
       key.current = null;
-      return queryClient.invalidateQueries({ queryKey: queryKeys.me });
+      // Not awaited: the card goes on the 200, not after `/me`'s refetch (review Q5).
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+    },
+    onError: (error) => {
+      // A definite refusal: the next tap is a new action with a new key (review Q6). Unknown outcome or 429: the same.
+      if (!isOutcomeUnknown(error) && !shouldRetryRateLimited(0, error)) key.current = null;
     },
   });
   const hide = () => {

@@ -19,6 +19,8 @@ const STATES = [
   "first-folded",
   "returning",
   "returning-leading",
+  "returning-soon",
+  "returning-winners",
   "empty",
   "loading",
   "slow",
@@ -97,7 +99,11 @@ async function reach(
   await page.evaluate(
     ({ first, empty, returning, leading, ids }) => {
       const db = window.__dropMocks!.db;
-      if (first) db.me.onboarding = { dropJoined: false, checklistHidden: false };
+      if (first) {
+        // A first visit: no drop joined yet (review D2), so no Your drops and every card offers to join.
+        db.me.onboarding = { dropJoined: false, checklistHidden: false };
+        for (const id of Object.keys(db.myDrops)) delete db.myDrops[id];
+      }
       if (returning) {
         // Your drops: the live drop (outbid, or leading) and a joined upcoming one.
         db.myDrops[ids.lgTv] = {
@@ -119,7 +125,7 @@ async function reach(
     {
       first,
       empty: state === "empty",
-      returning: state === "returning" || state === "returning-leading",
+      returning: state.startsWith("returning"),
       leading: state === "returning-leading",
       ids: FIXTURE_IDS,
     },
@@ -146,6 +152,14 @@ async function reach(
   }
   if (state === "winners-failed") {
     await expect(page.getByRole("region", { name: copy.home.winners })).toHaveCount(0);
+  }
+  if (state === "returning-soon" || state === "returning-winners") {
+    // The lower half of the board (review D1): Starting soon with its paid buttons and See all, or the winners.
+    const region =
+      state === "returning-soon"
+        ? page.getByRole("region", { name: new RegExp(`^${copy.home.soon}`) })
+        : page.getByRole("region", { name: copy.home.winners });
+    await region.scrollIntoViewIfNeeded();
   }
   if (state === "returning" || state === "returning-leading") {
     const mine = page.getByRole("region", { name: copy.home.yours });

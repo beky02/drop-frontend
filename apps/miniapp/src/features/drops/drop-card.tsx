@@ -71,6 +71,7 @@ function Meta({ players, bids }: { players: number; bids?: number }) {
 
 function useCta(drop: Drop): { label: string; href: string } | undefined {
   const t = useT("dropCard");
+  const home = useT("home");
   const etb = useFormatEtb();
   const action = cardAction(drop);
   if (action === null) return undefined;
@@ -79,10 +80,15 @@ function useCta(drop: Drop): { label: string; href: string } | undefined {
       return { label: t("enterLive"), href: action.href };
     case "inSoon":
       return { label: t("inSoon"), href: action.href };
+    // A free drop's price is "Free", never "ETB 0" (review M1; the app's existing "Join · Free", as Detail's).
     case "joinLive":
-      return { label: t("joinLive", { entry: etb(action.feeSantim) }), href: action.href };
+      return action.feeSantim === 0
+        ? { label: home("joinFree"), href: action.href }
+        : { label: t("joinLive", { entry: etb(action.feeSantim) }), href: action.href };
     case "join":
-      return { label: t("join", { entry: etb(action.feeSantim) }), href: action.href };
+      return action.feeSantim === 0
+        ? { label: home("joinFree"), href: action.href }
+        : { label: t("join", { entry: etb(action.feeSantim) }), href: action.href };
   }
 }
 
@@ -107,7 +113,8 @@ function LiveDropCard({ drop, priority }: { drop: Drop; priority: boolean }) {
   }, [ended, queryClient]);
   // The lobby's counts once it has them (B21), else the list's.
   const players = live.lobby?.registeredCount ?? drop.registeredCount;
-  const bids = live.lobby?.bidCount ?? drop.bidCount ?? 0;
+  // No count from either: no bids line (never a made-up "0 bids", review C6).
+  const bids = live.lobby?.bidCount ?? drop.bidCount;
   return (
     <Frame refFor={ref}>
       <DropCard
