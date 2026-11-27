@@ -16,3 +16,5 @@
 | roomState › top-ups off: the demo button (AC3) | the top-up offered in phase 1 → 1 failed |
 | roomState › past the ceiling: Still checking (AC3/AC4) | no checking state → 1 failed |
 | roomState › the spend line against maxBids (AC3) | maxBids ignored → 1 failed |
+| useBid › Placing until ceiling + 1 s, Still checking exactly then, the same-key resend (AC4) | the first try waits the whole window → 1 failed; checking at the ceiling, not + 1 s → 1 failed |
+| useBid › a double tap sends one bid (AC4) | the in-flight guard removed → 1 failed |
