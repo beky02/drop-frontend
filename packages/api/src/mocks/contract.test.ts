@@ -1002,3 +1002,32 @@ describe("the mock's log (F23, security review SEC1)", () => {
     expect(bodies).toContain("+251 9•• ••• •67");
   });
 });
+
+// F25 AC 1: the mock's `/config` in each variant a test can set (each flag, `money.demo`, `minAppBuild`) is the contract's.
+describe("GET /config's variants (F25)", () => {
+  const FLAGS = ["otpLogin", "telebirrLogin", "topup", "paidBidding", "saferPlay"] as const;
+  it.each(FLAGS)("flags.%s flipped validates, and the answer is the mock's state", async (flag) => {
+    mock.db.config.flags[flag] = !mock.db.config.flags[flag];
+    const response = await send("GET /config");
+    await checkAnswer("GET /config", response.clone());
+    expect((await response.json()).flags[flag]).toBe(mock.db.config.flags[flag]);
+  });
+  it("money.demo off and a higher minAppBuild validate", async () => {
+    mock.db.config.money.demo = false;
+    mock.db.config.minAppBuild = 2;
+    const response = await send("GET /config");
+    await checkAnswer("GET /config", response.clone());
+    expect(await response.json()).toMatchObject({ money: { demo: false }, minAppBuild: 2 });
+  });
+  it("the default drop has the contract's five phases, the last a LAST at 0:10 from 60 min", async () => {
+    const config = await (await send("GET /config")).json();
+    expect(config.defaultDrop.phases.map((p: { kind: string }) => p.kind)).toEqual([
+      "WARMUP",
+      "HEATING",
+      "HOT",
+      "FINAL",
+      "LAST",
+    ]);
+    expect(config.defaultDrop.phases.at(-1)).toEqual({ fromS: 3600, resetS: 10, kind: "LAST" });
+  });
+});

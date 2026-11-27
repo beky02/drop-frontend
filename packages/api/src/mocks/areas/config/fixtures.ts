@@ -11,7 +11,8 @@ const URLS = (page: string) => ({
   en: `https://drop.test/en/${page}`,
 });
 
-export const createFixtures = () => ({});
+/** The mock's `/config` (F25): state, so a test (or the tab's preset) can flip a flag, `money.demo` or `minAppBuild`. */
+export const createFixtures = () => ({ config: defaultConfig() });
 
 /** A fresh copy each time: a test that changes the answer never changes the next one's. */
 export const defaultConfig = (): S["Config"] => ({
@@ -43,11 +44,13 @@ export const defaultConfig = (): S["Config"] => ({
   defaultDrop: {
     entryFeeSantim: ETB(10),
     ladderSantim: [...LADDER],
+    // The contract's five defaults (`Phase.kind`): "Last call" 0:10 from 60 min (B26, served as pending).
     phases: [
       { fromS: 0, resetS: 300, kind: "WARMUP" },
       { fromS: 1200, resetS: 180, kind: "HEATING" },
       { fromS: 2100, resetS: 60, kind: "HOT" },
       { fromS: 2700, resetS: 30, kind: "FINAL" },
+      { fromS: 3600, resetS: 10, kind: "LAST" },
     ],
     maxSpendSantim: ETB(10) + sum(LADDER),
   },
