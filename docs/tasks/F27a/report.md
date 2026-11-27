@@ -37,7 +37,7 @@
 | check | PASS (after the hold's timer always fires from a timeout: React's lint refused a synchronous setState in the effect) | `pnpm check` |
 | build, size | PASS; largest route 282.45 kB (F25 282.37: no screen) | `pnpm build`, `pnpm size` |
 | e2e | PASS: live 37, static 682/682 | `playwright test --project=live`, `--project=static` |
-| final `pnpm verify` | pending | under the lock |
+| final `pnpm verify` | PASS in 231 s on `8e21b7f` (`main` 31e7a65 merged in), under the lock (removed): e2e live 37, static 682, dev 2, none flaky; size-limit 37/37, largest 282.48 kB | `pnpm verify` |
 
 ## Acceptance criteria
 | AC | Status | Evidence |
@@ -47,7 +47,7 @@
 | 3 | PASS | `features/join/join-errors.test.ts` (12): every answer → its view and `nothingCharged`; the tick then low against MSW |
 | 4 | PASS | `features/join/use-join.test.tsx` › F27a (10): double tap, lost answer, busy 503 resend, new key after a refusal, Try again held (429 and busy 503, fake timers), a short Retry-After answered again, no hold without an answer, the body ticked / unticked / not taken |
 | 5 | PASS | `lib/answer-by.test.ts` › monotonic deadlines (3) |
-| 6 | pending | the final `pnpm verify` |
+| 6 | PASS | `pnpm verify` on `8e21b7f`, above |
 
 ## Tests proven
 | Test | What was broken | Result |
@@ -102,6 +102,11 @@ Panel on `d74a8df`: spec PASS, contract PASS, quality FAIL (Q1 MAJOR), money FAI
 | M5 | money | MINOR | with safer play on, a free entry can be LIMIT_REACHED_* | follow-up: confirm with drop-backend |
 | — | money | note | top-up and owner waits now also end on the wall clock after a sleep (the safe side) | — |
 | — | contract | note | a joined user on a paused drop gets `paused`, not "enter live" | kept: the spec's "paused → no button" |
+
+## Real backend
+Not run for F27a: it adds no app flow the smoke can drive (no screen; the logic is covered against the mock's 0.13.5
+order). The PM's live join run (sign-up with demo money, Detail, join, You're in) is F27b's, with its screens; F25's
+smoke already joined a seeded drop on drop-backend 0.13.5 through the API.
 
 ## Gaps
 - The in-memory path for a kept tick (`open.action.acknowledge`) is a second safety net: the key store keeps what it
