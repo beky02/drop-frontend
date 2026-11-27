@@ -227,3 +227,13 @@ hide-checklist write (on the opt-in mocked boot: the field is B22's).
 - The demo journey: the demo reschedules the sample drop before it goes live, so the test waits for it under
   Starting soon, then Live now; the card's text runs its lines together, so the bids check has no word boundaries;
   the bot-handle check looks at the card only (Recent winners may name a past winner).
+
+## Final `pnpm verify`
+Under the lock, with main `31e7a65` merged in: **PASS**.
+- check: 30/30 tasks (miniapp 1175 tests, i18n, golden, contract types, Prettier)
+- build: static export OK
+- size-limit: 37 routes passed; `/` 275.97 kB, largest `/drop/live` 284.55 kB (none over 290)
+- e2e: 681 passed (static), plus 2 passed
+
+Not re-reviewed: the review fixes (`79a13d5`, `976d2ee`, `4137a9c`, `9104ba1`, `36a97a4`); each was seen failing
+without its fix (Tests proven, review fixes). The real-backend smoke is not run (Gaps).
