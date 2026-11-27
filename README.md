@@ -50,18 +50,23 @@ A build fails closed: if the built code contains the mocks but the shell didn't 
 ## Real-backend smoke
 
 `pnpm smoke` runs the mini-app's live build against drop-backend running locally (F25): the app reads `/config`
-across CORS, a new phone account signs up and logs in with the code from drop-backend's SMS sink, and Home lists the
-drops. It is not part of `pnpm verify` (it needs the backend). Each screen task from F25 on adds its own flow to
-`e2e/live-backend.smoke.ts` and runs it the same way.
+across CORS and lists the drops; a new phone account signs up with the code from drop-backend's SMS sink, gets its
+ETB 1,000 of demo money, logs in again and joins a drop with it. It is not part of `pnpm verify` (it needs the
+backend). Each screen task from F25 on adds its own flow to `e2e/live-backend.smoke.ts` and runs it the same way.
 
-1. Start drop-backend with this checkout's smoke origin allowed. The live build is served on the static port + 8
-   (`node scripts/ports.mjs static`, plus 8: `4181` in the main checkout):
+1. Start drop-backend with this checkout's smoke origin allowed, and seed it once. The live build is served on the
+   static port + 8 (`node scripts/ports.mjs static`, plus 8: `4181` in the main checkout):
 
    ```bash
    cd ../drop-backend && CORS_ORIGINS=http://localhost:3000,http://localhost:3001,http://127.0.0.1:4181 make dev
    ```
 
-   `make dev` needs Docker and ports 5432, 6379, 9090 and 9091 free.
+   ```bash
+   cd ../drop-backend && make seed
+   ```
+
+   `make dev` needs Docker and ports 5432, 6379, 9090 and 9091 free. `make seed` adds the drop the new account
+   joins (and turns paid bidding on for dev).
 2. In this repo:
 
    ```bash
@@ -70,6 +75,9 @@ drops. It is not part of `pnpm verify` (it needs the backend). Each screen task 
 
    It builds live (`pnpm build`, into `apps/miniapp/out`) and runs `playwright.smoke.config.ts`. `SMOKE_API_BASE_URL`
    (default `http://localhost:8000/v1`) and `SMOKE_SMS_SINK_URL` (default `http://127.0.0.1:9091`) point it
-   elsewhere. Each run signs up a fresh number. Run `pnpm build:mock` again before the mock e2e.
+   elsewhere. Each run signs up a fresh number and spends ETB 10 of its demo money. Run `pnpm build:mock` again
+   before the mock e2e.
 
-Join and bid are skipped until B16a: a new account starts at ETB 0, and the smoke never fakes a balance.
+The bid is skipped until B20: before it, joining closes at the start (so the seed's live drop can't be joined), and
+a drop made through the admin API must start at least 30 minutes ahead. The smoke never fakes a balance, a drop or
+a bid.

@@ -71,31 +71,57 @@
 | use-drop-id › offline / live-mode gate (2) | `isError` not read as unavailable | 2 failed; restored |
 | Phase.test › five segments, Last call as Final; PhaseBadge › Final · 0:10 | (before the change) `assertPhase` refused 5 phases | threw; passes with the fifth phase |
 
-## Real-backend smoke (`pnpm smoke`, run once, 27 Nov 2026)
-drop-backend `main` `12a1bd2` (contract 0.13.5) run locally. This machine's own Postgres holds 5432, so the infra ran
-from a copy of drop-backend's compose file with postgres on 5433 (same project and volume; migrated to head), and the
-processes as `tools/dev.sh` starts them with `.env.example`'s dev defaults, the database URLs on 5433 and
-`CORS_ORIGINS` plus `http://127.0.0.1:27798` (this worktree's smoke origin). Nothing in either repo changed.
+## Review findings
+Panel on `51f5628`: security FAIL (S1 MAJOR), money FAIL (M1 BLOCKER), quality FAIL (Q1 BLOCKER, Q2, Q3 MAJOR);
+spec-verifier, contract-keeper and live-clock stopped on an API error and ran again on the final diff (below). Fixes in
+`6ee116a`, each proven red then green; they weren't re-reviewed (no re-review for fixes).
+
+| Id | Reviewer | Severity | Summary | Decision |
+|---|---|---|---|---|
+| M1 | money | BLOCKER | `useConfig()` handed out the fallback's `defaultDrop` (ETB 10 / 168): a screen could show fees not the drop's | fixed: `useConfig()` returns `AppSettings` (no `defaultDrop`), the fallback has none; test "never hands out defaultDrop" |
+| Q1 | quality | BLOCKER | a failed code lookup suspended V1 pages forever (`retryOnMount` refetched on every mount) | fixed: `retryOnMount: false`, no suspend once failed; tests "offline: … never suspends again", "live mode before B19 …" (both stuck before) |
+| S1 = Q3 | security, quality | MAJOR | no tab store (blocked or off) → `reload()` on every load | fixed: no store, no reload; test "a tab with no storage at all …" |
+| Q2 | quality | MAJOR | every failed lookup read "not available" (offline included) | fixed: `{ kind: "error", retry }` for offline/5xx; 404 and a malformed code stay unavailable, the B19 gate too (not served); V1 maps it to `""` (no retry on V1, F36 deletes them); test "offline … is an error the page can retry" |
+| Q4 | quality | MINOR | 50 ms sleeps in negative tests | fixed: `qc.isFetching()` and a probe that shows the server's config |
+| Q5 | quality | MINOR | the zustand check depended on the cwd | fixed: the test's own folder |
+| Q6 | quality | MINOR | `rejects.toBeTruthy()` | fixed: the 503 itself |
+| Q7 | quality | MINOR | the mock copied `normalizeDropCode` | fixed: imported |
+| Q8 | quality | MINOR | two retry policies; an empty-code cache entry | retry: fixed (the client's one); the disabled entry: follow-up |
+| M2, M3 | money | MINOR | the lost drop's winner figures and the demo amount checked loosely | fixed: 6 / 6300, 100000 and `DRP-0M5R0-B04` pinned |
+| M4 | money | MINOR | `createDemoAccount()` kept Selam_42's spend and stats | fixed: it returns `me()` for a new account; test |
+| S2 | security | MINOR | a failed smoke's trace held tokens and the OTP; the full number in a message | fixed: traces off, the last three digits |
+| — | money, quality | note | fallback `paidBidding: true` vs an unseeded dev backend's false | kept: the owner's phase-1 flags; a seeded backend says true |
+| — | money | note | the fallback's handle rule differed from the mock's (20, ASCII) | fixed: the mock follows 0.13.4's rule (3–16, Latin or Ethiopic) |
+
+## Real-backend smoke (`pnpm smoke`, 27 Nov 2026, after the 0.13.5 sync)
+drop-backend `main` `12a1bd2` (contract 0.13.5, B16a in) run locally and seeded (`tools.seed`: 6 users, 3 drops,
+9 bids). This machine's own Postgres holds 5432, so the infra ran from a copy of drop-backend's compose file with
+postgres on 5433 (same project and volume, migrated to head), and the processes as `tools/dev.sh` starts them with
+`.env.example`'s dev defaults, the database URLs on 5433 and `CORS_ORIGINS` plus `http://127.0.0.1:27798` (this
+worktree's smoke origin). Nothing in either repo changed.
 
 ```
-Running 5 tests using 1 worker
+Running 6 tests using 1 worker
 
-/config: flags {"otpLogin":true,"paidBidding":false,"saferPlay":false,"telebirrLogin":false,"topup":false}, money {"demo":true}, minAppBuild 0
-  ✓  1 e2e/live-backend.smoke.ts:78:1 › the live app reads drop-backend's /config at boot: phone login on, demo money (125ms)
-GET ?status=results: 0 drop(s)
-  ✓  2 e2e/live-backend.smoke.ts:96:1 › the live app's Home lists drop-backend's drops (127ms)
-signed up Smoke94905 (+251 9•• ••• •39); balance 100000 santim
-  ✓  3 e2e/live-backend.smoke.ts:107:1 › a new phone account signs up with the SMS code (87ms)
-  ✓  4 e2e/live-backend.smoke.ts:141:1 › the same number logs in again with a new code (35ms)
-  -  5 e2e/live-backend.smoke.ts:154:6 › join a drop and bid (B16a: the sign-up's demo credit)
+/config: flags {"otpLogin":true,"paidBidding":true,"saferPlay":false,"telebirrLogin":false,"topup":false}, money {"demo":true}, minAppBuild 0
+  ✓  1 e2e/live-backend.smoke.ts:83:1 › the live app reads drop-backend's /config at boot: phone login on, demo money (412ms)
+GET ?status=upcoming: 1 drop(s)
+  ✓  2 e2e/live-backend.smoke.ts:101:1 › the live app's Home lists drop-backend's drops (135ms)
+signed up Smoke00558 (+251 9•• ••• •18): ETB 1,000 of demo money, one TEST_CREDIT entry
+  ✓  3 e2e/live-backend.smoke.ts:116:1 › a new phone account signs up with the SMS code (123ms)
+  ✓  4 e2e/live-backend.smoke.ts:160:1 › the same number logs in again with a new code (39ms)
+joined Seed phone for 1000 santim; balance 99000 santim
+  ✓  5 e2e/live-backend.smoke.ts:178:1 › the new account joins a drop with its demo money: charged once, a replay with the same key charges nothing (70ms)
+  -  6 e2e/live-backend.smoke.ts:222:6 › the new account bids in a live drop it joined (B20: joining a live drop)
 
   1 skipped
-  4 passed (1.0s)
+  5 passed (1.8s)
 ```
 
 Found by the smoke:
-- drop-backend `main` already credits a new account **ETB 1,000** (B16a landed there; our 0.13.4 still marks it
-  pending). Join and bid stay skipped as briefed until the 0.13.5 sync, and until the dev backend has a drop.
-- Its dev `/config` says `paidBidding: false` (paid flags start off; `make seed` turns them on) and no drop is seeded,
-  so a join/bid step also needs `make seed` in its setup.
-- `make dev` can't start while another Postgres holds 5432 (its compose file pins it): README says the ports it needs.
+- **The bid can't run yet:** until B20 joining closes at the start, so the seed's LIVE drop can't be joined by a new
+  account, and `POST /admin/drops` refuses a start under 30 minutes ahead (the create guardrail). Skipped, naming
+  B20; no fake bid or drop.
+- Unseeded, drop-backend's dev `/config` says `paidBidding: false` and lists no drops (`make seed` turns paid flags
+  on): the README's steps seed first, and the smoke says so when it finds no drop.
+- `make dev` can't start while another Postgres holds 5432 (its compose file pins it): the README names the ports.

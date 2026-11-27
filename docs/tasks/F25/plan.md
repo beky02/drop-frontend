@@ -43,8 +43,10 @@ own flow the same way.
   a code resolves (the V1 pages' `<Suspense>` shows their loading state, never a flash of "not available").
 - **D9 — `/config` in the live-build spec:** `ConfigGate` reads `/config` at boot, so `e2e/live-build.spec.ts`
   answers it as a phase-1 backend would (`defaultConfig()`), the way it already answers `/drops`.
-- **D10 — the smoke runs through the API for sign-up and login** (the phone-login screens are F33): the app's part is
-  `/config` across CORS and Home's list. The spec is `e2e/live-backend.smoke.ts` (not `.spec.ts`, so the default
+- **D10 — the smoke runs through the API for sign-up, login and join** (the V2 phone-login and join screens are F33
+  and F27): the app's part is `/config` across CORS and Home's list. After 0.13.5 (the PM, 27 Nov 2026) it checks the
+  ETB 1,000 of demo money and joins the seeded drop; the bid is skipped naming B20 (no drop a new account can bid in
+  during a run: joining closes at the start before B20, and an admin drop starts 30 minutes ahead at the earliest). The spec is `e2e/live-backend.smoke.ts` (not `.spec.ts`, so the default
   config never runs it) with `playwright.smoke.config.ts`, served on the static port + 8.
 
 ## Design
