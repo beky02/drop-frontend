@@ -254,7 +254,8 @@ describe("A4: pay the entry fee", () => {
     ).toBeInTheDocument();
     const [first] = keysOf(joins());
     expect(opened.keys.get(lgTv)).toBe(first);
-    expect(screen.getByRole("button", { name: "Try again · ETB 10" })).toBeInTheDocument();
+    // F27a: Try again waits for the 429's Retry-After (30 s): the button is busy until then.
+    expect(screen.getByRole("button", { busy: true })).toBeInTheDocument();
 
     // A reload (the same tab's storage): a new tap on the bar is the same join, with the same key.
     opened.view.unmount();

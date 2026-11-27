@@ -107,6 +107,9 @@ Panel on `d74a8df`: spec PASS, contract PASS, quality FAIL (Q1 MAJOR), money FAI
 - The in-memory path for a kept tick (`open.action.acknowledge`) is a second safety net: the key store keeps what it
   wrote even without storage, so no test reaches it alone (it matters only when a storage read throws).
 - A sleep is modelled by moving the wall clock under fake timers; no device run (F12).
+- The Retry-After hold lives in the screen's hook: after a reload, a tap goes at once (same key, so never charged twice;
+  the server may answer 429 again). Keeping it beside the key is a follow-up if F27b wants it.
+- V1 `join.test.tsx` "a final 429 keeps the key": the error page's Try again is busy through the 30 s hold now (S4).
 
 ## Tests changed
 - `features/join/money-actions.test.tsx` J19: a busy 503 is now resent by itself after its `Retry-After`; the resend's
