@@ -32,7 +32,7 @@ touches_money: true # fees on the CTAs, the outbid line's nextFeeSantim, "Won fo
 touches_live: true # live cards' lobby clocks, ≤ 10 subscriptions per connection
 touches_ui: true # design-match; checkScreen() replaces a11y-i18n (the owner, 26 Nov)
 touches_api: true # GET /me/drops, GET /winners, PATCH /me/preferences, lobby messages
-touches_security: true # winners' masks
+touches_security: false # the PM, 27 Nov: AC6 and checkScreen()'s phone rule cover the winners' masks
 ---
 # F26a — Home
 

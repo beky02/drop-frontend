@@ -25,7 +25,13 @@ Asked (PM message, 27 Nov) and **answered by the owner** (money-copy, main `eaef
   `dropCard.moved` / `movedOpen` **approved**: a postponed card (F25's `postponedFromStartAt`) says "Moved to {when}"
   (joined: `moved`, else `movedOpen`), added to `dropCard` after F25.
 - **Q4 e2e list scenarios:** Home needs none (existing scenarios, `__dropMocks.db` edits, `holdRequests`).
-- **Q5 owns additions**, **Q6 panel**: with the PM.
+- **Q5 owns additions** (PM, 27 Nov): page-messages `/` and `/drops` rows, `e2e/shell.spec.ts`, `v1-files.txt`'s
+  features/home lines: OK (one-line conflicts with F27 resolved at merge). F26 may own a new
+  `mocks/areas/drops/list-scenarios.ts` + its `scenarios.ts` lines after F25 merges (Home needs none; F26b may).
+- **Q6 panel** (PM): spec-verifier, quality-reviewer, design-match, money-reviewer, live-clock-reviewer,
+  contract-keeper; no security-reviewer (AC6 and checkScreen's phone rule cover the masks).
+- **Q7 `defaultDrop`** (asked 27 Nov): F25's `useConfig` strips `defaultDrop`, which WalletChip `low` and F26b's
+  `drops.sub` read. Until answered, no amber ring (option c).
 
 Decided here (the order of truth: design-spec §2 > 05-design-system and the kit > boards; the contract for data):
 - **D1 Lists on Home:** every live card (AC4's 14 live drops need them), the first **2** upcoming (as the board), the
