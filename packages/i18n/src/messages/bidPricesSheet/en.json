@@ -1,1 +1,10 @@
-{}
+{
+  "sheetTitle": "Every bid price",
+  "colBid": "Bid",
+  "colPrice": "Price",
+  "gotIt": "Got it",
+  "colTotal": "You’ve spent",
+  "sheetSub": "Your 1st bid costs {firstBid} and each next bid costs a little more. You can bid {maxBids} times at most, so this drop never costs you more than {maxSpend}, entry included.",
+  "sheetNote": "Not refunded unless the drop is cancelled.",
+  "closes": "Starts {when} · the entry fee is non-refundable"
+}
