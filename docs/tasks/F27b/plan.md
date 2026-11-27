@@ -35,10 +35,16 @@ room with a toast. F27a built the logic (`detailBar`, `useJoin`, `joinRefusal`);
 - **D7 — live mode on the real server before B20:** no `joinOpen`, so a live drop the player hasn't joined shows the
   lobby and no Join (F27a's pre-B20 rule); the mock (fixtures with `joinOpen`) shows the live join.
 - **D8 — refusal views** (`joinRefusal`): tick → the tick card with `/me` refetched (F27a); low → `join.demoLow`, no
-  button (phase 1); closed → the sheet closes, the bar follows the refetched drop (paused / ended; `states.closedBody`
-  on the ended page only when nothing may have charged); refused FLAG_OFF → `live.flagOffTitle` twin; refused EXCLUDED /
-  on a break / limits → the V1 lines they had (safer play is off in phase 1); offline → G3 with Try again (held);
-  unknown → `join.errorBody` with Try again (held); failed → `join.failed`.
+  button (phase 1); closed → the sheet closes and the bar says "Joining has closed" while the drop reads as it did; it
+  follows the drop when it changes (paused / ended), and `states.closedBody` shows on the ended bar only when nothing may
+  have charged and the first read after the answer is ended (`join-closed.ts`, review S1/M4); refused FLAG_OFF →
+  `live.flagOffTitle` twin; refused EXCLUDED / on a break / limits → the V1 lines they had (safer play is off in phase
+  1); offline → G3's title and body as a line, unknown → `join.errorBody`; for both the priced Pay is Try again with the
+  same key (held), tappable even if the balance now looks low (review S7, Q4); failed → `join.failed`.
+
+- **D10 — review calls:** a paused drop shows no status pill (no paused word in the kit or the copy; LIVE would be
+  wrong, review D2); not found has the back bar and "See upcoming drops" (`states.nextDrops`) → `/drops/` (D4); the
+  error and offline pages have the back bar (D5).
 
 - **D9 — until F27c builds You're in, a pay join goes on to the waiting room** (`/drop/wait/?id=`), not to the
   `/drop/joined` placeholder: the demo journey (`e2e/live-demo.spec.ts`) walks Home → join → waiting room in one page
@@ -74,6 +80,7 @@ room with a toast. F27a built the logic (`detailBar`, `useJoin`, `joinRefusal`);
 | V2DetailJoined | /drop | joined | registered | detail-joined |
 | A3cLive | /drop | live, not joined | Galaxy, unregistered | detail-live |
 | — (§2.7) | /drop | live, joined | Galaxy (registered in the sample) | detail-live-joined |
+| A3cLive | /drop | the final phase (red) | Galaxy unregistered, the lobby 2,750 s in | detail-live-final |
 | — (States) | /drop | paused | status PAUSED | detail-paused |
 | — | /drop | ended | an AWARDED drop | detail-ended |
 | — (§2.13) | /drop | postponed, not joined / joined | `postponedFromStartAt` set | detail-moved, detail-moved-joined |
@@ -85,11 +92,11 @@ room with a toast. F27a built the logic (`detailBar`, `useJoin`, `joinRefusal`);
 
 ## Files
 - `apps/miniapp/app/drop/page.tsx` (the V2 route), `src/features/drop/{drop-detail,detail-stage,detail-bar}.tsx`,
+  `src/features/drop/join-closed.ts` (what a JOIN_CLOSED answer leaves, review S1),
   `src/features/drop/components/bid-prices-sheet.tsx`, `src/features/join/join-sheet.tsx`, their tests.
 - `src/lib/links.ts` (`dropHref` by code), `src/routes.ts` (`/drop` row), `src/lib/page-messages.ts` (`/drop` row).
 - `packages/i18n/src/messages/{dropDetail,bidPricesSheet,join}/{en,am}.json` (V2 keys; V1's `join` keys stay).
-- `e2e/detail.ts`, `e2e/detail.spec.ts` (V2 states, the Sheet check); `packages/ui/src/v1-files.txt` (lines of files
-  rewritten in place).
+- `e2e/detail.ts`, `e2e/detail.spec.ts` (V2 states with the fake live server's lobby and room, the Sheet check).
 - Kept, unrouted: V1 `detail-screen.tsx`, `detail-content.tsx`, `join-sheets.tsx` and their tests (D4).
 - **Outside `owns`, found in Phase 2:** `apps/miniapp/src/test/detail.tsx` (the V1 hosts' helper mounts V1 Detail with
   its own copy set, since `/drop`'s page set is V2's now); `e2e/live-demo.spec.ts` (the demo journey's join step: V2's
@@ -100,10 +107,10 @@ room with a toast. F27a built the logic (`detailBar`, `useJoin`, `joinRefusal`);
 |---|---|---|
 | 1 | `e2e/detail.spec.ts` | every row above with `checkScreen()` in en and am |
 | 3 | `bid-prices-sheet.test.tsx` | a non-default ladder's rows and totals end at `maxSpendSantim`; a mismatch shows the error |
-| 4 (screen) | `join-sheet.test.tsx` › tick | the tick only while not acknowledged; Pay disabled until ticked; the body sent when ticked (MSW) |
-| 5 (views) | `join-sheet.test.tsx` › refusals | each view on screen; `closedBody` only after the end and when nothing may have charged |
+| 4 (screen) | `drop-detail.test.tsx` › the tick gates Pay; the server asks for the tick | the tick only while not acknowledged; Pay disabled until ticked; the body sent when ticked (MSW) |
+| 5 (views) | `drop-detail.test.tsx` › refusals and review (S1, S2/M3) | each view on screen; "Joining has closed"; `closedBody` only after the end and when nothing may have charged |
 | 7 | `drop-detail.test.tsx` + e2e `join-live` | a live join → `/drop/live/?id=` with the toast (the 201's amount), no sheet |
-| 8 | `join-sheet.test.tsx` › limit meter | none while `flags.saferPlay` is off; shown with it on |
+| 8 | `drop-detail.test.tsx` › the limit meter; review M2 | none while `flags.saferPlay` is off; shown with it on; "plenty left" only when it covers |
 | 10 | `e2e/detail.spec.ts` › the Sheet check | focus trap, Escape, focus return on C1b and C2, en and am |
 | 11 | report.md key-to-line list; `pnpm size` | every money line approved/existing; `/drop` < 290 KB |
 
