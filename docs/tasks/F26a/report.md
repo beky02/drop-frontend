@@ -57,9 +57,18 @@ stands in for perf-budget (the owner, 26 Nov).
 - Screens: 11 states × 2 locales; shell screenshots updated (logo mark).
 
 ## Gaps
-- **Real-backend smoke not run:** drop-backend's `make dev` needs 127.0.0.1:5432, held by the owner's local Postgres
-  (PID 1070); the port is fixed in drop-backend's compose file. F26a's flow is in `e2e/live-backend.smoke.ts` (each
-  Join priced from the server's fee; Your drops and winners hidden until B22/B23), ready to run.
+- **Real-backend smoke not run.** The owner freed 5432 and drop-backend's `make dev` started (Postgres, Redis, SMS sink,
+  telebirr mock healthy; seed already present), but its API process died at startup:
+
+  ```
+  app/entrypoints/api.py:350 build_resources → build_telebirr(settings)
+  app/adapters/telebirr/signing.py:87 load_private_key → path.read_bytes()
+  IsADirectoryError: [Errno 21] Is a directory: '.'
+  ```
+
+  so `TELEBIRR_PRIVATE_KEY_PATH` is empty in drop-backend's local config (its `.env` is behind a deny rule here, and
+  is drop-backend's to fix). Nothing on 127.0.0.1:8000 answered; the stack was stopped after. F26a's flow is ready in
+  `e2e/live-backend.smoke.ts` (each Join priced from the server's fee; Your drops and winners hidden until B22/B23).
 - Upcoming countdowns use phone time until a live drop on the screen has been followed (then its offset, review L3).
 - Home reads the lists' first page (20; F25's query): enough for Home; F26b raises paging for its chip counts.
 
