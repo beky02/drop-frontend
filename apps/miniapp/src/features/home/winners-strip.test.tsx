@@ -100,6 +100,14 @@ describe("Recent winners (F26a AC6)", () => {
     );
   });
 
+  it("money is never cut: the prize line wraps rather than truncate, the amount on one line", async () => {
+    await open();
+    const section = await screen.findByRole("region", { name: "Recent winners" });
+    const [prize] = within(section).getAllByText(/^Prize worth/, { selector: "span" });
+    expect(prize!).not.toHaveClass("truncate");
+    expect(prize!.textContent).toContain("ETB\u00a016,500");
+  });
+
   it("a failed read hides the section (once the read has failed, not while it waits)", async () => {
     mock.use("winners:NETWORK");
     const { client } = await open({

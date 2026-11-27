@@ -57,9 +57,10 @@ export function WinnerCard({ winner }: { winner: Schemas["Winner"] }) {
         <span className="truncate text-v2-body font-bold">{winner.productName}</span>
         {/* The winner's spend beside what the prize was worth; the foot keeps the full width for the mask (D4). */}
         <span className="mt-0.5 flex items-center justify-between gap-s-3">
-          <span className="min-w-0 truncate text-caption text-text-3">
+          {/* Wraps, never cut: it carries an amount (the amount itself kept on one line). */}
+          <span className="min-w-0 text-caption text-text-3">
             {winner.referencePriceSantim !== null
-              ? `${common("prizeWorth")} ${etb(winner.referencePriceSantim)}`
+              ? `${common("prizeWorth")} ${etb(winner.referencePriceSantim).replace(/ /g, "\u00a0")}`
               : null}
           </span>
           <span className="inline-flex h-6.5 shrink-0 items-center gap-1.25 rounded-pill bg-yellow-tint px-2.5 text-micro font-bold text-yellow-text">
