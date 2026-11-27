@@ -322,16 +322,12 @@ test("the demo journey: Home → join → waiting room → live → result → H
   const live = await openHome(page, request, testInfo);
   await demo(page, "Fast drop (~2 min)");
 
-  // Home's Starting soon (V2, F26a) → A3 → A4: the entry fee from the mock's balance.
+  // Home's Starting soon (V2, F26a) → Detail with the join sheet open (V2, F27b): the entry fee from the mock's balance.
   await galaxyCard(page, "soon").getByRole("link", { name: "Join · ETB 10" }).click();
   await expect(page).toHaveURL(new RegExp(`/drop/\\?(id=${LIVE_DROP}|code=DR-)`));
-  await page.getByRole("button", { name: "Join drop · ETB 10" }).click();
-  const a4 = page.getByRole("dialog", { name: "Pay the entry fee to join" });
-  await a4.getByRole("button", { name: "Pay ETB 10 & join" }).click();
-  const joined = page.getByRole("dialog", { name: "You're in!" });
-  await expect(joined).toBeVisible();
-  await page.waitForTimeout(600); // the sheet's opening latch: a tap inside it is a double tap (F06f)
-  await joined.getByRole("button", { name: "Go to waiting room" }).click();
+  const join = page.getByRole("dialog", { name: "Join this drop" });
+  await join.getByRole("button", { name: "Pay ETB 10 & join" }).click();
+  // You're in (C4) is F27c's: until then a pay join goes on to the waiting room (F27b plan D9).
 
   // B1 counts down to the start; its readiness card shows the balance after the fee (ETB 85 − 10).
   await expect(page).toHaveURL(new RegExp(`/drop/wait/\\?id=${LIVE_DROP}`));

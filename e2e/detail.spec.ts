@@ -1,23 +1,51 @@
+import { expect } from "@playwright/test";
 import { checkScreen } from "./check-screen";
 import { DETAIL_STATES, JOIN_STATES, reachDetailState, reachJoinState } from "./detail";
 import { screenUse, test } from "./fixtures";
-import { LOCALES } from "./routes";
+import { LOCALES, MESSAGES } from "./routes";
 
-// A3 Detail, A4, A4b, the Joined sheet, G4, G5 and the join's pages (F04b): every state, in en and am (F20e).
+// V2 Detail (C1), C1b and C2 (F27b): every state in en and am at 360×800 (F27 AC 1, minus C4: F27c), and the Sheet's
+// focus trap, Escape and focus return in a real browser on C1b and C2 (AC 10; F20f, dropped, never built one).
 for (const locale of LOCALES) {
   test.describe(`Detail and join in ${locale}`, () => {
     test.use(screenUse(locale));
     for (const state of DETAIL_STATES) {
-      test(`detail-${state}-${locale}`, async ({ page }, testInfo) => {
-        await reachDetailState(page, locale, state);
+      test(`detail-${state}-${locale}`, async ({ page, request }, testInfo) => {
+        await reachDetailState(page, locale, state, { request, testInfo });
         await checkScreen(page, testInfo, { name: `detail-${state}`, locale });
       });
     }
     for (const state of JOIN_STATES) {
-      test(`join-${state}-${locale}`, async ({ page }, testInfo) => {
-        await reachJoinState(page, locale, state);
+      test(`join-${state}-${locale}`, async ({ page, request }, testInfo) => {
+        await reachJoinState(page, locale, state, { request, testInfo });
         await checkScreen(page, testInfo, { name: `join-${state}`, locale });
       });
     }
+
+    test(`the Sheet holds focus, closes on Escape and gives focus back (C1b, C2) in ${locale}`, async ({
+      page,
+      request,
+    }, testInfo) => {
+      const copy = MESSAGES[locale];
+      await reachDetailState(page, locale, "enough", { request, testInfo });
+      for (const opener of [
+        page.getByRole("button", { name: new RegExp(copy.dropDetail.seePrices) }),
+        page.getByRole("button", { name: copy.dropDetail.join.replace("{entry}", "ETB 10") }),
+      ]) {
+        await opener.click();
+        const sheet = page.getByRole("dialog");
+        await expect(sheet).toBeVisible();
+        // Focus starts inside, and Tab never leaves the sheet.
+        for (let i = 0; i < 8; i++) {
+          expect(await sheet.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(
+            true,
+          );
+          await page.keyboard.press("Tab");
+        }
+        await page.keyboard.press("Escape");
+        await expect(sheet).toBeHidden();
+        await expect(opener).toBeFocused();
+      }
+    });
   });
 }

@@ -1,16 +1,17 @@
 ---
 id: F27b
 title: "Detail, bid prices, join sheet, You're in (the screens)"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F27a]
 lane: B # split from F27 at its plan gate (27 Nov 2026): F27 → F27a → F27b
 backend: [B19, B20]
 owns:
   - apps/miniapp/app/drop/page.tsx
-  - apps/miniapp/app/drop/joined/page.tsx
   - apps/miniapp/src/features/drop/**
   - apps/miniapp/src/features/join/**
-  - apps/miniapp/src/routes.ts # the `/drop` and `/drop/joined` rows only
+  - apps/miniapp/src/routes.ts # the `/drop` row only
+  - apps/miniapp/src/lib/page-messages.ts # the `/drop` row only
+  - packages/api/src/mocks/areas/join/** # only if an e2e refusal state needs a mock case
   - packages/i18n/src/messages/dropDetail/*
   - packages/i18n/src/messages/bidPricesSheet/*
   - packages/i18n/src/messages/join/* # V2 keys beside the V1 keys other screens still read
@@ -23,7 +24,7 @@ owns:
   - e2e/detail.ts # rewritten or deleted
   - e2e/detail.spec.ts
   - docs/tasks/F27b/**
-frames: ["V2Detail", "V2DetailLow", "V2DetailJoined", "A3cLive", "A3bPrices", "V2Join", "V2JoinLive", "V2Joined"]
+frames: ["V2Detail", "V2DetailLow", "V2DetailJoined", "A3cLive", "A3bPrices", "V2Join", "V2JoinLive"]
 touches_money: true
 touches_live: true # Detail's lobby clock, C4's server-offset countdown, the bar from `joinOpen`
 touches_ui: true
@@ -48,7 +49,12 @@ sheet unrouted; `e2e/detail.spec.ts` for every state in en and am; the real-brow
 focus return) on C1b and C2, written new (F20f, superseded, never built one).
 
 ## Acceptance criteria
-The parent's AC 1, 3, 4 (the screen half), 5 (the views on screen), 7, 8, 10 and 11, as written there.
+The parent's AC 1 (minus C4's two states: F27c), 3, 4 (the screen half), 5 (the views on screen, as the owner answered:
+no "not charged" line except `states.closedBody` for JOIN_CLOSED after the end, and only when `joinRefusal`'s
+`nothingCharged` holds), 7, 8, 10 and 11 (for `/drop`), as written there.
+
+**Split at this task's plan gate (27 Nov 2026, ~4.5–5 h):** C4 You're in and the real-backend join flow go to
+[F27c](../F27c/spec.md).
 
 ## Notes (from F27's plan gate, 27 Nov 2026: for the owner before this task starts)
 - **"Nothing was charged" on a refusal:** only `states.closedBody` (JOIN_CLOSED after the end) is an approved line.

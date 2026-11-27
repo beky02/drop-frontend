@@ -9,7 +9,9 @@
 // `onLimits`) and `claim.editPhone` (G7): only a page that renders those variants needs `live` / `claim` for them.
 import type { Namespaces } from "@drop/i18n";
 import { messages as claim } from "@drop/i18n/messages/claim";
+import { messages as bidPricesSheet } from "@drop/i18n/messages/bidPricesSheet";
 import { messages as detail } from "@drop/i18n/messages/detail";
+import { messages as dropDetail } from "@drop/i18n/messages/dropDetail";
 import { messages as fairness } from "@drop/i18n/messages/fairness";
 import { messages as dropCard } from "@drop/i18n/messages/dropCard";
 import { messages as drops } from "@drop/i18n/messages/drops";
@@ -33,8 +35,8 @@ export const PAGE_MESSAGES = {
   drops: { drops, dropCard, home },
   /** `/welcome` (A1). */
   welcome: { welcome },
-  /** `/drop`: Detail, the join sheets (`live.dailyLink`, the top-up), `PhaseBadge` (`live`), `Chip` (`home`). */
-  drop: { detail, home, join, live, topup },
+  /** `/drop`: V2 Detail (F27b), C1b (`bidPricesSheet`), C2 (`join`), the sr-only title and not-found (`detail`). */
+  drop: { dropDetail, bidPricesSheet, join, detail },
   /** `/drop/wait`: the waiting room, `StartCountdown`, the top-up sheet (`join`, `live`, `topup`), `Chip`. */
   wait: { wait, detail, home, join, live, topup },
   /** `/drop/live`: the room, the bid and top-up sheets, the ui's live parts, `PhaseBar` (`detail`), `Chip` (`home`). */
