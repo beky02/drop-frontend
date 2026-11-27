@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { MOCK_BASE_URL } from "../packages/api/src/constants";
+import { defaultConfig } from "../packages/api/src/mocks/areas/config/fixtures";
 import { ROUTES, titleFor, urlFor } from "./routes";
 
 // The build that ships gets a browser run too: `pnpm verify` serves the live build to this project before it
@@ -33,6 +34,10 @@ test.describe("live build", () => {
               headers: { "Access-Control-Allow-Origin": "*" },
             })
           : api.fallback(),
+      );
+      // ConfigGate reads the public `/config` at boot (F25): answered as a phase-1 backend would.
+      await page.route(/\/v1\/config$/, (api) =>
+        api.fulfill({ json: defaultConfig(), headers: { "Access-Control-Allow-Origin": "*" } }),
       );
       await page.goto(urlFor(route));
       // No session outside telebirr, so nobody can consent: /welcome sends the visitor Home (F02c).

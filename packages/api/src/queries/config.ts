@@ -1,5 +1,33 @@
-// The `config` area's reads (`/config`, from contract 0.13.x, F22a's path rule): none yet. Its first query goes here, its keys in the part.
+// The `config` area's reads (`/config`, from contract 0.13.1, F22a's path rule): the app's remote config (F25).
+import { queryOptions } from "@tanstack/react-query";
+import { asSpectator, type ApiClient } from "../client";
+import { unwrap } from "../problem";
+import type { components } from "../schema";
 import type { QueryPart } from "./keys";
 
-/** `config`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
-export const configPart = { keys: {}, spectatorRoots: [] } satisfies QueryPart;
+export type AppConfig = components["schemas"]["Config"];
+
+const keys = {
+  /** `GET /config`: public, the same for everyone (its Authorization header is ignored), so `signedIn: false`. */
+  config: ["config", "app", false] as const,
+};
+
+/** `config`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). Public: kept across identities. */
+export const configPart = { keys, spectatorRoots: ["config"] } satisfies QueryPart;
+
+/** As the server caches it (`Cache-Control: public, max-age=60`): a minute fresh, then a focus or remount reads it again. */
+export const CONFIG_STALE_MS = 60_000;
+
+/**
+ * `GET /config` (0.13.1): flags, money, consent, the rules the forms check, the default drop and `minAppBuild`. Sent
+ * without a token (`asSpectator`): public, so one answer serves every user. The caller falls back to its bundled copy
+ * while it loads or when it fails (F25 `useConfig`).
+ */
+export function configQuery(api: ApiClient) {
+  return queryOptions({
+    queryKey: keys.config,
+    staleTime: CONFIG_STALE_MS,
+    queryFn: ({ signal }): Promise<AppConfig> =>
+      unwrap(api.GET("/config", { signal, middleware: [asSpectator] })),
+  });
+}

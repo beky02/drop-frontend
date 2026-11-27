@@ -50,10 +50,18 @@ describe("design sample data", () => {
     expect(db.wallet.balanceSantim).toBe(8500);
   });
 
-  it("Galaxy A17: the golden fee ladder and phases, max spend ETB 168, 1,284 joined, live in the Hot phase", () => {
+  it("Galaxy A17: the golden fee ladder and phases then Last call, max spend ETB 168, 1,284 joined, live in the Hot phase", () => {
     const galaxy = db.drops[FIXTURE_IDS.galaxy];
     const { fees, maxSpend } = goldenLadder();
-    const { phases, maxDurationS } = goldenPhases();
+    const golden = goldenPhases();
+    // A V2 drop (F25, 0.13.0 B26): the golden four, named, then Last call 0:10 from 60 min, and no hard stop.
+    const kinds = ["WARMUP", "HEATING", "HOT", "FINAL"] as const;
+    const phases = [
+      ...golden.phases.map((phase, i) => ({ ...phase, kind: kinds[i] })),
+      { fromS: 3600, resetS: 10, kind: "LAST" },
+    ];
+    const maxDurationS = null;
+    expect(golden.maxDurationS).toBe(10800); // the other sample drops keep the golden stop
     expect(galaxy).toMatchObject({
       status: "LIVE",
       entryFeeSantim: 1000,

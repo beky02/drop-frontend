@@ -52,7 +52,7 @@ export const OPERATIONS = {
     errors: {
       400: ["SIGNUP_TOKEN_INVALID"],
       404: ["NOT_FOUND"],
-      409: ["HANDLE_TAKEN"],
+      409: ["HANDLE_TAKEN", "FLAG_OFF"],
       422: ["HANDLE_INVALID", "VALIDATION"],
       429: ["RATE_LIMITED"],
       503: ["INTERNAL"],

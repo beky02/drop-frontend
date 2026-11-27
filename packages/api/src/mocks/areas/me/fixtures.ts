@@ -1,7 +1,9 @@
 // The sample user, Selam_42: profile, consent, preferences and limits.
 import type { components } from "../../../schema";
+import { createFixtures as createAwardsFixtures } from "../awards/fixtures";
+import { dropCode } from "../drops/fixtures";
 import { createFixtures as createJoinFixtures } from "../join/fixtures";
-import { ETB, FIXTURE_IDS, sum, type Sample } from "../sample";
+import { ETB, FIXTURE_IDS, OWN_PHONE, sum, type Sample } from "../sample";
 
 type S = components["schemas"];
 
@@ -18,6 +20,7 @@ export const consentRequiredOf = (me: Pick<S["Me"], "consentVersion" | "currentC
 export function createFixtures(sample: Sample) {
   // Today's and this month's spend are what the user spent in the drops they joined (join's sample registrations).
   const { myDrops } = createJoinFixtures(sample);
+  const claim = createAwardsFixtures(sample).claims[FIXTURE_IDS.won]!;
   const me: S["Me"] = {
     userId: FIXTURE_IDS.user,
     handle: "Selam_42",
@@ -47,6 +50,21 @@ export function createFixtures(sample: Sample) {
     excludedUntil: null,
     // Paid bids only (ADR-F09): no tokens. The contract still requires the field (request 018).
     freeTokens: 0,
+    // 0.13.0 (B20, B22): her own number's last three digits (her screens only, O15), a phone login, Home's numbers.
+    phoneMaskedOwn: `+251 9•• ••• ${OWN_PHONE.slice(-3)}`,
+    verification: "SMS",
+    stats: { dropsJoined: Object.keys(myDrops).length, wins: 1, monthWins: 1 },
+    onboarding: { dropJoined: true, checklistHidden: false },
+    // D1's prize, not yet claimed (awards' sample claim).
+    pendingClaim: {
+      dropId: claim.dropId,
+      code: dropCode(claim.dropId),
+      productName: "Galaxy A17",
+      status: "UNCLAIMED",
+      claimDeadline: claim.claimDeadline,
+    },
+    entryFeeAcknowledged: true,
+    unreadNotifications: 0,
   };
   return { me };
 }

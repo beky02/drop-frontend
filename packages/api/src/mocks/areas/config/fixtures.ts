@@ -11,9 +11,21 @@ const URLS = (page: string) => ({
   en: `https://drop.test/en/${page}`,
 });
 
-export const createFixtures = () => ({});
+/** The mock's `/config` (F25): state, so a test (or the tab's preset) can flip a flag, `money.demo` or `minAppBuild`. */
+export const createFixtures = () => ({ config: defaultConfig() });
 
 /** A fresh copy each time: a test that changes the answer never changes the next one's. */
+/**
+ * drop-backend's text rules as `/config` serves them (app/core/text_rules.py, contract 0.13.4): Latin `A-Za-z`, and
+ * the Ethiopic letters below; a handle is one script, starts with a letter, 3–16 long, at most 5 digits; a claim name
+ * is 3–60 letters, spaces and . ' -, starting with a letter.
+ */
+const ETHIOPIC =
+  "ሀ-ቈቊ-ቍቐ-ቖቘቚ-ቝበ-ኈኊ-ኍነ-ኰኲ-ኵኸ-ኾዀዂ-ዅወ-ዖዘ-ጐጒ-ጕጘ-ፚᎀ-ᎏⶀ-ⶖⶠ-ⶦⶨ-ⶮⶰ-ⶶⶸ-ⶾⷀ-ⷆⷈ-ⷎⷐ-ⷖⷘ-ⷞꬁ-ꬆꬉ-ꬎꬑ-ꬖꬠ-ꬦꬨ-ꬮ";
+const LATIN = "A-Za-z";
+const HANDLE_PATTERN = `^(?!(?:[^0-9]*[0-9]){6})(?:[${LATIN}][${LATIN}0-9_]{2,15}|[${ETHIOPIC}][${ETHIOPIC}0-9_]{2,15})$`;
+const CLAIM_NAME_PATTERN = `^[${LATIN}${ETHIOPIC}][${LATIN}${ETHIOPIC} .'\\-]{2,59}$`;
+
 export const defaultConfig = (): S["Config"] => ({
   flags: {
     otpLogin: true,
@@ -30,24 +42,22 @@ export const defaultConfig = (): S["Config"] => ({
   },
   phone: { countryCode: "+251", nationalLength: 9, leadingDigits: ["7", "9"] },
   otp: { codeLength: 6, ttlS: 300, resendAfterS: 60, maxTries: 3, lockoutS: 600, voice: false },
-  handle: {
-    minLength: 3,
-    maxLength: 20,
-    pattern: "^[\\u0041-\\u005a\\u0061-\\u007a\\u0030-\\u0039_]+$",
-  },
-  claimName: { minLength: 2, maxLength: 60, pattern: "^[^\\u0000-\\u001f]+$" },
+  handle: { minLength: 3, maxLength: 16, pattern: HANDLE_PATTERN },
+  claimName: { minLength: 3, maxLength: 60, pattern: CLAIM_NAME_PATTERN },
   bid: { decisionCeilingMs: 3000 },
   live: { minPingIntervalMs: 2000 },
-  support: { phone: "+251 11 000 0000", callsFrom: "08:00–20:00", chatUrl: null },
+  support: { phone: "+251 11 000 0000", callsFrom: "+251 11 000 0001", chatUrl: null },
   links: { webHost: "drop.test", shareHost: "drop.test" },
   defaultDrop: {
     entryFeeSantim: ETB(10),
     ladderSantim: [...LADDER],
+    // The contract's five defaults (`Phase.kind`): "Last call" 0:10 from 60 min (B26, served as pending).
     phases: [
       { fromS: 0, resetS: 300, kind: "WARMUP" },
       { fromS: 1200, resetS: 180, kind: "HEATING" },
       { fromS: 2100, resetS: 60, kind: "HOT" },
       { fromS: 2700, resetS: 30, kind: "FINAL" },
+      { fromS: 3600, resetS: 10, kind: "LAST" },
     ],
     maxSpendSantim: ETB(10) + sum(LADDER),
   },

@@ -1,7 +1,7 @@
 ---
 id: F25
 title: "Fake server for the core loop, /config"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F23]
 lane: B
 backend: [B17, B18] # live: /config (B18); the fields below go live with B19, B20, B22, B24, B26
@@ -105,8 +105,12 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 - **The owner, 26 Nov 2026 (plan §2 speed-up):** F25 adds a real-backend smoke e2e: drop-backend running locally
   (`make dev` in `../drop-backend`), the mini-app with `NEXT_PUBLIC_API_MODE=live`, through phone login with demo money,
   the drop list, join and bid. It documents how to run it so each later screen task runs its own flow the same way.
-- `APP_BUILD` vs `minAppBuild`: nothing in the docs says what the app's build number is. This spec makes it a hand-raised
-  integer; the owner confirms at the plan gate, and drop-backend's setting uses the same numbers.
+- `APP_BUILD` vs `minAppBuild` (**the owner, 27 Nov 2026**): `APP_BUILD` is a hand-raised integer starting at 1, in one
+  place in the code (`apps/miniapp/src/config/app-build.ts`), raised by hand only when a release must force old copies
+  to reload; drop-backend's `minAppBuild` uses the same numbers.
+- **Split at the plan gate (27 Nov 2026, past ~4 h):** F25 keeps `/config`, the fixtures, by-code and the smoke;
+  [F25a](../F25a/spec.md) takes safer-play hiding and the join's tick and order (AC 3, 4); [F25b](../F25b/spec.md)
+  takes paging, the bid log and the sim (AC 5's rest, AC 7).
 - Plan §3 lists only F23 and F28 for `apps/miniapp/src/lib/live-demo/*`; this task edits `sim.ts` too (lane B, after
   F23, before F28), so the PM never pairs it with F28.
 - Gate: docs/v2/plan.md §4. Copy: English and Amharic in the task's own namespace; money lines only from
