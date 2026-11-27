@@ -58,10 +58,15 @@ touch. Proposed for F12. Not decided yet.
 - [x] **The owner (or a11y): axe's best-practice rules in `checkScreen()`** Decided 26 Nov 2026: on V2 routes and the shell only, from F24; V1 screens exempt until F36. (`aria-dialog-name`, `empty-heading`,
   `heading-order`, `landmark-unique`): today it runs WCAG tags only; these may fail V1 screens (`F20c A9`). Take before
   F24's kit, or leave.
-- [ ] **The owner, at F11's scope (admin, V14): a reusable product library?** F11's V1 spec lists "Products CRUD with
-  reference-price evidence upload"; drop-backend's B19 (27 Nov 2026) has admin create take `product.category`,
-  `imageSmall`, `imageMedium` and `referencePriceSantim` inline, with no `/admin/products` route. We told B19 inline is
-  fine for now; if the owner wants a product library or an evidence upload, F11 raises a contract request then.
+- [ ] **F11's scope (admin, V14): products come from DROP's catalogue, not the console.** The owner decided at
+  drop-backend's B19a plan gate (27 Nov 2026): `POST /admin/drops` takes `productId` only; products (`category`,
+  `imageSmall`, `imageMedium`, `referencePriceSantim`) come from the catalogue seed or SQL; no admin product route.
+  Admin create's 201 carries the drop's `code` and the product's category and sizes. F11's V1 line "Products CRUD
+  with reference-price evidence upload" is out unless the owner reopens it at F11's scope (then a contract request).
+- [ ] **The next contract sync (0.13.7, drop-backend's B19a: drop codes and catalogue fields):** normalise a typed
+  drop code before calling by-code (paths are logged; `dropByCodeQuery` and `useDropId` from F25); pair the server
+  deploy with our 0.13.7 sync (an older mini-app can't open the new `?code=` share links); request 012's images are
+  left out when absent (show `image`).
 - [ ] **drop-backend, request 014** (top-up final status): blocks [F04g](F04g/spec.md) (F04e's part B and A3), which
   blocks real top-ups. More urgent since 24 Nov 2026: every bid is paid from the balance (ADR-F09).
 - [ ] **drop-backend, request [020](../contract-requests/020-repeat-while-in-progress.md)** (what a repeat of an
