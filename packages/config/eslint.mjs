@@ -161,7 +161,6 @@ export default defineConfig([
       "packages/i18n/src/provider.tsx",
       "packages/i18n/src/provider.test.tsx",
       "apps/miniapp/src/state/storage.ts",
-      "apps/miniapp/src/state/storage.test.ts",
     ],
     rules: { "no-restricted-globals": "off", "no-restricted-properties": "off" },
   },
