@@ -26,6 +26,16 @@ vi.mock("next/link", () => ({
   },
 }));
 
+// A live row's clock follows the drop on the live connection (live-cards.test.tsx covers it): here, not followed.
+vi.mock("../drops/live-clock", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../drops/live-clock")>()),
+  useFollowedDrop: () => ({
+    ref: () => {},
+    live: { remainingMs: () => null, lobby: null, snapshot: null },
+    followed: false,
+  }),
+}));
+
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
 afterEach(() => mock.reset());
@@ -81,9 +91,16 @@ describe("Your drops' state line (F26a): the server's numbers only", () => {
       tone: "green",
     });
     expect(rowState(row({ ...live, mine: { bidsUsed: 2 }, leaderHandle: "Meron_19" }))).toEqual({
-      key: "mOutbid",
+      key: "mOut",
       tone: "amber",
+      feeSantim: 200,
     });
+    // No bid left (no next fee): "Outbid" alone.
+    expect(
+      rowState(
+        row({ ...live, mine: { bidsUsed: 10, nextFeeSantim: null }, leaderHandle: "Meron_19" }),
+      ),
+    ).toEqual({ key: "mOutbid", tone: "amber" });
     // In, no bid yet: not outbid, whoever leads.
     expect(rowState(row({ ...live, leaderHandle: "Meron_19" }))).toEqual({
       key: "mIn",
@@ -107,6 +124,23 @@ describe("Your drops (F26a)", () => {
       "href",
       "/me/drops/",
     );
+  });
+
+  it("outbid in a live drop: Outbid · bid back with the next bid's fee from the server, to the room", async () => {
+    const live = row({
+      status: "LIVE",
+      deadlineAt: "2026-11-27T12:00:00.000Z",
+      mine: { bidsUsed: 3, nextFeeSantim: 500 },
+      leaderHandle: "Meron_19",
+    });
+    await openScreen((deps) => <YourDrops {...deps} />, {
+      mocked: true,
+      answer: answering([live]),
+    });
+    const section = await screen.findByRole("region", { name: "Your drops" });
+    const card = within(section).getByRole("link", { name: /LG 55/ });
+    expect(card.textContent?.replaceAll("\u00a0", " ")).toContain("Outbid · bid back ETB 5");
+    expect(card.getAttribute("href")).toMatch(/^\/drop\/live\//);
   });
 
   it("no drops: no section", async () => {

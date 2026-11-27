@@ -17,17 +17,15 @@ subscriptions per connection, opened as cards come into view and closed when the
 and its tests go.
 
 ## Doc conflicts and decisions
-Asked (PM message, 27 Nov; defaults used until answered):
-- **Q1 `home.mOut`** "Outbid · bid back ETB {fee}" is not in money-copy. Default: the outbid mini card says "Outbid"
-  alone (`home.mOutbid`), no amount, until the owner approves the line.
-- **Q2 "1 of 1 done"** while practice is hidden: default keep it (the approved `home.gsDone` template, total 1).
-- **Q3 LAST card label:** "Last call" alone (`common.phaseLast`) until `dropCard.phaseLast` is approved.
-- **Q4 e2e list scenarios** (asked whose file): Home needs none. Its states come from existing scenarios
-  (`drops:NETWORK`, `winners:NETWORK`, `myDrops:NETWORK`), `window.__dropMocks.db` edits and `holdRequests`.
-  F26b's list cases are vitest (`server.use`) + db edits too.
-- **Q5 owns additions:** page-messages `/` row, `e2e/shell.spec.ts`, `v1-files.txt` (in the spec now), and the
-  kit files below.
-- **Q6 panel:** add live-clock-reviewer and contract-keeper, drop security? (asked).
+Asked (PM message, 27 Nov) and **answered by the owner** (money-copy, main `eaefb77`, 27 Nov):
+- **Q1 `home.mOut`** "Outbid · bid back ETB {fee}" **approved**: the outbid mini card says it with
+  `mine.nextFeeSantim` (formatEtb); with no next fee (no bid left) "Outbid" alone (`home.mOutbid`).
+- **Q2** "1 of 1 done" while practice is hidden: **kept** (F35 makes it 1 of 2).
+- **Q3** `dropCard.phaseLast` "Last call · resets to {time}" **approved**: the kit's chip already words LAST that way.
+  `dropCard.moved` / `movedOpen` **approved**: a postponed card (F25's `postponedFromStartAt`) says "Moved to {when}"
+  (joined: `moved`, else `movedOpen`), added to `dropCard` after F25.
+- **Q4 e2e list scenarios:** Home needs none (existing scenarios, `__dropMocks.db` edits, `holdRequests`).
+- **Q5 owns additions**, **Q6 panel**: with the PM.
 
 Decided here (the order of truth: design-spec §2 > 05-design-system and the kit > boards; the contract for data):
 - **D1 Lists on Home:** every live card (AC4's 14 live drops need them), the first **2** upcoming (as the board), the

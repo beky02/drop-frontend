@@ -5,7 +5,7 @@
 // outbid, or in. A live row's clock follows the drop through the cards' slots (one channel per drop, shared with its
 // DropCard). Hidden while loading, when empty, or when the read failed (only this section).
 import type { Schemas } from "@drop/api";
-import { useDateLine, useT } from "@drop/i18n";
+import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
 import { MiniDropCard } from "@drop/ui/kit";
 import { useId } from "react";
@@ -20,10 +20,18 @@ type Row = Schemas["MyDropRow"];
 const isRunning = (row: Row) => row.status === "LIVE" || row.status === "PAUSED";
 
 /** The row's state line and tone, from the server's numbers only (never optimistic, CLAUDE.md rule 2). */
-export function rowState(row: Row): { key: "mLead" | "mOutbid" | "mIn"; tone: "green" | "amber" } {
+export function rowState(
+  row: Row,
+):
+  | { key: "mLead" | "mIn"; tone: "green" }
+  | { key: "mOut"; tone: "amber"; feeSantim: number }
+  | { key: "mOutbid"; tone: "amber" } {
   if (isRunning(row) && row.mine.isLeader) return { key: "mLead", tone: "green" };
   if (isRunning(row) && row.mine.bidsUsed > 0 && row.leaderHandle !== null) {
-    return { key: "mOutbid", tone: "amber" };
+    // "Outbid · bid back ETB 10" with the next bid's fee from the API (the owner, 27 Nov); no bid left: "Outbid".
+    return row.mine.nextFeeSantim === null
+      ? { key: "mOutbid", tone: "amber" }
+      : { key: "mOut", tone: "amber", feeSantim: row.mine.nextFeeSantim };
   }
   return { key: "mIn", tone: "green" };
 }
@@ -55,6 +63,7 @@ function StartBadge({ row }: { row: Row }) {
 
 export function YourDrops(deps: HomeDeps) {
   const t = useT("home");
+  const etb = useFormatEtb();
   const id = useId();
   const mine = useMyDrops(deps);
   const rows = mine.data?.items ?? [];
@@ -74,7 +83,9 @@ export function YourDrops(deps: HomeDeps) {
                 name={row.product.name}
                 imageUrl={row.product.imageSmall}
                 badge={isRunning(row) ? <LiveBadge row={row} /> : <StartBadge row={row} />}
-                stateLine={t(state.key)}
+                stateLine={
+                  state.key === "mOut" ? t("mOut", { fee: etb(state.feeSantim) }) : t(state.key)
+                }
                 tone={state.tone}
                 href={href}
                 Link={ShellLink}

@@ -20,3 +20,4 @@
 | Your drops › the state line: leading, outbid, in | "outbid" without a bid of the user's → 1 failed |
 | Get started › hidden for good: no card | `checklistHidden` ignored → 1 failed |
 | Get started › folding hides the steps for this visit | folding does nothing → 1 failed |
+| Your drops › outbid: Outbid · bid back with the next bid's fee | the spent amount in place of `nextFeeSantim` → 1 failed |

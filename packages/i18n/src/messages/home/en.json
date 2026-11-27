@@ -41,5 +41,6 @@
   "soon": "Starting soon",
   "allDrops": "See all {count} drops",
   "winners": "Recent winners",
-  "wonFor": "Won for"
+  "wonFor": "Won for",
+  "mOut": "Outbid · bid back {fee}"
 }
