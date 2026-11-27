@@ -40,6 +40,10 @@ room with a toast. F27a built the logic (`detailBar`, `useJoin`, `joinRefusal`);
   on a break / limits → the V1 lines they had (safer play is off in phase 1); offline → G3 with Try again (held);
   unknown → `join.errorBody` with Try again (held); failed → `join.failed`.
 
+- **D9 — until F27c builds You're in, a pay join goes on to the waiting room** (`/drop/wait/?id=`), not to the
+  `/drop/joined` placeholder: the demo journey (`e2e/live-demo.spec.ts`) walks Home → join → waiting room in one page
+  load (a reload would reset the mock), and a player is better served by the room than by a placeholder. F27c switches it.
+
 ## Design
 - Route `/drop` (`app/drop/page.tsx`) → `features/drop/drop-detail.tsx` `DetailRoute`: `<Suspense>` + `useDropId()`
   (`?code=`/`?id=`; resolving → loading; error → G3; unavailable → not found) → `dropQuery(api, id, signedIn)`.
@@ -88,7 +92,8 @@ room with a toast. F27a built the logic (`detailBar`, `useJoin`, `joinRefusal`);
   rewritten in place).
 - Kept, unrouted: V1 `detail-screen.tsx`, `detail-content.tsx`, `join-sheets.tsx` and their tests (D4).
 - **Outside `owns`, found in Phase 2:** `apps/miniapp/src/test/detail.tsx` (the V1 hosts' helper mounts V1 Detail with
-  its own copy set, since `/drop`'s page set is V2's now).
+  its own copy set, since `/drop`'s page set is V2's now); `e2e/live-demo.spec.ts` (the demo journey's join step: V2's
+  sheet, opened by the card's link, then on to the waiting room, D9).
 
 ## Acceptance criteria → tests
 | AC (parent) | Test | Proves |

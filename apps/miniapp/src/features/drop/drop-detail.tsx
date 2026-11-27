@@ -3,8 +3,9 @@
 // C1 Detail (`/drop?code=`, else `?id=`; the boards V2Detail, V2DetailLow, V2DetailJoined, A3cLive; F27b), with C1b
 // (`?sheet=prices`) and C2 (`?sheet=join`) over it. What the drop can cost comes before anything else; the sticky bar is
 // F27a's `detailBar` on the server's now; the join is F27a's `useJoin`, owned here so its key and its Retry-After hold
-// outlive the sheet. A pay join lands on You're in (`/drop/joined`, F27c); a live join lands in the room with the toast
+// outlive the sheet. A pay join lands on the waiting room (You're in is F27c's); a live join lands in the room with the toast
 // and no extra sheet (design-spec §2.8). Nothing shows joined, a lower balance or a charge before the server says so.
+// (A pay join lands on You're in once F27c builds it; until then on the waiting room.)
 import {
   dropQuery,
   meQuery,
@@ -209,7 +210,8 @@ function Detail({
             });
             router.push(links.live);
           } else {
-            router.push(dropHref("/drop/joined", drop) ?? links.wait);
+            // You're in (C4) is F27c's: until it lands, a pay join goes on to the waiting room (plan D9).
+            router.push(links.wait);
           }
         },
         onError: (error, variables) => {
@@ -368,10 +370,12 @@ function DetailLoading() {
 
 function NotFound() {
   const detail = useT("detail");
+  // The page's h1 stays its title (as in the exported HTML and every read state); the visible heading says why.
   return (
-    <main className="flex min-h-dvh flex-col bg-white px-s-6 pt-s-9">
-      <EmptyState title={detail("notFound")} />
-      <h1 className="sr-only">{detail("notFound")}</h1>
-    </main>
+    <Page>
+      <div className="pt-s-6">
+        <EmptyState title={detail("notFound")} />
+      </div>
+    </Page>
   );
 }
