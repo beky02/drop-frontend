@@ -32,7 +32,9 @@ afterEach(() => mock.reset());
 afterAll(() => mock.close());
 
 const row = (
-  over: Partial<Schemas["MyDropRow"]> & { mine?: Partial<Schemas["MyDropRow"]["mine"]> },
+  over: Omit<Partial<Schemas["MyDropRow"]>, "mine"> & {
+    mine?: Partial<Schemas["MyDropRow"]["mine"]>;
+  },
 ) => {
   const { mine, ...rest } = over;
   return {
