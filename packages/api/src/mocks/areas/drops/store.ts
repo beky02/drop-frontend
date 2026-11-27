@@ -17,6 +17,20 @@ export interface DropClose {
   finalHash: string;
 }
 
+/**
+ * The winner's masked number as the server answers it now (0.13.9: "only if the winner opted in, their current
+ * choice"): the user's own win follows `Me.preferences.showMaskedPhone` at read time (keyed on `mine.won`, which a
+ * rename doesn't change, review Q5); another winner's is the mask their bids carried; none without a winner. The one
+ * place the mocks decide it (the result and `GET /winners`).
+ */
+export function winnerMaskNow(db: MockDb, result: MockDb["results"][string]): string | null {
+  if (result.winnerHandle === null) return null;
+  if (result.mine?.won === true) {
+    return db.me.preferences.showMaskedPhone ? db.me.phoneMasked : null;
+  }
+  return result.winnerPhoneMask;
+}
+
 /** A winner has 14 days from the close to claim (TDD, award; as the fixture's D1). */
 const CLAIM_DAYS_MS = 14 * 24 * 3600 * 1000;
 /** The contract's hash format (`DropResult.finalHash`, `PublicBid.hash`). */
@@ -51,6 +65,8 @@ export function closeDrop(db: MockDb, dropId: string, close: DropClose): void {
   const last = feed.at(-1);
   const winner = close.winnerHandle;
   const winnerBids = winner === null ? [] : feed.filter((bid) => bid.handle === winner);
+  // Another winner always has a feed row today (the simulated drop's winner leads, the demo's is Meron_19); the floor of
+  // one only keeps a contract-valid 1–10 if that ever changes.
   const winnerBidsUsed =
     winner === null
       ? null
@@ -85,15 +101,9 @@ export function closeDrop(db: MockDb, dropId: string, close: DropClose): void {
     bidderCount: close.totalBids === 0 ? 0 : Math.max(bidders, winner === null ? 0 : 1),
     winnerBidsUsed,
     winnerSpentSantim,
-    // Only with the winner's opt-in: the user's own choice, else the mask their bids carried.
-    winnerPhoneMask:
-      winner === null
-        ? null
-        : won
-          ? db.me.preferences.showMaskedPhone
-            ? db.me.phoneMasked
-            : null
-          : (winnerBids.at(-1)?.phoneMask ?? null),
+    // Only with the winner's opt-in: the mask another winner's bids carried; the user's own is decided when it is read
+    // (`winnerMaskNow`).
+    winnerPhoneMask: winner === null || won ? null : (winnerBids.at(-1)?.phoneMask ?? null),
     cancelReason: null,
     refundedSantim: null,
     mine: mine ? { won, bidsUsed: mine.bidsUsed, spentSantim: mine.spentSantim } : null,

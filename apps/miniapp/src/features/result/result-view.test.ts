@@ -23,7 +23,7 @@ const result = (overrides: Partial<Result>): Result => ({
   winningBid: { seq: 412, handle: "Abel_77", acceptedAt: "2026-11-21T18:10:30.000Z" },
   bidderCount: 133,
   winnerBidsUsed: 6,
-  winnerSpentSantim: 13_000,
+  winnerSpentSantim: 6300, // ETB 20 + the first six fees (2 + 3 + 5 + 8 + 10 + 15)
   winnerPhoneMask: null,
   cancelReason: null,
   refundedSantim: null,

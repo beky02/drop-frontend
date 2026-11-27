@@ -20,12 +20,17 @@ export function addisDay(iso: string): string {
 }
 
 /**
- * The day whose root holds this drop: the Addis day it ended (0.13.9's `endedAt`: its close, or a cancel after its
- * start, request 017). `null` for a drop with no chain (POSTPONED, cancelled before its start). A server older than
- * 0.13.9 sends no `endedAt` (deploy order: server first), so the close's day then.
+ * When the drop ended (0.13.9's `endedAt`: its close, or a cancel after its start, request 017); null for a drop with no
+ * chain (POSTPONED, cancelled before its start). A server older than 0.13.9 sends no `endedAt` (deploy order: server
+ * first), so its close then — the one place this fallback lives (F36 removes it).
  */
+export function endedAtOf(result: Result): string | null {
+  return result.endedAt ?? result.closedAt;
+}
+
+/** The day whose root holds this drop: the Addis day it ended (`endedAtOf`), or null without one. */
 export function dayOf(result: Result): string | null {
-  const ended = result.endedAt ?? result.closedAt;
+  const ended = endedAtOf(result);
   return ended ? addisDay(ended) : null;
 }
 

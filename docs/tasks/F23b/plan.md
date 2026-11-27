@@ -28,8 +28,10 @@ F29, F30 and F31 build on this.
   opted out in the bids fixtures) `null`; null without a winner.
 - **D3 — the daily root mock lists a drop by `endedAt`** (0.13.9: "its Africa/Addis_Ababa day is the daily root that
   holds `finalHash`, and it equals that root's `drops[].endedAt`"), so the cancelled sample now appears on its day.
-  Fairness's `dayUnknown` view stays for `endedAt: null` (POSTPONED, cancelled before its start); the e2e state that
-  shows it moves from "the cancelled sample" to that sample with `endedAt: null` (cancelled before its start).
+  Fairness's `dayUnknown` view stays for a server older than 0.13.9 (no `endedAt`; on 0.13.9 a result with a final
+  hash always has one); the e2e state that shows it is the cancelled sample without `endedAt` (review S2/Q6). **F4 now
+  shows a drop cancelled after its start with its day's hash** (an existing state; 0.13.9 retires the "can't be shown
+  here yet" line for it).
 - **D4 — the bids mock's 422s** carry `errors[].loc` naming the parameter (the contract's `Problem.errors`), so
   `ProblemExtras` takes `errors`. Cases: `afterSeq` with `order=desc` (even 0), `beforeSeq` without `order=desc`,
   `beforeSeq` < 1, `order` not asc/desc, `afterSeq` < 0, `limit` outside 1–500 or not an integer.
@@ -62,7 +64,7 @@ No screen changes. One e2e state's setup changes (fairness `dayUnknown`, D3); it
 
 | Frame | Route | State | How a test reaches it | Screenshot |
 |---|---|---|---|---|
-| F4 (fairness) | /drop/fairness | dayUnknown | the cancelled sample with `endedAt: null` (cancelled before its start) | fairness-dayUnknown (unchanged) |
+| F4 (fairness) | /drop/fairness | dayUnknown | the cancelled sample without `endedAt` (a server older than 0.13.9) | fairness-dayUnknown (unchanged) |
 
 ## Files
 - `contracts/**`, `packages/api/src/schema.d.ts`, `packages/live/src/ws-types.ts`, `packages/api/src/implemented.gen.ts`:
@@ -86,6 +88,10 @@ No screen changes. One e2e state's setup changes (fairness `dayUnknown`, D3); it
   - `apps/miniapp/src/features/drop/detail.test.tsx` (V1 Detail's share tests) and `packages/api/src/queries.test.ts`:
     the share link by code (D5);
   - `apps/miniapp/src/lib/live-demo/sim.test.ts`: the simulated close's result with the seven fields.
+- **D8 — review fixes:** the mocks decide the user's `winnerPhoneMask` in one place (`winnerMaskNow`, keyed on
+  `mine.won`, which a rename doesn't change), for the result and `GET /winners`; `dropByCodeQuery` normalises what it's
+  given (a phone number sends nothing); `normalizeDropCode` reads `DR7K2Q9` too (0.13.7: "with or without DR-"); the
+  handle's refusals carry `nextChangeAt` / `reason` (always present with their codes).
 - **D7 — the mock's winning bid is the log's last row** when the winner bid it (the mock's feed numbers its seqs on
   from the seeded count, so `seq` = `totalBids` only on the real server); else `totalBids` and the close.
 

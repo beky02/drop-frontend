@@ -209,12 +209,31 @@ describe("F4 Fairness, one drop's log", () => {
   // 0.13.9 (B19b, request 017): `endedAt` gives a drop cancelled after its start its day. (A server older than 0.13.9
   // sends none: the "can't be shown here yet" line, e2e/fairness.ts's dayUnknown.)
   it("a drop cancelled after its start: its final hash, its log and its day's hash (0.13.9's endedAt)", async () => {
+    // Two days back, so its day is over in Addis whatever the clock says (the sample's is under a day back: review Q1).
+    mock.db.results[CANCELLED]!.endedAt = new Date(Date.now() - 2 * 86_400_000).toISOString();
     await open(`/settings/fairness/?id=${CANCELLED}`);
     expect(await screen.findByText("This drop is in that day's hash.")).toBeInTheDocument();
     expect(reads().some(([op]) => op === "GET /public/hash/daily/{date}")).toBe(true);
     expect(
       screen.queryByText("This drop was cancelled. Its day's hash can't be shown here yet."),
     ).not.toBeInTheDocument();
+  });
+
+  it("a server older than 0.13.9 (no endedAt): a cancelled drop's log, but no day (review Q2)", async () => {
+    Reflect.deleteProperty(mock.db.results[CANCELLED]!, "endedAt");
+    await open(`/settings/fairness/?id=${CANCELLED}`);
+    expect(
+      await screen.findByText("This drop was cancelled. Its day's hash can't be shown here yet."),
+    ).toBeInTheDocument();
+    expect(apiLinks()).toEqual([
+      `${MOCK_BASE_URL}/public/drops/${CANCELLED}/log.csv`,
+      `${MOCK_BASE_URL}/drops/${CANCELLED}`,
+    ]);
+    expect(screen.queryByText(/verify_/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText("The commands appear once that day's hash is published."),
+    ).toBeInTheDocument();
+    expect(reads().some(([op]) => op === "GET /public/hash/daily/{date}")).toBe(false);
   });
 
   it("a drop that ended without bids: its genesis hash, 0 bids, nobody bid", async () => {

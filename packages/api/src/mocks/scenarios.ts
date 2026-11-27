@@ -98,6 +98,7 @@ const EXTRA_OWNER = {
   shortfallSantim: "INSUFFICIENT_FUNDS",
   lateByMs: "TOO_LATE",
   breakUntil: "ON_BREAK",
+  nextChangeAt: "HANDLE_CHANGE_TOO_SOON", // 0.13.8 (B16e)
 } as const satisfies Partial<Record<keyof ProblemExtras, ErrorCode>>;
 
 /**
@@ -125,6 +126,11 @@ function defaultExtras(
       return { lateByMs: 400 };
     case "ON_BREAK":
       return { breakUntil: new Date(ctx.now().getTime() + 24 * 3600 * SEC).toISOString() };
+    // 0.13.8 (B16e): each always present with its code — the next rename 30 days on; the first rule a handle breaks.
+    case "HANDLE_CHANGE_TOO_SOON":
+      return { nextChangeAt: new Date(ctx.now().getTime() + 30 * 24 * 3600 * SEC).toISOString() };
+    case "HANDLE_INVALID":
+      return { reason: "TOO_SHORT" };
     default:
       return {};
   }
@@ -159,7 +165,7 @@ function checkOptions(name: string, scenario: Scenario, options: Record<string, 
     } else if (Object.hasOwn(EXTRA_OWNER, field)) {
       const owner = EXTRA_OWNER[field as keyof typeof EXTRA_OWNER];
       if (owner !== code) fail(`belongs to ${owner} only (contract, Problem)`);
-      if (field === "breakUntil") {
+      if (field === "breakUntil" || field === "nextChangeAt") {
         if (typeof value !== "string" || !RFC3339.test(value))
           fail("must be an RFC 3339 date-time");
       } else if (!Number.isSafeInteger(value) || (value as number) < 0) {

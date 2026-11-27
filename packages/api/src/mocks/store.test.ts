@@ -524,14 +524,6 @@ describe("the close (F06h)", () => {
       finalHash: mockHash(319),
     });
 
-  /** The log's last row when the winner bid it (the mock's feed numbers on from its seeded count), else totalBids. */
-  const winningRow = (handle: string, totalBids: number) => {
-    const last = mock.db.bids[galaxy]?.at(-1);
-    return last?.handle === handle
-      ? { seq: last.seq, handle, acceptedAt: last.acceptedAt }
-      : { seq: totalBids, handle, acceptedAt: CLOSED_AT };
-  };
-
   it("closeDrop: the user's win is AWARDED with their result and a new unclaimed award; the drop moves to Results", async () => {
     // Selam_42 joined the live Galaxy A17 with 4 bids (ETB 10 + 2 + 3 + 5 + 8).
     close("Selam_42");
@@ -544,9 +536,10 @@ describe("the close (F06h)", () => {
       endedAt: CLOSED_AT, // 0.13.9: the close
       totalBids: 7,
       finalHash: mockHash(312), // the head of the mock's feed (review C1), as log.csv ends
-      // 0.13.9: the last bid won (`seq` = totalBids); the winner's bids and spend are the user's own.
-      winningBid: winningRow("Selam_42", 7),
-      bidderCount: new Set((mock.db.bids[galaxy] ?? []).map((bid) => bid.handle)).size,
+      // 0.13.9: the feed's last row is Meron_19's (seq 312), not the winner's, so the winning bid is the close's own
+      // (totalBids, the close time); the winner's bids and spend are the user's own; five handles bid in the feed.
+      winningBid: { seq: 7, handle: "Selam_42", acceptedAt: CLOSED_AT },
+      bidderCount: 5,
       winnerBidsUsed: 4,
       winnerSpentSantim: 2800,
       winnerPhoneMask: null, // she hasn't opted in
@@ -1109,17 +1102,29 @@ describe("the result's 0.13.9 fields (F23b)", () => {
       totalBids: last.seq,
       finalHash: last.hash,
     });
-    const theirs = feed.filter((bid) => bid.handle === last.handle);
-    const used = Math.min(drop.ladderSantim.length, Math.max(1, theirs.length));
+    // The feed's last row is Meron_19's (seq 312), who opted in and bid 3 times: ETB 10 + 2 + 3 + 5.
+    expect(last).toMatchObject({ seq: 312, handle: "Meron_19" });
+    expect(drop.entryFeeSantim).toBe(1000);
     expect(await read(galaxy)).toMatchObject({
       endedAt: last.acceptedAt,
-      winningBid: { seq: last.seq, handle: last.handle, acceptedAt: last.acceptedAt },
-      winnerBidsUsed: used,
-      winnerSpentSantim:
-        drop.entryFeeSantim + drop.ladderSantim.slice(0, used).reduce((a, b) => a + b, 0),
-      winnerPhoneMask: theirs.at(-1)!.phoneMask,
-      bidderCount: new Set(feed.map((bid) => bid.handle)).size,
+      winningBid: { seq: 312, handle: "Meron_19", acceptedAt: last.acceptedAt },
+      winnerBidsUsed: 3,
+      winnerSpentSantim: 2000,
+      winnerPhoneMask: "+251 9•• ••• •19",
+      bidderCount: 5,
     });
+  });
+
+  it("the user's win follows their opt-in after a rename too, on the result and the winners list (review Q5)", async () => {
+    const listed = async () =>
+      (await unwrap(api.GET("/winners"))).items.find((row) => row.dropId === won)?.winnerPhoneMask;
+    mock.db.me.handle = "Selam_43"; // a rename (0.13.8): the result keeps the handle its bids were hashed with
+    mock.db.me.preferences.showMaskedPhone = true;
+    expect((await read(won)).winnerPhoneMask).toBe(mock.db.me.phoneMasked);
+    expect(await listed()).toBe(mock.db.me.phoneMasked);
+    mock.db.me.preferences.showMaskedPhone = false;
+    expect((await read(won)).winnerPhoneMask).toBeNull();
+    expect(await listed()).toBeNull();
   });
 
   it("a NO_WINNER close has no winning bid, no winner's numbers and no mask", async () => {

@@ -316,7 +316,7 @@ describe("the result screen (F08a)", () => {
       winningBid: { seq: 3412, handle: "Meron_19", acceptedAt: closedAt },
       bidderCount: 1284,
       winnerBidsUsed: 5,
-      winnerSpentSantim: 3000,
+      winnerSpentSantim: 3800, // ETB 10 + the first five fees (2 + 3 + 5 + 8 + 10)
       winnerPhoneMask: null,
       cancelReason: null,
       refundedSantim: null,

@@ -95,3 +95,35 @@ describe("hiding Get started (mock)", () => {
     expect(db.me.onboarding?.checklistHidden).toBe(true);
   });
 });
+
+// 0.13.8 (B16e, F23b review C1): the rename's refusals carry what the contract says is always present with them.
+describe("PATCH /me/handle's refusals (mock)", () => {
+  const rename = () =>
+    api.PATCH("/me/handle", {
+      params: { header: idempotencyHeader(newIdempotencyKey()) },
+      body: { handle: "Selam_43" },
+    });
+
+  it("HANDLE_CHANGE_TOO_SOON carries nextChangeAt (30 days on); HANDLE_INVALID its reason", async () => {
+    mock.use("handle:HANDLE_CHANGE_TOO_SOON", { once: true });
+    const soon = await rename();
+    expect(soon.response.status).toBe(409);
+    expect(soon.error).toMatchObject({
+      code: "HANDLE_CHANGE_TOO_SOON",
+      nextChangeAt: "2026-12-20T11:45:30.000Z",
+    });
+    mock.use("handle:HANDLE_INVALID", { once: true });
+    const invalid = await rename();
+    expect(invalid.response.status).toBe(422);
+    expect(invalid.error).toMatchObject({ code: "HANDLE_INVALID", reason: "TOO_SHORT" });
+  });
+
+  it("a scenario may set its own nextChangeAt, as an RFC 3339 time only", () => {
+    expect(() =>
+      mock.use("handle:HANDLE_CHANGE_TOO_SOON", { nextChangeAt: "2026-12-01T00:00:00Z" }),
+    ).not.toThrow();
+    expect(() => mock.use("handle:HANDLE_CHANGE_TOO_SOON", { nextChangeAt: "soon" })).toThrow(
+      /RFC 3339/,
+    );
+  });
+});

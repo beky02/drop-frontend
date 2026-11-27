@@ -61,6 +61,53 @@
 | fairness-view › an older server (no endedAt): the close's day | `endedAt` alone | failed; restored |
 | fairness › a drop cancelled after its start shows its day's hash | written before `drop-log.tsx` read `endedAt` | failed, then passed |
 | use-drop-id › live mode sends the normalised code; a phone number never | the raw text sent | 2 failed; restored |
+| fairness › a drop cancelled after its start shows its day's hash (Q1) | the clock at 23:45 Addis, before the fix | failed; passes after |
+| fairness › an older server (no endedAt): no day (Q2) | no day line | failed; restored |
+| store › the user's win follows their opt-in after a rename, result and winners (Q5) | keyed on the handle; the winners list's stored mask | each failed; restored |
+| me › the handle's refusals carry nextChangeAt / reason (C1) | no defaults | failed; restored |
+| drops › dropByCodeQuery normalises; a phone number sends nothing (SEC2) | the raw code in the path | failed; restored |
+| drops › `DR7K2Q9` is DR-7K2Q9 | written before the normaliser read it | failed, then passed |
+
+## Screens
+No new screen, and no layout change. **One visible change:** F4 (`/drop/fairness`) shows a drop cancelled after its
+start with its day's hash ("This drop is in that day's hash.", the day's title and the verifier commands), where it
+said "This drop was cancelled. Its day's hash can't be shown here yet." (an existing state; 0.13.9 retires that line
+for it). Unit-tested (`fairness.test.tsx`); no screenshot covers it (no e2e state for it). The `dayUnknown` screenshot
+now models a server older than 0.13.9 (e2e passes, same screen).
+
+## Files outside `owns` (forced by the sync, each with its reason in plan.md, Files)
+`scripts/sync-contracts.test.mjs`; `apps/miniapp/src/features/fairness/{drop-log.tsx, fairness.test.tsx}`;
+`apps/miniapp/src/features/fairness/fairness-view.test.ts`; `apps/miniapp/src/features/drops/drop-card-action.test.ts`;
+`apps/miniapp/src/features/result/{result-view.test.ts, result.test.tsx}`; `apps/miniapp/src/features/drop/detail.test.tsx`;
+`apps/miniapp/src/lib/live-demo/sim.test.ts`; `packages/api/src/queries.test.ts`; `e2e/fairness.ts`.
+`packages/api/src/queries/drops.test.ts` (with `drops.ts`, owned for by-code). Lane A's F30a also edits
+`fairness.test.tsx`: a merge to watch.
+
+## Review findings
+Panel on `2be1852`: spec PASS, contract PASS, money PASS, security PASS, quality FAIL (Q1 MAJOR). Fixes in one commit
+after this report; one pass, not re-reviewed (house rule for fixes).
+
+| ID | Reviewer | Severity | Summary | Decision |
+|---|---|---|---|---|
+| Q1 | quality | MAJOR | the new F4 test read the daily root on the real clock: red 23:35–24:00 Addis every day | fixed: the test's cancel two days back; proven red at 23:45 Addis (the reviewer's date shift) and green after |
+| Q2 | quality | MINOR | the older-server `dayUnknown` branch lost its unit test | fixed: a test with no `endedAt` keeps the old assertions (proven: no day line → fails) |
+| Q3 = M3 | quality, money | MINOR | close tests recomputed the formula | fixed: literal values (Meron_19: 3 bids, 2000 santim, the opted-in mask, 5 bidders; the user's win: 7, 2800) and the comment |
+| Q4 | quality | MINOR | `endedAt ?? closedAt` twice; a stale comment | fixed: `endedAtOf()` in `fairness-view.ts`, used by `dayOf` and F4's day line |
+| Q5 = SEC1 = C3 | quality, security, contract | MINOR | the user's mask decided in two places, by handle (stale after a rename), and not on `GET /winners` | fixed: `winnerMaskNow()` keyed on `mine.won`, for the result and the winners list (test after a rename, proven both ways) |
+| Q6 = S2 | quality, spec | MINOR | plan said `endedAt: null` for `dayUnknown`; the code models an older server | fixed in plan.md (D3, Screens) |
+| SEC2 | security | MINOR | `dropByCodeQuery` trusted callers to normalise | fixed: it normalises itself; a phone number sends nothing (test, proven) |
+| C1 | contract | MINOR | the handle's 409/422 lacked `nextChangeAt` / `reason` | fixed: defaults (now + 30 days; `TOO_SHORT`), `nextChangeAt` a scenario option checked as RFC 3339 (tests, proven) |
+| M1, M2 | money | MINOR | unreachable `winnerSpentSantim` in two test fixtures | fixed: 6300 and 3800 (and fairness-view's twin) |
+| S1, S3 | spec | MINOR | report: verify pending, outside-owns list, F4's visible change | fixed here (Screens, Files outside owns; the verify row after the final run) |
+| C2 | contract | MINOR | the `dayUnknown` state deletes a required field | kept on purpose (an older server); goes with the `?? closedAt` fallback at F36 |
+
+Notes: `normalizeDropCode` now also reads `DR7K2Q9` (0.13.7, found while testing SEC2; the old code sent nothing for
+it). The bids mock answers 422 before 404/401/403 (the contract gives no order).
+
+## Gaps
+- No live run against drop-backend (F23b has no screen; `make dev` was down for F27b).
+- F4's cancelled-with-a-day state has no screenshot (unit-tested only).
+- `GET /winners` is still marked (B23): its mask rule is mock-only until then.
 
 ## Contract
 Synced to **0.13.9**. **Deploy order:** drop-backend's server first, our sync with it or after: a mini-app on 0.13.6 or

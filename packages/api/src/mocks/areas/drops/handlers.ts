@@ -6,6 +6,7 @@ import { unknownDrop, type HandlerKit } from "../kit";
 import { normalizeDropCode } from "../../../queries/drops";
 import { dropCode } from "./fixtures";
 import type { OPERATIONS } from "./operations";
+import { winnerMaskNow } from "./store";
 
 export { dropCode };
 
@@ -105,14 +106,7 @@ export function createHandlers({ ctx, http, db }: HandlerKit) {
         const stored = db().results[dropId];
         if (stored) {
           // 0.13.9: the winner's masked number follows their current choice (an opt-out hides it at once).
-          const me = db().me;
-          const result =
-            stored.winnerHandle !== null && stored.winnerHandle === me.handle
-              ? {
-                  ...stored,
-                  winnerPhoneMask: me.preferences.showMaskedPhone ? me.phoneMasked : null,
-                }
-              : stored;
+          const result = { ...stored, winnerPhoneMask: winnerMaskNow(db(), stored) };
           return info
             .response(200)
             .json(signedIn ? result : { ...result, refundedSantim: null, mine: null });

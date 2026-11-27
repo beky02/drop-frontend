@@ -135,15 +135,14 @@ export function resultQuery(api: ApiClient, id: string, signedIn: boolean) {
 const DROP_CODE = /^DR-[0-9A-HJKMNP-TV-Z]{5}$/;
 
 /**
- * A code as a person types or a link carries it, as the API keys it: `dr-7k2q9`, `7K2Q9` and `DR-7K2Q9` are all
- * `DR-7K2Q9`, and Crockford's look-alikes are read as such (contract: O → 0, I and L → 1). Null for anything that
+ * A code as a person types or a link carries it, as the API keys it: `dr-7k2q9`, `7K2Q9`, `DR7K2Q9` and `DR-7K2Q9`
+ * are all `DR-7K2Q9` (0.13.7: with or without `DR-`; `DR` alone only before five characters), and Crockford's look-alikes are read as such (contract: O → 0, I and L → 1). Null for anything that
  * can't be a code (no request is worth sending for it).
  */
 export function normalizeDropCode(raw: string): string | null {
   const upper = raw.trim().toUpperCase();
-  const body = (upper.startsWith("DR-") ? upper.slice(3) : upper)
-    .replaceAll("O", "0")
-    .replaceAll(/[IL]/g, "1");
+  const prefix = upper.startsWith("DR-") ? 3 : upper.length === 7 && upper.startsWith("DR") ? 2 : 0;
+  const body = upper.slice(prefix).replaceAll("O", "0").replaceAll(/[IL]/g, "1");
   const code = `DR-${body}`;
   return DROP_CODE.test(code) ? code : null;
 }
@@ -157,16 +156,21 @@ export function dropByCodeQuery(api: ApiClient, code: string) {
   return queryOptions({
     queryKey: keys.byCode(code),
     staleTime: Infinity,
-    queryFn: ({ signal }) =>
-      unwrap(
+    queryFn: ({ signal }) => {
+      // Paths are logged (0.13.7): only text that reads as a code leaves, in its normal form, whoever calls this
+      // (review SEC2). Anything else is no drop, and nothing is sent.
+      const normal = normalizeDropCode(code);
+      if (normal === null) return Promise.resolve(null);
+      return unwrap(
         api.GET("/drops/by-code/{code}", {
-          params: { path: { code } },
+          params: { path: { code: normal } },
           middleware: [asSpectator],
           signal,
         }),
       ).catch((error: unknown) => {
         if (toProblem(error).code === "NOT_FOUND") return null;
         throw error;
-      }),
+      });
+    },
   });
 }
