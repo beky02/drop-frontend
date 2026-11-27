@@ -37,3 +37,9 @@ field only once the gate says B20 built it.
 2. The parent's AC 4 (one test per step of the check order, ALREADY_JOINED first, the tick's 409 then 201,
    `entryFeeAcknowledged` after).
 3. `pnpm verify` passes.
+
+## Moved (27 Nov 2026, F27's plan gate)
+The join half of this task (the optional body, ENTRY_FEE_ACK_REQUIRED, the check order, ALREADY_JOINED first, and AC 2)
+moved to [F27a](../F27a/spec.md), which owns the join mock. This task keeps safer-play hiding; the PM drops
+`mocks/areas/join/**`, `features/join/join-sheets.tsx` and `e2e/detail.ts` from its `owns`.
+
