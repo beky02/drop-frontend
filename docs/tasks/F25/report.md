@@ -42,7 +42,7 @@
 | live build e2e | PASS 37/37 (`/config` answered as a phase-1 backend, D9) | `playwright test --project=live` |
 | static e2e | 663/664, then `session.spec.ts` fixed (its boot log now has `GET /config`): 10/10 | `playwright test --project=static` |
 | smoke | PASS 5, 1 skipped (B20) | `pnpm smoke`, below |
-| final `pnpm verify` | pending | under the lock |
+| final `pnpm verify` | PASS in 353 s on `8cdce91` (`main` 9ea74de merged in, F24b's shell included), under the lock (removed): e2e live 37, static 682, dev 2, none flaky; size-limit 37/37, largest 282.37 kB (F24b 280.84) | `pnpm verify` |
 
 ## Acceptance criteria (F25's part; AC 3, 4 → F25a; AC 5's paging/bid log, AC 7 → F25b)
 | AC | Status | Evidence |
@@ -51,7 +51,7 @@
 | 2 | PASS | `config/use-config.test.tsx` 9/9: fallback while loading and on a 503; one request in the fresh minute; reload once, not twice for the same value, again for a higher one, never at/below the build or when the tab can't store; no zustand import |
 | 5 (by-code) | PASS | `contract.test.ts` › by-code finds the drop (4 spellings), is 404 (4); `queries/drops.test.ts` › normalizeDropCode (12), dropByCodeQuery (2); `use-drop-id.test.ts` 15/15; `e2e/drop-code.spec.ts` 3/3 (`?code=` as given and lower case without `dr-` open the TV's Detail; an unknown code is not available) |
 | 6 | PASS | `contract.test.ts` › a new phone account: the ETB 1,000 TEST_CREDIT row validates and the balance agrees |
-| 8 | pending | the final `pnpm verify` |
+| 8 | PASS | `pnpm verify` on `8cdce91`, above |
 | smoke | PASS | below |
 
 ## Tests proven
