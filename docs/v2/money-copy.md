@@ -32,6 +32,8 @@ luck, jackpot, win big.
 - **27 Nov 2026, the owner (F26):** `home.mOut` "Outbid · bid back ETB {fee}" / "ተበልጠዋል · መልሰው ይጫረቱ ETB {fee}";
   `dropCard.phaseLast` "Last call · resets to {time}" / "የመጨረሻ ጥሪ · ወደ {time}"; `dropCard.moved` and `dropCard.movedOpen` (ADR-F12;
   `moved`'s Amharic still goes to the native review). Get started keeps "1 of 1 done" while practice is hidden (F35 makes it 1 of 2).
+- **27 Nov 2026, the owner (F27):** `join.consent`, `join.doneSub`, `join.moved` (Amharic to the native review) and
+  `money.demoLow` as written, the file's Amharic confirmed. The live join sheet adds the max-spend row (rule 7, O38).
 
 ## 1. Join sheet (C2) and You're in (C4)
 
@@ -41,7 +43,7 @@ luck, jackpot, win big.
 | `join.from` | From your balance | ከቀሪ ሂሳብዎ | existing | value `ETB {balance} → ETB {after}` |
 | `join.during` | Bids during the drop | በጨረታው ጊዜ ቢዶች | existing | value `ETB {minBid}–{maxBid} · max ETB {maxSpend}` |
 | `join.firstBid` | Your first bid | የመጀመሪያ ቢድዎ | existing | live mode; value `ETB {fee}` |
-| `join.consent` | Entry fees aren't refunded, even if you don't bid. | የመግቢያ ክፍያዎች ባይጫረቱም እንኳ አይመለሱም። | pending | O27: the account-wide tick, no amount. TODO(am-review) |
+| `join.consent` | Entry fees aren't refunded, even if you don't bid. | የመግቢያ ክፍያዎች ባይጫረቱም እንኳ አይመለሱም። | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O27: the account-wide tick, no amount. TODO(am-review) |
 | `join.consentOnce` | (Asked only on your first join.) | (የሚጠየቀው በመጀመሪያ ሲቀላቀሉ ብቻ ነው።) | existing | under the tick |
 | `join.liveWarn` | It's already running and can end before you bid. The entry fee isn't refunded. | ጨረታው እየተካሄደ ነው፤ ከመጫረትዎ በፊት ሊያልቅ ይችላል። የመግቢያ ክፍያው አይመለስም። | existing | red-tinted live warning (O3) |
 | `join.pay` | Pay ETB {entry} & join | ETB {entry} ከፍዬ ልቀላቀል | existing | upcoming drop |
@@ -51,7 +53,7 @@ luck, jackpot, win big.
 | `join.errorBody` | We couldn't confirm that you joined. Try again — you can't be charged twice. | መቀላቀልዎን ማረጋገጥ አልቻልንም። እንደገና ይሞክሩ — ሁለት ጊዜ አይከፈልም። | existing | today's app; same key on retry (rule 5) |
 | `states.closedBody` (States board) | This drop ended before you joined, so nothing was charged. | ይህ ጨረታ ከመቀላቀልዎ በፊት አልቋል፤ ምንም አልተከፈለም። | existing | from the reused `States` board; O31 late join refused under the lock |
 | `join.paidL` · `join.balNow` | Entry paid · Balance now | መግቢያ ተከፍሏል · አሁን ያለዎት | existing | C4 rows; values `ETB {entry}`, `ETB {balance}` |
-| `join.doneSub` | We'll text you 15 minutes before it starts. | ከመጀመሩ 15 ደቂቃ በፊት በSMS እናሳውቅዎታለን። | pending | O21 (C4 reminder line); only when drop alerts are on. Replaces "We'll remind you before it starts." TODO(am-review) |
+| `join.doneSub` | We'll text you 15 minutes before it starts. | ከመጀመሩ 15 ደቂቃ በፊት በSMS እናሳውቅዎታለን። | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O21 (C4 reminder line); only when drop alerts are on. Replaces "We'll remind you before it starts." TODO(am-review) |
 | `join.consent` (handoff) | I understand the ETB 10 entry fee isn't refunded, even if I don't bid. | የETB 10 መግቢያ ክፍያው ባልጫረትም እንኳ እንደማይመለስ ተረድቻለሁ። | removed | carries an amount; replaced by the O27 tick above |
 | `join.remindL` · `join.r15` · `join.r1` · `join.rSms` | We'll remind you · 15 min before · 1 min before · By SMS too | እናስታውስዎታለን · ከ15 ደቂቃ በፊት · ከ1 ደቂቃ በፊት · በSMS ደግሞ | removed | per-drop reminder chips: O21, one SMS 15 min before; chips come with push in phase 2 |
 | `join.sms` (today's app) | Also remind me by SMS | በSMS ደግሞ አስታውሱኝ | removed | per-drop toggle, same reason (O21) |
@@ -173,7 +175,7 @@ luck, jackpot, win big.
 |---|---|---|---|---|
 | `dropCard.moved` | Moved to {when} · your entry carries over and isn't refunded | ወደ {when} ተላልፏል · መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O6; card and Detail sticky note (`dropDetail.noteMoved`, same text) for a joined player. TODO(am-review) |
 | `dropCard.movedOpen` | Moved to {when} | ወደ {when} ተላልፏል | approved (the owner, 27 Nov 2026) | O6; card for someone who hasn't joined (no entry to mention) |
-| `join.moved` | Moved from {from}. If it moves again, your entry carries over and isn't refunded. | ከ{from} ተላልፏል። እንደገና ቢተላለፍ መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም። | pending | O28: the join sheet on a postponed drop says it plainly. TODO(am-review) |
+| `join.moved` | Moved from {from}. If it moves again, your entry carries over and isn't refunded. | ከ{from} ተላልፏል። እንደገና ቢተላለፍ መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም። | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O28: the join sheet on a postponed drop says it plainly. TODO(am-review) |
 | `waitingRoom.moved` | This drop moved to {when}. Your entry carries over and isn't refunded, even if you can't make the new time. | ይህ ጨረታ ወደ {when} ተላልፏል። በአዲሱ ሰዓት መገኘት ባይችሉም መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም። | pending | O6/O28: banner on WS `postponed`, above the new countdown. TODO(am-review) |
 | `notifications.moved` · `movedSub` | {product} moved to {when} · Your entry carries over and isn't refunded | {product} ወደ {when} ተላልፏል · መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም | pending | O6: inbox row (DROP_POSTPONED); opens the waiting room |
 | SMS (DROP_POSTPONED) | DROP: {product} moved to {when}. Your entry carries over and isn't refunded. | DROP፦ {product} ወደ {when} ተላልፏል። መግቢያዎ ይቆያል፤ አይመለስም። | pending | O6; sent by drop-backend (B25), wording approved here. Amharic SMS is 70 characters a segment. TODO(am-review) |
@@ -195,7 +197,7 @@ The postpone inbox row and SMS are in §8.
 |---|---|---|---|---|
 | `money.demo` | Demo money | የሙከራ ገንዘብ | pending | O30: wallet balance label while `/config` says the money is demo. TODO(am-review) |
 | `money.demoNote` | Demo money is for trying DROP. It isn't real money. | የሙከራ ገንዘብ DROPን ለመሞከር ብቻ ነው። እውነተኛ ገንዘብ አይደለም። | pending | O30, optional line under the wallet balance; drop it if you prefer |
-| `money.demoLow` | Your demo balance is used up. Ask the DROP team for more. | የሙከራ ቀሪ ሂሳብዎ አልቋል። ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ። | pending | O30: join low mode, live room, waiting room checklist, wallet. Shown when the balance can't cover the next charge, so "used up" may not be literal; alternative "is too low for this" |
+| `money.demoLow` | Your demo balance is used up. Ask the DROP team for more. | የሙከራ ቀሪ ሂሳብዎ አልቋል። ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ። | approved (the owner, 27 Nov 2026) | O30: join low mode, live room, waiting room checklist, wallet. Shown when the balance can't cover the next charge, so "used up" may not be literal; alternative "is too low for this" |
 | `liveRoom.demoLowBtn` | Not enough demo balance | በቂ የሙከራ ቀሪ ሂሳብ የለም | pending | O30: the disabled bid button where phase 2 offers "Top up ETB {amount} with telebirr" |
 | `transactions.rowDemo` | Demo money · added at sign-up | የሙከራ ገንዘብ · ሲመዘገቡ የተጨመረ | pending | O30, B16a: the ETB 1,000 `TEST_CREDIT` row |
 | `me.verification` | Verified by SMS | በSMS የተረጋገጠ | pending | O30: Me profile card and wallet; replaces "Verified with telebirr" in phase 1 |
