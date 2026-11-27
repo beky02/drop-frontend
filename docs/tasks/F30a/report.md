@@ -58,6 +58,9 @@
   Me first without demo low); the button waits until they're in.
 - D19 The language sheet stays open after a choice (the check moves; Back or × closes it).
 - D20 "DROP" in the footer is the wordmark (a literal, as the header's logo).
+- D21 money-copy's `money.demo` and `money.demoNote` ship as `me.demo` and `me.demoNote` (the task's own namespace; no
+  shared `money` namespace exists); F34's wallet should share one key (follow-up).
+- D22 Language saves run one at a time (`scope: me-locale`) and only the latest change's answer reaches the screen.
 
 ## Self-review
 - Server is right: switches show `/me`'s value, locked while saving, `/me` invalidated (never patched); the smart
@@ -78,7 +81,51 @@
 - **Real backend not run** (drop-backend's `make dev` is down). In live mode at 0.13.5 the B22 fields are absent:
   the fallbacks (public mask, no stats tiles, no claim button or badges) are unit-tested, not run against a server.
 - Several prizes waiting read as one ("1 prize to claim", yellow "1"): `Me.pendingClaim` is the oldest only, no count.
-- The smart button waits for `/wallet` and the lists: if one fails, demo low and find don't show (claim and outbid do).
+- The smart button waits for `/wallet` and both lists: if one fails, demo low and find don't show (claim and outbid
+  do); tested since review M3.
+- Language saves now run one at a time (`scope`): the harness holds requests on the client side, so the server-order
+  half of the race isn't exercised; the screen half (the latest answer wins) is.
+- A double failure in the language race (the first saved, the last fails) can leave `/me` on the first choice after
+  its re-read: the toast says so; rare.
+
+## Review findings
+Panel (27 Nov): spec-verifier PASS, security PASS, contract-keeper PASS, design-match PASS, quality FAIL, money FAIL,
+live-clock FAIL. Fixes in `cffc7ff`, each proven by a break (Tests proven); not re-reviewed.
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| Q1 | quality (+ security, spec, contract notes) | MAJOR | the busy switch lost its track colour (`bg-mutedopacity-60`): a white knob on a white card while saving | fixed: classes joined as a list (the formatter trims a leading space in a class string, twice); unit test + e2e `me-saving`, `me-save-failed` |
+| Q2/L2 | quality, live-clock | MAJOR | the outbid button's socket behaviour had no unit test | fixed: `outbid-button.test.tsx` on the fake server (offset clock "0:52", leading, closed, ended after a reconnect, a gap) |
+| L1 | live-clock | MAJOR | a snapshot already ended after a reconnect (the `closed` missed) left "you were outbid · 0:00" up | fixed: an ended status counts as over too; test |
+| M1 | money | MAJOR | the demo-money button lines followed `flags.topup`, not `config.money.demo` (real money on prod would read "demo money") | fixed: `smartButton` takes `demo`; unit + screen test |
+| M2/Q6 | money, quality | MAJOR | the money lines weren't asserted exactly | fixed: tile, label, note, Wallet row and find sub exact, en and am |
+| M3/Q4 | money, quality | MINOR | a failed list read counted as known (demo low from one list, or "find" at ETB 0) | fixed: both lists must succeed; test (waits out the retries); Gaps line corrected |
+| M4 | money | MINOR | the demo-low screen test couldn't tell the cheapest open fee from a literal | fixed: distinct fees, a joined drop's fee ignored |
+| Q3 | quality | MINOR | V1 Settings' tests not ported (signed out, offline retry, no switch before /me, failed re-read) | fixed: the first three ported; a failed re-read keeps the page by the same code path (follow-up) |
+| Q5/L6 | quality, live-clock | MINOR | two quick language changes: an earlier answer flipped the screen back | fixed: the latest change only applies its answer, invalidates and toasts; saves run one at a time; test |
+| C2 | contract | MINOR | the language save didn't retry a short 429 | fixed: as the switches; test |
+| SEC1 | security | MINOR | Me's switches missing from the hand-over write tests | fixed: added to both tables |
+| SEC2 | security | MINOR | the footer's https-only rule untested | fixed: test |
+| S3 | spec | MINOR | TELEBIRR_KYC with telebirr login off untested | fixed: test |
+| L4 | live-clock | MINOR | a frozen value shown as a live clock on the button | fixed: `stale` → "–:––" |
+| Q7 | quality | MINOR | the sheet opened by push, closed by replace: /me twice in history | fixed: the row opens it by replace |
+| Q8 | quality | MINOR | the preferences body lost its contract typing | fixed: typed per field |
+| D1 | design | MINOR | the phone sample broke inside the number | fixed: kept together |
+| D2 | design | MINOR | stats tiles centred, values misaligned | fixed: top-aligned |
+| D3 | design | MINOR | no globe in the language sheet | fixed: the kit Sheet's thumbnail (52 px, the kit's look) |
+| D5 | design | MINOR | uneven footer separators | fixed: one flex gap |
+| D6 | design | MINOR | the switches, Help and footer in no screenshot | fixed: `me-account` state (footer still below the fold) |
+| D4 | design | MINOR | the board's English sub-lines in the language sheet dropped | kept (D16): the am message check rejects lines with no Amharic, and drafting is out; owner may accept names-only |
+| S1 | spec | MINOR | the `/me` route row has no `headingKey` | kept: the tab routes' precedent (`/drops`, F26); the shell's AppHeader is the h1 |
+| S2 | spec | MINOR | `money.demo`/`demoNote` ship as `me.demo`/`me.demoNote` | recorded (D21); follow-up for F34 to share one key |
+| L3 | live-clock | MINOR | a leading row isn't followed, so a later outbid isn't seen while Me is open | follow-up |
+| L5 | live-clock | MINOR | a PAUSED drop the user is outbid in doesn't show | rejected: the spec and the board say "only while the drop is live" |
+| C1 | contract | MINOR | "1 prize to claim" when several wait | follow-up: a contract request for a count (owner ask) |
+| C3 | contract | MINOR | contract drift to 0.13.9 | not this task: lane B's sync (nothing F30a reads changed) |
+
+Notes: the e2e outbid state feeds a lobby stream (a bidder gets the room); the unit tests cover the room. "Demo money"
+appears up to four times on the first screen in the find state (owner may trim). `me.txSub` still says "top-up" in
+phase 1 (existing line).
 
 ## Money lines not shipped (pending in money-copy.md)
 `meSmartButton.low`·`lowSub` and `meSmartButton.topup`·`topupSub` (phase 2, `flags.topup`); `me.wallet` "Wallet & top
@@ -89,7 +136,10 @@ up" and the handoff's `me.walletSub` "· telebirr" (hidden, phase 2).
 - The app's version in the footer (no source today: no `version`, nothing in next.config).
 - Kit: a V2 Switch (52 × 32), a 52 px Avatar, a Sheet sub-line slot (built in the feature here).
 - One list-states component for Home, Drops and Me (`useOnline`, loading / error / offline).
-- A count of prizes waiting (contract: `pendingClaim` is one object).
+- A count of prizes waiting (contract: `pendingClaim` is one object): a contract request (review C1).
+- Follow a leading live row too, so a later outbid shows while Me is open (review L3).
+- One `money` namespace for `demo`/`demoNote`, shared by Me and F34's wallet (review S2).
+- Port V1 Settings' "a save and the /me re-read both fail: the page stays" test (review Q3).
 
 ## Tests proven
 | Test | Broken to see it fail |
@@ -107,3 +157,18 @@ up" and the handoff's `me.walletSub` "· telebirr" (hidden, phase 2).
 | language sheet › a failed save keeps the choice and toasts | the toast worded in the language tapped from → 1 failed |
 | acting-as › language: a 200 after a hand-over changes nothing | the answer applied without the identity check → 1 failed |
 | acting-as › language: a 401 after a hand-over changes nothing | onError called without the identity check → 1 failed |
+| outbid › the socket says leading: My drops read again, the button moves on (Q2) | the leading check removed → 1 failed |
+| outbid › the drop closes / an ended snapshot after a reconnect (L1) | the ended check removed → 2 failed; the status check alone removed → 1 failed (L1) |
+| outbid › a gap re-reads nothing | re-read whenever `you` isn't "not leading" → 1 failed |
+| smartButton › real money: no demo line (M1) | — (unit) ; screen: demo forced on → 1 failed |
+| Me › the money lines exact, en and am (M2) | the Wallet amount off by ETB 1 → 2 failed |
+| Me › a failed list read: no demo-low or find (M3) | failed lists counted as known → 1 failed |
+| Me › a joined drop's fee doesn't count (M4) | every drop's fee priced → 1 failed |
+| Me › telebirr hidden while its login is off (S3) | the flag check removed → 1 failed |
+| Me › footer https only (SEC2) | any URL linked → 1 failed |
+| Me › the busy switch keeps its colour (Q1) | the class glued again → 1 failed |
+| Me › offline, Try again reads /me again (Q3) | retry does nothing → 1 failed |
+| Me › signed out: nothing read for a user (Q3) | /me read once the session settles → 1 failed |
+| locale › two quick changes: the earlier answer doesn't put its locale back (Q5/L6) | every answer applied → 1 failed |
+| locale › a short 429 sent again with the same key (C2) | no retry → 1 failed |
+| acting-as › Me's switches: no write for the next identity, a 429 resend as the tapper (SEC1) | the identity middleware removed → 4 failed |
