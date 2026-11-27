@@ -133,15 +133,14 @@ export async function reachHomeState(page: Page, locale: Locale, state: HomeStat
 }
 
 /**
- * Home as it comes to rest (F20b D1): the balance chip (the wallet's own read, never held) and every photo in the
+ * Home as it comes to rest (F20b D1): the shell's wallet chip (F24b; the wallet's own read, never held) and every photo in the
  * viewport (they come from the mock worker; lazy ones below the fold wait). Run it once the state's cards are on screen:
  * over an empty list the photo check passes at once.
  */
 export async function homeSettled(page: Page, locale: Locale) {
+  // The AppHeader's WalletChip: "Wallet" and the amount while top-ups are off (phase 1).
   await expect(
-    page.getByRole("button", {
-      name: MESSAGES[locale].home.balanceChip.replace("{amount}", ""),
-    }),
+    page.getByRole("link", { name: new RegExp(`^${MESSAGES[locale].common.nav.wallet} ETB`) }),
   ).toBeVisible();
   await page.waitForFunction(() =>
     [...document.images]

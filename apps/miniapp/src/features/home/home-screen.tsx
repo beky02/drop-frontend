@@ -2,17 +2,7 @@
 
 import { toProblem, type DropsTab, type Schemas } from "@drop/api";
 import { useT } from "@drop/i18n";
-import {
-  BOTTOM_NAV_SPACE,
-  BalanceChip,
-  BottomNav,
-  DropCard,
-  States,
-  Tabs,
-  type CardLinkProps,
-  type NavItem,
-  type NavLinkProps,
-} from "@drop/ui";
+import { DropCard, States, Tabs, type CardLinkProps } from "@drop/ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -22,33 +12,19 @@ import { GenericError } from "../../components/generic-error";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { cardAction } from "./card-action";
 import { RecentWinners } from "./recent-winners";
-import {
-  useDropAlerts,
-  useDrops,
-  useMe,
-  useWallet,
-  type DropAlerts,
-  type HomeDeps,
-} from "./use-home";
+import { useDropAlerts, useDrops, useMe, type DropAlerts, type HomeDeps } from "./use-home";
 import { useSlow } from "./use-slow";
 
 const TABS = ["live", "upcoming", "results"] as const satisfies readonly DropsTab[];
-
-/** The bottom nav's routes (trailing slash: the static export's own paths). */
-const NAV: Record<NavItem, `/${string}`> = {
-  drops: "/",
-  wallet: "/wallet/",
-  settings: "/settings/",
-};
 
 const isTab = (value: string | null): value is DropsTab =>
   (TABS as readonly string[]).includes(value ?? "");
 
 /**
- * The app's link for the nav and the cards. No prefetch: on 3G the RSC payloads of every card's route would compete
- * with the page's own data (CLAUDE.md rule 10); the route's HTML loads when tapped.
+ * The app's link for the cards. No prefetch: on 3G the RSC payloads of every card's route would compete with the page's
+ * own data (CLAUDE.md rule 10); the route's HTML loads when tapped.
  */
-function AppLink({ href, ...props }: NavLinkProps | CardLinkProps) {
+function AppLink({ href, ...props }: CardLinkProps) {
   return <Link href={href} prefetch={false} {...props} />;
 }
 
@@ -63,29 +39,19 @@ type Lists = Record<DropsTab, UseQueryResult<{ items: DropsList }>>;
  */
 export function HomeScreen(deps: HomeDeps) {
   const t = useT("home");
-  const router = useRouter();
   const lists: Lists = {
     live: useDrops("live", deps),
     upcoming: useDrops("upcoming", deps),
     results: useDrops("results", deps),
   };
-  const wallet = useWallet(deps);
   // One alerts action for the page: a tab switch remounts the empty state, never the action (review Q3).
   const alerts = useDropAlerts(deps);
 
   return (
-    <main
-      className={`mx-auto flex min-h-dvh max-w-md flex-col bg-paper px-4 pt-4 ${BOTTOM_NAV_SPACE}`}
-    >
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h1 className="text-display text-indigo">{t("title")}</h1>
-        {wallet.data ? (
-          <BalanceChip
-            balanceSantim={wallet.data.balanceSantim}
-            onClick={() => router.push("/wallet/")}
-          />
-        ) : null}
-      </header>
+    // Under the V2 shell (F24b): its AppHeader carries the wallet chip and its BottomNav the tabs, and it pads the page
+    // above the nav. The h1 stays this page's heading until V2 Home (F26).
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper px-4 pt-4 pb-6">
+      <h1 className="text-display text-indigo">{t("title")}</h1>
 
       <div className="mt-4">
         {/* The tab is read from `?tab=` (static export: useSearchParams needs a Suspense boundary; the exported HTML
@@ -96,8 +62,6 @@ export function HomeScreen(deps: HomeDeps) {
       </div>
 
       <RecentWinners drops={lists.results.data?.items} />
-
-      <BottomNav current="drops" hrefs={NAV} Link={AppLink} />
     </main>
   );
 }

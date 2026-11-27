@@ -90,11 +90,8 @@ export async function reachSettingsState(page: Page, locale: Locale, state: Sett
   }
   const alert = page.getByRole("main").getByRole("alert");
   await expect(alert).toHaveText(copy.settings.saveFailed);
-  // Seen where it happened, not under the floating bottom nav (review D1).
+  // Seen where it happened (review D1). /settings has no bottom nav since F24b (not a tab route).
   await expect(alert).toBeInViewport({ ratio: 1 });
-  const nav = await page.getByRole("navigation").boundingBox();
-  const box = await alert.boundingBox();
-  expect(box!.y + box!.height).toBeLessThanOrEqual(nav!.y);
 }
 
 const SETUPS: Partial<Record<LimitsState, { limits?: Limits; me?: Partial<Me> }>> = {
