@@ -1,0 +1,128 @@
+// F26a: Your drops — the server's state line per row (leading, outbid, in), each row to its room or waiting room,
+// and a section that hides when empty or when its read fails.
+import type { Schemas } from "@drop/api";
+import { FIXTURE_IDS } from "@drop/api/mocks";
+import { setupMockServer } from "@drop/api/mocks/node";
+import { screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { openScreen } from "../../test/screen";
+import { YourDrops, rowState } from "./your-drops";
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
+    const attributes: Record<string, unknown> = { ...rest };
+    delete attributes.prefetch;
+    return (
+      <a href={href} {...attributes}>
+        {children}
+      </a>
+    );
+  },
+}));
+
+const mock = setupMockServer();
+beforeAll(() => mock.listen());
+afterEach(() => mock.reset());
+afterAll(() => mock.close());
+
+const row = (
+  over: Partial<Schemas["MyDropRow"]> & { mine?: Partial<Schemas["MyDropRow"]["mine"]> },
+) => {
+  const { mine, ...rest } = over;
+  return {
+    dropId: FIXTURE_IDS.lgTv,
+    code: "DR-3M8XA",
+    status: "SCHEDULED",
+    postponedFromStartAt: null,
+    startAt: "2026-11-27T17:00:00.000Z",
+    deadlineAt: null,
+    product: {
+      name: 'LG 55" Smart TV',
+      imageSmall: null,
+      category: "TV",
+      referencePriceSantim: null,
+    },
+    mine: {
+      bidsUsed: 0,
+      maxBids: 10,
+      spentSantim: 1000,
+      maxSpendSantim: 16800,
+      isLeader: false,
+      nextFeeSantim: 200,
+      ...mine,
+    },
+    leaderHandle: null,
+    outcome: null,
+    ...rest,
+  } as Schemas["MyDropRow"];
+};
+
+/** `/me/drops` answering these rows (the mock's handler is empty until F26a's `areas/me` step, after F25). */
+const answering =
+  (items: Schemas["MyDropRow"][]) =>
+  (path: string): Response | undefined =>
+    path === "/me/drops" ? Response.json({ items, nextCursor: null }) : undefined;
+
+describe("Your drops' state line (F26a): the server's numbers only", () => {
+  it("live and leading → You're leading; live, bid and someone else leads → Outbid; else You're in", () => {
+    const live = { status: "LIVE" as const, deadlineAt: "2026-11-27T12:00:00.000Z" };
+    expect(
+      rowState(row({ ...live, mine: { isLeader: true, bidsUsed: 2 }, leaderHandle: "Selam_42" })),
+    ).toEqual({
+      key: "mLead",
+      tone: "green",
+    });
+    expect(rowState(row({ ...live, mine: { bidsUsed: 2 }, leaderHandle: "Meron_19" }))).toEqual({
+      key: "mOutbid",
+      tone: "amber",
+    });
+    // In, no bid yet: not outbid, whoever leads.
+    expect(rowState(row({ ...live, leaderHandle: "Meron_19" }))).toEqual({
+      key: "mIn",
+      tone: "green",
+    });
+    expect(rowState(row({}))).toEqual({ key: "mIn", tone: "green" });
+  });
+});
+
+describe("Your drops (F26a)", () => {
+  it("an upcoming drop: You're in, to its waiting room; See all to My drops", async () => {
+    await openScreen((deps) => <YourDrops {...deps} />, {
+      mocked: true,
+      answer: answering([row({})]),
+    });
+    const section = await screen.findByRole("region", { name: "Your drops" });
+    const card = within(section).getByRole("link", { name: /LG 55/ });
+    expect(card).toHaveTextContent("You're in");
+    expect(card.getAttribute("href")).toMatch(new RegExp(`^/drop/wait/\\?id=${FIXTURE_IDS.lgTv}`));
+    expect(within(section).getByRole("link", { name: "See all" })).toHaveAttribute(
+      "href",
+      "/me/drops/",
+    );
+  });
+
+  it("no drops: no section", async () => {
+    const { sent } = await openScreen((deps) => <YourDrops {...deps} />, {
+      mocked: true,
+      answer: answering([]),
+    });
+    await waitFor(() => expect(sent.some((r) => r.path === "/me/drops")).toBe(true));
+    expect(screen.queryByRole("region", { name: "Your drops" })).toBeNull();
+  });
+
+  it("a failed read hides the section and nothing else", async () => {
+    mock.use("myDrops:NETWORK");
+    const { sent } = await openScreen((deps) => <YourDrops {...deps} />, {
+      mocked: true,
+      prepare: (client) => client.setDefaultOptions({ queries: { retry: false } }),
+    });
+    await waitFor(() => expect(sent.some((r) => r.path === "/me/drops")).toBe(true));
+    expect(screen.queryByRole("region", { name: "Your drops" })).toBeNull();
+  });
+});

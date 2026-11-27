@@ -15,3 +15,8 @@
 | live cards › a hidden page follows nothing | page visibility ignored → 1 failed |
 | live cards › the panel red in FINAL and LAST only | the lobby's phase kind ignored (always HOT) → 1 failed |
 | live cards › a card scrolled away gives its slot back; its clock keeps the last value | no frozen last value → 1 failed |
+| winners strip › the mask only for the winner who opted in (AC6) | every winner masked → 1 failed |
+| winners strip › a failed read hides the section and nothing else | the section drawn with no list → 1 failed |
+| Your drops › the state line: leading, outbid, in | "outbid" without a bid of the user's → 1 failed |
+| Get started › hidden for good: no card | `checklistHidden` ignored → 1 failed |
+| Get started › folding hides the steps for this visit | folding does nothing → 1 failed |

@@ -11,6 +11,8 @@ import type { Namespaces } from "@drop/i18n";
 import { messages as claim } from "@drop/i18n/messages/claim";
 import { messages as detail } from "@drop/i18n/messages/detail";
 import { messages as fairness } from "@drop/i18n/messages/fairness";
+import { messages as dropCard } from "@drop/i18n/messages/dropCard";
+import { messages as drops } from "@drop/i18n/messages/drops";
 import { messages as home } from "@drop/i18n/messages/home";
 import { messages as how } from "@drop/i18n/messages/how";
 import { messages as join } from "@drop/i18n/messages/join";
@@ -25,7 +27,8 @@ import { messages as welcome } from "@drop/i18n/messages/welcome";
 
 export const PAGE_MESSAGES = {
   /** `/`: the list, recent winners, the balance chip, `DropCard`. (`detail`'s `TagChip` is Detail's only.) */
-  home: { home },
+  /** `/`: V2 Home (F26a): its own lines, the cards' (`dropCard`), the no-drops end card (`drops`). */
+  home: { home, dropCard, drops },
   /** `/welcome` (A1). */
   welcome: { welcome },
   /** `/drop`: Detail, the join sheets (`live.dailyLink`, the top-up), `PhaseBadge` (`live`), `Chip` (`home`). */

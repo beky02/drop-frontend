@@ -164,6 +164,12 @@ load-race lesson).
 - **Outside owns, needed by the V1 Home removal:** `e2e/live-demo.spec.ts` (its journey opens V1 Home's tabs and
   cards), `e2e/smoke.spec.ts:60` (the 404 page's way home lands on Home's new h1). Both one-place changes.
 - `packages/ui/src/kit/clock-panel/*` is added to owns for D5.
+- Built names (step 3): `features/home/home-data.ts` (the V2 hooks; V1's `use-home.ts` goes with V1 Home),
+  `winners-strip.tsx` (V1's `recent-winners.tsx` goes), `home-ui.ts`, `section-header.tsx`, `stories-row.tsx`,
+  `winner-card.tsx`, `get-started.tsx`, `your-drops.tsx`; `features/drops/live-slots.tsx`, `live-clock.tsx`.
+- **Outside owns, found while building:** `apps/miniapp/src/test/app.ts` (an opt-in `mocked` boot: tests of what
+  drop-backend hasn't built yet reach the mock instead of the live-mode gate; default unchanged) and
+  `packages/ui/src/kit/index.ts` (exports the kit's `safePhoto` for the winner card's API photo).
 
 ## Acceptance criteria → tests
 | AC | Test | How |
