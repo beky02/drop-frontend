@@ -34,6 +34,26 @@ describe("BottomNav", () => {
     },
   );
 
+  it("the mint dot sits in the column above the icon, never over it; the other tabs keep its space empty", () => {
+    renderIntl(<BottomNav active="winners" />);
+    for (const link of screen.getAllByRole("link")) {
+      const [space, glyph] = [...link.children];
+      expect(glyph!.tagName.toLowerCase()).toBe("svg");
+      expect(space).toHaveClass("size-1.5", "shrink-0");
+      expect(space).not.toHaveClass("absolute");
+      expect(link).not.toHaveClass("relative");
+    }
+  });
+
+  it("Drops is the boards' drop glyph", () => {
+    renderIntl(<BottomNav active="home" />);
+    const drops = screen.getByRole("link", { name: "Drops" });
+    expect(drops.querySelector("path")).toHaveAttribute(
+      "d",
+      "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z",
+    );
+  });
+
   it('is the "Main" navigation landmark', () => {
     renderIntl(<BottomNav active="home" />);
     expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();

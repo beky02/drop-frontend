@@ -10,8 +10,10 @@ import { session } from "../src/lib/api";
 import { refuseNextRefresh } from "../src/test/app";
 import { Providers } from "./providers";
 
+// A route outside the tabs: the shell mounts no reader of its own (its wallet chip would fetch the wallet again for the
+// next identity, F24b; app-shell.test covers that), so every key here must be gone after the hand-over.
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/",
+  usePathname: () => "/drop/",
   useRouter: () => ({ replace: vi.fn() }),
 }));
 vi.mock("../src/lib/api", async (importOriginal) => {

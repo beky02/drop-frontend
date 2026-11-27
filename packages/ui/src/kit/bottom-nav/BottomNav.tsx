@@ -2,8 +2,7 @@
 
 import { useT } from "@drop/i18n";
 import { cx } from "../../cx";
-import { DropsIcon } from "../../icons";
-import { HomeIcon, TrophyIcon, UserIcon } from "../icons";
+import { DropIcon, HomeIcon, TrophyIcon, UserIcon } from "../icons";
 import { PlainLink, type KitLink } from "../link";
 
 export type NavTab = "home" | "drops" | "winners" | "me";
@@ -17,7 +16,7 @@ export const BOTTOM_NAV_SPACE =
 
 const ITEMS = [
   { id: "home", Icon: HomeIcon, label: "navHome" },
-  { id: "drops", Icon: DropsIcon, label: "navDrops" },
+  { id: "drops", Icon: DropIcon, label: "navDrops" },
   { id: "winners", Icon: TrophyIcon, label: "navWinners" },
   { id: "me", Icon: UserIcon, label: "navMe" },
 ] as const;
@@ -41,9 +40,10 @@ export type BottomNavProps = {
 /**
  * The bottom nav of the 4 tab screens (05-design-system §4, as V2Home, V2Drops, V2Winners and V2Me draw it): a white
  * pill floating 12 px off the sides and the bottom (above the safe area), Home · Drops · Winners · Me, each an icon
- * over its label. The active tab is an indigo tile with a white icon and label and the mint indicator (the owner, D1;
- * design-match D1), and `aria-current="page"`; the others are text-3. Four equal slots, so a long Amharic label never
- * moves its neighbours. Give the page {@link BOTTOM_NAV_SPACE}.
+ * over its label. The active tab is an indigo tile with a white icon and label and the mint dot (the owner, D1;
+ * design-match D1) above the icon, clear of it (F24b design-match D2), and `aria-current="page"`; the others are
+ * text-3, with an empty space where the dot goes so all four icons sit level. Four equal slots, so a long Amharic label
+ * never moves its neighbours. Give the page {@link BOTTOM_NAV_SPACE}.
  */
 export function BottomNav({ active, hrefs, Link = PlainLink }: BottomNavProps) {
   const t = useT("common");
@@ -61,17 +61,16 @@ export function BottomNav({ active, hrefs, Link = PlainLink }: BottomNavProps) {
                 href={hrefs?.[id] ?? HREFS[id]}
                 aria-current={current ? "page" : undefined}
                 className={cx(
-                  "relative flex h-12.5 min-w-tap-min flex-1 flex-col items-center justify-center gap-0.5 rounded-v2-card px-s-1 text-center text-caption focus-ring",
+                  "flex h-12.5 min-w-tap-min flex-1 flex-col items-center justify-center gap-0.5 rounded-v2-card px-s-1 text-center text-caption focus-ring",
                   current ? "bg-indigo font-bold text-white" : "font-semibold text-text-3",
                 )}
               >
-                {current ? (
-                  <span
-                    data-indicator
-                    aria-hidden="true"
-                    className="absolute top-s-1 size-s-2 rounded-pill bg-mint"
-                  />
-                ) : null}
+                {/* In the column, not over it: 6 + 2 + 20 + 2 + 18 = 48 px in the 50 px tile. */}
+                <span
+                  data-indicator={current ? "" : undefined}
+                  aria-hidden="true"
+                  className={cx("size-1.5 shrink-0 rounded-pill", current ? "bg-mint" : null)}
+                />
                 <Icon />
                 <span>{t(label)}</span>
               </Link>

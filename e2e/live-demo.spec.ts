@@ -417,9 +417,12 @@ test("the demo journey: Home → join → waiting room → live → result → H
   // Back to Home, in-app: under Results (first), not Live now; the balance is ETB 85 less what the user paid.
   await page.getByRole("link", { name: "Back" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Drops" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Balance/ })).toContainText(
-    new RegExp(`ETB\\s${(8500 - spent) / 100}(?!\\d)`),
-  );
+  // The AppHeader's WalletChip (F24b: V1 Home's own balance chip is gone).
+  await expect(
+    page
+      .getByRole("banner")
+      .getByRole("link", { name: new RegExp(`^${MESSAGES.en.common.nav.wallet} ETB`) }),
+  ).toContainText(new RegExp(`ETB\\s${(8500 - spent) / 100}(?!\\d)`));
   expect(await walletSantim(page)).toBe(8500 - spent);
   await page.getByRole("tab", { name: "Live now" }).click();
   await expect(galaxyCard(page)).toHaveCount(0);

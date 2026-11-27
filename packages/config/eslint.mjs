@@ -69,13 +69,15 @@ const DEMO_IMPORT = {
   message: demoOnlyLazily,
 };
 
+const persistOnlyThroughTheWrapper =
+  "No zustand middleware in the mini-app: `persist` writes to localStorage itself, out of the lint's sight. A store persists only through apps/miniapp/src/state/storage.ts (ADR-F11 rule 3, F24b security review SEC2).";
 const testHelpersOnlyInTests =
   "apps/miniapp/src/test holds test helpers that import the mocks: only tests may import them (F02b). Shipping code that did would carry the mock bridge into a live build.";
 
 // Shared lists: a later, narrower block replaces a rule's options for its files (flat config doesn't
 // merge them), so every block that sets one of these rules spreads the lists it must keep.
 const noLocalStorage =
-  "No localStorage: session tokens live in memory + sessionStorage only (F02, CLAUDE.md). The one exception is the locale cache in packages/i18n/src/provider.tsx.";
+  "No localStorage: session tokens live in memory + sessionStorage only (F02, CLAUDE.md). The exceptions are the locale cache in packages/i18n/src/provider.tsx and the client stores' wrapper apps/miniapp/src/state/storage.ts (ADR-F11: versioned, nothing personal).";
 const STORAGE_GLOBALS = [{ name: "localStorage", message: noLocalStorage }];
 const STORAGE_PROPERTIES = ["window", "globalThis", "self"].map((object) => ({
   object,
@@ -147,7 +149,8 @@ export default defineConfig([
     },
   },
 
-  // No localStorage anywhere in the apps and packages (tokens never go there), except the locale cache.
+  // No localStorage anywhere in the apps and packages (tokens never go there), except the locale cache and the client
+  // stores' wrapper (below).
   {
     files: ["apps/**/*.{ts,tsx,mts,js,mjs}", "packages/**/*.{ts,tsx,mts,js,mjs}"],
     rules: {
@@ -156,7 +159,12 @@ export default defineConfig([
     },
   },
   {
-    files: ["packages/i18n/src/provider.tsx", "packages/i18n/src/provider.test.tsx"],
+    // The locale cache (ADR-F05) and the client stores' one persistence wrapper (ADR-F11 rule 3, F24b): nothing else.
+    files: [
+      "packages/i18n/src/provider.tsx",
+      "packages/i18n/src/provider.test.tsx",
+      "apps/miniapp/src/state/storage.ts",
+    ],
     rules: { "no-restricted-globals": "off", "no-restricted-properties": "off" },
   },
 
@@ -322,6 +330,10 @@ export default defineConfig([
             {
               group: ["**/live-demo", "**/live-demo/*", "@/lib/live-demo", "@/lib/live-demo/*"],
               message: demoOnlyLazily,
+            },
+            {
+              group: ["zustand/middleware", "zustand/middleware/*"],
+              message: persistOnlyThroughTheWrapper,
             },
           ],
         },

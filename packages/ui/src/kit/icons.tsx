@@ -37,6 +37,11 @@ export const HomeIcon = /*#__PURE__*/ icon(
     <path d="M5 9.5V20h5v-6h4v6h5V9.5" />
   </>,
 );
+/** The boards' drop (V2Home…V2Me's nav): the Drops tab. */
+export const DropIcon = /*#__PURE__*/ icon(
+  "DropIcon",
+  <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />,
+);
 export const TrophyIcon = /*#__PURE__*/ icon(
   "TrophyIcon",
   <>

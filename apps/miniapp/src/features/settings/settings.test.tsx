@@ -160,7 +160,8 @@ describe("F2 — the page (F10a AC 5)", () => {
     );
     expect(screen.getByRole("group", { name: "Language" })).toBeInTheDocument();
     expect(remindersSwitch()).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+    // No nav of its own: /settings isn't a tab route, and the shell draws none there (F24b).
+    expect(screen.queryByRole("navigation")).toBeNull();
   });
 
   it("drop reminders saves its own field only", async () => {
