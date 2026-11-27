@@ -5,7 +5,7 @@
 // its start; one action priced from the drop (drop-card-action.ts); "Moved to …" for a postponed drop (the owner,
 // 27 Nov: `dropCard.moved` / `movedOpen`).
 import { queryKeys, type Schemas } from "@drop/api";
-import { remainingMs } from "@drop/core-ts";
+import { remainingMs, serverNowMs } from "@drop/core-ts";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
 import { CountdownBoxes, DropCard } from "@drop/ui/kit";
@@ -13,12 +13,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { cardAction, detailHref } from "./drop-card-action";
+import { isRunning } from "./drops-filter";
 import { LiveCardClock, useFollowedDrop } from "./live-clock";
-import { useLiveSlots } from "./live-slots";
+import { useLiveSlots, useServerOffset } from "./live-slots";
 
 type Drop = Schemas["DropSummary"];
-
-const isRunning = (drop: Drop) => drop.status === "LIVE" || drop.status === "PAUSED";
 
 /**
  * The countdown to an upcoming drop's start, on the shared ticker, with the server's offset a followed drop last saw
@@ -42,12 +41,21 @@ function StartCountdown({ startAt }: { startAt: string }) {
   );
 }
 
-/** "Starts in · Today, 8:00 PM", or "Moved to …" for a postponed drop (`postponedFromStartAt`). */
+/**
+ * "Starts in · Today, 8:00 PM", or "Moved to …" for a postponed drop (`postponedFromStartAt`). "Today" by the server's
+ * clock (the offset a followed drop saw), as the Drops tab's Today chip (review L4).
+ */
 function StartLine({ drop }: { drop: Drop }) {
   const t = useT("dropCard");
   const dateLine = useDateLine();
   const now = useNow(60_000);
-  const when = dateLine(drop.startAt, now ?? Date.parse(drop.startAt));
+  const offset = useServerOffset();
+  const when = dateLine(
+    drop.startAt,
+    now === null
+      ? Date.parse(drop.startAt)
+      : serverNowMs({ clientNowMs: now, serverOffsetMs: offset ?? 0 }),
+  );
   if (drop.postponedFromStartAt) {
     return <span>{t(drop.isRegistered ? "moved" : "movedOpen", { when })}</span>;
   }

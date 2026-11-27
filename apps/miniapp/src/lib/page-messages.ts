@@ -29,6 +29,8 @@ export const PAGE_MESSAGES = {
   /** `/`: the list, recent winners, the balance chip, `DropCard`. (`detail`'s `TagChip` is Detail's only.) */
   /** `/`: V2 Home (F26a): its own lines, the cards' (`dropCard`), the no-drops end card (`drops`). */
   home: { home, dropCard, drops },
+  /** `/drops`: the Drops tab (F26b): its own lines, the cards' (`dropCard`), `home.joinFree` on a free card. */
+  drops: { drops, dropCard, home },
   /** `/welcome` (A1). */
   welcome: { welcome },
   /** `/drop`: Detail, the join sheets (`live.dailyLink`, the top-up), `PhaseBadge` (`live`), `Chip` (`home`). */

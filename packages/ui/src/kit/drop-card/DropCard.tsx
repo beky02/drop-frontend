@@ -165,10 +165,11 @@ function CardAction({
   Link: ComponentType<KitLinkProps>;
 }) {
   return (
+    // Room for the circle on its side only: the Amharic label ("ወደ ቀጥታ ጨረታው ይግቡ") fits one line (F26b review D2).
     <Link
       href={cta.href}
       aria-describedby={nameId}
-      className="relative z-10 flex min-h-btn-h items-center justify-center rounded-v2-btn bg-mint px-14 py-s-3 text-center text-body-l text-indigo focus-ring transition-colors duration-fast ease-standard active:bg-mint-pressed"
+      className="relative z-10 flex min-h-btn-h items-center justify-center rounded-v2-btn bg-mint py-s-3 pr-14 pl-s-5 text-center text-body-l text-indigo focus-ring transition-colors duration-fast ease-standard active:bg-mint-pressed"
     >
       {cta.label}
       <span

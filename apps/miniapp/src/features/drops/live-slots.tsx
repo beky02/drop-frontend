@@ -37,7 +37,10 @@ export interface LiveSlots {
   granted(dropId: string): boolean;
   setHidden(hidden: boolean): void;
   subscribe(listener: () => void): () => void;
-  /** The server's clock offset a followed drop last saw (the pong's), for the countdowns that follow no drop. */
+  /**
+   * The server's clock offset a followed drop last saw (the pong's), for the countdowns that follow no drop. A change
+   * reaches subscribers (`useServerOffset`), so "Today" moves with it, not on the next minute's tick (review L2).
+   */
   rememberOffset(offsetMs: number): void;
   offsetMs(): number | null;
   /** Keep what a card shows of `dropId` now (after each render while it is followed). */
@@ -110,7 +113,9 @@ export function createLiveSlots(limit = LIVE_SLOTS): LiveSlots {
       return () => void listeners.delete(listener);
     },
     rememberOffset(offsetMs) {
+      if (offsetMs === offset) return;
       offset = offsetMs;
+      emit();
     },
     offsetMs() {
       return offset;
@@ -149,6 +154,12 @@ export function useLiveSlots(): LiveSlots {
   const slots = useContext(SlotsContext);
   if (slots === null) throw new Error("the live cards need a <LiveSlotsProvider> above them");
   return slots;
+}
+
+/** The offset a followed drop last saw (`null` before any), re-rendering when it changes. */
+export function useServerOffset(): number | null {
+  const slots = useLiveSlots();
+  return useSyncExternalStore(slots.subscribe, slots.offsetMs, () => null);
 }
 
 /** How far outside the screen a card still counts as near it: one screen above and below. */
