@@ -148,7 +148,7 @@ describe("Your drops (F26a)", () => {
     const live = row({
       status: "LIVE",
       deadlineAt: "2026-11-27T12:00:00.000Z",
-      mine: { bidsUsed: 3, nextFeeSantim: 500 },
+      mine: { bidsUsed: 2, nextFeeSantim: 500 }, // after 2 bids the ladder's next is ETB 5 (golden row 2)
       leaderHandle: "Meron_19",
     });
     await openScreen(
@@ -161,7 +161,8 @@ describe("Your drops (F26a)", () => {
     );
     const section = await screen.findByRole("region", { name: "Your drops" });
     const card = within(section).getByRole("link", { name: /LG 55/ });
-    expect(card.textContent?.replaceAll("\u00a0", " ")).toContain("Outbid · bid back ETB 5");
+    // Exactly the line (not "ETB 50"): the state line is the card's last text.
+    expect(card.textContent?.replaceAll("\u00a0", " ")).toMatch(/Outbid · bid back ETB 5$/);
     expect(card.getAttribute("href")).toMatch(/^\/drop\/live\//);
   });
 
