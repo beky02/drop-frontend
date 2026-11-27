@@ -143,7 +143,7 @@ Owner's notes:
 | [F24](F24/spec.md) | V2 kit, app shell, zustand (F24a, F24b done) | V2Home, V2HomeFirst, V2Drops, V2Winners, V2Me, V2Detail, … | F21 | done |
 | [F24a](F24a/spec.md) | V2 kit (@drop/ui/kit), its tokens, copy and dates | — | F21 | done |
 | [F24b](F24b/spec.md) | V2 app shell, zustand stores, e2e/shell.spec.ts | — | F24a | done |
-| [F25](F25/spec.md) | Fake server for the core loop, /config | — | F23 | todo |
+| [F25](F25/spec.md) | Fake server for the core loop, /config, the real-backend smoke (`pnpm smoke`) | — | F23 | done |
 | [F26](F26/spec.md) | Home and the Drops tab | V2Home, V2HomeFirst, V2Drops | F24, F25 | todo |
 | [F27](F27/spec.md) | Detail, bid prices, join, You're in | V2Detail, V2DetailLow, V2DetailJoined, A3cLive, … | F24, F25 | todo |
 | [F28](F28/spec.md) | Live room V2 | V2LiveJoined, V2Live, V2LiveLeading, V2LiveLoading, … | F27 | todo |
