@@ -1,7 +1,7 @@
 ---
 id: F24b
 title: "V2 app shell, zustand stores, e2e/shell.spec.ts"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F24a]
 lane: A
 backend: []
@@ -18,6 +18,11 @@ owns:
   - "apps/miniapp/src/features/home/home-screen.tsx (its BottomNav only)"
   - "apps/miniapp/src/features/settings/settings-screen.tsx (its BottomNav only)"
   - "docs/tasks/F24b/**"
+  - "apps/miniapp/src/features/home/home-screen.tsx (its balance chip too: the AppHeader's chip replaces it, plan D5)"
+  - "apps/miniapp/src/features/{home,settings}/*.test.tsx (what they assert of the nav or chip)"
+  - "apps/miniapp/src/components/RoutePlaceholder.tsx (no second h1 under a shell title, plan D4)"
+  - "packages/config/eslint.mjs (the storage wrapper's localStorage exception, ADR-F11, plan D7)"
+  - e2e/home.ts # if a Home state's check needs the shell
 frames: ["V2Home", "V2Drops", "V2Winners", "V2Me"]
 touches_money: false
 touches_live: false
