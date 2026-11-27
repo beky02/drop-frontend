@@ -1,7 +1,7 @@
 ---
 id: F26a
 title: "Home (V2Home, V2HomeFirst)"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F24, F25]
 lane: A
 backend: [B19, B21, B22, B23]

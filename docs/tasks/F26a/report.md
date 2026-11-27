@@ -1,5 +1,74 @@
 # F26a — report
 
+## Review brief
+- **Home** (`apps/miniapp/src/features/home/`): `home-screen.tsx` (V2, over V1's) with `get-started.tsx` (fold this visit,
+  `home-ui.ts`; hide = `PATCH /me/preferences {homeChecklistHidden}`, one key until it succeeds, card goes on the 200),
+  `your-drops.tsx` (the server's state line: leading / "Outbid · bid back ETB {fee}" from `mine.nextFeeSantim` / in),
+  `stories-row.tsx`, `section-header.tsx`, `winners-strip.tsx` + `winner-card.tsx` (mask only if opted in), `home-data.ts`.
+- **Shared cards** (`features/drops/`): `drop-card-action.ts` (AC3; each drop's own fee; `?code=` links),
+  `drop-card.tsx` (the kit DropCard wired: lobby clock, countdown, moved lines), `live-slots.tsx` + `live-clock.tsx`
+  (AC4: ≤ 10 drops followed per connection, by viewport and page visibility; the last value frozen),
+  `cheapest-fee.ts` (the owner's low rule: WalletChip amber under the cheapest open drop loaded; F26b's sub line).
+- **Data/mocks** (`packages/api`): `winnersQuery` (public), `myDropsQuery`, `patchPreferences`; mocks for `GET /winners`,
+  `GET /me/drops` (from what the user joined), `homeChecklistHidden` (and the preset survives a reload); the browser
+  mock serves the card photo sizes.
+- **Kit** (owns added, PM OK): DropCard (optional CTA, nullable prize, 48 px name target), ClockPanel (optional phase),
+  AppHeader (logo mark), MiniDropCard (state line wraps), `safePhoto` export.
+- **Removed:** V1 Home's screen, tests, `recent-winners.tsx`, `use-home.ts`, `e2e/home.ts`; `card-action.ts` stays for
+  the V1 result screen (F29). `/` is V2 (`routes.ts`, hidden h1 "Home").
+- **Risk:** the live slots (the only guard on the server's 10-sub cap); money lines (all approved, every amount from the
+  API); the shell reading cached lists for `low`; cross-lane files (`page-messages.ts`, `v1-files.txt`).
+- **Owner's answers used:** money-copy §11 and the 27 Nov approvals (mOut, phaseLast, moved, "1 of 1 done"); `low` =
+  cheapest open fee (never `defaultDrop`); panel without security.
+- **Not done:** the real-backend smoke run (5432 held by a local Postgres: Gaps); Drops tab (F26b).
+
+## Acceptance criteria
+| AC | Status | Evidence |
+|---|---|---|
+| 1 | PASS | `e2e/home.spec.ts`: 11 states × en/am (first, first-folded, returning, returning-leading, empty, loading, slow, error, offline, winners-failed, mine-failed), each `checkScreen()`; screenshots `home-<state>-<locale>.png` |
+| 2 | PASS | `home-checklist.test.tsx` (4) + `areas/me/handlers.test.ts` (6) + acting-as row |
+| 3 | PASS | `drop-card-action.test.ts` (10) |
+| 4 | PASS | `live-cards.test.tsx` (5, fake live) |
+| 5 | PASS | `e2e/home.spec.ts` › AC5 (phone clock +5 min, within 1.5 s of `deadlineAt − serverNow`) |
+| 6 | PASS | `winners-strip.test.tsx` (3); checkScreen's full-number rule on every Home state |
+| 9 | PASS (one exception) | `rg` finds no V1 Home file but `features/home/card-action.ts` (the V1 result screen imports it; F29 removes it); size: see Size |
+
+## Size and gate (lean, before review)
+| Check | Result |
+|---|---|
+| `pnpm check` | PASS (30/30) |
+| `pnpm build` (live) | PASS |
+| `pnpm size` | PASS: `/` **275.34 kB** (F24b's final 259.39; F25 merged in between); `/drops` 255.68; `/me` 255.69; largest `/drop/live` 284.14; no route over 290 |
+| e2e (mock build) | PASS: home (23), shell (14), live-demo (11), smoke, routes, messages, check-screen, drop-code, session — 336 + reruns |
+
+`/` grows by the live client and the V2 cards and lists (Home now follows live drops). Under the speed-up, size-limit
+stands in for perf-budget (the owner, 26 Nov).
+
+## Self-review
+- Server is right: Your drops' lines, the CTAs, the card's lobby counts and the low state come from the server; the
+  hide waits for its 200, `/me` invalidated, never patched.
+- Money: santim end to end, `formatEtb` at render; fees from each drop or `mine.nextFeeSantim`; no literal 10/168.
+- Clock: lobby clocks via `LiveDrop.remainingMs` (pong offset) on `useNow`; upcoming countdowns on phone time (no REST
+  clock, plan D9); no `setInterval`, no `Date.now()` in the app code.
+- Idempotency: one key per hide action, reused on the 429 resend and Try again; asserted in MSW (AC2).
+- Static export: query params only; Home is a client page.
+- Privacy: winners' masks only from the API; no phone number elsewhere.
+- Copy: every string in `home`/`drops`/`dropCard`/`common`, en + am; money lines approved; no banned words.
+- Screens: 11 states × 2 locales; shell screenshots updated (logo mark).
+
+## Gaps
+- **Real-backend smoke not run:** drop-backend's `make dev` needs 127.0.0.1:5432, held by the owner's local Postgres
+  (PID 1070); the port is fixed in drop-backend's compose file. F26a's flow is in `e2e/live-backend.smoke.ts` (each
+  Join priced from the server's fee; Your drops and winners hidden until B22/B23), ready to run.
+- Upcoming countdowns use phone time (no server clock from REST); a skewed phone shows a skewed countdown until a live
+  drop is followed.
+- Home reads the lists' first page (20; F25's query): enough for Home; F26b raises paging for its chip counts.
+
+## Follow-ups
+- F29: remove `features/home/card-action.ts` with the V1 result screen.
+- F35: Get started's practice step (1 of 2), the stories' "seen" ring.
+- F31: winners' search and paging (the query and mock are ready to extend).
+
 ## Tests proven
 | Test | Broken to see it fail |
 |---|---|
