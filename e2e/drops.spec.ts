@@ -9,8 +9,9 @@ import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
 // F26b AC7: the Drops tab (V2Drops) at 360 × 800 in en and am — All, Live now, Joined, Today, a category, an empty
-// filter, loading, offline and the end card — each ending in checkScreen(); the chips on one line in both languages
-// (F20f's FilterChips check, moved here; F04 D6's chip half: one height).
+// filter, loading, error, offline (no list, and the banner over a loaded one) and the end card — each ending in
+// checkScreen(); the chips on one line in both languages (F20f's FilterChips check, moved here; F04 D6's chip half:
+// one pill height), the row to the screen's edges; the cards' actions on one line.
 
 const STATES = [
   "all",
@@ -20,7 +21,9 @@ const STATES = [
   "phones",
   "empty-filter",
   "loading",
+  "error",
   "offline",
+  "offline-banner",
   "end",
 ] as const;
 type State = (typeof STATES)[number];
@@ -55,10 +58,10 @@ async function reach(
   const copy = MESSAGES[locale].drops;
   await liveLobby(page, request, testInfo);
   await presetLocale(page, locale);
-  if (state === "offline") {
+  if (state === "offline" || state === "error") {
     await page.addInitScript(
       (value) => window.sessionStorage.setItem("drop.mocks", JSON.stringify([value])),
-      "drops:NETWORK",
+      state === "offline" ? "drops:NETWORK" : "drops:FORBIDDEN",
     );
   }
   const held = await holdRequests(page, "/drops");
@@ -88,7 +91,19 @@ async function reach(
     await page.context().setOffline(true);
     return;
   }
+  if (state === "error") {
+    await expect(
+      page.getByRole("heading", { name: MESSAGES[locale].common.errorTitle }),
+    ).toBeVisible();
+    return;
+  }
   await settled(page, locale);
+  if (state === "offline-banner") {
+    // The lists are in; the network goes: the banner over them, the cards stay.
+    await page.context().setOffline(true);
+    await expect(page.getByText(MESSAGES[locale].states.offTitle)).toBeVisible();
+    await expect(page.getByRole("article").first()).toBeVisible();
+  }
   const chip = (name: string) =>
     page
       .getByRole("group", { name: copy.filterLabel })
@@ -98,14 +113,16 @@ async function reach(
   if (state === "today") await chip(copy.filter.today).click();
   if (state === "phones") await chip(copy.category.PHONE).click();
   if (state === "empty-filter") {
-    await expect(page.getByRole("heading", { name: copy.endTitle })).toBeVisible();
+    // The end card alone says it (plan D6): its copy once.
+    await expect(page.getByRole("link", { name: new RegExp(copy.endTitle) })).toBeVisible();
+    await expect(page.getByText(copy.endTitle)).toHaveCount(1);
   }
   if (state === "end") {
     await page.getByRole("link", { name: new RegExp(copy.endTitle) }).scrollIntoViewIfNeeded();
   }
   // A live card on screen: its clock from the fake server's first message.
   const live = page.getByRole("region", { name: copy.liveNow });
-  if ((await live.count()) > 0 && state !== "end") {
+  if ((await live.count()) > 0 && state !== "end" && state !== "offline-banner") {
     await expect(live.locator("[data-digits]").first()).toBeVisible({ timeout: 10_000 });
   }
 }
@@ -129,20 +146,68 @@ for (const locale of LOCALES) {
       await page.goto("/drops/");
       await settled(page, locale);
       const group = page.getByRole("group", { name: MESSAGES[locale].drops.filterLabel });
-      const boxes = await group.getByRole("button").evaluateAll((chips) =>
+      // The pills, not their 48 px buttons (always 48 tall): the drawn chip is what must keep one line and height.
+      const pills = await group.locator("[data-pill]").evaluateAll((chips) =>
         chips.map((chip) => {
           const box = chip.getBoundingClientRect();
           return { top: Math.round(box.top), height: Math.round(box.height) };
         }),
       );
-      expect(boxes.length).toBeGreaterThanOrEqual(4);
-      expect(new Set(boxes.map((box) => box.top)).size).toBe(1); // one line: no wrap
-      expect(new Set(boxes.map((box) => box.height)).size).toBe(1); // one height in both languages
-      const overflow = await group.evaluate((element) => {
-        const scroller = element.closest("[class*='overflow-x']") ?? element;
-        return getComputedStyle(scroller).overflowX;
+      expect(pills.length).toBeGreaterThanOrEqual(4);
+      expect(new Set(pills.map((box) => box.top)).size).toBe(1); // one line: no wrap
+      expect(new Set(pills.map((box) => box.height)).size).toBe(1); // one height in the row
+      // …and the chip token in both languages (an Amharic pill sized by its text would be taller).
+      const chipH = await page.evaluate(() =>
+        Math.round(
+          parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--chip-h")),
+        ),
+      );
+      expect(pills[0]!.height).toBe(chipH);
+      // The row itself scrolls (it holds more than the screen), from one edge of the screen to the other (review D3).
+      const row = await group.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return {
+          overflowX: getComputedStyle(element).overflowX,
+          overflows: element.scrollWidth > element.clientWidth,
+          left: Math.round(box.left),
+          right: Math.round(box.right),
+          width: window.innerWidth,
+        };
       });
-      expect(overflow).toMatch(/auto|scroll/);
+      expect(row.overflowX).toMatch(/auto|scroll/);
+      expect(row.overflows).toBe(true);
+      expect(row.left).toBe(0);
+      expect(row.right).toBe(row.width);
+      // The last chip can be reached and lands whole on the screen, inside the row's side padding.
+      const last = group.getByRole("button").last();
+      await last.scrollIntoViewIfNeeded();
+      const end = await last.locator("[data-pill]").evaluate((pill) => {
+        const box = pill.getBoundingClientRect();
+        return { left: box.left, right: box.right, width: window.innerWidth };
+      });
+      expect(end.left).toBeGreaterThanOrEqual(0);
+      expect(end.right).toBeLessThanOrEqual(end.width);
+    });
+
+    test(`the cards' actions stay on one line (${locale}; review D2)`, async ({
+      page,
+      request,
+    }, testInfo) => {
+      await liveLobby(page, request, testInfo);
+      await presetLocale(page, locale);
+      await page.goto("/drops/");
+      await settled(page, locale);
+      // Each card's action (the link that names its card) is the button's own height: a second line would grow it.
+      const actions = await page.locator("article a[aria-describedby]").evaluateAll((links) =>
+        links.map((link) => ({
+          label: link.textContent ?? "",
+          height: Math.round(link.getBoundingClientRect().height),
+          minHeight: Math.round(parseFloat(getComputedStyle(link).minHeight)),
+        })),
+      );
+      expect(actions.length).toBeGreaterThanOrEqual(2);
+      for (const action of actions)
+        expect(action, action.label).toMatchObject({ height: action.minHeight });
     });
   });
 }

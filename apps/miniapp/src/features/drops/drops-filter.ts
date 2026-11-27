@@ -1,7 +1,7 @@
 // The Drops tab's filter (F26b AC8; the board's chips): pure functions over the loaded live and upcoming lists. Counts
 // over every loaded drop, the one order the board has (running first, then the soonest start), and "Today" as
-// Addis Ababa's calendar day by the server's clock (the caller passes `serverNowMs`: phone time plus the pong's
-// offset when a followed drop has one).
+// Addis Ababa's calendar day by the server's clock (the caller passes `serverNowMs`: core-ts's `serverNowMs` with the
+// offset a followed drop's pong gave, phone time before any; `null` before the first tick, when nothing is today).
 import type { Schemas } from "@drop/api";
 import { TIME_ZONE } from "@drop/i18n";
 
@@ -26,18 +26,28 @@ export function isTodayInAddis(iso: string, serverNowMs: number): boolean {
   return addisDay.format(Date.parse(iso)) === addisDay.format(serverNowMs);
 }
 
-const isRunning = (drop: Drop) => drop.status === "LIVE" || drop.status === "PAUSED";
+export const isRunning = (drop: Pick<Drop, "status">) =>
+  drop.status === "LIVE" || drop.status === "PAUSED";
+
+/**
+ * The two lists as one, each drop once: the lists are separate queries, so a drop that just started can be in a fresh
+ * live list and a cached upcoming one; the live list's copy wins (review Q8).
+ */
+export function merged(live: readonly Drop[], upcoming: readonly Drop[]): Drop[] {
+  const ids = new Set(live.map((drop) => drop.id));
+  return [...live, ...upcoming.filter((drop) => !ids.has(drop.id))];
+}
 
 /** Running first, then the soonest start: the board's one sort. */
 export function ordered(live: readonly Drop[], upcoming: readonly Drop[]): Drop[] {
-  return [...live, ...upcoming].sort(
+  return merged(live, upcoming).sort(
     (a, b) =>
       Number(isRunning(b)) - Number(isRunning(a)) || Date.parse(a.startAt) - Date.parse(b.startAt),
   );
 }
 
-/** Whether `drop` belongs under `filter`. */
-export function matches(drop: Drop, filter: DropsFilter, serverNowMs: number): boolean {
+/** Whether `drop` belongs under `filter`; with no time yet (`null`), nothing is today. */
+export function matches(drop: Drop, filter: DropsFilter, serverNowMs: number | null): boolean {
   switch (filter) {
     case "all":
       return true;
@@ -46,7 +56,7 @@ export function matches(drop: Drop, filter: DropsFilter, serverNowMs: number): b
     case "joined":
       return drop.isRegistered === true;
     case "today":
-      return isTodayInAddis(drop.startAt, serverNowMs);
+      return serverNowMs !== null && isTodayInAddis(drop.startAt, serverNowMs);
     default:
       return drop.product.category === filter.slice("category:".length);
   }
@@ -59,9 +69,9 @@ export function matches(drop: Drop, filter: DropsFilter, serverNowMs: number): b
 export function filterOptions(
   live: readonly Drop[],
   upcoming: readonly Drop[],
-  { signedIn, serverNowMs }: { signedIn: boolean; serverNowMs: number },
+  { signedIn, serverNowMs }: { signedIn: boolean; serverNowMs: number | null },
 ): { value: DropsFilter; count: number }[] {
-  const drops = [...live, ...upcoming];
+  const drops = merged(live, upcoming);
   const count = (filter: DropsFilter) =>
     drops.filter((drop) => matches(drop, filter, serverNowMs)).length;
   const base: DropsFilter[] = ["all", "live", ...(signedIn ? (["joined"] as const) : []), "today"];

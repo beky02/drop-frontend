@@ -69,6 +69,19 @@ describe("FilterChips", () => {
     expect(screen.getByRole("group")).toHaveClass("overflow-x-auto");
   });
 
+  it("a placement class lands on the scroll box itself (a bleed's side padding scrolls with the chips)", () => {
+    renderIntl(
+      <FilterChips
+        className="-mx-page-x px-page-x"
+        options={[{ value: "all", label: "All" }]}
+        value="all"
+        onChange={() => {}}
+        label="Filter drops"
+      />,
+    );
+    expect(screen.getByRole("group")).toHaveClass("overflow-x-auto", "-mx-page-x", "px-page-x");
+  });
+
   it("in Amharic", () => {
     renderIntl(
       <FilterChips

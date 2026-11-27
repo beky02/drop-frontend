@@ -99,4 +99,26 @@ describe("filterOptions (AC8)", () => {
     expect(matches(appliance!, "joined", NOW)).toBe(false);
     expect(matches(appliance!, "all", NOW)).toBe(true);
   });
+
+  it("no time yet (before the first tick): nothing is today", () => {
+    const [tvToday] = upcoming;
+    expect(matches(tvToday!, "today", null)).toBe(false);
+    const today = filterOptions(live, upcoming, { signedIn: true, serverNowMs: null }).find(
+      (o) => o.value === "today",
+    );
+    expect(today).toEqual({ value: "today", count: 0 });
+  });
+
+  it("a drop in both lists (it started; the upcoming list is older) counts once, as running (review Q8)", () => {
+    const started = drop({ startAt: "2026-11-27T08:00:00.000Z" });
+    const nowLive = { ...started, status: "LIVE" as const };
+    const options = filterOptions([nowLive], [started, ...upcoming], {
+      signedIn: true,
+      serverNowMs: NOW,
+    });
+    expect(options.find((o) => o.value === "all")).toEqual({ value: "all", count: 5 });
+    expect(options.find((o) => o.value === "live")).toEqual({ value: "live", count: 1 });
+    const list = ordered([nowLive], [started, ...upcoming]);
+    expect(list.filter((d) => d.id === started.id)).toEqual([nowLive]);
+  });
 });

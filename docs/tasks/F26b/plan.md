@@ -15,19 +15,23 @@ server-offset clock. The filter is this visit's UI memory (zustand, not persiste
   20 per status; phase 1's catalogue is a handful a week (the board's "5 drops this week"), so the counts are exact
   while a list holds ≤ 20. F26b doesn't touch `queries/drops.ts`; paging is a follow-up for when a list can pass 20.
 - **D2 `drops.sub`'s `{entry}`** (the owner, 27 Nov): the cheapest open drop's fee (`cheapestOpenFeeSantim` over the
-  loaded lists, F26a); no open drop loaded → no sub line (never a guess). The "How it works ›" link carries no money,
+  loaded lists, F26a); no open drop loaded → no sub line (never a guess). Priced only once both lists are in (review
+  M3), and never "Pay ETB 0": the cheapest free → no line (review M1; a free drop's card says "Join · Free"). The "How it works ›" link carries no money,
   so it shows on its own when the sub line is hidden.
 - **D3 Category chips (asked the PM 27 Nov):** only PHONE ("Phones"/"ስልኮች") and TV ("TVs"/"ቴሌቪዥን") have copy (the
   board); APPLIANCE, AIRTIME, OTHER have none in en or am. Until answered: chips only for categories with copy;
   their drops still show under All, Live now, Joined and Today.
 - **D4 Counts** over the loaded lists: All = live + upcoming; Live now = the live list; Joined = `isRegistered`
   (signed in only; no Joined chip signed out); Today = `startAt` on today's Addis calendar day by
-  `serverNow = phone now + the offset a followed drop saw` (F26a's slots; phone time before any); a category = its
-  drops. Order: running first, then the soonest start (the board's one sort).
+  core-ts `serverNowMs` with the offset a followed drop's pong gave (F26a's slots, read reactively: a new offset
+  re-renders the tab at once, review L2; phone time before any; no tick yet → nothing is today); a category = its
+  drops. A drop in both lists (it just started; the cached upcoming list is older) counts once, as running (review
+  Q8). Order: running first, then the soonest start (the board's one sort). The chip chosen is kept with the session's
+  identity: a hand-over starts on All (review Q7).
 - **D5 The count line** "{count} drops this week" (handoff, as written; ICU plural) counts the cards the active filter
-  shows. **Sort** is a label, not a button (the board draws no menu; one order).
-- **D6 Empty filter:** no copy on the board or in the handoff: the end card's copy (`drops.endTitle`/`endSub`) as the
-  EmptyState, no new lines.
+  shows. **Sort** is a label, not a button (the board draws no menu; one order), with the board's decorative arrows.
+- **D6 Empty filter:** no copy on the board or in the handoff: the end card alone is the empty state (its copy once,
+  with its link to Me's alerts; review D1 found the EmptyState and the end card saying it twice), no new lines.
 - **D7 "How it works ›"** → `/how-it-works` (the spec; the board's V2Story link is the story route F35 builds).
 - **D8 Sections:** "Live now" and "Starting soon" headings without count badges or See all (the board); a filter with
   no live (or no upcoming) drops hides that heading.
@@ -67,7 +71,13 @@ Each en + am at 360 × 800, `checkScreen()`; the chips' one-line check in both l
 - `packages/i18n/src/messages/drops/{en,am}.json` (additive).
 - `e2e/drops.spec.ts`.
 - `packages/ui/src/kit/filter-chips/*` (added to owns): the chip's 48 px target is the button's own box, the 36 px pill
-  inside it (checkScreen measures the box, not the old `::before` hit area).
+  inside it (checkScreen measures the box, not the old `::before` hit area); a `className` for placement, so the row's
+  bleed to the screen edges sits on the scroll box (review D3).
+- `packages/ui/src/kit/drop-card/DropCard.tsx` (added to owns at review, 27 Nov; F26a's, merged, no other lane owns
+  it): the CTA's 56 px reserved on the circle's side only (`pr-14 pl-s-5`), so "ወደ ቀጥታ ጨረታው ይግቡ" fits one line
+  (review D2). Home shows the same card.
+- `apps/miniapp/src/features/drops/live-slots.tsx`, `drop-card.tsx` (F26a's, in owns): the offset emits on change
+  (`useServerOffset`); the start line's "Today" by the server's clock (review L2, L4).
 - `docs/tasks/F26b/**`.
 
 ## Acceptance criteria → tests
