@@ -14,7 +14,7 @@ own flow the same way.
 - **D1 — `APP_BUILD` (the owner, 27 Nov 2026):** a hand-raised integer starting at 1, in one place
   (`apps/miniapp/src/config/app-build.ts`), raised by hand only when a release must force old copies to reload;
   drop-backend's `minAppBuild` uses the same numbers. In the spec's Notes and the report.
-- **D2 — the smoke (the owner, 27 Nov 2026):** drop-backend's `make dev` (Docker), the mini-app's live build. On
+- **D2 — the smoke (the owner, 27 Nov 2026; superseded by D10 after the 0.13.5 sync):** drop-backend's `make dev` (Docker), the mini-app's live build. On
   0.13.4 it covers `/config` (`otpLogin` true), phone sign-up and login with the OTP from drop-backend's SMS sink
   (`http://127.0.0.1:9091/messages`), and the drop list. A new account starts at ETB 0 until B16a: the join and bid
   steps are written behind a skip naming B16a; no faked balance. Out of `pnpm verify` (it needs the backend); a
@@ -50,8 +50,9 @@ own flow the same way.
   config never runs it) with `playwright.smoke.config.ts`, served on the static port + 8.
 
 ## Design
-- MSW `GET /config` (area `config`): the phase-1 default (F23's), five default phases; scenarios `config:<flag>`
-  (each flag on/off), `config:demoOff`, `config:minAppBuild` (2).
+- MSW `GET /config` (area `config`): the phase-1 default (F23's), five default phases, served from `db.config` state
+  (built in Phase 2 instead of named `config:<flag>` scenarios, which answer only error codes in this mock): a node
+  test sets `mock.db.config.flags.*`, `money.demo`, `minAppBuild`; a browser preset for e2e is F25a's (its spec).
 - `configQuery(api)` (`queries/config.ts`, key `["config"]`, 60 s stale, public: no token) → `useConfig()`
   (`config/use-config.ts`): the answer, else the bundled `config/fallback.ts` (same phase-1 flags and `money.demo`).
 - `ConfigGate`: runs the query; `minAppBuild > APP_BUILD` → `location.reload()` once; the value it reloaded for is kept
@@ -76,7 +77,9 @@ here for the PM), a README section. `docs/tasks/F25{,a,b}/**`.
 
 **Outside `owns`, found in Phase 2:** `packages/api/src/mocks/fixtures.test.ts` (the Galaxy drop's phases are now
 the golden four plus LAST, no hard stop), `packages/api/src/mocks/contract.test.ts` and `packages/api/src/queries.test.ts`
-(tests for the new fields, keys and scenarios), `e2e/live-build.spec.ts` (D9), `packages/ui/src/clock-capsule/ClockCapsule.test.tsx` (index 4 is a phase now: the refused index is 5, and index 4
+(tests for the new fields, keys and scenarios), `e2e/live-build.spec.ts` (D9), `packages/api/src/mocks/areas/auth/operations.ts` (0.13.5: sign-up's 409 FLAG_OFF), the sync's own files
+(`contracts/**`, `schema.d.ts`, `ws-types.ts`, `implemented.gen.ts`: `contracts: sync 0.13.5`, the PM's order),
+`packages/ui/src/clock-capsule/ClockCapsule.test.tsx` (index 4 is a phase now: the refused index is 5, and index 4
 rings as Final), `e2e/session.spec.ts` (its exact boot log now has ConfigGate's public `GET /config`: checked apart, unauthenticated),
 `e2e/drop-code.spec.ts` (new: the
 `?code=` e2e), `e2e/live-backend.smoke.ts` and `playwright.smoke.config.ts` (new, D10), root `package.json` (`smoke`,

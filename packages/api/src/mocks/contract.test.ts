@@ -1048,13 +1048,14 @@ describe("the core loop's 0.13 fixtures (F25)", () => {
     ["lower case", galaxyCode.toLowerCase()],
     ["without DR-", galaxyCode.slice(3)],
     ["lower case without dr-", galaxyCode.slice(3).toLowerCase()],
+    ["with Crockford's look-alikes (O for 0)", galaxyCode.replaceAll("0", "O")],
   ])("by-code finds the drop: %s", async (_, code) => {
     const response = await byCode(code);
     await checkAnswer("GET /drops/by-code/{code}", response.clone());
     expect(await response.json()).toMatchObject({ id: FIXTURE_IDS.galaxy, code: galaxyCode });
   });
 
-  it.each(["DR-ZZZZZ", "DR-7K2Q", "GALAXY", "DR-I0000"])(
+  it.each(["DR-ZZZZZ", "DR-7K2Q", "GALAXY", "DR-U0000"])(
     "by-code %s is 404 NOT_FOUND",
     async (code) => {
       const response = await byCode(code);
@@ -1159,6 +1160,14 @@ describe("the core loop's 0.13 fixtures (F25)", () => {
     ).json();
     expect(result.winnerBidsUsed).toBe(result.mine.bidsUsed);
     expect(result.winnerSpentSantim).toBe(result.mine.spentSantim);
+    // One bid, one time: the winning bid is her bid #2 in the ledger.
+    mock.db.me.preferences.locale = "en";
+    const { items } = await (await send("GET /wallet/ledger")).json();
+    const bid2 = items.find(
+      (row: { dropId: string; bidNumber?: number }) =>
+        row.dropId === FIXTURE_IDS.won && row.bidNumber === 2,
+    );
+    expect(result.winningBid.acceptedAt).toBe(bid2.createdAt);
   });
 
   it("Me carries her own masked number, a phone login, stats, onboarding and the pending claim", async () => {

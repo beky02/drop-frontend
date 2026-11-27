@@ -219,7 +219,7 @@ export function createFixtures({ at, galaxyStart, lastBidAt }: Sample) {
       refundedSantim: null,
       mine: { won: true, bidsUsed: 2, spentSantim: ETB(10) + LADDER[0]! + LADDER[1]! },
       ...ended(FIXTURE_IDS.won, at(-3 * DAY + 52 * MIN), 96),
-      winningBid: { seq: 287, handle: "Selam_42", acceptedAt: at(-3 * DAY + 52 * MIN - 30 * SEC) },
+      winningBid: { seq: 287, handle: "Selam_42", acceptedAt: at(-3 * DAY + 51 * MIN) }, // her bid #2, as the ledger has it
       winnerBidsUsed: 2,
       winnerSpentSantim: ETB(10) + LADDER[0]! + LADDER[1]!,
     },

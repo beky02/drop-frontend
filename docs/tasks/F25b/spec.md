@@ -7,6 +7,8 @@ lane: B # split from F25 at its plan gate (27 Nov 2026): F25 → F25a → F25b
 backend: [B19, B25, B26]
 owns: [packages/api/src/queries/drops.ts (the `GET /drops` list's paging), "packages/api/src/mocks/areas/{drops,bids}/**",
   apps/miniapp/src/lib/live-demo/sim.ts, apps/miniapp/src/lib/live-demo/sim.test.ts, e2e/wait-room.spec.ts (the postponed countdown),
+  "the fake live drop's phases only: packages/live/src/testing/samples.ts, apps/miniapp/src/lib/live-demo/align.ts",
+  "the fifth phase's banner only: apps/miniapp/src/features/live/live-room-screen.tsx (PHASE_KEYS)",
   "docs/tasks/F25b/**"]
 frames: []
 touches_money: false
@@ -34,3 +36,15 @@ new `startAt`).
 2. The parent's AC 7 (the fast drop through all five phases to LAST, ending on the clock; a postponed drop stays
    SCHEDULED and today's waiting room counts down to the new start, e2e).
 3. `pnpm verify` passes.
+
+## From F25's review (27 Nov 2026)
+- **One five-phase Galaxy everywhere (live-clock L4):** F25 gave the REST fixture five phases (LAST 0:10 from 60 min)
+  and no hard stop, but the fake live server's `liveStory` (`packages/live/src/testing/samples.ts`) and the demo's
+  `alignMock` (`live-demo/align.ts`) still use four, and the bids mock's `deadlineAfterBid`
+  (`mocks/areas/bids/store.ts`) computes the reset itself. Past 60 min of fixture time (about 20 min into a dev
+  session) the 201's deadline and the socket's disagree. Move the fake drop to the five phases and make
+  `deadlineAfterBid` call core-ts `newDeadline` (`maxDurationS: null`), with a test past 3600 s.
+- **The fifth phase's banner (live-clock L2):** the live room keeps its own four `PHASE_KEYS`
+  (`live-room-screen.tsx`), so a `phase.soon` for index 4 shows no banner. Read the names from `@drop/ui`'s
+  `PHASE_NAMES` (a fifth reads as Final, F25 D4), with a `live-room.test.tsx` case.
+

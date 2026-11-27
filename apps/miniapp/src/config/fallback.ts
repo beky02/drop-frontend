@@ -4,6 +4,17 @@
 // drop, and the mini-app takes every fee, ladder and max spend from the drop itself.
 import type { AppSettings } from "./use-config";
 
+/**
+ * drop-backend's text rules as `/config` serves them (app/core/text_rules.py, contract 0.13.4): Latin `A-Za-z`, and
+ * the Ethiopic letters below; a handle is one script, starts with a letter, 3–16 long, at most 5 digits; a claim name
+ * is 3–60 letters, spaces and . ' -, starting with a letter.
+ */
+const ETHIOPIC =
+  "ሀ-ቈቊ-ቍቐ-ቖቘቚ-ቝበ-ኈኊ-ኍነ-ኰኲ-ኵኸ-ኾዀዂ-ዅወ-ዖዘ-ጐጒ-ጕጘ-ፚᎀ-ᎏⶀ-ⶖⶠ-ⶦⶨ-ⶮⶰ-ⶶⶸ-ⶾⷀ-ⷆⷈ-ⷎⷐ-ⷖⷘ-ⷞꬁ-ꬆꬉ-ꬎꬑ-ꬖꬠ-ꬦꬨ-ꬮ";
+const LATIN = "A-Za-z";
+const HANDLE_PATTERN = `^(?!(?:[^0-9]*[0-9]){6})(?:[${LATIN}][${LATIN}0-9_]{2,15}|[${ETHIOPIC}][${ETHIOPIC}0-9_]{2,15})$`;
+const CLAIM_NAME_PATTERN = `^[${LATIN}${ETHIOPIC}][${LATIN}${ETHIOPIC} .'\\-]{2,59}$`;
+
 export const FALLBACK_CONFIG: AppSettings = {
   flags: {
     otpLogin: true,
@@ -20,15 +31,12 @@ export const FALLBACK_CONFIG: AppSettings = {
   },
   phone: { countryCode: "+251", nationalLength: 9, leadingDigits: ["7", "9"] },
   otp: { codeLength: 6, ttlS: 300, resendAfterS: 60, maxTries: 3, lockoutS: 600, voice: false },
-  handle: {
-    minLength: 3,
-    maxLength: 16,
-    pattern: "^[A-Za-z\\u1200-\\u137F][A-Za-z0-9_\\u1200-\\u137F]*$",
-  },
-  claimName: { minLength: 2, maxLength: 60, pattern: "^[^\\u0000-\\u001F]+$" },
+  handle: { minLength: 3, maxLength: 16, pattern: HANDLE_PATTERN },
+  claimName: { minLength: 3, maxLength: 60, pattern: CLAIM_NAME_PATTERN },
   bid: { decisionCeilingMs: 3000 },
   live: { minPingIntervalMs: 2000 },
-  support: { phone: "+251 11 000 0000", callsFrom: "08:00–20:00", chatUrl: null },
-  links: { webHost: "drop.et", shareHost: "drop.et" },
+  // No number until `/config` answers: a screen shows support numbers from the server only (`fromServer`).
+  support: { phone: "", callsFrom: "", chatUrl: null },
+  links: { webHost: "app.drop.et", shareHost: "s.drop.et" }, // the contract's examples
   minAppBuild: 0,
 };

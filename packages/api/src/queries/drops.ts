@@ -136,11 +136,15 @@ const DROP_CODE = /^DR-[0-9A-HJKMNP-TV-Z]{5}$/;
 
 /**
  * A code as a person types or a link carries it, as the API keys it: `dr-7k2q9`, `7K2Q9` and `DR-7K2Q9` are all
- * `DR-7K2Q9`. Null for anything that can't be a code (no request is worth sending for it).
+ * `DR-7K2Q9`, and Crockford's look-alikes are read as such (contract: O → 0, I and L → 1). Null for anything that
+ * can't be a code (no request is worth sending for it).
  */
 export function normalizeDropCode(raw: string): string | null {
   const upper = raw.trim().toUpperCase();
-  const code = upper.startsWith("DR-") ? upper : `DR-${upper}`;
+  const body = (upper.startsWith("DR-") ? upper.slice(3) : upper)
+    .replaceAll("O", "0")
+    .replaceAll(/[IL]/g, "1");
+  const code = `DR-${body}`;
   return DROP_CODE.test(code) ? code : null;
 }
 

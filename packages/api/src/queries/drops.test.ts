@@ -19,7 +19,14 @@ describe("normalizeDropCode (F25)", () => {
   it.each(["DR-7K2Q9", "dr-7k2q9", "7K2Q9", " 7k2q9 "])("%j is DR-7K2Q9", (raw) => {
     expect(drops.normalizeDropCode(raw)).toBe("DR-7K2Q9");
   });
-  it.each(["", "DR-", "DR-7K2Q", "DR-7K2Q9X", "DR-7K2QI", "DR-7K2QO", "XX-7K2Q9", "DR 7K2Q9"])(
+  it.each([
+    ["DR-7K2QO", "DR-7K2Q0"],
+    ["dr-7k2qi", "DR-7K2Q1"],
+    ["7K2QL", "DR-7K2Q1"],
+  ])("Crockford's look-alikes are read as such (contract): %j is %j", (raw, code) => {
+    expect(drops.normalizeDropCode(raw)).toBe(code);
+  });
+  it.each(["", "DR-", "DR-7K2Q", "DR-7K2Q9X", "DR-7K2QU", "XX-7K2Q9", "DR 7K2Q9"])(
     "%j is no code",
     (raw) => {
       expect(drops.normalizeDropCode(raw)).toBeNull();

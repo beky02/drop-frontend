@@ -41,7 +41,7 @@
 | build, size | PASS; largest `/drop/live` 282.11 kB (F23a 280.93), `/drop` 276.89, `/` 261.84 | `pnpm build`, `pnpm size` |
 | live build e2e | PASS 37/37 (`/config` answered as a phase-1 backend, D9) | `playwright test --project=live` |
 | static e2e | 663/664, then `session.spec.ts` fixed (its boot log now has `GET /config`): 10/10 | `playwright test --project=static` |
-| smoke | PASS 4, 1 skipped (B16a) | `pnpm smoke`, below |
+| smoke | PASS 5, 1 skipped (B20) | `pnpm smoke`, below |
 | final `pnpm verify` | pending | under the lock |
 
 ## Acceptance criteria (F25's part; AC 3, 4 → F25a; AC 5's paging/bid log, AC 7 → F25b)
@@ -91,7 +91,51 @@ spec-verifier, contract-keeper and live-clock stopped on an API error and ran ag
 | M4 | money | MINOR | `createDemoAccount()` kept Selam_42's spend and stats | fixed: it returns `me()` for a new account; test |
 | S2 | security | MINOR | a failed smoke's trace held tokens and the OTP; the full number in a message | fixed: traces off, the last three digits |
 | — | money, quality | note | fallback `paidBidding: true` vs an unseeded dev backend's false | kept: the owner's phase-1 flags; a seeded backend says true |
-| — | money | note | the fallback's handle rule differed from the mock's (20, ASCII) | fixed: the mock follows 0.13.4's rule (3–16, Latin or Ethiopic) |
+| — | money | note | the fallback's handle rule differed from the mock's (20, ASCII) | fixed: both serve drop-backend's own rule (C4) |
+
+Second panel, on `fa759bc` (spec-verifier, contract-keeper and live-clock, which had stopped on an API error; the
+0.13.5 delta included): spec PASS, contract PASS, live-clock FAIL (L1 MAJOR). Fixes in the commit after it, each
+proven red then green; not re-reviewed.
+
+| Id | Reviewer | Severity | Summary | Decision |
+|---|---|---|---|---|
+| L1 | live-clock | MAJOR | a focus refetch of `/config` (stale after 60 s) could reload the live room mid-drop, a bid on its way | fixed: the gate decides once per page load, on the first server answer, and never in the live room (the next load checks again); tests "only the page load's first answer can reload …", "never reloads in the live room …" |
+| C1 | contract | MINOR | look-alikes (O → 0, I and L → 1) refused, while the contract reads them | fixed: `normalizeDropCode` reads them (the mock uses it too); tests flipped, a look-alike finds the drop |
+| C2 = S3 | contract, spec | MINOR | `support.callsFrom` held opening hours; fallback links not the contract's | fixed: a number in the mock; the fallback has no support number (`""`: only the server's is shown) and the contract's example hosts |
+| C3, C4 | contract | MINOR | `claimName` and `handle` looser than drop-backend's rules | fixed: the mock and the fallback build drop-backend's patterns (`app/core/text_rules.py`); a test keeps the fallback's rules equal to the mock's |
+| C7 | contract | MINOR | the won drop's winning bid had two times | fixed: the ledger's; test |
+| S1 | spec | MINOR | the plan promised `config:<flag>` scenarios; built: `db.config` state, and F25a's e2e needs a browser preset | fixed in the docs: plan Design; F25a's spec owns the config area and a config preset |
+| S4 | spec | MINOR | the gate row and D2 still said B16a | fixed |
+| S5 | spec | MINOR | the auth area's FLAG_OFF and the sync's files not listed outside owns | fixed (plan) |
+| S6 | spec | MINOR | no Screens, Follow-ups or Contract requests sections | fixed (below) |
+| S2 | spec | MINOR | F26, F27 and F29's specs credit F25 with paging, the join's order and the bid log (now F25b, F25a, F25b); README has no F25a/F25b rows | for the PM (lane rule: README and other tasks' specs are the PM's) |
+| L2, L4 | live-clock | MINOR | the live room's four `PHASE_KEYS` (no banner for a fifth phase); the fake live drop and the bids mock on four phases | follow-up: written into F25b's spec (it owns the five-phase sim and fake drop) |
+| L3 | live-clock | MINOR | `isFinalPhase` is the last index: in a five-phase drop, top-ups open during FINAL (drawn "Final") | for the owner, below |
+| C5 | contract | MINOR | the mock sign-up doesn't credit demo money (0.13.5) | follow-up for F33 (sign-up handlers are F33's): apply `createDemoAccount()` when `money.demo` |
+| C6 | contract | MINOR | `stats.monthWins: 1` fixed while the win is 3 days back | follow-up (F26 reads Me's stats) |
+| C8 | contract | MINOR | the smoke's bodies are hand-typed | follow-up: type them from `paths` |
+
+## Screens
+None: `touches_ui: false`. The fifth phase draws as Final (unit tests: `Phase.test.tsx`, `ClockCapsule.test.tsx`);
+every existing screen spec passed unchanged (static e2e 664/664).
+
+## For the owner
+- **L3, a five-phase drop's final phase:** today's live room stops offering top-ups only in the drop's last phase
+  (`isFinalPhase`: index = count − 1). With five phases that is LAST, so during FINAL (45–60 min, drawn "Final" in red)
+  top-ups are still offered. Should top-ups stop in FINAL and LAST, or in LAST only? Latent: top-ups are off in phase 1
+  and nothing serves five phases to the room yet. F27/F28 build the V2 room by `kind`.
+
+## Contract requests
+None.
+
+## Follow-ups
+- For F33: the mock sign-up credits `createDemoAccount()` (wallet, ledger, Me) when `db.config.money.demo` (C5).
+- For F25b: one five-phase Galaxy in the fake live server, the demo's align and the bids mock; the fifth phase's
+  banner (L2, L4; in its spec).
+- For F26: `stats.monthWins` from the won result's Addis Ababa month (C6).
+- The smoke's request and answer bodies typed from `@drop/api`'s `paths` (C8).
+- `useDropId()`'s disabled lookup keeps an empty-code cache entry (`skipToken` instead of `enabled`; Q8).
+- For the PM: F26, F27 and F29's specs name F25 for work now in F25b / F25a (S2); README rows for F25a and F25b.
 
 ## Real-backend smoke (`pnpm smoke`, 27 Nov 2026, after the 0.13.5 sync)
 drop-backend `main` `12a1bd2` (contract 0.13.5, B16a in) run locally and seeded (`tools.seed`: 6 users, 3 drops,
