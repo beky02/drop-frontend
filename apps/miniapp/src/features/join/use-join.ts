@@ -33,8 +33,9 @@ const OWNER_MAX_WAIT_MS = 60_000;
  * Whether the server takes the one-time tick's body (B20): mock mode always (it asks for it); live mode once the
  * contract marks the body built — before that the live-mode gate would refuse the request, and the server never asks.
  */
-const SENDS_ACK =
-  API_MODE === "mock" || isImplemented("requestBodies", "POST /drops/{dropId}/registrations body");
+export const sendsAckIn = (mode: typeof API_MODE): boolean =>
+  mode === "mock" || isImplemented("requestBodies", "POST /drops/{dropId}/registrations body");
+const SENDS_ACK = sendsAckIn(API_MODE);
 
 /**
  * The contract's busy answer (503 `INTERNAL` with `Retry-After`: nothing charged or stored, "retry it with its key"),
@@ -82,7 +83,17 @@ export interface JoinVariables {
    * keys (F04e A1), both are settled once, before the first send: that owner's kept key, else this one. Nothing is sent
    * while storage can't say. "Try again" and every resend then have the same.
    */
-  action: { key: IdempotencyKey; owner: string | null; settled: boolean };
+  action: {
+    key: IdempotencyKey;
+    owner: string | null;
+    settled: boolean;
+    /**
+     * The one-time tick's body goes with this key (F27a): ticked on the tap, or the kept key was first sent with it
+     * (review M2: a key always travels with the body it was first sent with). Every send of the action carries it, where
+     * the server takes it (`sendsAck`).
+     */
+    acknowledge: boolean;
+  };
   /** Whose tap it was: every resend and "Try again" is sent as that identity, or not at all (F04c K1). */
   as: Acting;
   /**
@@ -90,11 +101,6 @@ export interface JoinVariables {
    * what holds when storage refuses.
    */
   attempts: { mayHaveCharged: boolean };
-  /**
-   * The user ticked "Entry fees aren't refunded" on this tap (F27a): its body goes with every send of the action, where
-   * the server takes it (`sendsAck`).
-   */
-  acknowledge: boolean;
 }
 
 export type JoinCallbacks = MutateOptions<Schemas["JoinResult"], Error, JoinVariables>;
@@ -179,7 +185,7 @@ export function useJoin(
   /** "Try again" waits for the last answer's `Retry-After` (F27a; F04f's row), as a deadline on both clocks. */
   const [heldUntil, setHeldUntil] = useState<Deadline | null>(null);
   const mutation = useMutation({
-    mutationFn: async ({ action, as, attempts, acknowledge }: JoinVariables) => {
+    mutationFn: async ({ action, as, attempts }: JoinVariables) => {
       if (!action.owner) {
         try {
           action.owner = await ownerOf(queryClient, api, as, deadlineIn(maxWaitMs));
@@ -190,11 +196,16 @@ export function useJoin(
       const keys = allKeys.of(action.owner);
       if (!action.settled) {
         if (!keys.readable(dropId)) throw new NotSent(new Error("storage can't read the kept key"));
-        action.key = keys.get(dropId) ?? action.key;
+        const kept = keys.get(dropId);
+        if (kept) {
+          action.key = kept;
+          action.acknowledge ||= keys.acknowledged(dropId);
+        }
         keys.set(dropId, action.key);
         action.settled = true;
       }
-      const { key } = action;
+      if (action.acknowledge) keys.markAcknowledged(dropId);
+      const { key, acknowledge } = action;
       if (!holding.has(action)) holding.set(action, keys.hold(dropId));
       let left = false;
       const earlier = attempts.mayHaveCharged;
@@ -234,12 +245,13 @@ export function useJoin(
           problem.code === "NETWORK" ||
           (problem.code === "UNKNOWN" && problem.retryAfterS === undefined);
         if (mayHaveActed) throw error;
-        // This send charged nothing. An open one still may have.
-        attempts.mayHaveCharged = earlier;
         // Left and not open: a 200/201 ended the join meanwhile (M19), or before it left, so it was never marked
         // (F04e A7). Either way it charged.
         const endedMeanwhile = left && !keys.openSends(dropId).includes(send);
         keys.unmarkSent(dropId, send);
+        // This send charged nothing. An earlier one of this tap, or one still open from another screen (kept across
+        // Back and a reload), still may have (review M3).
+        attempts.mayHaveCharged = earlier || endedMeanwhile || keys.openSends(dropId).length > 0;
         if (
           SHOWN_AS_REFUSED.has(problem.code) &&
           (earlier || endedMeanwhile || keys.openSends(dropId).length > 0)
@@ -267,11 +279,15 @@ export function useJoin(
     },
     // Fire and forget: TanStack awaits a returned promise before it reports the answer, so returning the refetches
     // would keep the button busy — and G3 or "You're in!" hidden — until they finish, retries and all (review Q1).
-    onSettled: (_data, _error, { action }) => {
+    onSettled: (_data, error, { action }) => {
       inFlight.current = false;
       letGo(action); // answered (onError let go already)
       for (const queryKey of [queryKeys.wallet, queryKeys.allDrops, queryKeys.dropAll(dropId)]) {
         void queryClient.invalidateQueries({ queryKey });
+      }
+      // The tick lives on `Me.entryFeeAcknowledged` (B20): read again after a ticked send, or when the server asked.
+      if (action.acknowledge || toProblem(error).code === "ENTRY_FEE_ACK_REQUIRED") {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.me });
       }
     },
   });
@@ -291,20 +307,35 @@ export function useJoin(
   const join = useCallback(
     (callbacks?: JoinCallbacks, { acknowledge = false }: { acknowledge?: boolean } = {}) => {
       if (isPending || inFlight.current) return;
+      // The last answer said when to come back (a 429, the busy 503): the join is still open with its key, so a tap on
+      // the bar is the same join as Try again, and waits as long (review Q1).
+      if (heldUntil !== null && !passed(heldUntil)) return;
       inFlight.current = true;
       setHeldUntil(null);
       const owner = knownOwner(queryClient, api, acting);
       const keys = owner ? allKeys.of(owner) : null;
       // Settled now only from keys storage can read: else before the first send, or not sent (F04e A1).
       const settled = keys?.readable(dropId) ?? false;
-      const key = (settled ? keys?.get(dropId) : null) ?? open?.action.key ?? newIdempotencyKey();
+      const stored = settled ? keys?.get(dropId) : null;
+      const key = stored ?? open?.action.key ?? newIdempotencyKey();
       if (settled) keys?.set(dropId, key);
       const attempts = {
         mayHaveCharged: open?.action.key === key && open.attempts.mayHaveCharged,
       };
-      mutate({ action: { key, owner, settled }, as: acting, attempts, acknowledge }, callbacks);
+      // A kept key goes with the body it was first sent with (review M2).
+      const keptTick =
+        (stored != null && (keys?.acknowledged(dropId) ?? false)) ||
+        (open?.action.key === key && open.action.acknowledge);
+      mutate(
+        {
+          action: { key, owner, settled, acknowledge: acknowledge || keptTick },
+          as: acting,
+          attempts,
+        },
+        callbacks,
+      );
     },
-    [acting, allKeys, api, dropId, isPending, mutate, open, queryClient],
+    [acting, allKeys, api, dropId, heldUntil, isPending, mutate, open, queryClient],
   );
 
   const retry = useCallback(

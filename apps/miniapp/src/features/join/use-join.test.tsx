@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session, SessionSnapshot } from "../../lib/session";
 import { memoryStorage } from "../../test/app";
 import { createJoinKeys } from "./join-key";
-import { useJoin, type JoinDeps } from "./use-join";
+import { sendsAckIn, useJoin, type JoinDeps } from "./use-join";
 
 const USER = "a0000000-0000-4000-8000-000000000042";
 const DROP = "d0000000-0000-4000-8000-000000055000";
@@ -314,11 +314,17 @@ describe("one tap, the tick's body, a busy server, Try again after Retry-After (
     act(() => view.result.current.join());
     await waitFor(() => expect(app.sent).toHaveLength(1));
     await app.answer(0, busy(3));
-    await jump(2900);
+    await jump(1500);
     expect(app.sent).toHaveLength(1); // not before the server said
-    await jump(200);
+    await jump(1600);
     await waitFor(() => expect(app.sent).toHaveLength(2));
     expect(app.sent[1]!.key).toBe(app.sent[0]!.key);
+    // Once: busy again, it waits for Try again (held for its Retry-After).
+    await app.answer(1, busy(3));
+    await waitFor(() => expect(view.result.current.isPending).toBe(false));
+    await jump(5000);
+    expect(app.sent).toHaveLength(2);
+    expect(view.result.current.retryHeld).toBe(false); // the 3 s passed
   });
 
   it("the next tap after a refusal is a new join with a new key", async () => {
@@ -396,10 +402,12 @@ describe("one tap, the tick's body, a busy server, Try again after Retry-After (
     await app.answer(0, "offline");
     await waitFor(() => expect(app.sent).toHaveLength(2));
     expect(JSON.parse(await app.bodyOf(1))).toEqual({ acknowledgeNonRefundable: true });
-    await app.answer(1, refused(409, "JOIN_CLOSED"));
+    await app.answer(1, joined()); // the join ends: its key and its tick go
     await waitFor(() => expect(view.result.current.isPending).toBe(false));
-    act(() => view.result.current.join());
+    expect(app.keys.acknowledged(DROP)).toBe(false);
+    act(() => view.result.current.join()); // a new join, unticked
     await waitFor(() => expect(app.sent).toHaveLength(3));
+    expect(app.sent[2]!.key).not.toBe(app.sent[0]!.key);
     expect(await app.bodyOf(2)).toBe("");
   });
 
@@ -409,5 +417,108 @@ describe("one tap, the tick's body, a busy server, Try again after Retry-After (
     act(() => view.result.current.join(undefined, { acknowledge: true }));
     await waitFor(() => expect(app.sent).toHaveLength(1));
     expect(await app.bodyOf(0)).toBe("");
+  });
+
+  it("a tap on Join during the hold sends nothing either: it is the same join (review Q1)", async () => {
+    const app = page();
+    const view = app.open();
+    act(() => view.result.current.join());
+    await waitFor(() => expect(app.sent).toHaveLength(1));
+    await app.answer(0, limited(30));
+    await waitFor(() => expect(view.result.current.isPending).toBe(false));
+    act(() => view.result.current.join());
+    await app.flush();
+    expect(app.sent).toHaveLength(1);
+    expect(view.result.current.retryHeld).toBe(true);
+    await jump(30_100);
+    act(() => view.result.current.join());
+    await waitFor(() => expect(app.sent).toHaveLength(2));
+    expect(app.sent[1]!.key).toBe(app.sent[0]!.key);
+  });
+
+  it("a kept key carries its tick: after a lost answer, a later tap resends the same request (review M2)", async () => {
+    const app = page();
+    const view = app.open({ sendsAck: true });
+    act(() => view.result.current.join(undefined, { acknowledge: true }));
+    await waitFor(() => expect(app.sent).toHaveLength(1));
+    await app.answer(0, "offline");
+    await waitFor(() => expect(app.sent).toHaveLength(2));
+    await app.answer(1, "offline");
+    await waitFor(() => expect(view.result.current.isPending).toBe(false));
+    act(() => view.result.current.join()); // no tick on this tap: the key's own body still goes
+    await waitFor(() => expect(app.sent).toHaveLength(3));
+    expect(app.sent[2]!.key).toBe(app.sent[0]!.key);
+    expect(JSON.parse(await app.bodyOf(2))).toEqual({ acknowledgeNonRefundable: true });
+  });
+
+  it("with no storage at all, the kept key still carries its tick (in memory, review M2)", async () => {
+    const app = page(null);
+    const view = app.open({ sendsAck: true });
+    act(() => view.result.current.join(undefined, { acknowledge: true }));
+    await waitFor(() => expect(app.sent).toHaveLength(1));
+    await app.answer(0, "offline");
+    await waitFor(() => expect(app.sent).toHaveLength(2));
+    await app.answer(1, "offline");
+    await waitFor(() => expect(view.result.current.isPending).toBe(false));
+    act(() => view.result.current.join());
+    await waitFor(() => expect(app.sent).toHaveLength(3));
+    expect(app.sent[2]!.key).toBe(app.sent[0]!.key);
+    expect(JSON.parse(await app.bodyOf(2))).toEqual({ acknowledgeNonRefundable: true });
+  });
+
+  it("the re-join after INSUFFICIENT_FUNDS, on another screen (a reload), sends the original key with its tick (rule 5, review M2)", async () => {
+    const app = page();
+    const first = app.open({ sendsAck: true });
+    act(() => first.result.current.join(undefined, { acknowledge: true }));
+    await waitFor(() => expect(app.sent).toHaveLength(1));
+    await app.answer(0, refused(409, "INSUFFICIENT_FUNDS"));
+    await waitFor(() => expect(first.result.current.isPending).toBe(false));
+    first.unmount(); // off to top up, and back: a new screen, the same tab
+    const second = app.open({ sendsAck: true });
+    act(() => second.result.current.join());
+    await waitFor(() => expect(app.sent).toHaveLength(2));
+    expect(app.sent[1]!.key).toBe(app.sent[0]!.key);
+    expect(JSON.parse(await app.bodyOf(1))).toEqual({ acknowledgeNonRefundable: true });
+  });
+
+  it("a send still open from another screen: a final 429 may have been preceded by a charge (review M3)", async () => {
+    const app = page();
+    const key = newIdempotencyKey();
+    app.keys.set(DROP, key);
+    app.keys.markSent(DROP, key, "an-earlier-send"); // left before a reload, never answered
+    const view = app.open();
+    act(() => view.result.current.join());
+    await waitFor(() => expect(app.sent).toHaveLength(1));
+    expect(app.sent[0]!.key).toBe(key);
+    await app.answer(0, limited(30));
+    await waitFor(() => expect(view.result.current.isPending).toBe(false));
+    expect(view.result.current.mayHaveCharged).toBe(true);
+  });
+
+  it("a final 429 with nothing else open: nothing was charged", async () => {
+    const app = page();
+    const view = app.open();
+    act(() => view.result.current.join());
+    await waitFor(() => expect(app.sent).toHaveLength(1));
+    await app.answer(0, limited(30));
+    await waitFor(() => expect(view.result.current.isPending).toBe(false));
+    expect(view.result.current.mayHaveCharged).toBe(false);
+  });
+
+  it("/me is refetched after a ticked join (Me.entryFeeAcknowledged) and after ENTRY_FEE_ACK_REQUIRED (review C3)", async () => {
+    const app = page();
+    const view = app.open({ sendsAck: true });
+    const meKey = ["me"] as const;
+    const stale = () =>
+      app.client.getQueryCache().findAll({ queryKey: meKey })[0]!.state.isInvalidated;
+    act(() => view.result.current.join());
+    await waitFor(() => expect(app.sent).toHaveLength(1));
+    await app.answer(0, refused(409, "ENTRY_FEE_ACK_REQUIRED"));
+    await waitFor(() => expect(stale()).toBe(true));
+  });
+
+  it("the app's default: the body goes in mock mode, and in live mode only once B20 is marked built (review S1)", () => {
+    expect(sendsAckIn("mock")).toBe(true);
+    expect(sendsAckIn("live")).toBe(false); // the contract still marks the body B20
   });
 });
