@@ -66,6 +66,8 @@ Each en + am at 360 × 800, `checkScreen()`; the chips' one-line check in both l
   `drops-screen.test.tsx`.
 - `packages/i18n/src/messages/drops/{en,am}.json` (additive).
 - `e2e/drops.spec.ts`.
+- `packages/ui/src/kit/filter-chips/*` (added to owns): the chip's 48 px target is the button's own box, the 36 px pill
+  inside it (checkScreen measures the box, not the old `::before` hit area).
 - `docs/tasks/F26b/**`.
 
 ## Acceptance criteria → tests

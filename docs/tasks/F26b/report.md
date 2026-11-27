@@ -11,3 +11,9 @@
 | Drops › no open drop loaded: no price line | the line always drawn → 5 failed (formatting a missing fee) |
 | Drops › the chips filter the cards; Live now keeps only live ones | the filter ignored → 2 failed |
 | Drops › a filter with nothing in it: the end card's copy | no empty-filter copy → 1 failed |
+
+## Found by the first e2e run
+- The kit FilterChips' 48 px hit area was a `::before`; checkScreen measures the control's own box (36 px): the button
+  is now the 48 px target with the pill drawn inside it (kit test updated).
+- The inline "How it works ›" link was a 16 px target: 16 px of inline padding make its box 48 px without moving the
+  line.

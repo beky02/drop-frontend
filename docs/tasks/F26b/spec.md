@@ -12,6 +12,7 @@ owns:
   - apps/miniapp/src/lib/page-messages.ts # the `/drops` row only
   - packages/i18n/src/messages/drops/*
   - e2e/drops.spec.ts
+  - packages/ui/src/kit/filter-chips/** # the 48 px target is the button's own box (checkScreen measures it, not a pseudo-element)
   - docs/tasks/F26b/**
 frames: ["V2Drops"]
 touches_money: true # `drops.sub`'s fee, the CTAs

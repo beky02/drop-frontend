@@ -80,7 +80,8 @@ function Body({ live, upcoming, signedIn }: { live: List; upcoming: List; signed
   const cheapest = cheapestOpenFeeSantim([...liveDrops, ...soonDrops]);
 
   const how = (
-    <ShellLink href="/how-it-works/" className="font-bold text-link focus-ring">
+    // 16 px of inline padding above and below: a 48 px target without moving the line.
+    <ShellLink href="/how-it-works/" className="py-4 font-bold text-link focus-ring">
       {t("howLink")}
       <span aria-hidden="true">&nbsp;›</span>
     </ShellLink>

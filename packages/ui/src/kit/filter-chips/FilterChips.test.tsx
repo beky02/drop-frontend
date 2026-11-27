@@ -29,12 +29,13 @@ describe("FilterChips", () => {
     renderIntl(
       <FilterChips options={OPTIONS} value="all" onChange={() => {}} label="Filter drops" />,
     );
+    const pill = (button: HTMLElement) => button.querySelector("[data-pill]");
     const selected = screen.getByRole("button", { pressed: true });
-    expect(selected).toHaveClass("bg-indigo", "text-white");
-    expect(selected).not.toHaveClass("inset-shadow-ring-1");
+    expect(pill(selected)).toHaveClass("bg-indigo", "text-white");
+    expect(pill(selected)).not.toHaveClass("inset-shadow-ring-1");
     const other = screen.getByRole("button", { name: /^Joined/ });
-    expect(other).toHaveClass("bg-white", "inset-shadow-ring-1");
-    expect(other).not.toHaveClass("bg-indigo");
+    expect(pill(other)).toHaveClass("bg-white", "inset-shadow-ring-1");
+    expect(pill(other)).not.toHaveClass("bg-indigo");
   });
 
   it("counts after the label, formatted; an option without one shows its label alone", () => {
@@ -56,17 +57,16 @@ describe("FilterChips", () => {
     expect(screen.getByRole("button", { name: "All · 5" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("36 px pills with a 48 px hit area and a focus ring; the row scrolls in its own box", () => {
+  it("36 px pills inside 48 px buttons (the target's own box, F26b) with a focus ring; the row scrolls in its own box", () => {
     renderIntl(
       <FilterChips options={OPTIONS} value="all" onChange={() => {}} label="Filter drops" />,
     );
     for (const button of screen.getAllByRole("button")) {
-      expect(button).toHaveClass("h-chip-h", "rounded-pill", "min-w-tap-min", "focus-ring");
-      // The hit area: a pseudo-element 6 px (s-2) above and below the 36 px pill.
-      expect(button).toHaveClass("relative", "before:absolute", "before:-inset-y-s-2");
+      expect(button).toHaveClass("min-h-tap-min", "min-w-tap-min", "rounded-pill", "focus-ring");
+      expect(button).not.toHaveClass("before:absolute");
+      expect(button.querySelector("[data-pill]")).toHaveClass("h-chip-h", "rounded-pill");
     }
-    // The row's 6 px padding keeps that hit area inside the scroll box, which would clip it.
-    expect(screen.getByRole("group")).toHaveClass("overflow-x-auto", "py-s-2");
+    expect(screen.getByRole("group")).toHaveClass("overflow-x-auto");
   });
 
   it("in Amharic", () => {
@@ -86,6 +86,6 @@ describe("FilterChips", () => {
     const chip = screen.getByRole("button", { name: "ሁሉም · 5" });
     expect(chip).toHaveAttribute("aria-pressed", "true");
     // Amharic at 13 px at least: Caption, never Micro.
-    expect(chip).toHaveClass("text-caption");
+    expect(chip.querySelector("[data-pill]")).toHaveClass("text-caption");
   });
 });
