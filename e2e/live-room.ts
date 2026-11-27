@@ -33,7 +33,7 @@ export const LIVE_STATES = [
   "c9c-monthly",
   "c10-reconnecting",
   "c11-near-limit",
-  "spectator",
+  "lobby",
   "paused",
   "syncing",
   "loading",
@@ -366,17 +366,10 @@ export async function reachLiveState(
       await expect(page.locator('[data-today="near"]')).toBeVisible();
       return opened;
     }
-    case "spectator": {
-      const opened = await room({
-        messages: (s) => {
-          // A spectator has no bids of their own: the feed is other people's.
-          const snapshot = s.snapshot(3412, AT, { isRegistered: false });
-          return [
-            { ...snapshot, recentBids: othersOnly(snapshot.recentBids), leaderHandle: "Meron_19" },
-            s.you(3412, AT, { isRegistered: false, bidsUsed: 0, isLeader: false }),
-          ];
-        },
-      });
+    // F23a (0.13.0, B21): a user who hasn't joined gets the lobby: the clock and the counts, no feed, no bid bar.
+    case "lobby": {
+      const opened = await room({ messages: (s) => [s.lobby(3412, AT)] });
+      await expect(page.locator("[data-lobby]")).toBeVisible();
       await expect(page.locator('[data-look="live"]')).toBeVisible();
       await expect(page.locator("button[data-state]")).toHaveCount(0);
       return opened;

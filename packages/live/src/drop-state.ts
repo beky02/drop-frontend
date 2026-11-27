@@ -198,12 +198,32 @@ export function applyMessage(
     if (held !== null && Date.parse(message.serverTime) < Date.parse(held.serverTime)) {
       return result(state, "ignored");
     }
+    // Older than the room held (a superseded sub's answer, delivered again or late): the newer room wins (F23a L1).
+    const room = state.snapshot;
+    if (room !== null && Date.parse(message.serverTime) < Date.parse(room.serverTime)) {
+      return result(state, "ignored");
+    }
     // The pause held belongs to this lobby only while it shows the same pause (review L3): a re-sub's lobby or a
     // tick after a resume and a new pause replaces it.
     const samePause =
       message.status === "PAUSED" &&
       state.pause !== null &&
       sameTime(pausedAtOfEvent(state.pause), message.pausedAt);
+    // A `lobby` answers a `sub` as a snapshot does: it replaces the room held before (the user isn't in the drop now,
+    // F23a); a tick only updates it.
+    if (message.type === "lobby") {
+      return applied({
+        ...state,
+        snapshot: null,
+        you: null,
+        youSeq: -1,
+        phaseSoon: null,
+        aheadSeq: null,
+        end: null,
+        lobby: message,
+        pause: samePause ? state.pause : null,
+      });
+    }
     return applied({ ...state, lobby: message, pause: samePause ? state.pause : null });
   }
 

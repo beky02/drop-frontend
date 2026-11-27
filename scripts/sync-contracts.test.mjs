@@ -638,7 +638,7 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     expect(Object.keys(tables).sort()).toEqual(Object.keys(EMPTY_TABLES).sort());
     expect(tables.operations).toMatchObject({
       "GET /winners": "B23",
-      "POST /auth/otp/verify": "B16",
+      "PATCH /me/handle": "B16d", // 0.13.4: the phone login is built; the rename is B16d
     });
     expect(tables.wsMessages).toEqual({ "ws:lobby": "B21", "ws:lobby.tick": "B21" });
     expect(tables.wsProperties).toMatchObject({

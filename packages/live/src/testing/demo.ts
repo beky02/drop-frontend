@@ -100,13 +100,8 @@ const ROOMS = {
     DEMO_HOT_S,
     (s) => [s.snapshot(311, DEMO_HOT_S), s.you(311, DEMO_HOT_S, { todaySpentSantim: 24_600 })],
   ],
-  spectator: [
-    DEMO_HOT_S,
-    (s) => [
-      s.snapshot(312, DEMO_HOT_S, { isRegistered: false }),
-      s.you(312, DEMO_HOT_S, { isRegistered: false, bidsUsed: 0, isLeader: false }),
-    ],
-  ],
+  // 0.13.0 (B21): a user who hasn't joined gets the lobby, the clock and the counts only (was `spectator`).
+  lobby: [DEMO_HOT_S, (s) => [s.lobby(312, DEMO_HOT_S)]],
   paused: [
     DEMO_HOT_S,
     (s) => [
@@ -141,13 +136,19 @@ export function demoRoom(
   const [atS, build] = ROOMS[name];
   const startedAtMs = nowMs - atS * 1000;
   const built = build(liveStory({ dropId, startedAtMs }));
-  const base = built.find((message) => message.type === "snapshot")!.seq;
+  // The message that answers the `sub`: the room's snapshot, or the lobby (0.13.0) for a user who hasn't joined.
+  const base = built.find(
+    (message) => message.type === "snapshot" || message.type === "lobby",
+  )!.seq;
   const by = after !== undefined && after >= base ? after + 1 - base : 0;
   const messages = by === 0 ? built : built.map((message) => shiftSeq(message, by));
   return { messages, startedAtMs, seq: base + by };
 }
 
 function shiftSeq(message: DropMessage, by: number): DropMessage {
+  if (message.type === "lobby" || message.type === "lobby.tick") {
+    return { ...message, seq: message.seq + by, bidCount: message.bidCount + by };
+  }
   if (message.type !== "snapshot") return { ...message, seq: message.seq + by };
   return {
     ...message,

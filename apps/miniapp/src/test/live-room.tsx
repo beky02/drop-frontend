@@ -53,6 +53,8 @@ export interface LiveRoomOptions {
   route?: (deps: RouteDeps) => ReactNode;
   /** The page's copy (default `/drop/live`'s, strict): the route's own `PAGE_MESSAGES` set, or "all" for a router. */
   copy?: TestCopy;
+  /** The telebirr bridge (default the mock's, inside telebirr): outside it the session is anonymous (F23a). */
+  bridge?: () => ReturnType<typeof createMockTelebirr>;
 }
 
 /** One page load of the room (the caller sets `?id=` in its next/navigation mock first). */
@@ -66,6 +68,7 @@ export async function renderLiveRoom(
     storage = memoryStorage(),
     route = (deps) => <LiveRoute {...deps} />,
     copy = PAGE_MESSAGES.live,
+    bridge = createMockTelebirr,
   }: LiveRoomOptions = {},
 ) {
   /** Every request that left the app, in order: whose token it carried and its key (F06f SEC1). */
@@ -74,7 +77,7 @@ export async function renderLiveRoom(
   let refuseMe = false;
   const app = createAppApi({
     baseUrl: MOCK_BASE_URL,
-    loadBridge: async () => createMockTelebirr(),
+    loadBridge: async () => bridge(),
     storage: () => storage,
     send: async (request) => {
       const path = new URL(request.url).pathname.replace("/v1", "");

@@ -42,8 +42,8 @@ const SHOWS: Record<DemoRoomName, (page: Page) => Promise<void>> = {
   daily: (page) => button(page, "daily"),
   monthly: (page) => button(page, "monthly"),
   "near-limit": (page) => expect(page.locator('[data-today="near"]')).toBeVisible(),
-  spectator: async (page) => {
-    await expect(page.locator('[data-look="live"]')).toBeVisible();
+  lobby: async (page) => {
+    await expect(page.locator("[data-lobby]")).toBeVisible();
     await expect(page.locator("button[data-state]")).toHaveCount(0);
   },
   paused: (page) => button(page, "paused"),
@@ -92,9 +92,11 @@ test("every room state from the panel: the room shows it, the mock agrees (AC 1)
     await chooseDemoRoom(page, live, name);
     await SHOWS[name](page);
     const room = demoRoom(name, { dropId: LIVE_DROP, nowMs: Date.now() });
-    const you = room.messages.find((message) => message.type === "you")!;
+    const you = room.messages.find((message) => message.type === "you");
     const mock = await mockState(page);
-    expect(mock, name).toMatchObject({ bidsUsed: you.isRegistered ? you.bidsUsed : null });
+    // The lobby (0.13.0) has no `you`: the user isn't in the drop, and the mock's feed is the last room's.
+    expect(mock, name).toMatchObject({ bidsUsed: you?.isRegistered ? you.bidsUsed : null });
+    if (!you) continue;
     // Each room above the last (the client ignores an older `you`); the next 201 follows it.
     expect(mock.lastSeq!, name).toBeGreaterThan(lastSeq);
     lastSeq = mock.lastSeq!;
@@ -436,13 +438,15 @@ test("a reload mid-drop and a fresh fake live server: the room shows the drop, n
   test.setTimeout(150_000);
   const fake = await openHome(page, request, testInfo);
   await demo(page, "Fast drop (~2 min)");
-  // A spectator this time: into the room from Live now once it starts (Home's lists follow the start).
+  // Not joined this time: into the room from Live now once it starts (Home's lists follow the start). 0.13.0 (B21):
+  // the lobby — the clock and the counts, the bots' bids counted, never their handles (F23a).
   await page.getByRole("tab", { name: "Live now" }).click();
   await galaxyCard(page).getByRole("link", { name: "Enter live" }).click({ timeout: 60_000 });
-  await expect(page.locator('[data-look="live"]')).toBeVisible();
-  await expect(page.getByText(/^(Meron_19|Abel_77|Hana_8)$/).first()).toBeVisible({
+  await expect(page.locator("[data-lobby]")).toBeVisible();
+  await expect(page.locator("[data-lobby]")).toContainText(/\b[1-9]\d* bids?\b/, {
     timeout: 30_000,
   });
+  await expect(page.getByText(/^(Meron_19|Abel_77|Hana_8)$/)).toHaveCount(0);
 
   // A reload mid-drop: the mock is back to its fixture, and so is the fake server (the tab's alignment).
   const roomShowsTheFixture = async () => {

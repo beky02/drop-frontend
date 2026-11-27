@@ -444,3 +444,35 @@ describe("contract 0.6.0: a bid message can stand for several bids (fromSeq to s
     expect(passed.you?.isLeader).toBe(false);
   });
 });
+
+// F23a: a `lobby` answers a `sub` as a snapshot does — the room held before (the demo panel's previous room, a user
+// who is no longer in the drop) is replaced, not kept beside it.
+describe("a lobby after a room (F23a)", () => {
+  it("replaces the snapshot and the you; a tick only updates the lobby", () => {
+    const story = liveStory({ dropId: "d0000000-0000-4000-8000-0000000a1700", startedAtMs: 0 });
+    let state = emptyState(story.dropId);
+    for (const message of [story.snapshot(3410, 2200), story.you(3410, 2200)]) {
+      state = applyMessage(state, message).state;
+    }
+    state = applyMessage(state, story.lobby(3411, 2201)).state;
+    expect(state).toMatchObject({
+      snapshot: null,
+      you: null,
+      lobby: { type: "lobby", bidCount: 3411 },
+    });
+    state = applyMessage(state, story.lobbyTick(3412, 2202)).state;
+    expect(state.lobby).toMatchObject({ type: "lobby.tick", bidCount: 3412 });
+  });
+
+  it("a lobby older than the room held (a superseded sub's answer, again or late) is ignored: the room wins (L1)", () => {
+    const story = liveStory({ dropId: "d0000000-0000-4000-8000-0000000a1700", startedAtMs: 0 });
+    let state = emptyState(story.dropId);
+    for (const message of [story.snapshot(3415, 2210), story.you(3415, 2210)]) {
+      state = applyMessage(state, message).state;
+    }
+    const late = applyMessage(state, story.lobby(3410, 2200));
+    expect(late.outcome).toBe("ignored");
+    expect(late.state.snapshot?.seq).toBe(3415);
+    expect(late.state.you).not.toBeNull();
+  });
+});

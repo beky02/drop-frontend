@@ -167,6 +167,8 @@ interface Channel {
   notFound: boolean;
   /** Followed lifecycle-only (`FollowOptions`): its `sub` gets no answer, so nothing waits for one. */
   lifecycleOnly: boolean;
+  /** The listeners that want the room (no `lifecycleOnly`): the channel is lifecycle-only while there are none. */
+  readonly roomListeners: Set<() => void>;
   staleTimer?: ReturnType<typeof setTimeout>;
   snapshotTimer?: ReturnType<typeof setTimeout>;
   lingerTimer?: ReturnType<typeof setTimeout>;
@@ -689,6 +691,23 @@ export function createLiveClient({
     });
   }
 
+  /** Turn a channel into a room sub or a lifecycle-only one; a change on an open socket takes effect at once. */
+  function setLifecycleOnly(channel: Channel, lifecycleOnly: boolean) {
+    if (channel.lifecycleOnly === lifecycleOnly) return;
+    channel.lifecycleOnly = lifecycleOnly;
+    if (!open) return; // the next socket subscribes it as it is then
+    if (!lifecycleOnly) {
+      subscribeChannel(channel);
+      return;
+    }
+    // No answer will come: stop waiting for one, and judge it by its socket's frames from now.
+    channel.awaiting = false;
+    clearTimeout(channel.snapshotTimer);
+    channel.syncedOn = generation;
+    heard(channel);
+    refresh(channel);
+  }
+
   /** A followed drop is running (LIVE or PAUSED, from the room or the lobby): pings go every 2 s, else 5 s. */
   const running = (channel: Channel) => {
     if (channel.state.end !== null) return false; // ended outside the room: the lobby's status stays LIVE (L4)
@@ -836,6 +855,7 @@ export function createLiveClient({
           quiet: true,
           notFound: false,
           lifecycleOnly: options.lifecycleOnly === true,
+          roomListeners: new Set(),
         };
         channels.set(dropId, channel);
         idle.delete(dropId); // the channel holds that view now
@@ -849,16 +869,20 @@ export function createLiveClient({
         else if (open) subscribeChannel(channel);
         else if (reconnectTimer === undefined) connectWhenAllowed(); // else the backoff's attempt subscribes it
       }
-      // A room follower on a lifecycle-only channel (the user joined): ask for the room now.
-      else if (channel.lifecycleOnly && options.lifecycleOnly !== true) {
-        channel.lifecycleOnly = false;
-        if (open) subscribeChannel(channel);
-      }
       const current = channel;
       clearTimeout(current.lingerTimer);
       current.listeners.add(listener);
+      if (options.lifecycleOnly !== true) current.roomListeners.add(listener);
+      // Room or lifecycle-only follows its listeners: a room listener (the user joined) asks for the room now; the
+      // last one gone (REST now says not joined, a lingering room channel) turns it lifecycle-only (F23a).
+      setLifecycleOnly(current, current.roomListeners.size === 0);
       return () => {
-        if (!current.listeners.delete(listener) || current.listeners.size > 0) return; // idempotent
+        current.roomListeners.delete(listener);
+        if (!current.listeners.delete(listener)) return; // idempotent
+        if (current.listeners.size > 0) {
+          setLifecycleOnly(current, current.roomListeners.size === 0);
+          return;
+        }
         clearTimeout(current.lingerTimer);
         current.lingerTimer = setTimeout(() => release(current), LIVE_TIMING.lingerMs);
       };

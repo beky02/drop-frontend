@@ -35,7 +35,7 @@ import {
 } from "@drop/ui";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   Suspense,
   memo,
@@ -51,6 +51,7 @@ import {
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
+import { useV1DropId } from "../../lib/use-drop-id";
 import { GenericError } from "../../components/generic-error";
 import { reloadPage } from "../../lib/reload";
 import { TopupSheet } from "../topup/topup-sheet";
@@ -93,7 +94,8 @@ export function LiveRoute(deps: LiveRoomDeps) {
 }
 
 function LiveFromUrl(deps: LiveRoomDeps) {
-  const id = useSearchParams().get("id");
+  // F21c's one reader of the drop in the URL (F23a): "" is a drop that isn't available (a `?code=` until F25).
+  const id = useV1DropId();
   // Another drop is another room: nothing of this one's state carries over.
   return <LiveRoomScreen key={id ?? ""} dropId={id} {...deps} />;
 }
@@ -149,23 +151,43 @@ function leaveFor(drop: Pick<LiveDrop, "status" | "end">, dropId: string): strin
  * is seen before the result.
  */
 function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
-  const live = useLiveDrop(dropId);
+  // REST's word on the drop: SCHEDULED and not registered → the socket gives that `sub` lifecycle messages only and
+  // no snapshot (0.13.0), so the client arms no snapshot wait for it (F23 S2), and the way out reads REST's status.
+  const { settled, signedIn } = useSettledSession(deps.session);
+  const drop = useQuery({ ...dropQuery(deps.api, dropId, signedIn), enabled: settled });
+  const lifecycleOnly = drop.data?.status === "SCHEDULED" && drop.data.isRegistered !== true;
+  const live = useLiveDrop(dropId, { lifecycleOnly });
   const router = useRouter();
   const { hold, onBreak } = useBidRoom(dropId, deps);
   // The G6 whose countdown ended: the room again (a remount shows G6 again only while the break lasts).
   const [breakOver, setBreakOver] = useState<number | null>(null);
-  const leave = hold ? null : leaveFor(live, dropId);
+  const status = live.status ?? (lifecycleOnly ? "SCHEDULED" : null);
+  const leave = hold ? null : leaveFor({ status, end: live.end }, dropId);
   useEffect(() => {
     if (leave) router.replace(leave);
   }, [leave, router]);
 
   if (leave) return <RoomLoading />;
+  // No session: no ticket (0.13.0: no spectators). Signing in again is the way back (F23 Q2).
+  if (live.stopped === "noSession") return <RoomNoSession session={deps.session} />;
+  // Not joined: the lobby, from the server's `lobby` (B21) or, before B21, from a snapshot that says not registered
+  // (CLAUDE.md rule 11: no watching without paying; the feed and the leader aren't shown).
   const shown = live.snapshot !== null && live.serverOffsetMs !== null;
   // The socket's own answers (contract 0.6.0, F05g): no such drop, or this connection was replaced (4409). Like the
-  // way out, they wait for the bid's answer and its toast when the room is there to show them (F05g L2).
+  // way out, they wait for the bid's answer and its toast when the room is there to show them (F05g L2). Before the
+  // lobby: a non-player's socket can be refused or replaced too (F23a review Q1).
   const stopped = hold && shown ? null : live.stopped;
   if (stopped === "notFound") return <RoomNotFound focusTitle />;
   if (stopped === "replaced") return <RoomReplaced />;
+  // Not joined (the lobby), unless a bid of the user is in flight or its toast shows: the room stays for its answer
+  // (F23a review L1).
+  if (
+    !hold &&
+    live.serverOffsetMs !== null &&
+    (live.mode === "lobby" || live.snapshot?.isRegistered === false)
+  ) {
+    return <RoomLobby live={live} dropId={dropId} />;
+  }
   if (!shown) {
     // G3 only when nothing was ever shown: once there is a snapshot, a lost socket is C10 in the room.
     if (live.connection === "offline") return <RoomOffline />;
@@ -724,7 +746,8 @@ function RoomBar({
 
   let body: ReactNode;
   if (state.kind === "spectator") {
-    body = <p className="text-center text-body font-bold text-v1-secondary">{t("spectator")}</p>;
+    // The gate shows the lobby instead (F23a); nothing to offer here.
+    body = null;
   } else if (state.button.state === "syncing" && failed) {
     // The user's state couldn't be read and no `you` came: say so and offer to read it again (Q1).
     body = <GenericError onRetry={retry} busy={retrying} />;
@@ -897,6 +920,109 @@ function BidToast({
     default:
       return null;
   }
+}
+
+/**
+ * The lobby (0.13.0, B21): a drop the user hasn't joined, LIVE or PAUSED — its clock, phase and counts, never the
+ * feed, the leader or a bid bar. From `LiveDrop.lobby`, or before B21 from the snapshot of a non-player.
+ */
+function RoomLobby({ live, dropId }: { live: LiveDrop; dropId: string }) {
+  // The gate's read (not a second `useLiveDrop`, which would follow the drop as a room listener: review Q2).
+  const t = useT();
+  const formatNumber = useFormatNumber();
+  const fields = lobbyOf(live);
+  if (fields === null) return <RoomLoading />;
+  const serverOffsetMs = live.serverOffsetMs!;
+  const clock: ClockCapsuleProps =
+    fields.deadlineAt === null
+      ? { mode: "ended" }
+      : fields.status === "PAUSED"
+        ? { mode: "paused", pausedAt: fields.pausedAt, deadlineAt: fields.deadlineAt }
+        : shownConnection(live) !== "live"
+          ? { mode: "offline", deadlineAt: fields.deadlineAt, serverOffsetMs }
+          : {
+              mode: "live",
+              phaseIndex: fields.phaseIndex,
+              deadlineAt: fields.deadlineAt,
+              serverOffsetMs,
+            };
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper" data-lobby>
+      <header className="grid min-h-13 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 px-4 pt-1">
+        <div className="row-span-2">
+          <BackLink dropId={dropId} />
+        </div>
+        <h1 className="col-start-2 text-body font-bold text-indigo">{t("live.roomTitle")}</h1>
+        <div className="col-start-3 row-start-1">
+          <RoomBoundary fallback={null}>
+            <PhaseBadge phaseIndex={fields.phaseIndex} resetS={fields.resetS} />
+          </RoomBoundary>
+        </div>
+        <p className="col-span-2 col-start-2 text-small text-v1-secondary">
+          <span
+            aria-hidden="true"
+            className="mr-1.5 inline-block size-2 rounded-full bg-phase-4 align-middle"
+          />
+          {t("live.liveSub", { count: formatNumber(fields.registeredCount) })}
+        </p>
+      </header>
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4">
+        <RoomBoundary fallback={null}>
+          <ClockCapsule {...clock} />
+        </RoomBoundary>
+        <p className="text-body text-v1-body">
+          <span className="font-bold">{formatNumber(fields.bidCount)}</span>{" "}
+          {t("live.bidsLabel", { count: fields.bidCount })}
+        </p>
+      </div>
+    </main>
+  );
+}
+
+/** What the lobby shows: the server's lobby fields, or a non-player's snapshot before B21. */
+function lobbyOf(live: LiveDrop) {
+  const lobby = live.lobby;
+  if (lobby !== null) {
+    return {
+      status: lobby.status,
+      deadlineAt: lobby.deadlineAt,
+      pausedAt: lobby.pausedAt,
+      phaseIndex: lobby.phase.index,
+      resetS: lobby.phase.resetS,
+      registeredCount: lobby.registeredCount,
+      bidCount: lobby.bidCount,
+    };
+  }
+  const snapshot = live.snapshot;
+  if (snapshot === null || snapshot.phaseIndex === null || snapshot.resetS === null) return null;
+  return {
+    status: snapshot.status,
+    deadlineAt: snapshot.deadlineAt,
+    pausedAt: snapshot.pausedAt ?? live.pause?.serverTime ?? null,
+    phaseIndex: snapshot.phaseIndex,
+    resetS: snapshot.resetS,
+    registeredCount: snapshot.registeredCount,
+    bidCount: snapshot.bidCount,
+  };
+}
+
+/** No session, so no live ticket (0.13.0, F23 Q2): the sign-in error with Try again, which signs in again. */
+function RoomNoSession({ session }: { session: Session }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  return (
+    <RoomShell>
+      <h1 className="sr-only">{t("live.roomTitle")}</h1>
+      <GenericError
+        body={t("session.errorBody")}
+        busy={busy}
+        onRetry={() => {
+          setBusy(true);
+          void session.retry().finally(() => setBusy(false));
+        }}
+      />
+    </RoomShell>
+  );
 }
 
 /** The loading state (G1) with the room's heading: the exported HTML, and while the socket brings the snapshot. */
