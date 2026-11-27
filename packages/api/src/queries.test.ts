@@ -308,6 +308,7 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
       [queryKeys.drop(id, true), true],
       [queryKeys.drop(id, false), false],
     ],
+    byCode: [[queryKeys.byCode("DR-7K2Q9"), false]],
     dropMe: [[queryKeys.dropMe(id), true]],
     // `mine` and `refundedSantim` are the caller's: only the spectator's answer is nobody's.
     result: [

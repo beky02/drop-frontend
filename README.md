@@ -46,3 +46,30 @@ A build fails closed: if the built code contains the mocks but the shell didn't 
 (e.g. an `apps/miniapp/.env.local` set it — Next loads env files from `apps/miniapp/` only), the build stops.
 `node scripts/api-mode.mjs check apps/miniapp --expect live` checks any `out/` before it is deployed.
 `pnpm size` measures the live build only (run `pnpm build` first).
+
+## Real-backend smoke
+
+`pnpm smoke` runs the mini-app's live build against drop-backend running locally (F25): the app reads `/config`
+across CORS, a new phone account signs up and logs in with the code from drop-backend's SMS sink, and Home lists the
+drops. It is not part of `pnpm verify` (it needs the backend). Each screen task from F25 on adds its own flow to
+`e2e/live-backend.smoke.ts` and runs it the same way.
+
+1. Start drop-backend with this checkout's smoke origin allowed. The live build is served on the static port + 8
+   (`node scripts/ports.mjs static`, plus 8: `4181` in the main checkout):
+
+   ```bash
+   cd ../drop-backend && CORS_ORIGINS=http://localhost:3000,http://localhost:3001,http://127.0.0.1:4181 make dev
+   ```
+
+   `make dev` needs Docker and ports 5432, 6379, 9090 and 9091 free.
+2. In this repo:
+
+   ```bash
+   pnpm smoke
+   ```
+
+   It builds live (`pnpm build`, into `apps/miniapp/out`) and runs `playwright.smoke.config.ts`. `SMOKE_API_BASE_URL`
+   (default `http://localhost:8000/v1`) and `SMOKE_SMS_SINK_URL` (default `http://127.0.0.1:9091`) point it
+   elsewhere. Each run signs up a fresh number. Run `pnpm build:mock` again before the mock e2e.
+
+Join and bid are skipped until B16a: a new account starts at ETB 0, and the smoke never fakes a balance.

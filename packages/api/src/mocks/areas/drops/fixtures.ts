@@ -24,9 +24,9 @@ const MAX_DURATION_S = 10800;
 /** Crockford's base 32 without I, L, O, U (the contract's code alphabet). */
 const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
-/** A stable `DR-XXXXX` for a fixture drop, from its uuid's first 25 bits. */
+/** A stable `DR-XXXXX` for a fixture drop, from its uuid's last 25 bits (the fixture ids differ at the end). */
 export function dropCode(dropId: string): string {
-  let bits = parseInt(dropId.replace(/-/g, "").slice(0, 7), 16) >>> 3;
+  let bits = parseInt(dropId.replace(/-/g, "").slice(-7), 16) & 0x1ffffff;
   let code = "";
   for (let i = 0; i < 5; i += 1) {
     code = CROCKFORD[bits & 31] + code;

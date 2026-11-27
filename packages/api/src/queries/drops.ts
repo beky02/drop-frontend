@@ -29,6 +29,11 @@ const keys = {
    * part (`mine`, `refundedSantim`): an anonymous answer is never served to a signed-in user, nor the reverse.
    */
   result: (id: string, signedIn: boolean) => ["result", id, signedIn] as const,
+  /**
+   * `GET /drops/by-code/{code}` (F25), read without a token: only the drop's id is used (the page then reads it by id),
+   * so one answer serves everyone. `code` is normalised (`normalizeDropCode`).
+   */
+  byCode: (code: string) => ["drop-code", code, false] as const,
   /** `GET /drops/{dropId}/share`: its text is in the user's language, so the locale is part of the key. */
   share: (id: string, locale: string) => ["share", id, locale] as const,
 };
@@ -39,7 +44,7 @@ const keys = {
  */
 export const dropsPart = {
   keys,
-  spectatorRoots: ["drops", "drop", "result"],
+  spectatorRoots: ["drops", "drop", "result", "drop-code"],
 } satisfies QueryPart;
 
 /** How long a tab's list counts as fresh: a quick app switch or Back doesn't refetch three tabs on 3G (perf P1). */
@@ -121,6 +126,42 @@ export function resultQuery(api: ApiClient, id: string, signedIn: boolean) {
         }),
       ).catch((error: unknown) => {
         if (toProblem(error).code === "INVALID_STATE") return null;
+        throw error;
+      }),
+  });
+}
+
+/** The contract's drop code: `DR-` and five Crockford base-32 characters (no I, L, O, U). */
+const DROP_CODE = /^DR-[0-9A-HJKMNP-TV-Z]{5}$/;
+
+/**
+ * A code as a person types or a link carries it, as the API keys it: `dr-7k2q9`, `7K2Q9` and `DR-7K2Q9` are all
+ * `DR-7K2Q9`. Null for anything that can't be a code (no request is worth sending for it).
+ */
+export function normalizeDropCode(raw: string): string | null {
+  const upper = raw.trim().toUpperCase();
+  const code = upper.startsWith("DR-") ? upper : `DR-${upper}`;
+  return DROP_CODE.test(code) ? code : null;
+}
+
+/**
+ * A drop link by code (`?code=`, F25): `GET /drops/by-code/{code}` without a token, for the drop's id. `null` when no
+ * drop has that code (404 NOT_FOUND); every other refusal stays an error. A code never changes and never moves to
+ * another drop, so the answer stays fresh. Pass a normalised code (`normalizeDropCode`).
+ */
+export function dropByCodeQuery(api: ApiClient, code: string) {
+  return queryOptions({
+    queryKey: keys.byCode(code),
+    staleTime: Infinity,
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/drops/by-code/{code}", {
+          params: { path: { code } },
+          middleware: [asSpectator],
+          signal,
+        }),
+      ).catch((error: unknown) => {
+        if (toProblem(error).code === "NOT_FOUND") return null;
         throw error;
       }),
   });

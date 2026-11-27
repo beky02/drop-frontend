@@ -29,6 +29,24 @@ own flow the same way.
 - **D5 — lane A's F24b** builds the AppShell (its slot in `providers.tsx`); F25 fills only `ConfigGate`
   (`apps/miniapp/src/config/**`), no shared file.
 
+- **D6 — the ETB 1,000 sign-up credit (Phase 2):** the design's sample story keeps Selam_42's ETB 85 (14 files, the
+  V1 screens and their screenshots read it). A new phone account is its own fixture, `createDemoAccount()` in
+  `areas/wallet/fixtures.ts`: one `TEST_CREDIT` row of ETB 1,000 (group TOPUP, `DEMO-7K2Q9A`, the label from
+  money-copy §10's `transactions.rowDemo`) and the balance it makes; a test or screen that shows a new account sets
+  `db.wallet` and `db.ledger` from it (F33's sign-up screens, F30's history). Every ledger row gets its `group`; drop
+  rows also get `dropCode`, `productName`, `bidNumber` and the `DRP-…-E` / `DRP-…-B04` reference.
+- **D7 — fixture codes (Phase 2):** F23's `dropCode()` read the uuid's first 25 bits, which every fixture id shares
+  (`d0000000-…`), so all six drops had one code (found by the by-code e2e opening Galaxy for the TV's code). It reads
+  the last 25 bits now; a test checks every sample drop's code is its own.
+- **D8 — by-code in live mode:** the contract marks it B19 (not built), so live mode's gate refuses it before any
+  request and a `?code=` reads as not available there until B19; the mocks answer it. `useV1DropId()` suspends while
+  a code resolves (the V1 pages' `<Suspense>` shows their loading state, never a flash of "not available").
+- **D9 — `/config` in the live-build spec:** `ConfigGate` reads `/config` at boot, so `e2e/live-build.spec.ts`
+  answers it as a phase-1 backend would (`defaultConfig()`), the way it already answers `/drops`.
+- **D10 — the smoke runs through the API for sign-up and login** (the phone-login screens are F33): the app's part is
+  `/config` across CORS and Home's list. The spec is `e2e/live-backend.smoke.ts` (not `.spec.ts`, so the default
+  config never runs it) with `playwright.smoke.config.ts`, served on the static port + 8.
+
 ## Design
 - MSW `GET /config` (area `config`): the phase-1 default (F23's), five default phases; scenarios `config:<flag>`
   (each flag on/off), `config:demoOff`, `config:minAppBuild` (2).
@@ -54,15 +72,21 @@ No screen changes (the phase components' fifth phase looks like FINAL; checked b
 (`playwright.smoke.config.ts`) and `pnpm smoke` in root `package.json` (plan §3 gives root scripts to F20a: listed
 here for the PM), a README section. `docs/tasks/F25{,a,b}/**`.
 
+**Outside `owns`, found in Phase 2:** `packages/api/src/mocks/fixtures.test.ts` (the Galaxy drop's phases are now
+the golden four plus LAST, no hard stop), `packages/api/src/mocks/contract.test.ts` and `packages/api/src/queries.test.ts`
+(tests for the new fields, keys and scenarios), `e2e/live-build.spec.ts` (D9), `e2e/drop-code.spec.ts` (new: the
+`?code=` e2e), `e2e/live-backend.smoke.ts` and `playwright.smoke.config.ts` (new, D10), root `package.json` (`smoke`,
+F20a's scripts), `README.md` (the smoke's section).
+
 ## Acceptance criteria → tests (F25's part)
 | AC | Test | Proves |
 |---|---|---|
 | 1 | `contract.test.ts` | the new fixture fields and each `/config` scenario pass Ajv |
 | 2 | `use-config.test.tsx` | fallback while loading and on 5xx; 60 s stale; reload once for a higher `minAppBuild`, never twice; no zustand |
-| 5 (by-code) | `areas/drops` tests; `use-drop-id.test.ts` | four spellings and a 404; a `?code=` resolves |
-| 6 | a wallet store test | TEST_CREDIT and the balance agree |
+| 5 (by-code) | `contract.test.ts` › by-code finds the drop (4 spellings) / is 404; `queries/drops.test.ts` › normalizeDropCode, dropByCodeQuery; `use-drop-id.test.ts`; `e2e/drop-code.spec.ts` | four spellings and a 404; a `?code=` opens today's Detail |
+| 6 | `contract.test.ts` › a new phone account: the ETB 1,000 TEST_CREDIT row validates and the balance agrees | TEST_CREDIT and the balance agree |
 | 8 | `pnpm verify` | under the lock |
-| smoke | `pnpm smoke` | run once, output in report.md |
+| smoke | `pnpm smoke` (`e2e/live-backend.smoke.ts`) | run once, output in report.md |
 AC 3, 4 → F25a; AC 5's paging/bid log and AC 7 → F25b.
 
 ## Risks

@@ -1090,6 +1090,11 @@ describe("the core loop's 0.13 fixtures (F25)", () => {
     },
   );
 
+  it("every sample drop has its own code", () => {
+    const codes = Object.values(mock.db.drops).map((drop) => drop.code);
+    expect(new Set(codes).size).toBe(codes.length);
+  });
+
   it("the live drop is a V2 drop: five named phases ending LAST at 0:10, no hard stop", async () => {
     const detail = await (
       await send("GET /drops/{dropId}", api, (c) =>
