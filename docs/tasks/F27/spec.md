@@ -1,7 +1,7 @@
 ---
 id: F27
 title: "Detail, bid prices, join, You're in"
-status: done # split into F27a, F27b at the plan gate (27 Nov 2026); todo → in_progress → planned → verifying → done | blocked
+status: in_progress # split into F27a, F27b at the plan gate (27 Nov 2026); todo → in_progress → planned → verifying → done | blocked
 depends_on: [F24, F25]
 lane: B
 backend: [B19, B20]

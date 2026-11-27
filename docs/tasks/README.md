@@ -53,7 +53,7 @@ Owner's notes:
   ~4 h), `checkScreen()` and size-limit replace the `a11y-i18n` and `perf-budget` reviewers, light board closes, F20f
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
 - **PM, 27 Nov 2026 (lanes):** lane A takes F30 after F26b (it needs only F26); F28 (the live room) runs in lane B after
-  F27b and F23b (the 0.13.9 sync), in the session that built the live client (F23, F23a); then F29.
+  F23b (the 0.13.9 sync) and F27c (You're in), in the session that built the live client (F23, F23a); then F29.
 - **Owner's notes (27 Nov 2026, F26b):** the Drops tab's chips cover Phones and TVs only (the board's labels);
   APPLIANCE, AIRTIME and OTHER chips wait for the owner's en and am labels. One page per status (20) is enough for
   phase 1.
@@ -157,9 +157,10 @@ Owner's notes:
 | [F26](F26/spec.md) | Home and the Drops tab (F26a, F26b done) | V2Home, V2HomeFirst, V2Drops | F24, F25 | done |
 | [F26a](F26a/spec.md) | Home (V2Home, V2HomeFirst) | — | F24, F25 | done |
 | [F26b](F26b/spec.md) | The Drops tab (V2Drops) | — | F26a | done |
-| [F27](F27/spec.md) | Detail, bid prices, join, You're in (F27a, F27b done) | V2Detail, V2DetailLow, V2DetailJoined, A3cLive, … | F24, F25 | done |
+| [F27](F27/spec.md) | Detail, bid prices, join, You're in (F27a, F27b done; F27c open) | V2Detail, V2DetailLow, V2DetailJoined, A3cLive, … | F24, F25 | in_progress |
 | [F27a](F27a/spec.md) | The join's money logic: the tick, the 409 order, Retry-After, monotonic deadlines, V2's bar | — | F24, F25 | done |
 | [F27b](F27b/spec.md) | Detail, bid prices, join sheet, You're in (the screens) | — | F27a | done |
+| [F27c](F27c/spec.md) | You're in (C4) and the real-backend join flow | — | F27b | todo |
 | [F28](F28/spec.md) | Live room V2 | V2LiveJoined, V2Live, V2LiveLeading, V2LiveLoading, … | F27 | todo |
 | [F29](F29/spec.md) | Waiting room and result | V2Waiting, V2Result, D1Won, D3Cancelled, D4NoWinner | F24, F25, F27 | todo |
 | [F30](F30/spec.md) | Me, My drops, language | V2Me, V2MeStates, V2MeLanguage, V2MyDrops, … | F26 | todo |
