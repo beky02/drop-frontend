@@ -67,6 +67,11 @@ touch. Proposed for F12. Not decided yet.
   `imageSmall`, `imageMedium`, `referencePriceSantim`) come from the catalogue seed or SQL; no admin product route.
   Admin create's 201 carries the drop's `code` and the product's category and sizes. F11's V1 line "Products CRUD
   with reference-price evidence upload" is out unless the owner reopens it at F11's scope (then a contract request).
+- [ ] **Contract 0.13.10 (drop-backend's B23a, `b35ab73`): `GET /winners` is served** (cursor paging, `q` search that
+  never matches a phone, the `Winner` shape, the masked phone only if the winner opted in). F31 (Winners) syncs it
+  first, on top of F23b's 0.13.9. Still unbuilt: `deliveryPhotoUrl` (B23c), `MyDropState.bids` receipts (B23b), the
+  claim's typed `recipientName` (B23d), the share page `/d/{code}` (B23e); our request 022 (a delivery status on
+  `Winner`) is held as a product call. B26a (no hard stop, three golden CSVs) takes 0.13.11, for F37.
 - [ ] **Contract 0.13.8 (drop-backend's B16e, `8ba1971`): `PATCH /me/handle` is served.** Whoever syncs next takes it
   with 0.13.7 (the owner: whatever drop-backend's main has): the marks table loses the operation, its two error codes
   and `Problem.nextChangeAt`; the mocks answer `503: ["INTERNAL"]` on it. The rule (O13): once per 30 days on the DB
