@@ -97,6 +97,36 @@ describe("F06a — reply: every sub of a drop gets the test's messages", () => {
   });
 });
 
+// F23a AC 2 (0.13.0, B21): the server holds no registrations; what a non-player gets is what the test set. It checks
+// the 0.13 messages against the schema and passes them on.
+describe("F23a — the lobby and lifecycle-only subs on the fake live server", () => {
+  it("a lobby answers the sub and a lobby.tick reaches the client; both pass the schema", async () => {
+    const { scope, client, state } = connect();
+    const story = liveStory({ dropId: DROP, startedAtMs: Date.now() - 2_200_000 });
+    server.control({ scope, do: "reply", dropId: DROP, messages: [story.lobby(3412, 2200)] });
+    const drop = follow(client);
+    await until("the lobby", () => drop.view.mode === "lobby");
+    expect(drop.view.snapshot).toBeNull();
+    server.control({
+      scope,
+      do: "push",
+      messages: [story.lobbyTick(3413, 2201, { registeredCount: 1290 })],
+    });
+    await until("the tick", () => drop.view.lobby?.registeredCount === 1290);
+    expect(state().violations).toEqual([]);
+  });
+
+  it("a lifecycle-only sub gets nothing back, and its socket stays (no snapshot wait)", async () => {
+    const { client, state } = connect();
+    client.subscribe(DROP, () => {}, { lifecycleOnly: true });
+    await until("the sub", () => state().subs[DROP] === 1);
+    await sleep(6000);
+    expect(state().subs).toEqual({ [DROP]: 1 });
+    expect(state().connections).toHaveLength(1);
+    expect(state().violations).toEqual([]);
+  }, 10_000);
+});
+
 describe("AC 1 — the F05a client on the real fake live server", () => {
   it("the gap script sends one resubscribe and ends on the fresh snapshot plus bid 3417", async () => {
     const { scope, client, state } = connect();
