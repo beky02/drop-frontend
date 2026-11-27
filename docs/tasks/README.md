@@ -53,7 +53,7 @@ Owner's notes:
   ~4 h), `checkScreen()` and size-limit replace the `a11y-i18n` and `perf-budget` reviewers, light board closes, F20f
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
 - **PM, 27 Nov 2026 (lanes):** lane A takes F30 after F26b (it needs only F26); F28 (the live room) runs in lane B after
-  F27b, in the session that built the live client (F23, F23a), with the 0.13.8 sync as its first commit; then F29.
+  F27b and F23b (the 0.13.9 sync), in the session that built the live client (F23, F23a); then F29.
 - **Owner's notes (27 Nov 2026, F26b):** the Drops tab's chips cover Phones and TVs only (the board's labels);
   APPLIANCE, AIRTIME and OTHER chips wait for the owner's en and am labels. One page per status (20) is enough for
   phase 1.
@@ -149,6 +149,7 @@ Owner's notes:
 | [F22c](F22c/spec.md) | The x-implemented gate: the contract's marks as tables | — | F20a | done |
 | [F23](F23/spec.md) | Contract 0.13.x (0.13.2): sync and the breaking changes | — | F22, F20e | done |
 | [F23a](F23a/spec.md) | Contract 0.13: the lobby in today's rooms, the fake live server and the sim (with the 0.13.4 sync) | — | F23 | done |
+| [F23b](F23b/spec.md) | Contract 0.13.5 → 0.13.9: sync and what it changes | — | F25 | todo |
 | [F24](F24/spec.md) | V2 kit, app shell, zustand (F24a, F24b done) | V2Home, V2HomeFirst, V2Drops, V2Winners, V2Me, V2Detail, … | F21 | done |
 | [F24a](F24a/spec.md) | V2 kit (@drop/ui/kit), its tokens, copy and dates | — | F21 | done |
 | [F24b](F24b/spec.md) | V2 app shell, zustand stores, e2e/shell.spec.ts | — | F24a | done |
