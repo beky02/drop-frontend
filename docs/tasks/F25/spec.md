@@ -1,7 +1,7 @@
 ---
 id: F25
 title: "Fake server for the core loop, /config"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F23]
 lane: B
 backend: [B17, B18] # live: /config (B18); the fields below go live with B19, B20, B22, B24, B26
