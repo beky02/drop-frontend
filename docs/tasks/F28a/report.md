@@ -106,5 +106,12 @@ All in `e2e/screenshots/live-<state>-<en|am>.png` (360 × 800, not committed). I
 1. **Refusal reasons:** the per-code 409 reason lines (FEE_CHANGED, NO_BIDS_LEFT, FORBIDDEN…). Today every definite refusal shows the approved `liveRoom.refused` (D6).
 2. **Banner wording:** "Last call phase in 1:00. The clock drops to 0:10." (`live.phaseBanner`, which money-copy says to reuse) against the spec's drafted "Last call in 1:00".
 
+## Paused (27 Nov, the owner tests main)
+The PM paused F28a here; nothing was merged and verify didn't run. To resume from this commit:
+- **Reviews:** the six-reviewer panel was stopped before any report. Launch it again (spec-verifier, quality-reviewer, design-match, money-reviewer with F27a's L1/M1–M3, live-clock-reviewer, contract-keeper).
+- **A lead from contract-keeper before it was stopped:** the snapshot defines `leaderPhoneMask`, but plan D11 says it has no leader mask field. Check it, and if it holds, read the leader's mask from it instead of the newest row.
+- **Full static e2e:** stopped mid-run. Run `pnpm build:mock` first, because `pnpm build` leaves the live build in `out/`, then `playwright test --project=static`.
+- **Then:** fix the findings, merge main (F23b may have landed by then), run the final `pnpm verify` under the lock, and set done.
+
 ## Review findings
 _(the panel's findings go here)_
