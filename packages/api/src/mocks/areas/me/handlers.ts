@@ -4,6 +4,7 @@ import { badAmount, type HandlerKit } from "../kit";
 import { DAY } from "../sample";
 import { consentRequiredOf } from "./fixtures";
 import { handleReason, heldByAnother } from "../auth/store";
+import { unreadCount } from "../notifications/store";
 import { hideChecklist, myDropsPage, otherHandles, renameLocked } from "./store";
 import type { OPERATIONS } from "./operations";
 
@@ -23,7 +24,12 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
     "GET /me": http.get("/me", (info) =>
       // consentRequired is derived as served, so a test that sets consentVersion directly still sees it right.
       serve(ctx, "GET /me", info, () =>
-        info.response(200).json({ ...db().me, consentRequired: consentRequiredOf(db().me) }),
+        info.response(200).json({
+          ...db().me,
+          consentRequired: consentRequiredOf(db().me),
+          // The bell's count, from the inbox (F32a): a read call changes it.
+          unreadNotifications: unreadCount(db()),
+        }),
       ),
     ),
 
