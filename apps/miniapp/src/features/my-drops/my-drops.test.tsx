@@ -4,12 +4,12 @@
 // reads the server's status before "won" (a FORFEITED win has no Claim, plan D4).
 import { ApiError, type ApiClient } from "@drop/api";
 import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
-import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
+import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
-import { renderLiveRoom } from "../../test/live-room";
+import { renderLiveRoom, serve } from "../../test/live-room";
 import { MyDropsRoute } from "./my-drops-screen";
 
 let search = new URLSearchParams();
@@ -127,6 +127,69 @@ describe("My drops, active (F30b AC 3)", () => {
   });
 });
 
+describe("My drops, a followed live card (review Q1, M2, L1)", () => {
+  /** The Galaxy's room as its server sends it: a snapshot, then the user's own `you` with `you` overrides. */
+  const room = (you: Parameters<ReturnType<typeof liveStory>["you"]>[2]) => {
+    const story = liveStory({ dropId: galaxy, startedAtMs: fake.serverNow() - 2_200_000 });
+    serve(fake, galaxy, [story.snapshot(3411, 2200), story.you(3411, 2200, you)]);
+    return story;
+  };
+
+  it("the room's `you` wins over the row: its bids used, its spend, its next fee", async () => {
+    room({ bidsUsed: 6, spentSantim: 4800, nextFeeSantim: 1500, isLeader: false });
+    await open("tab=active");
+    await run(1000);
+    const live = card("Galaxy A17");
+    expect(within(live).getByText("6 of 10 bids used")).toBeInTheDocument();
+    expect(within(live).getByText("Spent ETB 48 of 168")).toBeInTheDocument();
+    expect(within(live).getByRole("link", { name: "Bid back · ETB 15" })).toBeInTheDocument();
+  });
+
+  it("leading in the room while the row says outbid: Enter live drop, no outbid line (never stale, rule 2)", async () => {
+    room({ isLeader: true });
+    await open("tab=active");
+    await run(1000);
+    const live = card("Galaxy A17");
+    expect(within(live).queryByText(/Outbid by/)).toBeNull();
+    expect(within(live).queryByRole("link", { name: /Bid back/ })).toBeNull();
+    expect(within(live).getByRole("link", { name: "Enter live drop" })).toBeInTheDocument();
+  });
+
+  it("the drop closes while the page is open: no Bid back, the result, and the list is read again", async () => {
+    const story = room({ isLeader: false });
+    const page = await open("tab=active");
+    await run(1000);
+    const reads = () => page.mock.log.filter((entry) => entry.op === "GET /me/drops").length;
+    const before = reads();
+    fake.push(story.closed(3411, 2210, "Meron_19")); // the close carries the last bid's seq
+    await run(1000);
+    const live = card("Galaxy A17");
+    expect(within(live).queryByRole("link", { name: /Bid back/ })).toBeNull();
+    expect(within(live).queryByText(/Outbid by/)).toBeNull();
+    expect(within(live).getByRole("link", { name: "See the result ›" })).toBeInTheDocument();
+    expect(reads()).toBeGreaterThan(before);
+  });
+});
+
+describe("My drops, a moved row (review D5)", () => {
+  it("says its new time once: the moved line carries it", async () => {
+    await open("tab=active", (mock) => {
+      const tv = mock.db.drops[lgTv]!;
+      tv.postponedFromStartAt = new Date(Date.parse(tv.startAt) - 86_400_000).toISOString();
+      mock.db.myDrops[lgTv] = {
+        registeredAt: new Date().toISOString(),
+        entryPaidSantim: 2000,
+        bidsUsed: 0,
+        spentSantim: 2000,
+      };
+    });
+    const text = screen.getByRole("link", { name: /LG 55" TV/ }).textContent ?? "";
+    const when = /Moved to (.+?) · your entry/.exec(text)?.[1];
+    expect(when).toBeTruthy();
+    expect(text.split(when!).length - 1).toBe(1);
+  });
+});
+
 describe("My drops, empty (F30b AC 3)", () => {
   it("the open live drop with its own entry fee (rule 7), to its join sheet", async () => {
     await open("tab=active", (mock) => {
@@ -138,6 +201,15 @@ describe("My drops, empty (F30b AC 3)", () => {
       "href",
       expect.stringMatching(/^\/drop\/\?code=DR-.+&sheet=join$/),
     );
+  });
+
+  it("a free live drop says Free, never ETB 0 (review M1)", async () => {
+    await open("tab=active", (mock) => {
+      delete mock.db.myDrops[galaxy];
+      mock.db.drops[galaxy]!.entryFeeSantim = 0;
+    });
+    expect(screen.getByRole("link", { name: "Join · Free" })).toBeInTheDocument();
+    expect(screen.queryByText(/ETB 0/)).toBeNull();
   });
 
   it("no live row when no live drop is open", async () => {
@@ -271,6 +343,8 @@ describe("My drops, pages and live mode (F30b AC 3)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     await run(300);
     expect(screen.getByText("Drop 22")).toBeInTheDocument();
+    expect(screen.getByText("Drop 0")).toBeInTheDocument(); // page 1 kept, page 2 added (review Q8)
+    expect(screen.getAllByRole("link", { name: /^Drop \d+/ })).toHaveLength(23);
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
     const reads = page.mock.log.filter((entry) => entry.op === "GET /me/drops");
     expect(reads).toHaveLength(2);
@@ -294,5 +368,37 @@ describe("My drops, pages and live mode (F30b AC 3)", () => {
     expect(screen.getByText("Coming soon")).toBeInTheDocument();
     expect(screen.queryByText("No drops yet")).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+});
+
+describe("My drops, a failed Show more (review Q2)", () => {
+  it("says so, and Show more stays to try the same page again", async () => {
+    const page = await open("tab=active", (mock) => {
+      const tv = mock.db.drops[lgTv]!;
+      for (let i = 0; i < 23; i++) {
+        const id = `d0000000-0000-4000-8000-${String(900 + i).padStart(12, "0")}`;
+        mock.db.drops[id] = {
+          ...structuredClone(tv),
+          id,
+          product: { ...tv.product, name: `Drop ${i}` },
+        };
+        mock.db.myDrops[id] = {
+          registeredAt: new Date().toISOString(),
+          entryPaidSantim: tv.entryFeeSantim,
+          bidsUsed: 0,
+          spentSantim: tv.entryFeeSantim,
+        };
+      }
+    });
+    const failing = page.mock.scenario("myDrops:NETWORK");
+    page.mock.handlers.unshift(failing);
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await run(8000); // the query's retries
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    page.mock.handlers.splice(page.mock.handlers.indexOf(failing), 1);
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await run(300);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getAllByRole("link", { name: /^Drop \d+/ })).toHaveLength(23);
   });
 });

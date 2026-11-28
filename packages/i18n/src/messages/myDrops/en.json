@@ -23,6 +23,7 @@
   "liveNowJoin": "Live now · you can still join",
   "liveMeta": "LIVE · {clock} · {count} in this drop",
   "joinLive": "Join live · {entry}",
+  "joinFree": "Join · Free",
   "soonH": "Upcoming · entry paid",
   "wonLine": "Won with {bids} bids · spent {spent}",
   "lostLine": "{winner} won · you made {bids} bids · spent {spent}",

@@ -12,6 +12,7 @@ import { holdRequests } from "./welcome";
 export const MY_DROPS_STATES = [
   "active",
   "leading",
+  "zero-bid",
   "moved",
   "finished",
   "finished-more",
@@ -75,6 +76,12 @@ export async function reachMyDropsState(page: Page, locale: Locale, state: MyDro
         tv.postponedFromStartAt = new Date(Date.parse(tv.startAt) - 86_400_000).toISOString();
       }
       if (state === "leading") db.leaders[ids.galaxy] = db.me.handle;
+      if (state === "zero-bid") {
+        // In the live drop, no bid yet: "0 of 10 bids used", the entry spent, Enter live drop (review D4).
+        const mine = db.myDrops[ids.galaxy]!;
+        mine.bidsUsed = 0;
+        mine.spentSantim = mine.entryPaidSantim;
+      }
       if (state === "finished") join(ids.cancelled, 1);
       if (state === "finished-more") {
         db.claims[ids.won]!.status = "DETAILS_CONFIRMED";
@@ -105,11 +112,18 @@ export async function reachMyDropsState(page: Page, locale: Locale, state: MyDro
     await expect(page.getByRole("heading", { name: copy.emptyTitle })).toBeVisible();
     if (state === "empty-live") {
       await expect(page.getByText(copy.liveNowJoin)).toBeVisible();
+      await expectJoinRowFits(page, copy.joinLive.split("{entry}")[0]!);
     }
   } else {
     await expect(page.getByRole("article").first()).toBeVisible();
   }
-  if (state === "active" || state === "leading" || state === "moved" || state === "empty-live") {
+  if (
+    state === "active" ||
+    state === "leading" ||
+    state === "zero-bid" ||
+    state === "moved" ||
+    state === "empty-live"
+  ) {
     // The live clock has the server's time, not the placeholder.
     await expect(page.locator("main")).toContainText(/\d:\d\d/, { timeout: 10_000 });
   }
@@ -119,4 +133,29 @@ export async function reachMyDropsState(page: Page, locale: Locale, state: MyDro
       .filter((image) => image.getBoundingClientRect().top < window.innerHeight)
       .every((image) => image.complete && image.naturalWidth > 0),
   );
+}
+
+/**
+ * The empty state's live row (review D1): the product name isn't cut, and the priced join button overlaps neither the
+ * name nor the clock line, in either language.
+ */
+async function expectJoinRowFits(page: Page, joinPrefix: string) {
+  const join = page.getByRole("link", { name: new RegExp(`^${joinPrefix.trim()}`) });
+  const name = page.getByText("Galaxy A17", { exact: true }).last();
+  const meta = name.locator("xpath=following-sibling::*[1]");
+  await expect(join).toBeVisible();
+  const [joinBox, nameBox, metaBox] = await Promise.all(
+    [join, name, meta].map((l) => l.boundingBox()),
+  );
+  const overlaps = (a: typeof joinBox, b: typeof joinBox) =>
+    a !== null &&
+    b !== null &&
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height;
+  expect(overlaps(joinBox, nameBox), "the join button covers the name").toBe(false);
+  expect(overlaps(joinBox, metaBox), "the join button covers the clock line").toBe(false);
+  const cut = await name.evaluate((node) => node.scrollWidth > node.clientWidth);
+  expect(cut, "the product name is cut short").toBe(false);
 }

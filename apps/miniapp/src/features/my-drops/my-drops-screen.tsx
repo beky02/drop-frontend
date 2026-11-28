@@ -12,17 +12,19 @@
 import {
   dropsQuery,
   myDropsPagesQuery,
+  queryKeys,
   toProblem,
   type ApiClient,
   type MyDropsTab,
   type Schemas,
 } from "@drop/api";
 import { useDateLine, useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
-import { States, useNow } from "@drop/ui";
+import { serverNowMs } from "@drop/core-ts";
+import { ChevronRightIcon, States, useNow } from "@drop/ui";
 import { BackBar, Button, EmptyState, Skeleton, TrophyIcon, safePhoto } from "@drop/ui/kit";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
@@ -31,7 +33,7 @@ import { ROUTES } from "../../routes";
 import { ShellLink } from "../../shell/shell-link";
 import { cardHref } from "../drops/drop-card-action";
 import { LiveClockText, useFollowedDrop } from "../drops/live-clock";
-import { LiveSlotsProvider } from "../drops/live-slots";
+import { LiveSlotsProvider, useServerOffset } from "../drops/live-slots";
 import { rowState } from "../home/your-drops";
 import { MyDropsTabs } from "./components/my-drops-tabs";
 
@@ -47,6 +49,13 @@ const RUNNING = new Set<Schemas["DropStatus"]>(["LIVE", "PAUSED"]);
 const WON_PRIZE = new Set<Schemas["DropStatus"]>(["AWARDED", "FULFILLED"]);
 /** The practice link waits for the real practice screen (F35 gives `/practice` its `headingKey`), as Me's row. */
 const PRACTICE_READY = ROUTES.some((route) => route.path === "/practice" && "headingKey" in route);
+
+/** The server's now for a date line: the shared ticker plus the cards' pong offset (review L4), else a fallback. */
+function useServerNow(intervalMs: number, fallbackMs: number): number {
+  const now = useNow(intervalMs);
+  const offset = useServerOffset();
+  return now === null ? fallbackMs : serverNowMs({ clientNowMs: now, serverOffsetMs: offset ?? 0 });
+}
 
 /** A bare amount ("168", no "ETB"): "Spent ETB 28 of 168" (money-copy `myDrops.spent`). */
 const bare = (formatted: string) => formatted.replace(/^ETB\s/, "");
@@ -99,6 +108,7 @@ function MyDropsScreen({
   session: Session;
 }) {
   const t = useT("myDrops");
+  const common = useT("common");
   const { settled, signedIn } = useSettledSession(session);
   const pages = useInfiniteQuery({ ...myDropsPagesQuery(api, tab), enabled: signedIn });
   // The empty state's live row: the open live drops the drops list has (F26's query; rule 7 prices it from there).
@@ -127,7 +137,12 @@ function MyDropsScreen({
         <>
           {tab === "active" ? <ActiveList rows={rows} /> : <FinishedList rows={rows} />}
           {pages.hasNextPage ? (
-            <div className="mt-s-6">
+            <div className="mt-s-6 flex flex-col gap-s-3">
+              {pages.isFetchNextPageError && !pages.isFetchingNextPage ? (
+                <p role="alert" className="text-center text-caption font-semibold text-red-text">
+                  {common("errorTitle")}
+                </p>
+              ) : null}
               <Button
                 variant="quiet"
                 onClick={() => void pages.fetchNextPage()}
@@ -223,12 +238,22 @@ function LiveCard({ row }: { row: Row }) {
   const { ref, live, followed } = useFollowedDrop(row.dropId);
   const you = followed ? live.you : null;
   const state = rowState(row, you);
+  // The drop closed, was cancelled or moved while the page is open (review L1): no outbid line, no Bid back, the
+  // result instead; and the list is read again, so the row moves to Finished (the server decides).
+  const ended = live.end !== null;
+  const client = useQueryClient();
+  useEffect(() => {
+    if (!ended) return;
+    void client.invalidateQueries({ queryKey: queryKeys.myDrops("active") });
+    void client.invalidateQueries({ queryKey: queryKeys.myDrops("finished") });
+  }, [ended, client]);
   const mine = {
     bidsUsed: you?.bidsUsed ?? row.mine.bidsUsed,
     maxBids: you?.maxBids ?? row.mine.maxBids,
     spentSantim: you?.spentSantim ?? row.mine.spentSantim,
   };
-  const leader = (followed ? live.snapshot?.leaderHandle : null) ?? row.leaderHandle;
+  // The snapshot's leader only together with a fresh `you`: never one time's leader with another's numbers (review L3).
+  const leader = (you ? live.snapshot?.leaderHandle : null) ?? row.leaderHandle;
   const href = cardHref("/drop/live", { id: row.dropId, code: row.code }) ?? "/me/drops/";
   return (
     <article
@@ -249,7 +274,7 @@ function LiveCard({ row }: { row: Row }) {
             </span>
           </div>
           <p className="mt-s-1 truncate text-v2-body font-bold text-text">{row.product.name}</p>
-          {(state.key === "mOut" || state.key === "mOutbid") && leader ? (
+          {!ended && (state.key === "mOut" || state.key === "mOutbid") && leader ? (
             <p className="mt-0.5 text-caption font-bold text-amber-text">
               {t("outbid", { handle: leader })}
             </p>
@@ -265,9 +290,22 @@ function LiveCard({ row }: { row: Row }) {
           })}
         </span>
       </div>
-      <Button href={href as `/${string}`} Link={ShellLink}>
-        {state.key === "mOut" ? t("bidBack", { fee: etb(state.feeSantim) }) : t("enterLive")}
-      </Button>
+      {ended ? (
+        <Button
+          href={
+            (cardHref("/drop/result", { id: row.dropId, code: row.code }) ??
+              "/me/drops/") as `/${string}`
+          }
+          Link={ShellLink}
+          variant="quiet"
+        >
+          {`${t("seeResult")} ›`}
+        </Button>
+      ) : (
+        <Button href={href as `/${string}`} Link={ShellLink}>
+          {state.key === "mOut" ? t("bidBack", { fee: etb(state.feeSantim) }) : t("enterLive")}
+        </Button>
+      )}
     </article>
   );
 }
@@ -276,8 +314,7 @@ function LiveCard({ row }: { row: Row }) {
 function UpcomingRow({ row }: { row: Row }) {
   const t = useT("myDrops");
   const dateLine = useDateLine();
-  const now = useNow(60_000);
-  const when = dateLine(row.startAt, now ?? Date.parse(row.startAt));
+  const when = dateLine(row.startAt, useServerNow(60_000, Date.parse(row.startAt)));
   const href = cardHref("/drop/wait", { id: row.dropId, code: row.code }) ?? "/me/drops/";
   return (
     <ShellLink
@@ -287,16 +324,19 @@ function UpcomingRow({ row }: { row: Row }) {
       <Thumb url={row.product.imageSmall} size="md" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-v2-body font-bold">{row.product.name}</span>
-        <span className="block text-caption text-text-2 tabular-nums">{when}</span>
         {row.postponedFromStartAt ? (
+          // The moved line carries the new time: not twice (review D5).
           <span className="block text-caption font-semibold text-amber-text">
             {t("moved", { when })}
           </span>
-        ) : null}
+        ) : (
+          <span className="block text-caption text-text-2 tabular-nums">{when}</span>
+        )}
         <span className="mt-s-1 inline-flex h-5.5 items-center rounded-pill bg-green-tint px-s-3 text-micro font-bold text-green-text">
           {t("paid")}
         </span>
       </span>
+      <ChevronRightIcon aria-hidden="true" className="size-4.5 shrink-0 text-muted" />
     </ShellLink>
   );
 }
@@ -336,8 +376,8 @@ function FinishedCard({ row }: { row: Row }) {
   const t = useT("myDrops");
   const etb = useFormatEtb();
   const dateLine = useDateLine();
-  const now = useNow(60_000);
   const at = row.deadlineAt ?? row.startAt;
+  const now = useServerNow(60_000, Date.parse(at));
   const finished = finishedOf(row);
   const link = (path: "/claim" | "/claim/status" | "/drop/result") =>
     (cardHref(path, { id: row.dropId, code: row.code }) ?? "/me/drops/") as `/${string}`;
@@ -377,9 +417,7 @@ function FinishedCard({ row }: { row: Row }) {
             >
               {chip.text}
             </span>
-            <span className="text-micro whitespace-nowrap text-text-3">
-              {dateLine(at, now ?? Date.parse(at))}
-            </span>
+            <span className="text-micro whitespace-nowrap text-text-3">{dateLine(at, now)}</span>
           </div>
           <p className="mt-s-1 truncate text-v2-body font-bold text-text">{row.product.name}</p>
           {line ? <p className="mt-0.5 text-caption text-text-3 tabular-nums">{line}</p> : null}
@@ -446,42 +484,48 @@ function LiveJoinRow({ drop }: { drop: Schemas["DropSummary"] }) {
   const number = useFormatNumber();
   const { ref, live, followed } = useFollowedDrop(drop.id);
   const href = cardHref("/drop", drop, { sheet: "join" }) ?? "/drops/";
+  // Joining closed or the drop ended while the page is open (review L2): the live list is read again, and the row
+  // goes once the server says (unmounting it here would stop following it, and it would come back).
+  const closed = followed && (live.end !== null || live.lobby?.joinOpen === false);
+  const client = useQueryClient();
+  useEffect(() => {
+    if (closed) void client.invalidateQueries({ queryKey: queryKeys.allDrops });
+  }, [closed, client]);
   return (
     <>
       <p className="mx-s-1 mt-s-7 mb-s-3 text-caption font-bold text-text-3">{t("liveNowJoin")}</p>
-      <div
-        ref={ref}
-        className="flex min-h-21 items-center gap-s-5 rounded-lg bg-white py-s-4 pr-s-4 pl-s-4 shadow-card"
-      >
-        <Thumb url={drop.product.imageSmall ?? drop.product.image ?? null} size="md" />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-v2-body font-bold text-text">
-            {drop.product.name}
+      <div ref={ref} className="flex flex-col gap-s-4 rounded-lg bg-white p-s-4 shadow-card">
+        <div className="flex items-center gap-s-5">
+          <Thumb url={drop.product.imageSmall ?? drop.product.image ?? null} size="md" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-v2-body font-bold text-text">
+              {drop.product.name}
+            </span>
+            <span className="block text-caption font-bold text-red-text tabular-nums">
+              {t("liveMeta", {
+                clock: "{clock}",
+                count: number(live.lobby?.registeredCount ?? drop.registeredCount),
+              })
+                .split("{clock}")
+                .map((part, i) =>
+                  i === 0 ? (
+                    part
+                  ) : (
+                    <span key={i}>
+                      <LiveClockText dropId={drop.id} live={live} followed={followed} />
+                      {part}
+                    </span>
+                  ),
+                )}
+            </span>
           </span>
-          <span className="block text-caption font-bold text-red-text tabular-nums">
-            {t("liveMeta", {
-              clock: "{clock}",
-              count: number(live.lobby?.registeredCount ?? drop.registeredCount),
-            })
-              .split("{clock}")
-              .map((part, i) =>
-                i === 0 ? (
-                  part
-                ) : (
-                  <span key={i}>
-                    <LiveClockText dropId={drop.id} live={live} followed={followed} />
-                    {part}
-                  </span>
-                ),
-              )}
-          </span>
-        </span>
-        <ShellLink
-          href={href}
-          className="inline-flex min-h-12 shrink-0 items-center rounded-pill bg-mint px-s-6 text-body-s font-bold whitespace-nowrap text-indigo focus-ring"
-        >
-          {t("joinLive", { entry: etb(drop.entryFeeSantim) })}
-        </ShellLink>
+        </div>
+        {/* Its own line, full width: the price never squeezes the name or the clock (review D1, the owner's price). */}
+        <Button href={href as `/${string}`} Link={ShellLink}>
+          {drop.entryFeeSantim === 0
+            ? t("joinFree")
+            : t("joinLive", { entry: etb(drop.entryFeeSantim) })}
+        </Button>
       </div>
     </>
   );

@@ -23,6 +23,7 @@
   "liveNowJoin": "አሁን ቀጥታ · አሁንም መቀላቀል ይችላሉ",
   "liveMeta": "ቀጥታ · {clock} · {count} ተሳታፊ",
   "joinLive": "ቀጥታውን ይቀላቀሉ · {entry}",
+  "joinFree": "ይቀላቀሉ · ነፃ",
   "soonH": "የሚመጡ · መግቢያ ተከፍሏል",
   "wonLine": "በ{bids} ቢድ አሸንፈዋል · ወጪ {spent}",
   "lostLine": "አሸናፊ፦ {winner} · {bids} ቢድ አድርገዋል · ወጪ {spent}",
