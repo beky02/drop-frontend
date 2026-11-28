@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.16) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.18) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -1499,7 +1499,7 @@ export interface paths {
         put?: never;
         /**
          * Join the drop and pay the entry fee from DROP balance (A4), also while it is live
-         * @description **V2 (B20a): open until the end.** A join is accepted while the drop is SCHEDULED from `registrationOpensAt` (also past `startAt`, until the engine starts it) and while it is LIVE before `deadlineAt`, decided under the drop's lock on the database clock: a join that arrives as the clock hits 0:00 is JOIN_CLOSED and nothing is charged. Closed while PAUSED, CANCELLED or over. A postponed drop keeps taking joins (B25), also once it is live, until 0:00; its entries carry over. `joinOpen` on the drop says whether joining is open now. A live join can answer 503 when the wallet is busy: retry with the same key. A late joiner bids like everyone else: bid number 1 at the ladder's first fee, at most `maxBids` bids, the same clock; after the join, send `sub` again on the live socket to get the room (its snapshot and `you`) instead of the lobby. **The entry fee is not refundable** (except when the drop is cancelled: every fee comes back). An account acknowledges that once, with `{acknowledgeNonRefundable: true}` (until then 409 ENTRY_FEE_ACK_REQUIRED; `Me.entryFeeAcknowledged`; B20b). The entry fee is charged once and counts toward the daily and monthly limits (spend is counted also while safer play is off, when no limit is checked). After a 409 INSUFFICIENT_FUNDS (A4b): top up at least max(100, shortfallSantim) and at most `Wallet.topupRoomSantim` (a preset never above that room) with that top-up's **own** key. If the room is less than that minimum, don't offer a new top-up: reopen a pending one with its key, or say what fills the room. Wait until the order is PAID with `notCreditedReason` null, then call again with this join's **original** Idempotency-Key. Failures are not stored, so the retry is evaluated again and the user can never be charged twice. The top-up can itself be refused (e.g. TOPUP_CLOSED_FINAL_PHASE, if the user is in another drop's final phase). While one join of the user to this drop is in progress, another one, with the same key or another, answers 503 `INTERNAL` with `Retry-After` at once (nothing charged or stored); retry it with its key. Before the drop's start time, a join that finds the user's wallet busy waits at most 50 ms for it, then answers the same 503. From the start time on (B20a) a join never waits for the wallet or the account while it holds the drop: it tries again twice within about 70 ms, then answers that 503.
+         * @description **V2 (B20a): open until the end.** A join is accepted while the drop is SCHEDULED from `registrationOpensAt` (also past `startAt`, until the engine starts it) and while it is LIVE before `deadlineAt`, decided under the drop's lock on the database clock: a join that arrives as the clock hits 0:00 is JOIN_CLOSED and nothing is charged. Closed while PAUSED, CANCELLED or over. A postponed drop keeps taking joins (B25), also once it is live, until 0:00; its entries carry over. `joinOpen` on the drop says whether joining is open now. A live join can answer 503 when the wallet is busy: retry with the same key. A late joiner bids like everyone else: bid number 1 at the ladder's first fee, at most `maxBids` bids, the same clock; after the join, send `sub` again on the live socket to get the room (its snapshot and `you`) instead of the lobby. **The entry fee is not refundable** (except when the drop is cancelled: every fee comes back). **An account acknowledges that once** (B20b): until it has, every join, a free entry's too, answers 409 ENTRY_FEE_ACK_REQUIRED unless it carries the body `{acknowledgeNonRefundable: true}`. Only a join that registers (201) records the tick (`Me.entryFeeAcknowledged` true from then on, for good): any refused join records nothing (e.g. INSUFFICIENT_FUNDS, LIMIT_REACHED_*, a 503), so its retry with the same key sends the body again. A ticked account may send the body or not; it changes nothing. ALREADY_JOINED (200) and a replay answer first and record nothing. The body isn't part of the request for the Idempotency-Key (see the root description). The entry fee is charged once and counts toward the daily and monthly limits (spend is counted also while safer play is off, when no limit is checked). After a 409 INSUFFICIENT_FUNDS (A4b): top up at least max(100, shortfallSantim) and at most `Wallet.topupRoomSantim` (a preset never above that room) with that top-up's **own** key. If the room is less than that minimum, don't offer a new top-up: reopen a pending one with its key, or say what fills the room. Wait until the order is PAID with `notCreditedReason` null, then call again with this join's **original** Idempotency-Key. Failures are not stored, so the retry is evaluated again and the user can never be charged twice. The top-up can itself be refused (e.g. TOPUP_CLOSED_FINAL_PHASE, if the user is in another drop's final phase). While one join of the user to this drop is in progress, another one, with the same key or another, answers 503 `INTERNAL` with `Retry-After` at once (nothing charged or stored); retry it with its key. Before the drop's start time, a join that finds the user's wallet busy waits at most 50 ms for it, then answers the same 503. From the start time on (B20a) a join never waits for the wallet or the account while it holds the drop: it tries again twice within about 70 ms, then answers that 503. A join that records the tick (B20b) never waits for the account's row, before the start or after it: it tries again twice, then answers that 503 (each retry counts toward the join's rate limit).
          */
         post: {
             parameters: {
@@ -1512,7 +1512,7 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            /** @description Optional. Send it once per account, when the user ticks "the entry fee is not refundable". */
+            /** @description Optional: `{acknowledgeNonRefundable: true}` when the user ticks "the entry fee is not refundable", while `Me.entryFeeAcknowledged` is false (and again on that join's retries). Exactly this object or no body (an empty one): `{}`, `false`, `null`, another field or another content type is 422 VALIDATION. */
             requestBody?: {
                 content: {
                     "application/json": {
@@ -1551,7 +1551,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Checked in this order (B20a), the first that applies is the code: FLAG_OFF (paid entry while paid bidding is off) | JOIN_CLOSED (registration not open yet, PAUSED, CANCELLED, over, or LIVE past `deadlineAt`, also when the join met the close) | EXCLUDED | ON_BREAK (with breakUntil) | ENTRY_FEE_ACK_REQUIRED (B20b: the account hasn't acknowledged that the entry fee isn't refundable) | INSUFFICIENT_FUNDS (with shortfallSantim) | LIMIT_REACHED_DAILY | LIMIT_REACHED_MONTHLY. While safer play is off, ON_BREAK and LIMIT_REACHED_* are never answered (EXCLUDED is). ALREADY_JOINED and a replay answer 200/201 before all of these. Nothing was charged or stored. */
+                /** @description Checked in this order (B20a), the first that applies is the code: FLAG_OFF (paid entry while paid bidding is off) | JOIN_CLOSED (registration not open yet, PAUSED, CANCELLED, over, or LIVE past `deadlineAt`, also when the join met the close) | EXCLUDED | ON_BREAK (with breakUntil) | ENTRY_FEE_ACK_REQUIRED (the account hasn't acknowledged that entry fees aren't refunded, and the join carries no `{acknowledgeNonRefundable: true}`) | INSUFFICIENT_FUNDS (with shortfallSantim) | LIMIT_REACHED_DAILY | LIMIT_REACHED_MONTHLY. While safer play is off, ON_BREAK and LIMIT_REACHED_* are never answered (EXCLUDED is). ALREADY_JOINED and a replay answer 200/201 before all of these. Nothing was charged or stored. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1560,7 +1560,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description VALIDATION (dropId is not a UUID, missing or malformed Idempotency-Key, or the key was used for a different request) */
+                /** @description VALIDATION (dropId is not a UUID, missing or malformed Idempotency-Key, the key was used for a different request, or a body that isn't exactly `{acknowledgeNonRefundable: true}`) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -1701,8 +1701,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The bid log (paged by sequence); players only while the drop is live
-         * @description **V2 (B21b): while the drop is LIVE or PAUSED only its players read it**: without a session 401, with one but no registration 403 `NOT_REGISTERED`. Before and after (SCHEDULED, and once it ends) it is public. Until B21b: no session needed and an Authorization header is ignored, at any status. The drop's accepted bids with `seq` greater than `afterSeq`, in `seq` order, at most `limit` of them: page on with the last item's `seq`. **Newest first:** `order=desc` with `beforeSeq` (exclusive; omit it for the newest page), in descending `seq` order, paged on with the last item's `seq` as the next `beforeSeq`. Don't mix them: any `afterSeq` with `order=desc` (even 0), or `beforeSeq` without `order=desc`, is 422. Fewer than `limit` items means the log ends there for now (oldest first: a LIVE drop gets more; newest first: the first bid was reached). A LIVE drop's newest-first pages have no gaps (a later bid only adds a newer seq). Each bid carries what its hash covers (`handle` as hashed, `bidNumber`, `acceptedAt`), its `prevHash` and its `hash`: the rows of `GET /public/drops/{dropId}/log.csv` (TDD §8.1). Any published drop: a SCHEDULED or POSTPONED drop has no bids. `phoneMask` follows the bidder's current choice (null unless they opted in).
+         * The bid log (paged by sequence); players only while the drop runs (LIVE or PAUSED)
+         * @description **While the drop is LIVE or PAUSED only its players read it** (B21b, ADR-019 §4): without an Authorization header 401 `UNAUTHENTICATED`; a header that doesn't verify (or a session that ended) 401; a suspended or closed account 403 `FORBIDDEN`; signed in without an ACTIVE registration in the drop 403 `NOT_REGISTERED`. At every other status (SCHEDULED, and once it ends: AWARDED, NO_WINNER, FULFILLED, FORFEITED, CANCELLED, POSTPONED) it is public: no session needed, and an Authorization header is verified but its answer discarded (even one that doesn't verify reads the log). The status that decides is the one the page is read with. The order: 422, 404, then 401, then 403 `FORBIDDEN`, then 403 `NOT_REGISTERED`. The drop's accepted bids with `seq` greater than `afterSeq`, in `seq` order, at most `limit` of them: page on with the last item's `seq`. **Newest first:** `order=desc` with `beforeSeq` (exclusive; omit it for the newest page), in descending `seq` order, paged on with the last item's `seq` as the next `beforeSeq`. Don't mix them: any `afterSeq` with `order=desc` (even 0), or `beforeSeq` without `order=desc`, is 422. Fewer than `limit` items means the log ends there for now (oldest first: a LIVE drop gets more; newest first: the first bid was reached). A LIVE drop's newest-first pages have no gaps (a later bid only adds a newer seq). Each bid carries what its hash covers (`handle` as hashed, `bidNumber`, `acceptedAt`), its `prevHash` and its `hash`: the rows of `GET /public/drops/{dropId}/log.csv` (TDD §8.1). Any published drop: a SCHEDULED or POSTPONED drop has no bids. `phoneMask` follows the bidder's current choice (null unless they opted in).
          */
         get: {
             parameters: {
@@ -1734,7 +1734,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description UNAUTHENTICATED (the drop is LIVE or PAUSED and there is no valid session) */
+                /** @description UNAUTHENTICATED (the drop is LIVE or PAUSED and there is no valid session: no Authorization header, one that doesn't verify, or a session that ended) */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1743,7 +1743,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description NOT_REGISTERED (the drop is LIVE or PAUSED and you aren't registered in it) | FORBIDDEN (a suspended or closed account) */
+                /** @description NOT_REGISTERED (the drop is LIVE or PAUSED and you have no ACTIVE registration in it) | FORBIDDEN (the drop is LIVE or PAUSED and the account is suspended or closed) */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2878,11 +2878,10 @@ export interface paths {
          * @description No session needed (an Authorization header is ignored). `text/csv; charset=utf-8`, RFC 4180, CRLF line ends.
          *     Header `seq,handle,bid_number,accepted_at,prev_hash,hash`. Row 0 is the genesis, `0,,,,,<hash_0>`, then one
          *     row per accepted bid in `seq` order (the same values as `GET /drops/{dropId}/bids`; times as
-         *     `YYYY-MM-DDTHH:MM:SS.mmmZ`, hashes lowercase hex). The last row's `hash` is the drop's `finalHash`. Before
-         *     the drop starts (no genesis yet: SCHEDULED, POSTPONED, cancelled before the start) the header alone.
-         *     **V2 (B21b):** 409 `INVALID_STATE` until the drop ends (SCHEDULED, LIVE, PAUSED): the log is published once
-         *     it ends; its players read `GET /drops/{dropId}/bids` meanwhile. A drop cancelled before its start gives the
-         *     header alone. Until B21b a LIVE drop gives the log so far.
+         *     `YYYY-MM-DDTHH:MM:SS.mmmZ`, hashes lowercase hex). The last row's `hash` is the drop's `finalHash`.
+         *     **409 `INVALID_STATE` until the drop ends** (SCHEDULED, LIVE, PAUSED; B21b, ADR-019 §4), for everyone: the log
+         *     is published once the drop ends, and its players read `GET /drops/{dropId}/bids` meanwhile. A drop that
+         *     ended without starting (no genesis: cancelled before its start, or POSTPONED) gives the header alone.
          *     - `hash_0 = sha256(dropId|startAt|ladderSantim|phases)` and
          *       `hash_n = sha256(hash_{n-1}|dropId|seq|handle|bid_number|accepted_at)`: fields joined with `|`, UTF-8;
          *       `ladderSantim` comma-separated, `phases` as `[[fromS,resetS],…]` without spaces, `startAt` the drop's
@@ -2920,7 +2919,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description INVALID_STATE (the drop hasn't ended; the log is published once it ends) */
+                /** @description INVALID_STATE (the drop is SCHEDULED, LIVE or PAUSED; the log is published once it ends) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4363,8 +4362,8 @@ export interface components {
                 /** Format: date-time */
                 claimDeadline: string;
             } | null;
-            /** @description The account has acknowledged once that entry fees aren't refundable (a join sends it) */
-            entryFeeAcknowledged?: boolean;
+            /** @description The account has acknowledged once that entry fees aren't refunded (B20b): a join that registered carried `{acknowledgeNonRefundable: true}`. Never false again once true. While false, show the tick before any join, a free entry's too. */
+            entryFeeAcknowledged: boolean;
             /**
              * Format: date-time
              * @description When `PATCH /me/handle` is next allowed (in the past = now)

@@ -15,8 +15,12 @@ const at = (s: number) => Date.parse(story.at(s));
 const OFFSET = -90_000;
 const client = (serverS: number) => at(serverS) - OFFSET;
 
-/** A `paused` as the server sends it before B21 (no `pausedAt`, no `remainingMs`): the clock is worked out. */
-const beforeB21 = ({ pausedAt: _at, remainingMs: _left, ...paused }: Paused): Paused => paused;
+/**
+ * A `paused` as a server before B21 sent it (no `pausedAt`, no `remainingMs`): the clock is worked out. Required since
+ * 0.13.17, so the cast: the fallback stays for a server behind the contract.
+ */
+const beforeB21 = ({ pausedAt: _at, remainingMs: _left, ...paused }: Paused): Paused =>
+  paused as Paused;
 
 describe("toView", () => {
   it("is empty and connecting before a snapshot", () => {

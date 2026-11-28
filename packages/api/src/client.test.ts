@@ -21,6 +21,7 @@ const me = {
   consentVersion: "2026-11-19",
   consentRequired: false,
   currentConsentVersion: "2026-11-19",
+  entryFeeAcknowledged: false, // 0.13.18 (B20b): required
   preferences: {
     locale: "am",
     showMaskedPhone: false,

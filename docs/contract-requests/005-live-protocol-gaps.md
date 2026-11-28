@@ -1,5 +1,5 @@
 ---
-status: in-contract # proposed → accepted → in-contract → synced · the rest lands in 0.13.0 (B21): paused fields, ms times, the client-ping rule; 0.13.17: WS paused carries pausedAt and remainingMs, the ping rule (B21b, drop-backend d9f4161); F31 syncs it
+status: synced # proposed → accepted → in-contract → synced · the rest landed in 0.13.0 (B21): paused fields, ms times, the client-ping rule; 0.13.17: WS paused carries pausedAt and remainingMs, the ping rule (B21b, drop-backend d9f4161); synced by F31 (0.13.18, 28 Nov 2026)
 requested_by: F01b
 contract_version: 0.1.0
 ---
