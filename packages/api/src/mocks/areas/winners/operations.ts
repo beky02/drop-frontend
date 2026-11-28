@@ -2,5 +2,8 @@
 import type { AreaOperations } from "../../operations";
 
 export const OPERATIONS = {
-  "GET /winners": { alias: "winners", errors: { 422: ["VALIDATION"], 429: ["RATE_LIMITED"] } },
+  "GET /winners": {
+    alias: "winners",
+    errors: { 422: ["VALIDATION"], 429: ["RATE_LIMITED"], 503: ["INTERNAL"] },
+  },
 } as const satisfies AreaOperations;

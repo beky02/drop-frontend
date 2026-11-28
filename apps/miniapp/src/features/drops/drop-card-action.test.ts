@@ -10,7 +10,7 @@ describe("cardAction (F26a AC3)", () => {
   it.each([
     [
       "live, joined",
-      { status: "LIVE", isRegistered: true },
+      { status: "LIVE", isRegistered: true, joinOpen: true },
       { kind: "enterLive", href: "/drop/live/?code=DR-7K2Q9" },
     ],
     [
@@ -20,7 +20,7 @@ describe("cardAction (F26a AC3)", () => {
     ],
     [
       "upcoming, joined",
-      { status: "SCHEDULED", isRegistered: true },
+      { status: "SCHEDULED", isRegistered: true, joinOpen: true },
       { kind: "inSoon", href: "/drop/wait/?code=DR-7K2Q9" },
     ],
     [
@@ -30,7 +30,7 @@ describe("cardAction (F26a AC3)", () => {
     ],
     [
       "paused, joined",
-      { status: "PAUSED", isRegistered: true },
+      { status: "PAUSED", isRegistered: true, joinOpen: false },
       { kind: "enterLive", href: "/drop/live/?code=DR-7K2Q9" },
     ],
   ] as const)("%s", (_, state, action) => {
@@ -48,8 +48,10 @@ describe("cardAction (F26a AC3)", () => {
   });
 
   it("no joinOpen from the API (drop-backend before B20): upcoming open, running closed (review C5)", () => {
-    expect(cardAction({ ...base, status: "SCHEDULED" })).toMatchObject({ kind: "join" });
-    expect(cardAction({ ...base, status: "LIVE" })).toBeNull();
+    // A server before 0.13.13 never sent joinOpen (the contract requires it now); the app still reads it so.
+    const beforeB20 = (drop: object) => drop as Parameters<typeof cardAction>[0];
+    expect(cardAction(beforeB20({ ...base, status: "SCHEDULED" }))).toMatchObject({ kind: "join" });
+    expect(cardAction(beforeB20({ ...base, status: "LIVE" }))).toBeNull();
     expect(cardAction({ ...base, status: "LIVE", joinOpen: true })).toMatchObject({
       kind: "joinLive",
     });

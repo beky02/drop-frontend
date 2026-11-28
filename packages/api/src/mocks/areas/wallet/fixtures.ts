@@ -5,8 +5,16 @@ import { DAY, ETB, FIXTURE_IDS, HOUR, LADDER, MIN, type Sample } from "../sample
 
 type S = components["schemas"];
 
-/** A ledger row before its label is rendered in the user's locale (labels are the design's three rows). */
-export type LedgerRow = Omit<S["LedgerEntry"], "label"> & {
+/**
+ * A ledger row before its label is rendered in the user's locale (labels are the design's three rows). 0.13.12's
+ * presentation fields (`group`, `reference`, `dropCode`, `productName`, `bidNumber`) are derived from it then
+ * (`ledgerEntry`); a row keeps only a reference of its own (a demo credit's).
+ */
+export type LedgerRow = Omit<
+  S["LedgerEntry"],
+  "label" | "group" | "reference" | "dropCode" | "productName" | "bidNumber"
+> & {
+  reference?: S["LedgerEntry"]["reference"];
   labelOf:
     | { kind: "topup" }
     | { kind: "demo" }
@@ -93,7 +101,7 @@ export function createDemoAccount({ at }: Pick<Sample, "at">) {
       balanceAfterSantim: DEMO_CREDIT_SANTIM,
       createdAt: at(-10 * MIN),
       dropId: null,
-      reference: "DEMO-7K2Q9A",
+      reference: "DEMO-7F2A9C",
       labelOf: { kind: "demo" },
     },
   ];

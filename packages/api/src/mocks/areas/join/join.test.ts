@@ -1,5 +1,5 @@
 // F27a AC 2 (F25a's AC 2, moved): the join mock answers in drop-backend's order (contract 0.13.5): an existing
-// registration and replays first, then FLAG_OFF → JOIN_CLOSED → ON_BREAK / EXCLUDED → ENTRY_FEE_ACK_REQUIRED →
+// registration and replays first, then FLAG_OFF → JOIN_CLOSED → EXCLUDED → ON_BREAK → ENTRY_FEE_ACK_REQUIRED →
 // INSUFFICIENT_FUNDS → LIMIT_REACHED_DAILY → LIMIT_REACHED_MONTHLY; ON_BREAK and LIMIT_* only while safer play is on;
 // the one-time tick's body, and `Me.entryFeeAcknowledged` once a join with it succeeds.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -52,8 +52,9 @@ describe("the join mock's check order (F27a)", () => {
     const steps: [code: string, lift: () => void][] = [
       ["FLAG_OFF", () => (db.config.flags.paidBidding = true)],
       ["JOIN_CLOSED", () => (tv.registrationOpensAt = PAST)],
-      ["ON_BREAK", () => (db.me.breakUntil = null)],
+      // 0.13.13 (B20a): the server checks EXCLUDED before ON_BREAK, and the contract now says so.
       ["EXCLUDED", () => (db.me.excludedUntil = null)],
+      ["ON_BREAK", () => (db.me.breakUntil = null)],
       ["ENTRY_FEE_ACK_REQUIRED", () => {}], // lifted by the body from here on
       ["INSUFFICIENT_FUNDS", () => (db.wallet.balanceSantim = fee * 10)],
       ["LIMIT_REACHED_DAILY", () => (db.me.limits.dailyLimitSantim += fee)],

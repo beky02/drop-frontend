@@ -17,6 +17,8 @@ export function myDropState(db: MockDb, dropId: string): S["MyDropState"] {
       isRegistered: false,
       entryPaidSantim: 0,
       bidsUsed: 0,
+      // The ladder's length (0.13.13); a drop the mock doesn't have is a 404 before this, so the contract's most.
+      maxBids: drop?.ladderSantim.length ?? 10,
       spentSantim: 0,
       nextBidNumber: null,
       nextFeeSantim: null,
@@ -29,6 +31,7 @@ export function myDropState(db: MockDb, dropId: string): S["MyDropState"] {
     isRegistered: true,
     entryPaidSantim: mine.entryPaidSantim,
     bidsUsed: mine.bidsUsed,
+    maxBids: drop.ladderSantim.length,
     spentSantim: mine.spentSantim,
     nextBidNumber: next,
     nextFeeSantim: next === null ? null : (drop.ladderSantim[next - 1] ?? null),

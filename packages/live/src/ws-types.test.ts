@@ -48,6 +48,7 @@ const server = {
       { fromS: 2700, resetS: 30 },
     ],
     ladderSantim: [200, 300, 500, 800, 1000, 1500, 2000, 2500, 3000, 4000],
+    maxBids: 10,
     entryFeeSantim: 1000,
     maxSpendSantim: 16800,
     bidCount: 3412,
@@ -133,6 +134,7 @@ const server = {
     isRegistered: true,
     entryPaidSantim: 1000,
     bidsUsed: 4,
+    maxBids: 10,
     spentSantim: 2800, // entry ETB 10 + bids ETB 2 + 3 + 5 + 8
     nextBidNumber: 5,
     nextFeeSantim: 1000, // "Bid back · ETB 10"
