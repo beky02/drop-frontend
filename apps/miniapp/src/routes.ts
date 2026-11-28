@@ -188,8 +188,10 @@ export const ROUTES = [
   {
     path: "/me/drops",
     titleKey: "meDrops",
+    // The BackBar's h1 (F30b).
+    headingKey: "myDrops.title",
     frames: ["V2MyDrops", "V2MyDropsFinished", "V2MyDropsEmpty"],
-    task: "F30",
+    task: "F30b",
     needsDrop: false,
   },
   { path: "/me/wallet", titleKey: "meWallet", frames: ["V2Wallet"], task: "F34", needsDrop: false },

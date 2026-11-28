@@ -3,7 +3,7 @@ import { problemResponse, serve } from "../../respond";
 import { badAmount, type HandlerKit } from "../kit";
 import { DAY } from "../sample";
 import { consentRequiredOf } from "./fixtures";
-import { hideChecklist, myDropRows } from "./store";
+import { hideChecklist, myDropsPage } from "./store";
 import type { OPERATIONS } from "./operations";
 
 const BREAKS = { "24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY } as const;
@@ -144,10 +144,14 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
         if (tab !== "active" && tab !== "finished") {
           return problemResponse(422, "VALIDATION", { detail: "unknown tab" });
         }
-        // One page: a user's drops fit in it here (F30 adds paging).
-        return info
-          .response(200)
-          .json({ items: myDropRows(db(), tab).slice(0, 20), nextCursor: null });
+        // Pages of 20 (F30b): pass `nextCursor` back as `cursor` with the same tab; another tab's is VALIDATION.
+        const page = myDropsPage(db(), tab, new URL(info.request.url).searchParams.get("cursor"));
+        if (page === null) {
+          return problemResponse(422, "VALIDATION", {
+            detail: "a cursor from another tab, or malformed",
+          });
+        }
+        return info.response(200).json(page);
       }),
     ),
   } satisfies Record<keyof typeof OPERATIONS, HttpHandler>;
