@@ -8,7 +8,7 @@ import { noBreak } from "@drop/ui";
 import { ClockPanel, type PhaseKind } from "@drop/ui/kit";
 import { GenericError } from "../../../components/generic-error";
 import { ShellLink } from "../../../shell/shell-link";
-import type { RoomButton, RoomHint, RoomSpend } from "../room-state";
+import type { RoomButton, RoomHint, RoomSpend, RoomToday } from "../room-state";
 import { BidButton } from "./bid-button";
 import { PhaseLine } from "./phase-line";
 
@@ -70,6 +70,23 @@ function SpendLine({ spend }: { spend: RoomSpend }) {
   );
 }
 
+/** Safer play's today line: amber from 80 % of the daily limit, red at it (V1's C11 colours). */
+function TodayLine({ today }: { today: RoomToday }) {
+  const live = useT("live");
+  const formatEtb = useFormatEtb();
+  return (
+    <p
+      data-today={today.level}
+      className={`text-center text-caption font-bold tabular-nums ${today.level === "at" ? "text-red-text" : "text-amber-text"}`}
+    >
+      {live("today", {
+        spent: noBreak(formatEtb(today.spentSantim)),
+        limit: noBreak(formatEtb(today.limitSantim)),
+      })}
+    </p>
+  );
+}
+
 export function BidBar({
   remainingMs,
   stale,
@@ -78,6 +95,7 @@ export function BidBar({
   button,
   hint,
   spend,
+  today = null,
   onBid,
   onTopup,
   limitsLink = false,
@@ -92,6 +110,8 @@ export function BidBar({
   button: RoomButton;
   hint: RoomHint | null;
   spend: RoomSpend | null;
+  /** The today line (safer play on, near or at the daily limit). */
+  today?: RoomToday | null;
   onBid: (button: Biddable) => void;
   onTopup?: (amountSantim: number) => void;
   /** "See my limits" under a limit state (safer play on, C9c). */
@@ -118,6 +138,7 @@ export function BidBar({
         ) : (
           <>
             {spend ? <SpendLine spend={spend} /> : null}
+            {today ? <TodayLine today={today} /> : null}
             <BidButton button={button} onBid={onBid} {...(onTopup ? { onTopup } : {})} />
             {hint ? <Hint hint={hint} /> : null}
             {limitsLink ? (

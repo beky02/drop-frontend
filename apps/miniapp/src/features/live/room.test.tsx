@@ -113,6 +113,32 @@ describe("the live room from the server's state (F06a)", () => {
     expect(screen.getByText("1,284 in this drop")).toBeInTheDocument();
   });
 
+  it.each([
+    // The newest row (the last: Meron_19's 3411) without a mask; the snapshot's own leader mask set.
+    ["the snapshot's mask, not the row's", "+251 9•• ••• •19", null, "+251 9•• ••• •19"],
+    // The leader opted out: null on the snapshot is "Verified · number hidden", whatever a row still says.
+    ["null: number hidden, not the row's", null, "+251 9•• ••• •19", "Verified · number hidden"],
+  ] as const)(
+    "the leader's mask is the snapshot's leaderPhoneMask (only if they opted in): %s (F28a AC6)",
+    async (_, leaderPhoneMask, rowMask, shown) => {
+      world();
+      const snapshot = story.snapshot(3411, AT);
+      serve(fake, DROP, [
+        {
+          ...snapshot,
+          recentBids: snapshot.recentBids.map((row) => ({ ...row, phoneMask: rowMask })),
+          leaderPhoneMask,
+        },
+        story.you(3411, AT, { bidsUsed: 4, nextBidNumber: 5, nextFeeSantim: 1000 }),
+      ]);
+      await open();
+      const leader = screen.getByRole("region", { name: "Leading now" });
+      expect(leader).toHaveTextContent("Meron_19");
+      expect(leader).toHaveTextContent(shown);
+      if (leaderPhoneMask === null) expect(leader).not.toHaveTextContent("•19");
+    },
+  );
+
   it("a newer bid by someone else shows outbid at once (AC 2; the haptic is F28b's)", async () => {
     world();
     serve(fake, DROP, [

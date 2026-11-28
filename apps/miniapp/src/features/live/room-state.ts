@@ -77,6 +77,16 @@ export interface RoomSpend {
   readonly maxSpendSantim: number;
 }
 
+/**
+ * "Today ETB 246 of your ETB 300 limit" (04-screens F1's near limit, V1's C11): safer play only, from 80 % of the daily
+ * limit (`near`), `at` from 100 %. Integer comparisons on the server's amounts.
+ */
+export interface RoomToday {
+  readonly spentSantim: number;
+  readonly limitSantim: number;
+  readonly level: "near" | "at";
+}
+
 export type RoomState =
   | { kind: "spectator" }
   | {
@@ -86,9 +96,18 @@ export type RoomState =
       tone: RoomTone | null;
       hint: RoomHint | null;
       spend: RoomSpend | null;
+      /** The today line, only with safer play on (design-spec §2.10: hidden in phase 1, the code stays). */
+      today: RoomToday | null;
       /** "See my limits" (C9c), only with safer play on. */
       limitsLink: boolean;
     };
+
+function todayOf(user: UserState): RoomToday | null {
+  const { todaySpentSantim: spentSantim, dailyLimitSantim: limitSantim } = user;
+  if (spentSantim >= limitSantim) return { spentSantim, limitSantim, level: "at" };
+  if (spentSantim * 5 >= limitSantim * 4) return { spentSantim, limitSantim, level: "near" };
+  return null;
+}
 
 const RUNNING = new Set<Snapshot["status"]>(["LIVE", "PAUSED"]);
 
@@ -136,12 +155,13 @@ function stateOf(input: RoomInput): RoomState {
     spentSantim: user.spentSantim,
     maxSpendSantim: input.maxSpendSantim,
   };
+  const today = user && input.saferPlay ? todayOf(user) : null;
   const play = (
     button: RoomButton,
     tone: RoomTone | null,
     hint: RoomHint | null = null,
     limitsLink = false,
-  ): RoomState => ({ kind: "player", button, tone, hint, spend, limitsLink });
+  ): RoomState => ({ kind: "player", button, tone, hint, spend, today, limitsLink });
 
   const ended =
     !RUNNING.has(input.status) ||

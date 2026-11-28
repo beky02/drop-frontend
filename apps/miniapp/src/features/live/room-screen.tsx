@@ -315,9 +315,14 @@ const Room = memo(function Room({
     snapshot.leaderHandle !== null && snapshot.bidCount > 0
       ? {
           handle: snapshot.leaderHandle,
-          // The snapshot has no leader mask: the newest bid's row is the leader's (boards.md §9 item 9).
+          // The snapshot's own `leaderPhoneMask` (only if the leader opted in; drop-state keeps it on each bid). A server
+          // that leaves the field out: the newest row's, when it is the leader's.
           phoneMask:
-            newest && newest.handle === snapshot.leaderHandle ? (newest.phoneMask ?? null) : null,
+            snapshot.leaderPhoneMask !== undefined
+              ? snapshot.leaderPhoneMask
+              : newest && newest.handle === snapshot.leaderHandle
+                ? (newest.phoneMask ?? null)
+                : null,
           you: leading,
         }
       : null;
@@ -394,6 +399,7 @@ const Room = memo(function Room({
               button={player?.button ?? { state: "syncing" }}
               hint={player?.hint ?? null}
               spend={player?.spend ?? null}
+              today={player?.today ?? null}
               onBid={onBid}
               limitsLink={player?.limitsLink ?? false}
               failed={

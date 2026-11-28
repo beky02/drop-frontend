@@ -110,6 +110,19 @@ describe("roomState (F28a AC3)", () => {
     expect(on.limitsLink).toBe(true);
   });
 
+  it("the today line (safer play on): from 80 % of the daily limit near, from 100 % at; none below or with safer play off", () => {
+    const today = (saferPlay: boolean, todaySpentSantim: number) =>
+      player(room({ saferPlay }, { todaySpentSantim })).today;
+    expect(today(true, 24_000)).toEqual({ spentSantim: 24_000, limitSantim: 30_000, level: "near" });
+    expect(today(true, 23_999)).toBeNull();
+    expect(today(true, 30_000)).toEqual({ spentSantim: 30_000, limitSantim: 30_000, level: "at" });
+    expect(today(false, 29_500)).toBeNull();
+    // It stays while a bid is in flight (the server's spend, not this tap's).
+    expect(
+      player(room({ saferPlay: true, sending: true }, { todaySpentSantim: 24_600 })).today,
+    ).toMatchObject({ level: "near" });
+  });
+
   it("top-ups off (phase 1), balance under the next fee: the disabled demo button, the demo line, balance · next bid", () => {
     const state = player(room({ topup: false }, { balanceSantim: 400 }));
     expect(state.button).toEqual({ state: "demoLow", feeSantim: 1000 });
