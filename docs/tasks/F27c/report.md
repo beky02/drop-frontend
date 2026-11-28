@@ -77,3 +77,68 @@ Each new test was green, then failed with the behaviour broken once, then green 
 | V2Joined | SMS off (`joined-sms-off`) | ✓ | ✓ | yes; the sub is "The drop starts {when}." (D1); no reminder chips (O21) |
 | V2Joined | SMS on (`joined-sms-on`) | ✓ | ✓ | yes; the sub is `doneSub` (D1) |
 | — (D4) | not available (`route-drop-joined`) | ✓ | ✓ | Detail's not-found pattern, the sr-only "Drop details" h1 |
+
+## Review findings
+Panel on `70092d6`. Verdicts:
+- contract-keeper PASS;
+- design-match PASS;
+- money-reviewer PASS;
+- spec-verifier PASS;
+- quality-reviewer FAIL (2 MAJOR);
+- live-clock-reviewer FAIL (1 MAJOR).
+
+Every MAJOR is fixed in `cabf796`, with a test that fails without the fix (Tests proven, below). None was a BLOCKER, so none is re-reviewed.
+
+| id | reviewer | severity | summary | decision |
+| --- | --- | --- | --- | --- |
+| Q1 | quality (+ live-clock L3) | MAJOR | a refetch that fails after C4 showed (focus, the socket's re-read) replaced it with an error, or the balance with the shimmer | fixed in `cabf796`: `useAnsweredHere` latches a read made here; read states only with nothing to show |
+| Q2 | quality (+ money M1, contract note) | MAJOR | a failed wallet read left "Balance now" loading for good | fixed in `cabf796`: Try again (`common.tryAgain`), never the cached balance |
+| L1 | live-clock | MAJOR | no test drove the socket: start → re-read → room, or Starts-in on the pong offset | fixed in `cabf796`: Detail's L4/L2 tests ported |
+| L2 | live-clock | MINOR | a lagging REST read at the start left C4 at 0:00 | fixed in `cabf796`: the socket's LIVE/PAUSED goes to the room |
+| Q3 | quality (+ spec S2) | MINOR | the plan claimed unit tests for branches that had none | fixed in `cabf796`: signed out, ended, offline, G3 tests; the plan's row corrected |
+| Q4 | quality | MINOR | the Detail redirect could replace twice (`?id=` then `?code=`) | fixed in `cabf796`: waits for the drop's read, once per target |
+| Q5 | quality | MINOR | the entry-paid assertion matched substrings | fixed in `cabf796`: exact text |
+| Q6 | quality | MINOR | C4's Page/Loading/NotFound copy Detail's | follow-up: one shared state page touches Detail's files |
+| Q7 | quality | MINOR | the smoke's tick step used a non-waiting `isVisible()` | fixed in `cabf796`: decided from `GET /me` |
+| M2 | money | MINOR | the smoke formatted amounts with `/ 100` | fixed in `cabf796`: core-ts `formatEtb`, escaped |
+| M3 | money | MINOR | the e2e didn't check the two amounts after the mock join | fixed in `cabf796` |
+| C1 | contract | MINOR | the smoke's replay sent no body (a 422 once B20's body is built) | fixed in `69368aa`: the tap's own body |
+| C2 | contract | MINOR | contracts at 0.13.9, drop-backend at 0.13.11 | follow-up: its own `contracts: sync` PR (nothing C4 reads changed) |
+| D1 | design | MINOR | the frame's Starts-in boxes are larger (56×44, 24 px, no colons) | follow-up: a large CountdownBoxes size in `packages/ui` (outside owns), with F29's waiting room |
+| D2 | design | MINOR | sub, date line and row labels should be text-3 | fixed in `cabf796` |
+| D3 | design | MINOR | 12 px between the money rows | fixed in `cabf796` |
+| S1 | spec | MINOR | plan D10 didn't match the smoke as built | fixed in `cabf796` (D10 rewritten, D11 added) |
+| S3 | spec | MINOR | `doneSub`'s Amharic TODO(am-review) not in the report | fixed: Gaps |
+
+Notes:
+- A free drop shows "Entry paid ETB 0" (F27b's M5, the owner's).
+- The countdown runs on the phone's clock before the first pong (F27b L6, backlog).
+- The smoke seeds real tokens into sessionStorage in a test browser with traces off (security note: test only).
+
+### Tests proven (fixes)
+Each test failed with its fix undone, then passed restored (15/15):
+- "a refetch that fails after You're in showed keeps it on screen, the balance too":
+  - with the read states shown over data, it fails;
+  - with `useAnsweredHere` dropping its answer on a later error, it fails.
+- "a wallet read that fails offers Try again, never the cached balance": with `balanceFailed = false`, it fails.
+- "signed out → Detail, replaced once by the drop's own link": with the target from `drop.data ?? { id }` before the
+  read, it fails (2 calls).
+- "a drop that has ended → Detail…": with ended staying on C4, it fails.
+- "Starts-in is on the server's clock: the pong's offset…": with the offset forced to 0, it fails.
+- "the drop starts while You're in is open…":
+  - with the status read from REST only, it fails;
+  - with the re-read effect off, it fails.
+- "no drop to show: offline…" and "a refused drop read shows the generic error…": with the read-state branch turned
+  off, both fail.
+
+## Gaps
+- **AC 3, the live smoke run:** not run. drop-backend's API at `localhost:8000` doesn't answer (`/healthz` gives no
+  connection), because its `make dev` waits for the owner to remove two empty `TELEBIRR_*_KEY_PATH=` lines in
+  drop-backend's `.env`. The spec is written and lists 8 tests (`playwright test -c playwright.smoke.config.ts
+  --list`), and the bid stays skipped for B20. Run it with `pnpm smoke` once the API is up (README § "Real-backend
+  smoke").
+- **TODO(am-review):** `join.joined.doneSub` (am) "ከመጀመሩ 15 ደቂቃ በፊት በSMS እናሳውቅዎታለን።" is approved but goes to the
+  native copywriter (money-copy.md row `join.doneSub`).
+- **Not seen in a screenshot:** the balance placeholder and Try again on C4 (unit-tested only).
+- **"Today" capitalised mid-sentence** ("The drop starts Today, 6:03 PM.") comes from `useDateLine` (F27b D9
+  follow-up, `packages/i18n/src/format.ts`).
