@@ -124,7 +124,7 @@ describe("query options", () => {
     const share = await new QueryClient().fetchQuery(shareQuery(api, id, "en"));
     // 0.13.7: the link carries the drop's code.
     expect(share).toEqual({
-      url: `https://drop.test/drop/?code=${dropCode(id)}`,
+      url: `https://drop.test/d/${dropCode(id)}`, // 0.13.14: the share page
       text: 'LG 55" TV · DROP',
     });
     expect(mock.log.map((entry) => entry.op)).toEqual(["GET /drops/{dropId}/share"]);

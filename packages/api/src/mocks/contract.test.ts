@@ -224,7 +224,8 @@ const contractOperations = () =>
 
 describe("coverage", () => {
   it("every user-facing operation in openapi.yaml has a handler, and no other", () => {
-    const userFacing = contractOperations().filter((op) => !/ \/(admin|webhooks)\//.test(op));
+    // 0.13.14's share page (`GET /share/{code}`) is the share host's, not the app's: no mock (its 404 is HTML).
+    const userFacing = contractOperations().filter((op) => !/ \/(admin|webhooks|share)\//.test(op));
     // 28 until 0.8.0 removed POST /wallet/returns (its GET status route was never built here); 0.13.0 added 14.
     expect(userFacing).toHaveLength(41);
     expect([...USER_OPERATIONS].sort()).toEqual([...userFacing].sort());
