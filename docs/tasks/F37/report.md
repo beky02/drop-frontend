@@ -46,7 +46,7 @@
 | build (live) | PASS | `pnpm build` (in `pnpm smoke`) |
 | size-limit | PASS 36/36, the largest route 280.34 kB | `pnpm size` |
 | area e2e (mock build) | PASS 200/200: live-room, wait-room, live-demo, detail, home, drops, live-socket | `playwright test --project=static …` |
-| smoke (drop-backend 0.13.13, local) | 7 passed, 1 skipped (`docs/tasks/F37/smoke-output.txt`) | `DROP_PORT_BASE=4173 pnpm smoke` (port 4181, the origin drop-backend's `make dev` allows) |
+| smoke (drop-backend on :8000, `make seed-drop MINUTES=10` by the PM: LIVE DR-6RQQ4) | **8 passed** (`docs/tasks/F37/smoke-output.txt`): the bid step joined the live drop (free entry), bid 1 for 200 santim, the replay was the stored 201, balance 98,800 santim | `DROP_PORT_BASE=4173 pnpm smoke` (port 4181, the origin drop-backend's `make dev` allows) |
 
 ## Tests proven
 - core-ts (`clock.test.ts`), each break on `newDeadline` then restored:
