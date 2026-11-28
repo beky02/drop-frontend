@@ -55,7 +55,7 @@ export function MyDropsTabs({
       <div
         role="tablist"
         aria-label={t("title")}
-        className="mt-s-6 flex gap-s-1 rounded-card bg-line-soft p-s-1"
+        className="mt-s-6 flex gap-s-1 rounded-v2-card bg-line-soft p-s-1"
       >
         {TABS.map((value) => {
           const selected = value === tab;

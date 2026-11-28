@@ -60,6 +60,10 @@ proven against the mocks.
 - **D12: files outside the old owns** (added to the spec): `lib/page-messages.ts` (the row), `e2e/my-drops.ts`.
   No lane A file: G2 reads `features/drops` and `features/home`'s `rowState`.
 
+- **D13: no bottom nav on G2.** The board draws the BottomNav (Me active). The shell draws it only on the four tab
+  screens (05-design-system §3; `app-shell.tsx`), and inner screens have a BackBar. The design system wins (the order
+  of truth); a recorded deviation.
+
 ## Design
 - **Route:** `app/me/drops/page.tsx` → `<WithMessages add={PAGE_MESSAGES.myDrops}>` →
   `features/my-drops/my-drops-screen.tsx` `MyDropsRoute`. It reads `?tab=` inside `<Suspense>`, the default being
