@@ -54,6 +54,9 @@ Owner's notes:
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
 - **PM, 28 Nov 2026 (lanes):** lane A: F29 (waiting room, result), then F31 (Winners, share); lane B: F30b. Contract 0.13.14 on main
   since F37 (aa17b22); the real-backend smoke passes 8/8 (`make seed-drop` first).
+- **Owner's notes (28 Nov 2026, F30c):** the nickname sheet's 16 new lines approved (Amharic to the native review);
+  "nickname" everywhere, the ✎ reads "Edit nickname"; `auth.nickHelp` left out (O15), F33 rewords it; no Suggest when
+  renaming.
 - **Owner's notes (28 Nov 2026, F29):** `waitingRoom.moved` only when `postponed` carries a new `startAt` (else re-read and
   go to the result's refund); POSTPONED results show as cancelled with `result.refunded`; the FORFEITED line waits for
   the owner's wording; F29's five no-new-copy proposals accepted. F29 splits: F29a Result, then F29b Waiting room.
