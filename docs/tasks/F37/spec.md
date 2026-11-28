@@ -1,7 +1,7 @@
 ---
 id: F37
 title: "Clock without a hard stop (with B26's golden patch, contract 0.13.14)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F23]
 lane: free # whichever lane is free when B26's 0.13.x patch lands (plan §2.4)
 backend: [B26] # its regenerated clock_cases.csv / phase_cases.csv, shipped as a 0.13.x patch

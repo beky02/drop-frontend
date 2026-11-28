@@ -49,6 +49,48 @@
 - `join.test.ts` "each code wins over the next…": EXCLUDED before ON_BREAK was written first. It failed on the old
   mock ("EXCLUDED: expected ON_BREAK"), then passed with the mock's checks swapped.
 
+## Final `pnpm verify`
+- **Attempt 2 on `8afbe08` (main `31e4fe2` merged in, under the lock): PASS.**
+  - `pnpm check`: core-ts 179, api 1,556, live 237, ui 785, config 59, telebirr 15, miniapp 1,345, root 181; i18n,
+    generated files, format and static-export checks.
+  - The live build and size-limit: 36/36. `/drop/live` 280.34 kB (the largest), `/drop/joined` 266.53 kB.
+  - e2e: live 36, static 687 (3.0 min), dev 2. None flaky.
+  - The lock is released.
+- Attempt 1 on `e6bc647`: FAIL in the live project, 2 of 36 (`live-build.spec.ts`, "/ and /welcome boot without the
+  mocks"). The sync caused it: 0.13.10 served `GET /winners`, so the live build's Home now requests it, and the spec
+  answered only `/drops` and `/config`. With drop-backend up, CORS refused it; without it, it would fail to connect.
+  Fixed in `8afbe08`: the spec answers `/winners` as an empty backend. Then the live project passed 36/36, and
+  attempt 2 passed in full.
+- `CONTRACTS_SRC=/Users/bereketchane/Downloads/drop-backend/contracts pnpm contract:sync --check`: in sync (0.13.14).
+- Smoke at `e6bc647` against drop-backend (`make seed-drop MINUTES=10`, LIVE DR-GFZ8R): **8 passed**
+  (`smoke-output.txt`).
+
+## Acceptance criteria
+| AC | status | evidence |
+| --- | --- | --- |
+| 1 | PASS | `35e0bd7` `contracts: sync 0.13.13` and `58dfedb` `contracts: sync 0.13.14`, each only synced and generated files; `pnpm contract:sync --check` clean (0.13.14) |
+| 2 | PASS | `clock.test.ts`: 15 clock rows and 11 phase rows; "phase_cases.csv names the same phases"; "the parameter comment is read strictly…" (a 0.13.10 header, `max_duration_s` and a missing `phases=` throw); `golden.test.ts` counts 15 and 11 |
+| 3 | PASS | properties over 500 seeded clocks up to 6 h: never shortens; at least the phase's reset (no cap); in Last call exactly `max(current, now + 10 s)`, so at most `now + 10 s` whenever the current deadline is (the AC's wording holds under that condition: golden `last_call_boundary` keeps 20 s); kept, extended, Last call, Last call setting 0:10, and past the old 3 h stop each ≥ 50 |
+| 4 | PASS | `rg -n 'hardStop' packages apps` and `rg -n 'maxDurationS' packages/core-ts`: nothing (plan D3) |
+| 5 | PASS | `pnpm verify` attempt 2 above. The live room, waiting room and demo specs pass. The sim plays four phases, not five (review L3, follow-up); the Galaxy fixture has the five |
+
+## What changed
+- Contracts 0.13.9 → 0.13.14, synced in two commits that each stand alone.
+- core-ts' clock has no hard stop: `newDeadline` is `max(current, now + reset)`, uncapped, refusing a bid at or after
+  the deadline. Every row of the regenerated goldens runs, and the properties cover Last call and runs past 3 h.
+- The mocks, test pins and samples are honest to 0.13.10–0.13.14 (ledger fields, `maxBids`, `joinOpen`, winners,
+  the join's order, the share page).
+- The real-backend smoke is 8/8, with the new bid step (join while LIVE, bid 1, same-key replay); this was F27c's
+  first live join run.
+
+## Deviations
+- The sync went past the spec's "B26's patch" to 0.13.14 (plan D1, D10; pre-approved).
+- AC 4 narrowed to `hardStop` and `newDeadline`'s input (plan D3).
+- AC 5's "the sim's five phases": the sim still plays four (L3).
+
+## Contract requests
+None.
+
 ## Review findings
 Panel on `81354cf`/`76b400b`: spec-verifier PASS, quality-reviewer PASS, contract-keeper PASS (0.13.14's share page,
 `Config.links.shareHost` and request 013 covered, at the PM's request), live-clock-reviewer PASS, money-reviewer PASS.
