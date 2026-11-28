@@ -50,6 +50,7 @@ touch. Proposed for F12. Not decided yet.
 | F27a | `d74a8df` | quality Q1, money M1–M3, live-clock L1 MAJOR | `b6ef608` (L1: a resend window ends when either clock says so), `f2515ee` (Q1: join waits out Retry-After; M2: the tick travels with a kept key; M3: any open send counts), `7d77454` (M1: a 422 isn't "nothing charged"; the busy 503 never says it), proven red then green, not re-reviewed. Re-review: money on `features/join/**`, `lib/owner.ts`, `features/live/use-bid.ts` |
 | F26b | the 27 Nov panel | money M1, design D1, D2, live-clock L1, quality Q1 MAJOR | the "F26b: review fixes" commit (M1: a free cheapest drop hides the sub line, no "ETB 0"; D1: the end card alone is the empty state; D2: the kit DropCard CTA keeps one line in am; L1: core-ts `serverNowMs`, no tick → nothing is today; Q1: the chip checks measure the pills), proven by breaks, not re-reviewed. Follow-ups: paging past 20 per status; APPLIANCE, AIRTIME, OTHER chips wait for the owner's labels |
 | F27b | `7354b09` | design BLOCKER D1, money BLOCKER M1, live-clock BLOCKER L1; MAJOR S1, S2, M2, L2–L4, D2 | `a065884` (M1: no before → after row when the fee isn't covered; M2, S2), `fb0dc64` (L1: `serverNowMs`/`remainingMs` from core-ts; S1 join-closed holds; L2–L4; D2 no LIVE pill when paused), `200a160` (D1: the fake live server scripts lobby, room, pause and final). **Three BLOCKER fixes not re-reviewed** (the owner's rule). Re-review: money, live-clock, design on `features/drop/**`, `features/join/**` |
+| F23b | `2be1852` | quality Q1 MAJOR | the commit after `2be1852`, proven, not re-reviewed |
 
 ## 2. Waiting on someone outside this repo
 
@@ -67,6 +68,13 @@ touch. Proposed for F12. Not decided yet.
   `imageSmall`, `imageMedium`, `referencePriceSantim`) come from the catalogue seed or SQL; no admin product route.
   Admin create's 201 carries the drop's `code` and the product's category and sizes. F11's V1 line "Products CRUD
   with reference-price evidence upload" is out unless the owner reopens it at F11's scope (then a contract request).
+- [ ] **F37 takes contract 0.13.11 (drop-backend's B26a, the golden patch, pre-approved):** `clock_cases.csv` 11 → 15
+  rows, `phase_cases.csv` 9 → 11 (the 10000000 row expects phase 4, 10 s), `resume_cases.csv` 8 → 10; headers lose
+  `max_duration_s=`; five default phases; `new = max(cur, now+reset)`, resume `now + max(left, reset)`, uncapped. Drop
+  `hardStop()` and the `min(…)` in core-ts, update the tests that pin four phases or the row counts, and the mocks
+  fixture that appends LAST. Any other sync after drop-backend merges B26a breaks core-ts' golden tests until F37: take
+  drop-backend at `b35ab73` via `CONTRACTS_SRC` or ship with F37. `hash_chain_cases.csv`, `daily_root_cases.csv`
+  unchanged (four phases).
 - [ ] **Contract 0.13.10 (drop-backend's B23a, `b35ab73`): `GET /winners` is served** (cursor paging, `q` search that
   never matches a phone, the `Winner` shape, the masked phone only if the winner opted in). F31 (Winners) syncs it
   first, on top of F23b's 0.13.9. Still unbuilt: `deliveryPhotoUrl` (B23c), `MyDropState.bids` receipts (B23b), the
