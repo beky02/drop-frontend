@@ -169,7 +169,9 @@ Owner's notes:
 | [F28](F28/spec.md) | Live room V2 (F28a, F28b done) | V2LiveJoined, V2Live, V2LiveLeading, V2LiveLoading, … | F27 | done |
 | [F28a](F28a/spec.md) | Live room V2: the room and the send | — | F27 | done |
 | [F28b](F28b/spec.md) | Live room V2: feedback and the demo panel | — | F28a | done |
-| [F29](F29/spec.md) | Waiting room and result | V2Waiting, V2Result, D1Won, D3Cancelled, D4NoWinner | F24, F25, F27 | todo |
+| [F29](F29/spec.md) | Waiting room and result (F29a done; F29b open) | V2Waiting, V2Result, D1Won, D3Cancelled, D4NoWinner | F24, F25, F27 | in_progress |
+| [F29a](F29a/spec.md) | Result (G4) | — | F27 | done |
+| [F29b](F29b/spec.md) | Waiting room (C5) | — | F29a | todo |
 | [F30](F30/spec.md) | Me, My drops, language (F30a, F30b done; F30c open) | V2Me, V2MeStates, V2MeLanguage, V2MyDrops, … | F26 | in_progress |
 | [F30a](F30a/spec.md) | Me (H0) and the language sheet; /settings goes | — | F26 | done |
 | [F30b](F30b/spec.md) | My drops (G2) and the handle change | — | F30a, F23b | done |
