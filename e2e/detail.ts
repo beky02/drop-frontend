@@ -6,8 +6,8 @@ import { fakeLive, scopeFor, useLiveScope } from "./live";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
-// V2 Detail (C1), C1b and C2 in a mock build (F27b): how e2e/detail.spec.ts reaches each state for `checkScreen()` —
-// the plan's Screens and states table. C4 You're in is F27c's. A running drop's clock and phase come from the fake live
+// V2 Detail (C1), C1b and C2 in a mock build (F27b), and C4 You're in after a pay join (F27c): how e2e/detail.spec.ts
+// reaches each state for `checkScreen()` — the plans' Screens and states tables. A running drop's clock and phase come from the fake live
 // server (the lobby for a player who hasn't joined, the room for one who has: design-spec §2.7), review D1.
 
 /** What a test gives the helpers: the fake live server is per test (its scope). */
@@ -36,8 +36,11 @@ export const DETAIL_STATES = [
   "prices-error",
 ] as const;
 export const JOIN_STATES = ["tick", "pay", "live", "closed", "ack", "failed"] as const;
+/** C4 with drop alerts off and on (`Preferences.smsReminders`, F27c AC 1). */
+export const JOINED_STATES = ["sms-off", "sms-on"] as const;
 export type DetailState = (typeof DETAIL_STATES)[number];
 export type JoinState = (typeof JOIN_STATES)[number];
+export type JoinedState = (typeof JOINED_STATES)[number];
 
 const { lgTv, galaxy, won } = FIXTURE_IDS;
 
@@ -50,7 +53,8 @@ type Setup =
   | "moved"
   | "moved-joined"
   | "prices-error"
-  | "unacknowledged";
+  | "unacknowledged"
+  | "sms";
 
 type Socket = "lobby" | "room" | "final" | "paused" | "none";
 
@@ -126,6 +130,7 @@ async function openDetail(
       if (setup === "moved-joined") db.myDrops[ids.lgTv] = registration;
       if (setup === "prices-error") tv.maxSpendSantim += 100;
       if (setup === "unacknowledged") db.me.entryFeeAcknowledged = false;
+      if (setup === "sms") db.me.preferences.smsReminders = true;
     },
     { setup, ids: FIXTURE_IDS },
   );
@@ -240,4 +245,36 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
   } else {
     await expect(sheet.getByRole("alert")).toBeVisible();
   }
+}
+
+/**
+ * Brings C4 to `state` the way a player gets there: Detail's join sheet, Pay, then You're in (client navigation, so
+ * the mock keeps the join). Ready once the server's answers are on screen: the title, the balance read after it opened
+ * and the countdown on the ticker.
+ */
+export async function reachJoinedState(page: Page, locale: Locale, state: JoinedState, ctx: Ctx) {
+  const copy = MESSAGES[locale];
+  await openDetail(page, locale, ctx, {
+    query: "&sheet=join",
+    setup: state === "sms-on" ? "sms" : "none",
+  });
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: copy.join.sheet.pay.replace("{entry}", "ETB 10") })
+    .click();
+  await expect(page).toHaveURL(/\/drop\/joined\/\?(code|id)=/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.join.joined.title);
+  await expect(page.getByTestId("balance-pending")).toHaveCount(0);
+  await expect(page.getByRole("timer")).not.toHaveAttribute("data-countdown", "placeholder");
+  // The sub: the SMS promise with drop alerts on, else when it starts ("The drop starts {when}.").
+  const [before, after] = copy.join.joined.sub.split("{when}") as [string, string];
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await expect(
+    page.getByText(
+      state === "sms-on"
+        ? copy.join.joined.doneSub
+        : new RegExp(`^${escape(before)}.+${escape(after)}$`),
+    ),
+  ).toBeVisible();
+  await photosLoaded(page);
 }

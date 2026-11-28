@@ -1,10 +1,17 @@
 import { expect } from "@playwright/test";
 import { checkScreen } from "./check-screen";
-import { DETAIL_STATES, JOIN_STATES, reachDetailState, reachJoinState } from "./detail";
+import {
+  DETAIL_STATES,
+  JOINED_STATES,
+  JOIN_STATES,
+  reachDetailState,
+  reachJoinState,
+  reachJoinedState,
+} from "./detail";
 import { screenUse, test } from "./fixtures";
 import { LOCALES, MESSAGES } from "./routes";
 
-// V2 Detail (C1), C1b and C2 (F27b): every state in en and am at 360×800 (F27 AC 1, minus C4: F27c), and the Sheet's
+// V2 Detail (C1), C1b and C2 (F27b), C4 You're in (F27c): every state in en and am at 360×800 (F27 AC 1), and the Sheet's
 // focus trap, Escape and focus return in a real browser on C1b and C2 (AC 10; F20f, dropped, never built one).
 for (const locale of LOCALES) {
   test.describe(`Detail and join in ${locale}`, () => {
@@ -19,6 +26,12 @@ for (const locale of LOCALES) {
       test(`join-${state}-${locale}`, async ({ page, request }, testInfo) => {
         await reachJoinState(page, locale, state, { request, testInfo });
         await checkScreen(page, testInfo, { name: `join-${state}`, locale });
+      });
+    }
+    for (const state of JOINED_STATES) {
+      test(`joined-${state}-${locale}`, async ({ page, request }, testInfo) => {
+        await reachJoinedState(page, locale, state, { request, testInfo });
+        await checkScreen(page, testInfo, { name: `joined-${state}`, locale });
       });
     }
 
