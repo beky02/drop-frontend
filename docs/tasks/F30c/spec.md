@@ -1,7 +1,7 @@
 ---
 id: F30c
 title: "The handle change (split from F30b)"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: planned # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F30a, F37] # F37: contract 0.13.14 (PATCH /me/handle served since 0.13.8)
 lane: free # split from F30b at its plan gate (28 Nov 2026, the lead: F30b ~5.5–6 h, past ~4 h)
 backend: [B16d] # PATCH /me/handle, GET /handles/check served; Me.handleChangeableAt is still B22's
@@ -16,8 +16,16 @@ owns:
   - packages/api/src/mocks/areas/auth/handlers.ts # GET /handles/check's reasons with a session (F33's file: the check only)
   - e2e/me.spec.ts # the handle sheet's states
   - e2e/live-backend.smoke.ts # a rename step (a fresh account may rename at once)
+  - apps/miniapp/src/features/handle/** # the nickname field and its check, shared with F33's sign-up (the lead's scope)
+  - packages/i18n/src/messages/auth/* # the field's lines, shared with F33 (the rename's lines stay in `me`)
+  - packages/api/src/mocks/areas/auth/handle-rule* # one handle rule for the check, the rename and F33's sign-up
+  - packages/api/src/mocks/scenarios.ts # HANDLE_INVALID's default reason only, if needed
   - docs/tasks/F30c/**
-frames: ["V2Me"] # the ✎; the sheet itself isn't drawn (boards.md §5.1: Sheet + TextField + Button)
+  # The first commit, `contracts: sync 0.13.16` (the PM, 28 Nov): contracts/**, packages/api/src/{schema.d.ts,
+  # implemented.gen.ts,implemented.test.ts}, packages/live/src/ws-types.ts, packages/api/src/mocks/{contract.test.ts,
+  # areas/awards/{fixtures,handlers}.ts,areas/drops/store.ts}, apps/miniapp/src/features/drops/live-clock.tsx (types
+  # only: the lobby's phase kind is optional until B26b), scripts/sync-contracts.test.mjs.
+frames: ["V2Me", "V2MeLanguage", "V2AuthProfile"] # the ✎ on V2Me; the sheet isn't drawn: V2MeLanguage's Sheet chrome and V2AuthProfile's nickname field are the references (boards.md §5.1)
 touches_money: false
 touches_live: false # HANDLE_LOCKED_LIVE is the server's answer; no clock here
 touches_ui: true
@@ -30,8 +38,9 @@ touches_security: true # the handle change
 spec had it. Read F30's spec (its "Handle change" bullet, AC 2's handle states, AC 5) and `docs/tasks/F30/boards.md` §5.1.
 
 ## Scope
-- **Handle change** (`?sheet=handle` from the profile card's ✎): debounced `GET /handles/check` with the session,
-  `PATCH /me/handle` with one Idempotency-Key per tap (rule 5), reused on a retry after no answer or a 503.
+- **Handle change** (`?sheet=handle` from the profile card's ✎): `GET /handles/check` 400 ms after typing (F33's), with the session,
+  `PATCH /me/handle` with one Idempotency-Key per tap (rule 5), reused on a retry after no answer, a 429 or a 503 while
+  the typed nickname is unchanged (another body with the same key is 422); after no answer `/me` is read again.
 - Every error by code and `reason`:
   - 409 HANDLE_TAKEN;
   - 409 HANDLE_CHANGE_TOO_SOON with `nextChangeAt`, also up front from `Me.handleChangeableAt` where the server
