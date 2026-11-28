@@ -68,6 +68,17 @@ touch. Proposed for F12. Not decided yet.
   `imageSmall`, `imageMedium`, `referencePriceSantim`) come from the catalogue seed or SQL; no admin product route.
   Admin create's 201 carries the drop's `code` and the product's category and sizes. F11's V1 line "Products CRUD
   with reference-price evidence upload" is out unless the owner reopens it at F11's scope (then a contract request).
+- [ ] **F28a (the V2 live room) resumes from `task/F28a-live-room` (`6b8fef5`, paused by the owner 27 Nov):** its own gate
+  passed (check, build, size `/drop/live` 280.11 kB, `live-room.spec.ts` 46/46), but `e2e/live-demo.spec.ts` (11 tests:
+  the demo panel, the demo journey, the panel screens) still waits for the V1 room's `[data-status]` markers: port it to
+  the V2 room, then the review panel and the final `pnpm verify`. Its merge was reverted from main (`d9b42c2`) on the
+  owner's 28 Nov test run; F28b's spec is on that branch.
+- [ ] **Tooling: the mini-app typecheck reads stale `.next/types`.** A long-running `pnpm dev` in the main checkout left
+  `.next/types/validator.ts` naming the removed `app/settings/page.js`, so `tsc` failed after F30a until `next typegen`.
+  Make `typecheck` run `next typegen && tsc --noEmit` (or exclude `.next/types` from tsconfig and run typegen in build).
+- [ ] **F34 (Transactions search, H2):** `GET /wallet/ledger?q=` matches a reference prefix ignoring case, or a typed
+  drop code read as by-code reads it (`DR-7K2Q9`, `7K2Q9`, `DR7K2Q9`) for that drop's entry fee, bids and refunds; nothing
+  else (the PM's answer to drop-backend's B24, 28 Nov 2026). Send the trimmed text as typed; the mock follows the contract.
 - [ ] **F37 takes contract 0.13.11 (drop-backend's B26a, the golden patch, pre-approved):** `clock_cases.csv` 11 → 15
   rows, `phase_cases.csv` 9 → 11 (the 10000000 row expects phase 4, 10 s), `resume_cases.csv` 8 → 10; headers lose
   `max_duration_s=`; five default phases; `new = max(cur, now+reset)`, resume `now + max(left, reset)`, uncapped. Drop

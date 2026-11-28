@@ -161,7 +161,7 @@ Owner's notes:
 | [F27a](F27a/spec.md) | The join's money logic: the tick, the 409 order, Retry-After, monotonic deadlines, V2's bar | — | F24, F25 | done |
 | [F27b](F27b/spec.md) | Detail, bid prices, join sheet, You're in (the screens) | — | F27a | done |
 | [F27c](F27c/spec.md) | You're in (C4) and the real-backend join flow | — | F27b | todo |
-| [F28](F28/spec.md) | Live room V2 | V2LiveJoined, V2Live, V2LiveLeading, V2LiveLoading, … | F27 | todo |
+| [F28](F28/spec.md) | Live room V2 (F28a paused on its branch, 28 Nov) | V2LiveJoined, V2Live, V2LiveLeading, V2LiveLoading, … | F27 | in_progress |
 | [F29](F29/spec.md) | Waiting room and result | V2Waiting, V2Result, D1Won, D3Cancelled, D4NoWinner | F24, F25, F27 | todo |
 | [F30](F30/spec.md) | Me, My drops, language (F30a done; F30b open) | V2Me, V2MeStates, V2MeLanguage, V2MyDrops, … | F26 | in_progress |
 | [F30a](F30a/spec.md) | Me (H0) and the language sheet; /settings goes | — | F26 | done |
