@@ -1,7 +1,7 @@
 ---
 id: F32b
 title: "The claim on the kit (split from F32)"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: planned # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F30]
 lane: A # split from F32 at its plan gate (28 Nov 2026, the lead: F32 ~5–6 h, past ~4 h)
 backend: [B23] # GET/POST claim served (0.13.16, recipientName); PUT photo-consent and showDeliveryPhoto are B23c's (mocks only)
