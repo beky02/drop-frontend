@@ -1,7 +1,7 @@
 ---
 id: F30b
 title: "My drops (G2)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F30a, F23b] # F23b syncs contract 0.13.8; main is at 0.13.14 (F37)
 lane: B # the spec said A; lane A is on F28b then F31, so lane B takes it (the PM, 28 Nov 2026)
 backend: [B22] # GET /me/drops and MyDropRow are still x-implemented false: mock-only until B22

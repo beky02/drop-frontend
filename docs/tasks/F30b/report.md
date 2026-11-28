@@ -61,6 +61,22 @@ Each `my-drops.test.tsx` test was green, then failed with the behaviour broken, 
 | V2MyDropsEmpty | empty with a live drop, empty | ✓ | ✓ | yes; the join pill carries its price (the owner) |
 | — | loading, error, offline | ✓ | ✓ | the kit's states |
 
+## Final `pnpm verify`
+- **On `0c534d4` (main `48f88a0` merged in, under the lock): PASS on the first run.**
+  - `pnpm check`: miniapp 1,398, api 1,562, ui 785, live 237, core-ts 179, root 181.
+  - size-limit 36/36: `/me/drops` 270.3 kB, the largest route 281.33 kB.
+  - e2e: live 36, static 721, dev 2. None flaky.
+  - The lock is released.
+
+## Acceptance criteria
+| AC | status | evidence |
+| --- | --- | --- |
+| 1 | PASS (but "Coming soon": D15) | `e2e/my-drops.spec.ts` my-drops-{active, leading, zero-bid, moved, finished, finished-more, forfeited, empty-live, empty, loading, error, offline}-{en,am}, `checkScreen()` |
+| 2 | PASS | `e2e/my-drops.spec.ts` "move with ←/→ (wrapping), Home and End; one tab in the tab order; the tab in the URL" |
+| 3 | PASS | `my-drops.test.tsx` 21/21, each proven: the row's amounts, no Bid back without a fee, the room's `you` over the row, the join price the live drop's own (Free at 0), no counts or Reminder, paging keeps the tab and shows a failure, Coming soon in live mode, every finished outcome with the owner's lines, the pending lines out |
+| 4 | PASS | `checkScreen()`'s 48 px check in every state |
+| 5 | PASS | the final `pnpm verify` above |
+
 ## Review findings
 Panel on `461e9dd`–`01efe4a` (HEAD moved during the review: the owner's lines landed). Verdicts:
 - contract-keeper PASS;
@@ -142,3 +158,17 @@ None raised. An optional `MyDropRow.closedAt` (or a description of `deadlineAt` 
 - A ticket icon in the kit, Ethiopian-calendar dates on finished cards, the skeleton's shape (D7–D9).
 - The two pending lines once their Amharic is in.
 - F30c: the handle change.
+
+## What changed
+- G2 My drops (`/me/drops?tab=`) replaces the placeholder:
+  - live cards on the drop's own clock, with the room's numbers over the row's;
+  - upcoming and moved rows;
+  - finished cards by outcome with the owner's lines;
+  - the empty state with the open live drop at its own fee;
+  - paging, and "Coming soon" in live mode.
+- Tabs with ←/→, Home and End, built in the feature.
+- The mock pages `GET /me/drops` by 20 with a tab-bound cursor; `claimStatus` comes from the claim, and a cancel's
+  refund is the user's spend.
+- `myDrops` copy in en and am, every line from money-copy.md (existing or approved), the handoff, the board or an
+  existing app line.
+- Split: the handle change is F30c (`docs/tasks/F30c/spec.md`).
