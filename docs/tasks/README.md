@@ -52,8 +52,9 @@ Owner's notes:
   rolling lane sessions (the PM messages a lane's session its next task), no 2-hour splits for screen tasks (split past
   ~4 h), `checkScreen()` and size-limit replace the `a11y-i18n` and `perf-budget` reviewers, light board closes, F20f
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
-- **PM, 27 Nov 2026 (lanes):** lane A: F30a, then F28 (the live room) while F30b waits for F23b; lane B: F23b (the 0.13.9
-  sync), F27c (You're in), F30b, F29.
+- **PM, 28 Nov 2026 (lanes):** lane A: F28a (the live room, resumed); lane B: F27c (You're in), then F37 with the sync to
+  drop-backend's main (0.13.12: Winners, the golden patch, the ledger; a sync without F37 breaks core-ts' golden tests),
+  then F30b, F29.
 - **Owner's notes (27 Nov 2026, F26b):** the Drops tab's chips cover Phones and TVs only (the board's labels);
   APPLIANCE, AIRTIME and OTHER chips wait for the owner's en and am labels. One page per status (20) is enough for
   phase 1.

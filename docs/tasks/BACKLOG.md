@@ -79,6 +79,12 @@ touch. Proposed for F12. Not decided yet.
 - [ ] **F34 (Transactions search, H2):** `GET /wallet/ledger?q=` matches a reference prefix ignoring case, or a typed
   drop code read as by-code reads it (`DR-7K2Q9`, `7K2Q9`, `DR7K2Q9`) for that drop's entry fee, bids and refunds; nothing
   else (the PM's answer to drop-backend's B24, 28 Nov 2026). Send the trimmed text as typed; the mock follows the contract.
+  B24 (contract 0.13.12, or 0.13.13 if B20a lands first): `q` matches `^[A-Za-z0-9-]{1,32}$`, so a space inside, `#`, `%`,
+  `_` or Ethiopic answers 422 VALIDATION: show "no results" on it (or send only those characters). The sync that takes it
+  must fix the wallet mock: `reference` has a pattern (a `TB-`/`DEMO-`/`ADJ-` tail is 6 upper-case hex), so
+  `DEMO-7K2Q9A` in `mocks/areas/wallet/fixtures.ts:96` fails ajv; `dropCode` follows `DropSummary.code`; five fields required.
+- [ ] **drop-backend's main has B26a since 28 Nov (cc3d314, under 0.13.12):** the next sync is F37's, in the same task as
+  the core-ts change, and it takes 0.13.10 (Winners), 0.13.11 (the golden patch) and 0.13.12 (B24's ledger) together.
 - [ ] **F37 takes contract 0.13.11 (drop-backend's B26a, the golden patch, pre-approved):** `clock_cases.csv` 11 → 15
   rows, `phase_cases.csv` 9 → 11 (the 10000000 row expects phase 4, 10 s), `resume_cases.csv` 8 → 10; headers lose
   `max_duration_s=`; five default phases; `new = max(cur, now+reset)`, resume `now + max(left, reset)`, uncapped. Drop
