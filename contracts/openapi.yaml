@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: DROP API
-  version: 0.13.9
+  version: 0.13.14
   description: |
     Contract between drop-backend (owner) and drop-frontend (mini-app + admin).
     This file is the source of truth. FastAPI routes must match it; CI fails on drift
@@ -31,7 +31,8 @@ info:
       `POST /auth/signup`, `POST /live/ticket`, `POST /admin/users/search` and webhooks) requires
       the `Idempotency-Key` header: a UUID in the standard hyphenated form (v4 from the client). Missing or
       malformed → 422 `VALIDATION`.
-    - Errors use `application/problem+json` with a stable `code` (see `ErrorCode`).
+    - Errors use `application/problem+json` with a stable `code` (see `ErrorCode`). The one exception is the
+      share page's own 404, an HTML page (`GET /share/{code}`: a page people open, not an API answer).
     - Request bodies are exact: unknown fields, `null` values and wrong JSON types (e.g. `"100"` for an
       integer, `1` for a boolean, `1.0` for an integer) are refused with 422 `VALIDATION`. Integers are sent
       without a fraction. Field names are camelCase only. On every operation that takes a JSON body, except the
@@ -42,7 +43,7 @@ info:
       in UTF-16 or UTF-32 (with a byte-order mark or without), bytes that aren't UTF-8, a byte-order mark, `NaN` or
       `Infinity`, a name twice in one object, nesting deeper than the parser allows, an integer of more than 4300
       digits. An empty body, or one with another content type or none, is refused with 422 after the session is
-      checked, except where the body is optional (the join, B20) or the operation takes none.
+      checked, except where the body is optional (the join, B20b) or the operation takes none.
     - Idempotency-Key: a retry with the same key and the same request returns the stored response (same
       status and body, with one field excepted for top-ups, below, and fresh sessions for the phone login, below)
       and changes nothing. The same key with a
@@ -72,7 +73,7 @@ info:
     - Consent gate: until the current rules version is accepted (`POST /me/consent`), every authenticated
       state-changing endpoint except `POST /me/consent` and `POST /live/ticket` returns 403
       `CONSENT_REQUIRED`. Reads still work. Withdrawing something is never gated: `PUT /awards/{dropId}/photo-consent
-      {show: false}` (B23), and a `PATCH /me/preferences` that only turns off `showMaskedPhone`, `smsReminders`,
+      {show: false}` (B23c), and a `PATCH /me/preferences` that only turns off `showMaskedPhone`, `smsReminders`,
       `remindersEnabled` or `newDropAlerts` (B22). `Session.consentRequired` and `Me.consentRequired` say when to
       show the consent screen; `Me.currentConsentVersion` is the version `POST /me/consent` expects. The
       mini-app ships the rules text for one version: if `currentConsentVersion` differs from its bundled
@@ -139,12 +140,14 @@ info:
       webhook bodies that count as unverified (per client IP, per IPv6 /48 and overall; see that operation:
       also a signed one for another merchant or over the size limit; a signed payment or refund notify for this
       merchant within the size limit is never limited), `POST /live/ticket` (per user; without a session,
-      per client IP), `POST /support/cases` (per user) and, at the ingress, public log reads (`GET /drops/{dropId}/bids`
-      and `/public/*`, per client address). Values are server settings and may change without a contract bump.
+      per client IP), `POST /support/cases` (per user) and, at the ingress, public log reads (`GET /drops/{dropId}/bids`,
+      `/public/*` and `GET /winners`, per client address) and the share page (`https://<shareHost>/d/<code>`, per
+      client address). Values are server settings and may change without a contract bump.
     - `Cache-Control: no-store` on every response except the 200s of anonymous `GET /drops`, `GET /drops/{dropId}`
       and `GET /drops/by-code/{code}` (requests without an Authorization header), and the 200s and 304s of
-      `GET /config` (`public, max-age=60` with an ETag and `Vary: Origin`). Their errors (a 404 included) are
-      `no-store` too. The drop reads also send `Vary: Authorization, Origin`: with a token they carry the per-user
+      `GET /config` (`public, max-age=60` with an ETag and `Vary: Origin`), and the share page's 200s and 302s
+      through the share host (`GET /share/{code}`: `public, max-age=60`, `Vary: User-Agent`). Their errors (a 404
+      included) are `no-store` too. The drop reads also send `Vary: Authorization, Origin`: with a token they carry the per-user
       `isRegistered`, and a CORS answer names the origin it was for.
     - A problem's `detail` never holds a phone number, a code or a token, and no response echoes one back.
     - Admin endpoints (`/admin/*`) use `adminBearer`: an ES256 JWT issued by the admin identity proxy (VPN or IP
@@ -186,6 +189,10 @@ tags:
   - name: live
   - name: support
   - name: public
+  - name: share
+    description: >-
+      The share page (B23e): opened in a browser or by a link-preview crawler through the share host, never called
+      by the app, and HTML, not JSON. A client's own coverage of user-facing operations leaves this tag out.
   - name: webhooks
   - name: admin
 
@@ -206,10 +213,10 @@ paths:
         `money.demo` true everywhere but production (where demo money is refused). `flags` only drive what the
         app shows: a write that a flag refuses answers 409 `FLAG_OFF` whatever this says. No strings apart from the
         per-locale URLs: copy lives in the app. `defaultDrop` is what the admin console's create form starts from,
-        checked at the server's start with the admin guardrails (in phase 1 without the safety stop); admin create
-        still takes every term, and a real drop's own terms always win (read them from the drop). Until B26 admin
-        create takes phases without `kind` (drop it) and needs `maxDurationS` (at most 10800, above the last
-        `fromS`); until B25 it needs `minRegistrations`. `minAppBuild`: a
+        checked at the server's start with the admin guardrails (without `maxDurationS`: drops have no hard stop
+        since B26a); admin create still takes every term, and a real drop's own terms always win (read them from
+        the drop). Until B26b admin create takes phases without `kind` (drop it) and needs `maxDurationS` (at most
+        10800, above the last `fromS`; stored, not enforced); until B25 it needs `minRegistrations`. `minAppBuild`: a
         cached app build below it reloads (the safety valve for breaking changes). Top-up rules come with phase 2
         (not here while `flags.topup` is false), and the safer-play keys come back with safer play
         (`flags.saferPlay`, off in phase 1). Every value is set per deployment: a flag switched shows within about 65 s
@@ -851,8 +858,8 @@ paths:
         below the one already pending keeps the existing time. The maximums are the defaults (ETB 300/day,
         ETB 2,000/month). **Safer play off (phase 1):** while the server's safer-play setting is off
         (`flags.saferPlay: false`), this answers 409 `FLAG_OFF` and joins and bids check no limits (spend is still
-        counted). Until B20 it is always on.
-      x-pending: [{ task: B20, change: "409 FLAG_OFF while safer play is off" }]
+        counted). Until B20c it is always on.
+      x-pending: [{ task: B20c, change: "409 FLAG_OFF while safer play is off" }]
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody:
         required: true
@@ -875,7 +882,7 @@ paths:
         "403": { $ref: "#/components/responses/ConsentRequired" }
         "409":
           x-implemented: false
-          x-task: B20
+          x-task: B20c
           description: FLAG_OFF (safer play is switched off, `GET /config` `flags.saferPlay`; phase 1)
           content:
             application/problem+json:
@@ -897,8 +904,8 @@ paths:
         lasts, join, bid and a new top-up return 409 `ON_BREAK` with `breakUntil`, and a replayed top-up hands
         out no payment sheet. **Safer play off (phase 1):** while the server's safer-play setting is off, this
         answers 409 `FLAG_OFF` and no break or self-exclusion can start (an exclusion set by DROP operations,
-        `excludedUntil`, still applies). Until B20 it is always on.
-      x-pending: [{ task: B20, change: "409 FLAG_OFF while safer play is off" }]
+        `excludedUntil`, still applies). Until B20c it is always on.
+      x-pending: [{ task: B20c, change: "409 FLAG_OFF while safer play is off" }]
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody:
         required: true
@@ -924,7 +931,7 @@ paths:
         "403": { $ref: "#/components/responses/ConsentRequired" }
         "409":
           x-implemented: false
-          x-task: B20
+          x-task: B20c
           description: FLAG_OFF (safer play is switched off, `GET /config` `flags.saferPlay`; phase 1)
           content:
             application/problem+json:
@@ -1105,7 +1112,7 @@ paths:
   /drops/by-code/{code}:
     get:
       tags: [drops]
-      summary: The drop a code names (links, the share page, typing a code)
+      summary: The drop a code names (links into the app, typing a code)
       description: >-
         `code` is the drop's `code` (`DR-` and 5 Crockford base32 characters), case-insensitive, with or without
         `DR-` (`DR-7K2Q9`, `dr-7k2q9`, `7K2Q9` and `DR7K2Q9` name the same drop); Crockford's look-alikes are read
@@ -1113,7 +1120,8 @@ paths:
         Anything else in the path (another length, U, a space or other punctuation) isn't a code: 404, never 422,
         and answered without a database read. Paths are logged: send what was typed only once it reads as a code
         (normalise it first), never other typed text such as a phone number; the ingress logs a path that isn't
-        code-shaped as `/v1/drops/by-code/-`. Every link DROP sends uses `<webHost>/drop?code=<code>`.
+        code-shaped as `/v1/drops/by-code/-`. Every link into the app uses `<webHost>/drop?code=<code>` (a share
+        link opens the share page first, `GET /share/{code}`, which sends people there).
       security: [{}, { bearer: [] }]
       parameters:
         - name: code
@@ -1183,16 +1191,17 @@ paths:
       tags: [drops]
       summary: Join the drop and pay the entry fee from DROP balance (A4), also while it is live
       description: >-
-        **V2 (B20): open until the end.** A join is accepted while the drop is SCHEDULED from `registrationOpensAt`
-        (also past `startAt`, until the engine starts it) and while it is LIVE before `deadlineAt`, decided under the
-        drop's lock on the database clock: a join that arrives as the clock hits 0:00 is JOIN_CLOSED and nothing is
-        charged. Closed while PAUSED, CANCELLED or over. A postponed drop keeps taking joins until its new start, and
-        its entries carry over (B25). `joinOpen` on the drop says whether joining is open now. A live join can
-        answer 503 when the wallet is busy: retry with the same key. **Until B20:** open from `registrationOpensAt`
-        until `registrationClosesAt` (the start) while SCHEDULED only.
+        **V2 (B20a): open until the end.** A join is accepted while the drop is SCHEDULED from
+        `registrationOpensAt` (also past `startAt`, until the engine starts it) and while it is LIVE before
+        `deadlineAt`, decided under the drop's lock on the database clock: a join that arrives as the clock hits 0:00
+        is JOIN_CLOSED and nothing is charged. Closed while PAUSED, CANCELLED or over. A postponed drop keeps taking
+        joins (B25), also once it is live, until 0:00; its entries carry over. `joinOpen` on the drop says whether joining is
+        open now. A live join can answer 503 when the wallet is busy: retry with the same key. A late joiner bids
+        like everyone else: bid number 1 at the ladder's first fee, at most `maxBids` bids, the same clock; after the
+        join, send `sub` again on the live socket to get `you`.
         **The entry fee is not refundable** (except when the drop is cancelled: every fee comes back). An account
         acknowledges that once, with
-        `{acknowledgeNonRefundable: true}` (until then 409 ENTRY_FEE_ACK_REQUIRED; `Me.entryFeeAcknowledged`; B20).
+        `{acknowledgeNonRefundable: true}` (until then 409 ENTRY_FEE_ACK_REQUIRED; `Me.entryFeeAcknowledged`; B20b).
         The entry fee is charged once and counts toward the daily and monthly limits (spend is counted also while
         safer play is off, when no limit is checked). After a 409 INSUFFICIENT_FUNDS
         (A4b): top up at least max(100, shortfallSantim) and at most `Wallet.topupRoomSantim` (a preset never above
@@ -1202,14 +1211,16 @@ paths:
         are not stored, so the retry is evaluated again and the user can never be charged twice. The top-up can
         itself be refused (e.g. TOPUP_CLOSED_FINAL_PHASE, if the user is in another drop's final phase).
         While one join of the user to this drop is in progress, another one, with the same key or another,
-        answers 503 `INTERNAL` with `Retry-After` at once (nothing charged or stored); retry it with its key. A
-        join that finds the user's wallet busy waits at most 50 ms for it, then answers the same 503.
+        answers 503 `INTERNAL` with `Retry-After` at once (nothing charged or stored); retry it with its key.
+        Before the drop's start time, a join that finds the user's wallet busy waits at most 50 ms for it, then
+        answers the same 503. From the start time on (B20a) a join never waits for the wallet or the account while
+        it holds the drop: it tries again twice within about 70 ms, then answers that 503.
       x-pending:
-        - { task: B20, change: "joins while LIVE before deadlineAt; JOIN_CLOSED no longer covers 'already started'; the check order; no limit checks while safer play is off" }
+        - { task: B20c, change: "no limit checks while safer play is off" }
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody:
         x-implemented: false
-        x-task: B20
+        x-task: B20b
         required: false
         description: Optional. Send it once per account, when the user ticks "the entry fee is not refundable".
         content:
@@ -1244,10 +1255,10 @@ paths:
               schema: { $ref: "#/components/schemas/Problem" }
         "409":
           description: >-
-            Checked in this order (B20), the first that applies is the code: FLAG_OFF (paid entry while paid bidding
-            is off) | JOIN_CLOSED (registration not open yet, PAUSED, CANCELLED, over, or LIVE past `deadlineAt`;
-            until B20 also any drop that has started) | ON_BREAK (with breakUntil) | EXCLUDED |
-            ENTRY_FEE_ACK_REQUIRED (the account hasn't acknowledged that the entry fee isn't refundable) |
+            Checked in this order (B20a), the first that applies is the code: FLAG_OFF (paid entry while paid
+            bidding is off) | JOIN_CLOSED (registration not open yet, PAUSED, CANCELLED, over, or LIVE past
+            `deadlineAt`, also when the join met the close) | EXCLUDED | ON_BREAK (with breakUntil) |
+            ENTRY_FEE_ACK_REQUIRED (B20b: the account hasn't acknowledged that the entry fee isn't refundable) |
             INSUFFICIENT_FUNDS (with shortfallSantim) | LIMIT_REACHED_DAILY | LIMIT_REACHED_MONTHLY. While safer play
             is off, ON_BREAK and LIMIT_REACHED_* are never answered (EXCLUDED is). ALREADY_JOINED and a replay answer
             200/201 before all of these. Nothing was charged or stored.
@@ -1331,11 +1342,12 @@ paths:
         balance at its ladder fee and needs paid bidding on. `useFreeToken` is deprecated and ignored: send `false` or
         leave it out (true, false and absent with one Idempotency-Key are the same request; a key first used before
         0.13.2 matches the body it was sent with).
-        **Safer play off (phase 1, B20):** while the server's safer-play setting is off, ON_BREAK and LIMIT_REACHED_*
-        are never answered (spend is still counted); EXCLUDED is.
+        A player has at most `maxBids` bids (the ladder's length): the next one is NO_BIDS_LEFT.
+        **Safer play off (phase 1, B20c):** while the server's safer-play setting is off, ON_BREAK and
+        LIMIT_REACHED_* are never answered (spend is still counted); EXCLUDED is.
       x-pending:
         - { task: B21, change: "decided within 3 s or 503 with nothing stored (a statement timeout on the bid)" }
-        - { task: B20, change: "no ON_BREAK or LIMIT_REACHED_* while safer play is off; NO_BIDS_LEFT at the ladder's length" }
+        - { task: B20c, change: "no ON_BREAK or LIMIT_REACHED_* while safer play is off" }
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody:
         required: true
@@ -1532,15 +1544,13 @@ paths:
       deprecated: true
       description: >-
         **Deprecated (0.13.0):** kept and still working, but optional: the app builds the share link itself,
-        `https://<GET /config links.shareHost>/d/<code>`, so signed-out visitors can share too. `url` opens the drop
-        page in the mini-app. **V2 (B23):** `url` is the share page
-        `https://<links.shareHost>/d/<code>` (exactly that: no query, so nothing about the sharer): an HTML page with Open Graph tags from the drop's state (product,
-        image, start, entry fee; English by default, no sharer's name, so the preview is the same for everyone and
-        cacheable 60 s) that redirects (302) to `<links.webHost>/drop?code=<code>`. It isn't an API operation (not
-        under `/v1`). Until B23 `url` is the deep link `<links.webHost>/drop?code=<code>` (since B19a; it was
-        `/drop?id=`), its format a server setting, https only outside development. `text` is deprecated (the app
-        writes its own share copy): in the user's locale (`om` falls back to English for now), it names the product, the start time
-        (Addis) and the entry fee.
+        `https://<GET /config links.shareHost>/d/<code>`, so signed-out visitors can share too. `url` is that same
+        link (B23e, 0.13.14): the share page `https://<links.shareHost>/d/<code>`, exactly that (no query, so nothing
+        about the sharer; `GET /share/{code}` says what it answers). It previews in messengers from the drop's state
+        and sends people on to `https://<links.webHost>/drop?code=<code>`. Before 0.13.14 `url` was that deep link
+        itself (B19a; before it, `/drop?id=`). `text` is deprecated (the app writes its own share copy): in the
+        user's locale (`om` falls back to English for now), it names the product, the start time (Addis) and the
+        entry fee.
       responses:
         "200":
           description: Share
@@ -1549,10 +1559,17 @@ paths:
               schema:
                 type: object
                 required: [url, text]
-                x-pending:
-                  - { task: B23, change: "url is the share page, https://<shareHost>/d/DR-XXXXX with no query (no sharer id)" }
                 properties:
-                  url: { type: string, format: uri }
+                  url:
+                    type: string
+                    format: uri
+                    pattern: "^https://"
+                    description: >-
+                      https only: an https page that opens the drop in the mini-app (the share page,
+                      `https://<links.shareHost>/d/<code>`; it may hand over to telebirr's deep link itself). If
+                      telebirr's own scheme is ever needed here, it is named in this description first (request
+                      013). Staging and production serve exactly that; a development server's
+                      `SHARE_URL_TEMPLATE` is its own setting (its default is the share page, https).
                   text: { type: string, deprecated: true, description: Deprecated (0.13.0); the app writes its own copy }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1589,23 +1606,24 @@ paths:
         back unchanged for the next (treat it as opaque); entries added meanwhile never shift the pages. `label` is
         in the user's saved locale (am, en; om gets English for now). A top-up waiting for room appears only
         when it is credited (`Wallet.waitingTopupSantim` until then). **Filters (B24):** `group` keeps one
-        `LedgerEntry.group`; `q` keeps the entries whose `reference` starts with it, ignoring case. Both keep the
-        same cursor rules (pass them unchanged with the cursor).
+        `LedgerEntry.group`; `q` keeps the entries whose `reference` starts with it, ignoring case, or, when `q` is
+        a whole drop code read as `GET /drops/by-code/{code}` reads it (`DR-7K2Q9`, `dr-7k2q9`, `7K2Q9`,
+        `DR7K2Q9`), that drop's entries (its `DRP-7K2Q9` references). Nothing else is searched (no partial code,
+        product name, amount or label: `DR-7K` finds nothing). Both filters keep the cursor rules: pass them
+        unchanged with the cursor.
       parameters:
         - name: cursor
           in: query
           schema: { type: string, maxLength: 64 }
         - name: group
           in: query
-          x-implemented: false
-          x-task: B24
           schema: { type: string, enum: [TOPUP, ENTRY, BID, REFUND, OTHER] }
         - name: q
           in: query
-          x-implemented: false
-          x-task: B24
-          description: A reference prefix, e.g. `DRP-7K2Q9`
-          schema: { type: string, minLength: 1, maxLength: 32 }
+          description: >-
+            A reference prefix, e.g. `DRP-7K2Q9` or `drp-7k2q9-b0`, or a whole drop code. Letters, digits and `-`
+            only: anything else (a space inside, `#`, Ethiopic) is 422, so send only those or show "no results"
+          schema: { type: string, minLength: 1, maxLength: 32, pattern: "^[A-Za-z0-9-]{1,32}$" }
       responses:
         "200":
           description: Entries (newest first)
@@ -1622,7 +1640,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422":
-          description: VALIDATION (a malformed or empty cursor; omit it for the first page)
+          description: >-
+            VALIDATION (a malformed or empty cursor: omit it for the first page; an unknown `group`; a `q` that
+            isn't 1–32 letters, digits or `-`: omit an empty one)
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -1763,7 +1783,7 @@ paths:
         Only the winner of the drop gets an answer. Everyone else gets 403 FORBIDDEN, also for a drop that has no
         award (not closed yet, no winner, cancelled) or doesn't exist: the answer never says which. While UNCLAIMED,
         `recipientName` is the account's telebirr KYC name (null for an account made by phone, which has none: the
-        winner types it at the claim, B23) and `contactPhone` the account's own number (the prefill for E1).
+        winner types it at the claim, B23d) and `contactPhone` the account's own number (the prefill for E1).
       responses:
         "200":
           description: Claim
@@ -1788,7 +1808,7 @@ paths:
       tags: [awards]
       summary: Confirm details (E1); for a phone account, also the recipient's name
       description: >-
-        **V2 (B23):** an account without a telebirr KYC name (made by phone) sends `recipientName` (3–60 Ethiopic or
+        **V2 (B23d):** an account without a telebirr KYC name (made by phone) sends `recipientName` (3–60 Ethiopic or
         Latin letters, spaces and `. ' -`; `GET /config` `claimName`): missing → 422 NAME_REQUIRED. It can be changed
         by calling again while `nameEditable`; a KYC name can't be changed (`recipientName` sent → 422
         NAME_LOCKED). The contact phone stays changeable while `detailsEditable`. Calls are accepted until
@@ -1819,12 +1839,12 @@ paths:
                   description: An Ethiopian mobile number in E.164 form (+2519… or +2517…), ASCII digits
                 recipientName:
                   x-implemented: false
-                  x-task: B23
+                  x-task: B23d
                   type: string
                   minLength: 3
                   maxLength: 60
                   description: Only for an account without a KYC name (`GET /config` `claimName`)
-      x-pending: [{ task: B23, change: "the recipient's name typed at the claim for phone accounts" }]
+      x-pending: [{ task: B23d, change: "the recipient's name typed at the claim for phone accounts" }]
       responses:
         "200":
           description: Claim
@@ -1848,7 +1868,7 @@ paths:
           description: >-
             VALIDATION (dropId is not a UUID, a contactPhone that isn't an Ethiopian mobile number, another field, a
             missing or malformed Idempotency-Key, or the key was used for a different request) | NAME_REQUIRED |
-            NAME_LOCKED (B23)
+            NAME_LOCKED (B23d)
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -1897,7 +1917,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/DropId" }]
     put:
       x-implemented: false
-      x-task: B23
+      x-task: B23c
       tags: [awards]
       summary: Show or hide your delivery photo on the winners page (O24)
       description: >-
@@ -1939,15 +1959,18 @@ paths:
 
   /winners:
     get:
-      x-implemented: false
-      x-task: B23
       tags: [winners]
       summary: Recent winners (the Winners tab), newest first
       description: >-
-        Public (an Authorization header is ignored). Drops won (AWARDED, FULFILLED, and FORFEITED: forfeited wins
-        are listed, without a photo), newest `closedAt` first, pages of 20. `q` searches the product name or the drop
-        code, never a phone number. `winnerPhoneMask` only if the winner opted in, `deliveryPhotoUrl` only while the
-        winner consents (`PUT /awards/{dropId}/photo-consent`).
+        Public (an Authorization header is ignored, even one that doesn't verify). Drops won (AWARDED, FULFILLED,
+        and FORFEITED: forfeited wins are listed, without a photo), newest `closedAt` first, ties by `dropId`
+        descending, pages of 20: pass `nextCursor` back as `cursor` with the same `q` (null: the last page). `q`
+        (trimmed) matches the product name (case-insensitive, any part of it; `%` and `_` match themselves) or the
+        drop's code exactly, read as `GET /drops/by-code/{code}` reads it (`dr-7k2q9` and `7K2Q9` find `DR-7K2Q9`);
+        it never searches a phone number or anything else about the winner (don't send one: it finds nothing). Omit
+        an empty `q` (`?q=` is 422). `winnerPhoneMask` only if the winner opted in, `deliveryPhotoUrl` only while
+        the winner consents (`PUT /awards/{dropId}/photo-consent`: B23c; null until then). A per-process cap of
+        reads in flight and a time limit on the read: over either, 503 at once, nothing changed.
       security: []
       parameters:
         - name: cursor
@@ -1969,11 +1992,88 @@ paths:
                   items: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/Winner" } }
                   nextCursor: { type: [string, "null"] }
         "422":
-          description: VALIDATION (a malformed cursor)
+          description: >-
+            VALIDATION (a malformed cursor; a `q` longer than 60 characters, empty after trimming, or with a control
+            character: `errors[].loc` names the parameter)
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
         "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Busy" }
+
+  /share/{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        description: Any string; one that isn't a code is 404 (the server reads at most 12 characters as one)
+        schema: { type: string }
+    get:
+      tags: [share]
+      summary: The share page (B23e), opened as https://<links.shareHost>/d/<code>
+      description: >-
+        Not for the app to call. A share link, `https://<GET /config links.shareHost>/d/<code>`, opens this page:
+        the share host's ingress serves `/d/<code>` from here, drops a query string, and the API host doesn't route
+        `/v1/share/`. Public: no session or cookie is read and an Authorization header is ignored; nothing about
+        the sharer or the visitor is read or shown (O25). English (O8; the copy is a draft for the copy review).
+        **A link-preview crawler**, known by its `User-Agent` (WhatsApp, Telegram, Facebook and Messenger, X,
+        LinkedIn, Slack, Discord, Skype and Teams, Viber and the like), gets 200: an HTML page whose Open Graph and
+        Twitter tags come from the drop's state, and a link to the app. The tags give the product's name and image
+        (`imageMedium`, else `image`, https only), and then by status: while SCHEDULED, the start (Addis time) and
+        the entry fee; while LIVE or PAUSED, "Live now" and the entry fee; once it has ended, "ended", never the
+        winner; once CANCELLED (or POSTPONED), "cancelled" (or "postponed"). **Everyone else** gets 302 to
+        `https://<links.webHost>/drop?code=<code>`, with the code in its canonical spelling, and no database read:
+        the app shows a code nothing is published under as it shows a typed one. `code` is read as
+        `GET /drops/by-code/{code}` reads it; anything else is 404 (HTML), also without a database read. The share
+        host answers a path that isn't code-shaped (`/d/` then `DR-`, `DR` or nothing and 5 letters or digits)
+        itself, as problem+json like the ingress's other own answers (404; 400 for a refused spelling, 403 for a
+        method other than GET or HEAD). Through the share host, 200 and 302 are `Cache-Control: public,
+        max-age=60` (the ingress's: each answer is the same for everyone of its kind) and anything else
+        `no-store`. Every HTML answer (200, 302, 404) carries `Vary: User-Agent` and a `Content-Security-Policy`
+        that allows nothing to load or run. HEAD answers as GET, without the body
+        (`HEAD /share/{code}`). Crawler reads share a per-process cap: over it, 503 at once.
+      security: []
+      responses:
+        "200":
+          description: The preview page (link-preview crawlers only)
+          content:
+            text/html:
+              schema: { type: string }
+        "302":
+          description: To the app's drop page (anyone but a link-preview crawler)
+          headers:
+            Location:
+              description: "`https://<links.webHost>/drop?code=<code>`, the code in its canonical spelling"
+              schema: { type: string, format: uri, pattern: "^https://" }
+          content:
+            text/html:
+              schema: { type: string }
+        "404":
+          description: >-
+            The API's: not a code; for a link-preview crawler, also no published drop has this code (a DRAFT looks
+            the same). An HTML page that links to the app, never cached. (The share host's own 404, for a path that
+            isn't code-shaped, is problem+json.)
+          content:
+            text/html:
+              schema: { type: string }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Busy" }
+    head:
+      tags: [share]
+      summary: The share page's answer without its body (some link unfurlers ask with HEAD first)
+      description: As `GET /share/{code}`, the same status and headers, with no body.
+      security: []
+      responses:
+        "200": { description: As GET's 200 (a link-preview crawler) }
+        "302":
+          description: As GET's 302 (anyone else)
+          headers:
+            Location:
+              description: "`https://<links.webHost>/drop?code=<code>`, the code in its canonical spelling"
+              schema: { type: string, format: uri, pattern: "^https://" }
+        "404": { description: As GET's 404 }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503": { $ref: "#/components/responses/Busy" }
 
   /support/cases:
     post:
@@ -2264,8 +2364,9 @@ paths:
         Roles ADMIN, OPS. The drop starts as DRAFT; users see it only after publish. The server gives it its `code`
         at once (the 201 carries it; never changed). The product (`productId`) comes from DROP's catalogue, which
         has no admin route yet: its `category` and image sizes are set there. `GET /config` `defaultDrop` holds
-        the default terms to start from. **V2:** phases carry a `kind` and resets go down to 10 s, and there is no maximum length (B26: `maxDurationS` is refused); there is no
-        funding gate (B25: `minRegistrations` is refused). Until then both stay required, as `AdminDropCreate` says.
+        the default terms to start from. Resets go down to 10 s (B26a). **V2:** phases carry a `kind` and there is
+        no maximum length (B26b: `maxDurationS` is refused; the clock ignores it since B26a); there is no funding
+        gate (B25: `minRegistrations` is refused). Until then both stay required, as `AdminDropCreate` says.
       security: [{ adminBearer: [] }]
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody:
@@ -2326,8 +2427,9 @@ paths:
       description: >-
         publish (roles ADMIN, OPS): DRAFT → SCHEDULED, only while `startAt` is at least 30 minutes away (the funding
         gate runs at T−30 min; B25 removes the gate) and the product has an image (else 409 INVALID_STATE); the
-        guardrails are checked again. Once published, a drop's product, entry fee, ladder, phases and safety stop
-        never change (B26 removes the safety stop: `maxDurationS` null). publish ignores `approvalId`. To move a
+        guardrails are checked again. Once published, a drop's product, entry fee, ladder, phases and
+        `maxDurationS` never change (no hard stop since B26a: the clock ignores `maxDurationS`; B26b: null).
+        publish ignores `approvalId`. To move a
         SCHEDULED drop's start, use `POST /admin/drops/{dropId}/postpone` (B25).
         **pause, resume and cancel** (roles ADMIN, OPS) need two different admins. The first sends the command
         without `approvalId` → 202 with a PENDING `AdminApproval`; nothing changes yet, and the request expires at
@@ -2338,10 +2440,10 @@ paths:
         second one answers 409 INVALID_STATE); other admins may make their own, so nobody can hold a command for
         everyone. Once one request is applied, the other requests for that command on the drop are set aside
         (SUPERSEDED): approving one answers 409 INVALID_STATE.
-        pause: a LIVE drop before its deadline → PAUSED; bids answer NOT_LIVE, and the clock, the phases and the
-        safety stop stop counting. resume: PAUSED → LIVE; the paused time is excluded from the phases and the safety
-        stop, and the deadline becomes now + the longer of the time that was left at the pause and the current
-        reset, capped at the safety stop. cancel: a SCHEDULED, PAUSED, or LIVE (before its deadline) drop →
+        pause: a LIVE drop before its deadline → PAUSED; bids answer NOT_LIVE, and the clock and the phases stop
+        counting. resume: PAUSED → LIVE; the paused time is excluded from the phases, and the deadline becomes now
+        + the longer of the time that was left at the pause and the current reset (uncapped: no hard stop since
+        B26a). cancel: a SCHEDULED, PAUSED, or LIVE (before its deadline) drop →
         CANCELLED; every entry fee and bid fee paid in it is refunded at once. A LIVE drop whose deadline has passed is being closed: it can't
         be paused or cancelled (409 INVALID_STATE), and its last bidder wins.
         The requester's `reason` of a pause or a cancel is shown to users (WS `paused` / `cancelled`,
@@ -2351,7 +2453,6 @@ paths:
         format characters, or other personal data (422).
       x-pending:
         - { task: B25, change: "publish no longer waits for a funding gate (start at least 30 minutes away stays B25's call)" }
-        - { task: B26, change: "no safety stop: resume's deadline isn't capped" }
       security: [{ adminBearer: [] }]
       parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
       requestBody:
@@ -2436,7 +2537,7 @@ paths:
         pending per admin, expiry, SUPERSEDED). A SCHEDULED drop only (else 409 INVALID_STATE),
         any time before it starts, to any later `startAt` (the schedule rules of admin create apply to it). The drop
         stays SCHEDULED with the new `startAt`; `postponedFromStartAt` keeps the first start. Every registration and
-        entry fee carries over: **nothing is refunded**, and joining stays open until the new start. Every registrant
+        entry fee carries over: **nothing is refunded**, and joining stays open (also once it is live, until 0:00). Every registrant
         gets DROP_POSTPONED (an SMS by their settings, and the inbox); the live socket sends `postponed` with the new
         start. The hash chain's genesis uses the start the drop actually starts at. `reason` goes into the
         hash-chained audit log (the same rules as the lifecycle commands' reason: no personal data, 422); it isn't
@@ -2628,10 +2729,10 @@ paths:
                   additionalProperties: false
                   properties:
                     photoUrl: { type: string, format: uri, maxLength: 500, pattern: "^https://\\S+$" }
-                    idChecked: { type: boolean, const: true, description: "The recipient's ID matched the claim's recipientName (the KYC name, or the typed one: B23)" }
+                    idChecked: { type: boolean, const: true, description: "The recipient's ID matched the claim's recipientName (the KYC name, or the typed one: B23d)" }
                 publicPhotoUrl:
                   x-implemented: false
-                  x-task: B23
+                  x-task: B23c
                   type: string
                   format: uri
                   maxLength: 500
@@ -2640,7 +2741,7 @@ paths:
                     A second, publishable delivery photo (O24), separate from `proof.photoUrl` (the ID check's, never
                     published): the same URL as any proof photo of the claim → 422, and only DROP's media host is
                     taken. Before it is public the server re-encodes it without its metadata (no EXIF or XMP, so no
-                    GPS position). Shown on `GET /winners` only while the winner consents. B23 says with which
+                    GPS position). Shown on `GET /winners` only while the winner consents. B23c says with which
                     status it is sent.
                 reason:
                   type: string
@@ -3168,9 +3269,9 @@ components:
         - NAME_REQUIRED
         - NAME_LOCKED
       x-unimplemented-values:
-        ENTRY_FEE_ACK_REQUIRED: B20
-        NAME_REQUIRED: B23
-        NAME_LOCKED: B23
+        ENTRY_FEE_ACK_REQUIRED: B20b
+        NAME_REQUIRED: B23d
+        NAME_LOCKED: B23d
 
     Problem:
       type: object
@@ -3363,7 +3464,7 @@ components:
             claimDeadline: { type: string, format: date-time }
         entryFeeAcknowledged:
           x-implemented: false
-          x-task: B20
+          x-task: B20b
           type: boolean
           description: The account has acknowledged once that entry fees aren't refundable (a join sends it)
         handleChangeableAt:
@@ -3384,14 +3485,14 @@ components:
       additionalProperties: false
       properties:
         fromS: { type: integer, description: Seconds since start (pauses excluded) }
-        resetS: { type: integer, description: "The clock's reset in this phase: at least 30 s, 10 s from B26" }
+        resetS: { type: integer, description: "The clock's reset in this phase: at least 10 s (B26a; 30 s before)" }
         kind:
           x-implemented: false
-          x-task: B26
+          x-task: B26b
           type: string
           enum: [WARMUP, HEATING, HOT, FINAL, LAST]
           description: >-
-            The phase's name (B26): in this order, each at most once, the last phase FINAL or LAST, so 1–5 phases.
+            The phase's name (B26b): in this order, each at most once, the last phase FINAL or LAST, so 1–5 phases.
             Show it by `kind`, not by index (FINAL and LAST in red; LAST is "Last call": read its `resetS`, 10 s by
             default). Never hashed: the genesis hash keeps `phases` as `[[fromS,resetS],…]`. The defaults (`GET /config`
             `defaultDrop`): Warm-up 5:00 from 0, Heating 3:00 from 20 min, Hot 1:00 from 35, Final 0:30 from 45,
@@ -3450,7 +3551,7 @@ components:
 
     DropSummary:
       type: object
-      required: [id, code, status, startAt, registrationOpensAt, product, entryFeeSantim, registeredCount]
+      required: [id, code, status, startAt, registrationOpensAt, joinOpen, product, entryFeeSantim, registeredCount]
       properties:
         id: { type: string, format: uuid }
         code:
@@ -3473,8 +3574,6 @@ components:
           format: date-time
           description: Joining opens here; before it the drop is visible but join answers 409 JOIN_CLOSED
         joinOpen:
-          x-implemented: false
-          x-task: B20
           type: boolean
           description: >-
             Joining is open now: SCHEDULED from `registrationOpensAt`, or LIVE before `deadlineAt` (the join itself
@@ -3509,18 +3608,18 @@ components:
               type: [integer, "null"]
               deprecated: true
               description: >-
-                Deprecated (0.13.0): drops have no hard stop. Null from B26 (every drop still ends: the clock runs
-                out in its last phase, whose reset is short, 10 s by default, and each player has at most `maxBids`
-                bids); until then the old safety stop.
-              x-pending: [{ task: B26, change: "always null (no hard stop)" }]
+                Deprecated (0.13.0): drops have no hard stop (B26a): every drop still ends (the clock runs out in
+                its last phase, whose reset is short, 10 s by default, and each player has at most `maxBids` bids:
+                a bound in bids, not time, which each late joiner raises). Until B26b the value admin create
+                stored, which the clock ignores; null from B26b.
+              x-pending: [{ task: B26b, change: "always null" }]
             maxSpendSantim: { type: integer, description: entry + sum(ladder) }
             registrationClosesAt:
               type: string
               format: date-time
               description: >-
-                The start time. Until B20 joining closes here; from B20 a LIVE drop takes joins until its
+                The start time. Joining no longer closes here (B20a): a LIVE drop takes joins until its
                 `deadlineAt` (`joinOpen`), so this is only when the drop starts.
-              x-pending: [{ task: B20, change: "joining no longer closes at the start" }]
 
     JoinResult:
       type: object
@@ -3533,21 +3632,19 @@ components:
 
     MyDropState:
       type: object
-      required: [isRegistered, entryPaidSantim, bidsUsed, spentSantim, nextBidNumber, nextFeeSantim, isLeader]
+      required: [isRegistered, entryPaidSantim, bidsUsed, spentSantim, nextBidNumber, nextFeeSantim, isLeader, maxBids]
       properties:
         isRegistered: { type: boolean }
         entryPaidSantim: { type: integer }
         bidsUsed: { type: integer, minimum: 0, maximum: 10 }
         maxBids:
-          x-implemented: false
-          x-task: B20
           type: integer
           minimum: 1
           maximum: 10
           description: The ladder's length (NO_BIDS_LEFT once bidsUsed reaches it)
         bids:
           x-implemented: false
-          x-task: B23
+          x-task: B23b
           type: array
           maxItems: 10
           description: Your bid receipts in this drop, oldest first (quote a `bidId` in support cases)
@@ -3746,7 +3843,8 @@ components:
 
     LedgerEntry:
       type: object
-      required: [id, type, amountSantim, balanceAfterSantim, createdAt, label, dropId]
+      required: [id, type, amountSantim, balanceAfterSantim, createdAt, label, dropId, group, reference, dropCode,
+                 productName, bidNumber]
       properties:
         id: { type: string, format: uuid }
         type:
@@ -3758,31 +3856,42 @@ components:
         createdAt: { type: string, format: date-time }
         label:
           type: string
-          description: "Localised plain-language label, e.g. \"Bid #3 · Galaxy A17\" (the fallback once `group` and `reference` exist)" 
+          description: "Localised plain-language label, e.g. \"Bid #3 · Galaxy A17\" (the fallback for a client that doesn't read `group` and `reference`)"
         dropId:
           type: [string, "null"]
           format: uuid
           description: >-
-            The drop of a BID_DEBIT, ENTRY_FEE_DEBIT, DROP_CANCEL_REFUND or ENTRY_FEE_REFUND; null for every
-            other type
+            The drop of a BID_DEBIT, ENTRY_FEE_DEBIT, DROP_CANCEL_REFUND or ENTRY_FEE_REFUND, and of the debit a
+            DISPUTE_REFUND gives back; null for every other type
         group:
-          x-implemented: false
-          x-task: B24
           type: string
           enum: [TOPUP, ENTRY, BID, REFUND, OTHER]
-          description: For the history's tabs. TEST_CREDIT is TOPUP ("Demo money"), ADMIN_ADJUSTMENT is OTHER
+          description: >-
+            For the history's tabs: TOPUP_CREDIT and TEST_CREDIT ("Demo money") are TOPUP, ENTRY_FEE_DEBIT is
+            ENTRY, BID_DEBIT is BID, ENTRY_FEE_REFUND, DROP_CANCEL_REFUND and DISPUTE_REFUND are REFUND,
+            ADMIN_ADJUSTMENT is OTHER
         reference:
-          x-implemented: false
-          x-task: B24
           type: string
+          pattern: "^(DRP-[0-9A-HJKMNP-TV-Z]{5}-(E|B[0-9]{2})|(TB|DEMO|ADJ)-[0-9A-F]{6})$"
           example: DRP-7K2Q9-B04
           description: >-
-            A reference to quote: a bid `DRP-<the drop code's 5 characters>-B<bid number, 2 digits>`, an entry
-            `DRP-<5 characters>-E`, a refund the reference of what it refunds, demo money `DEMO-xxxxxx`, an
-            adjustment `ADJ-xxxxxx` (telebirr `TB-…` in phase 2)
-        dropCode: { x-implemented: false, x-task: B24, type: [string, "null"] }
-        productName: { x-implemented: false, x-task: B24, type: [string, "null"] }
-        bidNumber: { x-implemented: false, x-task: B24, type: [integer, "null"], minimum: 1, maximum: 10 }
+            A reference to quote, in upper case: a bid `DRP-<the drop code's 5 characters>-B<bid number, 2
+            digits>`, an entry fee `DRP-<5 characters>-E`; a refund the reference of what it refunds (a cancelled
+            drop gives one DROP_CANCEL_REFUND per bid, each with its own bid's reference). A top-up `TB-`, demo
+            money `DEMO-` and an adjustment `ADJ-` end with the last 6 hex characters of what they refer to (the
+            top-up order, the demo credit, the approval), e.g. `TB-9A27F1`. Not unique across users
+        dropCode:
+          type: [string, "null"]
+          pattern: "^DR-[0-9A-HJKMNP-TV-Z]{5}$"
+          description: "`DropSummary.code` of the entry's drop (`dropId`); null when `dropId` is"
+        productName: { type: [string, "null"], description: "The product of the entry's drop; null when `dropId` is" }
+        bidNumber:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 10
+          description: >-
+            The bid's number (1–10) of a BID_DEBIT, a DROP_CANCEL_REFUND, and a DISPUTE_REFUND that gives a bid
+            back; null otherwise
 
     TopupOrder:
       type: object
@@ -3852,26 +3961,26 @@ components:
           description: >-
             Checked against an ID at handover. From telebirr KYC, read-only: while UNCLAIMED, the account's current
             KYC name. An account made by phone has none: null while UNCLAIMED, then the name typed at the claim
-            (B23), changeable while `nameEditable`; a typed name is deleted with `contactPhone` (null then too).
+            (B23d), changeable while `nameEditable`; a typed name is deleted with `contactPhone` (null then too).
         nameEditable:
           x-implemented: false
-          x-task: B23
+          x-task: B23d
           type: boolean
           description: The claim may still change `recipientName` (a typed name, until DELIVERY_AGREED)
         detailsEditable:
           x-implemented: false
-          x-task: B23
+          x-task: B23d
           type: boolean
           description: The claim may still be posted (contact phone, name), until DELIVERY_AGREED and `claimDeadline`
         confirmedAt:
           x-implemented: false
-          x-task: B23
+          x-task: B23d
           type: [string, "null"]
           format: date-time
           description: When the details were first confirmed
         showDeliveryPhoto:
           x-implemented: false
-          x-task: B23
+          x-task: B23c
           type: boolean
           description: The winner lets `GET /winners` show the delivery photo (`PUT /awards/{dropId}/photo-consent`)
         contactPhone:
@@ -3905,9 +4014,10 @@ components:
         Ladder and entry fee: checked by the guardrails, not by this schema (→ 422 LADDER_INVALID with `reason`):
         1–10 fees, each a whole ETB amount of ETB 1–50, never decreasing, each step at most 1.7× the previous, entry
         fee ETB 0–50, entry + ladder at most ETB 200. Phases (→ 422 VALIDATION): 1–8 phases, the first at fromS 0,
-        fromS strictly increasing and before maxDurationS, resetS at least 30 and never increasing. maxDurationS
-        (the safety stop) is between the first resetS and 10800. **V2 (B26):** each phase has a `kind` (in order,
-        each at most once, the last FINAL or LAST: 1–5 phases), resetS at least 10, and no `maxDurationS` (refused).
+        fromS strictly increasing and before maxDurationS, resetS at least 10 (B26a; 30 before) and never
+        increasing. maxDurationS is between the first resetS and 10800: stored, but no longer a stop (B26a).
+        **V2 (B26b):** each phase has a `kind` (in order, each at most once, the last FINAL or LAST: 1–5 phases),
+        and no `maxDurationS` (refused).
         **V2 (B25):** no funding gate, so no `minRegistrations` (refused) and no T−30 rule for registration. Schedule (→ 422 VALIDATION): startAt at least
         30 minutes in the future and registrationOpensAt at least 30 minutes before startAt (the funding gate counts
         registrations at T−30 min); both between 2000 and 2099 UTC. Their `errors[].type`:
@@ -3916,7 +4026,7 @@ components:
         The product must exist and have at least one image.
       required: [productId, startAt, registrationOpensAt, ladderSantim, entryFeeSantim, phases, maxDurationS, minRegistrations]
       x-pending:
-        - { task: B26, change: "phases take a kind (1–5 phases, the last FINAL or LAST) and resets down to 10 s" }
+        - { task: B26b, change: "phases take a kind (1–5 phases, the last FINAL or LAST); fromS and resetS get upper caps" }
         - { task: B25, change: "no T−30 rule for registration (no funding gate)" }
       additionalProperties: false
       properties:
@@ -3930,8 +4040,8 @@ components:
           type: integer
           example: 10800
           deprecated: true
-          description: Deprecated (0.13.0); B26 refuses it (no hard stop)
-          x-pending: [{ task: B26, change: "removed: admin create refuses maxDurationS" }]
+          description: Deprecated (0.13.0); stored but not enforced since B26a (no hard stop); B26b refuses it
+          x-pending: [{ task: B26b, change: "removed: admin create refuses maxDurationS" }]
         minRegistrations:
           type: integer
           minimum: 1
@@ -4102,7 +4212,7 @@ components:
         winnerHandle: { type: string }
         recipientName:
           type: [string, "null"]
-          description: Null for an account made by phone until its winner types a name at the claim (B23)
+          description: Null for an account made by phone until its winner types a name at the claim (B23d)
         contactPhone: { type: [string, "null"] }
         status:
           type: string
@@ -4186,7 +4296,7 @@ components:
             also refuses a handle taken ignoring case or on its blocked list
         claimName:
           $ref: "#/components/schemas/TextRule"
-          description: "The claim's recipient name (B23 enforces it): 3–60 characters, Latin or Ethiopic letters, spaces and . ' -, starting with a letter"
+          description: "The claim's recipient name (B23d enforces it): 3–60 characters, Latin or Ethiopic letters, spaces and . ' -, starting with a letter"
         bid:
           type: object
           required: [decisionCeilingMs]
@@ -4217,16 +4327,15 @@ components:
             shareHost:
               type: string
               example: s.drop.et
-              description: "The share page's host (`https://<shareHost>/d/<code>`). Until B23 serves it, share with `GET /drops/{dropId}/share`'s url"
-              x-pending: [{ task: B23, change: "the share page is served" }]
+              description: "The share page's host: a drop's share link is `https://<shareHost>/d/<code>` (`GET /share/{code}`, B23e)"
         defaultDrop:
           type: object
           required: [entryFeeSantim, ladderSantim, phases, maxSpendSantim]
           additionalProperties: false
           description: >-
-            The default terms admin create starts from (a real drop's own terms always win). No hard stop. Four phases
-            today (WARMUP, HEATING, HOT, FINAL); B26 adds "Last call" (LAST, 0:10 from 60 min)
-          x-pending: [{ task: B26, change: "a fifth default phase, LAST 0:10 from 60 min" }]
+            The default terms admin create starts from (a real drop's own terms always win). No hard stop. Five
+            phases (B26a): WARMUP 5:00 from 0, HEATING 3:00 from 20 min, HOT 1:00 from 35, FINAL 0:30 from 45 and
+            "Last call" LAST 0:10 from 60 min
           properties:
             entryFeeSantim: { type: integer }
             ladderSantim: { type: array, minItems: 1, maxItems: 10, items: { type: integer } }
@@ -4285,7 +4394,7 @@ components:
 
     MyBidReceipt:
       x-implemented: false
-      x-task: B23
+      x-task: B23b
       type: object
       required: [bidId, seq, bidNumber, feeSantim, paidWith, acceptedAt]
       additionalProperties: false
@@ -4376,27 +4485,41 @@ components:
             status: { type: string, description: "CLAIM_UPDATE: the claim's `Claim.status`" }
 
     Winner:
-      x-implemented: false
-      x-task: B23
       type: object
+      description: >-
+        A drop won, as its result reads it (`GET /drops/{dropId}/result`: the same `code`, `winnerHandle`,
+        `winnerBidsUsed`, `winnerSpentSantim`, `winnerPhoneMask` and `closedAt`). `imageSmall` and `imageMedium` are
+        sent as null when the catalogue has none, where `Product` and `DropSummary.product` leave them out.
       required: [dropId, code, productName, image, imageSmall, imageMedium, referencePriceSantim, category, winnerHandle,
                  winnerPhoneMask, winnerBidsUsed, winnerSpentSantim, closedAt, deliveryPhotoUrl]
       additionalProperties: false
       properties:
         dropId: { type: string, format: uuid }
-        code: { type: string }
+        code: { type: string, pattern: "^DR-[0-9A-HJKMNP-TV-Z]{5}$" }
         productName: { type: string }
         image: { type: string, format: uri, description: The product's main image }
         imageSmall: { type: [string, "null"], format: uri, description: "Null without one: use image" }
         imageMedium: { type: [string, "null"], format: uri, description: "Null without one: use image" }
         referencePriceSantim: { type: [integer, "null"] }
         category: { $ref: "#/components/schemas/ProductCategory" }
-        winnerHandle: { type: string }
-        winnerPhoneMask: { type: [string, "null"], pattern: "^\\+251 [0-9]•• ••• •[0-9]{2}$", description: "Only if the winner opted in, their current choice" }
-        winnerBidsUsed: { type: integer, minimum: 1, maximum: 10 }
-        winnerSpentSantim: { type: integer, minimum: 0 }
-        closedAt: { type: string, format: date-time }
+        winnerHandle:
+          type: string
+          description: >-
+            The handle hashed with the winning bid, as `DropResult.winnerHandle` (a later rename doesn't change it;
+            `DropSummary.winnerHandle` shows the current handle)
+        winnerPhoneMask: { type: [string, "null"], pattern: "^\\+251 [0-9]•• ••• •[0-9]{2}$", description: "Only if the winner opted in, their current choice (an opt-out hides it at once)" }
+        winnerBidsUsed: { type: integer, minimum: 1, maximum: 10, description: "The winner's bids in this drop" }
+        winnerSpentSantim:
+          type: integer
+          minimum: 0
+          description: >-
+            The winner's entry fee + bid fees paid from the balance, as `DropResult.winnerSpentSantim`: before any
+            refund (a later dispute refund isn't subtracted)
+        closedAt: { type: string, format: date-time, description: "When the clock ran out, as `DropResult.closedAt`" }
         deliveryPhotoUrl:
           type: [string, "null"]
           format: uri
-          description: The publishable delivery photo, only while the winner consents (never for a forfeited win)
+          description: >-
+            The publishable delivery photo, only while the winner consents (never for a forfeited win). Until B23c
+            it is always null
+          x-pending: [{ task: B23c, change: "set while the winner consents (PUT /awards/{dropId}/photo-consent)" }]

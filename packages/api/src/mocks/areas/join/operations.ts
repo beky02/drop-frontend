@@ -10,13 +10,13 @@ export const OPERATIONS = {
       401: ["UNAUTHENTICATED"],
       403: ["CONSENT_REQUIRED", "FORBIDDEN"],
       404: ["NOT_FOUND"],
-      // 0.13.0's order (B20): FLAG_OFF → JOIN_CLOSED → ON_BREAK / EXCLUDED → ENTRY_FEE_ACK_REQUIRED →
+      // 0.13.13's order (B20a): FLAG_OFF → JOIN_CLOSED → EXCLUDED → ON_BREAK → ENTRY_FEE_ACK_REQUIRED →
       // INSUFFICIENT_FUNDS → LIMIT_REACHED_*; ALREADY_JOINED and replays answer first.
       409: [
         "FLAG_OFF",
         "JOIN_CLOSED",
-        "ON_BREAK",
         "EXCLUDED",
+        "ON_BREAK",
         "ENTRY_FEE_ACK_REQUIRED",
         "INSUFFICIENT_FUNDS",
         "LIMIT_REACHED_DAILY",

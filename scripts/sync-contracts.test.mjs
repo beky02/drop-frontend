@@ -636,9 +636,11 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
 
     const { tables, pending } = readMarks(parse(openapi), JSON.parse(ws));
     expect(Object.keys(tables).sort()).toEqual(Object.keys(EMPTY_TABLES).sort());
-    // 0.13.8 served the handle rename (B16e): its mark, the last of B16's, is gone.
-    expect(tables.operations).toMatchObject({ "GET /winners": "B23" });
+    // 0.13.8 served the handle rename (B16e): its mark, the last of B16's, is gone. 0.13.10 served GET /winners
+    // (B23a): its mark is gone too, and My drops (B22) is still marked.
+    expect(tables.operations).toMatchObject({ "GET /me/drops": "B22" });
     expect(tables.operations).not.toHaveProperty("PATCH /me/handle");
+    expect(tables.operations).not.toHaveProperty("GET /winners");
     expect(tables.wsMessages).toEqual({ "ws:lobby": "B21", "ws:lobby.tick": "B21" });
     expect(tables.wsProperties).toMatchObject({
       "ws:paused.remainingMs": "B21",

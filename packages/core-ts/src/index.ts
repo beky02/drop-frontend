@@ -5,7 +5,6 @@ export {
   countdownParts,
   elapsedMs,
   formatCountdown,
-  hardStop,
   newDeadline,
   nextPhaseAt,
   phaseIndex,
@@ -13,6 +12,7 @@ export {
   resetSeconds,
   serverNowMs,
   type Phase,
+  type PhaseKind,
   type RunningClock,
 } from "./clock";
 export {

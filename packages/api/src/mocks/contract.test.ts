@@ -224,7 +224,8 @@ const contractOperations = () =>
 
 describe("coverage", () => {
   it("every user-facing operation in openapi.yaml has a handler, and no other", () => {
-    const userFacing = contractOperations().filter((op) => !/ \/(admin|webhooks)\//.test(op));
+    // 0.13.14's share page (`GET /share/{code}`) is the share host's, not the app's: no mock (its 404 is HTML).
+    const userFacing = contractOperations().filter((op) => !/ \/(admin|webhooks|share)\//.test(op));
     // 28 until 0.8.0 removed POST /wallet/returns (its GET status route was never built here); 0.13.0 added 14.
     expect(userFacing).toHaveLength(41);
     expect([...USER_OPERATIONS].sort()).toEqual([...userFacing].sort());
@@ -308,7 +309,8 @@ describe("coverage", () => {
     // claim 422 NAME_REQUIRED and NAME_LOCKED.
     // 0.13.3–0.13.4, plus 7: 404 on auth, otpRequest, otpVerify, signup; logout 503; handleCheck and handleSuggest 403.
     // 0.13.5, plus 1: signup's 409 FLAG_OFF (a database that refuses demo money).
-    expect(coded).toHaveLength(223); // 0.13.8: PATCH /me/handle's 503 (handle:INTERNAL)
+    // 0.13.8, plus 1: PATCH /me/handle's 503 (handle:INTERNAL). 0.13.10, plus 1: GET /winners' 503 (winners:INTERNAL).
+    expect(coded).toHaveLength(224);
     expect(SCENARIOS["auth:INTERNAL"].statuses).toEqual([502, 503]);
     expect(SCENARIOS["topup:INTERNAL"].statuses).toEqual([502, 503]);
     const network = USER_OPERATIONS.map((op) => `${OPERATIONS[op].alias}:NETWORK`);
@@ -1222,7 +1224,8 @@ describe("the core loop's 0.13 fixtures (F25)", () => {
         group: "TOPUP",
         amountSantim: 100_000, // ETB 1,000: drop-backend's sign-up default, the balance cap
         balanceAfterSantim: 100_000,
-        reference: expect.stringMatching(/^DEMO-[0-9A-Z]{6}$/),
+        // 0.13.12's pattern: a DEMO- tail is 6 upper-case hex characters.
+        reference: expect.stringMatching(/^DEMO-[0-9A-F]{6}$/),
         dropId: null,
         label: "Demo money",
       }),

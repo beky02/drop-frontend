@@ -114,22 +114,37 @@ test("the live app reads drop-backend's /config at boot: phone login on, demo mo
 });
 
 test("the live app's Home lists drop-backend's drops", async ({ page }) => {
-  const lists = page.waitForResponse((response) => response.url().startsWith(`${API}/drops?`));
+  // V2 Home reads several lists (live, upcoming…; F26a): every answer, whichever comes first or is empty.
+  const answers: { search: string; status: number; items: { product: { name: string } }[] }[] = [];
+  page.on("response", async (response) => {
+    if (!response.url().startsWith(`${API}/drops?`)) return;
+    const body = response.ok()
+      ? ((await response.json()) as { items: { product: { name: string } }[] })
+      : null;
+    answers.push({
+      search: new URL(response.url()).search,
+      status: response.status(),
+      items: body?.items ?? [],
+    });
+  });
   await page.goto("/");
-  const answer = await lists;
-  expect(answer.status()).toBe(200);
-  const { items } = (await answer.json()) as { items: { product: { name: string } }[] };
-  console.log(`GET ${new URL(answer.url()).search}: ${items.length} drop(s)`);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  expect(items.length, "no drops: seed drop-backend first (`make seed`, README)").toBeGreaterThan(
+  await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
+  await expect.poll(() => answers.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+  for (const { search, status, items } of answers) {
+    console.log(`GET ${search}: ${status}, ${items.length} drop(s)`);
+    expect(status, search).toBe(200);
+  }
+  const listed = answers.flatMap((answer) => answer.items);
+  expect(listed.length, "no drops: seed drop-backend first (`make seed`, README)").toBeGreaterThan(
     0,
   );
   // The app shows what the server listed.
-  await expect(page.getByText(items[0]!.product.name).first()).toBeVisible();
+  await expect(page.getByText(listed[0]!.product.name).first()).toBeVisible();
 });
 
-test("F26a: V2 Home on drop-backend — each card priced from the server's fee; Your drops and winners wait for B22/B23", async ({
+test("F26a: V2 Home on drop-backend — each card priced from the server's fee; Your drops waits for B22; Recent winners from GET /winners (0.13.10)", async ({
   page,
+  request,
 }) => {
   const answers = new Map<string, { items: { entryFeeSantim: number; status: string }[] }>();
   page.on("response", async (response) => {
@@ -148,15 +163,22 @@ test("F26a: V2 Home on drop-backend — each card priced from the server's fee; 
     const soon = page.getByRole("region", { name: /^Starting soon/ });
     await expect(soon).toBeVisible();
     // Every Join on Home names its own drop's fee, from the server (rule 7).
-    const fees = new Set(upcoming.map((drop) => `ETB ${drop.entryFeeSantim / 100}`));
+    const fees = new Set(upcoming.map((drop) => formatEtb(drop.entryFeeSantim, "en")));
     const ctas = await soon.getByRole("link", { name: /^Join · ETB/ }).allTextContents();
     for (const cta of ctas)
       expect([...fees].some((fee) => cta.replace(/\s/g, " ").endsWith(fee))).toBe(true);
     console.log(`Starting soon CTAs: ${ctas.join(" | ")}`);
   }
-  // Not built yet on the server (live mode never sends them): the sections stay hidden, no error on screen.
+  // Not built yet on the server (live mode never sends it): the section stays hidden, no error on screen.
   await expect(page.getByRole("region", { name: "Your drops" })).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Recent winners" })).toHaveCount(0);
+  // 0.13.10 (B23a) serves GET /winners: Recent winners shows when the server has a won drop (the seed has one).
+  const winnersAnswer = await request.get(`${API}/winners`);
+  expect(winnersAnswer.status()).toBe(200);
+  const winners = (await winnersAnswer.json()) as { items: unknown[] };
+  console.log(`GET /winners: ${winners.items.length} winner(s)`);
+  await expect(page.getByRole("region", { name: "Recent winners" })).toHaveCount(
+    winners.items.length > 0 ? 1 : 0,
+  );
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
@@ -331,7 +353,96 @@ test("a replay of the app's join with its own key is the stored answer, and noth
   expect(detail.isRegistered).toBe(true);
 });
 
-// No drop a new account can bid in during a run: until B20 joining closes at the start (so the seed's LIVE drop
-// can't be joined), and an admin-made drop must start at least 30 minutes ahead (the create guardrail). Written once
-// B20 serves joining a live drop. The smoke never fakes a bid or a drop.
-test.skip("the new account bids in a live drop it joined (B20: joining a live drop)", async () => {});
+// 0.13.13 (B20a): joining stays open while a drop is LIVE, before 0:00, so the new account can join one and bid. It
+// needs a live drop: the seed's ends minutes after `make seed`, and `make seed-drop` (B27b) adds a fresh one. Through
+// the API (the V2 room is lane A's, still changing): the join, then one paid bid, and its replay. The smoke never fakes
+// a bid or a drop.
+test("0.13.13: the new account joins a live drop and bids once — the ladder's first fee, and a replay with the key is the stored answer", async ({
+  request,
+}) => {
+  const listed = await request.get(`${API}/drops?status=live`, { headers: auth() });
+  expect(listed.status()).toBe(200);
+  // Open for joining with at least 15 s on its clock (a run in a drop's last seconds would meet the close), a paid
+  // entry first: a free one can't show the entry charged (review Q4).
+  const candidates = (
+    (await listed.json()).items as (Listed & { joinOpen: boolean; deadlineAt: string | null })[]
+  ).filter(
+    (drop) =>
+      drop.status === "LIVE" &&
+      drop.joinOpen &&
+      drop.isRegistered === false &&
+      drop.deadlineAt !== null &&
+      Date.parse(drop.deadlineAt) - Date.now() > 15_000,
+  );
+  const open = candidates.find((drop) => drop.entryFeeSantim > 0) ?? candidates[0];
+  test.skip(
+    !open,
+    "no live drop open for joining with 15 s left: run `make seed-drop` in ../drop-backend (B27b), then `pnpm smoke` again",
+  );
+  if (open!.entryFeeSantim === 0)
+    console.log("the live drop is free: the entry charge is checked at 0");
+  const detail = await (await request.get(`${API}/drops/${open!.id}`, { headers: auth() })).json();
+  const ladder = detail.ladderSantim as number[];
+  const balance = async () =>
+    (
+      (await (await request.get(`${API}/wallet`, { headers: auth() })).json()) as {
+        balanceSantim: number;
+      }
+    ).balanceSantim;
+  const before = await balance();
+
+  // The join while LIVE: one key (rule 5), the entry fee charged once.
+  const joined = await request.post(`${API}/drops/${open!.id}/registrations`, {
+    headers: { ...auth(), "Idempotency-Key": randomUUID() },
+  });
+  expect(joined.status(), await joined.text()).toBe(201);
+  const join = (await joined.json()) as { entryFeeSantim: number; balanceAfterSantim: number };
+  expect(join).toMatchObject({
+    entryFeeSantim: open!.entryFeeSantim,
+    balanceAfterSantim: before - open!.entryFeeSantim,
+  });
+  // A late joiner starts at bid 1 and the ladder's first fee; `maxBids` is the ladder's length (0.13.13).
+  const mine = await (await request.get(`${API}/drops/${open!.id}/me`, { headers: auth() })).json();
+  expect(mine).toMatchObject({
+    isRegistered: true,
+    bidsUsed: 0,
+    maxBids: ladder.length,
+    nextBidNumber: 1,
+    nextFeeSantim: ladder[0],
+  });
+
+  // One bid, one key; the server looks up the fee (the client never sends an amount).
+  const key = randomUUID();
+  const bid = () =>
+    request.post(`${API}/drops/${open!.id}/bids`, {
+      headers: { ...auth(), "Idempotency-Key": key },
+      // The app's own body (use-bid.ts; rule 11): the number the server says is next, and paid.
+      data: { expectedBidNumber: mine.nextBidNumber, useFreeToken: false },
+    });
+  const placed = await bid();
+  expect(placed.status(), await placed.text()).toBe(201);
+  const accepted = await placed.json();
+  expect(accepted).toMatchObject({
+    bidNumber: 1,
+    feeSantim: ladder[0],
+    paidWith: "BALANCE",
+    balanceAfterSantim: join.balanceAfterSantim - ladder[0]!,
+  });
+  // The same tap retried: the stored 201, and nothing more is charged.
+  const replay = await bid();
+  expect(replay.status()).toBe(201);
+  expect(await replay.json()).toEqual(accepted);
+  expect(await balance()).toBe(accepted.balanceAfterSantim);
+  const after = await (
+    await request.get(`${API}/drops/${open!.id}/me`, { headers: auth() })
+  ).json();
+  expect(after).toMatchObject({
+    bidsUsed: 1,
+    spentSantim: join.entryFeeSantim + ladder[0]!,
+    nextBidNumber: 2,
+    nextFeeSantim: ladder[1],
+  });
+  console.log(
+    `joined live ${open!.product.name} for ${join.entryFeeSantim} santim, bid 1 for ${accepted.feeSantim}; balance ${accepted.balanceAfterSantim} santim`,
+  );
+});

@@ -79,7 +79,26 @@ export function ledgerEntry(row: LedgerRow, locale: S["Preferences"]["locale"]):
         : labelOf.kind === "entry"
           ? labels.entry(labelOf.product)
           : labels.bid(labelOf.n, labelOf.product);
-  return { ...entry, group: GROUP[entry.type], ...dropFields(row), label };
+  // 0.13.12 (B24): every field is sent. A row with no drop has none of its fields, and its reference is a
+  // `TB-`/`DEMO-`/`ADJ-` and the last 6 hex characters of what it refers to (here, the row's own id).
+  const tail = row.id.replace(/-/g, "").slice(-6).toUpperCase();
+  const reference =
+    row.reference ??
+    (entry.type === "TOPUP_CREDIT"
+      ? `TB-${tail}`
+      : entry.type === "TEST_CREDIT"
+        ? `DEMO-${tail}`
+        : `ADJ-${tail}`);
+  return {
+    ...entry,
+    group: GROUP[entry.type],
+    reference,
+    dropCode: null,
+    productName: null,
+    bidNumber: null,
+    ...dropFields(row),
+    label,
+  };
 }
 
 /** Moves money and keeps the ledger, today's and this month's spend in step. Positive = credit. */

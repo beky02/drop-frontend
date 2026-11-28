@@ -70,6 +70,7 @@ const notJoined: Schemas["MyDropState"] = {
   isRegistered: false,
   entryPaidSantim: 0,
   bidsUsed: 0,
+  maxBids: 10,
   spentSantim: 0,
   nextBidNumber: 1,
   nextFeeSantim: 200,
