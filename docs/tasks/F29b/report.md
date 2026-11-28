@@ -27,18 +27,18 @@
 | `pnpm check` | PASS (miniapp 1,408 tests) |
 | `pnpm build` + static export | PASS (in `pnpm smoke`) |
 | `pnpm size` | PASS: `/drop/wait` **275.61 kB** (278 before: the top-up sheet lazy), `/drop/live` 282.11, `/drop/result` 274.35 |
-| `pnpm build:mock`, then `playwright --project=static` wait-room, topup, routes, live-demo, live-room, detail, my-drops | _running_ |
+| `pnpm build:mock`, then `playwright --project=static` wait-room, topup, routes, live-demo, live-room, detail, my-drops | 274/276, then PASS: the demo journey's V1 selector fixed (rerun green); `live-joined-toast` failed under load (load avg 15) and in parallel repeats (they share one fake-live scope), passed alone and 6/6 serially — a flake, untouched by this branch (watched in the final verify) |
 | `pnpm smoke` (drop-backend :8000, `make seed-drop` first, `DROP_PORT_BASE=4173`) | PASS 10/10: the waiting room of the drop the app joined — the entry paid and "covers 10 of 10" from drop-backend's numbers, no countdown from the phone's clock |
 
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
-| 1 | | `e2e/wait-room.spec.ts`: 13 states × en, am (ready, short, none, sms-off, postponed, days, checking, ready-error, loading, offline, error, not-found, replaced); "not registered: … Detail, by the drop's code" |
-| 2 | | `e2e/wait-room.spec.ts` › "a phone clock off by minutes …" (7 min fast; ± 1 s) |
-| 3 | | `e2e/wait-room.spec.ts` › "started opens the live room once …": `window.__sameDocument` survives, replaced once, no flash |
+| 1 | PASS | `e2e/wait-room.spec.ts`: 13 states × en, am (ready, short, none, sms-off, postponed, days, checking, ready-error, loading, offline, error, not-found, replaced); "not registered: … Detail, by the drop's code" |
+| 2 | PASS | `e2e/wait-room.spec.ts` › "a phone clock off by minutes …" (7 min fast; ± 1 s) |
+| 3 | PASS | `e2e/wait-room.spec.ts` › "started opens the live room once …": `window.__sameDocument` survives, replaced once, no flash |
 | 4 | PASS | `wait-room.test.tsx` › postponed (2 tests), › the funding gate's postpone; `leave-for.test.ts` |
 | 5 | PASS | `readiness.test.ts` › N of M (3 tests) |
-| 6 | | `rg "useV1DropId\|data-readiness" apps/miniapp/src/features/wait` → none; `/drop/wait` 275.61 kB |
+| 6 | PASS | `rg "useV1DropId\|data-readiness" apps/miniapp/src/features/wait` → none; `/drop/wait` 275.61 kB |
 
 ## Tests proven
 | Test | Broken to see it fail |

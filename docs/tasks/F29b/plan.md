@@ -11,7 +11,8 @@ hidden), A4 (no switch); F22b Q2; the ADR-F10 row; the F08a rows (F29a's).
 
 **Files outside the spec's owns:** `e2e/topup.ts` (F07b's top-up states open the sheet from the waiting room's readiness
 card; in V2 that is the Get ready list's "Top up ›", shown only while `flags.topup` is on: the helper turns the flag on
-for its page and taps the new control; nothing else changes), `apps/miniapp/src/features/wait/**` tests already owned.
+for its page and taps the new control; nothing else changes), `e2e/live-demo.spec.ts` (the demo journey's waiting-room lines: Get ready's selector for V1's readiness card, and the
+room by code; nothing else).
 
 ## Understanding
 A player who joined a scheduled drop waits here until it starts: the prize, a countdown on the server's clock, how many

@@ -396,15 +396,16 @@ test("the demo journey: Home → join → waiting room → live → result → H
   await expect(page.getByRole("heading", { level: 1, name: "You're in!" })).toBeVisible();
   await page.getByRole("link", { name: "Go to waiting room" }).click();
 
-  // B1 counts down to the start; its readiness card shows the balance after the fee (ETB 85 − 10).
+  // C5 counts down to the start; Get ready shows the balance after the fee (ETB 85 − 10) in "covers N of M" (F29b).
   await expect(page).toHaveURL(new RegExp(`/drop/wait/\\?id=${LIVE_DROP}`));
   await expect(page.getByRole("heading", { level: 1, name: "Waiting room" })).toBeVisible();
-  await expect(page.locator("[data-readiness]")).toContainText(/ETB\s75(?!\d)/); // B1's readiness card
+  await expect(page.locator("[data-get-ready]")).toContainText(/ETB\s75(?!\d)/); // Get ready's cover line
   expect(await walletSantim(page)).toBe(7500);
 
   // At the start the waiting room's own move takes the user into the room: no bid yet, the first one on its tap (no
   // sheet in the room, O38).
-  await page.waitForURL(new RegExp(`/drop/live/\\?id=${LIVE_DROP}`), { timeout: 60_000 });
+  // By the drop's code (F29b D2a: the waiting room's ways out).
+  await page.waitForURL(/\/drop\/live\/\?code=DR-[0-9A-Z]{5}$/, { timeout: 60_000 });
   const bid = page.locator("button[data-state]");
   await tone(page, "joined");
   await expect(bid).toHaveText("Bid · ETB 2");
