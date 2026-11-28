@@ -1,7 +1,7 @@
 ---
 id: F32
 title: "Notifications inbox and claim"
-status: in_progress # split into F32a (inbox) and F32b (claim) at its plan gate (28 Nov 2026, the lead: ~5–6 h, past ~4 h); todo → in_progress → planned → verifying → done | blocked
+status: done # split into F32a (inbox) and F32b (claim) at its plan gate (28 Nov 2026, the lead: ~5–6 h, past ~4 h); todo → in_progress → planned → verifying → done | blocked
 depends_on: [F30]
 lane: A
 backend: [B22, B23]

@@ -86,6 +86,16 @@ Each test failed against the break, then passed restored (`proofs-f32b-fix.json`
 | "the server kept the choice though no answer came: the re-read shows it" | the switch re-read only on success |
 | mock "a body that isn't exactly {show: boolean} is VALIDATION" | the photo mock's body check removed |
 
+### Final gate (after the fixes, with main merged: b684c4d)
+`pnpm verify` under the lock (released): **PASS** on 7a36151.
+- check: miniapp 1,441, api 1,618, ui 785, live 237, core-ts 179, i18n 36, config 59, telebirr 15, root 181;
+- size 36/36: `/claim` 268.43 kB, `/claim/called` 265.38 kB, `/claim/status` 267.67 kB; the largest route 281.8 kB;
+- e2e: live 36, static 774, dev 2; nothing flaky.
+
+The first final run failed one test, twice: `e2e/live-demo.spec.ts`'s demo journey looked for V1's claim heading
+("Confirm your details"). It now looks for H4's heading ("Check your name and phone", 7a36151).
+Before it: `pnpm check` passed on 7c59ca9, and the claim e2e passed 62/62 on the fixed code (screenshots retaken).
+
 ## Self-review
 - **Server is right:** the claim is never patched. The button stays locked until the answer; H5 shows only after the
   re-read; the switch shows the server's value after its re-read.
@@ -138,7 +148,7 @@ Each test failed against the break, then passed restored (`proofs-f32b.json`):
 | mock "a KYC name is read-only: … NAME_LOCKED, after the state" | the name checked before the state |
 
 ## Screens
-`e2e/claim.spec.ts`, `checkScreen()` at 360×800, en and am; all 60 claim tests passed (36 screens and the route rows).
+`e2e/claim.spec.ts`, `checkScreen()` at 360×800, en and am: 62/62 on the fixed code (19 states × en, am and the route rows), retaken after the review.
 `ownPhone` is given only on H4 and H5: no full number shows anywhere else.
 
 | frame | states | matches? |
