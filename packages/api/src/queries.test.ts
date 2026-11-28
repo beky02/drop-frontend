@@ -328,6 +328,7 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
     award: [[queryKeys.award(id), true]],
     // Public reads, always without a token (F10b): nobody's.
     bidLog: [[queryKeys.bidLog(id), false]],
+    latestBids: [[queryKeys.latestBids(id, 3), false]],
     // The winners list is public (F26a): nobody's.
     winners: [[queryKeys.winners(), false]],
     dailyRoot: [[queryKeys.dailyRoot("2026-11-17"), false]],

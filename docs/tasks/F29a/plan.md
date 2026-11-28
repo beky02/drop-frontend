@@ -5,7 +5,8 @@
 §3 the V1-era won / cancelled / no-winner views, §4.2 the kit, §6 money-copy, §7 ambiguities).
 
 **Files outside F29's first owns** (now in F29a's spec): `packages/api/src/mocks/areas/drops/**` (the result states'
-fixtures: F25b's area, not in flight), `e2e/live-backend.smoke.ts` (the result step), `lib/page-messages.ts` (the row).
+fixtures: F25b's area, not in flight), `e2e/live-backend.smoke.ts` (the result step), `lib/page-messages.ts` (the row), `packages/api/src/queries.test.ts`
+(its exhaustive key table gains `latestBids`, one line).
 
 ## Understanding
 After a drop, every player opens one honest result at `/drop/result?code=`: who won and how (the winner's handle, the
