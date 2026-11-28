@@ -27,6 +27,11 @@
 | `pnpm size` | PASS: `/drop/live` **281.15 kB** (+0.94 from F28a's 280.21; under 290), `/drop` 278.28 kB, `/drop/wait` 277.26 kB |
 | `pnpm build:mock`, then `playwright --project=static live-room, live-demo, detail` | PASS, 124/124 |
 
+**Final `pnpm verify`** (after the review fixes, main 31e4fe2 merged in at 1582046, under the lanes' lock 15:06–15:10):
+**PASS** in 272 s, no retry needed (no flaky test). Unit: miniapp 1,377, `@drop/ui` 785, the rest green; golden CSVs in
+`pnpm check`. e2e: live 36, static 696 (main's 687 + F28b's 9), dev 2. Sizes: `/drop/live` **281.25 kB** (under 290),
+`/drop` 278.29 kB, `/` 278.14 kB.
+
 ## Tests proven
 | Test | Broken to see it fail |
 |---|---|
@@ -59,7 +64,7 @@
 | 3 | PASS | `e2e/live-room.spec.ts` › "motion in en / am" (computed `animation-name` clock-pulse / banner-in, `none` under reduced motion); `bid-bar.test.tsx` › the pulse's edges; `checkScreen()`'s motion rule in every am state |
 | 4 | PASS | `room.test.tsx` › a remount within the minute shows the banner, never read again |
 | 5 | PASS | `drop-detail.test.tsx` › the live and scheduled late joins, the double Pay, the closed sheet, the refusal |
-| 6 | see the final gate below |
+| 6 | PASS | the final `pnpm verify` below |
 
 ## Screens
 `e2e/screenshots/` at 360 × 800 (not committed): `live-demo-last-call-<en|am>`, `live-demo-checking-<en|am>` (new), the room's
@@ -109,7 +114,9 @@ Notes:
 - **Audio and vibration on devices:** jsdom and headless Chromium can't play the tone or vibrate; the calls are tested, the
   sound is not heard. iOS has no `navigator.vibrate`; WebKit's audio unlock is reasoned, not run.
 - **The real backend:** B26's `kind` is still `x-implemented: false`, so on drop-backend no FINAL/LAST feedback or banner
-  fires; only outbid can. The real-backend smoke's run is under the final gate.
+  fires; only outbid can. `pnpm smoke` wasn't run from this lane: it needs a fresh drop (`make seed-drop` in
+  drop-backend) and the PM runs that stack; the smoke has no bid step until F37's sync, and the late-join path needs a
+  lost answer, which a real server won't give on demand.
 - **The demo's sim:** keeps four phases (F25b owns its LAST).
 
 ## Owner asks
