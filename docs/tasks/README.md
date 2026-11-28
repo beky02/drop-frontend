@@ -52,9 +52,8 @@ Owner's notes:
   rolling lane sessions (the PM messages a lane's session its next task), no 2-hour splits for screen tasks (split past
   ~4 h), `checkScreen()` and size-limit replace the `a11y-i18n` and `perf-budget` reviewers, light board closes, F20f
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
-- **PM, 28 Nov 2026 (lanes):** lane A: F28a (the live room, resumed); lane B: F27c (You're in), then F37 with the sync to
-  drop-backend's main (0.13.12: Winners, the golden patch, the ledger; a sync without F37 breaks core-ts' golden tests),
-  then F30b, F29.
+- **PM, 28 Nov 2026 (lanes):** lane A: F28b, then F31 (Winners, share); lane B: F30b, then F29. Contract 0.13.14 on main
+  since F37 (aa17b22); the real-backend smoke passes 8/8 (`make seed-drop` first).
 - **Owner's notes (27 Nov 2026, F26b):** the Drops tab's chips cover Phones and TVs only (the board's labels);
   APPLIANCE, AIRTIME and OTHER chips wait for the owner's en and am labels. One page per status (20) is enough for
   phase 1.
@@ -175,7 +174,7 @@ Owner's notes:
 | [F34](F34/spec.md) | Wallet, transactions, How it works, Fairness, Help | V2Wallet, V2Transactions, V2TransactionsEmpty, … | F30 | todo |
 | [F35](F35/spec.md) | Practice and stories | V2Practice, V2PracticeQuiz, V2PracticeDone, A5Intro, … | F28, F33 | todo |
 | [F36](F36/spec.md) | V2 acceptance pass and V1 removal | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31, F32, F33, F34, F35, F37, F38 | todo |
-| [F37](F37/spec.md) | Clock without a hard stop (with B26's golden patch) | — | F23 | todo |
+| [F37](F37/spec.md) | Clock without a hard stop (with B26's golden patch) | — | F23 | done |
 | [F38](F38/spec.md) | Storybook out, its checks as component tests | — | F35 | todo |
 
 ## Backlog
