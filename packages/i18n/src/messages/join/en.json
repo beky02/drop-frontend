@@ -60,5 +60,16 @@
     "limitOk": "Plenty left for this drop (max {maxSpend})",
     "toastTitle": "You're in.",
     "toastBody": "Entry {entry} paid. Tap Bid when you are ready."
+  },
+  "joined": {
+    "title": "You're in!",
+    "sub": "The drop starts {when}.",
+    "doneSub": "We'll text you 15 minutes before it starts.",
+    "startsIn": "Starts in",
+    "paidL": "Entry paid",
+    "balNow": "Balance now",
+    "toWaiting": "Go to waiting room",
+    "other": "See other drops",
+    "invite": "Invite a friend"
   }
 }

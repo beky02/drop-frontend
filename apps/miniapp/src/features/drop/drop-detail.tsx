@@ -3,8 +3,8 @@
 // C1 Detail (`/drop?code=`, else `?id=`; the boards V2Detail, V2DetailLow, V2DetailJoined, A3cLive; F27b), with C1b
 // (`?sheet=prices`) and C2 (`?sheet=join`) over it. What the drop can cost comes before anything else; the sticky bar is
 // F27a's `detailBar` on the server's now; the join is F27a's `useJoin`, owned here so its key and its Retry-After hold
-// outlive the sheet. A pay join lands on the waiting room until F27c builds You're in; a live join lands in the room with
-// the toast and no extra sheet (design-spec §2.8). Nothing shows joined, a lower balance or a charge before the server
+// outlive the sheet. A pay join lands on You're in (C4, F27c); a live join lands in the room with the toast and no extra
+// sheet (design-spec §2.8). Nothing shows joined, a lower balance or a charge before the server
 // says so. The drop's socket (lifecycle or lobby) gives the server's now and, on a start, pause or end, a fresh read.
 import {
   dropQuery,
@@ -223,6 +223,7 @@ function Detail({
       // The V1 waiting room and live room read `?id=` until F29 and F28 (the PM's call, 27 Nov 2026).
       wait: dropHref("/drop/wait", { id: drop.id }) ?? "/",
       live: dropHref("/drop/live", { id: drop.id }) ?? "/",
+      joined: dropHref("/drop/joined", drop) ?? "/",
       result: dropHref("/drop/result", drop) ?? "/",
     }),
     [drop],
@@ -248,8 +249,7 @@ function Detail({
             });
             router.push(links.live);
           } else {
-            // You're in (C4) is F27c's: until it lands, a pay join goes on to the waiting room (plan D9).
-            router.push(links.wait);
+            router.push(links.joined); // You're in (C4, F27c)
           }
         },
         onError: (error, variables) => {

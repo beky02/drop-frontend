@@ -168,8 +168,11 @@ export const ROUTES = [
   {
     path: "/drop/joined",
     titleKey: "dropJoined",
+    // The sr-only h1 while it loads or can't show the drop (`?id=demo-drop`): never "You're in!" before the server
+    // says so (F27c plan D4). Loaded, the h1 is "You're in!".
+    headingKey: "detail.title",
     frames: ["V2Joined"],
-    task: "F27",
+    task: "F27c",
     needsDrop: true,
   },
   { path: "/drop/bids", titleKey: "dropBids", frames: ["A8BidLog"], task: "F31", needsDrop: true },

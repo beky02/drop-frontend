@@ -74,7 +74,7 @@ const joins = (mock: ReturnType<typeof createMockApi>) =>
   mock.log.filter((entry) => entry.op === "POST /drops/{dropId}/registrations");
 
 describe("Detail's join sheet (F27b)", () => {
-  it("the tick gates Pay; ticked, the body reaches the server and a pay join goes on (the waiting room until F27c)", async () => {
+  it("the tick gates Pay; ticked, the body reaches the server and a pay join lands on You're in (C4, F27c)", async () => {
     const { mock } = await open(`id=${lgTv}&sheet=join`, (mock) => {
       mock.db.me.entryFeeAcknowledged = false;
     });
@@ -86,7 +86,7 @@ describe("Detail's join sheet (F27b)", () => {
     await run(300);
     expect(joins(mock)).toHaveLength(1);
     expect(mock.db.me.entryFeeAcknowledged).toBe(true); // the server recorded the tick: the body reached it
-    expect(push).toHaveBeenCalledWith(`/drop/wait/?id=${lgTv}`);
+    expect(push).toHaveBeenCalledWith(dropHref("/drop/joined", mock.db.drops[lgTv]!));
   });
 
   it("acknowledged once: no tick, Pay at once", async () => {
