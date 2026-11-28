@@ -57,7 +57,8 @@ Owner's notes:
 - **Owner's notes (28 Nov 2026, F31):** Winners' search hint "Search by prize or code" (no phone, O23); Winners rows show
   "Won with · {bids} bids" and the approved "Won for" with the winner's spend; the share sheet's "{when} · entry {entry}"
   and "Join me in the {product} drop {when}. Entry is {entry}." approved (Amharic from the handoff, to the native
-  review). F31 splits: F31a (bid log, Winners), F31b (share sheet, the join-tick test).
+  review). F31 splits: F31a (bid log, Winners), F31b (share sheet, the join-tick test). F31a's new lines approved:
+  `bidLog.liveGate`, `winners.noResults`, `winners.empty` (Amharic drafted by the lane, to the native review).
 - **Owner's notes (28 Nov 2026, F32):** F32's 17 draft lines approved (`docs/tasks/F32/copy.md` on its branch; Amharic to the
   native review); a cancelled drop's inbox row ships its first half until a contract request adds the refunded amount;
   the call-back screen masks the claim's own `contactPhone` in the app. F32 splits: F32a (inbox, bell), F32b (claim).

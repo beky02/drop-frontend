@@ -80,6 +80,12 @@ touch. Proposed for F12. Not decided yet.
 - [ ] **Tooling: the mini-app typecheck reads stale `.next/types`.** A long-running `pnpm dev` in the main checkout left
   `.next/types/validator.ts` naming the removed `app/settings/page.js`, so `tsc` failed after F30a until `next typegen`.
   Make `typecheck` run `next typegen && tsc --noEmit` (or exclude `.next/types` from tsconfig and run typegen in build).
+- [ ] **Contract 0.13.19 (drop-backend's B22a, `6cd6c49`): the notifications inbox is served.** `GET /me/notifications`,
+  `POST /me/notifications/read`; `Me.unreadNotifications` required; the worker writes OUTBID (one row per drop, updated
+  every 5 s), PRIZE_WAITING and WINNER_ANNOUNCED (players only), DROP_CANCELLED with that player's `amountSantim` (request
+  023 in-contract); rows kept 90 days. The task that syncs it (F31b or the next new one) restores the inbox's full
+  approved cancelled line "{product} drop was cancelled · ETB {refund} is back in your balance" and runs F32a's inbox
+  in live mode. Dev ran migration 0019. Still to come in B22b: the other Me fields, `GET /me/drops`, request 021.
 - [ ] **Contract 0.13.18 (drop-backend's B20b, `a0a77ab`): the entry-fee tick is recorded once per account.** `Me.entryFeeAcknowledged`;
   an un-ticked join answers 409 `ENTRY_FEE_ACK_REQUIRED` before the drop lock; the join body is optional. With it the
   owner's "tick on every live join until B20" ends: the join sheet shows the tick only while `entryFeeAcknowledged` is

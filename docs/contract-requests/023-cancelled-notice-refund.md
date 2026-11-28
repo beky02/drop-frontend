@@ -1,5 +1,5 @@
 ---
-status: accepted # proposed → accepted → in-contract → synced · accepted 28 Nov 2026, lands with B22
+status: in-contract # proposed → accepted → in-contract → synced · accepted 28 Nov 2026, lands with B22 · in-contract 0.13.19 (B22a, drop-backend 6cd6c49)
 requested_by: F32a
 contract_version: 0.13.16 # drop-backend is at 0.13.18; `Notification` is the same in both
 ---
