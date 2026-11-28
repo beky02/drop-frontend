@@ -51,6 +51,8 @@ touch. Proposed for F12. Not decided yet.
 | F26b | the 27 Nov panel | money M1, design D1, D2, live-clock L1, quality Q1 MAJOR | the "F26b: review fixes" commit (M1: a free cheapest drop hides the sub line, no "ETB 0"; D1: the end card alone is the empty state; D2: the kit DropCard CTA keeps one line in am; L1: core-ts `serverNowMs`, no tick → nothing is today; Q1: the chip checks measure the pills), proven by breaks, not re-reviewed. Follow-ups: paging past 20 per status; APPLIANCE, AIRTIME, OTHER chips wait for the owner's labels |
 | F27b | `7354b09` | design BLOCKER D1, money BLOCKER M1, live-clock BLOCKER L1; MAJOR S1, S2, M2, L2–L4, D2 | `a065884` (M1: no before → after row when the fee isn't covered; M2, S2), `fb0dc64` (L1: `serverNowMs`/`remainingMs` from core-ts; S1 join-closed holds; L2–L4; D2 no LIVE pill when paused), `200a160` (D1: the fake live server scripts lobby, room, pause and final). **Three BLOCKER fixes not re-reviewed** (the owner's rule). Re-review: money, live-clock, design on `features/drop/**`, `features/join/**` |
 | F23b | `2be1852` | quality Q1 MAJOR | the commit after `2be1852`, proven, not re-reviewed |
+| F27c | `70092d6` | quality Q1, Q2, live-clock L1 MAJOR | `cabf796` (Q1: a failed refetch after C4 keeps what it showed; Q2: a failed wallet read offers Try again; L1: the socket tests ported), proven, not re-reviewed. The real-backend join flow is written, not run (drop-backend down) |
+| F28a | the six-reviewer panel | MAJOR M1/Q1/L2, D1, D2, L1, S1/D3 and MINORs | `7b247ee`, `2bcd5b8`, `72223ca` (the bid toast once per answer; the leader block's own lead; the feed's 48 px link; the live join into the room with its toast), proven, not re-reviewed. Merged back after the revert via the revert-of-revert `7760db2` |
 
 ## 2. Waiting on someone outside this repo
 
@@ -68,11 +70,7 @@ touch. Proposed for F12. Not decided yet.
   `imageSmall`, `imageMedium`, `referencePriceSantim`) come from the catalogue seed or SQL; no admin product route.
   Admin create's 201 carries the drop's `code` and the product's category and sizes. F11's V1 line "Products CRUD
   with reference-price evidence upload" is out unless the owner reopens it at F11's scope (then a contract request).
-- [ ] **F28a (the V2 live room) resumes from `task/F28a-live-room` (`6b8fef5`, paused by the owner 27 Nov):** its own gate
-  passed (check, build, size `/drop/live` 280.11 kB, `live-room.spec.ts` 46/46), but `e2e/live-demo.spec.ts` (11 tests:
-  the demo panel, the demo journey, the panel screens) still waits for the V1 room's `[data-status]` markers: port it to
-  the V2 room, then the review panel and the final `pnpm verify`. Its merge was reverted from main (`d9b42c2`) on the
-  owner's 28 Nov test run; F28b's spec is on that branch.
+- [x] **F28a (the V2 live room)** merged 28 Nov (`cc8892b`) after porting `e2e/live-demo.spec.ts` to the V2 room.
 - [ ] **Tooling: the mini-app typecheck reads stale `.next/types`.** A long-running `pnpm dev` in the main checkout left
   `.next/types/validator.ts` naming the removed `app/settings/page.js`, so `tsc` failed after F30a until `next typegen`.
   Make `typecheck` run `next typegen && tsc --noEmit` (or exclude `.next/types` from tsconfig and run typegen in build).
