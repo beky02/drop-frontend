@@ -307,6 +307,24 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       });
     }
 
+    it("the busy 503 twice (0.13.20: not decided within the ceiling): one resend with the same key, then 'couldn't confirm' — never 'not charged' after a 503 (O26)", async () => {
+      const room = await open();
+      room.use("bid:INTERNAL", { status: 503, retryAfterS: 1 }); // both sends
+      await tap();
+      expect(bids(room)).toHaveLength(1);
+      expect(bar().dataset.state).toMatch(/^(sending|checking)$/);
+      await run(1_000);
+      const sent = bids(room);
+      expect(sent).toHaveLength(2);
+      expect(sent[1]!.idempotencyKey).toBe(sent[0]!.idempotencyKey);
+      expect(spoken(toast())).toBe(
+        "We couldn't confirm your bid.If it went through, it shows in the latest bids. Tapping again can't charge you twice for it.",
+      );
+      expect(spoken(toast())).not.toContain("weren't charged");
+      await run(2_000);
+      expect(bids(room)).toHaveLength(2); // no third send
+    });
+
     it("bid:LOST: the resend gets the stored 201 back, one bid placed and charged once", async () => {
       const room = await open();
       room.use("bid:LOST", { once: true });

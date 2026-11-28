@@ -63,10 +63,10 @@ export function bidAnswerOf(outcome: BidOutcome): BidAnswer {
     case "FLAG_OFF":
       return unanswered ? { kind: "unknown" } : { kind: "flagOff" };
     case "UNKNOWN":
-      // Without Retry-After a 5xx may have committed the bid; with it (the busy 503) or with no status (refused
-      // inside the client) nothing was sent or changed by this attempt.
-      if (problem.status !== undefined && problem.retryAfterS === undefined)
-        return { kind: "unknown" };
+      // A server's 5xx never says "not charged": without Retry-After it may have committed the bid, and with it (the
+      // busy 503, 0.13.20: not decided within the ceiling) it is a timeout, which O26 keeps `liveRoom.refused` from
+      // (F31b, the PM). Only a refusal inside the client (no status: nothing was sent) is "not placed".
+      if (problem.status !== undefined) return { kind: "unknown" };
       return unanswered ? { kind: "unknown" } : { kind: "failed" };
     case "CONSENT_REQUIRED":
       // A1 opens (the app's QueryClient); a 403 isn't stored, so after an unanswered send it may have bid (C1).
