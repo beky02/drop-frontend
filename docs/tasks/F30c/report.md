@@ -76,6 +76,18 @@ drawn: V2MeLanguage's Sheet with V2AuthProfile's field (boards.md §5.1). The �
 | Me's e2e (mock build) | PASS 110: the 28 `me-handle-*` states, Me's own, Home's | `pnpm screens --grep "me-"` |
 | real-backend smoke | PASS 10/10 (`smoke-output.txt`): the rename in the app, the replay, too soon, the lock in a live drop | `make seed-drop MINUTES=10` in drop-backend, then `DROP_PORT_BASE=4173 npx playwright test -c playwright.smoke.config.ts` (port 4181, the origin drop-backend allows) |
 
+## Final verify
+On `da4413f` (main `331d4cc` merged in: F29a, lane A, no conflict), under the lock: **PASS on the second run**.
+- check: miniapp 1,426, api 1,599, ui 785, live 237, core-ts 179, config 59, i18n 36, telebirr 15, root 181.
+- size-limit 36/36: `/me` 274.82 kB, the largest route 282.16 kB.
+- e2e: live 36, static 751, dev 2.
+
+The first run failed in five unit files (room-bid 46/46, fairness 2, topup-sheet 1, me 1, handle-sheet 3) with the
+machine's load average at 20–27 (the other lane running). The first error was `RangeError: atMs must be a safe
+integer, got NaN` in room-bid. Each file then passed alone (room-bid 46/46; the other four 99/99), and the full
+verify passed with the load near 10. They are listed under Gaps as load-flaky; none is F30c's code but handle-sheet,
+whose real-timer waits stretch under load (Q7's follow-up).
+
 ## Review findings
 Panel on `d2d3d18`. Verdicts:
 - spec-verifier PASS (S1–S6 MINOR);
@@ -141,6 +153,9 @@ Each was green, then failed with its fix undone, then green again (`f30c-prove-f
 - **`Me.handleChangeableAt` in live mode** waits for B22: until then TOO_SOON shows only after the 409.
 - **The smoke** needs drop-backend running (`make seed-drop` for the lock step).
 - **The tests use real timers** (the sheet's file takes about 20 s).
+- **Load-flaky in the first final verify** (passed alone and on the second run): room-bid.test.tsx (first error
+  `RangeError: atMs must be a safe integer, got NaN`), fairness.test.tsx, topup-sheet.test.tsx, me.test.tsx,
+  handle-sheet.test.tsx, at a load average of 20–27.
 
 ## Deviations from the design
 - The sheet isn't drawn: V2MeLanguage's Sheet with V2AuthProfile's field (boards.md §5.1).
