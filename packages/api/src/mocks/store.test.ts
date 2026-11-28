@@ -623,7 +623,8 @@ describe("claim (0.11.0)", () => {
 
   it("the body is exact and the number is +2519… or +2517… in ASCII digits (422 VALIDATION, nothing changed)", async () => {
     const bodies: unknown[] = [
-      { contactPhone: "+251911000042", recipientName: "Someone Else" },
+      // An unknown field (0.13.16 takes `recipientName` too: its rules are in awards/handlers.test.ts).
+      { contactPhone: "+251911000042", nickname: "Someone Else" },
       { contactPhone: "+251811000042" },
       { contactPhone: "+25191100004" },
       { contactPhone: "+2519١١٠٠٠٠٤٢" }, // Arabic-Indic digits used to reach the server

@@ -83,10 +83,10 @@ export const ROUTES = [
   {
     path: "/claim",
     titleKey: "claim",
-    // The visible h1 in every state, the exported HTML's included (F09).
-    headingKey: "claim.pageTitle",
-    frames: ["E1–E3", "G7"],
-    task: "F09",
+    // The BackBar's h1 in every state, the exported HTML's included (F32b).
+    headingKey: "claimConfirm.title",
+    frames: ["E1Confirm"],
+    task: "F32b",
     needsDrop: true,
   },
   { path: "/wallet", titleKey: "wallet", frames: ["F1"], task: "F10", needsDrop: false },
@@ -215,15 +215,19 @@ export const ROUTES = [
   {
     path: "/claim/called",
     titleKey: "claimCalled",
+    // The visible h1 in every state, the exported HTML's included (F32b).
+    headingKey: "claimCallBack.title",
     frames: ["E2CallBack"],
-    task: "F32",
+    task: "F32b",
     needsDrop: true,
   },
   {
     path: "/claim/status",
     titleKey: "claimStatus",
-    frames: ["E3Status"],
-    task: "F32",
+    // The visible h1 in every state, the exported HTML's included (F32b).
+    headingKey: "claimStatus.title",
+    frames: ["E3Status", "G7Unreachable"],
+    task: "F32b",
     needsDrop: true,
   },
   {

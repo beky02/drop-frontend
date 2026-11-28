@@ -15,6 +15,15 @@ const PHONE_CHANGEABLE: ReadonlySet<S["Claim"]["status"]> = new Set([
   "UNREACHABLE",
 ] as const);
 
+/** `GET /config` `claimName` (0.13.16): 3–60 Ethiopic or Latin letters, spaces and `. ' -`, starting with a letter. */
+function claimNameOk(name: unknown, rule: S["TextRule"]): boolean {
+  if (typeof name !== "string") return false;
+  const length = [...name].length;
+  return (
+    length >= rule.minLength && length <= rule.maxLength && new RegExp(rule.pattern, "u").test(name)
+  );
+}
+
 export function createHandlers({ ctx, http, db, now }: HandlerKit) {
   /**
    * The signed-in winner's claim, else undefined (0.11.0: everyone else gets 403 FORBIDDEN, also for a drop without
@@ -46,18 +55,31 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
       serve(ctx, "POST /awards/{dropId}/claim", info, async () => {
         const claim = winnersClaim(info.request, info.params.dropId);
         if (!claim) return problemResponse(403, "FORBIDDEN");
-        // 0.11.0: the body is exact, and the number an Ethiopian mobile one in ASCII digits.
+        // 0.13.16: the body's rules first (only `contactPhone` and `recipientName`; an Ethiopian mobile number in ASCII
+        // digits; a name inside `GET /config` `claimName`, never null), then the state, then the name (F32b plan D12).
         const body: unknown = await info.request.json().catch(() => null);
         const fields = body && typeof body === "object" ? Object.keys(body) : [];
-        const { contactPhone } = (body ?? {}) as { contactPhone?: unknown };
+        const { contactPhone, recipientName } = (body ?? {}) as {
+          contactPhone?: unknown;
+          recipientName?: unknown;
+        };
+        const sentName = fields.includes("recipientName");
         if (
-          fields.length !== 1 ||
+          !fields.includes("contactPhone") ||
+          fields.some((field) => field !== "contactPhone" && field !== "recipientName") ||
           typeof contactPhone !== "string" ||
-          !/^\+251[79][0-9]{8}$/.test(contactPhone)
+          !/^\+251[79][0-9]{8}$/.test(contactPhone) ||
+          (sentName && !claimNameOk(recipientName, db().config.claimName))
         )
           return problemResponse(422, "VALIDATION");
         if (pastDeadline(claim) || !PHONE_CHANGEABLE.has(claim.status))
           return problemResponse(409, "INVALID_STATE");
+        const kycName = db().me.displayName !== null;
+        if (kycName && sentName) return problemResponse(422, "NAME_LOCKED");
+        if (!kycName && !sentName && claim.confirmedAt === null)
+          return problemResponse(422, "NAME_REQUIRED");
+        // A typed name replaces the one before; left out, it is kept.
+        if (sentName) claim.recipientName = recipientName as string;
         claim.contactPhone = contactPhone;
         if (claim.status === "UNCLAIMED") {
           claim.status = "DETAILS_CONFIRMED";

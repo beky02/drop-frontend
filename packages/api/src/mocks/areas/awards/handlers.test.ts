@@ -1,0 +1,105 @@
+// The claim on the mock (F32b plan D12, contract 0.13.16): a phone account types the recipient's name on its first
+// call, a telebirr KYC name is read-only, and the checks run in the contract's order: the body's rules (422 VALIDATION),
+// then the state (409 INVALID_STATE), then the name (422 NAME_REQUIRED / NAME_LOCKED).
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { createApiClient } from "../../../client";
+import { idempotencyHeader, newIdempotencyKey } from "../../../idempotency";
+import { toProblem, unwrap } from "../../../problem";
+import { FIXTURE_IDS, MOCK_BASE_URL } from "../../index";
+import { setupMockServer } from "../../node";
+
+const mock = setupMockServer({ now: () => new Date("2026-11-20T11:45:30.000Z") });
+beforeAll(() => mock.listen());
+afterEach(() => mock.reset());
+afterAll(() => mock.close());
+
+const api = createApiClient({
+  baseUrl: MOCK_BASE_URL,
+  getToken: () => "mock-access-token-for-tests",
+});
+const { won } = FIXTURE_IDS;
+const PHONE = "+251912345142";
+
+const claim = (body: Record<string, unknown>) =>
+  unwrap(
+    api.POST("/awards/{dropId}/claim", {
+      params: { path: { dropId: won }, header: idempotencyHeader(newIdempotencyKey()) },
+      body: body as { contactPhone: string },
+    }),
+  );
+const refused = (body: Record<string, unknown>) =>
+  claim(body).then(
+    () => null,
+    (error: unknown) => toProblem(error).code,
+  );
+const read = () => unwrap(api.GET("/awards/{dropId}", { params: { path: { dropId: won } } }));
+
+/** A phone account: no KYC name, so the claim's name is typed (0.13.16). */
+function phoneAccount() {
+  mock.db.me.displayName = null;
+  mock.db.claims[won]!.recipientName = null;
+}
+
+describe("POST /awards/{dropId}/claim with a typed name (mock, F32b)", () => {
+  it("a phone account's claim is nameless and its name editable until it is confirmed", async () => {
+    phoneAccount();
+    expect(await read()).toMatchObject({
+      recipientName: null,
+      nameEditable: true,
+      detailsEditable: true,
+    });
+  });
+
+  it("its first call needs the name (NAME_REQUIRED); with it, the claim is confirmed under that name", async () => {
+    phoneAccount();
+    expect(await refused({ contactPhone: PHONE })).toBe("NAME_REQUIRED");
+    const answer = await claim({ contactPhone: PHONE, recipientName: "Selam Bekele" });
+    expect(answer).toMatchObject({
+      status: "DETAILS_CONFIRMED",
+      recipientName: "Selam Bekele",
+      nameEditable: true,
+    });
+    expect(answer.confirmedAt).not.toBeNull();
+  });
+
+  it("a later call may leave the name out (kept) or send a new one (replaces it)", async () => {
+    phoneAccount();
+    await claim({ contactPhone: PHONE, recipientName: "Selam Bekele" });
+    expect((await claim({ contactPhone: "+251911000001" })).recipientName).toBe("Selam Bekele");
+    expect((await claim({ contactPhone: PHONE, recipientName: "ሰላም በቀለ" })).recipientName).toBe(
+      "ሰላም በቀለ",
+    );
+  });
+
+  it("a name outside config.claimName, or null, is VALIDATION, before the state and the name", async () => {
+    phoneAccount();
+    for (const recipientName of ["Se", "1Selam", "Selam_42", "S".repeat(61), null, 42]) {
+      expect(await refused({ contactPhone: PHONE, recipientName })).toBe("VALIDATION");
+    }
+    expect(await refused({ contactPhone: PHONE, recipientName: "Selam Bekele", extra: 1 })).toBe(
+      "VALIDATION",
+    );
+    // The body's rules before the state: a bad name on a delivered claim is still VALIDATION.
+    mock.db.claims[won]!.status = "DELIVERY_AGREED";
+    expect(await refused({ contactPhone: PHONE, recipientName: "1" })).toBe("VALIDATION");
+    expect(await refused({ contactPhone: PHONE })).toBe("INVALID_STATE");
+  });
+
+  it("a KYC name is read-only: sending any name is NAME_LOCKED, after the state", async () => {
+    expect(await read()).toMatchObject({ recipientName: "Selam Tesfaye", nameEditable: false });
+    expect(await refused({ contactPhone: PHONE, recipientName: "Selam Tesfaye" })).toBe(
+      "NAME_LOCKED",
+    );
+    expect((await claim({ contactPhone: PHONE })).recipientName).toBe("Selam Tesfaye");
+    mock.db.claims[won]!.status = "DELIVERY_AGREED";
+    expect(await refused({ contactPhone: PHONE, recipientName: "Selam Tesfaye" })).toBe(
+      "INVALID_STATE",
+    );
+  });
+
+  it("the typed name never reaches the mock's request log", async () => {
+    phoneAccount();
+    await claim({ contactPhone: PHONE, recipientName: "Selam Bekele" });
+    expect(JSON.stringify(mock.log)).not.toContain("Selam Bekele");
+  });
+});

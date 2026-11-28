@@ -120,6 +120,8 @@ export function closeDrop(db: MockDb, dropId: string, close: DropClose): void {
     nameEditable: db.me.displayName === null,
     detailsEditable: true,
     confirmedAt: null,
+    // B23c: the delivery photo is hidden until the winner opts in (PUT …/photo-consent).
+    showDeliveryPhoto: false,
     contactPhone: OWN_PHONE,
     attempts: 0,
     lastAttemptAt: null,

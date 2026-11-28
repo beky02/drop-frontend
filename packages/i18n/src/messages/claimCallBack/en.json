@@ -1,1 +1,11 @@
-{}
+{
+  "title": "We'll call you",
+  "s1": "We call you",
+  "s2": "We agree a delivery time and place",
+  "status": "See prize status",
+  "edit": "Change name or phone",
+  "body": "Our team will call {name} on this number to arrange delivery of your {product}.",
+  "s3": "You show an ID with this name and receive the prize",
+  "from": "Calls come from <b>{phone}</b>",
+  "never": "We'll never ask for your telebirr PIN."
+}
