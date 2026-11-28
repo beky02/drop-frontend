@@ -7,6 +7,7 @@
 // sheet (design-spec §2.8). Nothing shows joined, a lower balance or a charge before the server
 // says so. The drop's socket (lifecycle or lobby) gives the server's now and, on a start, pause or end, a fresh read.
 import {
+  dropMeQuery,
   dropQuery,
   meQuery,
   queryKeys,
@@ -174,6 +175,11 @@ function Detail({
       : serverNowMs({ clientNowMs: clientNow, serverOffsetMs: live.serverOffsetMs ?? 0 });
   const join = useJoin(drop.id, { api, session, ...(sendsAck === undefined ? {} : { sendsAck }) });
   const [refusal, setRefusal] = useState<(JoinRefusal & { nothingCharged: boolean }) | null>(null);
+  /**
+   * A join of this screen whose answer couldn't say (lost, or a code that may have acted): the server's re-read decides.
+   * Registered → on as a 201 goes (F28b AC5); the toast's entry is the server's (`GET /drops/{id}/me`), never the tap.
+   */
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [closed, setClosed] = useState<ClosedAnswer | null>(null);
   const share = useShareDrop(drop.id, { api, enabled: signedIn });
   const push = useToasts((state) => state.push);
@@ -236,24 +242,52 @@ function Detail({
     router.replace(`/drop/?${query.toString()}`, { scroll: false });
   };
 
+  /** After the server said the user is in: a live drop's room with the join toast, else You're in (C4, F27c). */
+  const goOn = (entryPaidSantim: number) => {
+    if (drop.status === "LIVE") {
+      push({
+        title: join_("sheet.toastTitle"),
+        body: join_("sheet.toastBody", { entry: etb(entryPaidSantim) }),
+        tone: "success",
+      });
+      router.push(links.live);
+    } else {
+      router.push(links.joined);
+    }
+  };
+
+  // The join's own refetch (`useJoin`'s settle) brings the drop as registered: the user is in, as a 201 says.
+  const mine = useQuery({
+    ...dropMeQuery(api, drop.id),
+    enabled: signedIn && unconfirmed && drop.isRegistered === true,
+  });
+  const confirmedEntry = unconfirmed && drop.isRegistered === true ? mine.data : undefined;
+  // This render's drop and links, for the answer that confirms (as `shown` above).
+  const latestGoOn = useRef(goOn);
+  useEffect(() => {
+    latestGoOn.current = goOn;
+  });
+  /** The confirmed join went on already: once per Pay. */
+  const wentOn = useRef(false);
+  useEffect(() => {
+    if (!confirmedEntry?.isRegistered || wentOn.current) return;
+    wentOn.current = true;
+    latestGoOn.current(confirmedEntry.entryPaidSantim);
+  }, [confirmedEntry]);
+
   const pay = (acknowledge: boolean) => {
     setRefusal(null);
+    wentOn.current = false;
     join.join(
       {
         onSuccess: (result) => {
-          if (drop.status === "LIVE") {
-            push({
-              title: join_("sheet.toastTitle"),
-              body: join_("sheet.toastBody", { entry: etb(result.entryFeeSantim) }),
-              tone: "success",
-            });
-            router.push(links.live);
-          } else {
-            router.push(links.joined); // You're in (C4, F27c)
-          }
+          setUnconfirmed(false);
+          goOn(result.entryFeeSantim);
         },
         onError: (error, variables) => {
           const answer = joinRefusal(error, variables.attempts.mayHaveCharged);
+          // An answer that may have charged: the re-read says whether the user is in (above).
+          setUnconfirmed(!answer.nothingCharged);
           if (answer.view === "closed") {
             const now = shown.current;
             setClosed(
