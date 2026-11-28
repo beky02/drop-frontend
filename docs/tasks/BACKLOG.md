@@ -94,6 +94,10 @@ touch. Proposed for F12. Not decided yet.
   fixture that appends LAST. Any other sync after drop-backend merges B26a breaks core-ts' golden tests until F37: take
   drop-backend at `b35ab73` via `CONTRACTS_SRC` or ship with F37. `hash_chain_cases.csv`, `daily_root_cases.csv`
   unchanged (four phases).
+- [ ] **Contract 0.13.14 (drop-backend's B23e, `2a0e1bf`): the share page is served** (`/d/{code}`: Open Graph HTML, then a
+  302 to `/drop?code=`, cached 60 s); `/drops/{dropId}/share`'s url points at it; `Config.links.shareHost`. F31 (share
+  sheet, Winners) syncs it, after F37's 0.13.13; request 013 is in-contract. Next on drop-backend: B21a (players-only
+  room, 0.13.15) and B27b (`make dev` migrates first, `make seed-drop`).
 - [ ] **Contract 0.13.10 (drop-backend's B23a, `b35ab73`): `GET /winners` is served** (cursor paging, `q` search that
   never matches a phone, the `Winner` shape, the masked phone only if the winner opted in). F31 (Winners) syncs it
   first, on top of F23b's 0.13.9. Still unbuilt: `deliveryPhotoUrl` (B23c), `MyDropState.bids` receipts (B23b), the
