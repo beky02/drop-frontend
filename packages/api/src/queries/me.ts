@@ -1,5 +1,5 @@
 // The `me` area's reads (`/me…`, F22a's path rule): the user's own profile and drops, and the preferences write.
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import type { Middleware } from "openapi-fetch";
 import type { ApiClient } from "../client";
 import { idempotencyHeader, type IdempotencyKey } from "../idempotency";
@@ -14,6 +14,8 @@ const keys = {
   me: ["me"] as const,
   /** `GET /me/drops?tab=`: the user's own drops (B22). */
   myDrops: (tab: MyDropsTab) => ["myDrops", tab] as const,
+  /** My drops' pages (F30b): under the tab's key, so invalidating the tab refreshes both. */
+  myDropsPages: (tab: MyDropsTab) => ["myDrops", tab, "pages"] as const,
 };
 
 /** `me`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
@@ -35,6 +37,25 @@ export function myDropsQuery(api: ApiClient, tab: MyDropsTab) {
   return queryOptions({
     queryKey: keys.myDrops(tab),
     queryFn: ({ signal }) => unwrap(api.GET("/me/drops", { params: { query: { tab } }, signal })),
+  });
+}
+
+/**
+ * My drops' pages (`GET /me/drops?tab=&cursor=`, B22; F30b): pages of 20, the next one from the last page's
+ * `nextCursor` with the same tab, until it is null.
+ */
+export function myDropsPagesQuery(api: ApiClient, tab: MyDropsTab) {
+  return infiniteQueryOptions({
+    queryKey: keys.myDropsPages(tab),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) =>
+      unwrap(
+        api.GET("/me/drops", {
+          params: { query: { tab, ...(pageParam === null ? {} : { cursor: pageParam }) } },
+          signal,
+        }),
+      ),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 }
 

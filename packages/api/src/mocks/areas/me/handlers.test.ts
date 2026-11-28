@@ -5,6 +5,7 @@ import { idempotencyHeader, newIdempotencyKey } from "../../../idempotency";
 import { unwrap } from "../../../problem";
 import { FIXTURE_IDS, MOCK_BASE_URL, createMockApi } from "../../index";
 import { setupMockServer } from "../../node";
+import { dropCode } from "../drops/fixtures";
 import { ETB, LADDER } from "../sample";
 import { applyMockUser, checkMockUser } from "./store";
 
@@ -125,5 +126,61 @@ describe("PATCH /me/handle's refusals (mock)", () => {
     expect(() => mock.use("handle:HANDLE_CHANGE_TOO_SOON", { nextChangeAt: "soon" })).toThrow(
       /RFC 3339/,
     );
+  });
+});
+
+describe("GET /me/drops' pages and outcomes (F30b)", () => {
+  /** `n` more joined upcoming drops, copies of the LG TV with their own ids (the sample has six drops). */
+  const joinMore = (n: number) => {
+    const tv = mock.db.drops[lgTv]!;
+    for (let i = 0; i < n; i++) {
+      const id = `d0000000-0000-4000-8000-${String(900 + i).padStart(12, "0")}`;
+      mock.db.drops[id] = {
+        ...structuredClone(tv),
+        id,
+        code: dropCode(id),
+        startAt: new Date(Date.parse(tv.startAt) + (i + 1) * 3_600_000).toISOString(),
+      };
+      mock.db.myDrops[id] = {
+        registeredAt: "2026-11-20T10:00:00.000Z",
+        entryPaidSantim: tv.entryFeeSantim,
+        bidsUsed: 0,
+        spentSantim: tv.entryFeeSantim,
+      };
+    }
+  };
+  const page = (tab: "active" | "finished", cursor?: string) =>
+    api.GET("/me/drops", { params: { query: { tab, ...(cursor ? { cursor } : {}) } } });
+
+  it("pages of 20: the next cursor gives the rest once, then null; no row twice", async () => {
+    joinMore(23); // 24 active rows with the live Galaxy
+    const first = await unwrap(page("active"));
+    expect(first.items).toHaveLength(20);
+    expect(first.nextCursor).not.toBeNull();
+    const second = await unwrap(page("active", first.nextCursor!));
+    expect(second.items).toHaveLength(4);
+    expect(second.nextCursor).toBeNull();
+    const ids = [...first.items, ...second.items].map((row) => row.dropId);
+    expect(new Set(ids).size).toBe(24);
+  });
+
+  it("a cursor from the other tab, or a malformed one, is 422 VALIDATION", async () => {
+    joinMore(23);
+    const { nextCursor } = await unwrap(page("active"));
+    for (const cursor of [nextCursor!, "nope"]) {
+      const answer = await page("finished", cursor);
+      expect(answer.response.status).toBe(422);
+      expect(answer.error).toMatchObject({ code: "VALIDATION" });
+    }
+  });
+
+  it("a won row carries its claim's status (F26a C3); a lost row none", async () => {
+    const { items } = await unwrap(page("finished"));
+    const wonRow = items.find((row) => row.dropId === won)!;
+    expect(wonRow.outcome).toMatchObject({ won: true, claimStatus: mock.db.claims[won]!.status });
+    expect(items.find((row) => row.dropId === lost)!.outcome).toMatchObject({
+      won: false,
+      claimStatus: null,
+    });
   });
 });

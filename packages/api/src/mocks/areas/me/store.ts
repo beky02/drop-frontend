@@ -131,7 +131,8 @@ export function myDropRows(db: MockDb, tab: "active" | "finished"): S["MyDropRow
           : {
               won: result?.mine?.won ?? false,
               refundedSantim: result?.refundedSantim ?? 0,
-              claimStatus: null,
+              // The prize claim's status when the user won (F26a C3, F30b), else null.
+              claimStatus: result?.mine?.won ? (db.claims[dropId]?.status ?? null) : null,
             },
     };
     return [{ row, closedAt: result?.closedAt ?? null }];
@@ -147,6 +148,30 @@ export function myDropRows(db: MockDb, tab: "active" | "finished"): S["MyDropRow
     : rows
         .sort((a, b) => Date.parse(b.closedAt ?? "0") - Date.parse(a.closedAt ?? "0"))
         .map(({ row }) => row);
+}
+
+/** `GET /me/drops`' page size (the contract: pages of 20). */
+export const MY_DROPS_PAGE = 20;
+
+/**
+ * One page of `GET /me/drops` (F30b): `cursor` is the mock's own opaque `<tab>:<offset>`, valid only with its tab. A
+ * malformed cursor, or one from the other tab, is `null` here: the handler answers 422 VALIDATION (the contract).
+ */
+export function myDropsPage(
+  db: MockDb,
+  tab: "active" | "finished",
+  cursor: string | null,
+): { items: S["MyDropRow"][]; nextCursor: string | null } | null {
+  let offset = 0;
+  if (cursor !== null) {
+    const match = /^(active|finished):(\d{1,6})$/.exec(cursor);
+    if (!match || match[1] !== tab) return null;
+    offset = Number(match[2]);
+  }
+  const rows = myDropRows(db, tab);
+  const items = rows.slice(offset, offset + MY_DROPS_PAGE);
+  const next = offset + MY_DROPS_PAGE;
+  return { items, nextCursor: next < rows.length ? `${tab}:${next}` : null };
 }
 
 /** The user's own record as it is now (a copy). */
