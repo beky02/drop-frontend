@@ -27,7 +27,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { GenericError } from "../../components/generic-error";
 import { useConfig } from "../../config/use-config";
-import { API_MODE, api as appApi, session as appSession } from "../../lib/api";
+import { api as appApi, session as appSession } from "../../lib/api";
 import { dropHref } from "../../lib/links";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
@@ -35,7 +35,7 @@ import { useSettledSession } from "../../lib/use-settled-session";
 import { useToasts } from "../../state/toasts";
 import { JoinSheet } from "../join/join-sheet";
 import { joinRefusal, type JoinRefusal } from "../join/join-view";
-import { sendsAckIn, useJoin } from "../join/use-join";
+import { useJoin } from "../join/use-join";
 import { BidPricesSheet } from "./components/bid-prices-sheet";
 import { detailBar } from "./cta";
 import {
@@ -52,8 +52,6 @@ import { useShareDrop } from "./use-share";
 export interface DropDetailDeps {
   api?: ApiClient;
   session?: Session;
-  /** Whether the server takes the tick's body (tests; the app's default is `useJoin`'s). */
-  sendsAck?: boolean;
 }
 
 type Sheet = "join" | "prices" | null;
@@ -67,19 +65,11 @@ export function DropDetailRoute(deps: DropDetailDeps) {
   );
 }
 
-function DetailFromUrl({ api = appApi, session = appSession, sendsAck }: DropDetailDeps) {
+function DetailFromUrl({ api = appApi, session = appSession }: DropDetailDeps) {
   const drop = useDropId(api);
   switch (drop.kind) {
     case "id":
-      return (
-        <DropDetailScreen
-          key={drop.id}
-          id={drop.id}
-          api={api}
-          session={session}
-          sendsAck={sendsAck}
-        />
-      );
+      return <DropDetailScreen key={drop.id} id={drop.id} api={api} session={session} />;
     case "resolving":
       return <DetailLoading />;
     case "error":
@@ -94,17 +84,7 @@ function DetailFromUrl({ api = appApi, session = appSession, sendsAck }: DropDet
   }
 }
 
-function DropDetailScreen({
-  id,
-  api,
-  session,
-  sendsAck,
-}: {
-  id: string;
-  api: ApiClient;
-  session: Session;
-  sendsAck?: boolean;
-}) {
+function DropDetailScreen({ id, api, session }: { id: string; api: ApiClient; session: Session }) {
   const { settled, signedIn } = useSettledSession(session);
   const drop = useQuery({ ...dropQuery(api, id, signedIn), enabled: settled });
   if (drop.data) {
@@ -115,7 +95,6 @@ function DropDetailScreen({
         signedIn={signedIn}
         api={api}
         session={session}
-        sendsAck={sendsAck}
       />
     );
   }
@@ -142,7 +121,6 @@ function Detail({
   signedIn,
   api,
   session,
-  sendsAck,
 }: {
   drop: Schemas["DropDetail"];
   /** When the drop was last read: a JOIN_CLOSED answer holds only until it is read again. */
@@ -150,7 +128,6 @@ function Detail({
   signedIn: boolean;
   api: ApiClient;
   session: Session;
-  sendsAck?: boolean;
 }) {
   const t = useT("dropDetail");
   const join_ = useT("join");
@@ -173,7 +150,7 @@ function Detail({
     clientNow === null
       ? null
       : serverNowMs({ clientNowMs: clientNow, serverOffsetMs: live.serverOffsetMs ?? 0 });
-  const join = useJoin(drop.id, { api, session, ...(sendsAck === undefined ? {} : { sendsAck }) });
+  const join = useJoin(drop.id, { api, session });
   const [refusal, setRefusal] = useState<(JoinRefusal & { nothingCharged: boolean }) | null>(null);
   /**
    * A join of this screen whose answer couldn't say (lost, or a code that may have acted): the server's re-read decides.
@@ -416,7 +393,6 @@ function Detail({
           mode={drop.status === "LIVE" ? "live" : "pay"}
           balanceSantim={balance}
           acknowledged={me.data?.entryFeeAcknowledged === true}
-          remembersTick={sendsAck ?? sendsAckIn(API_MODE)}
           saferPlay={config.flags.saferPlay}
           limits={me.data?.limits ?? null}
           refusal={refusal}

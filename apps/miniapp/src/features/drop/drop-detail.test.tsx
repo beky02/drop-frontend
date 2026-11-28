@@ -65,7 +65,7 @@ async function open(
     mocked: true,
     locale,
     copy: PAGE_MESSAGES.drop,
-    route: (deps) => <DropDetailRoute api={deps.api} session={deps.session} sendsAck />,
+    route: (deps) => <DropDetailRoute api={deps.api} session={deps.session} />,
     ...(delay ? { delay } : {}),
   });
   await run(300);
@@ -82,6 +82,8 @@ describe("Detail's join sheet (F27b)", () => {
     });
     const pay = within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" });
     expect(pay).toHaveAttribute("aria-disabled", "true");
+    // The server records the tick (0.13.18): asked only on the first join, said always (the gate went, review C6).
+    expect(within(sheet()).getByText("(Asked only on your first join.)")).toBeInTheDocument();
     fireEvent.click(within(sheet()).getByRole("checkbox", { name: /Entry fees aren't refunded/ }));
     expect(pay).not.toHaveAttribute("aria-disabled", "true");
     fireEvent.click(pay);
