@@ -54,6 +54,9 @@ Owner's notes:
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
 - **PM, 28 Nov 2026 (lanes):** lane A: F29 (waiting room, result), then F31 (Winners, share); lane B: F30b. Contract 0.13.14 on main
   since F37 (aa17b22); the real-backend smoke passes 8/8 (`make seed-drop` first).
+- **Owner's notes (28 Nov 2026, F29):** `waitingRoom.moved` only when `postponed` carries a new `startAt` (else re-read and
+  go to the result's refund); POSTPONED results show as cancelled with `result.refunded`; the FORFEITED line waits for
+  the owner's wording; F29's five no-new-copy proposals accepted. F29 splits: F29a Result, then F29b Waiting room.
 - **Owner's notes (28 Nov 2026, F30b):** no counts on My drops' tabs until the contract has totals; no "Reminder on" badge
   (no field); the empty state's "Join live" names the open live drop with its own fee, no button when none is open.
 - **Owner's notes (27 Nov 2026, F26b):** the Drops tab's chips cover Phones and TVs only (the board's labels);
@@ -167,9 +170,10 @@ Owner's notes:
 | [F28a](F28a/spec.md) | Live room V2: the room and the send | — | F27 | done |
 | [F28b](F28b/spec.md) | Live room V2: feedback and the demo panel | — | F28a | done |
 | [F29](F29/spec.md) | Waiting room and result | V2Waiting, V2Result, D1Won, D3Cancelled, D4NoWinner | F24, F25, F27 | todo |
-| [F30](F30/spec.md) | Me, My drops, language (F30a done; F30b open) | V2Me, V2MeStates, V2MeLanguage, V2MyDrops, … | F26 | in_progress |
+| [F30](F30/spec.md) | Me, My drops, language (F30a, F30b done; F30c open) | V2Me, V2MeStates, V2MeLanguage, V2MyDrops, … | F26 | in_progress |
 | [F30a](F30a/spec.md) | Me (H0) and the language sheet; /settings goes | — | F26 | done |
-| [F30b](F30b/spec.md) | My drops (G2) and the handle change | — | F30a, F23b | todo |
+| [F30b](F30b/spec.md) | My drops (G2) and the handle change | — | F30a, F23b | done |
+| [F30c](F30c/spec.md) | The handle change (split from F30b) | — | F30b | todo |
 | [F31](F31/spec.md) | Bid log, share sheet, Winners | A8BidLog, V2Share, V2Winners | F27, F29 | todo |
 | [F32](F32/spec.md) | Notifications inbox and claim | V2Notifications, V2NotificationsEmpty, E1Confirm, … | F30 | todo |
 | [F33](F33/spec.md) | Login: welcome, phone, code, new account, logout | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F30, F31 | todo |

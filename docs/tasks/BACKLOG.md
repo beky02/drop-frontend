@@ -78,6 +78,16 @@ touch. Proposed for F12. Not decided yet.
 - [ ] **Tooling: the mini-app typecheck reads stale `.next/types`.** A long-running `pnpm dev` in the main checkout left
   `.next/types/validator.ts` naming the removed `app/settings/page.js`, so `tsc` failed after F30a until `next typegen`.
   Make `typecheck` run `next typegen && tsc --noEmit` (or exclude `.next/types` from tsconfig and run typegen in build).
+- [ ] **Contract 0.13.16 (drop-backend's B23d, `4a08492`): the claim's recipient name (O16).** `Claim` gains
+  `recipientName`, `nameEditable`, `detailsEditable`, `confirmedAt`; the name is redacted in every log. The next sync takes
+  it with 0.13.15; F32 (notifications and claim) builds the screen. The dev stack ran migration 0017 (28 Nov).
+- [ ] **The next contract sync (0.13.15, drop-backend's B21a, `4bf5bab`): the live socket is players-only.** Tickets only
+  for a signed-in session (401 without one, a per-user 429, a 503); on `sub` a registered player gets the room, anyone
+  else a `lobby` snapshot plus `lobby.tick` (at most 1/s, on change) while LIVE or PAUSED; a SCHEDULED drop sends
+  lifecycle only. Our live client already asks for no ticket without a session (F23) and shows the lobby (F23a), so
+  the sync is marks, schema and mocks; the next task to start takes it (the owner: whatever drop-backend's main has).
+  Coming: B21b (bid log and `log.csv` refused to non-players while LIVE; `paused` with `pausedAt` + `remainingMs`,
+  request 005), B21c (the 3 s bid decision ceiling).
 - [ ] **F34 (Transactions search, H2):** `GET /wallet/ledger?q=` matches a reference prefix ignoring case, or a typed
   drop code read as by-code reads it (`DR-7K2Q9`, `7K2Q9`, `DR7K2Q9`) for that drop's entry fee, bids and refunds; nothing
   else (the PM's answer to drop-backend's B24, 28 Nov 2026). Send the trimmed text as typed; the mock follows the contract.
