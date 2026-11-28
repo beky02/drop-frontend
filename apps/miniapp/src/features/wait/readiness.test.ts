@@ -113,3 +113,35 @@ describe("readiness (AC 1)", () => {
     expect(() => readiness({ ...joined, bidsUsed: 11, balanceSantim: 7500 })).toThrow(RangeError);
   });
 });
+
+// F29b AC5: Get ready's "covers N of M" — N from a non-default ladder and balance, M from `maxBids` (0.13.14), else the
+// ladder's length.
+describe("readiness: N of M (F29b AC5)", () => {
+  /** A drop's own ladder (not the default): ETB 1, 2.50, 4, 7, 12 after an ETB 5 entry. */
+  const OWN = [100, 250, 400, 700, 1200];
+  const own = { ladderSantim: OWN, entryFeeSantim: 500, spentSantim: 500, bidsUsed: 0 };
+
+  it("ETB 8 covers 3 of the 5 bids (1 + 2.50 + 4 = 7.50; the fourth would be 14.50); M is the ladder's length", () => {
+    expect(readiness({ ...own, balanceSantim: 800 })).toMatchObject({ total: 5, covered: 3 });
+  });
+
+  it("M from maxBids when the drop sets fewer bids than its ladder has", () => {
+    expect(readiness({ ...own, balanceSantim: 800, maxBids: 4 })).toMatchObject({
+      total: 4,
+      covered: 3,
+      remainingSantim: 1450, // the four fees: what the rest can cost
+    });
+    expect(readiness({ ...own, balanceSantim: 100_000, maxBids: 4 })).toMatchObject({
+      total: 4,
+      covered: 4,
+      neededSantim: 0,
+    });
+  });
+
+  it("maxBids the server's own count: more than the ladder or fewer than the bids used is no card, not a made-up line", () => {
+    expect(readiness({ ...own, balanceSantim: 800, maxBids: 6 })).toBeNull();
+    expect(
+      readiness({ ...own, spentSantim: 850, bidsUsed: 2, balanceSantim: 800, maxBids: 1 }),
+    ).toBeNull();
+  });
+});

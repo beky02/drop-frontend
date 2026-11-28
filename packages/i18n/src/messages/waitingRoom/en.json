@@ -1,1 +1,18 @@
-{}
+{
+  "title": "Waiting room",
+  "startsIn": "Starts in",
+  "when": "{date} · {people, plural, one {# person} other {# people}} in",
+  "ready": "Get ready",
+  "topup": "Top up",
+  "btnNote": "The bid button appears here when the drop starts.",
+  "btn": "Starts in {clock}",
+  "c": {
+    "0": "Entry paid · {entry}",
+    "1": "Your {balance} covers {covered} of your {maxBids} bids",
+    "2": "Your first bid is {firstBid}, then a little more each time (up to {maxBid})",
+    "3": "Every bid puts the clock back. The last bid before 0:00 wins.",
+    "4": "Alerts on. We'll text you 15 minutes before it starts."
+  },
+  "moved": "This drop moved to {when}. Your entry carries over and isn't refunded, even if you can't make the new time.",
+  "demoLow": "Your demo balance is used up. Ask the DROP team for more."
+}

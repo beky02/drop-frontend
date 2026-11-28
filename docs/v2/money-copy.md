@@ -47,6 +47,8 @@ luck, jackpot, win big.
   machine against what the owner saw). The no-bids cancelled line and the no-winner line wait for their Amharic.
 - **28 Nov 2026, the owner (F32):** the inbox's outbid, refund and moved rows and the DROP_POSTPONED SMS (Amharic to
   the native review), checked by machine.
+- **28 Nov 2026, the owner (F32):** `notifications.demo` "{amount} added to your balance" with the sub "Demo money", in F32's
+  copy table (`docs/tasks/F32/copy.md`, generated from the branch's files); its Amharic goes to the native review.
 
 ## 1. Join sheet (C2) and You're in (C4)
 

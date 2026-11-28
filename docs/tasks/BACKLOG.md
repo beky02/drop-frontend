@@ -53,6 +53,7 @@ touch. Proposed for F12. Not decided yet.
 | F23b | `2be1852` | quality Q1 MAJOR | the commit after `2be1852`, proven, not re-reviewed |
 | F27c | `70092d6` | quality Q1, Q2, live-clock L1 MAJOR | `cabf796` (Q1: a failed refetch after C4 keeps what it showed; Q2: a failed wallet read offers Try again; L1: the socket tests ported), proven, not re-reviewed. The real-backend join flow is written, not run (drop-backend down) |
 | F28a | the six-reviewer panel | MAJOR M1/Q1/L2, D1, D2, L1, S1/D3 and MINORs | `7b247ee`, `2bcd5b8`, `72223ca` (the bid toast once per answer; the leader block's own lead; the feed's 48 px link; the live join into the room with its toast), proven, not re-reviewed. Merged back after the revert via the revert-of-revert `7760db2` |
+| F29b | the six-reviewer panel | BLOCKERs S1=M2 (max spend missing), L1 (a stale moved start beat the snapshot), 1 more; MAJORs Q1, Q2 and 3 more | `01690dd`, each proven red then green; **three BLOCKER fixes not re-reviewed** (the owner's rule). Re-review: money, live-clock, quality on `features/wait/**` |
 
 ## 2. Waiting on someone outside this repo
 
@@ -78,6 +79,10 @@ touch. Proposed for F12. Not decided yet.
 - [ ] **Tooling: the mini-app typecheck reads stale `.next/types`.** A long-running `pnpm dev` in the main checkout left
   `.next/types/validator.ts` naming the removed `app/settings/page.js`, so `tsc` failed after F30a until `next typegen`.
   Make `typecheck` run `next typegen && tsc --noEmit` (or exclude `.next/types` from tsconfig and run typegen in build).
+- [ ] **Contract 0.13.18 (drop-backend's B20b, `a0a77ab`): the entry-fee tick is recorded once per account.** `Me.entryFeeAcknowledged`;
+  an un-ticked join answers 409 `ENTRY_FEE_ACK_REQUIRED` before the drop lock; the join body is optional. With it the
+  owner's "tick on every live join until B20" ends: the join sheet shows the tick only while `entryFeeAcknowledged` is
+  false. The next sync takes it (F31 with 0.13.17); read CHANGELOG 0.13.18's deploy order. Dev ran migration 0018.
 - [ ] **F31 syncs contract 0.13.17 (drop-backend's B21b, `d9f4161`) first:** the bid log is for players only while LIVE or
   PAUSED (401 without a session, 403 `NOT_REGISTERED` for a non-player); `log.csv` answers 409 until the drop ends; WS
   `paused` carries `pausedAt` and `remainingMs` (request 005 → in-contract) with 005's ping rule. F30c already synced
@@ -126,6 +131,9 @@ touch. Proposed for F12. Not decided yet.
   drop code before calling by-code (paths are logged; `dropByCodeQuery` and `useDropId` from F25); pair the server
   deploy with our 0.13.7 sync (an older mini-app can't open the new `?code=` share links); request 012's images are
   left out when absent (show `image`).
+- [ ] **drop-backend, request 023** (the refunded amount on a DROP_CANCELLED notification; raised 28 Nov 2026 by F32a): **accepted**
+  the same day, lands with drop-backend's B22 (`Notification.params.amountSantim` on DROP_CANCELLED). Until it's synced, the
+  inbox's cancelled row shows "{product} drop was cancelled" only. Request 021 (a row's photo fallback) is accepted too, option (a) `MyDropRow.product.image`, with B22b; 023 lands with B22a (0.13.19).
 - [ ] **drop-backend, request 014** (top-up final status): blocks [F04g](F04g/spec.md) (F04e's part B and A3), which
   blocks real top-ups. More urgent since 24 Nov 2026: every bid is paid from the balance (ADR-F09).
 - [ ] **drop-backend, request [020](../contract-requests/020-repeat-while-in-progress.md)** (what a repeat of an

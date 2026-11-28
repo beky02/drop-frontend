@@ -54,6 +54,9 @@ Owner's notes:
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
 - **PM, 28 Nov 2026 (lanes):** lane A: F29 (waiting room, result), then F31 (Winners, share); lane B: F30b. Contract 0.13.14 on main
   since F37 (aa17b22); the real-backend smoke passes 8/8 (`make seed-drop` first).
+- **Owner's notes (28 Nov 2026, F32):** F32's 17 draft lines approved (`docs/tasks/F32/copy.md` on its branch; Amharic to the
+  native review); a cancelled drop's inbox row ships its first half until a contract request adds the refunded amount;
+  the call-back screen masks the claim's own `contactPhone` in the app. F32 splits: F32a (inbox, bell), F32b (claim).
 - **Owner's notes (28 Nov 2026, F30c):** the nickname sheet's 16 new lines approved (Amharic to the native review);
   "nickname" everywhere, the ✎ reads "Edit nickname"; `auth.nickHelp` left out (O15), F33 rewords it; no Suggest when
   renaming.
@@ -172,9 +175,9 @@ Owner's notes:
 | [F28](F28/spec.md) | Live room V2 (F28a, F28b done) | V2LiveJoined, V2Live, V2LiveLeading, V2LiveLoading, … | F27 | done |
 | [F28a](F28a/spec.md) | Live room V2: the room and the send | — | F27 | done |
 | [F28b](F28b/spec.md) | Live room V2: feedback and the demo panel | — | F28a | done |
-| [F29](F29/spec.md) | Waiting room and result (F29a done; F29b open) | V2Waiting, V2Result, D1Won, D3Cancelled, D4NoWinner | F24, F25, F27 | in_progress |
+| [F29](F29/spec.md) | Waiting room and result (F29a, F29b done) | V2Waiting, V2Result, D1Won, D3Cancelled, D4NoWinner | F24, F25, F27 | done |
 | [F29a](F29a/spec.md) | Result (G4) | — | F27 | done |
-| [F29b](F29b/spec.md) | Waiting room (C5) | — | F29a | todo |
+| [F29b](F29b/spec.md) | Waiting room (C5) | — | F29a | done |
 | [F30](F30/spec.md) | Me, My drops, language (F30a, F30b, F30c done) | V2Me, V2MeStates, V2MeLanguage, V2MyDrops, … | F26 | done |
 | [F30a](F30a/spec.md) | Me (H0) and the language sheet; /settings goes | — | F26 | done |
 | [F30b](F30b/spec.md) | My drops (G2) and the handle change | — | F30a, F23b | done |

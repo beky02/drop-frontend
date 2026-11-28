@@ -1,5 +1,10 @@
 "use client";
 
+// C5 the waiting room, V2 (F29b; boards.md §1): the prize, the countdown to the start on the server's clock with the
+// people in, and Get ready (the entry paid, N of M bids covered, the first bid, the clock rule, the SMS reminder when
+// on). Nothing here charges. The gate (F07a/F13/F23a, kept) decides who waits here and where they go: `started` → the
+// live room, replaced without a reload; an end or a postpone without a new start → the result (its refund); not
+// registered → Detail. A V2 postpone (`moved`, B25) keeps the user here with the new countdown and the moved banner.
 import {
   dropMeQuery,
   dropQuery,
@@ -10,37 +15,45 @@ import {
   type ApiClient,
   type Schemas,
 } from "@drop/api";
-import { useFormatDate, useFormatEtb, useT } from "@drop/i18n";
+import { useDateLine, useT } from "@drop/i18n";
+import { serverNowMs } from "@drop/core-ts";
 import { useLiveDrop, useLiveResync, type LiveDrop } from "@drop/live";
+import { ChevronLeftIcon, LockIcon, States, useNow } from "@drop/ui";
 import {
+  Banner,
   Button,
-  ChevronLeftIcon,
-  ProductRow,
-  SheetRows,
-  StartCountdown,
-  States,
-  Switch,
-  buttonClass,
-  noBreak,
-} from "@drop/ui";
+  EmptyState,
+  PrizeCard,
+  STICKY_ACTION_BAR_SPACE,
+  Skeleton,
+  StickyActionBar,
+  WalletChip,
+} from "@drop/ui/kit";
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
+import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
+import { dropHref } from "../../lib/links";
 import { reloadPage } from "../../lib/reload";
 import type { Session } from "../../lib/session";
+import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
-import { useV1DropId } from "../../lib/use-drop-id";
-import { useSmsReminders } from "../join/use-sms-reminders";
-import { TopupSheet } from "../topup/topup-sheet";
+import { ShellLink } from "../../shell/shell-link";
 import type { TopupFlowDeps } from "../topup/use-topup-flow";
 import { RoomBoundary } from "../live/room-boundary";
 import { useRoomUser } from "../live/use-room-user";
 import type { UserState } from "../live/user-state";
+import { GetReady, type CoverState } from "./components/get-ready";
+import { StartBoxes, useToStart } from "./components/start-boxes";
 import { waitLeaveFor } from "./leave-for";
 import { readiness } from "./readiness";
+
+/** Phase 2's top-up from Get ready (`flags.topup`): never in the first load, never rendered in phase 1 (F07b P1). */
+const TopupSheet = lazy(() =>
+  import("../topup/topup-sheet").then((module) => ({ default: module.TopupSheet })),
+);
 
 export interface WaitDeps {
   api?: ApiClient;
@@ -50,14 +63,14 @@ export interface WaitDeps {
 }
 type Deps = Required<Omit<WaitDeps, "topup">> & Pick<WaitDeps, "topup">;
 
-/** The contract's `DropId` is a UUID: anything else is neither fetched nor followed. */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Back goes to the Home tab a scheduled drop is listed on (as Detail's Back, plan D10). */
-const BACK = "/?tab=upcoming";
+/** Back goes to My drops, where the drop is listed (the board). */
+const BACK = "/me/drops/";
+/** The page part of a link, so the same way out by id and then by code isn't a second one. */
+const pageOf = (href: string): string => href.split("?")[0] ?? href;
 
 /**
- * `/drop/wait?id=` (static export: the id is a query param, read with `useSearchParams` inside `<Suspense>`). The
- * exported HTML shows the loading state with the page's heading until the script runs.
+ * `/drop/wait?code=` or `?id=` (static export: read with `useSearchParams` inside `<Suspense>`). The exported HTML shows
+ * the loading state with the page's heading until the script runs.
  */
 export function WaitRoute(deps: WaitDeps) {
   return (
@@ -83,31 +96,27 @@ function NoSession({ session }: { session: Session }) {
   );
 }
 
-function WaitFromUrl(deps: WaitDeps) {
-  // F21c's one reader of the drop in the URL (F23a): "" is a drop that isn't available (a `?code=` until F25).
-  const id = useV1DropId();
-  // Another drop is another waiting room: nothing of this one's state carries over.
-  return <WaitScreen key={id ?? ""} dropId={id} {...deps} />;
-}
-
-/**
- * B1 (design-spec §4, plan D1–D11): the page from `GET /drops/{id}`, refined by the live socket — its status and
- * count win, its server offset runs the countdown, its `you` feeds the readiness card. Nothing on it charges.
- */
-export function WaitScreen({
-  dropId,
-  api = appApi,
-  session = appSession,
-  topup,
-}: { dropId: string | null } & WaitDeps) {
-  if (dropId === null || !UUID.test(dropId)) {
+function WaitFromUrl({ api = appApi, session = appSession, topup }: WaitDeps) {
+  const drop = useDropId(api);
+  if (drop.kind === "resolving") return <WaitLoading />;
+  if (drop.kind === "error") {
+    return (
+      <Shell>
+        <Gutter>
+          <GenericError onRetry={drop.retry} busy={false} />
+        </Gutter>
+      </Shell>
+    );
+  }
+  if (drop.kind !== "id") {
     return (
       <Shell>
         <NotFound />
       </Shell>
     );
   }
-  return <WaitGate dropId={dropId} api={api} session={session} topup={topup} />;
+  // Another drop is another waiting room: nothing of this one's state carries over.
+  return <WaitGate key={drop.id} dropId={drop.id} api={api} session={session} topup={topup} />;
 }
 
 /**
@@ -121,15 +130,17 @@ function useAnsweredHere(queryKey: QueryKey): boolean {
 }
 
 /**
- * Decides what shows: the waiting room, a read state, or nothing but the way out (plan D3, D4). Once it leaves it
- * never shows the waiting room again, whatever arrives before the next page (AC 2).
+ * Decides what shows: the waiting room, a read state, or nothing but the way out (F07a D3, D4). Once it leaves it never
+ * shows the waiting room again, whatever arrives before the next page.
  */
 function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { settled, signedIn } = useSettledSession(session);
   const drop = useQuery({ ...dropQuery(api, dropId, signedIn), enabled: settled });
   const dropMe = useQuery({ ...dropMeQuery(api, dropId), enabled: signedIn });
-  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
+  // The wallet goes out with the drop's read, not after it (perf P3); useRoomUser reads it from the cache.
+  useQuery({ ...walletQuery(api), enabled: signedIn });
   // REST says SCHEDULED and not registered: that `sub` gets lifecycle messages only (0.13.0), no snapshot to wait for.
   const dropMeHere = useAnsweredHere(queryKeys.dropMe(dropId));
   const lifecycleOnly =
@@ -150,9 +161,11 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
   const restSaysNot = signedIn ? registeredNow === false : settled;
   const notRegistered =
     status !== null && restSaysNot && (snapshot === null || !snapshot.isRegistered);
+  // Every way out by the drop's code once it is known (F29b D2a), else its id.
+  const links = { id: dropId, code: drop.data?.code ?? null };
   const target =
-    waitLeaveFor({ status, end: live.end }, dropId) ??
-    (notRegistered ? `/drop/?id=${dropId}` : null);
+    waitLeaveFor({ status, end: live.end }, links) ??
+    (notRegistered ? dropHref("/drop", links) : null);
   // The card's user: the socket's `you`, or REST's once both its reads answered for this page and say joined.
   const user = room.user;
   const cardUser =
@@ -160,15 +173,29 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
       ? user
       : null;
 
-  // Sticky: from the render that decides to leave, the waiting room is gone for good (AC 2's "no flash").
+  // Sticky: from the render that decides to leave, the waiting room is gone for good (F07a AC 2's "no flash"). The same
+  // page by id and then by code isn't a second way out.
   const [leaving, setLeaving] = useState<string | null>(null);
-  if (target !== null && target !== leaving) setLeaving(target);
+  if (target !== null && (leaving === null || pageOf(target) !== pageOf(leaving))) {
+    setLeaving(target);
+  }
   const replaced = useRef<string | null>(null);
   useEffect(() => {
-    if (leaving === null || replaced.current === leaving) return;
-    replaced.current = leaving; // once per target, however often this runs (AC 2's "once")
+    if (leaving === null || replaced.current === pageOf(leaving)) return;
+    replaced.current = pageOf(leaving); // once per page, however often this runs (F07a AC 2's "once")
     router.replace(leaving);
   }, [leaving, router]);
+  // The drop changed under its cached read (an end, a cancel's or the funding gate's postpone, or a V2 move): marked
+  // stale, not read here, so the next page (the result, Detail) reads it fresh. Its `me` and the wallet are the live
+  // provider's to read again, spread over 0–2 s (contract 0.6.0; review Q2, C2).
+  const changed = live.end ?? live.moved;
+  useEffect(() => {
+    if (changed === null) return;
+    void queryClient.invalidateQueries({
+      queryKey: dropQuery(api, dropId, signedIn).queryKey,
+      refetchType: "none",
+    });
+  }, [changed, queryClient, api, dropId, signedIn]);
 
   // D5: the socket gives the lobby (0.13.0), or a non-player's snapshot (before B21), while REST says joined (joined
   // meanwhile): ask it again for the room, once per visit.
@@ -181,12 +208,14 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
     resync();
   }, [askAgain, resync]);
 
-  if (leaving !== null) return <Leaving toLive={leaving.startsWith("/drop/live/")} />;
+  if (leaving !== null) return <Leaving toLive={pageOf(leaving) === "/drop/live/"} />;
   if (live.stopped === "noSession") {
-    // No session, so no live ticket (0.13.0, F23 Q2): the sign-in error; Try again signs in again.
+    // No session, so no live ticket (0.13.0, F23 Q2; also 0.13.16's rule, F30c's sync): the sign-in error.
     return (
       <Shell>
-        <NoSession session={session} />
+        <Gutter>
+          <NoSession session={session} />
+        </Gutter>
       </Shell>
     );
   }
@@ -201,13 +230,15 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
     // 4409: the server closed this connection and the contract says not to reconnect, so no `started` can come.
     return (
       <Shell>
-        <GenericError
-          busy={false}
-          focusTitle
-          onRetry={() => {
-            if (navigator.onLine) reloadPage();
-          }}
-        />
+        <Gutter>
+          <GenericError
+            busy={false}
+            focusTitle
+            onRetry={() => {
+              if (navigator.onLine) reloadPage();
+            }}
+          />
+        </Gutter>
       </Shell>
     );
   }
@@ -218,10 +249,11 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
         live={live}
         dropId={dropId}
         user={cardUser}
+        dropMe={dropMeHere ? (dropMe.data ?? null) : null}
         userFailed={room.failed}
         onUserRetry={room.retry}
         userRetrying={room.retrying}
-        // A top-up has no live event: the socket is asked again for `you` (contract; plan D7).
+        // A top-up has no live event: the socket is asked again for `you` (contract; F07a D7).
         onPaid={resync}
         api={api}
         session={session}
@@ -235,11 +267,15 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
     return (
       <Shell>
         {code === "NETWORK" ? (
-          <States state="offline" onRetry={retry} retryBusy={drop.isFetching} />
+          <Gutter>
+            <States state="offline" onRetry={retry} retryBusy={drop.isFetching} />
+          </Gutter>
         ) : code === "NOT_FOUND" || code === "VALIDATION" ? (
           <NotFound />
         ) : (
-          <GenericError onRetry={retry} busy={drop.isFetching} />
+          <Gutter>
+            <GenericError onRetry={retry} busy={drop.isFetching} />
+          </Gutter>
         )}
       </Shell>
     );
@@ -247,80 +283,223 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
   return <WaitLoading />;
 }
 
-/** The page around every state: Back and the visible `h1`. */
-function Shell({ children }: { children: ReactNode }) {
-  const t = useT();
+/**
+ * The page around every state: the board's app bar (boards.md §1.3: back to My drops, the 20/26 title, the WalletChip in
+ * the room) on the paper, never cut: the kit's BackBar truncates its 22 px title, and "መጠባበቂያ ክፍል" didn't fit beside a
+ * four-digit balance (review D1). It wraps instead.
+ */
+function Shell({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  const t = useT("waitingRoom");
+  const common = useT("common");
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper px-4 pb-6">
-      <header className="grid min-h-14 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2">
-        <Link
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper">
+      <header className="sticky top-0 z-10 flex min-h-14 shrink-0 items-center gap-s-1 bg-paper pr-s-5 pl-s-1">
+        <ShellLink
           href={BACK}
-          prefetch={false}
-          aria-label={t("common.back")}
-          className="-ml-3 flex size-12 items-center justify-center rounded-full text-indigo focus-visible:outline-2 focus-visible:outline-indigo"
+          aria-label={common("back")}
+          className="flex size-12 shrink-0 items-center justify-center rounded-pill text-text focus-ring"
         >
           <ChevronLeftIcon className="size-6" />
-        </Link>
-        <h1 className="text-center text-title text-indigo">{t("wait.title")}</h1>
-        <span aria-hidden="true" />
+        </ShellLink>
+        <h1 className="min-w-0 flex-1 text-h3 text-text">{t("title")}</h1>
+        {right}
       </header>
       {children}
     </main>
   );
 }
 
+/** The page's side gutter around a state that brings none (review D2: Try again inside the 16 px margin). */
+function Gutter({ children }: { children: ReactNode }) {
+  return <div className="px-page-x">{children}</div>;
+}
+
 function WaitLoading() {
   return (
     <Shell>
-      <States state="loading" count={1} />
+      <div aria-busy="true" className="flex flex-col gap-s-4 px-page-x pt-s-2">
+        <Skeleton className="h-23 rounded-v2-card" />
+        <Skeleton className="h-34 rounded-v2-card" />
+        <Skeleton className="h-60 rounded-v2-card" />
+      </div>
     </Shell>
   );
 }
 
 /**
- * On the way out (AC 2): nothing of the waiting room. On the way to the live room it is the live room's own loading
- * state (its sr-only heading, the skeleton), so the next page takes over without a change.
+ * On the way out: nothing of the waiting room. On the way to the live room it is the live room's own loading state
+ * (its sr-only heading, a skeleton), so the next page takes over without a change.
  */
 function Leaving({ toLive }: { toLive: boolean }) {
   const t = useT();
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper px-4 pb-6">
-      <div className="min-h-13" />
-      <h1 className="sr-only">{toLive ? t("live.roomTitle") : t("wait.title")}</h1>
-      <States state="loading" count={1} />
+    <main aria-busy="true" className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper">
+      <h1 className="sr-only">{toLive ? t("live.roomTitle") : t("waitingRoom.title")}</h1>
+      <div className="h-14" />
+      <div className="flex flex-col gap-s-4 px-page-x pt-s-2">
+        <Skeleton className="h-23 rounded-v2-card" />
+        <Skeleton className="h-34 rounded-v2-card" />
+      </div>
     </main>
   );
 }
 
-/** No such drop (a 404, a 422, an id that isn't one, the socket's NOT_FOUND). */
+/**
+ * No such drop (a 404, a 422, a code that names none, the socket's NOT_FOUND). The socket's comes after the room was
+ * shown: its title takes focus, so the change is read (F07a A-review).
+ */
 function NotFound({ focusTitle = false }: { focusTitle?: boolean }) {
   const t = useT();
-  const heading = useRef<HTMLHeadingElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (focusTitle) heading.current?.focus({ preventScroll: true });
+    if (!focusTitle) return;
+    const title = box.current?.querySelector("h2");
+    title?.setAttribute("tabindex", "-1");
+    title?.focus({ preventScroll: true });
   }, [focusTitle]);
   return (
-    <section className="flex flex-col items-center gap-6 py-8 text-center">
-      <h2
-        ref={heading}
-        tabIndex={focusTitle ? -1 : undefined}
-        className="text-title text-indigo outline-none"
-      >
-        {t("detail.notFound")}
-      </h2>
-      <Link href={BACK} prefetch={false} className={buttonClass({ variant: "text", size: "md" })}>
-        {t("states.nextDrops")}
-      </Link>
-    </section>
+    <div ref={box} className="px-page-x">
+      <EmptyState
+        title={t("detail.notFound")}
+        cta={
+          <Button href="/drops/" Link={ShellLink}>
+            {t("states.nextDrops")}
+          </Button>
+        }
+      />
+    </div>
   );
 }
 
-/** B1 itself: the product, the countdown and count, the readiness card, the SMS switch. */
+/** "Starts in m:ss" on the disabled button, on the same countdown as the boxes (days first from one day). */
+function StartsIn({ startAt, serverOffsetMs }: { startAt: string; serverOffsetMs: number | null }) {
+  const t = useT("waitingRoom");
+  const wait = useT("wait");
+  const left = useToStart(startAt, serverOffsetMs);
+  const clock =
+    left === null
+      ? "–:––"
+      : left.days > 0
+        ? `${wait("days", { days: left.days })} ${left.clock}`
+        : left.clock;
+  return <>{t("btn", { clock })}</>;
+}
+
+/** The server's time for the day words ("Today", "Tomorrow"), the phone's until its offset is known (review L2). */
+function useServerNow(serverOffsetMs: number | null): number | null {
+  const now = useNow(60_000);
+  if (now === null) return null;
+  return serverOffsetMs === null
+    ? now
+    : serverNowMs({ clientNowMs: now, serverOffsetMs: Math.round(serverOffsetMs) });
+}
+
+/** "{date} · N people in" under the boxes: its own minute tick, so only it re-renders (review Q4). */
+function WhenLine({
+  startAt,
+  count,
+  serverOffsetMs,
+}: {
+  startAt: string;
+  count: number;
+  serverOffsetMs: number | null;
+}) {
+  const t = useT("waitingRoom");
+  const dateLine = useDateLine();
+  const now = useServerNow(serverOffsetMs);
+  if (now === null) return null;
+  return (
+    <p data-when className="text-caption text-text-2">
+      {t("when", { date: dateLine(startAt, now, { ethiopian: true }), people: count })}
+    </p>
+  );
+}
+
+/** The approved moved line above the countdown (the owner's answer 1), on its own minute tick (Q4). */
+function MovedBanner({
+  startAt,
+  serverOffsetMs,
+}: {
+  startAt: string;
+  serverOffsetMs: number | null;
+}) {
+  const t = useT("waitingRoom");
+  const dateLine = useDateLine();
+  const now = useServerNow(serverOffsetMs);
+  if (now === null) return null;
+  return (
+    <div data-moved className="-mx-page-x">
+      <Banner tone="info" text={t("moved", { when: dateLine(startAt, now) })} />
+    </div>
+  );
+}
+
+/**
+ * Get ready from the user's state: `readiness` (core-ts) runs here, under the room's boundary, so numbers outside the
+ * contract cost this list, never the countdown, the bar or the hand-over on `started` (review Q1, as V1's card).
+ */
+function GetReadyFor({
+  user,
+  userFailed,
+  onUserRetry,
+  userRetrying,
+  rules,
+  maxBids,
+  entryPaidSantim,
+  smsOn,
+  onTopUp,
+}: {
+  user: UserState | null;
+  userFailed: boolean;
+  onUserRetry: () => void;
+  userRetrying: boolean;
+  rules: { ladderSantim: number[]; entryFeeSantim: number; maxSpendSantim: number };
+  maxBids: number | undefined;
+  entryPaidSantim: number | null;
+  smsOn: boolean;
+  onTopUp: ((neededSantim: number) => void) | null;
+}) {
+  const ladder = rules.ladderSantim;
+  const ready = user
+    ? readiness({
+        ladderSantim: ladder,
+        entryFeeSantim: rules.entryFeeSantim,
+        spentSantim: user.spentSantim,
+        bidsUsed: user.bidsUsed,
+        balanceSantim: user.balanceSantim,
+        maxBids,
+      })
+    : null;
+  // The server's numbers don't add up, or no bid is left to place: no line rather than a made-up one.
+  const cover: CoverState | null = user
+    ? ready && ready.total > 0
+      ? { kind: "known", ready }
+      : null
+    : userFailed
+      ? { kind: "failed", onRetry: onUserRetry, retrying: userRetrying }
+      : { kind: "checking" };
+  const topBid =
+    ladder[Math.min(maxBids ?? ladder.length, ladder.length) - 1] ?? ladder.at(-1) ?? 0;
+  return (
+    <GetReady
+      entryPaidSantim={entryPaidSantim}
+      cover={cover}
+      firstBidSantim={ladder[0] ?? 0}
+      topBidSantim={topBid}
+      maxSpendSantim={rules.maxSpendSantim}
+      smsOn={smsOn}
+      onTopUp={onTopUp}
+    />
+  );
+}
+
+/** C5 itself (boards.md §1): the prize, the countdown and the people in, Get ready, the pinned bar. */
 function WaitingRoom({
   drop,
   live,
   dropId,
   user,
+  dropMe,
   userFailed,
   onUserRetry,
   userRetrying,
@@ -334,180 +513,121 @@ function WaitingRoom({
   dropId: string;
   /** The user's state for the card, from the server for this page (WaitGate), or null while it isn't. */
   user: UserState | null;
+  /** `GET /drops/{id}/me` as answered for this page (the entry paid, `maxBids`), or null. */
+  dropMe: Schemas["MyDropState"] | null;
   userFailed: boolean;
   onUserRetry: () => void;
   userRetrying: boolean;
   onPaid: () => void;
 } & Deps) {
-  const t = useT();
+  const t = useT("waitingRoom");
   const router = useRouter();
-  const formatDate = useFormatDate();
   const { signedIn } = useSettledSession(session);
-  // The socket's state wins where it has one (plan D1): the count moves with `registered`.
+  const { flags } = useConfig(api);
   const snapshot = live.snapshot;
-  const startAt = snapshot?.startAt ?? drop.startAt;
+  // The start: the socket's snapshot (it holds a move: the snapshot always wins, review L1), then a V2 postpone's new
+  // one (lifecycle only: no snapshot), then REST's — a stale read never pulls a move back (D2).
+  const startAt = snapshot?.startAt ?? live.moved?.startAt ?? drop.startAt;
+  const moved = live.moved !== null || Boolean(drop.postponedFromStartAt);
   const count = snapshot?.registeredCount ?? drop.registeredCount;
   const rules = snapshot ?? drop;
+  const you = live.you;
+  const maxBids = you?.maxBids ?? snapshot?.maxBids ?? dropMe?.maxBids;
+  const entryPaidSantim = you?.entryPaidSantim ?? dropMe?.entryPaidSantim ?? null;
   const me = useQuery({ ...meQuery(api), enabled: signedIn });
-  const sms = useSmsReminders({ api, session });
-  const smsOn = sms.saved ?? me.data?.preferences.smsReminders;
-  /** B2 over the waiting room, opened from the card with what it says is missing (gate Q1). */
+  const smsOn = me.data?.preferences.smsReminders === true;
+  /** B2 over the waiting room (phase 2), opened from Get ready with what is missing. */
   const [topupFor, setTopupFor] = useState<number | null>(null);
+  // Mounted from its first opening on, so a top-up still running shows as running when it opens again (review Q5).
+  const [sheetMounted, setSheetMounted] = useState(false);
+  const openTopup = (neededSantim: number) => {
+    setTopupFor(neededSantim);
+    setSheetMounted(true);
+  };
   // The user waits here for minutes: have the live room's page ready, so the start isn't a fetch on 3G (perf P1).
+  const liveHref = dropHref("/drop/live", { id: dropId, code: drop.code ?? null });
   useEffect(() => {
-    router.prefetch(`/drop/live/?id=${dropId}`);
-  }, [router, dropId]);
+    if (liveHref) router.prefetch(liveHref);
+  }, [router, liveHref]);
+  // The chip's amber: the balance can't pay the next fee (the room's rule), from the server's numbers, no maths here.
+  const low = user !== null && user.balanceSantim < (rules.ladderSantim[user.bidsUsed] ?? 0);
+  const price = drop.product.referencePriceSantim;
 
   return (
-    <Shell>
-      <div data-waiting className="flex flex-col gap-4">
-        <ProductRow
-          imageUrl={drop.product.image}
-          name={drop.product.name}
-          sub={t("wait.startsAt", { time: formatDate(startAt, "startsAt") })}
-        />
-        <section className="rounded-card bg-white px-4 py-6">
-          {/* The product line has the date: no second one here before the server's clock (a11y A6). */}
-          <StartCountdown startAt={startAt} serverOffsetMs={live.serverOffsetMs} showDate={false} />
-          <p className="mt-2 text-center text-small text-v1-secondary">
-            {t("home.joined", { count })}
-          </p>
+    <Shell
+      right={
+        user ? (
+          <WalletChip
+            balanceSantim={user.balanceSantim}
+            low={low}
+            topup={flags.topup}
+            href="/me/wallet/"
+            Link={ShellLink}
+          />
+        ) : (
+          // The chip's room while the balance loads, so the title doesn't move when it lands (review D6).
+          <span aria-hidden="true" className="h-10 w-24 shrink-0" />
+        )
+      }
+    >
+      <div
+        data-waiting
+        className={`flex flex-col gap-s-4 px-page-x pt-s-2 ${STICKY_ACTION_BAR_SPACE}`}
+      >
+        {/* No prize line without the server's price: never an ETB 0 it didn't send (review M1, as the live room). */}
+        {price !== null ? (
+          <PrizeCard
+            name={drop.product.name}
+            imageUrl={drop.product.imageMedium ?? drop.product.image}
+            prizeSantim={price}
+          />
+        ) : null}
+        {moved ? <MovedBanner startAt={startAt} serverOffsetMs={live.serverOffsetMs} /> : null}
+        <section
+          aria-labelledby="starts-in"
+          className="flex flex-col items-center gap-s-3 rounded-v2-card bg-white p-s-5 text-center"
+        >
+          <h2 id="starts-in" className="text-caption font-bold text-text-3">
+            {t("startsIn")}
+          </h2>
+          <StartBoxes startAt={startAt} serverOffsetMs={live.serverOffsetMs} />
+          <WhenLine startAt={startAt} count={count} serverOffsetMs={live.serverOffsetMs} />
         </section>
         <RoomBoundary>
-          <ReadinessCard
-            ladderSantim={rules.ladderSantim}
-            entryFeeSantim={rules.entryFeeSantim}
+          <GetReadyFor
             user={user}
-            failed={userFailed}
-            onRetry={onUserRetry}
-            retrying={userRetrying}
-            onTopUp={setTopupFor}
+            userFailed={userFailed}
+            onUserRetry={onUserRetry}
+            userRetrying={userRetrying}
+            rules={rules}
+            maxBids={maxBids}
+            entryPaidSantim={entryPaidSantim}
+            smsOn={smsOn}
+            onTopUp={flags.topup ? openTopup : null}
           />
         </RoomBoundary>
-        {smsOn === undefined ? null : (
-          <div className="rounded-card bg-white px-4">
-            <Switch label={t("join.sms")} checked={smsOn} onChange={sms.set} busy={sms.isPending} />
-            {/* Always in the tree, so a failed save is read out; the switch still shows the server's value. */}
-            <p role="status" className="text-small text-outbid">
-              {sms.isError ? <span className="block pb-3">{t("join.smsError")}</span> : null}
-            </p>
-          </div>
-        )}
-        <p className="text-center text-small text-v1-secondary">{t("wait.note")}</p>
       </div>
-      <TopupSheet
-        open={topupFor !== null}
-        onClose={() => setTopupFor(null)}
-        neededSantim={topupFor ?? undefined}
-        signedIn={signedIn}
-        onPaid={onPaid}
-        // The card's button goes once the balance covers every bid: then its heading takes focus (review A1).
-        returnFocus={() =>
-          document.querySelector<HTMLElement>("[data-readiness] button") ??
-          document.querySelector<HTMLElement>("[data-readiness] h2")
+      <StickyActionBar
+        button={
+          <Button disabled icon={<LockIcon className="size-4" />}>
+            <StartsIn startAt={startAt} serverOffsetMs={live.serverOffsetMs} />
+          </Button>
         }
-        deps={{ api, session, ...topup }}
+        note={t("btnNote")}
       />
-    </Shell>
-  );
-}
-
-/**
- * The readiness card (plan D6, AC 1): what the rest of the drop can cost (core-ts `maxSpend − spent`) against the
- * balance, and how many bids that covers. No number before the user's state answers. When the balance falls short,
- * "Top up with telebirr" opens B2 with what is missing (F07b, gate Q1): the button itself charges nothing.
- */
-function ReadinessCard({
-  ladderSantim,
-  entryFeeSantim,
-  user,
-  failed,
-  onRetry,
-  retrying,
-  onTopUp,
-}: {
-  ladderSantim: readonly number[];
-  entryFeeSantim: number;
-  user: UserState | null;
-  failed: boolean;
-  onRetry: () => void;
-  retrying: boolean;
-  /** Opens the top-up sheet for this amount. */
-  onTopUp: (neededSantim: number) => void;
-}) {
-  const t = useT("wait");
-  const tc = useT("common");
-  const etb = useFormatEtb();
-  const titleId = useId();
-  const ready = user
-    ? readiness({
-        ladderSantim,
-        entryFeeSantim,
-        spentSantim: user.spentSantim,
-        bidsUsed: user.bidsUsed,
-        balanceSantim: user.balanceSantim,
-      })
-    : null;
-  // The server's numbers don't add up, or no bid is left to place: no card rather than a made-up line.
-  if (user && (ready === null || ready.total === 0)) return null;
-
-  let line: ReactNode;
-  if (ready) {
-    const amount = noBreak(etb(ready.neededSantim));
-    line =
-      ready.covered === ready.total
-        ? t("readyAll", { total: ready.total })
-        : ready.covered === 0
-          ? t("readyNone", { amount, total: ready.total })
-          : t("readySome", { covered: ready.covered, total: ready.total, amount });
-  } else {
-    line = failed ? t("readyError") : t("readyChecking");
-  }
-
-  return (
-    <section data-readiness aria-labelledby={titleId} className="rounded-card bg-white p-4">
-      <h2 id={titleId} tabIndex={-1} className="text-title text-indigo outline-none">
-        {t("readyTitle")}
-      </h2>
-      {/* The line is read out when it changes (a new balance, the answer after "Checking…"). */}
-      <p role="status" className="mt-2 text-body text-v1-body">
-        {line}
-      </p>
-      {ready ? (
-        <div className="mt-3">
-          <SheetRows
-            rows={[
-              { label: t("balance"), value: noBreak(etb(ready.balanceSantim)) },
-              {
-                label: t("allBids", { total: ready.total }),
-                value: noBreak(etb(ready.remainingSantim)),
-                tone: "strong",
-              },
-            ]}
+      {flags.topup && sheetMounted ? (
+        <Suspense fallback={null}>
+          <TopupSheet
+            open={topupFor !== null}
+            onClose={() => setTopupFor(null)}
+            neededSantim={topupFor ?? undefined}
+            signedIn={signedIn}
+            onPaid={onPaid}
+            returnFocus={() => document.querySelector<HTMLElement>("#get-ready")}
+            deps={{ api, session, ...topup }}
           />
-          {ready.neededSantim > 0 ? (
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => onTopUp(ready.neededSantim)}
-              className="mt-3 w-full"
-            >
-              {t("topup")}
-            </Button>
-          ) : null}
-        </div>
-      ) : failed ? (
-        <Button
-          variant="text"
-          size="md"
-          onClick={onRetry}
-          busy={retrying}
-          busyLabel={tc("busy")}
-          className="mt-2"
-        >
-          {tc("tryAgain")}
-        </Button>
+        </Suspense>
       ) : null}
-    </section>
+    </Shell>
   );
 }
