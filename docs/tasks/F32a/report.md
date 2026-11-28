@@ -33,6 +33,14 @@
   - a highlighted refund row;
   - the "Coming soon" screenshot (a mock build doesn't run the B22 gate).
 
+## Automated gate (lean, before review)
+| check | result | command |
+|---|---|---|
+| unit, golden, i18n, contract types, Prettier | PASS: miniapp 1,451, api 1,609, ui 785, live 237, core-ts 179, root 181 (after the i18n and Prettier fixes in 1335fb3) | `pnpm check` |
+| static build (live mode) | PASS | `pnpm build` |
+| size | PASS 36/36: `/me/notifications` 266.56 kB, `/me` 275.07 kB (was 274.82), the largest 282.4 kB (was 282.16): the Me query's policy is in the shared chunk | `pnpm size` |
+| H3's e2e | PASS 21/21 (7 states × en, am; the real-browser flow; the route, copy and smoke rows) | `pnpm build:mock && playwright test --project=static --grep otifications` |
+
 ## Self-review
 - **Server is right:** the dots, the counts and the bell change only after the server's answer and a re-read; Mark
   all read stays busy until that re-read lands.
