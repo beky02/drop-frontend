@@ -140,6 +140,7 @@ export function snapshotOf(db: MockDb, dropId: string, view: RoomView, nowMs: nu
     // With the contract's kinds (B26), as its lobby: the V2 room names phases by kind only.
     phases: withKinds(view.phases),
     ladderSantim: [...drop.ladderSantim],
+    maxBids: drop.ladderSantim.length,
     entryFeeSantim: drop.entryFeeSantim,
     maxSpendSantim: drop.maxSpendSantim,
     bidCount: view.bidCount,
@@ -173,6 +174,7 @@ export function youOf(db: MockDb, dropId: string, view: RoomView, nowMs: number)
     isRegistered: true,
     entryPaidSantim: mine.entryPaidSantim,
     bidsUsed: mine.bidsUsed,
+    maxBids: drop.ladderSantim.length,
     spentSantim: mine.spentSantim,
     nextBidNumber: left ? mine.bidsUsed + 1 : null,
     nextFeeSantim: left ? drop.ladderSantim[mine.bidsUsed]! : null,

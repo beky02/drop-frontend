@@ -35,6 +35,14 @@ test.describe("live build", () => {
             })
           : api.fallback(),
       );
+      // Home's Recent winners reads the public `GET /winners` since 0.13.10 served it (B23a; the live gate no longer
+      // holds it back): answered as an empty backend would.
+      await page.route(/\/v1\/winners(\?|$)/, (api) =>
+        api.fulfill({
+          json: { items: [], nextCursor: null },
+          headers: { "Access-Control-Allow-Origin": "*" },
+        }),
+      );
       // ConfigGate reads the public `/config` at boot (F25): answered as a phase-1 backend would.
       await page.route(/\/v1\/config$/, (api) =>
         api.fulfill({ json: defaultConfig(), headers: { "Access-Control-Allow-Origin": "*" } }),

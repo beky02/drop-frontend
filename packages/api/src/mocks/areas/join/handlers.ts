@@ -67,8 +67,8 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
         const acknowledging = body !== null;
         const reject = (code: Refusal, extras: Parameters<typeof problemBody>[2] = {}) =>
           info.response(409).json(problemBody(409, code, extras), PROBLEM_INIT);
-        // drop-backend's order (contract 0.13.5): an existing registration (and a replay, answered by `serve`) first,
-        // then FLAG_OFF → JOIN_CLOSED → ON_BREAK / EXCLUDED → ENTRY_FEE_ACK_REQUIRED → INSUFFICIENT_FUNDS →
+        // drop-backend's order (contract 0.13.13): an existing registration (and a replay, answered by `serve`) first,
+        // then FLAG_OFF → JOIN_CLOSED → EXCLUDED → ON_BREAK → ENTRY_FEE_ACK_REQUIRED → INSUFFICIENT_FUNDS →
         // LIMIT_REACHED_DAILY → LIMIT_REACHED_MONTHLY. While safer play is off, ON_BREAK and LIMIT_* are never answered
         // (EXCLUDED is). Scenarios answer before all of this.
         // Already joined with another key: 200 ALREADY_JOINED with the original registration and today's balance
@@ -95,10 +95,11 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
             detail: `registration opens at ${drop.registrationOpensAt}`,
           });
         }
+        // 0.13.13 (B20a): EXCLUDED before ON_BREAK, as the server always checked.
+        if (ahead(me.excludedUntil)) return reject("EXCLUDED");
         if (flags.saferPlay && ahead(me.breakUntil)) {
           return reject("ON_BREAK", { breakUntil: me.breakUntil! });
         }
-        if (ahead(me.excludedUntil)) return reject("EXCLUDED");
         // The one-time tick (B20): until the account has acknowledged once, a join must carry it. Absent counts as not.
         if (me.entryFeeAcknowledged !== true && !acknowledging) {
           return reject("ENTRY_FEE_ACK_REQUIRED");

@@ -23,14 +23,13 @@ function goldenLadder() {
   };
 }
 
-/** clock_cases.csv's header comment: phases=[(0,300),…] max_duration_s=10800. */
+/** clock_cases.csv's header comment: phases=[(0,300),…,(3600,10)] no hard stop (0.13.11, B26a). */
 function goldenPhases() {
   const comment = golden("clock_cases.csv")[0] ?? "";
-  const phases = [...comment.matchAll(/\((\d+),(\d+)\)/g)].map((m) => ({
+  return [...comment.matchAll(/\((\d+),(\d+)\)/g)].map((m) => ({
     fromS: Number(m[1]),
     resetS: Number(m[2]),
   }));
-  return { phases, maxDurationS: Number(comment.match(/max_duration_s=(\d+)/)?.[1]) };
 }
 
 const MS = { s: 1000, min: 60_000, h: 3_600_000 };
@@ -54,14 +53,11 @@ describe("design sample data", () => {
     const galaxy = db.drops[FIXTURE_IDS.galaxy];
     const { fees, maxSpend } = goldenLadder();
     const golden = goldenPhases();
-    // A V2 drop (F25, 0.13.0 B26): the golden four, named, then Last call 0:10 from 60 min, and no hard stop.
-    const kinds = ["WARMUP", "HEATING", "HOT", "FINAL"] as const;
-    const phases = [
-      ...golden.phases.map((phase, i) => ({ ...phase, kind: kinds[i] })),
-      { fromS: 3600, resetS: 10, kind: "LAST" },
-    ];
+    // A V2 drop (F25): the golden five default phases (0.13.11), named, Last call 0:10 from 60 min, and no hard stop.
+    const kinds = ["WARMUP", "HEATING", "HOT", "FINAL", "LAST"] as const;
+    expect(golden).toHaveLength(kinds.length);
+    const phases = golden.map((phase, i) => ({ ...phase, kind: kinds[i] }));
     const maxDurationS = null;
-    expect(golden.maxDurationS).toBe(10800); // the other sample drops keep the golden stop
     expect(galaxy).toMatchObject({
       status: "LIVE",
       entryFeeSantim: 1000,

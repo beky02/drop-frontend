@@ -1,15 +1,18 @@
 ---
 id: F37
-title: "Clock without a hard stop (with B26's golden patch)"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+title: "Clock without a hard stop (with B26's golden patch, contract 0.13.14)"
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F23]
 lane: free # whichever lane is free when B26's 0.13.x patch lands (plan §2.4)
 backend: [B26] # its regenerated clock_cases.csv / phase_cases.csv, shipped as a 0.13.x patch
 owns: [contracts/** (pnpm contract:sync only), packages/api/src/schema.d.ts, packages/live/src/ws-types.ts,
   packages/api/src/implemented.gen.ts, packages/core-ts/**, packages/live/** (type fallout of the patch only),
-  "type fallout of the patch elsewhere, one line per site"]
+  "type fallout of the patch elsewhere, one line per site",
+  packages/api/src/mocks/** (mock validity and test pins for 0.13.10-0.13.13 only, plan D7),
+  packages/api/src/implemented.test.ts, scripts/sync-contracts.test.mjs, e2e/live-backend.smoke.ts,
+  docs/tasks/F37/**]
 frames: []
-touches_money: false
+touches_money: true # plan D6: the ledger mock's references, maxBids, the join mock
 touches_live: true # live-clock-reviewer: the deadline rule every countdown and the practice engine rely on
 touches_ui: false
 touches_api: true # contract-keeper: the 0.13.x sync
@@ -52,16 +55,19 @@ same pull request.
 Out (do not build here):
 - Any screen keyed on `kind` (F28, F29); the practice engine (F35, which uses `newDeadline` as it is after this).
 - Fixtures and the sim (F25 already plays five phases and no hard stop).
-- Any other change the 0.13.x patch brings beyond types: listed in plan.md and asked about.
+- Any other change the 0.13.x patch brings beyond types, test pins and mock validity (pre-approved by the PM, 28 Nov
+  2026: the sync takes drop-backend's main, 0.13.13 then 0.13.14): listed in plan.md, no new behaviour.
 
 ## Acceptance criteria
 Each criterion is proven by a named test, a command's output or a screenshot in `report.md`.
-1. The sync commit stands alone, named with the patch's version; `pnpm contract:sync --check` is clean.
+1. The sync commit stands alone, named with the patch's version (`contracts: sync 0.13.13`, then `contracts: sync 0.13.14`: drop-backend moved mid-task, plan D10); `pnpm contract:sync
+   --check` is clean.
 2. `clock.test.ts`: every row of the regenerated `clock_cases.csv` and `phase_cases.csv` passes; `golden.test.ts`
    counts the new rows without the parser; a changed parameter comment fails (shown).
 3. Property tests on random clocks: a bid never shortens the deadline; a bid always gives at least the reset of the
    phase it lands in (no cap); in LAST a bid moves the deadline to at most `now` + 10 s.
-4. `rg -n 'hardStop|maxDurationS' packages/core-ts packages/live apps` finds nothing outside the generated types.
+4. `rg -n 'hardStop' packages apps` and `rg -n 'maxDurationS' packages/core-ts` find nothing outside the generated
+   types (plan D3: the contract's `DropDetail.maxDurationS` stays until B26b, in the mocks and the sim).
 5. `pnpm verify` passes; the live room and waiting room area specs still pass on the sim's five phases.
 
 ## Notes

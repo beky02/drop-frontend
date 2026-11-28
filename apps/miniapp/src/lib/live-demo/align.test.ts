@@ -67,6 +67,7 @@ describe("F06e — the browser mock kept in step with the demo room (plan D1)", 
       isRegistered: you.isRegistered,
       entryPaidSantim: you.isRegistered ? you.entryPaidSantim : 0,
       bidsUsed: you.isRegistered ? you.bidsUsed : 0,
+      maxBids: you.maxBids, // 0.13.13: the ladder's length, joined or not
       spentSantim: you.isRegistered ? you.spentSantim : 0,
       nextBidNumber: you.isRegistered ? you.nextBidNumber : null,
       nextFeeSantim: you.isRegistered ? you.nextFeeSantim : null,

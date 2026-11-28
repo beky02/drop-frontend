@@ -1,4 +1,5 @@
-// The user-facing operations the mocks answer (everything in the contract but /admin and /webhooks), each with
+// The user-facing operations the mocks answer (everything in the contract but /admin, /webhooks and the share
+// host's page), each with
 // a short alias for scenario names and the error answers the contract declares for it. The types come from the
 // generated `paths`: a new operation, or a new error status on one, fails typecheck until its area lists it.
 import type { ErrorCode } from "../problem";
@@ -28,10 +29,13 @@ type OperationsOf<P extends keyof paths> = {
 /** Every operation in the contract, as `"POST /drops/{dropId}/bids"`. */
 export type Operation = { [P in keyof paths]: OperationsOf<P> }[keyof paths];
 
-/** The operations the mini-app calls (not the back office, not telebirr's webhooks). */
+/**
+ * The operations the mini-app calls: not the back office, not telebirr's webhooks, and not the share host's page
+ * (`GET /share/{code}`, 0.13.14: served to messengers and browsers through the share host; the app never calls it).
+ */
 export type UserOperation = Exclude<
   Operation,
-  `${string} /admin${string}` | `${string} /webhooks/${string}`
+  `${string} /admin${string}` | `${string} /webhooks/${string}` | `${string} /share/${string}`
 >;
 
 type MethodOf<Op> = Op extends `${infer M} ${string}` ? Lowercase<M> & Method : never;

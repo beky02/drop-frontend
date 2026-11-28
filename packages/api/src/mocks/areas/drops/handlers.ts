@@ -46,7 +46,8 @@ function summary(db: MockDb, drop: S["DropDetail"], signedIn: boolean): S["DropS
       ...pick(drop.product, ["imageSmall", "imageMedium"]),
     },
     code: drop.code,
-    ...pick(drop, ["joinOpen", "postponedFromStartAt"]),
+    joinOpen: drop.joinOpen,
+    ...pick(drop, ["postponedFromStartAt"]),
     entryFeeSantim: drop.entryFeeSantim,
     registeredCount: drop.registeredCount,
     bidCount: drop.bidCount ?? 0,
@@ -123,7 +124,8 @@ export function createHandlers({ ctx, http, db }: HandlerKit) {
         // No share copy in the design: the product name only, which reads the same in every locale. 0.13.7: the link
         // carries the drop's code.
         return info.response(200).json({
-          url: `https://drop.test/drop/?code=${drop.code}`,
+          // 0.13.14 (B23e): the share page, `https://<links.shareHost>/d/<code>`.
+          url: `https://drop.test/d/${drop.code}`,
           text: `${drop.product.name} · DROP`,
         });
       }),

@@ -179,7 +179,7 @@ describe("detailBar: V2's sticky bar (F27a)", () => {
 
   it("no joinOpen from the server (before B20): open from registrationOpensAt while scheduled, never live", () => {
     const scheduled = v2();
-    delete scheduled.joinOpen;
+    delete (scheduled as Partial<Schemas["DropDetail"]>).joinOpen; // a server before 0.13.13
     expect(detailBar(scheduled, ctx)).toEqual({
       kind: "join",
       feeSantim: FEE,
@@ -197,7 +197,7 @@ describe("detailBar: V2's sticky bar (F27a)", () => {
 
   it("no joinOpen and joining hasn't opened (before B20): when it opens (review Q9)", () => {
     const later = v2({ registrationOpensAt: iso(HOUR) });
-    delete later.joinOpen;
+    delete (later as Partial<Schemas["DropDetail"]>).joinOpen; // a server before 0.13.13
     expect(detailBar(later, ctx)).toEqual({ kind: "opensAt", at: iso(HOUR) });
   });
 

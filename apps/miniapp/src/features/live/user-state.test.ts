@@ -9,6 +9,7 @@ const dropMe: Schemas["MyDropState"] = {
   isRegistered: true,
   entryPaidSantim: 1000,
   bidsUsed: 3,
+  maxBids: 10,
   spentSantim: 2000,
   nextBidNumber: 4,
   nextFeeSantim: 800,
