@@ -1,0 +1,122 @@
+import { expect, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
+import type {} from "../packages/api/src/mocks/browser";
+import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
+import { liveStory } from "../packages/live/src/testing/index";
+import { fakeLive, scopeFor, useLiveScope } from "./live";
+import { MESSAGES, presetLocale, type Locale } from "./routes";
+import { holdRequests } from "./welcome";
+
+// G2 My drops in a mock build (F30b): how e2e/my-drops.spec.ts reaches each state for `checkScreen()` — the plan's
+// Screens and states table. The mock is set while every request is held, then released.
+
+export const MY_DROPS_STATES = [
+  "active",
+  "leading",
+  "moved",
+  "finished",
+  "finished-more",
+  "forfeited",
+  "empty-live",
+  "empty",
+  "loading",
+  "error",
+  "offline",
+] as const;
+export type MyDropsState = (typeof MY_DROPS_STATES)[number];
+export type Ctx = { request: APIRequestContext; testInfo: TestInfo };
+
+const { galaxy, lgTv, won, cancelled, noWinner } = FIXTURE_IDS;
+
+/** The Galaxy A17 on the fake live server: the room for a player in it, the lobby for one who isn't. */
+async function scriptSocket(page: Page, ctx: Ctx, joined: boolean) {
+  const scope = scopeFor(ctx.testInfo);
+  await useLiveScope(page, scope);
+  const live = fakeLive(ctx.request, scope);
+  await live.reset();
+  const story = liveStory({ dropId: galaxy, startedAtMs: Date.now() - 2_200_000 });
+  await live.reply(galaxy, [joined ? story.snapshot(3411, 2200) : story.lobby(3412, 2200)]);
+}
+
+export async function reachMyDropsState(page: Page, locale: Locale, state: MyDropsState, ctx: Ctx) {
+  const copy = MESSAGES[locale].myDrops;
+  const finished = state === "finished" || state === "finished-more" || state === "forfeited";
+  await scriptSocket(page, ctx, !state.startsWith("empty"));
+  await presetLocale(page, locale);
+  if (state === "error" || state === "offline") {
+    await page.addInitScript(
+      (value) => window.sessionStorage.setItem("drop.mocks", JSON.stringify([value])),
+      state === "offline" ? "myDrops:NETWORK" : "myDrops:FORBIDDEN",
+    );
+  }
+  // Every request ("" ends every path) until the mock is set: the empty state's live list reads the registrations too.
+  const held = await holdRequests(page, "");
+  await page.goto(`/me/drops/?tab=${finished ? "finished" : "active"}`);
+  await held.held();
+  if (state === "loading") {
+    await expect(page.locator("[aria-busy=true]").first()).toBeVisible();
+    return;
+  }
+  await page.waitForFunction(() => window.__dropMocks?.ready === true);
+  await page.evaluate(
+    ({ state, ids }) => {
+      const db = window.__dropMocks!.db;
+      const join = (id: string, bidsUsed = 0) => {
+        const drop = db.drops[id]!;
+        db.myDrops[id] = {
+          registeredAt: new Date().toISOString(),
+          entryPaidSantim: drop.entryFeeSantim,
+          bidsUsed,
+          spentSantim: drop.entryFeeSantim,
+        };
+      };
+      if (state === "active" || state === "moved") join(ids.lgTv);
+      if (state === "moved") {
+        const tv = db.drops[ids.lgTv]!;
+        tv.postponedFromStartAt = new Date(Date.parse(tv.startAt) - 86_400_000).toISOString();
+      }
+      if (state === "leading") db.leaders[ids.galaxy] = db.me.handle;
+      if (state === "finished") join(ids.cancelled, 1);
+      if (state === "finished-more") {
+        db.claims[ids.won]!.status = "DETAILS_CONFIRMED";
+        join(ids.noWinner);
+      }
+      if (state === "forfeited") db.drops[ids.won]!.status = "FORFEITED";
+      if (state === "empty-live" || state === "empty") {
+        for (const id of Object.keys(db.myDrops)) delete db.myDrops[id];
+      }
+      if (state === "empty") db.drops[ids.galaxy]!.joinOpen = false;
+    },
+    { state, ids: { galaxy, lgTv, won, cancelled, noWinner } },
+  );
+  await held.release();
+  if (state === "offline") {
+    await expect(
+      page.getByRole("heading", { name: MESSAGES[locale].states.offTitle }),
+    ).toBeVisible();
+    return;
+  }
+  if (state === "error") {
+    await expect(
+      page.getByRole("heading", { name: MESSAGES[locale].common.errorTitle }),
+    ).toBeVisible();
+    return;
+  }
+  if (state.startsWith("empty")) {
+    await expect(page.getByRole("heading", { name: copy.emptyTitle })).toBeVisible();
+    if (state === "empty-live") {
+      await expect(page.getByText(copy.liveNowJoin)).toBeVisible();
+    }
+  } else {
+    await expect(page.getByRole("article").first()).toBeVisible();
+  }
+  if (state === "active" || state === "leading" || state === "moved" || state === "empty-live") {
+    // The live clock has the server's time, not the placeholder.
+    await expect(page.locator("main")).toContainText(/\d:\d\d/, { timeout: 10_000 });
+  }
+  // Every photo in the viewport has loaded (they come from the mock worker).
+  await page.waitForFunction(() =>
+    [...document.images]
+      .filter((image) => image.getBoundingClientRect().top < window.innerHeight)
+      .every((image) => image.complete && image.naturalWidth > 0),
+  );
+}
