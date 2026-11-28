@@ -82,10 +82,10 @@ touch. Proposed for F12. Not decided yet.
   PAUSED (401 without a session, 403 `NOT_REGISTERED` for a non-player); `log.csv` answers 409 until the drop ends; WS
   `paused` carries `pausedAt` and `remainingMs` (request 005 → in-contract) with 005's ping rule. F30c already synced
   0.13.16 (79da85d).
-- [ ] **Contract 0.13.16 (drop-backend's B23d, `4a08492`): the claim's recipient name (O16).** `Claim` gains
+- [x] (synced by F30c) **Contract 0.13.16 (drop-backend's B23d, `4a08492`): the claim's recipient name (O16).** `Claim` gains
   `recipientName`, `nameEditable`, `detailsEditable`, `confirmedAt`; the name is redacted in every log. The next sync takes
   it with 0.13.15; F32 (notifications and claim) builds the screen. The dev stack ran migration 0017 (28 Nov).
-- [ ] **The next contract sync (0.13.15, drop-backend's B21a, `4bf5bab`): the live socket is players-only.** Tickets only
+- [x] (synced by F30c) **The next contract sync (0.13.15, drop-backend's B21a, `4bf5bab`): the live socket is players-only.** Tickets only
   for a signed-in session (401 without one, a per-user 429, a 503); on `sub` a registered player gets the room, anyone
   else a `lobby` snapshot plus `lobby.tick` (at most 1/s, on change) while LIVE or PAUSED; a SCHEDULED drop sends
   lifecycle only. Our live client already asks for no ticket without a session (F23) and shows the lobby (F23a), so
