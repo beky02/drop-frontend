@@ -25,6 +25,7 @@ import { messages as live } from "@drop/i18n/messages/live";
 import { messages as liveRoom } from "@drop/i18n/messages/liveRoom";
 import { messages as placeholder } from "@drop/i18n/messages/placeholder";
 import { messages as result } from "@drop/i18n/messages/result";
+import { messages as resultStates } from "@drop/i18n/messages/resultStates";
 import { messages as settings } from "@drop/i18n/messages/settings";
 import { messages as topup } from "@drop/i18n/messages/topup";
 import { messages as wait } from "@drop/i18n/messages/wait";
@@ -46,8 +47,8 @@ export const PAGE_MESSAGES = {
   wait: { wait, detail, home, join, live, topup },
   /** `/drop/live`: the V2 room (F28a): its own lines, V1's live lines it still reads, not-found (`detail`), phase 2's lazy top-up sheet (`join`, `topup`). */
   live: { live, liveRoom, detail, join, topup },
-  /** `/drop/result`: the result, its claim button (`claim`), `DropCard` (`home`, `detail`). */
-  result: { result, claim, detail, home },
+  /** `/drop/result`: the result (`result`, `resultStates`), its claim (`claim`), the copy toast (`detail`), `live.pausedStatus`. */
+  result: { result, resultStates, claim, detail, home, live },
   /** `/claim`, and its G7 (`claim.editPhone`). */
   claim: { claim },
   /** `/me`: Me (F30a): its own lines and the smart button's. */
