@@ -415,6 +415,22 @@ describe("the live room from the server's state (F06a)", () => {
     expect(notices()).not.toHaveTextContent(/phase in/);
   });
 
+  it("a remount within the minute doesn't read the same phase.soon again (backlog F28a L4)", async () => {
+    world();
+    serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+    const room = await open();
+    act(() => fake.push({ ...story.phaseSoon(3412, AT, 3), at: story.at(AT + 60) }));
+    await run(0);
+    expect(notices()).toHaveTextContent(/Final phase in/);
+    act(() => room.remount()); // Back and forward 1 s later: the announcement is still ahead
+    await run(1_000);
+    expect(notices()).not.toHaveTextContent(/phase in/);
+    // A new announcement (a pause moved the boundary) is read, once.
+    act(() => fake.push({ ...story.phaseSoon(3412, AT + 2, 3), at: story.at(AT + 80) }));
+    await run(0);
+    expect(notices()).toHaveTextContent(/Final phase in/);
+  });
+
   it("before the user's own state answers: 'Checking your bids…', locked; then the REST state", async () => {
     world();
     let release!: () => void;

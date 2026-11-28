@@ -16,7 +16,7 @@ import {
 } from "@drop/live";
 import { ChevronLeftIcon, States, noBreak, useNow } from "@drop/ui";
 import { Banner, PrizeCard } from "@drop/ui/kit";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -372,7 +372,7 @@ const Room = memo(function Room({
         topup={flags.topup}
         focusTitle={backFromBreak}
       />
-      <RoomNotices live={live} over={over} dropPhases={product?.phases ?? null} />
+      <RoomNotices dropId={dropId} live={live} over={over} dropPhases={product?.phases ?? null} />
       {/* Becoming outbid, read at once (A3): an always-mounted region, so it is read whatever came first. */}
       <p className="sr-only" aria-live="assertive">
         {player?.tone?.kind === "outbid"
@@ -473,10 +473,12 @@ function ClockedBar({
  * before FINAL and LAST (keyed per announcement).
  */
 function RoomNotices({
+  dropId,
   live,
   over,
   dropPhases,
 }: {
+  dropId: string;
   live: LiveDrop;
   over: boolean;
   dropPhases: Schemas["DropDetail"]["phases"] | null;
@@ -495,15 +497,36 @@ function RoomNotices({
       {!reconnecting && over ? <Banner tone="info" text={t("endedStatus")} /> : null}
       {soon && !over && live.serverOffsetMs !== null ? (
         <RoomBoundary key={`${soon.index}@${soon.at}`} fallback={null}>
-          <PhaseBanner
-            soon={soon}
-            nextKind={phaseKindOf(snapshot, soon.index, dropPhases)}
-            serverOffsetMs={live.serverOffsetMs}
-          />
+          <ReadOnce announcement={`${dropId}:${soon.index}@${soon.at}`}>
+            <PhaseBanner
+              soon={soon}
+              nextKind={phaseKindOf(snapshot, soon.index, dropPhases)}
+              serverOffsetMs={live.serverOffsetMs}
+            />
+          </ReadOnce>
         </RoomBoundary>
       ) : null}
     </div>
   );
+}
+
+/**
+ * The `phase.soon` announcements already shown, per app (its QueryClient: one per page, a new one per test). The
+ * announcement stays in the live view until its phase, so a room that mounts again within the minute would read it
+ * again (backlog F28a L4).
+ */
+const readAnnouncements = new WeakMap<QueryClient, Set<string>>();
+
+/** Its children on the first mount that shows `announcement`; nothing on a later mount. */
+function ReadOnce({ announcement, children }: { announcement: string; children: ReactNode }) {
+  const client = useQueryClient();
+  const [first] = useState(() => !readAnnouncements.get(client)?.has(announcement));
+  useEffect(() => {
+    const read = readAnnouncements.get(client) ?? new Set<string>();
+    read.add(announcement);
+    readAnnouncements.set(client, read);
+  }, [client, announcement]);
+  return first ? children : null;
 }
 
 /**
