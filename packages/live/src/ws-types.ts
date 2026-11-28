@@ -1,8 +1,8 @@
-// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.14) by `pnpm contract:sync`.
+// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.16) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
- * wss://<api>/v1/live?ticket=<one-time ticket>: take the url from POST /live/ticket, one ticket per connection. Client sends ClientMessage; server sends ServerMessage. V2 (0.13.0; marks as in openapi.yaml: x-implemented false with x-task, x-pending): a ticket needs a session (B21). sub to a drop you are registered in gives the room: snapshot, bids, you, lifecycle messages. sub to a LIVE or PAUSED drop you aren't registered in gives the lobby: a lobby message, then lobby.tick (at most one a second, only when something changed) and the lifecycle messages, never bids or you. sub to a SCHEDULED drop you aren't registered in gives its lifecycle messages only (started, cancelled, postponed); after started the server sends that sub a lobby, then lobby.tick. sub to a drop that has ended gives its snapshot to anyone, as today. After joining, send sub again for the room. The gap rule below is for room subs only: a lobby sub never gets bid messages, so a lifecycle message whose seq is ahead of the last lobby seq is not a gap and needs no re-sub. Until B21 a ticket without a session is a spectator's: snapshots and public messages for any drop. All times are RFC 3339 UTC with milliseconds. Clients may ping every 2 s or more (GET /config live.minPingIntervalMs). Every server message carries serverTime (the server's estimate of the database clock, which decides every deadline); all but pong carry dropId, and all but pong and error carry seq (the drop's last bid sequence at send time). Delivery is at least once, and around an engine handover not strictly in order. Dedupe only bid messages on seq (skip a bid whose seq you already applied). A bid message may stand for several bids (fromSeq to seq, coalesced: about 5 bid messages per second per drop at most, a server setting). There is a gap when a bid's fromSeq (its seq when it has no fromSeq) is more than 1 above the last bid seq you applied, or a lifecycle message's seq is ahead of it: send sub again for a fresh snapshot. A you or registered ahead of it is not a gap (a you can arrive up to about 200 ms before the bid message it follows). Never dedupe other messages on seq: a lifecycle message (started, phase.soon, paused, resumed, closed, cancelled, postponed) carries the seq of the last bid before it, the same seq as that bid; apply every one, and send sub again whenever one disagrees with what you hold (the snapshot always wins). The server may also send a snapshot you didn't ask for (it lost its event feed): replace what you hold for that drop with it, as after a sub. registered and you have their own rules below. Close codes: 4401 = no valid ticket, or the session ended or the account stopped being active (checked at connect and about every minute): get a new ticket (if POST /live/ticket answers 401 or 403, sign in again); 4409 = the same user has more than 5 connections on one server and this one, their oldest, was closed: don't reconnect automatically; 1008 = too many messages (more than 30 in 10 s by default), or more than 5 NOT_FOUND answers on one connection; 1009 = a message over 4096 bytes: a client bug, don't resend it; 1012 = the server is restarting; 1013 = try again later (the server lost its event feed, is full, couldn't reach its database or Redis, or this client read too slowly). After 1008, 1012, 1013 or any other close (1000, 1006 on a network drop, 1011), reconnect with backoff and a new ticket. Bids are NOT sent over the socket; use POST /drops/{id}/bids.
+ * wss://<api>/v1/live?ticket=<one-time ticket>: take the url from POST /live/ticket, one ticket per connection. Client sends ClientMessage; server sends ServerMessage. V2 (0.13.0; marks as in openapi.yaml: x-implemented false with x-task, x-pending): a ticket needs a session (B21a, 0.13.15). sub to a drop you are registered in gives the room: snapshot, bids, you, lifecycle messages. sub to a LIVE or PAUSED drop you aren't registered in gives the lobby: a lobby message, then lobby.tick (at most one a second, only when something changed) and the lifecycle messages, never bids or you. sub to a SCHEDULED drop you aren't registered in gives its lifecycle messages only (started, cancelled, postponed); after started the server sends that sub a lobby, then lobby.tick. sub to a drop that has ended gives its snapshot to anyone (its log is public then); after that snapshot, someone who wasn't in the drop gets only lifecycle messages. After joining, send sub again for the room. The gap rule below is for room subs only: a lobby sub never gets bid messages, so a lifecycle message whose seq is ahead of the last lobby seq is not a gap and needs no re-sub. All times are RFC 3339 UTC with milliseconds. Clients may ping every 2 s or more (GET /config live.minPingIntervalMs). Every server message carries serverTime (the server's estimate of the database clock, which decides every deadline); all but pong carry dropId, and all but pong and error carry seq (the drop's last bid sequence at send time). Delivery is at least once, and around an engine handover not strictly in order. Dedupe only bid messages on seq (skip a bid whose seq you already applied). A bid message may stand for several bids (fromSeq to seq, coalesced: about 5 bid messages per second per drop at most, a server setting). There is a gap when a bid's fromSeq (its seq when it has no fromSeq) is more than 1 above the last bid seq you applied, or a lifecycle message's seq is ahead of it: send sub again for a fresh snapshot. A you or registered ahead of it is not a gap (a you can arrive up to about 200 ms before the bid message it follows). Never dedupe other messages on seq: a lifecycle message (started, phase.soon, paused, resumed, closed, cancelled, postponed) carries the seq of the last bid before it, the same seq as that bid; apply every one, and send sub again whenever one disagrees with what you hold (the snapshot always wins). The server may also send a snapshot you didn't ask for (it lost its event feed), or to a lobby sub a lobby you didn't ask for (after started, or after it lost its event feed; then also a snapshot if the drop ended meanwhile): replace what you hold for that drop with it, as after a sub. registered and you have their own rules below. Close codes: 4401 = no valid ticket, or the session ended or the account stopped being active (checked at connect and about every minute): get a new ticket (if POST /live/ticket answers 401 or 403, sign in again); 4409 = the same user has more than 5 connections on one server and this one, their oldest, was closed: don't reconnect automatically; 1008 = too many messages (more than 30 in 10 s by default), or more than 5 NOT_FOUND answers on one connection; 1009 = a message over 4096 bytes: a client bug, don't resend it; 1012 = the server is restarting; 1013 = try again later (the server lost its event feed, is full, couldn't reach its database or Redis, or this client read too slowly). After 1008, 1012, 1013 or any other close (1000, 1006 on a network drop, 1011), reconnect with backoff and a new ticket. Bids are NOT sent over the socket; use POST /drops/{id}/bids.
  */
 export type DROPLiveWebSocketMessages = ClientMessage | ServerMessage;
 export type ClientMessage =
@@ -39,7 +39,7 @@ export type ServerMessage =
   | Pong
   | Error;
 /**
- * The drop as the server holds it, in answer to sub, or unasked after the server lost its event feed: replace your state for this drop. The clock fields depend on status. SCHEDULED, POSTPONED, CANCELLED: deadlineAt, phaseIndex, resetS and nextPhaseAt are null (no running clock). LIVE: as read, at most about a second before serverTime (a snapshot is shared for up to a second): compute the phase from phases, startedAt and pausedTotalMs if you need it to the millisecond. PAUSED: frozen at pausedAt (time left = deadlineAt - pausedAt; time to the next phase = nextPhaseAt - pausedAt) until resumed. AWARDED, NO_WINNER: frozen at the close (deadlineAt = the close time), nextPhaseAt null; GET /drops/{id}/result has the rest. A drop whose prize was later delivered or forfeited still shows AWARDED. A signed-in user registered in the drop gets a you right after the snapshot, with the same seq. isRegistered false: not registered. Until B21 that is a spectator, for any drop. From B21 a sub you aren't registered in gets no snapshot of a SCHEDULED, LIVE or PAUSED drop (lifecycle messages, or the lobby); an ended drop's snapshot is sent to anyone, as today (its log is public then).
+ * The drop as the server holds it, in answer to sub, or unasked after the server lost its event feed: replace your state for this drop. The clock fields depend on status. SCHEDULED, POSTPONED, CANCELLED: deadlineAt, phaseIndex, resetS and nextPhaseAt are null (no running clock). LIVE: as read, at most about a second before serverTime (a snapshot is shared for up to a second): compute the phase from phases, startedAt and pausedTotalMs if you need it to the millisecond. PAUSED: frozen at pausedAt (time left = deadlineAt - pausedAt; time to the next phase = nextPhaseAt - pausedAt) until resumed. AWARDED, NO_WINNER: frozen at the close (deadlineAt = the close time), nextPhaseAt null; GET /drops/{id}/result has the rest. A drop whose prize was later delivered or forfeited still shows AWARDED. A user registered in the drop gets a you right after the snapshot, with the same seq. A sub you aren't registered in gets no snapshot of a SCHEDULED, LIVE or PAUSED drop (lifecycle messages, or the lobby: see the top); an ended drop's snapshot is sent to anyone (its log is public then), with isRegistered false for someone who wasn't in it.
  */
 export type Snapshot = Base & {
   type: "snapshot";
@@ -76,7 +76,7 @@ export type Snapshot = Base & {
    */
   recentBids: BidRow[];
   /**
-   * false = not registered: hide the bid bar (until B21 a spectator: 'Watch live')
+   * false = not registered (only an ended drop's snapshot goes to someone not in it): no bid bar
    */
   isRegistered: boolean;
   /**
@@ -86,7 +86,7 @@ export type Snapshot = Base & {
 };
 export type IsoTime = string;
 /**
- * Before the start and while LIVE (late joins, B20a), after joins and leaves: about one per second per drop at most, with the count read when it is sent. seq is the drop's bid sequence (0 until the first bid), so do NOT dedupe registered events on seq: every one carries a fresh count. registeredCount may still lag by a join or two; show the latest one received and trust the snapshot (and GET /drops/{id}) for the exact number.
+ * To players only (a lobby gets the count on lobby.tick). Before the start and while LIVE (late joins, B20a), after joins and leaves: about one per second per drop at most, with the count read when it is sent. seq is the drop's bid sequence (0 until the first bid), so do NOT dedupe registered events on seq: every one carries a fresh count. registeredCount may still lag by a join or two; show the latest one received and trust the snapshot (and GET /drops/{id}) for the exact number.
  */
 export type Registered = Base & {
   type: "registered";
@@ -204,7 +204,7 @@ export type You = Base & {
   breakUntil: string | null;
 };
 /**
- * The lobby view of a LIVE or PAUSED drop you aren't registered in (V2: no watching without paying): its clock and counts only, in answer to sub. seq is the drop's latest bid seq, serverTime the clock offset's. Lobby subs never get bid or you messages; the gap rule doesn't apply. Join, then sub again for the room.
+ * The lobby view of a LIVE or PAUSED drop you aren't registered in (V2: no watching without paying): its clock and counts only, in answer to sub, and unasked after started (to a sub of the SCHEDULED drop) or after the server lost its event feed. Lifecycle messages still come to a lobby sub; closed names the winner (the drop is over, its result public). seq is the drop's latest bid seq, serverTime the clock offset's. Lobby subs never get bid or you messages; the gap rule doesn't apply. Join, then sub again for the room.
  */
 export type Lobby = Base &
   LobbyFields & {
@@ -219,7 +219,7 @@ export type Lobby = Base &
     joinOpen?: unknown;
   };
 /**
- * The lobby's update: the same fields as lobby, at most one a second per drop and only when one of them changed (a bid moves deadlineAt and bidCount). Replace what you show with it.
+ * The lobby's update: the same fields as lobby, at most one a second per drop and only when one of them changed: a bid (deadlineAt, bidCount), a join (registeredCount), a pause or resume (status, pausedAt, deadlineAt, joinOpen), and with no message at all a phase reached (phase, nextPhaseAt) or 0:00 (joinOpen false). Replace what you show with it. None after closed or cancelled.
  */
 export type LobbyTick = Base &
   LobbyFields & {
@@ -269,7 +269,10 @@ export interface LobbyFields {
   pausedAt: string | null;
   phase: {
     index: number;
-    kind: "WARMUP" | "HEATING" | "HOT" | "FINAL" | "LAST";
+    /**
+     * The phase's name (B26b: phases carry no kind yet; until then show the phase by index)
+     */
+    kind?: "WARMUP" | "HEATING" | "HOT" | "FINAL" | "LAST";
     resetS: number;
   };
   nextPhaseAt: string | null;

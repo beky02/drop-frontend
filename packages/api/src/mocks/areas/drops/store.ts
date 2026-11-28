@@ -116,6 +116,10 @@ export function closeDrop(db: MockDb, dropId: string, close: DropClose): void {
     dropId,
     status: "UNCLAIMED",
     recipientName: db.me.displayName,
+    // 0.13.16: a phone account (no KYC name) types its name at the claim; awards/handlers.ts derives these again.
+    nameEditable: db.me.displayName === null,
+    detailsEditable: true,
+    confirmedAt: null,
     contactPhone: OWN_PHONE,
     attempts: 0,
     lastAttemptAt: null,

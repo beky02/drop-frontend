@@ -253,7 +253,10 @@ describe("coverage", () => {
             other === status ? named : "",
           )
           // "ALREADY_JOINED and a replay answer 200/201 before all of these" (0.13.0): a success, not this status's.
-          .replace(/\b[A-Z][A-Z_]{3,}\b(?= and a replay answer 2\d\d)/g, "");
+          .replace(/\b[A-Z][A-Z_]{3,}\b(?= and a replay answer 2\d\d)/g, "")
+          // "Checked after the body's rules (422 VALIDATION) and before the name (NAME_REQUIRED / NAME_LOCKED)" (the
+          // claim's 409, 0.13.16): the order of the checks names other answers' codes.
+          .replace(/\bChecked after [^.]*\./g, "");
         // Each code once: 0.13.0's join 409 names ON_BREAK and EXCLUDED twice (the order and the safer-play rule).
         const listed = [...new Set(own?.match(/\b[A-Z][A-Z_]{3,}\b/g) ?? [])].filter((word) =>
           ERROR_CODES.includes(word as ErrorCode),

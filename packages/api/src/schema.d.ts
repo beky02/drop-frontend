@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.14) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.16) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -1499,7 +1499,7 @@ export interface paths {
         put?: never;
         /**
          * Join the drop and pay the entry fee from DROP balance (A4), also while it is live
-         * @description **V2 (B20a): open until the end.** A join is accepted while the drop is SCHEDULED from `registrationOpensAt` (also past `startAt`, until the engine starts it) and while it is LIVE before `deadlineAt`, decided under the drop's lock on the database clock: a join that arrives as the clock hits 0:00 is JOIN_CLOSED and nothing is charged. Closed while PAUSED, CANCELLED or over. A postponed drop keeps taking joins (B25), also once it is live, until 0:00; its entries carry over. `joinOpen` on the drop says whether joining is open now. A live join can answer 503 when the wallet is busy: retry with the same key. A late joiner bids like everyone else: bid number 1 at the ladder's first fee, at most `maxBids` bids, the same clock; after the join, send `sub` again on the live socket to get `you`. **The entry fee is not refundable** (except when the drop is cancelled: every fee comes back). An account acknowledges that once, with `{acknowledgeNonRefundable: true}` (until then 409 ENTRY_FEE_ACK_REQUIRED; `Me.entryFeeAcknowledged`; B20b). The entry fee is charged once and counts toward the daily and monthly limits (spend is counted also while safer play is off, when no limit is checked). After a 409 INSUFFICIENT_FUNDS (A4b): top up at least max(100, shortfallSantim) and at most `Wallet.topupRoomSantim` (a preset never above that room) with that top-up's **own** key. If the room is less than that minimum, don't offer a new top-up: reopen a pending one with its key, or say what fills the room. Wait until the order is PAID with `notCreditedReason` null, then call again with this join's **original** Idempotency-Key. Failures are not stored, so the retry is evaluated again and the user can never be charged twice. The top-up can itself be refused (e.g. TOPUP_CLOSED_FINAL_PHASE, if the user is in another drop's final phase). While one join of the user to this drop is in progress, another one, with the same key or another, answers 503 `INTERNAL` with `Retry-After` at once (nothing charged or stored); retry it with its key. Before the drop's start time, a join that finds the user's wallet busy waits at most 50 ms for it, then answers the same 503. From the start time on (B20a) a join never waits for the wallet or the account while it holds the drop: it tries again twice within about 70 ms, then answers that 503.
+         * @description **V2 (B20a): open until the end.** A join is accepted while the drop is SCHEDULED from `registrationOpensAt` (also past `startAt`, until the engine starts it) and while it is LIVE before `deadlineAt`, decided under the drop's lock on the database clock: a join that arrives as the clock hits 0:00 is JOIN_CLOSED and nothing is charged. Closed while PAUSED, CANCELLED or over. A postponed drop keeps taking joins (B25), also once it is live, until 0:00; its entries carry over. `joinOpen` on the drop says whether joining is open now. A live join can answer 503 when the wallet is busy: retry with the same key. A late joiner bids like everyone else: bid number 1 at the ladder's first fee, at most `maxBids` bids, the same clock; after the join, send `sub` again on the live socket to get the room (its snapshot and `you`) instead of the lobby. **The entry fee is not refundable** (except when the drop is cancelled: every fee comes back). An account acknowledges that once, with `{acknowledgeNonRefundable: true}` (until then 409 ENTRY_FEE_ACK_REQUIRED; `Me.entryFeeAcknowledged`; B20b). The entry fee is charged once and counts toward the daily and monthly limits (spend is counted also while safer play is off, when no limit is checked). After a 409 INSUFFICIENT_FUNDS (A4b): top up at least max(100, shortfallSantim) and at most `Wallet.topupRoomSantim` (a preset never above that room) with that top-up's **own** key. If the room is less than that minimum, don't offer a new top-up: reopen a pending one with its key, or say what fills the room. Wait until the order is PAID with `notCreditedReason` null, then call again with this join's **original** Idempotency-Key. Failures are not stored, so the retry is evaluated again and the user can never be charged twice. The top-up can itself be refused (e.g. TOPUP_CLOSED_FINAL_PHASE, if the user is in another drop's final phase). While one join of the user to this drop is in progress, another one, with the same key or another, answers 503 `INTERNAL` with `Retry-After` at once (nothing charged or stored); retry it with its key. Before the drop's start time, a join that finds the user's wallet busy waits at most 50 ms for it, then answers the same 503. From the start time on (B20a) a join never waits for the wallet or the account while it holds the drop: it tries again twice within about 70 ms, then answers that 503.
          */
         post: {
             parameters: {
@@ -1702,7 +1702,7 @@ export interface paths {
         };
         /**
          * The bid log (paged by sequence); players only while the drop is live
-         * @description **V2 (B21): while the drop is LIVE or PAUSED only its players read it**: without a session 401, with one but no registration 403 `NOT_REGISTERED`. Before and after (SCHEDULED, and once it ends) it is public. Until B21: no session needed and an Authorization header is ignored, at any status. The drop's accepted bids with `seq` greater than `afterSeq`, in `seq` order, at most `limit` of them: page on with the last item's `seq`. **Newest first:** `order=desc` with `beforeSeq` (exclusive; omit it for the newest page), in descending `seq` order, paged on with the last item's `seq` as the next `beforeSeq`. Don't mix them: any `afterSeq` with `order=desc` (even 0), or `beforeSeq` without `order=desc`, is 422. Fewer than `limit` items means the log ends there for now (oldest first: a LIVE drop gets more; newest first: the first bid was reached). A LIVE drop's newest-first pages have no gaps (a later bid only adds a newer seq). Each bid carries what its hash covers (`handle` as hashed, `bidNumber`, `acceptedAt`), its `prevHash` and its `hash`: the rows of `GET /public/drops/{dropId}/log.csv` (TDD §8.1). Any published drop: a SCHEDULED or POSTPONED drop has no bids. `phoneMask` follows the bidder's current choice (null unless they opted in).
+         * @description **V2 (B21b): while the drop is LIVE or PAUSED only its players read it**: without a session 401, with one but no registration 403 `NOT_REGISTERED`. Before and after (SCHEDULED, and once it ends) it is public. Until B21b: no session needed and an Authorization header is ignored, at any status. The drop's accepted bids with `seq` greater than `afterSeq`, in `seq` order, at most `limit` of them: page on with the last item's `seq`. **Newest first:** `order=desc` with `beforeSeq` (exclusive; omit it for the newest page), in descending `seq` order, paged on with the last item's `seq` as the next `beforeSeq`. Don't mix them: any `afterSeq` with `order=desc` (even 0), or `beforeSeq` without `order=desc`, is 422. Fewer than `limit` items means the log ends there for now (oldest first: a LIVE drop gets more; newest first: the first bid was reached). A LIVE drop's newest-first pages have no gaps (a later bid only adds a newer seq). Each bid carries what its hash covers (`handle` as hashed, `bidNumber`, `acceptedAt`), its `prevHash` and its `hash`: the rows of `GET /public/drops/{dropId}/log.csv` (TDD §8.1). Any published drop: a SCHEDULED or POSTPONED drop has no bids. `phoneMask` follows the bidder's current choice (null unless they opted in).
          */
         get: {
             parameters: {
@@ -1777,7 +1777,7 @@ export interface paths {
         put?: never;
         /**
          * Place a bid (one tap; client locks the button until this answers)
-         * @description The server looks up the fee (`ladderSantim[expectedBidNumber - 1]`); the client never sends an amount. Every check runs on the database clock under the drop's lock, so a bid and the close can never both win: a bid accepted before the deadline resets the clock, and anything after it is TOO_LATE. **Idempotency (bids differ from the global rule):** the first decision for a key is final. A retry with the same key returns the stored answer, 201 or 409, with the same status and body, even if things have changed since (e.g. a 409 INSUFFICIENT_FUNDS stays 409 after a top-up). Use a new key per tap, and reuse it only to retry a request whose answer you didn't get or that answered 500. 401, 403, 404, 422, 429 and 503 are never stored: a retry is evaluated again. Bid keys are their own namespace: a key used on another route isn't compared with a bid's. **Decided within 3 s** (B21): a bid is decided within `GET /config` `bid.decisionCeilingMs` (3000) of arriving, or answered 503 with nothing stored; a same-key repeat while the first is running gets the first one's decision. Show "Still checking your bid…" meanwhile, never a second tap's own result. **Paid bids only** (request 018, 0.13.2): free tokens are never granted or spent, so every bid is paid from the balance at its ladder fee and needs paid bidding on. `useFreeToken` is deprecated and ignored: send `false` or leave it out (true, false and absent with one Idempotency-Key are the same request; a key first used before 0.13.2 matches the body it was sent with). A player has at most `maxBids` bids (the ladder's length): the next one is NO_BIDS_LEFT. **Safer play off (phase 1, B20c):** while the server's safer-play setting is off, ON_BREAK and LIMIT_REACHED_* are never answered (spend is still counted); EXCLUDED is.
+         * @description The server looks up the fee (`ladderSantim[expectedBidNumber - 1]`); the client never sends an amount. Every check runs on the database clock under the drop's lock, so a bid and the close can never both win: a bid accepted before the deadline resets the clock, and anything after it is TOO_LATE. **Idempotency (bids differ from the global rule):** the first decision for a key is final. A retry with the same key returns the stored answer, 201 or 409, with the same status and body, even if things have changed since (e.g. a 409 INSUFFICIENT_FUNDS stays 409 after a top-up). Use a new key per tap, and reuse it only to retry a request whose answer you didn't get or that answered 500. 401, 403, 404, 422, 429 and 503 are never stored: a retry is evaluated again. Bid keys are their own namespace: a key used on another route isn't compared with a bid's. **Decided within 3 s** (B21c): a bid is decided within `GET /config` `bid.decisionCeilingMs` (3000) of arriving, or answered 503 with nothing stored; a same-key repeat while the first is running gets the first one's decision. Show "Still checking your bid…" meanwhile, never a second tap's own result. **Paid bids only** (request 018, 0.13.2): free tokens are never granted or spent, so every bid is paid from the balance at its ladder fee and needs paid bidding on. `useFreeToken` is deprecated and ignored: send `false` or leave it out (true, false and absent with one Idempotency-Key are the same request; a key first used before 0.13.2 matches the body it was sent with). A player has at most `maxBids` bids (the ladder's length): the next one is NO_BIDS_LEFT. **Safer play off (phase 1, B20c):** while the server's safer-play setting is off, ON_BREAK and LIMIT_REACHED_* are never answered (spend is still counted); EXCLUDED is.
          */
         post: {
             parameters: {
@@ -2181,7 +2181,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description INTERNAL (briefly busy, or the database couldn't be reached for a moment, or a request with this Idempotency-Key is still in progress: B21). This answer moved no money and holds no payload. An order may already be recorded for the key, and then holds its room as Cap says. Retry after `Retry-After` with the same Idempotency-Key: that order is continued. */
+                /** @description INTERNAL (briefly busy, or the database couldn't be reached for a moment, or a request with this Idempotency-Key is still in progress: B21c). This answer moved no money and holds no payload. An order may already be recorded for the key, and then holds its room as Cap says. Retry after `Retry-After` with the same Idempotency-Key: that order is continued. */
                 503: {
                     headers: {
                         "Retry-After": components["headers"]["RetryAfter"];
@@ -2270,7 +2270,7 @@ export interface paths {
         };
         /**
          * Prize claim status for the winner (E1–E3, G7)
-         * @description Only the winner of the drop gets an answer. Everyone else gets 403 FORBIDDEN, also for a drop that has no award (not closed yet, no winner, cancelled) or doesn't exist: the answer never says which. While UNCLAIMED, `recipientName` is the account's telebirr KYC name (null for an account made by phone, which has none: the winner types it at the claim, B23d) and `contactPhone` the account's own number (the prefill for E1).
+         * @description Only the winner of the drop gets an answer. Everyone else gets 403 FORBIDDEN, also for a drop that has no award (not closed yet, no winner, cancelled) or doesn't exist: the answer never says which. While UNCLAIMED, `recipientName` is the account's telebirr KYC name (null for an account made by phone, which has none: the winner types it at the claim, and `nameEditable` is true until `claimDeadline`) and `contactPhone` the account's own number (the prefill for E1).
          */
         get: {
             parameters: {
@@ -2334,7 +2334,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm details (E1); for a phone account, also the recipient's name
-         * @description **V2 (B23d):** an account without a telebirr KYC name (made by phone) sends `recipientName` (3–60 Ethiopic or Latin letters, spaces and `. ' -`; `GET /config` `claimName`): missing → 422 NAME_REQUIRED. It can be changed by calling again while `nameEditable`; a KYC name can't be changed (`recipientName` sent → 422 NAME_LOCKED). The contact phone stays changeable while `detailsEditable`. Calls are accepted until DELIVERY_AGREED; from then every call is 409 INVALID_STATE, checked before the name. A typed name is personal data like the contact phone: it never goes into the audit log or a log line, and it is deleted with the phone and the place. The first call confirms the details: the recipient name is copied from the account's telebirr KYC name (it is checked against an ID at handover) and `contactPhone` is the number the call desk will call (it may differ from the account's number) → DETAILS_CONFIRMED (E2). Later calls change the contact phone while the status is DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED or UNREACHABLE; a call while UNREACHABLE (a new number or the same one) also asks for a call (CALLBACK_REQUESTED). From DELIVERY_AGREED on, the number can only be changed on the phone with the call desk. Not after `claimDeadline`. A retry with the same Idempotency-Key returns the stored response, with `recipientName`, `contactPhone` and `agreedSlot.place` as they are now (the server doesn't keep personal data with the key: after the 90-day deletion they are empty).
+         * @description The first call confirms the details → DETAILS_CONFIRMED (E2). `contactPhone` is the number the call desk will call (it may differ from the account's number). The recipient name is checked against an ID at handover. **An account with a telebirr KYC name** claims with that name, copied and read-only: `recipientName` sent → 422 NAME_LOCKED (also the same name, also on a later call). **An account without one** (made by phone, 0.13.16) sends `recipientName` on its first call (3–60 Ethiopic or Latin letters, spaces and `. ' -`, starting with a letter: `GET /config` `claimName`): missing → 422 NAME_REQUIRED, outside the rule → 422 VALIDATION. A later call may send a new name (it replaces the typed one) or leave it out (it is kept), while `nameEditable`. Later calls change the contact phone while the status is DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED or UNREACHABLE (`detailsEditable`); a call while UNREACHABLE (a new number or the same one) also asks for a call (CALLBACK_REQUESTED). The order of the checks, for any account: the body's rules first (422 VALIDATION, also a `recipientName` outside `claimName` or null), then the state (from DELIVERY_AGREED on, and from `claimDeadline`, every call is 409 INVALID_STATE), then the name (422 NAME_REQUIRED / NAME_LOCKED). From DELIVERY_AGREED on the number can only be changed on the phone with the call desk, and the name can't be changed. A typed name is personal data like the contact phone: it never goes into the audit log or a log line, and it is deleted with the phone and the place, 90 days after the claim ended (null then). A retry with the same Idempotency-Key returns the stored response, with `recipientName`, `contactPhone` and `agreedSlot.place` as they are now (the server doesn't keep personal data with the key: after the 90-day deletion they are empty; a KYC name stays).
          */
         post: {
             parameters: {
@@ -2352,7 +2352,7 @@ export interface paths {
                     "application/json": {
                         /** @description An Ethiopian mobile number in E.164 form (+2519… or +2517…), ASCII digits */
                         contactPhone: string;
-                        /** @description Only for an account without a KYC name (`GET /config` `claimName`) */
+                        /** @description Only for an account without a KYC name: required on its first call, optional after (left out, the typed name is kept). The rule is `GET /config` `claimName` */
                         recipientName?: string;
                     };
                 };
@@ -2377,7 +2377,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description INVALID_STATE: the claim is past DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED and UNREACHABLE (from DELIVERY_AGREED on, or ended), or `claimDeadline` has passed. Nothing was changed. */
+                /** @description INVALID_STATE: the claim is past DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED and UNREACHABLE (from DELIVERY_AGREED on, or ended), or `claimDeadline` has passed. Checked after the body's rules (422 VALIDATION) and before the name (NAME_REQUIRED / NAME_LOCKED). Nothing was changed. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2386,7 +2386,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description VALIDATION (dropId is not a UUID, a contactPhone that isn't an Ethiopian mobile number, another field, a missing or malformed Idempotency-Key, or the key was used for a different request) | NAME_REQUIRED | NAME_LOCKED (B23d) */
+                /** @description VALIDATION (dropId is not a UUID, a contactPhone that isn't an Ethiopian mobile number, a recipientName outside `GET /config` `claimName` or null, another field, a missing or malformed Idempotency-Key, or the key was used for a different request) | NAME_REQUIRED (an account without a KYC name sent no recipientName on its first call) | NAME_LOCKED (an account with a KYC name sent recipientName). Nothing was changed. */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -2799,15 +2799,14 @@ export interface paths {
          * One-time WebSocket ticket (60 s). Open its url (wss://…/v1/live?ticket=…)
          * @description Get one ticket per connection, right before connecting: it works once, within 60 s
          *     (`ws-events.schema.json` has the messages and close codes).
-         *     - **V2 (B21): a session is needed** (no watching without paying): without one, 401. A drop you are
-         *       registered in gives the room (snapshot, bids, `you`); a LIVE or PAUSED one you aren't in gives the lobby
-         *       (its clock only), and a SCHEDULED one its lifecycle messages. Until B21: no Authorization header → a
-         *       spectator ticket (public messages only).
-         *     - With a session → a ticket bound to it. The connection also gets your own `you` messages for drops you
-         *       are registered in, and is closed (4401) when the session ends or the account stops being active.
-         *       Consent isn't needed. An Authorization header that doesn't verify → 401.
-         *     - No Idempotency-Key: every call returns a new ticket. Rate limited per user (until B21, without a session,
-         *       per client IP).
+         *     - **A session is needed** (V2, B21a: no watching without paying): without one, or with an Authorization
+         *       header that doesn't verify, 401. A drop you are registered in gives the room (snapshot, bids, `you`); a
+         *       LIVE or PAUSED one you aren't in gives the lobby (its clock and counts only), a SCHEDULED one its
+         *       lifecycle messages, and an ended one its snapshot (`ws-events.schema.json` has the rules).
+         *     - The ticket is bound to your session: the connection gets your own `you` messages for drops you are
+         *       registered in, and is closed (4401) when the session ends or the account stops being active. Consent
+         *       isn't needed.
+         *     - No Idempotency-Key: every call returns a new ticket. Rate limited per user.
          */
         post: {
             parameters: {
@@ -2837,7 +2836,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description UNAUTHENTICATED: no session, or an Authorization header that doesn't verify (expired or revoked session). Until B21 a call without an Authorization header gets a spectator ticket. */
+                /** @description UNAUTHENTICATED: no session, or an Authorization header that doesn't verify (expired or revoked session). */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -2881,9 +2880,9 @@ export interface paths {
          *     row per accepted bid in `seq` order (the same values as `GET /drops/{dropId}/bids`; times as
          *     `YYYY-MM-DDTHH:MM:SS.mmmZ`, hashes lowercase hex). The last row's `hash` is the drop's `finalHash`. Before
          *     the drop starts (no genesis yet: SCHEDULED, POSTPONED, cancelled before the start) the header alone.
-         *     **V2 (B21):** 409 `INVALID_STATE` until the drop ends (SCHEDULED, LIVE, PAUSED): the log is published once
+         *     **V2 (B21b):** 409 `INVALID_STATE` until the drop ends (SCHEDULED, LIVE, PAUSED): the log is published once
          *     it ends; its players read `GET /drops/{dropId}/bids` meanwhile. A drop cancelled before its start gives the
-         *     header alone. Until B21 a LIVE drop gives the log so far.
+         *     header alone. Until B21b a LIVE drop gives the log so far.
          *     - `hash_0 = sha256(dropId|startAt|ladderSantim|phases)` and
          *       `hash_n = sha256(hash_{n-1}|dropId|seq|handle|bid_number|accepted_at)`: fields joined with `|`, UTF-8;
          *       `ladderSantim` comma-separated, `phases` as `[[fromS,resetS],…]` without spaces, `startAt` the drop's
@@ -3577,7 +3576,7 @@ export interface paths {
         head?: never;
         /**
          * Agreed slot, out for delivery, delivered (photo + ID check), forfeited
-         * @description Role OPS only. `status` says what happens; the other fields are required with it and refused without it: **DELIVERY_AGREED** with `agreedSlot`: from CALLING once this round has a REACHED attempt, or from DELIVERY_AGREED / OUT_FOR_DELIVERY (a new slot). **OUT_FOR_DELIVERY**: from DELIVERY_AGREED. **DELIVERED** with `proof` (`idChecked` must be true: the recipient's ID matched the KYC name): from OUT_FOR_DELIVERY; the award and the drop become FULFILLED. **FORFEITED** with `reason`: from any status that hasn't ended, UNCLAIMED included; the award and the drop become FORFEITED. Also after `claimDeadline`. Every change is audited (without the place or the phone). While the `PRIZE_FULFILLMENT_ENABLED` flag is OFF (the default), OUT_FOR_DELIVERY answers 409 FLAG_OFF: no real prize ships. Recording the delivery of a prize already OUT_FOR_DELIVERY is allowed with the flag OFF. A retry with the same Idempotency-Key returns the stored response, with the personal fields as they are now.
+         * @description Role OPS only. `status` says what happens; the other fields are required with it and refused without it: **DELIVERY_AGREED** with `agreedSlot`: from CALLING once this round has a REACHED attempt, or from DELIVERY_AGREED / OUT_FOR_DELIVERY (a new slot). **OUT_FOR_DELIVERY**: from DELIVERY_AGREED. **DELIVERED** with `proof` (`idChecked` must be true: the recipient's ID matched the claim's `recipientName`, the KYC name or the one typed at the claim): from OUT_FOR_DELIVERY; the award and the drop become FULFILLED. **FORFEITED** with `reason`: from any status that hasn't ended, UNCLAIMED included; the award and the drop become FORFEITED. Also after `claimDeadline`. Every change is audited (without the place or the phone). While the `PRIZE_FULFILLMENT_ENABLED` flag is OFF (the default), OUT_FOR_DELIVERY answers 409 FLAG_OFF: no real prize ships. Recording the delivery of a prize already OUT_FOR_DELIVERY is allowed with the flag OFF. A retry with the same Idempotency-Key returns the stored response, with the personal fields as they are now.
          */
         patch: {
             parameters: {
@@ -3604,7 +3603,7 @@ export interface paths {
                             /** Format: uri */
                             photoUrl: string;
                             /**
-                             * @description The recipient's ID matched the claim's recipientName (the KYC name, or the typed one: B23d)
+                             * @description The recipient's ID matched the claim's recipientName (the KYC name, or the one typed at the claim)
                              * @constant
                              */
                             idChecked: true;
@@ -4716,17 +4715,17 @@ export interface components {
             dropId: string;
             /** @enum {string} */
             status: "UNCLAIMED" | "DETAILS_CONFIRMED" | "CALLING" | "UNREACHABLE" | "CALLBACK_REQUESTED" | "DELIVERY_AGREED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "FORFEITED";
-            /** @description Checked against an ID at handover. From telebirr KYC, read-only: while UNCLAIMED, the account's current KYC name. An account made by phone has none: null while UNCLAIMED, then the name typed at the claim (B23d), changeable while `nameEditable`; a typed name is deleted with `contactPhone` (null then too). */
+            /** @description Checked against an ID at handover. For an account with a telebirr KYC name: that name, read-only (while UNCLAIMED, the account's current one). For an account made by phone, which has none: null while UNCLAIMED, then the name typed at the claim, changeable while `nameEditable`; a typed name is deleted with `contactPhone` (null then too). */
             recipientName: string | null;
-            /** @description The claim may still change `recipientName` (a typed name, until DELIVERY_AGREED) */
-            nameEditable?: boolean;
-            /** @description The claim may still be posted (contact phone, name), until DELIVERY_AGREED and `claimDeadline` */
-            detailsEditable?: boolean;
+            /** @description The claim may still change `recipientName`: the name is typed (an account without a KYC name, also while UNCLAIMED) and `detailsEditable` (so not from DELIVERY_AGREED on, nor from `claimDeadline`). Always false for a KYC name */
+            nameEditable: boolean;
+            /** @description `POST …/claim` may still be called (the contact phone, a typed name): UNCLAIMED, DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED or UNREACHABLE, before `claimDeadline`. As of when the response was made */
+            detailsEditable: boolean;
             /**
              * Format: date-time
-             * @description When the details were first confirmed
+             * @description When the details were first confirmed (the first `POST …/claim`); null while UNCLAIMED and for an award forfeited unclaimed
              */
-            confirmedAt?: string | null;
+            confirmedAt: string | null;
             /** @description The winner lets `GET /winners` show the delivery photo (`PUT /awards/{dropId}/photo-consent`) */
             showDeliveryPhoto?: boolean;
             /** @description The number the call desk calls (E.164). While UNCLAIMED, the account's own number (the prefill for E1). Null once deleted, 90 days after the claim ended (DELIVERED or FORFEITED), and for an award forfeited before anyone confirmed it. */
@@ -4913,7 +4912,7 @@ export interface components {
             dropId: string;
             productName: string;
             winnerHandle: string;
-            /** @description Null for an account made by phone until its winner types a name at the claim (B23d) */
+            /** @description The account's KYC name, or the name its winner typed at the claim (an account made by phone). An open claim always has one */
             recipientName: string | null;
             contactPhone: string | null;
             /** @enum {string} */
@@ -4983,11 +4982,11 @@ export interface components {
             };
             /** @description The handle rule (sign-up, `GET /handles/check` and the rename, `PATCH /me/handle`, enforce it): 3–16 characters, Latin (A–Z, a–z) or Ethiopic letters, one script per name, digits and `_`, starting with a letter, at most 5 digits in all (0.13.4: a phone number split by `_` was let through by "no run of 6"). The server also refuses a handle taken ignoring case or on its blocked list */
             handle: components["schemas"]["TextRule"];
-            /** @description The claim's recipient name (B23d enforces it): 3–60 characters, Latin or Ethiopic letters, spaces and . ' -, starting with a letter */
+            /** @description The claim's recipient name (`POST /awards/{dropId}/claim` enforces it for an account without a KYC name): 3–60 characters, Latin or Ethiopic letters, spaces and . ' -, starting with a letter */
             claimName: components["schemas"]["TextRule"];
             bid: {
                 /**
-                 * @description A bid is decided within this, or 503 (B21; until then, the bid's own rules)
+                 * @description A bid is decided within this, or 503 (B21c; until then, the bid's own rules)
                  * @example 3000
                  */
                 decisionCeilingMs: number;
