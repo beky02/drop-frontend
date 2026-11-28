@@ -163,7 +163,7 @@ test("F26a: V2 Home on drop-backend — each card priced from the server's fee; 
     const soon = page.getByRole("region", { name: /^Starting soon/ });
     await expect(soon).toBeVisible();
     // Every Join on Home names its own drop's fee, from the server (rule 7).
-    const fees = new Set(upcoming.map((drop) => `ETB ${drop.entryFeeSantim / 100}`));
+    const fees = new Set(upcoming.map((drop) => formatEtb(drop.entryFeeSantim, "en")));
     const ctas = await soon.getByRole("link", { name: /^Join · ETB/ }).allTextContents();
     for (const cta of ctas)
       expect([...fees].some((fee) => cta.replace(/\s/g, " ").endsWith(fee))).toBe(true);
@@ -172,7 +172,9 @@ test("F26a: V2 Home on drop-backend — each card priced from the server's fee; 
   // Not built yet on the server (live mode never sends it): the section stays hidden, no error on screen.
   await expect(page.getByRole("region", { name: "Your drops" })).toHaveCount(0);
   // 0.13.10 (B23a) serves GET /winners: Recent winners shows when the server has a won drop (the seed has one).
-  const winners = (await (await request.get(`${API}/winners`)).json()) as { items: unknown[] };
+  const winnersAnswer = await request.get(`${API}/winners`);
+  expect(winnersAnswer.status()).toBe(200);
+  const winners = (await winnersAnswer.json()) as { items: unknown[] };
   console.log(`GET /winners: ${winners.items.length} winner(s)`);
   await expect(page.getByRole("region", { name: "Recent winners" })).toHaveCount(
     winners.items.length > 0 ? 1 : 0,
@@ -360,13 +362,25 @@ test("0.13.13: the new account joins a live drop and bids once — the ladder's 
 }) => {
   const listed = await request.get(`${API}/drops?status=live`, { headers: auth() });
   expect(listed.status()).toBe(200);
-  const open = ((await listed.json()).items as (Listed & { joinOpen: boolean })[]).find(
-    (drop) => drop.status === "LIVE" && drop.joinOpen && drop.isRegistered === false,
+  // Open for joining with at least 15 s on its clock (a run in a drop's last seconds would meet the close), a paid
+  // entry first: a free one can't show the entry charged (review Q4).
+  const candidates = (
+    (await listed.json()).items as (Listed & { joinOpen: boolean; deadlineAt: string | null })[]
+  ).filter(
+    (drop) =>
+      drop.status === "LIVE" &&
+      drop.joinOpen &&
+      drop.isRegistered === false &&
+      drop.deadlineAt !== null &&
+      Date.parse(drop.deadlineAt) - Date.now() > 15_000,
   );
+  const open = candidates.find((drop) => drop.entryFeeSantim > 0) ?? candidates[0];
   test.skip(
     !open,
-    "no live drop open for joining: run `make seed-drop` in ../drop-backend (B27b), then `pnpm smoke` again",
+    "no live drop open for joining with 15 s left: run `make seed-drop` in ../drop-backend (B27b), then `pnpm smoke` again",
   );
+  if (open!.entryFeeSantim === 0)
+    console.log("the live drop is free: the entry charge is checked at 0");
   const detail = await (await request.get(`${API}/drops/${open!.id}`, { headers: auth() })).json();
   const ladder = detail.ladderSantim as number[];
   const balance = async () =>
@@ -402,7 +416,8 @@ test("0.13.13: the new account joins a live drop and bids once — the ladder's 
   const bid = () =>
     request.post(`${API}/drops/${open!.id}/bids`, {
       headers: { ...auth(), "Idempotency-Key": key },
-      data: { expectedBidNumber: 1 },
+      // The app's own body (use-bid.ts; rule 11): the number the server says is next, and paid.
+      data: { expectedBidNumber: mine.nextBidNumber, useFreeToken: false },
     });
   const placed = await bid();
   expect(placed.status(), await placed.text()).toBe(201);
@@ -418,6 +433,15 @@ test("0.13.13: the new account joins a live drop and bids once — the ladder's 
   expect(replay.status()).toBe(201);
   expect(await replay.json()).toEqual(accepted);
   expect(await balance()).toBe(accepted.balanceAfterSantim);
+  const after = await (
+    await request.get(`${API}/drops/${open!.id}/me`, { headers: auth() })
+  ).json();
+  expect(after).toMatchObject({
+    bidsUsed: 1,
+    spentSantim: join.entryFeeSantim + ladder[0]!,
+    nextBidNumber: 2,
+    nextFeeSantim: ladder[1],
+  });
   console.log(
     `joined live ${open!.product.name} for ${join.entryFeeSantim} santim, bid 1 for ${accepted.feeSantim}; balance ${accepted.balanceAfterSantim} santim`,
   );

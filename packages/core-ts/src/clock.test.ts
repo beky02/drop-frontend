@@ -106,6 +106,15 @@ describe("clock_cases.csv", () => {
     expect(resetSeconds(elapsedMs(input), PHASES)).toBe(int(row.expected_reset_s));
   });
 
+  // drop-backend's new_deadline raises on `now >= current` (the bid is TOO_LATE and must be refused first): the
+  // practice engine can't revive a finished drop with a late timer (review L1).
+  it("refuses a bid at or after the deadline, as drop-backend's new_deadline does", () => {
+    const input = { startedAtMs: 0, pausedTotalMs: 0, phases: PHASES, currentDeadlineMs: 300_000 };
+    expect(() => newDeadline({ ...input, nowMs: 300_000 })).toThrow(/TOO_LATE/);
+    expect(() => newDeadline({ ...input, nowMs: 300_200 })).toThrow(RangeError);
+    expect(newDeadline({ ...input, nowMs: 299_999 })).toEqual({ resetS: 300, deadlineMs: 599_999 });
+  });
+
   it("never clamps, however long the drop has run (no hard stop, O4)", () => {
     const input = { startedAtMs: 0, pausedTotalMs: 0, phases: PHASES };
     const late = 100 * 3600 * 1000; // 100 h in
@@ -304,12 +313,14 @@ describe("properties", () => {
     input.nowMs - input.startedAtMs - input.pausedTotalMs >= LAST_FROM_MS;
 
   it("covers every branch: kept and extended deadlines, Last call, and runs past the old 3 h stop", () => {
-    const outcomes = { kept: 0, extended: 0, lastCall: 0, pastOldStop: 0 };
+    const outcomes = { kept: 0, extended: 0, lastCall: 0, lastCallReset: 0, pastOldStop: 0 };
     for (const input of cases) {
       const { deadlineMs } = newDeadline(input);
       if (deadlineMs === input.currentDeadlineMs) outcomes.kept++;
       else outcomes.extended++;
       if (inLastCall(input)) outcomes.lastCall++;
+      // Last call setting 0:10 (not keeping a later deadline): the branch AC 3's "now + 10 s" checks (review L2).
+      if (inLastCall(input) && deadlineMs === input.nowMs + LAST_RESET_MS) outcomes.lastCallReset++;
       if (input.nowMs - input.startedAtMs - input.pausedTotalMs > 10_800_000)
         outcomes.pastOldStop++;
     }

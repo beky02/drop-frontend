@@ -49,7 +49,8 @@ describe("cardAction (F26a AC3)", () => {
 
   it("no joinOpen from the API (drop-backend before B20): upcoming open, running closed (review C5)", () => {
     // A server before 0.13.13 never sent joinOpen (the contract requires it now); the app still reads it so.
-    const beforeB20 = (drop: object) => drop as Parameters<typeof cardAction>[0];
+    type Drop = Parameters<typeof cardAction>[0];
+    const beforeB20 = (drop: Omit<Drop, "joinOpen">) => drop as Drop;
     expect(cardAction(beforeB20({ ...base, status: "SCHEDULED" }))).toMatchObject({ kind: "join" });
     expect(cardAction(beforeB20({ ...base, status: "LIVE" }))).toBeNull();
     expect(cardAction({ ...base, status: "LIVE", joinOpen: true })).toMatchObject({

@@ -1,4 +1,4 @@
-# F37 plan: the clock without a hard stop, synced to contract 0.13.13
+# F37 plan: the clock without a hard stop, synced to contract 0.13.14
 
 **auto-approved** (chain mode, lane B, 28 Nov 2026). The PM's message (28 Nov) sets the sync target: whatever
 drop-backend's main has, which is 0.13.13. The owner pre-approved that and B26's golden patch. The lead's size: M,
@@ -114,10 +114,17 @@ None (no UI). The live room's and the waiting room's area specs run in the final
   as found).
 - `docs/tasks/F37/{spec,plan,report}.md`.
 
+- Also touched (review S4), all inside the spec's `owns`:
+  - `packages/api/src/mocks/areas/join/{handlers,operations,join.test}.ts` (D8's order; the `maxBids` ladder test);
+  - `packages/api/src/mocks/areas/wallet/ledger.test.ts` (new: exact references for rows with no drop);
+  - `packages/api/src/mocks/operations.ts`, `packages/api/src/queries.test.ts`,
+    `apps/miniapp/src/features/drop/detail.test.tsx` (D10's share page);
+  - **lane A's** `apps/miniapp/src/lib/live-demo/align.test.ts` (one line: `maxBids` in the pinned `MyDropState`).
+
 ## Acceptance criteria → tests
 | AC | test | how it proves it |
 | --- | --- | --- |
-| 1 | the commit `contracts: sync 0.13.13` (only the synced and generated files); `pnpm contract:sync --check` | clean against drop-backend main |
+| 1 | the commits `contracts: sync 0.13.13` and `contracts: sync 0.13.14` (each only the synced and generated files); `pnpm contract:sync --check` | clean against drop-backend main (0.13.14) |
 | 2 | `clock.test.ts` "clock_cases.csv" (15 rows), "phase_cases.csv" (11 rows), "the parameter comment is read strictly" | every row passes; `golden.test.ts` counts 15 and 11 without the parser; a comment with `max_duration_s=` or four phases throws |
 | 3 | `clock.test.ts` properties: "a bid never shortens…", "a bid always gives at least its phase's reset (no cap)", "in Last call the deadline is max(current, now + 10 s)" | seeded random clocks past the old 3 h stop, LAST covered ≥ 50 times |
 | 4 | `rg -n 'hardStop' packages apps`; `rg -n 'maxDurationS' packages/core-ts` | nothing outside the generated types (D3) |
@@ -138,6 +145,14 @@ None (no UI). The live room's and the waiting room's area specs run in the final
 - The wallet mock's `group`/`q` filtering and its 422s (F34).
 - A resume reader in core-ts (D4).
 - B26b's `Phase.kind`.
+
+- 0.13.13 items with no code here (review S5), each with its owner:
+  - `DropDetail.registrationClosesAt` is only the start time now. Only V1's unrouted `detail-screen.tsx` still
+    reads it ("Joining closes at …"); it goes with V1 (F36). V2 Detail reads `joinOpen`.
+  - a live join's 503 with `Retry-After`: F27a's `use-join.ts` already resends with the same key.
+  - "after joining a live drop, `sub` again for `you`": `packages/live/src/client.ts` already does (F28's room).
+- 0.13.11's "don't infer Last call from a short reset or from index 4": the room's phase words are F28's
+  (`kind` with B26b).
 
 ## Sub-tasks
 None.

@@ -82,7 +82,8 @@ export function resetSeconds(elapsed: number, phases: readonly Phase[]): number 
  * The deadline after an **accepted** bid: `max(current, now + reset)`, uncapped (contract 0.13.11, ADR-020: no hard
  * stop; every drop still ends, since each player has at most `maxBids` bids). A bid never shortens the clock (even
  * right after a phase change), and in Last call it sets 0:10. It doesn't decide acceptance: a bid at or after the
- * current deadline is `TOO_LATE` (the server checks first; the practice engine must too).
+ * current deadline is `TOO_LATE` (the server checks first; the practice engine must too), and is refused here with a
+ * `RangeError`, as drop-backend's `new_deadline` raises.
  */
 export function newDeadline(
   input: RunningClock & {
@@ -92,6 +93,12 @@ export function newDeadline(
 ): { resetS: number; deadlineMs: number } {
   assertSafeInteger("currentDeadlineMs", input.currentDeadlineMs);
   const resetS = resetSeconds(elapsedMs(input), input.phases);
+  // drop-backend's precondition (new_deadline raises): a bid at or after the deadline is TOO_LATE, refused before this.
+  if (input.nowMs >= input.currentDeadlineMs) {
+    throw new RangeError(
+      "a bid at or after the deadline is TOO_LATE: refuse it before newDeadline",
+    );
+  }
   return { resetS, deadlineMs: Math.max(input.currentDeadlineMs, input.nowMs + resetS * 1000) };
 }
 

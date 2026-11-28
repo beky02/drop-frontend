@@ -1,31 +1,17 @@
-# F37 report: the clock without a hard stop, synced to contract 0.13.13
+# F37 report: the clock without a hard stop, synced to contract 0.13.14
 
 ## Review brief
-- **The syncs**, each alone: `35e0bd7` `contracts: sync 0.13.13` (drop-backend contracts at `9f9cacf`), then
-  `58dfedb` `contracts: sync 0.13.14` (drop-backend moved mid-task, B23e's share page, plan D10).
-  - 0.13.10: `GET /winners` served.
-  - 0.13.11: B26a's golden patch (clock 15, phase 11, resume 10 rows; five default phases; no hard stop).
-  - 0.13.12: the ledger's five fields and their patterns.
-  - 0.13.13: join while live (`joinOpen`, `maxBids` required; WS `registered`).
-  - The owner pre-approved it (the PM, 28 Nov).
-- **core-ts** (`265fb7c`): `newDeadline` is `max(current, now + reset)`, uncapped. `hardStop()` and its export are
-  gone; `Phase.kind?` and `PhaseKind` are added. `clock.test.ts` reads the header strictly and runs every row.
-  Properties run past the old 3 h stop and in Last call. `golden.test.ts` counts 15 and 11.
-- **Fallout** (`f275fd1`):
-  - the mocks: the ledger rows derive the five fields (`DEMO-7F2A9C`), `MyDropState.maxBids`, `joinOpen` always
-    sent, the winners 503, and the join's EXCLUDED before ON_BREAK (test first);
-  - `maxBids` in `packages/live/src/testing/samples.ts` and **lane A's** `lib/live-demo/sim.ts`;
-  - the marks tests (a synthetic query mark: the contract has none left);
-  - typed fixtures (lane A's `user-state.test.ts` and `align.test.ts`, one line each).
-- **0.13.14 fallout** (`3324f8b`): the share host's page isn't a mock operation, and the share mock's url is `/d/<code>`.
-- **The smoke** (`ab9314b`, `8dcadb7`): ran against drop-backend 0.13.14, 7 passed and 1 skipped. The new bid step
-  (API: join while LIVE, bid 1, replay) skips while no live drop is open. Home's lists are read
-  together, Recent winners comes from `GET /winners`, and the bid step stays skipped (no live drop on demand). This
-  is F27c's first live join run.
-- **Where the risk is:** a deadline rule that drifts from the server's (the golden rows plus properties guard it),
-  and mocks that drift from the contract (`mocks/contract.test.ts` validates them with ajv).
-- **Not done:** a resume reader (D4), any screen keyed on `kind`/`maxBids`/`registered` (lane A),
-  `group`/`q` in the wallet mock (F34), winners exact-code search (F31).
+- **Syncs**, each alone: `35e0bd7` `contracts: sync 0.13.13`, then `58dfedb` `contracts: sync 0.13.14`
+  (drop-backend moved mid-task, plan D10). Owner pre-approved ("whatever drop-backend's main has").
+- **core-ts** (`265fb7c`, after review): `newDeadline` = `max(current, now + reset)`, uncapped, and refuses
+  `now ≥ current` as `clock.py` does. `hardStop()` is gone; `Phase.kind?` is added. Every golden row runs (clock 15,
+  phase 11), with a strict header and properties past the old 3 h stop and in Last call.
+- **Fallout** (`f275fd1`, `3324f8b`): mocks honest to 0.13.10–0.13.14 (ledger fields and patterns, `maxBids`,
+  `joinOpen`, winners 503, the join's EXCLUDED before ON_BREAK, the share page left out, the share url `/d/<code>`);
+  `maxBids` in the live samples and **lane A's** sim (one line each); marks tests on marks that still exist.
+- **Smoke** against drop-backend: 8/8, including the new bid step (join while LIVE, bid 1, same-key replay).
+- **Not done:** a resume reader (D4); screens keyed on `kind`/`maxBids`/`registered` (lane A); `group`/`q` (F34);
+  winners search (F31).
 
 ## Self-review
 - **Server is right / money:** no app amount, button or flow changes. The mocks' `maxBids` is the ladder's length,
@@ -38,7 +24,7 @@
 - **Static export / boundaries / privacy / copy:** no app code beyond one sim line per message; no copy.
 - **Docs:** plan D7's file list matches the diff. `smoke-output.txt` holds the run.
 
-## Automated gate (lean, before review; at `ab9314b`)
+## Automated gate (lean, before review; at `ab9314b`, before the 0.13.14 sync: see the final verify below)
 | check | result | command |
 | --- | --- | --- |
 | check | PASS (core-ts 178, api 1,552, live 237, ui 785, miniapp 1,345, root 181; i18n, generated files, format, static-export) | `pnpm check` |
@@ -62,3 +48,51 @@
   the text, and a missing `phases=` each throw.
 - `join.test.ts` "each code wins over the next…": EXCLUDED before ON_BREAK was written first. It failed on the old
   mock ("EXCLUDED: expected ON_BREAK"), then passed with the mock's checks swapped.
+
+## Review findings
+Panel on `81354cf`/`76b400b`: spec-verifier PASS, quality-reviewer PASS, contract-keeper PASS (0.13.14's share page,
+`Config.links.shareHost` and request 013 covered, at the PM's request), live-clock-reviewer PASS, money-reviewer PASS.
+No BLOCKER or MAJOR: nothing is re-reviewed. The MINOR fixes are each proven red then green (Tests proven, below).
+
+| id | reviewer | severity | summary | decision |
+| --- | --- | --- | --- | --- |
+| L1 | live-clock | MINOR | `newDeadline` didn't refuse `now ≥ current` (drop-backend raises) | fixed: a RangeError naming TOO_LATE, test first |
+| L2 | live-clock | MINOR | the coverage check didn't require Last call setting 0:10 | fixed: `lastCallReset` ≥ 50 |
+| L3 | live-clock (+ spec AC 5 note) | MINOR | the live samples and the sim still play four phases | follow-up: five-phase samples and a Last call room test (lane A / F35); AC 5's "the sim's five phases" corrected here: the Galaxy fixture has five, the sim four |
+| L4 | live-clock | MINOR | `nextPhaseAt` before the start differs from `clock.py` (no golden row) | note: predates F37, no golden; not described as bit for bit |
+| C1 | contract (+ spec S5) | MINOR | `registrationClosesAt` is only the start time; V1 Detail says "Joining closes at …" | follow-up: V1's unrouted `detail-screen.tsx` only, goes with V1 (F36); plan Out of scope |
+| C2 | contract (+ quality Q8) | MINOR | a typo, the declared 409 list's order, `join.test.ts`'s "0.13.5" | fixed |
+| M1 | money (+ quality Q4) | MINOR | the smoke's bid body wasn't the app's (`useFreeToken: false`) | fixed: `{ expectedBidNumber: mine.nextBidNumber, useFreeToken: false }` |
+| M2 | money | MINOR | after the replay, the drop's counts weren't checked | fixed: `bidsUsed` 1, spent, next fee |
+| M3 | money (+ quality Q3) | MINOR | a mock top-up's `TB-` tail comes from the row id, not the order id | follow-up: with top-ups (F34 / F04g); no screen reads it yet |
+| M4 | money | MINOR | no exact-value test for rows with no drop | fixed: `wallet/ledger.test.ts` |
+| M5 | money (+ quality Q2) | MINOR | `maxBids ?? 10` for an unknown drop | rejected: reachable only from the scenario extras (which read `nextFeeSantim`); never served, the handler answers 404 first. Q2's other half fixed: a 6-rung ladder test |
+| M6 | money | MINOR | the F26a step's `ETB ${fee / 100}` | fixed: core-ts `formatEtb` |
+| Q1 | quality | MINOR | the live client test "maxBids from you, else the ladder" now gets 10 from the snapshot | follow-up: drop the ladder fallback (dead since 0.13.13) or vary the snapshot's `maxBids` (lane A, `packages/live`) |
+| Q4 | quality | MINOR | the bid step had no time-left check and joined a free drop | fixed: 15 s guard, a paid live drop first, a log line when free |
+| Q5 | quality | MINOR | the older-server casts were untyped | fixed: `Omit<Drop, "joinOpen">`; the fallbacks themselves: follow-up to remove (dead since 0.13.13) |
+| Q6 | quality | MINOR | `PhaseKind` duplicates ui's | follow-up: ui re-exports core-ts's |
+| Q7 | quality | MINOR | `GET /winners` read without a status check | fixed |
+| S1–S5 | spec | MINOR | the brief (smoke count, length), gate commits, titles at 0.13.14, files in D7, Out of scope items | fixed in plan.md and report.md |
+
+## Tests proven (fixes)
+- L1 "refuses a bid at or after the deadline…": written first, failed; passes with the precondition; fails again
+  with the precondition removed.
+- Q2 "is the drop's own ladder length, before and after joining": with `maxBids: 10` hard-coded, it fails.
+- M4 `wallet/ledger.test.ts`: with the tail in lower case, two fail; with a `dropCode` on a no-drop row, three fail.
+
+## Gaps
+- The smoke's live join met a free live drop on its only run: the entry charge on a live join was checked at 0. The
+  bid step now prefers a paid live drop when one is open.
+- `resume_cases.csv` is synced with no reader (D4), and nothing fails if it changes.
+- The live samples and the sim still play four phases (L3): no room test runs Last call.
+
+## Follow-ups
+- Five-phase `SAMPLE_PHASES` and sim phases, and a Last call room test (lane A or F35; L3).
+- Remove the `joinOpen ?? …` fallbacks in `cta.ts`, `drop-card-action.ts` and `room-screen.tsx`, and their
+  older-server tests (Q5), plus the `maxBids` ladder fallback in `packages/live/src/view.ts` (Q1).
+- `PhaseKind`: one definition (ui re-exports core-ts's), tied to the contract's enum (Q6).
+- The mock top-up's `TB-` reference from its order id (M3), with F34 or F04g.
+- V1 Detail's "Joining closes at …" goes with V1 (F36; C1).
+- A core-ts resume reader if practice ever pauses (F35; D4).
+- Lane A: merge main after F37 (`maxBids` is required on WS snapshot and you).
