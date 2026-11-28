@@ -7,12 +7,15 @@ import type { QueryPart } from "./keys";
 const keys = {
   /** `GET /drops/{dropId}/bids`, the public bid log (F4, F10b): read without a token, so `false` like a spectator's. */
   bidLog: (id: string) => ["bidLog", id, false] as const,
-  /** The newest few bids (`order=desc`), for the result's "How it was won" (F29a): public too. */
-  latestBids: (id: string, limit: number) => ["bidLog", id, false, "latest", limit] as const,
+  /**
+   * The newest few bids (`order=desc`), for the result's "How it was won" (F29a): public too. Its own root, so nothing
+   * aimed at the infinite log's `bidLog` prefix reaches this plain answer (review Q6).
+   */
+  latestBids: (id: string, limit: number) => ["latestBids", id, false, limit] as const,
 };
 
 /** `bids`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). The log is public. */
-export const bidsPart = { keys, spectatorRoots: ["bidLog"] } satisfies QueryPart;
+export const bidsPart = { keys, spectatorRoots: ["bidLog", "latestBids"] } satisfies QueryPart;
 
 /** Rows per page of the public bid log (the contract's default; at most 500). */
 export const BID_LOG_PAGE = 100;

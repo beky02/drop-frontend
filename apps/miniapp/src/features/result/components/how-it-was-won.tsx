@@ -10,19 +10,23 @@ import type { ReactNode } from "react";
 
 type PublicBid = Schemas["PublicBid"];
 
-/** The whole seconds between the winning bid and 0:00 (a duration of two server times, not a clock reading). */
+/**
+ * The whole seconds between the winning bid and 0:00 (a duration of two server times, not a clock reading). A pause
+ * after the winning bid counts here though the room's clock stood still (plan D7's caveat; `DropResult` has no pauses).
+ */
 export function quietSeconds(closedAt: string, winningAcceptedAt: string): number {
   return Math.max(0, Math.round((Date.parse(closedAt) - Date.parse(winningAcceptedAt)) / 1000));
 }
 
-/** The bid just before the winning one, from the log's newest rows; null when the log can't say. */
+/**
+ * The bid just before the winning one (`seq` runs without gaps, so exactly `winningSeq − 1`), from the log's newest
+ * rows; null when the log can't say, or a lagging read misses it (never an older bid in its place: review L3).
+ */
 export function bidBefore(
   latest: readonly PublicBid[] | null,
   winningSeq: number,
 ): PublicBid | null {
-  if (!latest) return null;
-  const earlier = latest.filter((bid) => bid.seq < winningSeq);
-  return earlier.length === 0 ? null : earlier.reduce((a, b) => (b.seq > a.seq ? b : a));
+  return latest?.find((bid) => bid.seq === winningSeq - 1) ?? null;
 }
 
 function Beat({
@@ -43,7 +47,9 @@ function Beat({
       data-beat={winning ? "winning" : undefined}
       className={`flex min-h-11 items-center gap-s-4 ${winning ? "-mx-s-3 rounded-box bg-green-tint px-s-3" : ""}`}
     >
-      <span className="w-19 shrink-0 text-micro text-text-3 tabular-nums">{time}</span>
+      <span className="min-w-19 shrink-0 text-micro whitespace-nowrap text-text-3 tabular-nums">
+        {time}
+      </span>
       {lead}
       <span className="min-w-0 flex-1 truncate text-body-s font-semibold text-text">{name}</span>
       {label ? <span className="shrink-0 text-micro text-text-3 tabular-nums">{label}</span> : null}
@@ -70,8 +76,9 @@ export function HowItWasWon({
   const t = useT("result");
   const formatDate = useFormatDate();
   const before = bidBefore(latest, winningBid.seq);
-  const winningRow = latest?.find((bid) => bid.seq === winningBid.seq) ?? null;
-  const winningNumber = winningRow?.bidNumber ?? winnerBidsUsed;
+  // The winner's count from the result, as the card's foot says it (the board); the log's own number otherwise.
+  const winningNumber =
+    winnerBidsUsed ?? latest?.find((bid) => bid.seq === winningBid.seq)?.bidNumber ?? null;
   return (
     <section
       aria-labelledby="how-it-was-won"

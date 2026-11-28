@@ -1,6 +1,6 @@
 import type { Schemas } from "@drop/api";
 import { describe, expect, it } from "vitest";
-import { resultView as viewOf } from "./result-view";
+import { bidSpendSantim, resultView as viewOf } from "./result-view";
 
 /** A result as its own drop status reports it. */
 const resultView = (
@@ -136,20 +136,20 @@ describe("resultView: the server's status and mine.won → G4's variants (F29a D
     const running = (status: Schemas["DropStatus"]) => resultView(null, status);
     expect(running("LIVE")).toEqual({
       kind: "pending",
-      running: true,
+      polling: true,
       paused: false,
       ended: false,
     });
     expect(running("PAUSED")).toEqual({
       kind: "pending",
-      running: true,
+      polling: true,
       paused: true,
       ended: false,
     });
     for (const status of ["SCHEDULED", "DRAFT", "POSTPONED"] as const) {
       expect(running(status)).toEqual({
         kind: "pending",
-        running: false,
+        polling: false,
         paused: false,
         ended: false,
       });
@@ -159,10 +159,16 @@ describe("resultView: the server's status and mine.won → G4's variants (F29a D
     for (const status of ["CLOSED", "AWARDED"] as const) {
       expect(running(status)).toEqual({
         kind: "pending",
-        running: true,
+        polling: true,
         paused: false,
         ended: true,
       });
     }
+  });
+
+  it("bidSpendSantim: the spend less the entry, both the server's; an inconsistent pair is null, never clamped (M3)", () => {
+    expect(bidSpendSantim(1500, 1000)).toBe(500); // ETB 10 entry + 2 + 3 (golden fee ladder row 2)
+    expect(bidSpendSantim(1000, 1000)).toBe(0); // joined, never bid
+    expect(bidSpendSantim(500, 1000)).toBeNull(); // an entry other than the drop's fee: not shown as ETB 0
   });
 });

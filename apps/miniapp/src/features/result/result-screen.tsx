@@ -22,14 +22,14 @@ import {
   Button,
   EmptyState,
   Skeleton,
-  StatusPill,
   SupportRow,
   TrophyIcon,
 } from "@drop/ui/kit";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { Suspense, useRef, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
+import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { dropHref } from "../../lib/links";
 import type { Session } from "../../lib/session";
@@ -38,8 +38,8 @@ import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { useToasts } from "../../state/toasts";
 import { HowItWasWon } from "./components/how-it-was-won";
-import { ShareCard, useCopyDropLink } from "./components/share-card";
-import { resultView, type ResultView } from "./result-view";
+import { ShareCard, copyDropLink, dropShareUrl } from "./components/share-card";
+import { bidSpendSantim, resultView, type ResultView } from "./result-view";
 
 export interface ResultDeps {
   api?: ApiClient;
@@ -87,11 +87,23 @@ function ResultFromUrl({ api = appApi, session = appSession }: ResultDeps) {
   return <ResultScreen key={drop.id} dropId={drop.id} api={api} session={session} />;
 }
 
-function ResultShell({ children, right }: { children: ReactNode; right?: ReactNode }) {
+function ResultShell({
+  children,
+  right,
+  announce,
+}: {
+  children: ReactNode;
+  right?: ReactNode;
+  /** The decided outcome's headline, read once it lands: the region is there from the loading state on (F08a). */
+  announce?: string;
+}) {
   const t = useT("result");
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper">
       <BackBar title={t("title")} backTo="/me/drops/" right={right} Link={ShellLink} />
+      <p data-outcome aria-live="polite" className="sr-only">
+        {announce ?? ""}
+      </p>
       <div className="flex flex-col gap-s-6 px-page-x pt-s-4 pb-s-9">{children}</div>
     </main>
   );
@@ -125,46 +137,57 @@ function ResultNotFound() {
 
 function ResultScreen({ dropId, api, session }: { dropId: string } & Deps) {
   const { settled, signedIn } = useSettledSession(session);
-  const firstAsk = useRef<number | null>(null);
-  const drop = useQuery({ ...dropQuery(api, dropId, signedIn), enabled: settled });
-  const result = useQuery({
-    ...resultQuery(api, dropId, signedIn),
-    enabled: settled,
-    // Not decided while the drop runs: ask again until the server says how it ended (the view's own `running`).
-    refetchInterval: (query) => {
-      const data = query.state.data;
-      const status = drop.data?.status;
-      const shown = data !== undefined && status ? resultView(data, status) : null;
-      if (shown?.kind !== "pending" || !shown.running) return false;
-      const now = Date.now();
-      firstAsk.current ??= now;
-      if (now - firstAsk.current < PENDING_FAST_FOR_MS) return PENDING_REFETCH_MS;
-      return PENDING_SLOW_MS + Math.floor(Math.random() * PENDING_JITTER_MS);
-    },
+  const queryClient = useQueryClient();
+  const t = useT("result");
+  const states = useT("resultStates");
+  const dropOptions = dropQuery(api, dropId, signedIn);
+  const resultOptions = resultQuery(api, dropId, signedIn);
+  /** When this screen first asked again, and its jitter (picked once, so the interval stays steady: review L5). */
+  const pacing = useRef<{ first: number | null; jitter: number | null }>({
+    first: null,
+    jitter: null,
   });
+  // Not decided while the drop runs: both reads are asked again, so the result lands and the pending line follows the
+  // drop (paused, resumed, closed: review L1) — every 3 s for half a minute, then every 10 s and this screen's jitter.
+  const askAgainIn = (): number | false => {
+    const data = queryClient.getQueryData(resultOptions.queryKey);
+    const status = queryClient.getQueryData(dropOptions.queryKey)?.status;
+    const shown = data !== undefined && status ? resultView(data, status) : null;
+    if (shown?.kind !== "pending" || !shown.polling) return false;
+    const now = Date.now();
+    pacing.current.first ??= now;
+    if (now - pacing.current.first < PENDING_FAST_FOR_MS) return PENDING_REFETCH_MS;
+    pacing.current.jitter ??= Math.floor(Math.random() * PENDING_JITTER_MS);
+    return PENDING_SLOW_MS + pacing.current.jitter;
+  };
+  const drop = useQuery({ ...dropOptions, enabled: settled, refetchInterval: askAgainIn });
+  const result = useQuery({ ...resultOptions, enabled: settled, refetchInterval: askAgainIn });
   const view =
     result.data !== undefined && drop.data ? resultView(result.data, drop.data.status) : null;
-  const decided = view !== null && view.kind !== "pending";
-  // The last beats (public, once the drop ended): only when there is a winning bid to tell.
+  // The last beats (public): only the lost view tells them, and only with a winning bid (review Q4).
   const latest = useQuery({
     ...latestBidsQuery(api, dropId),
-    enabled: settled && decided && Boolean(result.data?.winningBid),
+    enabled: settled && view?.kind === "lost" && Boolean(result.data?.winningBid),
   });
 
   const failed = result.isError ? result.error : drop.isError ? drop.error : null;
   if (view === null || !drop.data || result.data === undefined) {
     if (failed) {
-      const offline = toProblem(failed).code === "NETWORK";
+      const code = toProblem(failed).code;
+      // A drop that doesn't exist (or an id the API refuses): not available, never a Try again that can't work (Q1).
+      if (code === "NOT_FOUND" || code === "VALIDATION") return <ResultNotFound />;
+      // Try again reads what failed, and waits while it does (review Q10).
       const retry = () => {
-        void drop.refetch();
-        void result.refetch();
+        if (drop.isError) void drop.refetch();
+        if (result.isError) void result.refetch();
       };
+      const busy = result.isFetching || drop.isFetching;
       return (
         <ResultShell>
-          {offline ? (
-            <States state="offline" onRetry={retry} />
+          {code === "NETWORK" ? (
+            <States state="offline" onRetry={retry} retryBusy={busy} />
           ) : (
-            <GenericError onRetry={retry} busy={result.isFetching || drop.isFetching} />
+            <GenericError onRetry={retry} busy={busy} />
           )}
         </ResultShell>
       );
@@ -175,8 +198,18 @@ function ResultScreen({ dropId, api, session }: { dropId: string } & Deps) {
       </ResultShell>
     );
   }
+  const announce =
+    view.kind === "lost"
+      ? t("won", { handle: view.winnerHandle })
+      : view.kind === "won"
+        ? states("wonTitle", { product: drop.data.product.name })
+        : view.kind === "cancelled"
+          ? states("cancelTitle")
+          : view.kind === "noWinner"
+            ? states("noTitle")
+            : undefined; // pending says so in its own status region
   return (
-    <ResultShell>
+    <ResultShell announce={announce}>
       <Outcome
         view={view}
         drop={drop.data}
@@ -218,14 +251,14 @@ function Outcome({
     case "noWinner":
       return (
         <>
-          <NoWinnerBody />
+          <NoWinnerBody drop={drop} result={result!} />
           {support}
         </>
       );
     case "cancelled":
       return (
         <>
-          <RefundBody view={view} api={api} session={session} />
+          <RefundBody view={view} drop={drop} result={result!} api={api} session={session} />
           {support}
         </>
       );
@@ -253,7 +286,28 @@ function Outcome({
   }
 }
 
-/** The product's photo with the ENDED pill (boards.md §2.4), then its name and when it ended (§2.5). */
+/** The board's ENDED pill (boards.md §2.4: #3D3D5C, white, the flag; §7.1.9 settled for the board, review D3). */
+function EndedPill() {
+  const t = useT("result");
+  return (
+    <span className="inline-flex h-7 items-center gap-s-2 rounded-pill bg-text-2 px-s-4 text-micro font-bold text-white">
+      <svg
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+        className="size-3.25 fill-none stroke-current stroke-2"
+        strokeLinejoin="round"
+      >
+        <path d="M5 21V4h11l-2 4 2 4H5" />
+      </svg>
+      {t("ended")}
+    </span>
+  );
+}
+
+/**
+ * The product's photo with its pill (boards.md §2.4: ENDED unless the view brings its own, or `null` for none), then its
+ * name and when it ended (§2.5). Every variant opens with it, so each says which drop it is about (review D2).
+ */
 function Hero({
   drop,
   result,
@@ -261,7 +315,7 @@ function Hero({
 }: {
   drop: Schemas["DropDetail"];
   result: Schemas["DropResult"];
-  badge?: ReactNode;
+  badge?: ReactNode | null;
 }) {
   const t = useT("result");
   const dateLine = useDateLine();
@@ -282,7 +336,9 @@ function Hero({
     <div className="flex flex-col">
       <div className="relative flex h-50 items-center justify-center overflow-hidden rounded-v2-card bg-line-soft">
         {photo ? <img src={photo} alt="" className="h-36 w-auto object-contain" /> : null}
-        <span className="absolute top-s-4 left-s-4">{badge ?? <StatusPill kind="ended" />}</span>
+        {badge === null ? null : (
+          <span className="absolute top-s-4 left-s-4">{badge ?? <EndedPill />}</span>
+        )}
       </div>
       <h2 className="mt-s-5 text-h3 text-text">{drop.product.name}</h2>
       {ended ? <p className="mt-s-2 text-caption text-text-3">{ended}</p> : null}
@@ -304,18 +360,20 @@ function LostBody({
   latest: readonly Schemas["PublicBid"][] | null;
 } & Deps) {
   const detail = useT("detail");
-  const { signedIn } = useSettledSession(session);
-  const copy = useCopyDropLink(drop.id, { api, enabled: signedIn });
   const push = useToasts((state) => state.push);
-  const onCopy = () => {
-    void copy().then((outcome) =>
-      push(
-        outcome === "copied"
-          ? { title: detail("copied") }
-          : { title: detail("shareFailed"), tone: "error" },
-      ),
-    );
-  };
+  // The share page from `/config` and the code (contract 0.13.14): signed out too, no read (review C1).
+  const shareUrl = dropShareUrl(useConfig(api).links.shareHost, drop.code ?? null);
+  const onCopy = shareUrl
+    ? () => {
+        void copyDropLink(shareUrl).then((outcome) =>
+          push(
+            outcome === "copied"
+              ? { title: detail("copied") }
+              : { title: detail("shareFailed"), tone: "error" },
+          ),
+        );
+      }
+    : null;
   return (
     <>
       <Hero drop={drop} result={result} />
@@ -374,6 +432,7 @@ function YourResult({
   const etb = (santim: number) => noBreak(formatEtb(santim));
   const { signedIn } = useSettledSession(session);
   const me = useQuery({ ...meQuery(api), enabled: signedIn });
+  const bidSpend = bidSpendSantim(mine.spentSantim, entryFeeSantim);
   return (
     <section
       aria-labelledby="your-result"
@@ -389,7 +448,7 @@ function YourResult({
             {states("lostSummary", {
               entry: etb(entryFeeSantim),
               bids: mine.bidsUsed,
-              bidSpend: etb(Math.max(0, mine.spentSantim - entryFeeSantim)),
+              bidSpend: bidSpend === null ? "—" : etb(bidSpend),
               totalBids,
             })}
           </p>
@@ -420,7 +479,7 @@ function WonBody({
   const formatEtb = useFormatEtb();
   const etb = (santim: number) => noBreak(formatEtb(santim));
   const mine = result.mine!;
-  const bidSpend = Math.max(0, mine.spentSantim - drop.entryFeeSantim);
+  const bidSpend = bidSpendSantim(mine.spentSantim, drop.entryFeeSantim);
   const claimHref = inApp(
     view.next === "claim"
       ? dropHref("/claim", { id: drop.id, code: null })
@@ -428,7 +487,7 @@ function WonBody({
   );
   const rows: [string, string, string?][] = [
     [states("entryLabel"), etb(drop.entryFeeSantim)],
-    [states("yourBids"), `${mine.bidsUsed} · ${etb(bidSpend)}`],
+    [states("yourBids"), `${mine.bidsUsed} · ${bidSpend === null ? "—" : etb(bidSpend)}`],
     [states("youSpent"), etb(mine.spentSantim)],
     [states("payForItem"), etb(0), "text-green-text"],
   ];
@@ -472,13 +531,48 @@ function WonBody({
   );
 }
 
-/** D3 with the V2 look (boards.md §3.3): the reason (never for a POSTPONED result), the refund, the balance now. */
+/** D3's undo and D4's stopwatch (boards.md §3.3, §3.4), decorative, in the kit's icon circle. */
+function UndoIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="fill-none stroke-current stroke-2"
+      strokeLinecap="round"
+    >
+      <path d="M3 12a9 9 0 1 0 3-6.7" />
+      <path d="M3 4v5h5" />
+    </svg>
+  );
+}
+function StopwatchIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="fill-none stroke-current stroke-2"
+      strokeLinecap="round"
+    >
+      <circle cx="12" cy="13" r="8" />
+      <path d="M12 9v4l2 2M9 2h6" />
+    </svg>
+  );
+}
+
+/**
+ * D3 with the V2 look (boards.md §3.3, §7.2): the drop, the reason (never for a POSTPONED result), the refund and the
+ * balance now. No refund block unless the server refunded this user something (`0` with a session but no entry: M1).
+ */
 function RefundBody({
   view,
+  drop,
+  result,
   api,
   session,
 }: {
   view: Extract<ResultView, { kind: "cancelled" }>;
+  drop: Schemas["DropDetail"];
+  result: Schemas["DropResult"];
 } & Deps) {
   const t = useT("result");
   const states = useT("resultStates");
@@ -486,30 +580,36 @@ function RefundBody({
   const etb = (santim: number) => noBreak(formatEtb(santim));
   const { signedIn } = useSettledSession(session);
   const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
+  const refunded =
+    view.refundedSantim !== null && view.refundedSantim > 0 ? view.refundedSantim : null;
   return (
     <>
+      <Hero drop={drop} result={result} badge={null} />
       <EmptyState
+        icon={<UndoIcon />}
         title={states("cancelTitle")}
         body={!view.postponed && view.reason ? view.reason : undefined}
       />
-      {view.refundedSantim !== null ? (
+      {refunded !== null ? (
         <div
           data-refund
           className="flex flex-col gap-s-4 rounded-sheet bg-green-tint p-s-6 tabular-nums"
         >
           <div className="flex items-center justify-between gap-s-4">
             <span className="text-caption text-green-text">{states("refund")}</span>
-            <span className="text-h3 font-bold text-green-text">+{etb(view.refundedSantim)}</span>
+            <span className="text-h3 font-bold text-green-text">+{etb(refunded)}</span>
           </div>
-          {wallet.data ? (
-            <div className="flex items-center justify-between gap-s-4 border-t border-line pt-s-4 text-body-s">
+          {/* The balance read after this screen opened, so it has the refund in it (never a cached figure: M4). */}
+          {wallet.data && wallet.isFetchedAfterMount ? (
+            <div
+              data-balance-now
+              className="flex items-center justify-between gap-s-4 border-t border-line pt-s-4 text-body-s"
+            >
               <span className="text-green-text">{states("balance")}</span>
               <b className="text-text">{etb(wallet.data.balanceSantim)}</b>
             </div>
           ) : null}
-          <p className="text-body-s text-text-2">
-            {t("refunded", { amount: etb(view.refundedSantim) })}
-          </p>
+          <p className="text-body-s text-text-2">{t("refunded", { amount: etb(refunded) })}</p>
         </div>
       ) : null}
       <Button href="/drops/" Link={ShellLink}>
@@ -519,20 +619,24 @@ function RefundBody({
   );
 }
 
-/** D4 with the V2 look (boards.md §3.4, F29a D4): no winner, the approved body, no refund line (O7). */
-function NoWinnerBody() {
+/** D4 with the V2 look (boards.md §3.4, §7.2, F29a D4): the drop, no winner, the approved body, no refund line (O7). */
+function NoWinnerBody({
+  drop,
+  result,
+}: {
+  drop: Schemas["DropDetail"];
+  result: Schemas["DropResult"];
+}) {
   const t = useT("result");
   const states = useT("resultStates");
   return (
-    <EmptyState
-      title={states("noTitle")}
-      body={states("noBody")}
-      cta={
-        <Button href="/drops/" Link={ShellLink}>
-          {t("next")}
-        </Button>
-      }
-    />
+    <>
+      <Hero drop={drop} result={result} />
+      <EmptyState icon={<StopwatchIcon />} title={states("noTitle")} body={states("noBody")} />
+      <Button href="/drops/" Link={ShellLink}>
+        {t("next")}
+      </Button>
+    </>
   );
 }
 
@@ -544,7 +648,7 @@ function PendingBody({ view }: { view: Extract<ResultView, { kind: "pending" }> 
     ? live("pausedStatus")
     : view.ended
       ? live("endedStatus")
-      : view.running
+      : view.polling
         ? t("pendingLive")
         : t("pendingScheduled");
   return (

@@ -8,7 +8,7 @@
   "payForItem": "Extra to pay for the prize",
   "claim": "Claim my prize",
   "log": "See full bid log",
-  "lostSummary": "{entry} entry + {bids} bids ({bidSpend}). {totalBids} bids in total. Every bid is in the public log.",
+  "lostSummary": "{entry} entry + {bids, plural, one {# bid} other {# bids}} ({bidSpend}). {totalBids} bids in total. Every bid is in the public log.",
   "cancelTitle": "This drop was cancelled",
   "refund": "Refunded",
   "balance": "Balance now",

@@ -17,10 +17,11 @@ export type ResultView =
   /** D4: nobody bid. No refund (O7). */
   | { kind: "noWinner" }
   /**
-   * Not decided yet. `running`: live, paused or over, so the answer is minutes or seconds away; `paused`: the drop is;
-   * `ended`: the drop is over and its result not settled yet (CLOSED, or ended between the two reads; plan D8).
+   * Not decided yet. `polling`: live, paused or over, so the answer is minutes or seconds away and the screen asks again;
+   * `paused`: the drop is; `ended`: the drop is over and its result not settled yet (CLOSED, or ended between the two
+   * reads; plan D8).
    */
-  | { kind: "pending"; running: boolean; paused: boolean; ended: boolean };
+  | { kind: "pending"; polling: boolean; paused: boolean; ended: boolean };
 
 /**
  * The result screen for the server's answer. A win is the server's `mine.won` only, never a comparison of
@@ -34,13 +35,13 @@ export function resultView(
   dropStatus: Schemas["DropStatus"],
 ): ResultView {
   if (result === null) {
-    const running =
+    const polling =
       dropStatus !== "SCHEDULED" && dropStatus !== "DRAFT" && dropStatus !== "POSTPONED";
     return {
       kind: "pending",
-      running,
+      polling,
       paused: dropStatus === "PAUSED",
-      ended: running && dropStatus !== "LIVE" && dropStatus !== "PAUSED",
+      ended: polling && dropStatus !== "LIVE" && dropStatus !== "PAUSED",
     };
   }
   switch (result.status) {
@@ -73,4 +74,14 @@ export function resultView(
         : { kind: "lost", winnerHandle, forfeited };
     }
   }
+}
+
+/**
+ * What the user's bids cost: their spend less the drop's entry fee, both the server's (`mine.spentSantim` counts the
+ * entry and every fee). `DropResult.mine` carries no `entryPaidSantim`, so an entry that differs from the drop's own
+ * fee shows as an inconsistent pair: null (shown as "—"), never a clamped or made-up amount (review M3).
+ */
+export function bidSpendSantim(spentSantim: number, entryFeeSantim: number): number | null {
+  const bids = spentSantim - entryFeeSantim;
+  return Number.isSafeInteger(bids) && bids >= 0 ? bids : null;
 }

@@ -9,6 +9,7 @@ import { holdRequests } from "./welcome";
 
 export const RESULT_STATES = [
   "lost",
+  "lost-end",
   "lost-mask",
   "won-claim",
   "won-claimed",
@@ -35,13 +36,24 @@ interface Setup {
   scenarios?: string[];
   /** The request held while `db` runs (default the result's read). */
   hold?: (ids: Ids) => string;
-  /** What shows once the state is reached. */
+  /** What shows once the state is reached: everything the screenshot holds, so the page has stopped changing. */
   ready: (page: Page, copy: Copy) => Promise<void>;
+  /** Then, before the screenshot (the lost view's lower half: Your result and the support row). */
+  scroll?: string;
 }
 
 const visible = (page: Page, selector: string) => expect(page.locator(selector)).toBeVisible();
 const heading = (page: Page, name: string) =>
   expect(page.getByRole("heading", { name, exact: true }).first()).toBeVisible();
+
+/** The lost view whole: the card, the three beats once the latest bids arrived, Your result. */
+const lostReady = async (page: Page, c: Copy) => {
+  await visible(page, "[data-winner]");
+  await heading(page, c.result.howWon);
+  await expect(page.locator("[data-beat]")).toHaveCount(1); // the winning one…
+  await expect(page.locator("ol > li")).toHaveCount(3); // …between the bid before it and 0:00
+  await visible(page, "[data-your-result]");
+};
 
 const SETUPS: Record<ResultState, Setup> = {
   lost: {
@@ -54,11 +66,19 @@ const SETUPS: Record<ResultState, Setup> = {
         spentSantim: 3000,
       };
     },
-    ready: async (page, c) => {
-      await visible(page, "[data-winner]");
-      await heading(page, c.result.howWon);
-      await visible(page, "[data-your-result]");
+    ready: lostReady,
+  },
+  "lost-end": {
+    id: (ids) => ids.lost,
+    db: (ids) => {
+      window.__dropMocks!.db.results[ids.lost]!.mine = {
+        won: false,
+        bidsUsed: 3,
+        spentSantim: 3000,
+      };
     },
+    ready: lostReady,
+    scroll: "[data-your-result]",
   },
   "lost-mask": {
     id: (ids) => ids.lost,
@@ -113,31 +133,44 @@ const SETUPS: Record<ResultState, Setup> = {
   },
   cancelled: {
     id: (ids) => ids.cancelled,
+    // Selam_42 was in it: ETB 10 entry + 4 bids (2 + 3 + 5 + 8) back, on top of the ETB 85 (the board's ETB 113).
     db: (ids) => {
-      Object.assign(window.__dropMocks!.db.results[ids.cancelled]!, {
+      const db = window.__dropMocks!.db;
+      Object.assign(db.results[ids.cancelled]!, {
         refundedSantim: 2800,
-        mine: { won: false, bidsUsed: 3, spentSantim: 2800 },
+        mine: { won: false, bidsUsed: 4, spentSantim: 2800 },
       });
+      db.wallet.balanceSantim += 2800;
     },
     ready: async (page, c) => {
       await heading(page, c.resultStates.cancelTitle);
       await visible(page, "[data-refund]");
+      await visible(page, "[data-balance-now]");
     },
   },
   postponed: {
     id: (ids) => ids.cancelled,
     db: (ids) => {
       const db = window.__dropMocks!.db;
+      // Never started (the funding gate, until B25): no end, no bids; Selam_42's entry back.
       db.drops[ids.cancelled]!.status = "POSTPONED";
       Object.assign(db.results[ids.cancelled]!, {
         status: "POSTPONED",
         cancelReason: null,
         refundedSantim: 1000,
+        endedAt: null,
+        closedAt: null,
+        finalHash: null,
+        totalBids: 0,
+        bidderCount: 0,
+        mine: { won: false, bidsUsed: 0, spentSantim: 1000 },
       });
+      db.wallet.balanceSantim += 1000;
     },
     ready: async (page, c) => {
       await heading(page, c.resultStates.cancelTitle);
       await visible(page, "[data-refund]");
+      await visible(page, "[data-balance-now]");
     },
   },
   "no-winner": {
@@ -219,5 +252,6 @@ export async function reachResultState(page: Page, locale: Locale, state: Result
   }
   await expect(page.getByRole("heading", { level: 1, name: copy.result.title })).toBeVisible();
   await setup.ready(page, copy);
+  if (setup.scroll) await page.locator(setup.scroll).scrollIntoViewIfNeeded();
   await photosLoaded(page);
 }

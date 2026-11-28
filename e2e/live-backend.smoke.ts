@@ -201,8 +201,15 @@ test("F29a: G4 the result V2 on drop-backend, public — the winner, what the wi
     winningBid: { seq: number } | null;
   };
   let latestStatus: number | null = null;
-  page.on("response", (response) => {
-    if (response.url().startsWith(`${API}/drops/${dropId}/bids?`)) latestStatus = response.status();
+  let latestSeqs: number[] = [];
+  page.on("response", async (response) => {
+    if (!response.url().startsWith(`${API}/drops/${dropId}/bids?`)) return;
+    latestStatus = response.status();
+    if (response.ok()) {
+      latestSeqs = ((await response.json()) as { items: { seq: number }[] }).items.map(
+        (bid) => bid.seq,
+      );
+    }
   });
   // No session: the result is public, so the screen reads it as a spectator (no `mine`, no claim).
   await page.goto(`/drop/result/?id=${dropId}`);
@@ -218,10 +225,14 @@ test("F29a: G4 the result V2 on drop-backend, public — the winner, what the wi
   if (result.winningBid) {
     await expect(page.locator('[data-beat="winning"]')).toContainText(result.winnerHandle);
     await expect.poll(() => latestStatus, { timeout: 10_000 }).toBe(200);
+    // The newest first from drop-backend: with the bid just before the winning one, three beats (it, the winning one,
+    // 0:00); without it (a one-bid drop), the winning one alone.
+    const withBefore = latestSeqs.includes(result.winningBid.seq - 1);
+    await expect(page.locator("section ol > li")).toHaveCount(withBefore ? 3 : 1);
   }
   await expect(page.getByRole("link", { name: "Claim my prize" })).toHaveCount(0);
   console.log(
-    `result of ${dropId}: ${result.status}, ${result.winnerHandle} won for ${result.winnerSpentSantim} santim; latest bids ${latestStatus}`,
+    `result of ${dropId}: ${result.status}, ${result.winnerHandle} won for ${result.winnerSpentSantim} santim; latest bids ${latestStatus} (seqs ${latestSeqs.join(", ")})`,
   );
 });
 

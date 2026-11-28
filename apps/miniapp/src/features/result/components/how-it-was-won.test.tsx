@@ -93,11 +93,13 @@ describe("HowItWasWon (F29a AC3)", () => {
     expect(beats()).toEqual([expect.stringMatching(/Hana_08bid #5$/)]);
   });
 
-  it("the seconds are whole and never negative; the bid before is the highest seq under the winning one", () => {
+  it("the seconds are whole and never negative; the bid before is exactly the one before the winning seq", () => {
     expect(quietSeconds(CLOSED, WINNING.acceptedAt)).toBe(30);
     expect(quietSeconds("2026-11-24T18:14:07.600Z", WINNING.acceptedAt)).toBe(1);
     expect(quietSeconds(WINNING.acceptedAt, CLOSED)).toBe(0);
     expect(bidBefore([...LATEST].reverse(), WINNING.seq)?.seq).toBe(1911);
     expect(bidBefore(LATEST, 1910)).toBeNull();
+    // A lagging read without the bid just before the winning one: not an older bid in its place (review L3).
+    expect(bidBefore([LATEST[0]!, LATEST[2]!], WINNING.seq)).toBeNull();
   });
 });

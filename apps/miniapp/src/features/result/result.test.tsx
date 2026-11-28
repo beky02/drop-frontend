@@ -2,6 +2,7 @@
 // API with its sample results (FIXTURE_IDS.won/lost/cancelled/noWinner). The user is Selam_42. Every amount on screen
 // is the server's: the test reads what the mock serves and checks the screen says it.
 import { FIXTURE_IDS, createMockApi, type MockApi } from "@drop/api/mocks";
+import { createMockTelebirr } from "@drop/telebirr/mock";
 import { FAKE_LIVE_URL, createFakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -60,16 +61,36 @@ const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 /** The text with the no-break spaces that keep amounts whole read as spaces. */
 const text = (node: Element | null | undefined) =>
   node?.textContent?.replaceAll("\u00a0", " ") ?? null;
-const etb = (santim: number) => `ETB ${(santim / 100).toLocaleString("en-US")}`;
+const RESULT = "GET /drops/{dropId}/result";
+const DROP = "GET /drops/{dropId}";
+const reads = (mock: MockApi, op: string) => mock.log.filter((entry) => entry.op === op).length;
+const PAUSED = "The drop is paused. The clock stands still.";
+const RUNNING = "It shows here as soon as the drop ends.";
 
-async function open(id: string, prepare: (mock: MockApi) => void = () => {}) {
-  navigation.setUrl(`/drop/result/?id=${id}`);
+interface OpenOptions {
+  /** The page's query (default `?id=<id>`). */
+  search?: string;
+  /** Outside telebirr: no session, so every read is a spectator's. */
+  signedOut?: boolean;
+  delay?: (path: string) => Promise<void> | undefined;
+}
+
+async function open(
+  id: string,
+  prepare: (mock: MockApi) => void = () => {},
+  { search, signedOut = false, delay }: OpenOptions = {},
+) {
+  navigation.setUrl(`/drop/result/${search ?? `?id=${id}`}`);
   const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
   prepare(mock);
   const room = await renderLiveRoom(createFakeLive(), {
     mock,
+    delay,
     copy: PAGE_MESSAGES.result,
     route: (deps) => <ResultRoute api={deps.api} session={deps.session} />,
+    ...(signedOut
+      ? { bridge: () => Object.assign(createMockTelebirr(), { isInTelebirr: () => false }) }
+      : {}),
   });
   await run(500);
   return { ...room, mock };
@@ -81,36 +102,64 @@ describe("G4 the result V2 (F29a)", () => {
     const { mock } = await open(LOST, (mock) => {
       mock.db.results[LOST]!.mine = { won: false, bidsUsed: 3, spentSantim: 3000 };
     });
-    const result = mock.db.results[LOST]!;
-    const drop = mock.db.drops[LOST]!;
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Result");
-    expect(document.querySelector("[data-winner]")).toHaveTextContent(`${result.winnerHandle} won`);
-    expect(text(document.querySelector("[data-won-for]"))).toBe(etb(result.winnerSpentSantim!));
-    expect(text(document.querySelector("[data-card-foot]"))).toContain(
-      `+ ${etb(drop.entryFeeSantim)} entry`,
+    expect(document.querySelector("[data-winner]")).toHaveTextContent("Abel_77 won");
+    // The server's amounts as they are: ETB 20 entry + 6 fees (2 + 3 + 5 + 8 + 10 + 15) = ETB 63.
+    expect(text(document.querySelector("[data-won-for]"))).toBe("ETB 63");
+    expect(text(document.querySelector("[data-card-foot]"))).toBe(
+      "6 bids + ETB 20 entry · 412 bids from 133 people",
     );
     expect(screen.getByRole("heading", { name: "How it was won" })).toBeInTheDocument();
-    const mine = result.mine!;
-    expect(text(document.querySelector("[data-your-result]"))).toContain(
-      `${etb(drop.entryFeeSantim)} entry + ${mine.bidsUsed} bids`,
+    // ETB 30 spent less the ETB 20 entry: the bids' ETB 10 (2 + 3 + 5).
+    expect(text(document.querySelector("[data-your-result]"))).toBe(
+      "ETB 20 entry + 3 bids (ETB 10). 412 bids in total. Every bid is in the public log.",
     );
+    expect(mock.log.some((entry) => entry.op === "GET /drops/{dropId}/bids")).toBe(true);
     expect(screen.getByText("Not this time")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Claim my prize" })).toBeNull(); // never by handle
   });
 
   it("lost with the winner's mask only when the result carries it (opted in), else number hidden", async () => {
-    await open(LOST);
+    const hidden = await open(LOST);
     expect(screen.getByText("Verified · number hidden")).toBeInTheDocument();
-    navigation.push.mockReset();
+    hidden.view.unmount();
+    await open(LOST, (mock) => {
+      mock.db.results[LOST]!.winnerPhoneMask = "+251 9•• ••• •21";
+    });
+    expect(screen.getByText("+251 9•• ••• •21")).toBeInTheDocument();
+    expect(screen.queryByText("Verified · number hidden")).toBeNull();
+  });
+
+  it("Copy link copies the share page built from /config and the code; signed out too, with no /share read (C1)", async () => {
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const { mock } = await open(LOST, () => {}, { signedOut: true });
+    const code = mock.db.drops[LOST]!.code!;
+    expect(document.querySelector("[data-your-result]")).toBeNull(); // a spectator has no `mine`
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    await run(50);
+    expect(writeText).toHaveBeenCalledWith(`https://drop.test/d/${code}`);
+    expect(mock.log.some((entry) => entry.op === "GET /drops/{dropId}/share")).toBe(false);
+  });
+
+  it("opened by its code (`?code=`, useDropId): the same result", async () => {
+    const code = createMockApi({ liveUrl: FAKE_LIVE_URL }).db.drops[LOST]!.code!;
+    await open(LOST, () => {}, { search: `?code=${code}` });
+    expect(document.querySelector("[data-winner]")).toHaveTextContent("Abel_77 won");
   });
 
   it("won: the four rows — entry, your bids, you spent, Extra to pay ETB 0 — and Claim my prize while AWARDED", async () => {
     const { mock } = await open(WON);
-    const mine = mock.db.results[WON]!.mine!;
     const rows = Array.from(document.querySelectorAll("dl > div")).map((row) => text(row));
-    expect(rows).toHaveLength(4);
-    expect(rows[2]).toBe(`You spent${etb(mine.spentSantim)}`);
-    expect(rows[3]).toBe("Extra to pay for the prizeETB 0");
+    // ETB 10 entry + 2 bids (2 + 3): ETB 15 spent, the bids' ETB 5 (golden fee ladder row 2).
+    expect(rows).toEqual([
+      "Entry feeETB 10",
+      "Your bids2 · ETB 5",
+      "You spentETB 15",
+      "Extra to pay for the prizeETB 0",
+    ]);
+    // How it was won is the lost view's: no log read for a winner (Q4).
+    expect(mock.log.some((entry) => entry.op === "GET /drops/{dropId}/bids")).toBe(false);
     expect(screen.getByRole("link", { name: "Claim my prize" })).toHaveAttribute(
       "href",
       `/claim/?id=${WON}`,
@@ -135,13 +184,25 @@ describe("G4 the result V2 (F29a)", () => {
         cancelReason: "Product problem",
       });
     });
-    const result = mock.db.results[CANCELLED]!;
     expect(screen.getByRole("heading", { name: "This drop was cancelled" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: mock.db.drops[CANCELLED]!.product.name }),
+    ).toBeInTheDocument();
     const refund = document.querySelector("[data-refund]");
-    expect(text(refund)).toContain(`+${etb(result.refundedSantim!)}`);
-    expect(text(refund)).toContain(`${etb(result.refundedSantim!)} is back in your balance.`);
+    expect(text(refund)).toContain("+ETB 28");
+    expect(text(refund)).toContain("ETB 28 is back in your balance.");
     expect(screen.getByText("Product problem")).toBeInTheDocument();
-    expect(text(refund)).toContain("Balance now");
+    // The balance read after the screen opened (the mock's ETB 85).
+    expect(text(document.querySelector("[data-balance-now]"))).toBe("Balance nowETB 85");
+  });
+
+  it("cancelled with nothing refunded to this user (0: signed in, never joined): no refund block (M1)", async () => {
+    await open(CANCELLED, (mock) => {
+      mock.db.results[CANCELLED]!.refundedSantim = 0;
+    });
+    expect(screen.getByRole("heading", { name: "This drop was cancelled" })).toBeInTheDocument();
+    expect(document.querySelector("[data-refund]")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/back in your balance|ETB 0/);
   });
 
   it("a POSTPONED result (the funding gate, until B25): the cancelled view, its refund, no reason", async () => {
@@ -168,17 +229,55 @@ describe("G4 the result V2 (F29a)", () => {
     expect(document.body.textContent).not.toMatch(/back in your balance/);
   });
 
-  it("pending while the drop runs; paused says so (live.pausedStatus); asked again until decided", async () => {
+  it("pending while the drop runs, asked again every 3 s; once the server decides it, shown and never asked again (Q3)", async () => {
+    const { mock } = await open(LIVE);
+    expect(screen.getByText("The result isn't in yet")).toBeInTheDocument();
+    expect(screen.getByText(RUNNING)).toBeInTheDocument();
+    const before = reads(mock, RESULT);
+    await run(3_000);
+    expect(reads(mock, RESULT)).toBe(before + 1);
+    // The server closes and settles the drop: the next read says how it ended (someone else won).
+    mock.db.drops[LIVE]!.status = "AWARDED";
+    mock.db.results[LIVE] = {
+      ...mock.db.results[LOST]!,
+      dropId: LIVE,
+      code: mock.db.drops[LIVE]!.code,
+      mine: null,
+    };
+    await run(3_000);
+    expect(document.querySelector("[data-winner]")).toHaveTextContent("Abel_77 won");
+    const settled = reads(mock, RESULT);
+    await run(30_000);
+    expect(reads(mock, RESULT)).toBe(settled);
+  });
+
+  it("pending past half a minute: asked every 10 s plus this screen's jitter, no longer every 3 s (Q3, L5)", async () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5); // a jitter of 1 s: every 11 s
+    try {
+      const { mock } = await open(LIVE);
+      await run(31_000);
+      const slow = reads(mock, RESULT);
+      await run(22_500);
+      expect(reads(mock, RESULT) - slow).toBe(2);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
+  it("pending follows the drop's own status, read again with the result: paused, resumed, closed (L1)", async () => {
     const { mock } = await open(LIVE, (mock) => {
       mock.db.drops[LIVE]!.status = "PAUSED";
     });
-    expect(screen.getByText("The result isn't in yet")).toBeInTheDocument();
-    expect(screen.getByText(/paused/i)).toBeInTheDocument();
-    const reads = () =>
-      mock.log.filter((entry) => entry.op === "GET /drops/{dropId}/result").length;
-    const before = reads();
-    await run(3_100);
-    expect(reads()).toBeGreaterThan(before);
+    expect(screen.getByText(PAUSED)).toBeInTheDocument();
+    mock.db.drops[LIVE]!.status = "LIVE";
+    await run(3_000);
+    expect(screen.queryByText(PAUSED)).toBeNull();
+    expect(screen.getByText(RUNNING)).toBeInTheDocument();
+    mock.db.drops[LIVE]!.status = "CLOSED";
+    const dropReads = reads(mock, DROP);
+    await run(3_000);
+    expect(reads(mock, DROP)).toBe(dropReads + 1);
+    expect(screen.getByText("Drop ended · result coming")).toBeInTheDocument();
   });
 
   it("pending after the drop closed (the result not settled yet): Drop ended · result coming (plan D8)", async () => {
@@ -187,7 +286,55 @@ describe("G4 the result V2 (F29a)", () => {
     });
     expect(screen.getByText("The result isn't in yet")).toBeInTheDocument();
     expect(screen.getByText("Drop ended · result coming")).toBeInTheDocument();
-    expect(screen.queryByText("It shows here as soon as the drop ends.")).toBeNull();
+    expect(screen.queryByText(RUNNING)).toBeNull();
+  });
+
+  it("a well-formed id of no drop (404): not available, not a Try again that can't work (Q1)", async () => {
+    await open("d0000000-0000-4000-8000-00000000dead");
+    await run(10_000);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(
+      "This drop isn't available",
+    );
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("offline: G3, and Try again reads the result again", async () => {
+    let offline: ReturnType<MockApi["scenario"]> | null = null;
+    const { mock } = await open(LOST, (mock) => {
+      offline = mock.scenario("result:NETWORK");
+      mock.handlers.unshift(offline);
+    });
+    await run(10_000); // the app's own retries
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("You're offline");
+    mock.handlers.splice(mock.handlers.indexOf(offline!), 1);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await run(50);
+    expect(document.querySelector("[data-winner]")).toHaveTextContent("Abel_77 won");
+  });
+
+  it("any other refusal (a 403 on the drop's read): the generic error with Try again", async () => {
+    await open(WON, (mock) => {
+      mock.handlers.unshift(mock.scenario("drop:FORBIDDEN"));
+    });
+    await run(10_000);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Something went wrong");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Claim my prize" })).toBeNull();
+  });
+
+  it("the outcome is announced: its headline lands in a polite region that was there while loading", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await open(LOST, () => {}, {
+      delay: (path) => (path.endsWith("/result") ? held : undefined),
+    });
+    const region = document.querySelector('[aria-live="polite"][data-outcome]');
+    expect(region).not.toBeNull();
+    expect(region?.textContent).toBe("");
+    release();
+    await run(50);
+    expect(document.querySelector('[aria-live="polite"][data-outcome]')).toBe(region);
+    expect(region).toHaveTextContent("Abel_77 won");
   });
 });
 
