@@ -1,7 +1,7 @@
 ---
 id: F31b
 title: "Share sheet (G6) and the join tick by entryFeeAcknowledged"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F31a]
 lane: A # split from F31 at its plan gate (28 Nov 2026)
 backend: [B19, B23]
@@ -15,6 +15,20 @@ owns:
   - e2e/share.spec.ts
   - e2e/share.ts
   - docs/tasks/F31b/**
+  # Added by the PM (29 Nov 2026): the sync to 0.13.21 and its fallout, request 023's refund line, main's live-socket
+  # regression, the bid's busy 503 (plan "Done first" and Files)
+  - contracts/** # the sync only (pnpm contract:sync)
+  - packages/api/src/{schema.d.ts,implemented.gen.ts,client.test.ts,implemented.test.ts}
+  - packages/live/src/ws-types.ts
+  - scripts/sync-contracts.test.mjs
+  - docs/contract-requests/023-cancelled-notice-refund.md
+  - apps/miniapp/src/features/notifications/**
+  - packages/i18n/src/messages/notifications/*
+  - packages/api/src/mocks/areas/notifications/**
+  - apps/miniapp/src/features/live/{bid-answer.ts,bid-answer.test.ts,room-bid.test.tsx}
+  - e2e/{fake-live-code.ts,fake-live-server.ts,fake-live-server.test.ts}
+  - playwright.config.ts
+  - e2e/live-backend.smoke.ts
 frames: ["V2Share"]
 touches_money: true # "Prize worth ETB X", the entry line in the preview and the message
 touches_live: false
