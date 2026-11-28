@@ -72,6 +72,8 @@ not-found page.
 - **The own mask** sits in its own card under the balance. The board draws it inside the top-up section (phase 2),
   with a telebirr badge.
 - **Signed amounts** read "−ETB 8" / "+ETB 100" as the board writes them; the spec's "− ETB X" has a space.
+- **The balance** is `text-h1` (26 px bold): the V2 scale has no 34 px size (the board's), and V1's `text-display` may not
+  be used in a V2 file.
 - **A long reference wraps** at its hyphens on 360 px when the fold's time is long ("DRP-0M5R0-B01…B04").
 
 ## Gaps

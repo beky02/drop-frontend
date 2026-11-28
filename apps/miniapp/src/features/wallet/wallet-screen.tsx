@@ -121,7 +121,7 @@ function BalanceCard({ balanceSantim, demo }: { balanceSantim: number; demo: boo
             {demo ? <span className="ml-s-2 font-bold text-amber-text">{t("demo")}</span> : null}
           </p>
           <div className="flex items-center gap-s-2">
-            <span className="text-display text-text tabular-nums">{amount}</span>
+            <span className="text-h1 text-text tabular-nums">{amount}</span>
             <button
               type="button"
               aria-label={t("hide")}
