@@ -8,12 +8,14 @@
 //                                      # scripts/ports.mjs) — `pnpm dev` and Playwright's webServer start it
 //   POST /control  {"scope":"t1","do":"play","script":"gap","dropId":"…"}   (JSON only; CORS for this machine's pages)
 //   GET  /state?scope=t1               connections, client frames, subs, contract violations
-//   GET  /health
+//   GET  /health                       200
+//   GET  /health/<code>                200 when `code` is the fingerprint this server started from, else 409 (F31b)
 import { STATUS_CODES, createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { portsFor } from "../scripts/ports.mjs";
+import { fakeLiveCode } from "./fake-live-code";
 import {
   createFakeLive,
   disconnectScript,
@@ -107,6 +109,8 @@ export interface FakeLiveServer {
   /** `http://<host>:<port>`: the control API. */
   readonly controlUrl: string;
   readonly port: number;
+  /** The fingerprint of the code it started from (`fakeLiveCode()`): `/health/<code>` answers 409 to any other. */
+  readonly code: string;
   control(request: ControlRequest): void;
   state(scope?: string): ScopeState;
   close(): Promise<void>;
@@ -117,7 +121,8 @@ class ControlError extends Error {}
 export async function startFakeLiveServer({
   port = portsFor().fakeLive,
   host = "127.0.0.1",
-}: { port?: number; host?: string } = {}): Promise<FakeLiveServer> {
+  code = fakeLiveCode(),
+}: { port?: number; host?: string; code?: string } = {}): Promise<FakeLiveServer> {
   const scopes = new Map<string, Scope>();
   const checkClient = createSchemaValidator("ClientMessage");
   const checkServer = createSchemaValidator("ServerMessage");
@@ -365,7 +370,16 @@ export async function startFakeLiveServer({
     try {
       // DNS rebinding: a page on another name that resolves here sends its own Host (review SEC1).
       if (!hostOk(request.headers.host)) return reply(403, { error: "this machine only" });
-      if (request.method === "GET" && url.pathname === "/health") return reply(200, { ok: true });
+      if (request.method === "GET" && url.pathname === "/health")
+        return reply(200, { ok: true, code });
+      // Playwright asks with its checkout's fingerprint in the path: a server started from other code is stale, never
+      // reused — 409 here, and 404 from a server older than this check (both count as not there for Playwright).
+      if (request.method === "GET" && url.pathname.startsWith("/health/")) {
+        const asked = url.pathname.slice("/health/".length);
+        return asked === code
+          ? reply(200, { ok: true, code })
+          : reply(409, { ok: false, stale: true, code });
+      }
       if (request.method === "GET" && url.pathname === "/state") {
         return reply(200, state(url.searchParams.get("scope") ?? undefined));
       }
@@ -443,6 +457,7 @@ export async function startFakeLiveServer({
     url: `ws://${host}:${bound}/v1/live`,
     controlUrl: `http://${host}:${bound}`,
     port: bound,
+    code,
     control,
     state,
     close: () =>
@@ -477,15 +492,29 @@ if (process.argv.includes("--listen")) {
           console.error(`[fake-live] didn't start: ${error.message}`);
           process.exit(1);
         }
-        if (!waiting) {
-          console.log(
-            `[fake-live] port ${port} is taken by another fake live server; this one takes over when it stops`,
-          );
-        }
+        if (!waiting) void sayWhoHolds();
         waiting = true;
         setTimeout(listen, 2000);
       },
     );
+  /** The port's holder: the same code (it serves), or a stale one Playwright won't reuse — say so, on stderr. */
+  const sayWhoHolds = async () => {
+    const code = fakeLiveCode();
+    const status = await fetch(`http://127.0.0.1:${port}/health/${code}`).then(
+      (response) => response.status,
+      () => 0,
+    );
+    if (status === 409 || status === 404) {
+      console.error(
+        `[fake-live] port ${port} is held by a fake live server started from older code (a long-running \`pnpm dev\`?): ` +
+          "restart it. Playwright won't reuse it; this one takes over when it stops.",
+      );
+    } else {
+      console.log(
+        `[fake-live] port ${port} is taken by another fake live server; this one takes over when it stops`,
+      );
+    }
+  };
   const stop = () => {
     if (!running) process.exit(0);
     void running.close().then(() => process.exit(0));

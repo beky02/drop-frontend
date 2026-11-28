@@ -13,7 +13,13 @@ import { createLiveClient, type LiveClient } from "../packages/live/src/client";
 import { liveStory } from "../packages/live/src/testing/index";
 import { createSchemaValidator } from "../packages/live/src/validate";
 import type { LiveDrop } from "../packages/live/src/view";
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { fakeLiveCode, fakeLiveSources } from "./fake-live-code";
 import { startFakeLiveServer, type FakeLiveServer } from "./fake-live-server";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const DROP = "d0000000-0000-4000-8000-0000000a1700";
 
@@ -431,5 +437,45 @@ describe("the fake live server", () => {
     socket.send("x".repeat(65 * 1024));
     await until("the close", () => seen.closed !== null);
     expect(seen.closed).toBe(1009);
+  });
+});
+
+describe("F31b — a stale fake live server is never reused (main's live-socket regression, 29 Nov 2026)", () => {
+  const health = (port: number, code?: string) =>
+    fetch(`http://127.0.0.1:${port}/health${code === undefined ? "" : `/${code}`}`).then(
+      async (response) => [response.status, await response.json()] as const,
+    );
+
+  it("/health answers 200 to its own code (and to none), 409 to another: Playwright reuses only a server of this code", async () => {
+    expect(server.code).toBe(fakeLiveCode());
+    expect(await health(server.port, server.code)).toEqual([200, { ok: true, code: server.code }]);
+    expect(await health(server.port)).toEqual([200, { ok: true, code: server.code }]);
+    // A server started before a contract sync: its fingerprint isn't this checkout's.
+    const stale = await startFakeLiveServer({ port: 0, code: "0123456789abcdef" });
+    try {
+      const [status, body] = await health(stale.port, fakeLiveCode());
+      expect(status).toBe(409); // not 2xx, 3xx or 400–403: Playwright counts it as not there
+      expect(body).toEqual({ ok: false, stale: true, code: "0123456789abcdef" });
+    } finally {
+      await stale.close();
+    }
+  });
+
+  it("the fingerprint follows the code: the WS contract, the live package and the server itself; never a test file", () => {
+    const sources = fakeLiveSources();
+    expect(sources).toContain("contracts/ws-events.schema.json");
+    expect(sources).toContain("e2e/fake-live-server.ts");
+    expect(sources).toContain("packages/live/src/testing/scripts.ts");
+    expect(sources.some((path) => path.endsWith(".test.ts"))).toBe(false);
+    const read = (changed?: string) => (path: string) =>
+      path === changed ? "changed" : readFileSync(join(ROOT, path), "utf8");
+    const now = fakeLiveCode(ROOT, read());
+    expect(fakeLiveCode(ROOT, read())).toBe(now);
+    for (const path of [
+      "contracts/ws-events.schema.json",
+      "packages/live/src/testing/samples.ts",
+    ]) {
+      expect([path, fakeLiveCode(ROOT, read(path))]).not.toEqual([path, now]);
+    }
   });
 });
