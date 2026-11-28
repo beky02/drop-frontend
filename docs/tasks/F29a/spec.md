@@ -1,7 +1,7 @@
 ---
 id: F29a
 title: "Result (G4)"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F24, F25, F27]
 lane: A # split from F29 at its plan gate (28 Nov 2026); the PM moved F29 to lane A
 backend: [B19, B21, B25]
