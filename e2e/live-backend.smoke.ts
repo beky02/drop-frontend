@@ -265,21 +265,20 @@ test("F30c: the new account renames itself in the app's sheet — the check, Sav
   const sheet = page.getByRole("dialog", { name: copy.me.nickTitle });
   const field = sheet.getByRole("textbox", { name: copy.auth.nickL });
   await expect(field).toHaveValue(HANDLE);
-  await expect(sheet.getByText(copy.me.nickSame)).toBeVisible();
+  await expect(field).toHaveAccessibleDescription(copy.me.nickSame);
   // drop-backend's check, with the session: free.
   const checked = page.waitForResponse(
     (r) => r.url().startsWith(`${API}/handles/check?`) && r.url().includes(RENAMED),
   );
   await field.fill(RENAMED);
   expect(await (await checked).json()).toEqual({ available: true, reason: null });
-  await expect(sheet.getByText(copy.auth.nickFree, { exact: true })).toBeVisible();
+  await expect(field).toHaveAccessibleDescription(copy.auth.nickFree);
   const sent = page.waitForRequest((r) => r.method() === "PATCH" && r.url() === `${API}/me/handle`);
   await sheet.getByRole("button", { name: copy.me.nickSave }).click();
   const renamed = await (await sent).response();
   expect(renamed?.status(), await renamed?.text()).toBe(200);
   const key = (await sent).headers()["idempotency-key"]!;
   expect(key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-  expect((await sent).postDataJSON()).toEqual({ handle: RENAMED });
   const answer = (await renamed!.json()) as { handle: string; handleChangeableAt: string };
   expect(answer.handle).toBe(RENAMED);
   // O13: the next change 30 days on the database clock (a fresh account renamed at once).
@@ -293,7 +292,8 @@ test("F30c: the new account renames itself in the app's sheet — the check, Sav
   await expect(page.getByText(RENAMED, { exact: true })).toBeVisible();
   expect((await (await request.get(`${API}/me`, { headers: auth() })).json()).handle).toBe(RENAMED);
 
-  // The same tap retried: the stored 200. A new rename: too soon, with the same time.
+  // The same tap retried: the stored 200. The same key with another body would be 422, so this also proves the app sent
+  // exactly `{handle}` (Playwright can't read a fetch Request's body). A new rename: too soon, with the same time.
   const replay = await request.patch(`${API}/me/handle`, {
     headers: { ...auth(), "Idempotency-Key": key },
     data: { handle: RENAMED },
