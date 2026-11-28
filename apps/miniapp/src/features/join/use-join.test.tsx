@@ -519,6 +519,6 @@ describe("one tap, the tick's body, a busy server, Try again after Retry-After (
 
   it("the app's default: the body goes in mock mode, and in live mode only once B20 is marked built (review S1)", () => {
     expect(sendsAckIn("mock")).toBe(true);
-    expect(sendsAckIn("live")).toBe(false); // the contract still marks the body B20
+    expect(sendsAckIn("live")).toBe(true); // 0.13.18 (B20b) built the body: no mark left
   });
 });

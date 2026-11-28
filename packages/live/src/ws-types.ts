@@ -1,4 +1,4 @@
-// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.16) by `pnpm contract:sync`.
+// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.18) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -131,13 +131,13 @@ export type PhaseSoon = Base & {
   newResetS: number;
 };
 /**
- * Two admins paused the drop: bids and joins are refused and the clock and the phases stand still until resumed. reason is the admin's public reason. pausedAt: when the pause began; remainingMs: the clock's time left then (show it frozen).
+ * Two admins paused the drop: bids and joins are refused and the clock and the phases stand still until resumed. reason is the admin's public reason. pausedAt: when the pause began (the drop's time: never before its last bid, or its start before the first; as a snapshot's pausedAt); remainingMs: the clock's time left then, the drop's deadlineAt (snapshot, lobby) minus pausedAt, in ms: show it frozen until resumed. After a database clock step back pausedAt can be a little later than this message's serverTime: show remainingMs, don't derive the pause's age from serverTime.
  */
 export type Paused = Base & {
   type: "paused";
   reason: string;
-  pausedAt?: string;
-  remainingMs?: number;
+  pausedAt: IsoTime;
+  remainingMs: number;
 };
 /**
  * LIVE again. deadlineAt = now + the longer of the time left at the pause and the current reset, uncapped (no hard stop since B26a). pausedTotalMs = all paused time so far: phases count live time only (elapsed = now - startedAt - pausedTotalMs).

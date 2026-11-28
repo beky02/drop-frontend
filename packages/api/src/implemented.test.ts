@@ -47,11 +47,12 @@ const MARKED = {
   // A marked operation (B22's My drops; 0.13.10 built `GET /winners`, which this used to be).
   operation: (api: ReturnType<typeof clientFor>["api"]) =>
     api.GET("/me/drops", { params: { query: { tab: "active" } } }),
-  // A marked inline body (B20b's entry-fee tick).
+  // A marked field of an inline body (B23c's public delivery photo; 0.13.18 built B20b's entry-fee tick, which this used
+  // to be).
   body: (api: ReturnType<typeof clientFor>["api"]) =>
-    api.POST("/drops/{dropId}/registrations", {
+    api.PATCH("/admin/claims/{dropId}", {
       params: { path: { dropId: DROP }, header: { "Idempotency-Key": crypto.randomUUID() } },
-      body: { acknowledgeNonRefundable: true },
+      body: { status: "DELIVERED", publicPhotoUrl: "https://cdn.drop.example/p.webp" },
     }),
   // A marked field of a `$ref`'d body schema (F22c C1: PreferencesPatch.homeChecklistHidden, B22).
   refField: (api: ReturnType<typeof clientFor>["api"]) =>
@@ -67,7 +68,7 @@ const MARKED = {
 describe("the live-mode gate (F23 AC 2)", () => {
   it.each([
     ["operation", "GET /me/drops", "B22"],
-    ["body", "POST /drops/{dropId}/registrations body", "B20b"],
+    ["body", "PATCH /admin/claims/{dropId} body.publicPhotoUrl", "B23c"],
     ["refField", "PreferencesPatch.homeChecklistHidden", "B22"],
     ["query", "GET /wallet/ledger?group", "SYNTHETIC"],
   ] as const)(
@@ -108,7 +109,8 @@ describe("the live-mode gate (F23 AC 2)", () => {
     expect(isImplemented("operations", "GET /winners")).toBe(true); // 0.13.10 (B23a)
     expect(isImplemented("operations", "GET /drops")).toBe(true);
     expect(isImplemented("wsMessages", "ws:lobby")).toBe(true); // 0.13.15 (B21a)
-    expect(isImplemented("wsProperties", "ws:paused.pausedAt")).toBe(false); // B21b
-    expect(isImplemented("wsMessages", "ws:paused.pausedAt")).toBe(true);
+    expect(isImplemented("wsProperties", "ws:paused.pausedAt")).toBe(true); // 0.13.17 (B21b)
+    expect(isImplemented("wsProperties", "ws:postponed.startAt")).toBe(false); // B25
+    expect(isImplemented("wsMessages", "ws:postponed.startAt")).toBe(true);
   });
 });

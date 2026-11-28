@@ -5,35 +5,45 @@ import { unwrap } from "../problem";
 import type { QueryPart } from "./keys";
 
 const keys = {
-  /** `GET /drops/{dropId}/bids`, the public bid log (F4, F10b): read without a token, so `false` like a spectator's. */
-  bidLog: (id: string) => ["bidLog", id, false] as const,
+  /**
+   * G5's bid log (F31a), newest first by pages: while the drop runs it is read with the session (its players only,
+   * 0.13.17), so the third part says whose answer it is — `false`: read without a token (a finished drop is public).
+   */
+  bidPages: (id: string, signedIn: boolean) => ["bidPages", id, signedIn] as const,
   /**
    * The newest few bids (`order=desc`), for the result's "How it was won" (F29a): public too. Its own root, so nothing
-   * aimed at the infinite log's `bidLog` prefix reaches this plain answer (review Q6).
+   * aimed at the paged log reaches this plain answer (review Q6).
    */
   latestBids: (id: string, limit: number) => ["latestBids", id, false, limit] as const,
 };
 
-/** `bids`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). The log is public. */
-export const bidsPart = { keys, spectatorRoots: ["bidLog", "latestBids"] } satisfies QueryPart;
+/** `bids`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`): the signed-out answers are nobody's. */
+export const bidsPart = { keys, spectatorRoots: ["bidPages", "latestBids"] } satisfies QueryPart;
 
-/** Rows per page of the public bid log (the contract's default; at most 500). */
-export const BID_LOG_PAGE = 100;
+/** Rows per page of G5's bid log (F31: 50; the contract allows up to 500). */
+export const BID_LOG_PAGE = 50;
 
 /**
- * F4's bid log (`GET /drops/{dropId}/bids`, F10b): the drop's accepted bids in `seq` order, {@link BID_LOG_PAGE} a
- * page. `afterSeq` is exclusive, so the next page starts after the last row's `seq`; a page shorter than the limit
- * means the log ends there for now (a LIVE drop gets more). Public: never sends a token, so it holds nobody's data.
+ * G5's bid log (`GET /drops/{dropId}/bids`, F31a): newest first (`order=desc`), {@link BID_LOG_PAGE} a page; the next
+ * page is the bids before the oldest shown (`beforeSeq`, exclusive). A page shorter than the limit ends the log. Signed
+ * in it sends the token (a running drop's log is its players'); signed out it reads without one.
  */
-export function bidLogQuery(api: ApiClient, id: string) {
+export function bidPagesQuery(api: ApiClient, id: string, signedIn: boolean) {
   return infiniteQueryOptions({
-    queryKey: keys.bidLog(id),
-    initialPageParam: 0,
+    queryKey: keys.bidPages(id, signedIn),
+    initialPageParam: undefined as number | undefined,
     queryFn: ({ pageParam, signal }) =>
       unwrap(
         api.GET("/drops/{dropId}/bids", {
-          params: { path: { dropId: id }, query: { afterSeq: pageParam, limit: BID_LOG_PAGE } },
-          middleware: [asSpectator],
+          params: {
+            path: { dropId: id },
+            query: {
+              order: "desc",
+              limit: BID_LOG_PAGE,
+              ...(pageParam === undefined ? {} : { beforeSeq: pageParam }),
+            },
+          },
+          ...(signedIn ? {} : { middleware: [asSpectator] }),
           signal,
         }),
       ),

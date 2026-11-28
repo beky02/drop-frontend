@@ -8,27 +8,21 @@ import Link from "next/link";
 import { Suspense, useId, type ReactNode } from "react";
 import { BackHeader } from "../../components/back-header";
 import { GenericError } from "../../components/generic-error";
-import { API_BASE_URL, api as appApi } from "../../lib/api";
-import { isDropId } from "../../lib/drop-id";
-import { publicLinks, type PublicLinks } from "../../lib/public-links";
-import { DropLog } from "./drop-log";
-import { useV1DropId } from "../../lib/use-drop-id";
+import { api as appApi } from "../../lib/api";
+import { dropHref } from "../../lib/links";
 
 export interface FairnessDeps {
   api?: ApiClient;
-  /** The public links' builder: the API client's own base by default (plan D5). */
-  links?: PublicLinks;
 }
 type Deps = Required<FairnessDeps>;
 
 /**
- * `/settings/fairness` (F4; F10b plan): without `?id=` the pledge, how the winner is decided, how the log is kept and
- * the recent drops; with `?id=` one drop's bid log, final hash and day hash. Public reads only, without a token, so it
- * needs no session. `?id=` is read with `useSearchParams` inside `<Suspense>` (static export); the exported HTML shows
- * the page's heading and the loading state until the script runs.
+ * `/settings/fairness` (F4; F10b plan): the pledge, how the winner is decided, how the log is kept and the recent drops,
+ * each opening its bid log (G5, `/drop/bids?code=`: F31a took the per-drop log from here; its CSV, terms and day-hash
+ * links wait for F34's fairness page). Public reads only, without a token, so it needs no session.
  */
-export function FairnessRoute({ api = appApi, links }: FairnessDeps) {
-  const deps: Deps = { api, links: links ?? publicLinks(API_BASE_URL) };
+export function FairnessRoute({ api = appApi }: FairnessDeps) {
+  const deps: Deps = { api };
   return (
     <Suspense
       fallback={
@@ -37,25 +31,10 @@ export function FairnessRoute({ api = appApi, links }: FairnessDeps) {
         </Shell>
       }
     >
-      <FairnessFromUrl {...deps} />
-    </Suspense>
-  );
-}
-
-function FairnessFromUrl(deps: Deps) {
-  const id = useV1DropId();
-  if (id === null) {
-    return (
       <Shell back="/me/">
         <General api={deps.api} />
       </Shell>
-    );
-  }
-  // Another drop is another log: nothing of this one's state carries over.
-  return (
-    <Shell back="/settings/fairness/">
-      <DropLog key={id} dropId={id} {...deps} />
-    </Shell>
+    </Suspense>
   );
 }
 
@@ -132,7 +111,7 @@ function RecentDrops({ api }: { api: ApiClient }) {
   if (results.isPending) {
     body = <States state="loading" count={1} />;
   } else if (results.data) {
-    const items = results.data.items.filter((drop) => isDropId(drop.id));
+    const items = results.data.items.filter((drop) => dropHref("/drop/bids", drop) !== null);
     body =
       items.length === 0 ? (
         <p className="rounded-card bg-white p-4 text-body text-v1-secondary">{t("recentEmpty")}</p>
@@ -141,7 +120,7 @@ function RecentDrops({ api }: { api: ApiClient }) {
           {items.map((drop) => (
             <SettingsRow
               key={drop.id}
-              href={`/settings/fairness/?id=${encodeURIComponent(drop.id)}`}
+              href={dropHref("/drop/bids", drop) as `/${string}`}
               label={drop.product.name}
               description={<Outcome drop={drop} />}
               Link={AppLink}

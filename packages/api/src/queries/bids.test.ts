@@ -8,7 +8,7 @@ import * as bids from "./bids";
 import { describeQueries } from "./test-kit";
 
 describeQueries("bids", bids, {
-  bidLogQuery: (api) => bids.bidLogQuery(api, FIXTURE_IDS.lost),
+  bidPagesQuery: (api) => bids.bidPagesQuery(api, FIXTURE_IDS.lost, false),
   latestBidsQuery: (api) => bids.latestBidsQuery(api, FIXTURE_IDS.lost),
 });
 

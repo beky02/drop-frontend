@@ -10,22 +10,9 @@ import { holdRequests } from "./welcome";
 // same results: fairness.test.tsx covers it ("a published day that doesn't list this drop"), with the day hash failing
 // and Show more failing.
 
-export const FAIRNESS_STATES = [
-  "general",
-  "recent",
-  "listOffline",
-  "listEmpty",
-  "drop",
-  "dropLog",
-  "dayPending",
-  "dayUnknown",
-  "noBids",
-  "notOver",
-  "upcoming",
-  "neverStarted",
-  "notFound",
-  "offline",
-] as const;
+// The per-drop states (`?id=`: drop, dropLog, day*, noBids, notOver, upcoming, neverStarted, notFound, offline) went
+// with V1's log: F31a moved one drop's log to G5 `/drop/bids` (e2e/bid-log.spec.ts).
+export const FAIRNESS_STATES = ["general", "recent", "listOffline", "listEmpty"] as const;
 export type FairnessState = (typeof FAIRNESS_STATES)[number];
 
 type Ids = typeof FIXTURE_IDS;
@@ -56,53 +43,6 @@ const SETUPS: Record<FairnessState, Setup> = {
       }
     },
     ready: (c) => c.fairness.recentEmpty,
-  },
-  drop: { id: (ids) => ids.lost, ready: (c) => c.fairness.dayFound },
-  dropLog: { id: (ids) => ids.lost, ready: (c) => c.fairness.showMore },
-  dayPending: {
-    id: (ids) => ids.won,
-    scenarios: ["dailyHash:NOT_FOUND"],
-    ready: (c) => c.fairness.dayPending,
-  },
-  // A server older than 0.13.9 (deploy order): a drop cancelled after its start has no `endedAt` (nor `closedAt`), so
-  // its day isn't known. On 0.13.9 it has one (request 017), and F4 shows that day's hash.
-  dayUnknown: {
-    id: (ids) => ids.cancelled,
-    hold: "/result",
-    db: (ids) => {
-      Reflect.deleteProperty(window.__dropMocks!.db.results[ids.cancelled]!, "endedAt");
-    },
-    ready: (c) => c.fairness.dayUnknown,
-  },
-  noBids: { id: (ids) => ids.noWinner, ready: (c) => c.fairness.noBids },
-  notOver: { id: (ids) => ids.galaxy, ready: (c) => c.fairness.notOver },
-  upcoming: { id: (ids) => ids.lgTv, ready: (c) => c.result.pendingScheduled },
-  // Postponed before its start: a result without a chain (0.12.0).
-  neverStarted: {
-    id: (ids) => ids.lgTv,
-    hold: "/result",
-    db: (ids) => {
-      const db = window.__dropMocks!.db;
-      db.drops[ids.lgTv]!.status = "POSTPONED";
-      db.results[ids.lgTv] = {
-        dropId: ids.lgTv,
-        status: "POSTPONED",
-        winnerHandle: null,
-        closedAt: null,
-        totalBids: 0,
-        finalHash: null,
-        cancelReason: null,
-        refundedSantim: null,
-        mine: null,
-      };
-    },
-    ready: (c) => c.fairness.neverStarted,
-  },
-  notFound: { id: () => "not-a-drop", ready: (c) => c.detail.notFound },
-  offline: {
-    id: (ids) => ids.lost,
-    scenarios: ["result:NETWORK"],
-    ready: (c) => c.states.offTitle,
   },
 };
 

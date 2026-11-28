@@ -72,6 +72,8 @@ describe("F06e — the browser mock kept in step with the demo room (plan D1)", 
       nextBidNumber: you.isRegistered ? you.nextBidNumber : null,
       nextFeeSantim: you.isRegistered ? you.nextFeeSantim : null,
       isLeader: you.isRegistered && you.isLeader,
+      // B23b's receipts (F31a: the mock sends the user's bids for the bid log's "(you)"; `you` carries none).
+      ...(you.isRegistered ? { bids: expect.any(Array) } : {}),
     });
     const wallet = await api.GET("/wallet");
     expect(wallet.data).toMatchObject({ balanceSantim: you.balanceSantim });

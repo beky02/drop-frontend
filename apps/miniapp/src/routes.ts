@@ -175,9 +175,25 @@ export const ROUTES = [
     task: "F27c",
     needsDrop: true,
   },
-  { path: "/drop/bids", titleKey: "dropBids", frames: ["A8BidLog"], task: "F31", needsDrop: true },
+  {
+    path: "/drop/bids",
+    titleKey: "dropBids",
+    // The BackBar's h1 in every state, the exported HTML's included (F31a).
+    headingKey: "bidLog.title",
+    frames: ["A8BidLog"],
+    task: "F31a",
+    needsDrop: true,
+  },
   { path: "/drops", titleKey: "drops", frames: ["V2Drops"], task: "F26", needsDrop: false },
-  { path: "/winners", titleKey: "winners", frames: ["V2Winners"], task: "F31", needsDrop: false },
+  {
+    path: "/winners",
+    titleKey: "winners",
+    // The shell's AppHeader title (a tab screen), the exported HTML's included (F31a).
+    headingKey: "common.navWinners",
+    frames: ["V2Winners"],
+    task: "F31a",
+    needsDrop: false,
+  },
   {
     path: "/me",
     titleKey: "me",

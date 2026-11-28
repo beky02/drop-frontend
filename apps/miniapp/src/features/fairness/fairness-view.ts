@@ -1,3 +1,4 @@
+// Kept for F34 (per-drop verification: the day's hash), unused since F31a removed V1's per-drop log (review Q9).
 import type { DailyRoot, Schemas } from "@drop/api";
 import { TIME_ZONE } from "@drop/i18n";
 

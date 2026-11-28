@@ -1,9 +1,9 @@
 ---
 id: F31
 title: "Bid log, share sheet, Winners"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F27, F29]
-lane: B
+lane: A # moved from B by the PM (28 Nov 2026)
 backend: [B19, B21, B23]
 owns:
   - apps/miniapp/app/drop/bids/page.tsx
@@ -18,6 +18,9 @@ owns:
   - packages/api/src/mocks/areas/{bids,winners}/**
   - e2e/{bid-log,share,winners}.spec.ts
   - apps/miniapp/src/routes.ts # the /drop/bids and /winners rows only
+  - apps/miniapp/src/features/join/** # the entry-fee tick only while `Me.entryFeeAcknowledged` is false (0.13.18, the PM)
+  - contracts/** # the 0.13.18 sync, its own first commit (pre-approved), with packages/api schema.d.ts, implemented.gen.ts and packages/live ws-types.ts
+  - docs/tasks/F31/**
 frames: ["A8BidLog", "V2Share", "V2Winners"]
 touches_money: true # true → money-reviewer (bid prices, "Won for ETB X", the entry line in the share preview)
 touches_live: true # true → live-clock-reviewer (the end note's reset from core-ts; the log while LIVE)
@@ -26,6 +29,10 @@ touches_api: true # true → contract-keeper (bids order/beforeSeq, GET /winners
 touches_security: true # true → security-reviewer (masks, the share url, the delivery photo url)
 ---
 # F31 — Bid log, share sheet, Winners
+
+**Split** at its plan gate (28 Nov 2026, the lead's scope: L, ~4–5 h): **F31a** the bid log (G5) and Winners (G3),
+then **F31b** the share sheet (G6) and the join tick by `entryFeeAcknowledged`. The contract sync to 0.13.18 is F31's
+first commit (db9bc20, on F31a's branch). This spec stays the source for both.
 
 **Design frames:** A8BidLog (G5), V2Share (G6), V2Winners (G3)  
 **Depends on:** F27 (Detail, where Share opens), F29 (Result, where "See every bid" and Share open)  

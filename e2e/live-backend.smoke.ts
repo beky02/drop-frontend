@@ -247,6 +247,57 @@ test("F29a: G4 the result V2 on drop-backend, public — the winner, what the wi
   );
 });
 
+// F31a: a won drop's bid log on drop-backend, public — newest first by 50 (`order=desc`), the winning bid's card; and
+// Winners, from `GET /winners`, the latest as the hero and a search by its code.
+test("F31a: G5 the bid log and G3 Winners on drop-backend, public — the log newest first, the winner's card; the hero and a search by code", async ({
+  page,
+  request,
+}) => {
+  const winners = (await (await request.get(`${API}/winners`)).json()) as {
+    items: { dropId: string; code: string; winnerHandle: string }[];
+  };
+  test.skip(winners.items.length === 0, "no won drop on drop-backend: `make seed` has one");
+  const latest = winners.items[0]!;
+  const result = (await (await request.get(`${API}/drops/${latest.dropId}/result`)).json()) as {
+    winningBid: { seq: number } | null;
+    totalBids: number;
+  };
+  const logReads: { query: URLSearchParams; status: number }[] = [];
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (url.pathname.endsWith(`/drops/${latest.dropId}/bids`)) {
+      logReads.push({ query: url.searchParams, status: response.status() });
+    }
+  });
+  await page.goto(`/drop/bids/?code=${latest.code}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Every bid" })).toBeVisible();
+  await expect(page.locator("li[data-seq]").first()).toBeVisible();
+  const shown = await page.locator("li[data-seq]").count();
+  expect(shown).toBe(Math.min(50, result.totalBids));
+  expect(logReads[0]).toMatchObject({ status: 200 });
+  expect([logReads[0]!.query.get("order"), logReads[0]!.query.get("limit")]).toEqual([
+    "desc",
+    "50",
+  ]);
+  if (result.winningBid) {
+    await expect(
+      page.locator(`li[data-winner][data-seq="${result.winningBid.seq}"]`),
+    ).toContainText(latest.winnerHandle);
+  }
+  await page.goto("/winners/");
+  await expect(page.locator("[data-hero]")).toContainText(latest.code);
+  // A search by an earlier winner's code (the latest's when there's one winner): the screen shows the answer, that
+  // winner as the hero and no other row (review Q8).
+  const target = winners.items[1] ?? latest;
+  await page.getByRole("searchbox", { name: "Search by prize or code" }).fill(target.code);
+  await page.waitForResponse((response) =>
+    response.url().includes(`q=${encodeURIComponent(target.code)}`),
+  );
+  await expect(page.locator("[data-hero]")).toContainText(target.code);
+  await expect(page.locator("[data-hero]")).toContainText(target.winnerHandle);
+  await expect(page.locator("[data-winner-row]")).toHaveCount(0);
+});
+
 test("a new phone account signs up with the SMS code", async ({ request }) => {
   const verified = await verifyByPhone(request);
   expect(verified.result).toBe("PROFILE_REQUIRED");

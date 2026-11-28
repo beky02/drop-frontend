@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.16) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.18) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -17,16 +17,11 @@ export const NOT_IMPLEMENTED = {
   },
   /** A response: `GET /drops/{dropId}/bids 401`, or a component one: `#/components/responses/Name`. */
   responses: {
-    "GET /drops/{dropId}/bids 401": "B21b",
-    "GET /drops/{dropId}/bids 403": "B21b",
-    "GET /public/drops/{dropId}/log.csv 409": "B21b",
     "POST /me/break 409": "B20c",
     "PUT /me/limits 409": "B20c",
   },
   /** A request body: `POST /drops/{dropId}/registrations body`. */
-  requestBodies: {
-    "POST /drops/{dropId}/registrations body": "B20b",
-  },
+  requestBodies: {},
   /**
    * A parameter: `GET /drops/{dropId}/bids?order` (query), `… path:dropId`, `… header:Name`, `… cookie:name`;
    * a path-level one under each operation of its path that isn't marked and doesn't declare its own.
@@ -47,7 +42,6 @@ export const NOT_IMPLEMENTED = {
     "AdminDropRow.postponedFromStartAt": "B25",
     "Claim.showDeliveryPhoto": "B23c",
     "DropSummary.postponedFromStartAt": "B25",
-    "Me.entryFeeAcknowledged": "B20b",
     "Me.handleChangeableAt": "B22",
     "Me.onboarding": "B22",
     "Me.pendingClaim": "B22",
@@ -67,7 +61,6 @@ export const NOT_IMPLEMENTED = {
    */
   values: {
     "AdminApproval.action.postpone": "B25",
-    "ErrorCode.ENTRY_FEE_ACK_REQUIRED": "B20b",
   },
   /** A WS message, by its `type`: `ws:lobby`, `ws:lobby.tick`. */
   wsMessages: {},
@@ -76,8 +69,6 @@ export const NOT_IMPLEMENTED = {
   /** A WS property: `ws:snapshot.maxBids`, `ws:snapshot.phase.kind`. */
   wsProperties: {
     "ws:lobbyFields.phase.kind": "B26b",
-    "ws:paused.pausedAt": "B21b",
-    "ws:paused.remainingMs": "B21b",
     "ws:phase.kind": "B26b",
     "ws:postponed.postponedFromStartAt": "B25",
     "ws:postponed.startAt": "B25",
@@ -133,17 +124,6 @@ export const PENDING = [
     at: "GET /drops",
     task: "B25",
     change: "a postponed drop stays SCHEDULED (upcoming); POSTPONED is no longer produced",
-  },
-  {
-    at: "GET /drops/{dropId}/bids",
-    task: "B21b",
-    change:
-      "while LIVE/PAUSED: 401 without a session, 403 NOT_REGISTERED without a registration; security becomes an optional bearer",
-  },
-  {
-    at: "GET /public/drops/{dropId}/log.csv",
-    task: "B21b",
-    change: "409 INVALID_STATE until the drop ends",
   },
   {
     at: "PATCH /me/preferences",

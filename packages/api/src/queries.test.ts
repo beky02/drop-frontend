@@ -8,7 +8,7 @@ import { FIXTURE_IDS } from "./mocks/fixtures";
 import {
   BID_LOG_PAGE,
   awardQuery,
-  bidLogQuery,
+  bidPagesQuery,
   dailyRootQuery,
   dropMeQuery,
   dropQuery,
@@ -228,45 +228,51 @@ describe("awardQuery (F09)", () => {
 describe("fairness reads (F10b): public, never with a token", () => {
   const signedIn = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
 
-  it("bidLogQuery pages GET /drops/{dropId}/bids by 100 from the last seq (exclusive), without a token", async () => {
-    const options = bidLogQuery(signedIn, FIXTURE_IDS.lost);
-    expect(options.queryKey).toEqual(["bidLog", FIXTURE_IDS.lost, false]);
-    expect(queryKeys.bidLog(FIXTURE_IDS.lost)).toEqual(["bidLog", FIXTURE_IDS.lost, false]);
-    expect(BID_LOG_PAGE).toBe(100);
+  it("bidPagesQuery (F31a) pages GET /drops/{dropId}/bids newest first by 50, the next before the oldest shown", async () => {
+    const options = bidPagesQuery(signedIn, FIXTURE_IDS.lost, false);
+    expect(options.queryKey).toEqual(["bidPages", FIXTURE_IDS.lost, false]);
+    expect(BID_LOG_PAGE).toBe(50);
     // Page on as useInfiniteQuery does: each page's param from the page before.
     const pages: Awaited<ReturnType<NonNullable<typeof options.queryFn>>>[] = [];
-    const params: number[] = [];
+    const params: (number | undefined)[] = [];
     let param: number | undefined = options.initialPageParam;
-    while (param !== undefined) {
+    for (let read = 0; read < 3; read += 1) {
       const page = await options.queryFn!({ pageParam: param } as never);
       pages.push(page);
       params.push(param);
       param = options.getNextPageParam(page, pages, param, params) ?? undefined;
     }
+    // D2 has 412 bids: 412…363, then 362…313, then 312…263; never a seq twice.
     expect(pages[0]!.items.map((bid) => bid.seq)).toEqual(
-      Array.from({ length: 100 }, (_, i) => i + 1),
+      Array.from({ length: 50 }, (_, i) => 412 - i),
     );
-    // D2 has 412 bids: pages of 100, then 12; a short page ends the log for now.
-    expect(pages.map((page) => page.items.length)).toEqual([100, 100, 100, 100, 12]);
-    expect(params).toEqual([0, 100, 200, 300, 400]);
+    const seqs = pages.flatMap((page) => page.items.map((bid) => bid.seq));
+    expect(new Set(seqs).size).toBe(150);
+    expect(params).toEqual([undefined, 363, 313]);
     const reads = mock.log.filter((entry) => entry.op === "GET /drops/{dropId}/bids");
     expect(
-      reads.map((entry) => [entry.query.afterSeq, entry.query.limit, entry.authenticated]),
+      reads.map((entry) => [
+        entry.query.order,
+        entry.query.beforeSeq,
+        entry.query.limit,
+        entry.authenticated,
+      ]),
     ).toEqual([
-      ["0", "100", false],
-      ["100", "100", false],
-      ["200", "100", false],
-      ["300", "100", false],
-      ["400", "100", false],
+      ["desc", undefined, "50", false],
+      ["desc", "363", "50", false],
+      ["desc", "313", "50", false],
     ]);
   });
 
-  it("a full last page asks once more; an empty one ends", () => {
-    const options = bidLogQuery(signedIn, FIXTURE_IDS.lost);
+  it("bidPagesQuery signed in sends the token (a running drop's log is its players'); a short page ends the log", async () => {
+    const options = bidPagesQuery(signedIn, FIXTURE_IDS.lost, true);
+    expect(options.queryKey).toEqual(["bidPages", FIXTURE_IDS.lost, true]);
+    await options.queryFn!({ pageParam: undefined } as never);
+    const read = mock.log.find((entry) => entry.op === "GET /drops/{dropId}/bids")!;
+    expect(read.authenticated).toBe(true);
     const page = (seqs: number[]) => ({ items: seqs.map((seq) => ({ seq })) }) as never;
-    const full = page(Array.from({ length: 100 }, (_, i) => 101 + i));
-    expect(options.getNextPageParam(full, [full], 100, [100])).toBe(200);
-    expect(options.getNextPageParam(page([]), [page([])], 0, [0])).toBeUndefined();
+    const short = page([12, 11, 10]);
+    expect(options.getNextPageParam(short, [short], undefined, [undefined])).toBeUndefined();
   });
 
   it("dailyRootQuery reads a day's root without a token; a day not published yet is null, not an error", async () => {
@@ -332,11 +338,15 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
     share: [[queryKeys.share(id, "am"), true]],
     // The winner's claim: their name and contact phone.
     award: [[queryKeys.award(id), true]],
-    // Public reads, always without a token (F10b): nobody's.
-    bidLog: [[queryKeys.bidLog(id), false]],
+    // G5's log (F31a): the signed-in answer is the user's (a running drop's log is its players'), else nobody's.
+    bidPages: [
+      [queryKeys.bidPages(id, true), true],
+      [queryKeys.bidPages(id, false), false],
+    ],
     latestBids: [[queryKeys.latestBids(id, 3), false]],
     // The winners list is public (F26a): nobody's.
     winners: [[queryKeys.winners(), false]],
+    winnersPages: [[queryKeys.winnersPages("phone"), false]],
     dailyRoot: [[queryKeys.dailyRoot("2026-11-17"), false]],
   };
 
