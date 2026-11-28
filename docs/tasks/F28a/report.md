@@ -72,6 +72,11 @@
 | BidFeed › "(you)" on the user's own rows (AC6) | no "(you)" → 1 failed |
 | LeaderBlock › the mask the API gave (AC6) | the mask dropped → 1 failed |
 | e2e › live-banner-last | (a flake found, not a break) the push went out before the room subscribed; now waits for the room |
+| roomState › the today line: near from 80 %, at from 100 %, none below or with safer play off (D15) | 80 % exclusive (`>`) → 1 failed; safer play ignored → 1 failed |
+| BidBar › the today line: near amber, at red, the am line, none without one (D15) | the colours swapped → 2 failed; the line not rendered → 3 failed |
+| room › the leader's mask is the snapshot's leaderPhoneMask, both cases (D16) | red before the fix (the row's mask shown both times), green after |
+| sim › the snapshot's phases carry the contract's kinds, the last FINAL (D19) | the kinds not added → 1 failed |
+| panel › a room: the reply's snapshot with the kinds (D19) | the panel's kinds not added → 1 failed |
 
 ## Screens
 All in `e2e/screenshots/live-<state>-<en|am>.png` (360 × 800, not committed). I opened them next to the boards. In every state the bar is pinned with the clock, the phase line, the spend line, one priced button and the hint. There is no BottomNav, and the Amharic is readable with nothing truncated.

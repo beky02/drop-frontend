@@ -1,8 +1,9 @@
 // F06e: the live room's demo panel in a mock build — every room state, event and next-bid answer set from the page,
 // with the browser mock in step (AC 1), and the collapsed pill never over the bid button (AC 4). The panel drives the
-// fake live server from the page (CORS) in the test's scope.
+// fake live server from the page (CORS) in the test's scope. On the V2 room since F28a: its markers are the bid button's
+// `data-state`, the leader block's `data-tone`, the phase line's `data-phase` and the today line's `data-today`; no
+// sheet opens in the room (O38), so a first bid goes on its tap.
 import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
-import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { DEMO_ROOMS, demoRoom, type DemoRoomName } from "../packages/live/src/testing/index";
 import { OPERATIONS } from "../packages/api/src/mocks/operations";
 import {
@@ -25,29 +26,78 @@ const BID_CODES = OPERATIONS["POST /drops/{dropId}/bids"].errors[409];
 
 const button = (page: Page, state: string) =>
   expect(page.locator(`button[data-state="${state}"]`)).toBeVisible();
-const status = (page: Page, value: string) =>
-  expect(page.locator(`[data-status="${value}"]`)).toBeVisible();
-const toast = (page: Page) => page.locator(".bottom-full[role='status']");
+/** The leader block's line for this user: joined (no bid yet), outbid, leading, low… (V2, F28a). */
+const tone = (page: Page, value: string) =>
+  expect(page.locator(`[data-tone="${value}"]`)).toBeVisible();
+/** The bid bar's phase line, by the phase's kind (B26). */
+const phase = (page: Page, kind: string) =>
+  expect(page.locator(`[data-phase="${kind}"]`)).toBeVisible();
+/** A toast in the shell's ToastHost (the kit's, at the top), by its words. */
+const toast = (page: Page, text: string) =>
+  page.getByRole("status").locator("[data-tone]").filter({ hasText: text });
 
-/** What each room shows (en): each differs from the room before it in DEMO_ROOMS, so a stale view can't pass. */
+/**
+ * What each room shows (en), safer play on: each differs from the room before it in ROOM_ORDER, so a stale view can't
+ * pass. Top-ups stay off (phase 1): a balance under the next fee is the disabled demo button (F28a D8).
+ */
 const SHOWS: Record<DemoRoomName, (page: Page) => Promise<void>> = {
   leading: (page) => button(page, "leading"),
-  "not-yet": (page) => status(page, "notYet"),
-  outbid: (page) => status(page, "outbid"),
-  final: (page) => expect(page.getByText(/^Final · /)).toBeVisible(), // the phase badge
+  "not-yet": async (page) => {
+    await tone(page, "joined");
+    await button(page, "ready");
+  },
+  outbid: (page) => tone(page, "outbid"),
+  final: (page) => phase(page, "FINAL"),
   ended: (page) => button(page, "ended"),
-  topup: (page) => button(page, "topup"),
-  "topup-final": (page) => expect(page.getByText(MESSAGES.en.live.finalTopupPaused)).toBeVisible(),
+  topup: async (page) => {
+    await button(page, "demoLow");
+    await tone(page, "low");
+  },
+  "topup-final": async (page) => {
+    await button(page, "demoLow");
+    await phase(page, "FINAL");
+  },
   "all-used": (page) => button(page, "allused"),
   daily: (page) => button(page, "daily"),
   monthly: (page) => button(page, "monthly"),
-  "near-limit": (page) => expect(page.locator('[data-today="near"]')).toBeVisible(),
+  "near-limit": async (page) => {
+    await expect(page.locator('[data-today="near"]')).toBeVisible();
+    await button(page, "back");
+  },
+  // Not paid (0.13.0, B21): never the room — the live join sheet (rule 11, F28a AC2).
   lobby: async (page) => {
-    await expect(page.locator("[data-lobby]")).toBeVisible();
+    await expect(page).toHaveURL(/\/drop\/\?(code|id)=[^&]+&sheet=join/);
+    await expect(
+      page.getByRole("dialog", { name: MESSAGES.en.join.sheet.liveTitle }),
+    ).toBeVisible();
     await expect(page.locator("button[data-state]")).toHaveCount(0);
   },
   paused: (page) => button(page, "paused"),
 };
+
+/** DEMO_ROOMS with the lobby last: it leaves the room for the join sheet, where the room's panel isn't. */
+const ROOM_ORDER = [...DEMO_ROOMS.filter((name) => name !== "lobby"), "lobby"] as const;
+
+/**
+ * Safer play on for the page's life (`flags.saferPlay`, hidden in phase 1; the room's code stays): every `/config`
+ * answer says so. The page's fetch, not the mock's state: the panel resets the mock on each room, and `/config` is read
+ * again a minute later.
+ */
+const saferPlayOn = (page: Page) =>
+  page.addInitScript(() => {
+    const send = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const request = new Request(input, init);
+      const response = await send(request);
+      if (!new URL(request.url).pathname.endsWith("/config") || !response.ok) return response;
+      const config = (await response.json()) as { flags: Record<string, boolean> };
+      config.flags.saferPlay = true;
+      return new Response(JSON.stringify(config), {
+        status: response.status,
+        headers: response.headers,
+      });
+    };
+  });
 
 /** The mock's view of the user and the feed (what its next answer depends on). */
 const mockState = (page: Page) =>
@@ -74,21 +124,15 @@ const bids = (page: Page) =>
       })),
   );
 
-/** C1 confirmed already (F06b: once per user and drop), for the tests that aren't about it. */
-const skipC1 = (page: Page) =>
-  page.addInitScript(
-    ({ user, drop }) => window.sessionStorage.setItem(`drop.bid.c1.${user}.${drop}`, "1"),
-    { user: FIXTURE_IDS.user, drop: LIVE_DROP },
-  );
-
 test("every room state from the panel: the room shows it, the mock agrees (AC 1)", async ({
   page,
   request,
 }, testInfo) => {
   test.setTimeout(120_000);
+  await saferPlayOn(page);
   const live = await openDemoRoom(page, request, testInfo, "en", "outbid");
   let lastSeq = (await mockState(page)).lastSeq!;
-  for (const name of DEMO_ROOMS) {
+  for (const name of ROOM_ORDER) {
     await chooseDemoRoom(page, live, name);
     await SHOWS[name](page);
     const room = demoRoom(name, { dropId: LIVE_DROP, nowMs: Date.now() });
@@ -110,16 +154,13 @@ test("a bid after choosing a state is answered as chosen; accepted brings the se
   const live = await openDemoRoom(page, request, testInfo, "en", "not-yet");
   const bid = page.locator("button[data-state]");
 
-  // not-yet: the first bid in the drop (C1), placed at seq + 1; accepted-first → leading.
+  // not-yet: the first bid in the drop, placed at seq + 1 on its tap (no sheet in the room, O38); accepted-first →
+  // leading.
   await expect(bid).toHaveText("Bid · ETB 2");
   const notYetSeq = (await mockState(page)).lastSeq!;
   await bid.click();
-  await page.waitForTimeout(600); // C1 opened where the button was: a tap inside its latch is a double tap (F06f)
-  await page
-    .getByRole("dialog", { name: "Before your first bid" })
-    .getByRole("button", { name: "Got it, bid ETB 2" })
-    .click();
-  await expect(toast(page)).toContainText("Bid #1 placed.");
+  await expect(toast(page, "Bid #1 placed.")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(await mockState(page)).toMatchObject({
     bidsUsed: 1,
     lastSeq: notYetSeq + 1,
@@ -133,7 +174,7 @@ test("a bid after choosing a state is answered as chosen; accepted brings the se
   await expect(bid).toHaveText("Bid back · ETB 10");
   const outbidSeq = (await mockState(page)).lastSeq!;
   await bid.click();
-  await expect(toast(page)).toContainText("Bid #5 placed.");
+  await expect(toast(page, "Bid #5 placed.")).toBeVisible();
   expect(await mockState(page)).toMatchObject({
     bidsUsed: 5,
     lastSeq: outbidSeq + 1,
@@ -149,10 +190,9 @@ test("every next-bid answer from the panel answers the next tap, once (AC 1)", a
   request,
 }, testInfo) => {
   test.setTimeout(180_000);
-  await skipC1(page);
   const live = await openDemoRoom(page, request, testInfo, "en", "outbid");
   const tap = async () => {
-    await status(page, "outbid");
+    await tone(page, "outbid");
     await page.locator('button[data-state="back"]').click();
   };
   const answered = (count: number) =>
@@ -191,7 +231,7 @@ test("every next-bid answer from the panel answers the next tap, once (AC 1)", a
     [201, null, true],
   ]);
   expect(lost[1]!.key).toBe(lost[0]!.key);
-  await expect(toast(page)).toContainText("Bid #5 placed.");
+  await expect(toast(page, "Bid #5 placed.")).toBeVisible();
 
   await chooseDemoRoom(page, live, "outbid");
   await demo(page, "Slow (429, 3 s)");
@@ -246,7 +286,7 @@ test("every event from the panel reaches the room, at the room's seq (AC 1)", as
   request,
 }, testInfo) => {
   const live = await openDemoRoom(page, request, testInfo, "en", "outbid");
-  await status(page, "outbid");
+  await tone(page, "outbid");
 
   const roomSeq = (await mockState(page)).lastSeq!;
   await demo(page, "Someone bids"); // Meron_19 leads, so Abel_77
@@ -254,11 +294,12 @@ test("every event from the panel reaches the room, at the room's seq (AC 1)", as
   expect(await mockState(page)).toMatchObject({ leader: "Abel_77", lastSeq: roomSeq + 1 });
 
   await demo(page, "Final phase in 1:00");
-  await expect(page.locator('[role="alert"].bg-phase-3')).toBeVisible();
+  // The `phase.soon` banner, in the room's live region (live.phaseBanner, F28a D4).
+  await expect(page.getByRole("status").getByText(/^Final phase in \d:\d\d\. /)).toBeVisible();
 
   await demo(page, "Silence (C10)");
   await button(page, "off");
-  await status(page, "outbid"); // back on reconnect, as chosen (above the pushed bid)
+  await tone(page, "outbid"); // back on reconnect, as chosen (above the pushed bid)
   await expect(page.getByText("Abel_77")).toHaveCount(0); // the room as chosen, on the page too (review L5)
   expect(await mockState(page)).toMatchObject({ leader: "Meron_19", lastSeq: roomSeq + 2 });
 
@@ -267,7 +308,7 @@ test("every event from the panel reaches the room, at the room's seq (AC 1)", as
 
   await page.goto(`/drop/live/?id=${LIVE_DROP}`);
   await chooseDemoRoom(page, live, "outbid");
-  await status(page, "outbid");
+  await tone(page, "outbid");
   await demo(page, "Cancelled");
   await expect(page).toHaveURL(/\/drop\/result\//);
   // Nothing the contract rejects reached the fake server from the page.
@@ -279,7 +320,6 @@ test("collapsed, the tab never covers the bid button, its toast or the leader ro
   request,
 }, testInfo) => {
   test.setTimeout(90_000);
-  await skipC1(page);
   const live = await openDemoRoom(page, request, testInfo, "en", "outbid");
   const pill = page.getByRole("button", { name: DEMO_PILL });
   const apart = async (what: string, other: ReturnType<Page["locator"]>) => {
@@ -298,14 +338,14 @@ test("collapsed, the tab never covers the bid button, its toast or the leader ro
     await chooseDemoRoom(page, live, room);
     await SHOWS[room](page);
     await apart(room, bid);
-    // F06h: no longer over the leader row and its bid count (LeaderRow: the label's grandparent).
-    await apart(`${room}: the leader row`, page.getByText("Leading now").locator("xpath=../.."));
+    // F06h: never over the leader, their bid count and the user's line (V2's leader block, F28a).
+    await apart(`${room}: the leader block`, page.getByRole("region", { name: "Leading now" }));
     expect((await pill.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   }
   await chooseDemoRoom(page, live, "outbid");
   await bid.click();
-  await expect(toast(page)).toContainText("Bid #5 placed.");
-  await apart("the toast", toast(page));
+  await expect(toast(page, "Bid #5 placed.")).toBeVisible();
+  await apart("the toast", toast(page, "Bid #5 placed."));
 });
 
 // F06h: the connected demo drop. "Run a drop" from Home's panel schedules the Galaxy A17; the user finds it under
@@ -335,36 +375,35 @@ test("the demo journey: Home → join → waiting room → live → result → H
   await expect(page.locator("[data-readiness]")).toContainText(/ETB\s75(?!\d)/); // B1's readiness card
   expect(await walletSantim(page)).toBe(7500);
 
-  // At the start the waiting room's own move takes the user into the room: no bid yet, C1 on the first tap.
+  // At the start the waiting room's own move takes the user into the room: no bid yet, the first one on its tap (no
+  // sheet in the room, O38).
   await page.waitForURL(new RegExp(`/drop/live/\\?id=${LIVE_DROP}`), { timeout: 60_000 });
   const bid = page.locator("button[data-state]");
-  await status(page, "notYet");
+  await tone(page, "joined");
   await expect(bid).toHaveText("Bid · ETB 2");
   await bid.click();
-  await page.waitForTimeout(600); // the sheet opened where the button was (a tap inside the latch is a double tap)
-  await page.getByRole("dialog").getByRole("button", { name: "Got it, bid ETB 2" }).click();
-  await expect(toast(page)).toContainText("Bid #1 placed.");
+  await expect(toast(page, "Bid #1 placed.")).toBeVisible();
   // A bot answers within the reset (27 % of 20 s); the user bids back at bid 2's fee.
-  await expect(page.locator('[data-status="outbid"]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-tone="outbid"]')).toBeVisible({ timeout: 30_000 });
   await expect(bid).toHaveText("Bid back · ETB 3");
   await bid.click();
-  await expect(toast(page)).toContainText("Bid #2 placed.");
+  await expect(toast(page, "Bid #2 placed.")).toBeVisible();
 
   // The final phase (80 s in): the user bids back until no bot answers (a bot timer armed before it may answer once).
-  await expect(page.getByText(/^Final · /)).toBeVisible({ timeout: 120_000 });
+  await expect(page.locator('[data-phase="FINAL"]')).toBeVisible({ timeout: 120_000 });
   let bids = 2;
   while (bids < 5) {
-    await expect(bid).toHaveText(/^Bid back · ETB \d+$/);
+    await expect(bid).toHaveText(/^Bid back · ETB\s\d+$/);
     await bid.click();
     bids += 1;
-    await expect(toast(page)).toContainText(`Bid #${bids} placed.`);
+    await expect(toast(page, `Bid #${bids} placed.`)).toBeVisible();
     await page.waitForTimeout(3_000); // longer than that bot timer (27 % of the 10 s reset)
     if (page.url().includes("/drop/result/")) break;
-    if (await page.locator('[data-status="leading"]').isVisible()) break;
+    if (await page.locator('[data-tone="leading"]').isVisible()) break;
   }
 
   // At 0:00 the room goes to this drop's result: D1, its Claim opening E1 for this drop — never "not in yet".
-  await page.waitForURL(new RegExp(`/drop/result/\\?id=${LIVE_DROP}`), { timeout: 30_000 });
+  await page.waitForURL(RESULT_URL, { timeout: 30_000 });
   // What the user paid, from the ladder (ETB 2, 3, 5, 8, 10), not from the mock's own figures (money review M2).
   const spent = 1000 + [200, 300, 500, 800, 1000].slice(0, bids).reduce((sum, fee) => sum + fee, 0);
   const result = await page.evaluate((drop) => window.__dropMocks!.db.results[drop]!, LIVE_DROP);
@@ -377,7 +416,7 @@ test("the demo journey: Home → join → waiting room → live → result → H
   await expect(page.getByRole("heading", { name: "You won the Galaxy A17!" })).toBeVisible();
   await expect(page.getByText("The result isn't in yet")).toHaveCount(0);
   await page.waitForTimeout(3_000); // no bounce back to the room
-  await expect(page).toHaveURL(new RegExp(`/drop/result/\\?id=${LIVE_DROP}`));
+  await expect(page).toHaveURL(RESULT_URL);
   await page.getByRole("link", { name: "Claim my prize" }).click();
   await expect(page).toHaveURL(new RegExp(`/claim/\\?id=${LIVE_DROP}`));
   await expect(page.getByRole("heading", { name: "Confirm your details" })).toBeVisible();
@@ -425,7 +464,7 @@ test("the demo journey: Home → join → waiting room → live → result → H
   const winners = page.getByRole("region", { name: "Recent winners" });
   await expect(winners.getByRole("listitem").first()).toContainText("Galaxy A17");
   await winners.getByRole("listitem").first().getByRole("link").click();
-  await expect(page).toHaveURL(new RegExp(`/drop/result/\\?id=${LIVE_DROP}`));
+  await expect(page).toHaveURL(RESULT_URL);
   await expect(page.getByText("The result isn't in yet")).toHaveCount(0);
   expect((await live.state()).violations).toEqual([]);
 });
@@ -453,9 +492,11 @@ test("a reload mid-drop and a fresh fake live server: the room shows the drop, n
 
   // A reload mid-drop: the mock is back to its fixture, and so is the fake server (the tab's alignment).
   const roomShowsTheFixture = async () => {
-    await expect(page.locator('[data-look="live"]')).toBeVisible();
+    // The room's live clock: its digits, not dimmed (never the skeleton or "Reconnecting…").
+    await expect(page.locator("[data-digits]").first()).toBeVisible();
+    await expect(page.locator("[data-stale]")).toHaveCount(0);
     // The fixture's room (Meron_19 leading after 312 bids), not the simulated drop's last reply (a few bids).
-    await expect(page.getByText("Leading now")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Leading now" })).toContainText("Meron_19");
     await expect(page.getByText("312", { exact: true })).toBeVisible();
     expect(
       await page.evaluate((drop) => window.__dropMocks!.db.drops[drop]!.status, LIVE_DROP),
@@ -476,6 +517,9 @@ test("a reload mid-drop and a fresh fake live server: the room shows the drop, n
   await expect(galaxyCard(page, "soon").getByRole("link", { name: "Join · ETB 10" })).toBeVisible();
   expect((await fake.state()).violations).toEqual([]);
 });
+
+/** This drop's result, by id or by its code (the V2 room links by code when the drop has one, F23b). */
+const RESULT_URL = new RegExp(`/drop/result/\\?(id=${LIVE_DROP}|code=DR-)`);
 
 /** Home with the demo panel, in the test's own fake live scope (fresh). */
 async function openHome(page: Page, request: APIRequestContext, testInfo: TestInfo) {
@@ -506,7 +550,7 @@ for (const locale of LOCALES) {
     for (const state of DEMO_PANEL_STATES) {
       test(`live-demo-${state}-${locale}`, async ({ page, request }, testInfo) => {
         await openDemoRoom(page, request, testInfo, locale, "outbid");
-        await expect(page.locator('[data-status="outbid"]')).toBeVisible();
+        await expect(page.locator('[data-tone="outbid"]')).toBeVisible();
         if (state === "open") await openDemoPanel(page);
         await checkScreen(page, testInfo, { name: `live-demo-${state}`, locale });
       });
