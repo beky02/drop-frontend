@@ -133,7 +133,7 @@ touch. Proposed for F12. Not decided yet.
   left out when absent (show `image`).
 - [ ] **drop-backend, request 023** (the refunded amount on a DROP_CANCELLED notification; raised 28 Nov 2026 by F32a): **accepted**
   the same day, lands with drop-backend's B22 (`Notification.params.amountSantim` on DROP_CANCELLED). Until it's synced, the
-  inbox's cancelled row shows "{product} drop was cancelled" only. B22 also waits on our request 021 (a row's photo fallback).
+  inbox's cancelled row shows "{product} drop was cancelled" only. Request 021 (a row's photo fallback) is accepted too, option (a) `MyDropRow.product.image`, with B22b; 023 lands with B22a (0.13.19).
 - [ ] **drop-backend, request 014** (top-up final status): blocks [F04g](F04g/spec.md) (F04e's part B and A3), which
   blocks real top-ups. More urgent since 24 Nov 2026: every bid is paid from the balance (ADR-F09).
 - [ ] **drop-backend, request [020](../contract-requests/020-repeat-while-in-progress.md)** (what a repeat of an
