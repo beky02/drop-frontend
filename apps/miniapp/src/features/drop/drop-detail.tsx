@@ -277,11 +277,16 @@ function Detail({
 
   const pay = (acknowledge: boolean) => {
     setRefusal(null);
+    // A new tap's own answer decides: an earlier tap's re-read doesn't go on while it is out (review M1).
+    setUnconfirmed(false);
     wentOn.current = false;
     join.join(
       {
         onSuccess: (result) => {
           setUnconfirmed(false);
+          // One way on per Pay, whichever answer comes first (the 201 or the re-read).
+          if (wentOn.current) return;
+          wentOn.current = true;
           goOn(result.entryFeeSantim);
         },
         onError: (error, variables) => {

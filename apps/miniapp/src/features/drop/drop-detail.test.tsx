@@ -141,6 +141,8 @@ describe("Detail's join sheet (F27b)", () => {
     fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & enter" }));
     await run(3000);
     expect(joins(room.mock)).toHaveLength(2);
+    const [first, resend] = joins(room.mock);
+    expect(resend!.idempotencyKey).toBe(first!.idempotencyKey); // one key for the tap (rule 5)
     expect(room.mock.db.myDrops[galaxy]).toBeDefined(); // the server has the join
     expect(push).not.toHaveBeenCalled(); // it waits for the server's own record of the entry
     // What the server recorded, here not the page's ETB 10: the toast says what was paid.
@@ -160,6 +162,67 @@ describe("Detail's join sheet (F27b)", () => {
     await run(300);
     expect(push).toHaveBeenCalledTimes(1);
     expect(useToasts.getState().toasts).toHaveLength(1);
+  });
+
+  it("Pay again while the re-read is on its way: one 'paid' toast, the room once (review M1)", async () => {
+    // From the first tap on, the drop's re-read is held (the sheet still shows Pay: its Try again, the same key);
+    // the second tap's send is held too, so the re-read lands first and the replayed 201 after it.
+    let tap = 0;
+    let releaseRead!: () => void;
+    const read = new Promise<void>((resolve) => (releaseRead = resolve));
+    let releaseSend!: () => void;
+    const send = new Promise<void>((resolve) => (releaseSend = resolve));
+    const room = await open(
+      `id=${galaxy}&sheet=join`,
+      (mock) => {
+        delete mock.db.myDrops[galaxy];
+      },
+      "en",
+      (path) =>
+        tap > 0 && path === `/drops/${galaxy}`
+          ? read
+          : tap > 1 && path === `/drops/${galaxy}/registrations`
+            ? send
+            : undefined,
+    );
+    room.use("join:LOST", { once: true });
+    room.use("join:NETWORK", { once: true });
+    const pay = () => {
+      tap += 1;
+      fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & enter" }));
+    };
+    pay();
+    await run(3000);
+    expect(push).not.toHaveBeenCalled(); // no answer, and the re-read is on its way
+    pay(); // again: its stored 201 replayed, held
+    await run(500);
+    act(() => releaseRead()); // the first tap's re-read lands: registered
+    await run(1000);
+    act(() => releaseSend()); // then the second tap's 201
+    await run(1000);
+    expect(push.mock.calls).toEqual([[`/drop/live/?id=${galaxy}`]]);
+    expect(useToasts.getState().toasts).toHaveLength(1);
+    const keys = joins(room.mock).map((entry) => entry.idempotencyKey);
+    expect(keys).toHaveLength(3);
+    expect(new Set(keys).size).toBe(1); // every send of this join, one key
+  });
+
+  it("a refusal that charged nothing never goes on, even when the drop reads registered (joined elsewhere; M3)", async () => {
+    const room = await open(`id=${galaxy}&sheet=join`, (mock) => {
+      delete mock.db.myDrops[galaxy];
+    });
+    room.use("join:INSUFFICIENT_FUNDS", { once: true });
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & enter" }));
+    // Joined on another device meanwhile: the join's re-read says registered.
+    room.mock.db.myDrops[galaxy] = {
+      registeredAt: new Date().toISOString(),
+      entryPaidSantim: 1000,
+      bidsUsed: 0,
+      spentSantim: 1000,
+    };
+    await run(3000);
+    expect(push).not.toHaveBeenCalled();
+    expect(useToasts.getState().toasts).toEqual([]);
   });
 
   it("a scheduled join confirmed only by the re-read: You're in (C4), as a 201 (F28b AC5)", async () => {

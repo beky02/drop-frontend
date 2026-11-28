@@ -488,25 +488,32 @@ function RoomNotices({
   const reconnecting =
     live.stopped === null && (live.connection === "stale" || live.connection === "offline");
   const soon = live.phaseSoon;
+  const serverOffsetMs = live.serverOffsetMs;
+  /** The `phase.soon` banner: in the live region the first time this app shows it, else just after it (seen, not read). */
+  const phaseBanner = (where: "live" | "quiet") =>
+    soon && !over && serverOffsetMs !== null ? (
+      <RoomBoundary key={`${soon.index}@${soon.at}`} fallback={null}>
+        <ReadOnce announcement={`${dropId}:${soon.index}@${soon.at}`} where={where}>
+          <PhaseBanner
+            soon={soon}
+            nextKind={phaseKindOf(snapshot, soon.index, dropPhases)}
+            serverOffsetMs={serverOffsetMs}
+          />
+        </ReadOnce>
+      </RoomBoundary>
+    ) : null;
   return (
-    <div role="status" aria-live="polite" className="shrink-0">
-      {reconnecting ? <Banner tone="offline" text={t("offBanner")} /> : null}
-      {!reconnecting && snapshot.status === "PAUSED" ? (
-        <Banner tone="info" text={t("pausedStatus")} />
-      ) : null}
-      {!reconnecting && over ? <Banner tone="info" text={t("endedStatus")} /> : null}
-      {soon && !over && live.serverOffsetMs !== null ? (
-        <RoomBoundary key={`${soon.index}@${soon.at}`} fallback={null}>
-          <ReadOnce announcement={`${dropId}:${soon.index}@${soon.at}`}>
-            <PhaseBanner
-              soon={soon}
-              nextKind={phaseKindOf(snapshot, soon.index, dropPhases)}
-              serverOffsetMs={live.serverOffsetMs}
-            />
-          </ReadOnce>
-        </RoomBoundary>
-      ) : null}
-    </div>
+    <>
+      <div role="status" aria-live="polite" className="shrink-0">
+        {reconnecting ? <Banner tone="offline" text={t("offBanner")} /> : null}
+        {!reconnecting && snapshot.status === "PAUSED" ? (
+          <Banner tone="info" text={t("pausedStatus")} />
+        ) : null}
+        {!reconnecting && over ? <Banner tone="info" text={t("endedStatus")} /> : null}
+        {phaseBanner("live")}
+      </div>
+      <div className="shrink-0">{phaseBanner("quiet")}</div>
+    </>
   );
 }
 
@@ -517,8 +524,20 @@ function RoomNotices({
  */
 const readAnnouncements = new WeakMap<QueryClient, Set<string>>();
 
-/** Its children on the first mount that shows `announcement`; nothing on a later mount. */
-function ReadOnce({ announcement, children }: { announcement: string; children: ReactNode }) {
+/**
+ * Its children where `announcement` goes on this mount: `live` (the room's live region) the first time this app shows
+ * it, `quiet` (outside it: seen, not read again) on a later mount (review S1). Both decide in the same render, before
+ * either marks it read.
+ */
+function ReadOnce({
+  announcement,
+  where,
+  children,
+}: {
+  announcement: string;
+  where: "live" | "quiet";
+  children: ReactNode;
+}) {
   const client = useQueryClient();
   const [first] = useState(() => !readAnnouncements.get(client)?.has(announcement));
   useEffect(() => {
@@ -526,7 +545,7 @@ function ReadOnce({ announcement, children }: { announcement: string; children: 
     read.add(announcement);
     readAnnouncements.set(client, read);
   }, [client, announcement]);
-  return first ? children : null;
+  return (where === "live") === first ? children : null;
 }
 
 /**

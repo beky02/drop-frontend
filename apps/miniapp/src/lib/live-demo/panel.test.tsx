@@ -173,6 +173,27 @@ describe("F06e — the live room's demo panel", () => {
     }
     // The mock's REST drop says the same (one server).
     expect(mocks.db.drops[DROP]!.phases.at(-1)).toMatchObject({ kind: "LAST", resetS: 10 });
+    // The board's outbid Last call: the snapshot agrees with the user's `you` (review D1).
+    const you = (reply.messages as DropMessage[]).find((m) => m.type === "you");
+    expect(you).toMatchObject({ isLeader: false });
+    expect(snapshot.leaderHandle).toBe("Meron_19");
+    expect(snapshot.recentBids.at(-1)!.handle).toBe("Meron_19");
+  });
+
+  it("Last call's events stay in it: a bid keeps LAST and 0:10; no phase.soon after the last phase (review C1)", async () => {
+    renderPanel();
+    await choose("last-call");
+    sent = [];
+    await choose("Someone bids");
+    const bid = (sent[0]!.messages as DropMessage[]).find((m) => m.type === "bid")!;
+    if (bid.type !== "bid") throw new Error("no bid");
+    expect(bid).toMatchObject({ phaseIndex: 4, resetS: 10 });
+    expect(Date.parse(bid.deadlineAt!) - NOW).toBe(10_000);
+    expect(checkServer(bid)).toBeNull();
+    sent = [];
+    await choose("Final phase in 1:00");
+    expect(sent).toEqual([]);
+    expect(screen.getByRole("status")).toHaveTextContent(/last phase/);
   });
 
   it("events wait for a room, then carry its seq: a bid is the next one, the rest the room's", async () => {

@@ -49,9 +49,14 @@ export const PANEL_ROOMS: readonly PanelRoomName[] = [...DEMO_ROOMS, "last-call"
 /** Last call's own phase (B26 LAST): from 2,740 s, each bid back to 0:10 — the final room's moment, a fifth phase. */
 const LAST_PHASE = { fromS: DEMO_FINAL_S - 10, resetS: 10 };
 
+/** Others' handles for a feed the user isn't leading: the newest row (the last) is the leader's (as `not-yet`). */
+const OTHERS = ["Meron_19", "Abel_77", "Hana_8"] as const;
+
 /**
  * The Last call room: the final room with a fifth phase, LAST at 0:10, its full 0:10 on the clock and nothing after
- * it (the kinds come with `withKinds`: the five defaults).
+ * it (the kinds come with `withKinds`: the five defaults). The board's outbid Last call: Meron_19 leads, and the
+ * snapshot agrees with the user's `you` (not the leader), so the room never shows the two answers disagreeing
+ * (review D1).
  */
 function lastCallRoom(options: Parameters<typeof demoRoom>[1]): DemoRoom {
   const built = demoRoom("final", options);
@@ -68,10 +73,32 @@ function lastCallRoom(options: Parameters<typeof demoRoom>[1]): DemoRoom {
             resetS: LAST_PHASE.resetS,
             nextPhaseAt: null,
             deadlineAt: at(DEMO_FINAL_S + LAST_PHASE.resetS),
+            leaderHandle: OTHERS[0],
+            recentBids: message.recentBids.map((row, i, rows) => ({
+              ...row,
+              handle: OTHERS[(rows.length - 1 - i) % OTHERS.length]!,
+            })),
           }
         : message,
     ),
   };
+}
+
+/**
+ * An event in the Last call room keeps its phase (review C1/L3/Q1): the stories' events know four phases, so a bid
+ * would put the room back in FINAL at 0:30. Each bid there stays in LAST and puts the clock back to 0:10.
+ */
+function inLastCall(messages: DropMessage[], nowMs: number): DropMessage[] {
+  return messages.map((message) =>
+    message.type === "bid"
+      ? {
+          ...message,
+          phaseIndex: 4,
+          resetS: LAST_PHASE.resetS,
+          deadlineAt: new Date(nowMs + LAST_PHASE.resetS * 1000).toISOString(),
+        }
+      : message,
+  );
 }
 
 /**
@@ -269,13 +296,18 @@ export function createLiveDemo({
           "Your placed bid hasn't reached the room yet: push Accepted first (a server sends it before anyone else's bid).",
         );
       }
-      const event = demoEvent(name, {
+      if (room.name === "last-call" && name === "phase") {
+        throw new DemoError("Last call is the drop's last phase: no phase.soon comes after it.");
+      }
+      const story = demoEvent(name, {
         dropId,
         nowMs: now(),
         startedAtMs: room.startedAtMs,
         seq,
         bidder: mocks.db.leaders[dropId] === "Meron_19" ? "Abel_77" : "Meron_19",
       });
+      const event =
+        story !== "silence" && room.name === "last-call" ? inLastCall(story, now()) : story;
       if (event === "silence") {
         // The quiet socket goes stale, the client reconnects, and the reply brings the chosen room back (plan D3):
         // the room again, above what was pushed since, with the answer still armed (review Q3).
