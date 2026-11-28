@@ -1,7 +1,8 @@
 # F37 report: the clock without a hard stop, synced to contract 0.13.13
 
 ## Review brief
-- **The sync** (`35e0bd7`, alone): `contracts: sync 0.13.13` from drop-backend main (contracts at `9f9cacf`).
+- **The syncs**, each alone: `35e0bd7` `contracts: sync 0.13.13` (drop-backend contracts at `9f9cacf`), then
+  `58dfedb` `contracts: sync 0.13.14` (drop-backend moved mid-task, B23e's share page, plan D10).
   - 0.13.10: `GET /winners` served.
   - 0.13.11: B26a's golden patch (clock 15, phase 11, resume 10 rows; five default phases; no hard stop).
   - 0.13.12: the ledger's five fields and their patterns.
@@ -16,7 +17,9 @@
   - `maxBids` in `packages/live/src/testing/samples.ts` and **lane A's** `lib/live-demo/sim.ts`;
   - the marks tests (a synthetic query mark: the contract has none left);
   - typed fixtures (lane A's `user-state.test.ts` and `align.test.ts`, one line each).
-- **The smoke** (`ab9314b`): ran against drop-backend 0.13.13, 7 passed and 1 skipped. Home's lists are read
+- **0.13.14 fallout** (`3324f8b`): the share host's page isn't a mock operation, and the share mock's url is `/d/<code>`.
+- **The smoke** (`ab9314b`, `8dcadb7`): ran against drop-backend 0.13.14, 7 passed and 1 skipped. The new bid step
+  (API: join while LIVE, bid 1, replay) skips while no live drop is open. Home's lists are read
   together, Recent winners comes from `GET /winners`, and the bid step stays skipped (no live drop on demand). This
   is F27c's first live join run.
 - **Where the risk is:** a deadline rule that drifts from the server's (the golden rows plus properties guard it),

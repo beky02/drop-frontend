@@ -1,6 +1,6 @@
 ---
 id: F37
-title: "Clock without a hard stop (with B26's golden patch, contract 0.13.13)"
+title: "Clock without a hard stop (with B26's golden patch, contract 0.13.14)"
 status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F23]
 lane: free # whichever lane is free when B26's 0.13.x patch lands (plan §2.4)
@@ -56,11 +56,11 @@ Out (do not build here):
 - Any screen keyed on `kind` (F28, F29); the practice engine (F35, which uses `newDeadline` as it is after this).
 - Fixtures and the sim (F25 already plays five phases and no hard stop).
 - Any other change the 0.13.x patch brings beyond types, test pins and mock validity (pre-approved by the PM, 28 Nov
-  2026: the sync takes drop-backend's main, 0.13.13): listed in plan.md, no new behaviour.
+  2026: the sync takes drop-backend's main, 0.13.13 then 0.13.14): listed in plan.md, no new behaviour.
 
 ## Acceptance criteria
 Each criterion is proven by a named test, a command's output or a screenshot in `report.md`.
-1. The sync commit stands alone, named with the patch's version (`contracts: sync 0.13.13`); `pnpm contract:sync
+1. The sync commit stands alone, named with the patch's version (`contracts: sync 0.13.13`, then `contracts: sync 0.13.14`: drop-backend moved mid-task, plan D10); `pnpm contract:sync
    --check` is clean.
 2. `clock.test.ts`: every row of the regenerated `clock_cases.csv` and `phase_cases.csv` passes; `golden.test.ts`
    counts the new rows without the parser; a changed parameter comment fails (shown).

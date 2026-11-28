@@ -60,6 +60,19 @@ The mocks, test pins and types must stay honest to these. The screens are alread
   - The bid step is written if the seed has a LIVE drop with `joinOpen` and the demo balance covers it.
   - If the API isn't up by the final verify, the run goes under Gaps.
 
+- **D10: drop-backend moved to 0.13.14 mid-task** (B23e, the share page, `38af5f5`), so the drift check was no
+  longer clean against main. The owner's pre-approval is "whatever drop-backend's main has", and AC 1 needs a clean
+  check, so a second sync commit stands alone: `contracts: sync 0.13.14`. Its fallout follows the changelog:
+  - the share host's page (`GET /share/{code}`) is left out of the mocks' user-facing operations (type and coverage
+    filter; the count stays 41; its 404 is HTML);
+  - the share mock's `url` is the share page `https://drop.test/d/<code>`, with two tests that pinned the old url
+    (`queries.test.ts` and the V1 host `features/drop/detail.test.tsx`).
+- **D11: the smoke's bid step** goes through the API: the join while LIVE, `maxBids` and bid 1 at the ladder's first
+  fee, one paid bid and its same-key replay. The V2 room is lane A's and still changing. It runs only while a LIVE
+  drop is open (`make seed-drop`, B27b, the owner's by-hand target; a seeded live drop lasts about 5 min with no
+  bids), and otherwise skips naming that. Home's list step reads every list (V2 Home asks for live first, which is
+  empty once the seed's live drop ends).
+
 ## Design
 - **Commit 1: `contracts: sync 0.13.13`.** `CONTRACTS_SRC=../drop-backend/contracts pnpm contract:sync`, run once:
   contracts/, `schema.d.ts`, `ws-types.ts`, `implemented.gen.ts`. Nothing else.
