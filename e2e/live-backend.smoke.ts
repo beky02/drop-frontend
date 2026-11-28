@@ -719,6 +719,25 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
     "the 0.13.13 test didn't bid in a live drop: run `make seed-drop`, then `pnpm smoke`",
   );
   const dropId = run.liveDropId!;
+  // H3 reads drop-backend's inbox (0.13.19 serves it; no "Coming soon" any more): the new account's, empty so far.
+  await page.addInitScript(
+    (value) => {
+      if (!window.sessionStorage.getItem("drop.session")) {
+        window.sessionStorage.setItem("drop.session", value);
+      }
+    },
+    JSON.stringify({
+      accessToken: run.accessToken,
+      refreshToken: run.refreshToken,
+      consentRequired: false,
+    }),
+  );
+  const listed = page.waitForResponse(
+    (r) => r.url().startsWith(`${API}/me/notifications`) && r.request().method() === "GET",
+  );
+  await page.goto("/me/notifications/");
+  expect((await listed).status()).toBe(200);
+  await expect(page.getByRole("heading", { name: copy.notifications.title })).toBeVisible();
   // The seed's winner, signed in by phone, with consent.
   const verified = await verifyByPhone(request, WINNER.phone);
   expect(verified.result).toBe("SIGNED_IN");
@@ -774,7 +793,11 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
         outbid = inbox.items.find((item) => item.type === "OUTBID" && item.dropId === dropId);
         return outbid !== undefined && inbox.unreadCount > 0;
       },
-      { timeout: 15_000 },
+      {
+        timeout: 15_000,
+        message:
+          "no OUTBID notice within 15 s: drop-backend's worker must run B22a (0.13.19; restart its `make dev` if its worker started before)",
+      },
     )
     .toBe(true);
   expect(outbid!.params.handle).toBeTruthy();
@@ -782,20 +805,8 @@ test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID no
     unreadNotifications: number;
   };
   expect(unread.unreadNotifications).toBeGreaterThan(0);
-  // H3 on drop-backend, as the new account: the row written from the notice's params.
-  await page.addInitScript(
-    (value) => {
-      if (!window.sessionStorage.getItem("drop.session")) {
-        window.sessionStorage.setItem("drop.session", value);
-      }
-    },
-    JSON.stringify({
-      accessToken: run.accessToken,
-      refreshToken: run.refreshToken,
-      consentRequired: false,
-    }),
-  );
-  await page.goto("/me/notifications/");
+  // H3 again, as the new account: the row written from the notice's params.
+  await page.reload();
   await expect(page.getByRole("heading", { name: copy.notifications.title })).toBeVisible();
   await expect(
     page.getByText(
