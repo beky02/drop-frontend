@@ -27,6 +27,11 @@
 | `pnpm build:mock`, then `playwright --project=static` result, live-demo, fairness, detail, live-room | PASS, 184/184 |
 | `pnpm smoke` (drop-backend on :8000, `make seed-drop` first; `DROP_PORT_BASE=4173` so the live build is served on the origin drop-backend's CORS allows) | PASS, 9/9: the new F29a step opened a real AWARDED drop's result without a session (the winner, Won for ETB 2, the winning beat, latest bids 200, no claim) |
 
+**Final `pnpm verify` under the lock** (after the review fixes c630c46, ea8fce2 and main d0e8cda merged in, F30b
+included): PASS — check (turbo 30/30, scripts 181), build and static export, size-limit (`/drop/result` **274.37 kB**,
+`/drop/live` 282.08 kB, `/drop/wait` 278 kB: all under 290), Playwright 723 passed (static) + 36 + 2, no failures. The
+smoke before it: 9/9 on drop-backend (fresh `make seed-drop`), the result step on a real 3-bid drop with all three beats.
+
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
@@ -35,7 +40,7 @@
 | 3 | PASS | `how-it-was-won.test.tsx` (4 tests) |
 | 4 | PASS | `result.test.tsx` › result-support (the AC names `result-support.test.tsx`: the test lives in the screen's suite, on the app's real wiring) |
 | 5 | PASS | `rg "features/result" apps/miniapp/src` → only the V2 screen; the V1 lines gone from `packages/ui/src/v1-files.txt`; `/drop/result` 273.41 kB |
-| 6 | PASS (lean) | the gate above; the final `pnpm verify` after the review fixes |
+| 6 | PASS | the final `pnpm verify` above |
 
 ## Tests proven
 | Test | Broken to see it fail |
