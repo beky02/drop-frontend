@@ -7,21 +7,20 @@ import { fakeLive, scopeFor, useLiveScope } from "./live";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
-// B1, the waiting room (F07a), in a mock build: how e2e/wait-room.spec.ts (its states for
+// C5, the waiting room V2 (F29b; B1, F07a, before it), in a mock build: how e2e/wait-room.spec.ts (its states for
 // `checkScreen()` and its flow) reaches each state — the plan's Screens and states table. The REST side is the
 // browser mock with Selam_42 joined in the LG 55" TV (set while `/me` is held, so the page loads with it); the socket
 // is the fake live server, set up per test with `reply`.
 
 export const WAIT_STATES = [
-  "ready-some",
-  "ready-all",
-  "ready-none",
+  "ready",
+  "short",
+  "none",
+  "sms-off",
+  "postponed",
   "days",
-  "starting",
   "checking",
   "ready-error",
-  "sms-on",
-  "sms-error",
   "loading",
   "offline",
   "not-found",
@@ -81,6 +80,7 @@ export async function openWait(
     hold = "/me",
     stall,
     waitingTopupSantim = 0,
+    topups = false,
   }: {
     startInMs?: number;
     messages?: (story: LiveStory) => (DropMessage | ChannelError)[];
@@ -92,6 +92,8 @@ export async function openWait(
     stall?: string;
     /** Paid top-ups waiting for room (F07b): they shrink the wallet's `topupRoomSantim` without moving the balance. */
     waitingTopupSantim?: number;
+    /** Phase 2's top-ups on (`flags.topup`, hidden in phase 1): Get ready's "Top up ›" opens the sheet (F07b's states). */
+    topups?: boolean;
   } = {},
 ): Promise<WaitRoom> {
   await presetLocale(page, locale);
@@ -102,6 +104,23 @@ export async function openWait(
       (value) => window.sessionStorage.setItem("drop.mocks", JSON.stringify(value)),
       scenarios,
     );
+  }
+  if (topups) {
+    // Every `/config` answer says top-ups are on, for the page's life (the page's fetch, as e2e/live-demo's safer play).
+    await page.addInitScript(() => {
+      const send = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const request = new Request(input, init);
+        const response = await send(request);
+        if (!new URL(request.url).pathname.endsWith("/config") || !response.ok) return response;
+        const config = (await response.json()) as { flags: Record<string, boolean> };
+        config.flags.topup = true;
+        return new Response(JSON.stringify(config), {
+          status: response.status,
+          headers: response.headers,
+        });
+      };
+    });
   }
   const scope = scopeFor(testInfo);
   await useLiveScope(page, scope);
@@ -163,7 +182,8 @@ async function photosLoaded(page: Page) {
   );
 }
 
-const cardLine = (page: Page) => page.locator("[data-readiness] [role='status']");
+/** Get ready's "covers N of M" line (F29b D3). */
+const cardLine = (page: Page) => page.locator('[data-get-ready] [data-row="cover"] > span').nth(1);
 
 export async function reachWaitState(
   page: Page,
@@ -177,50 +197,74 @@ export async function reachWaitState(
     openWait(page, request, testInfo, locale, options);
   // The visible title: the way out's sr-only heading doesn't count (review D1).
   const heading = () =>
-    expect(page.getByRole("heading", { level: 1, name: copy.wait.title })).toBeVisible();
+    expect(page.getByRole("heading", { level: 1, name: copy.waitingRoom.title })).toBeVisible();
+  /** The room whole: the countdown on the server's clock, the people in, Get ready with its numbers. */
   const ready = async () => {
     await heading();
-    await expect(page.locator("[data-readiness] dl")).toBeVisible();
-    await expect(page.locator("[data-digits]")).toBeVisible();
+    await expect(
+      page.locator('[data-start-boxes]:not([data-start-boxes="placeholder"])'),
+    ).toBeVisible();
+    await expect(page.locator("[data-when]")).toBeVisible();
+    await expect(page.locator('[data-get-ready] [data-row="entry"]')).toBeVisible();
+    await expect(page.locator('[data-get-ready] [data-row="cover"]')).toBeVisible();
     await photosLoaded(page);
   };
   switch (state) {
-    case "ready-some":
-    case "sms-on": {
-      const opened = await open({ smsOn: state === "sms-on" });
+    case "ready":
+      // Every bid covered (ETB 200), the SMS reminder on.
+      return open({ smsOn: true, messages: room(TO_START_MS, { balanceSantim: 20000 }) }).then(
+        async (o) => {
+          await ready();
+          await expect(page.locator('[data-get-ready] [data-row="sms"]')).toBeVisible();
+          return o;
+        },
+      );
+    case "short": {
+      // ETB 75 covers 7 of 10: the amber line alone (phase 1: no Top up, and some bids covered: no demo line).
+      const opened = await open({ smsOn: true });
       await ready();
-      if (state === "sms-on") {
-        await expect(page.getByRole("switch", { name: copy.join.sms })).toHaveAttribute(
-          "aria-checked",
-          "true",
-        );
-      }
+      await expect(page.locator('[data-row="cover"][data-tone="warn"]')).toBeVisible();
+      await expect(page.locator("[data-demo-low]")).toHaveCount(0);
+      // Phase 1: no top-up link (`flags.topup` off; review S4).
+      await expect(page.getByRole("button", { name: copy.waitingRoom.topup })).toHaveCount(0);
       return opened;
     }
-    case "ready-all":
-      return open({ messages: room(TO_START_MS, { balanceSantim: 20000 }) }).then(async (o) => {
-        await ready();
-        return o;
+    case "none": {
+      // ETB 1 covers no bid: the amber line and the demo line (the owner's answer 3).
+      const opened = await open({
+        smsOn: true,
+        messages: room(TO_START_MS, { balanceSantim: 100 }),
       });
-    case "ready-none":
-      return open({ messages: room(TO_START_MS, { balanceSantim: 100 }) }).then(async (o) => {
-        await ready();
-        return o;
-      });
+      await ready();
+      await expect(page.getByText(copy.waitingRoom.demoLow)).toBeVisible();
+      return opened;
+    }
+    case "sms-off": {
+      const opened = await open({ messages: room(TO_START_MS, { balanceSantim: 20000 }) });
+      await ready();
+      await expect(page.locator('[data-get-ready] [data-row="sms"]')).toHaveCount(0);
+      return opened;
+    }
+    case "postponed": {
+      // B25's postpone: two hours later, the entry carried over; the countdown counts to the new start.
+      const opened = await open({ smsOn: true });
+      await ready();
+      await opened.live.push(opened.story.postponed(0, -Math.round(TO_START_MS / 1000), 2 * 3600));
+      await expect(page.locator("[data-moved]")).toBeVisible();
+      await expect(page.locator("[data-start-boxes]")).toHaveAttribute(
+        "data-start-boxes",
+        /^7:1[34]:/,
+      );
+      return opened;
+    }
     case "days": {
-      const opened = await open({ startInMs: 2 * 24 * HOUR + 5 * HOUR });
+      const opened = await open({ smsOn: true, startInMs: 2 * 24 * HOUR + 5 * HOUR });
       await ready();
-      await expect(page.locator("[data-days]")).toBeVisible();
-      return opened;
-    }
-    case "starting": {
-      const opened = await open({ startInMs: -5_000 });
-      await ready();
-      await expect(page.locator("[data-digits]")).toHaveText("0:00");
+      await expect(page.locator('[data-box="unitDays"]')).toBeVisible();
       return opened;
     }
     case "checking": {
-      // No `you`, and the wallet's answer held: the card says it is checking, with no number.
+      // No `you`, and the wallet's answer held: the line says it is checking, with no number.
       const opened = await open({ messages: room(TO_START_MS, false), stall: "/wallet" });
       await heading();
       await expect(cardLine(page)).toHaveText(copy.wait.readyChecking);
@@ -237,15 +281,8 @@ export async function reachWaitState(
       await photosLoaded(page);
       return opened;
     }
-    case "sms-error": {
-      const opened = await open({ scenarios: ["preferences:NETWORK"] });
-      await ready();
-      await page.getByRole("switch", { name: copy.join.sms }).click();
-      await expect(page.getByText(copy.join.smsError)).toBeVisible();
-      return opened;
-    }
     case "loading": {
-      // The user joined (set while `/me` is held); the drop's own read never answers: B1's loading state (review D1).
+      // The user joined (set while `/me` is held); the drop's own read never answers: the loading state (review D1).
       const opened = await open({ stall: `/drops/${WAIT_DROP}` });
       await heading();
       await expect(page.getByRole("link", { name: copy.common.back })).toBeVisible();

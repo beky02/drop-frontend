@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { formatEtb } from "../packages/core-ts/src/index";
+import { cumulativeSpend, formatEtb } from "../packages/core-ts/src/index";
 import { SMOKE_ORIGIN } from "../playwright.smoke.config";
 import { MESSAGES } from "./routes";
 
@@ -209,7 +209,7 @@ test("F29a: G4 the result V2 on drop-backend, public — the winner, what the wi
     winningBid: { seq: number } | null;
   };
   let latestStatus: number | null = null;
-  let latestSeqs: number[] = [];
+  let latestSeqs: number[] | null = null;
   page.on("response", async (response) => {
     if (!response.url().startsWith(`${API}/drops/${dropId}/bids?`)) return;
     latestStatus = response.status();
@@ -233,14 +233,16 @@ test("F29a: G4 the result V2 on drop-backend, public — the winner, what the wi
   if (result.winningBid) {
     await expect(page.locator('[data-beat="winning"]')).toContainText(result.winnerHandle);
     await expect.poll(() => latestStatus, { timeout: 10_000 }).toBe(200);
+    // The rows as parsed (the status lands before the body: F29b's run caught the race).
+    await expect.poll(() => latestSeqs !== null, { timeout: 10_000 }).toBe(true);
     // The newest first from drop-backend: with the bid just before the winning one, three beats (it, the winning one,
     // 0:00); without it (a one-bid drop), the winning one alone.
-    const withBefore = latestSeqs.includes(result.winningBid.seq - 1);
+    const withBefore = latestSeqs!.includes(result.winningBid.seq - 1);
     await expect(page.locator("section ol > li")).toHaveCount(withBefore ? 3 : 1);
   }
   await expect(page.getByRole("link", { name: "Claim my prize" })).toHaveCount(0);
   console.log(
-    `result of ${dropId}: ${result.status}, ${result.winnerHandle} won for ${result.winnerSpentSantim} santim; latest bids ${latestStatus} (seqs ${latestSeqs.join(", ")})`,
+    `result of ${dropId}: ${result.status}, ${result.winnerHandle} won for ${result.winnerSpentSantim} santim; latest bids ${latestStatus} (seqs ${latestSeqs?.join(", ") ?? "none"})`,
   );
 });
 
@@ -492,6 +494,70 @@ test("a replay of the app's join with its own key is the stored answer, and noth
   expect(wallet.balanceSantim).toBe(100_000 - result.entryFeeSantim);
   const detail = await (await request.get(`${API}/drops/${dropId}`, { headers: auth() })).json();
   expect(detail.isRegistered).toBe(true);
+});
+
+// F29b: the drop the app joined, in its waiting room — the entry the server says was paid and "covers N of M" from the
+// server's balance, ladder and `maxBids` (REST; 0.13.16, F30c's sync, sends a SCHEDULED drop's socket lifecycle only). The live
+// build opens `wss:` tickets only and drop-backend here serves `ws:`, so no socket opens: the countdown must wait for
+// the server's clock, never fall back to the phone's (the socket's own path is the mock e2e's).
+test("F29b: C5 the waiting room on drop-backend — Get ready from the server's numbers; no countdown from the phone's clock", async ({
+  page,
+  request,
+}) => {
+  expect(run.join, "the app's join didn't run").toBeTruthy();
+  const { dropId, result } = run.join!;
+  const detail = (await (
+    await request.get(`${API}/drops/${dropId}`, { headers: auth() })
+  ).json()) as { status: string; code: string; ladderSantim: number[]; entryFeeSantim: number };
+  test.skip(detail.status !== "SCHEDULED", `the joined drop is ${detail.status} by now`);
+  const mine = (await (
+    await request.get(`${API}/drops/${dropId}/me`, { headers: auth() })
+  ).json()) as { maxBids: number; spentSantim: number };
+  const wallet = (await (await request.get(`${API}/wallet`, { headers: auth() })).json()) as {
+    balanceSantim: number;
+  };
+  await page.addInitScript(
+    (value) => {
+      if (!window.sessionStorage.getItem("drop.session")) {
+        window.sessionStorage.setItem("drop.session", value);
+      }
+    },
+    JSON.stringify({
+      accessToken: run.accessToken,
+      refreshToken: run.refreshToken,
+      consentRequired: false,
+    }),
+  );
+  // The live client's refusal of the `ws:` ticket: after it, a placeholder means no fallback to the phone's clock
+  // (asserted at first paint it would prove nothing: review Q6).
+  const refused = page.waitForEvent("console", (message) =>
+    message.text().includes("refused a ticket"),
+  );
+  await page.goto(`/drop/wait/?code=${detail.code}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Waiting room" })).toBeVisible();
+  await expect(page.locator('[data-row="entry"]')).toHaveText(etbText(result.entryFeeSantim));
+  // N of M as the server's numbers make it: the most of the first M fees the balance pays for, in order.
+  const fees = (k: number) =>
+    cumulativeSpend({
+      bidsUsed: k,
+      entryFeeSantim: detail.entryFeeSantim,
+      ladderSantim: detail.ladderSantim,
+    }) - mine.spentSantim;
+  let covered = 0;
+  while (covered < mine.maxBids && fees(covered + 1) <= wallet.balanceSantim) covered += 1;
+  await expect(page.locator('[data-row="cover"]')).toHaveText(
+    new RegExp(`covers ${covered} of your ${mine.maxBids} bids$`),
+  );
+  // No server clock without the socket here: once the ticket was refused, the boxes and the button keep their placeholder.
+  await refused;
+  await expect(page.locator("[data-start-boxes]")).toHaveAttribute(
+    "data-start-boxes",
+    "placeholder",
+  );
+  await expect(page.getByRole("button", { name: /^Starts in –:––$/ })).toBeVisible();
+  console.log(
+    `waiting room of ${detail.code}: covers ${covered} of ${mine.maxBids} with ${wallet.balanceSantim} santim`,
+  );
 });
 
 // 0.13.13 (B20a): joining stays open while a drop is LIVE, before 0:00, so the new account can join one and bid. It

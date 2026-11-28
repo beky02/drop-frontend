@@ -31,6 +31,7 @@ import { messages as resultStates } from "@drop/i18n/messages/resultStates";
 import { messages as settings } from "@drop/i18n/messages/settings";
 import { messages as topup } from "@drop/i18n/messages/topup";
 import { messages as wait } from "@drop/i18n/messages/wait";
+import { messages as waitingRoom } from "@drop/i18n/messages/waitingRoom";
 import { messages as welcome } from "@drop/i18n/messages/welcome";
 
 export const PAGE_MESSAGES = {
@@ -45,8 +46,8 @@ export const PAGE_MESSAGES = {
   drop: { dropDetail, bidPricesSheet, join, detail },
   /** `/drop/joined`: C4 You're in (F27c, `join.joined`), the sr-only title, not-found and the share toasts (`detail`). */
   joined: { join, detail },
-  /** `/drop/wait`: the waiting room, `StartCountdown`, the top-up sheet (`join`, `live`, `topup`), `Chip`. */
-  wait: { wait, detail, home, join, live, topup },
+  /** `/drop/wait`: the waiting room (V2, F29b), V1's lines it keeps (`wait`), the top-up sheet (`join`, `live`, `topup`). */
+  wait: { waitingRoom, wait, detail, home, join, live, topup },
   /** `/drop/live`: the V2 room (F28a): its own lines, V1's live lines it still reads, not-found (`detail`), phase 2's lazy top-up sheet (`join`, `topup`). */
   live: { live, liveRoom, detail, join, topup },
   /** `/drop/result`: the result (`result`, `resultStates`), its claim (`claim`), the copy toast (`detail`), `live.pausedStatus`. */
