@@ -349,6 +349,30 @@ test("collapsed, the tab never covers the bid button, its toast or the leader ro
   await apart("the toast", toast(page, "Bid #5 placed."));
 });
 
+// F28b AC2: the V2 states a tester needs by hand, from the panel — Last call (0:10, red), "Still checking your bid…"
+// (a 429 held past the ceiling + 1 s, then the same key's 201), and phase 1's low (the topup room, top-ups off).
+test("the V2 states from the panel: Last call, Still checking, phase-1 low (F28b AC2)", async ({
+  page,
+  request,
+}, testInfo) => {
+  const live = await openDemoRoom(page, request, testInfo, "en", "last-call");
+  await phase(page, "LAST");
+  await expect(page.locator('[data-panel="final"]')).toBeVisible(); // the red clock
+
+  await chooseDemoRoom(page, live, "outbid");
+  await demo(page, "Still checking (429, 6 s)");
+  await page.locator('button[data-state="back"]').click();
+  await expect(page.locator('button[data-state="checking"]')).toBeVisible({ timeout: 8_000 });
+  await expect(toast(page, "Bid #5 placed.")).toBeVisible({ timeout: 10_000 });
+  const sent = await bids(page);
+  expect(sent.map((b) => b.status)).toEqual([429, 201]);
+  expect(sent[1]!.key).toBe(sent[0]!.key); // the one resend, the same key
+
+  await chooseDemoRoom(page, live, "topup");
+  await button(page, "demoLow");
+  await tone(page, "low");
+});
+
 // F06h: the connected demo drop. "Run a drop" from Home's panel schedules the Galaxy A17; the user finds it under
 // Upcoming, joins it, waits, plays it against the bots (paid from the mock's balance) and reads its result, with the
 // browser mock and the fake live server agreeing at every step. A fast drop: about 45 s to the start, 1½–2 min live.
@@ -545,6 +569,26 @@ const galaxyCard = (page: Page, section: "live" | "soon") =>
 
 const walletSantim = (page: Page) =>
   page.evaluate(() => window.__dropMocks!.db.wallet.balanceSantim);
+
+// F28b: the V2 demo states' screens, en and am (the panel itself is English only).
+for (const locale of LOCALES) {
+  test.describe(`the room's V2 demo states in ${locale}`, () => {
+    test.use(screenUse(locale));
+    test(`live-demo-last-call-${locale}`, async ({ page, request }, testInfo) => {
+      await openDemoRoom(page, request, testInfo, locale, "last-call");
+      await phase(page, "LAST");
+      await checkScreen(page, testInfo, { name: "live-demo-last-call", locale });
+    });
+    test(`live-demo-checking-${locale}`, async ({ page, request }, testInfo) => {
+      const live = await openDemoRoom(page, request, testInfo, locale, "outbid");
+      await chooseDemoRoom(page, live, "outbid");
+      await demo(page, "Still checking (429, 6 s)");
+      await page.locator('button[data-state="back"]').click();
+      await expect(page.locator('button[data-state="checking"]')).toBeVisible({ timeout: 8_000 });
+      await checkScreen(page, testInfo, { name: "live-demo-checking", locale });
+    });
+  });
+}
 
 // F06e: the room's demo panel over C5 outbid, collapsed and open, in en and am (F20e). The panel is English only.
 for (const locale of LOCALES) {

@@ -1,10 +1,14 @@
-/** `placed`: the server accepted your bid · `outbid`: someone bid above you (design-spec §3, TDD §9). */
-export type Haptic = "placed" | "outbid";
+/**
+ * `placed`: the server accepted your bid · `outbid`: someone bid above you (design-spec §3, TDD §9) · `phase`: the drop
+ * entered its Final or Last call phase (03-flows §6, F28b).
+ */
+export type Haptic = "placed" | "outbid" | "phase";
 
 /** One short pulse, or two (the design gives no durations: report.md › Deviations). */
 const PATTERN: Record<Haptic, number | number[]> = {
   placed: 30,
   outbid: [30, 80, 30],
+  phase: 60,
 };
 
 /**

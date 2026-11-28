@@ -16,7 +16,7 @@ import {
 } from "@drop/live";
 import { ChevronLeftIcon, States, noBreak, useNow } from "@drop/ui";
 import { Banner, PrizeCard } from "@drop/ui/kit";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -39,6 +39,7 @@ import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
+import { useDevicePrefs } from "../../state/device-prefs";
 import { useToasts } from "../../state/toasts";
 import type { TopupFlowDeps } from "../topup/use-topup-flow";
 import { lateSeconds } from "./bid-answer";
@@ -49,6 +50,8 @@ import { PhaseBanner, phaseKindOf } from "./components/phase-line";
 import { RoomBar } from "./components/room-bar";
 import { roomExit } from "./room-access";
 import { RoomBoundary } from "./room-boundary";
+import { useRoomFeedback } from "./room-feedback";
+import { unlockSound } from "./room-sound";
 import { isFinalPhase, isLeading, roomState, type RoomButton } from "./room-state";
 import { useBid, useBidRoom, type LastBid } from "./use-bid";
 import { useRoomUser } from "./use-room-user";
@@ -339,13 +342,31 @@ const Room = memo(function Room({
   const balance = user?.balanceSantim ?? wallet.data?.balanceSantim ?? null;
   const low = player?.button.state === "demoLow" || player?.button.state === "topup";
   const phaseIndex = live.phase?.index ?? snapshot.phaseIndex;
+  const phaseKind = phaseKindOf(snapshot, phaseIndex, product?.phases ?? null);
+  // Outbid and a Final or Last call phase, felt and heard while Me's "Sound effects" is on (F28 AC8, F28b).
+  const sound = useDevicePrefs((prefs) => prefs.sound);
+  useRoomFeedback({
+    phaseKind,
+    phaseIndex,
+    leading,
+    otherLeads:
+      snapshot.leaderHandle !== null && myHandle !== null && snapshot.leaderHandle !== myHandle,
+    sound,
+    who: myHandle,
+  });
   const resetS = live.phase?.resetS ?? snapshot.resetS;
   const off = connection !== "live";
   const prize = product?.product.referencePriceSantim ?? null;
   const detailsHref = dropHref("/drop", { id: dropId, code: product?.code ?? null });
 
   return (
-    <main className="mx-auto flex h-dvh max-w-md flex-col bg-paper">
+    // A tap in the room lets its tones play, while Me's "Sound effects" is on: a WebView starts audio only inside a
+    // gesture, which a touch's pointerdown isn't (click and pointerup are; review Q2). Not testable in jsdom.
+    <main
+      className="mx-auto flex h-dvh max-w-md flex-col bg-paper"
+      onClickCapture={sound ? unlockSound : undefined}
+      onPointerUpCapture={sound ? unlockSound : undefined}
+    >
       <EndWatch live={live} onChange={setEnded} />
       <RoomBar
         registeredCount={snapshot.registeredCount}
@@ -354,7 +375,7 @@ const Room = memo(function Room({
         topup={flags.topup}
         focusTitle={backFromBreak}
       />
-      <RoomNotices live={live} over={over} dropPhases={product?.phases ?? null} />
+      <RoomNotices dropId={dropId} live={live} over={over} dropPhases={product?.phases ?? null} />
       {/* Becoming outbid, read at once (A3): an always-mounted region, so it is read whatever came first. */}
       <p className="sr-only" aria-live="assertive">
         {player?.tone?.kind === "outbid"
@@ -402,9 +423,10 @@ const Room = memo(function Room({
             <ClockedBar
               live={live}
               over={over}
-              phaseKind={phaseKindOf(snapshot, phaseIndex, product?.phases ?? null)}
+              phaseKind={phaseKind}
               resetS={resetS}
               stale={off}
+              paused={snapshot.status === "PAUSED"}
               button={player?.button ?? { state: "syncing" }}
               hint={player?.hint ?? null}
               spend={player?.spend ?? null}
@@ -455,10 +477,12 @@ function ClockedBar({
  * before FINAL and LAST (keyed per announcement).
  */
 function RoomNotices({
+  dropId,
   live,
   over,
   dropPhases,
 }: {
+  dropId: string;
   live: LiveDrop;
   over: boolean;
   dropPhases: Schemas["DropDetail"]["phases"] | null;
@@ -468,24 +492,64 @@ function RoomNotices({
   const reconnecting =
     live.stopped === null && (live.connection === "stale" || live.connection === "offline");
   const soon = live.phaseSoon;
-  return (
-    <div role="status" aria-live="polite" className="shrink-0">
-      {reconnecting ? <Banner tone="offline" text={t("offBanner")} /> : null}
-      {!reconnecting && snapshot.status === "PAUSED" ? (
-        <Banner tone="info" text={t("pausedStatus")} />
-      ) : null}
-      {!reconnecting && over ? <Banner tone="info" text={t("endedStatus")} /> : null}
-      {soon && !over && live.serverOffsetMs !== null ? (
-        <RoomBoundary key={`${soon.index}@${soon.at}`} fallback={null}>
+  const serverOffsetMs = live.serverOffsetMs;
+  /** The `phase.soon` banner: in the live region the first time this app shows it, else just after it (seen, not read). */
+  const phaseBanner = (where: "live" | "quiet") =>
+    soon && !over && serverOffsetMs !== null ? (
+      <RoomBoundary key={`${soon.index}@${soon.at}`} fallback={null}>
+        <ReadOnce announcement={`${dropId}:${soon.index}@${soon.at}`} where={where}>
           <PhaseBanner
             soon={soon}
             nextKind={phaseKindOf(snapshot, soon.index, dropPhases)}
-            serverOffsetMs={live.serverOffsetMs}
+            serverOffsetMs={serverOffsetMs}
           />
-        </RoomBoundary>
-      ) : null}
-    </div>
+        </ReadOnce>
+      </RoomBoundary>
+    ) : null;
+  return (
+    <>
+      <div role="status" aria-live="polite" className="shrink-0">
+        {reconnecting ? <Banner tone="offline" text={t("offBanner")} /> : null}
+        {!reconnecting && snapshot.status === "PAUSED" ? (
+          <Banner tone="info" text={t("pausedStatus")} />
+        ) : null}
+        {!reconnecting && over ? <Banner tone="info" text={t("endedStatus")} /> : null}
+        {phaseBanner("live")}
+      </div>
+      <div className="shrink-0">{phaseBanner("quiet")}</div>
+    </>
   );
+}
+
+/**
+ * The `phase.soon` announcements already shown, per app (its QueryClient: one per page, a new one per test). The
+ * announcement stays in the live view until its phase, so a room that mounts again within the minute would read it
+ * again (backlog F28a L4).
+ */
+const readAnnouncements = new WeakMap<QueryClient, Set<string>>();
+
+/**
+ * Its children where `announcement` goes on this mount: `live` (the room's live region) the first time this app shows
+ * it, `quiet` (outside it: seen, not read again) on a later mount (review S1). Both decide in the same render, before
+ * either marks it read.
+ */
+function ReadOnce({
+  announcement,
+  where,
+  children,
+}: {
+  announcement: string;
+  where: "live" | "quiet";
+  children: ReactNode;
+}) {
+  const client = useQueryClient();
+  const [first] = useState(() => !readAnnouncements.get(client)?.has(announcement));
+  useEffect(() => {
+    const read = readAnnouncements.get(client) ?? new Set<string>();
+    read.add(announcement);
+    readAnnouncements.set(client, read);
+  }, [client, announcement]);
+  return (where === "live") === first ? children : null;
 }
 
 /**

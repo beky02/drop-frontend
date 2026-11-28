@@ -13,6 +13,7 @@ import {
 import { act, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useDevicePrefs } from "../../state/device-prefs";
 import { renderLiveRoom, serve } from "../../test/live-room";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 
@@ -178,6 +179,36 @@ describe("the live room from the server's state (F06a)", () => {
     expect(text(statusLine())).toBe("You were outbid. Bid back to lead.");
     expect(text(bar())).toBe("Bid back · ETB 15");
   });
+
+  it.each([
+    [true, [[[30, 80, 30]]]],
+    [false, []],
+  ] as const)(
+    "the room's feedback (F28b AC1): led, then another's bid → the outbid vibration; Sound effects %s",
+    async (sound, calls) => {
+      useDevicePrefs.setState({ sound });
+      try {
+        world();
+        serve(fake, DROP, [
+          story.snapshot(3412, AT),
+          story.you(3412, AT, {
+            isLeader: true,
+            bidsUsed: 5,
+            nextBidNumber: 6,
+            nextFeeSantim: 1500,
+          }),
+        ]);
+        await open();
+        expect(text(bar())).toBe("You're leading");
+        expect(vibrate).not.toHaveBeenCalled(); // opening while leading: nothing
+        act(() => fake.push(story.bid(3413, AT + 4))); // Meron_19's
+        await run(0);
+        expect(vibrate.mock.calls).toEqual(calls);
+      } finally {
+        useDevicePrefs.setState({ sound: true });
+      }
+    },
+  );
 
   it("the outbid `you` before the public bid (contract: either order): still announced (A3)", async () => {
     world();
@@ -413,6 +444,24 @@ describe("the live room from the server's state (F06a)", () => {
     expect(notices()).toHaveTextContent(/phase in/); // the first's 3 s are over, the second's aren't
     await run(1_600);
     expect(notices()).not.toHaveTextContent(/phase in/);
+  });
+
+  it("a remount within the minute shows the same phase.soon again, never read again (backlog F28a L4, review S1)", async () => {
+    world();
+    serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT)]);
+    const room = await open();
+    act(() => fake.push({ ...story.phaseSoon(3412, AT, 3), at: story.at(AT + 60) }));
+    await run(0);
+    expect(notices()).toHaveTextContent(/Final phase in/);
+    act(() => room.remount()); // Back and forward 1 s later: the announcement is still ahead
+    await run(1_000);
+    // Seen (the banner one minute before, 06-acceptance §4), not read: outside the room's live region.
+    expect(screen.getByText(/^Final phase in/)).toBeVisible();
+    expect(notices()).not.toHaveTextContent(/phase in/);
+    // A new announcement (a pause moved the boundary) is read, once.
+    act(() => fake.push({ ...story.phaseSoon(3412, AT + 2, 3), at: story.at(AT + 80) }));
+    await run(0);
+    expect(notices()).toHaveTextContent(/Final phase in/);
   });
 
   it("before the user's own state answers: 'Checking your bids…', locked; then the REST state", async () => {
