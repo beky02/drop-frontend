@@ -1,5 +1,5 @@
 // The `bids` area's reads (`/drops/{dropId}/bids`, F22a's path rule): the public bid log.
-import { infiniteQueryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { asSpectator, type ApiClient } from "../client";
 import { unwrap } from "../problem";
 import type { QueryPart } from "./keys";
@@ -7,6 +7,8 @@ import type { QueryPart } from "./keys";
 const keys = {
   /** `GET /drops/{dropId}/bids`, the public bid log (F4, F10b): read without a token, so `false` like a spectator's. */
   bidLog: (id: string) => ["bidLog", id, false] as const,
+  /** The newest few bids (`order=desc`), for the result's "How it was won" (F29a): public too. */
+  latestBids: (id: string, limit: number) => ["bidLog", id, false, "latest", limit] as const,
 };
 
 /** `bids`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). The log is public. */
@@ -34,5 +36,24 @@ export function bidLogQuery(api: ApiClient, id: string) {
       ),
     getNextPageParam: (last) =>
       last.items.length === BID_LOG_PAGE ? last.items.at(-1)?.seq : undefined,
+  });
+}
+
+/**
+ * G4's "How it was won" (F29a): the drop's last `limit` accepted bids, newest first (`order=desc`, built since
+ * 0.13.9). Public: never sends a token. An ended drop's log doesn't change, so it is read once.
+ */
+export function latestBidsQuery(api: ApiClient, id: string, limit = 3) {
+  return queryOptions({
+    queryKey: keys.latestBids(id, limit),
+    staleTime: Infinity,
+    queryFn: ({ signal }) =>
+      unwrap(
+        api.GET("/drops/{dropId}/bids", {
+          params: { path: { dropId: id }, query: { order: "desc", limit } },
+          middleware: [asSpectator],
+          signal,
+        }),
+      ),
   });
 }

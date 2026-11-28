@@ -1,26 +1,30 @@
 import type { Schemas } from "@drop/api";
 
-/** Which of D1–D4 a result is (design-spec §4), or not one yet. */
+/** Which of G4's variants a result is (F29a plan D1), or not one yet. */
 export type ResultView =
-  /** D1. `claim` while the prize waits to be claimed; `status` once it was delivered or forfeited. */
-  | { kind: "won"; next: "claim" | "status" }
-  /** D2: someone else took it home. */
-  | { kind: "lost"; winnerHandle: string }
-  /** D3: the admin's public reason and the caller's refund, as the API sends them (either may be null). */
-  | { kind: "cancelled"; reason: string | null; refundedSantim: number | null }
-  /** D3's variant: the drop never ran (the funding gate); entry fees came back. */
-  | { kind: "postponed"; refundedSantim: number | null }
-  /** D4: nobody bid. */
+  /**
+   * D1. `claim` while the prize waits to be claimed (AWARDED); `status` once it was delivered or forfeited.
+   * `forfeited`: the prize wasn't claimed in time (its line waits for the owner's wording, F29a D2).
+   */
+  | { kind: "won"; next: "claim" | "status"; forfeited: boolean }
+  /** G4 lost: someone else took it home. */
+  | { kind: "lost"; winnerHandle: string; forfeited: boolean }
+  /**
+   * D3: the admin's public reason and the caller's refund, as the API sends them (either may be null). `postponed`: a
+   * POSTPONED result (the funding gate, until B25): the same view, its refund, never a reason (the owner, 28 Nov 2026).
+   */
+  | { kind: "cancelled"; reason: string | null; refundedSantim: number | null; postponed: boolean }
+  /** D4: nobody bid. No refund (O7). */
   | { kind: "noWinner" }
-  /** Not decided yet. `running`: live or paused, so the answer is minutes or seconds away (plan D3). */
-  | { kind: "pending"; running: boolean };
+  /** Not decided yet. `running`: live or paused, so the answer is minutes or seconds away; `paused`: the drop is. */
+  | { kind: "pending"; running: boolean; paused: boolean };
 
 /**
- * The result screen for the server's answer (plan D2). A win is the server's `mine.won` only, never a comparison of
+ * The result screen for the server's answer. A win is the server's `mine.won` only, never a comparison of
  * `winnerHandle` with the user's handle (F08a AC 2). An ended drop without a winner's handle is D4 whatever its status.
- * `result` is null while the drop isn't over (409 INVALID_STATE, contract 0.12.0): then the drop's own status says
- * whether it is running. A drop that says it is over while its result said not yet ended in between: running, so the
- * screen asks again.
+ * `result` is null while the drop isn't over (409 INVALID_STATE): then the drop's own status says whether it is
+ * running. A drop that says it is over while its result said not yet ended in between: running, so the screen asks
+ * again.
  */
 export function resultView(
   result: Schemas["DropResult"] | null,
@@ -30,6 +34,7 @@ export function resultView(
     return {
       kind: "pending",
       running: dropStatus !== "SCHEDULED" && dropStatus !== "DRAFT" && dropStatus !== "POSTPONED",
+      paused: dropStatus === "PAUSED",
     };
   }
   switch (result.status) {
@@ -38,20 +43,28 @@ export function resultView(
         kind: "cancelled",
         reason: result.cancelReason ?? null,
         refundedSantim: result.refundedSantim ?? null,
+        postponed: false,
       };
     case "POSTPONED":
-      return { kind: "postponed", refundedSantim: result.refundedSantim ?? null };
+      return {
+        kind: "cancelled",
+        reason: null,
+        refundedSantim: result.refundedSantim ?? null,
+        postponed: true,
+      };
     case "NO_WINNER":
       return { kind: "noWinner" };
     case "AWARDED":
     case "FULFILLED":
     case "FORFEITED": {
+      const forfeited = result.status === "FORFEITED";
       if (result.mine?.won === true) {
-        const ended = result.status === "FULFILLED" || result.status === "FORFEITED";
-        return { kind: "won", next: ended ? "status" : "claim" };
+        return { kind: "won", next: result.status === "AWARDED" ? "claim" : "status", forfeited };
       }
       const winnerHandle = result.winnerHandle ?? null;
-      return winnerHandle === null ? { kind: "noWinner" } : { kind: "lost", winnerHandle };
+      return winnerHandle === null
+        ? { kind: "noWinner" }
+        : { kind: "lost", winnerHandle, forfeited };
     }
   }
 }

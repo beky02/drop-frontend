@@ -1,1 +1,17 @@
-{}
+{
+  "ended": "ጨረታው አልቋል",
+  "winnerBadge": "አሸናፊ",
+  "wonTitle": "{product}ን አሸንፈዋል!",
+  "entryLabel": "የመግቢያ ክፍያ",
+  "yourBids": "የእርስዎ ቢዶች",
+  "youSpent": "ያወጡት",
+  "payForItem": "ለሽልማቱ ተጨማሪ ክፍያ",
+  "claim": "ሽልማቴን ልቀበል",
+  "log": "ሙሉ የቢድ መዝገብ ይመልከቱ",
+  "lostSummary": "የ{entry} መግቢያ + {bids} ቢድ ({bidSpend})። በአጠቃላይ {totalBids} ቢዶች ቀርበዋል። እያንዳንዱ ቢድ በግልፅ መዝገቡ ላይ አለ።",
+  "cancelTitle": "ጨረታው ተሰርዟል",
+  "refund": "ተመላሽ",
+  "balance": "አሁን ያለዎት ቀሪ ሂሳብ",
+  "noTitle": "ምንም ቢድ አልቀረበም",
+  "noBody": "ምንም ቢድ ስላልቀረበ አሸናፊ የለም። የመግቢያ ክፍያዎች አይመለሱም።"
+}
