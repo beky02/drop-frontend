@@ -85,25 +85,25 @@ touch. Proposed for F12. Not decided yet.
   `_` or Ethiopic answers 422 VALIDATION: show "no results" on it (or send only those characters). The sync that takes it
   must fix the wallet mock: `reference` has a pattern (a `TB-`/`DEMO-`/`ADJ-` tail is 6 upper-case hex), so
   `DEMO-7K2Q9A` in `mocks/areas/wallet/fixtures.ts:96` fails ajv; `dropCode` follows `DropSummary.code`; five fields required.
-- [ ] **drop-backend's main has B26a since 28 Nov (cc3d314, under 0.13.12):** the next sync is F37's, in the same task as
+- [x] (synced by F37, aa17b22) **drop-backend's main has B26a since 28 Nov (cc3d314, under 0.13.12):** the next sync is F37's, in the same task as
   the core-ts change, and it takes 0.13.10 (Winners), 0.13.11 (the golden patch) and 0.13.12 (B24's ledger) together.
-- [ ] **F37 takes contract 0.13.11 (drop-backend's B26a, the golden patch, pre-approved):** `clock_cases.csv` 11 → 15
+- [x] (synced by F37, aa17b22) **F37 takes contract 0.13.11 (drop-backend's B26a, the golden patch, pre-approved):** `clock_cases.csv` 11 → 15
   rows, `phase_cases.csv` 9 → 11 (the 10000000 row expects phase 4, 10 s), `resume_cases.csv` 8 → 10; headers lose
   `max_duration_s=`; five default phases; `new = max(cur, now+reset)`, resume `now + max(left, reset)`, uncapped. Drop
   `hardStop()` and the `min(…)` in core-ts, update the tests that pin four phases or the row counts, and the mocks
   fixture that appends LAST. Any other sync after drop-backend merges B26a breaks core-ts' golden tests until F37: take
   drop-backend at `b35ab73` via `CONTRACTS_SRC` or ship with F37. `hash_chain_cases.csv`, `daily_root_cases.csv`
   unchanged (four phases).
-- [ ] **Contract 0.13.14 (drop-backend's B23e, `2a0e1bf`): the share page is served** (`/d/{code}`: Open Graph HTML, then a
+- [x] (synced by F37, aa17b22) **Contract 0.13.14 (drop-backend's B23e, `2a0e1bf`): the share page is served** (`/d/{code}`: Open Graph HTML, then a
   302 to `/drop?code=`, cached 60 s); `/drops/{dropId}/share`'s url points at it; `Config.links.shareHost`. F31 (share
   sheet, Winners) syncs it, after F37's 0.13.13; request 013 is in-contract. Next on drop-backend: B21a (players-only
   room, 0.13.15) and B27b (`make dev` migrates first, `make seed-drop`).
-- [ ] **Contract 0.13.10 (drop-backend's B23a, `b35ab73`): `GET /winners` is served** (cursor paging, `q` search that
+- [x] (synced by F37, aa17b22) **Contract 0.13.10 (drop-backend's B23a, `b35ab73`): `GET /winners` is served** (cursor paging, `q` search that
   never matches a phone, the `Winner` shape, the masked phone only if the winner opted in). F31 (Winners) syncs it
   first, on top of F23b's 0.13.9. Still unbuilt: `deliveryPhotoUrl` (B23c), `MyDropState.bids` receipts (B23b), the
   claim's typed `recipientName` (B23d), the share page `/d/{code}` (B23e); our request 022 (a delivery status on
   `Winner`) is held as a product call. B26a (no hard stop, three golden CSVs) takes 0.13.11, for F37.
-- [ ] **Contract 0.13.8 (drop-backend's B16e, `8ba1971`): `PATCH /me/handle` is served.** Whoever syncs next takes it
+- [x] (synced by F37, aa17b22) **Contract 0.13.8 (drop-backend's B16e, `8ba1971`): `PATCH /me/handle` is served.** Whoever syncs next takes it
   with 0.13.7 (the owner: whatever drop-backend's main has): the marks table loses the operation, its two error codes
   and `Problem.nextChangeAt`; the mocks answer `503: ["INTERNAL"]` on it. The rule (O13): once per 30 days on the DB
   clock, a case-only rename counts, none while a joined drop is LIVE or PAUSED or in the minute before a joined

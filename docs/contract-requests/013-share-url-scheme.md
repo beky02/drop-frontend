@@ -1,5 +1,5 @@
 ---
-status: in-contract # proposed → accepted → in-contract → synced · 0.13.0: https share page (B23); 0.13.14: the share page /d/{code} (B23e, drop-backend 2a0e1bf), F31 syncs it
+status: synced # proposed → accepted → in-contract → synced · 0.13.0: https share page (B23); 0.13.14: the share page /d/{code} (B23e, drop-backend 2a0e1bf), F31 syncs it; synced with 0.13.14 by F37 (aa17b22)
 requested_by: F04b
 contract_version: 0.4.0
 ---
