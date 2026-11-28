@@ -1,6 +1,6 @@
 import type { HttpHandler } from "msw";
 import type { components } from "../../../schema";
-import { serve } from "../../respond";
+import { problemResponse, serve } from "../../respond";
 import type { MockDb } from "../../store";
 import { winnerMaskNow } from "../drops/store";
 import type { HandlerKit } from "../kit";
@@ -31,7 +31,7 @@ function winnerNumbers(db: MockDb, dropId: string, handle: string) {
 /**
  * The winners, newest `closedAt` first: every result with a winner, its product from the drop, the winner's numbers
  * and phone mask from the result (`winnerPhoneMask` only if they opted in). `q` matches the product's name or the
- * drop's code, never a phone (the contract). One page: F31 adds paging.
+ * drop's code, never a phone (the contract). Paged by `GET /winners` (F31a).
  */
 export function winners(db: MockDb, q?: string): S["Winner"][] {
   const needle = q?.trim().toLowerCase();
@@ -67,15 +67,35 @@ export function winners(db: MockDb, q?: string): S["Winner"][] {
     });
 }
 
+/** Rows per page (the contract: pages of 20). */
+export const WINNERS_PAGE = 20;
+
 export function createHandlers({ ctx, http, db }: HandlerKit) {
   return {
     "GET /winners": http.get("/winners", (info) =>
-      serve(ctx, "GET /winners", info, () =>
-        info.response(200).json({
-          items: winners(db(), new URL(info.request.url).searchParams.get("q") ?? undefined),
-          nextCursor: null,
-        }),
-      ),
+      serve(ctx, "GET /winners", info, () => {
+        const query = new URL(info.request.url).searchParams;
+        const q = query.get("q") ?? undefined;
+        if (q !== undefined && (q.length < 1 || q.length > 60)) {
+          return problemResponse(422, "VALIDATION", {
+            errors: [{ loc: ["query", "q"], msg: "q is 1 to 60 characters", type: "value_error" }],
+          });
+        }
+        // The mock's cursor is the next row's index (the server's is opaque: pass it back as given, with the same q).
+        const cursor = query.get("cursor");
+        if (cursor !== null && !/^\d{1,6}$/.test(cursor)) {
+          return problemResponse(422, "VALIDATION", {
+            errors: [{ loc: ["query", "cursor"], msg: "not a cursor", type: "value_error" }],
+          });
+        }
+        const all = winners(db(), q);
+        const from = cursor === null ? 0 : Number(cursor);
+        const to = from + WINNERS_PAGE;
+        return info.response(200).json({
+          items: all.slice(from, to),
+          nextCursor: to < all.length ? String(to) : null,
+        });
+      }),
     ),
   } satisfies Record<keyof typeof OPERATIONS, HttpHandler>;
 }

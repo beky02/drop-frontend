@@ -70,4 +70,28 @@ describe("GET /winners (mock)", () => {
     const byPhone = await unwrap(anonymous.GET("/winners", { params: { query: { q: "77" } } }));
     expect(byPhone.items).toEqual([]);
   });
+
+  it("pages of 20 by nextCursor, the same q each time; the last page's cursor is null (F31a)", async () => {
+    // 45 awarded drops: the sample's two and 43 copies of the lost one, a minute apart.
+    const lost = mock.db.results[FIXTURE_IDS.lost]!;
+    for (let i = 0; i < 43; i += 1) {
+      const id = `d0000000-0000-4000-8000-${String(900000000000 + i)}`;
+      mock.db.drops[id] = { ...mock.db.drops[FIXTURE_IDS.lost]!, id };
+      mock.db.results[id] = {
+        ...lost,
+        dropId: id,
+        closedAt: new Date(Date.parse(lost.closedAt!) - (i + 1) * 60_000).toISOString(),
+      };
+    }
+    const pages: number[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await unwrap(
+        anonymous.GET("/winners", { params: { query: cursor ? { cursor } : {} } }),
+      );
+      pages.push(page.items.length);
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    expect(pages).toEqual([20, 20, 5]);
+  });
 });
