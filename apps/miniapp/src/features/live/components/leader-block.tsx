@@ -87,6 +87,7 @@ export function LeaderBlock({
   tone: RoomTone | null;
 }) {
   const live = useT("live");
+  const room = useT("liveRoom");
   const num = useFormatNumber();
   const look = LOOKS[lookOf(tone)];
   if (!leader && !tone) return null;
@@ -101,8 +102,8 @@ export function LeaderBlock({
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="text-micro text-text-3">{live("leaderLabel")}</span>
             <span className="truncate text-body-l font-bold text-text">
-              {leader.handle}
-              {leader.you ? ` ${live("you")}` : ""}
+              {/* The user's own lead: "You · Selam_42" (the board's `meName`); the rows keep "(you)". */}
+              {leader.you ? room("meName", { handle: leader.handle }) : leader.handle}
             </span>
             <MaskedPhone phoneMask={leader.phoneMask} className="text-micro text-text-3" />
           </div>

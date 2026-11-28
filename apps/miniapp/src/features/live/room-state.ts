@@ -24,6 +24,11 @@ export interface RoomInput {
   readonly user: UserState | null;
   /** The user's handle from `GET /me`; null until it answers. */
   readonly myHandle: string | null;
+  /**
+   * The user state is the socket's `you`, newer than the snapshot's last bid: a `you` may come up to 200 ms before the
+   * `bid` it follows (contract), so the two answers can disagree for that long.
+   */
+  readonly youAhead: boolean;
   /** One of this user's bids is in flight, or its 201 isn't in the user state yet (F06b B5, B6). */
   readonly sending: boolean;
   /** The bid in flight has passed the decision ceiling + 1 s: "Still checking your bid…" (O26, F28a). */
@@ -173,6 +178,12 @@ function stateOf(input: RoomInput): RoomState {
   // Without the user's handle (GET /me) the leader can't be told from someone else: wait for it, never "outbid by"
   // the user's own handle (L1).
   if (!user || (user.isLeader && input.myHandle === null)) return play({ state: "syncing" }, null);
+  // The user's `you` says they lead, ahead of the public `bid` it follows: the two answers don't agree yet. Locked and
+  // no line, never "outbid" by the leader the user's own bid just replaced (review L1). A REST state isn't ahead: a
+  // stale `isLeader` there falls through to the snapshot's word.
+  if (user.isLeader && input.youAhead && input.leaderHandle !== input.myHandle) {
+    return play({ state: "syncing" }, null);
+  }
 
   const leading = isLeading(user, input.leaderHandle, input.myHandle);
   if (leading) return play({ state: "leading" }, { kind: "leading" }, { key: "hLead" });

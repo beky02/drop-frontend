@@ -174,6 +174,29 @@ describe("the live room from the server's state (F06a)", () => {
     expect(assertive?.textContent).toBe("You've been outbid by Meron_19");
   });
 
+  it("the user's leading `you` before their own public bid: locked, no outbid line, then leading (review L1)", async () => {
+    world();
+    serve(fake, DROP, [
+      story.snapshot(3411, AT),
+      story.you(3411, AT, { bidsUsed: 4, nextBidNumber: 5, nextFeeSantim: 1000 }),
+    ]);
+    await open();
+    expect(text(statusLine())).toBe("You were outbid. Bid back to lead.");
+    // Selam_42's bid 5 (3412, even): its `you` may come up to 200 ms before the `bid` it follows (contract).
+    const leading = { isLeader: true, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 };
+    act(() => fake.push(story.you(3412, AT + 4, leading)));
+    await run(150);
+    expect(document.querySelector("button[data-state]")?.getAttribute("data-state")).toBe(
+      "syncing",
+    );
+    expect(statusLine()).toBeNull(); // the two answers don't agree yet: no line
+    expect(document.querySelector('[aria-live="assertive"]')?.textContent).toBe("");
+    act(() => fake.push(story.bid(3412, AT + 4)));
+    await run(0);
+    expect(text(bar())).toBe("You're leading");
+    expect(text(statusLine())).toBe("If nobody bids before 0:00, you win.");
+  });
+
   it("the clock reads deadlineAt − serverNow within 250 ms, on the server's clock (AC 3)", async () => {
     world(7_340); // the phone is 7.34 s behind the server
     const deadlineAt = new Date(fake.serverNow() + 52_300).toISOString();

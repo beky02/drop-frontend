@@ -80,6 +80,27 @@ test("AC7: the clock matches deadlineAt − serverNow within 250 ms, the phone's
   expect(Math.abs(shownMs - expectedMs)).toBeLessThanOrEqual(1_250);
 });
 
+// Board V2Live: the three latest bids fit above the pinned bar at 360 × 800 on first paint, in both languages (review
+// D1: the "Full bid log ›" link's 48 px target no longer grows the feed's header).
+for (const locale of LOCALES) {
+  for (const state of ["outbid", "leading", "final"] as const) {
+    test(`the three latest bids fit above the bar: ${state}, ${locale}`, async ({
+      page,
+      request,
+    }, testInfo) => {
+      await reachLiveState(page, request, testInfo, locale, state);
+      const rows = page.getByRole("list").first().getByRole("listitem");
+      await expect(rows).toHaveCount(3);
+      const third = (await rows.nth(2).boundingBox())!;
+      const bar = (await page
+        .locator("button[data-state]")
+        .locator("xpath=ancestor::section[1]")
+        .boundingBox())!;
+      expect(third.y + third.height).toBeLessThanOrEqual(bar.y);
+    });
+  }
+}
+
 for (const locale of LOCALES) {
   test.describe(`the live room in ${locale}`, () => {
     test.use(screenUse(locale));

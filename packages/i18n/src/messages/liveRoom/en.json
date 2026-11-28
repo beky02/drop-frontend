@@ -15,5 +15,6 @@
   "hCheck": "Slow network. We're still checking, and this bid can't be charged twice.",
   "refused": "Bid not placed. You weren't charged.",
   "demoLowBtn": "Not enough demo balance",
-  "demoLow": "Your demo balance is used up. Ask the DROP team for more."
+  "demoLow": "Your demo balance is used up. Ask the DROP team for more.",
+  "meName": "You · {handle}"
 }

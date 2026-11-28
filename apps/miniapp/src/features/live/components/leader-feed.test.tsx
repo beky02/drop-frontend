@@ -71,19 +71,29 @@ describe("LeaderBlock (F28a AC6)", () => {
     expect(pageText()).not.toMatch(FULL_NUMBER);
   });
 
-  it("the user leads (both answers agree): '(you)' and the green line", () => {
-    renderCopy(
-      <LeaderBlock
-        leader={{ handle: "Selam_42", phoneMask: "+251 9•• ••• •42", you: true }}
-        bidCount={313}
-        tone={{ kind: "leading" }}
-      />,
-    );
-    expect(pageText()).toContain("Selam_42 (you)");
-    expect(document.querySelector("[data-tone='leading']")).toHaveTextContent(
-      "If nobody bids before 0:00, you win.",
-    );
-  });
+  it.each([
+    ["en", "You · Selam_42"],
+    ["am", "እርስዎ · Selam_42"],
+  ] as const)(
+    "the user leads (both answers agree): 'You · handle' (the board's, not the rows' '(you)') and the green line, %s",
+    (locale, name) => {
+      renderCopy(
+        <LeaderBlock
+          leader={{ handle: "Selam_42", phoneMask: "+251 9•• ••• •42", you: true }}
+          bidCount={313}
+          tone={{ kind: "leading" }}
+        />,
+        locale,
+      );
+      expect(pageText()).toContain(name);
+      expect(pageText()).not.toContain("(you)");
+      if (locale === "en") {
+        expect(document.querySelector("[data-tone='leading']")).toHaveTextContent(
+          "If nobody bids before 0:00, you win.",
+        );
+      }
+    },
+  );
 
   it.each([
     [{ kind: "joined", feeSantim: 200 } as const, "You're in. Your first bid is ETB 2."],

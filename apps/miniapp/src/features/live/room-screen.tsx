@@ -292,6 +292,7 @@ const Room = memo(function Room({
     phaseCount: snapshot.phases.length,
     user,
     myHandle,
+    youAhead: user?.source === "you" && live.you !== null && live.you.seq > snapshot.seq,
     sending: bidding.pending || settling,
     checking: bidding.checking,
     topupRoomSantim:

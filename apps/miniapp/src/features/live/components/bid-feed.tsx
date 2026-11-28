@@ -56,7 +56,8 @@ export function BidFeed({
         {logHref ? (
           <ShellLink
             href={logHref}
-            className="flex min-h-12 items-center text-caption font-bold text-link focus-ring"
+            // Its 48 px target is its own box (checkScreen), drawn over the header's space, not adding to it (review D1).
+            className="-my-4 flex min-w-12 items-center py-4 text-caption font-bold text-link focus-ring"
           >
             {t("log")}
             <span aria-hidden="true">&nbsp;›</span>

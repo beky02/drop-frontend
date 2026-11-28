@@ -35,6 +35,7 @@ const base: RoomInput = {
   phaseCount: 4,
   user,
   myHandle: "Selam_42",
+  youAhead: false,
   sending: false,
   checking: false,
   topupRoomSantim: null,
@@ -175,6 +176,16 @@ describe("roomState (F28a AC3)", () => {
   it("not registered (the socket's word, or the user state's): spectator", () => {
     expect(room({ isRegisteredOnSocket: false, user: null }).kind).toBe("spectator");
     expect(room({}, { isRegistered: false }).kind).toBe("spectator");
+  });
+
+  it("the user's `you` leads ahead of the public bid: locked, no line; a REST state's stale isLeader: outbid (review L1)", () => {
+    const leads = { isLeader: true, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 };
+    const ahead = player(room({ youAhead: true }, leads));
+    expect(ahead.button).toEqual({ state: "syncing" });
+    expect(ahead.tone).toBeNull();
+    const stale = player(room({ youAhead: false }, leads));
+    expect(stale.button).toEqual({ state: "back", feeSantim: 1500, bidNumber: 6 });
+    expect(stale.tone).toEqual({ kind: "outbid" });
   });
 
   it("the user's own handle leading before `you` agrees: no outbid line by the user's own name", () => {
