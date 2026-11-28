@@ -80,6 +80,9 @@ touch. Proposed for F12. Not decided yet.
 - [ ] **Tooling: the mini-app typecheck reads stale `.next/types`.** A long-running `pnpm dev` in the main checkout left
   `.next/types/validator.ts` naming the removed `app/settings/page.js`, so `tsc` failed after F30a until `next typegen`.
   Make `typecheck` run `next typegen && tsc --noEmit` (or exclude `.next/types` from tsconfig and run typegen in build).
+- [ ] **Contract 0.13.21 (drop-backend's B22c, `7aca598`): the reminders.** The T−15 SMS follows `smsReminders`; the inbox
+  gets a DROP_STARTING row (F32a's `notifications.starting`); the 1-minute push stopped; nothing to a player on a break or
+  excluded; late joiners get no SMS or DROP_STARTING. The next sync takes it (F31b if its sync isn't in yet).
 - [ ] **Contract 0.13.20 (drop-backend's B21c part 1, `e1ad723`): the bid decision ceiling.** A bid's DB work gets a
   `statement_timeout` from the time left; undecided in time → 503 `INTERNAL` + `Retry-After`, nothing stored; a same-key
   repeat during the first attempt is handled; `Config.bid.decisionCeilingMs` no longer pending. F31b takes it with
