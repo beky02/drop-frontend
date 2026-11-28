@@ -94,7 +94,9 @@ describe("G3 Winners (F31a AC4)", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Search by prize or code" }), {
       target: { value: "+251911223344" },
     });
-    expect(winnerReads()).toHaveLength(before); // not yet: the debounce
+    // Not yet, well inside the debounce (a third of it): typing settles first.
+    await new Promise((resolve) => setTimeout(resolve, SEARCH_DEBOUNCE_MS / 3));
+    expect(winnerReads()).toHaveLength(before);
     await waitFor(() => expect(winnerReads().length).toBe(before + 1), {
       timeout: SEARCH_DEBOUNCE_MS + 1000,
     });
