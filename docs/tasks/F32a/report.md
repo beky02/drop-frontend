@@ -43,6 +43,15 @@
 | size | PASS 36/36: `/me/notifications` 266.56 kB, `/me` 275.07 kB (was 274.82), the largest 282.4 kB (was 282.16): the Me query's policy is in the shared chunk | `pnpm size` |
 | H3's e2e | PASS 21/21 (7 states × en, am; the real-browser flow; the route, copy and smoke rows) | `pnpm build:mock && playwright test --project=static --grep otifications` |
 
+### Final gate (after the fixes, with main merged: f9dff8c, F29b in)
+`pnpm verify`, under the lock: **PASS**.
+- check: miniapp 1,469, api 1,610, ui 785, live 237, core-ts 179, i18n 36, config 59, telebirr 15, root 181; i18n and
+  contract types OK; Prettier clean;
+- size 36/36: `/me/notifications` 265.92 kB; the largest route 281.86 kB;
+- e2e: live 36, static 765 (1 flaky, see Gaps), dev 2.
+
+Before it, `pnpm check` passed on 298e81a, and H3's e2e passed 21/21 on the fixed code.
+
 ## Review findings
 Panel on 2f8487d: spec FAIL (1 MAJOR), quality PASS, design PASS, money PASS, contract FAIL (3 BLOCKER, 1 MAJOR),
 security PASS. Fixes in 298e81a.
@@ -158,9 +167,48 @@ Each test failed against the break named, then passed once restored (`prove.py`,
 - **The Amharic** of the drafted lines keeps TODO(am-review) for the native copywriter (the owner, 28 Nov 2026).
 - **Links to unfinished pages:** DROP_CANCELLED and DEMO_CREDIT open `/me/transactions/?group=…`, still a placeholder
   until F34; PRIZE_WAITING and CLAIM_UPDATE open the V1 claim screens (by `?code=`) until F32b.
+- **Flaky in the final verify:** `e2e/live-room.spec.ts` "live-joined-toast-en" failed once and passed on its retry.
+  Its first error: `toHaveURL(/\/drop\/live\/\?/)` still read `/drop/?code=…&sheet=join` after the join. The load
+  average was about 10 (two lanes). It is the join's navigation, which F32a doesn't touch.
 - **The sample** holds 4 of the 8 types (the others would contradict its drops, claim and ledger): the "all" screen and
   the row tests add the other 4 (`otherTypeNotices()`), whose screens aren't visited.
 
 ## Contract requests
 - [023: the refunded amount on a DROP_CANCELLED notification](../../contract-requests/023-cancelled-notice-refund.md)
   (the owner, 28 Nov 2026), for drop-backend. Until it lands, the cancelled row shows the approved line's first half.
+
+## What changed
+- **H3 `/me/notifications`** is built on the kit:
+  - each of the 8 types is written from its `params`, with its icon, its time and the unread dot, and opens its screen;
+  - All · Unread (`?unread=true`), Mark all read, the alerts line, paging, and every state.
+- **Read marks:** one key per tap (a row's read is sent only while the row is unread, and its link goes on without
+  waiting). After either write, the inbox and `/me` are read again, never patched.
+- **The bell:** the shell's `/me` reader reads it again on each return to the app and every 60 s (`meBellRefetch`).
+  No other reader polls.
+- **The mock inbox:** GET with the unread filter and pages of 50; POST `{ids}` or `{all, upTo}` exactly; `GET /me`'s
+  count derived from it. The sample's notices agree with its drops, claim and ledger.
+- **Copy:** the `notifications` namespace, every line approved (the owner, 28 Nov 2026; the drafted Amharic keeps
+  TODO(am-review)).
+- **Contract request 023:** the refunded amount on a DROP_CANCELLED notice, accepted by drop-backend and landing with
+  B22.
+
+## Follow-ups
+- **F32b:** the claim on the kit (its spec: `docs/tasks/F32b/spec.md`). Next in this worktree.
+- **After request 023 is synced** (with B22): the cancelled row's approved second half, "ETB {refund} is back in your
+  balance" (`notifications.refundSub`).
+- **money-copy.md (the PM's register):**
+  - record `notifications.demo` · `demoSub` as approved (28 Nov 2026);
+  - note that `notifications.outbid` ships split at its "·" into `outbid` and `outbidSub`, and that `refund` ships as
+    its first half until 023 lands.
+- **For drop-backend (B22):** state whether OUTBID's `nextFeeSantim` stays current after the player's own bid, and
+  whether it becomes null once the drop ends (money review M5).
+- **A test for a read resent after a hand-over** to another identity (security review SEC1). The `useActingAs` wiring
+  is the house pattern.
+- **The kit:**
+  - a shadow token for the selected tab (My drops' tabs use the same raw value);
+  - an icon tone for EmptyState (the board's indigo-tint circle).
+- **If the owner wants it:** a lower-case day word when the date line sits inside a sentence ("moved to tomorrow,
+  4:01 AM"; design review D4).
+- **The am-review list:** the shared date line writes late-evening times with "ከሰዓት" and no comma after the day word
+  (design review note).
+- **The contracts sync to 0.13.18** (F31's; nothing F32a reads changed).

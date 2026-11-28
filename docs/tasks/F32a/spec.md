@@ -1,7 +1,7 @@
 ---
 id: F32a
 title: "Notifications inbox and the bell (split from F32)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked
+status: done # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F30]
 lane: A # split from F32 at its plan gate (28 Nov 2026, the lead: F32 ~5–6 h, past ~4 h)
 backend: [B22] # GET /me/notifications, POST /me/notifications/read, Me.unreadNotifications: not built (mocks only)
