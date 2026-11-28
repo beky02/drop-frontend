@@ -7,8 +7,5 @@
   "opens": "Opens in telebirr · DROP",
   "msgL": "Message",
   "msg": "Join me in the {product} drop {when}. Entry is {entry}.",
-  "tg": "Telegram",
-  "wa": "WhatsApp",
-  "sms": "SMS",
   "copy": "Copy link"
 }

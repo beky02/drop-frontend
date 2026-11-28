@@ -42,6 +42,12 @@ const COPY = (
   </>
 );
 
+/**
+ * The three apps' names: names, not copy — the same in both languages (the handoff's Amharic keeps them in Latin
+ * script, as the board draws them), so not i18n keys: the i18n check wants Ethiopic in every Amharic line.
+ */
+const TARGET_NAME = { telegram: "Telegram", whatsapp: "WhatsApp", sms: "SMS" } as const;
+
 const TARGET =
   "flex min-h-12 flex-col items-center gap-s-2 rounded-box text-micro font-semibold text-text focus-ring";
 const CIRCLE = "flex size-13 items-center justify-center rounded-pill bg-paper inset-shadow-ring-1";
@@ -111,19 +117,19 @@ function ShareBody({ drop, link, sharer, nowMs }: ShareSheetProps) {
           <span className={CIRCLE}>
             <Glyph>{PLANE}</Glyph>
           </span>
-          {t("tg")}
+          {TARGET_NAME.telegram}
         </a>
         <a data-target="whatsapp" href={targets.whatsapp} {...away} className={TARGET}>
           <span className={CIRCLE}>
             <Glyph>{BUBBLE}</Glyph>
           </span>
-          {t("wa")}
+          {TARGET_NAME.whatsapp}
         </a>
         <a data-target="sms" href={targets.sms} className={TARGET}>
           <span className={CIRCLE}>
             <Glyph>{ENVELOPE}</Glyph>
           </span>
-          {t("sms")}
+          {TARGET_NAME.sms}
         </a>
         <button
           type="button"
