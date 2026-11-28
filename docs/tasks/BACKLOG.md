@@ -71,6 +71,10 @@ touch. Proposed for F12. Not decided yet.
   Admin create's 201 carries the drop's `code` and the product's category and sizes. F11's V1 line "Products CRUD
   with reference-price evidence upload" is out unless the owner reopens it at F11's scope (then a contract request).
 - [x] **F28a (the V2 live room)** merged 28 Nov (`cc8892b`) after porting `e2e/live-demo.spec.ts` to the V2 room.
+- [x] **Real-backend smoke on main, 28 Nov 2026 (drop-backend 87f2b41, 0.13.13): 7 passed, 1 skipped.** `/config`, Home's
+  list priced from the server, sign-up and login with the sink's code, the app's join through You're in, the join replay
+  charging nothing more. The bid step stays skipped until main syncs 0.13.13 (F37). The owner OK'd wiping drop-backend's
+  dev database for a fresh seed; a fresh database needs `make migrate` before `make dev` (drop-backend's B27b fixes it).
 - [ ] **Tooling: the mini-app typecheck reads stale `.next/types`.** A long-running `pnpm dev` in the main checkout left
   `.next/types/validator.ts` naming the removed `app/settings/page.js`, so `tsc` failed after F30a until `next typegen`.
   Make `typecheck` run `next typegen && tsc --noEmit` (or exclude `.next/types` from tsconfig and run typegen in build).
@@ -90,6 +94,10 @@ touch. Proposed for F12. Not decided yet.
   fixture that appends LAST. Any other sync after drop-backend merges B26a breaks core-ts' golden tests until F37: take
   drop-backend at `b35ab73` via `CONTRACTS_SRC` or ship with F37. `hash_chain_cases.csv`, `daily_root_cases.csv`
   unchanged (four phases).
+- [ ] **Contract 0.13.14 (drop-backend's B23e, `2a0e1bf`): the share page is served** (`/d/{code}`: Open Graph HTML, then a
+  302 to `/drop?code=`, cached 60 s); `/drops/{dropId}/share`'s url points at it; `Config.links.shareHost`. F31 (share
+  sheet, Winners) syncs it, after F37's 0.13.13; request 013 is in-contract. Next on drop-backend: B21a (players-only
+  room, 0.13.15) and B27b (`make dev` migrates first, `make seed-drop`).
 - [ ] **Contract 0.13.10 (drop-backend's B23a, `b35ab73`): `GET /winners` is served** (cursor paging, `q` search that
   never matches a phone, the `Winner` shape, the masked phone only if the winner opted in). F31 (Winners) syncs it
   first, on top of F23b's 0.13.9. Still unbuilt: `deliveryPhotoUrl` (B23c), `MyDropState.bids` receipts (B23b), the
