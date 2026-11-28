@@ -707,6 +707,105 @@ test("0.13.13: the new account joins a live drop and bids once — the ladder's 
   );
 });
 
+// F31b (0.13.19, B22a): the inbox on drop-backend — the seed's winner outbids the new account in the live drop it bid in,
+// the server writes an OUTBID notice within ~5 s, and the app's H3 shows it, written from its params.
+test("F31b: the inbox on drop-backend — outbid in the live drop, the OUTBID notice in GET /me/notifications and on H3", async ({
+  page,
+  request,
+}) => {
+  const copy = MESSAGES.en;
+  test.skip(
+    !run.liveDropId,
+    "the 0.13.13 test didn't bid in a live drop: run `make seed-drop`, then `pnpm smoke`",
+  );
+  const dropId = run.liveDropId!;
+  // The seed's winner, signed in by phone, with consent.
+  const verified = await verifyByPhone(request, WINNER.phone);
+  expect(verified.result).toBe("SIGNED_IN");
+  const headers = { Authorization: `Bearer ${verified.session.accessToken}` };
+  const me = (await (await request.get(`${API}/me`, { headers })).json()) as {
+    consentRequired: boolean;
+    currentConsentVersion: string;
+  };
+  if (me.consentRequired) {
+    const consent = await request.post(`${API}/me/consent`, {
+      headers: { ...headers, "Idempotency-Key": randomUUID() },
+      data: { version: me.currentConsentVersion, isAdult: true },
+    });
+    expect(consent.status(), await consent.text()).toBe(204);
+  }
+  // It joins (the tick's body: the server records it once) and bids after the new account.
+  const joined = await request.post(`${API}/drops/${dropId}/registrations`, {
+    headers: { ...headers, "Idempotency-Key": randomUUID() },
+    data: { acknowledgeNonRefundable: true },
+  });
+  const joinCode =
+    joined.status() === 409 ? ((await joined.json()) as { code: string }).code : null;
+  test.skip(
+    joinCode === "JOIN_CLOSED",
+    "the live drop closed before the winner could join: seed again",
+  );
+  expect([200, 201], await joined.text()).toContain(joined.status());
+  const state = await (await request.get(`${API}/drops/${dropId}/me`, { headers })).json();
+  const bid = await request.post(`${API}/drops/${dropId}/bids`, {
+    headers: { ...headers, "Idempotency-Key": randomUUID() },
+    data: { expectedBidNumber: state.nextBidNumber, useFreeToken: false },
+  });
+  const bidCode = bid.status() === 409 ? ((await bid.json()) as { code: string }).code : null;
+  test.skip(
+    bidCode === "TOO_LATE" || bidCode === "NOT_LIVE",
+    "the live drop ended before the winner's bid: seed again",
+  );
+  expect(bid.status(), await bid.text()).toBe(201);
+  // The worker writes the notice after the commit, within ~5 s (0.13.19).
+  type Notice = {
+    type: string;
+    dropId: string | null;
+    productName: string | null;
+    params: { handle?: string };
+  };
+  let outbid: Notice | undefined;
+  await expect
+    .poll(
+      async () => {
+        const inbox = (await (
+          await request.get(`${API}/me/notifications`, { headers: auth() })
+        ).json()) as { items: Notice[]; unreadCount: number };
+        outbid = inbox.items.find((item) => item.type === "OUTBID" && item.dropId === dropId);
+        return outbid !== undefined && inbox.unreadCount > 0;
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true);
+  expect(outbid!.params.handle).toBeTruthy();
+  const unread = (await (await request.get(`${API}/me`, { headers: auth() })).json()) as {
+    unreadNotifications: number;
+  };
+  expect(unread.unreadNotifications).toBeGreaterThan(0);
+  // H3 on drop-backend, as the new account: the row written from the notice's params.
+  await page.addInitScript(
+    (value) => {
+      if (!window.sessionStorage.getItem("drop.session")) {
+        window.sessionStorage.setItem("drop.session", value);
+      }
+    },
+    JSON.stringify({
+      accessToken: run.accessToken,
+      refreshToken: run.refreshToken,
+      consentRequired: false,
+    }),
+  );
+  await page.goto("/me/notifications/");
+  await expect(page.getByRole("heading", { name: copy.notifications.title })).toBeVisible();
+  await expect(
+    page.getByText(
+      copy.notifications.outbid
+        .replace("{handle}", outbid!.params.handle!)
+        .replace("{product}", outbid!.productName ?? ""),
+    ),
+  ).toBeVisible();
+});
+
 test("F30c: a rename while in a live drop is HANDLE_LOCKED_LIVE, ahead of too soon (the contract's order)", async ({
   request,
 }) => {
