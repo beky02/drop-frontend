@@ -2,12 +2,14 @@ import { randomInt, randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { formatEtb } from "../packages/core-ts/src/index";
 import { SMOKE_ORIGIN } from "../playwright.smoke.config";
+import { MESSAGES } from "./routes";
 
 // F25's real-backend smoke (`pnpm smoke`, README § "Real-backend smoke"): the mini-app's live build against
 // drop-backend running locally (contract 0.13.5, seeded with `make seed`). It proves the wiring the mocks can't: the
 // app reads drop-backend's `/config` across CORS and lists its drops, a new phone account signs up with a code from
 // drop-backend's SMS sink and gets its ETB 1,000 of demo money (B16a), logs in again, and joins a drop with it in the
-// app's own screens: Detail, the join sheet, Pay, then You're in with the server's entry and balance (F27c). Phone
+// app's own screens: Detail, the join sheet, Pay, then You're in with the server's entry and balance (F27c), and renames
+// itself in Me's sheet (F30c: the check, the 200, a replay, too soon, and the lock while in a live drop). Phone
 // login's screens are F33, so sign-up and login go through the API and the app is handed that session the way it
 // keeps one (sessionStorage `drop.session`); each later screen task moves its own step into the app. The bid is skipped
 // (see the last test): no fake balance, drop or bid.
@@ -19,12 +21,18 @@ const SMS_SINK = (process.env.SMOKE_SMS_SINK_URL ?? "http://127.0.0.1:9091").rep
 const PHONE = `+2519${String(randomInt(0, 100_000_000)).padStart(8, "0")}`;
 /** Letters, then at most five digits (0.13.4's handle rule). */
 const HANDLE = `Smoke${String(randomInt(0, 100_000)).padStart(5, "0")}`;
+/** The rename's new handle (F30c): the same rule, never the sign-up one. */
+const RENAMED = `Renamed${String(randomInt(0, 100_000)).padStart(5, "0")}`;
 
 /** What the earlier steps learned, for the later ones (the steps run in order, `workers: 1`). */
 const run: {
   consentVersion?: string;
   accessToken?: string;
   refreshToken?: string;
+  /** The rename (F30c): when the next one is allowed, from its 200. */
+  renamedChangeableAt?: string;
+  /** The live drop the account joined (0.13.13's step), for the rename's lock. */
+  liveDropId?: string;
   /** The app's join (F27c): the drop, the key its tap sent and the 201's body. */
   join?: {
     dropId: string;
@@ -236,6 +244,85 @@ test("the same number logs in again with a new code", async ({ request }) => {
   expect((await me.json()).handle).toBe(HANDLE);
 });
 
+test("F30c: the new account renames itself in the app's sheet — the check, Save, the server's nickname on the card; a replay is the stored 200, and the next rename is too soon", async ({
+  page,
+  request,
+}) => {
+  const copy = MESSAGES.en;
+  await page.addInitScript(
+    (value) => {
+      if (!window.sessionStorage.getItem("drop.session")) {
+        window.sessionStorage.setItem("drop.session", value);
+      }
+    },
+    JSON.stringify({
+      accessToken: run.accessToken,
+      refreshToken: run.refreshToken,
+      consentRequired: false,
+    }),
+  );
+  await page.goto("/me/?sheet=handle");
+  const sheet = page.getByRole("dialog", { name: copy.me.nickTitle });
+  const field = sheet.getByRole("textbox", { name: copy.auth.nickL });
+  await expect(field).toHaveValue(HANDLE);
+  await expect(sheet.getByText(copy.me.nickSame)).toBeVisible();
+  // drop-backend's check, with the session: free.
+  const checked = page.waitForResponse(
+    (r) => r.url().startsWith(`${API}/handles/check?`) && r.url().includes(RENAMED),
+  );
+  await field.fill(RENAMED);
+  expect(await (await checked).json()).toEqual({ available: true, reason: null });
+  await expect(sheet.getByText(copy.auth.nickFree, { exact: true })).toBeVisible();
+  const sent = page.waitForRequest((r) => r.method() === "PATCH" && r.url() === `${API}/me/handle`);
+  await sheet.getByRole("button", { name: copy.me.nickSave }).click();
+  const renamed = await (await sent).response();
+  expect(renamed?.status(), await renamed?.text()).toBe(200);
+  const key = (await sent).headers()["idempotency-key"]!;
+  expect(key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  expect((await sent).postDataJSON()).toEqual({ handle: RENAMED });
+  const answer = (await renamed!.json()) as { handle: string; handleChangeableAt: string };
+  expect(answer.handle).toBe(RENAMED);
+  // O13: the next change 30 days on the database clock (a fresh account renamed at once).
+  const days = (Date.parse(answer.handleChangeableAt) - Date.now()) / 86_400_000;
+  expect(days).toBeGreaterThan(29.9);
+  expect(days).toBeLessThan(30.1);
+  run.renamedChangeableAt = answer.handleChangeableAt;
+  // The sheet closes with the toast, and the card shows the nickname `/me` now has.
+  await expect(page.getByText(copy.me.nickSaved)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText(RENAMED, { exact: true })).toBeVisible();
+  expect((await (await request.get(`${API}/me`, { headers: auth() })).json()).handle).toBe(RENAMED);
+
+  // The same tap retried: the stored 200. A new rename: too soon, with the same time.
+  const replay = await request.patch(`${API}/me/handle`, {
+    headers: { ...auth(), "Idempotency-Key": key },
+    data: { handle: RENAMED },
+  });
+  expect(replay.status(), await replay.text()).toBe(200);
+  expect(await replay.json()).toEqual(answer);
+  const again = await request.patch(`${API}/me/handle`, {
+    headers: { ...auth(), "Idempotency-Key": randomUUID() },
+    data: { handle: `${RENAMED}x` },
+  });
+  expect(again.status(), await again.text()).toBe(409);
+  expect(await again.json()).toMatchObject({
+    code: "HANDLE_CHANGE_TOO_SOON",
+    nextChangeAt: answer.handleChangeableAt,
+  });
+  // The check with the session: your own exact handle is TAKEN, a case-only change of it free (it would count).
+  const check = async (handle: string) =>
+    (
+      await request.get(`${API}/handles/check?handle=${encodeURIComponent(handle)}`, {
+        headers: auth(),
+      })
+    ).json();
+  expect(await check(RENAMED)).toEqual({ available: false, reason: "TAKEN" });
+  expect(await check(RENAMED.toLowerCase())).toEqual({ available: true, reason: null });
+  console.log(
+    `renamed ${HANDLE} → ${RENAMED} in the app; next change ${answer.handleChangeableAt}`,
+  );
+});
+
 type Listed = {
   id: string;
   status: string;
@@ -442,7 +529,27 @@ test("0.13.13: the new account joins a live drop and bids once — the ladder's 
     nextBidNumber: 2,
     nextFeeSantim: ladder[1],
   });
+  run.liveDropId = open!.id;
   console.log(
     `joined live ${open!.product.name} for ${join.entryFeeSantim} santim, bid 1 for ${accepted.feeSantim}; balance ${accepted.balanceAfterSantim} santim`,
   );
+});
+
+test("F30c: a rename while in a live drop is HANDLE_LOCKED_LIVE, ahead of too soon (the contract's order)", async ({
+  request,
+}) => {
+  test.skip(!run.liveDropId, "no live drop was joined (the step before was skipped)");
+  const locked = await request.patch(`${API}/me/handle`, {
+    headers: { ...auth(), "Idempotency-Key": randomUUID() },
+    data: { handle: `${RENAMED}y` },
+  });
+  expect(locked.status(), await locked.text()).toBe(409);
+  expect(await locked.json()).toMatchObject({ code: "HANDLE_LOCKED_LIVE" });
+  // The rule comes first even then: a bad name is HANDLE_INVALID with its reason.
+  const invalid = await request.patch(`${API}/me/handle`, {
+    headers: { ...auth(), "Idempotency-Key": randomUUID() },
+    data: { handle: "ab" },
+  });
+  expect(invalid.status()).toBe(422);
+  expect(await invalid.json()).toMatchObject({ code: "HANDLE_INVALID", reason: "TOO_SHORT" });
 });

@@ -109,7 +109,12 @@ export function HandleSheet({
       open={open}
       onClose={onClose}
       title={t("nickTitle")}
-      thumbnail={<PencilIcon size={20} />}
+      thumbnail={
+        // The kit's slot is a 52 px tile made for a photo: the icon centred in it.
+        <span className="flex size-full items-center justify-center text-text">
+          <PencilIcon size={20} />
+        </span>
+      }
       footer={
         <Button
           variant="primary"

@@ -114,23 +114,22 @@ short"'s layout.
 
 ## Files
 - `docs/tasks/F30c/{spec,plan,report}.md`.
-- `packages/api/src/problem.ts` + test: `nextChangeAt`, `reason` onto the problem. Outside `owns`: one Extras row
-  each, needed to read the 409's and 422's fields; no other area uses them.
-- `packages/api/src/queries/auth.ts` + `queries.test.ts`/`queries/auth.test.ts`: `checkHandleQuery`.
-- `packages/api/src/queries/me.ts` + test: `patchHandle`.
-- `packages/api/src/query-keys.ts` (if the keys live there): the `handleCheck` key. Outside `owns`; one row.
-- `packages/api/src/mocks/areas/auth/handle-rule.ts` + test: the rule.
-- `packages/api/src/mocks/areas/auth/handlers.ts`: the check's reasons, other accounts.
-- `packages/api/src/mocks/areas/me/handlers.ts` (+ `store.ts`, `handlers.test.ts`): the rename's order.
-- `apps/miniapp/src/features/handle/{nickname-field.tsx,use-handle-check.ts,handle-lines.ts}` + tests.
-- `apps/miniapp/src/features/me/components/handle-sheet.tsx` + `handle-sheet.test.tsx`.
-- `apps/miniapp/src/features/me/components/profile-card.tsx`: the ✎.
+- `packages/api/src/problem.ts` + test: `nextChangeAt` and the handle `reason` on the problem; `HANDLE_RULE_REASONS`. `packages/api/src/index.ts` exports them. Both are outside `owns`, one row each, read by no other area.
+- `packages/api/src/queries/auth.ts` + `queries/auth.test.ts`, `queries.test.ts` (the key's row): `checkHandleQuery`.
+- `packages/api/src/queries/me.ts`: `patchHandle`.
+- `packages/api/src/mocks/areas/auth/store.ts` + `store.test.ts`: the handle rule. It lives in the area's store, because an area keeps five files (areas.test.ts); the lead's `handle-rule.ts` became this.
+- `packages/api/src/mocks/areas/auth/handlers.ts`: the check's reasons and other accounts.
+- `packages/api/src/mocks/areas/me/{handlers,store}.ts` + `handlers.test.ts`: the rename's order, the lock, former handles.
+- `packages/api/src/mocks/areas/config/fixtures.ts`: exports `ETHIOPIC` and `LATIN` for the rule (outside `owns`, two words).
+- `packages/api/src/mocks/scenarios.ts`: a scenario may carry HANDLE_INVALID's `reason`.
+- `packages/api/src/mocks/contract.test.ts`: the rename's default request runs without the sample's live drop (`DEFAULT_STATE`).
+- `apps/miniapp/src/features/handle/{use-handle-check.ts,nickname-field.tsx,handle-lines.ts}`.
+- `apps/miniapp/src/features/me/components/{handle-sheet.tsx,handle-sheet-save.ts,handle-sheet.test.tsx}`.
+- `apps/miniapp/src/features/me/components/{profile-card.tsx,me-icons.tsx}`: the ✎ and the pencil (`me-icons.tsx` is outside `owns`: Me's icons file).
 - `apps/miniapp/src/features/me/me-screen.tsx`: `?sheet=handle`.
-- `apps/miniapp/src/features/me/components/me-icons.tsx`: the pencil icon (the board's path). Outside `owns`, Me's
-  own icons file.
-- `apps/miniapp/src/lib/page-messages.ts`: Me loads `auth`. Outside `owns`; one row.
+- `apps/miniapp/src/lib/page-messages.ts`: Me loads `auth` (outside `owns`, one row).
 - `packages/i18n/src/messages/{auth,me}/{en,am}.json`.
-- `e2e/me.spec.ts`: the states; `e2e/live-backend.smoke.ts`: the rename.
+- `e2e/me.spec.ts`: the sheet's 14 states. `e2e/live-backend.smoke.ts`: the rename in the app, and the lock after the live join.
 
 ## Acceptance criteria → tests
 | AC | test | proves |
@@ -140,8 +139,8 @@ short"'s layout.
 | 1 | handle-sheet.test.tsx "TOO_SOON shows nextChangeAt for the locale" | en and am dates |
 | 1 | handle-sheet.test.tsx "LOCKED_LIVE and each HANDLE_INVALID reason have their own line" | it.each over the reasons |
 | 1 | handle-sheet.test.tsx "nothing says changed before the 200; /me is read again, never patched" | the card's handle comes from the re-read |
-| 1 | use-handle-check.test.tsx | 400 ms, the pre-check sends nothing, own nickname sends nothing |
-| 1 | handle-rule.test.ts, me/handlers.test.ts | the mock's order (contract) |
+| 1 | handle-sheet.test.tsx "asks the server 400 ms after the last key…", "says what the rule rules out without a request…", "opens on your nickname…" | one check after 400 ms; the pre-check and your own nickname send nothing |
+| 1 | auth/store.test.ts, me/handlers.test.ts | the rule as drop-backend's; the mock's order (contract) |
 | 2 | e2e/me.spec.ts me-handle-* | every row above, en + am, `checkScreen()` |
 | 3 | live-backend.smoke.ts "a fresh account renames itself in the app…" | the app's sheet on drop-backend, the replay, TOO_SOON, LOCKED_LIVE after the live join |
 | 4 | report.md | the gate |

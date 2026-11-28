@@ -1,0 +1,47 @@
+# F30c report: the handle change
+
+## Review brief
+- **The sync first** (`79da85d`, `contracts: sync 0.13.16`):
+  - B21a's players-only socket: marks only, plus the lobby's optional phase kind (live-clock.tsx, types only);
+  - B23d's Claim fields, derived in the awards mocks.
+- **API** (`packages/api`):
+  - `problem.ts` carries `nextChangeAt` (HANDLE_CHANGE_TOO_SOON) and a handle `reason` (HANDLE_INVALID; another code's
+    reason is dropped);
+  - `checkHandleQuery` (a per-user key) and `patchHandle`.
+- **Mocks:**
+  - one handle rule (`auth/store.ts`, as drop-backend's `handle_reason`) for the check and the rename;
+  - the rename in the contract's order (the rule, LOCKED_LIVE, your own, TOO_SOON, another account's); a case-only
+    rename counts; 30 days on the mock clock; a former handle is no one's.
+- **Feature:**
+  - `features/handle/` (the field and its 400 ms check, shared with F33);
+  - `features/me/components/handle-sheet*` (the sheet; the save with one key per tap);
+  - the ✎ on the profile card; `?sheet=handle` on Me.
+- **Where the risk is:** the key rule (`handle-sheet-save.ts`), the line for each answer (`handle-sheet.tsx`), and
+  the pre-check that keeps a typed phone number out of the check's URL.
+- **The owner's:** the sheet's copy is drafted and waiting (`F30c-copy.md` in the PM's notes); the panel is the PM's.
+- **Not done:** Suggest and sign-up (F33); `Me.handleChangeableAt` in live mode (B22).
+
+## Tests proven
+Each test was green, then failed with the behaviour it guards broken once, then green again (restored). The script is
+`f30c-prove.sh` in the session's scratchpad.
+
+| broken | failed |
+| --- | --- |
+| a new key on every send | "no answer: the same key on its own resend and on Try again…", "the busy 503…", "a 429…" |
+| the key kept after a coded answer | "an answer ends the action: the next tap is a new one with a new key" |
+| the key kept for another nickname | "another nickname after a failed send is a new action: a new key…" |
+| no wait through a short busy answer | "the busy 503: waited through once…", "a 429: waited through once…" |
+| `/me` not read after the 200 | "nothing says changed before the 200; then /me is read again…" |
+| `/me` not read after no answer | "no answer: … and /me is read again" |
+| no pre-check (all sent to the server) | "says what the rule rules out without a request…" (first run didn't apply after Prettier; rerun) |
+| your own nickname sent to the check | "opens on your nickname…", "asks the server 400 ms after the last key…", "says what the rule rules out…" |
+| no debounce | "asks the server 400 ms after the last key, once…" |
+| `nextChangeAt` dropped (problem.ts) | "HANDLE_CHANGE_TOO_SOON carries nextChangeAt; HANDLE_INVALID its reason…" |
+| another code's reason kept (problem.ts) | the same |
+| the lock before the rule (mock) | "the contract's order…", and the four "… is HANDLE_INVALID …, and the check says the same" |
+| a case-only rename free of the 30 days (mock) | "a fresh account renames at once…", "the same key returns its stored 200…", "a case-only rename … the 30 days start" |
+| no lock a minute before a joined start (mock) | "locked around a joined drop: LIVE or PAUSED, or SCHEDULED a minute from its start, not earlier" |
+| the rule skips mixed scripts (mock) | "Selamሰላም → MIXED_SCRIPTS, and the /config pattern agrees" |
+
+The sync's `live-clock.tsx` hunk is types only (the clock panel draws no phase words without a kind either way), so it
+has no runtime test: the typecheck guards it.
