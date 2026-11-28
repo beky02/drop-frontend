@@ -1,12 +1,12 @@
 {
   "title": "Wallet",
+  "hide": "Hide balance",
+  "history": "History",
+  "recent": "Recent",
+  "seeAll": "See all",
   "balance": "Balance",
-  "topup": "Top up with telebirr",
-  "today": "Spent today",
-  "limits": "My limits",
-  "todayH": "Today",
-  "bidRow": "Bid #{n} · {product}",
-  "entryRow": "Entry fee · {product}",
-  "topupRow": "Top-up · telebirr",
-  "credit": "+{amount}"
+  "credit": "+{amount}",
+  "demo": "Demo money",
+  "demoNote": "Demo money is for trying DROP. It isn't real money.",
+  "verification": "Verified by SMS"
 }

@@ -11,7 +11,7 @@ import { LOCALES, MESSAGES, ROUTES, presetLocale, titleFor } from "./routes";
 // survives a reload, a first-time user lands on /welcome, and the locale follows /me across reloads.
 
 const welcome = ROUTES.find((route) => route.path === "/welcome")!;
-const wallet = ROUTES.find((route) => route.path === "/wallet")!;
+const wallet = ROUTES.find((route) => route.path === "/me/wallet")!;
 
 /**
  * The mock API's session requests once the page's session has read /me (LocaleSync asks for it after sign-in).
@@ -40,7 +40,7 @@ test.describe("session", () => {
   test("signs in with the mock bridge and sends the token; a reload reuses the session without a new code", async ({
     page,
   }) => {
-    await page.goto("/wallet/");
+    await page.goto("/me/wallet/");
     expect(await logAfterMe(page)).toEqual([
       { op: "POST /auth/telebirr", status: 200, authenticated: false },
       { op: "GET /me", status: 200, authenticated: true },
@@ -56,7 +56,7 @@ test.describe("session", () => {
   test("tokens live in one sessionStorage key only: never localStorage, a cookie or the URL", async ({
     page,
   }) => {
-    await page.goto("/wallet/");
+    await page.goto("/me/wallet/");
     await logAfterMe(page);
     const where = await page.evaluate(() => ({
       session: JSON.parse(window.sessionStorage.getItem("drop.session") ?? "null"),
@@ -83,12 +83,12 @@ test.describe("session", () => {
     await first.addInitScript(() =>
       window.sessionStorage.setItem("drop.mocks.user.v2", JSON.stringify({ consentVersion: null })),
     );
-    await first.goto("/wallet/");
+    await first.goto("/me/wallet/");
     await expect(first).toHaveURL(/\/welcome\/$/);
     await expect(first.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, "en"));
 
     const consented = await browser.newPage();
-    await consented.goto("/wallet/");
+    await consented.goto("/me/wallet/");
     await logAfterMe(consented);
     await expect(consented).toHaveURL(/\/wallet\/$/);
     await expect(consented.getByRole("heading", { level: 1 })).toHaveText(titleFor(wallet, "en"));
@@ -107,7 +107,7 @@ test.describe("session", () => {
         JSON.stringify({ preferences: { locale: "en" } }),
       );
     });
-    await page.goto("/wallet/");
+    await page.goto("/me/wallet/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(wallet, "en"));
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
@@ -167,7 +167,7 @@ test.describe("session", () => {
         JSON.stringify([["auth:UNAUTHENTICATED", { once: true }]]),
       ),
     );
-    await page.goto("/wallet/");
+    await page.goto("/me/wallet/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       MESSAGES.en.session.errorTitle,
     );

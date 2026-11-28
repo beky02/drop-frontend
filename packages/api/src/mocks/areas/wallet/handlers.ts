@@ -3,9 +3,15 @@ import type { components } from "../../../schema";
 import { PROBLEM_INIT, problemBody, problemResponse, serve } from "../../respond";
 import { badAmount, mockUuid, type HandlerKit } from "../kit";
 import type { OPERATIONS } from "./operations";
+import { normalizeDropCode } from "../../../queries/drops";
 import { book, ledgerEntry } from "./store";
 
 type S = components["schemas"];
+
+/** The contract's page (50) and the mock's cursor: the next page's offset. */
+export const LEDGER_PAGE = 50;
+const LEDGER_CURSOR = /^o([1-9][0-9]{0,5})$/;
+const LEDGER_GROUPS = new Set(["TOPUP", "ENTRY", "BID", "REFUND", "OTHER"]);
 
 export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
   const pendingTopups = () =>
@@ -39,12 +45,37 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
     ),
 
     "GET /wallet/ledger": http.get("/wallet/ledger", (info) =>
-      serve(ctx, "GET /wallet/ledger", info, () =>
-        info.response(200).json({
-          items: db().ledger.map((row) => ledgerEntry(row, db().me.preferences.locale)),
-          nextCursor: null,
-        }),
-      ),
+      serve(ctx, "GET /wallet/ledger", info, () => {
+        // B24 (F34a): `group` keeps one group; `q` a reference prefix (ignoring case) or a whole drop code's entries;
+        // 50 a page from an opaque cursor, the filters passed with it. A bad `q`, `group` or cursor is 422.
+        const query = new URL(info.request.url).searchParams;
+        const group = query.get("group");
+        const q = query.get("q");
+        const cursor = query.get("cursor");
+        const page = cursor === null ? null : LEDGER_CURSOR.exec(cursor);
+        if (
+          (group !== null && !LEDGER_GROUPS.has(group)) ||
+          (q !== null && !/^[A-Za-z0-9-]{1,32}$/.test(q)) ||
+          (cursor !== null && !page)
+        )
+          return problemResponse(422, "VALIDATION");
+        const code = q === null ? null : normalizeDropCode(q);
+        const rows = db()
+          .ledger.map((row) => ledgerEntry(row, db().me.preferences.locale))
+          .filter((entry) => group === null || entry.group === group)
+          .filter(
+            (entry) =>
+              q === null ||
+              entry.reference.toUpperCase().startsWith(q.toUpperCase()) ||
+              (code !== null && entry.dropCode === code),
+          );
+        const offset = page ? Number(page[1]) : 0;
+        const next = offset + LEDGER_PAGE;
+        return info.response(200).json({
+          items: rows.slice(offset, next),
+          nextCursor: next < rows.length ? `o${next}` : null,
+        });
+      }),
     ),
 
     "POST /wallet/topups": http.post("/wallet/topups", (info) =>

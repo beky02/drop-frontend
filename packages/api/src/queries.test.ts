@@ -300,6 +300,9 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
   const table: Record<keyof typeof queryKeys, [key: readonly unknown[], userScoped: boolean][]> = {
     me: [[queryKeys.me, true]],
     wallet: [[queryKeys.wallet, true]],
+    // The history (F34a): the user's own entries, and the root for invalidation.
+    ledger: [[queryKeys.ledger("BID", "DRP-7K2Q9"), true]],
+    ledgerRoot: [[queryKeys.ledgerRoot, true]],
     // Public (F25): sent without a token, kept across identities.
     config: [[queryKeys.config, false]],
     // Prefixes, for invalidation only (no query is stored under them): unknown, so the user's.

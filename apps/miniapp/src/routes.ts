@@ -89,7 +89,6 @@ export const ROUTES = [
     task: "F32b",
     needsDrop: true,
   },
-  { path: "/wallet", titleKey: "wallet", frames: ["F1"], task: "F10", needsDrop: false },
   {
     path: "/settings/how",
     titleKey: "how",
@@ -194,12 +193,22 @@ export const ROUTES = [
     task: "F30b",
     needsDrop: false,
   },
-  { path: "/me/wallet", titleKey: "meWallet", frames: ["V2Wallet"], task: "F34", needsDrop: false },
+  {
+    path: "/me/wallet",
+    titleKey: "meWallet",
+    // The BackBar's h1 (F34a).
+    headingKey: "wallet.title",
+    frames: ["V2Wallet"],
+    task: "F34a",
+    needsDrop: false,
+  },
   {
     path: "/me/transactions",
     titleKey: "meTransactions",
+    // The BackBar's h1 (F34a).
+    headingKey: "transactions.title",
     frames: ["V2Transactions", "V2TransactionsEmpty"],
-    task: "F34",
+    task: "F34a",
     needsDrop: false,
   },
   {

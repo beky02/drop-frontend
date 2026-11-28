@@ -1,1 +1,25 @@
-{}
+{
+  "title": "ግብይቶች",
+  "emptyTitle": "እስካሁን ግብይት የለም",
+  "emptyBody": "መሙያዎች፣ መግቢያዎች፣ ቢዶች እና ተመላሾች እዚህ ይታያሉ።",
+  "search": "በማጣቀሻ ቁጥር ይፈልጉ",
+  "filter": "ግብይቶችን ያጣሩ",
+  "balance": "ቀሪ ሂሳብ",
+  "chipAll": "ሁሉም",
+  "chipTopup": "መሙያዎች",
+  "chipEntry": "መግቢያዎች",
+  "chipBid": "ቢዶች",
+  "chipRefund": "ተመላሾች",
+  "rowBid": "ቢድ #{n} · {product}",
+  "rowRefund": "ተመላሽ · {product}",
+  "rowDemo": "የሙከራ ገንዘብ · ሲመዘገቡ የተጨመረ",
+  "rowEntry": "የመግቢያ ክፍያ · {product}",
+  "rowBids": "ቢዶች {range} · {product}",
+  "refundSub": "{bids, plural, =0 {ተሰርዟል · መግቢያ} other {ተሰርዟል · መግቢያ + # ቢድ}}",
+  "noResults": "የሚዛመድ ግብይት የለም።",
+  "more": "ተጨማሪ አሳይ",
+  "withRef": "{time} · {ref}",
+  "credit": "+{amount}",
+  "debit": "−{amount}",
+  "dayHeading": "{weekday}፣ {month} {day}"
+}

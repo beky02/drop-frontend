@@ -1,12 +1,12 @@
 {
   "title": "ዋሌት",
+  "hide": "ሂሳቡን ደብቅ",
+  "history": "ታሪክ",
+  "recent": "የቅርብ ጊዜ",
+  "seeAll": "ሁሉም",
   "balance": "ቀሪ ሂሳብ",
-  "topup": "በtelebirr ይሙሉ",
-  "today": "ዛሬ ያወጡት",
-  "limits": "ገደቦቼ",
-  "todayH": "ዛሬ",
-  "bidRow": "ቢድ #{n} · {product}",
-  "entryRow": "የመግቢያ ክፍያ · {product}",
-  "topupRow": "ሙሌት · telebirr",
-  "credit": "+{amount}"
+  "credit": "+{amount}",
+  "demo": "የሙከራ ገንዘብ",
+  "demoNote": "የሙከራ ገንዘብ DROPን ለመሞከር ብቻ ነው። እውነተኛ ገንዘብ አይደለም።",
+  "verification": "በSMS የተረጋገጠ"
 }

@@ -19,7 +19,9 @@ export type LedgerRow = Omit<
     | { kind: "topup" }
     | { kind: "demo" }
     | { kind: "entry"; product: string }
-    | { kind: "bid"; n: number; product: string };
+    | { kind: "bid"; n: number; product: string }
+    /** A refund of an entry (no `n`) or of bid `n` (F34a: a cancelled drop's, one row per debit). */
+    | { kind: "refund"; product: string; n?: number };
 };
 
 export function createFixtures({ at, galaxyStart, myLastBidAt }: Sample) {
@@ -81,6 +83,43 @@ export function createFixtures({ at, galaxyStart, myLastBidAt }: Sample) {
     wallet: { balanceSantim: balance, balanceCapSantim: ETB(1000), waitingTopupSantim: 0 },
     ledger,
   };
+}
+
+/**
+ * A cancelled drop's story (F34a's folds): the entry and two bids, then their refunds a little later (one row per debit,
+ * each with the reference of what it gives back), newest first. They net to zero, so a test or a screen can add them to
+ * any ledger without moving its balance (the sample's ETB 85 stays). Selam_42 didn't play the sample's cancelled drop:
+ * these are for the screens that draw a refund.
+ */
+export function cancelledDropLedger(
+  { at }: Pick<Sample, "at">,
+  balanceSantim: number,
+): LedgerRow[] {
+  const dropId = FIXTURE_IDS.cancelled;
+  const product = "Galaxy A17";
+  const rows: [S["LedgerEntry"]["type"], number, number, LedgerRow["labelOf"]][] = [
+    ["ENTRY_FEE_DEBIT", -ETB(10), -1 * DAY - 2 * HOUR, { kind: "entry", product }],
+    ["BID_DEBIT", -LADDER[0]!, -1 * DAY - 1 * HOUR, { kind: "bid", n: 1, product }],
+    ["BID_DEBIT", -LADDER[1]!, -1 * DAY - 50 * MIN, { kind: "bid", n: 2, product }],
+    ["ENTRY_FEE_REFUND", ETB(10), -1 * DAY + 10 * MIN, { kind: "refund", product }],
+    ["DROP_CANCEL_REFUND", LADDER[0]!, -1 * DAY + 10 * MIN, { kind: "refund", product, n: 1 }],
+    ["DROP_CANCEL_REFUND", LADDER[1]!, -1 * DAY + 10 * MIN, { kind: "refund", product, n: 2 }],
+  ];
+  let balance = balanceSantim;
+  return rows
+    .map(([type, amountSantim, offsetMs, labelOf], i) => {
+      balance += amountSantim;
+      return {
+        id: `e0000000-0000-4000-8000-0000000c${String(i + 1).padStart(4, "0")}`,
+        type,
+        amountSantim,
+        balanceAfterSantim: balance,
+        createdAt: at(offsetMs),
+        dropId,
+        labelOf,
+      };
+    })
+    .reverse();
 }
 
 /** The demo money every new phone account gets at sign-up (phase 1, B16a): ETB 1,000 of `TEST_CREDIT`. */
