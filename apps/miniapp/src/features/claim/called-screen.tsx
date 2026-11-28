@@ -35,7 +35,7 @@ export function CalledScreen({ claim, drop, linkTo, api }: ClaimScreenProps) {
           {t("body", { name: claim.recipientName ?? "", product: drop.product.name })}
         </p>
         {claim.contactPhone ? (
-          <p className="inline-flex min-h-10 items-center rounded-md bg-line-soft px-s-6 text-body font-bold text-text tabular-nums">
+          <p className="inline-flex min-h-10 items-center rounded-md bg-line-soft px-s-6 text-v2-body font-bold text-text tabular-nums">
             {spaced(claim.contactPhone)}
           </p>
         ) : null}
@@ -80,7 +80,7 @@ export function CalledScreen({ claim, drop, linkTo, api }: ClaimScreenProps) {
         {claim.detailsEditable ? (
           <ShellLink
             href={linkTo("/claim")}
-            className="flex min-h-12 items-center justify-center rounded-v2-btn text-body font-bold text-text focus-ring"
+            className="flex min-h-12 items-center justify-center rounded-v2-btn text-v2-body font-bold text-text focus-ring"
           >
             {t("edit")}
           </ShellLink>

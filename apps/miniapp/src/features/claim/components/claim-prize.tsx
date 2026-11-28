@@ -28,7 +28,7 @@ export function ClaimPrize({
         {photo ? <img src={photo} alt="" className="size-full object-contain" /> : null}
       </div>
       <div className="min-w-0">
-        <p className="text-body font-bold break-words text-text">{drop.product.name}</p>
+        <p className="text-v2-body font-bold break-words text-text">{drop.product.name}</p>
         <p className="text-caption break-words text-text-3">{line}</p>
       </div>
     </div>

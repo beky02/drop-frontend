@@ -93,7 +93,7 @@ function Timeline({ claim, drop, linkTo, api, session }: ClaimScreenProps) {
               </div>
               <div className={`pt-0.5 ${last ? "" : "pb-s-5"}`}>
                 <p
-                  className={`text-body font-bold ${done || current ? "text-text" : "text-text-3"}`}
+                  className={`text-v2-body font-bold ${done || current ? "text-text" : "text-text-3"}`}
                 >
                   {t(key)}
                 </p>
