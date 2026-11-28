@@ -85,8 +85,13 @@ Top-ups stay hidden in phase 1. `/wallet` goes.
 - `packages/api/src/queries/wallet.ts` (+ its test row), `packages/api/src/mocks/areas/wallet/**`.
 - `e2e/wallet.spec.ts`; `e2e/session.spec.ts` (`/wallet/` → `/me/wallet/`).
 - `apps/miniapp/src/routes.ts` (the rows), `apps/miniapp/src/lib/page-messages.ts` (the entries).
-- **Outside `owns`:** `packages/i18n/src/format.ts` (`useDayHeading`); `packages/api/src/queries.test.ts` (the ledger
-  key's row); `packages/ui/src/v1-files.txt` if a V1 wallet file goes.
+- **Outside `owns`:**
+  - `packages/i18n/src/format.ts`: the `weekday` and `month` date formats for the day headings;
+  - `packages/api/src/queries.test.ts`: the ledger keys' rows;
+  - `packages/ui/src/v1-files.txt`: the deleted `/wallet` page;
+  - `e2e/smoke.spec.ts` and `e2e/welcome.spec.ts`: their `/wallet/` visits move to `/me/wallet/`;
+  - `e2e/session.spec.ts`: its log counts the session's own requests (the real wallet page reads more than the old
+    placeholder did).
 
 ## Acceptance criteria → tests
 | AC | test | how |

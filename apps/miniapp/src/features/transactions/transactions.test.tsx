@@ -97,17 +97,18 @@ describe("H2 filters and search (F34a AC 3)", () => {
     expect(ledgerReads(page.mock).at(-1)!.query).toEqual({ q: "DRP" });
   });
 
-  it("text the contract can't take is never sent: no results; nor is a server 422 an error", async () => {
+  it("text the contract can't take is never sent: no results", async () => {
     const page = await open("q=%233");
     expect(screen.getByRole("heading", { name: "No transactions match." })).toBeInTheDocument();
     expect(ledgerReads(page.mock)).toHaveLength(0);
+  });
 
+  it("a server 422 on the search reads no results, never an error", async () => {
     const refused = await open("q=DRP", (mock) => {
       mock.handlers.unshift(mock.scenario("ledger:VALIDATION"));
     });
-    expect(
-      screen.getAllByRole("heading", { name: "No transactions match." }).length,
-    ).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "No transactions match." })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(ledgerReads(refused.mock).length).toBeGreaterThan(0);
   });
 

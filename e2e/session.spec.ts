@@ -14,8 +14,9 @@ const welcome = ROUTES.find((route) => route.path === "/welcome")!;
 const wallet = ROUTES.find((route) => route.path === "/me/wallet")!;
 
 /**
- * The mock API's session requests once the page's session has read /me (LocaleSync asks for it after sign-in).
- * ConfigGate's public `GET /config` (F25) runs beside them in any order: `configReads` counts it.
+ * The mock API's session requests once the page's session has read /me (LocaleSync asks for it after sign-in): the
+ * sign-in and `/me`, not what the page itself reads (the wallet and its history, F34a). ConfigGate's public
+ * `GET /config` (F25) runs beside them in any order: `configReads` counts it.
  */
 async function logAfterMe(page: Page) {
   await page.waitForFunction(() =>
@@ -24,7 +25,7 @@ async function logAfterMe(page: Page) {
   const log = await page.evaluate(() =>
     window.__dropMocks!.log.map(({ op, status, authenticated }) => ({ op, status, authenticated })),
   );
-  return log.filter((entry) => entry.op !== "GET /config");
+  return log.filter((entry) => entry.op.startsWith("POST /auth/") || entry.op === "GET /me");
 }
 
 /** ConfigGate's `GET /config` reads so far: public, so never with a token (F25). */

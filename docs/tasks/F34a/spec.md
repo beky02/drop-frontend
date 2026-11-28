@@ -1,7 +1,7 @@
 ---
 id: F34a
 title: "Wallet and transactions (split from F34)"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F30]
 lane: A # split from F34 at its plan gate (29 Nov 2026, the lead: F34 ~7–9 h)
 backend: [B24, B16a] # GET /wallet, GET /wallet/ledger (group, q, cursor; B24's fields since 0.13.12) served

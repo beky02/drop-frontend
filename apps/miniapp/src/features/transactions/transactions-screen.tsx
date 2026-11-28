@@ -205,7 +205,7 @@ function Days({ days }: { days: LedgerDay[] }) {
   return (
     <div className="flex flex-col gap-s-5">
       {days.map((day) => (
-        <section key={day.key} aria-label={heading(day.key)}>
+        <section key={day.key}>
           <h2 className="mx-s-1 mb-s-3 text-caption font-bold text-text-3">{heading(day.key)}</h2>
           <ul className="overflow-hidden rounded-v2-card bg-white inset-shadow-ring-1">
             {day.rows.map((row, index) => (
