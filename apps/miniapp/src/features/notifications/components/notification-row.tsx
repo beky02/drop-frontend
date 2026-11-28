@@ -95,7 +95,7 @@ export function useNoticeView(): (notice: Notice, nowMs: number) => NoticeView {
           );
         case "DROP_CANCELLED":
           if (!product) return generic;
-          // The refund's amount isn't in the notice (copy.md question 1): the approved line's first half.
+          // The refund's amount isn't in the notice: the approved line's first half (the owner, 28 Nov 2026; request 023).
           return { icon: "refund", title: t("refund", { product }), sub: null, href: "/me/transactions/?group=REFUND" };
         case "CLAIM_UPDATE":
           if (!product) return generic;

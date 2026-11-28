@@ -20,10 +20,12 @@
   - GET newest first, the unread filter, pages of 50 with a cursor;
   - POST `{ids}` or `{all, upTo}` exactly (422 otherwise);
   - `GET /me` derives `unreadNotifications` from the inbox.
+- **Copy approved** (the owner, 28 Nov 2026, on `docs/tasks/F32/copy.md` at eaf3127): all 17 drafts as written,
+  F32a's being `off`, `unreadEmpty`, `starting`, `demo` with its sub "Demo money", and the 8 CLAIM_UPDATE lines. Every
+  Amharic draft keeps TODO(am-review).
 - **Where the risk is:**
-  - the copy waits on the owner (`docs/tasks/F32/copy.md`): the drafts (one is a money line, DEMO_CREDIT) are built on,
-    and the merge waits for the answer;
-  - the refund row has no amount (question 1);
+  - the refund row has no amount: the owner chose the approved line's first half now, plus
+    [contract request 023](../../contract-requests/023-cancelled-notice-refund.md);
   - the 60 s `/me` refetch reaches every page that reads `/me`.
 - **Not done:**
   - the claim (F32b);
@@ -94,5 +96,8 @@ Each test failed against the break named, then passed once restored (`prove.py`,
 - **Mock only:** drop-backend's B22 serves neither `GET /me/notifications`, `POST /me/notifications/read` nor
   `Me.unreadNotifications`. In live mode the page says "Coming soon" (unit-tested; a mock build can't show it), and the
   bell stays as today.
-- **Copy waiting for the owner** (copy.md): `off`, `unreadEmpty`, `starting`, `demo` (a money line) and the 8 CLAIM_UPDATE
-  lines are drafts in the message files. The branch mustn't merge before the answer.
+- **The Amharic** of the drafted lines keeps TODO(am-review) for the native copywriter (the owner, 28 Nov 2026).
+
+## Contract requests
+- [023: the refunded amount on a DROP_CANCELLED notification](../../contract-requests/023-cancelled-notice-refund.md)
+  (the owner, 28 Nov 2026), for drop-backend. Until it lands, the cancelled row shows the approved line's first half.

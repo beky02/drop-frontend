@@ -8,7 +8,16 @@ Generated from the sources named in each row (`f32-copy.mjs`): no Amharic is ret
 Not listed (used as written, design-spec §2.18): the handoff's `claimConfirm`, `claimCallBack` and `claimStatus` lines,
 and V1's approved claim lines copied over (`phoneInvalid`, forfeited, not yours, the 409 notice, save failed, offline).
 
-## Questions for the owner
+## The owner's answers (28 Nov 2026)
+1. DROP_CANCELLED: ship the approved line's first half now; contract request
+   [023](../../contract-requests/023-cancelled-notice-refund.md) asks for the refunded amount.
+2. All 17 drafts are approved as written; every Amharic draft keeps TODO(am-review).
+3. H6's "We call …" masks the claim's own `contactPhone` in the app with core-ts `maskMsisdn` (as G7 does), not
+   `Me.phoneMaskedOwn`.
+
+The split (F32a, then F32b in the same worktree) is OK.
+
+## Questions for the owner (asked at eaf3127)
 1. **A cancelled drop's refund amount isn't in the contract.** `notifications.refund` is approved with
    "ETB {refund} is back in your balance", but a DROP_CANCELLED item carries no amount (`params.amountSantim` is
    DEMO_CREDIT's only). Recommended: ship the line's first half ("{product} drop was cancelled") and raise a

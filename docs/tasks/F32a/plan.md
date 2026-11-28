@@ -14,12 +14,13 @@ everything runs on the mocks, and live mode says "Coming soon".
 ## Doc conflicts and decisions
 - **D1: the split** (the lead). Two specs: `docs/tasks/F32a/spec.md`, `docs/tasks/F32b/spec.md`; F32 is their parent.
   The PM adds their board rows (lane mode).
-- **D2: copy** (`docs/tasks/F32/copy.md`, sent to the PM). The handoff's lines as written (§2.18), the approved
-  money lines, and drafts built on now. Nothing waiting for approval ships: the merge waits for the answer.
+- **D2: copy** (`docs/tasks/F32/copy.md`): the handoff's lines as written (§2.18), the approved money lines, and the
+  drafts, **all approved by the owner on 28 Nov 2026** (the Amharic keeps TODO(am-review)).
   - `outbid` and its sub are one approved line split at its "·" (the frame's title and sub); `outbidSub` is left out
     when `nextFeeSantim` is null (no fee to show, no line invented).
-  - **Question 1:** DROP_CANCELLED carries no refund amount, so the row shows the approved line's first half only.
-  - DEMO_CREDIT's line is a draft money line (question 2).
+  - **Question 1 (the owner):** DROP_CANCELLED carries no refund amount, so the row shows the approved line's first
+    half only, and contract request 023 asks for the amount.
+  - DEMO_CREDIT's money line (`demo`) is approved.
 - **D3: an item the app can't write** (an unknown `type`, or a known one missing what its line needs: no
   `productName`, no `handle` for OUTBID or WINNER_ANNOUNCED, no `startAt` for DROP_STARTING or DROP_POSTPONED, no
   `amountSantim` for DEMO_CREDIT, no drop `code`/id for a drop link) renders the generic row: the product's name (or
@@ -101,6 +102,7 @@ The alerts line: On in `all` (the board's), Off in `unread` and the empty states
   - `packages/api/src/mocks/areas/me/handlers.ts`: D9, `GET /me`'s `unreadNotifications` from the inbox (F30's area,
     same lane);
   - `packages/api/src/mocks/contract.test.ts`: the sample's Me now has 2 unread (was 0);
+  - `apps/miniapp/src/shell/app-shell.test.tsx`: the bell's two tests read the inbox-derived count (F24's file);
   - `packages/api/src/queries.test.ts`: the two new keys' rows in the user-scoped table;
   - `packages/i18n/src/format.ts`: a `clock` date format ("8:00 PM", 12-hour) for `starting`'s `{time}`;
   - `packages/api/src/mocks/areas/notifications/handlers.test.ts`: the mock inbox's own tests (in the area's folder).
