@@ -1,4 +1,4 @@
-// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.9) by `pnpm contract:sync`.
+// Generated from contracts/ws-events.schema.json (contract VERSION 0.13.13) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -82,11 +82,11 @@ export type Snapshot = Base & {
   /**
    * Bids each player may make: the ladder's length
    */
-  maxBids?: number;
+  maxBids: number;
 };
 export type IsoTime = string;
 /**
- * Before the start (from B20 also while LIVE, after late joins), after joins and leaves: about one per second per drop at most, with the count read when it is sent. seq is the drop's bid sequence (0 until the first bid), so do NOT dedupe registered events on seq: every one carries a fresh count. registeredCount may still lag by a join or two; show the latest one received and trust the snapshot (and GET /drops/{id}) for the exact number.
+ * Before the start and while LIVE (late joins, B20a), after joins and leaves: about one per second per drop at most, with the count read when it is sent. seq is the drop's bid sequence (0 until the first bid), so do NOT dedupe registered events on seq: every one carries a fresh count. registeredCount may still lag by a join or two; show the latest one received and trust the snapshot (and GET /drops/{id}) for the exact number.
  */
 export type Registered = Base & {
   type: "registered";
@@ -131,7 +131,7 @@ export type PhaseSoon = Base & {
   newResetS: number;
 };
 /**
- * Two admins paused the drop: bids and joins are refused and the clock and the phases stand still until resumed (until B26 also the safety stop). reason is the admin's public reason. pausedAt: when the pause began; remainingMs: the clock's time left then (show it frozen).
+ * Two admins paused the drop: bids and joins are refused and the clock and the phases stand still until resumed. reason is the admin's public reason. pausedAt: when the pause began; remainingMs: the clock's time left then (show it frozen).
  */
 export type Paused = Base & {
   type: "paused";
@@ -140,7 +140,7 @@ export type Paused = Base & {
   remainingMs?: number;
 };
 /**
- * LIVE again. deadlineAt = now + the longer of the time left at the pause and the current reset (until B26 capped at the safety stop; drops then have none). pausedTotalMs = all paused time so far: phases count live time only (elapsed = now - startedAt - pausedTotalMs).
+ * LIVE again. deadlineAt = now + the longer of the time left at the pause and the current reset, uncapped (no hard stop since B26a). pausedTotalMs = all paused time so far: phases count live time only (elapsed = now - startedAt - pausedTotalMs).
  */
 export type Resumed = Base & {
   type: "resumed";
@@ -168,7 +168,7 @@ export type Cancelled = Base & {
   reason: string;
 };
 /**
- * V2 (B25): an admin moved the drop's start. It stays SCHEDULED: startAt is the new start, postponedFromStartAt the first one; registrations and entry fees carry over (nothing is refunded) and joining stays open until the new start. Show the new countdown and 'Moved to …'. Until B25: the funding gate (30 min before the start) found too few registrations: the drop won't start, every entry fee is back in its owner's balance and joining is closed; a new date is a new drop. Refetch GET /drops/{id}/me and the wallet.
+ * V2 (B25): an admin moved the drop's start. It stays SCHEDULED: startAt is the new start, postponedFromStartAt the first one; registrations and entry fees carry over (nothing is refunded) and joining stays open (also once it is live, until 0:00). Show the new countdown and 'Moved to …'. Until B25: the funding gate (30 min before the start) found too few registrations: the drop won't start, every entry fee is back in its owner's balance and joining is closed; a new date is a new drop. Refetch GET /drops/{id}/me and the wallet.
  */
 export type Postponed = Base & {
   type: "postponed";
@@ -192,7 +192,10 @@ export type You = Base & {
    * Always 0 (paid bids only, 0.13.2)
    */
   freeTokens: number;
-  maxBids?: number;
+  /**
+   * The ladder's length (NO_BIDS_LEFT once bidsUsed reaches it)
+   */
+  maxBids: number;
   isLeader: boolean;
   todaySpentSantim: number;
   dailyLimitSantim: number;

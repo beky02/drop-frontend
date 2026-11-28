@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.9) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.13) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -11,37 +11,32 @@ export const NOT_IMPLEMENTED = {
   operations: {
     "GET /me/drops": "B22",
     "GET /me/notifications": "B22",
-    "GET /winners": "B23",
     "POST /admin/drops/{dropId}/postpone": "B25",
     "POST /me/notifications/read": "B22",
-    "PUT /awards/{dropId}/photo-consent": "B23",
+    "PUT /awards/{dropId}/photo-consent": "B23c",
   },
   /** A response: `GET /drops/{dropId}/bids 401`, or a component one: `#/components/responses/Name`. */
   responses: {
     "GET /drops/{dropId}/bids 401": "B21",
     "GET /drops/{dropId}/bids 403": "B21",
     "GET /public/drops/{dropId}/log.csv 409": "B21",
-    "POST /me/break 409": "B20",
-    "PUT /me/limits 409": "B20",
+    "POST /me/break 409": "B20c",
+    "PUT /me/limits 409": "B20c",
   },
   /** A request body: `POST /drops/{dropId}/registrations body`. */
   requestBodies: {
-    "POST /drops/{dropId}/registrations body": "B20",
+    "POST /drops/{dropId}/registrations body": "B20b",
   },
   /**
    * A parameter: `GET /drops/{dropId}/bids?order` (query), `… path:dropId`, `… header:Name`, `… cookie:name`;
    * a path-level one under each operation of its path that isn't marked and doesn't declare its own.
    */
-  parameters: {
-    "GET /wallet/ledger?group": "B24",
-    "GET /wallet/ledger?q": "B24",
-  },
+  parameters: {},
   /** A whole schema: `ProductCategory` (an OpenAPI `$defs` entry: `Schema/$defs/Name`). */
   schemas: {
-    MyBidReceipt: "B23",
+    MyBidReceipt: "B23b",
     MyDropRow: "B22",
     Notification: "B22",
-    Winner: "B23",
   },
   /**
    * A property, at any depth: `DropSummary.code`, `DropSummary.product.imageSmall`, `Schema.list[].field`,
@@ -50,18 +45,12 @@ export const NOT_IMPLEMENTED = {
   properties: {
     "AdminApproval.startAt": "B25",
     "AdminDropRow.postponedFromStartAt": "B25",
-    "Claim.confirmedAt": "B23",
-    "Claim.detailsEditable": "B23",
-    "Claim.nameEditable": "B23",
-    "Claim.showDeliveryPhoto": "B23",
-    "DropSummary.joinOpen": "B20",
+    "Claim.confirmedAt": "B23d",
+    "Claim.detailsEditable": "B23d",
+    "Claim.nameEditable": "B23d",
+    "Claim.showDeliveryPhoto": "B23c",
     "DropSummary.postponedFromStartAt": "B25",
-    "LedgerEntry.bidNumber": "B24",
-    "LedgerEntry.dropCode": "B24",
-    "LedgerEntry.group": "B24",
-    "LedgerEntry.productName": "B24",
-    "LedgerEntry.reference": "B24",
-    "Me.entryFeeAcknowledged": "B20",
+    "Me.entryFeeAcknowledged": "B20b",
     "Me.handleChangeableAt": "B22",
     "Me.onboarding": "B22",
     "Me.pendingClaim": "B22",
@@ -69,11 +58,10 @@ export const NOT_IMPLEMENTED = {
     "Me.stats": "B22",
     "Me.unreadNotifications": "B22",
     "Me.verification": "B22",
-    "MyDropState.bids": "B23",
-    "MyDropState.maxBids": "B20",
-    "PATCH /admin/claims/{dropId} body.publicPhotoUrl": "B23",
-    "POST /awards/{dropId}/claim body.recipientName": "B23",
-    "Phase.kind": "B26",
+    "MyDropState.bids": "B23b",
+    "PATCH /admin/claims/{dropId} body.publicPhotoUrl": "B23c",
+    "POST /awards/{dropId}/claim body.recipientName": "B23d",
+    "Phase.kind": "B26b",
     "Preferences.homeChecklistHidden": "B22",
     "PreferencesPatch.homeChecklistHidden": "B22",
   },
@@ -83,9 +71,9 @@ export const NOT_IMPLEMENTED = {
    */
   values: {
     "AdminApproval.action.postpone": "B25",
-    "ErrorCode.ENTRY_FEE_ACK_REQUIRED": "B20",
-    "ErrorCode.NAME_LOCKED": "B23",
-    "ErrorCode.NAME_REQUIRED": "B23",
+    "ErrorCode.ENTRY_FEE_ACK_REQUIRED": "B20b",
+    "ErrorCode.NAME_LOCKED": "B23d",
+    "ErrorCode.NAME_REQUIRED": "B23d",
   },
   /** A WS message, by its `type`: `ws:lobby`, `ws:lobby.tick`. */
   wsMessages: {
@@ -100,11 +88,9 @@ export const NOT_IMPLEMENTED = {
   wsProperties: {
     "ws:paused.pausedAt": "B21",
     "ws:paused.remainingMs": "B21",
-    "ws:phase.kind": "B26",
+    "ws:phase.kind": "B26b",
     "ws:postponed.postponedFromStartAt": "B25",
     "ws:postponed.startAt": "B25",
-    "ws:snapshot.maxBids": "B20",
-    "ws:you.maxBids": "B20",
   },
   /** A WS enum value: `ws:phase.kind.VALUE`. */
   wsValues: {},
@@ -114,8 +100,9 @@ export const NOT_IMPLEMENTED = {
 export const PENDING = [
   {
     at: "AdminDropCreate",
-    task: "B26",
-    change: "phases take a kind (1–5 phases, the last FINAL or LAST) and resets down to 10 s",
+    task: "B26b",
+    change:
+      "phases take a kind (1–5 phases, the last FINAL or LAST); fromS and resetS get upper caps",
   },
   {
     at: "AdminDropCreate",
@@ -124,7 +111,7 @@ export const PENDING = [
   },
   {
     at: "AdminDropCreate.maxDurationS",
-    task: "B26",
+    task: "B26b",
     change: "removed: admin create refuses maxDurationS",
   },
   {
@@ -143,24 +130,14 @@ export const PENDING = [
     change: "the bid decision ceiling is enforced",
   },
   {
-    at: "Config.defaultDrop",
-    task: "B26",
-    change: "a fifth default phase, LAST 0:10 from 60 min",
-  },
-  {
     at: "Config.links.shareHost",
-    task: "B23",
+    task: "B23e",
     change: "the share page is served",
   },
   {
     at: "DropDetail.maxDurationS",
-    task: "B26",
-    change: "always null (no hard stop)",
-  },
-  {
-    at: "DropDetail.registrationClosesAt",
-    task: "B20",
-    change: "joining no longer closes at the start",
+    task: "B26b",
+    change: "always null",
   },
   {
     at: "DropStatus",
@@ -180,7 +157,7 @@ export const PENDING = [
   },
   {
     at: "GET /drops/{dropId}/share 200",
-    task: "B23",
+    task: "B23e",
     change: "url is the share page, https://<shareHost>/d/DR-XXXXX with no query (no sharer id)",
   },
   {
@@ -200,13 +177,8 @@ export const PENDING = [
       "publish no longer waits for a funding gate (start at least 30 minutes away stays B25's call)",
   },
   {
-    at: "POST /admin/drops/{dropId}/{action}",
-    task: "B26",
-    change: "no safety stop: resume's deadline isn't capped",
-  },
-  {
     at: "POST /awards/{dropId}/claim",
-    task: "B23",
+    task: "B23d",
     change: "the recipient's name typed at the claim for phone accounts",
   },
   {
@@ -216,15 +188,13 @@ export const PENDING = [
   },
   {
     at: "POST /drops/{dropId}/bids",
-    task: "B20",
-    change:
-      "no ON_BREAK or LIMIT_REACHED_* while safer play is off; NO_BIDS_LEFT at the ladder's length",
+    task: "B20c",
+    change: "no ON_BREAK or LIMIT_REACHED_* while safer play is off",
   },
   {
     at: "POST /drops/{dropId}/registrations",
-    task: "B20",
-    change:
-      "joins while LIVE before deadlineAt; JOIN_CLOSED no longer covers 'already started'; the check order; no limit checks while safer play is off",
+    task: "B20c",
+    change: "no limit checks while safer play is off",
   },
   {
     at: "POST /live/ticket",
@@ -234,12 +204,12 @@ export const PENDING = [
   },
   {
     at: "POST /me/break",
-    task: "B20",
+    task: "B20c",
     change: "409 FLAG_OFF while safer play is off",
   },
   {
     at: "PUT /me/limits",
-    task: "B20",
+    task: "B20c",
     change: "409 FLAG_OFF while safer play is off",
   },
   {
@@ -247,6 +217,11 @@ export const PENDING = [
     task: "B22",
     change:
       "smsReminders on by default for accounts not made by sign-up (sign-up sets it from its switch)",
+  },
+  {
+    at: "Winner.deliveryPhotoUrl",
+    task: "B23c",
+    change: "set while the winner consents (PUT /awards/{dropId}/photo-consent)",
   },
   {
     at: "openapi.yaml",
@@ -263,16 +238,6 @@ export const PENDING = [
     at: "ws:postponed",
     task: "B25",
     change: "no longer ends the drop: a new start, entries carried over",
-  },
-  {
-    at: "ws:registered",
-    task: "B20",
-    change: "also while LIVE, after late joins",
-  },
-  {
-    at: "ws:resumed",
-    task: "B26",
-    change: "no safety stop: the deadline isn't capped",
   },
   {
     at: "ws:snapshot",
