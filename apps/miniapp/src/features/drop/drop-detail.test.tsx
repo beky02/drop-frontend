@@ -421,6 +421,27 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
     expect(screen.getByText("LIVE")).toBeInTheDocument();
   });
 
+  it("joined with alerts on: 'we'll remind you' only while the start is more than 15 minutes away (0.13.21)", async () => {
+    const joined = (minutes: number) => (mock: ReturnType<typeof createMockApi>) => {
+      mock.db.myDrops[lgTv] = {
+        registeredAt: new Date().toISOString(),
+        entryPaidSantim: 1000,
+        bidsUsed: 0,
+        spentSantim: 1000,
+      };
+      mock.db.me.preferences.smsReminders = true;
+      mock.db.drops[lgTv]!.startAt = new Date(Date.now() + minutes * 60_000).toISOString();
+    };
+    const first = await open(`id=${lgTv}`, joined(120));
+    await run(300);
+    expect(screen.getByText(/^Entry paid · starts .+ · we'll remind you$/)).toBeInTheDocument();
+    first.view.unmount();
+    await open(`id=${lgTv}`, joined(10));
+    await run(300);
+    expect(screen.getByText(/^Entry paid · starts /)).toBeInTheDocument();
+    expect(screen.queryByText(/we'll remind you/)).toBeNull();
+  });
+
   it("a paused drop shows no LIVE pill (review D2)", async () => {
     await open(`id=${galaxy}`, (mock) => {
       mock.db.drops[galaxy]!.status = "PAUSED";

@@ -171,6 +171,18 @@ describe("You're in (C4, F27c AC 2)", () => {
     expect(screen.queryByText(/^The drop starts/)).toBeNull();
   });
 
+  it("alerts on but 15 minutes or less to the start (0.13.21: no SMS for a join after T−15): the start, no promise", async () => {
+    await open(lgTv, {
+      prepare: (mock) => {
+        joinedIn(mock, lgTv);
+        mock.db.me.preferences.smsReminders = true;
+        mock.db.drops[lgTv]!.startAt = new Date(Date.now() + 10 * 60_000).toISOString();
+      },
+    });
+    expect(screen.getByText(/^The drop starts .+\.$/)).toBeInTheDocument();
+    expect(screen.queryByText("We'll text you 15 minutes before it starts.")).toBeNull();
+  });
+
   it("with drop alerts off: no SMS promise, the start instead", async () => {
     await open(lgTv, {
       prepare: (mock) => {

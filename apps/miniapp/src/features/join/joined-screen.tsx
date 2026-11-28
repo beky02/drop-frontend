@@ -34,6 +34,7 @@ import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { useToasts } from "../../state/toasts";
 import { useShareDrop } from "../drop/use-share";
+import { remindsBeforeStart } from "./sms-reminder";
 
 export interface JoinedDeps {
   api?: ApiClient;
@@ -314,12 +315,14 @@ function Sub({
   const t = useT("join");
   const dateLine = useDateLine();
   const now = useNow(1000);
-  const when = dateLine(startAt, serverNow(now, offset) ?? Date.parse(startAt));
+  const server = serverNow(now, offset);
+  const when = dateLine(startAt, server ?? Date.parse(startAt));
   return (
     <p className="mt-s-1 min-h-[1lh] text-body-s text-text-3">
       {smsReminders === null
         ? null
-        : smsReminders
+        : // The SMS only for a join more than 15 minutes before the start (0.13.21).
+          remindsBeforeStart(smsReminders, startAt, server)
           ? t("joined.doneSub")
           : t("joined.sub", { when })}
     </p>

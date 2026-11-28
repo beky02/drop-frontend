@@ -8,6 +8,7 @@ import type { Schemas } from "@drop/api";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { Button, StickyActionBar } from "@drop/ui/kit";
 import Link from "next/link";
+import { remindsBeforeStart } from "../join/sms-reminder";
 import type { DetailBar as Bar } from "./cta";
 
 export function DetailBar({
@@ -92,7 +93,8 @@ export function DetailBar({
           note={
             drop.postponedFromStartAt
               ? t("noteMoved", { when })
-              : smsReminders
+              : // "we'll remind you" only while the start is more than 15 minutes away (0.13.21).
+                remindsBeforeStart(smsReminders, drop.startAt, nowMs)
                 ? t("noteIn", { when })
                 : t("noteInQuiet", { when })
           }
