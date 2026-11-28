@@ -14,6 +14,7 @@ import { holdRequests } from "./welcome";
 
 export const LIVE_STATES = [
   "joined",
+  "joined-toast",
   "outbid",
   "leading",
   "placing",
@@ -140,6 +141,20 @@ const button = (page: Page, state: string) =>
 const tone = (page: Page, value: string) =>
   expect(page.locator(`[data-tone="${value}"]`)).toBeVisible();
 
+/** The regex-safe form of a message's text. */
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * The `phase.soon` banner for `phase` in the room's live region: `live.phaseBanner` with that phase's word and any time
+ * (review S3: the bare phase word alone also matches the phase line and "Last call").
+ */
+const banner = (page: Page, copy: (typeof MESSAGES)[Locale], phase: string) => {
+  const [before, after] = copy.live.phaseBanner.split("{phase}") as [string, string];
+  const pattern = `^${literal(before)}${literal(phase)}${literal(after)
+    .replace(literal("{time}"), "\\d+:\\d\\d")
+    .replace(literal("{reset}"), "\\d+:\\d\\d")}$`;
+  return expect(page.getByRole("status").getByText(new RegExp(pattern))).toBeVisible();
+};
+
 /** The drop's phases with their names (B26): the room's Last call is a fifth phase, LAST at 0:10. */
 const PHASES_WITH_LAST = [
   { fromS: 0, resetS: 300, kind: "WARMUP" },
@@ -197,6 +212,55 @@ export async function reachLiveState(
       await tone(page, "joined");
       return opened;
     }
+    case "joined-toast": {
+      // The live join (C2 over Detail, F27b) into the room with its toast (design-spec §2.8: "Paying puts the user
+      // straight into the room, with the toast"). Not in the drop first: Detail follows the lobby; once paid, the room.
+      await presetLocale(page, locale);
+      await page.addInitScript(() => window.sessionStorage.setItem("drop.mocks.demo", "off"));
+      const scope = scopeFor(testInfo);
+      await useLiveScope(page, scope);
+      const live = fakeLive(request, scope);
+      await live.reset();
+      const story = liveStory({ dropId: LIVE_DROP, startedAtMs: Date.now() - AT * 1000 });
+      await live.reply(LIVE_DROP, [story.lobby(3411, AT)]);
+      const held = await holdRequests(page, `/drops/${LIVE_DROP}`);
+      await page.goto(`/drop/?id=${LIVE_DROP}&sheet=join`);
+      await held.held();
+      await page.waitForFunction(() => window.__dropMocks?.ready === true);
+      await page.evaluate((drop) => {
+        delete window.__dropMocks!.db.myDrops[drop];
+      }, LIVE_DROP);
+      await held.release();
+      const sheet = page.getByRole("dialog", { name: copy.join.sheet.liveTitle });
+      await expect(sheet).toBeVisible();
+      // Paid, every sub gets the room: the joined user's snapshot and `you` (no bid yet).
+      const snapshot = story.snapshot(3411, AT);
+      await live.reply(LIVE_DROP, [
+        { ...snapshot, recentBids: othersOnly(snapshot.recentBids), leaderHandle: "Meron_19" },
+        story.you(3411, AT, {
+          bidsUsed: 0,
+          spentSantim: 1000,
+          nextBidNumber: 1,
+          nextFeeSantim: 200,
+        }),
+      ]);
+      // Every URL from the tap on: the room once, never bounced back to the sheet by the lobby it followed before
+      // (review L3; the client asks for the room when the room follows the drop, F23a).
+      const urls: string[] = [];
+      page.on("framenavigated", (frame) => {
+        if (frame === page.mainFrame()) urls.push(frame.url());
+      });
+      await sheet
+        .getByRole("button", { name: copy.join.sheet.payLive.replace("{entry}", "ETB 10") })
+        .click();
+      await expect(page).toHaveURL(new RegExp(`/drop/live/\\?`));
+      await toast(page, new RegExp(copy.join.sheet.toastTitle.replace(".", "\\.")));
+      await button(page, "ready");
+      await tone(page, "joined");
+      expect(urls.some((url) => url.includes("/drop/live/"))).toBe(true);
+      expect(urls.filter((url) => url.includes("sheet=join"))).toEqual([]);
+      return { story, live };
+    }
     case "outbid":
     case "banner-final": {
       const opened = await room({
@@ -209,7 +273,7 @@ export async function reachLiveState(
       const now = nowS(story);
       // 60 s before the final phase (contract `phase.soon`).
       await live.push({ ...story.phaseSoon(3411, now, 3), at: story.at(now + 60) });
-      await expect(page.getByText(/Final phase in|መጨረሻ/).first()).toBeVisible();
+      await banner(page, copy, copy.common.phaseFinal);
       return opened;
     }
     case "leading":
@@ -297,7 +361,7 @@ export async function reachLiveState(
         newResetS: 10,
         at: story.at(now + 60),
       });
-      await expect(page.getByText(/Last call phase in|የመጨረሻ ጥሪ/).first()).toBeVisible();
+      await banner(page, copy, copy.common.phaseLast);
       return opened;
     }
     case "demo-low": {

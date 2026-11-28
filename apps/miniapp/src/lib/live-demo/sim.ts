@@ -212,7 +212,7 @@ export function lobbyOf(
     phase: {
       index,
       // The last phase is FINAL; the ones before it in order (B26's `kind`).
-      kind: demoKindAt(index, view.phases.length),
+      kind: view.phases[index]?.kind ?? demoKindAt(index, view.phases.length),
       resetS: snapshot.resetS ?? view.phases[index]?.resetS ?? 0,
     },
     nextPhaseAt: snapshot.nextPhaseAt,

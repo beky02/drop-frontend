@@ -65,7 +65,10 @@ function ToneLine({ tone }: { tone: RoomTone }) {
   const text = useToneText(tone);
   if (text === null) return null;
   const look = lookOf(tone);
-  const Icon = look === "green" ? CheckIcon : look === "amber" ? ArrowUpIcon : InfoIcon;
+  // Phase 1's demo-low line offers no action (no top-up, O30): the info icon, not the "bid back" arrow (review D7).
+  const offersAction = !(tone.kind === "low" && tone.demo);
+  const Icon =
+    look === "green" ? CheckIcon : look === "amber" && offersAction ? ArrowUpIcon : InfoIcon;
   return (
     <p
       data-tone={tone.kind}

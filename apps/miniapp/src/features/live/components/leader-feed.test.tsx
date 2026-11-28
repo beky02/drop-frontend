@@ -2,6 +2,7 @@
 // otherwise), "(you)" on the user's own rows, three rows newest first, ages on the server's clock, no full number; the
 // tone lines from the server's two answers.
 import { I18nProvider } from "@drop/i18n";
+import { InfoIcon } from "@drop/ui";
 import { render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -105,6 +106,19 @@ describe("LeaderBlock (F28a AC6)", () => {
   ])("the %o line", (tone, text) => {
     renderCopy(<LeaderBlock leader={null} bidCount={0} tone={tone} />);
     expect(document.querySelector("[data-tone]")?.textContent?.replaceAll(NBSP, " ")).toBe(text);
+  });
+
+  it("phase 1's demo-low line takes the info icon: it offers no action, so no 'bid back' arrow (review D7)", () => {
+    renderCopy(
+      <LeaderBlock
+        leader={null}
+        bidCount={0}
+        tone={{ kind: "low", demo: true, feeSantim: 1000 }}
+      />,
+    );
+    const shown = document.querySelector("[data-tone] svg")!.innerHTML;
+    const info = render(<InfoIcon />).container.querySelector("svg")!.innerHTML;
+    expect(shown).toBe(info);
   });
 
   it("phase 2's low line has no approved copy: no line", () => {

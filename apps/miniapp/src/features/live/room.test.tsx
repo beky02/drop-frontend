@@ -90,7 +90,7 @@ async function open(options: Parameters<typeof renderLiveRoom>[1] = {}) {
 }
 
 describe("the live room from the server's state (F06a)", () => {
-  it("C5: outbid by Meron_19, Bid back · ETB 10, next and then, spent of the max, the last five bids", async () => {
+  it("C5: outbid by Meron_19, Bid back · ETB 10, next and then, spent of the max, the last three bids", async () => {
     world();
     serve(fake, DROP, [
       story.snapshot(3411, AT),
@@ -118,16 +118,20 @@ describe("the live room from the server's state (F06a)", () => {
     ["the snapshot's mask, not the row's", "+251 9•• ••• •19", null, "+251 9•• ••• •19"],
     // The leader opted out: null on the snapshot is "Verified · number hidden", whatever a row still says.
     ["null: number hidden, not the row's", null, "+251 9•• ••• •19", "Verified · number hidden"],
+    // A server that leaves the field out: the newest row's mask when that row is the leader's (review Q7).
+    ["absent: the leader's own newest row", undefined, "+251 9•• ••• •19", "+251 9•• ••• •19"],
   ] as const)(
     "the leader's mask is the snapshot's leaderPhoneMask (only if they opted in): %s (F28a AC6)",
     async (_, leaderPhoneMask, rowMask, shown) => {
       world();
       const snapshot = story.snapshot(3411, AT);
+      const withoutMask = { ...snapshot };
+      delete withoutMask.leaderPhoneMask;
       serve(fake, DROP, [
         {
-          ...snapshot,
+          ...withoutMask,
           recentBids: snapshot.recentBids.map((row) => ({ ...row, phoneMask: rowMask })),
-          leaderPhoneMask,
+          ...(leaderPhoneMask === undefined ? {} : { leaderPhoneMask }),
         },
         story.you(3411, AT, { bidsUsed: 4, nextBidNumber: 5, nextFeeSantim: 1000 }),
       ]);
@@ -138,6 +142,25 @@ describe("the live room from the server's state (F06a)", () => {
       if (leaderPhoneMask === null) expect(leader).not.toHaveTextContent("•19");
     },
   );
+
+  it("no leaderPhoneMask and the newest row isn't the leader's: number hidden, never another bidder's mask (Q7)", async () => {
+    world();
+    const snapshot = story.snapshot(3411, AT);
+    delete snapshot.leaderPhoneMask;
+    // The newest row (3411, Meron_19's) is now Abel_77's, masked; the snapshot still names Meron_19.
+    const rows = snapshot.recentBids.map((row, i, all) =>
+      i === all.length - 1 ? { ...row, handle: "Abel_77", phoneMask: "+251 9•• ••• •77" } : row,
+    );
+    serve(fake, DROP, [
+      { ...snapshot, recentBids: rows, leaderHandle: "Meron_19" },
+      story.you(3411, AT, { bidsUsed: 4, nextBidNumber: 5, nextFeeSantim: 1000 }),
+    ]);
+    await open();
+    const leader = screen.getByRole("region", { name: "Leading now" });
+    expect(leader).toHaveTextContent("Meron_19");
+    expect(leader).toHaveTextContent("Verified · number hidden");
+    expect(leader).not.toHaveTextContent("•77");
+  });
 
   it("a newer bid by someone else shows outbid at once (AC 2; the haptic is F28b's)", async () => {
     world();

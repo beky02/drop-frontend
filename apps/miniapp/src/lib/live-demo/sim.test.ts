@@ -23,6 +23,7 @@ import {
   type SimulatedDrop,
 } from "./sim";
 import { liveStory } from "@drop/live/testing";
+import { demoKindAt } from "./phase-kinds";
 
 const DROP = FIXTURE_IDS.galaxy;
 /** The fast drop's start: "Run a drop" is tapped the lead before it. */
@@ -604,6 +605,28 @@ describe("the sim for a user who hasn't joined (F23a)", () => {
     expect(lobby?.type === "lobby" && lobby.phase.kind).toBe(
       snapshot.phases[snapshot.phaseIndex!]!.kind,
     );
+  });
+
+  it("the lobby keeps a phase's own kind, and five phases without kinds never repeat one (review C1/L6)", () => {
+    const named = {
+      ...viewAt("LIVE"),
+      phases: SIM_PHASES.fast.map((p) => ({ ...p, kind: "HOT" as const })),
+    };
+    const [lobby] = replyOf(freshDb(), DROP, named, T);
+    expect(lobby?.type === "lobby" && lobby.phase.kind).toBe("HOT");
+    expect([0, 1, 2, 3, 4].map((i) => demoKindAt(i, 5))).toEqual([
+      "WARMUP",
+      "HEATING",
+      "HOT",
+      "FINAL",
+      "LAST",
+    ]);
+    expect([0, 1, 2, 3].map((i) => demoKindAt(i, 4))).toEqual([
+      "WARMUP",
+      "HEATING",
+      "HOT",
+      "FINAL",
+    ]);
   });
 
   it("a push: lifecycle messages pass, bids never; a lobby after started; ticks at most once a second", () => {

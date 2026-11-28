@@ -135,6 +135,26 @@ describe("roomState (F28a AC3)", () => {
     expect(state.hint).toEqual({ key: "topupStatus", balanceSantim: 400, feeSantim: 1000 });
   });
 
+  it("top-ups on (phase 2), the final phase: no top-up offered, nothing to tap (design-spec §8.6; review S4)", () => {
+    const state = player(
+      room({ topup: true, phaseIndex: 3, phaseCount: 4 }, { balanceSantim: 400 }),
+    );
+    expect(state.button).toEqual({ state: "topup", paused: true });
+    expect(state.hint).toEqual({ key: "finalTopupPaused" });
+  });
+
+  it("a bid in flight stays locked over offline, 0:00 and a pause until its answer (review Q8)", () => {
+    for (const input of [
+      { connection: "offline" as const },
+      { remainingMs: 0 },
+      { status: "PAUSED" as const },
+    ]) {
+      expect(player(room({ ...input, sending: true })).button, JSON.stringify(input)).toEqual({
+        state: "sending",
+      });
+    }
+  });
+
   it("top-ups on (phase 2): the top-up button naming the smallest chip that covers the shortfall", () => {
     const state = player(room({ topup: true }, { balanceSantim: 400 }));
     expect(state.button).toMatchObject({ state: "topup" });

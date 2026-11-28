@@ -5,6 +5,7 @@
 // sheet opens in the room (O38), so a first bid goes on its tap.
 import type { APIRequestContext, Page, TestInfo } from "@playwright/test";
 import { DEMO_ROOMS, demoRoom, type DemoRoomName } from "../packages/live/src/testing/index";
+import { dropCode } from "../packages/api/src/mocks/areas/drops/fixtures";
 import { OPERATIONS } from "../packages/api/src/mocks/operations";
 import {
   DEMO_PANEL_STATES,
@@ -518,8 +519,8 @@ test("a reload mid-drop and a fresh fake live server: the room shows the drop, n
   expect((await fake.state()).violations).toEqual([]);
 });
 
-/** This drop's result, by id or by its code (the V2 room links by code when the drop has one, F23b). */
-const RESULT_URL = new RegExp(`/drop/result/\\?(id=${LIVE_DROP}|code=DR-)`);
+/** This drop's result, by its id or its own code (the V2 room links by code when the drop has one, F23b). */
+const RESULT_URL = new RegExp(`/drop/result/\\?(id=${LIVE_DROP}|code=${dropCode(LIVE_DROP)})(&|$)`);
 
 /** Home with the demo panel, in the test's own fake live scope (fresh). */
 async function openHome(page: Page, request: APIRequestContext, testInfo: TestInfo) {
