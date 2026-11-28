@@ -114,22 +114,37 @@ test("the live app reads drop-backend's /config at boot: phone login on, demo mo
 });
 
 test("the live app's Home lists drop-backend's drops", async ({ page }) => {
-  const lists = page.waitForResponse((response) => response.url().startsWith(`${API}/drops?`));
+  // V2 Home reads several lists (live, upcoming…; F26a): every answer, whichever comes first or is empty.
+  const answers: { search: string; status: number; items: { product: { name: string } }[] }[] = [];
+  page.on("response", async (response) => {
+    if (!response.url().startsWith(`${API}/drops?`)) return;
+    const body = response.ok()
+      ? ((await response.json()) as { items: { product: { name: string } }[] })
+      : null;
+    answers.push({
+      search: new URL(response.url()).search,
+      status: response.status(),
+      items: body?.items ?? [],
+    });
+  });
   await page.goto("/");
-  const answer = await lists;
-  expect(answer.status()).toBe(200);
-  const { items } = (await answer.json()) as { items: { product: { name: string } }[] };
-  console.log(`GET ${new URL(answer.url()).search}: ${items.length} drop(s)`);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  expect(items.length, "no drops: seed drop-backend first (`make seed`, README)").toBeGreaterThan(
+  await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
+  await expect.poll(() => answers.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+  for (const { search, status, items } of answers) {
+    console.log(`GET ${search}: ${status}, ${items.length} drop(s)`);
+    expect(status, search).toBe(200);
+  }
+  const listed = answers.flatMap((answer) => answer.items);
+  expect(listed.length, "no drops: seed drop-backend first (`make seed`, README)").toBeGreaterThan(
     0,
   );
   // The app shows what the server listed.
-  await expect(page.getByText(items[0]!.product.name).first()).toBeVisible();
+  await expect(page.getByText(listed[0]!.product.name).first()).toBeVisible();
 });
 
-test("F26a: V2 Home on drop-backend — each card priced from the server's fee; Your drops and winners wait for B22/B23", async ({
+test("F26a: V2 Home on drop-backend — each card priced from the server's fee; Your drops waits for B22; Recent winners from GET /winners (0.13.10)", async ({
   page,
+  request,
 }) => {
   const answers = new Map<string, { items: { entryFeeSantim: number; status: string }[] }>();
   page.on("response", async (response) => {
@@ -154,9 +169,14 @@ test("F26a: V2 Home on drop-backend — each card priced from the server's fee; 
       expect([...fees].some((fee) => cta.replace(/\s/g, " ").endsWith(fee))).toBe(true);
     console.log(`Starting soon CTAs: ${ctas.join(" | ")}`);
   }
-  // Not built yet on the server (live mode never sends them): the sections stay hidden, no error on screen.
+  // Not built yet on the server (live mode never sends it): the section stays hidden, no error on screen.
   await expect(page.getByRole("region", { name: "Your drops" })).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Recent winners" })).toHaveCount(0);
+  // 0.13.10 (B23a) serves GET /winners: Recent winners shows when the server has a won drop (the seed has one).
+  const winners = (await (await request.get(`${API}/winners`)).json()) as { items: unknown[] };
+  console.log(`GET /winners: ${winners.items.length} winner(s)`);
+  await expect(page.getByRole("region", { name: "Recent winners" })).toHaveCount(
+    winners.items.length > 0 ? 1 : 0,
+  );
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
@@ -331,7 +351,7 @@ test("a replay of the app's join with its own key is the stored answer, and noth
   expect(detail.isRegistered).toBe(true);
 });
 
-// No drop a new account can bid in during a run: until B20 joining closes at the start (so the seed's LIVE drop
-// can't be joined), and an admin-made drop must start at least 30 minutes ahead (the create guardrail). Written once
-// B20 serves joining a live drop. The smoke never fakes a bid or a drop.
-test.skip("the new account bids in a live drop it joined (B20: joining a live drop)", async () => {});
+// No drop a new account can bid in during a run. 0.13.13 (B20a) serves joining a live drop, but the seed's LIVE drop
+// ends a few minutes after `make seed`, and an admin-made drop must start at least 30 minutes ahead (the create
+// guardrail). Written once the dev seed can start a drop on demand. The smoke never fakes a bid or a drop.
+test.skip("the new account joins a live drop and bids (needs a live drop on demand in drop-backend's dev seed)", async () => {});
