@@ -45,6 +45,8 @@ luck, jackpot, win big.
 - **28 Nov 2026, the owner (F30b):** My drops' won, lost, cancelled (the board's line) and no-winner chip lines, the
   upcoming section's label and the forfeited-win line (Amharic drafted by the lane, to the native review; checked by
   machine against what the owner saw). The no-bids cancelled line and the no-winner line wait for their Amharic.
+- **28 Nov 2026, the owner (F32):** the inbox's outbid, refund and moved rows and the DROP_POSTPONED SMS (Amharic to
+  the native review), checked by machine.
 
 ## 1. Join sheet (C2) and You're in (C4)
 
@@ -198,16 +200,16 @@ luck, jackpot, win big.
 | `dropCard.movedOpen` | Moved to {when} | ወደ {when} ተላልፏል | approved (the owner, 27 Nov 2026) | O6; card for someone who hasn't joined (no entry to mention) |
 | `join.moved` | Moved from {from}. If it moves again, your entry carries over and isn't refunded. | ከ{from} ተላልፏል። እንደገና ቢተላለፍ መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም። | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O28: the join sheet on a postponed drop says it plainly. TODO(am-review) |
 | `waitingRoom.moved` | This drop moved to {when}. Your entry carries over and isn't refunded, even if you can't make the new time. | ይህ ጨረታ ወደ {when} ተላልፏል። በአዲሱ ሰዓት መገኘት ባይችሉም መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም። | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | O6/O28: banner on WS `postponed`, above the new countdown. TODO(am-review) |
-| `notifications.moved` · `movedSub` | {product} moved to {when} · Your entry carries over and isn't refunded | {product} ወደ {when} ተላልፏል · መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም | pending | O6: inbox row (DROP_POSTPONED); opens the waiting room |
-| SMS (DROP_POSTPONED) | DROP: {product} moved to {when}. Your entry carries over and isn't refunded. | DROP፦ {product} ወደ {when} ተላልፏል። መግቢያዎ ይቆያል፤ አይመለስም። | pending | O6; sent by drop-backend (B25), wording approved here. Amharic SMS is 70 characters a segment. TODO(am-review) |
+| `notifications.moved` · `movedSub` | {product} moved to {when} · Your entry carries over and isn't refunded | {product} ወደ {when} ተላልፏል · መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | O6: inbox row (DROP_POSTPONED); opens the waiting room |
+| SMS (DROP_POSTPONED) | DROP: {product} moved to {when}. Your entry carries over and isn't refunded. | DROP፦ {product} ወደ {when} ተላልፏል። መግቢያዎ ይቆያል፤ አይመለስም። | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | O6; sent by drop-backend (B25), wording approved here. Amharic SMS is 70 characters a segment. TODO(am-review) |
 | `how.before.2` (today's app) | The entry fee isn't refunded, unless the drop is cancelled or postponed. | ጨረታው ካልተሰረዘ ወይም ካልተራዘመ በስተቀር የመግቢያ ክፍያ አይመለስም። | removed | wrong now: a postponed drop keeps the entry, no refund (O6) |
 
 ## 9. Notifications (H3) and SMS
 
 | key | en | am | status | note |
 |---|---|---|---|---|
-| `notifications.outbid` | {handle} outbid you on {product} · Bid back · ETB {fee} | በ{product} ጨረታ በ{handle} ተበልጠዋል · መልሰው ይጫረቱ · ETB {fee} | pending | 02-rules §14 (en only); am passive, no gendered verb about the other player. TODO(am-review) |
-| `notifications.refund` | {product} drop was cancelled · ETB {refund} is back in your balance | የ{product} ጨረታ ተሰርዟል · ETB {refund} ወደ ቀሪ ሂሳብዎ ተመልሷል | pending | in-app + SMS; the handoff says "in your wallet", drafted as "balance" to match the result screen |
+| `notifications.outbid` | {handle} outbid you on {product} · Bid back · ETB {fee} | በ{product} ጨረታ በ{handle} ተበልጠዋል · መልሰው ይጫረቱ · ETB {fee} | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | 02-rules §14 (en only); am passive, no gendered verb about the other player. TODO(am-review) |
+| `notifications.refund` | {product} drop was cancelled · ETB {refund} is back in your balance | የ{product} ጨረታ ተሰርዟል · ETB {refund} ወደ ቀሪ ሂሳብዎ ተመልሷል | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | in-app + SMS; the handoff says "in your wallet", drafted as "balance" to match the result screen |
 | `notifications.topup` | ETB {amount} added to your wallet · telebirr | ETB {amount} ወደ ዋሌትዎ ገብቷል · telebirr | pending | phase 2 only (no top-ups in phase 1) |
 
 The postpone inbox row and SMS are in §8.
