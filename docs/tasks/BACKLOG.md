@@ -71,10 +71,10 @@ touch. Proposed for F12. Not decided yet.
   Admin create's 201 carries the drop's `code` and the product's category and sizes. F11's V1 line "Products CRUD
   with reference-price evidence upload" is out unless the owner reopens it at F11's scope (then a contract request).
 - [x] **F28a (the V2 live room)** merged 28 Nov (`cc8892b`) after porting `e2e/live-demo.spec.ts` to the V2 room.
-- [ ] **Real-backend smoke on main, 28 Nov 2026 (drop-backend 87f2b41, 0.13.13):** `/config` at boot passes. The dev
-  database needed `make migrate` (0015, 0016: the drop list answered 500 before). Home's list then reads 0 drops: the
-  seed drop is from an earlier day, so sign-up, join and bid didn't run. Asked drop-backend's PM for a way to schedule
-  a fresh dev drop; rerun `pnpm smoke` then.
+- [x] **Real-backend smoke on main, 28 Nov 2026 (drop-backend 87f2b41, 0.13.13): 7 passed, 1 skipped.** `/config`, Home's
+  list priced from the server, sign-up and login with the sink's code, the app's join through You're in, the join replay
+  charging nothing more. The bid step stays skipped until main syncs 0.13.13 (F37). The owner OK'd wiping drop-backend's
+  dev database for a fresh seed; a fresh database needs `make migrate` before `make dev` (drop-backend's B27b fixes it).
 - [ ] **Tooling: the mini-app typecheck reads stale `.next/types`.** A long-running `pnpm dev` in the main checkout left
   `.next/types/validator.ts` naming the removed `app/settings/page.js`, so `tsc` failed after F30a until `next typegen`.
   Make `typecheck` run `next typegen && tsc --noEmit` (or exclude `.next/types` from tsconfig and run typegen in build).
