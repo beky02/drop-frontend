@@ -62,12 +62,13 @@ backend). Each screen task from F25 on adds its own flow to `e2e/live-backend.sm
    ```
 
    ```bash
-   cd ../drop-backend && make seed
+   cd ../drop-backend && make seed-drop
    ```
 
-   `make dev` needs Docker and ports 5432, 6379, 9090 and 9091 free. `make seed` adds the drop the new account
-   joins (and turns paid bidding on for dev).
-2. In this repo:
+   `make dev` needs Docker and ports 5432, 6379, 9090 and 9091 free (or set `POSTGRES_HOST_PORT` in drop-backend's
+   `.env`), and it applies drop-backend's migrations before the API starts (B27b). Run `make seed-drop` right before
+   each smoke: it adds a SCHEDULED drop starting in 5 minutes (`MINUTES=…` to change it) and a LIVE drop with two seed
+   bids, prints both codes, and runs `make seed` first when the database is empty.
 
    ```bash
    pnpm smoke
