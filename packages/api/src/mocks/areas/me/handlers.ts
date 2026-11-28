@@ -3,7 +3,8 @@ import { problemResponse, serve } from "../../respond";
 import { badAmount, type HandlerKit } from "../kit";
 import { DAY } from "../sample";
 import { consentRequiredOf } from "./fixtures";
-import { hideChecklist, myDropsPage } from "./store";
+import { handleReason, heldByAnother } from "../auth/store";
+import { hideChecklist, myDropsPage, otherHandles, renameLocked } from "./store";
 import type { OPERATIONS } from "./operations";
 
 const BREAKS = { "24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY } as const;
@@ -127,13 +128,36 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
       }),
     ),
 
-    // Once per 30 days (B22's `handleChangeableAt`): the mock changes it and says when the next change is allowed.
+    // O13 (0.13.8): once per 30 days, a case-only rename counts, never around a joined drop. After a key's stored 200
+    // (respond.ts replays it first), in the contract's order: the rule, LOCKED_LIVE, your own handle, TOO_SOON,
+    // another account's (ignoring case). An error is never stored: a retry with the key decides again.
     "PATCH /me/handle": http.patch("/me/handle", (info) =>
       serve(ctx, "PATCH /me/handle", info, async () => {
-        const { handle } = await info.request.json();
-        db().me.handle = handle;
+        const body: unknown = await info.request.json().catch(() => null);
+        const fields = body && typeof body === "object" ? Object.keys(body) : [];
+        const { handle } = (body ?? {}) as { handle?: unknown };
+        if (
+          fields.length !== 1 ||
+          typeof handle !== "string" ||
+          handle.length < 1 ||
+          handle.length > 64
+        )
+          return problemResponse(422, "VALIDATION");
+        const state = db();
+        const reason = handleReason(handle, state.config.handle);
+        if (reason) return problemResponse(422, "HANDLE_INVALID", { reason });
+        if (renameLocked(state, now().getTime())) return problemResponse(409, "HANDLE_LOCKED_LIVE");
+        if (handle === state.me.handle) return problemResponse(409, "HANDLE_TAKEN");
+        const next = state.me.handleChangeableAt;
+        if (next && Date.parse(next) > now().getTime())
+          return problemResponse(409, "HANDLE_CHANGE_TOO_SOON", { nextChangeAt: next });
+        if (heldByAnother(handle, state.me.handle, otherHandles(state)))
+          return problemResponse(409, "HANDLE_TAKEN");
+        state.formerHandles.push(state.me.handle);
+        state.me.handle = handle;
+        state.me.handleChangeableAt = at(30 * DAY);
         ctx.onUserChange?.();
-        return info.response(200).json({ handle, handleChangeableAt: at(30 * DAY) });
+        return info.response(200).json({ handle, handleChangeableAt: state.me.handleChangeableAt });
       }),
     ),
 

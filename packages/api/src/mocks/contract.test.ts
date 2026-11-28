@@ -205,8 +205,17 @@ const key = () => idempotencyHeader(newIdempotencyKey());
 const { galaxy, lgTv, won, lost } = FIXTURE_IDS;
 const drop = (dropId: string) => ({ params: { path: { dropId } } });
 
+/**
+ * The state a default request needs to succeed where the sample can't give it: the sample's user is in the live
+ * Galaxy drop, which locks a rename (0.13.8 HANDLE_LOCKED_LIVE, F30c), so the rename's default runs without it.
+ */
+const DEFAULT_STATE: Partial<Record<UserOperation, () => void>> = {
+  "PATCH /me/handle": () => delete mock.db.myDrops[FIXTURE_IDS.galaxy],
+};
+
 /** Sends an operation's request (its area's REQUESTS row by default) and returns the raw answer it got. */
 async function send(op: UserOperation, client: ApiClient = api, request = REQUESTS[op]) {
+  if (request === REQUESTS[op]) DEFAULT_STATE[op]?.();
   delete seen.response;
   await request(client);
   // Read through a cast: TypeScript can't see the fetch callback set it, and keeps the `delete` narrowing.
@@ -253,7 +262,10 @@ describe("coverage", () => {
             other === status ? named : "",
           )
           // "ALREADY_JOINED and a replay answer 200/201 before all of these" (0.13.0): a success, not this status's.
-          .replace(/\b[A-Z][A-Z_]{3,}\b(?= and a replay answer 2\d\d)/g, "");
+          .replace(/\b[A-Z][A-Z_]{3,}\b(?= and a replay answer 2\d\d)/g, "")
+          // "Checked after the body's rules (422 VALIDATION) and before the name (NAME_REQUIRED / NAME_LOCKED)" (the
+          // claim's 409, 0.13.16): the order of the checks names other answers' codes.
+          .replace(/\bChecked after [^.]*\./g, "");
         // Each code once: 0.13.0's join 409 names ON_BREAK and EXCLUDED twice (the order and the safer-play rule).
         const listed = [...new Set(own?.match(/\b[A-Z][A-Z_]{3,}\b/g) ?? [])].filter((word) =>
           ERROR_CODES.includes(word as ErrorCode),
@@ -977,6 +989,7 @@ describe("overrides", () => {
     "%s carries out the write, then loses the answer (NETWORK)",
     async (name) => {
       const { op } = SCENARIOS[name];
+      DEFAULT_STATE[op]?.();
       mock.use(name);
       const outcome = await REQUESTS[op](api).then(
         (result) => (result as { error?: unknown }).error,
@@ -1004,6 +1017,12 @@ describe("the mock's log (F23, security review SEC1)", () => {
       mock.log.filter((entry) => entry.op.startsWith("POST /auth/")).map((entry) => entry.body),
     );
     expect(bodies).not.toMatch(/\+251911234567|123456|mock-signup-token/);
+    // 0.13.16: a claim's typed name is never kept either (security SEC2).
+    await api.POST("/awards/{dropId}/claim", {
+      params: { path: { dropId: won }, header: key() },
+      body: { contactPhone: "+251911000042", recipientName: "Selam Tesfaye Abebe" },
+    });
+    expect(JSON.stringify(mock.log.map((entry) => entry.body))).not.toContain("Tesfaye Abebe");
     expect(bodies).toContain("+251 9•• ••• •67");
   });
 });

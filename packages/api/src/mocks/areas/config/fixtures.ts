@@ -20,9 +20,9 @@ export const createFixtures = () => ({ config: defaultConfig() });
  * the Ethiopic letters below; a handle is one script, starts with a letter, 3–16 long, at most 5 digits; a claim name
  * is 3–60 letters, spaces and . ' -, starting with a letter.
  */
-const ETHIOPIC =
+export const ETHIOPIC =
   "ሀ-ቈቊ-ቍቐ-ቖቘቚ-ቝበ-ኈኊ-ኍነ-ኰኲ-ኵኸ-ኾዀዂ-ዅወ-ዖዘ-ጐጒ-ጕጘ-ፚᎀ-ᎏⶀ-ⶖⶠ-ⶦⶨ-ⶮⶰ-ⶶⶸ-ⶾⷀ-ⷆⷈ-ⷎⷐ-ⷖⷘ-ⷞꬁ-ꬆꬉ-ꬎꬑ-ꬖꬠ-ꬦꬨ-ꬮ";
-const LATIN = "A-Za-z";
+export const LATIN = "A-Za-z";
 const HANDLE_PATTERN = `^(?!(?:[^0-9]*[0-9]){6})(?:[${LATIN}][${LATIN}0-9_]{2,15}|[${ETHIOPIC}][${ETHIOPIC}0-9_]{2,15})$`;
 const CLAIM_NAME_PATTERN = `^[${LATIN}${ETHIOPIC}][${LATIN}${ETHIOPIC} .'\\-]{2,59}$`;
 

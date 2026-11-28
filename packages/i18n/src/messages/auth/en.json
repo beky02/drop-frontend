@@ -1,1 +1,11 @@
-{}
+{
+  "nickL": "Nickname",
+  "nickChecking": "Checking…",
+  "nickFree": "This nickname is free",
+  "nickTaken": "This nickname is taken. Try another.",
+  "nickTooShort": "Use at least {min} characters.",
+  "nickTooLong": "Use at most {max} characters.",
+  "nickBadChars": "Use letters, numbers and _ only, starting with a letter.",
+  "nickMixed": "Use Amharic or English letters, not both.",
+  "nickNotAllowed": "This nickname isn't allowed. Try another."
+}

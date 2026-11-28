@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.14) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.16) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -17,9 +17,9 @@ export const NOT_IMPLEMENTED = {
   },
   /** A response: `GET /drops/{dropId}/bids 401`, or a component one: `#/components/responses/Name`. */
   responses: {
-    "GET /drops/{dropId}/bids 401": "B21",
-    "GET /drops/{dropId}/bids 403": "B21",
-    "GET /public/drops/{dropId}/log.csv 409": "B21",
+    "GET /drops/{dropId}/bids 401": "B21b",
+    "GET /drops/{dropId}/bids 403": "B21b",
+    "GET /public/drops/{dropId}/log.csv 409": "B21b",
     "POST /me/break 409": "B20c",
     "PUT /me/limits 409": "B20c",
   },
@@ -45,9 +45,6 @@ export const NOT_IMPLEMENTED = {
   properties: {
     "AdminApproval.startAt": "B25",
     "AdminDropRow.postponedFromStartAt": "B25",
-    "Claim.confirmedAt": "B23d",
-    "Claim.detailsEditable": "B23d",
-    "Claim.nameEditable": "B23d",
     "Claim.showDeliveryPhoto": "B23c",
     "DropSummary.postponedFromStartAt": "B25",
     "Me.entryFeeAcknowledged": "B20b",
@@ -60,7 +57,6 @@ export const NOT_IMPLEMENTED = {
     "Me.verification": "B22",
     "MyDropState.bids": "B23b",
     "PATCH /admin/claims/{dropId} body.publicPhotoUrl": "B23c",
-    "POST /awards/{dropId}/claim body.recipientName": "B23d",
     "Phase.kind": "B26b",
     "Preferences.homeChecklistHidden": "B22",
     "PreferencesPatch.homeChecklistHidden": "B22",
@@ -72,22 +68,16 @@ export const NOT_IMPLEMENTED = {
   values: {
     "AdminApproval.action.postpone": "B25",
     "ErrorCode.ENTRY_FEE_ACK_REQUIRED": "B20b",
-    "ErrorCode.NAME_LOCKED": "B23d",
-    "ErrorCode.NAME_REQUIRED": "B23d",
   },
   /** A WS message, by its `type`: `ws:lobby`, `ws:lobby.tick`. */
-  wsMessages: {
-    "ws:lobby": "B21",
-    "ws:lobby.tick": "B21",
-  },
+  wsMessages: {},
   /** A WS `$defs` entry that isn't a message: `ws:lobbyFields`. */
-  wsDefs: {
-    "ws:lobbyFields": "B21",
-  },
+  wsDefs: {},
   /** A WS property: `ws:snapshot.maxBids`, `ws:snapshot.phase.kind`. */
   wsProperties: {
-    "ws:paused.pausedAt": "B21",
-    "ws:paused.remainingMs": "B21",
+    "ws:lobbyFields.phase.kind": "B26b",
+    "ws:paused.pausedAt": "B21b",
+    "ws:paused.remainingMs": "B21b",
     "ws:phase.kind": "B26b",
     "ws:postponed.postponedFromStartAt": "B25",
     "ws:postponed.startAt": "B25",
@@ -126,7 +116,7 @@ export const PENDING = [
   },
   {
     at: "Config.bid",
-    task: "B21",
+    task: "B21c",
     change: "the bid decision ceiling is enforced",
   },
   {
@@ -146,13 +136,13 @@ export const PENDING = [
   },
   {
     at: "GET /drops/{dropId}/bids",
-    task: "B21",
+    task: "B21b",
     change:
       "while LIVE/PAUSED: 401 without a session, 403 NOT_REGISTERED without a registration; security becomes an optional bearer",
   },
   {
     at: "GET /public/drops/{dropId}/log.csv",
-    task: "B21",
+    task: "B21b",
     change: "409 INVALID_STATE until the drop ends",
   },
   {
@@ -167,13 +157,8 @@ export const PENDING = [
       "publish no longer waits for a funding gate (start at least 30 minutes away stays B25's call)",
   },
   {
-    at: "POST /awards/{dropId}/claim",
-    task: "B23d",
-    change: "the recipient's name typed at the claim for phone accounts",
-  },
-  {
     at: "POST /drops/{dropId}/bids",
-    task: "B21",
+    task: "B21c",
     change: "decided within 3 s or 503 with nothing stored (a statement timeout on the bid)",
   },
   {
@@ -185,12 +170,6 @@ export const PENDING = [
     at: "POST /drops/{dropId}/registrations",
     task: "B20c",
     change: "no limit checks while safer play is off",
-  },
-  {
-    at: "POST /live/ticket",
-    task: "B21",
-    change:
-      "a session is needed: no spectator tickets (401 without one); security becomes bearer only",
   },
   {
     at: "POST /me/break",
@@ -215,7 +194,7 @@ export const PENDING = [
   },
   {
     at: "openapi.yaml",
-    task: "B21",
+    task: "B21c",
     change: "a repeat while its key's first request runs answers 503 at once on every keyed route",
   },
   {
@@ -228,11 +207,6 @@ export const PENDING = [
     at: "ws:postponed",
     task: "B25",
     change: "no longer ends the drop: a new start, entries carried over",
-  },
-  {
-    at: "ws:snapshot",
-    task: "B21",
-    change: "no snapshot of a SCHEDULED, LIVE or PAUSED drop for a sub that isn't registered",
   },
 ] as const;
 

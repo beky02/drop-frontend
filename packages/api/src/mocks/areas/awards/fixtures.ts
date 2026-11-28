@@ -10,6 +10,10 @@ export function createFixtures({ at }: Sample) {
       dropId: FIXTURE_IDS.won,
       status: "UNCLAIMED",
       recipientName: "Selam Tesfaye",
+      // 0.13.16 (B23d): the KYC name, read-only; derived again at each answer (handlers.ts `fresh`).
+      nameEditable: false,
+      detailsEditable: true,
+      confirmedAt: null,
       contactPhone: OWN_PHONE,
       attempts: 0,
       lastAttemptAt: null,

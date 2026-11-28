@@ -4,7 +4,7 @@
 // changes no state; LOST lets the mock server answer, then drops the answer. Each request is logged once, with
 // the scenario's name.
 import { HttpResponse, http, type HttpHandler } from "msw";
-import type { ErrorCode } from "../problem";
+import { HANDLE_RULE_REASONS, type ErrorCode } from "../problem";
 import {
   OPERATIONS,
   USER_OPERATIONS,
@@ -99,6 +99,7 @@ const EXTRA_OWNER = {
   lateByMs: "TOO_LATE",
   breakUntil: "ON_BREAK",
   nextChangeAt: "HANDLE_CHANGE_TOO_SOON", // 0.13.8 (B16e)
+  reason: "HANDLE_INVALID", // the rule a handle breaks (F30c: each reason's line)
 } as const satisfies Partial<Record<keyof ProblemExtras, ErrorCode>>;
 
 /**
@@ -165,7 +166,10 @@ function checkOptions(name: string, scenario: Scenario, options: Record<string, 
     } else if (Object.hasOwn(EXTRA_OWNER, field)) {
       const owner = EXTRA_OWNER[field as keyof typeof EXTRA_OWNER];
       if (owner !== code) fail(`belongs to ${owner} only (contract, Problem)`);
-      if (field === "breakUntil" || field === "nextChangeAt") {
+      if (field === "reason") {
+        if (!(HANDLE_RULE_REASONS as readonly unknown[]).includes(value))
+          fail(`must be one of HANDLE_INVALID's reasons (${HANDLE_RULE_REASONS.join(", ")})`);
+      } else if (field === "breakUntil" || field === "nextChangeAt") {
         if (typeof value !== "string" || !RFC3339.test(value))
           fail("must be an RFC 3339 date-time");
       } else if (!Number.isSafeInteger(value) || (value as number) < 0) {

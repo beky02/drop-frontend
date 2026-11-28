@@ -1,14 +1,14 @@
 "use client";
 
 // Me's profile card (V2Me §1.2; boards.md): the avatar's initial, the handle, the user's own masked number, how the
-// account was proved, then the stats tiles (balance, drops joined, wins) and the smart button. The number is only
+// account was proved, the ✎ that opens the rename sheet (F30c), then the stats tiles (balance, drops joined, wins) and the smart button. The number is only
 // ever the server's mask: `phoneMaskedOwn` (the last 3, O15), else `phoneMasked` while B22 doesn't serve it (rule 9).
 import type { Schemas } from "@drop/api";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { noBreak } from "@drop/ui";
 import type { ReactNode } from "react";
 import { ShellLink } from "../../../shell/shell-link";
-import { CheckIcon } from "./me-icons";
+import { CheckIcon, PencilIcon } from "./me-icons";
 
 type Me = Schemas["Me"];
 
@@ -48,6 +48,7 @@ export function ProfileCard({
   telebirrLogin,
   demo,
   children,
+  onEdit,
 }: {
   me: Me;
   /** `GET /wallet`'s balance; `undefined` while it loads (the tile shows a dash, never a made-up amount). */
@@ -57,6 +58,8 @@ export function ProfileCard({
   demo: boolean;
   /** The smart button, when one applies. */
   children?: ReactNode;
+  /** The ✎ (F30c): opens the rename sheet. */
+  onEdit: () => void;
 }) {
   const t = useT("me");
   const etb = useFormatEtb();
@@ -77,6 +80,18 @@ export function ProfileCard({
           </span>
           <Verification me={me} telebirrLogin={telebirrLogin} />
         </div>
+        {/* V2Me's edit button at the row's right end: the board's 40 px circle inside a 48 px target (rule 10). */}
+        <button
+          type="button"
+          aria-label={t("editName")}
+          aria-haspopup="dialog"
+          onClick={onEdit}
+          className="flex size-12 shrink-0 items-center justify-center rounded-pill text-text focus-ring"
+        >
+          <span className="flex size-10 items-center justify-center rounded-pill bg-paper">
+            <PencilIcon size={18} />
+          </span>
+        </button>
       </div>
       <div className="mt-s-6 grid grid-cols-3 gap-s-3">
         <Stat
