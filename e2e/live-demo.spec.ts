@@ -447,7 +447,8 @@ test("the demo journey: Home → join → waiting room → live → result → H
   await expect(page).toHaveURL(RESULT_URL);
   await page.getByRole("link", { name: "Claim my prize" }).click();
   await expect(page).toHaveURL(new RegExp(`/claim/\\?id=${LIVE_DROP}`));
-  await expect(page.getByRole("heading", { name: "Confirm your details" })).toBeVisible();
+  // H4 (F32b): the claim on the kit.
+  await expect(page.getByRole("heading", { name: "Check your name and phone" })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "You won the Galaxy A17!" })).toBeVisible();
 

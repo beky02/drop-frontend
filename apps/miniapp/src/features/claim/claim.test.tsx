@@ -1,30 +1,29 @@
-// E1–E3 and G7, the claim (F09), on the app's real wiring: the session, the QueryClient, SessionGate and the shared mock
-// API, whose sample claim is Selam_42's for FIXTURE_IDS.won (UNCLAIMED, Selam Tesfaye, the account's own number).
-// Other statuses are set on `mock.db.claims`. Fake timers drive the 30 s ask-again and the queries' retries.
-import type { Schemas } from "@drop/api";
-import { FIXTURE_IDS, createMockApi, type MockApi } from "@drop/api/mocks";
-import { FAKE_LIVE_URL, createFakeLive } from "@drop/live/testing";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+// F32b AC 1 (F32's AC 5): the claim on the app's wiring and the mock. H4 takes a phone account's typed name, checked
+// against `config.claimName` before it is sent; NAME_REQUIRED and NAME_LOCKED show under the name; one key per tap,
+// kept after no answer for the same details. "Change name or phone" shows only while `detailsEditable`. H6's photo switch
+// shows the server's value after the PUT. Each page sends a claim in another status to its own page (plan D1). The full
+// own number shows on H4 and H5 only (rule 9).
+import type { ApiClient } from "@drop/api";
+import { createMockApi, FIXTURE_IDS, OWN_PHONE } from "@drop/api/mocks";
+import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
+import { act, fireEvent, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TAP_LATCH_MS } from "@drop/ui";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { renderLiveRoom } from "../../test/live-room";
-import { ClaimRoute } from "./claim-screen";
+import { CalledScreen } from "./called-screen";
+import { ClaimPage } from "./claim-route";
+import type { ClaimPath } from "./claim-view";
+import { ConfirmScreen } from "./confirm-screen";
+import { StatusScreen } from "./status-screen";
 
-const navigation = vi.hoisted(() => {
-  let search = new URLSearchParams();
-  return {
-    search: () => search,
-    setUrl(href: string) {
-      search = new URL(href, "https://app.test").searchParams;
-    },
-  };
-});
+let search = new URLSearchParams();
+const replace = vi.fn();
+const push = vi.fn();
 vi.mock("next/navigation", () => ({
   usePathname: () => "/claim/",
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
-  useSearchParams: () => navigation.search(),
+  useRouter: () => ({ push, replace, back: vi.fn() }),
+  useSearchParams: () => search,
 }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
@@ -38,578 +37,512 @@ vi.mock("next/link", () => ({
   },
 }));
 
-const { won: WON, lost: LOST } = FIXTURE_IDS;
-type Claim = Schemas["Claim"];
+type Mock = ReturnType<typeof createMockApi>;
+type Claim = Mock["db"]["claims"][string];
+const { won } = FIXTURE_IDS;
+let fake: FakeLive;
+const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   vi.useFakeTimers();
-  vi.setSystemTime(Date.UTC(2026, 10, 24, 9, 0, 0));
+  vi.setSystemTime(Date.UTC(2026, 10, 28, 9, 0, 0));
+  fake = createFakeLive();
+  replace.mockReset();
+  push.mockReset();
 });
-afterEach(() => {
-  vi.useRealTimers();
-});
+afterEach(() => vi.useRealTimers());
 
-const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
-/** Text with the no-break spaces that keep numbers whole read as spaces. */
-const text = (node: Element | null | undefined) =>
-  node?.textContent?.replaceAll("\u00a0", " ") ?? "";
-const main = () => screen.getByRole("main");
-const title = () => screen.getByRole("heading", { level: 2 });
-const awardReads = (mock: MockApi) =>
-  mock.log.filter((entry) => entry.op === "GET /awards/{dropId}").length;
-const writes = (mock: MockApi, op: "claim" | "callback") =>
-  mock.log.filter((entry) => entry.op === `POST /awards/{dropId}/${op}`);
-const phoneField = () => screen.getByRole("textbox", { name: "Phone number to call" });
+const SCREENS = {
+  "/claim": ConfirmScreen,
+  "/claim/called": CalledScreen,
+  "/claim/status": StatusScreen,
+};
 
-/** One page load of `/claim?id=`, with the sample claim changed first. */
 async function open(
-  id: string,
-  change: Partial<Claim> = {},
-  mock: MockApi = createMockApi({ liveUrl: FAKE_LIVE_URL }),
-  options: { delay?: (path: string) => Promise<void> | undefined; locale?: "am" | "en" } = {},
+  path: ClaimPath,
+  prepare: (mock: Mock) => void = () => {},
+  {
+    query = "",
+    delay,
+    api,
+  }: {
+    query?: string;
+    delay?: (path: string) => Promise<void> | undefined;
+    api?: (real: ApiClient) => ApiClient;
+  } = {},
 ) {
-  if (mock.db.claims[WON]) Object.assign(mock.db.claims[WON]!, change);
-  navigation.setUrl(`/claim/?id=${id}`);
-  const page = await renderLiveRoom(createFakeLive(), {
+  const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+  prepare(mock);
+  const code = mock.db.drops[won]!.code!;
+  search = new URLSearchParams(`code=${code}${query}`);
+  const Screen = SCREENS[path];
+  const room = await renderLiveRoom(fake, {
     mock,
-    delay: options.delay,
-    locale: options.locale,
-    route: ({ api, session }) => <ClaimRoute api={api} session={session} />,
+    mocked: true,
     copy: PAGE_MESSAGES.claim,
+    ...(delay ? { delay } : {}),
+    route: (deps) => (
+      <ClaimPage
+        path={path}
+        screen={(props) => <Screen {...props} />}
+        api={api ? api(deps.api) : deps.api}
+        session={deps.session}
+      />
+    ),
   });
-  await run(50);
-  return page;
+  await run(300);
+  return { ...room, mock, code, claim: () => mock.db.claims[won]! };
 }
 
-async function type(value: string) {
-  fireEvent.change(phoneField(), { target: { value } });
-}
-/** Tap a button and let the answer land; then wait out the button's tap latch, so the next tap counts. */
-async function submit(name: string | RegExp) {
-  fireEvent.click(screen.getByRole("button", { name }));
-  await run(TAP_LATCH_MS);
-}
+/** A phone account: no KYC name, so the winner types the recipient's (0.13.16). */
+const phoneAccount = (mock: Mock) => {
+  mock.db.me.displayName = null;
+  mock.db.claims[won]!.recipientName = null;
+};
+const setClaim = (change: Partial<Claim>) => (mock: Mock) =>
+  Object.assign(mock.db.claims[won]!, change);
+const confirmed = (status: Claim["status"], extra: Partial<Claim> = {}) =>
+  setClaim({ status, confirmedAt: "2026-11-27T17:15:00.000Z", ...extra });
 
-describe("E1: confirm the details (F09 AC 1)", () => {
-  it("E1 shows the KYC name as text, never a field, and sends only the contact phone", async () => {
-    const page = await open(WON);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Your prize");
-    expect(title()).toHaveTextContent("Confirm your details");
-    expect(
-      screen.getByText("We'll call you to arrange delivery of your Galaxy A17."),
-    ).toBeInTheDocument();
-    // The name is the API's KYC name, shown as text: the only field on the page is the phone.
-    expect(screen.getByText("Selam Tesfaye")).toBeInTheDocument();
-    expect(screen.getAllByRole("textbox")).toEqual([phoneField()]);
-    expect(phoneField()).toHaveValue(page.mock.db.claims[WON]!.contactPhone);
-    expect(screen.getByText("Confirm by Dec 5")).toBeInTheDocument();
-    // The page's own load: focus stays where the page put it (review Q6).
-    expect(document.activeElement).not.toBe(title());
+const nameField = () => screen.getByRole("textbox", { name: "Full name" });
+const confirm = () => screen.getByRole("button", { name: /^Confirm & request a call/ });
+const claimWrites = (sent: { path: string; idempotencyKey: string | null }[]) =>
+  sent.filter((request) => request.path === `/awards/${won}/claim`);
 
-    await type("0911 223 344");
-    await submit("Confirm details");
+describe("H4: a phone account types the recipient's name (F32b AC 1)", () => {
+  it("opens empty, says what's missing without sending, then sends the name trimmed and goes to H5", async () => {
+    const page = await open("/claim", phoneAccount);
+    expect(nameField()).toHaveValue("");
+    expect(nameField()).not.toHaveAttribute("readonly");
+    expect(nameField()).toHaveAccessibleDescription(
+      "Must match the ID you show when you receive the prize. We check it then.",
+    );
+    fireEvent.click(confirm());
+    await run(300);
+    expect(nameField()).toHaveAccessibleDescription("Enter your full name as it is on your ID.");
+    expect(claimWrites(page.sent)).toHaveLength(0);
 
-    const [sent] = writes(page.mock, "claim");
-    expect(Object.keys(sent!.body as object)).toEqual(["contactPhone"]);
-    expect(page.mock.db.claims[WON]).toMatchObject({
+    fireEvent.change(nameField(), { target: { value: "  Selam Bekele  " } });
+    await run(600);
+    fireEvent.click(confirm());
+    await run(600);
+    expect(claimWrites(page.sent)).toHaveLength(1);
+    expect(page.claim()).toMatchObject({
       status: "DETAILS_CONFIRMED",
-      contactPhone: "+251911223344",
+      recipientName: "Selam Bekele",
+    });
+    expect(replace).toHaveBeenCalledWith(`/claim/called/?code=${page.code}`);
+  });
+
+  it("the name follows config.claimName: a digit first, too short, too long or another sign is refused before sending", async () => {
+    const page = await open("/claim", phoneAccount);
+    for (const typed of ["1Selam", "Se", "S".repeat(61), "Selam_42"]) {
+      fireEvent.change(nameField(), { target: { value: typed } });
+      await run(600);
+      fireEvent.click(confirm());
+      await run(300);
+      expect(nameField(), typed).toHaveAccessibleDescription(
+        "Use 3–60 letters, spaces and . ' - only, starting with a letter.",
+      );
+    }
+    expect(claimWrites(page.sent)).toHaveLength(0);
+    // Ethiopic letters are a name too.
+    fireEvent.change(nameField(), { target: { value: "ሰላም በቀለ" } });
+    await run(600);
+    fireEvent.click(confirm());
+    await run(600);
+    expect(page.claim().recipientName).toBe("ሰላም በቀለ");
+  });
+
+  it("NAME_REQUIRED from the server shows under the name", async () => {
+    await open("/claim", (mock) => {
+      phoneAccount(mock);
+      mock.handlers.unshift(mock.scenario("claim:NAME_REQUIRED", { once: true }));
+    });
+    fireEvent.change(nameField(), { target: { value: "Selam Bekele" } });
+    await run(600);
+    fireEvent.click(confirm());
+    await run(600);
+    expect(nameField()).toHaveAccessibleDescription("Enter your full name as it is on your ID.");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("NAME_LOCKED shows under the name", async () => {
+    await open("/claim", (mock) => {
+      phoneAccount(mock);
+      mock.handlers.unshift(mock.scenario("claim:NAME_LOCKED", { once: true }));
+    });
+    fireEvent.change(nameField(), { target: { value: "Selam Bekele" } });
+    await run(600);
+    fireEvent.click(confirm());
+    await run(600);
+    expect(nameField()).toHaveAccessibleDescription(
+      "This name comes from your telebirr account and can't be changed.",
+    );
+  });
+});
+
+describe("H4: a KYC name and the number (F32b AC 1, rule 9)", () => {
+  it("a telebirr KYC name is read-only and never sent; the number is the user's own, in full", async () => {
+    const page = await open("/claim");
+    expect(nameField()).toHaveValue("Selam Tesfaye");
+    expect(nameField()).toHaveAttribute("readonly");
+    expect(screen.getByRole("textbox", { name: "Phone number" })).toHaveValue(OWN_PHONE.slice(4));
+    fireEvent.click(confirm());
+    await run(600);
+    // Sent without a name: a KYC account sending one would be NAME_LOCKED.
+    expect(page.claim()).toMatchObject({
+      status: "DETAILS_CONFIRMED",
       recipientName: "Selam Tesfaye",
     });
-    // E2, with the number just confirmed (in full: E2 is the user's own).
-    expect(title()).toHaveTextContent("We'll call you");
-    expect(text(main())).toContain("+251 911 223 344");
-  });
-
-  it("refuses a number that isn't an Ethiopian mobile one, and sends nothing", async () => {
-    const page = await open(WON);
-    await type("12345");
-    await submit("Confirm details");
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Enter an Ethiopian mobile number, like 0912 345 678.",
+    expect(page.mock.log.find((entry) => entry.op === "POST /awards/{dropId}/claim")!.status).toBe(
+      200,
     );
-    expect(phoneField()).toHaveAttribute("aria-invalid", "true");
-    expect(writes(page.mock, "claim")).toHaveLength(0);
-    // Typing again clears it.
-    await type("0912");
-    expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("a 422 from the server shows the same field error", async () => {
-    const page = await open(WON);
-    page.use("claim:VALIDATION", { once: true });
-    await submit("Confirm details");
-    expect(writes(page.mock, "claim")).toHaveLength(1);
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter an Ethiopian mobile number");
-    expect(title()).toHaveTextContent("Confirm your details");
-  });
-
-  it("stays busy until the re-read lands, so E1's button never comes back before E2", async () => {
-    let release: () => void = () => {};
-    let hold = false;
-    const page = await open(WON, {}, undefined, {
-      delay: (path) =>
-        hold && path === `/awards/${WON}`
-          ? new Promise<void>((resolve) => (release = resolve))
-          : undefined,
+  it("a number that isn't an Ethiopian mobile one is refused before sending", async () => {
+    const page = await open("/claim");
+    fireEvent.change(screen.getByRole("textbox", { name: "Phone number" }), {
+      target: { value: "812345678" },
     });
-    hold = true;
-    await submit("Confirm details");
-    expect(writes(page.mock, "claim")).toHaveLength(1);
-    expect(page.mock.db.claims[WON]!.status).toBe("DETAILS_CONFIRMED");
-    // The server answered; the re-read is held: still E1, its button busy.
-    expect(title()).toHaveTextContent("Confirm your details");
-    expect(screen.getByRole("button", { name: /Confirm details/ })).toHaveAttribute(
-      "aria-busy",
-      "true",
+    await run(600);
+    fireEvent.click(confirm());
+    await run(300);
+    // The country code is read with the field, then its line (the kit's PhoneField).
+    expect(screen.getByRole("textbox", { name: "Phone number" })).toHaveAccessibleDescription(
+      "+251 Enter an Ethiopian mobile number, like 0912 345 678.",
     );
-    hold = false;
-    release();
-    await run(50);
-    expect(title()).toHaveTextContent("We'll call you");
+    expect(claimWrites(page.sent)).toHaveLength(0);
   });
 });
 
-describe("one Idempotency-Key per action", () => {
-  it("a lost answer is resent with the same key; a new number gets a new key", async () => {
-    const page = await open(WON);
-    page.use("claim:LOST", { once: true });
-    await submit("Confirm details");
-    const [first, resent] = writes(page.mock, "claim");
-    expect(resent?.idempotencyKey).toBe(first?.idempotencyKey);
-    expect(resent?.replayed).toBe(true);
-    expect(title()).toHaveTextContent("We'll call you");
-
-    fireEvent.click(screen.getByRole("button", { name: "Change phone number" }));
-    await type("0711 223 389");
-    await submit("Save number");
-    const third = writes(page.mock, "claim")[2];
-    expect(third?.idempotencyKey).not.toBe(first?.idempotencyKey);
-    expect(page.mock.db.claims[WON]!.contactPhone).toBe("+251711223389");
-  });
-
-  it("after no answer, the next tap of the same number sends the same key; another number a new one", async () => {
-    const page = await open(WON);
-    page.use("claim:NETWORK");
-    await submit("Confirm details");
-    // Sent, resent once, then no answer: say so; the button stays.
-    expect(writes(page.mock, "claim")).toHaveLength(2);
-    expect(screen.getByRole("alert")).toHaveTextContent("You're offline.");
-    const key = writes(page.mock, "claim")[0]!.idempotencyKey;
-
-    await submit("Confirm details");
-    expect(writes(page.mock, "claim").map((entry) => entry.idempotencyKey)).toEqual([
-      key,
-      key,
-      key,
-      key,
-    ]);
-
-    await type("0911 223 344");
-    await submit("Confirm details");
-    expect(writes(page.mock, "claim")[4]!.idempotencyKey).not.toBe(key);
-  });
-
-  it("a 503 says it couldn't save; the next tap resends the same key and lands", async () => {
-    const page = await open(WON);
-    page.use("claim:INTERNAL", { once: true });
-    await submit("Confirm details");
-    expect(screen.getByRole("alert")).toHaveTextContent("We couldn't save this. Please try again.");
-    await submit("Confirm details");
-    const [first, second] = writes(page.mock, "claim");
-    expect(second?.idempotencyKey).toBe(first?.idempotencyKey);
-    expect(title()).toHaveTextContent("We'll call you");
-  });
-});
-
-describe("each claim status (F09 AC 2)", () => {
-  it("E2 for DETAILS_CONFIRMED and CALLBACK_REQUESTED: the number, the steps, the support line", async () => {
-    for (const status of ["DETAILS_CONFIRMED", "CALLBACK_REQUESTED"] as const) {
-      const page = await open(WON, { status, contactPhone: "+251912345142" });
-      expect(title()).toHaveTextContent("We'll call you");
-      expect(
-        screen.getByText(
-          "Our team will call Selam Tesfaye on this number to arrange delivery of your Galaxy A17.",
-        ),
-      ).toBeInTheDocument();
-      expect(text(main())).toContain("+251 912 345 142");
-      const steps = within(screen.getByRole("list")).getAllByRole("listitem");
-      expect(steps.map((step) => text(step.querySelector("p")))).toEqual([
-        "We call you",
-        "We agree a delivery time and place",
-        "You show an ID matching your telebirr name and receive the prize",
-      ]);
-      expect(steps[0]).toHaveAttribute("aria-current", "step");
-      expect(text(main())).toContain("Calls come from [SUPPORT NUMBER]");
-      expect(screen.getByText("We'll never ask for your telebirr PIN.")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Change phone number" })).toBeInTheDocument();
-      page.view.unmount();
-    }
-  });
-
-  it.each([
-    ["CALLING", "We're calling you", {}],
-    [
-      "DELIVERY_AGREED",
-      "Delivery agreed",
-      { agreedSlot: { at: "2026-11-26T08:00:00Z", place: "Bole, Addis Ababa" } },
-    ],
-    ["OUT_FOR_DELIVERY", "On its way", {}],
-  ] as const)("E3 for %s: the timeline at its step", async (status, current, change) => {
-    await open(WON, { status, attempts: 1, ...change });
-    expect(title()).toHaveTextContent("Prize status");
-    const steps = within(screen.getByRole("list")).getAllByRole("listitem");
-    expect(steps).toHaveLength(5);
-    expect(steps.find((step) => step.getAttribute("aria-current") === "step")).toHaveTextContent(
-      current,
-    );
-    expect(
-      screen.getByText("Have an ID ready that matches your telebirr name."),
-    ).toBeInTheDocument();
-    if (status === "DELIVERY_AGREED") {
-      // The place on its own line under the time (review D3).
-      const [time, place] = [...steps[2]!.querySelectorAll("span.block")].map((line) => text(line));
-      expect([time, place]).toEqual(["Nov 26, 11:00 AM", "Bole, Addis Ababa"]);
-    }
-    // E3 is not E1/E2: no phone number (rule 9).
-    expect(text(main())).not.toMatch(/\d{3}/);
-  });
-
-  it("E3 for DELIVERED: every step done, with the date; the slot's time alone once its place was deleted", async () => {
-    await open(WON, {
-      status: "DELIVERED",
-      agreedSlot: { at: "2026-11-26T08:00:00Z", place: null },
-      deliveredAt: "2026-11-26T08:20:00Z",
-      contactPhone: null,
+describe("H4: one key per tap (rule 5; F32b AC 1)", () => {
+  it("no answer: the resend keeps the key, and so does the next tap of the same details; another name is a new key", async () => {
+    const page = await open("/claim", (mock) => {
+      phoneAccount(mock);
+      mock.handlers.unshift(mock.scenario("claim:NETWORK"));
     });
-    expect(title()).toHaveTextContent("Prize status");
-    const steps = within(screen.getByRole("list")).getAllByRole("listitem");
-    expect(steps.every((step) => step.dataset.state === "done")).toBe(true);
-    expect(text(steps[2])).toContain("Nov 26, 11:00 AM");
-    expect(text(steps[2])).not.toContain("·");
-    expect(text(steps[4])).toContain("Nov 26, 11:20 AM");
-    expect(screen.queryByText("Have an ID ready that matches your telebirr name.")).toBeNull();
-    expect(text(main())).toContain("Questions? Call [SUPPORT NUMBER]");
-    expect(text(main())).not.toContain("Calls come from");
-  });
-
-  it("forfeited: the claim has ended", async () => {
-    // Forfeited after a confirm, the number is still kept (90 days): never on this screen (rule 9).
-    await open(WON, { status: "FORFEITED", contactPhone: "+251711223389" });
-    expect(text(main())).not.toMatch(/\d{3}/);
-    expect(title()).toHaveTextContent("This prize can't be claimed any more");
-    expect(screen.getByText("The claim for your Galaxy A17 has ended.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "See upcoming drops" })).toHaveAttribute(
-      "href",
-      "/?tab=upcoming",
-    );
-  });
-
-  it("asks again every 30 s while on the page and follows the new status", async () => {
-    const page = await open(WON, { status: "DETAILS_CONFIRMED" });
-    expect(awardReads(page.mock)).toBe(1);
-    await run(29_900);
-    expect(awardReads(page.mock)).toBe(1);
-    page.mock.db.claims[WON]!.status = "CALLING";
-    await run(100);
-    expect(awardReads(page.mock)).toBe(2);
-    expect(title()).toHaveTextContent("Prize status");
-    expect(document.activeElement).toBe(title()); // the screen changed under the user (review Q6)
-    await run(30_000);
-    expect(awardReads(page.mock)).toBe(3);
-  });
-
-  it.each(["DELIVERED", "FORFEITED"] as const)(
-    "stops asking once %s (it never changes)",
-    async (status) => {
-      const page = await open(WON, { status });
-      await run(90_000);
-      expect(awardReads(page.mock)).toBe(1);
-    },
-  );
-});
-
-describe("G7: we couldn't reach you", () => {
-  it("shows the called number masked, not the telebirr one (rule 9, F03c)", async () => {
-    await open(WON, { status: "UNREACHABLE", attempts: 2, contactPhone: "+251711223389" });
-    expect(screen.getByText(/We tried calling/)).toHaveTextContent(
-      "We tried calling +251 7•• ••• •89 twice.",
-    );
-    // `Me.phoneMasked` (•42) is the telebirr number, not the one that was called.
-    expect(text(main())).not.toContain("•42");
-    expect(text(main()).replace(/\D/g, "")).toBe("251789");
-  });
-
-  it("Call me again sends one callback and shows E2", async () => {
-    const page = await open(WON, { status: "UNREACHABLE", attempts: 2 });
-    fireEvent.click(screen.getByRole("button", { name: "Call me again" }));
-    await run(50);
-    expect(writes(page.mock, "callback")).toHaveLength(1);
-    expect(writes(page.mock, "callback")[0]!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
-    expect(page.mock.db.claims[WON]!.status).toBe("CALLBACK_REQUESTED");
-    expect(title()).toHaveTextContent("We'll call you");
-    expect(document.activeElement).toBe(title());
-  });
-
-  it("Change phone number from G7: the name stays read-only, and the new number asks for a call", async () => {
-    const page = await open(WON, { status: "UNREACHABLE", attempts: 2 });
-    fireEvent.click(screen.getByRole("button", { name: "Change phone number" }));
-    await run(0);
-    expect(title()).toHaveTextContent("Change phone number");
-    expect(screen.getAllByRole("textbox")).toEqual([phoneField()]);
-    expect(screen.getByText("Selam Tesfaye")).toBeInTheDocument();
-    await type("0711223389");
-    const focused: string[] = [];
-    const onFocus = (event: FocusEvent) => focused.push(text(event.target as Element));
-    document.addEventListener("focusin", onFocus);
-    await submit("Save number");
-    document.removeEventListener("focusin", onFocus);
-    // Straight to E2: never a frame of G7 between the answer and the re-read (focus would land twice).
-    expect(focused).toEqual(["We'll call you"]);
-    expect(Object.keys(writes(page.mock, "claim")[0]!.body as object)).toEqual(["contactPhone"]);
-    expect(page.mock.db.claims[WON]).toMatchObject({
-      status: "CALLBACK_REQUESTED",
-      contactPhone: "+251711223389",
-    });
-    expect(title()).toHaveTextContent("We'll call you");
-  });
-
-  it("Cancel closes the form and sends nothing", async () => {
-    const page = await open(WON, { status: "DETAILS_CONFIRMED" });
-    fireEvent.click(screen.getByRole("button", { name: "Change phone number" }));
-    await run(0);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    await run(0);
-    expect(title()).toHaveTextContent("We'll call you");
-    expect(writes(page.mock, "claim")).toHaveLength(0);
-  });
-});
-
-describe("refusals", () => {
-  it("403 reads as not the winner, never as not found", async () => {
-    await open(LOST);
-    expect(title()).toHaveTextContent("Only the winner can see this prize");
-    expect(screen.queryByText("This drop isn't available")).toBeNull();
-  });
-
-  it("an id that isn't one asks nothing and shows the same", async () => {
-    const page = await open("demo-drop");
-    expect(title()).toHaveTextContent("Only the winner can see this prize");
-    expect(awardReads(page.mock)).toBe(0);
-  });
-
-  it("409 re-reads the claim and shows where it stands, with a notice", async () => {
-    const page = await open(WON, { status: "DETAILS_CONFIRMED" });
-    fireEvent.click(screen.getByRole("button", { name: "Change phone number" }));
-    await run(0);
-    page.use("claim:INVALID_STATE", { once: true });
-    page.mock.db.claims[WON]!.status = "DELIVERY_AGREED";
-    await type("0711223389");
-    await submit("Save number");
-    expect(awardReads(page.mock)).toBe(2);
-    expect(title()).toHaveTextContent("Prize status");
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "This can't be changed in the app any more. Here's where your claim stands.",
-    );
-  });
-
-  it("the read offline shows G3, and Try again reads it", async () => {
-    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
-    // The read and its two retries get no answer.
-    for (let n = 0; n < 3; n++)
-      mock.handlers.unshift(mock.scenario("award:NETWORK", { once: true }));
-    await open(WON, {}, mock);
-    await run(10_000);
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("You're offline");
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await run(50);
-    expect(title()).toHaveTextContent("Confirm your details");
-  });
-});
-
-describe("review fixes", () => {
-  it("A1: a 409 notice follows the new screen's title and is read with it when the title takes focus", async () => {
-    const page = await open(WON, { status: "DETAILS_CONFIRMED" });
-    fireEvent.click(screen.getByRole("button", { name: "Change phone number" }));
-    await run(0);
-    page.use("claim:INVALID_STATE", { once: true });
-    page.mock.db.claims[WON]!.status = "DELIVERY_AGREED";
-    await type("0711223389");
-    // What a screen reader reads when the new title takes focus: the title and, at that moment, its description.
-    const readOnFocus: string[] = [];
-    const onFocus = (event: FocusEvent) => {
-      const target = event.target as HTMLElement;
-      if (target.tagName !== "H2") return;
-      const described = document.getElementById(target.getAttribute("aria-describedby") ?? "");
-      readOnFocus.push(`${text(target)} | ${text(described)}`);
-    };
-    document.addEventListener("focusin", onFocus);
-    await submit("Save number");
-    document.removeEventListener("focusin", onFocus);
-    expect(readOnFocus).toEqual([
-      "Prize status | This can't be changed in the app any more. Here's where your claim stands.",
-    ]);
-    expect(title()).toHaveTextContent("Prize status");
-    expect(document.activeElement).toBe(title());
-    const notice = document.getElementById(title().getAttribute("aria-describedby") ?? "");
-    expect(notice).toHaveTextContent(
-      "This can't be changed in the app any more. Here's where your claim stands.",
-    );
-    expect(
-      title().compareDocumentPosition(notice!) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
-
-  it("A1: on G7 the notice fills a status region that was already there (announced without a focus move)", async () => {
-    const page = await open(WON, { status: "UNREACHABLE", attempts: 2 });
-    const region = screen.getByRole("status");
-    expect(text(region)).toBe("");
-    page.use("callback:INVALID_STATE", { once: true });
-    await submit("Call me again");
-    expect(screen.getByRole("status")).toBe(region);
-    expect(region).toHaveTextContent("This can't be changed in the app any more.");
-  });
-
-  it("A2: the support line is one message, so Amharic keeps its grammar", async () => {
-    await open(WON, { status: "DETAILS_CONFIRMED" }, undefined, { locale: "am" });
-    expect(text(main())).toContain("ጥሪው የሚመጣው ከ[SUPPORT NUMBER] ነው።");
-  });
-
-  it("A3: a second invalid submit moves focus to the field, which reads the error", async () => {
-    await open(WON);
-    await type("12345");
-    await submit("Confirm details");
-    expect(document.activeElement).toBe(phoneField());
-    expect(phoneField().getAttribute("aria-describedby")).toContain(screen.getByRole("alert").id);
-  });
-
-  it("A4: the server's 422 clears once the number is edited", async () => {
-    const page = await open(WON);
-    page.use("claim:VALIDATION", { once: true });
-    await submit("Confirm details");
-    expect(phoneField()).toHaveAttribute("aria-invalid", "true");
-    await type("0911223344");
-    expect(phoneField()).not.toHaveAttribute("aria-invalid");
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("A5: after G3's Try again lands, the claim's title takes focus", async () => {
-    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
-    for (let n = 0; n < 3; n++)
-      mock.handlers.unshift(mock.scenario("award:NETWORK", { once: true }));
-    await open(WON, {}, mock);
-    await run(10_000);
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await run(50);
-    expect(title()).toHaveTextContent("Confirm your details");
-    expect(document.activeElement).toBe(title());
-  });
-
-  it("A5: a later 403 replaces the screen with 'only the winner', which takes focus; asking stops", async () => {
-    const page = await open(WON, { status: "DETAILS_CONFIRMED" });
-    page.use("award:FORBIDDEN");
-    await run(30_000);
-    expect(title()).toHaveTextContent("Only the winner can see this prize");
-    expect(document.activeElement).toBe(title());
-    const reads = awardReads(page.mock);
-    await run(90_000);
-    expect(awardReads(page.mock)).toBe(reads);
-  });
-
-  it("C1: a 422 on Call me again says it couldn't save", async () => {
-    const page = await open(WON, { status: "UNREACHABLE", attempts: 2 });
-    page.use("callback:VALIDATION", { once: true });
-    await submit("Call me again");
-    expect(within(main()).getByRole("alert")).toHaveTextContent(
-      "We couldn't save this. Please try again.",
-    );
-  });
-
-  it("S1: Call me again after no answer: the next tap sends the same key", async () => {
-    const page = await open(WON, { status: "UNREACHABLE", attempts: 2 });
-    page.use("callback:NETWORK");
-    await submit("Call me again");
-    expect(within(main()).getByRole("alert")).toHaveTextContent("You're offline.");
-    page.mock.handlers.shift(); // the network is back
-    await submit("Call me again");
-    const keys = writes(page.mock, "callback").map((entry) => entry.idempotencyKey);
-    expect(keys).toHaveLength(3);
+    fireEvent.change(nameField(), { target: { value: "Selam Bekele" } });
+    await run(600);
+    fireEvent.click(confirm());
+    await run(3000);
+    expect(screen.getByRole("alert")).toHaveTextContent("You're offline");
+    fireEvent.click(confirm());
+    await run(3000);
+    const keys = claimWrites(page.sent).map((request) => request.idempotencyKey);
+    // Two taps, each sent and resent once by TanStack: four requests, one key.
+    expect(keys).toHaveLength(4);
     expect(new Set(keys).size).toBe(1);
-    expect(title()).toHaveTextContent("We'll call you");
+
+    fireEvent.change(nameField(), { target: { value: "Selam Tesfaye" } });
+    await run(600);
+    fireEvent.click(confirm());
+    await run(3000);
+    const after = claimWrites(page.sent).map((request) => request.idempotencyKey);
+    expect(new Set(after).size).toBe(2);
   });
 
-  it("S1: a write answered 403 re-reads, and the claim isn't shown any more", async () => {
-    const page = await open(WON);
-    page.use("claim:FORBIDDEN", { once: true });
-    page.use("award:FORBIDDEN");
-    await submit("Confirm details");
-    expect(title()).toHaveTextContent("Only the winner can see this prize");
-  });
-
-  it("SEC1: a resend never goes out for the next identity", async () => {
-    let sends = 0;
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    const page = await open(WON, {}, undefined, {
-      delay: (path) => (path === `/awards/${WON}/claim` && ++sends === 1 ? held : undefined),
+  it("an answer ends the action: after NAME_LOCKED the next tap is a new key", async () => {
+    const page = await open("/claim", (mock) => {
+      phoneAccount(mock);
+      mock.handlers.unshift(mock.scenario("claim:NAME_LOCKED", { once: true }));
     });
-    page.use("claim:NETWORK", { once: true }); // the first send gets no answer: TanStack resends it
-    fireEvent.click(screen.getByRole("button", { name: "Confirm details" }));
-    await run(10);
-    const done = page.handOver({ userId: "00000000-0000-4000-8000-0000000000aa" });
-    await run(500);
-    await act(() => done);
-    await run(100);
-    act(() => release());
-    await run(1_000);
-    const claims = page.sent.filter((request) => request.path === `/awards/${WON}/claim`);
-    expect(claims).toHaveLength(1);
-    expect(claims[0]!.authorization).toBe("Bearer mock-access-1");
+    fireEvent.change(nameField(), { target: { value: "Selam Bekele" } });
+    await run(600);
+    fireEvent.click(confirm());
+    await run(600);
+    fireEvent.click(confirm());
+    await run(600);
+    const keys = claimWrites(page.sent).map((request) => request.idempotencyKey);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).not.toBe(keys[1]);
   });
 
-  it("Q1: a key whose outcome was unknown is not reused once a read shows the claim moved on", async () => {
-    const page = await open(WON, { status: "UNREACHABLE", attempts: 2 });
-    page.use("callback:NETWORK");
-    await submit("Call me again"); // sent and resent, no answer: the key is kept
-    page.mock.handlers.shift();
-    const db = page.mock.db.claims[WON]!;
-    db.status = "CALLBACK_REQUESTED"; // it had landed: the poll shows E2
-    await run(30_000);
-    expect(title()).toHaveTextContent("We'll call you");
-    db.status = "UNREACHABLE"; // two more calls unanswered: G7 again
-    await run(30_000);
-    expect(title()).toHaveTextContent("We couldn't reach you");
-    await submit("Call me again");
-    const keys = writes(page.mock, "callback").map((entry) => entry.idempotencyKey);
-    expect(keys).toHaveLength(3);
-    expect(keys[2]).not.toBe(keys[0]);
-    expect(db.status).toBe("CALLBACK_REQUESTED");
+  it("a 409 sends the winner to H6 with the notice", async () => {
+    const page = await open("/claim", (mock) => {
+      mock.handlers.unshift(mock.scenario("claim:INVALID_STATE", { once: true }));
+    });
+    fireEvent.click(confirm());
+    await run(600);
+    expect(replace).toHaveBeenCalledWith(`/claim/status/?code=${page.code}&refused=1`);
+  });
+});
+
+describe("each page shows its own claim (plan D1)", () => {
+  it("H4 sends a claim past its details to H6", async () => {
+    const page = await open("/claim", confirmed("DELIVERY_AGREED"));
+    expect(replace).toHaveBeenCalledWith(`/claim/status/?code=${page.code}`);
+    expect(screen.queryByRole("textbox", { name: "Full name" })).toBeNull();
   });
 
-  it("Q3: a 409 on E1 (past the deadline) shows the notice, and Confirm can't be tapped again", async () => {
-    const page = await open(WON);
-    page.use("claim:INVALID_STATE", { once: true });
-    await submit("Confirm details");
-    expect(title()).toHaveTextContent("Confirm your details");
+  it("H5 sends an unclaimed claim to H4", async () => {
+    const page = await open("/claim/called");
+    expect(replace).toHaveBeenCalledWith(`/claim/?code=${page.code}`);
+  });
+
+  it("H4 takes a confirmed claim to change its details (Change name or phone)", async () => {
+    await open("/claim", confirmed("DETAILS_CONFIRMED"));
+    expect(replace).not.toHaveBeenCalled();
+    expect(nameField()).toHaveValue("Selam Tesfaye");
+  });
+});
+
+describe("H5 and H6: Change name or phone only while the details can change (F32b AC 1)", () => {
+  it("H5: the number in full, the steps, calls come from the call desk's number, and the link while editable", async () => {
+    const page = await open("/claim/called", confirmed("DETAILS_CONFIRMED"));
+    expect(screen.getByRole("heading", { level: 1, name: "We'll call you" })).toBeInTheDocument();
+    expect(screen.getByText("+251 912 345 142")).toBeInTheDocument();
+    expect(screen.getByText(/Calls come from/)).toHaveTextContent(
+      "Calls come from +251 11 000 0001",
+    );
+    expect(screen.getByRole("link", { name: "See prize status" })).toHaveAttribute(
+      "href",
+      `/claim/status/?code=${page.code}`,
+    );
+    expect(screen.getByRole("link", { name: "Change name or phone" })).toHaveAttribute(
+      "href",
+      `/claim/?code=${page.code}`,
+    );
+  });
+
+  it("H6 while a call is due: the link; once delivery is agreed: none", async () => {
+    await open("/claim/status", confirmed("CALLING"));
+    expect(screen.getByRole("link", { name: "Change name or phone" })).toBeInTheDocument();
+  });
+
+  it("H6 once delivery is agreed: no Change name or phone, only Help", async () => {
+    await open("/claim/status", confirmed("DELIVERY_AGREED"));
+    expect(screen.queryByRole("link", { name: "Change name or phone" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Help" })).toHaveAttribute("href", "/help/");
+  });
+});
+
+describe("H6: the timeline and the number (rule 9; plan D8)", () => {
+  it("Claim received at confirmedAt, the current step marked, and the called number masked, never in full", async () => {
+    await open("/claim/status", confirmed("DELIVERY_AGREED"));
+    const steps = screen.getAllByRole("listitem");
+    expect(steps.map((step) => step.querySelector("p")!.textContent)).toEqual([
+      "Claim received",
+      "Our team will call you",
+      "Delivery arranged",
+      "Delivered",
+    ]);
+    expect(steps[0]).toHaveTextContent("Yesterday, 8:15 PM");
+    expect(steps[2]).toHaveAttribute("aria-current", "step");
+    expect(steps[1]).toHaveTextContent("Keep your phone close. We call +251 9•• ••• •42.");
+    expect(document.body.textContent).not.toMatch(/912\s?345\s?142/);
+    expect(screen.getByText("Selam Tesfaye · +251 9•• ••• •42")).toBeInTheDocument();
+  });
+
+  it("the 409's notice when sent here by H4", async () => {
+    await open("/claim/status", confirmed("DELIVERY_AGREED"), { query: "&refused=1" });
     expect(screen.getByRole("status")).toHaveTextContent(
       "This can't be changed in the app any more.",
     );
-    const confirm = screen.getByRole("button", { name: /Confirm details/ });
-    expect(confirm).toHaveAttribute("aria-disabled", "true");
-    await submit("Confirm details");
-    expect(writes(page.mock, "claim")).toHaveLength(1);
+  });
+});
+
+describe("H6: the delivery photo (F32b AC 1; plan D7)", () => {
+  it("shows the server's value: busy while the PUT and the re-read are out, then on", async () => {
+    let hold = true;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const page = await open("/claim/status", confirmed("CALLING"), {
+      delay: (path) => (hold && path === `/awards/${won}/photo-consent` ? held : undefined),
+    });
+    const toggle = () => screen.getByRole("switch", { name: /Show my delivery photo/ });
+    expect(toggle()).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(toggle());
+    await run(300);
+    expect(toggle()).toHaveAttribute("aria-busy", "true");
+    expect(toggle()).toHaveAttribute("aria-checked", "false");
+    hold = false;
+    release();
+    await run(600);
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
+    expect(toggle()).not.toHaveAttribute("aria-busy");
+    const put = page.mock.log.filter((entry) => entry.op === "PUT /awards/{dropId}/photo-consent");
+    expect(put).toHaveLength(1);
+    expect(put[0]!.body).toEqual({ show: true });
+    expect(put[0]!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it("Q7: a form a poll closed stays closed when the claim comes back to a status that allows a change", async () => {
-    const page = await open(WON, { status: "DETAILS_CONFIRMED" });
-    fireEvent.click(screen.getByRole("button", { name: "Change phone number" }));
-    await run(0);
-    const db = page.mock.db.claims[WON]!;
-    db.status = "DELIVERY_AGREED";
+  it("live mode before B23c (no showDeliveryPhoto): Coming soon instead of the switch", async () => {
+    await open("/claim/status", (mock) => {
+      confirmed("CALLING")(mock);
+      delete mock.db.claims[won]!.showDeliveryPhoto;
+    });
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.getByText("Coming soon")).toBeInTheDocument();
+  });
+});
+
+describe("review fixes (F32b)", () => {
+  it("Q2: an answer that comes after the user left H4 moves nobody anywhere", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const page = await open("/claim", () => {}, {
+      delay: (path) => (path === `/awards/${won}/claim` ? held : undefined),
+    });
+    fireEvent.click(confirm());
+    await run(300);
+    page.view.unmount();
+    release();
+    await run(600);
+    expect(page.claim().status).toBe("DETAILS_CONFIRMED");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("Q3: an UNCLAIMED claim past its deadline opens on H6 with the notice, never H4's form", async () => {
+    const past = (mock: Mock) => {
+      mock.db.claims[won]!.claimDeadline = "2026-11-27T00:00:00.000Z";
+    };
+    const page = await open("/claim", past);
+    expect(replace).toHaveBeenCalledWith(`/claim/status/?code=${page.code}`);
+    expect(screen.queryByRole("textbox", { name: "Full name" })).toBeNull();
+    page.view.unmount();
+    await open("/claim/status", past);
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "This can't be changed in the app any more.",
+    );
+    expect(screen.queryByRole("link", { name: "Change name or phone" })).toBeNull();
+  });
+
+  it("SEC2: a link carrying refused=1 can't make an editable claim say it can't be changed", async () => {
+    await open("/claim/status", confirmed("CALLING"), { query: "&refused=1" });
+    expect(screen.queryByText(/This can't be changed in the app any more/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Change name or phone" })).toBeInTheDocument();
+  });
+
+  it("Q4: a new status settles an action whose answer never came: the next tap is a new key", async () => {
+    const page = await open("/claim", (mock) => {
+      confirmed("UNREACHABLE")(mock);
+      mock.handlers.unshift(mock.scenario("claim:NETWORK"));
+    });
+    fireEvent.click(confirm());
+    await run(3000);
+    // The call desk moves the claim on and back while H4 stays open (the 30 s poll reads each): the status it was sent
+    // from is the status again, but the action is settled.
+    page.claim().status = "CALLING";
     await run(30_000);
-    expect(title()).toHaveTextContent("Prize status");
-    db.status = "UNREACHABLE";
+    page.claim().status = "UNREACHABLE";
     await run(30_000);
-    expect(title()).toHaveTextContent("We couldn't reach you");
+    page.mock.handlers.shift();
+    fireEvent.click(confirm());
+    await run(600);
+    const keys = claimWrites(page.sent).map((request) => request.idempotencyKey);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it("C1/Q1: G7's Call me again with no answer says so, and the next tap resends the same key", async () => {
+    const page = await open("/claim/status", (mock) => {
+      confirmed("UNREACHABLE")(mock);
+      mock.handlers.unshift(mock.scenario("callback:NETWORK"));
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Call me again" }));
+    await run(3000);
+    expect(screen.getByRole("alert")).toHaveTextContent("You're offline");
+    page.mock.handlers.shift();
+    fireEvent.click(screen.getByRole("button", { name: "Call me again" }));
+    await run(600);
+    const keys = page.sent
+      .filter((request) => request.path === `/awards/${won}/callback`)
+      .map((request) => request.idempotencyKey);
+    expect(new Set(keys).size).toBe(1);
+    expect(page.claim().status).toBe("CALLBACK_REQUESTED");
+  });
+
+  it("C1/Q1: G7's Call me again refused for the claim's state shows the notice", async () => {
+    await open("/claim/status", (mock) => {
+      confirmed("UNREACHABLE")(mock);
+      mock.handlers.unshift(mock.scenario("callback:INVALID_STATE", { once: true }));
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Call me again" }));
+    await run(600);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "This can't be changed in the app any more.",
+    );
+  });
+
+  it("M3/S5: a failed photo switch keeps the server's value, says so, and the next tap is a new key", async () => {
+    const page = await open("/claim/status", (mock) => {
+      confirmed("CALLING")(mock);
+      mock.handlers.unshift(mock.scenario("photoConsent:NETWORK"));
+    });
+    const toggle = () => screen.getByRole("switch", { name: /Show my delivery photo/ });
+    fireEvent.click(toggle());
+    await run(3000);
+    expect(toggle()).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("alert")).toHaveTextContent("We couldn't save this.");
+    page.mock.handlers.shift();
+    await run(600);
+    fireEvent.click(toggle());
+    await run(600);
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
+    const keys = page.sent
+      .filter((request) => request.path === `/awards/${won}/photo-consent`)
+      .map((request) => request.idempotencyKey);
+    // The failed tap (sent and resent once) and the next one: two keys.
+    expect(new Set(keys).size).toBe(2);
+  });
+});
+
+describe("the photo switch after a lost answer (review M3)", () => {
+  it("the server kept the choice though no answer came: the re-read shows it", async () => {
+    await open("/claim/status", (mock) => {
+      confirmed("CALLING")(mock);
+      mock.handlers.unshift(mock.scenario("photoConsent:LOST"));
+    });
+    const toggle = () => screen.getByRole("switch", { name: /Show my delivery photo/ });
+    fireEvent.click(toggle());
+    await run(3000);
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
+  });
+});
+
+describe("G7, forfeited and not yours", () => {
+  it("G7: the called number masked; Call me again sends one callback", async () => {
+    const page = await open("/claim/status", confirmed("UNREACHABLE"));
+    expect(screen.getByText(/We tried calling/)).toHaveTextContent("+251 9•• ••• •42");
+    fireEvent.click(screen.getByRole("button", { name: "Call me again" }));
+    await run(600);
+    expect(
+      page.mock.log.filter((entry) => entry.op === "POST /awards/{dropId}/callback"),
+    ).toHaveLength(1);
+    expect(page.claim().status).toBe("CALLBACK_REQUESTED");
+  });
+
+  it("forfeited: the claim has ended", async () => {
+    await open("/claim/status", setClaim({ status: "FORFEITED" }));
+    expect(
+      screen.getByRole("heading", { name: "This prize can't be claimed any more" }),
+    ).toBeInTheDocument();
+  });
+
+  it("a 403 reads as not the winner, never as not found", async () => {
+    await open("/claim", (mock) => {
+      mock.handlers.unshift(mock.scenario("award:FORBIDDEN"));
+    });
+    expect(
+      screen.getByRole("heading", { name: "Only the winner can see this prize" }),
+    ).toBeInTheDocument();
+  });
+
+  it("the read offline shows the offline state, and Try again reads it", async () => {
+    const page = await open("/claim", (mock) => {
+      mock.handlers.unshift(mock.scenario("award:NETWORK"));
+    });
+    await run(5000);
+    expect(screen.getByText(/You're offline/)).toBeInTheDocument();
+    page.mock.handlers.shift(); // the network is back
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await run(600);
+    expect(screen.getByRole("textbox", { name: "Full name" })).toBeInTheDocument();
   });
 });

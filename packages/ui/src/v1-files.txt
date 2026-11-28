@@ -7,7 +7,6 @@ apps/admin/app/layout.tsx
 apps/admin/app/login/SignInPlaceholder.tsx
 apps/admin/app/login/page.tsx
 apps/admin/app/page.tsx
-apps/miniapp/app/claim/page.tsx
 apps/miniapp/app/drop/page.tsx
 apps/miniapp/app/globals.css
 apps/miniapp/app/layout.tsx
@@ -28,11 +27,6 @@ apps/miniapp/src/components/RoutePlaceholder.tsx
 apps/miniapp/src/components/back-header.tsx
 apps/miniapp/src/components/drop-badge.tsx
 apps/miniapp/src/components/generic-error.tsx
-apps/miniapp/src/features/claim/claim-screen.tsx
-apps/miniapp/src/features/claim/claim-view.test.ts
-apps/miniapp/src/features/claim/claim-view.ts
-apps/miniapp/src/features/claim/claim.test.tsx
-apps/miniapp/src/features/claim/use-claim-writes.ts
 apps/miniapp/src/features/drop/cta.test.ts
 apps/miniapp/src/features/drop/cta.ts
 apps/miniapp/src/features/drop/detail-content.tsx

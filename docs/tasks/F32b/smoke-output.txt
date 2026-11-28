@@ -1,0 +1,7 @@
+
+Running 1 test using 1 worker
+
+claimed the seeded award DR-79J3J as Seed_05: DETAILS_CONFIRMED, H5 and H6 shown
+  ✓  1 e2e/live-backend.smoke.ts:681:1 › F32b: the seed's winner claims the prize in the app — H4 with the KYC name read-only, the claim's 200, H5 with the own number, H6 with the mask; a sent name is NAME_LOCKED (694ms)
+
+  1 passed (1.4s)

@@ -1,11 +1,12 @@
 import { OWN_PHONE } from "../packages/api/src/mocks/fixtures";
 import { checkScreen } from "./check-screen";
-import { CLAIM_STATES, reachClaimState } from "./claim";
+import { CLAIM_STATES, SHOWS_OWN_NUMBER, reachClaimState } from "./claim";
 import { screenUse, test } from "./fixtures";
 import { LOCALES } from "./routes";
 
-// E1–E3 and G7, the claim (F09): every state, in en and am (F20e). E2 ("we call you", DETAILS_CONFIRMED) shows the
-// user's own number: the one screen here allowed to (CLAUDE.md rule 9), so only its test passes `ownPhone`.
+// H4–H6, G7 and the claim's other states (F32b AC 2): every state, in en and am, at 360×800. H4 and H5 show the user's own
+// full number: the only screens allowed to (CLAUDE.md rule 9), so only their states pass `ownPhone`; any full number
+// on another screen fails the check.
 for (const locale of LOCALES) {
   test.describe(`claim in ${locale}`, () => {
     test.use(screenUse(locale));
@@ -15,7 +16,7 @@ for (const locale of LOCALES) {
         await checkScreen(page, testInfo, {
           name: `claim-${state}`,
           locale,
-          ...(state === "we-call" ? { ownPhone: OWN_PHONE } : {}),
+          ...(SHOWS_OWN_NUMBER(state) ? { ownPhone: OWN_PHONE } : {}),
         });
       });
     }

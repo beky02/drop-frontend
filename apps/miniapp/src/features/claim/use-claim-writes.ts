@@ -1,16 +1,17 @@
 "use client";
 
 import {
-  idempotencyHeader,
   isOutcomeUnknown,
   newIdempotencyKey,
+  postCallback,
+  postClaim,
   queryKeys,
   rateLimitDelayMs,
   shouldRetryMutation,
   shouldRetryRateLimited,
   toProblem,
-  unwrap,
   type ApiClient,
+  type ClaimBody,
   type IdempotencyKey,
   type Schemas,
 } from "@drop/api";
@@ -38,11 +39,11 @@ const rereads = (error: unknown) => {
 };
 
 /**
- * E1's and G7's writes (plan D7, D8): `POST /awards/{id}/claim {contactPhone}` and `POST /awards/{id}/callback`. One
- * Idempotency-Key per action, made at the tap; after an unknown outcome it is kept, and the next tap of the same
- * action (the same number, or "Call me again") sends it again. Any definitive answer ends the action. A 200 re-reads
- * the claim and the write stays pending until the re-read lands, so the old screen's button never comes back in
- * between; a 409 or 403 re-reads it too. Nothing is patched from the answer.
+ * H4's and G7's writes (F32b plan D5, D6; F09 D7, D8): `POST /awards/{id}/claim {contactPhone, recipientName?}` and
+ * `POST /awards/{id}/callback`. One Idempotency-Key per action, made at the tap; after an unknown outcome it is kept,
+ * and the next tap of the same action (the same number and name, or "Call me again") sends it again. Any definitive
+ * answer ends the action. A 200 re-reads the claim and the write stays pending until the re-read lands, so the old
+ * screen's button never comes back in between; a 409 or 403 re-reads it too. Nothing is patched from the answer.
  */
 export function useClaimWrites({
   api,
@@ -60,12 +61,11 @@ export function useClaimWrites({
     [queryClient, dropId],
   );
   /**
-   * The open claim action whose outcome is unknown: its number, its key, and the status it was sent from. A read showing
-   * another status settles it (review Q1): the next tap is a new action.
+   * The open claim action whose outcome is unknown: its details, its key, and the status it was sent from. A read
+   * showing another status settles it (F09 review Q1): the next tap is a new action. Another number or name is another
+   * action too (the same key with another body is 422).
    */
-  const openClaim = useRef<{ contactPhone: string; key: IdempotencyKey; from: Status } | null>(
-    null,
-  );
+  const openClaim = useRef<{ body: ClaimBody; key: IdempotencyKey; from: Status } | null>(null);
   /** The open "Call me again" whose outcome is unknown, and the status it was sent from. */
   const openCallback = useRef<{ key: IdempotencyKey; from: Status } | null>(null);
   /**
@@ -82,22 +82,8 @@ export function useClaimWrites({
   );
 
   const claim = useMutation({
-    mutationFn: ({
-      key,
-      contactPhone,
-      as,
-    }: {
-      key: IdempotencyKey;
-      contactPhone: string;
-      as: Acting;
-    }) =>
-      unwrap(
-        api.POST("/awards/{dropId}/claim", {
-          params: { path: { dropId }, header: idempotencyHeader(key) },
-          body: { contactPhone },
-          middleware: as.middleware,
-        }),
-      ),
+    mutationFn: ({ key, body, as }: { key: IdempotencyKey; body: ClaimBody; as: Acting }) =>
+      postClaim(api, { dropId, key, body, middleware: as.middleware }),
     retry,
     retryDelay,
     onSuccess: () => reread(),
@@ -111,12 +97,7 @@ export function useClaimWrites({
 
   const callback = useMutation({
     mutationFn: ({ key, as }: { key: IdempotencyKey; as: Acting }) =>
-      unwrap(
-        api.POST("/awards/{dropId}/callback", {
-          params: { path: { dropId }, header: idempotencyHeader(key) },
-          middleware: as.middleware,
-        }),
-      ),
+      postCallback(api, { dropId, key, middleware: as.middleware }),
     retry,
     retryDelay,
     onSuccess: () => reread(),
@@ -132,18 +113,21 @@ export function useClaimWrites({
   const { mutateAsync: sendCallback, reset: resetCallback } = callback;
 
   /**
-   * E1's "Confirm details" and the change form's "Save number", with the number in the contract's form, from the claim's
-   * status as shown.
+   * H4's "Confirm & request a call": the number in the contract's form and, for a phone account, the typed name, from
+   * the claim's status as shown.
    */
   const confirm = useCallback(
-    async (contactPhone: string, from: Status): Promise<WriteOutcome> => {
+    async (body: ClaimBody, from: Status): Promise<WriteOutcome> => {
       resetCallback();
       setRefused(false);
       const open = openClaim.current;
-      const same = open?.contactPhone === contactPhone && open.from === from;
+      const same =
+        open?.body.contactPhone === body.contactPhone &&
+        open.body.recipientName === body.recipientName &&
+        open.from === from;
       const key = same ? open.key : newIdempotencyKey();
-      openClaim.current = { contactPhone, key, from };
-      return outcome(sendClaim({ key, contactPhone, as: acting }));
+      openClaim.current = { body, key, from };
+      return outcome(sendClaim({ key, body, as: acting }));
     },
     [acting, sendClaim, resetCallback],
   );
@@ -170,7 +154,7 @@ export function useClaimWrites({
     openCallback.current = null;
   }, []);
 
-  /** Forget a finished write's error and notice (a form opened or closed, the number edited). */
+  /** Forget a finished write's error and notice (a field edited). */
   const clear = useCallback(() => {
     resetClaim();
     resetCallback();

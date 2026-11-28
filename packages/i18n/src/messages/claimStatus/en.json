@@ -1,1 +1,21 @@
-{}
+{
+  "title": "Prize status",
+  "c1": "Claim received",
+  "c2": "Our team will call you",
+  "c3": "Delivery arranged",
+  "c3b": "Time and place agreed on the call",
+  "c4": "Delivered",
+  "c4b": "Show your ID · a photo is taken at hand-over",
+  "edit": "Change name or phone",
+  "help": "Help",
+  "c2b": "Keep your phone close. We call {phone}.",
+  "who": "{name} · {phone}",
+  "share": "Show my delivery photo in “Recent winners”",
+  "soon": "Coming soon",
+  "invalidState": "This can't be changed in the app any more. Here's where your claim stands.",
+  "saveFailed": "We couldn't save this. Please try again.",
+  "forfeitedTitle": "This prize can't be claimed any more",
+  "forfeitedBody": "The claim for your {product} has ended.",
+  "helpLine": "Questions? Call <b>{phone}</b>",
+  "notYoursTitle": "Only the winner can see this prize"
+}

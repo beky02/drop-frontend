@@ -10,10 +10,13 @@ export function createFixtures({ at }: Sample) {
       dropId: FIXTURE_IDS.won,
       status: "UNCLAIMED",
       recipientName: "Selam Tesfaye",
-      // 0.13.16 (B23d): the KYC name, read-only; derived again at each answer (handlers.ts `fresh`).
+      // 0.13.16 (B23d): the KYC name, read-only; derived again at each answer (handlers.ts `fresh`). A phone account
+      // (`me.displayName: null`) has none: `recipientName: null` until the claim's first call names it (F32b).
       nameEditable: false,
       detailsEditable: true,
       confirmedAt: null,
+      // B23c: the delivery photo is hidden until the winner opts in (PUT …/photo-consent).
+      showDeliveryPhoto: false,
       contactPhone: OWN_PHONE,
       attempts: 0,
       lastAttemptAt: null,

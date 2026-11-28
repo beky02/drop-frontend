@@ -10,6 +10,9 @@
 import type { Namespaces } from "@drop/i18n";
 import { messages as auth } from "@drop/i18n/messages/auth";
 import { messages as claim } from "@drop/i18n/messages/claim";
+import { messages as claimCallBack } from "@drop/i18n/messages/claimCallBack";
+import { messages as claimConfirm } from "@drop/i18n/messages/claimConfirm";
+import { messages as claimStatus } from "@drop/i18n/messages/claimStatus";
 import { messages as bidPricesSheet } from "@drop/i18n/messages/bidPricesSheet";
 import { messages as detail } from "@drop/i18n/messages/detail";
 import { messages as dropDetail } from "@drop/i18n/messages/dropDetail";
@@ -53,8 +56,8 @@ export const PAGE_MESSAGES = {
   live: { live, liveRoom, detail, join, topup },
   /** `/drop/result`: the result (`result`, `resultStates`), its claim (`claim`), the copy toast (`detail`), `live.pausedStatus`. */
   result: { result, resultStates, claim, detail, home, live },
-  /** `/claim`, and its G7 (`claim.editPhone`). */
-  claim: { claim },
+  /** `/claim`, `/claim/called`, `/claim/status` (F32b): H4–H6, and G7's V1 state (`claim.editPhone`). */
+  claim: { claimConfirm, claimCallBack, claimStatus, claim },
   /** `/me`: Me (F30a): its own lines, the smart button's, the nickname field's (`auth`, F30c's rename sheet). */
   me: { me, meSmartButton, auth },
   /** `/me/drops`: My drops (F30b; its reused money lines are copied into `myDrops` from money-copy.md). */
