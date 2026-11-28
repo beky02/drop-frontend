@@ -53,6 +53,9 @@ luck, jackpot, win big.
   {product} drop {when}. Entry is {entry}." (the handoff's, Amharic from the handoff to the native review); Winners rows
   reuse `result.wonFor` with `winnerSpentSantim`, no new money line.
 - **29 Nov 2026, the owner (F34):** `transactions.rowBid`, `transactions.rowRefund`, `transactions.filters`, `transactions.rowDemo`, checked by machine.
+- **29 Nov 2026, the owner (F34a):** `transactions.rowBids` "Bids {range} · {product}" and `transactions.refundSub`
+  ("cancelled · entry + {n} bids", plural) from the V2Wallet board, in F34's copy table (`docs/tasks/F34/copy.md`), checked by
+  machine; Amharic to the native review.
 
 ## 1. Join sheet (C2) and You're in (C4)
 

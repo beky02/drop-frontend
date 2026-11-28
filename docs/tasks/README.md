@@ -54,6 +54,9 @@ Owner's notes:
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
 - **PM, 28 Nov 2026 (lanes):** lane A: F29 (waiting room, result), then F31 (Winners, share); lane B: F30b. Contract 0.13.14 on main
   since F37 (aa17b22); the real-backend smoke passes 8/8 (`make seed-drop` first).
+- **Owner's notes (29 Nov 2026, F34):** `transactions.rowBids`, `transactions.refundSub`, `transactions.noResults` approved
+  (Amharic to the native review); a waiting top-up shows nothing while `flags.topup` is off. F34 splits: F34a (Wallet,
+  Transactions), F34b (How it works, Fairness, Help).
 - **PM, 29 Nov 2026:** F31a's phone-shaped Winners search is answered on the screen and never sent (contract and O23 win over F31
   AC 6). F34 doesn't sync; F31b syncs 0.13.19 next.
 - **Owner's notes (28 Nov 2026, F31):** Winners' search hint "Search by prize or code" (no phone, O23); Winners rows show
