@@ -2,7 +2,10 @@ import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
 import { LOCALES, MESSAGES } from "./routes";
 import { SAMPLE_PHASES } from "../packages/live/src/testing/index";
+import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { WAIT_DROP, WAIT_STATES, openWait, reachWaitState, youBefore } from "./wait-room";
+import { fakeLive, scopeFor, useLiveScope } from "./live";
+import { presetLocale } from "./routes";
 
 declare global {
   interface Window {
@@ -10,8 +13,13 @@ declare global {
     __waitFlashes?: string[];
     /** Every path the page showed from the `started` on, in order, each once. */
     __waitPaths?: string[];
+    /** Set on the waiting room's document: still there on the live room means no reload (F29b AC 3). */
+    __sameDocument?: boolean;
   }
 }
+
+/** The way out by the drop's code (F29b D2a). */
+const BY_CODE = (path: string) => new RegExp(`${path}/\\?code=DR-[0-9A-Z]{5}$`);
 
 // AC 2 in Chromium on the mock build: the server's `started` takes the waiting room to the live room once, and the
 // waiting room never shows again after it — not on the way, and not because the live room sent the user back.
@@ -47,11 +55,14 @@ test("started opens the live room once, with no waiting room after it", async ({
         }
       }
     }).observe(document.body, { childList: true, subtree: true });
+    window.__sameDocument = true;
     return history.length;
   });
 
   await live.push(story.started());
-  await expect(page).toHaveURL(new RegExp(`/drop/live/\\?id=${WAIT_DROP}$`));
+  await expect(page).toHaveURL(BY_CODE("/drop/live"));
+  // The same document: no reload on the way (F29b AC 3).
+  expect(await page.evaluate(() => window.__sameDocument)).toBe(true);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(MESSAGES.en.live.roomTitle);
   await expect(page.locator("[data-digits]")).toBeVisible();
   // At least once: the repeat changes nothing. A bid after it, on the same socket, shows in the room's feed only once
@@ -60,7 +71,7 @@ test("started opens the live room once, with no waiting room after it", async ({
   await live.push(story.bid(1, 2));
   await expect(page.getByText("#1", { exact: true })).toBeVisible();
 
-  await expect(page).toHaveURL(new RegExp(`/drop/live/\\?id=${WAIT_DROP}$`));
+  await expect(page).toHaveURL(BY_CODE("/drop/live"));
   const seen = await page.evaluate(() => ({
     flashes: window.__waitFlashes,
     paths: window.__waitPaths,
@@ -72,7 +83,42 @@ test("started opens the live room once, with no waiting room after it", async ({
   expect(seen.entries).toBe(entries);
 });
 
-// F07a: B1, the waiting room, in every row of the plan's Screens and states, in en and am (F20e).
+// F29b AC 2: the countdown is the server's. The phone's clock is seven minutes fast; the boxes still read
+// `startAt − serverNow` (the fake live server's clock is this machine's), to the second (they round up, like every clock).
+test("a phone clock off by minutes: the countdown still reads startAt − serverNow, within 1 s", async ({
+  page,
+  request,
+}, testInfo) => {
+  await page.addInitScript(() => {
+    const real = Date.now.bind(Date);
+    Date.now = () => real() + 7 * 60_000;
+  });
+  const { story } = await openWait(page, request, testInfo, "en", { startInMs: 30 * 60_000 });
+  const boxes = page.locator('[data-start-boxes]:not([data-start-boxes="placeholder"])');
+  await expect(boxes).toBeVisible();
+  const shown = (await boxes.getAttribute("data-start-boxes"))!;
+  const expectedS = Math.ceil((story.startedAtMs - Date.now()) / 1000);
+  const shownS = shown
+    .split(":")
+    .map(Number)
+    .reduce((total, part) => total * 60 + part, 0);
+  expect(Math.abs(shownS - expectedS)).toBeLessThanOrEqual(1);
+});
+
+// F29b AC 1: someone who hasn't joined never waits here — the drop's page, where the join is.
+test("not registered: the waiting room sends the user to Detail, by the drop's code", async ({
+  page,
+  request,
+}, testInfo) => {
+  await presetLocale(page, "en");
+  const scope = scopeFor(testInfo);
+  await useLiveScope(page, scope);
+  await fakeLive(request, scope).reset();
+  await page.goto(`/drop/wait/?id=${FIXTURE_IDS.lgTv}`); // the mock has Selam_42 in no drop of it
+  await expect(page).toHaveURL(BY_CODE("/drop"));
+});
+
+// F29b: C5, the waiting room, in every row of the plan's Screens and states, in en and am (F20e).
 for (const locale of LOCALES) {
   test.describe(`the waiting room in ${locale}`, () => {
     test.use(screenUse(locale));

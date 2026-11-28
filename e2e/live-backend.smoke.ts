@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { formatEtb } from "../packages/core-ts/src/index";
+import { cumulativeSpend, formatEtb } from "../packages/core-ts/src/index";
 import { SMOKE_ORIGIN } from "../playwright.smoke.config";
 
 // F25's real-backend smoke (`pnpm smoke`, README § "Real-backend smoke"): the mini-app's live build against
@@ -405,6 +405,59 @@ test("a replay of the app's join with its own key is the stored answer, and noth
   expect(wallet.balanceSantim).toBe(100_000 - result.entryFeeSantim);
   const detail = await (await request.get(`${API}/drops/${dropId}`, { headers: auth() })).json();
   expect(detail.isRegistered).toBe(true);
+});
+
+// F29b: the drop the app joined, in its waiting room — the countdown on the server's clock (the socket's pong), the
+// entry the server says was paid, and "covers N of M" from the server's balance, ladder and `maxBids`.
+test("F29b: C5 the waiting room on drop-backend — the joined drop's countdown on the server's clock, Get ready from the server's numbers", async ({
+  page,
+  request,
+}) => {
+  expect(run.join, "the app's join didn't run").toBeTruthy();
+  const { dropId, result } = run.join!;
+  const detail = (await (
+    await request.get(`${API}/drops/${dropId}`, { headers: auth() })
+  ).json()) as { status: string; code: string; ladderSantim: number[]; entryFeeSantim: number };
+  test.skip(detail.status !== "SCHEDULED", `the joined drop is ${detail.status} by now`);
+  const mine = (await (
+    await request.get(`${API}/drops/${dropId}/me`, { headers: auth() })
+  ).json()) as { maxBids: number; spentSantim: number };
+  const wallet = (await (await request.get(`${API}/wallet`, { headers: auth() })).json()) as {
+    balanceSantim: number;
+  };
+  await page.addInitScript(
+    (value) => {
+      if (!window.sessionStorage.getItem("drop.session")) {
+        window.sessionStorage.setItem("drop.session", value);
+      }
+    },
+    JSON.stringify({
+      accessToken: run.accessToken,
+      refreshToken: run.refreshToken,
+      consentRequired: false,
+    }),
+  );
+  await page.goto(`/drop/wait/?code=${detail.code}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Waiting room" })).toBeVisible();
+  // The boxes wait for the server's clock (its pong), never the phone's.
+  const boxes = page.locator('[data-start-boxes]:not([data-start-boxes="placeholder"])');
+  await expect(boxes).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-row="entry"]')).toHaveText(etbText(result.entryFeeSantim));
+  // N of M as the server's numbers make it: the most of the first M fees the balance pays for, in order.
+  const fees = (k: number) =>
+    cumulativeSpend({
+      bidsUsed: k,
+      entryFeeSantim: detail.entryFeeSantim,
+      ladderSantim: detail.ladderSantim,
+    }) - mine.spentSantim;
+  let covered = 0;
+  while (covered < mine.maxBids && fees(covered + 1) <= wallet.balanceSantim) covered += 1;
+  await expect(page.locator('[data-row="cover"]')).toHaveText(
+    new RegExp(`covers ${covered} of your ${mine.maxBids} bids$`),
+  );
+  console.log(
+    `waiting room of ${detail.code}: ${await boxes.getAttribute("data-start-boxes")} to go; covers ${covered} of ${mine.maxBids} with ${wallet.balanceSantim} santim`,
+  );
 });
 
 // 0.13.13 (B20a): joining stays open while a drop is LIVE, before 0:00, so the new account can join one and bid. It

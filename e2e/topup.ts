@@ -4,7 +4,8 @@ import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { MESSAGES, type Locale } from "./routes";
 import { openWait } from "./wait-room";
 
-// B2–B4 and G4, the top-up sheet (F07b), opened from B1's readiness card in a mock build: how e2e/topup.spec.ts reaches
+// B2–B4 and G4, the top-up sheet (F07b), opened from the waiting room's Get ready (C5, F29b; phase 2's `flags.topup` on)
+// in a mock build: how e2e/topup.spec.ts reaches
 // each state for `checkScreen()` — the plan's Screens and states table. Selam_42 waits in the LG 55" TV with ETB 75
 // (the card: "You need ETB 83 more"), a ETB 1,000 cap.
 
@@ -49,6 +50,7 @@ export async function reachTopupState(
     );
   }
   await openWait(page, request, testInfo, locale, {
+    topups: true,
     // Room ETB 250 (capped, custom over it) or none (full): payments waiting for room, the balance unchanged.
     waitingTopupSantim:
       state === "capped" || state === "custom-over" ? 67500 : state === "full" ? 92500 : 0,
@@ -59,8 +61,8 @@ export async function reachTopupState(
           ? ["topup:NETWORK"]
           : [],
   });
-  const card = page.locator("[data-readiness]");
-  const open = card.getByRole("button", { name: copy.wait.topup });
+  const card = page.locator("[data-get-ready]");
+  const open = card.getByRole("button", { name: copy.waitingRoom.topup });
   await expect(open).toBeVisible();
   await page.evaluate(
     ({ state, orderId }) => {

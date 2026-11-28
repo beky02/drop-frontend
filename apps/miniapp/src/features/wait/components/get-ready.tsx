@@ -153,25 +153,27 @@ export function GetReady({
         {t("ready")}
       </h2>
       {/* The list is read out when a line changes (a new balance, the answer after "Checking…"). */}
-      <ul role="status" className="flex flex-col">
-        {entryPaidSantim !== null ? (
-          <Row id="entry" tone="ok">
-            {t("c.0", { entry: etb(entryPaidSantim) })}
+      <div role="status">
+        <ul className="flex flex-col">
+          {entryPaidSantim !== null ? (
+            <Row id="entry" tone="ok">
+              {t("c.0", { entry: etb(entryPaidSantim) })}
+            </Row>
+          ) : null}
+          {coverRow}
+          <Row id="ladder" tone="info">
+            {t("c.2", { firstBid: etb(firstBidSantim), maxBid: etb(topBidSantim) })}
           </Row>
-        ) : null}
-        {coverRow}
-        <Row id="ladder" tone="info">
-          {t("c.2", { firstBid: etb(firstBidSantim), maxBid: etb(topBidSantim) })}
-        </Row>
-        <Row id="rule" tone="info">
-          {t("c.3")}
-        </Row>
-        {smsOn ? (
-          <Row id="sms" tone="ok">
-            {t("c.4")}
+          <Row id="rule" tone="info">
+            {t("c.3")}
           </Row>
-        ) : null}
-      </ul>
+          {smsOn ? (
+            <Row id="sms" tone="ok">
+              {t("c.4")}
+            </Row>
+          ) : null}
+        </ul>
+      </div>
     </section>
   );
 }
