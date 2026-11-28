@@ -29,6 +29,14 @@
   - e2e files outside `owns` (smoke, welcome).
 - **Not done:** F34b (How it works, Fairness, Help, limits, `/settings/*`); top-ups (phase 2).
 
+## Automated gate (lean, before review)
+| check | result | command |
+|---|---|---|
+| unit, golden, i18n, contract types, Prettier, lint | PASS: miniapp 1,465, api 1,623, ui 785, live 237, core-ts 179, root 181. It took three fixes: a V1 type name (`text-display`), V1's wallet lines for V1's LedgerRow stories, and a test's direct localStorage | `pnpm check` |
+| static build (live) | PASS | `pnpm build` |
+| size | PASS: `/me/wallet` 264.56 kB, `/me/transactions` 265.72 kB; the largest route 282.26 kB | `pnpm size` |
+| e2e | PASS 208 (wallet and transactions × en, am; session, smoke, welcome, routes, messages) | `pnpm build:mock && playwright test --project=static --grep …` |
+
 ## Self-review
 - **Server is right:** nothing optimistic. The balance and every row are the API's, and the toggle only masks the
   display.
