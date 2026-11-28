@@ -41,6 +41,51 @@
 | the claim e2e | PASS 60/60 | `pnpm build:mock && playwright test --project=static --grep claim` |
 | smoke on drop-backend | PASS (the claim step) | see below |
 
+## Review findings
+Panel on b9ba502: quality FAIL (3 MAJOR), contract FAIL (1 MAJOR), design FAIL (2 MAJOR); spec, money and security
+PASS. Fixes in the commit after b9ba502.
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| C1 = Q1 | contract, quality (spec, money notes) | MAJOR | G7's "Call me again" failed silently: no failure line, no 409 notice (V1 had both) | fixed: the line under G7 (offline or saveFailed; the next tap resends the key) and the notice; tested |
+| Q2 | quality | MAJOR | H4 navigated after its answer though the user had left, or another account held the session | fixed: a mounted ref and `acting.current()` before either `replace`; tested |
+| Q3 | quality | MAJOR | an UNCLAIMED claim past its deadline bounced H4 → H6 → H4 | fixed: it opens on H6 with the notice (`pathFor`, `belongsOn` read `detailsEditable`); every status tested before and after the deadline |
+| D1 | design (spec S2) | MAJOR | the screenshots predated the last two UI commits | fixed: retaken on the fixed code |
+| D2 | design | MAJOR | the offline state's button ran edge to edge | fixed: inside the page padding |
+| Q4 = M1 = S1 | quality, money, spec | MINOR | the status-change key reset (F09 Q1) was dropped with V1 | fixed: `forgetOpen` on each new status in H4 and G7; tested A→B→A |
+| SEC2 | security | MINOR | `?refused=1` could make an editable claim say it can't change | fixed: the notice shows only while `!detailsEditable`; tested |
+| SEC1 | security | MINOR | the allowed support lines are trusted as written | fixed: the check throws for a mobile-looking support line |
+| C3 = M2 | contract, money | MINOR | the photo mock stored any body | fixed: exact `{show: boolean}` or 422; tested |
+| M3 = S5 | money, spec | MINOR | the switch's failure path untested | fixed: a failure keeps the value, says so, the next tap is a new key; a lost answer shows the server's value |
+| C2 = Q6 | contract, quality | MINOR | `ClaimBody` hand-written; the callback inline | fixed: the generated body type; `postCallback` in `queries/awards.ts` |
+| Q5 | quality | MINOR | the read-only KYC name was a mount-time copy | fixed: the field shows `claim.recipientName` |
+| Q7, S7 | quality, spec | MINOR | a loose key count; two test names | fixed: exactly 4 requests; renamed |
+| Q8, C5 | quality, contract | MINOR | `+ 10` unexplained; VALIDATION's mapping unexplained | fixed: named `NAME_SLACK`; comments |
+| S3 | spec | MINOR | own full number allowed by path (not-yours, loading, error, offline too) | fixed: by state (H4's and H5's only) |
+| S4, M4 | spec, money | MINOR | the plan's file names, photo-off and 503 wording | fixed: plan updated; `status-photo-off` added |
+| D4, D7 | design | MINOR | H4 and H5 on white; H5's top spacing | fixed |
+| D3, D5, D6, D8, D9 | design | MINOR | G7 top-aligned and its link green; the read-only field looks editable; field heights; the switch's off track; "Yesterday, 8:15 PM" with a comma | kept: the kit's and V1's components and the shared date line (Deviations); follow-ups |
+| C4 | contract | MINOR | contracts at 0.13.16, drop-backend at 0.13.18 | follow-up: F31a's sync (nothing F32b reads changed) |
+| S6 | spec | MINOR | README's F32b row says todo | the PM's (lane mode) |
+
+Notes: quality confirmed the guard can't loop; security found the links, the name's handling and the smoke clean;
+money confirmed no amount is shown or invented.
+
+### Fix proofs
+Each test failed against the break, then passed restored (`proofs-f32b-fix.json`, `proofs-f32b-fix2.json`):
+
+| test | what was broken |
+|---|---|
+| "Q2: an answer that comes after the user left H4 moves nobody anywhere" | the mounted/acting check removed |
+| "Q3: an UNCLAIMED claim past its deadline opens on H6 …" | `belongsOn("/claim")` taking UNCLAIMED again |
+| claim-view "an UNCLAIMED claim past its deadline … opens on H6" | `pathFor` sending UNCLAIMED to H4 always |
+| "SEC2: a link carrying refused=1 can't make an editable claim say it …" | the notice without `!detailsEditable` |
+| "Q4: a new status settles an action whose answer never came" | H4's `forgetOpen` effect removed |
+| "C1/Q1: G7's Call me again with no answer says so …" | G7's failure line removed |
+| "C1/Q1: G7's Call me again refused for the claim's state shows the notice" | G7's notice removed |
+| "the server kept the choice though no answer came: the re-read shows it" | the switch re-read only on success |
+| mock "a body that isn't exactly {show: boolean} is VALIDATION" | the photo mock's body check removed |
+
 ## Self-review
 - **Server is right:** the claim is never patched. The button stays locked until the answer; H5 shows only after the
   re-read; the switch shows the server's value after its re-read.
@@ -122,6 +167,12 @@ The first run hit Playwright's unreadable request body after the claim's 200; it
 - **H4's phone field** shows the digits as typed ("912345142"): the kit's PhoneField formats nothing. The board shows
   "912 345 142".
 - **The number on H6 and G7** is `contactPhone` masked in the app, not `Me.phoneMaskedOwn` (the owner, 28 Nov 2026).
+- **G7** is V1's `States` "unreachable": top-aligned, a 64 px icon circle, its "Change phone number" link in link
+  colour. The board centres it, with an 88 px circle and a text-colour link.
+- **H4's fields** are the kit's: the name field 56 px, the phone field 60 px with a clear ×, and no pencil (the board:
+  54 px with pencils). The read-only KYC name looks like the editable field; its help line says it can't change.
+- **The switch's off track** is the kit's `muted` (as Me's switches), darker than the board's #B8B9CC.
+- **Step 1's date** is the shared date line ("Yesterday, 8:15 PM"), not the board's "Today · 8:15 PM".
 - **Back from H4 and H6** goes to My drops' finished tab (a fixed path), not to the drop's result: a back link is never
   built from data (BackBar).
 
@@ -131,3 +182,25 @@ The first run hit Playwright's unreadable request body after the claim's 200; it
 - **Photo consent live** waits for B23c: the switch shows "Coming soon" there.
 - **The seeded award was claimed by the smoke** (DETAILS_CONFIRMED on drop-backend). A rerun takes H4's
   "change details" path, which the smoke also passes.
+
+## What changed
+- **`/claim`, `/claim/called`, `/claim/status` on the kit:** H4 with the typed or KYC name and the own number; H5; H6's
+  timeline and photo switch; G7 and forfeited. Each claim opens on its own page (an UNCLAIMED claim past its deadline
+  on H6).
+- **The claim's writes:** one key per tap, reused after no answer for the same details and status; never navigating
+  for a page the user left. The callback and the photo switch say when they don't land.
+- **The mock's claim:** it takes the typed name in the contract's order; photo consent checks its body.
+- **The claim on drop-backend in the smoke:** the seed's winner claims, with the key's replay and NAME_LOCKED.
+- **V1's claim screen deleted;** `claim-view.ts` and `use-claim-writes.ts` kept and adapted.
+
+## Contract requests
+None.
+
+## Follow-ups
+- **A phone account's claim on drop-backend** in the smoke, once a seed gives a phone account an award (drop-backend).
+- **The kit:**
+  - a read-only look for TextField;
+  - a V2 G7 (centred, an 88 px circle, a text-colour link);
+  - the fields' heights against E1 (54 px).
+- **If wanted:** H6's step dates as "Today · 8:15 PM" (the shared date line writes "Today, 8:15 PM").
+- **The contracts sync to 0.13.18** (F31a's).

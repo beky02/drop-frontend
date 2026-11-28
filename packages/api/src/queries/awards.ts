@@ -4,6 +4,7 @@ import type { Middleware } from "openapi-fetch";
 import type { ApiClient } from "../client";
 import { idempotencyHeader, type IdempotencyKey } from "../idempotency";
 import { unwrap } from "../problem";
+import type { paths } from "../schema";
 import type { QueryPart } from "./keys";
 
 const keys = {
@@ -28,7 +29,9 @@ export function awardQuery(api: ApiClient, id: string) {
 }
 
 /** `POST /awards/{dropId}/claim`'s body (0.13.16): the number to call, and a phone account's typed name. */
-export type ClaimBody = { contactPhone: string; recipientName?: string };
+export type ClaimBody = NonNullable<
+  paths["/awards/{dropId}/claim"]["post"]["requestBody"]
+>["content"]["application/json"];
 
 /**
  * H4's write (`POST /awards/{dropId}/claim`, F32b): the contact phone and, for an account without a KYC name, the
@@ -70,6 +73,22 @@ export function putPhotoConsent(
     api.PUT("/awards/{dropId}/photo-consent", {
       params: { path: { dropId }, header: idempotencyHeader(key) },
       body: { show },
+      ...(middleware ? { middleware } : {}),
+    }),
+  );
+}
+
+/**
+ * G7's "Call me again" (`POST /awards/{dropId}/callback`, F09): no body, one `Idempotency-Key` per tap, reused after no
+ * answer. The caller invalidates the claim after it.
+ */
+export function postCallback(
+  api: ApiClient,
+  { dropId, key, middleware }: { dropId: string; key: IdempotencyKey; middleware?: Middleware[] },
+) {
+  return unwrap(
+    api.POST("/awards/{dropId}/callback", {
+      params: { path: { dropId }, header: idempotencyHeader(key) },
       ...(middleware ? { middleware } : {}),
     }),
   );

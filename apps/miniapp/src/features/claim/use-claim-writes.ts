@@ -1,16 +1,15 @@
 "use client";
 
 import {
-  idempotencyHeader,
   isOutcomeUnknown,
   newIdempotencyKey,
+  postCallback,
   postClaim,
   queryKeys,
   rateLimitDelayMs,
   shouldRetryMutation,
   shouldRetryRateLimited,
   toProblem,
-  unwrap,
   type ApiClient,
   type ClaimBody,
   type IdempotencyKey,
@@ -98,12 +97,7 @@ export function useClaimWrites({
 
   const callback = useMutation({
     mutationFn: ({ key, as }: { key: IdempotencyKey; as: Acting }) =>
-      unwrap(
-        api.POST("/awards/{dropId}/callback", {
-          params: { path: { dropId }, header: idempotencyHeader(key) },
-          middleware: as.middleware,
-        }),
-      ),
+      postCallback(api, { dropId, key, middleware: as.middleware }),
     retry,
     retryDelay,
     onSuccess: () => reread(),

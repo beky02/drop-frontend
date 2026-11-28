@@ -12,12 +12,16 @@ import { normalizeMsisdn } from "@drop/core-ts";
 import { useT } from "@drop/i18n";
 import { Button, PhoneField, TextField } from "@drop/ui/kit";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useConfig } from "../../config/use-config";
+import { useActingAs } from "../../lib/acting-as";
 import { checkClaimName } from "./claim-name";
 import { ClaimPage, type ClaimDeps, type ClaimScreenProps } from "./claim-route";
 import { ClaimPrize } from "./components/claim-prize";
 import { useClaimWrites } from "./use-claim-writes";
+
+/** Characters the name field takes beyond `claimName.maxLength` (the rule's line shows for them). */
+const NAME_SLACK = 10;
 
 /** The national digits of the user's own E.164 number, for the field ("+251912345142" → "912345142"). */
 const nationalOf = (e164: string | null) => (e164 ? e164.replace(/^\+251/, "") : "");
@@ -27,6 +31,20 @@ export function ConfirmScreen({ claim, drop, linkTo, api, session }: ClaimScreen
   const router = useRouter();
   const { claimName } = useConfig(api);
   const writes = useClaimWrites({ api, session, dropId: claim.dropId });
+  const acting = useActingAs(session);
+  // The answer may come after the user left (Back while the button spins) or another account took the session: then it
+  // moves nobody anywhere (review Q2; detail-screen's `here`).
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  // A read that shows the claim in another status settles an action whose answer never came: the next tap is a new
+  // action with a new key, even if the claim comes back to the status it was sent from (plan D6; F09 review Q1).
+  const { forgetOpen } = writes;
+  useEffect(() => forgetOpen(), [claim.status, forgetOpen]);
   const formId = useId();
   const nameRef = useRef<HTMLDivElement>(null);
   const phoneRef = useRef<HTMLDivElement>(null);
@@ -48,6 +66,8 @@ export function ConfirmScreen({ claim, drop, linkTo, api, session }: ClaimScreen
         : code === "NAME_LOCKED"
           ? t("nameLocked")
           : undefined;
+  // VALIDATION points at the name when one was sent: the phone was checked first, the body has only the two fields,
+  // and a key is reused only for the same details, so the name is what the server can still refuse (contract C5).
   const phoneError =
     phoneBad || (code === "VALIDATION" && !sentName) ? t("phoneInvalid") : undefined;
   // A write that may or may not have landed, or failed on the server's side: a line above the button. The codes the
@@ -83,6 +103,7 @@ export function ConfirmScreen({ claim, drop, linkTo, api, session }: ClaimScreen
       editable ? { contactPhone, recipientName: name.trim() } : { contactPhone },
       claim.status,
     );
+    if (!mounted.current || !acting.current()) return;
     if (outcome === "done") router.replace(linkTo("/claim/called"));
     else if (outcome === "invalidState") router.replace(linkTo("/claim/status", { refused: "1" }));
   };
@@ -103,7 +124,8 @@ export function ConfirmScreen({ claim, drop, linkTo, api, session }: ClaimScreen
         <div ref={nameRef}>
           <TextField
             label={t("nameLabel")}
-            value={name}
+            // A KYC name is the server's, as it is now (it may change while UNCLAIMED): never a copy (review Q5).
+            value={editable ? name : (claim.recipientName ?? "")}
             onChange={(value) => {
               setName(value);
               setNameCheck(null);
@@ -111,7 +133,8 @@ export function ConfirmScreen({ claim, drop, linkTo, api, session }: ClaimScreen
             }}
             readOnly={!editable}
             autoComplete="name"
-            maxLength={claimName.maxLength + 10}
+            // A little over the rule, so a name too long says so (the rule's line) rather than being cut short.
+            maxLength={claimName.maxLength + NAME_SLACK}
             help={editable ? t("nameHelp") : t("nameHelpKyc")}
             {...(nameError ? { error: nameError } : {})}
           />

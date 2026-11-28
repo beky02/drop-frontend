@@ -109,7 +109,12 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
       serve(ctx, "PUT /awards/{dropId}/photo-consent", info, async () => {
         const claim = winnersClaim(info.request, info.params.dropId);
         if (!claim) return problemResponse(403, "FORBIDDEN");
-        const { show } = await info.request.json();
+        // The body is exact (contract: `{show}` only, a boolean), else 422 VALIDATION and nothing changes.
+        const body: unknown = await info.request.json().catch(() => null);
+        const fields = body && typeof body === "object" ? Object.keys(body) : [];
+        const { show } = (body ?? {}) as { show?: unknown };
+        if (fields.length !== 1 || typeof show !== "boolean")
+          return problemResponse(422, "VALIDATION");
         claim.showDeliveryPhoto = show;
         return info.response(200).json(fresh(claim));
       }),

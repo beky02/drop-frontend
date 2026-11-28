@@ -5,12 +5,13 @@
 // (plan D8), the delivery-photo switch (plan D7), "Change name or phone" while the details can still change, and Help.
 // The same page shows G7 while UNREACHABLE (V1's state: "Call me again", "Change phone number") and the forfeited claim.
 // `?refused=1`: H4's write was refused for the claim's state (409), so the notice says it can't be changed in the app.
+import { toProblem } from "@drop/api";
 import { maskMsisdn } from "@drop/core-ts";
 import { useDateLine, useT } from "@drop/i18n";
 import { States, noBreak, useNow } from "@drop/ui";
 import { Button } from "@drop/ui/kit";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { useConfig } from "../../config/use-config";
 import { ShellLink } from "../../shell/shell-link";
 import { ClaimPage, type ClaimDeps, type ClaimScreenProps } from "./claim-route";
@@ -43,7 +44,9 @@ function Timeline({ claim, drop, linkTo, api, session }: ClaimScreenProps) {
   };
   return (
     <div className="flex flex-1 flex-col gap-s-5 px-page-x pt-s-2 pb-s-7">
-      {refused ? (
+      {/* The 409's notice (H4 sent the winner here), or an UNCLAIMED claim past its deadline: only while nothing can change
+          in the app, so a link carrying `refused=1` can't make an editable claim say it (review SEC2, Q3). */}
+      {!claim.detailsEditable && (refused || claim.status === "UNCLAIMED") ? (
         <p
           role="status"
           className="rounded-v2-card bg-amber-tint p-s-6 text-body-s text-amber-text"
@@ -172,10 +175,28 @@ function PhotoSwitch({ claim, api, session }: Pick<ClaimScreenProps, "claim" | "
   );
 }
 
-/** G7 (States board): two calls went unanswered; the called number masked (rule 9). */
+/**
+ * G7 (States board): two calls went unanswered; the called number masked (rule 9). Under it, what a "Call me again"
+ * that didn't land says (V1's lines, review C1/Q1): no answer or a failure (the next tap of the same action resends its
+ * key), or a 409 refused for the claim's state.
+ */
 function Unreachable({ claim, linkTo, api, session }: ClaimScreenProps) {
+  const t = useT("claimStatus");
+  const confirm = useT("claimConfirm");
   const router = useRouter();
   const writes = useClaimWrites({ api, session, dropId: claim.dropId });
+  // A new status settles an action whose answer never came (plan D6).
+  const { forgetOpen } = writes;
+  useEffect(() => forgetOpen(), [claim.status, forgetOpen]);
+  const code = writes.callbackError ? toProblem(writes.callbackError).code : null;
+  const failure =
+    code === null ||
+    writes.callbackPending ||
+    ["INVALID_STATE", "FORBIDDEN", "CONSENT_REQUIRED"].includes(code)
+      ? null
+      : code === "NETWORK"
+        ? confirm("offline")
+        : t("saveFailed");
   return (
     <div className="flex flex-1 flex-col px-page-x">
       <States
@@ -185,6 +206,18 @@ function Unreachable({ claim, linkTo, api, session }: ClaimScreenProps) {
         callBusy={writes.callbackPending}
         onChangePhone={() => router.push(linkTo("/claim"))}
       />
+      <div role="status">
+        {writes.invalidState ? (
+          <p className="rounded-v2-card bg-amber-tint p-s-6 text-body-s text-amber-text">
+            {t("invalidState")}
+          </p>
+        ) : null}
+      </div>
+      {failure ? (
+        <p role="alert" className="mt-s-4 text-center text-caption font-semibold text-red-text">
+          {failure}
+        </p>
+      ) : null}
     </div>
   );
 }

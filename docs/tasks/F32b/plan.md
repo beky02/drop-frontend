@@ -15,8 +15,8 @@ forfeited claim stay as today's states, on the kit. The full own number shows on
 ## Doc conflicts and decisions
 - **D1: one route per screen, and the status decides.** Each page reads the claim. If it belongs on another screen,
   the page replaces the URL with that screen's (`router.replace`, so Back never returns to a stale form):
-  - `/claim` (H4): UNCLAIMED (confirm), or any status while `detailsEditable` (change name or phone); else
-    `/claim/status`.
+  - `/claim` (H4): while `detailsEditable` (UNCLAIMED to confirm, later statuses to change name or phone); else
+    `/claim/status`. An UNCLAIMED claim past its deadline goes to H6, which says it can't be changed (quality review Q3).
   - `/claim/called` (H5): DETAILS_CONFIRMED or CALLBACK_REQUESTED; UNCLAIMED goes to `/claim`; anything else to
     `/claim/status`.
   - `/claim/status` (H6): everything else after UNCLAIMED (UNCLAIMED goes to `/claim`). It shows G7 while UNREACHABLE
@@ -47,7 +47,7 @@ forfeited claim stay as today's states, on the kit. The full own number shows on
   - 422 NAME_REQUIRED → `nameRequired` under the name. 422 NAME_LOCKED → `nameLocked` under the name.
   - 422 VALIDATION → `nameRule` when a name was sent, else `phoneInvalid` under the phone (the client checked both
     first).
-  - 409 → D1. NETWORK or 503 → a line above the button; the next tap with the same details resends the same key.
+  - 409 → D1. No answer (NETWORK, UNKNOWN) → a line above the button, and the next tap with the same details resends the same key; a 503 INTERNAL changed nothing, so the next tap is a new key (money review M4).
 - **D6: keys** (rule 5; `use-claim-writes.ts` kept and adapted). One key per tap, made at the tap.
   - It is kept after an unknown outcome while the details (phone, name) and the status it was sent from are the same.
   - Any answer, another detail or a new status starts a new action.
@@ -86,7 +86,7 @@ forfeited claim stay as today's states, on the kit. The full own number shows on
   - `confirm-screen.tsx`: H4;
   - `called-screen.tsx`: H5;
   - `status-screen.tsx`: H6, G7 and forfeited;
-  - `components/{prize-card,claim-timeline}.tsx`;
+  - `components/claim-prize.tsx` (the timeline is drawn in `status-screen.tsx`);
   - `claim-name.ts`: D4's rule from `config.claimName`;
   - `use-claim-writes.ts`: the claim with a name, and the callback;
   - `use-photo-consent.ts`;
@@ -104,7 +104,7 @@ forfeited claim stay as today's states, on the kit. The full own number shows on
 | E1Confirm | `/claim/?code=` | H4 read-only (KYC) | the sample (Selam Tesfaye) | `claim-confirm-kyc` |
 | E2CallBack | `/claim/called/?code=` | H5 | DETAILS_CONFIRMED, `confirmedAt` | `claim-called` |
 | E3Status | `/claim/status/?code=` | H6 at DETAILS_CONFIRMED, CALLING, DELIVERY_AGREED, OUT_FOR_DELIVERY, DELIVERED | the status set | `claim-status-{…}` |
-| E3Status | `/claim/status/?code=` | photo on / off | `showDeliveryPhoto` | `claim-status-photo-{on,off}` |
+| E3Status | `/claim/status/?code=` | photo on / off | `showDeliveryPhoto` | `claim-status-photo-{on,off}` (off also in every other H6 state) |
 | E3Status | `/claim/status/?code=&refused=1` | the 409 notice | a 409 from H4 | `claim-status-refused` |
 | G7 | `/claim/status/?code=` | UNREACHABLE | the status set | `claim-unreachable` |
 | — | `/claim/status/?code=` | forfeited | FORFEITED | `claim-forfeited` |
@@ -117,7 +117,7 @@ forfeited claim stay as today's states, on the kit. The full own number shows on
 - **The feature:** `apps/miniapp/src/features/claim/**`, with tests `claim.test.tsx` (new) and `claim-view.test.ts`
   (adapted). Deleted: `claim-screen.tsx` and V1's `claim.test.tsx`.
 - **i18n:** `packages/i18n/src/messages/{claimConfirm,claimCallBack,claimStatus}/{en,am}.json`.
-- **API and mocks:** `packages/api/src/queries/awards.ts` (+ test row), `packages/api/src/mocks/areas/awards/**`.
+- **API and mocks:** `packages/api/src/queries/awards.ts` (`postClaim`, `putPhotoConsent`, `postCallback`: writes, tested through `claim.test.tsx` and the mock's own tests), `packages/api/src/mocks/areas/awards/**`.
 - **e2e:** `e2e/claim.spec.ts`, `e2e/claim.ts`.
 - **Wiring:** `apps/miniapp/src/routes.ts` (the three rows), `apps/miniapp/src/lib/page-messages.ts` (the entries),
   `packages/ui/src/v1-files.txt` (the rewritten and deleted V1 files).

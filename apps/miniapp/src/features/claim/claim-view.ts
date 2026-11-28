@@ -8,12 +8,14 @@ export type ClaimPath = "/claim" | "/claim/called" | "/claim/status";
 
 /**
  * The page a claim opens on (the contract's `Claim` status → screen; F32b plan D1): H4 to confirm, H5 "we'll call
- * you" while a call is due, H6 for the rest (its timeline, G7 while UNREACHABLE, the forfeited state).
+ * you" while a call is due, H6 for the rest (its timeline, G7 while UNREACHABLE, the forfeited state). An UNCLAIMED
+ * claim past its deadline (`detailsEditable` false until the call desk forfeits it) can't be confirmed any more: H6
+ * says so (review Q3).
  */
-export function pathFor(claim: Pick<Claim, "status">): ClaimPath {
+export function pathFor(claim: Pick<Claim, "status" | "detailsEditable">): ClaimPath {
   switch (claim.status) {
     case "UNCLAIMED":
-      return "/claim";
+      return claim.detailsEditable ? "/claim" : "/claim/status";
     case "DETAILS_CONFIRMED":
     case "CALLBACK_REQUESTED":
       return "/claim/called";
@@ -23,8 +25,9 @@ export function pathFor(claim: Pick<Claim, "status">): ClaimPath {
 }
 
 /**
- * Whether a page may show this claim (plan D1). H4 also takes a claim whose details can still change ("Change name or
- * phone"); H6 takes everything after UNCLAIMED (H5's "See prize status" opens it while a call is due).
+ * Whether a page may show this claim (plan D1). H4 takes a claim whose details can still change (to confirm, or "Change
+ * name or phone"); H6 takes everything else after UNCLAIMED (H5's "See prize status" opens it while a call is due), and
+ * an UNCLAIMED claim past its deadline.
  */
 export function belongsOn(
   path: ClaimPath,
@@ -32,11 +35,11 @@ export function belongsOn(
 ): boolean {
   switch (path) {
     case "/claim":
-      return claim.status === "UNCLAIMED" || claim.detailsEditable;
+      return claim.detailsEditable;
     case "/claim/called":
       return claim.status === "DETAILS_CONFIRMED" || claim.status === "CALLBACK_REQUESTED";
     case "/claim/status":
-      return claim.status !== "UNCLAIMED";
+      return claim.status !== "UNCLAIMED" || !claim.detailsEditable;
   }
 }
 
@@ -45,10 +48,13 @@ export const TIMELINE = ["c1", "c2", "c3", "c4"] as const;
 
 /**
  * Where H6's timeline stands (plan D8): the index of the current step; `TIMELINE.length` when every step is done.
- * "Claim received" is done once the details are confirmed; a call is due or being made until delivery is agreed.
+ * "Claim received" is done once the details are confirmed (an UNCLAIMED claim past its deadline has nothing done); a
+ * call is due or being made until delivery is agreed.
  */
 export function timelineStep(status: Status): number {
   switch (status) {
+    case "UNCLAIMED":
+      return 0;
     case "DELIVERY_AGREED":
       return 2;
     case "OUT_FOR_DELIVERY":

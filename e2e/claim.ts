@@ -23,6 +23,7 @@ export const CLAIM_STATES = [
   "status-out",
   "status-delivered",
   "status-photo-on",
+  "status-photo-off",
   "status-refused",
   "unreachable",
   "forfeited",
@@ -119,6 +120,15 @@ const SETUPS: Record<ClaimState, Setup> = {
     }),
     heading: (c) => c.claimStatus.c1,
   },
+  "status-photo-off": {
+    path: "/claim/status",
+    claim: at("DELIVERED", {
+      agreedSlot: SLOT,
+      deliveredAt: "2026-11-29T08:20:00.000Z",
+      showDeliveryPhoto: false,
+    }),
+    heading: (c) => c.claimStatus.c1,
+  },
   "status-refused": {
     path: "/claim/status",
     query: "&refused=1",
@@ -142,9 +152,9 @@ const SETUPS: Record<ClaimState, Setup> = {
   offline: { path: "/claim", scenarios: ["award:NETWORK"], heading: (c) => c.states.offTitle },
 };
 
-/** The screens allowed to show the user's own full number (rule 9): H4 and H5. */
+/** The states that are H4 or H5, the only screens allowed to show the user's own full number (rule 9; review S3). */
 export const SHOWS_OWN_NUMBER = (state: ClaimState) =>
-  SETUPS[state].path === "/claim" || SETUPS[state].path === "/claim/called";
+  state.startsWith("confirm-") || state === "called";
 
 export async function reachClaimState(page: Page, locale: Locale, state: ClaimState) {
   const copy = MESSAGES[locale];

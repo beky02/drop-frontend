@@ -103,3 +103,29 @@ describe("POST /awards/{dropId}/claim with a typed name (mock, F32b)", () => {
     expect(JSON.stringify(mock.log)).not.toContain("Selam Bekele");
   });
 });
+
+describe("PUT /awards/{dropId}/photo-consent (mock, B23c)", () => {
+  const put = (body: unknown) =>
+    unwrap(
+      api.PUT("/awards/{dropId}/photo-consent", {
+        params: { path: { dropId: won }, header: idempotencyHeader(newIdempotencyKey()) },
+        body: body as { show: boolean },
+      }),
+    );
+
+  it("stores the winner's choice and answers the claim with it", async () => {
+    expect((await put({ show: true })).showDeliveryPhoto).toBe(true);
+    expect((await put({ show: false })).showDeliveryPhoto).toBe(false);
+  });
+
+  it("a body that isn't exactly {show: boolean} is VALIDATION, and nothing changes (review C3)", async () => {
+    for (const body of [{}, { show: "yes" }, { show: true, extra: 1 }, null]) {
+      const refusedWith = await put(body).then(
+        () => null,
+        (error: unknown) => toProblem(error).code,
+      );
+      expect(refusedWith, JSON.stringify(body)).toBe("VALIDATION");
+    }
+    expect((await read()).showDeliveryPhoto).toBe(false);
+  });
+});

@@ -23,7 +23,7 @@ export function CalledScreen({ claim, drop, linkTo, api }: ClaimScreenProps) {
   const steps = [t("s1"), t("s2"), t("s3")];
   return (
     <div className="flex flex-1 flex-col px-page-x pb-s-7">
-      <div className="flex flex-col items-center gap-s-5 pt-s-10 text-center">
+      <div className="flex flex-col items-center gap-s-5 pt-16 text-center">
         <span
           aria-hidden="true"
           className="flex size-19 items-center justify-center rounded-pill bg-green-tint text-green-text"

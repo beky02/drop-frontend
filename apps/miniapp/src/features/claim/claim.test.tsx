@@ -155,7 +155,7 @@ describe("H4: a phone account types the recipient's name (F32b AC 1)", () => {
     expect(page.claim().recipientName).toBe("ሰላም በቀለ");
   });
 
-  it("NAME_REQUIRED from the server shows under the name; so does NAME_LOCKED", async () => {
+  it("NAME_REQUIRED from the server shows under the name", async () => {
     await open("/claim", (mock) => {
       phoneAccount(mock);
       mock.handlers.unshift(mock.scenario("claim:NAME_REQUIRED", { once: true }));
@@ -231,7 +231,8 @@ describe("H4: one key per tap (rule 5; F32b AC 1)", () => {
     fireEvent.click(confirm());
     await run(3000);
     const keys = claimWrites(page.sent).map((request) => request.idempotencyKey);
-    expect(keys.length).toBeGreaterThanOrEqual(3);
+    // Two taps, each sent and resent once by TanStack: four requests, one key.
+    expect(keys).toHaveLength(4);
     expect(new Set(keys).size).toBe(1);
 
     fireEvent.change(nameField(), { target: { value: "Selam Tesfaye" } });
@@ -269,7 +270,7 @@ describe("H4: one key per tap (rule 5; F32b AC 1)", () => {
 });
 
 describe("each page shows its own claim (plan D1)", () => {
-  it("H4 sends a claim past its details to H6; H5 sends an unclaimed one to H4", async () => {
+  it("H4 sends a claim past its details to H6", async () => {
     const page = await open("/claim", confirmed("DELIVERY_AGREED"));
     expect(replace).toHaveBeenCalledWith(`/claim/status/?code=${page.code}`);
     expect(screen.queryByRole("textbox", { name: "Full name" })).toBeNull();
@@ -376,6 +377,132 @@ describe("H6: the delivery photo (F32b AC 1; plan D7)", () => {
     });
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.getByText("Coming soon")).toBeInTheDocument();
+  });
+});
+
+describe("review fixes (F32b)", () => {
+  it("Q2: an answer that comes after the user left H4 moves nobody anywhere", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const page = await open("/claim", () => {}, {
+      delay: (path) => (path === `/awards/${won}/claim` ? held : undefined),
+    });
+    fireEvent.click(confirm());
+    await run(300);
+    page.view.unmount();
+    release();
+    await run(600);
+    expect(page.claim().status).toBe("DETAILS_CONFIRMED");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("Q3: an UNCLAIMED claim past its deadline opens on H6 with the notice, never H4's form", async () => {
+    const past = (mock: Mock) => {
+      mock.db.claims[won]!.claimDeadline = "2026-11-27T00:00:00.000Z";
+    };
+    const page = await open("/claim", past);
+    expect(replace).toHaveBeenCalledWith(`/claim/status/?code=${page.code}`);
+    expect(screen.queryByRole("textbox", { name: "Full name" })).toBeNull();
+    page.view.unmount();
+    await open("/claim/status", past);
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "This can't be changed in the app any more.",
+    );
+    expect(screen.queryByRole("link", { name: "Change name or phone" })).toBeNull();
+  });
+
+  it("SEC2: a link carrying refused=1 can't make an editable claim say it can't be changed", async () => {
+    await open("/claim/status", confirmed("CALLING"), { query: "&refused=1" });
+    expect(screen.queryByText(/This can't be changed in the app any more/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Change name or phone" })).toBeInTheDocument();
+  });
+
+  it("Q4: a new status settles an action whose answer never came: the next tap is a new key", async () => {
+    const page = await open("/claim", (mock) => {
+      confirmed("UNREACHABLE")(mock);
+      mock.handlers.unshift(mock.scenario("claim:NETWORK"));
+    });
+    fireEvent.click(confirm());
+    await run(3000);
+    // The call desk moves the claim on and back while H4 stays open (the 30 s poll reads each): the status it was sent
+    // from is the status again, but the action is settled.
+    page.claim().status = "CALLING";
+    await run(30_000);
+    page.claim().status = "UNREACHABLE";
+    await run(30_000);
+    page.mock.handlers.shift();
+    fireEvent.click(confirm());
+    await run(600);
+    const keys = claimWrites(page.sent).map((request) => request.idempotencyKey);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it("C1/Q1: G7's Call me again with no answer says so, and the next tap resends the same key", async () => {
+    const page = await open("/claim/status", (mock) => {
+      confirmed("UNREACHABLE")(mock);
+      mock.handlers.unshift(mock.scenario("callback:NETWORK"));
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Call me again" }));
+    await run(3000);
+    expect(screen.getByRole("alert")).toHaveTextContent("You're offline");
+    page.mock.handlers.shift();
+    fireEvent.click(screen.getByRole("button", { name: "Call me again" }));
+    await run(600);
+    const keys = page.sent
+      .filter((request) => request.path === `/awards/${won}/callback`)
+      .map((request) => request.idempotencyKey);
+    expect(new Set(keys).size).toBe(1);
+    expect(page.claim().status).toBe("CALLBACK_REQUESTED");
+  });
+
+  it("C1/Q1: G7's Call me again refused for the claim's state shows the notice", async () => {
+    await open("/claim/status", (mock) => {
+      confirmed("UNREACHABLE")(mock);
+      mock.handlers.unshift(mock.scenario("callback:INVALID_STATE", { once: true }));
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Call me again" }));
+    await run(600);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "This can't be changed in the app any more.",
+    );
+  });
+
+  it("M3/S5: a failed photo switch keeps the server's value, says so, and the next tap is a new key", async () => {
+    const page = await open("/claim/status", (mock) => {
+      confirmed("CALLING")(mock);
+      mock.handlers.unshift(mock.scenario("photoConsent:NETWORK"));
+    });
+    const toggle = () => screen.getByRole("switch", { name: /Show my delivery photo/ });
+    fireEvent.click(toggle());
+    await run(3000);
+    expect(toggle()).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("alert")).toHaveTextContent("We couldn't save this.");
+    page.mock.handlers.shift();
+    await run(600);
+    fireEvent.click(toggle());
+    await run(600);
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
+    const keys = page.sent
+      .filter((request) => request.path === `/awards/${won}/photo-consent`)
+      .map((request) => request.idempotencyKey);
+    // The failed tap (sent and resent once) and the next one: two keys.
+    expect(new Set(keys).size).toBe(2);
+  });
+});
+
+describe("the photo switch after a lost answer (review M3)", () => {
+  it("the server kept the choice though no answer came: the re-read shows it", async () => {
+    await open("/claim/status", (mock) => {
+      confirmed("CALLING")(mock);
+      mock.handlers.unshift(mock.scenario("photoConsent:LOST"));
+    });
+    const toggle = () => screen.getByRole("switch", { name: /Show my delivery photo/ });
+    fireEvent.click(toggle());
+    await run(3000);
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
   });
 });
 

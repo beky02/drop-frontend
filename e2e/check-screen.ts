@@ -118,7 +118,13 @@ const COPY_NUMBERS = [
  * (H5 "Calls come from", the forfeited claim's help line; F32b). A company line, never a person's number.
  */
 const SUPPORT_NUMBERS = [defaultConfig().support.phone, defaultConfig().support.callsFrom].map(
-  national,
+  (written) => {
+    const digits = national(written);
+    // A mobile number (9… or 7…) could be a person's: the check refuses to allow it (review SEC1).
+    if (/^[79]/.test(digits))
+      throw new Error(`a support line that looks like a mobile number: ${written}`);
+    return digits;
+  },
 );
 
 interface PageInput {

@@ -57,7 +57,10 @@ export function ClaimFrame({
   const called = useT("claimCallBack");
   const status = useT("claimStatus");
   return (
-    <div className="flex min-h-dvh flex-col bg-paper">
+    // H4's and H5's boards sit on white (their cards and pill are the grey); H6 and G7 on paper (design D4).
+    <div
+      className={`flex min-h-dvh flex-col ${path === "/claim/status" ? "bg-paper" : "bg-white"}`}
+    >
       {path === "/claim/called" ? (
         titled ? (
           <h1 className="px-page-x pt-s-10 text-center text-h1 text-text">{called("title")}</h1>
@@ -192,7 +195,9 @@ function ClaimGate({
     };
     return frame(
       toProblem(failed).code === "NETWORK" ? (
-        <States state="offline" onRetry={retry} retryBusy={busy} />
+        <div className="flex flex-1 flex-col px-page-x">
+          <States state="offline" onRetry={retry} retryBusy={busy} />
+        </div>
       ) : (
         <GenericError onRetry={retry} busy={busy} />
       ),
