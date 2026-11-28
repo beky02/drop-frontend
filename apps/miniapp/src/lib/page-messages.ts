@@ -54,8 +54,8 @@ export const PAGE_MESSAGES = {
   live: { live, liveRoom, detail, join, topup },
   /** `/drop/result`: the result (`result`, `resultStates`), its claim (`claim`), the copy toast (`detail`), `live.pausedStatus`. */
   result: { result, resultStates, claim, detail, home, live },
-  /** `/drop/bids`: G5 the bid log (F31a): its lines, `fairness.noBids`/`showMore`, the gate's `home.join`, not-found (`detail`). */
-  bids: { bidLog, fairness, home, detail },
+  /** `/drop/bids`: G5 the bid log (F31a): its lines, `fairness.noBids`/`moreFailed`, the gate's `dropDetail.joinLive`/`liveWarn` and `home.joinFree`, not-found (`detail`). */
+  bids: { bidLog, fairness, home, detail, dropDetail },
   /** `/winners`: G3 (F31a): its lines, `fairness.showMore`/`bids`, `result.wonFor`. */
   winners: { winners, fairness, result },
   /** `/claim`, and its G7 (`claim.editPhone`). */
@@ -69,7 +69,7 @@ export const PAGE_MESSAGES = {
   /** `/settings/how`. */
   how: { how },
   /** `/settings/fairness`: the general page (F31a moved the drop log to `/drop/bids`). */
-  fairness: { fairness, detail, live, result },
+  fairness: { fairness },
   /** Every placeholder page (`RoutePlaceholder`, `IdRoute`) until its screen is built: V1's three and F21c's 23. */
   placeholder: { placeholder },
 } as const satisfies Record<string, Namespaces>;

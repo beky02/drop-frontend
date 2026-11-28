@@ -6,8 +6,10 @@
 // in), the delivery photo only over https; "Won for" is the API's `winnerSpentSantim` (the owner, 28 Nov 2026).
 import {
   WINNERS_Q_MAX,
+  isPhoneLikeSearch,
   toProblem,
   winnersPagesQuery,
+  winnersSearchText,
   type ApiClient,
   type Schemas,
 } from "@drop/api";
@@ -19,10 +21,12 @@ import {
   EmptyState,
   MaskedPhone,
   SearchField,
+  SearchIcon,
   Skeleton,
+  TrophyIcon,
   safePhoto,
 } from "@drop/ui/kit";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { GenericError } from "../../components/generic-error";
 import { api as appApi } from "../../lib/api";
@@ -42,6 +46,21 @@ type Winner = Schemas["Winner"];
 const inApp = (href: string | null): `/${string}` =>
   href !== null && href.startsWith("/") ? (href as `/${string}`) : "/winners/";
 
+/** The board's tag on the code chip (boards.md §2.7), decorative. */
+function Tag() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="size-3.25 shrink-0 fill-none stroke-current stroke-2"
+      strokeLinejoin="round"
+    >
+      <path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z" />
+      <circle cx="8" cy="8" r="1.5" />
+    </svg>
+  );
+}
+
 /** The board's crown (boards.md §2.7), decorative. */
 function Crown({ className }: { className: string }) {
   return (
@@ -59,18 +78,28 @@ function Crown({ className }: { className: string }) {
 export function WinnersScreen({ api = appApi }: WinnersDeps) {
   const t = useT("winners");
   const fairness = useT("fairness");
+  const common = useT("common");
   const [typed, setTyped] = useState("");
   const [q, setQ] = useState("");
   useEffect(() => {
-    const timer = setTimeout(() => setQ(typed.trim()), SEARCH_DEBOUNCE_MS);
+    const timer = setTimeout(() => setQ(winnersSearchText(typed)), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [typed]);
-  const list = useInfiniteQuery(winnersPagesQuery(api, q));
+  // A phone number is never searched (the contract: it finds nothing): answered here, never sent (review SEC1, C4).
+  const phoneLike = isPhoneLikeSearch(q);
+  const list = useInfiniteQuery({
+    ...winnersPagesQuery(api, q),
+    enabled: !phoneLike,
+    // The last answer stays (dimmed) while a new search loads: no blank screen at each pause in typing (review Q6).
+    placeholderData: keepPreviousData,
+  });
   const winners = list.data?.pages.flatMap((page) => page.items) ?? [];
   const [hero, ...earlier] = winners;
 
   let body;
-  if (list.isError && !list.data) {
+  if (phoneLike) {
+    body = <EmptyState icon={<SearchIcon />} title={t("noResults", { q })} />;
+  } else if (list.isError && !list.data) {
     const retry = () => void list.refetch();
     body =
       toProblem(list.error).code === "NETWORK" ? (
@@ -81,15 +110,25 @@ export function WinnersScreen({ api = appApi }: WinnersDeps) {
   } else if (!list.data) {
     body = (
       <div aria-busy="true" className="flex flex-col gap-s-4">
-        <Skeleton className="h-112 rounded-sheet" />
-        <Skeleton className="h-36 rounded-v2-card" />
+        <Skeleton variant="card" />
+        <div className="rounded-v2-card bg-white p-2.5">
+          <Skeleton variant="row" count={2} />
+        </div>
       </div>
     );
   } else if (!hero) {
-    body = <EmptyState title={q === "" ? t("empty") : t("noResults", { q })} />;
+    body = (
+      <EmptyState
+        icon={q === "" ? <TrophyIcon /> : <SearchIcon />}
+        title={q === "" ? t("empty") : t("noResults", { q })}
+      />
+    );
   } else {
     body = (
-      <>
+      <div
+        aria-busy={list.isPlaceholderData}
+        className={`flex flex-col gap-s-4 ${list.isPlaceholderData ? "opacity-60" : ""}`}
+      >
         <section aria-labelledby="latest-winner" className="flex flex-col gap-s-4">
           <h2 id="latest-winner" className="text-h3 text-text">
             {t("latest")}
@@ -109,24 +148,33 @@ export function WinnersScreen({ api = appApi }: WinnersDeps) {
           </section>
         ) : null}
         {list.hasNextPage ? (
-          <Button
-            variant="quiet"
-            onClick={() => void list.fetchNextPage()}
-            loading={list.isFetchingNextPage}
-          >
-            {fairness("showMore")}
-          </Button>
+          <>
+            {list.isFetchNextPageError ? (
+              // The existing generic line (review Q5): a failed Show more says so.
+              <p role="status" className="text-center text-caption text-red-text">
+                {common("errorTitle")}
+              </p>
+            ) : null}
+            <Button
+              variant="quiet"
+              onClick={() => void list.fetchNextPage()}
+              loading={list.isFetchingNextPage}
+            >
+              {fairness("showMore")}
+            </Button>
+          </>
         ) : null}
-      </>
+      </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-s-4 px-page-x pb-s-9">
+    <div className="flex flex-col gap-s-4 px-page-x pt-s-3 pb-s-9">
       <p className="text-caption text-text-3">{t("sub")}</p>
       <SearchField
         value={typed}
-        onChange={(value) => setTyped(value.slice(0, WINNERS_Q_MAX))}
+        // At most 60 characters as the contract counts them (code points; review C3).
+        onChange={(value) => setTyped(Array.from(value).slice(0, WINNERS_Q_MAX).join(""))}
         placeholder={t("search")}
         label={t("search")}
       />
@@ -184,7 +232,8 @@ function WinnerHero({ winner }: { winner: Winner }) {
       </div>
       <div className="px-0.5">
         <h3 className="text-v2-title text-text">{winner.productName}</h3>
-        <span className="mt-s-2 inline-flex h-7 items-center rounded-md bg-paper px-s-4 text-micro font-bold text-text-2 tabular-nums inset-shadow-ring-1">
+        <span className="mt-s-2 inline-flex h-7 items-center gap-1.5 rounded-sm bg-paper px-s-4 text-micro font-bold text-text-2 tabular-nums inset-shadow-ring-1">
+          <Tag />
           {winner.code}
         </span>
       </div>
@@ -192,7 +241,7 @@ function WinnerHero({ winner }: { winner: Winner }) {
         {winner.referencePriceSantim !== null ? (
           <div className="min-w-0">
             <dt className="text-micro text-text-3">{common("prizeWorth")}</dt>
-            <dd className="text-h2 font-extrabold text-text tabular-nums">
+            <dd data-prize-worth className="text-h2 font-extrabold text-text tabular-nums">
               {noBreak(formatEtb(winner.referencePriceSantim))}
             </dd>
           </div>
@@ -203,7 +252,7 @@ function WinnerHero({ winner }: { winner: Winner }) {
           }
         >
           <dt className="text-micro text-text-3">{spend.wonFor}</dt>
-          <dd data-won-for className="text-h2 font-extrabold text-green-text tabular-nums">
+          <dd data-won-for className="text-h2 font-extrabold text-link tabular-nums">
             {spend.spent}
           </dd>
           <dd data-won-with className="text-micro text-text-3">
@@ -257,7 +306,7 @@ function WinnerRow({ winner }: { winner: Winner }) {
           <span className="truncate">{winner.productName}</span>
         </ShellLink>
         {winner.referencePriceSantim !== null ? (
-          <span className="text-caption text-text-2">
+          <span data-prize-worth className="text-caption text-text-2">
             {common("prizeWorth")} {noBreak(formatEtb(winner.referencePriceSantim))}
           </span>
         ) : null}

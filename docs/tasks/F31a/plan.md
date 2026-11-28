@@ -25,13 +25,19 @@ public data without a session; the masks and photos only as the API sends them.
   stable parent). `/winners`: a tab screen (the shell's AppHeader and BottomNav).
 - **D2 The log's reads**: `GET /drops/by-code` (useDropId) → `dropQuery` (ladder, phases, product, code), `resultQuery`
   (`endedAt`, `winningBid`, `totalBids`), and a new infinite `bidPagesQuery(api, id, signedIn)`: `order=desc&limit=50`,
-  then `beforeSeq` = the oldest seq shown; a page shorter than 50 ends it. Its own key root `bidPages`, **not** a
-  spectator root (the sync's review C1: while LIVE/PAUSED it reads with the session, and a player's answer must not
-  outlive a sign-out); signed out it reads without a token (a finished drop is public). F31's "x-implemented: false
+  then `beforeSeq` = the oldest seq shown; a page shorter than 50 ends it. Its own key root `bidPages`, listed as a
+  spectator root with the session in its key (`["bidPages", id, signedIn]`): the signed-in answer (`true`) is
+  user-scoped and goes at a sign-out or hand-over, the signed-out one (`false`, no token) is a spectator's (the sync's
+  review C1: while LIVE/PAUSED it reads with the session; review S3). The screen waits for all three reads (a finished
+  drop never shows its log without its winner) and shows the first one's failure (review Q1, Q2). F31's "x-implemented: false
   until B19" note is out of date (0.13.18 has no mark).
-- **D3 The log's refusals**: 401 and 403 `NOT_REGISTERED` → the live gate (`bidLog.liveGate` + the existing
-  "Join · {fee}" with the drop's own fee → `/drop?code=&sheet=join`), never a partial log (F31 AC 2); 403 `FORBIDDEN` →
-  the existing `states.excludedBody` (C8); 404 / an unknown code → not found; NETWORK → offline; else the generic error.
+- **D3 The log's refusals**: 401 and 403 `NOT_REGISTERED` → the live gate (`bidLog.liveGate` + the drop's live join,
+  money-copy's existing `joinLive` "Join live · {entry}" with the drop's own fee and `liveWarn` under it, as Detail's
+  bar → `/drop?code=&sheet=join`; a free drop "Join · Free"; joining closed, `joinOpen` false → no priced button; the
+  drop's header card above), never a partial log (F31 AC 2); 403 `FORBIDDEN` → the existing `states.excludedBody` (C8);
+  404 / an unknown code → not found; NETWORK → offline; else the generic error. The spec's scope line "401 → sign in"
+  (the sync review's C1) yields to AC 2 and F31 AC 2 (401 shows the join): the join sheet asks a signed-out user to sign
+  in first, and a session that ended is cleared by the client, so a 401 reader is signed out (review S2, C1).
 - **D4 Rows** (boards §1.7): the avatar, the handle (+ "(you)" for the user's own seqs from `MyDropState.bids`:
   `x-implemented: false`, B23b — mock only until then), the API's `phoneMask` else "Verified · number hidden",
   `#bidNumber` (F31's spec; the live feed's `#seq` is another view), the price `ladderSantim[bidNumber − 1]` (formatEtb),
@@ -39,7 +45,8 @@ public data without a session; the masks and photos only as the API sends them.
 - **D5 The winner row** (boards §1.8): the board's green card with its end note; the tag **yellow** (F31 and 04-screens:
   "the yellow Winner tag", G3: yellow on won states; the board draws it green: §5.1 #1). The end note's seconds = the
   reset of the phase the winning bid was in (core-ts over the drop's phases, F31's spec), not F29's closedAt − acceptedAt.
-  No note without a winner.
+  No note without a winner, and none when the drop closed sooner after the bid than the reset read (`closedAt −
+  acceptedAt`: a pause before the bid or a late start would put it in a later phase; review L1).
 - **D6 Header**: the board's card (thumb, product, `bidLog.ended` "{code} · Ended {date}" from the result's `endedAt`; a
   CLOSED drop's result is 409: the code alone). The board's stats strip has no copy (board-only lower-case labels): out.
 - **D7 Winners hero** (boards §2.7): photo `deliveryPhotoUrl` only when `https:` (a stricter check than the kit's
@@ -49,10 +56,18 @@ public data without a session; the masks and photos only as the API sends them.
   yellow Winner pill); CTA "See every bid" → `/drop/bids?code=`. The board's Delivered / Delivery booked pills and stats
   strip have no data in `Winner` / `GET /winners`: out.
 - **D8 Winners rows** (boards §2.8): → `/drop/result?code=` (F31: rows open the result; the board's "Every bid ›" stays as
-  the row's second link to the log); when, product, prize line, "{handle} · {mask}", code chip; "Won for {spent} · N bids".
-- **D9 Search and paging**: SearchField `winners.search`, 300 ms debounce, `q` sent as typed (never matched to a phone:
-  the server's rule; a phone-like `q` is text); `winnersPagesQuery(api, q)` under its own root `winnersPages` (Home's
-  `winners` key keeps its plain answer: the lead's risk); "Show more" (existing `fairness.showMore`) by `nextCursor`.
+  the row's second link to the log); when, product, prize line, "{handle} · {mask}", code chip; "Won for {spent} · Won
+  with · N bids" — the owner's answer (28 Nov 2026): "Won with · {bids} bids" plus the existing `result.wonFor`, rows
+  as the hero (review S4, M6 rejected on that ground).
+- **D9 Search and paging**: SearchField `winners.search`, 300 ms debounce, `q` trimmed, control characters out, at most
+  60 code points (review C3); `winnersPagesQuery(api, q)` under its own root `winnersPages` (Home's `winners` key keeps
+  its plain answer: the lead's risk); the last answer stays, dimmed, while a new search loads (review Q6); "Show more"
+  (existing `fairness.showMore`) by `nextCursor`, a failed one says so (`common.errorTitle`, review Q5).
+  **Conflict, decided at review (for the PM to confirm):** F31 AC 6 says "a phone-like query is sent as text"; the
+  contract says `q` "never searches a phone number … (don't send one: it finds nothing)". G3 follows the contract: a
+  search that reads as a phone (only a phone's characters, with a `+` or 6+ digits; a code has 5 after `DR-`) is
+  answered "No winners match" on the screen and never sent, so no number reaches a URL or a server log (review SEC1,
+  C4). The user sees what the server would answer; one line reverts it.
 - **D10 V1 goes**: `fairness/drop-log.tsx` and the `?id=` branch of `fairness-screen.tsx` with their tests; the
   ascending `bidLogQuery` loses its last caller (removed with its test); the per-drop CSV, terms and day-hash links wait
   for F34's fairness page (F31 AC 8). The public mock's `log.csv` answers 409 while SCHEDULED, LIVE or PAUSED (C3).
@@ -61,14 +76,16 @@ public data without a session; the masks and photos only as the API sends them.
   `home.join`, `result.wonFor`, `common.prizeWorth`. No new money line.
 
 ## Design
-- Components: `features/bid-log/` (screen, `bid-row.tsx`, `winner-card.tsx`, `end-note.ts` with the phase reset),
-  `features/winners/` (screen, `winner-hero.tsx`, `winner-row.tsx`, `https-photo.ts`).
+- Components: `features/bid-log/` (`bid-log-screen.tsx` with its rows and winner card inside, `end-note.ts` with the
+  phase reset and its test), `features/winners/` (`winners-screen.tsx` with the hero and rows inside, `https-photo.ts`)
+  — each screen's parts stay in its file, used nowhere else (review S6).
 - Amounts: ladder fees, `winnerSpentSantim`, `referencePriceSantim`, the drop's entry fee on the join button; formatEtb.
 
 ## Screens and states
-`e2e/bid-log.spec.ts` (en + am, `checkScreen()`): ended with winner · page 2 loaded · no winner · live gate · empty ·
-end of the log · loading · error · offline · not found. `e2e/winners.spec.ts`: list · search results · no results ·
-empty · loading · error · offline.
+`e2e/bid-log.spec.ts` (en + am, `checkScreen()`): ended with winner · page 2 loaded (scrolled to the button) · no
+winner · live gate · empty · end of the log (scrolled to the end) · loading · error · offline · not found.
+`e2e/winners.spec.ts`: list · more (earlier rows and Show more, scrolled) · search results · no results · empty ·
+loading · error · offline.
 
 ## Files
 `app/drop/bids/page.tsx`, `app/winners/page.tsx`; `features/bid-log/**`, `features/winners/**` (+ tests);
@@ -83,8 +100,8 @@ public}/**`; `lib/page-messages.ts`, `routes.ts`; `e2e/{bid-log,winners}.{ts,spe
 | 1 | `bid-log.test.tsx` | desc&50 first; beforeSeq = the oldest; no repeats; the winner tag on winningBid.seq; ladder prices |
 | 2 | `bid-log.test.tsx` | LIVE 401 and 403 NOT_REGISTERED → the gate, no row; finished without a session; LIVE sends the token |
 | 3 | `e2e/bid-log.spec.ts` | the 10 states, en + am |
-| 4 | `winners.test.tsx` | debounced q; phone-like q as text; https-only photo; mask only from the API; cursor paging |
-| 5 | `e2e/winners.spec.ts` | the 7 states, en + am |
+| 4 | `winners.test.tsx` | debounced q; a phone-like q never sent (D9's conflict); https-only photo on the screen; mask only from the API; cursor paging |
+| 5 | `e2e/winners.spec.ts` | the 8 states, en + am |
 | 6 | `fairness.test.tsx` + `rg` | no log at `/settings/fairness?id=`; drop-log.tsx gone |
 | 7 | `pnpm verify` | plan §4 |
 

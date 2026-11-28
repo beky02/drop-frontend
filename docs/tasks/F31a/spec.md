@@ -70,8 +70,10 @@ F31's 1, 2, 3, 6, 7, 8 and 9, with:
    with no session; a LIVE read sends the session.
 3. `bid-log.spec.ts` `checkScreen()` en + am at 360×800: ended with winner, page 2 loaded, no winner, live CTA, empty,
    end of the log, loading, error, offline, not found.
-4. `winners.test.tsx`: search sends `q` after the debounce; a phone-like query is sent as text; the photo only from
+4. `winners.test.tsx`: search sends `q` after the debounce; a phone-like query is never sent (amended at review: the
+   contract's "don't send one", plan D9 — for the PM to confirm); the photo only from
    `deliveryPhotoUrl` with `https:`; a mask only from `winnerPhoneMask`; paging by `cursor`.
-5. `winners.spec.ts` `checkScreen()` en + am: list, search results, no results, empty, loading, error, offline.
+5. `winners.spec.ts` `checkScreen()` en + am: list, more (scrolled), search results, no results, empty, loading, error,
+   offline.
 6. `/settings/fairness?id=` no longer renders a log (`drop-log.tsx` deleted; its tests with it).
 7. The gate (docs/v2/plan.md §4).

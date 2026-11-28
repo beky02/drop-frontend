@@ -48,6 +48,8 @@ const SETUPS: Record<BidLogState, Setup> = {
       await expect(rows(page)).toHaveCount(50);
       await page.getByRole("button", { name: c.bidLog.more }).click();
       await expect(rows(page)).toHaveCount(100);
+      // The second page's end and the button under it, below the fold (review D1).
+      await page.getByRole("button", { name: c.bidLog.more }).scrollIntoViewIfNeeded();
     },
   },
   "no-winner": {
@@ -82,6 +84,8 @@ const SETUPS: Record<BidLogState, Setup> = {
     ready: async (page, c) => {
       await expect(rows(page)).toHaveCount(30);
       await expect(page.getByRole("button", { name: c.bidLog.more })).toHaveCount(0);
+      // The log's real end: the last row and the fairness link, no button (review D1).
+      await page.locator('a[href="/fairness/"]').scrollIntoViewIfNeeded();
     },
   },
   loading: { drop: (ids) => ({ id: ids.lost }), ready: async () => {} },

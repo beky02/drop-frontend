@@ -18,8 +18,8 @@ describe("winnersPagesQuery (F31a: G3's search and paging)", () => {
   afterAll(() => mock.close());
   const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
 
-  it("q trimmed and sent as typed (a phone-like one too: the server never matches a phone); none when empty; no token", async () => {
-    for (const q of ["  +251911223344 ", ""]) {
+  it("q trimmed, without control characters, cut at 60 code points; none when empty; no token", async () => {
+    for (const q of ["  LG\tTV ", ""]) {
       const options = winners.winnersPagesQuery(api, q);
       await options.queryFn!({
         pageParam: undefined,
@@ -28,7 +28,7 @@ describe("winnersPagesQuery (F31a: G3's search and paging)", () => {
     }
     const reads = mock.log.filter((entry) => entry.op === "GET /winners");
     expect(reads.map((entry) => [entry.query.q, entry.authenticated])).toEqual([
-      ["+251911223344", false],
+      ["LG TV", false],
       [undefined, false],
     ]);
     expect(winners.winnersPagesQuery(api, " Galaxy ").queryKey).toEqual([
@@ -36,6 +36,31 @@ describe("winnersPagesQuery (F31a: G3's search and paging)", () => {
       "Galaxy",
       false,
     ]);
+  });
+
+  it("winnersSearchText: 60 characters as the contract counts them (an emoji is never cut in half; review C3)", () => {
+    const emoji = "📺";
+    const text = winners.winnersSearchText(`${"a".repeat(59)}${emoji}b`);
+    expect(Array.from(text)).toHaveLength(60);
+    expect(text.endsWith(emoji)).toBe(true);
+    expect(() => encodeURIComponent(text)).not.toThrow();
+    expect(winners.winnersSearchText("\u0007 Galaxy\n")).toBe("Galaxy");
+  });
+
+  it("isPhoneLikeSearch: a phone's characters with a + or 6 digits; a code or a name is not (review SEC1, C4)", () => {
+    for (const q of [
+      "+251911223344",
+      "0911223344",
+      "0911 22 33 44",
+      "911-223-344",
+      "+2519",
+      "123456",
+    ]) {
+      expect([q, winners.isPhoneLikeSearch(q)]).toEqual([q, true]);
+    }
+    for (const q of ["23456", "DR-23456", "dr-0006j", 'LG 55" TV', "A17", "2024", "iPhone 15"]) {
+      expect([q, winners.isPhoneLikeSearch(q)]).toEqual([q, false]);
+    }
   });
 
   it("the next page by nextCursor with the same q; null ends the list", async () => {

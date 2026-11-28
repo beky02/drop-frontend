@@ -28,24 +28,35 @@ function winnerNumbers(db: MockDb, dropId: string, handle: string) {
   return { bidsUsed, spentSantim: drop.entryFeeSantim + ladder };
 }
 
+/** A typed code as `GET /drops/by-code/{code}` reads it: `dr-7k2q9` and `7K2Q9` are `DR-7K2Q9`. */
+const asCode = (text: string) => {
+  const bare = text.toUpperCase().replace(/^DR-/u, "");
+  return /^[0-9A-HJKMNP-TV-Z]{5}$/u.test(bare) ? `DR-${bare}` : null;
+};
+
 /**
- * The winners, newest `closedAt` first: every result with a winner, its product from the drop, the winner's numbers
- * and phone mask from the result (`winnerPhoneMask` only if they opted in). `q` matches the product's name or the
- * drop's code, never a phone (the contract). Paged by `GET /winners` (F31a).
+ * The winners, newest `closedAt` first, ties by `dropId` descending: every result with a winner, its product from the
+ * drop, the winner's numbers and phone mask from the result (`winnerPhoneMask` only if they opted in), the delivery
+ * photo only while consented and never for a forfeited win. `q` (trimmed) matches any part of the product's name, or
+ * the drop's code exactly; never a phone (the contract). Paged by `GET /winners` (F31a; review C5).
  */
 export function winners(db: MockDb, q?: string): S["Winner"][] {
   const needle = q?.trim().toLowerCase();
+  const code = needle ? asCode(needle) : null;
   return Object.values(db.results)
     .filter((result) => WON.includes(result.status) && result.winnerHandle && result.closedAt)
-    .sort((a, b) => Date.parse(b.closedAt!) - Date.parse(a.closedAt!))
+    .sort(
+      (a, b) =>
+        Date.parse(b.closedAt!) - Date.parse(a.closedAt!) ||
+        (a.dropId < b.dropId ? 1 : a.dropId > b.dropId ? -1 : 0),
+    )
     .flatMap((result) => {
       const drop = db.drops[result.dropId];
       const numbers = drop ? winnerNumbers(db, drop.id, result.winnerHandle!) : null;
       if (!drop || !numbers) return [];
-      const code = drop.code; // 0.13.7: every drop has its code
       const row: S["Winner"] = {
         dropId: drop.id,
-        code,
+        code: drop.code, // 0.13.7: every drop has its code
         productName: drop.product.name,
         image: drop.product.image,
         imageSmall: drop.product.imageSmall ?? null,
@@ -57,11 +68,10 @@ export function winners(db: MockDb, q?: string): S["Winner"][] {
         winnerBidsUsed: numbers.bidsUsed,
         winnerSpentSantim: numbers.spentSantim,
         closedAt: result.closedAt!,
-        deliveryPhotoUrl: null,
+        deliveryPhotoUrl:
+          result.status === "FORFEITED" ? null : (db.deliveryPhotos[drop.id] ?? null),
       };
-      return needle &&
-        !row.productName.toLowerCase().includes(needle) &&
-        !code.toLowerCase().includes(needle)
+      return needle && !row.productName.toLowerCase().includes(needle) && row.code !== code
         ? []
         : [row];
     });
@@ -75,8 +85,10 @@ export function createHandlers({ ctx, http, db }: HandlerKit) {
     "GET /winners": http.get("/winners", (info) =>
       serve(ctx, "GET /winners", info, () => {
         const query = new URL(info.request.url).searchParams;
-        const q = query.get("q") ?? undefined;
-        if (q !== undefined && (q.length < 1 || q.length > 60)) {
+        // 1 to 60 characters once trimmed, no control character (the contract's 422).
+        const q = query.get("q")?.trim() ?? undefined;
+        const raw = query.get("q") ?? "";
+        if (q !== undefined && (q.length < 1 || Array.from(q).length > 60 || /\p{Cc}/u.test(raw))) {
           return problemResponse(422, "VALIDATION", {
             errors: [{ loc: ["query", "q"], msg: "q is 1 to 60 characters", type: "value_error" }],
           });

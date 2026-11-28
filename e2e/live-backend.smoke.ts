@@ -284,13 +284,17 @@ test("F31a: G5 the bid log and G3 Winners on drop-backend, public — the log ne
     ).toContainText(latest.winnerHandle);
   }
   await page.goto("/winners/");
-  await expect(page.locator("[data-hero]")).toContainText(latest.winnerHandle);
-  await page.getByRole("searchbox", { name: "Search by prize or code" }).fill(latest.code);
-  await page.waitForResponse((response) =>
-    response.url().includes(`q=${encodeURIComponent(latest.code)}`),
-  );
   await expect(page.locator("[data-hero]")).toContainText(latest.code);
-  console.log(`bid log of ${latest.code}: ${shown} rows; winners hero ${latest.winnerHandle}`);
+  // A search by an earlier winner's code (the latest's when there's one winner): the screen shows the answer, that
+  // winner as the hero and no other row (review Q8).
+  const target = winners.items[1] ?? latest;
+  await page.getByRole("searchbox", { name: "Search by prize or code" }).fill(target.code);
+  await page.waitForResponse((response) =>
+    response.url().includes(`q=${encodeURIComponent(target.code)}`),
+  );
+  await expect(page.locator("[data-hero]")).toContainText(target.code);
+  await expect(page.locator("[data-hero]")).toContainText(target.winnerHandle);
+  await expect(page.locator("[data-winner-row]")).toHaveCount(0);
 });
 
 test("a new phone account signs up with the SMS code", async ({ request }) => {

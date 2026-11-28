@@ -9,6 +9,7 @@ import { holdRequests } from "./welcome";
 
 export const WINNERS_STATES = [
   "list",
+  "more",
   "search",
   "no-results",
   "empty",
@@ -40,6 +41,26 @@ const SETUPS: Record<WinnersState, Setup> = {
       await expect(page.locator("[data-winner-row]")).toHaveCount(1);
     },
   },
+  // Earlier winners' rows and Show more, below the fold (review D1): 25 winners, pages of 20.
+  more: {
+    db: (ids) => {
+      const db = window.__dropMocks!.db;
+      const lost = db.results[ids.lost]!;
+      for (let i = 0; i < 23; i += 1) {
+        const id = `d0000000-0000-4000-8000-${String(900000000000 + i)}`;
+        db.drops[id] = { ...db.drops[ids.lost]!, id };
+        db.results[id] = {
+          ...lost,
+          dropId: id,
+          closedAt: new Date(Date.parse(lost.closedAt!) - (i + 1) * 60_000).toISOString(),
+        };
+      }
+    },
+    ready: async (page, c) => {
+      await expect(page.locator("[data-winner-row]")).toHaveCount(19);
+      await page.getByRole("button", { name: c.fairness.showMore }).scrollIntoViewIfNeeded();
+    },
+  },
   search: {
     ready: async (page, c) => {
       await expect(page.locator("[data-hero]")).toBeVisible();
@@ -53,6 +74,8 @@ const SETUPS: Record<WinnersState, Setup> = {
       await expect(page.locator("[data-hero]")).toBeVisible();
       await search(page, c, "zzz");
       await expect(page.locator("[data-hero]")).toHaveCount(0);
+      // The answer's line, not the skeleton (review Q7).
+      await expect(page.getByText(c.winners.noResults.replace("{q}", "zzz"))).toBeVisible();
     },
   },
   empty: {
@@ -60,8 +83,9 @@ const SETUPS: Record<WinnersState, Setup> = {
       for (const result of Object.values(window.__dropMocks!.db.results))
         result.winnerHandle = null;
     },
-    ready: async (page) => {
+    ready: async (page, c) => {
       await expect(page.locator("[data-hero]")).toHaveCount(0);
+      await expect(page.getByText(c.winners.empty)).toBeVisible();
     },
   },
   loading: { ready: async () => {} },

@@ -53,22 +53,55 @@ describe("G3 Winners (F31a AC4)", () => {
       expect(node).not.toBeNull();
       return node!;
     });
-    const lost = mock.db.results[LOST]!;
     expect(hero).toHaveTextContent("Abel_77");
+    // As written (review M1): the prize's worth (LG 55" TV, ETB 150,000) beside what the winner spent (ETB 63, 6 bids).
+    expect(text(hero.querySelector("[data-prize-worth]"))).toBe("ETB 150,000");
     expect(text(hero.querySelector("[data-won-for]"))).toBe("ETB 63");
-    expect(text(hero.querySelector("[data-won-with]"))).toBe(
-      `Won with · ${lost.winnerBidsUsed} bids`,
-    );
+    expect(text(hero.querySelector("[data-won-with]"))).toBe("Won with · 6 bids");
     expect(hero).toHaveTextContent("Verified · number hidden"); // no mask: Abel_77 didn't opt in
     expect(
       within(hero as HTMLElement).getByRole("link", { name: "See every bid" }),
     ).toHaveAttribute("href", `/drop/bids/?code=${mock.db.drops[LOST]!.code}`);
     const row = document.querySelector("[data-winner-row]")!;
     expect(row).toHaveTextContent("Selam_42");
+    // The row's money as written (Galaxy A17: worth ETB 33,000; Selam_42 spent ETB 15 with 2 bids).
+    expect(text(row.querySelector("[data-prize-worth]"))).toBe("Prize worth ETB 33,000");
+    expect(text(row.querySelector("[data-row-spend]"))).toBe("Won for ETB 15 · Won with · 2 bids");
     expect(
       row.querySelector(`a[href="/drop/result/?code=${mock.db.drops[WON]!.code}"]`),
     ).not.toBeNull();
     expect(winnerReads().every((entry) => !entry.authenticated)).toBe(true);
+  });
+
+  it("no Prize worth when the drop has no reference price: one column (review M1)", async () => {
+    mock.db.drops[LOST]!.product.referencePriceSantim = null;
+    mock.db.drops[WON]!.product.referencePriceSantim = null;
+    await open();
+    await screen.findByText("Abel_77");
+    expect(document.querySelector("[data-prize-worth]")).toBeNull();
+    expect(screen.queryByText(/Prize worth/)).toBeNull();
+    expect(text(document.querySelector("[data-won-for]"))).toBe("ETB 63");
+  });
+
+  it("the hero shows the delivery photo only over https, else the product's (review S1)", async () => {
+    mock.db.deliveryPhotos[LOST] = "https://cdn.drop.example/delivery/d2.webp";
+    const opened = await open();
+    const delivery = await waitFor(() => {
+      const node = document.querySelector('[data-hero] img[data-photo="delivery"]');
+      expect(node).not.toBeNull();
+      return node!;
+    });
+    expect(delivery).toHaveAttribute("src", "https://cdn.drop.example/delivery/d2.webp");
+    opened.view.unmount();
+    mock.db.deliveryPhotos[LOST] = "http://cdn.drop.example/delivery/d2.webp";
+    await open();
+    const product = await waitFor(() => {
+      const node = document.querySelector("[data-hero] img[data-photo]");
+      expect(node).not.toBeNull();
+      return node!;
+    });
+    expect(product).toHaveAttribute("data-photo", "product");
+    expect(product.getAttribute("src")).not.toContain("delivery");
   });
 
   it("a mask only from winnerPhoneMask (the winner opted in)", async () => {
@@ -87,12 +120,12 @@ describe("G3 Winners (F31a AC4)", () => {
     expect(httpsPhoto(null)).toBeNull();
   });
 
-  it("search: q only after the debounce, sent as typed (a phone-like one is text); no match says so", async () => {
+  it("search: q only after the debounce, trimmed; no match says so", async () => {
     await open();
     await screen.findByText("Abel_77");
     const before = winnerReads().length;
     fireEvent.change(screen.getByRole("searchbox", { name: "Search by prize or code" }), {
-      target: { value: "+251911223344" },
+      target: { value: " zzz " },
     });
     // Not yet, well inside the debounce (a third of it): typing settles first.
     await new Promise((resolve) => setTimeout(resolve, SEARCH_DEBOUNCE_MS / 3));
@@ -100,8 +133,21 @@ describe("G3 Winners (F31a AC4)", () => {
     await waitFor(() => expect(winnerReads().length).toBe(before + 1), {
       timeout: SEARCH_DEBOUNCE_MS + 1000,
     });
-    expect(winnerReads().at(-1)!.query.q).toBe("+251911223344");
-    expect(await screen.findByText('No winners match "+251911223344".')).toBeInTheDocument();
+    expect(winnerReads().at(-1)!.query.q).toBe("zzz");
+    expect(await screen.findByText('No winners match "zzz".')).toBeInTheDocument();
+  });
+
+  it("a phone number is never sent: no match, said here (the contract: q never searches a phone; review SEC1)", async () => {
+    await open();
+    await screen.findByText("Abel_77");
+    const before = winnerReads().length;
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search by prize or code" }), {
+      target: { value: "0911 22 33 44" },
+    });
+    expect(await screen.findByText('No winners match "0911 22 33 44".')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, SEARCH_DEBOUNCE_MS));
+    expect(winnerReads()).toHaveLength(before);
+    expect(mock.log.some((entry) => JSON.stringify(entry.query).includes("0911"))).toBe(false);
   });
 
   it("paging: Show more asks the next page by its cursor", async () => {
@@ -123,6 +169,27 @@ describe("G3 Winners (F31a AC4)", () => {
     await waitFor(() => expect(document.querySelectorAll("[data-winner-row]")).toHaveLength(24));
     expect(winnerReads().at(-1)!.query.cursor).toBe("20");
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  it("Show more that fails says so, and stays to try again (review Q5)", async () => {
+    const lost = mock.db.results[LOST]!;
+    for (let i = 0; i < 23; i += 1) {
+      const id = `d0000000-0000-4000-8000-${String(900000000000 + i)}`;
+      mock.db.drops[id] = { ...mock.db.drops[LOST]!, id };
+      mock.db.results[id] = {
+        ...lost,
+        dropId: id,
+        closedAt: new Date(Date.parse(lost.closedAt!) - (i + 1) * 60_000).toISOString(),
+      };
+    }
+    await open({ prepare: (client) => client.setDefaultOptions({ queries: { retry: false } }) });
+    await waitFor(() => expect(document.querySelectorAll("[data-winner-row]")).toHaveLength(19));
+    mock.use("winners:NETWORK", { once: true });
+    await pastLatch();
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Something went wrong");
+    expect(screen.getByRole("button", { name: "Show more" })).toBeInTheDocument();
+    expect(document.querySelectorAll("[data-winner-row]")).toHaveLength(19);
   });
 
   it("no winner yet: says so", async () => {

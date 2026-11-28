@@ -10,7 +10,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { openScreen } from "../../test/screen";
 import { BidLogRoute } from "./bid-log-screen";
-import { winningResetSeconds } from "./end-note";
 
 const navigation = vi.hoisted(() => {
   let search = new URLSearchParams();
@@ -63,9 +62,12 @@ function open(id: string, options: Parameters<typeof openScreen>[1] = {}) {
 describe("G5 the bid log (F31a AC1)", () => {
   it("newest first by 50; Load earlier bids asks before the oldest shown; no repeats; the winner on winningBid.seq; ladder prices", async () => {
     await open(LOST);
-    await waitFor(() => expect(rows()).toHaveLength(50));
+    // The result's total (its own read): waited for, not assumed (review Q4).
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Last 50 of 412 bids" }),
+    ).toBeInTheDocument();
+    expect(rows()).toHaveLength(50);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Every bid");
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Last 50 of 412 bids");
     expect(
       logReads().map((entry) => [entry.query.order, entry.query.limit, entry.query.beforeSeq]),
     ).toEqual([["desc", "50", undefined]]);
@@ -75,6 +77,8 @@ describe("G5 the bid log (F31a AC1)", () => {
     expect(winners).toHaveLength(1);
     expect(winners[0]).toHaveAttribute("data-seq", String(winningSeq));
     expect(winners[0]!.querySelector("[data-winner-tag]")).toHaveTextContent("Winner");
+    // Its price as written: bid #1 on the sample ladder is ETB 2 (review M5).
+    expect(text(winners[0]!.querySelector("[data-fee]"))).toBe("ETB 2");
     // Prices from the drop's ladder, by each bid's number.
     const ladder = mock.db.drops[LOST]!.ladderSantim;
     const feed = mock.db.bids[LOST]!;
@@ -91,14 +95,21 @@ describe("G5 the bid log (F31a AC1)", () => {
   });
 
   it("the end note names the winner and the reset of the winning bid's phase (core-ts over the drop's phases)", async () => {
+    // D2's winning bid 70:30 after its start: the Final phase (from 45:00), reset 30 s; it closed 30 s later.
     await open(LOST);
     const note = await screen.findByText(/^No one bid in the/);
-    const drop = mock.db.drops[LOST]!;
-    const winning = mock.db.results[LOST]!.winningBid!;
-    const seconds = winningResetSeconds(drop.startAt, winning.acceptedAt, drop.phases);
-    expect(note).toHaveTextContent(
-      `No one bid in the ${seconds} seconds after this, so Abel_77 won.`,
-    );
+    expect(note).toHaveTextContent("No one bid in the 30 seconds after this, so Abel_77 won.");
+  });
+
+  it("no end note when the drop closed sooner after the bid than the reset read (a pause or a late start; review L1)", async () => {
+    // The log's winning row (the card reads its own bid's time).
+    const winning = mock.db.bids[LOST]!.at(-1)!;
+    mock.db.results[LOST]!.closedAt = new Date(
+      Date.parse(winning.acceptedAt) + 29_000,
+    ).toISOString();
+    await open(LOST);
+    await waitFor(() => expect(document.querySelector("li[data-winner]")).not.toBeNull());
+    expect(screen.queryByText(/^No one bid in the/)).toBeNull();
   });
 
   it("the user's own bid says (you) (MyDropState.bids, B23b: the mock's)", async () => {
@@ -107,8 +118,10 @@ describe("G5 the bid log (F31a AC1)", () => {
     feed[feed.length - 2]!.handle = mock.db.me.handle;
     await open(LOST);
     await waitFor(() => expect(rows()).toHaveLength(50));
-    const mine = rows().find((row) => row.getAttribute("data-seq") === String(feed.at(-2)!.seq))!;
-    expect(mine).toHaveTextContent(`${mock.db.me.handle} (you)`);
+    // MyDropState is its own read: waited for (review Q4).
+    const mine = () =>
+      rows().find((row) => row.getAttribute("data-seq") === String(feed.at(-2)!.seq))!;
+    await waitFor(() => expect(mine()).toHaveTextContent(`${mock.db.me.handle} (you)`));
     // Nobody else's row says it.
     expect(screen.getAllByText(/\(you\)/)).toHaveLength(1);
   });
@@ -130,30 +143,53 @@ describe("G5 the bid log (F31a AC1)", () => {
 });
 
 describe("a running drop's log is its players' (F31a AC2, 0.13.17)", () => {
-  it("signed out (401): the join with its price, no row", async () => {
+  const GATE = "Only players can see the bids while a drop is live.";
+  const LIVE_WARN =
+    "It's already running and can end before you bid. The entry fee isn't refunded.";
+  // The amount kept whole by a no-break space (noBreak); the sample's live drop costs ETB 10 (review M5).
+  const joinLive = () => screen.findByRole("link", { name: "Join live · ETB\u00a010" });
+
+  it("signed out (401): the drop's live join with its price and the live warning, no row", async () => {
     await open(LIVE, { bridge: signedOut() });
-    const gate = await screen.findByText("Only players can see the bids while a drop is live.");
-    expect(gate).toBeInTheDocument();
-    const fee = mock.db.drops[LIVE]!.entryFeeSantim;
-    // The amount kept whole by a no-break space (noBreak).
-    const join = screen.getByRole("link", { name: `Join · ${etb(fee).replace(" ", "\u00a0")}` });
-    expect(join).toHaveAttribute("href", `/drop/?code=${codeOf(LIVE)}&sheet=join`);
+    expect(await screen.findByText(GATE)).toBeInTheDocument();
+    expect(await joinLive()).toHaveAttribute("href", `/drop/?code=${codeOf(LIVE)}&sheet=join`);
+    expect(screen.getByText(LIVE_WARN)).toBeInTheDocument();
     expect(rows()).toHaveLength(0);
   });
 
-  it("signed in, not in the drop (403 NOT_REGISTERED): the join, no row", async () => {
+  it("signed in, not in the drop (403 NOT_REGISTERED): the live join, no row", async () => {
     delete mock.db.myDrops[LIVE];
     await open(LIVE);
-    expect(
-      await screen.findByText("Only players can see the bids while a drop is live."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(GATE)).toBeInTheDocument();
+    expect(await joinLive()).toHaveAttribute("href", `/drop/?code=${codeOf(LIVE)}&sheet=join`);
     expect(rows()).toHaveLength(0);
     expect(logReads().at(-1)!.authenticated).toBe(true);
   });
 
-  it("a player: the log, read with the session", async () => {
+  it("joining closed (joinOpen false, a paused drop): the gate without a priced join (review M2)", async () => {
+    mock.db.drops[LIVE]!.joinOpen = false;
+    await open(LIVE, { bridge: signedOut() });
+    expect(await screen.findByText(GATE)).toBeInTheDocument();
+    // The drop's header came (its read), and still no join.
+    await waitFor(() => expect(document.querySelector("[data-ended]")).not.toBeNull());
+    expect(screen.queryByRole("link", { name: /^Join/ })).toBeNull();
+    expect(screen.queryByText(LIVE_WARN)).toBeNull();
+  });
+
+  it("a free drop's gate says Join · Free, never ETB 0 (review M3)", async () => {
+    mock.db.drops[LIVE]!.entryFeeSantim = 0;
+    await open(LIVE, { bridge: signedOut() });
+    expect(await screen.findByRole("link", { name: "Join · Free" })).toBeInTheDocument();
+    expect(screen.queryByText(/ETB\s0\b/)).toBeNull();
+  });
+
+  it("a player: the log, read with the session; the total is the newest bid's seq while it runs (no result; review Q2, L3)", async () => {
+    mock.db.bids[LIVE] = mock.db.bids[LOST]!.map((bid) => ({ ...bid }));
     await open(LIVE);
-    await waitFor(() => expect(rows().length).toBeGreaterThan(0));
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Last 50 of 412 bids" }),
+    ).toBeInTheDocument();
+    expect(rows()).toHaveLength(50);
     expect(logReads().every((entry) => entry.authenticated)).toBe(true);
   });
 
@@ -180,6 +216,39 @@ describe("edge states", () => {
       copy: PAGE_MESSAGES.bids,
     });
     expect(await screen.findByText("This drop isn't available")).toBeInTheDocument();
+  });
+
+  it("the drop's read fails after the log came: offline with Try again, not a skeleton for ever (review Q1)", async () => {
+    mock.use("drop:NETWORK");
+    await open(LOST, {
+      prepare: (client) => client.setDefaultOptions({ queries: { retryDelay: 0 } }),
+    });
+    expect(await screen.findByRole("heading", { name: "You're offline" })).toBeInTheDocument();
+    expect(logReads().length).toBeGreaterThan(0);
+  });
+
+  it("a finished drop's log waits for its result: never the rows without the winner (review Q2)", async () => {
+    // The result's first read fails and its retry waits: the log has come by then.
+    mock.use("result:NETWORK", { once: true });
+    await open(LOST, {
+      prepare: (client) => client.setDefaultOptions({ queries: { retryDelay: 400 } }),
+    });
+    await waitFor(() => expect(logReads()).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(rows()).toHaveLength(0);
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    await waitFor(() => expect(document.querySelector("li[data-winner]")).not.toBeNull(), {
+      timeout: 2000,
+    });
+  });
+
+  it("a finished drop's result fails: the error, never the log without its winner (review Q2)", async () => {
+    mock.use("result:NETWORK");
+    await open(LOST, {
+      prepare: (client) => client.setDefaultOptions({ queries: { retryDelay: 0 } }),
+    });
+    expect(await screen.findByRole("heading", { name: "You're offline" })).toBeInTheDocument();
+    expect(rows()).toHaveLength(0);
   });
 
   it("offline: G3 with Try again", async () => {

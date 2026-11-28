@@ -15,7 +15,18 @@ import {
 } from "@drop/api";
 import { useDateLine, useFormatDate, useFormatEtb, useT } from "@drop/i18n";
 import { States, noBreak, useNow } from "@drop/ui";
-import { Avatar, BackBar, Button, EmptyState, MaskedPhone, Skeleton } from "@drop/ui/kit";
+import {
+  Avatar,
+  BackBar,
+  Button,
+  EmptyState,
+  MaskedPhone,
+  SearchIcon,
+  Skeleton,
+  TrophyIcon,
+  UserIcon,
+  safePhoto,
+} from "@drop/ui/kit";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Suspense, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
@@ -82,8 +93,12 @@ function Shell({ back, children }: { back: `/${string}`; children: ReactNode }) 
 function LogLoading() {
   return (
     <div aria-busy="true" className="flex flex-col gap-s-4">
-      <Skeleton className="h-19 rounded-v2-card" />
-      <Skeleton className="h-96 rounded-v2-card" />
+      <div className="rounded-v2-card bg-white p-2.5">
+        <Skeleton variant="row" />
+      </div>
+      <div className="rounded-v2-card bg-white px-s-4 py-s-2">
+        <Skeleton variant="row" count={6} />
+      </div>
     </div>
   );
 }
@@ -93,6 +108,7 @@ function NotFound() {
   return (
     <Shell back="/drops/">
       <EmptyState
+        icon={<SearchIcon />}
         title={t("detail.notFound")}
         cta={
           <Button href="/drops/" Link={ShellLink}>
@@ -120,29 +136,45 @@ function BidLog({ dropId, api, session }: { dropId: string } & Deps) {
     "/drops/",
   );
 
-  const failed = log.isError ? log.error : drop.isError ? drop.error : null;
-  if (failed && !log.data) {
+  // Any of the three reads that failed with nothing to show (review Q1, Q2): the log's first (its 401/403 decide the
+  // screen), then the drop's, then the result's (an ended drop's winner and total; a running drop's is null, never an
+  // error). Each one's own retry.
+  const failed =
+    log.isError && !log.data
+      ? log.error
+      : drop.isError && !drop.data
+        ? drop.error
+        : result.isError && result.data === undefined
+          ? result.error
+          : null;
+  if (failed) {
     const problem = toProblem(failed);
     const retry = () => {
       if (drop.isError) void drop.refetch();
+      if (result.isError) void result.refetch();
       if (log.isError) void log.refetch();
     };
+    const busy = log.isFetching || drop.isFetching || result.isFetching;
     if (problem.code === "NOT_FOUND" || problem.code === "VALIDATION") return <NotFound />;
     return (
       <Shell back={back}>
         {problem.code === "UNAUTHENTICATED" || problem.code === "NOT_REGISTERED" ? (
-          <LiveGate drop={drop.data ?? null} />
+          <>
+            {drop.data ? <Header drop={drop.data} result={null} /> : null}
+            <LiveGate drop={drop.data ?? null} />
+          </>
         ) : problem.code === "FORBIDDEN" ? (
           <AccountPaused />
         ) : problem.code === "NETWORK" ? (
-          <States state="offline" onRetry={retry} retryBusy={log.isFetching || drop.isFetching} />
+          <States state="offline" onRetry={retry} retryBusy={busy} />
         ) : (
-          <GenericError onRetry={retry} busy={log.isFetching || drop.isFetching} />
+          <GenericError onRetry={retry} busy={busy} />
         )}
       </Shell>
     );
   }
-  if (!drop.data || !log.data) {
+  // The result too (null while the drop runs): a finished drop never shows its log without its winner (review Q2).
+  if (!drop.data || !log.data || result.data === undefined) {
     return (
       <Shell back={back}>
         <LogLoading />
@@ -191,10 +223,11 @@ function Header({
   const dateLine = useDateLine();
   const now = useNow(60_000);
   const endedAt = result?.endedAt ?? result?.closedAt ?? null;
-  const photo = drop.product.imageSmall ?? drop.product.image;
+  // http(s) or a data image only (the kit's rule; review SEC2).
+  const photo = safePhoto(drop.product.imageSmall ?? drop.product.image);
   return (
     <div className="flex items-center gap-s-4 rounded-v2-card bg-white p-2.5">
-      <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-box bg-line-soft">
+      <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md bg-stage">
         {photo ? <img src={photo} alt="" className="h-12 w-auto object-contain" /> : null}
       </span>
       <div className="min-w-0 flex-1">
@@ -211,25 +244,38 @@ function Header({
 
 function NoBids() {
   const t = useT("fairness");
-  return <EmptyState title={t("noBids")} />;
+  return <EmptyState icon={<TrophyIcon />} title={t("noBids")} />;
 }
 
-/** A running drop's log for someone not in it (401, 403 NOT_REGISTERED): the join, with its price (rule 7). */
+/**
+ * A running drop's log for someone not in it (401, 403 NOT_REGISTERED; the drop is LIVE or PAUSED): the drop's live join
+ * with its price and the live warning under it, as Detail's bar (money-copy `joinLive` + `liveWarn`, rule 7; review
+ * M7). Joining closed (`joinOpen` false: a paused drop) → no priced button (review M2), as the drop cards.
+ */
 function LiveGate({ drop }: { drop: Schemas["DropDetail"] | null }) {
   const t = useT();
   const formatEtb = useFormatEtb();
-  const join = drop ? dropHref("/drop", { id: drop.id, code: drop.code }, { sheet: "join" }) : null;
+  const join =
+    drop && drop.joinOpen !== false
+      ? dropHref("/drop", { id: drop.id, code: drop.code }, { sheet: "join" })
+      : null;
   return (
     <div data-live-gate>
       <EmptyState
+        icon={<UserIcon />}
         title={t("bidLog.liveGate")}
         cta={
           drop && join ? (
             <Button href={inApp(join, "/drops/")} Link={ShellLink}>
               {drop.entryFeeSantim === 0
                 ? t("home.joinFree")
-                : t("home.join", { fee: noBreak(formatEtb(drop.entryFeeSantim)) })}
+                : t("dropDetail.joinLive", { entry: noBreak(formatEtb(drop.entryFeeSantim)) })}
             </Button>
+          ) : undefined
+        }
+        secondary={
+          drop && join ? (
+            <p className="text-caption text-red-text">{t("dropDetail.liveWarn")}</p>
           ) : undefined
         }
       />
@@ -240,7 +286,7 @@ function LiveGate({ drop }: { drop: Schemas["DropDetail"] | null }) {
 /** 403 FORBIDDEN: the account can't (the existing paused-account line; the sync's review C8). */
 function AccountPaused() {
   const t = useT("states");
-  return <EmptyState title={t("excludedBody")} />;
+  return <EmptyState icon={<UserIcon />} title={t("excludedBody")} />;
 }
 
 function LogList({
@@ -264,12 +310,14 @@ function LogList({
 }) {
   const t = useT("bidLog");
   const fairness = useT("fairness");
-  const total = result?.totalBids ?? rows.length;
+  // The result's total once the drop ended; while it runs (no result) the newest bid's seq, which is the drop's bid count
+  // when the page was read (the contract: `seq` runs 1… per drop, the last is `totalBids`; review Q2, L3).
+  const total = result?.totalBids ?? rows[0]?.seq ?? rows.length;
   const winningSeq = result?.winningBid?.seq ?? null;
   return (
     <>
       <section aria-labelledby="bid-log" className="rounded-v2-card bg-white px-s-4 pb-1">
-        <div className="flex min-h-11 items-center justify-between gap-s-3">
+        <div className="flex min-h-11 items-center justify-between gap-s-3 py-s-2">
           <h2 id="bid-log" className="text-body-s font-bold text-text">
             {t("listTitle", { shown: rows.length, total })}
           </h2>
@@ -278,7 +326,13 @@ function LogList({
         <ol className="flex flex-col">
           {rows.map((bid, index) =>
             bid.seq === winningSeq ? (
-              <WinnerCard key={bid.seq} bid={bid} drop={drop} mine={mySeqs.has(bid.seq)} />
+              <WinnerCard
+                key={bid.seq}
+                bid={bid}
+                drop={drop}
+                closedAt={result?.closedAt ?? null}
+                mine={mySeqs.has(bid.seq)}
+              />
             ) : (
               <BidRow
                 key={bid.seq}
@@ -378,14 +432,21 @@ function BidRow({
 function WinnerCard({
   bid,
   drop,
+  closedAt,
   mine,
 }: {
   bid: Schemas["PublicBid"];
   drop: Schemas["DropDetail"];
+  closedAt: string | null;
   mine: boolean;
 }) {
   const t = useT("bidLog");
-  const seconds = winningResetSeconds(drop.startAt, bid.acceptedAt, drop.phases);
+  const seconds = winningResetSeconds({
+    startAt: drop.startAt,
+    acceptedAt: bid.acceptedAt,
+    closedAt,
+    phases: drop.phases,
+  });
   return (
     <li data-seq={bid.seq} data-winner className="-mx-1 mb-1.5 rounded-box bg-green-tint p-2.5">
       <div className="flex items-center gap-2.5">
