@@ -6,10 +6,17 @@
 // as `nowMs`, not the moving clock — `pausedTotalMs` only counts pauses that have ended.
 import { assertNonNegativeInteger, assertSafeInteger } from "./guards";
 
-/** A drop phase, as in the contract's `Phase`: from `fromS` seconds of running time, each bid resets to `resetS`. */
+/** A phase's word (the contract's `Phase.kind`, B26b): shown by kind, never used to pick a phase. */
+export type PhaseKind = "WARMUP" | "HEATING" | "HOT" | "FINAL" | "LAST";
+
+/**
+ * A drop phase, as in the contract's `Phase`: from `fromS` seconds of running time, each bid resets to `resetS`
+ * (10 s at the least, Last call's). The phase is always picked by `fromS`; `kind` only names it.
+ */
 export interface Phase {
   readonly fromS: number;
   readonly resetS: number;
+  readonly kind?: PhaseKind;
 }
 
 export interface RunningClock {
@@ -71,44 +78,21 @@ export function resetSeconds(elapsed: number, phases: readonly Phase[]): number 
   return phases[phaseIndex(elapsed, phases)]!.resetS;
 }
 
-/** The safety stop: `startedAt + pausedTotal + maxDuration`. Pauses push it later. */
-export function hardStop({
-  startedAtMs,
-  pausedTotalMs,
-  maxDurationS,
-}: {
-  startedAtMs: number;
-  pausedTotalMs: number;
-  maxDurationS: number;
-}): number {
-  assertSafeInteger("startedAtMs", startedAtMs);
-  assertNonNegativeInteger("pausedTotalMs", pausedTotalMs);
-  assertNonNegativeInteger("maxDurationS", maxDurationS);
-  return startedAtMs + pausedTotalMs + maxDurationS * 1000;
-}
-
 /**
- * The deadline after an **accepted** bid: `min(max(current, now + reset), hardStop)`. A bid never shortens the
- * clock (even right after a phase change) and never runs past the safety stop. It doesn't decide acceptance: a bid
- * at or after the current deadline is `TOO_LATE` (the server checks first; the practice engine must too).
- * `maxDurationS` null or absent (contract 0.13.0: no hard stop from B26) never clamps; F37 removes the clamp.
+ * The deadline after an **accepted** bid: `max(current, now + reset)`, uncapped (contract 0.13.11, ADR-020: no hard
+ * stop; every drop still ends, since each player has at most `maxBids` bids). A bid never shortens the clock (even
+ * right after a phase change), and in Last call it sets 0:10. It doesn't decide acceptance: a bid at or after the
+ * current deadline is `TOO_LATE` (the server checks first; the practice engine must too).
  */
 export function newDeadline(
   input: RunningClock & {
     currentDeadlineMs: number;
     phases: readonly Phase[];
-    maxDurationS?: number | null;
   },
 ): { resetS: number; deadlineMs: number } {
   assertSafeInteger("currentDeadlineMs", input.currentDeadlineMs);
   const resetS = resetSeconds(elapsedMs(input), input.phases);
-  const reset = Math.max(input.currentDeadlineMs, input.nowMs + resetS * 1000);
-  const { maxDurationS } = input;
-  const deadlineMs =
-    typeof maxDurationS === "number"
-      ? Math.min(reset, hardStop({ ...input, maxDurationS }))
-      : reset;
-  return { resetS, deadlineMs };
+  return { resetS, deadlineMs: Math.max(input.currentDeadlineMs, input.nowMs + resetS * 1000) };
 }
 
 /**

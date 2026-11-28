@@ -10,8 +10,8 @@ import {
 } from "./golden";
 
 const GOLDEN_FILES = {
-  "clock_cases.csv": 11,
-  "phase_cases.csv": 9,
+  "clock_cases.csv": 15,
+  "phase_cases.csv": 11,
   "fee_ladder_cases.csv": 10,
   "ladder_validation_cases.csv": 13,
   "limits_cases.csv": 6,

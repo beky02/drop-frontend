@@ -9,8 +9,7 @@ every amount match the server. Integer ms and santim only.
 | `serverNowMs({ clientNowMs, serverOffsetMs })` | the server's clock: the `nowMs` every function below takes (TDD §6.3) | |
 | `elapsedMs({ startedAtMs, pausedTotalMs, nowMs })` | running time, pauses excluded | |
 | `phaseIndex(elapsedMs, phases)`, `resetSeconds(elapsedMs, phases)` | the phase a running time is in (from `fromS`, inclusive; the first phase before the start) and its reset | `phase_cases` |
-| `hardStop({ startedAtMs, pausedTotalMs, maxDurationS })` | the safety stop; pauses push it later | `clock_cases` |
-| `newDeadline({ …clock, currentDeadlineMs, phases, maxDurationS })` | `{ resetS, deadlineMs }` after an **accepted** bid: `min(max(current, now + reset), hardStop)` — never shorter, never past the stop. A bid at or after the deadline is `TOO_LATE`; check that first (the practice engine) | `clock_cases` |
+| `newDeadline({ …clock, currentDeadlineMs, phases })` | `{ resetS, deadlineMs }` after an **accepted** bid: `max(current, now + reset)` — never shorter, and uncapped: no hard stop (contract 0.13.11, ADR-020); Last call sets 0:10. A bid at or after the deadline is `TOO_LATE`; check that first (the practice engine) | `clock_cases` |
 | `nextPhaseAt({ …clock, phases })` | absolute ms the next phase starts, `null` in the last | |
 | `remainingMs({ deadlineMs, clientNowMs, serverOffsetMs })` | time left on the server's clock (TDD §6.3), never below 0. All three integer ms: round the offset estimate (half an RTT can be `.5`) | |
 | `formatCountdown(ms)` | `0:52`, `5:14:30`; rounds **up**, so `0:00` only at the deadline and a 30 s reset reads `0:30` | |

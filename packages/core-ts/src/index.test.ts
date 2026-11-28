@@ -12,7 +12,6 @@ describe("@drop/core-ts", () => {
       "feeFor",
       "formatCountdown",
       "formatEtb",
-      "hardStop",
       "limitCheck",
       "maskMsisdn",
       "maxSpend",
