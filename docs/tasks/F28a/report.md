@@ -34,6 +34,18 @@ Re-run on resume at 700b3fa (main merged in), 28 Nov:
 
 Before the pause (81a8116): the same checks, `e2e/live-room.spec.ts` 46/46, `/drop/live` 280.11 kB.
 
+**Final `pnpm verify`** (after the review fixes, main d5da9db merged in at 724b83b, under the lanes' lock 14:01–14:07):
+**PASS** in 318 s, no retry needed (no flaky test). Unit: miniapp 80 files / 1,330 tests, `@drop/live` 237, the rest
+green; golden CSVs in `pnpm check`. e2e: live 36, static 683, dev 2. Sizes: `/drop/live` **280.21 kB**, `/drop/wait`
+277.03 kB, `/` 278.08 kB, `/me` 270.25 kB (every route under 300 kB; `/drop/live` under the 290 kB line). Static is 17
+fewer than main's 700: main's V1 room spec ran 34 states × 2 + 3 = 71 tests, the V2 one runs 54 (22 states × 2, 4 flows,
+6 "fit above the bar"); `live-demo.spec.ts` is 11 on both.
+
+Between the fixes and the final run, with lane B's verify on the machine (load average up to 271): `pnpm check` timed
+out two files this task doesn't touch (`drops-screen`, `claim`: 48/48 alone) and `live-joined-toast-am` once stayed on
+Detail after the join (the join's answer came late, so the sheet confirmed it by a re-read and didn't move into the
+room: F27b's flow under load, in Gaps). Both passed in the final run.
+
 ## Size: before and after
 | route | before (main 4be8e0c, F30a merged) | after (81a8116) |
 |---|---|---|
@@ -125,6 +137,9 @@ All in `e2e/screenshots/live-<state>-<en|am>.png` (360 × 800, not committed). I
 - **No security-reviewer run:** the PM named the six reviewers; the masks only come from the API through the kit's `MaskedPhone`, and `checkScreen()` runs its full-number check in every state.
 - **Masks by eye:** the mock sends no masks, so every row reads "Verified · number hidden" on screen; the masks are proven by the unit tests only (design-match's note).
 - **F27c's You're in (C4):** when it lands, the demo journey's step after a scheduled join changes (C4 before the waiting room). `e2e/live-demo.spec.ts` is now F28a's (then F28b's); the PM should tell lane B.
+- **A late join answer:** under heavy load the live join was once confirmed by the sheet's re-read, and Detail stayed
+  (registered, "Go to the live drop") instead of moving into the room with the toast. That's F27b's join flow, a follow-up
+  for F27c: after a join confirmed late, go on into the room too.
 - **Real backend:** `make dev` is down, so there was no run against drop-backend (PM's note). B26's `kind` is `x-implemented: false`: until it is served, the real room shows no phase word, no red and no banner (D3, by design). The live mocks' SAMPLE_PHASES have no kind, so in the mock flow the kind comes from the REST detail; the demo panel and the sim now add the contract's kinds (D19).
 - **L3 (live-clock, read from the code):** not reproduced. The live join's e2e (joined-toast) records every URL after Pay: the room once, never `sheet=join`. The live client asks for the room when a room listener follows a lifecycle-only channel (F23a). Not covered: a join while Detail's channel already followed the room.
 - **Moved to F28b:** haptics and sound, the demo panel's V2 states, reduced motion.
@@ -205,3 +220,5 @@ None.
 - M2: an amount-only money formatter for "of 168".
 - D4, D5, D6: the toast over the room bar; the ended room's pill and reset clause; the coins icon.
 - S5: one key pair for the live-join toast (`liveRoom.toastT/B` or `join.sheet.toast*`).
+- F27c: a live join confirmed late (by the sheet's re-read) goes on into the room, as a 201 does.
+- F27c / F28b: the demo journey's step after a scheduled join changes with C4; `e2e/live-demo.spec.ts` is F28a's, then F28b's.
