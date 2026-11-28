@@ -75,3 +75,94 @@ drawn: V2MeLanguage's Sheet with V2AuthProfile's field (boards.md §5.1). The �
 | size-limit | PASS 36/36: `/me` 273.9 kB (F30a recorded 270.77), largest 281.41 kB; none over 290 | `pnpm size` |
 | Me's e2e (mock build) | PASS 110: the 28 `me-handle-*` states, Me's own, Home's | `pnpm screens --grep "me-"` |
 | real-backend smoke | PASS 10/10 (`smoke-output.txt`): the rename in the app, the replay, too soon, the lock in a live drop | `make seed-drop MINUTES=10` in drop-backend, then `DROP_PORT_BASE=4173 npx playwright test -c playwright.smoke.config.ts` (port 4181, the origin drop-backend allows) |
+
+## Review findings
+Panel on `d2d3d18`. Verdicts:
+- spec-verifier PASS (S1–S6 MINOR);
+- quality-reviewer FAIL (Q1, Q2 MAJOR; Q3–Q8 MINOR);
+- design-match PASS (D1, D2 MINOR);
+- contract-keeper PASS (C1–C5 MINOR);
+- security-reviewer PASS (SEC1, SEC2 MINOR).
+
+Both MAJORs are fixed in `7c9ff1c`, each proven red then green. Nothing is re-reviewed: no BLOCKER was raised.
+
+| id | reviewer | severity | summary | decision |
+| --- | --- | --- | --- | --- |
+| Q1 | quality (+ spec S3) | MAJOR | after a send with no answer, `/me`'s re-read could show the rename landed while the sheet still said it failed | fixed in `7c9ff1c`: the save reads `/me` and, when it has the nickname sent, finishes as saved; the sheet shows no failure line then |
+| Q2 | quality (+ spec S1) | MAJOR | the "never patched" test couldn't catch a patch or an early close | fixed in `7c9ff1c`: `/me`'s re-read is held (still busy, nothing said, the card unchanged), then answers another nickname than the 200's, which the card shows; exactly one more `GET /me` |
+| Q3 | quality | MINOR | a reopened sheet showed the last answer's line for one render | fixed: each opening mounts a fresh sheet (keyed), no effect |
+| Q4 | quality (+ security note) | MINOR | a shut sheet kept its check enabled (a refocus could send it) | fixed: shut, it checks your own nickname, which is never sent |
+| Q5 | quality | MINOR | the sheet could close while the rename was on its way | fixed: `onClose` is declined while busy |
+| Q6 | quality (+ contract C4) | MINOR | a TOO_SOON without `nextChangeAt` showed nothing and left Save on; HANDLE_INVALID without a reason shown as NOT_ALLOWED | fixed: Save off and the rule's line (`me.nickRule`). The reason fallback is kept: `nickNotAllowed`'s words are generic ("isn't allowed. Try another.") |
+| Q7 | quality | MINOR | real timers; the TOO_SOON test asserted Save off before the check answered | the weak assertion is fixed (it waits for "free"); fake timers are a follow-up |
+| Q8 | quality | MINOR | the mock re-typed the reason union | fixed: `HandleRuleReason` from problem.ts |
+| SEC1 | security | MINOR | digit-led strings, `+` and other digit sets reached the check's URL | fixed: the pre-check refuses what the rule surely refuses (BAD_CHARACTERS) in the contract's order |
+| SEC2 | security | MINOR | the mock's log would keep a claim's typed name | fixed: `recipientName` is redacted |
+| S2 | spec | MINOR | the am date wasn't asserted | fixed: the whole am line ("…ከዲሴም 20 2:45 ከሰዓት ጀምሮ ነው።") |
+| S4 | spec | MINOR | TOO_LONG has no screenshot | recorded (Gaps); unit-tested |
+| S5, D1 | spec, design | MINOR | stale names in the plan (`handle-rule.ts`, `me-handle-edit`) | fixed |
+| S6 | spec | MINOR | report sections | completed here |
+| D2 | design | MINOR | the kit Sheet's H2 (22/28) makes the sheet tall with a long Amharic alert | follow-up (the kit's known gap, boards.md §5.1) |
+| C1 | contract | MINOR | drop-backend is at 0.13.17 (B21b) | follow-up: its own sync (the PM's board names it for F31) |
+| C2, C3 | contract | MINOR | the claim mock doesn't take a typed name yet (NAME_REQUIRED / NAME_LOCKED); e2e claim states keep `confirmedAt: null` | follow-up: F32 (its spec covers both) |
+| C5 | contract | MINOR | the lobby card shows no phase until B26b | no change: the same as the snapshot's path; showing the index is the design's call |
+
+Notes: the toast sits over the header (the shell's ToastHost); the field locked while saving looks like the kit's
+TextField at rest (the kit's disabled look); `useChangeableAt` uses the shared ticker with the slots' offset.
+
+### Tests proven (fixes)
+Each was green, then failed with its fix undone, then green again (`f30c-prove-fixes.sh`):
+
+| fix undone | failed |
+| --- | --- |
+| Q1: `/me` not read for a landed rename | "the rename landed but both answers were lost…" |
+| Q1: the stale no-answer line kept | the same test, with `/me` served without `handleChangeableAt` as in live mode (first run: the mock's too-soon line covered it; the test was rewritten) |
+| Q2: `/me` patched from the 200 | "nothing says changed before the 200 and /me's re-read…" (and the landed test) |
+| Q2: saved before the re-read lands | "nothing says changed before the 200 and /me's re-read…" |
+| Q3: one sheet for every opening | "each opening starts afresh…" |
+| Q4: checks while shut | "each opening starts afresh… closed, it checks nothing" |
+| Q5: closes while busy | "can't be closed while the rename is on its way…" |
+| Q6: a dateless TOO_SOON ignored | "a TOO_SOON without its date still keeps Save off…" |
+| SEC1: digit-led and other digits sent | "says what the rule rules out without a request…" |
+| SEC2: the claim name logged | "keeps no full phone number, OTP code or sign-up token…" |
+
+## Acceptance criteria
+| AC | status | evidence |
+| --- | --- | --- |
+| 1 | MET | `handle-sheet.test.tsx` 26/26: the key per tap (no answer, the busy 503, a 429, a lost answer, another nickname, a new tap after an answer), TOO_SOON's date in en and am, LOCKED_LIVE and each HANDLE_INVALID reason, nothing said before the 200 and `/me`'s re-read, `/me` never patched; the mocks' order (`me/handlers.test.ts`, `auth/store.test.ts`) |
+| 2 | MET | `e2e/me.spec.ts` `me-handle-*`: 14 states in en and am with `checkScreen()` (TOO_LONG unit-tested only) |
+| 3 | MET | `smoke-output.txt` 10/10 on drop-backend: the rename in the app, a replay, too soon, the lock in a live drop |
+| 4 | MET | the gate tables; the copy in `auth` and `me`, en and am (the am is the draft, for the native review) |
+
+## Gaps
+- **The copy waits for the owner** (`F30c-copy.md`): the lines in `auth` and `me` are the drafts, en and am. A change
+  is a paste and a screenshot rerun.
+- **TOO_LONG has no screenshot** (S4): unit-tested; it would repeat "too short"'s layout.
+- **`Me.handleChangeableAt` in live mode** waits for B22: until then TOO_SOON shows only after the 409.
+- **The smoke** needs drop-backend running (`make seed-drop` for the lock step).
+- **The tests use real timers** (the sheet's file takes about 20 s).
+
+## Deviations from the design
+- The sheet isn't drawn: V2MeLanguage's Sheet with V2AuthProfile's field (boards.md §5.1).
+- The ✎ is the board's 40 px circle inside a 48 px target (rule 10).
+- The rule line sits under the title, above the field (the language sheet's sub-line slot), where the copy file says
+  "under the field".
+
+## Contract requests
+None.
+
+## Follow-ups
+- `contracts: sync 0.13.17` (C1; on the PM's board for F31).
+- F32: the claim mock takes a typed name (NAME_REQUIRED, NAME_LOCKED), and e2e claim states get `confirmedAt` (C2, C3).
+- F33: Suggest and sign-up reuse `features/handle/` and the `auth` lines; its Signup-Token mode for `checkHandleQuery`.
+- The language sheet's globe sits in its tile's corner (the kit's photo slot), as the handle sheet's pencil did.
+- The kit Sheet's title size (D2), the handle sheet's tests on fake timers (Q7).
+- A dateless TOO_SOON line, if the owner wants one (Q6; today the rule's line).
+
+## What changed
+- The ✎ on Me's card opens the rename sheet: the nickname checked 400 ms after typing (what the rule surely refuses
+  said at once), Save renames with one key per tap, each answer has its own line, `/me` decides.
+- `packages/api`: the handle check and the rename, the problem's `nextChangeAt` and `reason`.
+- Mocks: one handle rule; the rename in the contract's order; the claim's 0.13.16 fields.
+- The contract at 0.13.16 (B21a's players-only socket, B23d's claim fields).
+- The smoke renames a fresh account in the app on drop-backend.
