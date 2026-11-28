@@ -1,0 +1,466 @@
+"use client";
+
+// G2 My drops (`/me/drops?tab=active|finished`; the boards V2MyDrops, V2MyDropsFinished, V2MyDropsEmpty; F30b): every
+// drop the player joined, from `GET /me/drops` in pages of 20.
+// - Active: live cards on the drop's own clock (the cards' shared slots) with the server's numbers (the room's `you`
+//   when followed, else the row's), and upcoming or moved rows.
+// - Finished: one card per outcome with its next step.
+// - Empty: Find a drop, and the open live drop with its own entry fee (the owner, 28 Nov 2026).
+// Nothing is optimistic (rule 2), every amount is the API's (rule 3), and the money lines still pending in
+// money-copy.md (the finished rows' result lines) stay out (plan D3). drop-backend doesn't serve `GET /me/drops`
+// before B22: in live mode the client's gate answers NOT_AVAILABLE_YET, and the page says "Coming soon" (plan D5).
+import {
+  dropsQuery,
+  myDropsPagesQuery,
+  toProblem,
+  type ApiClient,
+  type MyDropsTab,
+  type Schemas,
+} from "@drop/api";
+import { useDateLine, useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
+import { States, useNow } from "@drop/ui";
+import { BackBar, Button, EmptyState, Skeleton, TrophyIcon, safePhoto } from "@drop/ui/kit";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
+import { GenericError } from "../../components/generic-error";
+import { api as appApi, session as appSession } from "../../lib/api";
+import type { Session } from "../../lib/session";
+import { useSettledSession } from "../../lib/use-settled-session";
+import { ROUTES } from "../../routes";
+import { ShellLink } from "../../shell/shell-link";
+import { cardHref } from "../drops/drop-card-action";
+import { LiveClockText, useFollowedDrop } from "../drops/live-clock";
+import { LiveSlotsProvider } from "../drops/live-slots";
+import { rowState } from "../home/your-drops";
+import { MyDropsTabs } from "./components/my-drops-tabs";
+
+type Row = Schemas["MyDropRow"];
+
+export interface MyDropsDeps {
+  api?: ApiClient;
+  session?: Session;
+}
+
+const RUNNING = new Set<Schemas["DropStatus"]>(["LIVE", "PAUSED"]);
+/** Won and the prize is the player's: a FORFEITED drop's win isn't (drop-backend: check `status` first; plan D4). */
+const WON_PRIZE = new Set<Schemas["DropStatus"]>(["AWARDED", "FULFILLED"]);
+/** The practice link waits for the real practice screen (F35 gives `/practice` its `headingKey`), as Me's row. */
+const PRACTICE_READY = ROUTES.some((route) => route.path === "/practice" && "headingKey" in route);
+
+/** A bare amount ("168", no "ETB"): "Spent ETB 28 of 168" (money-copy `myDrops.spent`). */
+const bare = (formatted: string) => formatted.replace(/^ETB\s/, "");
+
+export const tabOf = (value: string | null): MyDropsTab =>
+  value === "finished" ? "finished" : "active";
+
+/** The route: the tab from the URL (`?tab=`), read inside `<Suspense>` (static export). */
+export function MyDropsRoute(deps: MyDropsDeps) {
+  return (
+    <Suspense fallback={<Frame tab="active" body={<Loading />} />}>
+      <FromUrl {...deps} />
+    </Suspense>
+  );
+}
+
+function FromUrl({ api = appApi, session = appSession }: MyDropsDeps) {
+  const params = useSearchParams();
+  const tab = tabOf(params.get("tab"));
+  // Not keyed by the tab: the tabs stay mounted across a switch, so the keyboard's focus stays on them (AC 2).
+  return <MyDropsScreen tab={tab} api={api} session={session} />;
+}
+
+/** The page around a tab's content: the back bar (its h1), the tabs, and the panel. */
+function Frame({ tab, body }: { tab: MyDropsTab; body: ReactNode }) {
+  const t = useT("myDrops");
+  const router = useRouter();
+  return (
+    <div className="flex min-h-dvh flex-col bg-paper">
+      <BackBar title={t("title")} backTo="/me/" Link={ShellLink} />
+      <main className="flex flex-col px-page-x pb-s-10">
+        <MyDropsTabs
+          tab={tab}
+          onChange={(next) => router.replace(`/me/drops/?tab=${next}`, { scroll: false })}
+        >
+          {body}
+        </MyDropsTabs>
+      </main>
+    </div>
+  );
+}
+
+function MyDropsScreen({
+  tab,
+  api,
+  session,
+}: {
+  tab: MyDropsTab;
+  api: ApiClient;
+  session: Session;
+}) {
+  const t = useT("myDrops");
+  const { settled, signedIn } = useSettledSession(session);
+  const pages = useInfiniteQuery({ ...myDropsPagesQuery(api, tab), enabled: signedIn });
+  // The empty state's live row: the open live drops the drops list has (F26's query; rule 7 prices it from there).
+  const live = useQuery({ ...dropsQuery(api, "live", signedIn), enabled: settled });
+
+  let body: ReactNode;
+  if (!settled || (signedIn && pages.isPending)) {
+    body = <Loading />;
+  } else if (signedIn && pages.isError && pages.data === undefined) {
+    const code = toProblem(pages.error).code;
+    const retry = () => void pages.refetch();
+    body =
+      code === "NOT_AVAILABLE_YET" ? (
+        <ComingSoon />
+      ) : code === "NETWORK" ? (
+        <States state="offline" onRetry={retry} retryBusy={pages.isFetching} />
+      ) : (
+        <GenericError onRetry={retry} busy={pages.isFetching} />
+      );
+  } else {
+    const rows = pages.data?.pages.flatMap((page) => page.items) ?? [];
+    body =
+      rows.length === 0 ? (
+        <Empty live={live.data?.items ?? []} />
+      ) : (
+        <>
+          {tab === "active" ? <ActiveList rows={rows} /> : <FinishedList rows={rows} />}
+          {pages.hasNextPage ? (
+            <div className="mt-s-6">
+              <Button
+                variant="quiet"
+                onClick={() => void pages.fetchNextPage()}
+                loading={pages.isFetchingNextPage}
+              >
+                {t("more")}
+              </Button>
+            </div>
+          ) : null}
+        </>
+      );
+  }
+  return (
+    <LiveSlotsProvider>
+      <Frame tab={tab} body={body} />
+    </LiveSlotsProvider>
+  );
+}
+
+function Loading() {
+  return (
+    <div aria-busy="true" className="mt-s-7 flex flex-col gap-s-5">
+      <Skeleton variant="card" />
+      <Skeleton variant="card" />
+    </div>
+  );
+}
+
+/** Live mode before drop-backend's B22: the list isn't served yet (plan D5). */
+function ComingSoon() {
+  const t = useT("myDrops");
+  return <EmptyState title={t("title")} body={t("soon")} />;
+}
+
+function ActiveList({ rows }: { rows: Row[] }) {
+  const t = useT("myDrops");
+  const running = rows.filter((row) => RUNNING.has(row.status));
+  const upcoming = rows.filter((row) => !RUNNING.has(row.status));
+  return (
+    <>
+      {running.length > 0 ? (
+        <>
+          <p className="mx-s-1 mt-s-7 mb-s-3 text-caption font-bold text-text-3">{t("liveH")}</p>
+          <ul className="flex flex-col gap-s-4">
+            {running.map((row) => (
+              <li key={row.dropId}>
+                <LiveCard row={row} />
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {upcoming.length > 0 ? (
+        // No label above the upcoming rows until "Upcoming · entry paid" is approved (plan D3): each row says it.
+        <ul className="mt-s-7 flex flex-col gap-s-4">
+          {upcoming.map((row) => (
+            <li key={row.dropId}>
+              <UpcomingRow row={row} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
+function Thumb({ url, size }: { url: string | null; size: "md" | "lg" }) {
+  const photo = url ? safePhoto(url) : null;
+  return (
+    <div
+      className={`${size === "lg" ? "size-16" : "size-14"} shrink-0 overflow-hidden rounded-box bg-stage`}
+    >
+      {photo ? (
+        <img
+          src={photo}
+          alt=""
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className="size-full object-contain"
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** A live card: follows its drop for the clock and the user's fresh numbers (`you`), never a stale "leading". */
+function LiveCard({ row }: { row: Row }) {
+  const t = useT("myDrops");
+  const common = useT("common");
+  const etb = useFormatEtb();
+  const { ref, live, followed } = useFollowedDrop(row.dropId);
+  const you = followed ? live.you : null;
+  const state = rowState(row, you);
+  const mine = {
+    bidsUsed: you?.bidsUsed ?? row.mine.bidsUsed,
+    maxBids: you?.maxBids ?? row.mine.maxBids,
+    spentSantim: you?.spentSantim ?? row.mine.spentSantim,
+  };
+  const leader = (followed ? live.snapshot?.leaderHandle : null) ?? row.leaderHandle;
+  const href = cardHref("/drop/live", { id: row.dropId, code: row.code }) ?? "/me/drops/";
+  return (
+    <article
+      ref={ref}
+      className="flex flex-col gap-s-4 rounded-lg bg-white p-s-5 shadow-card"
+      aria-label={row.product.name}
+    >
+      <div className="flex gap-s-5">
+        <Thumb url={row.product.imageSmall} size="lg" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-s-2">
+            <span className="inline-flex h-7 items-center gap-s-1 rounded-pill bg-red px-s-3 text-caption font-bold text-white">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-white" />
+              {common("statusLive")}
+            </span>
+            <span className="inline-flex h-7 items-center rounded-pill bg-paper px-s-4 text-v2-body font-extrabold text-text tabular-nums inset-shadow-ring-1">
+              <LiveClockText dropId={row.dropId} live={live} followed={followed} />
+            </span>
+          </div>
+          <p className="mt-s-1 truncate text-v2-body font-bold text-text">{row.product.name}</p>
+          {(state.key === "mOut" || state.key === "mOutbid") && leader ? (
+            <p className="mt-0.5 text-caption font-bold text-amber-text">
+              {t("outbid", { handle: leader })}
+            </p>
+          ) : null}
+        </div>
+      </div>
+      <div className="flex justify-between gap-s-3 text-caption text-text-3 tabular-nums">
+        <span>{t("used", { used: mine.bidsUsed, max: mine.maxBids })}</span>
+        <span>
+          {t("spent", {
+            spent: etb(mine.spentSantim),
+            maxSpend: bare(etb(row.mine.maxSpendSantim)),
+          })}
+        </span>
+      </div>
+      <Button href={href as `/${string}`} Link={ShellLink}>
+        {state.key === "mOut" ? t("bidBack", { fee: etb(state.feeSantim) }) : t("enterLive")}
+      </Button>
+    </article>
+  );
+}
+
+/** An upcoming or moved row: the waiting room. The date line on the server's clock (the cards' shared ticker). */
+function UpcomingRow({ row }: { row: Row }) {
+  const t = useT("myDrops");
+  const dateLine = useDateLine();
+  const now = useNow(60_000);
+  const when = dateLine(row.startAt, now ?? Date.parse(row.startAt));
+  const href = cardHref("/drop/wait", { id: row.dropId, code: row.code }) ?? "/me/drops/";
+  return (
+    <ShellLink
+      href={href}
+      className="flex min-h-21 items-center gap-s-5 rounded-lg bg-white py-s-4 pr-s-5 pl-s-4 text-text shadow-card focus-ring"
+    >
+      <Thumb url={row.product.imageSmall} size="md" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-v2-body font-bold">{row.product.name}</span>
+        <span className="block text-caption text-text-2 tabular-nums">{when}</span>
+        {row.postponedFromStartAt ? (
+          <span className="block text-caption font-semibold text-amber-text">
+            {t("moved", { when })}
+          </span>
+        ) : null}
+        <span className="mt-s-1 inline-flex h-5.5 items-center rounded-pill bg-green-tint px-s-3 text-micro font-bold text-green-text">
+          {t("paid")}
+        </span>
+      </span>
+    </ShellLink>
+  );
+}
+
+type Finished =
+  | { kind: "won"; claimed: boolean }
+  | { kind: "ended" } // lost, no winner, a FORFEITED win (plan D4)
+  | { kind: "cancelled" };
+
+/** What a finished row is, from the server's status and outcome only. */
+export function finishedOf(row: Row): Finished {
+  if (row.status === "CANCELLED") return { kind: "cancelled" };
+  if (row.outcome?.won && WON_PRIZE.has(row.status)) {
+    const claim = row.outcome.claimStatus;
+    return { kind: "won", claimed: claim !== null && claim !== "UNCLAIMED" };
+  }
+  return { kind: "ended" };
+}
+
+function FinishedList({ rows }: { rows: Row[] }) {
+  return (
+    <ul className="mt-s-7 flex flex-col gap-s-4">
+      {rows.map((row) => (
+        <li key={row.dropId}>
+          <FinishedCard row={row} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function FinishedCard({ row }: { row: Row }) {
+  const t = useT("myDrops");
+  const common = useT("common");
+  const dateLine = useDateLine();
+  const now = useNow(60_000);
+  const at = row.deadlineAt ?? row.startAt;
+  const finished = finishedOf(row);
+  const link = (path: "/claim" | "/claim/status" | "/drop/result") =>
+    (cardHref(path, { id: row.dropId, code: row.code }) ?? "/me/drops/") as `/${string}`;
+  const chip =
+    finished.kind === "won" ? (
+      <span className="inline-flex h-6 items-center rounded-pill bg-yellow-tint px-s-3 text-micro font-bold text-yellow-text">
+        {t("wonChip")}
+      </span>
+    ) : (
+      // A cancelled row's "Cancelled · refunded" waits for the owner (plan D3): ENDED meanwhile.
+      <span className="inline-flex h-6 items-center rounded-pill bg-line-soft px-s-3 text-micro font-bold text-text-2">
+        {finished.kind === "cancelled" ? common("statusEnded") : t("endedChip")}
+      </span>
+    );
+  return (
+    <article
+      className="flex flex-col gap-s-4 rounded-lg bg-white p-s-5 shadow-card"
+      aria-label={row.product.name}
+    >
+      <div className="flex gap-s-5">
+        <Thumb url={row.product.imageSmall} size="lg" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-s-2">
+            {chip}
+            <span className="text-micro whitespace-nowrap text-text-3">
+              {dateLine(at, now ?? Date.parse(at))}
+            </span>
+          </div>
+          <p className="mt-s-1 truncate text-v2-body font-bold text-text">{row.product.name}</p>
+        </div>
+      </div>
+      {finished.kind === "won" ? (
+        finished.claimed ? (
+          <Button href={link("/claim/status")} Link={ShellLink} variant="quiet">
+            {`${t("prizeStatus")} ›`}
+          </Button>
+        ) : (
+          <Button href={link("/claim")} Link={ShellLink} icon={<TrophyIcon className="size-4" />}>
+            {t("claim")}
+          </Button>
+        )
+      ) : finished.kind === "cancelled" ? (
+        <Button href="/me/transactions/?group=REFUND" Link={ShellLink} variant="quiet">
+          {`${t("seeTx")} ›`}
+        </Button>
+      ) : (
+        <Button href={link("/drop/result")} Link={ShellLink} variant="quiet">
+          {`${t("seeResult")} ›`}
+        </Button>
+      )}
+    </article>
+  );
+}
+
+/** No drops: find one; while a drop is live and open, it with its own entry fee (the owner, 28 Nov 2026). */
+function Empty({ live }: { live: Schemas["DropSummary"][] }) {
+  const t = useT("myDrops");
+  const open = live.find(
+    (drop) =>
+      (drop.status === "LIVE" || drop.status === "PAUSED") && drop.joinOpen && !drop.isRegistered,
+  );
+  return (
+    <>
+      <div className="mt-s-7 rounded-lg bg-white">
+        <EmptyState
+          title={t("emptyTitle")}
+          body={t("emptyBody")}
+          cta={
+            <Button href="/drops/" Link={ShellLink}>
+              {t("findDrop")}
+            </Button>
+          }
+          secondary={
+            PRACTICE_READY ? (
+              <Button href="/practice/" Link={ShellLink} variant="link">
+                {`${t("tryPractice")} ›`}
+              </Button>
+            ) : undefined
+          }
+        />
+      </div>
+      {open ? <LiveJoinRow drop={open} /> : null}
+    </>
+  );
+}
+
+function LiveJoinRow({ drop }: { drop: Schemas["DropSummary"] }) {
+  const t = useT("myDrops");
+  const etb = useFormatEtb();
+  const number = useFormatNumber();
+  const { ref, live, followed } = useFollowedDrop(drop.id);
+  const href = cardHref("/drop", drop, { sheet: "join" }) ?? "/drops/";
+  return (
+    <>
+      <p className="mx-s-1 mt-s-7 mb-s-3 text-caption font-bold text-text-3">{t("liveNowJoin")}</p>
+      <div
+        ref={ref}
+        className="flex min-h-21 items-center gap-s-5 rounded-lg bg-white py-s-4 pr-s-4 pl-s-4 shadow-card"
+      >
+        <Thumb url={drop.product.imageSmall ?? drop.product.image ?? null} size="md" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-v2-body font-bold text-text">
+            {drop.product.name}
+          </span>
+          <span className="block text-caption font-bold text-red-text tabular-nums">
+            {t("liveMeta", {
+              clock: "{clock}",
+              count: number(live.lobby?.registeredCount ?? drop.registeredCount),
+            })
+              .split("{clock}")
+              .map((part, i) =>
+                i === 0 ? (
+                  part
+                ) : (
+                  <span key={i}>
+                    <LiveClockText dropId={drop.id} live={live} followed={followed} />
+                    {part}
+                  </span>
+                ),
+              )}
+          </span>
+        </span>
+        <ShellLink
+          href={href}
+          className="inline-flex min-h-12 shrink-0 items-center rounded-pill bg-mint px-s-6 text-body-s font-bold whitespace-nowrap text-indigo focus-ring"
+        >
+          {t("joinLive", { entry: etb(drop.entryFeeSantim) })}
+        </ShellLink>
+      </div>
+    </>
+  );
+}

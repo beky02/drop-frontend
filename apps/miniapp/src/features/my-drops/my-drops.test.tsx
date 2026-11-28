@@ -1,0 +1,255 @@
+// F30b AC 3: My drops (G2) on the app's wiring and the mock. Every amount is the row's or the live drop's own (rules
+// 3 and 7): Bid back's fee, the spend of the max, the empty state's join price. No tab counts and no "Reminder on"
+// (the owner, 28 Nov 2026). Paging keeps the tab. In live mode before B22 the page says "Coming soon". A finished row
+// reads the server's status before "won" (a FORFEITED win has no Claim, plan D4).
+import { ApiError, type ApiClient } from "@drop/api";
+import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
+import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PAGE_MESSAGES } from "../../lib/page-messages";
+import { renderLiveRoom } from "../../test/live-room";
+import { MyDropsRoute } from "./my-drops-screen";
+
+let search = new URLSearchParams();
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/me/drops/",
+  useRouter: () => ({ push: vi.fn(), replace, back: vi.fn() }),
+  useSearchParams: () => search,
+}));
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
+    const attributes: Record<string, unknown> = { ...rest };
+    delete attributes.prefetch;
+    return (
+      <a href={href} {...attributes}>
+        {children}
+      </a>
+    );
+  },
+}));
+
+type Mock = ReturnType<typeof createMockApi>;
+const { galaxy, lgTv, won, lost } = FIXTURE_IDS;
+let fake: FakeLive;
+const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  vi.useFakeTimers();
+  vi.setSystemTime(Date.UTC(2026, 10, 28, 9, 0, 0));
+  fake = createFakeLive();
+  replace.mockReset();
+});
+afterEach(() => vi.useRealTimers());
+
+async function open(
+  query: string,
+  prepare: (mock: Mock) => void = () => {},
+  api?: (real: ApiClient) => ApiClient,
+) {
+  search = new URLSearchParams(query);
+  const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+  prepare(mock);
+  const room = await renderLiveRoom(fake, {
+    mock,
+    mocked: true,
+    copy: PAGE_MESSAGES.myDrops,
+    route: (deps) => <MyDropsRoute api={api ? api(deps.api) : deps.api} session={deps.session} />,
+  });
+  await run(300);
+  return { ...room, mock };
+}
+
+const card = (name: string) =>
+  screen.getAllByRole("article").find((article) => within(article).queryByText(name) !== null)!;
+
+describe("My drops, active (F30b AC 3)", () => {
+  it("a live outbid card: the row's numbers — outbid by the leader, bids used, spent of max, Bid back at the next fee", async () => {
+    await open("tab=active");
+    const live = card("Galaxy A17");
+    expect(within(live).getByText("Outbid by Meron_19")).toBeInTheDocument();
+    expect(within(live).getByText("4 of 10 bids used")).toBeInTheDocument();
+    expect(within(live).getByText("Spent ETB 28 of 168")).toBeInTheDocument();
+    expect(within(live).getByRole("link", { name: "Bid back · ETB 10" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/drop\/live\/\?code=DR-/),
+    );
+  });
+
+  it("the fee is the row's own: a dearer next bid is on the button", async () => {
+    await open("tab=active", (mock) => {
+      mock.db.drops[galaxy]!.ladderSantim[4] = 1500; // bid 5's fee
+    });
+    expect(
+      within(card("Galaxy A17")).getByRole("link", { name: "Bid back · ETB 15" }),
+    ).toBeInTheDocument();
+  });
+
+  it("no Bid back when every bid is used (no next fee): Enter live drop", async () => {
+    await open("tab=active", (mock) => {
+      mock.db.myDrops[galaxy]!.bidsUsed = 10;
+    });
+    const live = card("Galaxy A17");
+    expect(within(live).queryByRole("link", { name: /Bid back/ })).toBeNull();
+    expect(within(live).getByRole("link", { name: "Enter live drop" })).toBeInTheDocument();
+  });
+
+  it("leading: Enter live drop and no outbid line (the server's isLeader)", async () => {
+    await open("tab=active", (mock) => {
+      mock.db.leaders[galaxy] = mock.db.me.handle;
+    });
+    const live = card("Galaxy A17");
+    expect(within(live).queryByText(/Outbid by/)).toBeNull();
+    expect(within(live).getByRole("link", { name: "Enter live drop" })).toBeInTheDocument();
+  });
+
+  it("an upcoming row: Entry paid, to the waiting room; no tab counts and no Reminder on (the owner)", async () => {
+    await open("tab=active", (mock) => {
+      mock.db.myDrops[lgTv] = {
+        registeredAt: new Date().toISOString(),
+        entryPaidSantim: 2000,
+        bidsUsed: 0,
+        spentSantim: 2000,
+      };
+    });
+    const row = screen.getByRole("link", { name: /LG 55" TV/ });
+    expect(row).toHaveAttribute("href", expect.stringMatching(/^\/drop\/wait\/\?code=DR-/));
+    expect(within(row).getByText("Entry paid")).toBeInTheDocument();
+    expect(screen.queryByText("Reminder on")).toBeNull();
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Active",
+      "Finished",
+    ]);
+  });
+});
+
+describe("My drops, empty (F30b AC 3)", () => {
+  it("the open live drop with its own entry fee (rule 7), to its join sheet", async () => {
+    await open("tab=active", (mock) => {
+      delete mock.db.myDrops[galaxy];
+      mock.db.drops[galaxy]!.entryFeeSantim = 2000;
+    });
+    expect(screen.getByRole("heading", { name: "No drops yet" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Join live · ETB 20" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/drop\/\?code=DR-.+&sheet=join$/),
+    );
+  });
+
+  it("no live row when no live drop is open", async () => {
+    await open("tab=active", (mock) => {
+      delete mock.db.myDrops[galaxy];
+      mock.db.drops[galaxy]!.joinOpen = false;
+    });
+    expect(screen.getByRole("heading", { name: "No drops yet" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Join live/ })).toBeNull();
+  });
+});
+
+describe("My drops, finished (F30b AC 3, plan D4)", () => {
+  it("won and unclaimed: Claim your prize; lost: See the result; no result line until it's approved", async () => {
+    await open("tab=finished");
+    expect(within(card("Galaxy A17")).getByText("You won!")).toBeInTheDocument();
+    expect(
+      within(card("Galaxy A17")).getByRole("link", { name: "Claim your prize" }),
+    ).toHaveAttribute("href", expect.stringMatching(/^\/claim\/\?code=DR-/));
+    const lostCard = card('LG 55" TV');
+    expect(within(lostCard).getByText("Ended")).toBeInTheDocument();
+    expect(within(lostCard).getByRole("link", { name: "See the result ›" })).toBeInTheDocument();
+    expect(screen.queryByText(/spent ETB/)).toBeNull(); // the pending lines (plan D3)
+  });
+
+  it("claimed: Prize status, to the claim's status", async () => {
+    await open("tab=finished", (mock) => {
+      mock.db.claims[won]!.status = "DETAILS_CONFIRMED";
+    });
+    expect(
+      within(card("Galaxy A17")).getByRole("link", { name: "Prize status ›" }),
+    ).toHaveAttribute("href", expect.stringMatching(/^\/claim\/status\/\?code=DR-/));
+  });
+
+  it("a FORFEITED win: no You won! and no Claim; Ended and See the result (status first)", async () => {
+    await open("tab=finished", (mock) => {
+      mock.db.drops[won]!.status = "FORFEITED";
+    });
+    const forfeited = card("Galaxy A17");
+    expect(within(forfeited).queryByText("You won!")).toBeNull();
+    expect(within(forfeited).queryByRole("link", { name: "Claim your prize" })).toBeNull();
+    expect(within(forfeited).getByText("Ended")).toBeInTheDocument();
+    expect(within(forfeited).getByRole("link", { name: "See the result ›" })).toBeInTheDocument();
+  });
+
+  it("cancelled: See it in transactions (refunds)", async () => {
+    await open("tab=finished", (mock) => {
+      delete mock.db.myDrops[won];
+      delete mock.db.myDrops[lost];
+      const cancelled = FIXTURE_IDS.cancelled;
+      mock.db.myDrops[cancelled] = {
+        registeredAt: new Date().toISOString(),
+        entryPaidSantim: 1000,
+        bidsUsed: 1,
+        spentSantim: 1200,
+      };
+    });
+    expect(screen.getByRole("link", { name: "See it in transactions ›" })).toHaveAttribute(
+      "href",
+      "/me/transactions/?group=REFUND",
+    );
+  });
+});
+
+describe("My drops, pages and live mode (F30b AC 3)", () => {
+  it("Show more fetches the next page with the same tab, and every row once", async () => {
+    const page = await open("tab=active", (mock) => {
+      const tv = mock.db.drops[lgTv]!;
+      for (let i = 0; i < 23; i++) {
+        const id = `d0000000-0000-4000-8000-${String(900 + i).padStart(12, "0")}`;
+        mock.db.drops[id] = {
+          ...structuredClone(tv),
+          id,
+          code: `DR-9${String(i)
+            .padStart(4, "0")
+            .replace(/[ILOU]/g, "0")}`,
+          product: { ...tv.product, name: `Drop ${i}` },
+          startAt: new Date(Date.parse(tv.startAt) + (i + 1) * 3_600_000).toISOString(),
+        };
+        mock.db.myDrops[id] = {
+          registeredAt: new Date().toISOString(),
+          entryPaidSantim: tv.entryFeeSantim,
+          bidsUsed: 0,
+          spentSantim: tv.entryFeeSantim,
+        };
+      }
+    });
+    expect(screen.queryByText("Drop 22")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await run(300);
+    expect(screen.getByText("Drop 22")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    const reads = page.mock.log.filter((entry) => entry.op === "GET /me/drops");
+    expect(reads).toHaveLength(2);
+    expect(page.sent.filter((s) => s.path === "/me/drops")).toHaveLength(2);
+  });
+
+  it("live mode before B22 (the gate's NOT_AVAILABLE_YET): Coming soon, never No drops yet", async () => {
+    await open(
+      "tab=active",
+      () => {},
+      (real) => ({
+        ...real,
+        GET: ((path: string, init: unknown) =>
+          path === "/me/drops"
+            ? Promise.reject(
+                new ApiError({ code: "NOT_AVAILABLE_YET", key: "GET /me/drops", task: "B22" }),
+              )
+            : (real.GET as (p: string, i: unknown) => unknown)(path, init)) as ApiClient["GET"],
+      }),
+    );
+    expect(screen.getByText("Coming soon")).toBeInTheDocument();
+    expect(screen.queryByText("No drops yet")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+});
