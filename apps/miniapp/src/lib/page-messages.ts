@@ -28,6 +28,8 @@ import { messages as liveRoom } from "@drop/i18n/messages/liveRoom";
 import { messages as placeholder } from "@drop/i18n/messages/placeholder";
 import { messages as result } from "@drop/i18n/messages/result";
 import { messages as resultStates } from "@drop/i18n/messages/resultStates";
+import { messages as bidLog } from "@drop/i18n/messages/bidLog";
+import { messages as winners } from "@drop/i18n/messages/winners";
 import { messages as settings } from "@drop/i18n/messages/settings";
 import { messages as topup } from "@drop/i18n/messages/topup";
 import { messages as wait } from "@drop/i18n/messages/wait";
@@ -52,6 +54,10 @@ export const PAGE_MESSAGES = {
   live: { live, liveRoom, detail, join, topup },
   /** `/drop/result`: the result (`result`, `resultStates`), its claim (`claim`), the copy toast (`detail`), `live.pausedStatus`. */
   result: { result, resultStates, claim, detail, home, live },
+  /** `/drop/bids`: G5 the bid log (F31a): its lines, `fairness.noBids`/`showMore`, the gate's `home.join`, not-found (`detail`). */
+  bids: { bidLog, fairness, home, detail },
+  /** `/winners`: G3 (F31a): its lines, `fairness.showMore`/`bids`, `result.wonFor`. */
+  winners: { winners, fairness, result },
   /** `/claim`, and its G7 (`claim.editPhone`). */
   claim: { claim },
   /** `/me`: Me (F30a): its own lines, the smart button's, the nickname field's (`auth`, F30c's rename sheet). */
@@ -62,7 +68,7 @@ export const PAGE_MESSAGES = {
   limits: { limits, settings },
   /** `/settings/how`. */
   how: { how },
-  /** `/settings/fairness`: the screen and the drop log (`live.verified`, `detail.*`, `result.*`). */
+  /** `/settings/fairness`: the general page (F31a moved the drop log to `/drop/bids`). */
   fairness: { fairness, detail, live, result },
   /** Every placeholder page (`RoutePlaceholder`, `IdRoute`) until its screen is built: V1's three and F21c's 23. */
   placeholder: { placeholder },

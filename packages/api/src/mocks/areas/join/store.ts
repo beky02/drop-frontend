@@ -37,5 +37,17 @@ export function myDropState(db: MockDb, dropId: string): S["MyDropState"] {
     nextFeeSantim: next === null ? null : (drop.ladderSantim[next - 1] ?? null),
     // 0.5.0: nobody leads a cancelled drop.
     isLeader: drop.status !== "CANCELLED" && db.leaders[dropId] === db.me.handle,
+    // B23b (`x-implemented: false`): the user's own bids from the public log, oldest first — the mock sends them so the
+    // bid log's "(you)" can be seen before the server does (F31a).
+    bids: (db.bids[dropId] ?? [])
+      .filter((bid) => bid.handle === db.me.handle)
+      .map((bid) => ({
+        bidId: `00000000-0000-4000-8000-${String(bid.seq).padStart(12, "0")}`,
+        seq: bid.seq,
+        bidNumber: bid.bidNumber,
+        feeSantim: drop.ladderSantim[bid.bidNumber - 1] ?? 0,
+        paidWith: "BALANCE" as const,
+        acceptedAt: bid.acceptedAt,
+      })),
   };
 }

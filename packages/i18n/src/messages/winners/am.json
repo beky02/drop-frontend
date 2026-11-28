@@ -1,1 +1,14 @@
-{}
+{
+  "title": "አሸናፊዎች",
+  "sub": "እውነተኛ ሰዎች፣ እውነተኛ ሽልማቶች። ከእያንዳንዱ ድል ጀርባ ያሉት ቢዶች ሁሉ ክፍት ናቸው።",
+  "latest": "የቅርብ አሸናፊ",
+  "earlier": "ቀደምት አሸናፊዎች",
+  "wonWith": "ለማሸነፍ የወጣ",
+  "winner": "አሸናፊ",
+  "cta": "ሁሉንም ቢዶች ይመልከቱ",
+  "fairTitle": "ፍትሃዊነቱን እንዴት እንጠብቃለን",
+  "fairSub": "ቤቱ አይጫረትም፣ በእውነተኛ ጨረታዎች ቦት የለም፣ እያንዳንዱ ቢድ ተመዝግቧል።",
+  "search": "በሽልማት ወይም በኮድ ይፈልጉ",
+  "noResults": "TODO(am): No winners match \"{q}\".",
+  "empty": "TODO(am): No winners yet. The first one will show here."
+}
