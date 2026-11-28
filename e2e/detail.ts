@@ -265,6 +265,10 @@ export async function reachJoinedState(page: Page, locale: Locale, state: Joined
   await expect(page).toHaveURL(/\/drop\/joined\/\?(code|id)=/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.join.joined.title);
   await expect(page.getByTestId("balance-pending")).toHaveCount(0);
+  // The server's amounts after the mock's join: the ETB 10 entry, the ETB 85 balance less it (review M3).
+  const row = (label: string) => page.getByText(label, { exact: true }).locator("..");
+  await expect(row(copy.join.joined.paidL)).toHaveText(/ETB\s10$/);
+  await expect(row(copy.join.joined.balNow)).toHaveText(/ETB\s75$/);
   await expect(page.getByRole("timer")).not.toHaveAttribute("data-countdown", "placeholder");
   // The sub: the SMS promise with drop alerts on, else when it starts ("The drop starts {when}.").
   const [before, after] = copy.join.joined.sub.split("{when}") as [string, string];

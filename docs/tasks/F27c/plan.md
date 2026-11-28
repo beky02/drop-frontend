@@ -62,11 +62,19 @@ join, then You're in.
 - **D9: a postponed drop on C4** shows the new time in the date line and the countdown, but not the moved line. The
   spec doesn't ask for it (follow-up). A free drop shows "Entry paid ETB 0", the M5 question, still the owner's.
 - **D10: the smoke** signs in by seeding `sessionStorage["drop.session"]` with the API login's tokens (the app's own
-  session store: phone login's screens are F33). Then it runs `/drop/?id=` → Join → the tick → Pay → C4 in the live
-  build. It checks that "Entry paid" equals the 201's fee and "Balance now" equals `GET /wallet` afterwards. The
-  earlier API join stays: the app joins a second open drop, or the same one gives `ALREADY_JOINED`. If the API is
+  session store: phone login's screens are F33). Then it runs `/drop/?id=` → Join → the tick (decided from `GET /me`'s
+  `entryFeeAcknowledged`) → Pay → C4 in the live build. It checks the 201, that the tap's `Idempotency-Key` is a v4
+  UUID, that "Entry paid" equals the 201's fee and that "Balance now" equals `GET /wallet` afterwards, all through core-ts
+  `formatEtb`. drop-backend's seed has one open drop, so the app's join replaces F25's API join (as built, review S1).
+  The API then replays the app's own key and body: the stored 201 comes back and nothing more is charged. If the API is
   still down at the final verify, the run goes under Gaps (the PM's instruction).
-
+- **D11: after the review (Q1, L2, L3, Q4).**
+  - A read that landed after C4 opened stays on screen: a later refetch that fails (focus, the socket's re-read) never
+    hides it. `useAnsweredHere` latches on the query's `dataUpdateCount` since the page opened.
+  - The read states (offline, G3, not found) show only while there is nothing to show.
+  - The socket's own LIVE or PAUSED goes to the room, even before the drop's re-read agrees.
+  - The Detail redirect waits for the drop's read and replaces the page once.
+  - A failed wallet read offers Try again (`common.tryAgain`), never the cached balance (M1, Q2).
 ## Design
 - Route `app/drop/joined/page.tsx` → `<WithMessages add={PAGE_MESSAGES.joined}>` → `features/join/joined-screen.tsx`
   `JoinedRoute`:
@@ -103,7 +111,7 @@ join, then You're in.
 | V2Joined | /drop/joined | SMS off | e2e: Detail `?sheet=join` → Pay (MSW), `me.preferences.smsReminders` false | joined-sms-off-{en,am} |
 | V2Joined | /drop/joined | SMS on | the same, `smsReminders` true | joined-sms-on-{en,am} |
 | — (D4) | /drop/joined | not available (route loop, `?id=demo-drop`) | routes.spec.ts | route-drop-joined-{en,am} |
-| — (D3) | /drop/joined | loading, error, offline, not found, not joined → Detail, live → room | unit tests | — |
+| — (D3, D11) | /drop/joined | loading (held `dropMe`), not joined, signed out and ended → Detail, LIVE → room (at open and on the socket's start), offline, G3, a failed wallet read (Try again), a failed refetch after showing | unit tests (`joined-screen.test.tsx`) | — |
 
 ## Files
 - `apps/miniapp/app/drop/joined/page.tsx`: the page renders `JoinedRoute`.

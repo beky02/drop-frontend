@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { formatEtb } from "../packages/core-ts/src/index";
 import { SMOKE_ORIGIN } from "../playwright.smoke.config";
 
 // F25's real-backend smoke (`pnpm smoke`, README § "Real-backend smoke"): the mini-app's live build against
@@ -223,7 +224,13 @@ type Listed = {
 };
 
 /** An amount as the app writes it: "ETB 990", "ETB 1,250" (any space). */
-const etbText = (santim: number) => new RegExp(`ETB\\s${(santim / 100).toLocaleString("en-US")}$`);
+/** An amount as the app writes it (core-ts `formatEtb`, any space), at the end of a row's text (review M2). */
+const etbText = (santim: number) =>
+  new RegExp(
+    `${formatEtb(santim, "en")
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      .replace(" ", "\\s")}$`,
+  );
 
 test("F27c: the new account joins a drop in the app — Detail, the join sheet, Pay, You're in with the server's entry and balance", async ({
   page,
@@ -257,13 +264,19 @@ test("F27c: the new account joins a drop in the app — Detail, the join sheet, 
   await page.goto(`/drop/?id=${open!.id}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(open!.product.name);
   // The bar's Join and the sheet's Pay carry the server's fee (rule 7).
-  const fee = `ETB ${(open!.entryFeeSantim / 100).toLocaleString("en-US")}`;
+  const fee = formatEtb(open!.entryFeeSantim, "en");
   await page.getByRole("button", { name: `Join · ${fee}` }).click();
   const sheet = page.getByRole("dialog", { name: "Join this drop" });
   await expect(sheet).toBeVisible();
-  // The one-time tick shows until the server records it (B20); the button waits for it.
+  // The one-time tick shows until the server records it (B20); Pay waits for it (review Q7: decided from `/me`).
+  const me = await (await request.get(`${API}/me`, { headers: auth() })).json();
   const tick = sheet.getByRole("checkbox");
-  if (await tick.isVisible()) await tick.check();
+  if (me.entryFeeAcknowledged === true) {
+    await expect(tick).toHaveCount(0);
+  } else {
+    await expect(tick).toBeVisible();
+    await tick.check();
+  }
   const sent = page.waitForRequest(
     (r) => r.method() === "POST" && r.url() === `${API}/drops/${open!.id}/registrations`,
   );
