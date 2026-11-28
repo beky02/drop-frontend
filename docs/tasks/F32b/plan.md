@@ -123,6 +123,7 @@ forfeited claim stay as today's states, on the kit. The full own number shows on
   `packages/ui/src/v1-files.txt` (the rewritten and deleted V1 files).
 - **Outside `owns`:**
   - `e2e/live-backend.smoke.ts`: the claim step on drop-backend (as F30c's rename);
+  - `e2e/live-demo.spec.ts`: the demo journey's claim step looks for H4's heading (it looked for V1's);
   - `e2e/check-screen.ts`: DROP's two support lines from `/config` (`support.phone`, `support.callsFrom`) are allowed
     numbers. They are the company's lines, which H5 and the forfeited state show; a person's full number still fails;
   - `packages/api/src/mocks/store.test.ts`: its 0.11.0 body test took any `recipientName` as an unknown field. Since
