@@ -27,7 +27,12 @@
 | `pnpm size` | PASS: `/drop/live` **281.15 kB** (+0.94 from F28a's 280.21; under 290), `/drop` 278.28 kB, `/drop/wait` 277.26 kB |
 | `pnpm build:mock`, then `playwright --project=static live-room, live-demo, detail` | PASS, 124/124 |
 
-**Final `pnpm verify`** (after the review fixes, main 31e4fe2 merged in at 1582046, under the lanes' lock 15:06–15:10):
+**Final `pnpm verify` after F37** (the PM's merge order: F37's 0.13.13/0.13.14 sync first; main aa17b22 merged in at
+2f5a17d, no conflict, under the lanes' lock 15:32–15:36): **PASS** in 254 s, no retry (no flaky test). miniapp 1,377 unit
+tests; e2e live 36, static 696, dev 2; `/drop/live` **281.15 kB**, `/drop` 278.2 kB. F28b builds no snapshot, `you` or
+summary of its own, so `maxBids` / `joinOpen` came with F37's samples; the panel's Last call still validates.
+
+The run before it, superseded (main 31e4fe2 merged in at 1582046, under the lock 15:06–15:10):
 **PASS** in 272 s, no retry needed (no flaky test). Unit: miniapp 1,377, `@drop/ui` 785, the rest green; golden CSVs in
 `pnpm check`. e2e: live 36, static 696 (main's 687 + F28b's 9), dev 2. Sizes: `/drop/live` **281.25 kB** (under 290),
 `/drop` 278.29 kB, `/` 278.14 kB.
@@ -64,7 +69,7 @@
 | 3 | PASS | `e2e/live-room.spec.ts` › "motion in en / am" (computed `animation-name` clock-pulse / banner-in, `none` under reduced motion); `bid-bar.test.tsx` › the pulse's edges; `checkScreen()`'s motion rule in every am state |
 | 4 | PASS | `room.test.tsx` › a remount within the minute shows the banner, never read again |
 | 5 | PASS | `drop-detail.test.tsx` › the live and scheduled late joins, the double Pay, the closed sheet, the refusal |
-| 6 | PASS | the final `pnpm verify` below |
+| 6 | PASS | the final `pnpm verify` after F37 (2f5a17d), below |
 
 ## Screens
 `e2e/screenshots/` at 360 × 800 (not committed): `live-demo-last-call-<en|am>`, `live-demo-checking-<en|am>` (new), the room's
