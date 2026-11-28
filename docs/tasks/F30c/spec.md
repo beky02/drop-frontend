@@ -1,7 +1,7 @@
 ---
 id: F30c
 title: "The handle change (split from F30b)"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F30a, F37] # F37: contract 0.13.14 (PATCH /me/handle served since 0.13.8)
 lane: free # split from F30b at its plan gate (28 Nov 2026, the lead: F30b ~5.5–6 h, past ~4 h)
 backend: [B16d] # PATCH /me/handle, GET /handles/check served; Me.handleChangeableAt is still B22's

@@ -45,3 +45,33 @@ Each test was green, then failed with the behaviour it guards broken once, then 
 
 The sync's `live-clock.tsx` hunk is types only (the clock panel draws no phase words without a kind either way), so it
 has no runtime test: the typecheck guards it.
+
+## Screens
+360 × 800, en and am, each ending in `checkScreen()` (`e2e/me.spec.ts`, `me-handle-*`; 28 screenshots). The sheet isn't
+drawn: V2MeLanguage's Sheet with V2AuthProfile's field (boards.md §5.1). The ✎ (V2Me) shows on every `me-*` shot.
+
+| state | en | am | notes |
+| --- | --- | --- | --- |
+| idle | me-handle-idle-en | me-handle-idle-am | your nickname, "This is your nickname now.", Save off |
+| checking | me-handle-checking-en | me-handle-checking-am | `/handles/check` held |
+| free | me-handle-free-en | me-handle-free-am | Save on |
+| taken | me-handle-taken-en | me-handle-taken-am | red ring, the line under the field |
+| short | me-handle-short-en | me-handle-short-am | no request (pre-check) |
+| bad | me-handle-bad-en | me-handle-bad-am | the server's reason |
+| mixed | me-handle-mixed-en | me-handle-mixed-am | the server's reason |
+| notallowed | me-handle-notallowed-en | me-handle-notallowed-am | 6+ digits: no request |
+| saving | me-handle-saving-en | me-handle-saving-am | the PATCH held: spinner, field locked |
+| toosoon | me-handle-toosoon-en | me-handle-toosoon-am | the 409's `nextChangeAt` in Addis time ("ዲሴም 28 8:41 ከሰዓት") |
+| locked | me-handle-locked-en | me-handle-locked-am | the sample's joined live drop |
+| busy | me-handle-busy-en | me-handle-busy-am | 429 with a long `Retry-After`: Try again |
+| failed | me-handle-failed-en | me-handle-failed-am | no answer: Try again (same key) |
+| saved | me-handle-saved-en | me-handle-saved-am | the toast; the card shows the server's nickname |
+
+## Automated gate (lean, before review)
+| check | result | command |
+| --- | --- | --- |
+| check | PASS: miniapp 1,420, api 1,595, ui 785, live 237, core-ts 179, config 59, telebirr 15, root 181; i18n, generated types, format, static export | `pnpm check` |
+| build (live) | PASS | `pnpm build` |
+| size-limit | PASS 36/36: `/me` 273.9 kB (F30a recorded 270.77), largest 281.41 kB; none over 290 | `pnpm size` |
+| Me's e2e (mock build) | PASS 110: the 28 `me-handle-*` states, Me's own, Home's | `pnpm screens --grep "me-"` |
+| real-backend smoke | PASS 10/10 (`smoke-output.txt`): the rename in the app, the replay, too soon, the lock in a live drop | `make seed-drop MINUTES=10` in drop-backend, then `DROP_PORT_BASE=4173 npx playwright test -c playwright.smoke.config.ts` (port 4181, the origin drop-backend allows) |
