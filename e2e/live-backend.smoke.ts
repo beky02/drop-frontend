@@ -28,6 +28,8 @@ const run: {
   join?: {
     dropId: string;
     key: string;
+    /** What the tap sent: the tick's body goes only where the contract marks it built (B20). */
+    body: unknown;
     result: Record<string, unknown> & { entryFeeSantim: number };
   };
 } = {};
@@ -276,7 +278,8 @@ test("F27c: the new account joins a drop in the app — Detail, the join sheet, 
     entryFeeSantim: open!.entryFeeSantim,
     balanceAfterSantim: 100_000 - open!.entryFeeSantim,
   });
-  run.join = { dropId: open!.id, key, result };
+  const body = (await sent).postData() === null ? undefined : (await sent).postDataJSON();
+  run.join = { dropId: open!.id, key, body, result };
 
   // You're in: the entry the server says was paid, and the balance from a wallet read made after it opened.
   await expect(page).toHaveURL(/\/drop\/joined\/\?(code|id)=/);
@@ -301,9 +304,11 @@ test("a replay of the app's join with its own key is the stored answer, and noth
   request,
 }) => {
   expect(run.join, "the app's join didn't run").toBeTruthy();
-  const { dropId, key, result } = run.join!;
+  const { dropId, key, body, result } = run.join!;
+  // The same request as the tap, key and body: another body under the key is a 422, not the stored answer.
   const replay = await request.post(`${API}/drops/${dropId}/registrations`, {
     headers: { ...auth(), "Idempotency-Key": key },
+    ...(body === undefined ? {} : { data: body }),
   });
   expect(replay.status(), await replay.text()).toBe(201);
   expect(await replay.json()).toEqual(result);
