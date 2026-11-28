@@ -1206,7 +1206,8 @@ describe("the core loop's 0.13 fixtures (F25)", () => {
         status: "UNCLAIMED",
       },
       entryFeeAcknowledged: true,
-      unreadNotifications: 0,
+      // The inbox's unread notices (F32a: the outbid and the prize).
+      unreadNotifications: 2,
     });
   });
 

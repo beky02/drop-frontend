@@ -54,6 +54,7 @@ touch. Proposed for F12. Not decided yet.
 | F27c | `70092d6` | quality Q1, Q2, live-clock L1 MAJOR | `cabf796` (Q1: a failed refetch after C4 keeps what it showed; Q2: a failed wallet read offers Try again; L1: the socket tests ported), proven, not re-reviewed. The real-backend join flow is written, not run (drop-backend down) |
 | F28a | the six-reviewer panel | MAJOR M1/Q1/L2, D1, D2, L1, S1/D3 and MINORs | `7b247ee`, `2bcd5b8`, `72223ca` (the bid toast once per answer; the leader block's own lead; the feed's 48 px link; the live join into the room with its toast), proven, not re-reviewed. Merged back after the revert via the revert-of-revert `7760db2` |
 | F29b | the six-reviewer panel | BLOCKERs S1=M2 (max spend missing), L1 (a stale moved start beat the snapshot), 1 more; MAJORs Q1, Q2 and 3 more | `01690dd`, each proven red then green; **three BLOCKER fixes not re-reviewed** (the owner's rule). Re-review: money, live-clock, quality on `features/wait/**` |
+| F32a | `2f8487d` | contract BLOCKERs C1–C3 (sample notices contradicting the sample), MAJORs | `298e81a` and the commits after, proven red then green; **three BLOCKER fixes not re-reviewed** (the owner's rule); they were mock-sample only, no app code |
 
 ## 2. Waiting on someone outside this repo
 
@@ -79,6 +80,12 @@ touch. Proposed for F12. Not decided yet.
 - [ ] **Tooling: the mini-app typecheck reads stale `.next/types`.** A long-running `pnpm dev` in the main checkout left
   `.next/types/validator.ts` naming the removed `app/settings/page.js`, so `tsc` failed after F30a until `next typegen`.
   Make `typecheck` run `next typegen && tsc --noEmit` (or exclude `.next/types` from tsconfig and run typegen in build).
+- [ ] **Contract 0.13.19 (drop-backend's B22a, `6cd6c49`): the notifications inbox is served.** `GET /me/notifications`,
+  `POST /me/notifications/read`; `Me.unreadNotifications` required; the worker writes OUTBID (one row per drop, updated
+  every 5 s), PRIZE_WAITING and WINNER_ANNOUNCED (players only), DROP_CANCELLED with that player's `amountSantim` (request
+  023 in-contract); rows kept 90 days. The task that syncs it (F31b or the next new one) restores the inbox's full
+  approved cancelled line "{product} drop was cancelled · ETB {refund} is back in your balance" and runs F32a's inbox
+  in live mode. Dev ran migration 0019. Still to come in B22b: the other Me fields, `GET /me/drops`, request 021.
 - [ ] **Contract 0.13.18 (drop-backend's B20b, `a0a77ab`): the entry-fee tick is recorded once per account.** `Me.entryFeeAcknowledged`;
   an un-ticked join answers 409 `ENTRY_FEE_ACK_REQUIRED` before the drop lock; the join body is optional. With it the
   owner's "tick on every live join until B20" ends: the join sheet shows the tick only while `entryFeeAcknowledged` is

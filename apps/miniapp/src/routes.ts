@@ -221,8 +221,10 @@ export const ROUTES = [
   {
     path: "/me/notifications",
     titleKey: "meNotifications",
+    // The BackBar's h1 (F32a).
+    headingKey: "notifications.title",
     frames: ["V2Notifications", "V2NotificationsEmpty"],
-    task: "F32",
+    task: "F32a",
     needsDrop: false,
   },
   { path: "/me/limits", titleKey: "meLimits", frames: ["F5Limits"], task: "F34", needsDrop: false },

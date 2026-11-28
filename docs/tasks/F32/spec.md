@@ -1,7 +1,7 @@
 ---
 id: F32
 title: "Notifications inbox and claim"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # split into F32a (inbox) and F32b (claim) at its plan gate (28 Nov 2026, the lead: ~5–6 h, past ~4 h); todo → in_progress → planned → verifying → done | blocked
 depends_on: [F30]
 lane: A
 backend: [B22, B23]
@@ -99,6 +99,8 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 7. Gate output (plan §4).
 
 ## Notes
+- **Split (28 Nov 2026, the lead's scope):** F32a builds H3 and the bell (ACs 1–4), F32b the claim (ACs 5–6).
+  Each has its own spec; this one is done when both are.
 - H4's name help ("must match your telebirr account") and H6's "We call +251 …" (a full number) don't fit phase 1
   or rule 9: draft a phone-account help line and use the mask.
 - A refund notification can't highlight its ledger row (no id links them); it opens the Refunds group.

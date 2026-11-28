@@ -49,6 +49,9 @@ luck, jackpot, win big.
   the native review), checked by machine.
 - **28 Nov 2026, the owner (F32):** `notifications.demo` "{amount} added to your balance" with the sub "Demo money", in F32's
   copy table (`docs/tasks/F32/copy.md`, generated from the branch's files); its Amharic goes to the native review.
+- **28 Nov 2026, the owner (F31):** the share sheet's `share.when` "{when} · entry {entry}" and `share.msg` "Join me in the
+  {product} drop {when}. Entry is {entry}." (the handoff's, Amharic from the handoff to the native review); Winners rows
+  reuse `result.wonFor` with `winnerSpentSantim`, no new money line.
 
 ## 1. Join sheet (C2) and You're in (C4)
 

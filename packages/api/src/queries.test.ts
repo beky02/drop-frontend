@@ -324,6 +324,9 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
     // The user's own drops (F26a).
     myDrops: [[queryKeys.myDrops("active"), true]],
     myDropsPages: [[queryKeys.myDropsPages("finished"), true]],
+    // The inbox (F32a): the user's own notices, and its root for invalidation.
+    notifications: [[queryKeys.notifications("unread"), true]],
+    notificationsRoot: [[queryKeys.notificationsRoot, true]],
     // The rename's check (F30c): your own exact handle answers TAKEN, so the answer is yours.
     handleCheck: [[queryKeys.handleCheck("Lidya_7"), true]],
     // `mine` and `refundedSantim` are the caller's: only the spectator's answer is nobody's.
