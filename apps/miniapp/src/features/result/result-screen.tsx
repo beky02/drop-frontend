@@ -1,37 +1,45 @@
 "use client";
 
+// G4 the result, V2 (F29a; boards.md §2, §3 with the V2 look): one honest result for every player. Won only from the
+// server's `mine.won`; every amount from `DropResult`, the drop and the wallet, formatted at render. Lost: the share card,
+// How it was won, Your result. Won: the rows and the claim. Cancelled (and a POSTPONED result: the owner, 28 Nov 2026):
+// the refund. No winner: no refund (O7). Not decided yet: said so, and asked again, less often after half a minute.
 import {
   dropQuery,
-  dropsQuery,
+  latestBidsQuery,
+  meQuery,
   resultQuery,
   toProblem,
+  walletQuery,
   type ApiClient,
   type Schemas,
 } from "@drop/api";
-import { useFormatDate, useFormatEtb, useFormatNumber, useT } from "@drop/i18n";
+import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
+import { States, noBreak, useNow } from "@drop/ui";
 import {
-  ChevronLeftIcon,
-  Confetti,
-  DropCard,
-  ProductPhoto,
-  ProductRow,
-  States,
-  buttonClass,
-  noBreak,
-  type CardLinkProps,
-} from "@drop/ui";
-import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
-import { Suspense, useId, type ReactNode } from "react";
-import { DropBadge } from "../../components/drop-badge";
+  Avatar,
+  BackBar,
+  Button,
+  EmptyState,
+  Skeleton,
+  SupportRow,
+  TrophyIcon,
+} from "@drop/ui/kit";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { Suspense, useRef, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
+import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
-import { isDropId } from "../../lib/drop-id";
+import { dropHref } from "../../lib/links";
 import type { Session } from "../../lib/session";
+import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
-import { cardAction } from "../home/card-action";
-import { resultView, type ResultView } from "./result-view";
-import { useV1DropId } from "../../lib/use-drop-id";
+import { ShellLink } from "../../shell/shell-link";
+import { useToasts } from "../../state/toasts";
+import { HowItWasWon } from "./components/how-it-was-won";
+import { ShareCard, copyDropLink, dropShareUrl } from "./components/share-card";
+import { bidSpendSantim, resultView, type ResultView } from "./result-view";
 
 export interface ResultDeps {
   api?: ApiClient;
@@ -39,447 +47,612 @@ export interface ResultDeps {
 }
 type Deps = Required<ResultDeps>;
 
-/** Back goes to Home's Results tab, where ended drops are listed. */
-const BACK = "/?tab=results";
-const UPCOMING = "/?tab=upcoming";
-/** How often a result that isn't final is asked again while its drop runs (plan D3). */
-const PENDING_REFETCH_MS = 3_000;
+/** A result not decided yet is asked again this often for half a minute (F08a D3)… */
+export const PENDING_REFETCH_MS = 3_000;
+/** …then this often, with up to {@link PENDING_JITTER_MS} of jitter, so a crowd of rooms doesn't ask in step (P2). */
+export const PENDING_SLOW_MS = 10_000;
+export const PENDING_JITTER_MS = 2_000;
+const PENDING_FAST_FOR_MS = 30_000;
 
-/**
- * `/drop/result?id=` (static export: the id is a query param, read with `useSearchParams` inside `<Suspense>`). The
- * exported HTML shows the loading state with the page's heading until the script runs.
- */
+/** An in-app link from `dropHref` (null: no drop to link) as the kit's path; the drops list when there is none. */
+const inApp = (href: string | null): `/${string}` =>
+  href !== null && href.startsWith("/") ? (href as `/${string}`) : "/drops/";
+
+/** `/drop/result?code=` or `?id=` (static export: read with `useSearchParams` inside `<Suspense>`). */
 export function ResultRoute(deps: ResultDeps) {
   return (
-    <Suspense fallback={<ResultLoading />}>
+    <Suspense fallback={<ResultShell>{<ResultLoading />}</ResultShell>}>
       <ResultFromUrl {...deps} />
     </Suspense>
   );
 }
 
-function ResultFromUrl(deps: ResultDeps) {
-  const id = useV1DropId();
-  // Another drop is another result: nothing of this one's state carries over.
-  return <ResultScreen key={id ?? ""} dropId={id} {...deps} />;
-}
-
-/** D1–D4 (design-spec §4, plan D1–D7): what the server says happened. Nothing on it charges or decides. */
-function ResultScreen({
-  dropId,
-  api = appApi,
-  session = appSession,
-}: { dropId: string | null } & ResultDeps) {
-  // The contract's `DropId` is a UUID: anything else is neither fetched nor shown.
-  if (!isDropId(dropId)) {
+function ResultFromUrl({ api = appApi, session = appSession }: ResultDeps) {
+  const drop = useDropId(api);
+  if (drop.kind === "resolving") {
     return (
-      <Shell>
-        <NotFound />
-      </Shell>
+      <ResultShell>
+        <ResultLoading />
+      </ResultShell>
     );
   }
-  return <ResultGate dropId={dropId} api={api} session={session} />;
-}
-
-/** The two reads, then the outcome or the state that stands in for it (plan D6). */
-function ResultGate({ dropId, api, session }: { dropId: string } & Deps) {
-  const { settled, signedIn } = useSettledSession(session);
-  // The product's name and photo, and whether a drop with no result yet is running: the result has neither.
-  const drop = useQuery({ ...dropQuery(api, dropId, signedIn), enabled: settled });
-  const result = useQuery({
-    ...resultQuery(api, dropId, signedIn),
-    enabled: settled,
-    // Not decided while the drop runs: ask again until the server says how it ended (plan D3, AC 5).
-    // The same rule as the copy and the link (`resultView`'s `running`), so the two can't drift (review Q1).
-    refetchInterval: (query) => {
-      const data = query.state.data;
-      const status = drop.data?.status;
-      const shown = data !== undefined && status ? resultView(data, status) : null;
-      return shown?.kind === "pending" && shown.running ? PENDING_REFETCH_MS : false;
-    },
-  });
-
-  // One Shell in every state, so its live region stays the same node from the skeleton to the outcome.
-  const view =
-    result.data !== undefined && drop.data ? resultView(result.data, drop.data.status) : null;
-  const failed = result.isError ? result.error : drop.isError ? drop.error : null;
-  let body: ReactNode;
-  if (view !== null && result.data !== undefined && drop.data) {
-    body = (
-      <OutcomeBody
-        view={view}
-        result={result.data}
-        drop={drop.data}
-        dropId={dropId}
-        api={api}
-        signedIn={signedIn}
-      />
+  if (drop.kind === "error") {
+    return (
+      <ResultShell>
+        <GenericError onRetry={drop.retry} busy={false} />
+      </ResultShell>
     );
-  } else if (failed !== null) {
-    const code = toProblem(failed).code;
-    const busy = result.isFetching || drop.isFetching;
-    const retry = () => {
-      if (result.isError) void result.refetch();
-      if (drop.isError) void drop.refetch();
-    };
-    body =
-      code === "NETWORK" ? (
-        <States state="offline" onRetry={retry} retryBusy={busy} />
-      ) : code === "NOT_FOUND" || code === "VALIDATION" ? (
-        <NotFound />
-      ) : (
-        <GenericError onRetry={retry} busy={busy} />
-      );
-  } else {
-    body = <States state="loading" count={1} />;
   }
-  return (
-    <Shell
-      headline={
-        view !== null && drop.data ? (
-          <OutcomeHeadline view={view} product={drop.data.product.name} />
-        ) : null
-      }
-    >
-      {body}
-    </Shell>
-  );
+  if (drop.kind !== "id") return <ResultNotFound />;
+  return <ResultScreen key={drop.id} dropId={drop.id} api={api} session={session} />;
 }
 
-/**
- * The page around every state: Back, the visible `h1` (the exported HTML's too), and the outcome's headline in a
- * polite live region that is there from the first render, so the outcome is read when it replaces the skeleton
- * (TDD §9: announce the result; polite, not assertive: it is this page's own content after a navigation, report
- * Deviations).
- */
-function Shell({ headline, children }: { headline?: ReactNode; children: ReactNode }) {
-  const t = useT();
+function ResultShell({
+  children,
+  right,
+  announce,
+}: {
+  children: ReactNode;
+  right?: ReactNode;
+  /** The decided outcome's headline, read once it lands: the region is there from the loading state on (F08a). */
+  announce?: string;
+}) {
+  const t = useT("result");
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper px-4 pb-6">
-      <header className="grid min-h-14 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2">
-        <Link
-          href={BACK}
-          prefetch={false}
-          aria-label={t("common.back")}
-          className="-ml-3 flex size-12 items-center justify-center rounded-full text-indigo focus-visible:outline-2 focus-visible:outline-indigo"
-        >
-          <ChevronLeftIcon className="size-6" />
-        </Link>
-        <h1 className="text-center text-title text-indigo">{t("result.title")}</h1>
-        <span aria-hidden="true" />
-      </header>
-      <div aria-live="polite" data-outcome>
-        {headline}
-      </div>
-      <div className="flex flex-col gap-4">{children}</div>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper">
+      <BackBar title={t("title")} backTo="/me/drops/" right={right} Link={ShellLink} />
+      <p data-outcome aria-live="polite" className="sr-only">
+        {announce ?? ""}
+      </p>
+      <div className="flex flex-col gap-s-6 px-page-x pt-s-4 pb-s-9">{children}</div>
     </main>
   );
 }
 
 function ResultLoading() {
   return (
-    <Shell>
-      <States state="loading" count={1} />
-    </Shell>
+    <div aria-busy="true" className="flex flex-col gap-s-6">
+      <Skeleton className="h-50 rounded-v2-card" />
+      <Skeleton className="h-6 w-2/3" />
+      <Skeleton className="h-80 rounded-sheet" />
+    </div>
   );
 }
 
-/** No such drop (a 404, a 422, an id that isn't one). */
-function NotFound() {
+function ResultNotFound() {
   const t = useT();
   return (
-    <section className="flex flex-col items-center gap-6 py-8 text-center">
-      <h2 className="text-title text-indigo">{t("detail.notFound")}</h2>
-      <Link
-        href={UPCOMING}
-        prefetch={false}
-        className={buttonClass({ variant: "text", size: "md" })}
-      >
-        {t("states.nextDrops")}
-      </Link>
-    </section>
+    <ResultShell>
+      <EmptyState
+        title={t("detail.notFound")}
+        cta={
+          <Button href="/drops/" Link={ShellLink}>
+            {t("states.nextDrops")}
+          </Button>
+        }
+      />
+    </ResultShell>
   );
 }
 
-function Headline({ children }: { children: ReactNode }) {
-  return <h2 className="pt-2 pb-4 text-display break-words text-indigo">{children}</h2>;
-}
-
-/** The outcome's headline (plan D5), in the Shell's live region. */
-function OutcomeHeadline({ view, product }: { view: ResultView; product: string }) {
+function ResultScreen({ dropId, api, session }: { dropId: string } & Deps) {
+  const { settled, signedIn } = useSettledSession(session);
+  const queryClient = useQueryClient();
   const t = useT("result");
-  switch (view.kind) {
-    case "won":
-      return <Headline>{t("wonTitle", { product })}</Headline>;
-    case "lost":
-      return <Headline>{t("lostTitle", { handle: view.winnerHandle, product })}</Headline>;
-    case "cancelled":
-      return <Headline>{t("cancelledTitle")}</Headline>;
-    case "postponed":
-      return <Headline>{t("postponedTitle")}</Headline>;
-    case "noWinner":
-      return <Headline>{t("noWinnerTitle")}</Headline>;
-    case "pending":
-      return <Headline>{t("pendingTitle")}</Headline>;
+  const states = useT("resultStates");
+  const dropOptions = dropQuery(api, dropId, signedIn);
+  const resultOptions = resultQuery(api, dropId, signedIn);
+  /** When this screen first asked again, and its jitter (picked once, so the interval stays steady: review L5). */
+  const pacing = useRef<{ first: number | null; jitter: number | null }>({
+    first: null,
+    jitter: null,
+  });
+  // Not decided while the drop runs: both reads are asked again, so the result lands and the pending line follows the
+  // drop (paused, resumed, closed: review L1) — every 3 s for half a minute, then every 10 s and this screen's jitter.
+  const askAgainIn = (): number | false => {
+    const data = queryClient.getQueryData(resultOptions.queryKey);
+    const status = queryClient.getQueryData(dropOptions.queryKey)?.status;
+    const shown = data !== undefined && status ? resultView(data, status) : null;
+    if (shown?.kind !== "pending" || !shown.polling) return false;
+    const now = Date.now();
+    pacing.current.first ??= now;
+    if (now - pacing.current.first < PENDING_FAST_FOR_MS) return PENDING_REFETCH_MS;
+    pacing.current.jitter ??= Math.floor(Math.random() * PENDING_JITTER_MS);
+    return PENDING_SLOW_MS + pacing.current.jitter;
+  };
+  const drop = useQuery({ ...dropOptions, enabled: settled, refetchInterval: askAgainIn });
+  const result = useQuery({ ...resultOptions, enabled: settled, refetchInterval: askAgainIn });
+  const view =
+    result.data !== undefined && drop.data ? resultView(result.data, drop.data.status) : null;
+  // The last beats (public): only the lost view tells them, and only with a winning bid (review Q4).
+  const latest = useQuery({
+    ...latestBidsQuery(api, dropId),
+    enabled: settled && view?.kind === "lost" && Boolean(result.data?.winningBid),
+  });
+
+  const failed = result.isError ? result.error : drop.isError ? drop.error : null;
+  if (view === null || !drop.data || result.data === undefined) {
+    if (failed) {
+      const code = toProblem(failed).code;
+      // A drop that doesn't exist (or an id the API refuses): not available, never a Try again that can't work (Q1).
+      if (code === "NOT_FOUND" || code === "VALIDATION") return <ResultNotFound />;
+      // Try again reads what failed, and waits while it does (review Q10).
+      const retry = () => {
+        if (drop.isError) void drop.refetch();
+        if (result.isError) void result.refetch();
+      };
+      const busy = result.isFetching || drop.isFetching;
+      return (
+        <ResultShell>
+          {code === "NETWORK" ? (
+            <States state="offline" onRetry={retry} retryBusy={busy} />
+          ) : (
+            <GenericError onRetry={retry} busy={busy} />
+          )}
+        </ResultShell>
+      );
+    }
+    return (
+      <ResultShell>
+        <ResultLoading />
+      </ResultShell>
+    );
   }
+  const announce =
+    view.kind === "lost"
+      ? t("won", { handle: view.winnerHandle })
+      : view.kind === "won"
+        ? states("wonTitle", { product: drop.data.product.name })
+        : view.kind === "cancelled"
+          ? states("cancelTitle")
+          : view.kind === "noWinner"
+            ? states("noTitle")
+            : undefined; // pending says so in its own status region
+  return (
+    <ResultShell announce={announce}>
+      <Outcome
+        view={view}
+        drop={drop.data}
+        result={result.data}
+        latest={latest.data?.items ?? null}
+        api={api}
+        session={session}
+      />
+    </ResultShell>
+  );
 }
 
-/** One outcome under its headline (plan D5): D1 won, D2 lost, D3 cancelled or postponed, D4 no winner, not final. */
-function OutcomeBody({
+function Outcome({
   view,
-  result,
   drop,
-  dropId,
+  result,
+  latest,
   api,
-  signedIn,
+  session,
 }: {
   view: ResultView;
-  /** Null while the drop isn't over (`view` is then pending). */
-  result: Schemas["DropResult"] | null;
   drop: Schemas["DropDetail"];
-  dropId: string;
-  api: ApiClient;
-  signedIn: boolean;
-}) {
+  result: Schemas["DropResult"] | null;
+  latest: readonly Schemas["PublicBid"][] | null;
+} & Deps) {
+  const router = useRouter();
   const t = useT("result");
-  const sub = useSubLine(view, result, drop);
-  const row = <ProductRow imageUrl={drop.product.image} name={drop.product.name} sub={sub} />;
-  const id = encodeURIComponent(dropId);
-
+  const code = drop.code ?? null;
+  const support = code ? (
+    <SupportRow
+      code={code}
+      sub={t("problemSub", { code })}
+      navigate={(href) => router.push(href)}
+    />
+  ) : null;
   switch (view.kind) {
+    case "pending":
+      return <PendingBody view={view} />;
+    case "noWinner":
+      return (
+        <>
+          <NoWinnerBody drop={drop} result={result!} />
+          {support}
+        </>
+      );
+    case "cancelled":
+      return (
+        <>
+          <RefundBody view={view} drop={drop} result={result!} api={api} session={session} />
+          {support}
+        </>
+      );
     case "won":
       return (
         <>
-          {/* D1's confetti falls over the photo only, never over the headline (review D2). */}
-          <div data-celebrate className="relative">
-            <ProductPhoto imageUrl={drop.product.image} />
-            {view.next === "claim" ? <Confetti /> : null}
-          </div>
-          {view.next === "claim" ? <p className="text-body text-v1-body">{t("wonBody")}</p> : null}
-          <Link
-            href={`/claim/?id=${id}`}
-            prefetch={false}
-            className={buttonClass({ variant: "primary", className: "w-full" })}
-          >
-            {view.next === "claim" ? t("claim") : <ClaimStatusLabel />}
-          </Link>
-          <BidLogLink result={result} />
+          <WonBody view={view} drop={drop} result={result!} />
+          {support}
         </>
       );
     case "lost":
       return (
         <>
-          {row}
-          {/* Only for someone who took part: a watcher has nothing to be thanked for (review D1). */}
-          {result?.mine ? <p className="text-body text-v1-body">{t("lostBody")}</p> : null}
-          <Rows mine={result?.mine ?? null} totalBids={result?.totalBids ?? 0} />
-          <BidLogLink result={result} />
-          <NextDrop api={api} signedIn={signedIn} />
-        </>
-      );
-    case "cancelled":
-      return (
-        <>
-          {row}
-          {view.reason ? (
-            <dl data-result-rows className="rounded-card bg-white p-4">
-              <dt className="text-small text-v1-secondary">{t("reason")}</dt>
-              <dd className="mt-1 text-body break-words whitespace-pre-line text-indigo">
-                {view.reason}
-              </dd>
-            </dl>
-          ) : null}
-          <Refund santim={view.refundedSantim} />
-          <BidLogLink result={result} />
-          <UpcomingLink />
-        </>
-      );
-    case "postponed":
-      return (
-        <>
-          {row}
-          <p className="text-body text-v1-body">{t("postponedBody")}</p>
-          <Refund santim={view.refundedSantim} />
-          <UpcomingLink />
-        </>
-      );
-    case "noWinner":
-      return (
-        <>
-          {row}
-          <p className="text-body text-v1-body">{t("noWinnerBody")}</p>
-          <Rows mine={result?.mine ?? null} totalBids={null} />
-          <BidLogLink result={result} />
-          <UpcomingLink />
-        </>
-      );
-    case "pending":
-      return (
-        <>
-          {row}
-          <p className="text-body text-v1-body">
-            {view.running ? t("pendingLive") : t("pendingScheduled")}
-          </p>
-          <Link
-            href={view.running ? `/drop/live/?id=${id}` : `/drop/?id=${id}`}
-            prefetch={false}
-            className={buttonClass({ variant: "secondary", className: "w-full" })}
-          >
-            <PendingLinkLabel running={view.running} />
-          </Link>
+          <LostBody
+            view={view}
+            drop={drop}
+            result={result!}
+            latest={latest}
+            api={api}
+            session={session}
+          />
+          {support}
         </>
       );
   }
 }
 
-/** The product row's line: when it ended, or what became of it. */
-function useSubLine(
-  view: ResultView,
-  result: Schemas["DropResult"] | null,
-  drop: Schemas["DropDetail"],
-) {
-  const t = useT("home");
-  const formatDate = useFormatDate();
-  switch (view.kind) {
-    case "cancelled":
-      return t("cancelled");
-    case "postponed":
-      return t("postponed");
-    case "pending":
-      return view.running
-        ? t("live")
-        : t("startsAt", { time: formatDate(drop.startAt, "startsAt") });
-    default:
-      return t("endedOn", {
-        date: formatDate(result?.closedAt ?? drop.deadlineAt ?? drop.startAt, "day"),
-      });
-  }
-}
-
-function ClaimStatusLabel() {
-  return useT("claim")("status");
-}
-
-function PendingLinkLabel({ running }: { running: boolean }) {
-  const t = useT();
-  return running ? t("states.watch") : t("home.details");
+/** The board's ENDED pill (boards.md §2.4: #3D3D5C, white, the flag; §7.1.9 settled for the board, review D3). */
+function EndedPill() {
+  const t = useT("result");
+  return (
+    <span className="inline-flex h-7 items-center gap-s-2 rounded-pill bg-text-2 px-s-4 text-micro font-bold text-white">
+      <svg
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+        className="size-3.25 fill-none stroke-current stroke-2"
+        strokeLinejoin="round"
+      >
+        <path d="M5 21V4h11l-2 4 2 4H5" />
+      </svg>
+      {t("ended")}
+    </span>
+  );
 }
 
 /**
- * The summary card (D2, D4): the user's bids and spend when the server sent `mine` (the caller was in the drop), and
- * the drop's total bids where it counts. Every number as the API sends it.
+ * The product's photo with its pill (boards.md §2.4: ENDED unless the view brings its own, or `null` for none), then its
+ * name and when it ended (§2.5). Every variant opens with it, so each says which drop it is about (review D2).
  */
-function Rows({
-  mine,
-  totalBids,
+function Hero({
+  drop,
+  result,
+  badge,
 }: {
-  mine: Schemas["DropResult"]["mine"];
-  totalBids: number | null;
+  drop: Schemas["DropDetail"];
+  result: Schemas["DropResult"];
+  badge?: ReactNode | null;
 }) {
   const t = useT("result");
-  const etb = useFormatEtb();
-  const number = useFormatNumber();
-  const rows: { label: string; value: ReactNode }[] = [];
-  if (mine && mine.bidsUsed !== undefined) {
-    rows.push({ label: t("yourBids"), value: number(mine.bidsUsed) });
+  const dateLine = useDateLine();
+  // The shared minute ticker: "today" / "yesterday" move on with the day; none before it has ticked (hydration).
+  const now = useNow(60_000);
+  const endedAt = result.endedAt ?? result.closedAt;
+  const photo = drop.product.imageMedium ?? drop.product.image;
+  let ended: string | null = null;
+  if (endedAt && now !== null) {
+    const plain = dateLine(endedAt, now);
+    const full = dateLine(endedAt, now, { ethiopian: true });
+    const ethiopian = full.startsWith(plain)
+      ? full.slice(plain.length).replace(/^\s*·\s*/, "")
+      : "";
+    ended = t("endedAt", { date: plain, ethiopian });
   }
-  if (mine && mine.spentSantim !== undefined) {
-    rows.push({ label: t("spent"), value: noBreak(etb(mine.spentSantim)) });
-  }
-  if (totalBids !== null) rows.push({ label: t("totalBids"), value: number(totalBids) });
-  if (rows.length === 0) return null;
   return (
-    <dl data-result-rows className="rounded-card bg-white px-4 py-1">
-      {rows.map((row) => (
-        <div
-          key={row.label}
-          className="flex items-baseline justify-between gap-4 border-b border-line py-3 last:border-b-0"
-        >
-          <dt className="text-body text-v1-secondary">{row.label}</dt>
-          <dd className="text-body font-bold text-indigo tabular-nums">{row.value}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="flex flex-col">
+      <div className="relative flex h-50 items-center justify-center overflow-hidden rounded-v2-card bg-line-soft">
+        {photo ? <img src={photo} alt="" className="h-36 w-auto object-contain" /> : null}
+        {badge === null ? null : (
+          <span className="absolute top-s-4 left-s-4">{badge ?? <EndedPill />}</span>
+        )}
+      </div>
+      <h2 className="mt-s-5 text-h3 text-text">{drop.product.name}</h2>
+      {ended ? <p className="mt-s-2 text-caption text-text-3">{ended}</p> : null}
+    </div>
   );
 }
 
-/**
- * What came back to the balance, only when the API says something did (plan A1). PRD S5's sentence, with no breakdown:
- * the result doesn't say what the amount is made of (a free entry, a drop cancelled before it started),
- * so naming "entry fee and bids" could be false (review M1).
- */
-function Refund({ santim }: { santim: number | null }) {
-  const t = useT("result");
-  const etb = useFormatEtb();
-  if (santim === null || santim <= 0) return null;
+function LostBody({
+  view,
+  drop,
+  result,
+  latest,
+  api,
+  session,
+}: {
+  view: Extract<ResultView, { kind: "lost" }>;
+  drop: Schemas["DropDetail"];
+  result: Schemas["DropResult"];
+  latest: readonly Schemas["PublicBid"][] | null;
+} & Deps) {
+  const detail = useT("detail");
+  const push = useToasts((state) => state.push);
+  // The share page from `/config` and the code (contract 0.13.14): signed out too, no read (review C1).
+  const shareUrl = dropShareUrl(useConfig(api).links.shareHost, drop.code ?? null);
+  const onCopy = shareUrl
+    ? () => {
+        void copyDropLink(shareUrl).then((outcome) =>
+          push(
+            outcome === "copied"
+              ? { title: detail("copied") }
+              : { title: detail("shareFailed"), tone: "error" },
+          ),
+        );
+      }
+    : null;
   return (
-    <p data-refund className="rounded-card bg-leading-bg px-4 py-3 text-body text-leading">
-      {t("refunded", { amount: noBreak(etb(santim)) })}
-    </p>
-  );
-}
-
-/**
- * "See the bid log" (design-spec D2, PRD S5 and §7.1.4; F10b D9): every drop with a chain has a public log, shown on
- * the fairness page with its final hash. A drop that never started has none.
- */
-function BidLogLink({ result }: { result: Schemas["DropResult"] | null }) {
-  const t = useT("result");
-  if (!result?.finalHash || !isDropId(result.dropId)) return null;
-  return (
-    <Link
-      href={`/settings/fairness/?id=${encodeURIComponent(result.dropId)}`}
-      prefetch={false}
-      className={buttonClass({ variant: "text", className: "w-full" })}
-    >
-      {t("bidLog")}
-    </Link>
-  );
-}
-
-function UpcomingLink() {
-  const t = useT();
-  return (
-    <Link
-      href={UPCOMING}
-      prefetch={false}
-      className={buttonClass({ variant: "secondary", className: "w-full" })}
-    >
-      {t("states.nextDrops")}
-    </Link>
-  );
-}
-
-function AppLink({ href, ...props }: CardLinkProps) {
-  return <Link href={href} prefetch={false} {...props} />;
-}
-
-/**
- * D2's next drop (PRD S5): the first upcoming one (the contract lists the soonest start first), as Home's card with
- * its one action. While it loads or if it fails, nothing but the link to the upcoming drops; none → that link.
- */
-function NextDrop({ api, signedIn }: { api: ApiClient; signedIn: boolean }) {
-  const t = useT("result");
-  const titleId = useId();
-  const upcoming = useQuery(dropsQuery(api, "upcoming", signedIn));
-  const next = upcoming.data?.items[0];
-  const action = next ? cardAction(next) : null;
-  if (!next || !action) return upcoming.isPending ? null : <UpcomingLink />;
-  return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-3">
-      <h2 id={titleId} className="pt-2 text-title text-indigo">
-        {t("nextTitle")}
-      </h2>
-      <DropCard
-        name={next.product.name}
-        imageUrl={next.product.image}
-        badge={<DropBadge drop={next} />}
-        joinedCount={next.registeredCount}
-        entryFeeSantim={next.entryFeeSantim}
-        action={action.action}
-        href={action.href}
-        Link={AppLink}
-        headingLevel={3}
+    <>
+      <Hero drop={drop} result={result} />
+      <ShareCard
+        onCopy={onCopy}
+        data={{
+          code: drop.code ?? null,
+          winnerHandle: view.winnerHandle,
+          winnerPhoneMask: result.winnerPhoneMask ?? null,
+          referencePriceSantim: drop.product.referencePriceSantim ?? null,
+          winnerSpentSantim: result.winnerSpentSantim ?? null,
+          winnerBidsUsed: result.winnerBidsUsed ?? null,
+          entryFeeSantim: drop.entryFeeSantim,
+          totalBids: result.totalBids,
+          bidderCount: result.bidderCount ?? null,
+        }}
       />
+      {result.winningBid && result.closedAt ? (
+        <HowItWasWon
+          winningBid={result.winningBid}
+          winnerBidsUsed={result.winnerBidsUsed ?? null}
+          closedAt={result.closedAt}
+          latest={latest}
+          bidsHref={inApp(dropHref("/drop/bids", { id: drop.id, code: drop.code ?? null }))}
+          Link={ShellLink}
+        />
+      ) : null}
+      {result.mine ? (
+        <YourResult
+          mine={result.mine}
+          entryFeeSantim={drop.entryFeeSantim}
+          totalBids={result.totalBids}
+          api={api}
+          session={session}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** Your result (boards.md §2.8): the user's bids and spend (`mine`), "Not this time", See next drops (F29a D5). */
+function YourResult({
+  mine,
+  entryFeeSantim,
+  totalBids,
+  api,
+  session,
+}: {
+  mine: NonNullable<Schemas["DropResult"]["mine"]>;
+  entryFeeSantim: number;
+  totalBids: number;
+} & Deps) {
+  const t = useT("result");
+  const states = useT("resultStates");
+  const formatEtb = useFormatEtb();
+  const etb = (santim: number) => noBreak(formatEtb(santim));
+  const { signedIn } = useSettledSession(session);
+  const me = useQuery({ ...meQuery(api), enabled: signedIn });
+  const bidSpend = bidSpendSantim(mine.spentSantim, entryFeeSantim);
+  return (
+    <section
+      aria-labelledby="your-result"
+      className="flex flex-col gap-s-5 rounded-v2-card bg-white px-s-6 py-s-5 inset-shadow-ring-1"
+    >
+      {/* The summary under the row, full width: beside the pill it ran to a dozen lines in Amharic at 360 px. */}
+      <div className="flex items-center gap-s-5">
+        <Avatar nickname={me.data?.handle ?? "?"} size="lg" decorative />
+        <h2 id="your-result" className="min-w-0 flex-1 text-body-l font-bold text-text">
+          {t("yours")}
+        </h2>
+        <span className="shrink-0 rounded-pill bg-disabled-bg px-s-4 py-s-1 text-micro font-bold text-text-2">
+          {t("notThis")}
+        </span>
+      </div>
+      <p data-your-result className="text-caption text-text-3 tabular-nums">
+        {states("lostSummary", {
+          entry: etb(entryFeeSantim),
+          bids: mine.bidsUsed,
+          bidSpend: bidSpend === null ? "—" : etb(bidSpend),
+          totalBids,
+        })}
+      </p>
+      <Button href="/drops/" Link={ShellLink}>
+        {t("next")}
+      </Button>
     </section>
+  );
+}
+
+/** D1 with the V2 look (boards.md §3.2, F29a D3): the winner badge, the rows (four), the claim or its status. */
+function WonBody({
+  view,
+  drop,
+  result,
+}: {
+  view: Extract<ResultView, { kind: "won" }>;
+  drop: Schemas["DropDetail"];
+  result: Schemas["DropResult"];
+}) {
+  const states = useT("resultStates");
+  const claim = useT("claim");
+  const formatEtb = useFormatEtb();
+  const etb = (santim: number) => noBreak(formatEtb(santim));
+  const mine = result.mine!;
+  const bidSpend = bidSpendSantim(mine.spentSantim, drop.entryFeeSantim);
+  const claimHref = inApp(
+    view.next === "claim"
+      ? dropHref("/claim", { id: drop.id, code: null })
+      : dropHref("/claim/status", { id: drop.id, code: null }),
+  );
+  const rows: [string, string, string?][] = [
+    [states("entryLabel"), etb(drop.entryFeeSantim)],
+    [states("yourBids"), `${mine.bidsUsed} · ${bidSpend === null ? "—" : etb(bidSpend)}`],
+    [states("youSpent"), etb(mine.spentSantim)],
+    [states("payForItem"), etb(0), "text-green-text"],
+  ];
+  return (
+    <>
+      <Hero
+        drop={drop}
+        result={result}
+        badge={
+          <span className="inline-flex h-7 items-center gap-s-2 rounded-pill bg-text px-s-4 text-micro font-bold text-white">
+            <TrophyIcon className="size-3.5" />
+            {states("winnerBadge")}
+          </span>
+        }
+      />
+      <h2 data-won className="text-h2 text-text">
+        {states("wonTitle", { product: drop.product.name })}
+      </h2>
+      <dl className="rounded-v2-card bg-white px-s-6 py-s-1 inset-shadow-ring-1">
+        {rows.map(([label, value, tone]) => (
+          <div
+            key={label}
+            className="flex min-h-10 items-center justify-between gap-s-4 border-b border-line-soft text-body-s last:border-b-0"
+          >
+            <dt className="text-text-3">{label}</dt>
+            <dd className={`font-bold tabular-nums ${tone ?? "text-text"}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <Button href={claimHref} Link={ShellLink}>
+        {view.next === "claim" ? states("claim") : claim("status")}
+      </Button>
+      <Button
+        variant="link"
+        href={inApp(dropHref("/drop/bids", { id: drop.id, code: drop.code ?? null }))}
+        Link={ShellLink}
+      >
+        {states("log")}
+      </Button>
+    </>
+  );
+}
+
+/** D3's undo and D4's stopwatch (boards.md §3.3, §3.4), decorative, in the kit's icon circle. */
+function UndoIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="fill-none stroke-current stroke-2"
+      strokeLinecap="round"
+    >
+      <path d="M3 12a9 9 0 1 0 3-6.7" />
+      <path d="M3 4v5h5" />
+    </svg>
+  );
+}
+function StopwatchIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className="fill-none stroke-current stroke-2"
+      strokeLinecap="round"
+    >
+      <circle cx="12" cy="13" r="8" />
+      <path d="M12 9v4l2 2M9 2h6" />
+    </svg>
+  );
+}
+
+/**
+ * D3 with the V2 look (boards.md §3.3, §7.2): the drop, the reason (never for a POSTPONED result), the refund and the
+ * balance now. No refund block unless the server refunded this user something (`0` with a session but no entry: M1).
+ */
+function RefundBody({
+  view,
+  drop,
+  result,
+  api,
+  session,
+}: {
+  view: Extract<ResultView, { kind: "cancelled" }>;
+  drop: Schemas["DropDetail"];
+  result: Schemas["DropResult"];
+} & Deps) {
+  const t = useT("result");
+  const states = useT("resultStates");
+  const formatEtb = useFormatEtb();
+  const etb = (santim: number) => noBreak(formatEtb(santim));
+  const { signedIn } = useSettledSession(session);
+  const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
+  const refunded =
+    view.refundedSantim !== null && view.refundedSantim > 0 ? view.refundedSantim : null;
+  return (
+    <>
+      <Hero drop={drop} result={result} badge={null} />
+      <EmptyState
+        icon={<UndoIcon />}
+        title={states("cancelTitle")}
+        body={!view.postponed && view.reason ? view.reason : undefined}
+      />
+      {refunded !== null ? (
+        <div
+          data-refund
+          className="flex flex-col gap-s-4 rounded-sheet bg-green-tint p-s-6 tabular-nums"
+        >
+          <div className="flex items-center justify-between gap-s-4">
+            <span className="text-caption text-green-text">{states("refund")}</span>
+            <span className="text-h3 font-bold text-green-text">+{etb(refunded)}</span>
+          </div>
+          {/* The balance read after this screen opened, so it has the refund in it (never a cached figure: M4). */}
+          {wallet.data && wallet.isFetchedAfterMount ? (
+            <div
+              data-balance-now
+              className="flex items-center justify-between gap-s-4 border-t border-line pt-s-4 text-body-s"
+            >
+              <span className="text-green-text">{states("balance")}</span>
+              <b className="text-text">{etb(wallet.data.balanceSantim)}</b>
+            </div>
+          ) : null}
+          <p className="text-body-s text-text-2">{t("refunded", { amount: etb(refunded) })}</p>
+        </div>
+      ) : null}
+      <Button href="/drops/" Link={ShellLink}>
+        {t("next")}
+      </Button>
+    </>
+  );
+}
+
+/** D4 with the V2 look (boards.md §3.4, §7.2, F29a D4): the drop, no winner, the approved body, no refund line (O7). */
+function NoWinnerBody({
+  drop,
+  result,
+}: {
+  drop: Schemas["DropDetail"];
+  result: Schemas["DropResult"];
+}) {
+  const t = useT("result");
+  const states = useT("resultStates");
+  return (
+    <>
+      <Hero drop={drop} result={result} />
+      <EmptyState icon={<StopwatchIcon />} title={states("noTitle")} body={states("noBody")} />
+      <Button href="/drops/" Link={ShellLink}>
+        {t("next")}
+      </Button>
+    </>
+  );
+}
+
+/** Not decided yet (F29a D8): "the result isn't in yet", the drop paused (`live.pausedStatus`), or not started. */
+function PendingBody({ view }: { view: Extract<ResultView, { kind: "pending" }> }) {
+  const t = useT("result");
+  const live = useT("live");
+  const body = view.paused
+    ? live("pausedStatus")
+    : view.ended
+      ? live("endedStatus")
+      : view.polling
+        ? t("pendingLive")
+        : t("pendingScheduled");
+  return (
+    <div role="status" aria-live="polite">
+      <EmptyState title={t("pendingTitle")} body={body} />
+    </div>
   );
 }

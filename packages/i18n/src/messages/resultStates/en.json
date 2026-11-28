@@ -1,1 +1,17 @@
-{}
+{
+  "ended": "Drop ended",
+  "winnerBadge": "Winner",
+  "wonTitle": "You won the {product}!",
+  "entryLabel": "Entry fee",
+  "yourBids": "Your bids",
+  "youSpent": "You spent",
+  "payForItem": "Extra to pay for the prize",
+  "claim": "Claim my prize",
+  "log": "See full bid log",
+  "lostSummary": "{entry} entry + {bids, plural, one {# bid} other {# bids}} ({bidSpend}). {totalBids} bids in total. Every bid is in the public log.",
+  "cancelTitle": "This drop was cancelled",
+  "refund": "Refunded",
+  "balance": "Balance now",
+  "noTitle": "No bids were placed",
+  "noBody": "No bids were placed, so there's no winner. Entry fees aren't refunded."
+}
