@@ -27,7 +27,8 @@
 | `pnpm build` + static export | PASS (in `pnpm smoke`) |
 | `pnpm size` | PASS: `/drop/bids` **269.32 kB**, `/winners` **268.57 kB**, `/settings/fairness` 268.12 kB |
 | `pnpm build:mock`, `playwright --project=static` bid-log, winners, fairness, routes, result, home | PASS: 172/175, then the three Amharic states green once the drafts landed (4/4 rerun) |
-| `pnpm smoke` (drop-backend :8000, `make seed-drop`, `DROP_PORT_BASE=4173`) | PASS 13/13: a won drop's log (desc by 50, the winner's card) and Winners (the hero, a search by its code), signed out |
+| `pnpm smoke` (drop-backend :8000, `make seed-drop`, `DROP_PORT_BASE=4173`) | PASS 13/13: a won drop's log (desc by 50, the winner's card) and Winners (the hero, a search by its code), signed out; again 13/13 after the review fixes (the search now by an earlier winner's code, Q8) |
+| **final `pnpm verify`** (310742c: main merged at 7caa8f3, under the lock) | **PASS**: check; build; size `/drop/bids` **270.3 kB**, `/winners` **268.65 kB**, `/settings/fairness` **263.54 kB** (−4.6: the unused bundles gone); Playwright live **36**, static **782**, dev **2**; no flaky |
 
 ## Acceptance criteria
 | AC | status | evidence |
@@ -38,7 +39,7 @@
 | 4 | PASS | `winners.test.tsx` (7) and `queries/winners.test.ts` |
 | 5 | PASS | `e2e/winners.spec.ts` 8 states × en, am (`more` added at review, D1) |
 | 6 | PASS | `fairness.test.tsx` › "`?id=` shows the general page and reads no bid log"; `drop-log.tsx` deleted |
-| 7 | PASS (lean) | the gate above; the final `pnpm verify` after the review fixes |
+| 7 | PASS | the final `pnpm verify` above |
 
 ## Tests proven
 | Test | Broken to see it fail |
