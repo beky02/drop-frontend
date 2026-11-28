@@ -182,6 +182,49 @@ test("F26a: V2 Home on drop-backend — each card priced from the server's fee; 
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
+test("F29a: G4 the result V2 on drop-backend, public — the winner, what the win cost, How it was won from the latest bids", async ({
+  page,
+  request,
+}) => {
+  const winners = (await (await request.get(`${API}/winners`)).json()) as {
+    items: { dropId: string }[];
+  };
+  test.skip(winners.items.length === 0, "no won drop on drop-backend: `make seed` has one");
+  const dropId = winners.items[0]!.dropId;
+  const answer = await request.get(`${API}/drops/${dropId}/result`);
+  expect(answer.status(), await answer.text()).toBe(200);
+  const result = (await answer.json()) as {
+    status: string;
+    winnerHandle: string;
+    winnerPhoneMask: string | null;
+    winnerSpentSantim: number;
+    winningBid: { seq: number } | null;
+  };
+  let latestStatus: number | null = null;
+  page.on("response", (response) => {
+    if (response.url().startsWith(`${API}/drops/${dropId}/bids?`)) latestStatus = response.status();
+  });
+  // No session: the result is public, so the screen reads it as a spectator (no `mine`, no claim).
+  await page.goto(`/drop/result/?id=${dropId}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Result" })).toBeAttached();
+  await expect(page.locator("[data-winner]")).toHaveText(`${result.winnerHandle} won`);
+  await expect(page.locator("[data-won-for]")).toHaveText(
+    formatEtb(result.winnerSpentSantim, "en"),
+  );
+  if (result.winnerPhoneMask === null) {
+    await expect(page.getByText("Verified · number hidden")).toBeVisible();
+  }
+  await expect(page.getByRole("heading", { name: "How it was won" })).toBeVisible();
+  if (result.winningBid) {
+    await expect(page.locator('[data-beat="winning"]')).toContainText(result.winnerHandle);
+    await expect.poll(() => latestStatus, { timeout: 10_000 }).toBe(200);
+  }
+  await expect(page.getByRole("link", { name: "Claim my prize" })).toHaveCount(0);
+  console.log(
+    `result of ${dropId}: ${result.status}, ${result.winnerHandle} won for ${result.winnerSpentSantim} santim; latest bids ${latestStatus}`,
+  );
+});
+
 test("a new phone account signs up with the SMS code", async ({ request }) => {
   const verified = await verifyByPhone(request);
   expect(verified.result).toBe("PROFILE_REQUIRED");
