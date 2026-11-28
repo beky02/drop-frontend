@@ -24,9 +24,7 @@ const api = createApiClient({
 const list = (query: { unread?: boolean; cursor?: string } = {}) =>
   unwrap(api.GET("/me/notifications", { params: { query } }));
 const read = (body: { ids: string[] } | { all: true; upTo: string }, key = newIdempotencyKey()) =>
-  unwrap(
-    api.POST("/me/notifications/read", { params: { header: idempotencyHeader(key) }, body }),
-  );
+  unwrap(api.POST("/me/notifications/read", { params: { header: idempotencyHeader(key) }, body }));
 const unreadOnMe = async () => (await unwrap(api.GET("/me"))).unreadNotifications;
 
 /** `n` extra read notices, older than the sample's. */
@@ -115,11 +113,15 @@ describe("POST /me/notifications/read (mock)", () => {
     const [, prize] = (await list({ unread: true })).items;
     await read({ ids: [prize!.id] }, key);
     await read({ ids: [prize!.id] }, key);
-    expect(mock.log.filter((entry) => entry.op === "POST /me/notifications/read").map((e) => e.replayed)).toEqual([
-      false,
-      true,
-    ]);
-    for (const body of [{ ids: [] }, { all: false, upTo: prize!.id }, { all: true }, { ids: ["x"] }]) {
+    expect(
+      mock.log.filter((entry) => entry.op === "POST /me/notifications/read").map((e) => e.replayed),
+    ).toEqual([false, true]);
+    for (const body of [
+      { ids: [] },
+      { all: false, upTo: prize!.id },
+      { all: true },
+      { ids: ["x"] },
+    ]) {
       const refused = await read(body as never).catch((error: unknown) => error);
       expect(toProblem(refused).code).toBe("VALIDATION");
     }

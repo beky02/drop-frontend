@@ -26,7 +26,10 @@ export function NotificationsTabs({
   const t = useT("notifications");
   const num = useFormatNumber();
   const id = useId();
-  const refs = useRef<Record<NotificationsTab, HTMLButtonElement | null>>({ all: null, unread: null });
+  const refs = useRef<Record<NotificationsTab, HTMLButtonElement | null>>({
+    all: null,
+    unread: null,
+  });
   const label = (value: NotificationsTab) =>
     value === "all"
       ? t("all")

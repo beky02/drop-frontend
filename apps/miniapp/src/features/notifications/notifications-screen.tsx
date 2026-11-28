@@ -75,9 +75,12 @@ function Frame({
           tab={tab}
           unreadCount={unreadCount}
           onChange={(next) =>
-            router.replace(next === "unread" ? "/me/notifications/?unread=true" : "/me/notifications/", {
-              scroll: false,
-            })
+            router.replace(
+              next === "unread" ? "/me/notifications/?unread=true" : "/me/notifications/",
+              {
+                scroll: false,
+              },
+            )
           }
         >
           {body}

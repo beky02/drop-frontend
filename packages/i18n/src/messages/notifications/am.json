@@ -38,6 +38,5 @@
     "other": "የ{product} ሽልማትዎ ተዘምኗል"
   },
   "withTime": "{line} · {time}",
-  "tabCount": "{label} · {count}",
-  "generic": "DROP"
+  "tabCount": "{label} · {count}"
 }

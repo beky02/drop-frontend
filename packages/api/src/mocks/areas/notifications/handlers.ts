@@ -69,14 +69,16 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
         if ("ids" in body) {
           // Unknown or someone else's ids are ignored (the contract).
           const ids = new Set(body.ids);
-          for (const notice of notices) if (ids.has(notice.id) && notice.readAt === null) notice.readAt = readAt;
+          for (const notice of notices)
+            if (ids.has(notice.id) && notice.readAt === null) notice.readAt = readAt;
         } else {
           // Every notice at or before `upTo`'s `createdAt`: one that arrived or changed since stays unread.
           const upTo = notices.find((notice) => notice.id === body.upTo);
           if (upTo) {
             const until = Date.parse(upTo.createdAt);
             for (const notice of notices)
-              if (notice.readAt === null && Date.parse(notice.createdAt) <= until) notice.readAt = readAt;
+              if (notice.readAt === null && Date.parse(notice.createdAt) <= until)
+                notice.readAt = readAt;
           }
         }
         return info.response(204).empty();

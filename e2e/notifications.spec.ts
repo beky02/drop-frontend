@@ -22,7 +22,11 @@ async function reach(page: Page, locale: Locale, state: State) {
     );
   }
   const held = await holdRequests(page, "");
-  await page.goto(state === "unread" || state === "unread-empty" ? "/me/notifications/?unread=true" : "/me/notifications/");
+  await page.goto(
+    state === "unread" || state === "unread-empty"
+      ? "/me/notifications/?unread=true"
+      : "/me/notifications/",
+  );
   await held.held();
   if (state === "loading") {
     await expect(page.locator("[aria-busy=true]").first()).toBeVisible();
@@ -39,11 +43,15 @@ async function reach(page: Page, locale: Locale, state: State) {
   }, state);
   await held.release();
   if (state === "offline") {
-    await expect(page.getByRole("heading", { name: MESSAGES[locale].states.offTitle })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: MESSAGES[locale].states.offTitle }),
+    ).toBeVisible();
     return;
   }
   if (state === "error") {
-    await expect(page.getByRole("heading", { name: MESSAGES[locale].common.errorTitle })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: MESSAGES[locale].common.errorTitle }),
+    ).toBeVisible();
     return;
   }
   if (state === "empty") {
@@ -51,7 +59,9 @@ async function reach(page: Page, locale: Locale, state: State) {
   } else if (state === "unread-empty") {
     await expect(page.getByRole("heading", { name: copy.unreadEmpty })).toBeVisible();
   } else {
-    await expect(page.getByRole("list").getByRole("listitem")).toHaveCount(state === "unread" ? 2 : 8);
+    await expect(page.getByRole("list").getByRole("listitem")).toHaveCount(
+      state === "unread" ? 2 : 8,
+    );
   }
   await expect(page.getByText(copy.onPhone)).toBeVisible();
 }
@@ -70,7 +80,9 @@ for (const locale of LOCALES) {
 
 test.describe("Notifications in a real browser", () => {
   test.use(screenUse("en"));
-  test("a row's tap marks it read and opens its screen; Mark all read clears the dots and the bell", async ({ page }) => {
+  test("a row's tap marks it read and opens its screen; Mark all read clears the dots and the bell", async ({
+    page,
+  }) => {
     const copy = MESSAGES.en.notifications;
     await reach(page, "en", "all");
     await page.getByRole("link", { name: /waiting for you/ }).click();

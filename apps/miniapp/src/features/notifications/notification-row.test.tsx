@@ -26,7 +26,8 @@ const copy = PAGE_MESSAGES.notifications;
 /** The sample's notices (the mock's fixtures), by type. */
 const NOW = Date.parse("2026-11-28T09:00:00.000Z");
 const sample = createMockApi({ now: () => new Date(NOW) }).db.notifications;
-const of = (type: Notice["type"]) => structuredClone(sample.find((notice) => notice.type === type)!);
+const of = (type: Notice["type"]) =>
+  structuredClone(sample.find((notice) => notice.type === type)!);
 
 function show(notice: Notice, locale: "en" | "am" = "en", onOpen = vi.fn()) {
   const view = render(
@@ -47,17 +48,26 @@ const text = () => document.querySelector("li")!.textContent!.replaceAll(" ", " 
 describe("NotificationRow (F32a AC 1)", () => {
   const EN: Record<Notice["type"], [title: string, sub: string | null]> = {
     OUTBID: ["Meron_19 outbid you on Galaxy A17", "Bid back · ETB 10"],
-    PRIZE_WAITING: ["Your Galaxy A17 is waiting for you", "Confirm your name and phone so we can call you"],
+    PRIZE_WAITING: [
+      "Your Galaxy A17 is waiting for you",
+      "Confirm your name and phone so we can call you",
+    ],
     DROP_STARTING: ['LG 55" TV starts at 5:14 PM', "You're in"],
     WINNER_ANNOUNCED: ['Abel_77 won the LG 55" TV', "See how it was won"],
     DROP_CANCELLED: ["Galaxy A17 drop was cancelled", null],
-    DROP_POSTPONED: ['LG 55" TV moved to Today, 5:14 PM', "Your entry carries over and isn't refunded"],
+    DROP_POSTPONED: [
+      'LG 55" TV moved to Today, 5:14 PM',
+      "Your entry carries over and isn't refunded",
+    ],
     CLAIM_UPDATE: ["Delivery of your Galaxy A17 is arranged", "See prize status"],
     DEMO_CREDIT: ["ETB 1,000 added to your balance", "Demo money"],
   };
 
   it("writes each type's line from its params in en: the title, the sub, then the time", () => {
-    for (const [type, [title, sub]] of Object.entries(EN) as [Notice["type"], [string, string | null]][]) {
+    for (const [type, [title, sub]] of Object.entries(EN) as [
+      Notice["type"],
+      [string, string | null],
+    ][]) {
       const { unmount } = show(of(type));
       expect(screen.getByText(title)).toBeInTheDocument();
       const lines = text();
@@ -167,7 +177,7 @@ describe("NotificationRow (F32a AC 1)", () => {
       const { unmount } = show(notice);
       expect(screen.queryByRole("link")).toBeNull();
       expect(screen.queryByRole("button")).toBeNull();
-      expect(text()).toContain(notice.productName ?? "DROP");
+      expect(text()).toContain(notice.productName ?? "Notifications");
       unmount();
     }
   });

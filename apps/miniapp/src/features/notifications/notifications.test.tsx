@@ -71,13 +71,19 @@ async function open(
   return { ...room, mock };
 }
 
-const reads = (mock: Mock) => mock.log.filter((entry) => entry.op === "POST /me/notifications/read");
+const reads = (mock: Mock) =>
+  mock.log.filter((entry) => entry.op === "POST /me/notifications/read");
 const markAll = () => screen.getByRole("button", { name: "Mark all read" });
 const rows = () => within(screen.getByRole("list")).getAllByRole("listitem");
 /** The bell's count as the server now says it (`GET /me`, read again after the write). */
 const bell = async (mock: Mock) =>
-  (await (await mock.fetch(new Request(`${mock.baseUrl}/me`, { headers: { Authorization: "Bearer x" } }))).json())
-    .unreadNotifications as number;
+  (
+    await (
+      await mock.fetch(
+        new Request(`${mock.baseUrl}/me`, { headers: { Authorization: "Bearer x" } }),
+      )
+    ).json()
+  ).unreadNotifications as number;
 
 describe("H3 Mark all read (F32a AC 2)", () => {
   it("sends all up to the newest row loaded with a new key; then the list, its counts and the bell read 0", async () => {
@@ -92,7 +98,9 @@ describe("H3 Mark all read (F32a AC 2)", () => {
     expect(sent!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
     expect(screen.getByRole("tab", { name: "Unread · 0" })).toBeInTheDocument();
     expect(screen.queryByText("Unread")).toBeNull(); // no row says unread any more
-    expect(page.mock.log.filter((entry) => entry.op === "GET /me").length).toBeGreaterThan(meReadsBefore);
+    expect(page.mock.log.filter((entry) => entry.op === "GET /me").length).toBeGreaterThan(
+      meReadsBefore,
+    );
     expect(await bell(page.mock)).toBe(0);
     expect(markAll()).toHaveAttribute("aria-disabled", "true");
   });
@@ -256,7 +264,11 @@ describe("H3 states (F32a AC 2, 4)", () => {
         GET: ((path: string, init: unknown) =>
           path === "/me/notifications"
             ? Promise.reject(
-                new ApiError({ code: "NOT_AVAILABLE_YET", key: "GET /me/notifications", task: "B22" }),
+                new ApiError({
+                  code: "NOT_AVAILABLE_YET",
+                  key: "GET /me/notifications",
+                  task: "B22",
+                }),
               )
             : (real.GET as (p: string, i: unknown) => unknown)(path, init)) as ApiClient["GET"],
       }),

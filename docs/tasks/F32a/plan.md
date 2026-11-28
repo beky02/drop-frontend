@@ -24,7 +24,7 @@ everything runs on the mocks, and live mode says "Coming soon".
 - **D3: an item the app can't write** (an unknown `type`, or a known one missing what its line needs: no
   `productName`, no `handle` for OUTBID or WINNER_ANNOUNCED, no `startAt` for DROP_STARTING or DROP_POSTPONED, no
   `amountSantim` for DEMO_CREDIT, no drop `code`/id for a drop link) renders the generic row: the product's name (or
-  "DROP") and its time, no link, no button role (AC 1).
+  "Notifications", the screen's title) and its time, no link, no button role (AC 1).
 - **D4: keys** (rule 5; the contract takes an Idempotency-Key on every read call): one new key per tap, for a row and for
   Mark all read; TanStack's own retry (no answer) resends the same variables, so the same key.
 - **D5: the counts.** "Unread · {n}" from `unreadCount`; "All" without a count (the API has no total; the owner said
