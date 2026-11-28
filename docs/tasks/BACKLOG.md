@@ -78,6 +78,10 @@ touch. Proposed for F12. Not decided yet.
 - [ ] **Tooling: the mini-app typecheck reads stale `.next/types`.** A long-running `pnpm dev` in the main checkout left
   `.next/types/validator.ts` naming the removed `app/settings/page.js`, so `tsc` failed after F30a until `next typegen`.
   Make `typecheck` run `next typegen && tsc --noEmit` (or exclude `.next/types` from tsconfig and run typegen in build).
+- [ ] **Contract 0.13.18 (drop-backend's B20b, `a0a77ab`): the entry-fee tick is recorded once per account.** `Me.entryFeeAcknowledged`;
+  an un-ticked join answers 409 `ENTRY_FEE_ACK_REQUIRED` before the drop lock; the join body is optional. With it the
+  owner's "tick on every live join until B20" ends: the join sheet shows the tick only while `entryFeeAcknowledged` is
+  false. The next sync takes it (F31 with 0.13.17); read CHANGELOG 0.13.18's deploy order. Dev ran migration 0018.
 - [ ] **F31 syncs contract 0.13.17 (drop-backend's B21b, `d9f4161`) first:** the bid log is for players only while LIVE or
   PAUSED (401 without a session, 403 `NOT_REGISTERED` for a non-player); `log.csv` answers 409 until the drop ends; WS
   `paused` carries `pausedAt` and `remainingMs` (request 005 → in-contract) with 005's ping rule. F30c already synced
