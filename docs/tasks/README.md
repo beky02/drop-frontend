@@ -187,7 +187,9 @@ Owner's notes:
 | [F30b](F30b/spec.md) | My drops (G2) and the handle change | — | F30a, F23b | done |
 | [F30c](F30c/spec.md) | The handle change (split from F30b) | — | F30b | done |
 | [F31](F31/spec.md) | Bid log, share sheet, Winners | A8BidLog, V2Share, V2Winners | F27, F29 | todo |
-| [F32](F32/spec.md) | Notifications inbox and claim | V2Notifications, V2NotificationsEmpty, E1Confirm, … | F30 | todo |
+| [F32](F32/spec.md) | Notifications inbox and claim (F32a done; F32b open) | V2Notifications, V2NotificationsEmpty, E1Confirm, … | F30 | in_progress |
+| [F32a](F32a/spec.md) | Notifications inbox and the bell (split from F32) | — | F30 | done |
+| [F32b](F32b/spec.md) | The claim on the kit (split from F32) | — | F32a | todo |
 | [F33](F33/spec.md) | Login: welcome, phone, code, new account, logout | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F30, F31 | todo |
 | [F34](F34/spec.md) | Wallet, transactions, How it works, Fairness, Help | V2Wallet, V2Transactions, V2TransactionsEmpty, … | F30 | todo |
 | [F35](F35/spec.md) | Practice and stories | V2Practice, V2PracticeQuiz, V2PracticeDone, A5Intro, … | F28, F33 | todo |
