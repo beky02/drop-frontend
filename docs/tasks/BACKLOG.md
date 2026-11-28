@@ -53,6 +53,7 @@ touch. Proposed for F12. Not decided yet.
 | F23b | `2be1852` | quality Q1 MAJOR | the commit after `2be1852`, proven, not re-reviewed |
 | F27c | `70092d6` | quality Q1, Q2, live-clock L1 MAJOR | `cabf796` (Q1: a failed refetch after C4 keeps what it showed; Q2: a failed wallet read offers Try again; L1: the socket tests ported), proven, not re-reviewed. The real-backend join flow is written, not run (drop-backend down) |
 | F28a | the six-reviewer panel | MAJOR M1/Q1/L2, D1, D2, L1, S1/D3 and MINORs | `7b247ee`, `2bcd5b8`, `72223ca` (the bid toast once per answer; the leader block's own lead; the feed's 48 px link; the live join into the room with its toast), proven, not re-reviewed. Merged back after the revert via the revert-of-revert `7760db2` |
+| F29b | the six-reviewer panel | BLOCKERs S1=M2 (max spend missing), L1 (a stale moved start beat the snapshot), 1 more; MAJORs Q1, Q2 and 3 more | `01690dd`, each proven red then green; **three BLOCKER fixes not re-reviewed** (the owner's rule). Re-review: money, live-clock, quality on `features/wait/**` |
 
 ## 2. Waiting on someone outside this repo
 

@@ -1,7 +1,7 @@
 ---
 id: F29
 title: "Waiting room and result"
-status: in_progress # split into F29a (the result) and F29b (the waiting room) at the plan gate, 28 Nov 2026
+status: done # split into F29a (the result) and F29b (the waiting room) at the plan gate, 28 Nov 2026
 depends_on: [F24, F25, F27] # F27: its use-share.ts; same lane, runs after it
 lane: A # the PM moved it from lane B (28 Nov 2026)
 backend: [B19, B21, B25]
