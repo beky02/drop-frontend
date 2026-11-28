@@ -1,7 +1,7 @@
 ---
 id: F27c
 title: "You're in (C4) and the real-backend join flow"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F27b]
 lane: B # split from F27b at its plan gate (27 Nov 2026): F27 → F27a → F27b → F27c
 backend: [B20]
