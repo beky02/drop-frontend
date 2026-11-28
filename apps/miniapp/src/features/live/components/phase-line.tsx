@@ -78,7 +78,7 @@ export function PhaseBanner({
   );
   // It slides in, never under reduced motion (05-design-system §6); the kit's Banner doesn't move by itself.
   return (
-    <div className="motion-safe:animate-banner-in">
+    <div data-phase-banner className="motion-safe:animate-banner-in">
       <Banner
         tone="warn"
         text={t("phaseBanner", {

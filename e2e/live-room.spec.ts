@@ -80,6 +80,37 @@ test("AC7: the clock matches deadlineAt − serverNow within 250 ms, the phone's
   expect(Math.abs(shownMs - expectedMs)).toBeLessThanOrEqual(1_250);
 });
 
+// F28b AC3 (F20c's checks on the V2 room): with motion on (en) the clock pulses in its last 10 s and the `phase.soon`
+// banner slides in; under reduced motion (am, `screenUse`) neither moves — and `checkScreen()` fails anything running.
+for (const locale of LOCALES) {
+  test.describe(`motion in ${locale}`, () => {
+    test.use(screenUse(locale));
+    const moves = locale === "en";
+    test(`the last 10 s: the clock ${moves ? "pulses" : "stays still"} (${locale})`, async ({
+      page,
+      request,
+    }, testInfo) => {
+      await reachLiveState(page, request, testInfo, locale, "final"); // 8 s left
+      const clock = page.locator("[data-pulse]");
+      await expect(clock).toBeVisible();
+      await expect
+        .poll(() => clock.evaluate((el) => getComputedStyle(el).animationName))
+        .toBe(moves ? "clock-pulse" : "none");
+    });
+    test(`the phase banner ${moves ? "slides in" : "appears without moving"} (${locale})`, async ({
+      page,
+      request,
+    }, testInfo) => {
+      await reachLiveState(page, request, testInfo, locale, "banner-final");
+      const banner = page.locator("[data-phase-banner]");
+      await expect(banner).toBeVisible();
+      expect(await banner.evaluate((el) => getComputedStyle(el).animationName)).toBe(
+        moves ? "banner-in" : "none",
+      );
+    });
+  });
+}
+
 // Board V2Live: the three latest bids fit above the pinned bar at 360 × 800 on first paint, in both languages (review
 // D1: the "Full bid log ›" link's 48 px target no longer grows the feed's header).
 for (const locale of LOCALES) {
