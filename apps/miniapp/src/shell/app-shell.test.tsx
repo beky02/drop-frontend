@@ -126,15 +126,17 @@ describe("AppShell (F24b)", () => {
     await open("/drops/");
     const chip = await screen.findByRole("link", { name: "Wallet ETB 85" });
     expect(chip).toHaveAttribute("href", "/me/wallet/");
-    // No `unreadNotifications` from /me (not implemented yet, B22): no count.
-    expect(screen.getByRole("link", { name: "Notifications" })).toHaveAttribute(
+    // The mock's `/me` counts its inbox's unread notices (F32a: the sample's outbid and prize).
+    expect(screen.getByRole("link", { name: "Notifications, 2 new" })).toHaveAttribute(
       "href",
       "/me/notifications/",
     );
   });
 
   it("the bell's count is Me.unreadNotifications when the API sends it", async () => {
-    mock.db.me.unreadNotifications = 3;
+    // Three unread in the inbox: the mock's `/me` derives the count from it (F32a).
+    for (const notice of mock.db.notifications.slice(0, 3)) notice.readAt = null;
+    for (const notice of mock.db.notifications.slice(3)) notice.readAt = new Date().toISOString();
     await open("/");
     expect(await screen.findByRole("link", { name: "Notifications, 3 new" })).toBeInTheDocument();
   });

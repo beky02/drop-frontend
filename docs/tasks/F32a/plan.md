@@ -82,8 +82,9 @@ everything runs on the mocks, and live mode says "Coming soon".
 | — | `/me/notifications/` | loading | the GET held | `notifications-loading-{en,am}` |
 | — | `/me/notifications/` | error | scenario 500 | `notifications-error-{en,am}` |
 | — | `/me/notifications/` | offline | scenario NETWORK | `notifications-offline-{en,am}` |
-| — | `/me/notifications/` | Coming soon (live before B22) | scenario NOT_AVAILABLE_YET | `notifications-soon-{en,am}` |
-| V2Notifications | `/me/notifications/` | alerts Off | `newDropAlerts: false` | `notifications-alerts-off-{en,am}` |
+| — | `/me/notifications/` | Coming soon (live before B22) | the client's gate, which a mock build doesn't run: `notifications.test.tsx` only | — |
+
+The alerts line: On in `all` (the board's), Off in `unread` and the empty states (the sample's `newDropAlerts: false`).
 
 ## Files
 - `apps/miniapp/app/me/notifications/page.tsx`: the route.
@@ -96,8 +97,13 @@ everything runs on the mocks, and live mode says "Coming soon".
 - `packages/i18n/src/messages/notifications/{en,am}.json`.
 - `e2e/notifications.spec.ts`.
 - `apps/miniapp/src/routes.ts` (the row's `headingKey`), `apps/miniapp/src/lib/page-messages.ts` (the entry).
-- **Outside `owns`:** `packages/api/src/mocks/areas/me/handlers.ts` (D9, one line, F30's area, same lane);
-  `packages/api/src/index.ts` and `queries/index.ts` if the new exports need them.
+- **Outside `owns`** (all one-line or one-row changes):
+  - `packages/api/src/mocks/areas/me/handlers.ts`: D9, `GET /me`'s `unreadNotifications` from the inbox (F30's area,
+    same lane);
+  - `packages/api/src/mocks/contract.test.ts`: the sample's Me now has 2 unread (was 0);
+  - `packages/api/src/queries.test.ts`: the two new keys' rows in the user-scoped table;
+  - `packages/i18n/src/format.ts`: a `clock` date format ("8:00 PM", 12-hour) for `starting`'s `{time}`;
+  - `packages/api/src/mocks/areas/notifications/handlers.test.ts`: the mock inbox's own tests (in the area's folder).
 
 ## Acceptance criteria → tests
 | AC | test | how |
