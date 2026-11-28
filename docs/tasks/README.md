@@ -54,6 +54,10 @@ Owner's notes:
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
 - **PM, 28 Nov 2026 (lanes):** lane A: F29 (waiting room, result), then F31 (Winners, share); lane B: F30b. Contract 0.13.14 on main
   since F37 (aa17b22); the real-backend smoke passes 8/8 (`make seed-drop` first).
+- **Owner's notes (28 Nov 2026, F31):** Winners' search hint "Search by prize or code" (no phone, O23); Winners rows show
+  "Won with · {bids} bids" and the approved "Won for" with the winner's spend; the share sheet's "{when} · entry {entry}"
+  and "Join me in the {product} drop {when}. Entry is {entry}." approved (Amharic from the handoff, to the native
+  review). F31 splits: F31a (bid log, Winners), F31b (share sheet, the join-tick test).
 - **Owner's notes (28 Nov 2026, F32):** F32's 17 draft lines approved (`docs/tasks/F32/copy.md` on its branch; Amharic to the
   native review); a cancelled drop's inbox row ships its first half until a contract request adds the refunded amount;
   the call-back screen masks the claim's own `contactPhone` in the app. F32 splits: F32a (inbox, bell), F32b (claim).
