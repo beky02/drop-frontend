@@ -236,6 +236,8 @@ function Detail({
   );
 
   const setSheet = (next: Sheet) => {
+    // The sheet closed: an unconfirmed join no longer goes on by itself later (review Q6); the bar shows the drop.
+    if (!next) setUnconfirmed(false);
     const query = new URLSearchParams(params.toString());
     if (next) query.set("sheet", next);
     else query.delete("sheet");

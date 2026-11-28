@@ -347,6 +347,7 @@ const Room = memo(function Room({
   const sound = useDevicePrefs((prefs) => prefs.sound);
   useRoomFeedback({
     phaseKind,
+    phaseIndex,
     leading,
     otherLeads:
       snapshot.leaderHandle !== null && myHandle !== null && snapshot.leaderHandle !== myHandle,
@@ -359,10 +360,12 @@ const Room = memo(function Room({
   const detailsHref = dropHref("/drop", { id: dropId, code: product?.code ?? null });
 
   return (
-    // Any tap in the room lets its tones play (a WebView starts audio only after a gesture: room-sound).
+    // A tap in the room lets its tones play, while Me's "Sound effects" is on: a WebView starts audio only inside a
+    // gesture, which a touch's pointerdown isn't (click and pointerup are; review Q2). Not testable in jsdom.
     <main
       className="mx-auto flex h-dvh max-w-md flex-col bg-paper"
-      onPointerDownCapture={unlockSound}
+      onClickCapture={sound ? unlockSound : undefined}
+      onPointerUpCapture={sound ? unlockSound : undefined}
     >
       <EndWatch live={live} onChange={setEnded} />
       <RoomBar
@@ -423,6 +426,7 @@ const Room = memo(function Room({
               phaseKind={phaseKind}
               resetS={resetS}
               stale={off}
+              paused={snapshot.status === "PAUSED"}
               button={player?.button ?? { state: "syncing" }}
               hint={player?.hint ?? null}
               spend={player?.spend ?? null}

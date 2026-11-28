@@ -13,6 +13,8 @@ import { playTone } from "./room-sound";
 export interface RoomFeedbackInput {
   /** The phase's kind (the snapshot's, else REST's); null when neither says (B26 not served). */
   phaseKind: PhaseKind | null;
+  /** The phase's index (the live view's, else the snapshot's); null when unknown. */
+  phaseIndex: number | null;
   /** Both server answers say the user leads (room-state `isLeading`). */
   leading: boolean;
   /** The snapshot's leader is someone else (both handles known). */
@@ -23,23 +25,35 @@ export interface RoomFeedbackInput {
   who: string | null;
 }
 
-export function useRoomFeedback({ phaseKind, leading, otherLeads, sound, who }: RoomFeedbackInput) {
-  /** The last phase kind the room knew (an unknown one in between doesn't count as leaving it). */
-  const lastKind = useRef<PhaseKind | null>(null);
+export function useRoomFeedback({
+  phaseKind,
+  phaseIndex,
+  leading,
+  otherLeads,
+  sound,
+  who,
+}: RoomFeedbackInput) {
+  /**
+   * The furthest phase the room has seen: phases only go forward, so an older snapshot for a moment (FINAL → HOT →
+   * FINAL, review L1) or an unknown one in between (a resubscribe) isn't entering it again.
+   */
+  const furthest = useRef<number | null>(null);
   /** The user led, as far as the room knows: kept while the two answers disagree (neither the user nor another). */
   const led = useRef(leading);
   const owner = useRef(who);
 
   useEffect(() => {
-    if (phaseKind === null) return;
-    const before = lastKind.current;
-    lastKind.current = phaseKind;
-    if (before === null || before === phaseKind || !isFinalPhase(phaseKind)) return;
+    if (phaseKind === null || phaseIndex === null) return;
+    const before = furthest.current;
+    if (before !== null && phaseIndex <= before) return;
+    furthest.current = phaseIndex;
+    // The first phase the room knows is where it opened: nothing entered.
+    if (before === null || !isFinalPhase(phaseKind)) return;
     if (sound) {
       haptic("phase");
       playTone("phase");
     }
-  }, [phaseKind, sound]);
+  }, [phaseKind, phaseIndex, sound]);
 
   useEffect(() => {
     if (owner.current !== who) {

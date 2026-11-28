@@ -13,6 +13,7 @@ import {
 import { act, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useDevicePrefs } from "../../state/device-prefs";
 import { renderLiveRoom, serve } from "../../test/live-room";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 
@@ -178,6 +179,36 @@ describe("the live room from the server's state (F06a)", () => {
     expect(text(statusLine())).toBe("You were outbid. Bid back to lead.");
     expect(text(bar())).toBe("Bid back · ETB 15");
   });
+
+  it.each([
+    [true, [[[30, 80, 30]]]],
+    [false, []],
+  ] as const)(
+    "the room's feedback (F28b AC1): led, then another's bid → the outbid vibration; Sound effects %s",
+    async (sound, calls) => {
+      useDevicePrefs.setState({ sound });
+      try {
+        world();
+        serve(fake, DROP, [
+          story.snapshot(3412, AT),
+          story.you(3412, AT, {
+            isLeader: true,
+            bidsUsed: 5,
+            nextBidNumber: 6,
+            nextFeeSantim: 1500,
+          }),
+        ]);
+        await open();
+        expect(text(bar())).toBe("You're leading");
+        expect(vibrate).not.toHaveBeenCalled(); // opening while leading: nothing
+        act(() => fake.push(story.bid(3413, AT + 4))); // Meron_19's
+        await run(0);
+        expect(vibrate.mock.calls).toEqual(calls);
+      } finally {
+        useDevicePrefs.setState({ sound: true });
+      }
+    },
+  );
 
   it("the outbid `you` before the public bid (contract: either order): still announced (A3)", async () => {
     world();

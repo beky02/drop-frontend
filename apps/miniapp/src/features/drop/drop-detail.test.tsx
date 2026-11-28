@@ -207,6 +207,30 @@ describe("Detail's join sheet (F27b)", () => {
     expect(new Set(keys).size).toBe(1); // every send of this join, one key
   });
 
+  it("the sheet closed while the re-read is out: no move later without a tap (review Q6)", async () => {
+    let holding = false;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const room = await open(
+      `id=${galaxy}&sheet=join`,
+      (mock) => {
+        delete mock.db.myDrops[galaxy];
+      },
+      "en",
+      (path) => (holding && path === `/drops/${galaxy}` ? held : undefined),
+    );
+    room.use("join:LOST", { once: true });
+    room.use("join:NETWORK", { once: true });
+    holding = true;
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Pay ETB 10 & enter" }));
+    await run(3000);
+    fireEvent.click(within(sheet()).getByRole("button", { name: "Close" }));
+    act(() => release()); // the re-read lands after: registered
+    await run(1000);
+    expect(push).not.toHaveBeenCalled();
+    expect(useToasts.getState().toasts).toEqual([]);
+  });
+
   it("a refusal that charged nothing never goes on, even when the drop reads registered (joined elsewhere; M3)", async () => {
     const room = await open(`id=${galaxy}&sheet=join`, (mock) => {
       delete mock.db.myDrops[galaxy];

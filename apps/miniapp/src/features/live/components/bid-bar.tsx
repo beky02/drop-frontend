@@ -93,6 +93,7 @@ function TodayLine({ today }: { today: RoomToday }) {
 export function BidBar({
   remainingMs,
   stale,
+  paused = false,
   phaseKind,
   resetS,
   button,
@@ -108,6 +109,8 @@ export function BidBar({
   remainingMs: number | null;
   /** The clock isn't live (reconnecting, the socket stopped): shown dimmed, never as a live clock (TDD §9). */
   stale: boolean;
+  /** The drop is paused: its clock stands still, so it doesn't pulse. */
+  paused?: boolean;
   phaseKind: PhaseKind | null;
   resetS: number | null;
   button: RoomButton;
@@ -123,7 +126,9 @@ export function BidBar({
   failed?: { retry: () => void; busy: boolean } | null;
 }) {
   const live = useT("live");
-  const pulse = !stale && remainingMs !== null && remainingMs > 0 && remainingMs <= PULSE_MS;
+  // Not while the clock isn't live: reconnecting (stale) or the drop paused (the clock stopped, review L2).
+  const pulse =
+    !stale && !paused && remainingMs !== null && remainingMs > 0 && remainingMs <= PULSE_MS;
   return (
     <section className="shrink-0 rounded-t-sheet bg-white px-s-7 pt-s-6 pb-[calc(var(--spacing-s-7)+env(safe-area-inset-bottom))] shadow-sheet">
       <div className="flex flex-col gap-s-4">

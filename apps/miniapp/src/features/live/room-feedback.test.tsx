@@ -17,6 +17,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const base: RoomFeedbackInput = {
   phaseKind: "HOT",
+  phaseIndex: 2,
   leading: false,
   otherLeads: true,
   sound: true,
@@ -33,6 +34,7 @@ describe("useRoomFeedback (F28 AC8)", () => {
     expect(vibrate).not.toHaveBeenCalled();
     hook.rerender({ ...base, leading: false, otherLeads: true });
     expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(vibrate).toHaveBeenCalledWith([30, 80, 30]); // the outbid pattern
     expect(sound.playTone).toHaveBeenCalledWith("outbid");
     hook.rerender({ ...base, leading: false, otherLeads: true }); // the same state again: nothing more
     expect(vibrate).toHaveBeenCalledTimes(1);
@@ -42,38 +44,38 @@ describe("useRoomFeedback (F28 AC8)", () => {
   it("with sound off: no vibration and no tone, outbid or a new phase", () => {
     const hook = room({ leading: true, otherLeads: false, sound: false });
     hook.rerender({ ...base, leading: false, otherLeads: true, sound: false });
-    hook.rerender({ ...base, phaseKind: "FINAL", sound: false });
+    hook.rerender({ ...base, phaseKind: "FINAL", phaseIndex: 3, sound: false });
     expect(vibrate).not.toHaveBeenCalled();
     expect(sound.playTone).not.toHaveBeenCalled();
   });
 
   it.each(["FINAL", "LAST"] as const)("entering %s: a vibration and the phase tone", (kind) => {
-    const hook = room({ phaseKind: kind === "LAST" ? "FINAL" : "HOT" });
-    hook.rerender({ ...base, phaseKind: kind });
+    const hook = room(kind === "LAST" ? { phaseKind: "FINAL", phaseIndex: 3 } : {});
+    hook.rerender({ ...base, phaseKind: kind, phaseIndex: kind === "LAST" ? 4 : 3 });
     expect(vibrate).toHaveBeenCalledTimes(1);
     expect(sound.playTone).toHaveBeenCalledWith("phase");
   });
 
   it("opening the room already in FINAL, or already outbid, says nothing", () => {
-    room({ phaseKind: "FINAL", leading: false, otherLeads: true });
+    room({ phaseKind: "FINAL", phaseIndex: 3, leading: false, otherLeads: true });
     expect(vibrate).not.toHaveBeenCalled();
     expect(sound.playTone).not.toHaveBeenCalled();
   });
 
   it("no kind known yet (B26 not served) and then HOT: nothing; a kind lost and back to FINAL isn't a new phase", () => {
-    const hook = room({ phaseKind: null });
-    hook.rerender({ ...base, phaseKind: "HOT" });
+    const hook = room({ phaseKind: null, phaseIndex: null });
+    hook.rerender({ ...base, phaseKind: "HOT", phaseIndex: 2 });
     expect(vibrate).not.toHaveBeenCalled();
-    const final = room({ phaseKind: "FINAL" });
-    final.rerender({ ...base, phaseKind: null }); // a resubscribe: no snapshot kind for a moment
-    final.rerender({ ...base, phaseKind: "FINAL" });
+    const final = room({ phaseKind: "FINAL", phaseIndex: 3 });
+    final.rerender({ ...base, phaseKind: null, phaseIndex: null }); // a resubscribe: no snapshot kind for a moment
+    final.rerender({ ...base, phaseKind: "FINAL", phaseIndex: 3 });
     expect(vibrate).not.toHaveBeenCalled();
   });
 
   it("HOT, the kind lost for a moment (a resubscribe), then FINAL: that is entering FINAL", () => {
-    const hook = room({ phaseKind: "HOT" });
-    hook.rerender({ ...base, phaseKind: null });
-    hook.rerender({ ...base, phaseKind: "FINAL" });
+    const hook = room({ phaseKind: "HOT", phaseIndex: 2 });
+    hook.rerender({ ...base, phaseKind: null, phaseIndex: null });
+    hook.rerender({ ...base, phaseKind: "FINAL", phaseIndex: 3 });
     expect(vibrate).toHaveBeenCalledTimes(1);
     expect(sound.playTone).toHaveBeenCalledWith("phase");
   });
@@ -91,6 +93,15 @@ describe("useRoomFeedback (F28 AC8)", () => {
     hook.rerender({ ...base, leading: false, otherLeads: true, who: "Abel_77" });
     expect(vibrate).not.toHaveBeenCalled();
     expect(sound.playTone).not.toHaveBeenCalled();
+  });
+
+  it("an older snapshot for a moment (FINAL → HOT → FINAL): entered once, by the furthest phase (review L1)", () => {
+    const hook = room({ phaseKind: "HOT", phaseIndex: 2 });
+    hook.rerender({ ...base, phaseKind: "FINAL", phaseIndex: 3 });
+    hook.rerender({ ...base, phaseKind: "HOT", phaseIndex: 2 });
+    hook.rerender({ ...base, phaseKind: "FINAL", phaseIndex: 3 });
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(vibrate).toHaveBeenCalledWith(60); // the phase pattern
   });
 
   it("the lead moving between two other bidders isn't the user being outbid", () => {

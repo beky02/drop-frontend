@@ -64,12 +64,28 @@ describe("room-sound (F28b D2)", () => {
     expect(FakeContext.made).toBe(1); // one context for the page
   });
 
-  it("audio still suspended (the WebView refused): nothing plays, nothing throws", () => {
+  it("the WebView refuses to start audio: still suspended, nothing plays, no unhandled rejection (review Q3)", async () => {
+    let resumed = 0;
+    vi.stubGlobal(
+      "AudioContext",
+      vi.fn(function () {
+        ctx = new FakeContext();
+        // A plain function: vi.fn would itself handle the rejection it tracks.
+        ctx.resume = (async () => {
+          resumed += 1;
+          throw new Error("NotAllowedError");
+        }) as never;
+        return ctx;
+      }),
+    );
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
     unlockSound();
-    ctx!.resume = vi.fn(async () => {
-      throw new Error("NotAllowedError");
-    });
-    ctx!.state = "suspended";
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+    expect(resumed).toBe(1);
+    expect(ctx!.state).toBe("suspended");
     expect(() => playTone("phase")).not.toThrow();
     expect(ctx!.started).toEqual([]);
   });
