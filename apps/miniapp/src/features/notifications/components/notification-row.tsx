@@ -101,10 +101,14 @@ export function useNoticeView(): (notice: Notice, nowMs: number) => NoticeView {
           );
         case "DROP_CANCELLED":
           if (!product) return generic;
-          // The refund's amount isn't in the notice: the approved line's first half (the owner, 28 Nov 2026; request 023).
+          // The refund from the notice (request 023, 0.13.19: that player's `refundedSantim`) in money-copy's approved
+          // line; 0 (a free entry with no bids) or none names no amount: the line's first half.
           return {
             icon: "refund",
-            title: t("refund", { product }),
+            title:
+              params.amountSantim !== undefined && params.amountSantim > 0
+                ? t("refund", { product, refund: etb(params.amountSantim) })
+                : t("cancelled", { product }),
             sub: null,
             href: "/me/transactions/?group=REFUND",
           };

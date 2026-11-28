@@ -7,8 +7,7 @@ import { holdRequests } from "./welcome";
 import { otherTypeNotices } from "../packages/api/src/mocks/areas/notifications/fixtures";
 
 // H3 Notifications (F32a AC 4): every state in en and am at 360×800, each ending in checkScreen(), in a mock build (the
-// plan's Screens and states table). The mock is set while every request is held, then released. Live mode's "Coming
-// soon" needs the client's B22 gate, which a mock build doesn't run: notifications.test.tsx covers it.
+// plan's Screens and states table). The mock is set while every request is held, then released.
 
 const STATES = ["all", "unread", "empty", "unread-empty", "loading", "error", "offline"] as const;
 type State = (typeof STATES)[number];

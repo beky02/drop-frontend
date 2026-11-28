@@ -57,7 +57,8 @@ describe("NotificationRow (F32a AC 1)", () => {
     ],
     DROP_STARTING: ["Galaxy A17 starts at 11:20 AM", "You're in"],
     WINNER_ANNOUNCED: ['Abel_77 won the LG 55" TV', "See how it was won"],
-    DROP_CANCELLED: ["Galaxy A17 drop was cancelled", null],
+    // Request 023 (0.13.19): the refund in the notice; money-copy's approved line.
+    DROP_CANCELLED: ["Galaxy A17 drop was cancelled · ETB 15 is back in your balance", null],
     DROP_POSTPONED: [
       'LG 55" TV moved to Today, 5:14 PM',
       "Your entry carries over and isn't refunded",
@@ -75,9 +76,21 @@ describe("NotificationRow (F32a AC 1)", () => {
       expect(screen.getByText(title)).toBeInTheDocument();
       const lines = text();
       if (sub) expect(lines).toContain(`${sub} · `);
-      else expect(lines).not.toContain(" · ");
+      // No sub: nothing but the time after the title (the refund's title has its own " · ").
+      else expect(lines.replace(title, "")).not.toContain(" · ");
       unmount();
     }
+  });
+
+  it("a cancelled drop with nothing to refund (amountSantim 0, a free entry with no bids) names no amount (request 023)", () => {
+    const free = { ...of("DROP_CANCELLED"), params: { amountSantim: 0 } };
+    const { unmount } = show(free);
+    expect(screen.getByText("Galaxy A17 drop was cancelled")).toBeInTheDocument();
+    expect(text()).not.toMatch(/ETB|back in your balance/);
+    unmount();
+    // Amharic: money-copy's line, the amount formatted at render.
+    show(of("DROP_CANCELLED"), "am");
+    expect(text()).toContain("የGalaxy A17 ጨረታ ተሰርዟል · ETB 15 ወደ ቀሪ ሂሳብዎ ተመልሷል");
   });
 
   it("writes each type in am too: its own line with the API's names, never the English or a key", () => {
