@@ -21,11 +21,21 @@ const keys = {
 /** `me`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
 export const mePart = { keys, spectatorRoots: [] } satisfies QueryPart;
 
-/** `GET /me`: profile, limits, today's spend, preferences (the locale), break status, onboarding (B22). */
+/** How often an open page reads `/me` again (F32a): the contract's "refetch on focus and every 60 s" for the bell. */
+export const ME_REFETCH_MS = 60_000;
+
+/**
+ * `GET /me`: profile, limits, today's spend, preferences (the locale), break status, onboarding, and the bell's
+ * `unreadNotifications` (B22). Phase 1 has no live updates for it, so every reader follows the server: on each return to
+ * the app (`"always"`: the shell reads it with `staleTime: Infinity`) and every 60 s while the page is visible, only
+ * while a reader is enabled (signed in). The fetches dedupe. A read call invalidates it too (H3, F32a).
+ */
 export function meQuery(api: ApiClient) {
   return queryOptions({
     queryKey: keys.me,
     queryFn: ({ signal }) => unwrap(api.GET("/me", { signal })),
+    refetchOnWindowFocus: "always",
+    refetchInterval: ME_REFETCH_MS,
   });
 }
 

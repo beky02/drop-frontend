@@ -6,6 +6,7 @@ export const REQUESTS = {
   "POST /me/notifications/read": (c) =>
     c.POST("/me/notifications/read", {
       params: { header: key() },
-      body: { all: true, upTo: "2026-11-26T12:00:00.000Z" },
+      // The newest of the sample's notices (fixtures.ts): `upTo` is a notice's id.
+      body: { all: true, upTo: "e0000000-0000-4000-8000-000000000001" },
     }),
 } satisfies Record<keyof typeof OPERATIONS, Send>;

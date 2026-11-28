@@ -1,4 +1,4 @@
-// The user's notifications inbox (`/me/notifications`, 0.13.0, B22): an empty inbox here; F32 fills it.
+// The user's notifications inbox (`/me/notifications`, 0.13.0, B22; F32a): the sample's notices and their read marks.
 import type { AreaOperations } from "../../operations";
 
 export const OPERATIONS = {
