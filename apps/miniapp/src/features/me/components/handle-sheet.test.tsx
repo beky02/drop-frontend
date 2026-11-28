@@ -13,6 +13,12 @@ import { useToasts } from "../../../state/toasts";
 import { holdRequests } from "../../../test/screen";
 import { renderLiveRoom } from "../../../test/live-room";
 import { MeScreen } from "../me-screen";
+import { meQuery } from "@drop/api";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import type { RouteDeps } from "../../../test/live-room";
+import { LiveSlotsProvider } from "../../drops/live-slots";
+import { HandleSheet } from "./handle-sheet";
 
 let search = new URLSearchParams("sheet=handle");
 const replace = vi.fn();
@@ -89,6 +95,7 @@ const lineOf = (field: HTMLElement) =>
   document.getElementById(field.getAttribute("aria-describedby") ?? "")?.textContent ?? null;
 
 const renames = (mock: Mock) => mock.log.filter((entry) => entry.op === "PATCH /me/handle");
+const keysOf = (mock: Mock) => renames(mock).map((entry) => entry.idempotencyKey);
 const checks = (mock: Mock) => mock.log.filter((entry) => entry.op === "GET /handles/check");
 const meReads = (mock: Mock) => mock.log.filter((entry) => entry.op === "GET /me").length;
 /** A real second tap: the kit Button latches a double tap into one (TAP_LATCH_MS). */
@@ -154,6 +161,11 @@ describe("the rename sheet (F30c)", () => {
       ["Li", "Use at least 3 characters."],
       ["L".repeat(17), "Use at most 16 characters."],
       ["Selam0911223344", "This nickname isn't allowed. Try another."],
+      // A phone number being typed: digit-led, or in another digit set, is the rule's BAD_CHARACTERS at once.
+      ["0911", "Use letters, numbers and _ only, starting with a letter."],
+      ["+25191", "Use letters, numbers and _ only, starting with a letter."],
+      ["Selam\u0660\u0669\u0661\u0661", "Use letters, numbers and _ only, starting with a letter."],
+      ["Selam-42", "Use letters, numbers and _ only, starting with a letter."],
     ] as const) {
       sheet.type(value);
       await waitFor(() => expect(lineOf(sheet.field)).toBe(line));
@@ -163,7 +175,8 @@ describe("the rename sheet (F30c)", () => {
   });
 
   it.each([
-    ["Selam-42", "Use letters, numbers and _ only, starting with a letter."],
+    // Letters the client can't tell from the rule's (é isn't one): the server's BAD_CHARACTERS.
+    ["Séla_42", "Use letters, numbers and _ only, starting with a letter."],
     ["Selamሰላም", "Use Amharic or English letters, not both."],
   ])("the server's reason for %s has its own line", async (value, line) => {
     const sheet = await openSheet();
@@ -204,7 +217,7 @@ describe("the rename sheet (F30c)", () => {
 
   it.each([
     ["en", "You can change your nickname again from Dec 20, 2:45 PM."],
-    ["am", "ቅጽል ስምዎን እንደገና መቀየር የሚችሉት ከ"],
+    ["am", "ቅጽል ስምዎን እንደገና መቀየር የሚችሉት ከዲሴም 20 2:45 ከሰዓት ጀምሮ ነው።"],
   ] as const)(
     "TOO_SOON (%s) says when, from nextChangeAt in the locale and Addis time; Save stays off",
     async (locale, line) => {
@@ -218,13 +231,46 @@ describe("the rename sheet (F30c)", () => {
       });
       act(() => save().click());
       const alert = await within(sheet.dialog).findByRole("alert");
-      expect(alert.textContent).toContain(line);
-      if (locale === "am") expect(alert.textContent).not.toContain("Dec");
+      expect(alert.textContent).toBe(line);
+      // Wait for the check's answer first (Save is off while a check runs, review Q7): free, yet Save stays off.
       sheet.type("Lidya_8");
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await waitFor(() =>
+        expect(lineOf(sheet.field)).toBe(
+          locale === "am" ? "ይህ ቅጽል ስም ነፃ ነው" : "This nickname is free",
+        ),
+      );
       expect(isOff(save())).toBe(true);
     },
   );
+
+  it("a TOO_SOON without its date still keeps Save off and says the rule (review Q6)", async () => {
+    const sheet = await openSheet();
+    await typeFree(sheet);
+    // A 409 the contract says can't happen (`nextChangeAt` is "always present with it"): answered once, by hand.
+    const real = sheet.mock.fetch;
+    Object.assign(sheet.mock, {
+      fetch: (request: Request) => {
+        if (request.method !== "PATCH" || !request.url.endsWith("/me/handle")) return real(request);
+        Object.assign(sheet.mock, { fetch: real });
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              type: "about:blank",
+              title: "Too soon",
+              status: 409,
+              code: "HANDLE_CHANGE_TOO_SOON",
+            }),
+            { status: 409, headers: { "Content-Type": "application/problem+json" } },
+          ),
+        );
+      },
+    });
+    act(() => sheet.button("Save").click());
+    expect(await within(sheet.dialog).findByRole("alert")).toHaveTextContent(
+      "You can change it once every 30 days. Changing only capital letters counts too.",
+    );
+    expect(isOff(sheet.button("Save"))).toBe(true);
+  });
 
   it("TOO_SOON up front from Me.handleChangeableAt (B22), before any tap", async () => {
     const sheet = await openSheet({
@@ -240,24 +286,128 @@ describe("the rename sheet (F30c)", () => {
     expect(isOff(sheet.button("Save"))).toBe(true);
   });
 
-  it("nothing says changed before the 200; then /me is read again and the card shows the server's nickname (never patched)", async () => {
+  it("nothing says changed before the 200 and /me's re-read; the card shows what /me says, never the 200's (not patched)", async () => {
     const gate = holdRequests("/me/handle");
     const sheet = await openSheet({ delay: gate.delay });
     await typeFree(sheet);
-    const readsBefore = meReads(sheet.mock);
+    const card = () =>
+      screen
+        .getAllByText(/^(Selam_42|Lidya_7|Lidya_9)$/, { selector: "span" })
+        .map((node) => node.textContent);
     act(() => sheet.button("Save").click());
-    await waitFor(() => expect(renames(sheet.mock)).toHaveLength(0));
     await waitFor(() => expect(sheet.button(/^Save/)).toHaveAttribute("aria-busy", "true"));
-    expect(screen.queryByText("Lidya_7", { selector: "span" })).toBeNull();
+    expect(card()).toEqual(["Selam_42"]);
+    // The 200 arrives; `/me`'s re-read is held: still busy, nothing said, the card unchanged (no patch from the 200).
+    const readsBefore = meReads(sheet.mock);
+    gate.unhold("/me/handle");
+    gate.hold("/me");
+    act(() => gate.release());
+    await waitFor(() => expect(renames(sheet.mock)).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(sheet.button(/^Save/)).toHaveAttribute("aria-busy", "true");
     expect(toastTitles()).toEqual([]);
+    expect(card()).toEqual(["Selam_42"]);
+    // The server says another nickname by the time `/me` answers: the card shows the server's, never the 200's.
+    sheet.mock.db.me.handle = "Lidya_9";
     act(() => gate.release());
     await waitFor(() => expect(toastTitles()).toEqual(["Nickname changed"]));
-    expect(meReads(sheet.mock)).toBeGreaterThan(readsBefore);
     expect(replace).toHaveBeenCalledWith("/me/");
-    expect(await screen.findByText("Lidya_7", { selector: "span" })).toBeVisible();
+    await waitFor(() => expect(card()).toEqual(["Lidya_9"]));
+    expect(meReads(sheet.mock)).toBe(readsBefore + 1);
   });
 
-  const keysOf = (mock: Mock) => renames(mock).map((entry) => entry.idempotencyKey);
+  it("the rename landed but both answers were lost: /me's re-read says so, and the sheet finishes as saved, no failure line", async () => {
+    const gate = holdRequests();
+    const sheet = await openSheet({ delay: gate.delay });
+    await typeFree(sheet);
+    use(sheet.mock, "handle:LOST");
+    gate.hold("/me");
+    act(() => sheet.button("Save").click());
+    // The send and its resend with the key: both renamed (once) and lost. `/me`'s re-read is held.
+    await waitFor(() => expect(renames(sheet.mock)).toHaveLength(2));
+    expect(new Set(keysOf(sheet.mock)).size).toBe(1);
+    // As in live mode until B22: `/me` without `handleChangeableAt`, so no too-soon line covers anything.
+    delete sheet.mock.db.me.handleChangeableAt;
+    act(() => gate.release());
+    await waitFor(() => expect(toastTitles()).toEqual(["Nickname changed"]));
+    expect(replace).toHaveBeenCalledWith("/me/");
+    expect(sheet.mock.db.formerHandles).toEqual(["Selam_42"]);
+    // The URL keeps the sheet open in this test (replace is a mock): it says no failure.
+    expect(within(sheet.dialog).queryByRole("alert")).toBeNull();
+  });
+
+  it("can't be closed while the rename is on its way: the answer is never hidden (review Q5)", async () => {
+    const gate = holdRequests("/me/handle");
+    const sheet = await openSheet({ delay: gate.delay });
+    await typeFree(sheet);
+    act(() => sheet.button("Save").click());
+    await waitFor(() => expect(sheet.button(/^Save/)).toHaveAttribute("aria-busy", "true"));
+    act(() => within(sheet.dialog).getByRole("button", { name: "Close" }).click());
+    expect(replace).not.toHaveBeenCalled();
+    act(() => gate.release());
+    await waitFor(() => expect(toastTitles()).toEqual(["Nickname changed"]));
+  });
+
+  /** The sheet alone, opened and closed by a button (Me opens it from the URL). */
+  function Toggled({ api, session }: RouteDeps) {
+    const me = useQuery(meQuery(api));
+    const [open, setOpen] = useState(true);
+    return (
+      <LiveSlotsProvider>
+        <button type="button" onClick={() => setOpen((now) => !now)}>
+          toggle
+        </button>
+        {me.data ? (
+          <HandleSheet
+            open={open}
+            onClose={() => setOpen(false)}
+            me={me.data}
+            api={api}
+            session={session}
+          />
+        ) : null}
+      </LiveSlotsProvider>
+    );
+  }
+
+  it("each opening starts afresh: no earlier answer, nickname or key; closed, it checks nothing (review Q3, Q4)", async () => {
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    delete mock.db.myDrops[FIXTURE_IDS.galaxy];
+    await renderLiveRoom(fake, {
+      mock,
+      mocked: true,
+      copy: PAGE_MESSAGES.me,
+      route: (deps) => <Toggled {...deps} />,
+    });
+    let dialog = await screen.findByRole("dialog", { name: "Change your nickname" });
+    let field = within(dialog).getByRole("textbox");
+    fireEvent.change(field, { target: { value: "Lidya_7" } });
+    await waitFor(() => expect(lineOf(field)).toBe("This nickname is free"));
+    use(mock, "handle:HANDLE_LOCKED_LIVE", { once: true });
+    act(() => within(dialog).getByRole("button", { name: "Save" }).click());
+    await within(dialog).findByRole("alert");
+    // A new nickname typed, then shut before its 400 ms: no check goes out while it's closed.
+    fireEvent.change(field, { target: { value: "Lidya_8" } });
+    const toggle = screen.getByRole("button", { name: "toggle", hidden: true });
+    act(() => toggle.click());
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(checks(mock).map((entry) => entry.query.handle)).not.toContain("Lidya_8");
+    const checksBefore = checks(mock).length;
+    act(() => toggle.click());
+    dialog = await screen.findByRole("dialog", { name: "Change your nickname" });
+    field = within(dialog).getByRole("textbox");
+    expect(field).toHaveValue("Selam_42");
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    expect(checks(mock).length).toBe(checksBefore);
+    fireEvent.change(field, { target: { value: "Lidya_7" } });
+    await waitFor(() => expect(lineOf(field)).toBe("This nickname is free"));
+    await nextTap();
+    act(() => within(dialog).getByRole("button", { name: "Save" }).click());
+    await waitFor(() => expect(toastTitles()).toEqual(["Nickname changed"]));
+    const keys = keysOf(mock);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
 
   it("no answer: the same key on its own resend and on Try again, and /me is read again", async () => {
     const sheet = await openSheet();

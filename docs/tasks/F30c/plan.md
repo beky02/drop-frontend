@@ -26,7 +26,7 @@ After the 200, `/me` is read again and the card shows the server's handle; nothi
   - `features/handle/`: `NicknameField` and `useHandleCheck` (the 400 ms debounce, the reason to a line, a client
     pre-check only of what the contract states: the lengths from `config.handle`, 6+ digits);
   - `checkHandleQuery` in `queries/auth.ts`, with the auth mode in its key;
-  - the mock's rule in `mocks/areas/auth/handle-rule.ts` (check, rename and later sign-up).
+  - the mock's rule in `mocks/areas/auth/store.ts` (check, rename and later sign-up; an area keeps five files).
   - F33 adds the Signup-Token mode and Suggest (`trailing`).
 - **D4: the key** (rule 5, the contract's "an error is never stored, so a retry decides again"):
   - created at the tap;
@@ -34,9 +34,11 @@ After the 200, `/me` is read again and the card shows the server's handle; nothi
     own; then Try again sends the same key);
   - dropped once the typed name changes (the same key with another body is 422) and after any coded answer;
   - after no answer `/me` is read again (the rename may have landed).
-- **D5: the client pre-check** sends no request for what `config.handle` already rules out (shorter than `minLength`,
-  longer than `maxLength`, 6+ digits → NOT_ALLOWED). Everything else is the server's `reason`. A typed phone number
-  never reaches a query string (privacy, the lead's risk).
+- **D5: the client pre-check** sends no request for what the rule surely refuses, in the contract's order (review
+  SEC1): shorter than `minLength`, longer than `maxLength`; a character no handle can have (not a letter, 0–9 or `_`,
+  or no letter first: a digit-led string, `+`, another digit set) → BAD_CHARACTERS; 6+ digits → NOT_ALLOWED
+  (MIXED_SCRIPTS when Latin and Ethiopic letters are both there). Letters the client can't place (é) go to the server.
+  A typed phone number never reaches a query string (privacy, the lead's risk).
 - **D6: your own nickname exactly** sends no check (the server would say TAKEN): `me.nickSame`, and Save stays off. A
   case-only change of it is checked and may be saved (it counts as a rename: O13).
 - **D7: TOO_SOON up front** only from `Me.handleChangeableAt` when the server sends it (B22's mark: absent in live
@@ -47,6 +49,11 @@ After the 200, `/me` is read again and the card shows the server's handle; nothi
 - **D9: after the 200** the sheet stays busy until `/me`'s re-read lands, then closes with a toast (`me.nickSaved`); the
   card shows the server's handle. Nothing is patched (rule 2).
 - **D10: no Suggest** in the rename sheet (my default, asked); F33 builds it.
+- **D11: after the review (28 Nov):**
+  - each opening mounts a fresh sheet (no earlier line or key), and a shut sheet checks nothing;
+  - the sheet can't close while the rename is on its way;
+  - a send with no answer whose `/me` re-read has the sent nickname is saved (rule 2: `/me` decides);
+  - a TOO_SOON without its date keeps Save off and repeats the rule (`me.nickRule`).
 
 ## Design
 - **Contract:** `PATCH /me/handle` (200 `{handle, handleChangeableAt}`; 409 HANDLE_TAKEN | HANDLE_CHANGE_TOO_SOON
@@ -60,7 +67,7 @@ After the 200, `/me` is read again and the card shows the server's handle; nothi
   - `queries/me.ts`: `patchHandle(api, handle, key)`.
 - **Mocks** (the contract's order):
   - a key's stored 200 first (respond.ts already replays);
-  - then the rule (`handle-rule.ts`: length, characters, one script, 6+ digits, a few blocked words);
+  - then the rule (`auth/store.ts` `handleReason`: length, characters, one script, 6+ digits; no blocked words for the demo, as drop-backend);
   - LOCKED_LIVE (a joined drop LIVE or PAUSED, or SCHEDULED within 60 s of its start);
   - your own exact handle (TAKEN);
   - TOO_SOON (`db.me.handleChangeableAt` in the future → `nextChangeAt`);
@@ -93,7 +100,7 @@ After the 200, `/me` is read again and the card shows the server's handle; nothi
 ## Screens and states
 | frame | route or sheet | state | how | screenshot |
 | --- | --- | --- | --- | --- |
-| V2Me | /me | the ✎ on the card | default sample | me-handle-edit |
+| V2Me | /me | the ✎ on the card | default sample | every me-* shot (e.g. me-handle-saved) |
 | (none; V2MeLanguage's chrome) | ?sheet=handle | idle (own nickname, the rule) | open the sheet | me-handle-idle |
 | — | ?sheet=handle | checking | hold `/handles/check` | me-handle-checking |
 | — | ?sheet=handle | free | type a free name | me-handle-free |

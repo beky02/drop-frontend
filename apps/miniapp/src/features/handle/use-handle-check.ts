@@ -29,13 +29,28 @@ export type HandleCheck =
   /** The check didn't answer (offline, busy): no line; the rename decides. */
   | { kind: "unknown" };
 
-/** What the contract states and `/config` gives, checked here: the lengths (code points) and 6+ digits. */
+/** Only letters, the digits 0–9 and `_` can be in a handle, and a letter first (the contract's BAD_CHARACTERS). */
+const NOT_A_LETTER_FIRST = /^[^\p{L}]/u;
+const OUTSIDE_THE_RULE = /[^\p{L}0-9_]/u;
+const LATIN = /[A-Za-z]/;
+const ETHIOPIC = /\p{Script=Ethiopic}/u;
+
+/**
+ * What the contract states and `/config` gives, checked here in the contract's order, so a typed phone number never
+ * reaches a query string (security SEC1): the lengths (code points), then a character no handle can have (not a letter,
+ * 0–9 or `_`, or no letter first: a digit-led string, `+`, another digit set), then 6+ digits (MIXED_SCRIPTS first when
+ * a name has Latin and Ethiopic letters too). Letters the client can't place (é) go to the server, which decides.
+ */
 export function precheck(handle: string, rule: Pick<TextRule, "minLength" | "maxLength">) {
   const length = [...handle].length;
   if (length < rule.minLength) return "TOO_SHORT" as const;
   if (length > rule.maxLength) return "TOO_LONG" as const;
+  if (NOT_A_LETTER_FIRST.test(handle) || OUTSIDE_THE_RULE.test(handle))
+    return "BAD_CHARACTERS" as const;
   if ([...handle].filter((c) => c >= "0" && c <= "9").length > MAX_DIGITS)
-    return "NOT_ALLOWED" as const;
+    return LATIN.test(handle) && ETHIOPIC.test(handle)
+      ? ("MIXED_SCRIPTS" as const)
+      : ("NOT_ALLOWED" as const);
   return null;
 }
 

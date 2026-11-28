@@ -1017,6 +1017,12 @@ describe("the mock's log (F23, security review SEC1)", () => {
       mock.log.filter((entry) => entry.op.startsWith("POST /auth/")).map((entry) => entry.body),
     );
     expect(bodies).not.toMatch(/\+251911234567|123456|mock-signup-token/);
+    // 0.13.16: a claim's typed name is never kept either (security SEC2).
+    await api.POST("/awards/{dropId}/claim", {
+      params: { path: { dropId: won }, header: key() },
+      body: { contactPhone: "+251911000042", recipientName: "Selam Tesfaye Abebe" },
+    });
+    expect(JSON.stringify(mock.log.map((entry) => entry.body))).not.toContain("Tesfaye Abebe");
     expect(bodies).toContain("+251 9•• ••• •67");
   });
 });

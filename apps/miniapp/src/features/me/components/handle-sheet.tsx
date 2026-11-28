@@ -5,12 +5,12 @@
 // one is free (features/handle). Save renames it (`PATCH /me/handle`, one key per tap: handle-sheet-save.ts); every
 // refusal has its own line, and nothing says the nickname changed until the server has said so and `/me` is read
 // again: then the sheet closes with a toast and the card shows the server's nickname (rule 2).
-import { toProblem, type ApiClient, type Schemas } from "@drop/api";
+import { isOutcomeUnknown, toProblem, type ApiClient, type Schemas } from "@drop/api";
 import { serverNowMs } from "@drop/core-ts";
 import { useFormatDate, useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
 import { Button, Sheet } from "@drop/ui/kit";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useConfig } from "../../../config/use-config";
 import type { Session } from "../../../lib/session";
 import { useToasts } from "../../../state/toasts";
@@ -34,19 +34,29 @@ function useChangeableAt(me: Me): string | null {
     : null;
 }
 
-export function HandleSheet({
-  open,
-  onClose,
-  me,
-  api,
-  session,
-}: {
+type SheetProps = {
   open: boolean;
   onClose: () => void;
   me: Me;
   api: ApiClient;
   session: Session;
-}) {
+};
+
+/**
+ * Each opening mounts a fresh sheet (review Q3): the nickname the server has now, no earlier answer, line or key. The
+ * count moves while rendering (React's "adjust state on a prop change"), never from an effect.
+ */
+export function HandleSheet(props: SheetProps) {
+  const [openings, setOpenings] = useState(props.open ? 1 : 0);
+  const [wasOpen, setWasOpen] = useState(props.open);
+  if (props.open !== wasOpen) {
+    setWasOpen(props.open);
+    if (props.open) setOpenings((count) => count + 1);
+  }
+  return <OpenedSheet key={openings} {...props} />;
+}
+
+function OpenedSheet({ open, onClose, me, api, session }: SheetProps) {
   const t = useT("me");
   const auth = useT("auth");
   const common = useT("common");
@@ -62,31 +72,26 @@ export function HandleSheet({
       onClose();
     },
   });
-  const { clear } = save;
-  // Each opening starts from the nickname the server has now (set while rendering, as React's "adjust state on a prop
-  // change"), with no earlier answer or key.
-  const [shown, setShown] = useState(open);
-  if (open !== shown) {
-    setShown(open);
-    if (open) setValue(me.handle);
-  }
-  useEffect(() => {
-    if (open) clear();
-  }, [open, clear]);
-
-  const check = useHandleCheck(api, value, { own: me.handle, rule });
+  // Shut, it checks nothing (review Q4): your own nickname is never sent.
+  const check = useHandleCheck(api, open ? value : me.handle, { own: me.handle, rule });
   const changeableAt = useChangeableAt(me);
 
   // The last answer: a refusal of this nickname shows under the field; the others under it all.
-  const problem = save.error ? toProblem(save.error) : null;
+  // An answer lost after the rename landed is no failure: `/me` has the nickname sent (review Q1).
+  const landed = save.sentHandle === me.handle && isOutcomeUnknown(save.error);
+  const problem = save.error && !landed ? toProblem(save.error) : null;
   const forThis = save.sentHandle === value;
   let fieldError: string | undefined;
   let line: string | null = null;
   let soonUntil = changeableAt;
+  let soonUndated = false;
   let retry = false;
   if (problem && !save.busy) {
-    if (problem.code === "HANDLE_CHANGE_TOO_SOON") soonUntil = problem.nextChangeAt ?? soonUntil;
-    else if (problem.code === "HANDLE_LOCKED_LIVE") line = t("nickLocked");
+    if (problem.code === "HANDLE_CHANGE_TOO_SOON") {
+      // `nextChangeAt` is "always present with it"; without one (or a malformed one), the rule says why (review Q6).
+      if (problem.nextChangeAt) soonUntil = problem.nextChangeAt;
+      else soonUndated = soonUntil === null;
+    } else if (problem.code === "HANDLE_LOCKED_LIVE") line = t("nickLocked");
     else if (forThis && problem.code === "HANDLE_TAKEN") fieldError = auth("nickTaken");
     else if (forThis && problem.code === "HANDLE_INVALID")
       fieldError = reasonLine(auth, problem.reason ?? "NOT_ALLOWED", rule);
@@ -100,14 +105,16 @@ export function HandleSheet({
     }
   }
   if (soonUntil) line = t("nickTooSoon", { when: formatDate(soonUntil, "startsAt") });
+  else if (soonUndated) line = t("nickRule");
 
   const ready = check.kind === "free" || check.kind === "unknown";
-  const disabled = soonUntil !== null || fieldError !== undefined || !ready;
+  const disabled = soonUntil !== null || soonUndated || fieldError !== undefined || !ready;
 
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      // While the rename is on its way the sheet stays: its answer is never hidden (rule 2, review Q5).
+      onClose={save.busy ? () => {} : onClose}
       title={t("nickTitle")}
       thumbnail={
         // The kit's slot is a 52 px tile made for a photo: the icon centred in it.

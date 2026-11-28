@@ -85,7 +85,7 @@ export function createHandlers({ ctx, http, db, at }: HandlerKit) {
     "POST /auth/logout": http.post("/auth/logout", (info) =>
       serve(ctx, "POST /auth/logout", info, () => info.response(204).empty()),
     ),
-    // 0.13.4 (B16c): the rule's reason first (handle-rule.ts, as the rename's), else TAKEN when another account holds it
+    // 0.13.4 (B16c): the rule's reason first (store.ts `handleReason`, as the rename's), else TAKEN when another account holds it
     // ignoring case or, with a session, it is exactly your own handle (a case-only change of yours is free); a free
     // handle isn't held. F33 adds the Signup-Token's 401s.
     "GET /handles/check": http.get("/handles/check", (info) =>

@@ -1,5 +1,6 @@
 // The sessions the mock has handed out, and the handle rule every handle answer applies (F30c).
 import type { components } from "../../../schema";
+import type { HandleRuleReason } from "../../../problem";
 import { ETHIOPIC, LATIN } from "../config/fixtures";
 
 export const createStore = () => ({
@@ -17,8 +18,7 @@ export const createCounters = () => ({ session: 0 });
 // The handle rule (O13, contract 0.13.0 `Problem.reason` for HANDLE_INVALID), as drop-backend's `handles.handle_reason`
 // applies it: one rule for `GET /handles/check`, `PATCH /me/handle` and (F33) sign-up, so the mock's answers agree.
 type TextRule = components["schemas"]["TextRule"];
-export type HandleReason =
-  "TOO_SHORT" | "TOO_LONG" | "BAD_CHARACTERS" | "MIXED_SCRIPTS" | "NOT_ALLOWED";
+export type HandleReason = HandleRuleReason;
 
 const ALLOWED = new RegExp(`^[${LATIN}${ETHIOPIC}][${LATIN}${ETHIOPIC}0-9_]*$`, "u");
 const HAS_LATIN = new RegExp(`[${LATIN}]`, "u");

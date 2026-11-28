@@ -5,7 +5,7 @@
 // is never stored, so the same key decides again), and dropped by any coded answer or a different nickname (the same
 // key with another body is 422). A short wait (`Retry-After` ≤ 10 s, or no answer) is resent once on its own. After
 // the 200 `/me` is read again before the sheet says anything (rule 2: never patched); after no answer too, since the
-// rename may have landed.
+// rename may have landed: when `/me` then has the nickname sent, it is saved.
 import {
   ApiError,
   RATE_LIMIT_MAX_WAIT_S,
@@ -18,6 +18,7 @@ import {
   toProblem,
   type ApiClient,
   type IdempotencyKey,
+  type Schemas,
 } from "@drop/api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef } from "react";
@@ -70,10 +71,18 @@ export function useHandleSave({
       await queryClient.invalidateQueries({ queryKey: queryKeys.me });
       if (as.current()) onSaved();
     },
-    onError: (error) => {
-      if (!isOutcomeUnknown(error)) kept.current = null;
-      // No answer, or one without a code: the rename may have landed. `/me` says which.
-      else if (!isBusy(error)) void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+    onError: async (error, { handle, as }) => {
+      if (!isOutcomeUnknown(error)) {
+        kept.current = null;
+        return;
+      }
+      if (isBusy(error)) return;
+      // No answer, or one without a code: the rename may have landed. `/me`'s re-read says which (rule 2): its
+      // nickname is the one sent, so it did: saved, as after a 200 (review Q1). The sheet stays busy until then.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.me });
+      if (queryClient.getQueryData<Schemas["Me"]>(queryKeys.me)?.handle !== handle) return;
+      kept.current = null;
+      if (as.current()) onSaved();
     },
   });
   const { mutate, reset } = mutation;
