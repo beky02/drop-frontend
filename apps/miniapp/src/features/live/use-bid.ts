@@ -104,6 +104,11 @@ type BidState = MutationState<BidResult, BidFailure, BidVariables>;
 export interface LastBid {
   answer: BidAnswer;
   answeredAt: number;
+  /**
+   * The mutation's own result or error: the same object in every room that shows this answer, as long as the mutation
+   * lives (the page's life), so an answer's toast is pushed once whatever remounts.
+   */
+  origin: object;
 }
 
 /** How long each answer's toast shows; none for the rest (A1 shows G6, quiet is the app's). */
@@ -121,6 +126,7 @@ function lastOf(state: BidState): LastBid | null {
     return {
       answer: bidAnswerOf({ ok: true, accepted: state.data.accepted }),
       answeredAt: state.data.answeredAt,
+      origin: state.data,
     };
   }
   if (state.status === "error" && state.variables) {
@@ -128,6 +134,7 @@ function lastOf(state: BidState): LastBid | null {
     return {
       answer: bidAnswerOf({ ok: false, error, unanswered: state.variables.attempts.unanswered }),
       answeredAt: error instanceof BidFailure ? error.answeredAt : state.submittedAt,
+      origin: error ?? state.variables,
     };
   }
   return null;

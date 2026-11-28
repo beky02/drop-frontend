@@ -354,6 +354,28 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       expect(spoken(toast())).toContain("Bid #5 placed."); // the answer reaches the room that shows now
     });
 
+    it("an answer's toast is pushed once: a remount while it shows doesn't push it again (review M1/Q1/L2)", async () => {
+      const room = await open();
+      await tap();
+      await run(50);
+      expect(useToasts.getState().toasts.map((t) => t.title)).toEqual(["Bid #5 placed."]);
+      act(() => room.remount());
+      await run(50);
+      expect(useToasts.getState().toasts.map((t) => t.title)).toEqual(["Bid #5 placed."]);
+    });
+
+    it("a remount after the toast's window shows no old toast (Back to My drops, then the room again)", async () => {
+      const room = await open();
+      await tap();
+      await run(50);
+      expect(spoken(toast())).toContain("Bid #5 placed.");
+      await run(5_000); // past the toast's 4 s
+      expect(toast()).toBeNull();
+      act(() => room.remount());
+      await run(50);
+      expect(useToasts.getState().toasts).toEqual([]);
+    });
+
     it("a resend TanStack held while the page was hidden isn't sent 15 s after the tap (B3)", async () => {
       const room = await open();
       room.use("bid:NETWORK", { once: true });

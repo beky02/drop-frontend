@@ -187,17 +187,25 @@ function EndWatch({ live, onChange }: { live: LiveDrop; onChange: (ended: boolea
 
 type Biddable = Extract<RoomButton, { state: "ready" | "back" }>;
 
-/** The words for a bid's answer, pushed once to the toasts store (the kit's ToastHost): only after the server spoke. */
+/**
+ * The answers whose toast was pushed. The bid's mutation outlives the room (its cache, the page's life), so the mark
+ * does too: a remount (Back and forward, G6, a hand-over) never pushes an answer again (review M1/Q1/L2).
+ */
+const toasted = new WeakSet<object>();
+
+/**
+ * The words for a bid's answer, pushed once to the toasts store (the kit's ToastHost): only after the server spoke,
+ * and only within the answer's own toast window (`bidding.toast`: a room that mounts after it shows no old toast).
+ */
 function useBidToasts(last: LastBid | null) {
   const t = useT("live");
   const room = useT("liveRoom");
   const formatEtb = useFormatEtb();
   const formatNumber = useFormatNumber();
   const push = useToasts((state) => state.push);
-  const pushed = useRef<number | null>(null);
   useEffect(() => {
-    if (!last || pushed.current === last.answeredAt) return;
-    pushed.current = last.answeredAt;
+    if (!last || toasted.has(last.origin)) return;
+    toasted.add(last.origin);
     const { answer } = last;
     switch (answer.kind) {
       case "placed":
@@ -293,7 +301,7 @@ const Room = memo(function Room({
     topup: flags.topup,
     saferPlay: flags.saferPlay,
   });
-  useBidToasts(bidding.last);
+  useBidToasts(bidding.toast);
 
   /** The clock on a fresh `Date.now()`, not the last tick (F03b note, Q7): at 0:00 nothing is sent (B9). */
   const { remainingMs: leftAt } = live;
