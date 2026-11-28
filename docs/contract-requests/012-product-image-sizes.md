@@ -1,5 +1,5 @@
 ---
-status: accepted # proposed → accepted → in-contract → synced · 0.13.0: imageSmall + imageMedium (B19)
+status: synced # proposed → accepted → in-contract → synced · 0.13.0: imageSmall + imageMedium (B19) · built in 0.13.7 (B19a), synced in F23b (0.13.9)
 requested_by: F04b
 contract_version: 0.4.0
 ---

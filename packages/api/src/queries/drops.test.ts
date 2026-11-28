@@ -16,13 +16,18 @@ describeQueries("drops", drops, {
 });
 
 describe("normalizeDropCode (F25)", () => {
-  it.each(["DR-7K2Q9", "dr-7k2q9", "7K2Q9", " 7k2q9 "])("%j is DR-7K2Q9", (raw) => {
-    expect(drops.normalizeDropCode(raw)).toBe("DR-7K2Q9");
-  });
+  // 0.13.7: the server reads a code "with or without DR- (DR7K2Q9 too)".
+  it.each(["DR-7K2Q9", "dr-7k2q9", "7K2Q9", " 7k2q9 ", "DR7K2Q9", "dr7k2q9"])(
+    "%j is DR-7K2Q9",
+    (raw) => {
+      expect(drops.normalizeDropCode(raw)).toBe("DR-7K2Q9");
+    },
+  );
   it.each([
     ["DR-7K2QO", "DR-7K2Q0"],
     ["dr-7k2qi", "DR-7K2Q1"],
     ["7K2QL", "DR-7K2Q1"],
+    ["DRABC", "DR-DRABC"], // five characters: a body that starts with D and R, not a prefix
   ])("Crockford's look-alikes are read as such (contract): %j is %j", (raw, code) => {
     expect(drops.normalizeDropCode(raw)).toBe(code);
   });
@@ -63,6 +68,17 @@ describe("dropByCodeQuery (F25)", () => {
     expect(options.staleTime).toBe(Infinity);
     expect(await run(options)).toEqual({ id: FIXTURE_IDS.galaxy });
     expect(seen).toEqual([{ path: "/v1/drops/by-code/DR-7K2Q9", authorization: null }]);
+  });
+
+  it("normalises what it's given before the path; text that isn't a code is null and sends nothing (paths are logged)", async () => {
+    const typed = answering(200, { id: FIXTURE_IDS.galaxy });
+    expect(await run(drops.dropByCodeQuery(typed.api, " dr7k2q9 "))).toEqual({
+      id: FIXTURE_IDS.galaxy,
+    });
+    expect(typed.seen).toEqual([{ path: "/v1/drops/by-code/DR-7K2Q9", authorization: null }]);
+    const phone = answering(200, { id: FIXTURE_IDS.galaxy });
+    expect(await run(drops.dropByCodeQuery(phone.api, "0911234567"))).toBeNull();
+    expect(phone.seen).toEqual([]);
   });
 
   it("no drop with that code (404 NOT_FOUND) is null; any other refusal stays an error", async () => {

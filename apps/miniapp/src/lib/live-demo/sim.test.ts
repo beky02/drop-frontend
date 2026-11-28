@@ -376,11 +376,22 @@ describe("the simulated drop (F06g, F06h)", () => {
     expect(closed!.finalHash).toBe(mockHash(closed!.seq));
     expect(atClosed!.result).toEqual({
       dropId: DROP,
+      code: mock.db.drops[DROP]!.code,
       status: "AWARDED",
       winnerHandle: mock.db.me.handle,
       closedAt: closed!.closedAt,
+      endedAt: closed!.closedAt, // 0.13.9's fields (B19b): the user's last bid won
       totalBids: closed!.totalBids,
       finalHash: closed!.finalHash,
+      winningBid: {
+        seq: feed.at(-1)!.seq, // the log's last row, the user's
+        handle: mock.db.me.handle,
+        acceptedAt: feed.at(-1)!.acceptedAt,
+      },
+      bidderCount: new Set(feed.map((bid) => bid.handle)).size,
+      winnerBidsUsed: 1,
+      winnerSpentSantim: 1200,
+      winnerPhoneMask: null,
       cancelReason: null,
       refundedSantim: null,
       mine: { won: true, bidsUsed: 1, spentSantim: 1200 },

@@ -1,5 +1,5 @@
 ---
-status: accepted # proposed → accepted → in-contract → synced · 0.13.0: MyDropState.bids (B23) and DropResult.endedAt (B19)
+status: accepted # proposed → accepted → in-contract → synced · 0.13.0: MyDropState.bids (B23) and DropResult.endedAt (B19) · endedAt built in 0.13.9 (B19b), synced in F23b; the receipts are B23's
 requested_by: F10b
 contract_version: 0.12.0
 ---

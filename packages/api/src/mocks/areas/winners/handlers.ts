@@ -2,7 +2,7 @@ import type { HttpHandler } from "msw";
 import type { components } from "../../../schema";
 import { serve } from "../../respond";
 import type { MockDb } from "../../store";
-import { dropCode } from "../drops/handlers";
+import { winnerMaskNow } from "../drops/store";
 import type { HandlerKit } from "../kit";
 import type { OPERATIONS } from "./operations";
 
@@ -42,8 +42,7 @@ export function winners(db: MockDb, q?: string): S["Winner"][] {
       const drop = db.drops[result.dropId];
       const numbers = drop ? winnerNumbers(db, drop.id, result.winnerHandle!) : null;
       if (!drop || !numbers) return [];
-      // The drop's own code (B19, F25's fixtures), else the mock's derived one.
-      const code = drop.code ?? dropCode(drop.id);
+      const code = drop.code; // 0.13.7: every drop has its code
       const row: S["Winner"] = {
         dropId: drop.id,
         code,
@@ -51,10 +50,10 @@ export function winners(db: MockDb, q?: string): S["Winner"][] {
         image: drop.product.image,
         imageSmall: drop.product.imageSmall ?? null,
         imageMedium: drop.product.imageMedium ?? null,
-        referencePriceSantim: drop.product.referencePriceSantim ?? null,
-        category: drop.product.category ?? "OTHER",
+        referencePriceSantim: drop.product.referencePriceSantim,
+        category: drop.product.category,
         winnerHandle: result.winnerHandle!,
-        winnerPhoneMask: result.winnerPhoneMask ?? null,
+        winnerPhoneMask: winnerMaskNow(db, result),
         winnerBidsUsed: numbers.bidsUsed,
         winnerSpentSantim: numbers.spentSantim,
         closedAt: result.closedAt!,

@@ -17,6 +17,20 @@ export interface DropClose {
   finalHash: string;
 }
 
+/**
+ * The winner's masked number as the server answers it now (0.13.9: "only if the winner opted in, their current
+ * choice"): the user's own win follows `Me.preferences.showMaskedPhone` at read time (keyed on `mine.won`, which a
+ * rename doesn't change, review Q5); another winner's is the mask their bids carried; none without a winner. The one
+ * place the mocks decide it (the result and `GET /winners`).
+ */
+export function winnerMaskNow(db: MockDb, result: MockDb["results"][string]): string | null {
+  if (result.winnerHandle === null) return null;
+  if (result.mine?.won === true) {
+    return db.me.preferences.showMaskedPhone ? db.me.phoneMasked : null;
+  }
+  return result.winnerPhoneMask;
+}
+
 /** A winner has 14 days from the close to claim (TDD, award; as the fixture's D1). */
 const CLAIM_DAYS_MS = 14 * 24 * 3600 * 1000;
 /** The contract's hash format (`DropResult.finalHash`, `PublicBid.hash`). */
@@ -45,13 +59,51 @@ export function closeDrop(db: MockDb, dropId: string, close: DropClose): void {
     db.bids[dropId]?.at(-1)?.hash ?? (HASH.test(close.finalHash) ? close.finalHash : mockHash(0));
   const mine = db.myDrops[dropId];
   const won = mine !== undefined && close.winnerHandle === db.me.handle;
+  // 0.13.9's fields (B19b), from the mock's own feed: the last bid won; the winner's bids and spend are the user's own
+  // when they won, else counted from the feed (at least one: they won with a bid) on the drop's ladder.
+  const feed = db.bids[dropId] ?? [];
+  const last = feed.at(-1);
+  const winner = close.winnerHandle;
+  const winnerBids = winner === null ? [] : feed.filter((bid) => bid.handle === winner);
+  // Another winner always has a feed row today (the simulated drop's winner leads, the demo's is Meron_19); the floor of
+  // one only keeps a contract-valid 1–10 if that ever changes.
+  const winnerBidsUsed =
+    winner === null
+      ? null
+      : won
+        ? mine.bidsUsed
+        : Math.min(drop.ladderSantim.length, Math.max(1, winnerBids.length));
+  const winnerSpentSantim =
+    winnerBidsUsed === null
+      ? null
+      : won
+        ? mine.spentSantim
+        : drop.entryFeeSantim +
+          drop.ladderSantim.slice(0, winnerBidsUsed).reduce((total, fee) => total + fee, 0);
+  const bidders = new Set(feed.map((bid) => bid.handle)).size;
   db.results[dropId] = {
     dropId,
+    code: drop.code,
     status,
-    winnerHandle: close.winnerHandle,
+    winnerHandle: winner,
     closedAt: close.closedAt,
+    endedAt: close.closedAt,
     totalBids: close.totalBids,
     finalHash,
+    // The winning bid is the log's last row (the mock's feed numbers on from its seeded count, so its `seq` is the row
+    // the log shows); `totalBids` and the close without one.
+    winningBid:
+      winner === null
+        ? null
+        : last?.handle === winner
+          ? { seq: last.seq, handle: winner, acceptedAt: last.acceptedAt }
+          : { seq: close.totalBids, handle: winner, acceptedAt: close.closedAt },
+    bidderCount: close.totalBids === 0 ? 0 : Math.max(bidders, winner === null ? 0 : 1),
+    winnerBidsUsed,
+    winnerSpentSantim,
+    // Only with the winner's opt-in: the mask another winner's bids carried; the user's own is decided when it is read
+    // (`winnerMaskNow`).
+    winnerPhoneMask: winner === null || won ? null : (winnerBids.at(-1)?.phoneMask ?? null),
     cancelReason: null,
     refundedSantim: null,
     mine: mine ? { won, bidsUsed: mine.bidsUsed, spentSantim: mine.spentSantim } : null,

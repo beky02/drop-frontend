@@ -308,7 +308,7 @@ describe("coverage", () => {
     // claim 422 NAME_REQUIRED and NAME_LOCKED.
     // 0.13.3–0.13.4, plus 7: 404 on auth, otpRequest, otpVerify, signup; logout 503; handleCheck and handleSuggest 403.
     // 0.13.5, plus 1: signup's 409 FLAG_OFF (a database that refuses demo money).
-    expect(coded).toHaveLength(222);
+    expect(coded).toHaveLength(223); // 0.13.8: PATCH /me/handle's 503 (handle:INTERNAL)
     expect(SCENARIOS["auth:INTERNAL"].statuses).toEqual([502, 503]);
     expect(SCENARIOS["topup:INTERNAL"].statuses).toEqual([502, 503]);
     const network = USER_OPERATIONS.map((op) => `${OPERATIONS[op].alias}:NETWORK`);

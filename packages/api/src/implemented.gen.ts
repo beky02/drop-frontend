@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.5) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.9) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -9,13 +9,10 @@
 export const NOT_IMPLEMENTED = {
   /** An operation: `GET /drops/{dropId}/bids`. */
   operations: {
-    "GET /drops/by-code/{code}": "B19",
     "GET /me/drops": "B22",
     "GET /me/notifications": "B22",
     "GET /winners": "B23",
-    "PATCH /me/handle": "B16d",
     "POST /admin/drops/{dropId}/postpone": "B25",
-    "POST /admin/users/{userId}/sessions/revoke": "B16d",
     "POST /me/notifications/read": "B22",
     "PUT /awards/{dropId}/photo-consent": "B23",
   },
@@ -36,8 +33,6 @@ export const NOT_IMPLEMENTED = {
    * a path-level one under each operation of its path that isn't marked and doesn't declare its own.
    */
   parameters: {
-    "GET /drops/{dropId}/bids?beforeSeq": "B19",
-    "GET /drops/{dropId}/bids?order": "B19",
     "GET /wallet/ledger?group": "B24",
     "GET /wallet/ledger?q": "B24",
   },
@@ -46,7 +41,6 @@ export const NOT_IMPLEMENTED = {
     MyBidReceipt: "B23",
     MyDropRow: "B22",
     Notification: "B22",
-    ProductCategory: "B19",
     Winner: "B23",
   },
   /**
@@ -60,20 +54,8 @@ export const NOT_IMPLEMENTED = {
     "Claim.detailsEditable": "B23",
     "Claim.nameEditable": "B23",
     "Claim.showDeliveryPhoto": "B23",
-    "DropResult.bidderCount": "B19",
-    "DropResult.code": "B19",
-    "DropResult.endedAt": "B19",
-    "DropResult.winnerBidsUsed": "B19",
-    "DropResult.winnerPhoneMask": "B19",
-    "DropResult.winnerSpentSantim": "B19",
-    "DropResult.winningBid": "B19",
-    "DropSummary.code": "B19",
     "DropSummary.joinOpen": "B20",
     "DropSummary.postponedFromStartAt": "B25",
-    "DropSummary.product.category": "B19",
-    "DropSummary.product.imageMedium": "B19",
-    "DropSummary.product.imageSmall": "B19",
-    "DropSummary.product.referencePriceSantim": "B19",
     "LedgerEntry.bidNumber": "B24",
     "LedgerEntry.dropCode": "B24",
     "LedgerEntry.group": "B24",
@@ -94,10 +76,6 @@ export const NOT_IMPLEMENTED = {
     "Phase.kind": "B26",
     "Preferences.homeChecklistHidden": "B22",
     "PreferencesPatch.homeChecklistHidden": "B22",
-    "Problem.nextChangeAt": "B16d",
-    "Product.category": "B19",
-    "Product.imageMedium": "B19",
-    "Product.imageSmall": "B19",
   },
   /**
    * An enum value (`x-unimplemented-values`): `ErrorCode.ENTRY_FEE_ACK_REQUIRED`, `Problem.reason.TOO_SHORT`,
@@ -106,8 +84,6 @@ export const NOT_IMPLEMENTED = {
   values: {
     "AdminApproval.action.postpone": "B25",
     "ErrorCode.ENTRY_FEE_ACK_REQUIRED": "B20",
-    "ErrorCode.HANDLE_CHANGE_TOO_SOON": "B16d",
-    "ErrorCode.HANDLE_LOCKED_LIVE": "B16d",
     "ErrorCode.NAME_LOCKED": "B23",
     "ErrorCode.NAME_REQUIRED": "B23",
   },
@@ -206,11 +182,6 @@ export const PENDING = [
     at: "GET /drops/{dropId}/share 200",
     task: "B23",
     change: "url is the share page, https://<shareHost>/d/DR-XXXXX with no query (no sharer id)",
-  },
-  {
-    at: "GET /drops/{dropId}/share 200",
-    task: "B19",
-    change: "links use /drop?code=",
   },
   {
     at: "GET /public/drops/{dropId}/log.csv",

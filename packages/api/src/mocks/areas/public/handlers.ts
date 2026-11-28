@@ -41,18 +41,20 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return problemResponse(422, "VALIDATION");
         // A day is published once it is over in Addis (the server waits until 00:05; the mock doesn't).
         if (date >= addisDate(now().toISOString())) return problemResponse(404, "NOT_FOUND");
+        // 0.13.9: a drop is in the day of its `endedAt` (the close, or the cancel after its start; null for POSTPONED
+        // and a drop cancelled before its start: no chain, no day).
         const drops = Object.values(db().results)
           .flatMap((result) =>
             result.finalHash &&
-            result.closedAt &&
+            result.endedAt &&
             result.status !== "POSTPONED" &&
-            addisDate(result.closedAt) === date
+            addisDate(result.endedAt) === date
               ? [
                   {
                     dropId: result.dropId,
                     finalHash: result.finalHash,
                     status: result.status,
-                    endedAt: result.closedAt,
+                    endedAt: result.endedAt,
                   },
                 ]
               : [],

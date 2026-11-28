@@ -13,11 +13,18 @@ type Status = Result["status"];
 
 const result = (overrides: Partial<Result>): Result => ({
   dropId: "d0000000-0000-4000-8000-0000000000d2",
+  code: "DR-0AM02",
   status: "AWARDED",
   winnerHandle: "Abel_77",
   closedAt: "2026-11-21T18:11:00.000Z",
+  endedAt: "2026-11-21T18:11:00.000Z",
   totalBids: 412,
   finalHash: "0".repeat(64),
+  winningBid: { seq: 412, handle: "Abel_77", acceptedAt: "2026-11-21T18:10:30.000Z" },
+  bidderCount: 133,
+  winnerBidsUsed: 6,
+  winnerSpentSantim: 6300, // ETB 20 + the first six fees (2 + 3 + 5 + 8 + 10 + 15)
+  winnerPhoneMask: null,
   cancelReason: null,
   refundedSantim: null,
   mine: null,

@@ -529,11 +529,20 @@ describe("the close (F06h)", () => {
     close("Selam_42");
     expect(await result()).toEqual({
       dropId: galaxy,
+      code: mock.db.drops[galaxy]!.code,
       status: "AWARDED",
       winnerHandle: "Selam_42",
       closedAt: CLOSED_AT,
+      endedAt: CLOSED_AT, // 0.13.9: the close
       totalBids: 7,
       finalHash: mockHash(312), // the head of the mock's feed (review C1), as log.csv ends
+      // 0.13.9: the feed's last row is Meron_19's (seq 312), not the winner's, so the winning bid is the close's own
+      // (totalBids, the close time); the winner's bids and spend are the user's own; five handles bid in the feed.
+      winningBid: { seq: 7, handle: "Selam_42", acceptedAt: CLOSED_AT },
+      bidderCount: 5,
+      winnerBidsUsed: 4,
+      winnerSpentSantim: 2800,
+      winnerPhoneMask: null, // she hasn't opted in
       cancelReason: null,
       refundedSantim: null,
       mine: { won: true, bidsUsed: 4, spentSantim: 2800 },
@@ -1063,5 +1072,88 @@ describe("unhandled requests", () => {
     expect(mock.unhandled).toEqual(["GET https://api.drop.test/v2/me"]);
     expect(() => mock.reset()).toThrow(/api\.drop\.test\/v2\/me/);
     expect(mock.unhandled).toEqual([]);
+  });
+});
+
+describe("the result's 0.13.9 fields (F23b)", () => {
+  const { cancelled } = FIXTURE_IDS;
+  const read = (dropId: string, client = api) =>
+    unwrap(client.GET("/drops/{dropId}/result", { params: { path: { dropId } } }));
+
+  it("winnerPhoneMask follows the winner's current choice: hidden until the user opts in, hidden again at once", async () => {
+    expect((await read(won)).winnerPhoneMask).toBeNull(); // Selam_42 won D1 and hasn't opted in
+    mock.db.me.preferences.showMaskedPhone = true;
+    expect((await read(won)).winnerPhoneMask).toBe(mock.db.me.phoneMasked);
+    expect((await read(won, anonymous)).winnerPhoneMask).toBe(mock.db.me.phoneMasked); // public, as on a bid
+    mock.db.me.preferences.showMaskedPhone = false;
+    expect((await read(won)).winnerPhoneMask).toBeNull();
+    // Someone else's win, and no winner: null (the sample winners didn't opt in).
+    expect((await read(lost)).winnerPhoneMask).toBeNull();
+    expect((await read(noWinner)).winnerPhoneMask).toBeNull();
+  });
+
+  it("a close won by someone who opted in carries their mask, their bids and spend from the feed and the ladder", async () => {
+    const feed = mock.db.bids[galaxy]!;
+    const last = feed.at(-1)!;
+    const drop = mock.db.drops[galaxy]!;
+    closeDrop(mock.db, galaxy, {
+      closedAt: last.acceptedAt,
+      winnerHandle: last.handle,
+      totalBids: last.seq,
+      finalHash: last.hash,
+    });
+    // The feed's last row is Meron_19's (seq 312), who opted in and bid 3 times: ETB 10 + 2 + 3 + 5.
+    expect(last).toMatchObject({ seq: 312, handle: "Meron_19" });
+    expect(drop.entryFeeSantim).toBe(1000);
+    expect(await read(galaxy)).toMatchObject({
+      endedAt: last.acceptedAt,
+      winningBid: { seq: 312, handle: "Meron_19", acceptedAt: last.acceptedAt },
+      winnerBidsUsed: 3,
+      winnerSpentSantim: 2000,
+      winnerPhoneMask: "+251 9•• ••• •19",
+      bidderCount: 5,
+    });
+  });
+
+  it("the user's win follows their opt-in after a rename too, on the result and the winners list (review Q5)", async () => {
+    const listed = async () =>
+      (await unwrap(api.GET("/winners"))).items.find((row) => row.dropId === won)?.winnerPhoneMask;
+    mock.db.me.handle = "Selam_43"; // a rename (0.13.8): the result keeps the handle its bids were hashed with
+    mock.db.me.preferences.showMaskedPhone = true;
+    expect((await read(won)).winnerPhoneMask).toBe(mock.db.me.phoneMasked);
+    expect(await listed()).toBe(mock.db.me.phoneMasked);
+    mock.db.me.preferences.showMaskedPhone = false;
+    expect((await read(won)).winnerPhoneMask).toBeNull();
+    expect(await listed()).toBeNull();
+  });
+
+  it("a NO_WINNER close has no winning bid, no winner's numbers and no mask", async () => {
+    closeDrop(mock.db, galaxy, {
+      closedAt: NOW.toISOString(),
+      winnerHandle: null,
+      totalBids: 0,
+      finalHash: mockHash(0),
+    });
+    expect(await read(galaxy)).toMatchObject({
+      winningBid: null,
+      winnerBidsUsed: null,
+      winnerSpentSantim: null,
+      winnerPhoneMask: null,
+      bidderCount: 0,
+    });
+  });
+
+  it("the daily root lists a drop cancelled after its start on the day of its endedAt (request 017)", async () => {
+    const result = mock.db.results[cancelled]!;
+    const day = new Date(Date.parse(result.endedAt!) + 3 * 3600_000).toISOString().slice(0, 10);
+    const root = await unwrap(
+      anonymous.GET("/public/hash/daily/{date}", { params: { path: { date: day } } }),
+    );
+    expect(root.drops).toContainEqual({
+      dropId: cancelled,
+      finalHash: result.finalHash,
+      status: "CANCELLED",
+      endedAt: result.endedAt,
+    });
   });
 });

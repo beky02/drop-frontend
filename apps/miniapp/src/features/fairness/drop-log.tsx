@@ -19,7 +19,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
 import { isDropId } from "../../lib/drop-id";
 import type { PublicLinks } from "../../lib/public-links";
-import { dayOf, logState, rootState } from "./fairness-view";
+import { dayOf, endedAtOf, logState, rootState } from "./fairness-view";
 
 type Result = Schemas["DropResult"];
 
@@ -36,7 +36,7 @@ interface Props {
 /**
  * One drop's log on F4 (F10b plan, Design): its result (the final hash, the bid count), the day hash it belongs to, the
  * links to the log CSV, its terms and the day's root, the verifier commands, and the bid rows. Every link is built from
- * an API answer's values (the result's `dropId`, the Addis day of its `closedAt`, or the drop's own `id` while it
+ * an API answer's values (the result's `dropId`, the Addis day it ended (`endedAtOf`), or the drop's own `id` while it
  * runs), never from the page's URL.
  */
 export function DropLog({ dropId, api, links }: Props) {
@@ -215,7 +215,8 @@ function Day({
   const t = useT("fairness");
   const tc = useT("common");
   const formatDate = useFormatDate();
-  if (view.kind === "unknown" || result.closedAt === null) {
+  const ended = endedAtOf(result); // as `dayOf`: the view is unknown when this is null
+  if (view.kind === "unknown" || ended === null) {
     return <DayLine tone="neutral">{t("dayUnknown")}</DayLine>;
   }
 
@@ -257,7 +258,7 @@ function Day({
   return (
     <div>
       <h3 className="text-small font-bold text-v1-secondary">
-        {t("dayTitle", { date: noBreak(formatDate(result.closedAt, "day")) })}
+        {t("dayTitle", { date: noBreak(formatDate(ended, "day")) })}
       </h3>
       {body}
     </div>
