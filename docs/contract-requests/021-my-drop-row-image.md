@@ -1,5 +1,5 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: proposed # proposed → accepted → in-contract → synced · raised to drop-backend 28 Nov 2026 (the owner's OK), for B22
 requested_by: F26a
 contract_version: 0.13.5
 ---
