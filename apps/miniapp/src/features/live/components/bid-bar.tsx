@@ -14,6 +14,9 @@ import { PhaseLine } from "./phase-line";
 
 type Biddable = Extract<RoomButton, { state: "ready" | "back" }>;
 
+/** The clock pulses in its last 10 s (V1's `FINAL_MS`; the theme's `animate-clock-pulse`), only with motion on. */
+export const PULSE_MS = 10_000;
+
 /** The amount alone, for a line that writes "of 168" after an amount that says ETB (money-copy §3's spend line). */
 const amountOnly = (formatted: string) => formatted.replace(/^ETB\s/, "");
 
@@ -120,17 +123,24 @@ export function BidBar({
   failed?: { retry: () => void; busy: boolean } | null;
 }) {
   const live = useT("live");
+  const pulse = !stale && remainingMs !== null && remainingMs > 0 && remainingMs <= PULSE_MS;
   return (
     <section className="shrink-0 rounded-t-sheet bg-white px-s-7 pt-s-6 pb-[calc(var(--spacing-s-7)+env(safe-area-inset-bottom))] shadow-sheet">
       <div className="flex flex-col gap-s-4">
         <div className="flex flex-col items-center gap-s-2">
-          {/* The kit's line is the short "resets to"; the room's long phase line follows it. */}
-          <ClockPanel
-            size="live"
-            remainingMs={remainingMs}
-            stale={stale}
-            {...(phaseKind ? { phaseKind } : {})}
-          />
+          {/* The kit's line is the short "resets to"; the room's long phase line follows it. The kit's panel doesn't
+              move: the pulse is the room's (boards.md §8), never under reduced motion (05 §6). */}
+          <div
+            data-pulse={pulse || undefined}
+            className={pulse ? "motion-safe:animate-clock-pulse" : undefined}
+          >
+            <ClockPanel
+              size="live"
+              remainingMs={remainingMs}
+              stale={stale}
+              {...(phaseKind ? { phaseKind } : {})}
+            />
+          </div>
           {resetS !== null ? <PhaseLine kind={phaseKind} resetS={resetS} /> : null}
         </div>
         {failed ? (

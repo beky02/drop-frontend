@@ -39,6 +39,7 @@ import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
+import { useDevicePrefs } from "../../state/device-prefs";
 import { useToasts } from "../../state/toasts";
 import type { TopupFlowDeps } from "../topup/use-topup-flow";
 import { lateSeconds } from "./bid-answer";
@@ -49,6 +50,8 @@ import { PhaseBanner, phaseKindOf } from "./components/phase-line";
 import { RoomBar } from "./components/room-bar";
 import { roomExit } from "./room-access";
 import { RoomBoundary } from "./room-boundary";
+import { useRoomFeedback } from "./room-feedback";
+import { unlockSound } from "./room-sound";
 import { isFinalPhase, isLeading, roomState, type RoomButton } from "./room-state";
 import { useBid, useBidRoom, type LastBid } from "./use-bid";
 import { useRoomUser } from "./use-room-user";
@@ -339,13 +342,28 @@ const Room = memo(function Room({
   const balance = user?.balanceSantim ?? wallet.data?.balanceSantim ?? null;
   const low = player?.button.state === "demoLow" || player?.button.state === "topup";
   const phaseIndex = live.phase?.index ?? snapshot.phaseIndex;
+  const phaseKind = phaseKindOf(snapshot, phaseIndex, product?.phases ?? null);
+  // Outbid and a Final or Last call phase, felt and heard while Me's "Sound effects" is on (F28 AC8, F28b).
+  const sound = useDevicePrefs((prefs) => prefs.sound);
+  useRoomFeedback({
+    phaseKind,
+    leading,
+    otherLeads:
+      snapshot.leaderHandle !== null && myHandle !== null && snapshot.leaderHandle !== myHandle,
+    sound,
+    who: myHandle,
+  });
   const resetS = live.phase?.resetS ?? snapshot.resetS;
   const off = connection !== "live";
   const prize = product?.product.referencePriceSantim ?? null;
   const detailsHref = dropHref("/drop", { id: dropId, code: product?.code ?? null });
 
   return (
-    <main className="mx-auto flex h-dvh max-w-md flex-col bg-paper">
+    // Any tap in the room lets its tones play (a WebView starts audio only after a gesture: room-sound).
+    <main
+      className="mx-auto flex h-dvh max-w-md flex-col bg-paper"
+      onPointerDownCapture={unlockSound}
+    >
       <EndWatch live={live} onChange={setEnded} />
       <RoomBar
         registeredCount={snapshot.registeredCount}
@@ -402,7 +420,7 @@ const Room = memo(function Room({
             <ClockedBar
               live={live}
               over={over}
-              phaseKind={phaseKindOf(snapshot, phaseIndex, product?.phases ?? null)}
+              phaseKind={phaseKind}
               resetS={resetS}
               stale={off}
               button={player?.button ?? { state: "syncing" }}
