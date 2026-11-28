@@ -88,8 +88,8 @@ page, no reload); a skewed phone clock → the countdown within 1 s; the funding
 
 ## Files
 `app/drop/wait/page.tsx` (if needed); `features/wait/wait-screen.tsx` (V2), `leave-for.ts` (+ test: postponed → result),
-`readiness.ts` (+ test: `maxBids`), `components/start-boxes.tsx`, `components/get-ready.tsx` (+ tests),
-`wait-room.test.tsx` (V2), `postponed.test.tsx`; `i18n/messages/waitingRoom/*`; `lib/page-messages.ts` (the row);
+`readiness.ts` (+ test: `maxBids`), `components/start-boxes.tsx`, `components/get-ready.tsx` (covered by
+`wait-room.test.tsx`, V1's suite ported: its gate tests kept, the card's rewritten for Get ready, the SMS switch's gone); `i18n/messages/waitingRoom/*`; `lib/page-messages.ts` (the row);
 `routes.ts` (the heading key); `e2e/wait-room.ts`, `e2e/wait-room.spec.ts`; `e2e/live-backend.smoke.ts` (the waiting
 room on drop-backend); `e2e/topup.ts` (outside owns, above); `packages/ui/src/v1-files.txt`; `docs/tasks/F29b/**`.
 
@@ -99,13 +99,13 @@ room on drop-backend); `e2e/topup.ts` (outside owns, above); `packages/ui/src/v1
 | 1 | `e2e/wait-room.spec.ts` | the states above (short: N > 0 amber; none: N = 0 + demoLow), en + am, `checkScreen()`; not registered → Detail |
 | 2 | `e2e/wait-room.spec.ts` › skewed clock | the phone's clock off by minutes; the boxes read `startAt − serverNow` ± 1 s |
 | 3 | `e2e/wait-room.spec.ts` › started | `/drop/live` with a window marker that survives (no reload), replaced, once |
-| 4 | `postponed.test.tsx` | `startAt` → the new countdown and the moved line (no refund promise); a later stale drop read doesn't pull it back; a drop read with `postponedFromStartAt` → the same banner; none → re-read, the result; `leave-for.test.ts`: postponed and cancelled → the result |
+| 4 | `wait-room.test.tsx` › postponed (F29b AC4) and › the funding gate's postpone (the AC names `postponed.test.tsx`: the screen suite's harness) | `startAt` → the new countdown and the moved line (no refund promise); a later stale drop read doesn't pull it back; a drop read with `postponedFromStartAt` → the same banner; none → re-read, the result; `leave-for.test.ts`: postponed and cancelled → the result |
 | 5 | `readiness.test.ts` | N of M from a non-default ladder and balance; M from `maxBids`, else the ladder's length |
 | 6 | `rg` + `pnpm size` | no V1 wait screen; `/drop/wait` < 290 kB |
 
 ## Risks
 - Money: N of M from anything but the ladder and the server's balance; a refund line on a V2 postpone; a top-up link in
-  phase 1 — readiness and get-ready tests, the postponed test.
+  phase 1 — readiness and screen tests, the postponed tests.
 - Live: the countdown's offset, the started hand-over (no reload, no flash), the gate's sticky way out, the funding-gate
   postpone's re-read — kept V1 logic, its tests ported, the e2e flows.
 - Privacy: none shown. Bundle: the top-up sheet lazy; `/drop/wait` under 290 kB.
