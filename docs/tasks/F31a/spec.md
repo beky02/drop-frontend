@@ -1,7 +1,7 @@
 ---
 id: F31a
 title: "Bid log (G5) and Winners (G3)"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F27, F29]
 lane: A # split from F31 at its plan gate (28 Nov 2026); the PM moved F31 to lane A
 backend: [B19, B21, B23]
