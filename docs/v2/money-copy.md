@@ -40,6 +40,8 @@ luck, jackpot, win big.
 - **27 Nov 2026, the owner (F28):** `liveRoom.checking`, `liveRoom.refused`, the LAST phase line and
   `liveRoom.demoLowBtn`, checked by machine. `liveRoom.hCheck` was asked again with the file's text and approved (checked by
   machine).
+- **28 Nov 2026, the owner (F29):** `waitingRoom.c.4`, `waitingRoom.moved`, `resultStates.noBody`, `resultStates.payForItem` (Amharic to the native
+  review), checked by machine.
 
 ## 1. Join sheet (C2) and You're in (C4)
 
@@ -126,7 +128,7 @@ luck, jackpot, win big.
 | `waitingRoom.c.0` | Entry paid · ETB {entry} | መግቢያ ተከፍሏል · ETB {entry} | existing | checklist item 1 |
 | `waitingRoom.c.1` | Your ETB {balance} covers {covered} of your {maxBids} bids | ETB {balance}ዎ ከ{maxBids} ቢዶች {covered}ቱን ይሸፍናል | existing | amber when it covers fewer than all. TODO(am-review): suffixes after a placeholder (`ዎ`, `ቱን`) |
 | `waitingRoom.c.2` | Your first bid is ETB {firstBid}, then a little more each time (up to ETB {maxBid}) | የመጀመሪያ ቢድዎ ETB {firstBid} ነው፤ ቀጣዮቹ ትንሽ ይጨምራሉ (እስከ ETB {maxBid}) | existing | |
-| `waitingRoom.c.4` | Alerts on. We'll text you 15 minutes before it starts. | ማሳወቂያ በርቷል። ከመጀመሩ 15 ደቂቃ በፊት በSMS እናሳውቅዎታለን። | pending | O21: replaces "We'll buzz you when it starts" (no push in phase 1). TODO(am-review) |
+| `waitingRoom.c.4` | Alerts on. We'll text you 15 minutes before it starts. | ማሳወቂያ በርቷል። ከመጀመሩ 15 ደቂቃ በፊት በSMS እናሳውቅዎታለን። | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | O21: replaces "We'll buzz you when it starts" (no push in phase 1). TODO(am-review) |
 | `waitingRoom.topup` | Top up | ይሙሉ | hidden | the checklist's "Top up ›": hidden in phase 1; the amber item shows `money.demoLow` instead |
 
 ## 5. Result (G4) and My drops
@@ -134,7 +136,7 @@ luck, jackpot, win big.
 | key | en | am | status | note |
 |---|---|---|---|---|
 | `resultStates.entryLabel` · `yourBids` · `youSpent` | Entry fee · Your bids · You spent | የመግቢያ ክፍያ · የእርስዎ ቢዶች · ያወጡት | existing | won rows; values `ETB {…}` |
-| `resultStates.payForItem` | Extra to pay for the prize | ለሽልማቱ ተጨማሪ ክፍያ | pending | value `ETB 0`. The handoff says "for the phone" (sample product); a generic word is needed. TODO(am-review) |
+| `resultStates.payForItem` | Extra to pay for the prize | ለሽልማቱ ተጨማሪ ክፍያ | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | value `ETB 0`. The handoff says "for the phone" (sample product); a generic word is needed. TODO(am-review) |
 | `result.yoursSub` | {bids} bids · spent ETB {spent} · last bid {time} | {bids} ቢድ · ወጪ ETB {spent} · የመጨረሻ ቢድ {time} | existing | Your result card |
 | `result.wonFor` · `result.cardFoot` | Won for · {bids} bids + ETB {entry} entry · {totalBids} bids from {people} people | ለማሸነፍ የወጣ · {bids} ቢድ + ETB {entry} መግቢያ · ከ{people} ሰዎች {totalBids} ቢዶች | existing | share card; value `ETB {spent}` |
 | `resultStates.lostSummary` | ETB {entry} entry + {bids} bids (ETB {bidSpend}). {totalBids} bids in total. Every bid is in the public log. | የETB {entry} መግቢያ + {bids} ቢድ (ETB {bidSpend})። በአጠቃላይ {totalBids} ቢዶች ቀርበዋል። እያንዳንዱ ቢድ በግልፅ መዝገቡ ላይ አለ። | existing | |
@@ -143,7 +145,7 @@ luck, jackpot, win big.
 | `resultStates.refund` · `resultStates.balance` | Refunded · Balance now | ተመላሽ · አሁን ያለዎት ቀሪ ሂሳብ | existing | |
 | `myDrops.seeTx` | See it in transactions | በግብይቶች ውስጥ ይመልከቱ | existing | cancelled row: "Refunded · See it in transactions" |
 | `resultStates.noTitle` | No bids were placed | ምንም ቢድ አልቀረበም | existing | consider "No winner" / "አሸናፊ የለም" so the body doesn't repeat it |
-| `resultStates.noBody` | No bids were placed, so there's no winner. Entry fees aren't refunded. | ምንም ቢድ ስላልቀረበ አሸናፊ የለም። የመግቢያ ክፍያዎች አይመለሱም። | pending | O7: no refund when nobody bids. TODO(am-review) |
+| `resultStates.noBody` | No bids were placed, so there's no winner. Entry fees aren't refunded. | ምንም ቢድ ስላልቀረበ አሸናፊ የለም። የመግቢያ ክፍያዎች አይመለሱም። | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | O7: no refund when nobody bids. TODO(am-review) |
 | `resultStates.noBody` (handoff) | So there's no winner. This product will drop again soon. | ስለዚህ አሸናፊ የለም። ይህ ዕቃ በቅርቡ እንደገና ይቀርባል። | removed | silent about the entry (O7); no decision says the product drops again |
 | `resultStates.month` · `resultStates.limits` | This month: ETB {spent} spent · My limits | በዚህ ወር ETB {spent} አውጥተዋል · ገደቦቼ | hidden | safer play: hidden in phase 1 (O20) |
 | `result.postponedTitle` · `result.postponedBody` (today's app) | This drop was postponed · It won't take place as planned. | ይህ ጨረታ ተራዝሟል · እንደታቀደው አይካሄድም። | removed | POSTPONED is no longer produced; the drop stays scheduled (O6) |
@@ -183,7 +185,7 @@ luck, jackpot, win big.
 | `dropCard.moved` | Moved to {when} · your entry carries over and isn't refunded | ወደ {when} ተላልፏል · መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O6; card and Detail sticky note (`dropDetail.noteMoved`, same text) for a joined player. TODO(am-review) |
 | `dropCard.movedOpen` | Moved to {when} | ወደ {when} ተላልፏል | approved (the owner, 27 Nov 2026) | O6; card for someone who hasn't joined (no entry to mention) |
 | `join.moved` | Moved from {from}. If it moves again, your entry carries over and isn't refunded. | ከ{from} ተላልፏል። እንደገና ቢተላለፍ መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም። | approved (the owner, 27 Nov 2026; am keeps TODO(am-review)) | O28: the join sheet on a postponed drop says it plainly. TODO(am-review) |
-| `waitingRoom.moved` | This drop moved to {when}. Your entry carries over and isn't refunded, even if you can't make the new time. | ይህ ጨረታ ወደ {when} ተላልፏል። በአዲሱ ሰዓት መገኘት ባይችሉም መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም። | pending | O6/O28: banner on WS `postponed`, above the new countdown. TODO(am-review) |
+| `waitingRoom.moved` | This drop moved to {when}. Your entry carries over and isn't refunded, even if you can't make the new time. | ይህ ጨረታ ወደ {when} ተላልፏል። በአዲሱ ሰዓት መገኘት ባይችሉም መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም። | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | O6/O28: banner on WS `postponed`, above the new countdown. TODO(am-review) |
 | `notifications.moved` · `movedSub` | {product} moved to {when} · Your entry carries over and isn't refunded | {product} ወደ {when} ተላልፏል · መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም | pending | O6: inbox row (DROP_POSTPONED); opens the waiting room |
 | SMS (DROP_POSTPONED) | DROP: {product} moved to {when}. Your entry carries over and isn't refunded. | DROP፦ {product} ወደ {when} ተላልፏል። መግቢያዎ ይቆያል፤ አይመለስም። | pending | O6; sent by drop-backend (B25), wording approved here. Amharic SMS is 70 characters a segment. TODO(am-review) |
 | `how.before.2` (today's app) | The entry fee isn't refunded, unless the drop is cancelled or postponed. | ጨረታው ካልተሰረዘ ወይም ካልተራዘመ በስተቀር የመግቢያ ክፍያ አይመለስም። | removed | wrong now: a postponed drop keeps the entry, no refund (O6) |
