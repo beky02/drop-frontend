@@ -251,9 +251,10 @@ function WinnerRow({ winner }: { winner: Winner }) {
         ) : null}
         <ShellLink
           href={resultHref}
-          className="truncate text-body-l font-bold text-text focus-ring"
+          // A 48 px target (rule 10); the name itself truncates inside it.
+          className="-my-s-3 flex min-h-12 min-w-0 items-center text-body-l font-bold text-text focus-ring"
         >
-          {winner.productName}
+          <span className="truncate">{winner.productName}</span>
         </ShellLink>
         {winner.referencePriceSantim !== null ? (
           <span className="text-caption text-text-2">
