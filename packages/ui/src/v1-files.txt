@@ -8,6 +8,7 @@ apps/admin/app/login/SignInPlaceholder.tsx
 apps/admin/app/login/page.tsx
 apps/admin/app/page.tsx
 apps/miniapp/app/claim/page.tsx
+apps/miniapp/app/drop/live/page.tsx
 apps/miniapp/app/drop/page.tsx
 apps/miniapp/app/drop/result/page.tsx
 apps/miniapp/app/drop/wait/page.tsx
@@ -71,7 +72,16 @@ apps/miniapp/src/features/limits/limits.test.tsx
 apps/miniapp/src/features/limits/use-limits.ts
 apps/miniapp/src/features/live/bid-answer.test.ts
 apps/miniapp/src/features/live/bid-answer.ts
+apps/miniapp/src/features/live/bid-prompts.test.ts
+apps/miniapp/src/features/live/bid-prompts.ts
+apps/miniapp/src/features/live/bid-sheet.tsx
+apps/miniapp/src/features/live/bid.test.tsx
+apps/miniapp/src/features/live/live-room-screen.tsx
+apps/miniapp/src/features/live/live-room.test.tsx
 apps/miniapp/src/features/live/room-boundary.tsx
+apps/miniapp/src/features/live/room-state.test.ts
+apps/miniapp/src/features/live/room-state.ts
+apps/miniapp/src/features/live/room-topup.test.tsx
 apps/miniapp/src/features/live/use-bid.ts
 apps/miniapp/src/features/live/use-room-user.ts
 apps/miniapp/src/features/live/user-state.test.ts

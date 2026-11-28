@@ -62,7 +62,7 @@ export function PrizeCard({
             {detailsHref ? (
               <Link
                 href={detailsHref}
-                className="-my-4 inline-flex min-w-12 items-center gap-0.5 rounded-xs py-4 text-link focus-ring"
+                className="relative inline-flex items-center gap-0.5 rounded-xs text-link focus-ring after:absolute after:inset-x-0 after:top-1/2 after:h-tap-min after:-translate-y-1/2"
               >
                 {t("details")}
                 <ChevronRightIcon />
