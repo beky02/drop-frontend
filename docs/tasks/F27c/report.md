@@ -144,11 +144,28 @@ Each test failed with its fix undone, then passed restored (15/15):
   follow-up, `packages/i18n/src/format.ts`).
 
 ## Final `pnpm verify`
-- Attempt 1 on `bd9555d` (main `d5da9db` merged in, under the lock): FAIL in `pnpm check`'s root tests, 2 of 181. Both
-  were 5 s timeouts in tests that spawn a Node CLI: `scripts/ports.test.mjs` "prints this checkout's ports…" and
-  `e2e/live-demo.test.ts` "sets a room…". Neither file is in this diff. The machine's load average was 33 while lane
-  A's worktree ran Playwright. Run alone, both pass (8/8), and the same 181 passed in the lean gate. Attempt 2 waits
-  for lane A's run to finish.
+- **Attempt 3 on `988694c` (main `d5da9db` merged in, under the lock): PASS.**
+  - `pnpm check`: miniapp 1,327 tests in 78 files; root 181 in 10; i18n, contracts, format and static-export checks.
+  - The live build and size-limit: 36/36. `/drop/joined` is 266.95 kB, `/drop` 278.42 kB, and the largest route,
+    `/drop/live`, 285.91 kB. Every route is under 290 kB.
+  - e2e: live 36, static 704 (5.7 min), dev 2. None flaky, none failed.
+  - The lock is released.
+- Attempt 1 on `bd9555d`: FAIL in `pnpm check`'s root tests, 2 of 181. Both were 5 s timeouts in tests that spawn a
+  Node CLI (`scripts/ports.test.mjs`, `e2e/live-demo.test.ts`), neither in this diff, while lane A's worktree ran
+  Playwright at load 33. Run alone, both passed (8/8).
+- Attempt 2 on `988694c`: check, live (36) and size passed. Static had 5 failed and 18 flaky in 30 min, all timing
+  tests in `live-room.spec.ts`, `live-demo.spec.ts`, `messages.spec.ts` and `result.spec.ts`. The machine's 5-minute
+  load was 80–99, from a Docker VM and pytest in drop-backend's B20 worktree. The demo journey got past this task's
+  step (You're in → the waiting room) and timed out later, in the room's final phase. Attempt 3 ran once the load
+  fell below 8.
+
+## Acceptance criteria
+| AC | status | evidence |
+| --- | --- | --- |
+| 1 | PASS | `e2e/detail.spec.ts` joined-sms-off-{en,am} and joined-sms-on-{en,am}: `checkScreen()` at 360×800 after a real pay join in the mock build, checking both amounts (static 704/704 in the final verify) |
+| 2 | PASS | `joined-screen.test.tsx` 15/15 (each proven): the balance is the fresh wallet's (the cached one never shows, and Try again appears after a failed read); entry paid is `entryPaidSantim`; the SMS line only with `smsReminders`; not joined → Detail; a cached "not joined" doesn't bounce a joiner; a shown read survives a failed refetch |
+| 3 | GAP | `pnpm smoke` not run: drop-backend's API is down (Gaps). The join flow is written in `e2e/live-backend.smoke.ts` (8 tests listed) |
+| 4 | PASS | `pnpm verify` attempt 3, above |
 
 ## What changed
 - C4 You're in (`/drop/joined`) replaces the placeholder:
