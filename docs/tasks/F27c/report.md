@@ -142,3 +142,44 @@ Each test failed with its fix undone, then passed restored (15/15):
 - **Not seen in a screenshot:** the balance placeholder and Try again on C4 (unit-tested only).
 - **"Today" capitalised mid-sentence** ("The drop starts Today, 6:03 PM.") comes from `useDateLine` (F27b D9
   follow-up, `packages/i18n/src/format.ts`).
+
+## Final `pnpm verify`
+- Attempt 1 on `bd9555d` (main `d5da9db` merged in, under the lock): FAIL in `pnpm check`'s root tests, 2 of 181. Both
+  were 5 s timeouts in tests that spawn a Node CLI: `scripts/ports.test.mjs` "prints this checkout's ports…" and
+  `e2e/live-demo.test.ts` "sets a room…". Neither file is in this diff. The machine's load average was 33 while lane
+  A's worktree ran Playwright. Run alone, both pass (8/8), and the same 181 passed in the lean gate. Attempt 2 waits
+  for lane A's run to finish.
+
+## What changed
+- C4 You're in (`/drop/joined`) replaces the placeholder:
+  - it decides only on reads made after it opened, and keeps them shown through a failed refetch;
+  - "Entry paid" comes from `GET /drops/{id}/me`, "Balance now" from a fresh `GET /wallet` (Try again if it fails);
+  - the SMS line shows only with drop alerts on;
+  - Starts-in runs on the server's clock;
+  - not joined, signed out or ended → Detail; started → the room.
+- A pay join on Detail lands on C4. The demo journey goes through it to the waiting room.
+- `join.joined.*` in en and am (the money lines pasted from money-copy.md).
+- The real-backend smoke joins in the app's own screens and replays the app's key and body through the API.
+
+## Deviations from the design
+- **The sub** is `join.doneSub` (SMS on) or "The drop starts {when}." (SMS off), and there are no reminder chips:
+  money-copy.md (`join.doneSub` replaces the frame's line; the chips are `removed`, O21). Plan D1.
+- **Starts-in** uses the kit's CountdownBoxes, smaller than the frame's 56×44 boxes. A large size needs
+  `packages/ui` (follow-up D1).
+- **"See other drops" and "Invite a friend"** are 48 px quiet buttons, not the frame's 44 px (design-spec §2.2).
+- **The close ×** has a 48 px hit area (§2.2).
+- **The h1 while loading or unavailable** is the sr-only "Drop details", never "You're in!" before the server says so
+  (rule 2). Plan D4.
+
+## Contract requests
+None.
+
+## Follow-ups
+- A large CountdownBoxes size (`packages/ui`) for C4's Starts-in and F29's waiting room (design D1).
+- One shared state page (back or close, the sr-only title, not found) for Detail, the V1 detail host and C4
+  (quality Q6).
+- The moved line on C4 for a postponed drop (plan D9, design-spec §2.13), once B25 serves `postponedFromStartAt`.
+- "Today" capitalised mid-sentence in `useDateLine` (F27b D9, `packages/i18n/src/format.ts`).
+- `contracts: sync` to drop-backend's 0.13.11 (contract C2; F37 takes it on the board).
+- Run `pnpm smoke` once drop-backend's `make dev` is up (AC 3).
+- `join.joined.doneSub` (am) to the native copywriter (TODO(am-review)).
