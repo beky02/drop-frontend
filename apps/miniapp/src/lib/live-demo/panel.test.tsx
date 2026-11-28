@@ -2,7 +2,9 @@
 // browser mock — with a real mock state (createMockApi) behind a stand-in `window.__dropMocks` and a recorded fetch.
 import { FIXTURE_IDS, LOCAL_LIVE_PORT, createMockApi, type LoggedRequest } from "@drop/api/mocks";
 import type { MockControls } from "@drop/api/mocks/browser";
+import type { DropMessage } from "@drop/live";
 import { demoRoom } from "@drop/live/testing";
+import { createSchemaValidator } from "@drop/live/validate";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
@@ -19,6 +21,7 @@ type Sent = { scope?: string; do: string; messages?: { type: string; seq: number
   unknown
 >;
 let sent: Sent[];
+const checkServer = createSchemaValidator("ServerMessage");
 let refuse: number | "network" | null;
 /** The mock as the fake server's first `reset` found it (the panel aligns the mock first). */
 let atFirstReset: { resets: number; bidsUsed: number | undefined } | null;
@@ -106,10 +109,15 @@ describe("F06e — the live room's demo panel", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(pill());
     const dialog = screen.getByRole("dialog", { name: "Live room demo" });
-    // 3 simulated-drop controls (F06g) + 13 rooms + 7 events + (placed + 12 codes + 3) answers + Close.
+    // 3 simulated-drop controls (F06g) + 13 rooms and Last call (F28b) + 7 events + (placed + 12 codes + 4) answers +
+    // Close.
     expect(within(dialog).getAllByRole("button")).toHaveLength(
-      3 + 13 + 7 + 1 + BID_CODES.length + 3 + 1,
+      3 + 14 + 7 + 1 + BID_CODES.length + 4 + 1,
     );
+    expect(within(dialog).getByRole("button", { name: "last-call" })).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Still checking (429, 6 s)" }),
+    ).toBeInTheDocument();
     // Escape closes it, and focus goes back to the pill.
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -143,6 +151,28 @@ describe("F06e — the live room's demo panel", () => {
     fireEvent.click(pill());
     expect(screen.getByRole("status")).toHaveTextContent("Room → outbid");
     expect(screen.getByRole("dialog")).toHaveTextContent("Room: outbid · seq 311");
+  });
+
+  it("Last call (F28b): the final room with a fifth phase, LAST at 0:10, valid by the contract", async () => {
+    renderPanel();
+    await choose("last-call");
+    const reply = sent.find((s) => s.do === "reply")!;
+    const snapshot = (reply.messages as DropMessage[]).find((m) => m.type === "snapshot")!;
+    if (snapshot.type !== "snapshot") throw new Error("no snapshot");
+    expect(snapshot.phases.map((phase) => phase.kind)).toEqual([
+      "WARMUP",
+      "HEATING",
+      "HOT",
+      "FINAL",
+      "LAST",
+    ]);
+    expect(snapshot).toMatchObject({ phaseIndex: 4, resetS: 10, nextPhaseAt: null });
+    expect(Date.parse(snapshot.deadlineAt!) - Date.parse(snapshot.serverTime)).toBe(10_000);
+    for (const message of reply.messages as DropMessage[]) {
+      expect(checkServer(message), message.type).toBeNull();
+    }
+    // The mock's REST drop says the same (one server).
+    expect(mocks.db.drops[DROP]!.phases.at(-1)).toMatchObject({ kind: "LAST", resetS: 10 });
   });
 
   it("events wait for a room, then carry its seq: a bid is the next one, the rest the room's", async () => {
@@ -214,6 +244,10 @@ describe("F06e — the live room's demo panel", () => {
     expect(await armed("Lost answer")).toEqual([["bid:LOST", { once: true }]]);
     expect(await armed("Slow (429, 3 s)")).toEqual([
       ["bid:RATE_LIMITED", { once: true, retryAfterS: 3 }],
+    ]);
+    // F28b: held past the mock's ceiling + 1 s (4 s), so the room says "Still checking" before the resend's 201.
+    expect(await armed("Still checking (429, 6 s)")).toEqual([
+      ["bid:RATE_LIMITED", { once: true, retryAfterS: 6 }],
     ]);
     const breakUntil = new Date(NOW + DEMO_BREAK_MS).toISOString();
     expect(await armed("ON_BREAK")).toEqual([["bid:ON_BREAK", { once: true, breakUntil }]]);

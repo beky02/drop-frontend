@@ -8,12 +8,13 @@
 // Styled inline with the theme's variables, never with Tailwind classes: app/globals.css keeps this folder out of
 // Tailwind's scan, so the live build's stylesheet has nothing of it (review P1).
 import type { MockControls } from "@drop/api/mocks/browser";
-import { DEMO_EVENTS, DEMO_ROOMS, type DemoEventName } from "@drop/live/testing";
+import { DEMO_EVENTS, type DemoEventName } from "@drop/live/testing";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { apiReady } from "../api";
 import {
   BID_ANSWERS,
+  PANEL_ROOMS,
   DEMO_MARKER,
   DemoError,
   createLiveDemo,
@@ -49,6 +50,7 @@ const answerLabel = (answer: BidAnswer) =>
     "no-answer": "No answer (twice)",
     lost: "Lost answer",
     slow: "Slow (429, 3 s)",
+    checking: "Still checking (429, 6 s)",
   })[answer as string] ?? answer;
 
 const INITIAL: LiveDemoState = { room: null, seq: null, answer: "placed", answerUsed: false };
@@ -422,9 +424,9 @@ function RoomSections({
     <>
       <Section
         title="Room state"
-        hint="Resets the mock to this room. The page reconnects (slower if you switch quickly). A reconnect the panel didn't cause (the tab hidden, the network) brings back the room as chosen: choose it again."
+        hint="Resets the mock to this room. The page reconnects (slower if you switch quickly). A reconnect the panel didn't cause (the tab hidden, the network) brings back the room as chosen: choose it again. Phase 1 (top-ups off): topup is the demo-low room. last-call: Last call, 0:10."
       >
-        {DEMO_ROOMS.map((name) => (
+        {PANEL_ROOMS.map((name) => (
           <Choice
             key={name}
             pressed={state.room === name}

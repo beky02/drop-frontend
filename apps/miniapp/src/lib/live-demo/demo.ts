@@ -4,6 +4,9 @@ import { LOCAL_LIVE_PORT, OPERATIONS, type ScenarioName } from "@drop/api/mocks"
 import type { MockControls } from "@drop/api/mocks/browser";
 import type { DropMessage } from "@drop/live";
 import {
+  DEMO_FINAL_S,
+  DEMO_ROOMS,
+  SAMPLE_PHASES,
   demoEvent,
   demoRoom,
   type DemoEventName,
@@ -16,19 +19,60 @@ import { withKinds } from "./phase-kinds";
 /** Every 409 the bid can get, from the mock's copy of the contract (a contract sync updates the list). */
 export const BID_CODES = OPERATIONS["POST /drops/{dropId}/bids"].errors[409];
 export type BidCode = (typeof BID_CODES)[number];
-export type BidAnswer = "placed" | BidCode | "no-answer" | "lost" | "slow";
+export type BidAnswer = "placed" | BidCode | "no-answer" | "lost" | "slow" | "checking";
 export const BID_ANSWERS: readonly BidAnswer[] = [
   "placed",
   ...BID_CODES,
   "no-answer",
   "lost",
   "slow",
+  "checking",
 ];
 
 /** G6 after ON_BREAK / EXCLUDED ends after this, so the room comes back without a reload (plan D4). */
 export const DEMO_BREAK_MS = 60_000;
 /** The slow answer's Retry-After: the bid's one resend goes 3 s later (F06b: a 429 of ≤ 10 s is resent). */
 export const DEMO_SLOW_RETRY_S = 3;
+/**
+ * "Still checking" (F28b): a Retry-After past the decision ceiling + 1 s (the mock's `/config`: 3 s + 1 s), so the
+ * button says "Still checking your bid…" before the one same-key resend gets its 201 (O26).
+ */
+export const DEMO_CHECKING_RETRY_S = 6;
+
+/**
+ * The panel's rooms: the stories' (DEMO_ROOMS, `packages/live`), and the V2 room's Last call (F28b), built here so
+ * `packages/live` stays F23's and F37's (plan §3).
+ */
+export type PanelRoomName = DemoRoomName | "last-call";
+export const PANEL_ROOMS: readonly PanelRoomName[] = [...DEMO_ROOMS, "last-call"];
+
+/** Last call's own phase (B26 LAST): from 2,740 s, each bid back to 0:10 — the final room's moment, a fifth phase. */
+const LAST_PHASE = { fromS: DEMO_FINAL_S - 10, resetS: 10 };
+
+/**
+ * The Last call room: the final room with a fifth phase, LAST at 0:10, its full 0:10 on the clock and nothing after
+ * it (the kinds come with `withKinds`: the five defaults).
+ */
+function lastCallRoom(options: Parameters<typeof demoRoom>[1]): DemoRoom {
+  const built = demoRoom("final", options);
+  const startedAtMs = built.startedAtMs;
+  const at = (s: number) => new Date(startedAtMs + s * 1000).toISOString();
+  return {
+    ...built,
+    messages: built.messages.map((message) =>
+      message.type === "snapshot"
+        ? {
+            ...message,
+            phases: [...SAMPLE_PHASES.map((phase) => ({ ...phase })), LAST_PHASE],
+            phaseIndex: 4,
+            resetS: LAST_PHASE.resetS,
+            nextPhaseAt: null,
+            deadlineAt: at(DEMO_FINAL_S + LAST_PHASE.resetS),
+          }
+        : message,
+    ),
+  };
+}
 
 /**
  * In every mock build's panel chunk (the panel's `data-drop-demo`, this module's errors); a live build containing it
@@ -79,7 +123,7 @@ export type DemoMocks = Pick<MockControls, "db" | "log" | "use" | "reset" | "cle
 
 export interface LiveDemoState {
   /** The room chosen last (null: none yet — events need one, they continue its story). */
-  room: DemoRoomName | null;
+  room: PanelRoomName | null;
   /** The room's last bid seq: a `bid` is the next one, a lifecycle event carries it (plan D2). */
   seq: number | null;
   answer: BidAnswer;
@@ -89,7 +133,7 @@ export interface LiveDemoState {
 
 export interface LiveDemo {
   readonly state: LiveDemoState;
-  chooseRoom(name: DemoRoomName): Promise<void>;
+  chooseRoom(name: PanelRoomName): Promise<void>;
   pushEvent(name: DemoEventName): Promise<void>;
   armAnswer(answer: BidAnswer): void;
 }
@@ -108,7 +152,7 @@ export function createLiveDemo({
   /** The highest seq something else sent the page (F06g's simulated drop): a room starts above it too. */
   seqFloor?: () => number;
 }): LiveDemo {
-  let room: (DemoRoom & { name: DemoRoomName }) | null = null;
+  let room: (DemoRoom & { name: PanelRoomName }) | null = null;
   let seq: number | null = null;
   /** The highest seq sent to the page: a room starts above it (the client ignores an older `you`). */
   let sentSeq: number | undefined;
@@ -134,12 +178,9 @@ export function createLiveDemo({
   };
 
   /** The room, above every seq sent so far, and the mock as its server. */
-  const place = (name: DemoRoomName) => {
-    const built = demoRoom(name, {
-      dropId,
-      nowMs: now(),
-      after: Math.max(sentSeq ?? 0, seqFloor()),
-    });
+  const place = (name: PanelRoomName) => {
+    const options = { dropId, nowMs: now(), after: Math.max(sentSeq ?? 0, seqFloor()) };
+    const built = name === "last-call" ? lastCallRoom(options) : demoRoom(name, options);
     const chosen = {
       name,
       ...built,
@@ -175,6 +216,8 @@ export function createLiveDemo({
         return once("bid:LOST");
       case "slow":
         return once("bid:RATE_LIMITED", { retryAfterS: DEMO_SLOW_RETRY_S });
+      case "checking":
+        return once("bid:RATE_LIMITED", { retryAfterS: DEMO_CHECKING_RETRY_S });
       case "ON_BREAK": {
         const breakUntil = until();
         mocks.db.me.breakUntil = breakUntil;
