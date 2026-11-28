@@ -19,7 +19,9 @@ export type CardPhase = { phaseKind: PhaseKind; resetS: number };
  */
 export function cardPhase(live: LiveDrop): CardPhase | null {
   if (live.lobby !== null) {
-    return { phaseKind: live.lobby.phase.kind, resetS: live.lobby.phase.resetS };
+    // 0.13.16: the lobby's phase has no kind until B26b, as the snapshot's phases.
+    const { kind, resetS } = live.lobby.phase;
+    return kind ? { phaseKind: kind, resetS } : null;
   }
   const snapshot = live.snapshot;
   if (snapshot === null || snapshot.phaseIndex === null || snapshot.resetS === null) return null;

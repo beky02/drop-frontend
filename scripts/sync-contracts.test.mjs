@@ -641,9 +641,10 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     expect(tables.operations).toMatchObject({ "GET /me/drops": "B22" });
     expect(tables.operations).not.toHaveProperty("PATCH /me/handle");
     expect(tables.operations).not.toHaveProperty("GET /winners");
-    expect(tables.wsMessages).toEqual({ "ws:lobby": "B21", "ws:lobby.tick": "B21" });
+    // 0.13.15 served the lobby (B21a): no WS message is marked; the pause's fields wait for B21b.
+    expect(tables.wsMessages).toEqual({});
     expect(tables.wsProperties).toMatchObject({
-      "ws:paused.remainingMs": "B21",
+      "ws:paused.remainingMs": "B21b",
       "ws:postponed.startAt": "B25",
     });
     expect(pending.length).toBeGreaterThan(0);

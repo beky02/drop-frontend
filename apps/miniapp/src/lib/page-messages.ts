@@ -8,6 +8,7 @@
 // (e2e/messages.spec.ts; the Detail and room test mounts throw on it). `States` reads `live.dailyLink` (G6 with
 // `onLimits`) and `claim.editPhone` (G7): only a page that renders those variants needs `live` / `claim` for them.
 import type { Namespaces } from "@drop/i18n";
+import { messages as auth } from "@drop/i18n/messages/auth";
 import { messages as claim } from "@drop/i18n/messages/claim";
 import { messages as bidPricesSheet } from "@drop/i18n/messages/bidPricesSheet";
 import { messages as detail } from "@drop/i18n/messages/detail";
@@ -52,8 +53,8 @@ export const PAGE_MESSAGES = {
   result: { result, resultStates, claim, detail, home, live },
   /** `/claim`, and its G7 (`claim.editPhone`). */
   claim: { claim },
-  /** `/me`: Me (F30a): its own lines and the smart button's. */
-  me: { me, meSmartButton },
+  /** `/me`: Me (F30a): its own lines, the smart button's, the nickname field's (`auth`, F30c's rename sheet). */
+  me: { me, meSmartButton, auth },
   /** `/me/drops`: My drops (F30b; its reused money lines are copied into `myDrops` from money-copy.md). */
   myDrops: { myDrops },
   /** `/settings/limits`: the screen, its sheets (`settings`), `LimitBar`. Its G6 has no limits link. */

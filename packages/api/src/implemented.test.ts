@@ -107,7 +107,8 @@ describe("the live-mode gate (F23 AC 2)", () => {
     expect(isImplemented("operations", "GET /me/drops")).toBe(false);
     expect(isImplemented("operations", "GET /winners")).toBe(true); // 0.13.10 (B23a)
     expect(isImplemented("operations", "GET /drops")).toBe(true);
-    expect(isImplemented("wsMessages", "ws:lobby")).toBe(false);
-    expect(isImplemented("wsProperties", "ws:lobby")).toBe(true);
+    expect(isImplemented("wsMessages", "ws:lobby")).toBe(true); // 0.13.15 (B21a)
+    expect(isImplemented("wsProperties", "ws:paused.pausedAt")).toBe(false); // B21b
+    expect(isImplemented("wsMessages", "ws:paused.pausedAt")).toBe(true);
   });
 });

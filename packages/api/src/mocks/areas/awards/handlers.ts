@@ -23,13 +23,22 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
   const winnersClaim = (request: Request, dropId: string) =>
     isSignedIn(request) ? db().claims[dropId] : undefined;
   const pastDeadline = (claim: S["Claim"]) => now().getTime() >= Date.parse(claim.claimDeadline);
+  /**
+   * The claim as of this answer (0.13.16): `detailsEditable` while a claim call is still taken, `nameEditable` only for a
+   * typed name (an account without a KYC name) while it is.
+   */
+  const fresh = (claim: S["Claim"]): S["Claim"] => {
+    claim.detailsEditable = PHONE_CHANGEABLE.has(claim.status) && !pastDeadline(claim);
+    claim.nameEditable = db().me.displayName === null && claim.detailsEditable;
+    return claim;
+  };
 
   return {
     "GET /awards/{dropId}": http.get("/awards/{dropId}", (info) =>
       serve(ctx, "GET /awards/{dropId}", info, () => {
         const claim = winnersClaim(info.request, info.params.dropId);
         if (!claim) return info.response(403).json(problemBody(403, "FORBIDDEN"), PROBLEM_INIT);
-        return info.response(200).json(claim);
+        return info.response(200).json(fresh(claim));
       }),
     ),
 
@@ -50,10 +59,13 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
         if (pastDeadline(claim) || !PHONE_CHANGEABLE.has(claim.status))
           return problemResponse(409, "INVALID_STATE");
         claim.contactPhone = contactPhone;
-        if (claim.status === "UNCLAIMED") claim.status = "DETAILS_CONFIRMED";
+        if (claim.status === "UNCLAIMED") {
+          claim.status = "DETAILS_CONFIRMED";
+          claim.confirmedAt = now().toISOString();
+        }
         // A number sent while UNREACHABLE, new or the same, also asks for a call.
         if (claim.status === "UNREACHABLE") claim.status = "CALLBACK_REQUESTED";
-        return info.response(200).json(claim);
+        return info.response(200).json(fresh(claim));
       }),
     ),
 
@@ -67,7 +79,7 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
           claim.status = "CALLBACK_REQUESTED";
         else if (claim.status !== "DETAILS_CONFIRMED" && claim.status !== "CALLBACK_REQUESTED")
           return problemResponse(409, "INVALID_STATE");
-        return info.response(200).json(claim);
+        return info.response(200).json(fresh(claim));
       }),
     ),
 
@@ -77,7 +89,7 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
         if (!claim) return problemResponse(403, "FORBIDDEN");
         const { show } = await info.request.json();
         claim.showDeliveryPhoto = show;
-        return info.response(200).json(claim);
+        return info.response(200).json(fresh(claim));
       }),
     ),
   } satisfies Record<keyof typeof OPERATIONS, HttpHandler>;

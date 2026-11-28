@@ -114,3 +114,9 @@ export const ChevronIcon = ({ size }: IconProps) => (
     <path d="M9 6l6 6-6 6" />
   </Line>
 );
+/** The profile card's ✎ (V2Me's edit button) and the rename sheet's thumbnail (F30c). */
+export const PencilIcon = ({ size }: IconProps) => (
+  <Line size={size}>
+    <path d="M4 20h4L19 9l-4-4L4 16z" />
+  </Line>
+);

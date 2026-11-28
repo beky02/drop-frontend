@@ -69,11 +69,25 @@ const isNotAnswer = (code: ErrorCode): code is NotAnswer =>
 export type AnswerCode = Exclude<ErrorCode, NotAnswer>;
 export const ANSWER_CODES = ERROR_CODES.filter((code): code is AnswerCode => !isNotAnswer(code));
 
+/** HANDLE_INVALID's `reason`: the handle rule it breaks (0.13.0; `GET /handles/check` answers the same ones). */
+export const HANDLE_RULE_REASONS = [
+  "TOO_SHORT",
+  "TOO_LONG",
+  "BAD_CHARACTERS",
+  "MIXED_SCRIPTS",
+  "NOT_ALLOWED",
+] as const satisfies readonly NonNullable<Problem["reason"]>[];
+export type HandleRuleReason = (typeof HANDLE_RULE_REASONS)[number];
+
 /** The extra fields the contract defines, each on its own code only. Optional: the contract doesn't require them. */
 type Extras = {
   INSUFFICIENT_FUNDS: { shortfallSantim?: Problem["shortfallSantim"] };
   TOO_LATE: { lateByMs?: Problem["lateByMs"] };
   ON_BREAK: { breakUntil?: Problem["breakUntil"] };
+  /** When the next rename is allowed (0.13.8, "always present with it"). */
+  HANDLE_CHANGE_TOO_SOON: { nextChangeAt?: Problem["nextChangeAt"] };
+  /** The rule the handle breaks; another code's reason (a ladder's, a phone's) is never this one's. */
+  HANDLE_INVALID: { reason?: HandleRuleReason };
   /** The answer's `Retry-After` header (0.4.0 `RateLimited`): whole seconds to wait before resending, at least 1. */
   RATE_LIMITED: { retryAfterS?: number };
 };
@@ -141,6 +155,10 @@ const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})
 /** `Retry-After` as the contract sends it: whole seconds, at least 1 (an HTTP date or anything else is dropped). */
 const retryAfter = (value: string | null) =>
   value !== null && /^[1-9]\d{0,5}$/.test(value.trim()) ? Number(value.trim()) : undefined;
+const handleReason = (value: unknown) =>
+  (HANDLE_RULE_REASONS as readonly unknown[]).includes(value)
+    ? (value as HandleRuleReason)
+    : undefined;
 const dateTime = (value: unknown) =>
   typeof value === "string" && RFC3339.test(value) && !Number.isNaN(Date.parse(value))
     ? value
@@ -189,8 +207,12 @@ export function toProblem(error: unknown, response?: Response): ApiProblem {
           ? { ...common, code, breakUntil: dateTime(body.breakUntil) }
           : code === "RATE_LIMITED"
             ? { ...common, code, retryAfterS: retryAfter(response.headers.get("Retry-After")) }
-            : // More than 25 codes: TypeScript no longer checks a union `code` against each member (0.13.0 has 39).
-              ({ ...common, code } as CodedProblem);
+            : code === "HANDLE_CHANGE_TOO_SOON"
+              ? { ...common, code, nextChangeAt: dateTime(body.nextChangeAt) }
+              : code === "HANDLE_INVALID"
+                ? { ...common, code, reason: handleReason(body.reason) }
+                : // More than 25 codes: TypeScript no longer checks a union `code` against each member (0.13.0 has 39).
+                  ({ ...common, code } as CodedProblem);
   // Drop absent optional fields so a problem compares equal to its plain form.
   return Object.fromEntries(
     Object.entries(problem).filter(([, value]) => value !== undefined),

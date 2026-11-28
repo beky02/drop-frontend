@@ -13,12 +13,14 @@ export {
   ANSWER_CODES,
   ApiError,
   ERROR_CODES,
+  HANDLE_RULE_REASONS,
   toProblem,
   unwrap,
   type AnswerCode,
   type ApiProblem,
   type CodedProblem,
   type ErrorCode,
+  type HandleRuleReason,
 } from "./problem";
 // Every query, by area (queries/<area>.ts, F22b): re-exported whole, so a new query needs no edit here.
 export * from "./queries";

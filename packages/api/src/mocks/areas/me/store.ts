@@ -7,7 +7,11 @@ import { consentRequiredOf } from "./fixtures";
 
 type S = components["schemas"];
 
-export const createStore = () => ({});
+/**
+ * `formerHandles`: the handles the user renamed from (F30c). Their past bids keep them (the bid log never changes), but no
+ * account holds them any more, so they are never "another account's".
+ */
+export const createStore = () => ({ formerHandles: [] as string[] });
 
 export const createCounters = () => ({});
 
@@ -179,4 +183,21 @@ export function myDropsPage(
 /** The user's own record as it is now (a copy). */
 export function mockUserOf(db: MockDb): Required<MockUser> {
   return { consentVersion: db.me.consentVersion, preferences: { ...db.me.preferences } };
+}
+
+/** The handles other accounts hold (F30c): every bidder in the sample's bid logs, but the user and their old names. */
+export function otherHandles(db: MockDb): string[] {
+  const own = new Set([db.me.handle, ...db.formerHandles].map((handle) => handle.toLowerCase()));
+  const all = Object.values(db.bids).flatMap((rows) => rows.map((row) => row.handle));
+  return [...new Set(all)].filter((handle) => !own.has(handle.toLowerCase()));
+}
+
+/** A rename's lock (0.13.8, O13): a joined drop LIVE or PAUSED, or SCHEDULED within a minute of its start. */
+export function renameLocked(db: MockDb, nowMs: number): boolean {
+  return Object.keys(db.myDrops).some((dropId) => {
+    const drop = db.drops[dropId];
+    if (!drop) return false;
+    if (drop.status === "LIVE" || drop.status === "PAUSED") return true;
+    return drop.status === "SCHEDULED" && Date.parse(drop.startAt) - nowMs <= 60_000;
+  });
 }

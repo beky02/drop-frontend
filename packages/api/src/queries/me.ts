@@ -83,3 +83,21 @@ export function patchPreferences(
     }),
   );
 }
+
+/**
+ * `PATCH /me/handle` (F30c; O13: once per 30 days, never around a joined drop): one `Idempotency-Key` per tap, reused
+ * on a resend of the same handle (the same key with another body is 422). The answer says when the next change is
+ * allowed; the caller invalidates `/me` (never patches it).
+ */
+export function patchHandle(
+  api: ApiClient,
+  { key, handle, middleware }: { key: IdempotencyKey; handle: string; middleware?: Middleware[] },
+) {
+  return unwrap(
+    api.PATCH("/me/handle", {
+      params: { header: idempotencyHeader(key) },
+      body: { handle },
+      ...(middleware ? { middleware } : {}),
+    }),
+  );
+}

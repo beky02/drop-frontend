@@ -9,6 +9,7 @@ import {
   unwrap,
   type ApiProblem,
   type ErrorCode,
+  type HandleRuleReason,
 } from "./problem";
 
 const contract = parse(
@@ -125,6 +126,41 @@ describe("toProblem", () => {
     expect(problem).toMatchObject({ code: "ON_BREAK", breakUntil: "2026-11-20T09:00:00.000Z" });
   });
 
+  it("HANDLE_CHANGE_TOO_SOON carries nextChangeAt; HANDLE_INVALID its reason, only one of the handle rule's (F30c)", () => {
+    const soon = toProblem(
+      problemBody("HANDLE_CHANGE_TOO_SOON", { nextChangeAt: "2026-12-28T17:41:00.000Z" }),
+      responseWith(409),
+    );
+    expect(soon).toMatchObject({
+      code: "HANDLE_CHANGE_TOO_SOON",
+      nextChangeAt: "2026-12-28T17:41:00.000Z",
+    });
+    for (const reason of [
+      "TOO_SHORT",
+      "TOO_LONG",
+      "BAD_CHARACTERS",
+      "MIXED_SCRIPTS",
+      "NOT_ALLOWED",
+    ] as const) {
+      expect(toProblem(problemBody("HANDLE_INVALID", { reason }), responseWith(422))).toMatchObject(
+        { code: "HANDLE_INVALID", reason },
+      );
+    }
+    // Another code's reason (LADDER_INVALID's, a phone's) or a malformed date is dropped: the screen's line without it.
+    for (const reason of ["PHONE_INVALID", "FEE_ABOVE_50", "too short", 3]) {
+      expect(
+        toProblem(problemBody("HANDLE_INVALID", { reason }), responseWith(422)),
+        String(reason),
+      ).not.toHaveProperty("reason");
+    }
+    expect(
+      toProblem(problemBody("HANDLE_CHANGE_TOO_SOON", { nextChangeAt: "soon" }), responseWith(409)),
+    ).not.toHaveProperty("nextChangeAt");
+    expect(
+      toProblem(problemBody("HANDLE_TAKEN", { reason: "TOO_SHORT" }), responseWith(409)),
+    ).not.toHaveProperty("reason");
+  });
+
   it("keeps each extra field only on the code the contract defines it for", () => {
     const extras = { shortfallSantim: 400, lateByMs: 400, breakUntil: "2026-11-20T09:00:00.000Z" };
     expect(toProblem(problemBody("EXCLUDED", extras), responseWith(409))).toEqual({
@@ -140,6 +176,10 @@ describe("toProblem", () => {
     expectTypeOf<Of<"INSUFFICIENT_FUNDS">["shortfallSantim"]>().toEqualTypeOf<number | undefined>();
     expectTypeOf<Of<"TOO_LATE">["lateByMs"]>().toEqualTypeOf<number | undefined>();
     expectTypeOf<Of<"ON_BREAK">["breakUntil"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<Of<"HANDLE_CHANGE_TOO_SOON">["nextChangeAt"]>().toEqualTypeOf<
+      string | undefined
+    >();
+    expectTypeOf<Of<"HANDLE_INVALID">["reason"]>().toEqualTypeOf<HandleRuleReason | undefined>();
     expectTypeOf<Of<"TOO_LATE">>().not.toHaveProperty("shortfallSantim");
     expectTypeOf<Of<"EXCLUDED">>().not.toHaveProperty("breakUntil");
     expectTypeOf<Of<"NETWORK">>().not.toHaveProperty("status");
