@@ -36,6 +36,8 @@ import { useToasts } from "../../state/toasts";
 import { JoinSheet } from "../join/join-sheet";
 import { joinRefusal, type JoinRefusal } from "../join/join-view";
 import { useJoin } from "../join/use-join";
+import { ShareSheet } from "../share/share-sheet";
+import { shareLinkFor } from "../share/share-link";
 import { BidPricesSheet } from "./components/bid-prices-sheet";
 import { detailBar } from "./cta";
 import {
@@ -47,14 +49,14 @@ import {
 } from "./join-closed";
 import { DetailBar } from "./detail-bar";
 import { DetailStage } from "./detail-stage";
-import { useShareDrop } from "./use-share";
 
 export interface DropDetailDeps {
   api?: ApiClient;
   session?: Session;
 }
 
-type Sheet = "join" | "prices" | null;
+type Sheet = "join" | "prices" | "share" | null;
+const SHEETS: readonly NonNullable<Sheet>[] = ["join", "prices", "share"];
 
 /** The route: the drop from the URL (`?code=` or `?id=`), read inside `<Suspense>` (static export). */
 export function DropDetailRoute(deps: DropDetailDeps) {
@@ -131,12 +133,10 @@ function Detail({
 }) {
   const t = useT("dropDetail");
   const join_ = useT("join");
-  const detail = useT("detail");
   const etb = useFormatEtb();
   const router = useRouter();
   const params = useSearchParams();
-  const sheet: Sheet =
-    params.get("sheet") === "join" ? "join" : params.get("sheet") === "prices" ? "prices" : null;
+  const sheet: Sheet = SHEETS.find((name) => name === params.get("sheet")) ?? null;
   const wallet = useQuery({ ...walletQuery(api), enabled: signedIn });
   const me = useQuery({ ...meQuery(api), enabled: signedIn });
   const config = useConfig(api);
@@ -158,7 +158,8 @@ function Detail({
    */
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [closed, setClosed] = useState<ClosedAnswer | null>(null);
-  const share = useShareDrop(drop.id, { api, enabled: signedIn });
+  // G6's link (F31b): signed out too; none for a drop G6 doesn't share or without a code or a bare `shareHost`.
+  const shareLink = shareLinkFor(drop, config.links.shareHost);
   const push = useToasts((state) => state.push);
   const queryClient = useQueryClient();
   // What the page shows when an answer comes (a refetch may land while the join is in flight).
@@ -292,13 +293,6 @@ function Detail({
     );
   };
 
-  const onShare = () => {
-    void share().then((outcome) => {
-      if (outcome === "copied") push({ title: detail("copied") });
-      else if (outcome === "failed") push({ title: detail("shareFailed"), tone: "error" });
-    });
-  };
-
   const ladder = drop.ladderSantim;
   const about = [
     ...Object.entries(drop.product.specs ?? {}).map(([name, value]) => `${name} · ${value}`),
@@ -310,10 +304,10 @@ function Detail({
     <div className={`flex min-h-dvh flex-col bg-white ${STICKY_ACTION_BAR_SPACE}`}>
       <div className="flex h-13 items-center justify-between px-s-2">
         <BackLink />
-        {signedIn ? (
+        {shareLink ? (
           <button
             type="button"
-            onClick={onShare}
+            onClick={() => setSheet("share")}
             aria-label={t("share")}
             className="flex size-12 items-center justify-center rounded-full text-text focus-ring"
           >
@@ -382,6 +376,16 @@ function Detail({
         links={links}
       />
       <BidPricesSheet open={sheet === "prices"} drop={drop} onClose={() => setSheet(null)} />
+      {shareLink ? (
+        <ShareSheet
+          open={sheet === "share"}
+          onClose={() => setSheet(null)}
+          drop={drop}
+          link={shareLink}
+          sharer={signedIn ? (me.data?.handle ?? null) : null}
+          nowMs={serverNow ?? Date.parse(drop.startAt)}
+        />
+      ) : null}
       {joinable ? (
         <JoinSheet
           open={sheet === "join"}

@@ -24,16 +24,17 @@ import { CheckIcon, ShareIcon, States, useNow } from "@drop/ui";
 import { Button, CloseIcon, CountdownBoxes, EmptyState, Skeleton, safePhoto } from "@drop/ui/kit";
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
+import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { dropHref } from "../../lib/links";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
-import { useToasts } from "../../state/toasts";
-import { useShareDrop } from "../drop/use-share";
+import { shareLinkFor } from "../share/share-link";
+import { ShareSheet } from "../share/share-sheet";
 import { remindsBeforeStart } from "./sms-reminder";
 
 export interface JoinedDeps {
@@ -190,6 +191,7 @@ function JoinedScreen({ id, api, session }: { id: string; api: ApiClient; sessio
       balanceFailed={balanceFailed}
       onRetryBalance={() => void wallet.refetch()}
       smsReminders={me.data ? me.data.preferences.smsReminders : me.isError ? false : null}
+      sharer={me.data?.handle ?? null}
       live={live}
       api={api}
     />
@@ -203,6 +205,7 @@ function Joined({
   balanceFailed,
   onRetryBalance,
   smsReminders,
+  sharer,
   live,
   api,
 }: {
@@ -215,22 +218,26 @@ function Joined({
   onRetryBalance: () => void;
   /** `Preferences.smsReminders`; null until `/me` answers (no sub yet). */
   smsReminders: boolean | null;
+  /** `Me.handle` for G6's preview (in-app only). */
+  sharer: string | null;
   live: LiveDrop;
   api: ApiClient;
 }) {
   const t = useT("join");
   const common = useT("common");
-  const detail = useT("detail");
   const etb = useFormatEtb();
-  const share = useShareDrop(drop.id, { api, enabled: true });
-  const push = useToasts((state) => state.push);
-  const onShare = () => {
-    void share().then((outcome) => {
-      if (outcome === "copied") push({ title: detail("copied") });
-      else if (outcome === "failed") push({ title: detail("shareFailed"), tone: "error" });
-    });
-  };
+  const router = useRouter();
+  const params = useSearchParams();
   const offset = live.serverOffsetMs ?? 0;
+  const now = useNow(60_000);
+  // "Invite a friend" opens G6 at `?sheet=share` (F31b): only with a link (a code and a bare `shareHost`).
+  const shareLink = shareLinkFor(drop, useConfig(api).links.shareHost);
+  const setSharing = (open: boolean) => {
+    const query = new URLSearchParams(params.toString());
+    if (open) query.set("sheet", "share");
+    else query.delete("sheet");
+    router.replace(`/drop/joined/?${query.toString()}`, { scroll: false });
+  };
   const wait = dropHref("/drop/wait", { id: drop.id }) ?? "/"; // the V1 waiting room reads `?id=` until F29
 
   return (
@@ -293,11 +300,27 @@ function Joined({
           <Button href="/drops/" Link={Link} variant="quiet">
             {t("joined.other")}
           </Button>
-          <Button onClick={onShare} variant="quiet" icon={<ShareIcon className="size-4" />}>
-            {t("joined.invite")}
-          </Button>
+          {shareLink ? (
+            <Button
+              onClick={() => setSharing(true)}
+              variant="quiet"
+              icon={<ShareIcon className="size-4" />}
+            >
+              {t("joined.invite")}
+            </Button>
+          ) : null}
         </div>
       </div>
+      {shareLink ? (
+        <ShareSheet
+          open={params.get("sheet") === "share"}
+          onClose={() => setSharing(false)}
+          drop={drop}
+          link={shareLink}
+          sharer={sharer}
+          nowMs={serverNow(now, offset) ?? Date.parse(drop.startAt)}
+        />
+      ) : null}
     </div>
   );
 }

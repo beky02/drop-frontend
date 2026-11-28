@@ -1,54 +1,36 @@
 "use client";
 
-import { shareQuery, type ApiClient } from "@drop/api";
-import { useLocale } from "@drop/i18n";
-import { useQuery } from "@tanstack/react-query";
+import type { ApiClient, Schemas } from "@drop/api";
 import { useCallback } from "react";
-
-const isHttps = (url: string) => {
-  try {
-    return new URL(url).protocol === "https:";
-  } catch {
-    return false;
-  }
-};
+import { useConfig } from "../../config/use-config";
+import { copyDropLink, dropShareUrl } from "../share/share-link";
 
 /** How a tap on Share ended: the toast says "Link copied" or that it failed; a share or a cancel says nothing. */
 export type ShareOutcome = "shared" | "copied" | "cancelled" | "failed";
 
 /**
- * A3's Share (`GET /drops/{dropId}/share`, a session only). The link and text are fetched once Detail has loaded, so a
- * tap can share at once — the Web Share API needs the tap's user activation, which a slow fetch would use up. Web Share
- * when the WebView has it (Android's WebView usually doesn't), else the text and link are copied. The server's `url`
- * is only ever handed to the share sheet or the clipboard, never rendered as a link.
+ * V1's A3 Share (the unrouted `detail-screen.tsx`, until F36): the drop's share page from F31b's one builder
+ * (`share-link.ts`: `https://<links.shareHost>/d/<code>`, nothing calls the deprecated `GET /drops/{id}/share`). Web
+ * Share when the WebView has it (Android's usually doesn't), else the link is copied. No link (no code, a host that
+ * isn't bare): the share failed, nothing reaches the sheet or the clipboard.
  */
 export function useShareDrop(
-  dropId: string,
-  { api, enabled }: { api: ApiClient; enabled: boolean },
+  drop: Pick<Schemas["DropDetail"], "code">,
+  { api }: { api: ApiClient },
 ) {
-  const locale = useLocale();
-  const query = useQuery({ ...shareQuery(api, dropId, locale), enabled });
-  const { data, refetch } = query;
-  const share = useCallback(async (): Promise<ShareOutcome> => {
-    const link = data ?? (await refetch()).data;
-    // Only an https link is passed on as the drop's link (review SEC1): a misconfigured deep-link setting must never
-    // reach the share sheet or the clipboard as a `javascript:` or `data:` URL. telebirr's own scheme joins once confirmed.
-    if (!link || !isHttps(link.url)) return "failed";
+  const shareHost = useConfig(api).links.shareHost;
+  return useCallback(async (): Promise<ShareOutcome> => {
+    const url = dropShareUrl(shareHost, drop.code);
+    if (!url) return "failed";
     if (typeof navigator.share === "function") {
       try {
-        await navigator.share({ text: link.text, url: link.url });
+        await navigator.share({ url });
         return "shared";
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
         // The sheet couldn't open (no activation left, not allowed): copy instead.
       }
     }
-    try {
-      await navigator.clipboard.writeText(`${link.text} ${link.url}`);
-      return "copied";
-    } catch {
-      return "failed";
-    }
-  }, [data, refetch]);
-  return share;
+    return (await copyDropLink(url)) === "copied" ? "copied" : "failed";
+  }, [shareHost, drop.code]);
 }

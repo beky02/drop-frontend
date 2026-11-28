@@ -1,1 +1,14 @@
-{}
+{
+  "title": "ይህን ጨረታ ያጋሩ",
+  "sub": "ሽልማት የለም። ይህን ሽልማት የሚወድ ጓደኛ ብቻ ይዘው ይምጡ።",
+  "seeL": "ጓደኛዎ የሚያየው",
+  "when": "{when} · መግቢያ {entry}",
+  "from": "ከ{handle} የተላከ",
+  "opens": "በtelebirr · DROP ይከፈታል",
+  "msgL": "መልእክት",
+  "msg": "{when} በ{product} ጨረታ አብረን እንጫረት። መግቢያው {entry} ነው።",
+  "tg": "Telegram",
+  "wa": "WhatsApp",
+  "sms": "SMS",
+  "copy": "ሊንክ ቅዳ"
+}
