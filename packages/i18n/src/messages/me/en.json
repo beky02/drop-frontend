@@ -43,7 +43,7 @@
   "demo": "Demo money",
   "demoNote": "Demo money is for trying DROP. It isn't real money.",
   "saveFailed": "We couldn't save this. Check your connection and try again.",
-  "editName": "Edit name",
+  "editName": "Edit nickname",
   "nickTitle": "Change your nickname",
   "nickRule": "You can change it once every 30 days. Changing only capital letters counts too.",
   "nickSame": "This is your nickname now.",

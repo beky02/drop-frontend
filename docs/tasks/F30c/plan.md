@@ -17,7 +17,7 @@ After the 200, `/me` is read again and the card shows the server's handle; nothi
     already drew no phase words without a kind);
   - B23d's Claim fields in the awards mocks, derived per answer. The typed name at the claim is F32's.
   - Covered by contract-keeper; live-clock.tsx's hunk changes types only, so no live-clock reviewer (said to the PM).
-- **D2: copy waits for the owner.** No board draws the sheet, and A4 says "new copy needed". The exact en, my drafted
+- **D2: copy approved (the owner, 28 Nov 2026; `copy.md`):** the 16 lines as written (Amharic: TODO(am-review)); "nickname" everywhere, so the ✎ says "Edit nickname" / "ቅጽል ስም ቀይር"; `auth.nickHelp` out of the sheet (F33 rewords it); no Suggest. Before: No board draws the sheet, and A4 says "new copy needed". The exact en, my drafted
   am and three questions are in the PM's notes, `F30c-copy.md`. The code is built on those keys; screenshots, the
   i18n files' final text and the merge wait for the answer.
   - Lines used as they are: `me.editName` (handoff), `auth.nickL` (handoff), `common.tryAgain`, `common.busy`, `me.saveFailed`.

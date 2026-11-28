@@ -5,7 +5,13 @@ needed"). This table is generated from the message files on this branch (`packag
 it is exactly what the screens show (`e2e/screenshots/me-handle-*`). **en** is exact; **am** is a draft for the
 native review (TODO(am-review)): correct it or send yours, and it is pasted as given.
 
-## New lines (16): pending the owner
+## The owner's answers (28 Nov 2026, through the PM)
+1. All 16 new lines **approved as written**. The Amharic keeps TODO(am-review) for the native copywriter.
+2. **"Nickname" everywhere:** the ✎'s accessible name is now "Edit nickname" / "ቅጽል ስም ቀይር" (`me.editName`).
+3. `auth.nickHelp` stays out of the rename sheet; F33 rewords it for sign-up.
+4. No Suggest in the rename sheet.
+
+## New lines (16): approved (the owner, 28 Nov 2026)
 The `auth` lines are the nickname field's, shared with F33's sign-up so the two never differ; the `me` lines are the
 rename's.
 
@@ -31,13 +37,13 @@ rename's.
 ## Used as they are (5)
 | key | en | am | note |
 | --- | --- | --- | --- |
-| `me.editName` | Edit name | ስም ቀይር | the ✎'s accessible name (V2Me board, handoff `me.editName`) |
+| `me.editName` | Edit nickname | ቅጽል ስም ቀይር | the ✎'s accessible name: the board's "Edit name" / "ስም ቀይር", changed by the owner (28 Nov 2026: "nickname" everywhere) |
 | `auth.nickL` | Nickname | ቅጽል ስም | the field's label (handoff `auth.nickL`) |
 | `common.tryAgain` | Try again | እንደገና ይሞክሩ | the button after no answer or a busy answer (existing) |
 | `common.busy` | Please wait… | እባክዎ ይጠብቁ… | read out while saving (existing) |
 | `me.saveFailed` | We couldn't save this. Check your connection and try again. | ይህን ማስቀመጥ አልቻልንም። ግንኙነትዎን አረጋግጠው እንደገና ይሞክሩ። | no answer, or an answer without a code; also VALIDATION and 403 (existing, F30a) |
 
-## Questions (3)
+## Questions (3), answered above
 1. **One word:** the code says handle, A4 says "Nickname", and the board's ✎ says "Edit name" / "ስም ቀይር". My
    default is "nickname" everywhere, with the ✎'s label "Edit nickname" / "ቅጽል ስም ቀይር". Or keep "Edit name"?
 2. **`auth.nickHelp`** ("Your number is never shown in full. Others see +251 9•• ••• •42.") conflicts with O15:

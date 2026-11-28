@@ -18,7 +18,7 @@
   - the ✎ on the profile card; `?sheet=handle` on Me.
 - **Where the risk is:** the key rule (`handle-sheet-save.ts`), the line for each answer (`handle-sheet.tsx`), and
   the pre-check that keeps a typed phone number out of the check's URL.
-- **The owner's:** the sheet's copy is drafted and waiting (`F30c-copy.md` in the PM's notes); the panel is the PM's.
+- **The owner's:** the sheet's copy, approved on 28 Nov (`copy.md`, below); the panel is the PM's.
 - **Not done:** Suggest and sign-up (F33); `Me.handleChangeableAt` in live mode (B22).
 
 ## Tests proven
@@ -75,6 +75,20 @@ drawn: V2MeLanguage's Sheet with V2AuthProfile's field (boards.md §5.1). The �
 | size-limit | PASS 36/36: `/me` 273.9 kB (F30a recorded 270.77), largest 281.41 kB; none over 290 | `pnpm size` |
 | Me's e2e (mock build) | PASS 110: the 28 `me-handle-*` states, Me's own, Home's | `pnpm screens --grep "me-"` |
 | real-backend smoke | PASS 10/10 (`smoke-output.txt`): the rename in the app, the replay, too soon, the lock in a live drop | `make seed-drop MINUTES=10` in drop-backend, then `DROP_PORT_BASE=4173 npx playwright test -c playwright.smoke.config.ts` (port 4181, the origin drop-backend allows) |
+
+## Copy approval
+The owner, 28 Nov 2026 (through the PM, on `copy.md` at `dca1f88`):
+- all 16 new lines approved as written; the Amharic keeps TODO(am-review) for the native copywriter;
+- "nickname" everywhere: the ✎'s accessible name is now "Edit nickname" / "ቅጽል ስም ቀይር" (`me.editName`, pasted
+  from the PM's message, checked character by character);
+- `auth.nickHelp` stays out of the rename sheet; no Suggest there.
+
+After `d16a5c0`'s verify only the ✎'s label changed (`me.editName` en and am, its test's name), so per the PM
+`pnpm check` and Me's screenshots ran again instead of the whole verify:
+- `pnpm check`: PASS (miniapp 1,426, api 1,599, ui 785, live 237, root 181). A first run at a load average of 30
+  failed room-bid.test.tsx (23, the same NaN clock error as the first verify) and join.test.tsx (2, after 78 s). Both
+  passed alone (room-bid 46/46), and the whole check passed at a load near 8.
+- `pnpm screens --grep "me-"` on a fresh mock build: 110 passed (the ✎'s label isn't drawn; the shots are unchanged).
 
 ## Final verify
 On `da4413f` (main `331d4cc` merged in: F29a, lane A, no conflict), under the lock: **PASS on the second run**.
@@ -147,12 +161,13 @@ Each was green, then failed with its fix undone, then green again (`f30c-prove-f
 | 4 | MET | the gate tables; the copy in `auth` and `me`, en and am (the am is the draft, for the native review) |
 
 ## Gaps
-- **The copy waits for the owner** (`F30c-copy.md`): the lines in `auth` and `me` are the drafts, en and am. A change
-  is a paste and a screenshot rerun.
+- **TODO(am-review):** the 16 approved lines' Amharic and the ✎'s new label go to the native copywriter.
 - **TOO_LONG has no screenshot** (S4): unit-tested; it would repeat "too short"'s layout.
 - **`Me.handleChangeableAt` in live mode** waits for B22: until then TOO_SOON shows only after the 409.
 - **The smoke** needs drop-backend running (`make seed-drop` for the lock step).
 - **The tests use real timers** (the sheet's file takes about 20 s).
+- **Load-flaky again** after the label change: room-bid.test.tsx and join.test.tsx in a check at load 30 (passed
+  alone and on the next run). room-bid's NaN clock error under load is worth its own look (not F30c's code).
 - **Load-flaky in the first final verify** (passed alone and on the second run): room-bid.test.tsx (first error
   `RangeError: atMs must be a safe integer, got NaN`), fairness.test.tsx, topup-sheet.test.tsx, me.test.tsx,
   handle-sheet.test.tsx, at a load average of 20–27.
@@ -170,6 +185,8 @@ None.
 - `contracts: sync 0.13.17` (C1; on the PM's board for F31).
 - F32: the claim mock takes a typed name (NAME_REQUIRED, NAME_LOCKED), and e2e claim states get `confirmedAt` (C2, C3).
 - F33: Suggest and sign-up reuse `features/handle/` and the `auth` lines; its Signup-Token mode for `checkHandleQuery`.
+- F33 rewords `auth.nickHelp` for sign-up (it conflicts with O15: others see no number by default); the rename sheet
+  leaves it out (the owner, 28 Nov).
 - The language sheet's globe sits in its tile's corner (the kit's photo slot), as the handle sheet's pencil did.
 - The kit Sheet's title size (D2), the handle sheet's tests on fake timers (Q7).
 - A dateless TOO_SOON line, if the owner wants one (Q6; today the rule's line).

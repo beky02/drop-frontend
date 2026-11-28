@@ -119,7 +119,7 @@ describe("the rename sheet (F30c)", () => {
       copy: PAGE_MESSAGES.me,
       route: (deps) => <MeScreen {...deps} />,
     });
-    const edit = await screen.findByRole("button", { name: "Edit name" });
+    const edit = await screen.findByRole("button", { name: "Edit nickname" });
     expect(edit).toHaveAttribute("aria-haspopup", "dialog");
     act(() => edit.click());
     expect(replace).toHaveBeenCalledWith("/me/?sheet=handle");
