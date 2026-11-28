@@ -438,25 +438,24 @@ function YourResult({
       aria-labelledby="your-result"
       className="flex flex-col gap-s-5 rounded-v2-card bg-white px-s-6 py-s-5 inset-shadow-ring-1"
     >
+      {/* The summary under the row, full width: beside the pill it ran to a dozen lines in Amharic at 360 px. */}
       <div className="flex items-center gap-s-5">
         <Avatar nickname={me.data?.handle ?? "?"} size="lg" decorative />
-        <div className="min-w-0 flex-1">
-          <h2 id="your-result" className="text-body-l font-bold text-text">
-            {t("yours")}
-          </h2>
-          <p data-your-result className="text-caption text-text-3 tabular-nums">
-            {states("lostSummary", {
-              entry: etb(entryFeeSantim),
-              bids: mine.bidsUsed,
-              bidSpend: bidSpend === null ? "—" : etb(bidSpend),
-              totalBids,
-            })}
-          </p>
-        </div>
+        <h2 id="your-result" className="min-w-0 flex-1 text-body-l font-bold text-text">
+          {t("yours")}
+        </h2>
         <span className="shrink-0 rounded-pill bg-disabled-bg px-s-4 py-s-1 text-micro font-bold text-text-2">
           {t("notThis")}
         </span>
       </div>
+      <p data-your-result className="text-caption text-text-3 tabular-nums">
+        {states("lostSummary", {
+          entry: etb(entryFeeSantim),
+          bids: mine.bidsUsed,
+          bidSpend: bidSpend === null ? "—" : etb(bidSpend),
+          totalBids,
+        })}
+      </p>
       <Button href="/drops/" Link={ShellLink}>
         {t("next")}
       </Button>
