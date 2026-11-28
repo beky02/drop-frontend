@@ -6,6 +6,13 @@
   "seeAll": "See all",
   "balance": "Balance",
   "credit": "+{amount}",
+  "topup": "Top up with telebirr",
+  "today": "Spent today",
+  "limits": "My limits",
+  "todayH": "Today",
+  "bidRow": "Bid #{n} · {product}",
+  "entryRow": "Entry fee · {product}",
+  "topupRow": "Top-up · telebirr",
   "demo": "Demo money",
   "demoNote": "Demo money is for trying DROP. It isn't real money.",
   "verification": "Verified by SMS"
