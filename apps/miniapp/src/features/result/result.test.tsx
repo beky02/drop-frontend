@@ -180,6 +180,15 @@ describe("G4 the result V2 (F29a)", () => {
     await run(3_100);
     expect(reads()).toBeGreaterThan(before);
   });
+
+  it("pending after the drop closed (the result not settled yet): Drop ended · result coming (plan D8)", async () => {
+    await open(LIVE, (mock) => {
+      mock.db.drops[LIVE]!.status = "CLOSED";
+    });
+    expect(screen.getByText("The result isn't in yet")).toBeInTheDocument();
+    expect(screen.getByText("Drop ended · result coming")).toBeInTheDocument();
+    expect(screen.queryByText("It shows here as soon as the drop ends.")).toBeNull();
+  });
 });
 
 describe("result-support (F29a AC4)", () => {

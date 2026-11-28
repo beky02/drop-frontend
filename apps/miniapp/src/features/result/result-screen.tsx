@@ -542,9 +542,11 @@ function PendingBody({ view }: { view: Extract<ResultView, { kind: "pending" }> 
   const live = useT("live");
   const body = view.paused
     ? live("pausedStatus")
-    : view.running
-      ? t("pendingLive")
-      : t("pendingScheduled");
+    : view.ended
+      ? live("endedStatus")
+      : view.running
+        ? t("pendingLive")
+        : t("pendingScheduled");
   return (
     <div role="status" aria-live="polite">
       <EmptyState title={t("pendingTitle")} body={body} />

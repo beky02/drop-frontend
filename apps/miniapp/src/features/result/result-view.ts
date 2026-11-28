@@ -16,8 +16,11 @@ export type ResultView =
   | { kind: "cancelled"; reason: string | null; refundedSantim: number | null; postponed: boolean }
   /** D4: nobody bid. No refund (O7). */
   | { kind: "noWinner" }
-  /** Not decided yet. `running`: live or paused, so the answer is minutes or seconds away; `paused`: the drop is. */
-  | { kind: "pending"; running: boolean; paused: boolean };
+  /**
+   * Not decided yet. `running`: live, paused or over, so the answer is minutes or seconds away; `paused`: the drop is;
+   * `ended`: the drop is over and its result not settled yet (CLOSED, or ended between the two reads; plan D8).
+   */
+  | { kind: "pending"; running: boolean; paused: boolean; ended: boolean };
 
 /**
  * The result screen for the server's answer. A win is the server's `mine.won` only, never a comparison of
@@ -31,10 +34,13 @@ export function resultView(
   dropStatus: Schemas["DropStatus"],
 ): ResultView {
   if (result === null) {
+    const running =
+      dropStatus !== "SCHEDULED" && dropStatus !== "DRAFT" && dropStatus !== "POSTPONED";
     return {
       kind: "pending",
-      running: dropStatus !== "SCHEDULED" && dropStatus !== "DRAFT" && dropStatus !== "POSTPONED",
+      running,
       paused: dropStatus === "PAUSED",
+      ended: running && dropStatus !== "LIVE" && dropStatus !== "PAUSED",
     };
   }
   switch (result.status) {

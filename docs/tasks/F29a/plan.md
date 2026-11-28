@@ -34,8 +34,9 @@ The V1 screen goes; the V2 kit's look applies to every variant, the V1-era board
   bid before the winning one, the winning bid (green), then 0:00 at `closedAt`. The sentence's seconds =
   `closedAt − winningBid.acceptedAt` (whole seconds, core-ts free maths: a duration, not a clock). Only the winning beat
   when the log fails or has fewer rows. Handles without masks (the board).
-- **D8 Pending**: "Drop ended · result coming" (`resultStates.pending`), the drop's PAUSED status → `live.pausedStatus`
-  (the owner's answer 4). The re-read every 3 s backs off after ~30 s with jitter (backlog F08a P2); a 409 INVALID_STATE
+- **D8 Pending**: `result.pendingTitle` with, under it, "Drop ended · result coming" (the existing `live.endedStatus`,
+  boards.md §7) once the drop is over (CLOSED, or ended between the two reads), `result.pendingLive` while it runs, the
+  drop's PAUSED status → `live.pausedStatus` (the owner's answer 4). The re-read every 3 s backs off after ~30 s with jitter (backlog F08a P2); a 409 INVALID_STATE
   on a LIVE drop past its deadline or CLOSED is pending (backlog F10b).
 - **D9 Copy**: `result` and `resultStates` from the handoff (`docs/handoff/i18n`), the samples replaced by placeholders by
   script (never retyped); money lines only `approved` or `existing` in money-copy. `result.pendingScheduled` stays (the

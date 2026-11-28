@@ -134,12 +134,35 @@ describe("resultView: the server's status and mine.won → G4's variants (F29a D
 
   it("no result yet (409, 0.12.0): the drop's status says whether it runs (copy, link, re-read); scheduled doesn't", () => {
     const running = (status: Schemas["DropStatus"]) => resultView(null, status);
-    expect(running("LIVE")).toEqual({ kind: "pending", running: true, paused: false });
-    expect(running("PAUSED")).toEqual({ kind: "pending", running: true, paused: true });
+    expect(running("LIVE")).toEqual({
+      kind: "pending",
+      running: true,
+      paused: false,
+      ended: false,
+    });
+    expect(running("PAUSED")).toEqual({
+      kind: "pending",
+      running: true,
+      paused: true,
+      ended: false,
+    });
     for (const status of ["SCHEDULED", "DRAFT", "POSTPONED"] as const) {
-      expect(running(status)).toEqual({ kind: "pending", running: false, paused: false });
+      expect(running(status)).toEqual({
+        kind: "pending",
+        running: false,
+        paused: false,
+        ended: false,
+      });
     }
-    // The drop ended between the two reads: still pending, and asked again.
-    expect(running("AWARDED")).toEqual({ kind: "pending", running: true, paused: false });
+    // Over, the result not settled yet (CLOSED), or ended between the two reads: "Drop ended · result coming", asked
+    // again (plan D8).
+    for (const status of ["CLOSED", "AWARDED"] as const) {
+      expect(running(status)).toEqual({
+        kind: "pending",
+        running: true,
+        paused: false,
+        ended: true,
+      });
+    }
   });
 });
