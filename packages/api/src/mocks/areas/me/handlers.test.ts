@@ -129,6 +129,107 @@ describe("PATCH /me/handle's refusals (mock)", () => {
   });
 });
 
+// F30c: the rename's rules on the mock, in the contract's order (the rule, LOCKED_LIVE, your own handle, TOO_SOON,
+// another account's), and the check that answers the same.
+describe("PATCH /me/handle's order and GET /handles/check (mock, F30c)", () => {
+  const renameTo = (handle: string, key = newIdempotencyKey()) =>
+    api.PATCH("/me/handle", { params: { header: idempotencyHeader(key) }, body: { handle } });
+  const check = (handle: string) =>
+    unwrap(api.GET("/handles/check", { params: { query: { handle } } }));
+  /** No joined drop running: the sample's user is in the live Galaxy drop, which locks a rename. */
+  const unlock = () => delete mock.db.myDrops[galaxy];
+
+  it("a fresh account renames at once; the answer says when the next change is allowed (30 days on)", async () => {
+    unlock();
+    const { data, response } = await renameTo("Lidya_7");
+    expect(response.status).toBe(200);
+    expect(data).toEqual({ handle: "Lidya_7", handleChangeableAt: "2026-12-20T11:45:30.000Z" });
+    expect(mock.db.me.handle).toBe("Lidya_7");
+    expect((await unwrap(api.GET("/me"))).handleChangeableAt).toBe("2026-12-20T11:45:30.000Z");
+  });
+
+  it("the same key returns its stored 200, even once a new rename would be too soon; a new key is refused", async () => {
+    unlock();
+    const key = newIdempotencyKey();
+    const first = await renameTo("Lidya_7", key);
+    const replay = await renameTo("Lidya_7", key);
+    expect(replay.response.status).toBe(200);
+    expect(replay.data).toEqual(first.data);
+    const again = await renameTo("Lidya_8");
+    expect(again.response.status).toBe(409);
+    expect(again.error).toMatchObject({
+      code: "HANDLE_CHANGE_TOO_SOON",
+      nextChangeAt: "2026-12-20T11:45:30.000Z",
+    });
+  });
+
+  it("a case-only rename of your own handle is a rename: the 30 days start", async () => {
+    unlock();
+    expect((await renameTo("selam_42")).response.status).toBe(200);
+    expect(mock.db.me.handle).toBe("selam_42");
+    expect((await renameTo("Selam_42")).error).toMatchObject({ code: "HANDLE_CHANGE_TOO_SOON" });
+  });
+
+  it("locked around a joined drop: LIVE or PAUSED, or SCHEDULED a minute from its start, not earlier", async () => {
+    expect((await renameTo("Lidya_7")).error).toMatchObject({ code: "HANDLE_LOCKED_LIVE" });
+    mock.db.drops[galaxy]!.status = "PAUSED";
+    expect((await renameTo("Lidya_7")).error).toMatchObject({ code: "HANDLE_LOCKED_LIVE" });
+    unlock();
+    const tv = mock.db.drops[lgTv]!;
+    mock.db.myDrops[lgTv] = {
+      registeredAt: "2026-11-20T10:00:00.000Z",
+      entryPaidSantim: ETB(10),
+      bidsUsed: 0,
+      spentSantim: ETB(10),
+    };
+    tv.startAt = new Date(Date.parse("2026-11-20T11:45:30.000Z") + 59_000).toISOString();
+    expect((await renameTo("Lidya_7")).error).toMatchObject({ code: "HANDLE_LOCKED_LIVE" });
+    tv.startAt = new Date(Date.parse("2026-11-20T11:45:30.000Z") + 61_000).toISOString();
+    expect((await renameTo("Lidya_7")).response.status).toBe(200);
+  });
+
+  it("the contract's order: the rule before the lock, the lock before your own, your own before too soon, too soon before another's", async () => {
+    // Locked (the joined live drop), yet a bad name is the rule's answer first.
+    expect((await renameTo("ab")).error).toMatchObject({
+      code: "HANDLE_INVALID",
+      reason: "TOO_SHORT",
+    });
+    // Locked, and your own exact handle: the lock first.
+    expect((await renameTo("Selam_42")).error).toMatchObject({ code: "HANDLE_LOCKED_LIVE" });
+    unlock();
+    mock.db.me.handleChangeableAt = "2026-12-01T00:00:00.000Z";
+    // Too soon, and your own: TAKEN first; too soon, and another account's: TOO_SOON first.
+    expect((await renameTo("Selam_42")).error).toMatchObject({ code: "HANDLE_TAKEN" });
+    expect((await renameTo("meron_19")).error).toMatchObject({ code: "HANDLE_CHANGE_TOO_SOON" });
+    mock.db.me.handleChangeableAt = "2026-11-20T11:45:29.000Z";
+    expect((await renameTo("meron_19")).error).toMatchObject({ code: "HANDLE_TAKEN" });
+  });
+
+  it.each([
+    ["Selam-42", "BAD_CHARACTERS"],
+    ["Selamሰላም", "MIXED_SCRIPTS"],
+    ["Selam123456", "NOT_ALLOWED"],
+    ["A".repeat(17), "TOO_LONG"],
+  ] as const)("%s is HANDLE_INVALID %s, and the check says the same", async (handle, reason) => {
+    expect((await renameTo(handle)).error).toMatchObject({ code: "HANDLE_INVALID", reason });
+    expect(await check(handle)).toEqual({ available: false, reason });
+  });
+
+  it("the check: your own exact handle and another account's are TAKEN; a case-only change of yours is free", async () => {
+    expect(await check("Selam_42")).toEqual({ available: false, reason: "TAKEN" });
+    expect(await check("MERON_19")).toEqual({ available: false, reason: "TAKEN" });
+    expect(await check("selam_42")).toEqual({ available: true, reason: null });
+    expect(await check("Lidya_7")).toEqual({ available: true, reason: null });
+  });
+
+  it("after a rename the old handle is no one's: free to check, and the new one is yours", async () => {
+    unlock();
+    await renameTo("Lidya_7");
+    expect(await check("Selam_42")).toEqual({ available: true, reason: null });
+    expect(await check("Lidya_7")).toEqual({ available: false, reason: "TAKEN" });
+  });
+});
+
 describe("GET /me/drops' pages and outcomes (F30b)", () => {
   /** `n` more joined upcoming drops, copies of the LG TV with their own ids (the sample has six drops). */
   const joinMore = (n: number) => {

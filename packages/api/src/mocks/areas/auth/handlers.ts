@@ -1,9 +1,11 @@
 import type { HttpHandler } from "msw";
 import type { components } from "../../../schema";
-import { PROBLEM_INIT, problemBody, serve } from "../../respond";
+import { PROBLEM_INIT, isSignedIn, problemBody, problemResponse, serve } from "../../respond";
 import type { HandlerKit } from "../kit";
 import { MIN, SEC } from "../sample";
 import { consentRequiredOf } from "../me/fixtures";
+import { otherHandles } from "../me/store";
+import { handleReason, heldByAnother } from "./store";
 import type { OPERATIONS } from "./operations";
 
 type S = components["schemas"];
@@ -83,16 +85,26 @@ export function createHandlers({ ctx, http, db, at }: HandlerKit) {
     "POST /auth/logout": http.post("/auth/logout", (info) =>
       serve(ctx, "POST /auth/logout", info, () => info.response(204).empty()),
     ),
-    // 0.13.0 (B16): every handle is free but the sample user's own; F33 adds the rules' answers.
+    // 0.13.4 (B16c): the rule's reason first (handle-rule.ts, as the rename's), else TAKEN when another account holds it
+    // ignoring case or, with a session, it is exactly your own handle (a case-only change of yours is free); a free
+    // handle isn't held. F33 adds the Signup-Token's 401s.
     "GET /handles/check": http.get("/handles/check", (info) =>
       serve(ctx, "GET /handles/check", info, () => {
         const handle = new URL(info.request.url).searchParams.get("handle") ?? "";
+        if (handle.length < 1 || handle.length > 64) return problemResponse(422, "VALIDATION");
+        const state = db();
+        const reason = handleReason(handle, state.config.handle);
+        const taken =
+          (isSignedIn(info.request) && handle === state.me.handle) ||
+          heldByAnother(handle, state.me.handle, otherHandles(state));
         return info
           .response(200)
           .json(
-            handle === db().me.handle
-              ? { available: false, reason: "TAKEN" }
-              : { available: true, reason: null },
+            reason
+              ? { available: false, reason }
+              : taken
+                ? { available: false, reason: "TAKEN" }
+                : { available: true, reason: null },
           );
       }),
     ),

@@ -42,5 +42,14 @@
   "limitsSub": "Daily {limit} · breaks",
   "demo": "Demo money",
   "demoNote": "Demo money is for trying DROP. It isn't real money.",
-  "saveFailed": "We couldn't save this. Check your connection and try again."
+  "saveFailed": "We couldn't save this. Check your connection and try again.",
+  "editName": "Edit name",
+  "nickTitle": "Change your nickname",
+  "nickRule": "You can change it once every 30 days. Changing only capital letters counts too.",
+  "nickSame": "This is your nickname now.",
+  "nickTooSoon": "You can change your nickname again from {when}.",
+  "nickLocked": "You can't change your nickname while a drop you joined is live, paused or about to start. Try again after it ends.",
+  "nickSave": "Save",
+  "nickBusy": "We're busy right now. Try again in a moment.",
+  "nickSaved": "Nickname changed"
 }

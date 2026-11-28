@@ -2,7 +2,7 @@
 
 // H0 Me (the boards V2Me, V2MeStates, V2MeLanguage; F30a) in the shell's titled AppHeader: the profile card with the
 // one smart button, then the groups (Play, Money, Play safe while safer play is on, Account with three switches,
-// Help), the footer, and the language sheet at `?sheet=language`. Every value from the server: `/me`, `/wallet`, My
+// Help), the footer, the language sheet at `?sheet=language` and the rename sheet at `?sheet=handle` (F30c). Every value from the server: `/me`, `/wallet`, My
 // drops' active rows and the drop lists (the smart button), `/config` (flags, links). Without a session only what
 // needs no account (the language and Help).
 import {
@@ -33,6 +33,7 @@ import { useToasts } from "../../state/toasts";
 import { cheapestOpenFeeSantim } from "../drops/cheapest-fee";
 import { merged } from "../drops/drops-filter";
 import { LiveSlotsProvider } from "../drops/live-slots";
+import { HandleSheet } from "./components/handle-sheet";
 import { LanguageSheet } from "./components/language-sheet";
 import { LANGUAGE_NAMES } from "./components/language-names";
 import {
@@ -217,7 +218,17 @@ function AccountAndHelp({
 }
 
 /** The signed-in page: the profile card, its smart button, Play and Money (and Play safe while it's on). */
-function Profile({ me, api, signedIn }: { me: Me; api: ApiClient; signedIn: boolean }) {
+function Profile({
+  me,
+  api,
+  signedIn,
+  onEdit,
+}: {
+  me: Me;
+  api: ApiClient;
+  signedIn: boolean;
+  onEdit: () => void;
+}) {
   const t = useT("me");
   const common = useT("common");
   const etb = useFormatEtb();
@@ -246,7 +257,13 @@ function Profile({ me, api, signedIn }: { me: Me; api: ApiClient; signedIn: bool
   const unread = me.unreadNotifications ?? 0;
   return (
     <>
-      <ProfileCard me={me} balanceSantim={balance} telebirrLogin={flags.telebirrLogin} demo={demo}>
+      <ProfileCard
+        me={me}
+        balanceSantim={balance}
+        telebirrLogin={flags.telebirrLogin}
+        demo={demo}
+        onEdit={onEdit}
+      >
         {button ? <SmartButtonLink button={button} /> : null}
       </ProfileCard>
       <div className="mt-s-8">
@@ -345,7 +362,14 @@ function MeBody({ api, session, store }: Required<Omit<MeDeps, "store">> & Pick<
   } else {
     body = (
       <>
-        {me.data ? <Profile me={me.data} api={api} signedIn={signedIn} /> : null}
+        {me.data ? (
+          <Profile
+            me={me.data}
+            api={api}
+            signedIn={signedIn}
+            onEdit={() => router.replace("/me/?sheet=handle")}
+          />
+        ) : null}
         <AccountAndHelp me={me.data} api={api} session={session} />
         <Footer api={api} />
       </>
@@ -359,6 +383,16 @@ function MeBody({ api, session, store }: Required<Omit<MeDeps, "store">> & Pick<
         {signedIn && me.isError && !me.data ? common("errorTitle") : ""}
       </p>
       {body}
+      {/* The rename sheet (F30c), only with the profile it renames: signed out, `?sheet=handle` opens nothing. */}
+      {me.data ? (
+        <HandleSheet
+          open={params.get("sheet") === "handle"}
+          onClose={() => router.replace(pathname)}
+          me={me.data}
+          api={api}
+          session={session}
+        />
+      ) : null}
       <LanguageSheet
         open={params.get("sheet") === "language"}
         onClose={() => router.replace(pathname)}

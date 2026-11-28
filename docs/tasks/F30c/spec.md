@@ -18,7 +18,7 @@ owns:
   - e2e/live-backend.smoke.ts # a rename step (a fresh account may rename at once)
   - apps/miniapp/src/features/handle/** # the nickname field and its check, shared with F33's sign-up (the lead's scope)
   - packages/i18n/src/messages/auth/* # the field's lines, shared with F33 (the rename's lines stay in `me`)
-  - packages/api/src/mocks/areas/auth/handle-rule* # one handle rule for the check, the rename and F33's sign-up
+  - packages/api/src/mocks/areas/auth/store* # one handle rule for the check, the rename and F33's sign-up (an area keeps five files)
   - packages/api/src/mocks/scenarios.ts # HANDLE_INVALID's default reason only, if needed
   - docs/tasks/F30c/**
   # The first commit, `contracts: sync 0.13.16` (the PM, 28 Nov): contracts/**, packages/api/src/{schema.d.ts,

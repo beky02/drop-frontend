@@ -205,8 +205,17 @@ const key = () => idempotencyHeader(newIdempotencyKey());
 const { galaxy, lgTv, won, lost } = FIXTURE_IDS;
 const drop = (dropId: string) => ({ params: { path: { dropId } } });
 
+/**
+ * The state a default request needs to succeed where the sample can't give it: the sample's user is in the live
+ * Galaxy drop, which locks a rename (0.13.8 HANDLE_LOCKED_LIVE, F30c), so the rename's default runs without it.
+ */
+const DEFAULT_STATE: Partial<Record<UserOperation, () => void>> = {
+  "PATCH /me/handle": () => delete mock.db.myDrops[FIXTURE_IDS.galaxy],
+};
+
 /** Sends an operation's request (its area's REQUESTS row by default) and returns the raw answer it got. */
 async function send(op: UserOperation, client: ApiClient = api, request = REQUESTS[op]) {
+  if (request === REQUESTS[op]) DEFAULT_STATE[op]?.();
   delete seen.response;
   await request(client);
   // Read through a cast: TypeScript can't see the fetch callback set it, and keeps the `delete` narrowing.
@@ -980,6 +989,7 @@ describe("overrides", () => {
     "%s carries out the write, then loses the answer (NETWORK)",
     async (name) => {
       const { op } = SCENARIOS[name];
+      DEFAULT_STATE[op]?.();
       mock.use(name);
       const outcome = await REQUESTS[op](api).then(
         (result) => (result as { error?: unknown }).error,
