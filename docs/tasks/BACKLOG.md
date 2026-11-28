@@ -78,6 +78,9 @@ touch. Proposed for F12. Not decided yet.
 - [ ] **Tooling: the mini-app typecheck reads stale `.next/types`.** A long-running `pnpm dev` in the main checkout left
   `.next/types/validator.ts` naming the removed `app/settings/page.js`, so `tsc` failed after F30a until `next typegen`.
   Make `typecheck` run `next typegen && tsc --noEmit` (or exclude `.next/types` from tsconfig and run typegen in build).
+- [ ] **Contract 0.13.16 (drop-backend's B23d, `4a08492`): the claim's recipient name (O16).** `Claim` gains
+  `recipientName`, `nameEditable`, `detailsEditable`, `confirmedAt`; the name is redacted in every log. The next sync takes
+  it with 0.13.15; F32 (notifications and claim) builds the screen. The dev stack ran migration 0017 (28 Nov).
 - [ ] **The next contract sync (0.13.15, drop-backend's B21a, `4bf5bab`): the live socket is players-only.** Tickets only
   for a signed-in session (401 without one, a per-user 429, a 503); on `sub` a registered player gets the room, anyone
   else a `lobby` snapshot plus `lobby.tick` (at most 1/s, on change) while LIVE or PAUSED; a SCHEDULED drop sends
