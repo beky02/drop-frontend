@@ -130,7 +130,9 @@ export function myDropRows(db: MockDb, tab: "active" | "finished"): S["MyDropRow
           ? null
           : {
               won: result?.mine?.won ?? false,
-              refundedSantim: result?.refundedSantim ?? 0,
+              // A cancel gives back the entry and every bid (design-spec §2.13): the user's spend, unless the result says.
+              refundedSantim:
+                result?.refundedSantim ?? (drop.status === "CANCELLED" ? mine.spentSantim : 0),
               // The prize claim's status when the user won (F26a C3, F30b), else null.
               claimStatus: result?.mine?.won ? (db.claims[dropId]?.status ?? null) : null,
             },

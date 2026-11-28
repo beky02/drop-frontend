@@ -23,6 +23,13 @@
   "liveNowJoin": "Live now · you can still join",
   "liveMeta": "LIVE · {clock} · {count} in this drop",
   "joinLive": "Join live · {entry}",
+  "soonH": "Upcoming · entry paid",
+  "wonLine": "Won with {bids} bids · spent {spent}",
+  "lostLine": "{winner} won · you made {bids} bids · spent {spent}",
+  "cancelledChip": "Cancelled · refunded",
+  "cancelledLine": "Entry and {bids} bids came back: {refund}",
+  "noWinnerChip": "No winner",
+  "forfeitLine": "You made {bids} bids · spent {spent}",
   "soon": "Coming soon",
   "more": "Show more"
 }

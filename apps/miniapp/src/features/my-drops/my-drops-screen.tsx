@@ -7,7 +7,7 @@
 // - Finished: one card per outcome with its next step.
 // - Empty: Find a drop, and the open live drop with its own entry fee (the owner, 28 Nov 2026).
 // Nothing is optimistic (rule 2), every amount is the API's (rule 3), and the money lines still pending in
-// money-copy.md (the finished rows' result lines) stay out (plan D3). drop-backend doesn't serve `GET /me/drops`
+// money-copy.md (a no-bids cancel's line, a no-winner row's line) stay out (plan D3; the owner, 28 Nov 2026). drop-backend doesn't serve `GET /me/drops`
 // before B22: in live mode the client's gate answers NOT_AVAILABLE_YET, and the page says "Coming soon" (plan D5).
 import {
   dropsQuery,
@@ -181,14 +181,16 @@ function ActiveList({ rows }: { rows: Row[] }) {
         </>
       ) : null}
       {upcoming.length > 0 ? (
-        // No label above the upcoming rows until "Upcoming · entry paid" is approved (plan D3): each row says it.
-        <ul className="mt-s-7 flex flex-col gap-s-4">
-          {upcoming.map((row) => (
-            <li key={row.dropId}>
-              <UpcomingRow row={row} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <p className="mx-s-1 mt-s-7 mb-s-3 text-caption font-bold text-text-3">{t("soonH")}</p>
+          <ul className="flex flex-col gap-s-4">
+            {upcoming.map((row) => (
+              <li key={row.dropId}>
+                <UpcomingRow row={row} />
+              </li>
+            ))}
+          </ul>
+        </>
       ) : null}
     </>
   );
@@ -301,17 +303,21 @@ function UpcomingRow({ row }: { row: Row }) {
 
 type Finished =
   | { kind: "won"; claimed: boolean }
-  | { kind: "ended" } // lost, no winner, a FORFEITED win (plan D4)
+  | { kind: "forfeited" } // won, but the prize was forfeited: no Claim (plan D4, the owner)
+  | { kind: "lost" }
+  | { kind: "noWinner" }
   | { kind: "cancelled" };
 
-/** What a finished row is, from the server's status and outcome only. */
+/** What a finished row is, from the server's status first, then its outcome. */
 export function finishedOf(row: Row): Finished {
   if (row.status === "CANCELLED") return { kind: "cancelled" };
+  if (row.status === "NO_WINNER") return { kind: "noWinner" };
   if (row.outcome?.won && WON_PRIZE.has(row.status)) {
     const claim = row.outcome.claimStatus;
     return { kind: "won", claimed: claim !== null && claim !== "UNCLAIMED" };
   }
-  return { kind: "ended" };
+  if (row.outcome?.won && row.status === "FORFEITED") return { kind: "forfeited" };
+  return { kind: "lost" };
 }
 
 function FinishedList({ rows }: { rows: Row[] }) {
@@ -328,24 +334,35 @@ function FinishedList({ rows }: { rows: Row[] }) {
 
 function FinishedCard({ row }: { row: Row }) {
   const t = useT("myDrops");
-  const common = useT("common");
+  const etb = useFormatEtb();
   const dateLine = useDateLine();
   const now = useNow(60_000);
   const at = row.deadlineAt ?? row.startAt;
   const finished = finishedOf(row);
   const link = (path: "/claim" | "/claim/status" | "/drop/result") =>
     (cardHref(path, { id: row.dropId, code: row.code }) ?? "/me/drops/") as `/${string}`;
-  const chip =
-    finished.kind === "won" ? (
-      <span className="inline-flex h-6 items-center rounded-pill bg-yellow-tint px-s-3 text-micro font-bold text-yellow-text">
-        {t("wonChip")}
-      </span>
-    ) : (
-      // A cancelled row's "Cancelled · refunded" waits for the owner (plan D3): ENDED meanwhile.
-      <span className="inline-flex h-6 items-center rounded-pill bg-line-soft px-s-3 text-micro font-bold text-text-2">
-        {finished.kind === "cancelled" ? common("statusEnded") : t("endedChip")}
-      </span>
-    );
+  const chip = {
+    won: { text: t("wonChip"), tone: "bg-yellow-tint text-yellow-text" },
+    cancelled: { text: t("cancelledChip"), tone: "bg-green-tint text-green-text" },
+    noWinner: { text: t("noWinnerChip"), tone: "bg-line-soft text-text-2" },
+    lost: { text: t("endedChip"), tone: "bg-line-soft text-text-2" },
+    forfeited: { text: t("endedChip"), tone: "bg-line-soft text-text-2" },
+  }[finished.kind];
+  // The result line: every amount the row's (`spentSantim` includes the entry; `refundedSantim` what came back). The
+  // owner's lines, approved 28 Nov 2026; still pending: a no-bids cancel's and a no-winner row's, so those show the
+  // chip alone.
+  const bids = row.mine.bidsUsed;
+  const spent = etb(row.mine.spentSantim);
+  const line =
+    finished.kind === "won"
+      ? t("wonLine", { bids, spent })
+      : finished.kind === "forfeited"
+        ? t("forfeitLine", { bids, spent })
+        : finished.kind === "lost" && row.leaderHandle
+          ? t("lostLine", { winner: row.leaderHandle, bids, spent })
+          : finished.kind === "cancelled" && bids > 0 && row.outcome
+            ? t("cancelledLine", { bids, refund: etb(row.outcome.refundedSantim) })
+            : null;
   return (
     <article
       className="flex flex-col gap-s-4 rounded-lg bg-white p-s-5 shadow-card"
@@ -355,12 +372,17 @@ function FinishedCard({ row }: { row: Row }) {
         <Thumb url={row.product.imageSmall} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-s-2">
-            {chip}
+            <span
+              className={`inline-flex h-6 items-center rounded-pill px-s-3 text-micro font-bold ${chip.tone}`}
+            >
+              {chip.text}
+            </span>
             <span className="text-micro whitespace-nowrap text-text-3">
               {dateLine(at, now ?? Date.parse(at))}
             </span>
           </div>
           <p className="mt-s-1 truncate text-v2-body font-bold text-text">{row.product.name}</p>
+          {line ? <p className="mt-0.5 text-caption text-text-3 tabular-nums">{line}</p> : null}
         </div>
       </div>
       {finished.kind === "won" ? (

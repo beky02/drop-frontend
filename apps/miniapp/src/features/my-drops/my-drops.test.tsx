@@ -118,6 +118,7 @@ describe("My drops, active (F30b AC 3)", () => {
     const row = screen.getByRole("link", { name: /LG 55" TV/ });
     expect(row).toHaveAttribute("href", expect.stringMatching(/^\/drop\/wait\/\?code=DR-/));
     expect(within(row).getByText("Entry paid")).toBeInTheDocument();
+    expect(screen.getByText("Upcoming · entry paid")).toBeInTheDocument(); // the owner, 28 Nov 2026
     expect(screen.queryByText("Reminder on")).toBeNull();
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
       "Active",
@@ -150,16 +151,33 @@ describe("My drops, empty (F30b AC 3)", () => {
 });
 
 describe("My drops, finished (F30b AC 3, plan D4)", () => {
-  it("won and unclaimed: Claim your prize; lost: See the result; no result line until it's approved", async () => {
+  it("won and unclaimed: Claim your prize; lost: See the result; each line with the row's own numbers", async () => {
     await open("tab=finished");
     expect(within(card("Galaxy A17")).getByText("You won!")).toBeInTheDocument();
+    // The won row: 2 bids, ETB 15 spent (entry included), from the row.
+    expect(
+      within(card("Galaxy A17")).getByText("Won with 2 bids · spent ETB 15"),
+    ).toBeInTheDocument();
     expect(
       within(card("Galaxy A17")).getByRole("link", { name: "Claim your prize" }),
     ).toHaveAttribute("href", expect.stringMatching(/^\/claim\/\?code=DR-/));
     const lostCard = card('LG 55" TV');
     expect(within(lostCard).getByText("Ended")).toBeInTheDocument();
     expect(within(lostCard).getByRole("link", { name: "See the result ›" })).toBeInTheDocument();
-    expect(screen.queryByText(/spent ETB/)).toBeNull(); // the pending lines (plan D3)
+    // The lost row: the winner is the row's leader; 1 bid, ETB 22 spent.
+    expect(
+      within(lostCard).getByText("Abel_77 won · you made 1 bids · spent ETB 22"),
+    ).toBeInTheDocument();
+  });
+
+  it("the amounts are the row's: a different spend is on the line", async () => {
+    await open("tab=finished", (mock) => {
+      mock.db.myDrops[won]!.spentSantim = 4100;
+      mock.db.myDrops[won]!.bidsUsed = 3;
+    });
+    expect(
+      within(card("Galaxy A17")).getByText("Won with 3 bids · spent ETB 41"),
+    ).toBeInTheDocument();
   });
 
   it("claimed: Prize status, to the claim's status", async () => {
@@ -179,10 +197,11 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
     expect(within(forfeited).queryByText("You won!")).toBeNull();
     expect(within(forfeited).queryByRole("link", { name: "Claim your prize" })).toBeNull();
     expect(within(forfeited).getByText("Ended")).toBeInTheDocument();
+    expect(within(forfeited).getByText("You made 2 bids · spent ETB 15")).toBeInTheDocument();
     expect(within(forfeited).getByRole("link", { name: "See the result ›" })).toBeInTheDocument();
   });
 
-  it("cancelled: See it in transactions (refunds)", async () => {
+  it("cancelled with bids: its chip, what came back (the row's refundedSantim), See it in transactions", async () => {
     await open("tab=finished", (mock) => {
       delete mock.db.myDrops[won];
       delete mock.db.myDrops[lost];
@@ -193,11 +212,35 @@ describe("My drops, finished (F30b AC 3, plan D4)", () => {
         bidsUsed: 1,
         spentSantim: 1200,
       };
+      // What came back is the server's `refundedSantim`, never the spend: set apart here.
+      mock.db.results[cancelled]!.refundedSantim = 1500;
     });
+    expect(screen.getByText("Cancelled · refunded")).toBeInTheDocument();
+    expect(screen.getByText("Entry and 1 bids came back: ETB 15")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "See it in transactions ›" })).toHaveAttribute(
       "href",
       "/me/transactions/?group=REFUND",
     );
+  });
+
+  it("the pending lines stay out: a cancel with no bids and a no-winner row show their chip alone", async () => {
+    await open("tab=finished", (mock) => {
+      delete mock.db.myDrops[won];
+      delete mock.db.myDrops[lost];
+      for (const id of [FIXTURE_IDS.cancelled, FIXTURE_IDS.noWinner]) {
+        mock.db.myDrops[id] = {
+          registeredAt: new Date().toISOString(),
+          entryPaidSantim: 1000,
+          bidsUsed: 0,
+          spentSantim: 1000,
+        };
+      }
+    });
+    expect(screen.getByText("Cancelled · refunded")).toBeInTheDocument();
+    expect(screen.getByText("No winner")).toBeInTheDocument();
+    expect(screen.queryByText(/came back/)).toBeNull();
+    expect(screen.queryByText(/spent ETB/)).toBeNull();
+    expect(screen.queryByText(/No bids were placed/)).toBeNull();
   });
 });
 
