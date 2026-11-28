@@ -4,7 +4,6 @@
 import { FIXTURE_IDS } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { createMockTelebirr } from "@drop/telebirr/mock";
-import { TAP_LATCH_MS } from "@drop/ui";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -52,8 +51,6 @@ const text = (node: Element | null | undefined) =>
 const etb = (santim: number) => `ETB ${(santim / 100).toLocaleString("en-US")}`;
 const logReads = () => mock.log.filter((entry) => entry.op === "GET /drops/{dropId}/bids");
 const rows = () => Array.from(document.querySelectorAll("li[data-seq]"));
-/** Past the button's tap latch (F03a), so the next tap counts. */
-const pastLatch = () => new Promise((resolve) => setTimeout(resolve, TAP_LATCH_MS + 50));
 
 function open(id: string, options: Parameters<typeof openScreen>[1] = {}) {
   navigation.setUrl(`/drop/bids/?code=${codeOf(id)}`);
@@ -105,15 +102,15 @@ describe("G5 the bid log (F31a AC1)", () => {
   });
 
   it("the user's own bid says (you) (MyDropState.bids, B23b: the mock's)", async () => {
+    // Selam_42 — the user — made the bid just before the winning one (the mock's receipts follow the public log).
+    const feed = mock.db.bids[LOST]!;
+    feed[feed.length - 2]!.handle = mock.db.me.handle;
     await open(LOST);
     await waitFor(() => expect(rows()).toHaveLength(50));
-    // Selam_42's bid is early in D2: page on until it shows.
-    for (let page = 0; page < 8 && !screen.queryByText(/Selam_42 \(you\)/); page += 1) {
-      await pastLatch();
-      fireEvent.click(screen.getByRole("button", { name: "Load earlier bids" }));
-      await waitFor(() => expect(rows()).toHaveLength(50 * (page + 2)));
-    }
-    expect(screen.getByText("Selam_42 (you)")).toBeInTheDocument();
+    const mine = rows().find((row) => row.getAttribute("data-seq") === String(feed.at(-2)!.seq))!;
+    expect(mine).toHaveTextContent(`${mock.db.me.handle} (you)`);
+    // Nobody else's row says it.
+    expect(screen.getAllByText(/\(you\)/)).toHaveLength(1);
   });
 
   it("no winner: no Winner card and no end note; no bids: Nobody bid in this drop", async () => {

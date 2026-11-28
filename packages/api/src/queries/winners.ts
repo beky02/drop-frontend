@@ -13,7 +13,10 @@ const keys = {
 };
 
 /** `winners`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). The list is public. */
-export const winnersPart = { keys, spectatorRoots: ["winners", "winnersPages"] } satisfies QueryPart;
+export const winnersPart = {
+  keys,
+  spectatorRoots: ["winners", "winnersPages"],
+} satisfies QueryPart;
 
 /**
  * The latest winners, newest first (`GET /winners`, B23): the first page (20). Public: never sends a token, so a
