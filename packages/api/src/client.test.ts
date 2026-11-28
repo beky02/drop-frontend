@@ -41,6 +41,7 @@ const me = {
   breakUntil: null,
   excludedUntil: null,
   freeTokens: 0,
+  unreadNotifications: 0, // required since 0.13.19 (B22a)
 } satisfies Schemas["Me"];
 const wallet = {
   balanceSantim: 8500,

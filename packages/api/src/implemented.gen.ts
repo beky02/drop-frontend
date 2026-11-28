@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.18) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.21) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -9,10 +9,8 @@
 export const NOT_IMPLEMENTED = {
   /** An operation: `GET /drops/{dropId}/bids`. */
   operations: {
-    "GET /me/drops": "B22",
-    "GET /me/notifications": "B22",
+    "GET /me/drops": "B22b",
     "POST /admin/drops/{dropId}/postpone": "B25",
-    "POST /me/notifications/read": "B22",
     "PUT /awards/{dropId}/photo-consent": "B23c",
   },
   /** A response: `GET /drops/{dropId}/bids 401`, or a component one: `#/components/responses/Name`. */
@@ -30,8 +28,7 @@ export const NOT_IMPLEMENTED = {
   /** A whole schema: `ProductCategory` (an OpenAPI `$defs` entry: `Schema/$defs/Name`). */
   schemas: {
     MyBidReceipt: "B23b",
-    MyDropRow: "B22",
-    Notification: "B22",
+    MyDropRow: "B22b",
   },
   /**
    * A property, at any depth: `DropSummary.code`, `DropSummary.product.imageSmall`, `Schema.list[].field`,
@@ -42,18 +39,17 @@ export const NOT_IMPLEMENTED = {
     "AdminDropRow.postponedFromStartAt": "B25",
     "Claim.showDeliveryPhoto": "B23c",
     "DropSummary.postponedFromStartAt": "B25",
-    "Me.handleChangeableAt": "B22",
-    "Me.onboarding": "B22",
-    "Me.pendingClaim": "B22",
-    "Me.phoneMaskedOwn": "B22",
-    "Me.stats": "B22",
-    "Me.unreadNotifications": "B22",
-    "Me.verification": "B22",
+    "Me.handleChangeableAt": "B22b",
+    "Me.onboarding": "B22b",
+    "Me.pendingClaim": "B22b",
+    "Me.phoneMaskedOwn": "B22b",
+    "Me.stats": "B22b",
+    "Me.verification": "B22b",
     "MyDropState.bids": "B23b",
     "PATCH /admin/claims/{dropId} body.publicPhotoUrl": "B23c",
     "Phase.kind": "B26b",
-    "Preferences.homeChecklistHidden": "B22",
-    "PreferencesPatch.homeChecklistHidden": "B22",
+    "Preferences.homeChecklistHidden": "B22b",
+    "PreferencesPatch.homeChecklistHidden": "B22b",
   },
   /**
    * An enum value (`x-unimplemented-values`): `ErrorCode.ENTRY_FEE_ACK_REQUIRED`, `Problem.reason.TOO_SHORT`,
@@ -61,6 +57,9 @@ export const NOT_IMPLEMENTED = {
    */
   values: {
     "AdminApproval.action.postpone": "B25",
+    "Notification.type.CLAIM_UPDATE": "B22b",
+    "Notification.type.DEMO_CREDIT": "B22b",
+    "Notification.type.DROP_POSTPONED": "B25",
   },
   /** A WS message, by its `type`: `ws:lobby`, `ws:lobby.tick`. */
   wsMessages: {},
@@ -106,11 +105,6 @@ export const PENDING = [
     change: "no longer sent",
   },
   {
-    at: "Config.bid",
-    task: "B21c",
-    change: "the bid decision ceiling is enforced",
-  },
-  {
     at: "DropDetail.maxDurationS",
     task: "B26b",
     change: "always null",
@@ -127,7 +121,7 @@ export const PENDING = [
   },
   {
     at: "PATCH /me/preferences",
-    task: "B22",
+    task: "B22b",
     change: "a patch that only turns these off works without the current consent",
   },
   {
@@ -135,11 +129,6 @@ export const PENDING = [
     task: "B25",
     change:
       "publish no longer waits for a funding gate (start at least 30 minutes away stays B25's call)",
-  },
-  {
-    at: "POST /drops/{dropId}/bids",
-    task: "B21c",
-    change: "decided within 3 s or 503 with nothing stored (a statement timeout on the bid)",
   },
   {
     at: "POST /drops/{dropId}/bids",
@@ -163,7 +152,7 @@ export const PENDING = [
   },
   {
     at: "Preferences",
-    task: "B22",
+    task: "B22b",
     change:
       "smsReminders on by default for accounts not made by sign-up (sign-up sets it from its switch)",
   },
@@ -174,12 +163,12 @@ export const PENDING = [
   },
   {
     at: "openapi.yaml",
-    task: "B21c",
+    task: "B21e",
     change: "a repeat while its key's first request runs answers 503 at once on every keyed route",
   },
   {
     at: "openapi.yaml",
-    task: "B22",
+    task: "B22b",
     change:
       "a preferences patch that only turns notices and the mask off works without the current consent",
   },

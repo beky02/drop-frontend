@@ -637,8 +637,13 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     const { tables, pending } = readMarks(parse(openapi), JSON.parse(ws));
     expect(Object.keys(tables).sort()).toEqual(Object.keys(EMPTY_TABLES).sort());
     // 0.13.8 served the handle rename (B16e): its mark, the last of B16's, is gone. 0.13.10 served GET /winners
-    // (B23a): its mark is gone too, and My drops (B22) is still marked.
-    expect(tables.operations).toMatchObject({ "GET /me/drops": "B22" });
+    // (B23a): its mark is gone too, and My drops is still marked (B22b since 0.13.19, which served the inbox, B22a).
+    expect(tables.operations).toMatchObject({ "GET /me/drops": "B22b" });
+    expect(tables.operations).not.toHaveProperty("GET /me/notifications");
+    expect(tables.properties).not.toHaveProperty("Me.unreadNotifications");
+    // 0.13.21 wrote DROP_STARTING (B22c): its value mark is gone; B22b's two and B25's stay.
+    expect(tables.values).not.toHaveProperty("Notification.type.DROP_STARTING");
+    expect(tables.values).toMatchObject({ "Notification.type.CLAIM_UPDATE": "B22b" });
     expect(tables.operations).not.toHaveProperty("PATCH /me/handle");
     expect(tables.operations).not.toHaveProperty("GET /winners");
     // 0.13.15 served the lobby (B21a): no WS message is marked. 0.13.17 served the pause's fields (B21b) and 0.13.18
@@ -653,7 +658,7 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     const generated = evaluate(committed);
     expect(generated.NOT_IMPLEMENTED).toEqual(tables);
     expect(generated.PENDING).toEqual(pending);
-    // F22c C1: a `$ref`'d body's component, so its marked fields gate the operation (PreferencesPatch, B22).
+    // F22c C1: a `$ref`'d body's component, so its marked fields gate the operation (PreferencesPatch, B22b).
     expect(generated.REQUEST_BODY_SCHEMAS).toMatchObject({
       "PATCH /me/preferences": "PreferencesPatch",
     });
