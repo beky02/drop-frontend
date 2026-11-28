@@ -54,6 +54,8 @@ Owner's notes:
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
 - **PM, 28 Nov 2026 (lanes):** lane A: F28b, then F31 (Winners, share); lane B: F30b, then F29. Contract 0.13.14 on main
   since F37 (aa17b22); the real-backend smoke passes 8/8 (`make seed-drop` first).
+- **Owner's notes (28 Nov 2026, F30b):** no counts on My drops' tabs until the contract has totals; no "Reminder on" badge
+  (no field); the empty state's "Join live" names the open live drop with its own fee, no button when none is open.
 - **Owner's notes (27 Nov 2026, F26b):** the Drops tab's chips cover Phones and TVs only (the board's labels);
   APPLIANCE, AIRTIME and OTHER chips wait for the owner's en and am labels. One page per status (20) is enough for
   phase 1.
