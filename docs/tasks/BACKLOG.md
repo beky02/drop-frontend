@@ -78,6 +78,10 @@ touch. Proposed for F12. Not decided yet.
 - [ ] **Tooling: the mini-app typecheck reads stale `.next/types`.** A long-running `pnpm dev` in the main checkout left
   `.next/types/validator.ts` naming the removed `app/settings/page.js`, so `tsc` failed after F30a until `next typegen`.
   Make `typecheck` run `next typegen && tsc --noEmit` (or exclude `.next/types` from tsconfig and run typegen in build).
+- [ ] **F31 syncs contract 0.13.17 (drop-backend's B21b, `d9f4161`) first:** the bid log is for players only while LIVE or
+  PAUSED (401 without a session, 403 `NOT_REGISTERED` for a non-player); `log.csv` answers 409 until the drop ends; WS
+  `paused` carries `pausedAt` and `remainingMs` (request 005 → in-contract) with 005's ping rule. F30c already synced
+  0.13.16 (79da85d).
 - [ ] **Contract 0.13.16 (drop-backend's B23d, `4a08492`): the claim's recipient name (O16).** `Claim` gains
   `recipientName`, `nameEditable`, `detailsEditable`, `confirmedAt`; the name is redacted in every log. The next sync takes
   it with 0.13.15; F32 (notifications and claim) builds the screen. The dev stack ran migration 0017 (28 Nov).
