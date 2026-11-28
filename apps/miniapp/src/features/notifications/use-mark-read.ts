@@ -24,8 +24,9 @@ const retryDelay = (_failures: number, error: unknown) => rateLimitDelayMs(error
 /**
  * H3's two writes (plan D4, D7): a row's read mark (`{ids: [id]}`, sent at the tap, not awaited: the row's link goes
  * on) and Mark all read (`{all: true, upTo}`). One new Idempotency-Key per tap, made at the tap and kept by TanStack's
- * resends; sent as the identity that tapped. After either, the inbox (both tabs) and `/me` (the bell) are read again,
- * never patched (rule 2); Mark all read stays busy until that read lands, so its dots never come back for a frame.
+ * resends; sent as the identity that tapped. After either, whatever the outcome, the inbox (both tabs) and `/me` (the
+ * bell) are read again, never patched (rule 2); Mark all read stays busy until that read lands, so its dots never come
+ * back for a frame. A row already read sends nothing (the row doesn't call `markOne`).
  */
 export function useMarkRead({ api, session }: { api: ApiClient; session: Session }) {
   const queryClient = useQueryClient();
@@ -42,7 +43,8 @@ export function useMarkRead({ api, session }: { api: ApiClient; session: Session
     markNotificationsRead(api, { key, body, middleware: as.middleware });
 
   const one = useMutation({ mutationFn: write, retry, retryDelay, onSettled: reread });
-  const all = useMutation({ mutationFn: write, retry, retryDelay, onSuccess: reread });
+  // On any outcome (review Q2): a lost answer may have marked everything read.
+  const all = useMutation({ mutationFn: write, retry, retryDelay, onSettled: reread });
 
   const { mutate: markOneNow } = one;
   const { mutate: markAllNow } = all;

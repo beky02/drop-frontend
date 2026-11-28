@@ -125,4 +125,6 @@ export {
 } from "./scenarios";
 export { mockHash, publicBid } from "./chain";
 export { checkMockUser, closeDrop } from "./store";
+/** H3's other four notice types, for tests and screens that draw every type (F32a; the sample holds four). */
+export { otherTypeNotices } from "./areas/notifications/fixtures";
 export type { DropClose, LoggedRequest, MockDb, MockUser, TopupOutcome } from "./store";

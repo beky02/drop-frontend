@@ -1,7 +1,7 @@
 // F32a AC 1: H3's rows. Each of the contract's 8 types is written by the app from its `params` in en and am (a missing
 // message throws: no raw key), opens its screen (03-flows §11), and shows the API's amounts through `formatEtb()`. A
 // type this build doesn't know, or a notice missing what its line needs, is the generic row: no link, no button role.
-import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
+import { createMockApi, FIXTURE_IDS, otherTypeNotices } from "@drop/api/mocks";
 import { I18nProvider } from "@drop/i18n";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -23,9 +23,12 @@ vi.mock("next/link", () => ({
 }));
 
 const copy = PAGE_MESSAGES.notifications;
-/** The sample's notices (the mock's fixtures), by type. */
+/** The sample's notices (the mock's fixtures) and the other four types, by type. */
 const NOW = Date.parse("2026-11-28T09:00:00.000Z");
-const sample = createMockApi({ now: () => new Date(NOW) }).db.notifications;
+const sample = [
+  ...createMockApi({ now: () => new Date(NOW) }).db.notifications,
+  ...otherTypeNotices((ms) => new Date(NOW + ms).toISOString()),
+];
 const of = (type: Notice["type"]) =>
   structuredClone(sample.find((notice) => notice.type === type)!);
 
@@ -52,7 +55,7 @@ describe("NotificationRow (F32a AC 1)", () => {
       "Your Galaxy A17 is waiting for you",
       "Confirm your name and phone so we can call you",
     ],
-    DROP_STARTING: ['LG 55" TV starts at 5:14 PM', "You're in"],
+    DROP_STARTING: ["Galaxy A17 starts at 11:20 AM", "You're in"],
     WINNER_ANNOUNCED: ['Abel_77 won the LG 55" TV', "See how it was won"],
     DROP_CANCELLED: ["Galaxy A17 drop was cancelled", null],
     DROP_POSTPONED: [
@@ -94,7 +97,7 @@ describe("NotificationRow (F32a AC 1)", () => {
     const HREF: Record<Notice["type"], string> = {
       OUTBID: `/drop/live/?code=${code(FIXTURE_IDS.galaxy)}`,
       PRIZE_WAITING: `/claim/?code=${code(FIXTURE_IDS.won)}`,
-      DROP_STARTING: `/drop/wait/?code=${code(FIXTURE_IDS.lgTv)}`,
+      DROP_STARTING: `/drop/wait/?code=${code(FIXTURE_IDS.galaxy)}`,
       WINNER_ANNOUNCED: `/drop/result/?code=${code(FIXTURE_IDS.lost)}`,
       DROP_CANCELLED: "/me/transactions/?group=REFUND",
       DROP_POSTPONED: `/drop/wait/?code=${code(FIXTURE_IDS.lgTv)}`,
@@ -102,7 +105,7 @@ describe("NotificationRow (F32a AC 1)", () => {
       DEMO_CREDIT: "/me/transactions/?group=TOPUP",
     };
     for (const [type, href] of Object.entries(HREF) as [Notice["type"], string][]) {
-      const notice = of(type);
+      const notice = { ...of(type), readAt: null };
       const { unmount, onOpen } = show(notice);
       const link = screen.getByRole("link");
       expect(link).toHaveAttribute("href", href);
@@ -114,6 +117,22 @@ describe("NotificationRow (F32a AC 1)", () => {
       expect(click.defaultPrevented).toBe(false);
       unmount();
     }
+  });
+
+  it("a read row's tap opens it and doesn't call onOpen (no read call for a row already read)", () => {
+    const { onOpen } = show(of("WINNER_ANNOUNCED"));
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    fireEvent(screen.getByRole("link"), click);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(click.defaultPrevented).toBe(false);
+  });
+
+  it("the Amharic money lines are the approved ones, with the API's amounts (money review M4)", () => {
+    const { unmount } = show(of("OUTBID"), "am");
+    expect(text()).toContain("መልሰው ይጫረቱ · ETB 10 · ");
+    unmount();
+    show(of("DEMO_CREDIT"), "am");
+    expect(screen.getByText("ETB 1,000 ወደ ቀሪ ሂሳብዎ ገብቷል")).toBeInTheDocument();
   });
 
   it("an unread row says so to screen readers (the dot is decorative); a read one doesn't", () => {

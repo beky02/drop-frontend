@@ -42,17 +42,13 @@ function older(n: number): Notice[] {
 }
 
 describe("GET /me/notifications (mock)", () => {
-  it("every type once, newest first, two unread; the bell says the same", async () => {
+  it("the sample's four notices, newest first, two unread; the bell says the same", async () => {
     const page = await list();
     expect(page.items.map((item) => item.type)).toEqual([
       "OUTBID",
       "DROP_STARTING",
-      "DROP_CANCELLED",
       "WINNER_ANNOUNCED",
       "PRIZE_WAITING",
-      "DROP_POSTPONED",
-      "CLAIM_UPDATE",
-      "DEMO_CREDIT",
     ]);
     const times = page.items.map((item) => Date.parse(item.createdAt));
     expect([...times].sort((a, b) => b - a)).toEqual(times);
@@ -74,12 +70,44 @@ describe("GET /me/notifications (mock)", () => {
     expect(first.items).toHaveLength(NOTIFICATIONS_PAGE);
     expect(first.nextCursor).not.toBeNull();
     const second = await list({ cursor: first.nextCursor! });
-    expect(second.items).toHaveLength(68 - NOTIFICATIONS_PAGE);
+    expect(second.items).toHaveLength(64 - NOTIFICATIONS_PAGE);
     expect(second.nextCursor).toBeNull();
     const ids = [...first.items, ...second.items].map((item) => item.id);
-    expect(new Set(ids).size).toBe(68);
+    expect(new Set(ids).size).toBe(64);
     const bad = await list({ cursor: "nope" }).catch((error: unknown) => error);
     expect(toProblem(bad).code).toBe("VALIDATION");
+  });
+});
+
+describe("the sample's notices agree with the rest of the sample (review C1–C4)", () => {
+  it("each tells what the drops, the claim and the player's drops say happened, when it happened", async () => {
+    const { items } = await list();
+    const of = (type: Notice["type"]) => items.find((item) => item.type === type)!;
+    const drops = mock.db.drops;
+    // DROP_STARTING: 15 minutes before the drop's own start (the contract), for a drop she joined.
+    const starting = of("DROP_STARTING");
+    expect(starting.params.startAt).toBe(drops[starting.dropId!]!.startAt);
+    expect(Date.parse(starting.params.startAt!) - Date.parse(starting.createdAt)).toBe(15 * 60_000);
+    expect(mock.db.myDrops[starting.dropId!]).toBeDefined();
+    // OUTBID: a drop she plays, by its leader, with her next fee.
+    const outbid = of("OUTBID");
+    const me = await unwrap(api.GET("/me/drops", { params: { query: { tab: "active" } } }));
+    const row = me.items.find((item) => item.dropId === outbid.dropId)!;
+    expect(row.leaderHandle).toBe(outbid.params.handle);
+    expect(row.mine.nextFeeSantim).toBe(outbid.params.nextFeeSantim);
+    // WINNER_ANNOUNCED: a drop she played, its winner, at or after its close.
+    const winner = of("WINNER_ANNOUNCED");
+    expect(mock.db.myDrops[winner.dropId!]).toBeDefined();
+    const result = await unwrap(
+      api.GET("/drops/{dropId}/result", { params: { path: { dropId: winner.dropId! } } }),
+    );
+    expect(result.winnerHandle).toBe(winner.params.handle);
+    expect(Date.parse(winner.createdAt)).toBeGreaterThanOrEqual(Date.parse(result.closedAt!));
+    // PRIZE_WAITING: her claim, still unclaimed.
+    const prize = of("PRIZE_WAITING");
+    expect(mock.db.claims[prize.dropId!]!.status).toBe("UNCLAIMED");
+    // Every drop notice's code is its drop's.
+    for (const item of items) if (item.dropId) expect(item.dropCode).toBe(drops[item.dropId]!.code);
   });
 });
 

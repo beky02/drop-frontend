@@ -176,7 +176,7 @@ function NotificationsScreen({
       body={
         <>
           {marks.allFailed && !marks.allBusy ? (
-            <p role="alert" className="mt-s-4 text-center text-caption font-semibold text-red-text">
+            <p role="alert" className="mb-s-4 text-center text-caption font-semibold text-red-text">
               {common("errorTitle")}
             </p>
           ) : null}
@@ -201,7 +201,7 @@ function List({
 }) {
   return (
     <>
-      <ul className="mt-s-5 overflow-hidden rounded-v2-card bg-white shadow-[inset_0_0_0_1px_var(--color-line)]">
+      <ul className="overflow-hidden rounded-v2-card bg-white inset-shadow-ring-1">
         {items.map((notice, index) => (
           <li key={notice.id} className={index ? "border-t border-line-soft" : undefined}>
             <NotificationRow notice={notice} nowMs={nowMs} onOpen={onOpen} />
@@ -254,7 +254,7 @@ function BellLine() {
 function Empty() {
   const t = useT("notifications");
   return (
-    <div className="mt-s-5 rounded-v2-card bg-white">
+    <div className="rounded-v2-card bg-white">
       <EmptyState
         icon={<BellLine />}
         title={t("emptyTitle")}
@@ -272,7 +272,7 @@ function Empty() {
 function UnreadEmpty() {
   const t = useT("notifications");
   return (
-    <div className="mt-s-5 rounded-v2-card bg-white">
+    <div className="rounded-v2-card bg-white">
       <EmptyState title={t("unreadEmpty")} />
     </div>
   );
@@ -280,7 +280,7 @@ function UnreadEmpty() {
 
 function Loading() {
   return (
-    <div aria-busy="true" className="mt-s-5 flex flex-col gap-s-3">
+    <div aria-busy="true" className="flex flex-col gap-s-3">
       <Skeleton variant="row" />
       <Skeleton variant="row" />
       <Skeleton variant="row" />

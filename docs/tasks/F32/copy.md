@@ -1,7 +1,7 @@
 # F32's copy: the inbox (F32a) and the claim (F32b)
 
-Generated from the sources named in each row (`f32-copy.mjs`): no Amharic is retyped. Lines marked
-**draft** need the owner's approval; each Amharic draft keeps TODO(am-review). Placeholders: `{fee}`, `{amount}` take
+Generated from the sources named in each row (`f32-copy.mjs`): no Amharic is retyped. The lines drafted here were
+approved by the owner on 28 Nov 2026; each Amharic draft keeps TODO(am-review). Placeholders: `{fee}`, `{amount}` take
 `formatEtb()` (`ETB 10`); `{when}` the date line ("Tomorrow, 7:30 PM"); `{time}` the 12-hour time; `{product}`,
 `{handle}` the API's. A row's sub ends with its time: "{sub} · Today, 9:00 AM".
 
@@ -44,8 +44,8 @@ The split (F32a, then F32b in the same worktree) is OK.
 | `notifications.onPhone` | Alerts on this phone: | በዚህ ስልክ ማሳወቂያ፦ | handoff i18n (as written, design-spec §2.18) |
 | `notifications.on` | On | በርቷል | handoff i18n (as written, design-spec §2.18) |
 | `notifications.manage` | Manage | አስተካክል | handoff i18n (as written, design-spec §2.18) |
-| `notifications.off` | Off | ጠፍቷል | **draft: needs approval** (the alerts line when `newDropAlerts` is off; the board draws On only) |
-| `notifications.unreadEmpty` | No unread notifications | ያልተነበበ ማሳወቂያ የለም | **draft: needs approval** (the Unread tab, empty; no board) |
+| `notifications.off` | Off | ጠፍቷል | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)) (the alerts line when `newDropAlerts` is off; the board draws On only) |
+| `notifications.unreadEmpty` | No unread notifications | ያልተነበበ ማሳወቂያ የለም | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)) (the Unread tab, empty; no board) |
 | `notifications.more` | Show more | ተጨማሪ አሳይ | existing approved line, copied (`myDrops.more`) |
 | `notifications.soon` | Coming soon | በቅርቡ | existing approved line, copied (`me.soon`: live mode before B22) |
 | `notifications.outbid` | {handle} outbid you on {product} | በ{product} ጨረታ በ{handle} ተበልጠዋል | money-copy.md, approved 28 Nov (am TODO(am-review)): the line's first half |
@@ -55,30 +55,30 @@ The split (F32a, then F32b in the same worktree) is OK.
 | `notifications.movedSub` | Your entry carries over and isn't refunded | መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም | money-copy.md, approved 28 Nov (am TODO(am-review)) |
 | `notifications.prize` | Your {product} is waiting for you | የ{product} ሽልማትዎ እየጠበቀዎት ነው | 02-rules §14 + V2Notifications frame (as written, templated) |
 | `notifications.prizeSub` | Confirm your name and phone so we can call you | እንድንደውልልዎ ስምና ስልክዎን ያረጋግጡ | 02-rules §14 + V2Notifications frame (as written, templated) |
-| `notifications.starting` | {product} starts at {time} | {product} {time} ይጀምራል | **draft: needs approval**: the handoff's "{product} starts tonight at 8:00 PM" with the time alone ("tonight" can't be known; the row's own time says the day) |
+| `notifications.starting` | {product} starts at {time} | {product} {time} ይጀምራል | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)): the handoff's "{product} starts tonight at 8:00 PM" with the time alone ("tonight" can't be known; the row's own time says the day) |
 | `notifications.startingSub` | You're in | ገብተዋል | 02-rules §14 + V2Notifications frame (as written, templated) |
 | `notifications.winner` | {handle} won the {product} | የ{product} አሸናፊ፦ {handle} | 02-rules §14 + V2Notifications frame (as written, templated) |
 | `notifications.winnerSub` | See how it was won | እንዴት እንደተሸነፈ ይመልከቱ | 02-rules §14 + V2Notifications frame (as written, templated) |
-| `notifications.demo` | {amount} added to your balance | {amount} ወደ ቀሪ ሂሳብዎ ገብቷል | **draft: needs approval**, **money**: DEMO_CREDIT (`notifications.topup` is phase 2's) |
+| `notifications.demo` | {amount} added to your balance | {amount} ወደ ቀሪ ሂሳብዎ ገብቷል | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)), **money**: DEMO_CREDIT (`notifications.topup` is phase 2's) |
 | `notifications.demoSub` | Demo money | የሙከራ ገንዘብ | existing approved line, copied (`money.demo`, approved 27 Nov) |
 | `notifications.claimSub` | See prize status | የሽልማቱን ሁኔታ ይመልከቱ | handoff i18n (as written, design-spec §2.18) (`claimCallBack.status`) |
-| `notifications.claim.DETAILS_CONFIRMED` | We'll call you about your {product} | ስለ{product} ሽልማትዎ እንደውልልዎታለን | **draft: needs approval** (CLAIM_UPDATE; also CALLBACK_REQUESTED) |
-| `notifications.claim.CALLING` | We're calling you about your {product} | ስለ{product} ሽልማትዎ እየደወልንልዎ ነው | **draft: needs approval** |
-| `notifications.claim.UNREACHABLE` | We couldn't reach you about your {product} | ስለ{product} ሽልማትዎ ልናገኝዎ አልቻልንም | **draft: needs approval** |
-| `notifications.claim.DELIVERY_AGREED` | Delivery of your {product} is arranged | የ{product} ማድረሻ ተመቻችቷል | **draft: needs approval** |
-| `notifications.claim.OUT_FOR_DELIVERY` | Your {product} is on its way | {product} በመንገድ ላይ ነው | **draft: needs approval** |
-| `notifications.claim.DELIVERED` | Your {product} was delivered | {product} ደርሶዎታል | **draft: needs approval** |
-| `notifications.claim.FORFEITED` | Your {product} can't be claimed any more | {product} ከእንግዲህ ሊጠየቅ አይችልም | **draft: needs approval** |
-| `notifications.claim.other` | Your {product} prize was updated | የ{product} ሽልማትዎ ተዘምኗል | **draft: needs approval** (any other status) |
+| `notifications.claim.DETAILS_CONFIRMED` | We'll call you about your {product} | ስለ{product} ሽልማትዎ እንደውልልዎታለን | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)) (CLAIM_UPDATE; also CALLBACK_REQUESTED) |
+| `notifications.claim.CALLING` | We're calling you about your {product} | ስለ{product} ሽልማትዎ እየደወልንልዎ ነው | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)) |
+| `notifications.claim.UNREACHABLE` | We couldn't reach you about your {product} | ስለ{product} ሽልማትዎ ልናገኝዎ አልቻልንም | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)) |
+| `notifications.claim.DELIVERY_AGREED` | Delivery of your {product} is arranged | የ{product} ማድረሻ ተመቻችቷል | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)) |
+| `notifications.claim.OUT_FOR_DELIVERY` | Your {product} is on its way | {product} በመንገድ ላይ ነው | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)) |
+| `notifications.claim.DELIVERED` | Your {product} was delivered | {product} ደርሶዎታል | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)) |
+| `notifications.claim.FORFEITED` | Your {product} can't be claimed any more | {product} ከእንግዲህ ሊጠየቅ አይችልም | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)) |
+| `notifications.claim.other` | Your {product} prize was updated | የ{product} ሽልማትዎ ተዘምኗል | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)) (any other status) |
 
 ### F32b
 
 | key | en | am | source |
 |---|---|---|---|
-| `claimConfirm.nameHelp` | Must match the ID you show when you receive the prize. We check it then. | ሽልማቱን ሲረከቡ ከሚያሳዩት መታወቂያ ጋር መመሳሰል አለበት። ያኔ እናረጋግጣለን። | **draft: needs approval**: the handoff's help mentions telebirr, which a phone account doesn't have (the spec's note) |
-| `claimConfirm.nameRequired` | Enter your full name as it is on your ID. | በመታወቂያዎ ላይ ያለውን ሙሉ ስምዎን ያስገቡ። | **draft: needs approval** (422 NAME_REQUIRED, and an empty field) |
-| `claimConfirm.nameRule` | Use {min}–{max} letters, spaces and . ' - only, starting with a letter. | ከ{min}–{max} ፊደላት፣ ክፍተት እና . ' - ብቻ ይጠቀሙ፤ በፊደል ይጀምሩ። | **draft: needs approval** (outside `config.claimName`, and its 422 VALIDATION) |
-| `claimConfirm.nameLocked` | This name comes from your telebirr account and can't be changed. | ይህ ስም ከtelebirr መለያዎ የመጣ ስለሆነ መቀየር አይቻልም። | **draft: needs approval** (422 NAME_LOCKED; phase 2's KYC name) |
+| `claimConfirm.nameHelp` | Must match the ID you show when you receive the prize. We check it then. | ሽልማቱን ሲረከቡ ከሚያሳዩት መታወቂያ ጋር መመሳሰል አለበት። ያኔ እናረጋግጣለን። | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)): the handoff's help mentions telebirr, which a phone account doesn't have (the spec's note) |
+| `claimConfirm.nameRequired` | Enter your full name as it is on your ID. | በመታወቂያዎ ላይ ያለውን ሙሉ ስምዎን ያስገቡ። | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)) (422 NAME_REQUIRED, and an empty field) |
+| `claimConfirm.nameRule` | Use {min}–{max} letters, spaces and . ' - only, starting with a letter. | ከ{min}–{max} ፊደላት፣ ክፍተት እና . ' - ብቻ ይጠቀሙ፤ በፊደል ይጀምሩ። | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)) (outside `config.claimName`, and its 422 VALIDATION) |
+| `claimConfirm.nameLocked` | This name comes from your telebirr account and can't be changed. | ይህ ስም ከtelebirr መለያዎ የመጣ ስለሆነ መቀየር አይቻልም። | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)) (422 NAME_LOCKED; phase 2's KYC name) |
 | `claimConfirm.nameHelpKyc` | From your telebirr account. It must match the ID you show when you receive the prize, so it can't be changed. | ከtelebirr መለያዎ የተወሰደ ነው። ሽልማቱን ሲረከቡ ከሚያሳዩት መታወቂያ ጋር መመሳሰል ስላለበት መቀየር አይቻልም። | existing approved line, copied (`claim.nameNote`: a read-only KYC name, phase 2) |
-| `claimCallBack.s3` | You show an ID with this name and receive the prize | በዚህ ስም ያለ መታወቂያ አሳይተው ሽልማቱን ይረከባሉ | **draft: needs approval**: the handoff's "an ID matching your telebirr name" doesn't fit a phone account |
+| `claimCallBack.s3` | You show an ID with this name and receive the prize | በዚህ ስም ያለ መታወቂያ አሳይተው ሽልማቱን ይረከባሉ | **approved** (the owner, 28 Nov 2026; drafted here, am TODO(am-review)): the handoff's "an ID matching your telebirr name" doesn't fit a phone account |
 | `claimStatus.c2b` | Keep your phone close. We call {phone}. | ስልክዎን በአቅራቢያ ይያዙ። በ{phone} እንደውላለን። | handoff i18n (as written, design-spec §2.18), with the masked number (see question 3) |

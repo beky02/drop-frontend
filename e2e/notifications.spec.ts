@@ -4,6 +4,7 @@ import { checkScreen } from "./check-screen";
 import { screenUse, test } from "./fixtures";
 import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
+import { otherTypeNotices } from "../packages/api/src/mocks/areas/notifications/fixtures";
 
 // H3 Notifications (F32a AC 4): every state in en and am at 360×800, each ending in checkScreen(), in a mock build (the
 // plan's Screens and states table). The mock is set while every request is held, then released. Live mode's "Coming
@@ -33,14 +34,21 @@ async function reach(page: Page, locale: Locale, state: State) {
     return;
   }
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
-  await page.evaluate((state) => {
-    const db = window.__dropMocks!.db;
-    // The board's alerts line says On; Unread shows the sample's Off.
-    if (state === "all") db.me.preferences.newDropAlerts = true;
-    if (state === "empty") db.notifications.length = 0;
-    if (state === "unread-empty")
-      for (const notice of db.notifications) notice.readAt ??= new Date().toISOString();
-  }, state);
+  // "All" draws every type: the sample holds four, the other four are added here (their screens aren't visited).
+  const others =
+    state === "all" ? otherTypeNotices((ms) => new Date(Date.now() + ms).toISOString()) : [];
+  await page.evaluate(
+    ({ state, others }) => {
+      const db = window.__dropMocks!.db;
+      db.notifications.push(...others);
+      // The board's alerts line says On; Unread shows the sample's Off.
+      if (state === "all") db.me.preferences.newDropAlerts = true;
+      if (state === "empty") db.notifications.length = 0;
+      if (state === "unread-empty")
+        for (const notice of db.notifications) notice.readAt ??= new Date().toISOString();
+    },
+    { state, others },
+  );
   await held.release();
   if (state === "offline") {
     await expect(
@@ -91,9 +99,11 @@ test.describe("Notifications in a real browser", () => {
     await expect(page.getByRole("tab", { name: `${copy.unread} · 1` })).toBeVisible();
     await page.getByRole("button", { name: copy.markAll }).click();
     await expect(page.getByRole("tab", { name: `${copy.unread} · 0` })).toBeVisible();
-    const unread = await page.evaluate(
-      () => window.__dropMocks!.db.notifications.filter((notice) => notice.readAt === null).length,
+    // The bell the app shows (review Q5): Me's header, from `/me` as the app read it again after the write.
+    await page.getByRole("link", { name: MESSAGES.en.common.back }).click();
+    await expect(page).toHaveURL(/\/me\/$/);
+    await expect(page.locator('header a[href="/me/notifications/"]')).toHaveAccessibleName(
+      MESSAGES.en.notifications.title,
     );
-    expect(unread).toBe(0);
   });
 });

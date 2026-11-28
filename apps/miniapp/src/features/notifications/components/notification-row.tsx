@@ -154,7 +154,8 @@ function claimLine(
 
 /**
  * One notice: a link named by all its text (title, sub, time, and "Unread" while it is), or a plain row for one that
- * opens nothing (no button role). `onOpen` marks it read: it runs on the tap, and the link goes on without waiting.
+ * opens nothing (no button role). `onOpen` marks an unread one read: it runs on the tap, and the link goes on without
+ * waiting; a row already read sends nothing (review Q3).
  */
 export function NotificationRow({
   notice,
@@ -193,7 +194,7 @@ export function NotificationRow({
     <Link
       href={view.href}
       prefetch={false}
-      onClick={() => onOpen(notice)}
+      onClick={unread ? () => onOpen(notice) : undefined}
       className={`${row} focus-ring`}
     >
       {body}

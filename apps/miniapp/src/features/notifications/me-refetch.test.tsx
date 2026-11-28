@@ -1,78 +1,106 @@
-// F32a AC 3: the bell follows the server without a socket. The Me query (`meQuery`, as the shell reads it, with
-// `staleTime: Infinity`) is read again on each return to the app and every 60 s while signed in, never while signed out,
-// and after a read call (H3's `useMarkRead`).
-import { ME_REFETCH_MS, createApiClient, meQuery, queryKeys } from "@drop/api";
-import { createMockApi, MOCK_BASE_URL } from "@drop/api/mocks";
-import { QueryClient, QueryClientProvider, focusManager, useQuery } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react";
-import type { ReactNode } from "react";
+// F32a AC 3: the bell follows the server without a socket. The shell's `/me` reader (`useShellAccount`, the one that
+// shows `unreadNotifications`; `meBellRefetch`) reads it again on each return to the app and every 60 s while signed in,
+// and never while signed out. Only that reader polls: TanStack runs an interval per observer (review Q1). A read call
+// invalidates `/me` too: notifications.test.tsx proves it for a row's tap and for Mark all read.
+import { ME_REFETCH_MS, meQuery, type ApiClient } from "@drop/api";
+import { createMockApi } from "@drop/api/mocks";
+import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
+import { createMockTelebirr } from "@drop/telebirr/mock";
+import { focusManager, useQuery } from "@tanstack/react-query";
+import { act, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Session } from "../../lib/session";
+import { PAGE_MESSAGES } from "../../lib/page-messages";
+import { useShellAccount } from "../../shell/use-shell-data";
+import { renderLiveRoom } from "../../test/live-room";
 
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+let fake: FakeLive;
 let mock: ReturnType<typeof createMockApi>;
 const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const meReads = () => mock.log.filter((entry) => entry.op === "GET /me").length;
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   vi.useFakeTimers();
   vi.setSystemTime(Date.UTC(2026, 10, 28, 9, 0, 0));
-  mock = createMockApi();
+  fake = createFakeLive();
+  mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
 });
 afterEach(() => {
   focusManager.setFocused(undefined);
   vi.useRealTimers();
 });
 
-function mount(signedIn: boolean) {
-  const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t", fetch: mock.fetch });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  // The shell's read (use-shell-data.ts): enabled while signed in, never stale on its own.
-  const hook = renderHook(
-    () => useQuery({ ...meQuery(api), enabled: signedIn, staleTime: Infinity }),
-    { wrapper },
-  );
-  return { ...hook, client };
+/** The shell's account line, as the AppHeader reads it; or, on a page without the bell, a page's own `/me` reader. */
+function Probe({ api, session, bell }: { api: ApiClient; session: Session; bell: boolean }) {
+  return bell ? <Bell api={api} session={session} /> : <PlainReader api={api} />;
+}
+function Bell({ api, session }: { api: ApiClient; session: Session }) {
+  const { unread } = useShellAccount({ api, session });
+  return <p>bell {String(unread)}</p>;
+}
+/** A page's own `/me` reader (the live room's, Home's, LocaleSync's): `meQuery` as it is. */
+function PlainReader({ api }: { api: ApiClient }) {
+  const { data } = useQuery({ ...meQuery(api) });
+  return <p>reader {String(data?.unreadNotifications)}</p>;
 }
 
-describe("the Me query's refetch (F32a AC 3)", () => {
-  it("reads /me again every 60 s while signed in", async () => {
-    mount(true);
-    await run(100);
-    expect(meReads()).toBe(1);
+async function open({ signedIn = true, bell = true } = {}) {
+  await renderLiveRoom(fake, {
+    mock,
+    mocked: true,
+    copy: PAGE_MESSAGES.notifications,
+    ...(signedIn
+      ? {}
+      : { bridge: () => Object.assign(createMockTelebirr(), { isInTelebirr: () => false }) }),
+    route: (deps) => <Probe api={deps.api} session={deps.session} bell={bell} />,
+  });
+  await run(300);
+}
+
+describe("the bell's refetch (F32a AC 3)", () => {
+  it("reads /me again every 60 s while signed in, and shows the server's count", async () => {
+    await open();
+    expect(screen.getByText("bell 2")).toBeInTheDocument();
+    const before = meReads();
+    mock.db.notifications.find((notice) => notice.readAt === null)!.readAt =
+      new Date().toISOString();
     await run(ME_REFETCH_MS);
-    expect(meReads()).toBe(2);
+    expect(meReads()).toBe(before + 1);
+    expect(screen.getByText("bell 1")).toBeInTheDocument();
     await run(ME_REFETCH_MS);
-    expect(meReads()).toBe(3);
+    expect(meReads()).toBe(before + 2);
   });
 
   it("reads it again on each return to the app, though the shell's copy never goes stale", async () => {
-    mount(true);
-    await run(100);
+    await open();
+    const before = meReads();
     act(() => focusManager.setFocused(false));
     act(() => focusManager.setFocused(true));
-    await run(100);
-    expect(meReads()).toBe(2);
+    await run(300);
+    expect(meReads()).toBe(before + 1);
   });
 
-  it("never while signed out: no read at mount, on focus or after a minute", async () => {
-    mount(false);
-    await run(100);
+  it("only the bell polls: a page without it (the live room, LocaleSync) reads /me once, never every minute (review Q1; a focus still reads a stale query, as every query does)", async () => {
+    await open({ bell: false });
+    expect(screen.getByText("reader 2")).toBeInTheDocument();
+    const before = meReads();
+    await run(2 * ME_REFETCH_MS);
+    expect(meReads()).toBe(before);
+  });
+
+  it("never while signed out: no read at mount, on focus or after two minutes", async () => {
+    await open({ signedIn: false });
+    expect(screen.getByText("bell undefined")).toBeInTheDocument();
     act(() => focusManager.setFocused(false));
     act(() => focusManager.setFocused(true));
     await run(2 * ME_REFETCH_MS);
     expect(meReads()).toBe(0);
-  });
-
-  it("after a read call: H3 invalidates it, and the bell's count is the server's", async () => {
-    const { result, client } = mount(true);
-    await run(100);
-    expect(result.current.data?.unreadNotifications).toBe(2);
-    for (const notice of mock.db.notifications) notice.readAt ??= new Date().toISOString();
-    await act(() => client.invalidateQueries({ queryKey: queryKeys.me }));
-    await run(100);
-    expect(meReads()).toBe(2);
-    expect(result.current.data?.unreadNotifications).toBe(0);
   });
 });

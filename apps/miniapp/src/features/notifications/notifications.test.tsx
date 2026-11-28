@@ -2,9 +2,10 @@
 // a new key per tap (a resend keeps it); the list, its counts and the bell come from the server after the 204, never
 // patched (rule 2). A row's tap sends its own read mark and the link goes on without waiting. Every state: Unread,
 // Show more, empty, Unread empty, error, offline, and Coming soon in live mode before B22.
-import { ApiError, type ApiClient } from "@drop/api";
-import { createMockApi } from "@drop/api/mocks";
+import { ApiError, queryKeys, type ApiClient, type Schemas } from "@drop/api";
+import { createMockApi, otherTypeNotices } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
+import type { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,24 +74,21 @@ async function open(
 
 const reads = (mock: Mock) =>
   mock.log.filter((entry) => entry.op === "POST /me/notifications/read");
-const markAll = () => screen.getByRole("button", { name: "Mark all read" });
+// The kit Button adds its busy label to its name while loading.
+const markAll = () => screen.getByRole("button", { name: /^Mark all read/ });
 const rows = () => within(screen.getByRole("list")).getAllByRole("listitem");
-/** The bell's count as the server now says it (`GET /me`, read again after the write). */
-const bell = async (mock: Mock) =>
-  (
-    await (
-      await mock.fetch(
-        new Request(`${mock.baseUrl}/me`, { headers: { Authorization: "Bearer x" } }),
-      )
-    ).json()
-  ).unreadNotifications as number;
+/** The bell's count as the app holds it: the cached `/me` the shell's bell reads (review Q5). */
+const bell = (client: QueryClient) =>
+  client.getQueryData<Schemas["Me"]>(queryKeys.me)?.unreadNotifications;
+const meReads = (mock: Mock) => mock.log.filter((entry) => entry.op === "GET /me").length;
 
 describe("H3 Mark all read (F32a AC 2)", () => {
   it("sends all up to the newest row loaded with a new key; then the list, its counts and the bell read 0", async () => {
     const page = await open("");
     expect(screen.getByRole("tab", { name: "Unread · 2" })).toBeInTheDocument();
     const newest = page.mock.db.notifications.find((notice) => notice.type === "OUTBID")!;
-    const meReadsBefore = page.mock.log.filter((entry) => entry.op === "GET /me").length;
+    expect(bell(page.client)).toBe(2);
+    const meReadsBefore = meReads(page.mock);
     fireEvent.click(markAll());
     await run(300);
     const [sent] = reads(page.mock);
@@ -98,11 +96,46 @@ describe("H3 Mark all read (F32a AC 2)", () => {
     expect(sent!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
     expect(screen.getByRole("tab", { name: "Unread · 0" })).toBeInTheDocument();
     expect(screen.queryByText("Unread")).toBeNull(); // no row says unread any more
-    expect(page.mock.log.filter((entry) => entry.op === "GET /me").length).toBeGreaterThan(
-      meReadsBefore,
-    );
-    expect(await bell(page.mock)).toBe(0);
+    expect(meReads(page.mock)).toBeGreaterThan(meReadsBefore);
+    expect(bell(page.client)).toBe(0);
     expect(markAll()).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("stays busy until the inbox's re-read lands: the dots never go before the server says so (review Q6)", async () => {
+    let hold = false;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await open("", () => {}, {
+      delay: (path) => (hold && path === "/me/notifications" ? held : undefined),
+    });
+    hold = true;
+    fireEvent.click(markAll());
+    await run(300);
+    // The 204 is in; the list's re-read isn't.
+    expect(markAll()).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("tab", { name: "Unread · 2" })).toBeInTheDocument();
+    expect(screen.getAllByText("Unread")).toHaveLength(2);
+    release();
+    await run(300);
+    expect(markAll()).not.toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("tab", { name: "Unread · 0" })).toBeInTheDocument();
+  });
+
+  it("a lost answer still reads the inbox and /me again: the server may have marked them (review Q2)", async () => {
+    const page = await open("", (mock) => {
+      mock.handlers.unshift(mock.scenario("notificationsRead:LOST"));
+    });
+    const before = meReads(page.mock);
+    fireEvent.click(markAll());
+    await run(3000);
+    expect(reads(page.mock).every((entry) => entry.scenario === "notificationsRead:LOST")).toBe(
+      true,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(meReads(page.mock)).toBeGreaterThan(before);
+    expect(screen.getByRole("tab", { name: "Unread · 0" })).toBeInTheDocument();
   });
 
   it("no answer: TanStack's resend keeps the key", async () => {
@@ -148,6 +181,7 @@ describe("H3 a row's tap (F32a AC 2)", () => {
       delay: (path) => (path === "/me/notifications/read" ? held : undefined),
     });
     const outbid = page.mock.db.notifications.find((notice) => notice.type === "OUTBID")!;
+    const meReadsHeld = meReads(page.mock);
     const link = screen.getByRole("link", { name: /Meron_19 outbid you/ });
     const click = new MouseEvent("click", { bubbles: true, cancelable: true });
     fireEvent(link, click);
@@ -162,6 +196,9 @@ describe("H3 a row's tap (F32a AC 2)", () => {
     await run(300);
     expect(reads(page.mock)[0]!.body).toEqual({ ids: [outbid.id] });
     expect(screen.getByRole("tab", { name: "Unread · 1" })).toBeInTheDocument();
+    // The bell follows: `/me` is read again after the row's 204 (spec review S3).
+    expect(meReads(page.mock)).toBeGreaterThan(meReadsHeld);
+    expect(bell(page.client)).toBe(1);
 
     fireEvent.click(screen.getByRole("link", { name: /waiting for you/ }));
     await run(300);
@@ -171,10 +208,22 @@ describe("H3 a row's tap (F32a AC 2)", () => {
   });
 });
 
+describe("H3 a read row (review Q3)", () => {
+  it("a tap on a row already read opens it and sends nothing", async () => {
+    const page = await open("");
+    fireEvent.click(screen.getByRole("link", { name: /Galaxy A17 starts at/ }));
+    await run(300);
+    expect(reads(page.mock)).toHaveLength(0);
+  });
+});
+
 describe("H3 states (F32a AC 2, 4)", () => {
   it("All: every type, newest first; the alerts line from newDropAlerts, Manage on Me", async () => {
     await open("", (mock) => {
       mock.db.me.preferences.newDropAlerts = true;
+      mock.db.notifications.push(
+        ...otherTypeNotices((ms) => new Date(Date.now() + ms).toISOString()),
+      );
     });
     expect(rows()).toHaveLength(8);
     expect(rows()[0]).toHaveTextContent("Meron_19 outbid you on Galaxy A17");
@@ -215,7 +264,7 @@ describe("H3 states (F32a AC 2, 4)", () => {
     expect(rows()).toHaveLength(50);
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     await run(300);
-    expect(rows()).toHaveLength(58);
+    expect(rows()).toHaveLength(54); // the sample's 4 and the 50 added
     expect(screen.getByText(/Old drop 49/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
     const query = page.mock.log.filter((entry) => entry.op === "GET /me/notifications")[1]!.query;
@@ -245,7 +294,7 @@ describe("H3 states (F32a AC 2, 4)", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await run(300);
-    expect(rows()).toHaveLength(8);
+    expect(rows()).toHaveLength(4);
     expect(page.mock.log.filter((entry) => entry.op === "GET /me/notifications")).toHaveLength(2);
   });
 
@@ -276,5 +325,41 @@ describe("H3 states (F32a AC 2, 4)", () => {
     expect(screen.getByText("Coming soon")).toBeInTheDocument();
     expect(screen.queryByText("No notifications yet")).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("Coming soon in Amharic too (a mock build can't reach it for the screen check: spec review S1)", async () => {
+    search = new URLSearchParams("");
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    await renderLiveRoom(fake, {
+      mock,
+      mocked: true,
+      locale: "am",
+      copy: PAGE_MESSAGES.notifications,
+      route: (deps) => (
+        <NotificationsRoute
+          api={{
+            ...deps.api,
+            GET: ((path: string, init: unknown) =>
+              path === "/me/notifications"
+                ? Promise.reject(
+                    new ApiError({
+                      code: "NOT_AVAILABLE_YET",
+                      key: "GET /me/notifications",
+                      task: "B22",
+                    }),
+                  )
+                : (deps.api.GET as (p: string, i: unknown) => unknown)(
+                    path,
+                    init,
+                  )) as ApiClient["GET"],
+          }}
+          session={deps.session}
+        />
+      ),
+    });
+    await run(300);
+    expect(screen.getByRole("heading", { name: "ማሳወቂያዎች", level: 2 })).toBeInTheDocument();
+    expect(screen.getByText("በቅርቡ")).toBeInTheDocument();
+    expect(screen.queryByText("እስካሁን ማሳወቂያ የለም")).toBeNull();
   });
 });

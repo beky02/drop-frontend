@@ -35,9 +35,11 @@ everything runs on the mocks, and live mode says "Coming soon".
 - **D7: Mark all read** sends `{all: true, upTo: <id of the first row of the first page loaded>}` (the newest the
   player has seen, on either tab), and is off while nothing is unread or one is in flight; after the 204 both tabs
   and `/me` are invalidated (never patched, rule 2).
-- **D8: the Me query's policy** lives in `meQuery` (`queries/me.ts`): `refetchOnWindowFocus: "always"` (the shell
-  reads it with `staleTime: Infinity`) and `refetchInterval: 60_000` (paused in the background). Every reader of
-  `/me` gets it; the fetches dedupe. A read call invalidates `/me`.
+- **D8: the bell's policy** is `meBellRefetch` in `queries/me.ts` (`refetchOnWindowFocus: "always"`, because the shell
+  reads it with `staleTime: Infinity`, and `refetchInterval: 60_000`, paused in the background). It is spread on the
+  bell's one reader, the shell's `useShellAccount` (`shell/use-shell-data.ts`), not on `meQuery`: TanStack runs one
+  interval per observer, so a policy on `meQuery` would poll once per reader (quality review Q1). The cache is shared,
+  so every reader shows what the bell's reads bring. A read call invalidates `/me` too.
 - **D9: the mock's `GET /me`** derives `unreadNotifications` from the notifications store, as it derives
   `consentRequired` (`mocks/areas/me/handlers.ts`, F30's file, same lane: one line).
 - **Live mode:** the client's gate refuses `GET /me/notifications` (B22) with NOT_AVAILABLE_YET → "Coming soon"
@@ -51,7 +53,9 @@ everything runs on the mocks, and live mode says "Coming soon".
     `nextCursor`;
   - `markNotificationsRead(api, {key, body})`.
 - **Mocks** (`mocks/areas/notifications/`):
-  - fixtures: one item of each of the 8 types for the sample's drops (2 unread);
+  - fixtures: the 4 notices the rest of the sample agrees with (an outbid in the live drop, its start 15 minutes before,
+    D2's winner, D1's unclaimed prize; 2 unread). `otherTypeNotices()` makes the other 4 (a cancel, a postpone, a claim
+    update, demo money) for the tests and the "every type" screen (contract review C1–C4);
   - store: `notifications`;
   - handlers: GET newest first, `unread` filter, cursor pages of 50, 422 on a bad cursor; POST `{ids}` (unknown ids
     ignored) or `{all, upTo}` (every item at or before `upTo`'s `createdAt`), 204, 422 for any other body (`serve`
@@ -92,8 +96,8 @@ The alerts line: On in `all` (the board's), Off in `unread` and the empty states
 - `apps/miniapp/src/features/notifications/notifications-screen.tsx`, `use-mark-read.ts`,
   `components/{notification-row,notifications-tabs,notification-icons}.tsx`, tests `notification-row.test.tsx`,
   `notifications.test.tsx`.
-- `packages/api/src/queries/notifications.ts` (+ `notifications.test.ts`), `queries/me.ts` (D8),
-  `queries/me-refetch.test.tsx` (AC 3).
+- `packages/api/src/queries/notifications.ts` (+ `notifications.test.ts`), `queries/me.ts` (D8: `meBellRefetch`).
+- `apps/miniapp/src/features/notifications/me-refetch.test.tsx` (AC 3: the shell's reader, through `useShellAccount`).
 - `packages/api/src/mocks/areas/notifications/{fixtures,store,handlers,requests}.ts`.
 - `packages/i18n/src/messages/notifications/{en,am}.json`.
 - `e2e/notifications.spec.ts`.
@@ -103,6 +107,8 @@ The alerts line: On in `all` (the board's), Off in `unread` and the empty states
     same lane);
   - `packages/api/src/mocks/contract.test.ts`: the sample's Me now has 2 unread (was 0);
   - `apps/miniapp/src/shell/app-shell.test.tsx`: the bell's two tests read the inbox-derived count (F24's file);
+  - `apps/miniapp/src/shell/use-shell-data.ts`: the bell's reader spreads `meBellRefetch` (D8; F24's file, one line);
+  - `packages/api/src/mocks/index.ts`: re-exports `otherTypeNotices` for the tests (one line);
   - `packages/api/src/queries.test.ts`: the two new keys' rows in the user-scoped table;
   - `packages/i18n/src/format.ts`: a `clock` date format ("8:00 PM", 12-hour) for `starting`'s `{time}`;
   - `packages/api/src/mocks/areas/notifications/handlers.test.ts`: the mock inbox's own tests (in the area's folder).
@@ -116,7 +122,8 @@ The alerts line: On in `all` (the board's), Off in `unread` and the empty states
 | 2 | `notifications.test.tsx` "Mark all read sends all up to the newest loaded row, one key per tap, and the badge reads 0 after" | the MSW log's body and keys; `/me` read again shows 0 |
 | 2 | `notifications.test.tsx` "a tap marks one row read with its own key and navigates without waiting" | the POST held; the click not prevented; `{ids:[id]}` + key |
 | 2 | `notifications.test.tsx` "Unread, Show more, empty, Unread empty, error, offline, Coming soon" | each state's text |
-| 3 | `me-refetch.test.tsx` "refetches on focus and every 60 s while signed in, not while signed out, and after a read" | fake timers; the request count |
+| 3 | `me-refetch.test.tsx` (the shell's `useShellAccount`): every 60 s, on each return to the app, only the bell polls, never while signed out | fake timers; the request count |
+| 3 | `notifications.test.tsx`: `/me` read again after a row's 204 and after Mark all read | the request count and the app's cached count |
 | 4 | `e2e/notifications.spec.ts` | `checkScreen()` en + am at 360×800 for every row above |
 | 5 | report.md | `pnpm check`, build, size, e2e; the final `pnpm verify` |
 

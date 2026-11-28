@@ -45,5 +45,7 @@ Out: the claim (F32b); push, buzz or socket updates (phase 2); a highlighted ref
 2. F32's AC 2 (`notifications.test.tsx`), with a key on the one-item read too.
 3. F32's AC 3 (`me-refetch.test.tsx`).
 4. F32's AC 4 (`notifications.spec.ts` `checkScreen()` en + am at 360×800: All with every type, Unread, empty, Unread
-   empty, loading, error, offline, and "Coming soon" for live mode before B22).
+   empty, loading, error, offline). "Coming soon" (live mode before B22) is in `notifications.test.tsx` in en and am:
+   a mock build doesn't run the client's B22 gate, and the live build has no session (spec review S1, 28 Nov 2026;
+   F32's own AC 4 doesn't list it).
 5. Gate output (plan §4).

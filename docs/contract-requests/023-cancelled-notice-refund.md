@@ -1,7 +1,7 @@
 ---
-status: proposed # proposed → accepted → in-contract → synced
+status: accepted # proposed → accepted → in-contract → synced · accepted 28 Nov 2026, lands with B22
 requested_by: F32a
-contract_version: 0.13.16
+contract_version: 0.13.16 # drop-backend is at 0.13.18; `Notification` is the same in both
 ---
 
 # The refunded amount on a DROP_CANCELLED notification
@@ -10,7 +10,7 @@ contract_version: 0.13.16
 On H3 Notifications (V2Notifications board), a cancelled drop's row reads, as the owner approved it (money-copy.md §9,
 `notifications.refund`, 28 Nov 2026):
 
-> Galaxy A17 drop was cancelled · ETB 15 is back in your balance
+> Galaxy A17 drop was cancelled · ETB 12 is back in your balance
 
 The app writes every row from `Notification.type` and `params` (the server sends no sentences). A DROP_CANCELLED item
 carries no amount: `params.amountSantim` is described as "DEMO_CREDIT: how much", and nothing else on the item is
@@ -49,8 +49,8 @@ Additive. Allow `amountSantim` on DROP_CANCELLED too, and say what it is there (
             status: { type: string, description: "CLAIM_UPDATE: the claim's `Claim.status`" }
 ```
 
-The example is consistent with the sample: Selam_42 joined the cancelled Galaxy A17 drop (entry ETB 10) and placed one
-bid (ETB 2). The item is:
+For example, a player who paid the ETB 10 entry and one ETB 2 bid in a cancelled Galaxy A17 drop gets this item (the
+sample's own cancelled drop has no such player):
 
 ```json
 {

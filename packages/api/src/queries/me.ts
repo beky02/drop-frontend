@@ -21,21 +21,25 @@ const keys = {
 /** `me`'s part of `queryKeys` (keys.ts composes it; features read `queryKeys`). */
 export const mePart = { keys, spectatorRoots: [] } satisfies QueryPart;
 
-/** How often an open page reads `/me` again (F32a): the contract's "refetch on focus and every 60 s" for the bell. */
+/** How often the bell reads `/me` again (F32a): the contract's "refetch on focus and every 60 s". */
 export const ME_REFETCH_MS = 60_000;
 
 /**
- * `GET /me`: profile, limits, today's spend, preferences (the locale), break status, onboarding, and the bell's
- * `unreadNotifications` (B22). Phase 1 has no live updates for it, so every reader follows the server: on each return to
- * the app (`"always"`: the shell reads it with `staleTime: Infinity`) and every 60 s while the page is visible, only
- * while a reader is enabled (signed in). The fetches dedupe. A read call invalidates it too (H3, F32a).
+ * The bell's refetch policy (F32a; `GET /me/notifications`: "refetch on focus and every 60 s", no live updates in phase
+ * 1): spread it on the one reader that shows `unreadNotifications`, the shell's (`use-shell-data.ts`). TanStack runs an
+ * interval per observer, so a policy on `meQuery` itself would poll once per reader (review Q1). The cache is shared:
+ * every other reader shows what the bell's reads bring. `"always"`: the shell reads `/me` with `staleTime: Infinity`.
  */
+export const meBellRefetch = {
+  refetchOnWindowFocus: "always",
+  refetchInterval: ME_REFETCH_MS,
+} as const;
+
+/** `GET /me`: profile, limits, today's spend, preferences (the locale), break status, onboarding, the bell (B22). */
 export function meQuery(api: ApiClient) {
   return queryOptions({
     queryKey: keys.me,
     queryFn: ({ signal }) => unwrap(api.GET("/me", { signal })),
-    refetchOnWindowFocus: "always",
-    refetchInterval: ME_REFETCH_MS,
   });
 }
 
