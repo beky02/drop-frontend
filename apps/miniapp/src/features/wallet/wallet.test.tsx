@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { DEVICE_PREFS_KEY, useDevicePrefs } from "../../state/device-prefs";
+import { readJson, writeJson } from "../../state/storage";
 import { renderLiveRoom } from "../../test/live-room";
 import { WalletScreen } from "./wallet-screen";
 
@@ -35,7 +36,7 @@ const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
   window.sessionStorage.clear();
-  window.localStorage.clear();
+  writeJson(DEVICE_PREFS_KEY, { sound: true, hideBalance: false });
   useDevicePrefs.setState(useDevicePrefs.getInitialState(), true);
   vi.useFakeTimers();
   vi.setSystemTime(Date.UTC(2026, 10, 28, 9, 0, 0));
@@ -83,7 +84,13 @@ describe("H1 Wallet (F34a AC 1)", () => {
     await run(50);
     expect(balance()).toHaveTextContent("ETB •••");
     expect(screen.queryByText("ETB 85")).toBeNull();
-    expect(window.localStorage.getItem(DEVICE_PREFS_KEY)).toContain('"hideBalance":true');
+    expect(
+      readJson(DEVICE_PREFS_KEY, (value) => value as { hideBalance: boolean }, {
+        hideBalance: false,
+      }),
+    ).toMatchObject({
+      hideBalance: true,
+    });
     // A reload: a fresh store reads the saved preference.
     page.view.unmount();
     useDevicePrefs.setState(useDevicePrefs.getInitialState(), true);
