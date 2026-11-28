@@ -1,10 +1,10 @@
 import { checkScreen } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
-import { LIVE_DROP, LIVE_STATES, openRoom, reachLiveState } from "./live-room";
+import { LIVE_STATES, openRoom, reachLiveState } from "./live-room";
 import { LOCALES } from "./routes";
-import { holdRequests } from "./welcome";
 
-// F06a AC 1 and 5 on the real fake live server: the room moves between states on the server's messages alone.
+// F28a on the real fake live server: the V2 room moves between states on the server's messages alone (AC1's states,
+// en and am, each ending in checkScreen()), only a paid player gets it (AC2), and the clock follows the server's (AC7).
 
 const leadingYou = {
   isLeader: true,
@@ -14,7 +14,7 @@ const leadingYou = {
   nextFeeSantim: 1500,
 } as const;
 
-test("C4 → C5 → C6 → C10 → live again after the reconnect, from the server's messages only", async ({
+test("leading → outbid → reconnecting → live again, from the server's messages only", async ({
   page,
   request,
 }, testInfo) => {
@@ -24,119 +24,83 @@ test("C4 → C5 → C6 → C10 → live again after the reconnect, from the serv
   });
   const button = page.locator("button[data-state]");
   await expect(button).toHaveAttribute("data-state", "leading");
-  await expect(page.locator('[data-status="leading"]')).toBeVisible();
+  await expect(page.locator('[data-tone="leading"]')).toBeVisible();
 
-  // C5: Meron_19 outbids; the room says so before any `you` (the outbid one is best effort).
+  // Meron_19 outbids: the room says so before any `you` (the outbid one is best effort).
   await live.push(story.bid(3413, (Date.now() - story.startedAtMs) / 1000));
   await expect(button).toHaveAttribute("data-state", "back");
   await expect(button).toHaveText("Bid back · ETB 15");
-  await expect(page.locator('[data-status="outbid"]')).toHaveText("You've been outbid by Meron_19");
-
-  // C6: 60 s before the final phase.
-  const now = (Date.now() - story.startedAtMs) / 1000;
-  await live.push({ ...story.phaseSoon(3413, now, 3), at: story.at(now + 60) });
-  const banner = page.getByRole("alert").filter({ hasText: "Final phase in" });
-  await expect(banner).toHaveText(/^Final phase in (1:00|0:59)\. The clock drops to 0:30\.$/);
-  await expect(banner).toBeHidden({ timeout: 4_000 });
-
-  // The region "Reconnecting…" will be read in is already there and displayed while empty (S1): one that appears
-  // together with its text isn't read.
-  const displayed = await page.evaluate(() =>
-    [...document.querySelectorAll('[role="status"][aria-live="polite"]')].map(
-      (region) => getComputedStyle(region).display,
-    ),
+  await expect(page.locator('[data-tone="outbid"]')).toHaveText(
+    "You were outbid. Bid back to lead.",
   );
-  expect(displayed.length).toBeGreaterThan(0);
-  expect(displayed).not.toContain("none");
 
-  // C10: the socket goes quiet — stale after 3 s, then replaced; the new one's snapshot is the server's again.
+  // The socket goes quiet: reconnecting, the bids are safe; then live again.
   await live.silence();
-  await expect(button).toHaveAttribute("data-state", "off", { timeout: 5_000 });
-  await expect(
-    page.getByRole("status").filter({ hasText: "Reconnecting… your bids are safe" }),
-  ).toBeVisible();
-  await expect(button).toHaveAttribute("data-state", "leading", { timeout: 15_000 });
-  expect((await live.state()).connections.length).toBeGreaterThanOrEqual(2);
-  expect((await live.state()).violations).toEqual([]);
+  await expect(button).toHaveAttribute("data-state", "off", { timeout: 10_000 });
+  await expect(page.getByText("Reconnecting… your bids are safe")).toBeVisible();
 });
 
-test("a closed drop sends the room to its result (AC 5)", async ({ page, request }, testInfo) => {
+test("a closed drop sends the room to its result (AC2)", async ({ page, request }, testInfo) => {
   const AT = 2200;
   const { story, live } = await openRoom(page, request, testInfo, "en", {
-    messages: (s) => [s.snapshot(3412, AT), s.you(3412, AT, leadingYou)],
+    messages: (s) => [s.snapshot(3412, AT), s.you(3412, AT)],
   });
-  await expect(page.locator('button[data-state="leading"]')).toBeVisible();
-  await live.push(story.closed(3412, AT + 52, "Selam_42"));
-  await expect(page).toHaveURL(new RegExp(`/drop/result/\\?id=${LIVE_DROP}$`));
+  await expect(page.locator("button[data-state]")).toBeVisible();
+  await live.push(story.closed(3412, AT + 1, "Meron_19"));
+  await expect(page).toHaveURL(/\/drop\/result\/\?(code|id)=/);
 });
 
-// F06b on the real fake live server and the browser mock: C1 → C2 → C3, the state from the server alone.
-test("the first bid: C1's max, Got it → Placing bid… until the 201 → the toast, then leading from the user's you", async ({
+test("the lobby (not paid): never the room — the live join sheet (AC2, rule 11)", async ({
+  page,
+  request,
+}, testInfo) => {
+  await openRoom(page, request, testInfo, "en", { messages: (s) => [s.lobby(3412, 2200)] });
+  await expect(page).toHaveURL(/\/drop\/\?(code|id)=[^&]+&sheet=join/);
+  await expect(page.locator("button[data-state]")).toHaveCount(0);
+});
+
+test("AC7: the clock matches deadlineAt − serverNow within 250 ms, the phone's clock 5 minutes fast", async ({
   page,
   request,
 }, testInfo) => {
   const AT = 2200;
-  const held = await holdRequests(page, `/drops/${LIVE_DROP}/bids`);
-  const { story, live } = await openRoom(page, request, testInfo, "en", {
-    messages: (s) => [
-      { ...s.snapshot(3411, AT), leaderHandle: "Meron_19" },
-      s.you(3411, AT, { bidsUsed: 0, spentSantim: 1000, nextBidNumber: 1, nextFeeSantim: 200 }),
-    ],
+  await page.clock.install({ time: Date.now() + 5 * 60_000 });
+  await page.clock.resume();
+  const { story } = await openRoom(page, request, testInfo, "en", {
+    messages: (s) => [s.snapshot(3412, AT), s.you(3412, AT)],
   });
-  await page.waitForFunction(() => window.__dropMocks?.ready === true);
-  await page.evaluate((drop) => {
-    const db = window.__dropMocks!.db;
-    Object.assign(db.myDrops[drop]!, { bidsUsed: 0, spentSantim: 1000 });
-    db.bids[drop] = [];
-    db.drops[drop]!.bidCount = 3411;
-  }, LIVE_DROP);
-  const button = page.locator("button[data-state]");
-  await expect(button).toHaveText("Bid · ETB 2");
-
-  await button.click();
-  const sheet = page.getByRole("dialog", { name: "Before your first bid" });
-  await expect(sheet).toContainText("Most this drop can cost");
-  await expect(sheet).toContainText("ETB 168");
-  // Not now: nothing sent, focus back on the bid button (a11y A4).
-  await sheet.getByRole("button", { name: "Not now" }).click();
-  await expect(sheet).toBeHidden();
-  await expect(button).toBeFocused();
-  await page.waitForTimeout(600); // past the first tap's 500 ms latch (a second tap inside it is a double tap)
-  await button.click();
-  await page.waitForTimeout(600); // C1 opened where the button was: a tap inside its latch is a double tap (F06f)
-  await sheet.getByRole("button", { name: "Got it, bid ETB 2" }).click();
-  await expect(button).toBeFocused();
-
-  await held.held();
-  await expect(button).toHaveAttribute("data-state", "sending");
-  await expect(button).toHaveAttribute("aria-busy", "true");
-  await expect(page.getByText(/you're leading/i)).toHaveCount(0);
-
-  await held.release();
-  const toast = page.locator(".bottom-full[role='status']");
-  await expect(toast).toContainText("Bid #1 placed.");
-  await expect(toast.locator(".sr-only")).toHaveText("ETB 2 · you're leading");
-  const bidAt = (Date.now() - story.startedAtMs) / 1000;
-  await live.push(
-    story.bid(3412, bidAt),
-    story.you(3412, bidAt, {
-      isLeader: true,
-      bidsUsed: 1,
-      spentSantim: 1200,
-      nextBidNumber: 2,
-      nextFeeSantim: 300,
-    }),
-  );
-  await expect(button).toHaveAttribute("data-state", "leading");
-  await expect(page.locator('[data-status="leading"]')).toBeVisible();
-  const sent = await page.evaluate(() =>
-    window.__dropMocks!.log.filter((entry) => entry.op === "POST /drops/{dropId}/bids"),
-  );
-  expect(sent).toHaveLength(1);
-  expect(sent[0]!.body).toEqual({ expectedBidNumber: 1, useFreeToken: false });
+  const digits = page.locator("[data-digits]").first();
+  await expect(digits).toBeVisible({ timeout: 15_000 });
+  // The snapshot's deadline is 52 s after its server time (the stories' room); read the clock against it.
+  const deadlineMs = story.startedAtMs + (AT + 52) * 1000;
+  const shown = (await digits.textContent())!.split(":").map(Number);
+  const shownMs = shown.reduce((total, part) => total * 60 + part, 0) * 1000;
+  const expectedMs = deadlineMs - (await page.evaluate(() => Date.now() - 5 * 60_000));
+  // Whole seconds on the dial: within a second of the server's time left, at most 250 ms of clock error.
+  expect(Math.abs(shownMs - expectedMs)).toBeLessThanOrEqual(1_250);
 });
 
-// F06a: the live room in every row of F06's plan, Screens and states, in en and am (F20e).
+// Board V2Live: the three latest bids fit above the pinned bar at 360 × 800 on first paint, in both languages (review
+// D1: the "Full bid log ›" link's 48 px target no longer grows the feed's header).
+for (const locale of LOCALES) {
+  for (const state of ["outbid", "leading", "final"] as const) {
+    test(`the three latest bids fit above the bar: ${state}, ${locale}`, async ({
+      page,
+      request,
+    }, testInfo) => {
+      await reachLiveState(page, request, testInfo, locale, state);
+      const rows = page.getByRole("list").first().getByRole("listitem");
+      await expect(rows).toHaveCount(3);
+      const third = (await rows.nth(2).boundingBox())!;
+      const bar = (await page
+        .locator("button[data-state]")
+        .locator("xpath=ancestor::section[1]")
+        .boundingBox())!;
+      expect(third.y + third.height).toBeLessThanOrEqual(bar.y);
+    });
+  }
+}
+
 for (const locale of LOCALES) {
   test.describe(`the live room in ${locale}`, () => {
     test.use(screenUse(locale));

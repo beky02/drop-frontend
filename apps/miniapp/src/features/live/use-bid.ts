@@ -25,9 +25,10 @@ import {
   useQueryClient,
   type MutationState,
 } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useActingAs, type Acting } from "../../lib/acting-as";
-import { answerBy, deadlineIn, passed, type Deadline } from "../../lib/answer-by";
+import { useConfig } from "../../config/use-config";
+import { answerBy, deadlineIn, earliest, passed, type Deadline } from "../../lib/answer-by";
 import { knownOwner } from "../../lib/owner";
 import type { Session } from "../../lib/session";
 import { bidAnswerOf, type BidAnswer } from "./bid-answer";
@@ -43,6 +44,8 @@ export const BID_TOAST_MS = 4_000;
 export const BID_LONG_TOAST_MS = 8_000;
 /** After a 201, the longest the button waits for the user's state to count the bid (B6). */
 export const BID_SETTLE_MS = 3_000;
+/** "Still checking" starts this long after the decision ceiling (`config.bid.decisionCeilingMs` + 1 s, O26). */
+export const CHECK_MARGIN_MS = 1_000;
 
 export const bidMutationKey = (dropId: string) => ["bid", dropId] as const;
 
@@ -57,8 +60,13 @@ export interface BidVariables {
   owner: string | null;
   /** The end of the tap's resend window (F27a): moving the clock back can't stretch it, nor can a sleep. */
   sendBy: Deadline;
+  /**
+   * The decision ceiling + 1 s after the tap (`config.bid.decisionCeilingMs`, O26): the first try waits for an answer
+   * until then; with none, the room says "Still checking" and the one resend goes with the same key, until `sendBy`.
+   */
+  checkBy: Deadline;
   /** Set when one of this tap's sends left and got no answer: a later refusal doesn't say it didn't bid (B4). */
-  attempts: { unanswered: boolean };
+  attempts: { unanswered: boolean; tries: number };
 }
 
 export interface BidResult {
@@ -96,6 +104,11 @@ type BidState = MutationState<BidResult, BidFailure, BidVariables>;
 export interface LastBid {
   answer: BidAnswer;
   answeredAt: number;
+  /**
+   * The mutation's own result or error: the same object in every room that shows this answer, as long as the mutation
+   * lives (the page's life), so an answer's toast is pushed once whatever remounts.
+   */
+  origin: object;
 }
 
 /** How long each answer's toast shows; none for the rest (A1 shows G6, quiet is the app's). */
@@ -113,6 +126,7 @@ function lastOf(state: BidState): LastBid | null {
     return {
       answer: bidAnswerOf({ ok: true, accepted: state.data.accepted }),
       answeredAt: state.data.answeredAt,
+      origin: state.data,
     };
   }
   if (state.status === "error" && state.variables) {
@@ -120,6 +134,7 @@ function lastOf(state: BidState): LastBid | null {
     return {
       answer: bidAnswerOf({ ok: false, error, unanswered: state.variables.attempts.unanswered }),
       answeredAt: error instanceof BidFailure ? error.answeredAt : state.submittedAt,
+      origin: error ?? state.variables,
     };
   }
   return null;
@@ -139,6 +154,21 @@ function useUntil(until: number | null): boolean {
     return () => clearTimeout(timer);
   }, [until]);
   return until !== null && passed !== until;
+}
+
+/**
+ * True from `at` (client ms) on, null: never. A room that mounts after it starts true; otherwise a timer flips it.
+ */
+function useAfter(at: number | null): boolean {
+  const [reached, setReached] = useState<number | null>(() =>
+    at !== null && Date.now() >= at ? at : null,
+  );
+  useEffect(() => {
+    if (at === null) return;
+    const timer = setTimeout(() => setReached(at), Math.max(0, at - Date.now()));
+    return () => clearTimeout(timer);
+  }, [at]);
+  return at !== null && reached === at;
 }
 
 interface BidDeps {
@@ -165,6 +195,7 @@ function useMyBids(dropId: string, { api, session }: BidDeps) {
       (variables.as.current() || (variables.owner !== null && variables.owner === owner)),
   );
   const pending = mine.some((state) => state.status === "pending");
+  const pendingSince = mine.find((state) => state.status === "pending")?.submittedAt ?? null;
   const settled = mine
     .filter((state) => state.status === "success" || state.status === "error")
     .sort((a, b) => a.submittedAt - b.submittedAt)
@@ -172,7 +203,15 @@ function useMyBids(dropId: string, { api, session }: BidDeps) {
   const last = settled ? lastOf(settled) : null;
   const toastMs = last ? TOAST_MS[last.answer.kind] : undefined;
   const toastShows = useUntil(last && toastMs ? last.answeredAt + toastMs : null);
-  return { acting, owner, queryClient, pending, last, toast: toastShows ? last : null };
+  return {
+    acting,
+    owner,
+    queryClient,
+    pending,
+    pendingSince,
+    last,
+    toast: toastShows ? last : null,
+  };
 }
 
 /**
@@ -187,7 +226,15 @@ function useMyBids(dropId: string, { api, session }: BidDeps) {
  */
 export function useBid(dropId: string, deps: BidDeps) {
   const { api } = deps;
-  const { acting, owner, queryClient, pending, last, toast } = useMyBids(dropId, deps);
+  const { acting, owner, queryClient, pending, pendingSince, last, toast } = useMyBids(
+    dropId,
+    deps,
+  );
+  const ceilingMs = useConfig(api).bid.decisionCeilingMs;
+  // "Placing bid…" until the ceiling + 1 s after the tap, then "Still checking your bid…" (still locked, O26).
+  const checking = useAfter(
+    pendingSince === null ? null : pendingSince + ceilingMs + CHECK_MARGIN_MS,
+  );
   const placed = last?.answer.kind === "placed" ? last.answer : null;
   const settleOpen = useUntil(placed && last ? last.answeredAt + BID_SETTLE_MS : null);
 
@@ -201,12 +248,17 @@ export function useBid(dropId: string, deps: BidDeps) {
       expectedBidNumber,
       as,
       sendBy,
+      checkBy,
       attempts,
     }: BidVariables): Promise<BidResult> => {
       let left = false;
+      // The first try waits until the ceiling + 1 s, the resend (same variables, same key) until the tap's window ends.
+      const first = attempts.tries === 0;
+      attempts.tries += 1;
+      const deadline = first ? earliest(checkBy, sendBy) : sendBy;
       try {
-        // No answer by the end of the tap's window: NETWORK, so unanswered once it left (review Q2, L2).
-        const accepted = await answerBy(sendBy, (signal) =>
+        // No answer by the deadline: NETWORK, so unanswered once it left (review Q2, L2).
+        const accepted = await answerBy(deadline, (signal) =>
           unwrap(
             api.POST("/drops/{dropId}/bids", {
               params: { path: { dropId }, header: idempotencyHeader(key) },
@@ -261,24 +313,34 @@ export function useBid(dropId: string, deps: BidDeps) {
     },
   });
 
+  // A second tap before the render that shows the first as pending (a double tap) sends nothing: one tap, one bid.
+  const tapped = useRef(false);
+  // Cleared once the bid is no longer in flight, or a new answer came (one that settled before a render showed it).
+  const answeredAt = last?.answeredAt ?? null;
+  useEffect(() => {
+    if (!pending) tapped.current = false;
+  }, [pending, answeredAt]);
   const bid = useCallback(
     ({ expectedBidNumber }: { expectedBidNumber: number }) => {
-      if (pending) return;
+      if (pending || tapped.current) return;
+      tapped.current = true;
       mutate({
         key: newIdempotencyKey(),
         expectedBidNumber,
         as: acting,
         owner,
         sendBy: deadlineIn(BID_RESEND_WINDOW_MS),
-        attempts: { unanswered: false },
+        checkBy: deadlineIn(ceilingMs + CHECK_MARGIN_MS),
+        attempts: { unanswered: false, tries: 0 },
       });
     },
-    [acting, mutate, owner, pending],
+    [acting, mutate, owner, pending, ceilingMs],
   );
 
   return {
     bid,
     pending,
+    checking: pending && checking,
     last,
     toast,
     owner,

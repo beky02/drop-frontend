@@ -1,1 +1,20 @@
-{}
+{
+  "inDrop": "{count} in this drop",
+  "resets": "each bid puts the clock back to {time}",
+  "lOut": "You were outbid. Bid back to lead.",
+  "lLead": "If nobody bids before 0:00, you win.",
+  "hLead": "We'll buzz you if someone bids",
+  "lJoined": "You're in. Your first bid is {fee}.",
+  "toastT": "You're in.",
+  "toastB": "Entry {entry} paid. Tap Bid when you are ready.",
+  "hLoad": "Locked until we confirm, so you can't pay twice",
+  "hBid": "Then {nextFee} · {maxBids} bids at most",
+  "hBack": "Then {nextFee}",
+  "spend": "{left} of {maxBids} bids left · spent {spent} of {maxSpend}",
+  "checking": "Still checking your bid…",
+  "hCheck": "Slow network. We're still checking, and this bid can't be charged twice.",
+  "refused": "Bid not placed. You weren't charged.",
+  "demoLowBtn": "Not enough demo balance",
+  "demoLow": "Your demo balance is used up. Ask the DROP team for more.",
+  "meName": "You · {handle}"
+}

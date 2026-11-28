@@ -22,7 +22,8 @@ describe("PrizeCard", () => {
     expect(screen.getByText("DR-7K2Q9")).toBeInTheDocument();
     const details = screen.getByRole("link", { name: "Details" });
     expect(details).toHaveAttribute("href", "/drop/?id=d_1");
-    expect(details).toHaveClass("focus-ring", "text-link", "after:h-tap-min");
+    // The link's own box is the 48 px target (16 px above and below its caption line): checkScreen measures the box.
+    expect(details).toHaveClass("focus-ring", "text-link", "py-4", "min-w-12");
     expect(details.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     const thumb = container.querySelector("img")!;
     expect(thumb).toHaveAttribute("alt", "");

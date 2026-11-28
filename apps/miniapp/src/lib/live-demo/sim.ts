@@ -24,6 +24,7 @@ import type {
 import { SAMPLE_PHASES } from "@drop/live/testing";
 import { alignMock } from "./align";
 import type { FakeLiveControl } from "./demo";
+import { demoKindAt, withKinds } from "./phase-kinds";
 
 export type SimSpeed = "fast" | "real";
 export type SimStage = "scheduled" | "live" | "closed";
@@ -136,7 +137,8 @@ export function snapshotOf(db: MockDb, dropId: string, view: RoomView, nowMs: nu
     phaseIndex: startedAtMs === null ? null : phaseIndex(elapsedMs, view.phases),
     resetS: startedAtMs === null ? null : resetSeconds(elapsedMs, view.phases),
     nextPhaseAt: next === null ? null : iso(next),
-    phases: view.phases.map((phase) => ({ ...phase })),
+    // With the contract's kinds (B26), as its lobby: the V2 room names phases by kind only.
+    phases: withKinds(view.phases),
     ladderSantim: [...drop.ladderSantim],
     entryFeeSantim: drop.entryFeeSantim,
     maxSpendSantim: drop.maxSpendSantim,
@@ -185,8 +187,6 @@ export function youOf(db: MockDb, dropId: string, view: RoomView, nowMs: number)
   };
 }
 
-const PHASE_KINDS = ["WARMUP", "HEATING", "HOT", "FINAL"] as const;
-
 /**
  * The `lobby` (or `lobby.tick`) a user who hasn't joined gets for a LIVE or PAUSED drop (0.13.0, B21): the
  * snapshot's clock and counts, nothing else (no feed, no leader, no `you`).
@@ -200,7 +200,6 @@ export function lobbyOf(
 ): Lobby | LobbyTick {
   const snapshot = snapshotOf(db, dropId, view, nowMs);
   const index = snapshot.phaseIndex ?? 0;
-  const last = view.phases.length - 1;
   const deadlineMs = snapshot.deadlineAt === null ? null : Date.parse(snapshot.deadlineAt);
   return {
     type,
@@ -212,8 +211,8 @@ export function lobbyOf(
     pausedAt: snapshot.pausedAt ?? null,
     phase: {
       index,
-      // The last phase is FINAL; the ones before it in order (`kind` is B26's: nothing keys on it yet).
-      kind: index === last ? "FINAL" : (PHASE_KINDS[Math.min(index, 2)] ?? "HOT"),
+      // The last phase is FINAL; the ones before it in order (B26's `kind`).
+      kind: view.phases[index]?.kind ?? demoKindAt(index, view.phases.length),
       resetS: snapshot.resetS ?? view.phases[index]?.resetS ?? 0,
     },
     nextPhaseAt: snapshot.nextPhaseAt,

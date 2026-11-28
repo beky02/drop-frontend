@@ -126,7 +126,14 @@ describe("F06e — the live room's demo panel", () => {
     const room = demoRoom("outbid", { dropId: DROP, nowMs: NOW });
     expect(sent.map((s) => s.do)).toEqual(["reset", "reply"]);
     expect(sent.every((s) => s.scope === "t1")).toBe(true);
-    expect(sent[1]).toEqual({ scope: "t1", do: "reply", dropId: DROP, messages: room.messages });
+    // The room's messages, its snapshot's phases with the contract's kinds (B26: the V2 room names phases by kind).
+    const KINDS = ["WARMUP", "HEATING", "HOT", "FINAL"];
+    const messages = room.messages.map((message) =>
+      message.type === "snapshot"
+        ? { ...message, phases: message.phases.map((p, i) => ({ ...p, kind: KINDS[i] })) }
+        : message,
+    );
+    expect(sent[1]).toEqual({ scope: "t1", do: "reply", dropId: DROP, messages });
     expect(mocks.db.myDrops[DROP]).toMatchObject({ bidsUsed: 4 });
     expect(mocks.db.leaders[DROP]).toBe("Meron_19");
     expect(mocks.db.bids[DROP]!.at(-1)!.seq).toBe(311);
