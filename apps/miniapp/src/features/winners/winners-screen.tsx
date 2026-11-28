@@ -310,15 +310,17 @@ function WinnerRow({ winner }: { winner: Winner }) {
             {common("prizeWorth")} {noBreak(formatEtb(winner.referencePriceSantim))}
           </span>
         ) : null}
-        <span className="truncate text-micro text-text-3">
+        {/* Wraps rather than cut "Verified · number hidden" (long in Amharic). */}
+        <span className="text-micro break-words text-text-3">
           {winner.winnerHandle} ·{" "}
           <MaskedPhone phoneMask={winner.winnerPhoneMask} className="inline" />
         </span>
         <span data-row-spend className="text-micro text-text-3">
           {spend.wonFor} {spend.spent} · {spend.wonWith}
         </span>
-        <div className="mt-1 flex items-center justify-between gap-1.5">
-          <span className="inline-flex h-6 items-center rounded-md bg-paper px-s-3 text-micro font-bold text-text-2 tabular-nums inset-shadow-ring-1">
+        {/* The link drops under the chip when both don't fit (Amharic); the code never breaks. */}
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-1.5">
+          <span className="inline-flex h-6 shrink-0 items-center rounded-sm bg-paper px-s-3 text-micro font-bold whitespace-nowrap text-text-2 tabular-nums inset-shadow-ring-1">
             {winner.code}
           </span>
           <ShellLink

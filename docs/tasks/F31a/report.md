@@ -36,7 +36,7 @@
 | 2 | PASS | `bid-log.test.tsx` › 401, 403 NOT_REGISTERED, a player (session), FORBIDDEN, a finished drop signed out |
 | 3 | PASS | `e2e/bid-log.spec.ts` 10 states × en, am |
 | 4 | PASS | `winners.test.tsx` (7) and `queries/winners.test.ts` |
-| 5 | PASS | `e2e/winners.spec.ts` 7 states × en, am |
+| 5 | PASS | `e2e/winners.spec.ts` 8 states × en, am (`more` added at review, D1) |
 | 6 | PASS | `fairness.test.tsx` › "`?id=` shows the general page and reads no bid log"; `drop-log.tsx` deleted |
 | 7 | PASS (lean) | the gate above; the final `pnpm verify` after the review fixes |
 
@@ -85,7 +85,8 @@
 
 ## Screens
 `e2e/screenshots/bid-log-<state>-<en|am>.png` (ended, page-2, no-winner, live-gate, empty, end, loading, error,
-offline, not-found) and `winners-<state>-<en|am>.png` (list, search, no-results, empty, loading, error, offline).
+offline, not-found) and `winners-<state>-<en|am>.png` (list, more, search, no-results, empty, loading, error, offline); page-2, end and more
+scrolled to the parts under the fold (review D1).
 
 ## Review findings
 Panel: spec-verifier, quality-reviewer, design-match, money-reviewer, live-clock-reviewer, contract-keeper,
@@ -167,4 +168,5 @@ the words the handoff's.
 In F31a's spec and plan: the fairness screen, test and messages; `lib/page-messages.ts`; `queries.test.ts`;
 `mocks/areas/public/**`; `e2e/live-backend.smoke.ts`; plus `packages/api/src/mocks/store.test.ts` (log.csv's 409),
 `packages/api/src/mocks/areas/join/store.ts` (MyDropState's receipts), `apps/miniapp/src/lib/live-demo/align.test.ts`
-(allows those receipts), `e2e/fairness.ts` (the per-drop states removed).
+(allows those receipts), `e2e/fairness.ts` (the per-drop states removed); at review, `apps/miniapp/src/lib/public-links.ts` (a comment: kept
+for F34).
