@@ -76,14 +76,17 @@ export function PhaseBanner({
   const time = formatCountdown(
     remainingMs({ deadlineMs: Date.parse(soon.at), clientNowMs: shownAt, serverOffsetMs }),
   );
+  // It slides in, never under reduced motion (05-design-system §6); the kit's Banner doesn't move by itself.
   return (
-    <Banner
-      tone="warn"
-      text={t("phaseBanner", {
-        phase: common(WORDS[nextKind]),
-        time,
-        reset: formatCountdown(soon.resetS * 1000),
-      })}
-    />
+    <div data-phase-banner className="motion-safe:animate-banner-in">
+      <Banner
+        tone="warn"
+        text={t("phaseBanner", {
+          phase: common(WORDS[nextKind]),
+          time,
+          reset: formatCountdown(soon.resetS * 1000),
+        })}
+      />
+    </div>
   );
 }

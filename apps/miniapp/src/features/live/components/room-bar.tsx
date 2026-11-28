@@ -33,7 +33,7 @@ export function RoomBar({
     if (focusTitle) title.current?.focus({ preventScroll: true });
   }, [focusTitle]);
   return (
-    <header className="flex h-14 shrink-0 items-center gap-s-2 bg-white pr-s-5 pl-s-1">
+    <header className="relative z-10 flex h-14 shrink-0 items-center gap-s-2 bg-white pr-s-5 pl-s-1">
       <h1 ref={title} tabIndex={focusTitle ? -1 : undefined} className="sr-only">
         {live("roomTitle")}
       </h1>

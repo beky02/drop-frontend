@@ -9,6 +9,24 @@ import type { RoomToday } from "../room-state";
 import { BidBar } from "./bid-bar";
 
 const copy = PAGE_MESSAGES.live;
+const clock = (props: { remainingMs: number; stale?: boolean; paused?: boolean }) =>
+  render(
+    <I18nProvider {...rootCopy(copy)} locale="en">
+      <PageCopy copy={copy}>
+        <BidBar
+          stale={false}
+          phaseKind="LAST"
+          resetS={10}
+          button={{ state: "back", feeSantim: 1000, bidNumber: 5 }}
+          hint={null}
+          spend={null}
+          onBid={() => {}}
+          {...props}
+        />
+      </PageCopy>
+    </I18nProvider>,
+  );
+const pulses = () => document.querySelector("[data-pulse]") !== null;
 const bar = (today: RoomToday | null, locale: "en" | "am" = "en") =>
   render(
     <I18nProvider {...rootCopy(copy)} locale={locale}>
@@ -51,5 +69,25 @@ describe("BidBar's today line", () => {
   it("none: no line", () => {
     bar(null);
     expect(line()).toBeNull();
+  });
+});
+
+describe("BidBar's clock pulse (F28b AC3, review L2/Q7/S3)", () => {
+  it.each([
+    [10_000, true],
+    [10_001, false],
+    [1, true],
+    [0, false],
+  ])("%s ms left: pulses %s", (remainingMs, expected) => {
+    clock({ remainingMs });
+    expect(pulses()).toBe(expected);
+  });
+
+  it("not while the clock is stale (reconnecting) or the drop is paused (the clock stopped)", () => {
+    clock({ remainingMs: 7_000, stale: true });
+    expect(pulses()).toBe(false);
+    document.body.innerHTML = "";
+    clock({ remainingMs: 7_000, paused: true });
+    expect(pulses()).toBe(false);
   });
 });

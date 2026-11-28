@@ -147,12 +147,16 @@ const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * The `phase.soon` banner for `phase` in the room's live region: `live.phaseBanner` with that phase's word and any time
  * (review S3: the bare phase word alone also matches the phase line and "Last call").
  */
-const banner = (page: Page, copy: (typeof MESSAGES)[Locale], phase: string) => {
+const banner = async (page: Page, copy: (typeof MESSAGES)[Locale], phase: string) => {
   const [before, after] = copy.live.phaseBanner.split("{phase}") as [string, string];
   const pattern = `^${literal(before)}${literal(phase)}${literal(after)
     .replace(literal("{time}"), "\\d+:\\d\\d")
     .replace(literal("{reset}"), "\\d+:\\d\\d")}$`;
-  return expect(page.getByRole("status").getByText(new RegExp(pattern))).toBeVisible();
+  await expect(page.getByRole("status").getByText(new RegExp(pattern))).toBeVisible();
+  // With motion on it slides in (F28b): the checks read it at rest, as the user does after 220 ms.
+  await page
+    .locator("[data-phase-banner]")
+    .evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
 };
 
 /** The drop's phases with their names (B26): the room's Last call is a fifth phase, LAST at 0:10. */
