@@ -1,7 +1,7 @@
 ---
 id: F29
 title: "Waiting room and result"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F24, F25, F27] # F27: its use-share.ts; same lane, runs after it
 lane: B
 backend: [B19, B21, B25]
