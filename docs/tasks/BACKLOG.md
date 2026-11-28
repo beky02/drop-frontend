@@ -126,6 +126,8 @@ touch. Proposed for F12. Not decided yet.
   drop code before calling by-code (paths are logged; `dropByCodeQuery` and `useDropId` from F25); pair the server
   deploy with our 0.13.7 sync (an older mini-app can't open the new `?code=` share links); request 012's images are
   left out when absent (show `image`).
+- [ ] **drop-backend, request 023** (the refunded amount on a DROP_CANCELLED notification; raised 28 Nov 2026 by F32a, sent to
+  drop-backend's PM): until it's in the contract, the inbox's cancelled row shows "{product} drop was cancelled" only.
 - [ ] **drop-backend, request 014** (top-up final status): blocks [F04g](F04g/spec.md) (F04e's part B and A3), which
   blocks real top-ups. More urgent since 24 Nov 2026: every bid is paid from the balance (ADR-F09).
 - [ ] **drop-backend, request [020](../contract-requests/020-repeat-while-in-progress.md)** (what a repeat of an
