@@ -54,6 +54,8 @@ Owner's notes:
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
 - **PM, 28 Nov 2026 (lanes):** lane A: F29 (waiting room, result), then F31 (Winners, share); lane B: F30b. Contract 0.13.14 on main
   since F37 (aa17b22); the real-backend smoke passes 8/8 (`make seed-drop` first).
+- **PM, 29 Nov 2026:** F31a's phone-shaped Winners search is answered on the screen and never sent (contract and O23 win over F31
+  AC 6). F34 doesn't sync; F31b syncs 0.13.19 next.
 - **Owner's notes (28 Nov 2026, F31):** Winners' search hint "Search by prize or code" (no phone, O23); Winners rows show
   "Won with · {bids} bids" and the approved "Won for" with the winner's spend; the share sheet's "{when} · entry {entry}"
   and "Join me in the {product} drop {when}. Entry is {entry}." approved (Amharic from the handoff, to the native
@@ -187,7 +189,9 @@ Owner's notes:
 | [F30a](F30a/spec.md) | Me (H0) and the language sheet; /settings goes | — | F26 | done |
 | [F30b](F30b/spec.md) | My drops (G2) and the handle change | — | F30a, F23b | done |
 | [F30c](F30c/spec.md) | The handle change (split from F30b) | — | F30b | done |
-| [F31](F31/spec.md) | Bid log, share sheet, Winners | A8BidLog, V2Share, V2Winners | F27, F29 | todo |
+| [F31](F31/spec.md) | Bid log, share sheet, Winners (F31a done; F31b open) | A8BidLog, V2Share, V2Winners | F27, F29 | in_progress |
+| [F31a](F31a/spec.md) | Bid log (G5) and Winners (G3) | — | F27, F29 | done |
+| [F31b](F31b/spec.md) | Share sheet (G6) and the join tick by entryFeeAcknowledged | — | F31a | todo |
 | [F32](F32/spec.md) | Notifications inbox and claim (F32a, F32b done) | V2Notifications, V2NotificationsEmpty, E1Confirm, … | F30 | done |
 | [F32a](F32a/spec.md) | Notifications inbox and the bell (split from F32) | — | F30 | done |
 | [F32b](F32b/spec.md) | The claim on the kit (split from F32) | — | F32a | done |

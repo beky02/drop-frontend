@@ -80,17 +80,17 @@ touch. Proposed for F12. Not decided yet.
 - [ ] **Tooling: the mini-app typecheck reads stale `.next/types`.** A long-running `pnpm dev` in the main checkout left
   `.next/types/validator.ts` naming the removed `app/settings/page.js`, so `tsc` failed after F30a until `next typegen`.
   Make `typecheck` run `next typegen && tsc --noEmit` (or exclude `.next/types` from tsconfig and run typegen in build).
-- [ ] **Contract 0.13.19 (drop-backend's B22a, `6cd6c49`): the notifications inbox is served.** `GET /me/notifications`,
+- [ ] **Contract 0.13.19 (drop-backend's B22a, `6cd6c49`): the notifications inbox is served; F31b syncs it.** `GET /me/notifications`,
   `POST /me/notifications/read`; `Me.unreadNotifications` required; the worker writes OUTBID (one row per drop, updated
   every 5 s), PRIZE_WAITING and WINNER_ANNOUNCED (players only), DROP_CANCELLED with that player's `amountSantim` (request
   023 in-contract); rows kept 90 days. The task that syncs it (F31b or the next new one) restores the inbox's full
   approved cancelled line "{product} drop was cancelled · ETB {refund} is back in your balance" and runs F32a's inbox
   in live mode. Dev ran migration 0019. Still to come in B22b: the other Me fields, `GET /me/drops`, request 021.
-- [ ] **Contract 0.13.18 (drop-backend's B20b, `a0a77ab`): the entry-fee tick is recorded once per account.** `Me.entryFeeAcknowledged`;
+- [x] (synced by F31a, 114b549) **Contract 0.13.18 (drop-backend's B20b, `a0a77ab`): the entry-fee tick is recorded once per account.** `Me.entryFeeAcknowledged`;
   an un-ticked join answers 409 `ENTRY_FEE_ACK_REQUIRED` before the drop lock; the join body is optional. With it the
   owner's "tick on every live join until B20" ends: the join sheet shows the tick only while `entryFeeAcknowledged` is
   false. The next sync takes it (F31 with 0.13.17); read CHANGELOG 0.13.18's deploy order. Dev ran migration 0018.
-- [ ] **F31 syncs contract 0.13.17 (drop-backend's B21b, `d9f4161`) first:** the bid log is for players only while LIVE or
+- [x] (synced by F31a, 114b549) **F31 syncs contract 0.13.17 (drop-backend's B21b, `d9f4161`) first:** the bid log is for players only while LIVE or
   PAUSED (401 without a session, 403 `NOT_REGISTERED` for a non-player); `log.csv` answers 409 until the drop ends; WS
   `paused` carries `pausedAt` and `remainingMs` (request 005 → in-contract) with 005's ping rule. F30c already synced
   0.13.16 (79da85d).
