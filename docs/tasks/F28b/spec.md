@@ -1,7 +1,7 @@
 ---
 id: F28b
 title: "Live room V2: feedback and the demo panel"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F28a]
 lane: A
 backend: [B26]

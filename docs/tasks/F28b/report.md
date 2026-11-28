@@ -19,6 +19,14 @@
   line ("Entry ETB X paid" without a 201: the server's own record); audio in WebViews (untestable here).
 - **Not done:** the feed rows' slide-in, a LAST phase in the simulated drop, a designed sound (follow-ups, D4/D5/D2).
 
+## Automated gate (lean, before review) — f3d5312
+| check | result |
+|---|---|
+| `pnpm check` | PASS |
+| `pnpm build` + static export | PASS |
+| `pnpm size` | PASS: `/drop/live` **281.15 kB** (+0.94 from F28a's 280.21; under 290), `/drop` 278.28 kB, `/drop/wait` 277.26 kB |
+| `pnpm build:mock`, then `playwright --project=static live-room, live-demo, detail` | PASS, 124/124 |
+
 ## Tests proven
 | Test | Broken to see it fail |
 |---|---|
