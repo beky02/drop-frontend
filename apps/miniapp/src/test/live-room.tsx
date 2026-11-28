@@ -19,8 +19,7 @@ import { createMockTelebirr } from "@drop/telebirr/mock";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
 import { Fragment, type ReactNode } from "react";
-import { createBidPrompts } from "../features/live/bid-prompts";
-import { LiveRoute } from "../features/live/live-room-screen";
+import { LiveRoute } from "../features/live/room-screen";
 import { createAppApi } from "../lib/api";
 import { AppLiveProvider, createAppLive, refetchUserState } from "../lib/live";
 import { PAGE_MESSAGES } from "../lib/page-messages";
@@ -28,15 +27,13 @@ import { createAppQueryClient } from "../lib/query-client";
 import type { Session } from "../lib/session";
 import { SessionGate } from "../lib/session-gate";
 import type { ApiClient } from "@drop/api";
-import type { BidPrompts } from "../features/live/bid-prompts";
 import { memoryStorage, problem } from "./app";
 import { PageCopy, rootCopy, type TestCopy } from "./copy";
 
-/** What a route under test is mounted with: the app's API client, session and the room's bid prompts. */
+/** What a route under test is mounted with: the app's API client and session (no bid prompts since F28a: O38). */
 export interface RouteDeps {
   api: ApiClient;
   session: Session;
-  prompts: BidPrompts;
 }
 
 export interface LiveRoomOptions {
@@ -114,7 +111,6 @@ export async function renderLiveRoom(
   });
   const store = createLocaleStore(() => memoryStorage());
   store.setLocale(locale);
-  const prompts = createBidPrompts(() => storage);
   /** Each mount of the route: a new `n` unmounts the room and mounts it again (Back and forward). */
   const tree = (n: number) => (
     <QueryClientProvider client={client}>
@@ -122,7 +118,7 @@ export async function renderLiveRoom(
         <AppLiveProvider live={live}>
           <SessionGate session={app.session}>
             <PageCopy copy={copy}>
-              <Fragment key={n}>{route({ api: app.api, session: app.session, prompts })}</Fragment>
+              <Fragment key={n}>{route({ api: app.api, session: app.session })}</Fragment>
             </PageCopy>
           </SessionGate>
         </AppLiveProvider>
@@ -139,8 +135,6 @@ export async function renderLiveRoom(
     live,
     view,
     storage,
-    /** The room's bid prompts (C1), on `storage`. */
-    prompts,
     /**
      * Answer through a mock scenario (`bid:TOO_LATE`, `bid:NETWORK`…): in front of the mock's own handlers, as
      * `server.use()` prepends it, so a LOST scenario falls through to the mock server.

@@ -73,9 +73,14 @@ const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 /** A string with the no-break spaces that keep amounts whole read as spaces. */
 const text = (node: Element | null | undefined) => node?.textContent?.replaceAll(" ", " ") ?? null;
 const bar = () =>
-  screen.getByRole("button", { name: /bid|leading|top up|limit|reconnect|ended|paused|checking/i });
-const statusLine = () => document.querySelector("[data-status] > p");
+  screen.getByRole("button", {
+    name: /bid|leading|top up|limit|reconnect|ended|paused|checking|balance/i,
+  });
+/** The leader block's line for this user (V2: `data-tone`). */
+const statusLine = () => document.querySelector("[data-tone]");
 const digits = () => document.querySelector("[data-digits]")?.textContent ?? null;
+/** The room's always-mounted polite region under the app bar (reconnecting, paused, ended, the phase banner). */
+const notices = () => document.querySelector('main [role="status"][aria-live="polite"]');
 
 async function open(options: Parameters<typeof renderLiveRoom>[1] = {}) {
   const mock = options.mock ?? createMockApi({ liveUrl: FAKE_LIVE_URL });
@@ -93,62 +98,54 @@ describe("the live room from the server's state (F06a)", () => {
     ]);
     await open();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Live drop");
-    expect(text(statusLine())).toBe("You've been outbid by Meron_19");
+    expect(text(statusLine())).toBe("You were outbid. Bid back to lead.");
     expect(text(bar())).toBe("Bid back · ETB 10");
     expect(
-      screen.getByText("Next bid ETB 10 · then ETB 15", {
+      screen.getByText("Then ETB 15", {
         normalizer: (s) => s.replaceAll(" ", " "),
       }),
     ).toBeInTheDocument();
-    expect(document.body.textContent?.replaceAll(" ", " ")).toContain("ETB 28 / ETB 168");
+    expect(document.body.textContent?.replaceAll(" ", " ")).toContain(
+      "6 of 10 bids left · spent ETB 28 of 168",
+    );
     const feed = screen.getByRole("list");
-    expect(within(feed).getAllByRole("listitem")).toHaveLength(5);
-    expect(screen.getByText("Live · 1,284 joined")).toBeInTheDocument();
+    expect(within(feed).getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getByText("1,284 in this drop")).toBeInTheDocument();
   });
 
-  it("a newer bid by someone else shows outbid at once, with one outbid haptic (AC 2)", async () => {
+  it("a newer bid by someone else shows outbid at once (AC 2; the haptic is F28b's)", async () => {
     world();
     serve(fake, DROP, [
       story.snapshot(3412, AT),
       story.you(3412, AT, { isLeader: true, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 }),
     ]);
     await open();
-    expect(text(statusLine())).toBe("You're leading");
+    expect(text(statusLine())).toBe("If nobody bids before 0:00, you win.");
     expect(text(bar())).toBe("You're leading");
-    expect(vibrate).not.toHaveBeenCalled();
 
     // Meron_19's 3413: no `you` yet (the outbid one is best effort), the snapshot's leader is enough.
     act(() => fake.push(story.bid(3413, AT + 4)));
     await run(0);
-    expect(text(statusLine())).toBe("You've been outbid by Meron_19");
+    expect(text(statusLine())).toBe("You were outbid. Bid back to lead.");
     expect(text(bar())).toBe("Bid back · ETB 15");
-    expect(vibrate).toHaveBeenCalledTimes(1);
-
-    // The `you` that follows changes nothing more: one haptic.
-    act(() =>
-      fake.push(story.you(3413, AT + 4, { bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 })),
-    );
-    await run(0);
-    expect(vibrate).toHaveBeenCalledTimes(1);
   });
 
-  it("the outbid `you` before the public bid (contract: either order): still announced, still one haptic (A3)", async () => {
+  it("the outbid `you` before the public bid (contract: either order): still announced (A3)", async () => {
     world();
     serve(fake, DROP, [
       story.snapshot(3412, AT),
       story.you(3412, AT, { isLeader: true, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 }),
     ]);
     await open();
-    expect(text(statusLine())).toBe("You're leading");
+    expect(text(statusLine())).toBe("If nobody bids before 0:00, you win.");
     const outbid = { bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 };
     act(() => fake.push(story.you(3413, AT + 4, outbid)));
     await run(0);
     act(() => fake.push(story.bid(3413, AT + 4)));
     await run(0);
-    expect(text(statusLine())).toBe("You've been outbid by Meron_19");
-    const assertive = document.querySelector('[data-status] [aria-live="assertive"]');
+    expect(text(statusLine())).toBe("You were outbid. Bid back to lead.");
+    const assertive = document.querySelector('[aria-live="assertive"]');
     expect(assertive?.textContent).toBe("You've been outbid by Meron_19");
-    expect(vibrate).toHaveBeenCalledTimes(1);
   });
 
   it("the clock reads deadlineAt − serverNow within 250 ms, on the server's clock (AC 3)", async () => {
@@ -168,16 +165,26 @@ describe("the live room from the server's state (F06a)", () => {
 
   // F23a (0.13.0, B21): a user who hasn't joined gets the lobby — the clock, the phase and the counts, never the feed,
   // the leader or a bid bar; no "Joining closed" (joining stays open while live, ADR-F10).
-  it("the lobby: no bid bar, no feed, no leader; the clock, the joined count and the bid count", async () => {
+  it("the lobby (not paid): never the room — sent to the live join sheet (rule 11; F28a AC2)", async () => {
     world();
     serve(fake, DROP, [story.lobby(3412, AT, { registeredCount: 1290 })]);
     await open();
     expect(screen.queryByRole("button", { name: /bid/i })).toBeNull();
-    expect(screen.queryByText("Joining closed — watching live")).toBeNull();
     expect(screen.queryByText(/Meron_19|Selam_42/)).toBeNull();
-    expect(screen.getByText("Live · 1,290 joined")).toBeInTheDocument();
-    expect(screen.getByText("3,412")).toBeInTheDocument();
-    expect(digits()).toMatch(/^0:5\d$/);
+    expect(navigation.replace).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/drop\/\?(code|id)=[^&]+&sheet=join$/),
+    );
+  });
+
+  it("the lobby with joining closed: Detail, not the join sheet (F28a AC2)", async () => {
+    world();
+    serve(fake, DROP, [story.lobby(3412, AT)]);
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    mock.db.drops[DROP]!.joinOpen = false;
+    await open({ mock });
+    expect(navigation.replace).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/drop\/\?(code|id)=[^&]+$/),
+    );
   });
 
   it("no session (outside telebirr): no ticket, and the sign-in error with Try again instead of a room (F23 Q2)", async () => {
@@ -196,18 +203,7 @@ describe("the live room from the server's state (F06a)", () => {
     expect(fake.connections).toHaveLength(0);
   });
 
-  it("the lobby, then close 4409: the replaced screen, not a lobby stuck offline (F23a review Q1)", async () => {
-    world();
-    serve(fake, DROP, [story.lobby(3412, AT)]);
-    await open();
-    expect(document.querySelector("[data-lobby]")).not.toBeNull();
-    act(() => fake.drop(4409));
-    await run(50);
-    expect(document.querySelector("[data-lobby]")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Something went wrong" })).toBeInTheDocument();
-  });
-
-  it("before B21, a non-player's snapshot shows the same lobby, not the room (rule 11)", async () => {
+  it("before B21, a non-player's snapshot: never the room either, sent to the join sheet (rule 11)", async () => {
     world();
     serve(fake, DROP, [
       story.snapshot(3412, AT, { isRegistered: false }),
@@ -216,8 +212,7 @@ describe("the live room from the server's state (F06a)", () => {
     await open();
     expect(screen.queryByRole("button", { name: /bid/i })).toBeNull();
     expect(screen.queryByText(/Meron_19|Selam_42/)).toBeNull();
-    expect(screen.getByText("Live · 1,284 joined")).toBeInTheDocument();
-    expect(digits()).toMatch(/^0:5\d$/);
+    expect(navigation.replace).toHaveBeenCalledWith(expect.stringMatching(/&sheet=join$/));
   });
 
   describe("where the room sends the user (AC 5)", () => {
@@ -228,7 +223,9 @@ describe("the live room from the server's state (F06a)", () => {
       expect(navigation.replace).not.toHaveBeenCalled();
       act(() => fake.push(story.closed(3412, AT + 52, "Selam_42")));
       await run(0);
-      expect(navigation.replace).toHaveBeenCalledWith(`/drop/result/?id=${DROP}`);
+      expect(navigation.replace).toHaveBeenCalledWith(
+        expect.stringMatching(/^\/drop\/result\/\?(code|id)=/),
+      );
     });
     it("cancelled → the result", async () => {
       world();
@@ -236,14 +233,18 @@ describe("the live room from the server's state (F06a)", () => {
       await open();
       act(() => fake.push(story.cancelled(3412, AT + 5)));
       await run(0);
-      expect(navigation.replace).toHaveBeenCalledWith(`/drop/result/?id=${DROP}`);
+      expect(navigation.replace).toHaveBeenCalledWith(
+        expect.stringMatching(/^\/drop\/result\/\?(code|id)=/),
+      );
     });
     for (const status of ["CLOSED", "AWARDED", "NO_WINNER", "CANCELLED"] as const) {
       it(`opened on a ${status} drop → the result`, async () => {
         world();
         serve(fake, DROP, [story.snapshot(3412, AT, { status })]);
         await open();
-        expect(navigation.replace).toHaveBeenCalledWith(`/drop/result/?id=${DROP}`);
+        expect(navigation.replace).toHaveBeenCalledWith(
+          expect.stringMatching(/^\/drop\/result\/\?(code|id)=/),
+        );
       });
     }
     it("the postponed event → the drop's detail", async () => {
@@ -252,7 +253,9 @@ describe("the live room from the server's state (F06a)", () => {
       await open();
       act(() => fake.push(story.postponed(3412, AT + 1)));
       await run(0);
-      expect(navigation.replace).toHaveBeenCalledWith(`/drop/?id=${DROP}`);
+      expect(navigation.replace).toHaveBeenCalledWith(
+        expect.stringMatching(/^\/drop\/\?(code|id)=[^&]+$/),
+      );
     });
     it("opened on a postponed drop → its detail", async () => {
       world();
@@ -266,7 +269,9 @@ describe("the live room from the server's state (F06a)", () => {
         }),
       ]);
       await open();
-      expect(navigation.replace).toHaveBeenCalledWith(`/drop/?id=${DROP}`);
+      expect(navigation.replace).toHaveBeenCalledWith(
+        expect.stringMatching(/^\/drop\/\?(code|id)=[^&]+$/),
+      );
     });
     it("not started yet → the waiting room", async () => {
       world();
@@ -280,7 +285,9 @@ describe("the live room from the server's state (F06a)", () => {
         }),
       ]);
       await open();
-      expect(navigation.replace).toHaveBeenCalledWith(`/drop/wait/?id=${DROP}`);
+      expect(navigation.replace).toHaveBeenCalledWith(
+        expect.stringMatching(/^\/drop\/wait\/\?(code|id)=/),
+      );
     });
   });
 
@@ -288,10 +295,12 @@ describe("the live room from the server's state (F06a)", () => {
     world();
     const snapshot = story.snapshot(3412, AT);
     const recentBids = snapshot.recentBids.map((row, i) =>
-      i === 1 ? { ...row, at: "yesterday" } : row,
+      // The newest row (the room shows the newest three).
+      i === snapshot.recentBids.length - 1 ? { ...row, at: "yesterday" } : row,
     );
     serve(fake, DROP, [{ ...snapshot, recentBids }, story.you(3412, AT)]);
     await open({ devTools: false }); // a live build: no validator in front of the room
+    await run(1_000); // the feed's ages on their first tick
     expect(screen.getByRole("heading", { name: "Something went wrong" })).toBeInTheDocument();
     expect(screen.queryByRole("list")).toBeNull();
     expect(digits()).toMatch(/^0:5\d$/);
@@ -311,7 +320,6 @@ describe("the live room from the server's state (F06a)", () => {
     expect(reading).toBeDefined();
     expect(regions).toContain(reading); // the same element, mounted before the banner came
     expect(text(bar())).toBe("Reconnecting…");
-    expect(text(statusLine())).toBe("Connection lost");
   });
 
   it("two phase.soon within 3 s each show 3 s (AC 8)", async () => {
@@ -322,17 +330,17 @@ describe("the live room from the server's state (F06a)", () => {
     act(() => fake.push({ ...story.phaseSoon(3412, AT, 3), at: story.at(AT + 60) }));
     await run(0);
     const announced = "Final phase in 1:00. The clock drops to 0:30.";
-    expect(screen.getByRole("alert")).toHaveTextContent(announced);
+    expect(notices()).toHaveTextContent(announced);
     // An assertive alert is read again on every change: its time stays as it was announced (A2).
     await run(1_500);
-    expect(screen.getByRole("alert")).toHaveTextContent(announced);
+    expect(notices()).toHaveTextContent(announced);
     await run(2_000);
     // A pause moved the boundary: a new announcement, its own 3 s.
     act(() => fake.push({ ...story.phaseSoon(3412, AT + 2, 3), at: story.at(AT + 80) }));
     await run(1_500);
-    expect(screen.getByRole("alert")).toBeInTheDocument(); // the first's 3 s are over, the second's aren't
+    expect(notices()).toHaveTextContent(/phase in/); // the first's 3 s are over, the second's aren't
     await run(1_600);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(notices()).not.toHaveTextContent(/phase in/);
   });
 
   it("before the user's own state answers: 'Checking your bids…', locked; then the REST state", async () => {
@@ -348,7 +356,7 @@ describe("the live room from the server's state (F06a)", () => {
     await run(50);
     // The mock's Galaxy A17: 4 bids, ETB 28, bid 5 at ETB 10, Meron_19 leading.
     expect(text(bar())).toBe("Bid back · ETB 10");
-    expect(text(statusLine())).toBe("You've been outbid by Meron_19");
+    expect(text(statusLine())).toBe("You were outbid. Bid back to lead.");
   });
 
   it("after a resubscribe (no `you`), the last `you` stays until both refetches are newer (Q4, M1)", async () => {
@@ -369,11 +377,11 @@ describe("the live room from the server's state (F06a)", () => {
     const held = new Promise<void>((resolve) => (release = resolve));
     await open({ delay: (path) => (holding && path === "/wallet" ? held : undefined) });
     await run(3_000); // the refetch after the first snapshot has answered
-    expect(text(bar())).toBe("Top up ETB 50 to bid");
+    expect(text(bar())).toBe("Not enough demo balance");
     holding = true;
     act(() => fake.push(story.bid(3413, AT + 2))); // 3412 never came: a gap, a resubscribe
     await run(3_000); // the snapshot, and its refetch: /drops/{id}/me answers, /wallet is held
-    expect(text(bar())).toBe("Top up ETB 50 to bid");
+    expect(text(bar())).toBe("Not enough demo balance");
     act(() => release());
     await run(100);
     // Both newer now, and the REST state has seen the user's bids: the server's wallet (ETB 85) wins.
@@ -405,7 +413,7 @@ describe("the live room from the server's state (F06a)", () => {
     await open({ devTools: false }); // a live build: no validator
     act(() => fake.push({ ...story.phaseSoon(3412, AT, 3), at: "soon" }));
     await run(0);
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(notices()).not.toHaveTextContent(/phase in/);
     expect(digits()).toMatch(/^0:5\d$/);
     expect(text(bar())).toBe("Bid back · ETB 10");
   });
@@ -416,7 +424,9 @@ describe("the live room from the server's state (F06a)", () => {
       story.snapshot(3411, AT),
       story.you(3411, AT, { todaySpentSantim: 29_500 }),
     ]);
-    await open();
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    mock.db.config.flags.saferPlay = true; // phase 1 hides limits (O20)
+    await open({ mock });
     expect(text(bar())).toBe("Daily limit reached");
     expect(screen.getByRole("link", { name: "See my limits" })).toHaveAttribute(
       "href",
@@ -429,7 +439,7 @@ describe("the live room from the server's state (F06a)", () => {
     serve(fake, DROP, [story.snapshot(3411, AT), story.you(3411, AT)]);
     await open({ locale: "am" });
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("ቀጥታ ጨረታ");
-    expect(text(statusLine())).toBe("በMeron_19 ተበልጠዋል");
+    expect(text(statusLine())).toBe("ተበልጠዋል። ለመምራት መልሰው ይጫረቱ።");
   });
 });
 
@@ -491,29 +501,28 @@ describe("contract 0.6.0–0.10.0 (F05g)", () => {
 
 describe("live-room polish (F06f)", () => {
   /** The app bar's line under "Live drop". */
-  const subtitle = () => text(document.querySelector("main > header p"));
+  const subtitle = () => text(document.querySelector("main > header [data-count]"));
 
-  it("C8: the ended room's header says Ended, without the phase badge (F06b D4)", async () => {
+  it("C8: at 0:00 the room says the drop ended, result coming (F06b D4)", async () => {
     world();
     const deadlineAt = new Date(fake.serverNow() + 2_000).toISOString();
     serve(fake, DROP, [story.snapshot(3412, AT, { deadlineAt }), story.you(3412, AT)]);
     await open();
-    expect(subtitle()).toBe("Live · 1,284 joined");
-    expect(screen.getByText("Hot · 1:00")).toBeInTheDocument();
+    expect(subtitle()).toBe("1,284 in this drop");
+    expect(screen.getByText("Hot · each bid puts the clock back to 1:00")).toBeInTheDocument();
 
     await run(2_300); // 0:00 on the shared tick, before the server's `closed`
     expect(digits()).toBe("0:00");
-    expect(subtitle()).toBe("Ended · 1,284 joined");
-    expect(screen.queryByText("Hot · 1:00")).toBeNull();
+    expect(screen.getByText("Drop ended · result coming")).toBeInTheDocument();
   });
 
-  it("Amharic: the ended header is translated", async () => {
+  it("Amharic: the ended line is translated", async () => {
     world();
     serve(fake, DROP, [
       story.snapshot(3412, AT, { deadlineAt: story.at(AT - 1) }),
       story.you(3412, AT),
     ]);
     await open({ locale: "am" });
-    expect(subtitle()).toBe("አልቋል · 1,284 ተቀላቅለዋል");
+    expect(screen.getByText("ጨረታው አልቋል · ውጤቱ በመምጣት ላይ ነው")).toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 import { WithMessages } from "@drop/i18n";
-import { LiveRoute } from "@/features/live/live-room-screen";
+import { LiveRoute } from "@/features/live/room-screen";
 import { LiveDemoSlot } from "@/lib/live-demo-slot";
 import { PAGE_MESSAGES } from "@/lib/page-messages";
 
