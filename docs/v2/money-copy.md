@@ -52,6 +52,7 @@ luck, jackpot, win big.
 - **28 Nov 2026, the owner (F31):** the share sheet's `share.when` "{when} · entry {entry}" and `share.msg` "Join me in the
   {product} drop {when}. Entry is {entry}." (the handoff's, Amharic from the handoff to the native review); Winners rows
   reuse `result.wonFor` with `winnerSpentSantim`, no new money line.
+- **29 Nov 2026, the owner (F34):** `transactions.rowBid`, `transactions.rowRefund`, `transactions.filters`, `transactions.rowDemo`, checked by machine.
 
 ## 1. Join sheet (C2) and You're in (C4)
 
@@ -174,9 +175,9 @@ luck, jackpot, win big.
 | key | en | am | status | note |
 |---|---|---|---|---|
 | `wallet.entryRow` (today's app) | Entry fee · {product} | የመግቢያ ክፍያ · {product} | existing | transaction row |
-| `transactions.rowBid` | Bid #{n} · {product} | ቢድ #{n} · {product} | pending | handoff row text (H2) has no key or am; meta `{time} · DRP-{code}-B{nn}` |
-| `transactions.rowRefund` | Refund · {product} | ተመላሽ · {product} | pending | cancelled drops only, to the DROP balance (O1) |
-| `transactions.filters` | All · Top-ups · Entry fees · Bids · Refunds | ሁሉም · መሙያዎች · መግቢያዎች · ቢዶች · ተመላሾች | pending | H2 chips; "Top-ups" hidden in phase 1. TODO(am-review) |
+| `transactions.rowBid` | Bid #{n} · {product} | ቢድ #{n} · {product} | approved (the owner, 29 Nov 2026) | handoff row text (H2) has no key or am; meta `{time} · DRP-{code}-B{nn}` |
+| `transactions.rowRefund` | Refund · {product} | ተመላሽ · {product} | approved (the owner, 29 Nov 2026) | cancelled drops only, to the DROP balance (O1) |
+| `transactions.filters` | All · Top-ups · Entry fees · Bids · Refunds | ሁሉም · መሙያዎች · መግቢያዎች · ቢዶች · ተመላሾች | approved (the owner, 29 Nov 2026; am keeps TODO(am-review)) | H2 chips; "Top-ups" hidden in phase 1. TODO(am-review) |
 | `transactions.emptyBody` | Top-ups, entry fees, bids and refunds will show up here. | መሙያዎች፣ መግቢያዎች፣ ቢዶች እና ተመላሾች እዚህ ይታያሉ። | existing | phase 1 could drop "Top-ups" |
 | `me.txSub` | Every top-up, entry fee, bid and refund | ሁሉም መሙያ፣ መግቢያ፣ ቢድ እና ተመላሽ | existing | Me row |
 | `topup.note` (today's app) | Top-ups stay in your DROP balance for entry fees and bids. They can't be returned to telebirr. | የሞሉት ገንዘብ ለመግቢያ ክፍያና ለቢዶች በDROP ቀሪ ሂሳብዎ ውስጥ ይቆያል። ወደ telebirr መመለስ አይቻልም። | hidden | matches O1; returns with top-ups in phase 2 |
@@ -227,7 +228,7 @@ The postpone inbox row and SMS are in §8.
 | `money.demoNote` | Demo money is for trying DROP. It isn't real money. | የሙከራ ገንዘብ DROPን ለመሞከር ብቻ ነው። እውነተኛ ገንዘብ አይደለም። | approved (the owner, 27 Nov 2026; shown) | O30, optional line under the wallet balance; drop it if you prefer |
 | `money.demoLow` | Your demo balance is used up. Ask the DROP team for more. | የሙከራ ቀሪ ሂሳብዎ አልቋል። ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ። | approved (the owner, 27 Nov 2026) | O30: join low mode, live room, waiting room checklist, wallet. Shown when the balance can't cover the next charge, so "used up" may not be literal; alternative "is too low for this" |
 | `liveRoom.demoLowBtn` | Not enough demo balance | በቂ የሙከራ ቀሪ ሂሳብ የለም | approved (the owner, 27 Nov 2026) | O30: the disabled bid button where phase 2 offers "Top up ETB {amount} with telebirr" |
-| `transactions.rowDemo` | Demo money · added at sign-up | የሙከራ ገንዘብ · ሲመዘገቡ የተጨመረ | pending | O30, B16a: the ETB 1,000 `TEST_CREDIT` row |
+| `transactions.rowDemo` | Demo money · added at sign-up | የሙከራ ገንዘብ · ሲመዘገቡ የተጨመረ | approved (the owner, 29 Nov 2026) | O30, B16a: the ETB 1,000 `TEST_CREDIT` row |
 | `me.verification` | Verified by SMS | በSMS የተረጋገጠ | approved (the owner, 27 Nov 2026) | O30: Me profile card and wallet; replaces "Verified with telebirr" in phase 1 |
 | `me.verified` · `wallet.verified` (telebirr) | Verified with telebirr · Verified | በtelebirr የተረጋገጠ · የተረጋገጠ | hidden | phase 2 (`flags.telebirrLogin`) |
 
