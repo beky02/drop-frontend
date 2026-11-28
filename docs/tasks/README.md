@@ -170,9 +170,10 @@ Owner's notes:
 | [F28a](F28a/spec.md) | Live room V2: the room and the send | — | F27 | done |
 | [F28b](F28b/spec.md) | Live room V2: feedback and the demo panel | — | F28a | done |
 | [F29](F29/spec.md) | Waiting room and result | V2Waiting, V2Result, D1Won, D3Cancelled, D4NoWinner | F24, F25, F27 | todo |
-| [F30](F30/spec.md) | Me, My drops, language (F30a done; F30b open) | V2Me, V2MeStates, V2MeLanguage, V2MyDrops, … | F26 | in_progress |
+| [F30](F30/spec.md) | Me, My drops, language (F30a, F30b done; F30c open) | V2Me, V2MeStates, V2MeLanguage, V2MyDrops, … | F26 | in_progress |
 | [F30a](F30a/spec.md) | Me (H0) and the language sheet; /settings goes | — | F26 | done |
-| [F30b](F30b/spec.md) | My drops (G2) and the handle change | — | F30a, F23b | todo |
+| [F30b](F30b/spec.md) | My drops (G2) and the handle change | — | F30a, F23b | done |
+| [F30c](F30c/spec.md) | The handle change (split from F30b) | — | F30b | todo |
 | [F31](F31/spec.md) | Bid log, share sheet, Winners | A8BidLog, V2Share, V2Winners | F27, F29 | todo |
 | [F32](F32/spec.md) | Notifications inbox and claim | V2Notifications, V2NotificationsEmpty, E1Confirm, … | F30 | todo |
 | [F33](F33/spec.md) | Login: welcome, phone, code, new account, logout | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F30, F31 | todo |
