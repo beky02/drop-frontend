@@ -83,6 +83,8 @@ touch. Proposed for F12. Not decided yet.
   `_` or Ethiopic answers 422 VALIDATION: show "no results" on it (or send only those characters). The sync that takes it
   must fix the wallet mock: `reference` has a pattern (a `TB-`/`DEMO-`/`ADJ-` tail is 6 upper-case hex), so
   `DEMO-7K2Q9A` in `mocks/areas/wallet/fixtures.ts:96` fails ajv; `dropCode` follows `DropSummary.code`; five fields required.
+- [ ] **drop-backend's main has B26a since 28 Nov (cc3d314, under 0.13.12):** the next sync is F37's, in the same task as
+  the core-ts change, and it takes 0.13.10 (Winners), 0.13.11 (the golden patch) and 0.13.12 (B24's ledger) together.
 - [ ] **F37 takes contract 0.13.11 (drop-backend's B26a, the golden patch, pre-approved):** `clock_cases.csv` 11 → 15
   rows, `phase_cases.csv` 9 → 11 (the 10000000 row expects phase 4, 10 s), `resume_cases.csv` 8 → 10; headers lose
   `max_duration_s=`; five default phases; `new = max(cur, now+reset)`, resume `now + max(left, reset)`, uncapped. Drop
