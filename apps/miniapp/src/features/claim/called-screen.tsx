@@ -9,7 +9,7 @@ import { useT } from "@drop/i18n";
 import { Button } from "@drop/ui/kit";
 import { useConfig } from "../../config/use-config";
 import { ShellLink } from "../../shell/shell-link";
-import type { ClaimScreenProps } from "./claim-route";
+import { ClaimPage, type ClaimDeps, type ClaimScreenProps } from "./claim-route";
 
 /** The user's own number grouped as the boards write it: `+251 912 345 142`, never split. */
 export function spaced(e164: string) {
@@ -60,14 +60,16 @@ export function CalledScreen({ claim, drop, linkTo, api }: ClaimScreenProps) {
       </ol>
       <p className="mt-s-5 flex items-start gap-s-3 text-caption text-text-3">
         <InfoIcon />
-        <span>
-          {support.callsFrom.trim()
-            ? t.rich("from", {
+        <span className="flex flex-col">
+          {support.callsFrom.trim() ? (
+            <span>
+              {t.rich("from", {
                 phone: noBreak(support.callsFrom),
                 b: (chunks) => <b className="text-text">{chunks}</b>,
-              })
-            : null}{" "}
-          {t("never")}
+              })}
+            </span>
+          ) : null}
+          <span>{t("never")}</span>
         </span>
       </p>
       <div className="flex-1" />
@@ -122,5 +124,12 @@ function InfoIcon() {
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5M12 8h.01" />
     </svg>
+  );
+}
+
+/** `/claim/called`'s page (a client component: the page file is a server one, and can't hand a function across). */
+export function CalledRoute(deps: ClaimDeps) {
+  return (
+    <ClaimPage path="/claim/called" screen={(props) => <CalledScreen {...props} />} {...deps} />
   );
 }

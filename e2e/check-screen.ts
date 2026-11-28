@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page, TestInfo } from "@playwright/test";
+import { defaultConfig } from "../packages/api/src/mocks/areas/config/fixtures";
 import { screenLogOf } from "./fixtures";
 import { MESSAGES, ROUTES, WCAG, type Locale } from "./routes";
 import { V1_EXEMPT, type V1Exemption } from "./v1-exempt";
@@ -111,6 +112,14 @@ const COPY_NUMBERS = [
     strings(MESSAGES).flatMap((text) => [...text.matchAll(PHONE)].map((m) => national(m[0]))),
   ),
 ];
+
+/**
+ * DROP's own lines from `/config` `support` (the mock's): the support phone and the number the call desk calls from
+ * (H5 "Calls come from", the forfeited claim's help line; F32b). A company line, never a person's number.
+ */
+const SUPPORT_NUMBERS = [defaultConfig().support.phone, defaultConfig().support.callsFrom].map(
+  national,
+);
 
 interface PageInput {
   locale: Locale;
@@ -318,7 +327,11 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
     namespaces: Object.keys(MESSAGES.en),
     exempt: V1_EXEMPT,
     phone: { source: PHONE.source, flags: PHONE.flags },
-    allowedNumbers: [...COPY_NUMBERS, ...(ownPhone ? [national(ownPhone)] : [])],
+    allowedNumbers: [
+      ...COPY_NUMBERS,
+      ...SUPPORT_NUMBERS,
+      ...(ownPhone ? [national(ownPhone)] : []),
+    ],
   });
   const reduced = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   if (locale === "am" && !reduced) {

@@ -9,7 +9,8 @@ import { MESSAGES } from "./routes";
 // app reads drop-backend's `/config` across CORS and lists its drops, a new phone account signs up with a code from
 // drop-backend's SMS sink and gets its ETB 1,000 of demo money (B16a), logs in again, and joins a drop with it in the
 // app's own screens: Detail, the join sheet, Pay, then You're in with the server's entry and balance (F27c), and renames
-// itself in Me's sheet (F30c: the check, the 200, a replay, too soon, and the lock while in a live drop). Phone
+// itself in Me's sheet (F30c: the check, the 200, a replay, too soon, and the lock while in a live drop). The seed's
+// winner claims their prize in the app (F32b: H4 with a KYC name, the claim's 200, H5, H6 with the mask). Phone
 // login's screens are F33, so sign-up and login go through the API and the app is handed that session the way it
 // keeps one (sessionStorage `drop.session`); each later screen task moves its own step into the app. The bid is skipped
 // (see the last test): no fake balance, drop or bid.
@@ -88,16 +89,16 @@ const sinkCount = async (request: APIRequestContext) =>
   ((await (await request.get(`${SMS_SINK}/messages`)).json()) as unknown[]).length;
 
 /** Asks for a code and verifies it, as F33's screens will: one v4 key per verify. */
-async function verifyByPhone(request: APIRequestContext) {
+async function verifyByPhone(request: APIRequestContext, phone = PHONE) {
   const since = await sinkCount(request);
   const asked = await request.post(`${API}/auth/otp/request`, {
-    data: { phone: PHONE, channel: "sms", locale: "en" },
+    data: { phone, channel: "sms", locale: "en" },
   });
   expect(asked.status(), await asked.text()).toBe(202);
-  const code = await codeFor(request, PHONE, since);
+  const code = await codeFor(request, phone, since);
   const verified = await request.post(`${API}/auth/otp/verify`, {
     headers: { "Idempotency-Key": randomUUID() },
-    data: { phone: PHONE, code },
+    data: { phone, code },
   });
   expect(verified.status(), await verified.text()).toBe(200);
   return verified.json();
@@ -672,4 +673,102 @@ test("F30c: a rename while in a live drop is HANDLE_LOCKED_LIVE, ahead of too so
   });
   expect(invalid.status()).toBe(422);
   expect(await invalid.json()).toMatchObject({ code: "HANDLE_INVALID", reason: "TOO_SHORT" });
+});
+
+/** `make seed`'s award goes to its last bidder, Seed User 05 (drop-backend `tools/seed.py`: a KYC name, a test number). */
+const WINNER = { phone: "+251900000005", handle: "Seed_05" };
+
+test("F32b: the seed's winner claims the prize in the app — H4 with the KYC name read-only, the claim's 200, H5 with the own number, H6 with the mask; a sent name is NAME_LOCKED", async ({
+  page,
+  request,
+}) => {
+  const copy = MESSAGES.en;
+  const winners = (await (await request.get(`${API}/winners`)).json()) as {
+    items: { dropId: string; code: string; winnerHandle: string }[];
+  };
+  const win = winners.items.find((item) => item.winnerHandle === WINNER.handle);
+  test.skip(!win, "no seeded award on drop-backend: `make seed` has one");
+  const verified = await verifyByPhone(request, WINNER.phone);
+  expect(verified.result).toBe("SIGNED_IN");
+  const headers = { Authorization: `Bearer ${verified.session.accessToken}` };
+  const me = (await (await request.get(`${API}/me`, { headers })).json()) as {
+    consentRequired: boolean;
+    currentConsentVersion: string;
+  };
+  if (me.consentRequired) {
+    const consent = await request.post(`${API}/me/consent`, {
+      headers: { ...headers, "Idempotency-Key": randomUUID() },
+      data: { version: me.currentConsentVersion, isAdult: true },
+    });
+    expect(consent.status(), await consent.text()).toBe(204);
+  }
+  const before = (await (
+    await request.get(`${API}/awards/${win!.dropId}`, { headers })
+  ).json()) as {
+    status: string;
+    nameEditable: boolean;
+    detailsEditable: boolean;
+    recipientName: string | null;
+  };
+  test.skip(!before.detailsEditable, `the seeded claim can't change any more (${before.status})`);
+  // 0.13.16: a KYC name is read-only; sending one is NAME_LOCKED, and nothing changes.
+  expect(before.nameEditable).toBe(false);
+  const locked = await request.post(`${API}/awards/${win!.dropId}/claim`, {
+    headers: { ...headers, "Idempotency-Key": randomUUID() },
+    data: { contactPhone: WINNER.phone, recipientName: "Someone Else" },
+  });
+  expect(locked.status(), await locked.text()).toBe(422);
+  expect(await locked.json()).toMatchObject({ code: "NAME_LOCKED" });
+
+  await page.addInitScript(
+    (value) => {
+      if (!window.sessionStorage.getItem("drop.session")) {
+        window.sessionStorage.setItem("drop.session", value);
+      }
+    },
+    JSON.stringify({
+      accessToken: verified.session.accessToken,
+      refreshToken: verified.session.refreshToken,
+      consentRequired: false,
+    }),
+  );
+  // H4, by the drop's code: the KYC name read-only, the own number prefilled.
+  await page.goto(`/claim/?code=${win!.code}`);
+  const name = page.getByRole("textbox", { name: copy.claimConfirm.nameLabel });
+  await expect(name).toHaveValue(before.recipientName!);
+  await expect(name).toHaveAttribute("readonly");
+  await expect(page.getByRole("textbox", { name: copy.claimConfirm.phoneLabel })).toHaveValue(
+    WINNER.phone.slice(4),
+  );
+  const sent = page.waitForRequest(
+    (r) => r.method() === "POST" && r.url() === `${API}/awards/${win!.dropId}/claim`,
+  );
+  await page.getByRole("button", { name: copy.claimConfirm.cta }).click();
+  const claimed = await (await sent).response();
+  expect(claimed?.status(), await claimed?.text()).toBe(200);
+  const key = (await sent).headers()["idempotency-key"]!;
+  expect(key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  expect(await claimed!.json()).toMatchObject({ status: "DETAILS_CONFIRMED" });
+  // The app sent no name for a KYC account (it would be NAME_LOCKED): its key replays with the number alone (the
+  // same key with another body is 422). The request's body isn't readable here (as F30c's rename).
+  const replay = await request.post(`${API}/awards/${win!.dropId}/claim`, {
+    headers: { ...headers, "Idempotency-Key": key },
+    data: { contactPhone: WINNER.phone },
+  });
+  expect(replay.status(), await replay.text()).toBe(200);
+  // H5: the own number in full (H4 and H5 only), then H6 with the mask.
+  await expect(page).toHaveURL(new RegExp(`/claim/called/\\?code=${win!.code}`));
+  await expect(
+    page.getByRole("heading", { level: 1, name: copy.claimCallBack.title }),
+  ).toBeVisible();
+  await expect(page.getByText("+251 900 000 005")).toBeVisible();
+  await page.getByRole("link", { name: copy.claimCallBack.status }).click();
+  await expect(page).toHaveURL(new RegExp(`/claim/status/\\?code=${win!.code}`));
+  await expect(page.getByText("+251 9•• ••• •05").first()).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("900 000 005");
+  // B23c isn't built: the photo switch is "Coming soon" (the gate refuses the write; the claim carries no value).
+  await expect(page.getByText(copy.claimStatus.soon)).toBeVisible();
+  console.log(
+    `claimed the seeded award ${win!.code} as ${WINNER.handle}: DETAILS_CONFIRMED, H5 and H6 shown`,
+  );
 });

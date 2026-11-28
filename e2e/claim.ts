@@ -1,130 +1,155 @@
 import { expect, type Page } from "@playwright/test";
 import type { Schemas } from "../packages/api/src";
+import type {} from "../packages/api/src/mocks/browser";
+import { dropCode } from "../packages/api/src/mocks/areas/drops/fixtures";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
-// E1–E3 and G7, the claim (F09), in a mock build: how e2e/claim.spec.ts reaches each row of the plan's
-// Screens and states for `checkScreen()`. The sample claim is the browser mock's (FIXTURE_IDS.won, UNCLAIMED); a
-// status only one state needs is set on the mock's db while the claim's read is held, so the page loads with it.
+// H4–H6, G7 and the claim's other states (F32b), in a mock build: how e2e/claim.spec.ts reaches each row of the plan's
+// Screens and states for `checkScreen()`. The sample claim is the browser mock's (FIXTURE_IDS.won, UNCLAIMED, a KYC
+// name). A state's changes are set on the mock's db while every request is held, so the page loads with them. A
+// phone account has no KYC name (`me.displayName: null`): its claim's name is typed.
 
 export const CLAIM_STATES = [
-  "confirm",
-  "invalid",
-  "failed",
-  "we-call",
-  "edit",
-  "calling",
-  "agreed",
-  "out",
-  "delivered",
+  "confirm-empty",
+  "confirm-filled",
+  "confirm-name-error",
+  "confirm-kyc",
+  "called",
+  "status-confirmed",
+  "status-calling",
+  "status-agreed",
+  "status-out",
+  "status-delivered",
+  "status-photo-on",
+  "status-refused",
   "unreachable",
   "forfeited",
-  "invalid-state",
   "not-yours",
-  "offline",
   "loading",
+  "error",
+  "offline",
 ] as const;
 export type ClaimState = (typeof CLAIM_STATES)[number];
 
 type Copy = (typeof MESSAGES)[Locale];
-type Change = Partial<Schemas["Claim"]>;
+type Path = "/claim" | "/claim/called" | "/claim/status";
 interface Setup {
-  id?: (ids: typeof FIXTURE_IDS) => string;
+  path: Path;
   /** Set on the sample claim before it is answered. */
-  claim?: Change;
+  claim?: Partial<Schemas["Claim"]>;
+  /** A phone account (no KYC name): the claim's name is typed. */
+  phone?: boolean;
   /** Mock scenarios set before the page loads. */
   scenarios?: string[];
-  /** The screen's h2 once it shows (before `act`). */
+  /** Another drop: not the player's claim. */
+  other?: boolean;
+  query?: string;
+  /** The heading the state shows once loaded. */
   heading: (copy: Copy) => string;
-  /** What the user does on it; then the state's h2 (`after`). */
+  /** What the user does on it. */
   act?: (page: Page, copy: Copy) => Promise<void>;
-  after?: (copy: Copy) => string;
 }
 
-const SLOT = { at: "2026-11-26T08:00:00Z", place: "Bole, Addis Ababa" };
-const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
+const CONFIRMED = "2026-11-27T17:15:00.000Z";
+const SLOT = { at: "2026-11-29T08:00:00.000Z", place: "Bole, Addis Ababa" };
+const at = (status: Schemas["Claim"]["status"], extra: Partial<Schemas["Claim"]> = {}) => ({
+  status,
+  confirmedAt: CONFIRMED,
+  attempts: status === "DETAILS_CONFIRMED" ? 0 : 1,
+  ...extra,
+});
 
 const SETUPS: Record<ClaimState, Setup> = {
-  confirm: { heading: (c) => c.claim.confirmTitle },
-  invalid: {
-    heading: (c) => c.claim.confirmTitle,
+  "confirm-empty": { path: "/claim", phone: true, heading: (c) => c.claimConfirm.heading },
+  "confirm-filled": {
+    path: "/claim",
+    phone: true,
+    heading: (c) => c.claimConfirm.heading,
+    act: (page, c) =>
+      page.getByRole("textbox", { name: c.claimConfirm.nameLabel }).fill("Selam Bekele"),
+  },
+  "confirm-name-error": {
+    path: "/claim",
+    phone: true,
+    heading: (c) => c.claimConfirm.heading,
     act: async (page, c) => {
-      await page.getByRole("textbox", { name: c.claim.phoneLabel }).fill("12345");
-      await press(page, c.claim.confirm);
-      await expect(page.getByRole("main").getByRole("alert")).toHaveText(c.claim.phoneInvalid);
+      await page.getByRole("button", { name: c.claimConfirm.cta }).click();
+      await expect(page.getByText(c.claimConfirm.nameRequired)).toBeVisible();
     },
   },
-  failed: {
-    scenarios: ["claim:INTERNAL"],
-    heading: (c) => c.claim.confirmTitle,
-    act: async (page, c) => {
-      await press(page, c.claim.confirm);
-      await expect(page.getByRole("main").getByRole("alert")).toHaveText(c.claim.saveFailed);
-    },
+  "confirm-kyc": { path: "/claim", heading: (c) => c.claimConfirm.heading },
+  called: {
+    path: "/claim/called",
+    claim: at("DETAILS_CONFIRMED"),
+    heading: (c) => c.claimCallBack.title,
   },
-  "we-call": { claim: { status: "DETAILS_CONFIRMED" }, heading: (c) => c.claim.title },
-  edit: {
-    claim: { status: "DETAILS_CONFIRMED" },
-    heading: (c) => c.claim.title,
-    act: (page, c) => press(page, c.claim.editPhone),
-    after: (c) => c.claim.editPhone,
+  "status-confirmed": {
+    path: "/claim/status",
+    claim: at("DETAILS_CONFIRMED"),
+    heading: (c) => c.claimStatus.c1,
   },
-  calling: { claim: { status: "CALLING", attempts: 1 }, heading: (c) => c.claim.statusTitle },
-  agreed: {
-    claim: { status: "DELIVERY_AGREED", attempts: 1, agreedSlot: SLOT },
-    heading: (c) => c.claim.statusTitle,
+  "status-calling": {
+    path: "/claim/status",
+    claim: at("CALLING"),
+    heading: (c) => c.claimStatus.c1,
   },
-  out: {
-    claim: { status: "OUT_FOR_DELIVERY", attempts: 1, agreedSlot: SLOT },
-    heading: (c) => c.claim.statusTitle,
+  "status-agreed": {
+    path: "/claim/status",
+    claim: at("DELIVERY_AGREED", { agreedSlot: SLOT }),
+    heading: (c) => c.claimStatus.c1,
   },
-  delivered: {
-    claim: {
-      status: "DELIVERED",
-      attempts: 1,
+  "status-out": {
+    path: "/claim/status",
+    claim: at("OUT_FOR_DELIVERY", { agreedSlot: SLOT }),
+    heading: (c) => c.claimStatus.c1,
+  },
+  "status-delivered": {
+    path: "/claim/status",
+    claim: at("DELIVERED", { agreedSlot: SLOT, deliveredAt: "2026-11-29T08:20:00.000Z" }),
+    heading: (c) => c.claimStatus.c1,
+  },
+  "status-photo-on": {
+    path: "/claim/status",
+    claim: at("DELIVERED", {
       agreedSlot: SLOT,
-      deliveredAt: "2026-11-26T08:20:00Z",
-    },
-    heading: (c) => c.claim.statusTitle,
+      deliveredAt: "2026-11-29T08:20:00.000Z",
+      showDeliveryPhoto: true,
+    }),
+    heading: (c) => c.claimStatus.c1,
+  },
+  "status-refused": {
+    path: "/claim/status",
+    query: "&refused=1",
+    claim: at("DELIVERY_AGREED", { agreedSlot: SLOT }),
+    heading: (c) => c.claimStatus.c1,
   },
   unreachable: {
-    claim: { status: "UNREACHABLE", attempts: 2, contactPhone: "+251711223389" },
+    path: "/claim/status",
+    claim: at("UNREACHABLE", { attempts: 2, contactPhone: "+251711223389" }),
     heading: (c) => c.states.urTitle,
   },
   forfeited: {
+    path: "/claim/status",
     claim: { status: "FORFEITED", contactPhone: null },
-    heading: (c) => c.claim.forfeitedTitle,
+    heading: (c) => c.claimStatus.forfeitedTitle,
   },
-  // A change refused because the call desk has agreed the delivery meanwhile: E3 with the notice.
-  "invalid-state": {
-    claim: { status: "DETAILS_CONFIRMED" },
-    heading: (c) => c.claim.title,
-    act: async (page, c) => {
-      await press(page, c.claim.editPhone);
-      await page.evaluate(
-        ({ id, slot }) => {
-          const mocks = window.__dropMocks!;
-          mocks.use("claim:INVALID_STATE");
-          Object.assign(mocks.db.claims[id]!, { status: "DELIVERY_AGREED", agreedSlot: slot });
-        },
-        { id: FIXTURE_IDS.won, slot: SLOT },
-      );
-      await press(page, c.claim.save);
-      await expect(page.getByRole("main").getByRole("status")).toHaveText(c.claim.invalidState);
-    },
-    after: (c) => c.claim.statusTitle,
-  },
-  "not-yours": { id: (ids) => ids.lost, heading: (c) => c.claim.notYoursTitle },
-  offline: { scenarios: ["award:NETWORK"], heading: (c) => c.states.offTitle },
-  // G1: the claim's read held for good; the page's h1 over the skeleton.
-  loading: { heading: (c) => c.claim.pageTitle },
+  "not-yours": { path: "/claim", other: true, heading: (c) => c.claimStatus.notYoursTitle },
+  loading: { path: "/claim", heading: (c) => c.claimConfirm.title },
+  // The drop's read refused (its product can't be shown): the generic error with Try again.
+  error: { path: "/claim", scenarios: ["drop:NOT_FOUND"], heading: (c) => c.common.errorTitle },
+  offline: { path: "/claim", scenarios: ["award:NETWORK"], heading: (c) => c.states.offTitle },
 };
+
+/** The screens allowed to show the user's own full number (rule 9): H4 and H5. */
+export const SHOWS_OWN_NUMBER = (state: ClaimState) =>
+  SETUPS[state].path === "/claim" || SETUPS[state].path === "/claim/called";
 
 export async function reachClaimState(page: Page, locale: Locale, state: ClaimState) {
   const copy = MESSAGES[locale];
   const setup = SETUPS[state];
-  const id = (setup.id ?? ((ids) => ids.won))(FIXTURE_IDS);
+  const id = setup.other ? FIXTURE_IDS.lost : FIXTURE_IDS.won;
   await presetLocale(page, locale);
   if (setup.scenarios) {
     await page.addInitScript(
@@ -132,28 +157,38 @@ export async function reachClaimState(page: Page, locale: Locale, state: ClaimSt
       setup.scenarios,
     );
   }
-  const held =
-    setup.claim || state === "loading" ? await holdRequests(page, `/awards/${id}`) : null;
-  await page.goto(`/claim/?id=${id}`);
-  const h1 = page.getByRole("heading", { level: 1, name: copy.claim.pageTitle });
+  const held = await holdRequests(page, "");
+  await page.goto(`${setup.path}/?code=${dropCode(id)}${setup.query ?? ""}`);
+  await held.held();
   if (state === "loading") {
-    await held!.held();
-    await expect(h1).toBeVisible();
+    await expect(page.locator("[aria-busy=true]").first()).toBeVisible();
     return;
   }
-  if (held && setup.claim) {
-    await held.held();
-    await page.waitForFunction(() => window.__dropMocks?.ready === true);
-    await page.evaluate(
-      ({ id, change }) => Object.assign(window.__dropMocks!.db.claims[id]!, change),
-      { id, change: setup.claim },
-    );
-    await held.release();
-  }
-  await expect(h1).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(setup.heading(copy));
+  await page.waitForFunction(() => window.__dropMocks?.ready === true);
+  await page.evaluate(
+    ({ id, change, phone }) => {
+      const db = window.__dropMocks!.db;
+      if (phone) {
+        db.me.displayName = null;
+        db.claims[id]!.recipientName = null;
+      }
+      if (change) Object.assign(db.claims[id]!, change);
+    },
+    { id: FIXTURE_IDS.won, change: setup.claim ?? null, phone: setup.phone ?? false },
+  );
+  await held.release();
+  await expect(
+    page
+      .getByRole("heading", { name: setup.heading(copy) })
+      .or(page.getByText(setup.heading(copy), { exact: true }))
+      .first(),
+  ).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${setup.path.replaceAll("/", "\\/")}\\/\\?`));
   if (setup.act) await setup.act(page, copy);
-  if (setup.after) {
-    await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(setup.after(copy));
-  }
+  // Every photo in the viewport has loaded (they come from the mock worker).
+  await page.waitForFunction(() =>
+    [...document.images]
+      .filter((image) => image.getBoundingClientRect().top < window.innerHeight)
+      .every((image) => image.complete && image.naturalWidth > 0),
+  );
 }

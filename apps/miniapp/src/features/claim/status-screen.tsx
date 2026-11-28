@@ -13,7 +13,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useId } from "react";
 import { useConfig } from "../../config/use-config";
 import { ShellLink } from "../../shell/shell-link";
-import type { ClaimScreenProps } from "./claim-route";
+import { ClaimPage, type ClaimDeps, type ClaimScreenProps } from "./claim-route";
 import { TIMELINE, timelineStep } from "./claim-view";
 import { ClaimPrize } from "./components/claim-prize";
 import { useClaimWrites } from "./use-claim-writes";
@@ -72,7 +72,7 @@ function Timeline({ claim, drop, linkTo, api, session }: ClaimScreenProps) {
                   aria-hidden="true"
                   className={`flex size-6.5 shrink-0 items-center justify-center rounded-pill ${
                     done
-                      ? "bg-green"
+                      ? "bg-green-text"
                       : current
                         ? "bg-text shadow-[0_0_0_5px_var(--color-indigo-tint)]"
                         : "border-2 border-muted bg-white"
@@ -87,7 +87,7 @@ function Timeline({ claim, drop, linkTo, api, session }: ClaimScreenProps) {
                 {last ? null : (
                   <span
                     aria-hidden="true"
-                    className={`min-h-8 w-0.5 flex-1 ${done ? "bg-green" : "bg-line"}`}
+                    className={`min-h-8 w-0.5 flex-1 ${done ? "bg-green-text" : "bg-line"}`}
                   />
                 )}
               </div>
@@ -227,9 +227,16 @@ function TickIcon() {
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="text-ink"
+      className="text-white"
     >
       <path d="M5 12l5 5 9-10" />
     </svg>
+  );
+}
+
+/** `/claim/status`'s page (a client component: the page file is a server one, and can't hand a function across). */
+export function StatusRoute(deps: ClaimDeps) {
+  return (
+    <ClaimPage path="/claim/status" screen={(props) => <StatusScreen {...props} />} {...deps} />
   );
 }

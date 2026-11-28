@@ -15,7 +15,7 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useConfig } from "../../config/use-config";
 import { checkClaimName } from "./claim-name";
-import type { ClaimScreenProps } from "./claim-route";
+import { ClaimPage, type ClaimDeps, type ClaimScreenProps } from "./claim-route";
 import { ClaimPrize } from "./components/claim-prize";
 import { useClaimWrites } from "./use-claim-writes";
 
@@ -146,4 +146,9 @@ export function ConfirmScreen({ claim, drop, linkTo, api, session }: ClaimScreen
       </div>
     </form>
   );
+}
+
+/** `/claim`'s page (a client component: the page file is a server one, and can't hand a function across). */
+export function ConfirmRoute(deps: ClaimDeps) {
+  return <ClaimPage path="/claim" screen={(props) => <ConfirmScreen {...props} />} {...deps} />;
 }
