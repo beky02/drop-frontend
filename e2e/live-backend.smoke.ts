@@ -351,7 +351,74 @@ test("a replay of the app's join with its own key is the stored answer, and noth
   expect(detail.isRegistered).toBe(true);
 });
 
-// No drop a new account can bid in during a run. 0.13.13 (B20a) serves joining a live drop, but the seed's LIVE drop
-// ends a few minutes after `make seed`, and an admin-made drop must start at least 30 minutes ahead (the create
-// guardrail). Written once the dev seed can start a drop on demand. The smoke never fakes a bid or a drop.
-test.skip("the new account joins a live drop and bids (needs a live drop on demand in drop-backend's dev seed)", async () => {});
+// 0.13.13 (B20a): joining stays open while a drop is LIVE, before 0:00, so the new account can join one and bid. It
+// needs a live drop: the seed's ends minutes after `make seed`, and `make seed-drop` (B27b) adds a fresh one. Through
+// the API (the V2 room is lane A's, still changing): the join, then one paid bid, and its replay. The smoke never fakes
+// a bid or a drop.
+test("0.13.13: the new account joins a live drop and bids once — the ladder's first fee, and a replay with the key is the stored answer", async ({
+  request,
+}) => {
+  const listed = await request.get(`${API}/drops?status=live`, { headers: auth() });
+  expect(listed.status()).toBe(200);
+  const open = ((await listed.json()).items as (Listed & { joinOpen: boolean })[]).find(
+    (drop) => drop.status === "LIVE" && drop.joinOpen && drop.isRegistered === false,
+  );
+  test.skip(
+    !open,
+    "no live drop open for joining: run `make seed-drop` in ../drop-backend (B27b), then `pnpm smoke` again",
+  );
+  const detail = await (await request.get(`${API}/drops/${open!.id}`, { headers: auth() })).json();
+  const ladder = detail.ladderSantim as number[];
+  const balance = async () =>
+    (
+      (await (await request.get(`${API}/wallet`, { headers: auth() })).json()) as {
+        balanceSantim: number;
+      }
+    ).balanceSantim;
+  const before = await balance();
+
+  // The join while LIVE: one key (rule 5), the entry fee charged once.
+  const joined = await request.post(`${API}/drops/${open!.id}/registrations`, {
+    headers: { ...auth(), "Idempotency-Key": randomUUID() },
+  });
+  expect(joined.status(), await joined.text()).toBe(201);
+  const join = (await joined.json()) as { entryFeeSantim: number; balanceAfterSantim: number };
+  expect(join).toMatchObject({
+    entryFeeSantim: open!.entryFeeSantim,
+    balanceAfterSantim: before - open!.entryFeeSantim,
+  });
+  // A late joiner starts at bid 1 and the ladder's first fee; `maxBids` is the ladder's length (0.13.13).
+  const mine = await (await request.get(`${API}/drops/${open!.id}/me`, { headers: auth() })).json();
+  expect(mine).toMatchObject({
+    isRegistered: true,
+    bidsUsed: 0,
+    maxBids: ladder.length,
+    nextBidNumber: 1,
+    nextFeeSantim: ladder[0],
+  });
+
+  // One bid, one key; the server looks up the fee (the client never sends an amount).
+  const key = randomUUID();
+  const bid = () =>
+    request.post(`${API}/drops/${open!.id}/bids`, {
+      headers: { ...auth(), "Idempotency-Key": key },
+      data: { expectedBidNumber: 1 },
+    });
+  const placed = await bid();
+  expect(placed.status(), await placed.text()).toBe(201);
+  const accepted = await placed.json();
+  expect(accepted).toMatchObject({
+    bidNumber: 1,
+    feeSantim: ladder[0],
+    paidWith: "BALANCE",
+    balanceAfterSantim: join.balanceAfterSantim - ladder[0]!,
+  });
+  // The same tap retried: the stored 201, and nothing more is charged.
+  const replay = await bid();
+  expect(replay.status()).toBe(201);
+  expect(await replay.json()).toEqual(accepted);
+  expect(await balance()).toBe(accepted.balanceAfterSantim);
+  console.log(
+    `joined live ${open!.product.name} for ${join.entryFeeSantim} santim, bid 1 for ${accepted.feeSantim}; balance ${accepted.balanceAfterSantim} santim`,
+  );
+});

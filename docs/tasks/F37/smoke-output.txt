@@ -1,19 +1,19 @@
 Running 8 tests using 1 worker
 /config: flags {"otpLogin":true,"paidBidding":true,"saferPlay":false,"telebirrLogin":false,"topup":false}, money {"demo":true}, minAppBuild 0
-  ✓  1 e2e/live-backend.smoke.ts:98:1 › the live app reads drop-backend's /config at boot: phone login on, demo money (296ms)
+  ✓  1 e2e/live-backend.smoke.ts:98:1 › the live app reads drop-backend's /config at boot: phone login on, demo money (258ms)
 GET ?status=live: 200, 0 drop(s)
-GET ?status=upcoming: 200, 1 drop(s)
-  ✓  2 e2e/live-backend.smoke.ts:116:1 › the live app's Home lists drop-backend's drops (218ms)
-Home: 0 live, 1 upcoming from drop-backend
-Starting soon CTAs: Join · ETB 10
-GET /winners: 2 winner(s)
-  ✓  3 e2e/live-backend.smoke.ts:145:1 › F26a: V2 Home on drop-backend — each card priced from the server's fee; Your drops waits for B22; Recent winners from GET /winners (0.13.10) (236ms)
-signed up Smoke00265 (+251 9•• ••• •92): ETB 1,000 of demo money, one TEST_CREDIT entry
-  ✓  4 e2e/live-backend.smoke.ts:183:1 › a new phone account signs up with the SMS code (144ms)
-  ✓  5 e2e/live-backend.smoke.ts:227:1 › the same number logs in again with a new code (37ms)
+GET ?status=upcoming: 200, 2 drop(s)
+  ✓  2 e2e/live-backend.smoke.ts:116:1 › the live app's Home lists drop-backend's drops (222ms)
+Home: 0 live, 2 upcoming from drop-backend
+Starting soon CTAs: Join · ETB 10 | Join · ETB 10
+GET /winners: 3 winner(s)
+  ✓  3 e2e/live-backend.smoke.ts:145:1 › F26a: V2 Home on drop-backend — each card priced from the server's fee; Your drops waits for B22; Recent winners from GET /winners (0.13.10) (243ms)
+signed up Smoke13160 (+251 9•• ••• •58): ETB 1,000 of demo money, one TEST_CREDIT entry
+  ✓  4 e2e/live-backend.smoke.ts:183:1 › a new phone account signs up with the SMS code (143ms)
+  ✓  5 e2e/live-backend.smoke.ts:227:1 › the same number logs in again with a new code (39ms)
 joined Seed phone in the app for 1000 santim; You're in shows balance 99000 santim
-  ✓  6 e2e/live-backend.smoke.ts:255:1 › F27c: the new account joins a drop in the app — Detail, the join sheet, Pay, You're in with the server's entry and balance (651ms)
-  ✓  7 e2e/live-backend.smoke.ts:336:1 › a replay of the app's join with its own key is the stored answer, and nothing more is charged (32ms)
-  -  8 e2e/live-backend.smoke.ts:357:6 › the new account joins a live drop and bids (needs a live drop on demand in drop-backend's dev seed)
+  ✓  6 e2e/live-backend.smoke.ts:255:1 › F27c: the new account joins a drop in the app — Detail, the join sheet, Pay, You're in with the server's entry and balance (800ms)
+  ✓  7 e2e/live-backend.smoke.ts:336:1 › a replay of the app's join with its own key is the stored answer, and nothing more is charged (29ms)
+  -  8 e2e/live-backend.smoke.ts:358:1 › 0.13.13: the new account joins a live drop and bids once — the ladder's first fee, and a replay with the key is the stored answer
   1 skipped
-  7 passed (2.4s)
+  7 passed (2.6s)
