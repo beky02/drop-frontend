@@ -39,6 +39,8 @@ export const PAGE_MESSAGES = {
   welcome: { welcome },
   /** `/drop`: V2 Detail (F27b), C1b (`bidPricesSheet`), C2 (`join`), the sr-only title and not-found (`detail`). */
   drop: { dropDetail, bidPricesSheet, join, detail },
+  /** `/drop/joined`: C4 You're in (F27c, `join.joined`), the sr-only title, not-found and the share toasts (`detail`). */
+  joined: { join, detail },
   /** `/drop/wait`: the waiting room, `StartCountdown`, the top-up sheet (`join`, `live`, `topup`), `Chip`. */
   wait: { wait, detail, home, join, live, topup },
   /** `/drop/live`: the room, the bid and top-up sheets, the ui's live parts, `PhaseBar` (`detail`), `Chip` (`home`). */

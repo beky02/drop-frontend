@@ -1,13 +1,16 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { formatEtb } from "../packages/core-ts/src/index";
 import { SMOKE_ORIGIN } from "../playwright.smoke.config";
 
 // F25's real-backend smoke (`pnpm smoke`, README § "Real-backend smoke"): the mini-app's live build against
 // drop-backend running locally (contract 0.13.5, seeded with `make seed`). It proves the wiring the mocks can't: the
 // app reads drop-backend's `/config` across CORS and lists its drops, a new phone account signs up with a code from
-// drop-backend's SMS sink and gets its ETB 1,000 of demo money (B16a), logs in again, and joins a drop with it. The
-// phone-login and join screens of V2 are F33 and F27, so those steps go through the API here; each later screen task
-// moves its own step into the app. The bid is skipped (see the last test): no fake balance, drop or bid.
+// drop-backend's SMS sink and gets its ETB 1,000 of demo money (B16a), logs in again, and joins a drop with it in the
+// app's own screens: Detail, the join sheet, Pay, then You're in with the server's entry and balance (F27c). Phone
+// login's screens are F33, so sign-up and login go through the API and the app is handed that session the way it
+// keeps one (sessionStorage `drop.session`); each later screen task moves its own step into the app. The bid is skipped
+// (see the last test): no fake balance, drop or bid.
 
 const API = (process.env.SMOKE_API_BASE_URL ?? "http://localhost:8000/v1").replace(/\/+$/, "");
 const SMS_SINK = (process.env.SMOKE_SMS_SINK_URL ?? "http://127.0.0.1:9091").replace(/\/+$/, "");
@@ -18,7 +21,19 @@ const PHONE = `+2519${String(randomInt(0, 100_000_000)).padStart(8, "0")}`;
 const HANDLE = `Smoke${String(randomInt(0, 100_000)).padStart(5, "0")}`;
 
 /** What the earlier steps learned, for the later ones (the steps run in order, `workers: 1`). */
-const run: { consentVersion?: string; accessToken?: string } = {};
+const run: {
+  consentVersion?: string;
+  accessToken?: string;
+  refreshToken?: string;
+  /** The app's join (F27c): the drop, the key its tap sent and the 201's body. */
+  join?: {
+    dropId: string;
+    key: string;
+    /** What the tap sent: the tick's body goes only where the contract marks it built (B20). */
+    body: unknown;
+    result: Record<string, unknown> & { entryFeeSantim: number };
+  };
+} = {};
 const auth = () => ({ Authorization: `Bearer ${run.accessToken}` });
 
 test.describe.configure({ mode: "serial" });
@@ -193,6 +208,7 @@ test("the same number logs in again with a new code", async ({ request }) => {
   const verified = await verifyByPhone(request);
   expect(verified.result).toBe("SIGNED_IN");
   run.accessToken = verified.session.accessToken;
+  run.refreshToken = verified.session.refreshToken;
   const me = await request.get(`${API}/me`, { headers: auth() });
   expect(me.status()).toBe(200);
   expect((await me.json()).handle).toBe(HANDLE);
@@ -207,7 +223,17 @@ type Listed = {
   product: { name: string };
 };
 
-test("the new account joins a drop with its demo money: charged once, a replay with the same key charges nothing", async ({
+/** An amount as the app writes it: "ETB 990", "ETB 1,250" (any space). */
+/** An amount as the app writes it (core-ts `formatEtb`, any space), at the end of a row's text (review M2). */
+const etbText = (santim: number) =>
+  new RegExp(
+    `${formatEtb(santim, "en")
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      .replace(" ", "\\s")}$`,
+  );
+
+test("F27c: the new account joins a drop in the app — Detail, the join sheet, Pay, You're in with the server's entry and balance", async ({
+  page,
   request,
 }) => {
   const upcoming = await request.get(`${API}/drops?status=upcoming`, { headers: auth() });
@@ -222,30 +248,87 @@ test("the new account joins a drop with its demo money: charged once, a replay w
     open,
     "no upcoming drop open for joining: seed drop-backend first (`make seed`, README)",
   ).toBeTruthy();
-  const key = randomUUID(); // one key per user action (rule 5)
-  const join = () =>
-    request.post(`${API}/drops/${open!.id}/registrations`, {
-      headers: { ...auth(), "Idempotency-Key": key },
-    });
-  const joined = await join();
-  expect(joined.status(), await joined.text()).toBe(201);
-  const result = await joined.json();
+  // The app signed in as the new account: the session it keeps (phone login's screens are F33). Set once per tab.
+  await page.addInitScript(
+    (value) => {
+      if (!window.sessionStorage.getItem("drop.session")) {
+        window.sessionStorage.setItem("drop.session", value);
+      }
+    },
+    JSON.stringify({
+      accessToken: run.accessToken,
+      refreshToken: run.refreshToken,
+      consentRequired: false,
+    }),
+  );
+  await page.goto(`/drop/?id=${open!.id}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(open!.product.name);
+  // The bar's Join and the sheet's Pay carry the server's fee (rule 7).
+  const fee = formatEtb(open!.entryFeeSantim, "en");
+  await page.getByRole("button", { name: `Join · ${fee}` }).click();
+  const sheet = page.getByRole("dialog", { name: "Join this drop" });
+  await expect(sheet).toBeVisible();
+  // The one-time tick shows until the server records it (B20); Pay waits for it (review Q7: decided from `/me`).
+  const me = await (await request.get(`${API}/me`, { headers: auth() })).json();
+  const tick = sheet.getByRole("checkbox");
+  if (me.entryFeeAcknowledged === true) {
+    await expect(tick).toHaveCount(0);
+  } else {
+    await expect(tick).toBeVisible();
+    await tick.check();
+  }
+  const sent = page.waitForRequest(
+    (r) => r.method() === "POST" && r.url() === `${API}/drops/${open!.id}/registrations`,
+  );
+  await sheet.getByRole("button", { name: `Pay ${fee} & join` }).click();
+  const joined = await (await sent).response();
+  expect(joined?.status(), await joined?.text()).toBe(201);
+  const key = (await sent).headers()["idempotency-key"]!;
+  expect(key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  const result = await joined!.json();
   expect(result).toMatchObject({
     dropId: open!.id,
     entryFeeSantim: open!.entryFeeSantim,
     balanceAfterSantim: 100_000 - open!.entryFeeSantim,
   });
-  // A retry of the same tap (same key) is the stored answer, and nothing more is charged.
-  const replay = await join();
-  expect(replay.status()).toBe(201);
-  expect(await replay.json()).toEqual(result);
+  const body = (await sent).postData() === null ? undefined : (await sent).postDataJSON();
+  run.join = { dropId: open!.id, key, body, result };
+
+  // You're in: the entry the server says was paid, and the balance from a wallet read made after it opened.
+  await expect(page).toHaveURL(/\/drop\/joined\/\?(code|id)=/);
+  await expect(page.getByRole("heading", { level: 1, name: "You're in!" })).toBeVisible();
   const wallet = await (await request.get(`${API}/wallet`, { headers: auth() })).json();
   expect(wallet.balanceSantim).toBe(100_000 - open!.entryFeeSantim);
-  const detail = await (await request.get(`${API}/drops/${open!.id}`, { headers: auth() })).json();
-  expect(detail.isRegistered).toBe(true);
-  console.log(
-    `joined ${open!.product.name} for ${open!.entryFeeSantim} santim; balance ${wallet.balanceSantim} santim`,
+  const row = (label: string) => page.getByText(label, { exact: true }).locator("..");
+  await expect(row("Entry paid")).toHaveText(
+    new RegExp(`^Entry paid.*${etbText(result.entryFeeSantim).source}`),
   );
+  await expect(row("Balance now")).toHaveText(
+    new RegExp(`^Balance now.*${etbText(wallet.balanceSantim).source}`),
+  );
+  // The account signed up with SMS reminders off: the sub says when it starts, no SMS promise.
+  await expect(page.getByText(/^The drop starts .+\.$/)).toBeVisible();
+  console.log(
+    `joined ${open!.product.name} in the app for ${result.entryFeeSantim} santim; You're in shows balance ${wallet.balanceSantim} santim`,
+  );
+});
+
+test("a replay of the app's join with its own key is the stored answer, and nothing more is charged", async ({
+  request,
+}) => {
+  expect(run.join, "the app's join didn't run").toBeTruthy();
+  const { dropId, key, body, result } = run.join!;
+  // The same request as the tap, key and body: another body under the key is a 422, not the stored answer.
+  const replay = await request.post(`${API}/drops/${dropId}/registrations`, {
+    headers: { ...auth(), "Idempotency-Key": key },
+    ...(body === undefined ? {} : { data: body }),
+  });
+  expect(replay.status(), await replay.text()).toBe(201);
+  expect(await replay.json()).toEqual(result);
+  const wallet = await (await request.get(`${API}/wallet`, { headers: auth() })).json();
+  expect(wallet.balanceSantim).toBe(100_000 - result.entryFeeSantim);
+  const detail = await (await request.get(`${API}/drops/${dropId}`, { headers: auth() })).json();
+  expect(detail.isRegistered).toBe(true);
 });
 
 // No drop a new account can bid in during a run: until B20 joining closes at the start (so the seed's LIVE drop

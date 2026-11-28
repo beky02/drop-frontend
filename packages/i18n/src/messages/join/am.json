@@ -60,5 +60,16 @@
     "limitOk": "ለዚህ ጨረታ በቂ ቀሪ አለ (ቢበዛ {maxSpend})",
     "toastTitle": "ገብተዋል።",
     "toastBody": "የ{entry} መግቢያ ተከፍሏል። ሲዘጋጁ ይጫረቱን ይንኩ።"
+  },
+  "joined": {
+    "title": "ገብተዋል!",
+    "sub": "ጨረታው {when} ይጀምራል።",
+    "doneSub": "ከመጀመሩ 15 ደቂቃ በፊት በSMS እናሳውቅዎታለን።",
+    "startsIn": "ለመጀመር",
+    "paidL": "መግቢያ ተከፍሏል",
+    "balNow": "አሁን ያለዎት",
+    "toWaiting": "ወደ መጠባበቂያ ክፍል",
+    "other": "ሌሎች ጨረታዎች",
+    "invite": "ጓደኛ ይጋብዙ"
   }
 }

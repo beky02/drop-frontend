@@ -1,0 +1,321 @@
+// F27c AC 2: C4 You're in says only what the server said after it opened. The cache holds what Detail read before the
+// join (the join's refetches go out fire and forget), so the balance is the wallet read made here, the entry paid is
+// `GET /drops/{id}/me`'s, the SMS line shows only with drop alerts on, and a player the server doesn't list as joined
+// goes back to Detail — never on the cache's word.
+import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
+import { queryKeys, type Schemas } from "@drop/api";
+import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
+import { createMockTelebirr } from "@drop/telebirr/mock";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dropHref } from "../../lib/links";
+import { PAGE_MESSAGES } from "../../lib/page-messages";
+import { renderLiveRoom, serve } from "../../test/live-room";
+import { JoinedRoute } from "./joined-screen";
+
+let search = new URLSearchParams();
+const push = vi.fn();
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/drop/joined/",
+  useRouter: () => ({ push, replace, back: vi.fn() }),
+  useSearchParams: () => search,
+}));
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
+    const attributes: Record<string, unknown> = { ...rest };
+    delete attributes.prefetch;
+    return (
+      <a href={href} {...attributes}>
+        {children}
+      </a>
+    );
+  },
+}));
+
+type Mock = ReturnType<typeof createMockApi>;
+const { lgTv, galaxy, won } = FIXTURE_IDS;
+let fake: FakeLive;
+const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  vi.useFakeTimers();
+  vi.setSystemTime(Date.UTC(2026, 10, 28, 9, 0, 0));
+  fake = createFakeLive();
+  push.mockReset();
+  replace.mockReset();
+});
+afterEach(() => vi.useRealTimers());
+
+/** What Detail's cache held before the join: what C4 finds when it mounts. */
+function Seeded({ seed, children }: { seed: (client: QueryClient) => void; children: ReactNode }) {
+  const client = useQueryClient();
+  useState(() => seed(client));
+  return children;
+}
+
+const joinedIn = (mock: Mock, id: string, entryPaidSantim = mock.db.drops[id]!.entryFeeSantim) => {
+  mock.db.myDrops[id] = {
+    registeredAt: new Date().toISOString(),
+    entryPaidSantim,
+    bidsUsed: 0,
+    spentSantim: entryPaidSantim,
+  };
+};
+
+const notJoined: Schemas["MyDropState"] = {
+  isRegistered: false,
+  entryPaidSantim: 0,
+  bidsUsed: 0,
+  spentSantim: 0,
+  nextBidNumber: 1,
+  nextFeeSantim: 200,
+  isLeader: false,
+};
+
+/** One page load of `/drop/joined?id=`, the mock set up first; `hold` keeps a path's answer back until released. */
+async function open(
+  id: string,
+  {
+    prepare = () => {},
+    seed = () => {},
+    hold = [],
+    locale = "en",
+    signedOut = false,
+  }: {
+    prepare?: (mock: Mock) => void;
+    seed?: (client: QueryClient, mock: Mock) => void;
+    hold?: string[];
+    locale?: "en" | "am";
+    /** Outside telebirr: no session (F23a). */
+    signedOut?: boolean;
+  } = {},
+) {
+  search = new URLSearchParams({ id });
+  const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+  prepare(mock);
+  const held = new Map<string, () => void>();
+  const gates = new Map(
+    hold.map((path) => [path, new Promise<void>((resolve) => held.set(path, resolve))]),
+  );
+  const room = await renderLiveRoom(fake, {
+    mock,
+    mocked: true,
+    locale,
+    copy: PAGE_MESSAGES.joined,
+    delay: (path) => gates.get(path),
+    ...(signedOut
+      ? { bridge: () => Object.assign(createMockTelebirr(), { isInTelebirr: () => false }) }
+      : {}),
+    route: (deps) => (
+      <Seeded seed={(client) => seed(client, mock)}>
+        <JoinedRoute api={deps.api} session={deps.session} />
+      </Seeded>
+    ),
+  });
+  await run(300);
+  return { ...room, mock, release: (path: string) => held.get(path)!() };
+}
+
+const title = () => screen.queryByRole("heading", { level: 1, name: "You're in!" });
+/** The mock answers `name` (`wallet:NETWORK`…) until `restore()`: in front of its own handlers. */
+const failing = (mock: Mock, name: Parameters<Mock["scenario"]>[0]) => {
+  const handler = mock.scenario(name);
+  mock.handlers.unshift(handler);
+  return () => mock.handlers.splice(mock.handlers.indexOf(handler), 1);
+};
+/** Long enough for a query's two retries (1 s, then 2 s) to fail too. */
+const RETRIES_MS = 8000;
+
+describe("You're in (C4, F27c AC 2)", () => {
+  it("the balance is a wallet read made after You're in opened, never the cached one", async () => {
+    const page = await open(lgTv, {
+      prepare: (mock) => {
+        joinedIn(mock, lgTv);
+        mock.db.wallet.balanceSantim = 7500; // the server's, after the entry
+      },
+      // Detail read ETB 85 before the join; the join's refetch hasn't landed.
+      seed: (client, mock) =>
+        client.setQueryData(queryKeys.wallet, { ...mock.db.wallet, balanceSantim: 8500 }),
+      hold: ["/wallet"],
+    });
+    expect(title()).toBeInTheDocument();
+    expect(screen.queryByText("ETB 85")).toBeNull();
+    expect(screen.queryByText("ETB 75")).toBeNull();
+    expect(screen.getByTestId("balance-pending")).toBeInTheDocument();
+    page.release("/wallet");
+    await run(300);
+    expect(screen.getByText("ETB 75")).toBeInTheDocument();
+    expect(screen.queryByText("ETB 85")).toBeNull();
+  });
+
+  it("entry paid is the server's (`entryPaidSantim`), not the drop's fee", async () => {
+    await open(lgTv, { prepare: (mock) => joinedIn(mock, lgTv, 1500) });
+    expect(title()).toBeInTheDocument();
+    expect(screen.getByText("Entry paid").parentElement).toHaveTextContent(/^Entry paidETB 15$/);
+    expect(screen.queryByText("ETB 10")).toBeNull(); // the drop's own fee
+  });
+
+  it("the SMS line only with drop alerts on; otherwise when it starts", async () => {
+    await open(lgTv, {
+      prepare: (mock) => {
+        joinedIn(mock, lgTv);
+        mock.db.me.preferences.smsReminders = true;
+      },
+    });
+    expect(screen.getByText("We'll text you 15 minutes before it starts.")).toBeInTheDocument();
+    expect(screen.queryByText(/^The drop starts/)).toBeNull();
+  });
+
+  it("with drop alerts off: no SMS promise, the start instead", async () => {
+    await open(lgTv, {
+      prepare: (mock) => {
+        joinedIn(mock, lgTv);
+        mock.db.me.preferences.smsReminders = false;
+      },
+    });
+    expect(screen.getByText(/^The drop starts .+\.$/)).toBeInTheDocument();
+    expect(screen.queryByText("We'll text you 15 minutes before it starts.")).toBeNull();
+  });
+
+  it("not joined → back to Detail, and You're in never shows", async () => {
+    const { mock } = await open(lgTv, { prepare: (mock) => delete mock.db.myDrops[lgTv] });
+    expect(replace).toHaveBeenCalledWith(dropHref("/drop", mock.db.drops[lgTv]!));
+    expect(title()).toBeNull();
+  });
+
+  it("a cached `isRegistered: false` from before the join doesn't bounce a joiner: only the read made here decides", async () => {
+    const page = await open(lgTv, {
+      prepare: (mock) => joinedIn(mock, lgTv),
+      seed: (client) => client.setQueryData(queryKeys.dropMe(lgTv), notJoined),
+      hold: [`/drops/${lgTv}/me`],
+    });
+    expect(replace).not.toHaveBeenCalled();
+    expect(title()).toBeNull(); // nothing says joined before the server does (rule 2)
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Drop details");
+    page.release(`/drops/${lgTv}/me`);
+    await run(300);
+    expect(title()).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("a drop that is already running goes to the room", async () => {
+    await open(galaxy, { prepare: (mock) => joinedIn(mock, galaxy) });
+    expect(replace).toHaveBeenCalledWith(`/drop/live/?id=${galaxy}`);
+    expect(title()).toBeNull();
+  });
+
+  it("a refetch that fails after You're in showed keeps it on screen, the balance too (review Q1, L3)", async () => {
+    const page = await open(lgTv, {
+      prepare: (mock) => {
+        joinedIn(mock, lgTv);
+        mock.db.wallet.balanceSantim = 7500;
+      },
+    });
+    expect(title()).toBeInTheDocument();
+    expect(screen.getByText("ETB 75")).toBeInTheDocument();
+    // Back from another app on a weak link: the focus refetch (or the socket's re-read) fails every time.
+    for (const name of ["myDrop:NETWORK", "wallet:NETWORK", "drop:NETWORK"] as const) {
+      failing(page.mock, name);
+    }
+    void page.client.invalidateQueries({ queryKey: queryKeys.dropAll(lgTv) });
+    void page.client.invalidateQueries({ queryKey: queryKeys.wallet });
+    await run(RETRIES_MS);
+    expect(title()).toBeInTheDocument();
+    expect(screen.getByText("ETB 75")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "You're offline" })).toBeNull();
+  });
+
+  it("a wallet read that fails offers Try again, never the cached balance (review M1, Q2)", async () => {
+    let restore = () => {};
+    const page = await open(lgTv, {
+      prepare: (mock) => {
+        joinedIn(mock, lgTv);
+        mock.db.wallet.balanceSantim = 7500;
+        restore = failing(mock, "wallet:NETWORK");
+      },
+      seed: (client, mock) =>
+        client.setQueryData(queryKeys.wallet, { ...mock.db.wallet, balanceSantim: 8500 }),
+    });
+    await run(RETRIES_MS);
+    expect(title()).toBeInTheDocument();
+    expect(screen.queryByText("ETB 85")).toBeNull();
+    expect(screen.queryByTestId("balance-pending")).toBeNull();
+    restore();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await run(300);
+    expect(screen.getByText("ETB 75")).toBeInTheDocument();
+    expect(page.mock.log.filter((entry) => entry.op === "GET /wallet").length).toBeGreaterThan(1);
+  });
+
+  it("signed out → Detail, replaced once by the drop's own link (review Q3, Q4)", async () => {
+    const { mock } = await open(lgTv, { signedOut: true });
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenLastCalledWith(dropHref("/drop", mock.db.drops[lgTv]!));
+    expect(title()).toBeNull();
+  });
+
+  it("a drop that has ended → Detail, whose bar has the result (review Q3)", async () => {
+    const { mock } = await open(won, { prepare: (mock) => joinedIn(mock, won) });
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenLastCalledWith(dropHref("/drop", mock.db.drops[won]!));
+    expect(title()).toBeNull();
+  });
+
+  it("no drop to show: offline with Try again, or the generic error (review Q3)", async () => {
+    await open(lgTv, {
+      prepare: (mock) => {
+        joinedIn(mock, lgTv);
+        failing(mock, "drop:NETWORK");
+      },
+    });
+    await run(RETRIES_MS);
+    expect(screen.getByRole("heading", { name: "You're offline" })).toBeInTheDocument();
+    expect(title()).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("a refused drop read shows the generic error with Try again (review Q3)", async () => {
+    await open(lgTv, {
+      prepare: (mock) => {
+        joinedIn(mock, lgTv);
+        failing(mock, "drop:FORBIDDEN");
+      },
+    });
+    await run(RETRIES_MS);
+    expect(screen.getByRole("heading", { name: "Something went wrong" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(title()).toBeNull();
+  });
+
+  it("Starts-in is on the server's clock: the pong's offset, not the phone's (review L1)", async () => {
+    fake = createFakeLive({ serverOffsetMs: 90_000 }); // the server is 90 s ahead of the phone
+    const startMs = Date.now() + 7_530_000; // 2 h 5 min 30 s on the phone's clock: 2 h 4 min 0 s on the server's
+    await open(lgTv, {
+      prepare: (mock) => {
+        joinedIn(mock, lgTv);
+        mock.db.drops[lgTv]!.startAt = new Date(startMs).toISOString();
+      },
+    });
+    await run(1700); // 2 s in all since the page opened
+    expect(Date.now() - (startMs - 7_530_000)).toBe(2000);
+    expect(screen.getByRole("timer")).toHaveAttribute("aria-label", "2 hrs 3 min 58 sec"); // the phone's: 2 hrs 5 min 28 sec
+  });
+
+  it("the drop starts while You're in is open: the socket's start goes to the room, even before the drop's re-read agrees (review L1, L2)", async () => {
+    const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
+    serve(fake, lgTv, [story.scheduled(-600)]);
+    const page = await open(lgTv, { prepare: (mock) => joinedIn(mock, lgTv) });
+    const reads = () => page.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
+    expect(title()).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+    const before = reads();
+    fake.push(story.started()); // REST still says SCHEDULED (a lagging read)
+    await run(1000);
+    expect(reads()).toBeGreaterThan(before); // the socket's start reads the drop again
+    expect(replace).toHaveBeenCalledWith(`/drop/live/?id=${lgTv}`);
+  });
+});

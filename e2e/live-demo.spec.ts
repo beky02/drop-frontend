@@ -327,7 +327,9 @@ test("the demo journey: Home → join → waiting room → live → result → H
   await expect(page).toHaveURL(new RegExp(`/drop/\\?(id=${LIVE_DROP}|code=DR-)`));
   const join = page.getByRole("dialog", { name: "Join this drop" });
   await join.getByRole("button", { name: "Pay ETB 10 & join" }).click();
-  // You're in (C4) is F27c's: until then a pay join goes on to the waiting room (F27b plan D9).
+  // C4 You're in (F27c) → the waiting room, in the same page load (a reload resets the mock).
+  await expect(page.getByRole("heading", { level: 1, name: "You're in!" })).toBeVisible();
+  await page.getByRole("link", { name: "Go to waiting room" }).click();
 
   // B1 counts down to the start; its readiness card shows the balance after the fee (ETB 85 − 10).
   await expect(page).toHaveURL(new RegExp(`/drop/wait/\\?id=${LIVE_DROP}`));
