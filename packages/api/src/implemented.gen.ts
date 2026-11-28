@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.13) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.14) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -130,11 +130,6 @@ export const PENDING = [
     change: "the bid decision ceiling is enforced",
   },
   {
-    at: "Config.links.shareHost",
-    task: "B23e",
-    change: "the share page is served",
-  },
-  {
     at: "DropDetail.maxDurationS",
     task: "B26b",
     change: "always null",
@@ -154,11 +149,6 @@ export const PENDING = [
     task: "B21",
     change:
       "while LIVE/PAUSED: 401 without a session, 403 NOT_REGISTERED without a registration; security becomes an optional bearer",
-  },
-  {
-    at: "GET /drops/{dropId}/share 200",
-    task: "B23e",
-    change: "url is the share page, https://<shareHost>/d/DR-XXXXX with no query (no sharer id)",
   },
   {
     at: "GET /public/drops/{dropId}/log.csv",

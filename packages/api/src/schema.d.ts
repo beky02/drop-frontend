@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.13) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.14) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -1346,8 +1346,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The drop a code names (links, the share page, typing a code)
-         * @description `code` is the drop's `code` (`DR-` and 5 Crockford base32 characters), case-insensitive, with or without `DR-` (`DR-7K2Q9`, `dr-7k2q9`, `7K2Q9` and `DR7K2Q9` name the same drop); Crockford's look-alikes are read as such (O → 0, I and L → 1). Answers as `GET /drops/{dropId}` (the token is optional, the same caching). Anything else in the path (another length, U, a space or other punctuation) isn't a code: 404, never 422, and answered without a database read. Paths are logged: send what was typed only once it reads as a code (normalise it first), never other typed text such as a phone number; the ingress logs a path that isn't code-shaped as `/v1/drops/by-code/-`. Every link DROP sends uses `<webHost>/drop?code=<code>`.
+         * The drop a code names (links into the app, typing a code)
+         * @description `code` is the drop's `code` (`DR-` and 5 Crockford base32 characters), case-insensitive, with or without `DR-` (`DR-7K2Q9`, `dr-7k2q9`, `7K2Q9` and `DR7K2Q9` name the same drop); Crockford's look-alikes are read as such (O → 0, I and L → 1). Answers as `GET /drops/{dropId}` (the token is optional, the same caching). Anything else in the path (another length, U, a space or other punctuation) isn't a code: 404, never 422, and answered without a database read. Paths are logged: send what was typed only once it reads as a code (normalise it first), never other typed text such as a phone number; the ingress logs a path that isn't code-shaped as `/v1/drops/by-code/-`. Every link into the app uses `<webHost>/drop?code=<code>` (a share link opens the share page first, `GET /share/{code}`, which sends people there).
          */
         get: {
             parameters: {
@@ -1953,7 +1953,7 @@ export interface paths {
         /**
          * The drop's share link (and, deprecated, a share text). Deprecated (0.13.0)
          * @deprecated
-         * @description **Deprecated (0.13.0):** kept and still working, but optional: the app builds the share link itself, `https://<GET /config links.shareHost>/d/<code>`, so signed-out visitors can share too. `url` opens the drop page in the mini-app. **V2 (B23e):** `url` is the share page `https://<links.shareHost>/d/<code>` (exactly that: no query, so nothing about the sharer): an HTML page with Open Graph tags from the drop's state (product, image, start, entry fee; English by default, no sharer's name, so the preview is the same for everyone and cacheable 60 s) that redirects (302) to `<links.webHost>/drop?code=<code>`. It isn't an API operation (not under `/v1`). Until B23e `url` is the deep link `<links.webHost>/drop?code=<code>` (since B19a; it was `/drop?id=`), its format a server setting, https only outside development. `text` is deprecated (the app writes its own share copy): in the user's locale (`om` falls back to English for now), it names the product, the start time (Addis) and the entry fee.
+         * @description **Deprecated (0.13.0):** kept and still working, but optional: the app builds the share link itself, `https://<GET /config links.shareHost>/d/<code>`, so signed-out visitors can share too. `url` is that same link (B23e, 0.13.14): the share page `https://<links.shareHost>/d/<code>`, exactly that (no query, so nothing about the sharer; `GET /share/{code}` says what it answers). It previews in messengers from the drop's state and sends people on to `https://<links.webHost>/drop?code=<code>`. Before 0.13.14 `url` was that deep link itself (B19a; before it, `/drop?id=`). `text` is deprecated (the app writes its own share copy): in the user's locale (`om` falls back to English for now), it names the product, the start time (Addis) and the entry fee.
          */
         get: {
             parameters: {
@@ -1973,7 +1973,10 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            /** Format: uri */
+                            /**
+                             * Format: uri
+                             * @description https only: an https page that opens the drop in the mini-app (the share page, `https://<links.shareHost>/d/<code>`; it may hand over to telebirr's deep link itself). If telebirr's own scheme is ever needed here, it is named in this description first (request 013). Staging and production serve exactly that; a development server's `SHARE_URL_TEMPLATE` is its own setting (its default is the share page, https).
+                             */
                             url: string;
                             /**
                              * @deprecated
@@ -2601,6 +2604,115 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/share/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Any string; one that isn't a code is 404 (the server reads at most 12 characters as one) */
+                code: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The share page (B23e), opened as https://<links.shareHost>/d/<code>
+         * @description Not for the app to call. A share link, `https://<GET /config links.shareHost>/d/<code>`, opens this page: the share host's ingress serves `/d/<code>` from here, drops a query string, and the API host doesn't route `/v1/share/`. Public: no session or cookie is read and an Authorization header is ignored; nothing about the sharer or the visitor is read or shown (O25). English (O8; the copy is a draft for the copy review). **A link-preview crawler**, known by its `User-Agent` (WhatsApp, Telegram, Facebook and Messenger, X, LinkedIn, Slack, Discord, Skype and Teams, Viber and the like), gets 200: an HTML page whose Open Graph and Twitter tags come from the drop's state, and a link to the app. The tags give the product's name and image (`imageMedium`, else `image`, https only), and then by status: while SCHEDULED, the start (Addis time) and the entry fee; while LIVE or PAUSED, "Live now" and the entry fee; once it has ended, "ended", never the winner; once CANCELLED (or POSTPONED), "cancelled" (or "postponed"). **Everyone else** gets 302 to `https://<links.webHost>/drop?code=<code>`, with the code in its canonical spelling, and no database read: the app shows a code nothing is published under as it shows a typed one. `code` is read as `GET /drops/by-code/{code}` reads it; anything else is 404 (HTML), also without a database read. The share host answers a path that isn't code-shaped (`/d/` then `DR-`, `DR` or nothing and 5 letters or digits) itself, as problem+json like the ingress's other own answers (404; 400 for a refused spelling, 403 for a method other than GET or HEAD). Through the share host, 200 and 302 are `Cache-Control: public, max-age=60` (the ingress's: each answer is the same for everyone of its kind) and anything else `no-store`. Every HTML answer (200, 302, 404) carries `Vary: User-Agent` and a `Content-Security-Policy` that allows nothing to load or run. HEAD answers as GET, without the body (`HEAD /share/{code}`). Crawler reads share a per-process cap: over it, 503 at once.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Any string; one that isn't a code is 404 (the server reads at most 12 characters as one) */
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The preview page (link-preview crawlers only) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/html": string;
+                    };
+                };
+                /** @description To the app's drop page (anyone but a link-preview crawler) */
+                302: {
+                    headers: {
+                        /** @description `https://<links.webHost>/drop?code=<code>`, the code in its canonical spelling */
+                        Location?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/html": string;
+                    };
+                };
+                /** @description The API's: not a code; for a link-preview crawler, also no published drop has this code (a DRAFT looks the same). An HTML page that links to the app, never cached. (The share host's own 404, for a path that isn't code-shaped, is problem+json.) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/html": string;
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        /**
+         * The share page's answer without its body (some link unfurlers ask with HEAD first)
+         * @description As `GET /share/{code}`, the same status and headers, with no body.
+         */
+        head: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Any string; one that isn't a code is 404 (the server reads at most 12 characters as one) */
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description As GET's 200 (a link-preview crawler) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description As GET's 302 (anyone else) */
+                302: {
+                    headers: {
+                        /** @description `https://<links.webHost>/drop?code=<code>`, the code in its canonical spelling */
+                        Location?: string;
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description As GET's 404 */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                429: components["responses"]["RateLimited"];
+                503: components["responses"]["Busy"];
+            };
+        };
         patch?: never;
         trace?: never;
     };
@@ -4902,7 +5014,7 @@ export interface components {
                  */
                 webHost: string;
                 /**
-                 * @description The share page's host (`https://<shareHost>/d/<code>`). Until B23e serves it, share with `GET /drops/{dropId}/share`'s url
+                 * @description The share page's host: a drop's share link is `https://<shareHost>/d/<code>` (`GET /share/{code}`, B23e)
                  * @example s.drop.et
                  */
                 shareHost: string;
