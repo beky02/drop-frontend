@@ -64,6 +64,18 @@ proven against the mocks.
   screens (05-design-system §3; `app-shell.tsx`), and inner screens have a BackBar. The design system wins (the order
   of truth); a recorded deviation.
 
+- **D3/D4 settled (the owner, 28 Nov 2026, money-copy §5):**
+  - approved and shipped: the won, lost, forfeited and cancelled lines (`wonLine`, `lostLine`, `forfeitLine`,
+    `cancelledLine`), the "Cancelled · refunded" and "No winner" chips, and "Upcoming · entry paid";
+  - still pending (no Amharic): `cancelledLineNoBids` and `noWinnerLine`, so a no-bids cancel and a no-winner row
+    show their chip alone;
+  - the key names are the PM's.
+- **D14: the empty state's join button on its own full-width line** (review D1). The board's pill sits beside the
+  text without a price; with the owner's price, it squeezed the name and covered the clock in Amharic. A recorded
+  deviation.
+- **D15: live mode's "Coming soon" is unit-tested only** (review S2). A mock build can't reach the client's live-mode
+  gate, and the live build has no session to read `GET /me/drops` with. No screenshot.
+
 ## Design
 - **Route:** `app/me/drops/page.tsx` → `<WithMessages add={PAGE_MESSAGES.myDrops}>` →
   `features/my-drops/my-drops-screen.tsx` `MyDropsRoute`. It reads `?tab=` inside `<Suspense>`, the default being
