@@ -120,6 +120,8 @@ None (no UI). The live room's and the waiting room's area specs run in the final
   - `packages/api/src/mocks/operations.ts`, `packages/api/src/queries.test.ts`,
     `apps/miniapp/src/features/drop/detail.test.tsx` (D10's share page);
   - **lane A's** `apps/miniapp/src/lib/live-demo/align.test.ts` (one line: `maxBids` in the pinned `MyDropState`).
+  - `e2e/live-build.spec.ts`: Home now reads `GET /winners` in the live build (0.13.10 served it), so the spec
+    answers it as an empty backend, as it does `/drops` (found by the final verify's first run).
 
 ## Acceptance criteria → tests
 | AC | test | how it proves it |
