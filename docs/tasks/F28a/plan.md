@@ -70,6 +70,11 @@ The V1 screen, its first-bid sheet and their tests go; `/drop/live` stays under 
   the sim's lobby already used. A kind the phase has is kept; nothing outside the mock build changes.
 - **D18 Resume on main:** main held this branch (merge c34ab20) and its revert (d9b42c2), so `main` was merged by a
   fast-forward and the revert reverted (7760db2): the tree is c34ab20's plus main's board.
+- **D20 Review fixes** (28 Nov, report § Review findings): a bid answer's toast is pushed once, from `bidding.toast`, its
+  mutation result marked across mounts (`LastBid.origin`); `roomState` takes `youAhead` (the socket's `you` newer than
+  the snapshot) and stays locked while it says the user leads and the snapshot doesn't yet; the leader block's own lead
+  is `liveRoom.meName` ("You · {handle}", the handoff's line with the placeholder); the feed's log link keeps its 48 px
+  target as its own box (`py-4 -my-4`, as D13).
 - **D14 Mocks:** F23b owns `packages/api/src/mocks/**` until it merges: no mock edit here; tests set state through the
   mock db and the fake live server; main is merged before the final verify.
 
@@ -98,7 +103,8 @@ The V1 screen, its first-bid sheet and their tests go; `/drop/live` stays under 
 `e2e/live-room.spec.ts`, fake live server (`e2e/live-room.ts`), each en + am at 360×800 with `checkScreen()`:
 joined (+ toast), outbid, leading, placing (bid answer held), still checking (held past ceiling + 1 s), placed, too
 late (TOO_LATE scenario), Final, Last call, banner before FINAL, banner before LAST, phase-1 low, all used,
-reconnecting, paused, ended, loading. Screenshots `live-room-<state>-<locale>.png`.
+reconnecting, paused, ended, loading, and syncing, offline, not-found-socket, replaced; "joined (+ toast)" is
+`joined-toast`, through Detail's live join sheet. Screenshots `live-<state>-<locale>.png`.
 
 ## Files
 - `apps/miniapp/app/drop/live/page.tsx`; `src/features/live/**` (room-screen, room-access + test, room-state + test,

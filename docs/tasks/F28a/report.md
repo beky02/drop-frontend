@@ -23,13 +23,16 @@
 - **Not done (F28b):** haptics and sound (AC8), the demo panel's V2 states, the reduced-motion checks. No per-409 reason lines (not in money-copy; owner ask). No mock edits (F23b owns them).
 
 ## Automated gate (lean, before review)
+Re-run on resume at 700b3fa (main merged in), 28 Nov:
+
 | check | result |
 |---|---|
-| `pnpm check` | PASS (after a Prettier fix to `e2e/live-room.ts`, 81a8116); warnings only, from before this task |
-| `node scripts/check-static-export.mjs --source` + `pnpm build` | PASS (static export writes `out/drop/live/index.html`) |
-| `pnpm size` | PASS; every route under 300 kB, `/drop/live` 280.11 kB (table below) |
-| `npx playwright test --project=static e2e/live-room.spec.ts` | PASS, 46/46 |
-| full static e2e (`pnpm build:mock`, then `--project=static`) | running alongside the panel; result recorded in the final gate |
+| `pnpm check` | PASS (miniapp 80 files, 1,319 tests; warnings only, from before this task) |
+| `pnpm build` (live) + static export | PASS |
+| `pnpm size` | PASS; `/drop/live` **280.1 kB** (under the 290 kB line), `/drop/wait` 277.03 kB, `/` 278.08 kB |
+| `pnpm build:mock`, then `playwright test --project=static e2e/live-room.spec.ts e2e/live-demo.spec.ts` | PASS, 57/57 (46 + 11), no retry |
+
+Before the pause (81a8116): the same checks, `e2e/live-room.spec.ts` 46/46, `/drop/live` 280.11 kB.
 
 ## Size: before and after
 | route | before (main 4be8e0c, F30a merged) | after (81a8116) |
@@ -43,7 +46,7 @@
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
-| 1 | PASS (one state differs, see Gaps) | `e2e/live-room.spec.ts` › `live-<state>-<en\|am>`: 21 states × 2 locales, each ending in `checkScreen()`, 42 tests passing. The states: joined, outbid, leading, placing, checking, placed, too-late, final, last-call, banner-final, banner-last, demo-low, all-used (also the max reached, D7), reconnecting, paused, ended, loading, syncing, offline, not-found-socket, replaced. "Just joined with the toast": the e2e shows the joined room without F27b's join toast (Gaps). |
+| 1 | PASS | `e2e/live-room.spec.ts` › `live-<state>-<en\|am>`: 22 states × 2 locales, each ending in `checkScreen()`. The states: joined, **joined-toast** (the live join from Detail's sheet into the room with "You're in.", no bounce back to the sheet: review S1/D3), outbid, leading, placing, checking, placed, too-late, final, last-call, banner-final, banner-last, demo-low, all-used (also the max reached, D7), reconnecting, paused, ended, loading, syncing, offline, not-found-socket, replaced. Plus "the three latest bids fit above the bar" (outbid, leading, final × en, am: review D1). |
 | 2 | PASS | `room-access.test.ts` (8 tests). `room.test.tsx` › the lobby → the live join sheet; the lobby with joining closed → Detail; closed, cancelled or over → the result; postponed → Detail; not started → wait. e2e: "the lobby (not paid): never the room — the live join sheet" and "a closed drop sends the room to its result". |
 | 3 | PASS | `room-state.test.ts` (14 tests): each §6b state with its price and hint; the spend line with and without `maxBids`; safer play off gives no limit state; top-ups off gives the demo button and line. |
 | 4 | PASS | `use-bid.test.ts` (5 tests, fake timers, the ceiling from the mock `/config`): Still checking exactly at ceiling + 1 s; the same-key resend; a double tap sends one bid; "not charged" only on a 409, never after a lost answer; locked throughout. `room-bid.test.tsx` (F06b/F27a's, adapted). |
@@ -77,13 +80,25 @@
 | room › the leader's mask is the snapshot's leaderPhoneMask, both cases (D16) | red before the fix (the row's mask shown both times), green after |
 | sim › the snapshot's phases carry the contract's kinds, the last FINAL (D19) | the kinds not added → 1 failed |
 | panel › a room: the reply's snapshot with the kinds (D19) | the panel's kinds not added → 1 failed |
+| e2e/live-demo.spec.ts (D17), in a throwaway worktree, each break built into the mock app | **B1** safer play ignored → "every room state" fails at `daily`; the placed toast's bid number off by 100 → "a bid after choosing", "every next-bid answer" (lost answer), "collapsed, the tab" (the toast) and the journey fail at their toast; the banner never before FINAL → "every event" fails at the banner. **B2** the today line from 90 % → fails at `near-limit`; the pill 60 px wide at the bar → "collapsed, the tab" fails at the button overlap. **B3** a lobby not sent away → fails at `lobby` (no join-sheet URL). **B4** the room always dimmed → "a reload mid-drop" fails at `[data-stale]`. |
+| room-bid › an answer's toast is pushed once: a remount while it shows (M1/Q1/L2) | red before the fix (two "Bid #5 placed."), green after |
+| room-bid › a remount after the toast's window shows no old toast (M1/Q1/L2) | red before the fix (the old toast pushed again), green after |
+| room › the user's leading `you` before their own public bid: locked, no outbid line (L1) | red before the fix (`back`, tappable); the rule removed → it and the room-state case fail |
+| e2e › the three latest bids fit above the bar (D1) | red before the fix in am (row 3 ends at 555, the bar at 538), green after |
+| leader-feed › the user leads: "You · Selam_42", en and am (D2) | red before the fix ("Selam_42 (you)"), green after |
+| room-state › the final phase with top-ups on: no top-up (S4) | the final-phase check removed → 1 failed |
+| room-state › a bid in flight stays locked over offline, 0:00, a pause (Q8) | the lock skipped when off → 1 failed |
+| room › no leaderPhoneMask and the newest row isn't the leader's (Q7) | the fallback ignores whose row → 1 failed |
+| leader-feed › the demo-low line takes the info icon (D7) | red before the fix (the arrow), green after |
+| sim › the lobby keeps a phase's kind; five phases never repeat one (C1/L6) | red before the fix |
 
 ## Screens
 All in `e2e/screenshots/live-<state>-<en|am>.png` (360 × 800, not committed). I opened them next to the boards. In every state the bar is pinned with the clock, the phase line, the spend line, one priced button and the hint. There is no BottomNav, and the Amharic is readable with nothing truncated.
 
 | board | state | en | am | matches? |
 |---|---|---|---|---|
-| V2LiveJoined | joined | ✓ | ✓ | yes (no join toast in e2e: Gaps) |
+| V2LiveJoined | joined | ✓ | ✓ | yes |
+| V2LiveJoined | joined-toast | ✓ | ✓ | yes: "You're in." / "ገብተዋል።" in the kit's ToastHost (D9: top, not the board's bottom toast) |
 | V2Live | outbid | ✓ | ✓ | yes: amber card, "Bid back · ETB 10", "Then ETB 15" |
 | V2LiveLeading | leading | ✓ | ✓ | yes: green card and border, locked "You're leading" |
 | V2LiveLoading | placing / checking | ✓ | ✓ | yes: mint with spinner; Still checking with hCheck |
@@ -107,8 +122,11 @@ All in `e2e/screenshots/live-<state>-<en|am>.png` (360 × 800, not committed). I
 - **Docs:** plan D13 now names the PrizeCard change. The spec's `leader-block.test.tsx` / `bid-feed.test.tsx` are one file, `leader-feed.test.tsx`.
 
 ## Gaps
-- **The join toast:** "Just joined with the toast" (AC1): the e2e reaches the joined room, but the join toast is F27b's (the join sheet's). The room's e2e opens directly, so no toast shows. Its unit test is F27b's.
-- **Real backend:** `make dev` is down, so there was no run against drop-backend (PM's note). B26's `kind` is `x-implemented: false`. The live mocks' SAMPLE_PHASES have no kind, so in the mock flow the kind comes from the REST detail.
+- **No security-reviewer run:** the PM named the six reviewers; the masks only come from the API through the kit's `MaskedPhone`, and `checkScreen()` runs its full-number check in every state.
+- **Masks by eye:** the mock sends no masks, so every row reads "Verified · number hidden" on screen; the masks are proven by the unit tests only (design-match's note).
+- **F27c's You're in (C4):** when it lands, the demo journey's step after a scheduled join changes (C4 before the waiting room). `e2e/live-demo.spec.ts` is now F28a's (then F28b's); the PM should tell lane B.
+- **Real backend:** `make dev` is down, so there was no run against drop-backend (PM's note). B26's `kind` is `x-implemented: false`: until it is served, the real room shows no phase word, no red and no banner (D3, by design). The live mocks' SAMPLE_PHASES have no kind, so in the mock flow the kind comes from the REST detail; the demo panel and the sim now add the contract's kinds (D19).
+- **L3 (live-clock, read from the code):** not reproduced. The live join's e2e (joined-toast) records every URL after Pay: the room once, never `sheet=join`. The live client asks for the room when a room listener follows a lifecycle-only channel (F23a). Not covered: a join while Detail's channel already followed the room.
 - **Moved to F28b:** haptics and sound, the demo panel's V2 states, reduced motion.
 - **Toast tests:** the kit's toast store is read directly in unit tests, because the harness doesn't mount ToastHost. The e2e covers the rendered toasts.
 - **Language scope:** the PM's language-scope note doesn't apply (no language switch in the room).
@@ -117,12 +135,73 @@ All in `e2e/screenshots/live-<state>-<en|am>.png` (360 × 800, not committed). I
 1. **Refusal reasons:** the per-code 409 reason lines (FEE_CHANGED, NO_BIDS_LEFT, FORBIDDEN…). Today every definite refusal shows the approved `liveRoom.refused` (D6).
 2. **Banner wording:** "Last call phase in 1:00. The clock drops to 0:10." (`live.phaseBanner`, which money-copy says to reuse) against the spec's drafted "Last call in 1:00".
 
-## Paused (27 Nov, the owner tests main)
-The PM paused F28a here; nothing was merged and verify didn't run. To resume from this commit:
-- **Reviews:** the six-reviewer panel was stopped before any report. Launch it again (spec-verifier, quality-reviewer, design-match, money-reviewer with F27a's L1/M1–M3, live-clock-reviewer, contract-keeper).
-- **A lead from contract-keeper before it was stopped:** the snapshot defines `leaderPhoneMask`, but plan D11 says it has no leader mask field. Check it, and if it holds, read the leader's mask from it instead of the newest row.
-- **Full static e2e:** stopped mid-run. Run `pnpm build:mock` first, because `pnpm build` leaves the live build in `out/`, then `playwright test --project=static`.
-- **Then:** fix the findings, merge main (F23b may have landed by then), run the final `pnpm verify` under the lock, and set done.
+## Resumed (28 Nov)
+Paused on 27 Nov before the panel; the owner had main take the branch, main's `pnpm verify` failed 11 tests in
+`e2e/live-demo.spec.ts` (V1 markers), and the merge was reverted. Resumed in lane A: main merged in (D18), the spec
+ported (D17), the panel's leads done (D16), then the six-reviewer panel and its fixes below.
 
 ## Review findings
-_(the panel's findings go here)_
+Six reviewers on 700b3fa (spec-verifier, quality-reviewer, design-match, money-reviewer, live-clock-reviewer,
+contract-keeper). No BLOCKER. Every fix below has a test that failed without it (Tests proven); nobody re-reviewed them.
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| M1 = Q1 = L2 | money, quality, live-clock | MAJOR | a bid answer's toast was pushed again on every room remount (a per-mount ref; the mutation lives for the page) | fixed 7b247ee: pushed from `bidding.toast` (its window), marked by the mutation's result in a module WeakSet |
+| S1 = D3 | spec-verifier, design-match | MAJOR | AC1's "just joined with the toast" had no state and no screenshot | fixed 72223ca: `live-joined-toast-<en\|am>` through Detail's live join sheet |
+| D1 | design-match | MAJOR | in am the third bid row sat under the bar (the "Full bid log" link's 48 px box grew the header) | fixed 2bcd5b8: `py-4 -my-4`, the target its own box; e2e "fit above the bar" |
+| D2 | design-match | MAJOR | the leader block named the user "Selam_42 (you)", the board "You · Selam_42" | fixed 2bcd5b8: `liveRoom.meName` (en and am from the handoff, `{handle}`) |
+| L1 | live-clock | MAJOR (from V1) | the user's leading `you` before their own public `bid`: "outbid" announced and a tappable Bid back for up to 200 ms | fixed 2bcd5b8: `youAhead` → locked (`syncing`), no line |
+| L3 | live-clock | MAJOR (not reproduced) | the lobby channel lingering after a live join could bounce the room to the join sheet | not reproduced: the joined-toast e2e records the URLs, no `sheet=join` (Gaps) |
+| C1 = L6 | contract-keeper, live-clock | MINOR | the sim's lobby ignored a phase's own kind; five kind-less phases repeated HOT | fixed 72223ca |
+| S2 | spec-verifier | MINOR | the journey's result URL took any `code=DR-…` | fixed 72223ca: the drop's own `dropCode` |
+| S3 | spec-verifier | MINOR | the am banner check matched the bare Final word | fixed 72223ca: `live.phaseBanner`'s own words, in the live region |
+| S4 | spec-verifier | MINOR | "no top-up in the final phase" had lost its test | fixed 72223ca: room-state case |
+| Q7 | quality | MINOR | the absent-`leaderPhoneMask` fallback untested | fixed 72223ca: both cases |
+| Q8 | quality | MINOR | `sending` over off, 0:00 and paused untested | fixed 72223ca |
+| D7 | design-match | MINOR | the demo-low line had the "bid back" arrow | fixed 72223ca: the info icon |
+| Q2 | quality | MINOR | the toasts store hides every toast at 4 s; the money toasts were 8 s (A3) and `hold` still waits 8 s | follow-up: a duration per push (`state/toasts.ts`, F24b's) |
+| Q3 = L5 | quality, live-clock | MINOR | "Still checking" flips on `Date.now()`, the resend on the two-clock `checkBy` | follow-up |
+| Q4 | quality | MINOR | a 201 after the ceiling: "Still checking" → "Placing bid…" while settling | follow-up |
+| Q5 | quality | MINOR | not joined and `GET /drops/{id}` failed: loading for good | follow-up |
+| Q6 | quality | MINOR | use-bid's double-tap test can pass by timing | follow-up |
+| L4 | live-clock | MINOR | a remount within the minute announces the same `phase.soon` again | follow-up |
+| M2 | money | MINOR | the spend line's "of 168" strips "ETB " from `formatEtb`'s output | follow-up: an amount-only formatter (core-ts/i18n) |
+| D4 | design-match | MINOR | the top toast covers the room bar and the ended banner | follow-up (the kit's ToastHost, D9) |
+| D5 | design-match | MINOR | at 0:00 the LIVE pill and the reset clause stay until the redirect | follow-up |
+| D6 | design-match | MINOR | the joined line has the info icon, the board coins (the kit has none) | follow-up |
+| S5 | spec-verifier | MINOR | `liveRoom.toastT` / `toastB` unused (the join toast reads `join.sheet.*`) | follow-up: one key pair for the toast (F27's call) |
+| S6 | spec-verifier | MINOR | the README row and the report's paused section | report updated; the README is the PM's |
+| C2 | contract-keeper | MINOR | contracts 0.13.9 vs drop-backend 0.13.12 | not this task's: its own sync PR |
+
+Notes:
+- Non-409 refusals (404/422/429/503 with Retry-After) show "You weren't charged": contract-keeper and money confirm the contract never stores them (design-spec §2.14 "definite refusal"). No change.
+- The leader block's count is the drop's total `bidCount` (the board's); a per-leader count would need a contract request (none raised).
+- The demo panel never shows LAST: F28b's sim state.
+- A short 429's hold reads "Still checking… Slow network" (money's note): a copy question for F28b or the owner.
+- The today line stays amber when the fee, not today's spend, passes the limit (the button says "Daily limit reached"): D15 as written.
+- `use-bid.ts:258`'s comment about `useFreeToken` being required is stale (0.13.2 made it optional; `false` stays, rule 11).
+
+## What changed
+- `/drop/live` is the V2 room on the kit (F1): app bar, prize, the leader block with the user's tone line, the three latest bids, the pinned bid bar (clock, phase by kind, spend line, priced button, hint).
+- The send keeps one key per tap and the lock until 201/409, and says "Still checking your bid…" past the decision ceiling + 1 s with the one same-key resend; "not charged" only after a definite refusal.
+- Nobody unpaid sees the room (lobby → the live join sheet, or Detail); the V1 screen, the first-bid sheet and their tests are gone; `/drop/live` 280.1 kB.
+- On resume: the demo panel's e2e on the V2 room, the demo's phase kinds, the today line with safer play on, the leader's mask from `leaderPhoneMask`, and the panel's fixes above.
+
+## Deviations from the design
+- The kit's ToastHost (top) for the board's bottom toast; WalletChip, StatusPill, PrizeCard and Avatar at kit sizes; "Placing bid…" on mint with the spinner (D9; design-spec v2 order of truth: the kit).
+- The banner reuses `live.phaseBanner` ("Final phase in 1:00. The clock drops to 0:30."), as money-copy §3 says (D4).
+- The leader block's bid count is the drop's total (D11; no per-leader count in the contract).
+
+## Contract requests
+None.
+
+## Follow-ups
+- Q2: a duration per toast push (the money toasts 8 s, A3), so the room's hold and the toast agree.
+- Q3/L5: "Still checking" from the same two-clock `Deadline` as the resend.
+- Q4: keep "Still checking" until a late 201 settles.
+- Q5: an error with Try again when not joined and the drop read fails.
+- Q6: use-bid's double-tap test asserts after the answer.
+- L4: one `phase.soon` announcement per drop across remounts.
+- M2: an amount-only money formatter for "of 168".
+- D4, D5, D6: the toast over the room bar; the ended room's pill and reset clause; the coins icon.
+- S5: one key pair for the live-join toast (`liveRoom.toastT/B` or `join.sheet.toast*`).
