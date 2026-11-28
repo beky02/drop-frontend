@@ -80,6 +80,11 @@ touch. Proposed for F12. Not decided yet.
 - [ ] **Tooling: the mini-app typecheck reads stale `.next/types`.** A long-running `pnpm dev` in the main checkout left
   `.next/types/validator.ts` naming the removed `app/settings/page.js`, so `tsc` failed after F30a until `next typegen`.
   Make `typecheck` run `next typegen && tsc --noEmit` (or exclude `.next/types` from tsconfig and run typegen in build).
+- [ ] **Contract 0.13.20 (drop-backend's B21c part 1, `e1ad723`): the bid decision ceiling.** A bid's DB work gets a
+  `statement_timeout` from the time left; undecided in time → 503 `INTERNAL` + `Retry-After`, nothing stored; a same-key
+  repeat during the first attempt is handled; `Config.bid.decisionCeilingMs` no longer pending. F31b takes it with
+  0.13.19 if its sync isn't in yet; check the live room's "Still checking" (F28a's `use-bid`) against the 503. Request
+  020's rest (other keyed routes) is drop-backend's B21e; next on their side B22c (the T−15 reminder, DROP_STARTING).
 - [ ] **Contract 0.13.19 (drop-backend's B22a, `6cd6c49`): the notifications inbox is served; F31b syncs it.** `GET /me/notifications`,
   `POST /me/notifications/read`; `Me.unreadNotifications` required; the worker writes OUTBID (one row per drop, updated
   every 5 s), PRIZE_WAITING and WINNER_ANNOUNCED (players only), DROP_CANCELLED with that player's `amountSantim` (request
