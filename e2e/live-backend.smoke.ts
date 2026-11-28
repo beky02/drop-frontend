@@ -410,7 +410,7 @@ test("a replay of the app's join with its own key is the stored answer, and noth
 });
 
 // F29b: the drop the app joined, in its waiting room — the entry the server says was paid and "covers N of M" from the
-// server's balance, ladder and `maxBids` (REST: 0.13.16 sends a SCHEDULED drop's socket lifecycle only). The live
+// server's balance, ladder and `maxBids` (REST; 0.13.16, F30c's sync, sends a SCHEDULED drop's socket lifecycle only). The live
 // build opens `wss:` tickets only and drop-backend here serves `ws:`, so no socket opens: the countdown must wait for
 // the server's clock, never fall back to the phone's (the socket's own path is the mock e2e's).
 test("F29b: C5 the waiting room on drop-backend — Get ready from the server's numbers; no countdown from the phone's clock", async ({
@@ -441,6 +441,11 @@ test("F29b: C5 the waiting room on drop-backend — Get ready from the server's 
       consentRequired: false,
     }),
   );
+  // The live client's refusal of the `ws:` ticket: after it, a placeholder means no fallback to the phone's clock
+  // (asserted at first paint it would prove nothing: review Q6).
+  const refused = page.waitForEvent("console", (message) =>
+    message.text().includes("refused a ticket"),
+  );
   await page.goto(`/drop/wait/?code=${detail.code}`);
   await expect(page.getByRole("heading", { level: 1, name: "Waiting room" })).toBeVisible();
   await expect(page.locator('[data-row="entry"]')).toHaveText(etbText(result.entryFeeSantim));
@@ -456,7 +461,8 @@ test("F29b: C5 the waiting room on drop-backend — Get ready from the server's 
   await expect(page.locator('[data-row="cover"]')).toHaveText(
     new RegExp(`covers ${covered} of your ${mine.maxBids} bids$`),
   );
-  // No server clock without the socket here: the boxes and the button keep their placeholder.
+  // No server clock without the socket here: once the ticket was refused, the boxes and the button keep their placeholder.
+  await refused;
   await expect(page.locator("[data-start-boxes]")).toHaveAttribute(
     "data-start-boxes",
     "placeholder",

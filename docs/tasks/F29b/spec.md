@@ -50,6 +50,7 @@ F29's 1, 2, 3, 4 and 5, and 10's wait half:
 2. The countdown matches `startAt − serverNow` within 1 s with a skewed phone clock (fake-live offset, e2e).
 3. A `started` message moves to `/drop/live?code=` with no document reload (e2e checks the same page instance).
 4. `postponed.test.tsx`: a message with `startAt` resets the countdown and shows "Moved to …" with the carry-over line,
-   no refund wording; one without it re-reads and goes to the result.
+   no promise of a refund (the approved `waitingRoom.moved` line word for word); one without it re-reads and goes to the
+   result.
 5. `readiness.test.ts`: N of M from a non-default ladder and balance; M from `maxBids`, else the ladder's length.
 6. `rg` finds no V1 wait screen; `pnpm size` for `/drop/wait` under 290 KB. The gate (docs/v2/plan.md §4).

@@ -225,6 +225,8 @@ export async function reachWaitState(
       await ready();
       await expect(page.locator('[data-row="cover"][data-tone="warn"]')).toBeVisible();
       await expect(page.locator("[data-demo-low]")).toHaveCount(0);
+      // Phase 1: no top-up link (`flags.topup` off; review S4).
+      await expect(page.getByRole("button", { name: copy.waitingRoom.topup })).toHaveCount(0);
       return opened;
     }
     case "none": {

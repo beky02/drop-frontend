@@ -16,10 +16,10 @@ import {
   type Schemas,
 } from "@drop/api";
 import { useDateLine, useT } from "@drop/i18n";
+import { serverNowMs } from "@drop/core-ts";
 import { useLiveDrop, useLiveResync, type LiveDrop } from "@drop/live";
-import { LockIcon, States, useNow } from "@drop/ui";
+import { ChevronLeftIcon, LockIcon, States, useNow } from "@drop/ui";
 import {
-  BackBar,
   Banner,
   Button,
   EmptyState,
@@ -102,7 +102,9 @@ function WaitFromUrl({ api = appApi, session = appSession, topup }: WaitDeps) {
   if (drop.kind === "error") {
     return (
       <Shell>
-        <GenericError onRetry={drop.retry} busy={false} />
+        <Gutter>
+          <GenericError onRetry={drop.retry} busy={false} />
+        </Gutter>
       </Shell>
     );
   }
@@ -178,19 +180,22 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
     setLeaving(target);
   }
   const replaced = useRef<string | null>(null);
-  const ended = live.end !== null || status === "POSTPONED" || status === "CANCELLED";
   useEffect(() => {
     if (leaving === null || replaced.current === pageOf(leaving)) return;
     replaced.current = pageOf(leaving); // once per page, however often this runs (F07a AC 2's "once")
-    // The money moved (a cancel's or the funding gate's refund): the drop, its `me` and the wallet are read again, so
-    // the result shows them fresh (F29b D2; contract `postponed`/`cancelled`: refetch).
-    if (ended) {
-      void queryClient.invalidateQueries({ queryKey: dropQuery(api, dropId, signedIn).queryKey });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.dropMe(dropId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.wallet });
-    }
     router.replace(leaving);
-  }, [leaving, router, ended, queryClient, api, dropId, signedIn]);
+  }, [leaving, router]);
+  // The drop changed under its cached read (an end, a cancel's or the funding gate's postpone, or a V2 move): marked
+  // stale, not read here, so the next page (the result, Detail) reads it fresh. Its `me` and the wallet are the live
+  // provider's to read again, spread over 0–2 s (contract 0.6.0; review Q2, C2).
+  const changed = live.end ?? live.moved;
+  useEffect(() => {
+    if (changed === null) return;
+    void queryClient.invalidateQueries({
+      queryKey: dropQuery(api, dropId, signedIn).queryKey,
+      refetchType: "none",
+    });
+  }, [changed, queryClient, api, dropId, signedIn]);
 
   // D5: the socket gives the lobby (0.13.0), or a non-player's snapshot (before B21), while REST says joined (joined
   // meanwhile): ask it again for the room, once per visit.
@@ -205,10 +210,12 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
 
   if (leaving !== null) return <Leaving toLive={pageOf(leaving) === "/drop/live/"} />;
   if (live.stopped === "noSession") {
-    // No session, so no live ticket (0.13.0, F23 Q2; 0.13.16: tickets only with a session): the sign-in error.
+    // No session, so no live ticket (0.13.0, F23 Q2; also 0.13.16's rule, F30c's sync): the sign-in error.
     return (
       <Shell>
-        <NoSession session={session} />
+        <Gutter>
+          <NoSession session={session} />
+        </Gutter>
       </Shell>
     );
   }
@@ -223,13 +230,15 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
     // 4409: the server closed this connection and the contract says not to reconnect, so no `started` can come.
     return (
       <Shell>
-        <GenericError
-          busy={false}
-          focusTitle
-          onRetry={() => {
-            if (navigator.onLine) reloadPage();
-          }}
-        />
+        <Gutter>
+          <GenericError
+            busy={false}
+            focusTitle
+            onRetry={() => {
+              if (navigator.onLine) reloadPage();
+            }}
+          />
+        </Gutter>
       </Shell>
     );
   }
@@ -258,11 +267,15 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
     return (
       <Shell>
         {code === "NETWORK" ? (
-          <States state="offline" onRetry={retry} retryBusy={drop.isFetching} />
+          <Gutter>
+            <States state="offline" onRetry={retry} retryBusy={drop.isFetching} />
+          </Gutter>
         ) : code === "NOT_FOUND" || code === "VALIDATION" ? (
           <NotFound />
         ) : (
-          <GenericError onRetry={retry} busy={drop.isFetching} />
+          <Gutter>
+            <GenericError onRetry={retry} busy={drop.isFetching} />
+          </Gutter>
         )}
       </Shell>
     );
@@ -270,15 +283,35 @@ function WaitGate({ dropId, api, session, topup }: { dropId: string } & Deps) {
   return <WaitLoading />;
 }
 
-/** The page around every state: the BackBar (← My drops, the title) and, in the room itself, the WalletChip. */
+/**
+ * The page around every state: the board's app bar (boards.md §1.3: back to My drops, the 20/26 title, the WalletChip in
+ * the room) on the paper, never cut: the kit's BackBar truncates its 22 px title, and "መጠባበቂያ ክፍል" didn't fit beside a
+ * four-digit balance (review D1). It wraps instead.
+ */
 function Shell({ children, right }: { children: ReactNode; right?: ReactNode }) {
   const t = useT("waitingRoom");
+  const common = useT("common");
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper">
-      <BackBar title={t("title")} backTo={BACK} right={right} Link={ShellLink} />
+      <header className="sticky top-0 z-10 flex min-h-14 shrink-0 items-center gap-s-1 bg-paper pr-s-5 pl-s-1">
+        <ShellLink
+          href={BACK}
+          aria-label={common("back")}
+          className="flex size-12 shrink-0 items-center justify-center rounded-pill text-text focus-ring"
+        >
+          <ChevronLeftIcon className="size-6" />
+        </ShellLink>
+        <h1 className="min-w-0 flex-1 text-h3 text-text">{t("title")}</h1>
+        {right}
+      </header>
       {children}
     </main>
   );
+}
+
+/** The page's side gutter around a state that brings none (review D2: Try again inside the 16 px margin). */
+function Gutter({ children }: { children: ReactNode }) {
+  return <div className="px-page-x">{children}</div>;
 }
 
 function WaitLoading() {
@@ -352,6 +385,114 @@ function StartsIn({ startAt, serverOffsetMs }: { startAt: string; serverOffsetMs
   return <>{t("btn", { clock })}</>;
 }
 
+/** The server's time for the day words ("Today", "Tomorrow"), the phone's until its offset is known (review L2). */
+function useServerNow(serverOffsetMs: number | null): number | null {
+  const now = useNow(60_000);
+  if (now === null) return null;
+  return serverOffsetMs === null
+    ? now
+    : serverNowMs({ clientNowMs: now, serverOffsetMs: Math.round(serverOffsetMs) });
+}
+
+/** "{date} · N people in" under the boxes: its own minute tick, so only it re-renders (review Q4). */
+function WhenLine({
+  startAt,
+  count,
+  serverOffsetMs,
+}: {
+  startAt: string;
+  count: number;
+  serverOffsetMs: number | null;
+}) {
+  const t = useT("waitingRoom");
+  const dateLine = useDateLine();
+  const now = useServerNow(serverOffsetMs);
+  if (now === null) return null;
+  return (
+    <p data-when className="text-caption text-text-2">
+      {t("when", { date: dateLine(startAt, now, { ethiopian: true }), people: count })}
+    </p>
+  );
+}
+
+/** The approved moved line above the countdown (the owner's answer 1), on its own minute tick (Q4). */
+function MovedBanner({
+  startAt,
+  serverOffsetMs,
+}: {
+  startAt: string;
+  serverOffsetMs: number | null;
+}) {
+  const t = useT("waitingRoom");
+  const dateLine = useDateLine();
+  const now = useServerNow(serverOffsetMs);
+  if (now === null) return null;
+  return (
+    <div data-moved className="-mx-page-x">
+      <Banner tone="info" text={t("moved", { when: dateLine(startAt, now) })} />
+    </div>
+  );
+}
+
+/**
+ * Get ready from the user's state: `readiness` (core-ts) runs here, under the room's boundary, so numbers outside the
+ * contract cost this list, never the countdown, the bar or the hand-over on `started` (review Q1, as V1's card).
+ */
+function GetReadyFor({
+  user,
+  userFailed,
+  onUserRetry,
+  userRetrying,
+  rules,
+  maxBids,
+  entryPaidSantim,
+  smsOn,
+  onTopUp,
+}: {
+  user: UserState | null;
+  userFailed: boolean;
+  onUserRetry: () => void;
+  userRetrying: boolean;
+  rules: { ladderSantim: number[]; entryFeeSantim: number; maxSpendSantim: number };
+  maxBids: number | undefined;
+  entryPaidSantim: number | null;
+  smsOn: boolean;
+  onTopUp: ((neededSantim: number) => void) | null;
+}) {
+  const ladder = rules.ladderSantim;
+  const ready = user
+    ? readiness({
+        ladderSantim: ladder,
+        entryFeeSantim: rules.entryFeeSantim,
+        spentSantim: user.spentSantim,
+        bidsUsed: user.bidsUsed,
+        balanceSantim: user.balanceSantim,
+        maxBids,
+      })
+    : null;
+  // The server's numbers don't add up, or no bid is left to place: no line rather than a made-up one.
+  const cover: CoverState | null = user
+    ? ready && ready.total > 0
+      ? { kind: "known", ready }
+      : null
+    : userFailed
+      ? { kind: "failed", onRetry: onUserRetry, retrying: userRetrying }
+      : { kind: "checking" };
+  const topBid =
+    ladder[Math.min(maxBids ?? ladder.length, ladder.length) - 1] ?? ladder.at(-1) ?? 0;
+  return (
+    <GetReady
+      entryPaidSantim={entryPaidSantim}
+      cover={cover}
+      firstBidSantim={ladder[0] ?? 0}
+      topBidSantim={topBid}
+      maxSpendSantim={rules.maxSpendSantim}
+      smsOn={smsOn}
+      onTopUp={onTopUp}
+    />
+  );
+}
+
 /** C5 itself (boards.md §1): the prize, the countdown and the people in, Get ready, the pinned bar. */
 function WaitingRoom({
   drop,
@@ -381,13 +522,12 @@ function WaitingRoom({
 } & Deps) {
   const t = useT("waitingRoom");
   const router = useRouter();
-  const dateLine = useDateLine();
-  const now = useNow(60_000);
   const { signedIn } = useSettledSession(session);
   const { flags } = useConfig(api);
   const snapshot = live.snapshot;
-  // The start: a V2 postpone's new one, then the socket's, then REST's — a stale read never pulls it back (D2).
-  const startAt = live.moved?.startAt ?? snapshot?.startAt ?? drop.startAt;
+  // The start: the socket's snapshot (it holds a move: the snapshot always wins, review L1), then a V2 postpone's new
+  // one (lifecycle only: no snapshot), then REST's — a stale read never pulls a move back (D2).
+  const startAt = snapshot?.startAt ?? live.moved?.startAt ?? drop.startAt;
   const moved = live.moved !== null || Boolean(drop.postponedFromStartAt);
   const count = snapshot?.registeredCount ?? drop.registeredCount;
   const rules = snapshot ?? drop;
@@ -398,34 +538,20 @@ function WaitingRoom({
   const smsOn = me.data?.preferences.smsReminders === true;
   /** B2 over the waiting room (phase 2), opened from Get ready with what is missing. */
   const [topupFor, setTopupFor] = useState<number | null>(null);
+  // Mounted from its first opening on, so a top-up still running shows as running when it opens again (review Q5).
+  const [sheetMounted, setSheetMounted] = useState(false);
+  const openTopup = (neededSantim: number) => {
+    setTopupFor(neededSantim);
+    setSheetMounted(true);
+  };
   // The user waits here for minutes: have the live room's page ready, so the start isn't a fetch on 3G (perf P1).
   const liveHref = dropHref("/drop/live", { id: dropId, code: drop.code ?? null });
   useEffect(() => {
     if (liveHref) router.prefetch(liveHref);
   }, [router, liveHref]);
-
-  const ready = user
-    ? readiness({
-        ladderSantim: rules.ladderSantim,
-        entryFeeSantim: rules.entryFeeSantim,
-        spentSantim: user.spentSantim,
-        bidsUsed: user.bidsUsed,
-        balanceSantim: user.balanceSantim,
-        maxBids,
-      })
-    : null;
-  // The server's numbers don't add up, or no bid is left to place: no line rather than a made-up one.
-  const cover: CoverState | null = user
-    ? ready && ready.total > 0
-      ? { kind: "known", ready }
-      : null
-    : userFailed
-      ? { kind: "failed", onRetry: onUserRetry, retrying: userRetrying }
-      : { kind: "checking" };
-  const ladder = rules.ladderSantim;
-  const topBid =
-    ladder[Math.min(maxBids ?? ladder.length, ladder.length) - 1] ?? ladder.at(-1) ?? 0;
-  const when = now === null ? null : dateLine(startAt, now, { ethiopian: true });
+  // The chip's amber: the balance can't pay the next fee (the room's rule), from the server's numbers, no maths here.
+  const low = user !== null && user.balanceSantim < (rules.ladderSantim[user.bidsUsed] ?? 0);
+  const price = drop.product.referencePriceSantim;
 
   return (
     <Shell
@@ -433,25 +559,30 @@ function WaitingRoom({
         user ? (
           <WalletChip
             balanceSantim={user.balanceSantim}
-            low={ready !== null && ready.covered === 0}
+            low={low}
             topup={flags.topup}
             href="/me/wallet/"
             Link={ShellLink}
           />
-        ) : null
+        ) : (
+          // The chip's room while the balance loads, so the title doesn't move when it lands (review D6).
+          <span aria-hidden="true" className="h-10 w-24 shrink-0" />
+        )
       }
     >
-      <div data-waiting className={`flex flex-col gap-s-4 px-page-x ${STICKY_ACTION_BAR_SPACE}`}>
-        <PrizeCard
-          name={drop.product.name}
-          imageUrl={drop.product.imageMedium ?? drop.product.image}
-          prizeSantim={drop.product.referencePriceSantim ?? 0}
-        />
-        {moved && now !== null ? (
-          <div data-moved className="-mx-page-x">
-            <Banner tone="info" text={t("moved", { when: dateLine(startAt, now) })} />
-          </div>
+      <div
+        data-waiting
+        className={`flex flex-col gap-s-4 px-page-x pt-s-2 ${STICKY_ACTION_BAR_SPACE}`}
+      >
+        {/* No prize line without the server's price: never an ETB 0 it didn't send (review M1, as the live room). */}
+        {price !== null ? (
+          <PrizeCard
+            name={drop.product.name}
+            imageUrl={drop.product.imageMedium ?? drop.product.image}
+            prizeSantim={price}
+          />
         ) : null}
+        {moved ? <MovedBanner startAt={startAt} serverOffsetMs={live.serverOffsetMs} /> : null}
         <section
           aria-labelledby="starts-in"
           className="flex flex-col items-center gap-s-3 rounded-v2-card bg-white p-s-5 text-center"
@@ -460,20 +591,19 @@ function WaitingRoom({
             {t("startsIn")}
           </h2>
           <StartBoxes startAt={startAt} serverOffsetMs={live.serverOffsetMs} />
-          {when ? (
-            <p data-when className="text-caption text-text-2">
-              {t("when", { date: when, people: count })}
-            </p>
-          ) : null}
+          <WhenLine startAt={startAt} count={count} serverOffsetMs={live.serverOffsetMs} />
         </section>
         <RoomBoundary>
-          <GetReady
+          <GetReadyFor
+            user={user}
+            userFailed={userFailed}
+            onUserRetry={onUserRetry}
+            userRetrying={userRetrying}
+            rules={rules}
+            maxBids={maxBids}
             entryPaidSantim={entryPaidSantim}
-            cover={cover}
-            firstBidSantim={ladder[0] ?? 0}
-            topBidSantim={topBid}
             smsOn={smsOn}
-            onTopUp={flags.topup ? setTopupFor : null}
+            onTopUp={flags.topup ? openTopup : null}
           />
         </RoomBoundary>
       </div>
@@ -485,12 +615,12 @@ function WaitingRoom({
         }
         note={t("btnNote")}
       />
-      {flags.topup && topupFor !== null ? (
+      {flags.topup && sheetMounted ? (
         <Suspense fallback={null}>
           <TopupSheet
-            open
+            open={topupFor !== null}
             onClose={() => setTopupFor(null)}
-            neededSantim={topupFor}
+            neededSantim={topupFor ?? undefined}
             signedIn={signedIn}
             onPaid={onPaid}
             returnFocus={() => document.querySelector<HTMLElement>("#get-ready")}

@@ -216,6 +216,8 @@ describe("C5 — the waiting room from the server's state", () => {
     expect(rowText("ladder")).toBe(
       "Your first bid is ETB 2, then a little more each time (up to ETB 40)",
     );
+    // Rule 7: the worst case before the first bid (ETB 10 + 158), with the join sheet's own label (review M2, S1).
+    expect(rowText("max")).toBe("Most this drop can cost · ETB 168");
     expect(rowText("rule")).toBe("Every bid puts the clock back. The last bid before 0:00 wins.");
     expect(card()?.querySelector('[data-row="sms"]')).toBeNull(); // reminders off (the owner's answer 2)
     // Phase 1: no top-up and, covering some bids, no demo line (the owner's answer 3); nothing here charges.
@@ -248,6 +250,17 @@ describe("C5 — the waiting room from the server's state", () => {
     expect(text(document.querySelector("[data-demo-low]"))).toBe(
       "Your demo balance is used up. Ask the DROP team for more.",
     );
+  });
+
+  it("a prize without the server's price: no prize line, never ETB 0 (review M1)", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    const mock = joinedMock();
+    mock.db.drops[TV]!.product.referencePriceSantim = null;
+    await open({ mock });
+    expect(screen.queryByText("Prize worth")).toBeNull();
+    expect(document.querySelector("[data-waiting]")?.textContent).not.toContain("ETB 0");
+    expect(digits()).toBe("5:14:30");
   });
 
   it("the SMS reminder line only while Preferences.smsReminders is on (the owner's answer 2)", async () => {
@@ -590,7 +603,7 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
     expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?code=${CODE}`]]);
   });
 
-  it("the funding gate's postpone (no new start): the drop, its me and the wallet read again, then the result, once (F29b D2)", async () => {
+  it("the funding gate's postpone (no new start): the result, once; the drop marked stale for it, me and the wallet read once each (the provider's, spread) (F29b D2, review Q2)", async () => {
     world();
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
     const app = await open();
@@ -601,12 +614,44 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
       wallet: reads("GET /wallet"),
     };
     fake.push(story.postponed(0, nowS()));
-    await run(3000);
+    await run(3000); // the live provider's own re-reads, spread over 0–2 s (contract 0.6.0)
     expect(navigation.replace.mock.calls).toEqual([[`/drop/result/?code=${CODE}`]]);
     expect(document.querySelector("[data-waiting]")).toBeNull();
-    expect(reads("GET /drops/{dropId}")).toBeGreaterThan(before.drop);
-    expect(reads("GET /drops/{dropId}/me")).toBeGreaterThan(before.me);
-    expect(reads("GET /wallet")).toBeGreaterThan(before.wallet);
+    // Once each, never twice in the same instant: the screen leaves them to the provider.
+    expect(reads("GET /drops/{dropId}/me")).toBe(before.me + 1);
+    expect(reads("GET /wallet")).toBe(before.wallet + 1);
+    // The drop: not read here, stale for the result page's own read.
+    expect(reads("GET /drops/{dropId}")).toBe(before.drop);
+    expect(app.client.getQueryState(queryKeys.drop(TV, true))?.isInvalidated).toBe(true);
+  });
+
+  it("the socket says LIVE before the drop's read answers: the room by id once, and not again by code once it does (review L3)", async () => {
+    world();
+    serve(fake, TV, [liveRoom(0, 1), youBefore()]);
+    vi.setSystemTime(story.startedAtMs + 1_000);
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await open({ delay: (path) => (path === `/drops/${TV}` ? held : undefined) });
+    await run(50);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?id=${TV}`]]);
+    release();
+    await run(100);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?id=${TV}`]]);
+  });
+
+  it("numbers outside the contract cost Get ready only: the countdown and the bar stay, and started still moves on (review Q1)", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    await open();
+    // A balance below zero (the contract sets no minimum): readiness refuses the maths (RangeError).
+    fake.push(youBefore({ balanceSantim: -100 }));
+    await run(10);
+    expect(digits()).toBe("5:14:30");
+    expect(screen.getByRole("button", { name: "Starts in 5:14:30" })).toBeInTheDocument();
+    fake.push(story.started());
+    fake.push(liveRoom(0, 1));
+    await run(100);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?code=${CODE}`]]);
   });
 });
 
@@ -627,11 +672,27 @@ describe("postponed (F29b AC4)", () => {
     // The approved line word for word: no promise of a refund anywhere (it says the entry isn't refunded).
     expect(text(document.querySelector("[data-moved]"))).toMatch(MOVED);
     expect(document.body.textContent).not.toMatch(/back in your balance|will be refunded/);
+    // The cached drop still has the first start: marked stale, so Detail reads it fresh after Back (review C2).
+    expect(app.client.getQueryState(queryKeys.drop(TV, true))?.isInvalidated).toBe(true);
     // REST still has the first start: reading the drop again must not pull the countdown back.
     await act(() => app.client.invalidateQueries());
     await run(50);
     expect(digits()).toBe("7:14:30");
     expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it("moved twice, the second move in a fresh snapshot: the snapshot wins, never the first move (review L1)", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    await open();
+    fake.push(story.postponed(0, nowS(), 2 * 3600)); // two hours later
+    await run(10);
+    expect(digits()).toBe("7:14:30");
+    // The admin moves it again (one hour later than the first start); the socket's snapshot says so.
+    fake.push(story.scheduled(nowS(), { startAt: story.at(3600) }));
+    await run(10);
+    expect(digits()).toBe("6:14:30");
+    expect(screen.getByRole("button", { name: "Starts in 6:14:30" })).toBeInTheDocument();
   });
 
   it("a drop read with postponedFromStartAt (moved before this visit, B25): the same banner", async () => {

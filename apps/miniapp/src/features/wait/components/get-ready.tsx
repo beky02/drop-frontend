@@ -25,6 +25,8 @@ export interface GetReadyProps {
   cover: CoverState | null;
   firstBidSantim: number;
   topBidSantim: number;
+  /** The most the drop can cost (`maxSpendSantim`): rule 7, shown before the first bid (review M2, S1). */
+  maxSpendSantim: number;
   smsOn: boolean;
   /** Opens the top-up sheet for what is missing; null while top-ups are off (phase 1, `flags.topup`). */
   onTopUp: ((neededSantim: number) => void) | null;
@@ -71,10 +73,12 @@ export function GetReady({
   cover,
   firstBidSantim,
   topBidSantim,
+  maxSpendSantim,
   smsOn,
   onTopUp,
 }: GetReadyProps) {
   const t = useT("waitingRoom");
+  const join = useT("join");
   const wait = useT("wait");
   const common = useT("common");
   const formatEtb = useFormatEtb();
@@ -163,6 +167,11 @@ export function GetReady({
           {coverRow}
           <Row id="ladder" tone="info">
             {t("c.2", { firstBid: etb(firstBidSantim), maxBid: etb(topBidSantim) })}
+          </Row>
+          {/* Rule 7 (the owner, O38): the worst case in the waiting room before the first bid, with the join sheet's own
+              approved label (money-copy: "costs are shown in the join sheet and the waiting room"); the server's amount. */}
+          <Row id="max" tone="info">
+            {join("sheet.maxL")} · {etb(maxSpendSantim)}
           </Row>
           <Row id="rule" tone="info">
             {t("c.3")}
