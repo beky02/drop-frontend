@@ -1,7 +1,7 @@
 ---
 id: F31a
 title: "Bid log (G5) and Winners (G3)"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F27, F29]
 lane: A # split from F31 at its plan gate (28 Nov 2026); the PM moved F31 to lane A
 backend: [B19, B21, B23]
@@ -18,6 +18,7 @@ owns:
   - packages/api/src/queries/{bids,winners}.ts
   - packages/api/src/queries.test.ts # the key table's rows for the new keys
   - packages/api/src/mocks/areas/{bids,winners}/**
+  - packages/api/src/mocks/areas/public/** # log.csv answers 409 while the drop runs (0.13.17; the sync's review C3)
   - apps/miniapp/src/lib/page-messages.ts # the /drop/bids and /winners rows only
   - apps/miniapp/src/routes.ts # the /drop/bids and /winners rows only
   - e2e/{bid-log,winners}.spec.ts
@@ -54,6 +55,10 @@ F31's **G5** and **G3**, all of it, with the lead's spec fixes:
 - Winners' infinite query under its own key root (Home's `winnersQuery` keeps its own).
 - The ascending `bidLogQuery` loses its last caller with `drop-log.tsx`: removed with its test.
 - Page size 50 (F31's spec; `BID_LOG_PAGE` was V1's 100).
+- From the sync's contract review (db9bc20): the log's 401 → sign in, 403 `NOT_REGISTERED` → join, 403 `FORBIDDEN` → the
+  account's state (C1, C8: the bids mock gains a FORBIDDEN scenario); the CSV link (if the board has one) only once the
+  drop ended (C2); the public mock's `log.csv` 409 while SCHEDULED, LIVE or PAUSED (C3).
+- Deleting `drop-log.tsx` takes the per-drop CSV, terms and day-hash links with it until F34's fairness page (F31 AC8).
 
 Out: the share sheet and the join tick (F31b); the fairness page (F34).
 

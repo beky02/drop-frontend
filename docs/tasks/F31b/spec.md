@@ -9,6 +9,8 @@ owns:
   - apps/miniapp/src/features/share/**
   - apps/miniapp/src/features/{drop,join,result}/** # the `?sheet=share` mount, the Share buttons (C4's Invite a friend too), use-share.ts onto share-link.ts, the result's share-card.tsx (its link moves to share-link.ts), the join sheet's tick by `entryFeeAcknowledged` and its test
   - packages/i18n/src/messages/share/*
+  - packages/api/src/mocks/areas/join/** # 0.13.18's order (422 before 404) and the join's replay without its body (the sync's review C4, C5)
+  - packages/api/src/mocks/respond.ts # the join's replay fingerprint only (C4)
   - apps/miniapp/src/lib/page-messages.ts # the rows that mount the sheet
   - e2e/share.spec.ts
   - e2e/share.ts
@@ -35,6 +37,10 @@ touches_security: true # the share url (bare host, https only); the sharer line 
 - The join tick (0.13.18, the PM): shown only while `Me.entryFeeAcknowledged` is false, now that the live server records
   it (`sendsAckIn` reads the contract's mark: live sends the body since the sync). A test in live mode: acknowledged →
   no tick; ENTRY_FEE_ACK_REQUIRED → the tick; the "asked only on your first join" line now always true.
+
+- From the sync's contract review (db9bc20): the V2 detail's join sheets get the tick while `entryFeeAcknowledged` is
+  false or on the 409 (C7); the always-true `sendsAckIn` gate, the `remembersTick` prop and the "absent counts as not"
+  comments go (C6, 0.13.18's Retires).
 
 ## Acceptance criteria
 F31's 4, 5 and 9, plus:
