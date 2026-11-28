@@ -113,7 +113,11 @@ describe("roomState (F28a AC3)", () => {
   it("the today line (safer play on): from 80 % of the daily limit near, from 100 % at; none below or with safer play off", () => {
     const today = (saferPlay: boolean, todaySpentSantim: number) =>
       player(room({ saferPlay }, { todaySpentSantim })).today;
-    expect(today(true, 24_000)).toEqual({ spentSantim: 24_000, limitSantim: 30_000, level: "near" });
+    expect(today(true, 24_000)).toEqual({
+      spentSantim: 24_000,
+      limitSantim: 30_000,
+      level: "near",
+    });
     expect(today(true, 23_999)).toBeNull();
     expect(today(true, 30_000)).toEqual({ spentSantim: 30_000, limitSantim: 30_000, level: "at" });
     expect(today(false, 29_500)).toBeNull();

@@ -15,6 +15,8 @@ owns:
   - packages/i18n/src/messages/live/* # V1 keys the room still reads; the first-bid sheet's keys go (AC9)
   - e2e/live-room.spec.ts
   - e2e/live-room.ts # F23's helper, used by the live-room and live-demo specs
+  - e2e/live-demo.spec.ts # the demo panel's spec on the V2 room's markers (resumed 28 Nov: main's verify failed on it)
+  - apps/miniapp/src/lib/live-demo/* # the demo rooms' and the sim's phases get the contract's kinds (plan §3: F23, F28)
   - e2e/v1-exempt.ts # the V1 live room's row goes
   - apps/miniapp/src/test/live-room.tsx # the room harness: the V2 route, no bid prompts (other areas' tests use it)
   - apps/miniapp/src/features/wait/wait-room.test.tsx # its LiveRoute import only

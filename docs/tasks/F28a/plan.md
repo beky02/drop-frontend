@@ -50,6 +50,26 @@ The V1 screen, its first-bid sheet and their tests go; `/drop/live` stays under 
   its 48 px target as an `::after` box, which `checkScreen()` (it measures the element's own box) fails in the room; the
   link's own box is now 48 px (`py-4` with `-my-4`, so nothing moves). One class string, `packages/ui/src/kit/prize-card/**`
   added to the spec's owns; the room is the card's only user.
+- **D15 The today line** (added on resume, 28 Nov): with `flags.saferPlay` on, from 80 % of the daily limit, the bid
+  bar shows `live.today` ("Today ETB 246 of your ETB 300 limit", `data-today="near"`, amber; `at` and red from 100 %):
+  04-screens F1's near-limit edge state and V1's C11 rule, which F28a had dropped. Hidden in phase 1 (design-spec §2.10:
+  the code stays); money-copy lists it as hidden. `room-state` `today`, `bid-bar` `TodayLine`.
+- **D16 The leader's mask** (corrects D11; contract-keeper's lead before the pause): the snapshot does carry
+  `leaderPhoneMask` ("only if the leader opted in"; `drop-state` keeps it on each bid). The room reads it; only a server
+  that leaves the field out falls back to the newest row's mask when that row is the leader's.
+- **D17 `e2e/live-demo.spec.ts`** (outside the first owns; main's verify failed on it after the owner's early merge): it
+  drove the V1 room's `[data-status]`, its C1 sheet, its bottom toast and its phase badge. Ported to the V2 room's markers
+  (`data-state`, `data-tone`, `data-phase`, `data-today`, the kit's ToastHost), no new app markers needed. The panel's
+  rooms in phase 1: `topup` / `topup-final` are the demo button (D8), Hot or Final; `daily`, `monthly` and `near-limit`
+  run with safer play on (the page's `/config` answers say so); the lobby goes to the join sheet (AC2), so it runs last.
+  No sheet opens on the first bid (O38): the C1 taps go. Every assertion keeps its meaning.
+- **D19 The demo's phases get their kinds** (`lib/live-demo/phase-kinds.ts`; plan §3 lets F28 edit `lib/live-demo`, not
+  `packages/live`): the stories' samples have none (B26), so the demo panel's rooms and the simulated drop showed no phase
+  word, no red and no `phase.soon` banner in the V2 room (D3), and the spec's Final, banner and journey checks had nothing
+  to see. The panel's room snapshots and the sim's snapshots now carry WARMUP, HEATING, HOT and the last FINAL: the rule
+  the sim's lobby already used. A kind the phase has is kept; nothing outside the mock build changes.
+- **D18 Resume on main:** main held this branch (merge c34ab20) and its revert (d9b42c2), so `main` was merged by a
+  fast-forward and the revert reverted (7760db2): the tree is c34ab20's plus main's board.
 - **D14 Mocks:** F23b owns `packages/api/src/mocks/**` until it merges: no mock edit here; tests set state through the
   mock db and the fake live server; main is merged before the final verify.
 
@@ -84,7 +104,7 @@ reconnecting, paused, ended, loading. Screenshots `live-room-<state>-<locale>.pn
 - `apps/miniapp/app/drop/live/page.tsx`; `src/features/live/**` (room-screen, room-access + test, room-state + test,
   use-bid + test, components + tests, deletes); `src/routes.ts`, `src/lib/page-messages.ts` (the row);
   `packages/i18n/src/messages/{liveRoom,liveRoomEdgeCases,live}/*`; `e2e/live-room.spec.ts`, `e2e/live-room.ts`,
-  `e2e/v1-exempt.ts`; `src/test/live-room.tsx`; `features/wait/wait-room.test.tsx` (import); `src/lib/drop-id.ts`;
+  `e2e/v1-exempt.ts`, `e2e/live-demo.spec.ts` (D17), `src/lib/live-demo/{phase-kinds,demo,sim}.ts` + tests (D19); `src/test/live-room.tsx`; `features/wait/wait-room.test.tsx` (import); `src/lib/drop-id.ts`;
   `packages/ui/src/v1-files.txt`; `docs/tasks/F28a/**`, `docs/tasks/F28b/spec.md`, `docs/tasks/F28/plan.md`.
 
 ## Acceptance criteria → tests

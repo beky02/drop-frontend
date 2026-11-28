@@ -588,6 +588,24 @@ describe("the sim for a user who hasn't joined (F23a)", () => {
     expect(replyOf(db, DROP, viewAt("AWARDED"), T)[0]).toMatchObject({ type: "snapshot" });
   });
 
+  it("the snapshot's phases carry the contract's kinds, the last FINAL, as the lobby's phase (B26; F28a)", () => {
+    const db = createMockApi().db; // the user is in the drop: the snapshot
+    const [snapshot] = replyOf(db, DROP, viewAt("LIVE"), T);
+    expect(snapshot).toMatchObject({ type: "snapshot" });
+    if (snapshot?.type !== "snapshot") return;
+    expect(snapshot.phases.map((phase) => phase.kind)).toEqual([
+      "WARMUP",
+      "HEATING",
+      "HOT",
+      "FINAL",
+    ]);
+    expect(checkServer(snapshot)).toBeNull();
+    const [lobby] = replyOf(freshDb(), DROP, viewAt("LIVE"), T);
+    expect(lobby?.type === "lobby" && lobby.phase.kind).toBe(
+      snapshot.phases[snapshot.phaseIndex!]!.kind,
+    );
+  });
+
   it("a push: lifecycle messages pass, bids never; a lobby after started; ticks at most once a second", () => {
     const db = freshDb();
     const story = liveStory({ dropId: DROP, startedAtMs: T - 30_000 });

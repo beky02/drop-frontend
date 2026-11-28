@@ -11,6 +11,7 @@ import {
   type DemoRoomName,
 } from "@drop/live/testing";
 import { alignMock } from "./align";
+import { withKinds } from "./phase-kinds";
 
 /** Every 409 the bid can get, from the mock's copy of the contract (a contract sync updates the list). */
 export const BID_CODES = OPERATIONS["POST /drops/{dropId}/bids"].errors[409];
@@ -134,9 +135,18 @@ export function createLiveDemo({
 
   /** The room, above every seq sent so far, and the mock as its server. */
   const place = (name: DemoRoomName) => {
+    const built = demoRoom(name, {
+      dropId,
+      nowMs: now(),
+      after: Math.max(sentSeq ?? 0, seqFloor()),
+    });
     const chosen = {
       name,
-      ...demoRoom(name, { dropId, nowMs: now(), after: Math.max(sentSeq ?? 0, seqFloor()) }),
+      ...built,
+      // The snapshot's phases with the contract's kinds (B26): the V2 room names phases by kind only (F28a).
+      messages: built.messages.map((message) =>
+        message.type === "snapshot" ? { ...message, phases: withKinds(message.phases) } : message,
+      ),
     };
     room = chosen;
     realign(chosen);

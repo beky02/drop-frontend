@@ -14,6 +14,12 @@
   - the room-state precedence;
   - the phase kind fallback (B26 `kind` not served yet).
 - **Owner's calls:** the approved lines in the PM's message (`checking`, `hCheck`, `refused`, the LAST line, `demoLowBtn` with `money.demoLow`). Everything else was auto-approved (D1–D14).
+- **Resumed 28 Nov (since the pause):** main merged in (fast-forward, then the revert d9b42c2 reverted: plan D18);
+  `e2e/live-demo.spec.ts` ported to the V2 room's markers (D17: the demo panel's rooms, events and answers, the journey,
+  the reload, the panel's screens); the today line with safer play on (D15); the leader's mask from `leaderPhoneMask`
+  (D16, contract-keeper's lead); the demo panel's rooms and the sim's snapshots carry the contract's phase kinds (D19,
+  `lib/live-demo/phase-kinds.ts`, mock build only). Files: `room-state.ts`, `components/bid-bar.tsx`, `room-screen.tsx`,
+  `lib/live-demo/{phase-kinds,demo,sim}.ts`, their tests, `e2e/live-demo.spec.ts`.
 - **Not done (F28b):** haptics and sound (AC8), the demo panel's V2 states, the reduced-motion checks. No per-409 reason lines (not in money-copy; owner ask). No mock edits (F23b owns them).
 
 ## Automated gate (lean, before review)
