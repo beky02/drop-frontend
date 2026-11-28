@@ -24,7 +24,8 @@ script: nothing is retyped.** The machine comparison found the boards' `t.*` / `
 under each table. Cross-checked with `docs/handoff/04-screens.md` C5 and G4, `03-flows.md` §5 and §7,
 `05-design-system.md` §4, `06-acceptance.md` §4–§5, `docs/design/design-spec.md` §2, `docs/v2/money-copy.md` §4, §5,
 §8, §10, `docs/v2/routes.md`, `docs/tasks/F29/spec.md`, `packages/ui/src/kit/*`, `packages/ui/tokens.css`,
-`styles.css`, contract 0.13.14 (`DropResult`, `PublicBid`, `DropSummary`).
+`styles.css`, contract 0.13.14 (`DropResult`, `PublicBid`, `DropSummary`), and the split specs `docs/tasks/F29a/spec.md`
+(Result) and `docs/tasks/F29b/spec.md` (Waiting room) with the owner's 28 Nov answers (§7.2).
 
 ## 0. Conventions used below
 
@@ -503,7 +504,7 @@ F29's `owns` has no `packages/ui` path: what the kit can't draw is built in `fea
 | won stage + badge, rows card, refund card | none | Build (rows: label text-3 / bold value, 40 tall, line dividers; refund card green-tint with no-token #1F4D40 / #CDEBD9 → green-text / line?). |
 | won / cancelled CTAs | **Button `primary` `href`** | Claim: 56 r18 16 px (board **54 r16 17 px**). "See full bid log" / "What happened?": **Button `link`** (48 hit, 14 semibold ✓ 600). |
 | notify button (D4) | — | **Removed** (O22, spec): don't build. |
-| V1 top bar (capsule + ×) | none (V1 `clock-capsule` in `@drop/ui`) | Not V2: the spec puts BackBar "Result" + Share on every variant (§6 item 2). |
+| V1 top bar (capsule + ×) | none (V1 `clock-capsule` in `@drop/ui`) | Not built: F29a applies the V2 look to D1/D3/D4 (§7.2), so every variant gets the V2 app bar. |
 | pending / paused / loading / error / offline | **Skeleton**, **EmptyState**, **Banner** | Not drawn. |
 
 ---
@@ -563,78 +564,78 @@ and no `units` array (the handoff's `common.share` / `common.units`): the Share 
 
 | key | money-copy status |
 |---|---|
-| `waitingRoom.title` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `waitingRoom.wallet` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `waitingRoom.worth` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `waitingRoom.startsIn` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `waitingRoom.when` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `waitingRoom.ready` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
+| `waitingRoom.title` | not listed |
+| `waitingRoom.wallet` | not listed |
+| `waitingRoom.worth` | not listed |
+| `waitingRoom.startsIn` | not listed |
+| `waitingRoom.when` | not listed |
+| `waitingRoom.ready` | not listed |
 | `waitingRoom.topup` | hidden |
-| `waitingRoom.practice` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `waitingRoom.btnNote` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `waitingRoom.btn` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
+| `waitingRoom.practice` | not listed |
+| `waitingRoom.btnNote` | not listed |
+| `waitingRoom.btn` | not listed |
 | `waitingRoom.c.0` | existing |
 | `waitingRoom.c.1` | existing |
 | `waitingRoom.c.2` | existing |
-| `waitingRoom.c.3` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
+| `waitingRoom.c.3` | not listed |
 | `waitingRoom.c.4` | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) |
-| `result.title` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.ended` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.endedAt` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.cardLabel` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.won` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.worth` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
+| `result.title` | not listed |
+| `result.ended` | not listed |
+| `result.endedAt` | not listed |
+| `result.cardLabel` | not listed |
+| `result.won` | not listed |
+| `result.worth` | not listed |
 | `result.wonFor` | existing |
 | `result.cardFoot` | existing |
-| `result.copy` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.shareBtn` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.howWon` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.bid10` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.bid5` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.clockOut` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.howText` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.everyBid` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.yours` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
+| `result.copy` | not listed |
+| `result.shareBtn` | not listed |
+| `result.howWon` | not listed |
+| `result.bid10` | not listed |
+| `result.bid5` | not listed |
+| `result.clockOut` | not listed |
+| `result.howText` | not listed |
+| `result.everyBid` | not listed |
+| `result.yours` | not listed |
 | `result.yoursSub` | existing |
-| `result.notThis` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.next` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.problem` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `result.problemSub` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.ended` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.winnerBadge` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.wonTitle` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.wonSub` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
+| `result.notThis` | not listed |
+| `result.next` | not listed |
+| `result.problem` | not listed |
+| `result.problemSub` | not listed |
+| `resultStates.ended` | not listed |
+| `resultStates.winnerBadge` | not listed |
+| `resultStates.wonTitle` | not listed |
+| `resultStates.wonSub` | not listed |
 | `resultStates.entryLabel` | existing |
 | `resultStates.yourBids` | existing |
 | `resultStates.youSpent` | existing |
 | `resultStates.payForItem` | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) |
-| `resultStates.claim` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.log` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.winnerLabel` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.lostTitle` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.totalBids` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
+| `resultStates.claim` | not listed |
+| `resultStates.log` | not listed |
+| `resultStates.winnerLabel` | not listed |
+| `resultStates.lostTitle` | not listed |
+| `resultStates.totalBids` | not listed |
 | `resultStates.lostSummary` | existing |
-| `resultStates.next` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.nextTime` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.join` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
+| `resultStates.next` | not listed |
+| `resultStates.nextTime` | not listed |
+| `resultStates.join` | not listed |
 | `resultStates.month` | hidden |
 | `resultStates.limits` | hidden |
 | `resultStates.cancelTitle` | existing |
 | `resultStates.cancelBody` | existing |
 | `resultStates.refund` | existing |
 | `resultStates.balance` | existing |
-| `resultStates.what` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
+| `resultStates.what` | not listed |
 | `resultStates.noTitle` | existing |
 | `resultStates.noBody` | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) · removed — the handoff's text |
-| `resultStates.notify` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.practiceTag` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.pTitle` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.pBody` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.pRealEntry` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.pRealBids` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.pRealMax` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.pReal` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
-| `resultStates.pAgain` | not listed: not a money line, ships as the handoff wrote it (§2.18) |
+| `resultStates.notify` | not listed |
+| `resultStates.practiceTag` | not listed |
+| `resultStates.pTitle` | not listed |
+| `resultStates.pBody` | not listed |
+| `resultStates.pRealEntry` | not listed |
+| `resultStates.pRealBids` | not listed |
+| `resultStates.pRealMax` | not listed |
+| `resultStates.pReal` | not listed |
+| `resultStates.pAgain` | not listed |
 | `result.postponedTitle` (no handoff key) | removed — today's app text |
 | `result.postponedBody` (no handoff key) | removed — today's app text |
 | `waitingRoom.moved` (no handoff key) | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) |
@@ -664,78 +665,91 @@ and no `units` array (the handoff's `common.share` / `common.units`): the Share 
 | `waitingRoom.moved` | This drop moved to {when}. Your entry carries over and isn't refunded, even if you can't make the new time. | ይህ ጨረታ ወደ {when} ተላልፏል። በአዲሱ ሰዓት መገኘት ባይችሉም መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም። | approved (the owner, 28 Nov 2026; am keeps TODO(am-review)) | O6/O28: banner on WS `postponed`, above the new countdown. TODO(am-review) |
 | `money.demoLow` | Your demo balance is used up. Ask the DROP team for more. | የሙከራ ቀሪ ሂሳብዎ አልቋል። ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ። | approved (the owner, 27 Nov 2026) | O30: join low mode, live room, waiting room checklist, wallet. Shown when the balance can't cover the next charge, so "used up" may not be literal; alternative "is too low for this" |
 
+"Not listed" = no money-copy row: design-spec §2 item 18 ships those as the handoff wrote them. Listed nowhere but
+still carrying an amount or a top-up: `waitingRoom.wallet` (the chip's name; the kit names the chip itself),
+`resultStates.join` (V1 lost only), `resultStates.pRealEntry` / `pRealBids` / `pRealMax` (practice, F35).
+
 The 28 Nov approval line: `waitingRoom.c.4`, `waitingRoom.moved`, `resultStates.noBody`, `resultStates.payForItem`
-(Amharic to the native review). Pending lines don't ship; none of these four namespaces' rows is `pending` now.
+(Amharic to the native review). Pending lines don't ship; none of the rows above is `pending` now.
 
 ---
 
 ## 7. Ambiguities, and where the boards disagree with design-spec §2, money-copy or the F29 spec
 
-1. **"No refund wording" vs the approved lines.** Spec C5: the postponed banner says "nothing about a refund (O6)", and
-   AC 4 wants "no refund wording anywhere on the screen". The owner-approved `waitingRoom.moved` (28 Nov) says the entry
-   "carries over and **isn't refunded**" (am too). Same on G4: the spec's no-winner says "no refund line (O7)", while the
-   approved `resultStates.noBody` ends "**Entry fees aren't refunded.**" Read AC 4 as "no promise of a refund" (ship
-   the approved text), or reword one of them? The banner's tone (info / warn) isn't given either.
-2. **Won, cancelled and no-winner are V1 boards.** D1/D3/D4 import `Result.dc.html` (V1 "D Result"; design-spec §1.4
-   doesn't list it among the reused V1 boards, 04-screens G4 does). They draw a white page with V1 chrome: a
-   "0:00 Drop ended" capsule and a Close × → Home, and no BackBar, Share, ENDED pill, ended line or support row. The
-   spec puts BackBar "Result" + Share and the ENDED pill + "Ended …" on the result screen as a whole. Build every variant
-   in the V2 frame (§2.3–2.5, 2.9) with the V1 body, or keep the V1 chrome for those three?
-3. **The won rows.** Spec and 04-screens: entry · your bids · **you spent** · "Extra to pay ETB 0". D1 draws three rows
-   (no "You spent"; `youSpent` is defined but unused), and `yourBids` shows "4 · ETB 18" (count · bid fees). Values per
-   row aren't specified by money-copy beyond `ETB {…}`. And "See full bid log" goes to **F4Fairness** on D1, where the
-   spec's bid log is `/drop/bids?code=` (F31).
-4. **ChecklistCard vs the Get ready list** (§4.1): the kit has no "info" state (board: lavender dot; 03-flows §5: done
-   ticks), strikes through done rows (board never), 32 px markers vs 24, and makes the whole row the link. Which look
-   wins: the kit's (F24, built for C5) or the board's?
-5. **Phase-1 short balance.** Spec: row 2 amber, "Top up ›" only while `flags.topup` is on. Money-copy §4: the hidden
-   `waitingRoom.topup` row says "the amber item shows `money.demoLow` instead" — as a second line, or replacing the
-   `c.1` text? `money.demoLow` says the balance "is used up", which is false at "covers 7 of 10" (money-copy itself
-   notes it). The spec doesn't mention `money.demoLow` for C5.
-6. **`c.1` at the edges.** One template only: "covers {covered} of your {maxBids} bids". Covering every bid (row ok?)
-   reads "covers 10 of your 10 bids"; 0 reads "covers 0 of …". No all-covered line is drafted, and any new one is a
+F29 was split at its plan gate (28 Nov 2026, commit 7704e06) into **F29a** (Result, G4) and **F29b** (Waiting room,
+C5), with the owner's answers that day in both specs. §7.1 is what is still open; §7.2 is what those answers settle.
+
+### 7.1 Still open
+
+1. **"No refund wording" vs the approved lines.** F29 C5 says the postponed banner says "nothing about a refund (O6)";
+   F29 AC 4 and F29b AC 4 want "no refund wording" with "the carry-over line". The owner-approved `waitingRoom.moved`
+   (28 Nov, the line F29b names) says the entry "carries over and **isn't refunded**" (am too, §6.2). Same on G4: F29's
+   no-winner says "no refund line (O7)", while the approved `resultStates.noBody` ends "**Entry fees aren't
+   refunded.**" Read the ACs as "no promise of a refund" and ship the approved text, or reword? The banner's tone
+   (info / warn) isn't given either.
+2. **The won rows.** F29 and 04-screens: entry · your bids · **you spent** · "Extra to pay ETB 0". D1 draws three rows
+   (no "You spent"; `youSpent` is defined but unused), and `yourBids` shows "4 · ETB 18" (count · bid fees). D1's "See
+   full bid log" goes to **F4Fairness**, where the bid log is `/drop/bids?code=` (F31).
+3. **ChecklistCard vs the Get ready list** (§4.1): the kit has no "info" state (board: lavender dot; 03-flows §5: done
+   ticks), strikes through done rows (board never), 32 px markers vs 24, and makes the whole row the link. The kit's
+   look (F24, built for C5) or the board's?
+4. **`c.1` at the edges.** One template only: "covers {covered} of your {maxBids} bids". Covering every bid reads
+   "covers 10 of your 10 bids" (and is the row then ok, not amber?). No all-covered line is drafted, and a new one is a
    money line (pending until approved). Amharic suffixes after the placeholders are `TODO(am-review)`.
-7. **Reminders off.** Only the "on" line exists (`c.4`, approved). The off line has no board and no copy (the spec:
-   draft it here; it's a reminder line, not money). Row kind when off (info? amber?) isn't drawn.
-8. **CountdownBoxes look** (§4.1): kit h30 r8 18 px with colons and a days box; board 44 tall, r12, 24 px, no colons,
-   three boxes. Also the button's "Starts in **m:ss**" (spec) has no form for ≥ 1 h or ≥ 1 day; the Amharic
-   `waitingRoom.btn` puts the time after "በ" (may read as a clock time "at 4:12": native review).
-9. **StickyActionBar note position**: board note **above** the button, the kit's (and every other screen's) **under**.
-10. **The share card's numbers.** 04-screens G4 and 03-flows §7 say "Won for **ETB 20**"; the board says **ETB 38**,
-    which matches its footnote (5 bids + ETB 10 entry on the default ladder) and `winnerSpentSantim`. 20 is the
-    player's own spend in "Your result". Build from `winnerSpentSantim`.
-11. **How it was won: 2 bids + the clock.** The board's three beats are the bid before the winning one, the winning
-    bid and "Clock hit 0:00", oldest first; the spec fetches `GET /drops/{id}/bids?order=desc&limit=3` (3 bids). Show 2
-    bids (limit 2) or 3? "bid #10" / "bid #5" are **`PublicBid.bidNumber`** (the bidder's own count, 1–10), not `seq`;
-    `winningBid` has no `bidNumber` (use `winnerBidsUsed`). 03-flows §7 lists them as "bid #5 … bid #10" (reverse).
-    Avatars: hashed palette (kit) vs the board's fixed #4C6FFF / #E0B800 (#E0B800 isn't in the palette).
-12. **ENDED pill colours**: board #3D3D5C fill with white text and a flag icon; kit StatusPill `ended` is grey
-    (line-soft / text-3), no icon.
-13. **Cancelled body and `cancelReason`.** The board's `cancelBody` bakes the reason ("a technical problem") and the
-    amount into one sentence; `cancelReason` is the admin's free text (one language). Money-copy: use the reason
-    sentence only when it's true, else `result.refunded` "{amount} is back in your balance." Where does `cancelReason`
-    show (a separate line, quoted; in which language)? The card's "**+**ETB 28" needs a sign the formatter doesn't add.
-    `refundedSantim` is null without a session.
-14. **"Back to drops"** (D3, D4, V1 lost) has **no handoff key** and goes to **A2Home** (Home) while its words say
-    drops. The spec gives D4 "See next drops" (`result.next` → `/drops`) and names no D3 buttons; 04-screens gives D3
-    "Back to drops · What happened?". New non-money key, and which target?
-15. **No-winner extras.** D4 draws the product row and the removed "Tell me when it drops again" (O22, spec: don't
-    build). Keep the product row? `noTitle` "No bids were placed" + the approved `noBody` "No bids were placed, so …"
-    repeat; money-copy suggests "No winner" / its Amharic for the title, still `existing`.
-16. **`resultStates.wonSub` and `wonTitle`** use the sample product ("Galaxy A17", "The phone is yours"); money-copy
-    fixed `payForItem` to "for the prize" but doesn't list `wonTitle` / `wonSub` (non-money). Template them with
-    `{product}` and a generic "prize"? "our team will call you to deliver it" assumes the claim flow (F32).
-17. **No-session / not-registered viewer.** `mine` and `refundedSantim` are null without a registration; the boards draw
-    only a registered loser. "Your result" for a visitor isn't drawn (hide the card?). `referencePriceSantim` is
+5. **CountdownBoxes look** (§4.1): kit h30 r8 18 px with colons and a days box; board 44 tall, r12, 24 px, no colons,
+   three boxes. The button's "Starts in **m:ss**" has no form for ≥ 1 h or ≥ 1 day; the Amharic `waitingRoom.btn` puts a
+   prefix on the time (it may read as a clock time, "at 4:12": native review).
+6. **StickyActionBar note position**: board note **above** the button, the kit's (and every other screen's) **under**.
+7. **The share card's numbers.** 04-screens G4 and 03-flows §7 say "Won for **ETB 20**"; the board says **ETB 38**,
+   which matches its footnote (5 bids + ETB 10 entry on the default ladder) and `winnerSpentSantim`; 20 is the player's
+   own spend in "Your result". Build from `winnerSpentSantim`.
+8. **How it was won: 2 bids + the clock.** The board's three beats are the bid before the winning one, the winning bid
+   and "Clock hit 0:00", oldest first; F29/F29a fetch `GET /drops/{id}/bids?order=desc&limit=3` (3 bids). Show 2 bids
+   or 3? "bid #10" / "bid #5" are **`PublicBid.bidNumber`** (the bidder's own count, 1–10), not `seq`; `winningBid` has
+   no `bidNumber` (use `winnerBidsUsed`). 03-flows §7 lists them as "bid #5 … bid #10" (reverse). Avatars: hashed
+   palette (kit) vs the board's fixed #4C6FFF / #E0B800 (#E0B800 isn't in the palette).
+9. **ENDED pill colours**: board #3D3D5C fill, white text, flag icon; kit StatusPill `ended` is grey (line-soft /
+   text-3), no icon.
+10. **Cancelled body and `cancelReason`.** The board's `cancelBody` bakes the reason ("a technical problem") and the
+    amount into one sentence; `cancelReason` is the admin's free text (one language). Money-copy: the reason sentence
+    only when it's true, else `result.refunded`. Where does `cancelReason` show (its own line, quoted)? The card's
+    "**+**ETB 28" needs a sign the formatter doesn't add. `refundedSantim` is null without a session.
+11. **"Back to drops"** (D3, D4, V1 lost) has **no handoff key** and goes to **A2Home** while its words say drops. F29
+    gives D4 "See next drops" (`result.next` → `/drops`) and names no D3 buttons; 04-screens gives D3 "Back to drops ·
+    What happened?". A new non-money key, and which target?
+12. **No-winner extras.** D4 draws a product row and the removed "Tell me when it drops again" (O22: don't build). Keep
+    the product row? `noTitle` "No bids were placed" + the approved `noBody` "No bids were placed, so …" repeat;
+    money-copy suggests "No winner" for the title (still `existing`).
+13. **`resultStates.wonTitle` / `wonSub`** carry the sample product ("Galaxy A17", "The phone is yours"); money-copy
+    made `payForItem` generic ("for the prize") but doesn't list these two (not money lines). Template with
+    `{product}` and "prize"? "our team will call you to deliver it" assumes the claim flow (F32).
+14. **No-session / not-registered viewer.** `mine` and `refundedSantim` are null without a registration; the boards
+    draw only a registered loser. "Your result" for a visitor isn't drawn (hide the card?). `referencePriceSantim` is
     nullable: the "Prize worth" stat then has no value.
-18. **POSTPONED in the contract.** Spec: "No POSTPONED variant: it leaves `result-view.ts`." Contract 0.13.14 still has
-    `DropResult.status` POSTPONED ("only until B25") and `refundedSantim` "on a CANCELLED or POSTPONED drop". What the
-    result screen does if the API still sends POSTPONED before B25 (send to the waiting room?) isn't said.
-19. **States without a board**: pending ("Drop ended · result coming", `liveRoomEdgeCases.endedStatus`), paused, won
-    FORFEITED, lost FORFEITED, won claimed (claim status link), loading, error, offline, and the waiting room's
-    postponed, reminders-off and phase-1 states. FORFEITED / paused / reminder lines are new copy (spec: draft here).
-20. **Small look deltas the kit decides**: back arrow-left (board) vs ChevronLeftIcon (kit); BackBar white + text-h2
+15. **Small look deltas the kit decides**: back arrow-left (board) vs ChevronLeftIcon (kit); BackBar white + text-h2
     (board transparent + 20/26); WalletChip `+` indigo on the board vs mint (§2.17) and absent in phase 1 (rule 12);
-    PrizeCard amount 18/22 (board) vs text-h3 20/26 (kit); SupportRow paper/no ring/bare icon (kit) vs white/ring/tiled
-    chat icon (board); CTA 52 r16 and 54 r16 17 px (boards) vs Button primary 56 r18 16 px (kit); the second `<h1>` on
-    V2Result; 12 px Amharic everywhere on the boards → 13 (§2.2); 40/44/32 px targets → 48.
+    PrizeCard amount 18/22 (board) vs text-h3 20/26 (kit); SupportRow paper / no ring / bare icon (kit) vs white /
+    ring / tiled chat icon (board); CTAs 52 r16 and 54 r16 17 px (boards) vs Button primary 56 r18 16 px (kit); the
+    second `<h1>` on V2Result; 12 px Amharic on the boards → 13 (§2.2); 40/44/32 px targets → 48.
+
+### 7.2 Settled by the owner's answers (28 Nov, F29a / F29b)
+
+- **V1 boards for won, cancelled, no winner** (D1/D3/D4 import V1 `Result.dc.html`: white page, "0:00 Drop ended"
+  capsule, Close × → Home, no BackBar, Share, ENDED pill or support row): F29a says "V1-era boards: **the V2 kit's look
+  applies**". Build them in the V2 frame (§2.3–2.5, 2.9) with the V1 bodies.
+- **POSTPONED results** (the contract still has `DropResult.status` POSTPONED "only until B25"): the cancelled-style
+  view with `result.refunded`, no reason sentence (F29a).
+- **Share**: Copy link only; the Share buttons (app bar and card) come with F31's sheet (F29a).
+- **Your result's sub-line**: no last bid time (`MyDropState.bids` is B23b): the existing `resultStates.lostSummary`
+  replaces `result.yoursSub` (F29a), i.e. the V1 lost view's sentence under "Your result".
+- **FORFEITED**: the won or lost view **without** the explanation line until the owner approves it; **paused**: the
+  existing `live.pausedStatus` on the pending view (F29a). Won link: AWARDED → "Claim my prize"; FULFILLED / FORFEITED →
+  the claim status.
+- **How it was won fallback**: only the winning beat when the bid log read fails or returns fewer rows (F29a).
+- **Postponed in the waiting room**: the `waitingRoom.moved` banner only when the message carries the new `startAt`;
+  otherwise re-read the drop and go to its result (F29b).
+- **Reminders off**: no checklist item at all (F29b).
+- **Phase-1 short balance**: `money.demoLow` only when the balance covers no bid (N = 0); otherwise the amber `c.1`
+  alone, no "Top up ›" (F29b). (Money-copy §4's "the amber item shows `money.demoLow` instead" is read that way.)
+- Still without a board: pending ("Drop ended · result coming", `liveRoomEdgeCases.endedStatus`), paused, won / lost
+  FORFEITED, won claimed, loading, error, offline; and the waiting room's postponed, reminders-off and phase-1 states.
