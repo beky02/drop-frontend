@@ -100,7 +100,7 @@ test.describe("Notifications in a real browser", () => {
     await page.getByRole("button", { name: copy.markAll }).click();
     await expect(page.getByRole("tab", { name: `${copy.unread} · 0` })).toBeVisible();
     // The bell the app shows (review Q5): Me's header, from `/me` as the app read it again after the write.
-    await page.getByRole("link", { name: MESSAGES.en.common.back }).click();
+    await page.getByRole("link", { name: MESSAGES.en.common.back, exact: true }).click();
     await expect(page).toHaveURL(/\/me\/$/);
     await expect(page.locator('header a[href="/me/notifications/"]')).toHaveAccessibleName(
       MESSAGES.en.notifications.title,
