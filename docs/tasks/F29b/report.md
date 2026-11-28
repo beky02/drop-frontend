@@ -49,12 +49,19 @@
 | screen › a later you moves the line … | the cover row always amber → 1 failed |
 | screen › postponed › a postpone with a new start … | REST's start first → 1 failed; no moved banner → 1 failed |
 | screen › postponed › a drop read with postponedFromStartAt | the REST field ignored → 1 failed |
-| screen › the funding gate's postpone … read again, then the result | no invalidation → 1 failed |
+| screen › the funding gate's postpone … the drop marked stale, me and the wallet once each (Q2, Q3) | the screen's own me/wallet invalidation back → 1 failed (read twice); before the fix: no drop invalidation → 1 failed |
+| screen › moved twice, the second move in a fresh snapshot (L1) | the move before the snapshot → 1 failed |
+| screen › numbers outside the contract cost Get ready only (Q1) | Get ready out of the room's boundary → 1 failed (a first version with `bidsUsed: 11` stayed green: the validator drops it; rewritten with a negative balance, which the contract doesn't bound) |
+| screen › a postpone with a new start: the drop marked stale (C2) | stale on an end only → 1 failed |
+| screen › a prize without the server's price (M1) | the prize card with ETB 0 → 1 failed |
+| screen › … Most this drop can cost · ETB 168 (M2, S1) | the row missing → 1 failed |
+| screen › the socket says LIVE before the drop's read answers: one way out (L3) | the guard by the whole link (id, then code) → 1 failed |
 | V1's ported tests (the gate, started, registration, 0.13 socket rules, edge states) | unchanged logic; their expectations moved to code links and V2 copy |
 
 ## Self-review
 - Server is right: N of M, the entry and the balance only from `you` / REST answered for this page (V1's guards); nothing
-  charges; after an end the drop, `me` and the wallet are read again, never patched.
+  charges; after an end or a move the drop is marked stale for the next page and the live provider re-reads `me` and the
+  wallet (spread), never patched.
 - Money: santim end to end; `formatEtb` at render; the ladder's first and top fee from the drop; no literal fee.
 - Clock: core-ts `remainingMs` / `countdownParts` with the socket's offset on the shared ticker; no per-component interval.
 - Idempotency: no chargeable action (the top-up sheet keeps its own, F07b).
@@ -65,6 +72,40 @@
 `e2e/screenshots/wait-<state>-<en|am>.png` at 360 × 800 (not committed), 13 states above.
 
 ## Review findings
+Six reviewers on 110d15a: contract-keeper PASS; spec-verifier, quality, design-match, money, live-clock FAIL (3 BLOCKER,
+5 MAJOR). Fixes in 51f2c6d, each with a test that fails without it (Tests proven); nobody re-reviewed them.
+
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| L1 | live-clock | BLOCKER | the move's start before the snapshot's: a second move in a fresh snapshot lost to the stale first one | fixed 51f2c6d: the snapshot first |
+| M1 = C1 | money, contract | BLOCKER / MINOR | a null reference price showed "Prize worth ETB 0" | fixed: no prize line without the price (the live room's rule) |
+| S1 = M2 | spec, money | BLOCKER / MAJOR | rule 7: the most the drop can cost wasn't shown before the first bid (V1 had it) | fixed: Get ready's row with `join.sheet.maxL` and `maxSpendSantim` (plan D11); owner ask below |
+| Q1 | quality | MAJOR | `readiness` ran outside the room's boundary: a throw blanked the screen and the hand-over | fixed: under the boundary (plan D12) |
+| Q2 = C2 | quality, contract | MAJOR / MINOR | the screen re-read me and the wallet itself on an end (doubled, unspread); nothing on a move | fixed: the drop marked stale on an end or a move; me and the wallet the provider's |
+| D1 | design-match | MAJOR | the Amharic title cut beside a four-digit balance | fixed: the board's 20/26 bar, wrapping (plan D7) |
+| D2 | design-match | MAJOR | Try again edge to edge on error, offline, replaced | fixed: the page's gutter |
+| Q3 | quality | MINOR | the re-read asserts passed on the provider's refetch | fixed: exact counts |
+| Q4 | quality | MINOR | the minute tick re-rendered the whole room | fixed: the when line and the banner tick alone |
+| Q5 | quality | MINOR | the top-up sheet unmounted on close | fixed: kept mounted once opened |
+| Q6 | quality | MINOR | the smoke's placeholder check passed at first paint | fixed: after the ticket's refusal |
+| Q7 | quality | MINOR | V1 `wait` lines unused | kept for F36's V1 cleanup (plan D10) |
+| L2 | live-clock | MINOR | day words from the phone's clock | fixed: the server's time once known |
+| L3 | live-clock | MINOR | the id-then-code single replace untested | test added |
+| D3 | design-match | MINOR | the prize card met the bar; content jumped 8 px on load | fixed: `pt-s-2`, a paper bar |
+| D6 | design-match | MINOR | the chip's arrival moved the title | fixed: its room held |
+| D4 | design-match | MINOR | the when line wraps (the Ethiopian year) | follow-up: a year-less `dateLine` (packages/i18n) |
+| D5 | design-match | MINOR | "moved to Tomorrow" capitalised | follow-up: a sentence-case day word (packages/i18n) |
+| S3 | spec | MINOR | the route row named V1's frame | fixed |
+| S4 | spec | MINOR | the short e2e state didn't assert no Top up | fixed |
+| S5 | spec | MINOR | AC4's "no refund wording" vs the approved line | fixed: reworded |
+| S6 | spec | MINOR | F29a's smoke race fix not in the plan | fixed: noted |
+| C3 | contract | MINOR | comments cited 0.13.16 as current | fixed: marked F30c's |
+| M3 | money | MINOR | a free entry would read "Entry paid · ETB 0" | owner ask (as F29a's M6) |
+| S2 | spec | MINOR | the README row | rejected: lane mode, the PM's |
+
+Notes:
+- Two reviewers ran short Playwright jobs on the existing build during the PM's hold (launched before it); told the PM.
+- The chip's amber is now "the balance can't pay the next fee" (the room's rule), not N = 0 computed outside the boundary.
 
 ## Gaps
 - **The socket on drop-backend:** the live build opens `wss:` tickets only and drop-backend here serves `ws:`, so the
@@ -74,4 +115,7 @@
 - The when line carries the Ethiopian year (`dateLine` has no year-less form; the board's "Hidar 16"): it wraps at 360.
 
 ## Owner asks
-- None new. F25b's AC 2 half (the postponed countdown e2e) is done here: strike it from F25b (the PM).
+- **Rule 7 in the waiting room** (D11): "Most this drop can cost · ETB 168" in Get ready, the join sheet's approved label;
+  the board has no row for it. Keep, move, or reword?
+- **Free entry** (M3): a drop with entry ETB 0 would read "Entry paid · ETB 0".
+- F25b's AC 2 half (the postponed countdown e2e) is done here: strike it from F25b (the PM).
