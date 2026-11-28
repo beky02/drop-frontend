@@ -1,7 +1,7 @@
 ---
 id: F29b
 title: "Waiting room (C5)"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F29a]
 lane: A # split from F29 at its plan gate (28 Nov 2026)
 backend: [B21, B25]

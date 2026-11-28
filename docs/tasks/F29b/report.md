@@ -30,6 +30,13 @@
 | `pnpm build:mock`, then `playwright --project=static` wait-room, topup, routes, live-demo, live-room, detail, my-drops | 274/276, then PASS: the demo journey's V1 selector fixed (rerun green); `live-joined-toast` failed under load (load avg 15) and in parallel repeats (they share one fake-live scope), passed alone and 6/6 serially — a flake, untouched by this branch (watched in the final verify) |
 | `pnpm smoke` (drop-backend :8000, `make seed-drop` first, `DROP_PORT_BASE=4173`) | PASS 10/10: the waiting room of the drop the app joined — the entry paid and "covers 10 of 10" from drop-backend's numbers, no countdown from the phone's clock |
 
+**Final `pnpm verify` under the lock** (the review fixes 51f2c6d and main f7ab2af merged in: F30c, contract 0.13.16):
+PASS on the second run — check (turbo 30/30, scripts 181), build and static export, size-limit (`/drop/wait` **275.84 kB**,
+`/drop/live` 282.2 kB, `/drop/result` 274.44 kB: all under 290), Playwright static 751 passed, live 36, dev 2. The first run
+had 750 passed and one failure: `live-room › live-joined-toast-en` stayed on Detail after the join (F28a's recorded load
+flake in F27b's flow; this branch doesn't touch it; Gaps). The smoke before it: 12/12 on drop-backend (fresh
+`make seed-drop`), the waiting-room step included. drop-backend's PM was told before each run.
+
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
@@ -108,6 +115,9 @@ Notes:
 - The chip's amber is now "the balance can't pay the next fee" (the room's rule), not N = 0 computed outside the boundary.
 
 ## Gaps
+- **Flaky:** `live-room › live-joined-toast-<en|am>` stays on Detail after the live join when the join's answer comes
+  late under load (F28a's Gaps; F27b's flow): failed in this task's lean gate and the first final run, passed alone,
+  serially 6/6 and in the second final run. A follow-up for the join flow, not this screen.
 - **The socket on drop-backend:** the live build opens `wss:` tickets only and drop-backend here serves `ws:`, so the
   smoke can't see the countdown on the server's clock (it checks the placeholder stays); the socket's path is the mock
   e2e's (fake live server).
