@@ -1,4 +1,4 @@
-// B1, the waiting room (F07a), on the app's real wiring: the session, the QueryClient, the live store and its refetch
+// C5, the waiting room V2 (F29b; B1, F07a, before it), on the app's real wiring: the session, the QueryClient, the live store and its refetch
 // after snapshots, F05a's in-memory fake live server and the shared mock API. Fake timers drive the socket and the
 // ticker. The user (Selam_42) joined the LG 55" TV, which starts 5:14:30 after the test's clock.
 import { MOCK_BASE_URL, queryKeys } from "@drop/api";
@@ -22,6 +22,8 @@ import { memoryStorage } from "../../test/app";
 import type { TestCopy } from "../../test/copy";
 import { renderLiveRoom, serve, type RouteDeps } from "../../test/live-room";
 import { createPendingTopups } from "../topup/pending-topup";
+// The screen loads the top-up sheet lazily (phase 2 only): loaded here first, so the tap's import resolves at once.
+import "../topup/topup-sheet";
 import { WaitRoute } from "./wait-screen";
 
 const navigation = vi.hoisted(() => {
@@ -67,6 +69,8 @@ vi.mock("next/link", () => ({
 }));
 
 const TV = FIXTURE_IDS.lgTv;
+/** The TV's code: every way out links by it (F29b D2a). */
+const CODE = createMockApi({ liveUrl: FAKE_LIVE_URL }).db.drops[TV]!.code!;
 /** The fixtures' start: 5:14:30 after the test's clock. */
 const TO_START_MS = (5 * 3600 + 14 * 60 + 30) * 1000;
 
@@ -142,13 +146,23 @@ const liveRoom = (seq: number, atS: number) =>
 const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 /** A string with the no-break spaces that keep amounts whole read as spaces. */
 const text = (node: Element | null | undefined) => node?.textContent?.replaceAll(" ", " ") ?? null;
-const card = () => document.querySelector("[data-readiness]");
-const cardLine = () => text(card()?.querySelector('[role="status"]'));
-const rows = () =>
-  [...(card()?.querySelectorAll("dl > div") ?? [])].map((row) =>
-    [...row.children].map((cell) => text(cell)).join(" "),
-  );
-const digits = () => document.querySelector("[data-digits]")?.textContent ?? null;
+/** Get ready (F29b D3) and its "covers N of M" line. */
+const card = () => document.querySelector("[data-get-ready]");
+const cardLine = () => text(card()?.querySelector('[data-row="cover"] > span:nth-child(2)'));
+const coverTone = () =>
+  card()?.querySelector('[data-row="cover"]')?.getAttribute("data-tone") ?? null;
+const rowText = (id: string) =>
+  text(card()?.querySelector(`[data-row="${id}"] > span:nth-child(2)`));
+/** The boxes' clock (`h:mm:ss` / `m:ss`), or "placeholder" before the server's clock. */
+const digits = () =>
+  document.querySelector("[data-start-boxes]")?.getAttribute("data-start-boxes") ?? null;
+/** "{date} · N people in" under the boxes. */
+const whenLine = () => text(document.querySelector("[data-when]"));
+/** Phase 2's top-ups on (`flags.topup`): Get ready's "Top up ›" opens the sheet. */
+function withTopups(mock: MockApi): MockApi {
+  mock.db.config.flags.topup = true;
+  return mock;
+}
 
 async function open({
   mock = joinedMock(),
@@ -175,8 +189,8 @@ async function open({
   return app;
 }
 
-describe("B1 — the waiting room from the server's state", () => {
-  it("the product, the countdown on the server's clock, 2,140 joined and the card (AC 1)", async () => {
+describe("C5 — the waiting room from the server's state", () => {
+  it("the product, the countdown on the server's clock, the people in and Get ready (F29b AC 1)", async () => {
     world(-90_000); // the server's clock is 90 s behind this phone's
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
     await open();
@@ -193,35 +207,56 @@ describe("B1 — the waiting room from the server's state", () => {
         }),
       ),
     );
-    expect(screen.getByRole("timer")).toHaveAccessibleName("Starts in");
-    expect(screen.getByText("2,140 joined")).toBeInTheDocument();
-    expect(cardLine()).toBe(
-      "Your balance covers 7 of 10 bids. You need ETB 83 more to be ready for all 10.",
+    expect(screen.getByRole("timer")).toHaveAccessibleName("5 hrs 16 min 0 sec");
+    expect(whenLine()).toMatch(/ · 2,140 people in$/);
+    // Get ready: the entry paid, ETB 75 against the ladder (2 + 3 + 5 + 8 + 10 + 15 + 20 = 63 ≤ 75 < 88), the fees.
+    expect(rowText("entry")).toBe("Entry paid · ETB 10");
+    expect(cardLine()).toBe("Your ETB 75 covers 7 of your 10 bids");
+    expect(coverTone()).toBe("warn");
+    expect(rowText("ladder")).toBe(
+      "Your first bid is ETB 2, then a little more each time (up to ETB 40)",
     );
-    expect(rows()).toEqual(["Your balance ETB 75", "All 10 bids ETB 158"]);
-    expect(screen.getByText("We'll take you to the live room when it starts.")).toBeInTheDocument();
-    // F07b: the card opens the top-up sheet; nothing on this screen charges, so no button carries a price.
-    expect(
-      within(card() as HTMLElement).getByRole("button", { name: "Top up with telebirr" }),
-    ).toBeInTheDocument();
+    expect(rowText("rule")).toBe("Every bid puts the clock back. The last bid before 0:00 wins.");
+    expect(card()?.querySelector('[data-row="sms"]')).toBeNull(); // reminders off (the owner's answer 2)
+    // Phase 1: no top-up and, covering some bids, no demo line (the owner's answer 3); nothing here charges.
+    expect(within(card() as HTMLElement).queryByRole("button")).toBeNull();
+    expect(document.querySelector("[data-demo-low]")).toBeNull();
     expect(screen.queryByRole("button", { name: /ETB/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Starts in 5:16:00" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(
+      screen.getByText("The bid button appears here when the drop starts."),
+    ).toBeInTheDocument();
     expect(navigation.replace).not.toHaveBeenCalled();
   });
 
-  it("a later you moves the card: ETB 200 covers all 10 bids; ETB 1 covers none", async () => {
+  it("a later you moves the line: ETB 200 covers all 10 bids (ok); ETB 1 covers none, with the demo line", async () => {
     world();
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
     await open();
-    expect(cardLine()).toContain("covers 7 of 10 bids");
+    expect(cardLine()).toBe("Your ETB 75 covers 7 of your 10 bids");
     fake.push(youBefore({ balanceSantim: 20000 }));
     await run(10);
-    expect(cardLine()).toBe("Your balance covers all 10 bids.");
-    expect(rows()).toEqual(["Your balance ETB 200", "All 10 bids ETB 158"]);
+    expect(cardLine()).toBe("Your ETB 200 covers 10 of your 10 bids");
+    expect(coverTone()).toBe("ok");
     fake.push(youBefore({ balanceSantim: 100 }));
     await run(10);
-    expect(cardLine()).toBe(
-      "Your balance doesn't cover a bid yet. You need ETB 157 more to be ready for all 10.",
+    expect(cardLine()).toBe("Your ETB 1 covers 0 of your 10 bids");
+    expect(coverTone()).toBe("warn");
+    expect(text(document.querySelector("[data-demo-low]"))).toBe(
+      "Your demo balance is used up. Ask the DROP team for more.",
     );
+  });
+
+  it("the SMS reminder line only while Preferences.smsReminders is on (the owner's answer 2)", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    const mock = joinedMock();
+    mock.db.me.preferences.smsReminders = true;
+    await open({ mock });
+    expect(rowText("sms")).toBe("Alerts on. We'll text you 15 minutes before it starts.");
   });
 
   it("no number before the user's state answers; then REST's when no you comes (AC 1)", async () => {
@@ -231,12 +266,10 @@ describe("B1 — the waiting room from the server's state", () => {
     const held = new Promise<void>((resolve) => (release = resolve));
     await open({ delay: (path) => (path === "/wallet" ? held : undefined) });
     expect(cardLine()).toBe("Checking your balance…");
-    expect(text(card())).not.toContain("ETB");
+    expect(text(card()?.querySelector('[data-row="cover"]'))).not.toContain("ETB");
     release();
     await run(50);
-    expect(cardLine()).toBe(
-      "Your balance covers 7 of 10 bids. You need ETB 83 more to be ready for all 10.",
-    );
+    expect(cardLine()).toBe("Your ETB 75 covers 7 of your 10 bids");
   });
 
   it("the card's reads failing with no you: We couldn't check your balance; Try again reads them again", async () => {
@@ -247,13 +280,10 @@ describe("B1 — the waiting room from the server's state", () => {
     await open({ mock });
     await run(10_000); // the query's own two retries
     expect(cardLine()).toBe("We couldn't check your balance.");
-    expect(text(card())).not.toContain("ETB");
     mock.handlers.shift(); // the network is back
     fireEvent.click(within(card() as HTMLElement).getByRole("button", { name: "Try again" }));
     await run(100);
-    expect(cardLine()).toBe(
-      "Your balance covers 7 of 10 bids. You need ETB 83 more to be ready for all 10.",
-    );
+    expect(cardLine()).toBe("Your ETB 75 covers 7 of your 10 bids");
   });
 
   it("before the user's REST state answers for this page, a cached pre-join one shows no number (money M1)", async () => {
@@ -282,38 +312,34 @@ describe("B1 — the waiting room from the server's state", () => {
     act(() => navigation.setUrl(`/drop/wait/?id=${TV}`));
     await run(50);
     expect(cardLine()).toBe("Checking your balance…");
-    expect(text(card())).not.toContain("ETB");
+    expect(rowText("entry")).toBeNull(); // not the cached ETB 0 entry either
     release();
     await run(100);
-    expect(cardLine()).toBe(
-      "Your balance covers 7 of 10 bids. You need ETB 83 more to be ready for all 10.",
-    );
-    expect(rows()).toEqual(["Your balance ETB 75", "All 10 bids ETB 158"]);
+    expect(cardLine()).toBe("Your ETB 75 covers 7 of your 10 bids");
+    expect(rowText("entry")).toBe("Entry paid · ETB 10");
   });
 
-  it("the joined count follows registered events", async () => {
+  it("the people in follow registered events", async () => {
     world();
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
     await open();
-    expect(screen.getByText("2,140 joined")).toBeInTheDocument();
+    expect(whenLine()).toMatch(/ · 2,140 people in$/);
     fake.push(story.registered(2141, nowS()));
     await run(10);
-    expect(screen.getByText("2,141 joined")).toBeInTheDocument();
+    expect(whenLine()).toMatch(/ · 2,141 people in$/);
   });
 
-  it("no socket yet: the page from REST, the start's date once, and no countdown from the phone's clock", async () => {
+  it("no socket yet: the page from REST, and no countdown from the phone's clock", async () => {
     world();
     fake.refuse(60_000);
     await open();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Waiting room");
-    // The product line has the date; the countdown waits for the server's clock without repeating it (a11y A6).
-    expect(screen.getAllByText("Starts Nov 24, 1:51 AM")).toHaveLength(1);
-    expect(document.querySelector("[data-digits]")).toBeNull();
-    expect(screen.getByText("2,140 joined")).toBeInTheDocument();
-    expect(cardLine()).toContain("covers 7 of 10 bids");
+    expect(digits()).toBe("placeholder");
+    expect(whenLine()).toMatch(/ · 2,140 people in$/);
+    expect(cardLine()).toBe("Your ETB 75 covers 7 of your 10 bids");
   });
 
-  it("the start has come and the server hasn't said started: 0:00, Starting now…, no leaving", async () => {
+  it("the start has come and the server hasn't said started: 0:00, no leaving", async () => {
     world();
     serve(fake, TV, [story.scheduled(-2), youBefore()]);
     vi.setSystemTime(story.startedAtMs - 2_000); // 0:02 to go (no 5 h of ticks to run through)
@@ -321,13 +347,22 @@ describe("B1 — the waiting room from the server's state", () => {
     expect(digits()).toBe("0:02");
     await run(3_000);
     expect(digits()).toBe("0:00");
-    expect(screen.getByRole("timer")).toHaveAccessibleName("Starting now…");
+    expect(screen.getByRole("button", { name: "Starts in 0:00" })).toBeInTheDocument();
     expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it("a day or more to go: the days box, and the days on the button", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    vi.setSystemTime(story.startedAtMs - (2 * 86_400_000 + 3_600_000)); // 2 days 1 hour
+    await open();
+    expect(document.querySelector('[data-box="unitDays"]')).toHaveTextContent("02");
+    expect(screen.getByRole("button", { name: "Starts in 2 days 1:00:00" })).toBeInTheDocument();
   });
 });
 
-describe("F07b — the card's top-up", () => {
-  it("Top up opens B2 with what is missing; the server's PAID asks the socket again and the card follows", async () => {
+describe("F07b — Get ready's top-up (phase 2, `flags.topup`)", () => {
+  it("Top up opens B2 with what is missing; the server's PAID asks the socket again and the line follows", async () => {
     world();
     fake.play({
       name: "top-up",
@@ -339,7 +374,7 @@ describe("F07b — the card's top-up", () => {
       ],
       steps: [],
     });
-    const mock = joinedMock();
+    const mock = withTopups(joinedMock());
     const storage = memoryStorage();
     const bridge = createMockTelebirr();
     await open({
@@ -357,10 +392,8 @@ describe("F07b — the card's top-up", () => {
         />
       ),
     });
-    expect(cardLine()).toContain("You need ETB 83 more");
-    fireEvent.click(
-      within(card() as HTMLElement).getByRole("button", { name: "Top up with telebirr" }),
-    );
+    expect(cardLine()).toBe("Your ETB 75 covers 7 of your 10 bids");
+    fireEvent.click(within(card() as HTMLElement).getByRole("button", { name: "Top up" }));
     await run(50);
     const sheet = screen.getByRole("dialog", { name: "Top up with telebirr" });
     const pressed = within(sheet)
@@ -376,7 +409,7 @@ describe("F07b — the card's top-up", () => {
     expect(text(within(done).getByText(/added/))).toBe("ETB 100 added. Balance ETB 175");
     expect(mock.db.wallet.balanceSantim).toBe(17500);
     expect(fake.subs(TV)).toBe(2);
-    expect(cardLine()).toBe("Your balance covers all 10 bids.");
+    expect(cardLine()).toBe("Your ETB 175 covers 10 of your 10 bids");
     await run(TAP_LATCH_MS);
     fireEvent.click(within(done).getByRole("button", { name: "Done" }));
     await run(50);
@@ -387,8 +420,7 @@ describe("F07b — the card's top-up", () => {
 });
 
 describe("F07b — the top-up's answer outlives the waiting room (review L1, A1)", () => {
-  /** B1 with a top-up route whose order-status polls wait for `release()`. */
-  /** B1 with a top-up route whose order-status polls wait for `release()`; one sub reply per balance. */
+  /** C5 with a top-up route whose order-status polls wait for `release()`; one sub reply per balance. */
   async function openWithTopup(balances: number[]) {
     world();
     const replies = balances.map((balanceSantim) => ({
@@ -400,6 +432,7 @@ describe("F07b — the top-up's answer outlives the waiting room (review L1, A1)
     const storage = memoryStorage();
     const bridge = createMockTelebirr();
     await open({
+      mock: withTopups(joinedMock()),
       delay: (path) => (path.startsWith("/wallet/topups/") ? held : undefined),
       route: (deps) => (
         <WaitRoute
@@ -419,9 +452,7 @@ describe("F07b — the top-up's answer outlives the waiting room (review L1, A1)
 
   it("L1: the server's PAID after started routed the user on still asks the socket again", async () => {
     const { bridge, release } = await openWithTopup([7500, 17500]);
-    fireEvent.click(
-      within(card() as HTMLElement).getByRole("button", { name: "Top up with telebirr" }),
-    );
+    fireEvent.click(within(card() as HTMLElement).getByRole("button", { name: "Top up" }));
     await run(50);
     await run(TAP_LATCH_MS);
     const sheet = screen.getByRole("dialog", { name: "Top up with telebirr" });
@@ -431,7 +462,7 @@ describe("F07b — the top-up's answer outlives the waiting room (review L1, A1)
     // The drop starts while the poll waits: the waiting room (and its sheet) is gone.
     fake.push(story.started());
     await run(50);
-    expect(navigation.replace).toHaveBeenCalledWith(`/drop/live/?id=${TV}`);
+    expect(navigation.replace).toHaveBeenCalledWith(`/drop/live/?code=${CODE}`);
     expect(document.querySelector("[data-waiting]")).toBeNull();
     expect(fake.subs(TV)).toBe(1);
     release();
@@ -443,9 +474,7 @@ describe("F07b — the top-up's answer outlives the waiting room (review L1, A1)
   it("A1: after Done, focus goes to the card, whose Top up button the new balance removed", async () => {
     const { release } = await openWithTopup([7500, 17500]);
     release();
-    fireEvent.click(
-      within(card() as HTMLElement).getByRole("button", { name: "Top up with telebirr" }),
-    );
+    fireEvent.click(within(card() as HTMLElement).getByRole("button", { name: "Top up" }));
     await run(50);
     await run(TAP_LATCH_MS);
     const sheet = screen.getByRole("dialog", { name: "Top up with telebirr" });
@@ -476,7 +505,7 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
     fake.push(story.started());
     await run(5000);
     expect(navigation.replace).toHaveBeenCalledTimes(1);
-    expect(navigation.replace).toHaveBeenCalledWith(`/drop/live/?id=${TV}`);
+    expect(navigation.replace).toHaveBeenCalledWith(`/drop/live/?code=${CODE}`);
     expect(document.querySelector("[data-waiting]")).toBeNull();
     // A snapshot nobody asked for that still says SCHEDULED (the server lost its feed): the way out stands.
     fake.push(story.scheduled(nowS()));
@@ -520,7 +549,7 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Live drop");
     expect(screen.getByRole("timer")).toBeInTheDocument();
     expect(flashes).toEqual([]);
-    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?id=${TV}`]]);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?code=${CODE}`]]);
   });
 
   it("a started missed before the snapshot: the first bid asks again; the live snapshot sends the user on once (L1)", async () => {
@@ -540,7 +569,7 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
     expect(document.querySelector("[data-waiting]")).not.toBeNull();
     await run(3_000);
     expect(fake.subs(TV)).toBe(2);
-    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?id=${TV}`]]);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?code=${CODE}`]]);
   });
 
   it("the socket lost across the start: the reconnect's LIVE snapshot sends the user on once (L4)", async () => {
@@ -558,17 +587,61 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
     await open();
     expect(document.querySelector("[data-waiting]")).not.toBeNull();
     await run(5_000);
-    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?id=${TV}`]]);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?code=${CODE}`]]);
   });
 
-  it("an end before the start: postponed → the drop's page, once", async () => {
+  it("the funding gate's postpone (no new start): the drop, its me and the wallet read again, then the result, once (F29b D2)", async () => {
     world();
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
-    await open();
+    const app = await open();
+    const reads = (op: string) => app.mock.log.filter((entry) => entry.op === op).length;
+    const before = {
+      drop: reads("GET /drops/{dropId}"),
+      me: reads("GET /drops/{dropId}/me"),
+      wallet: reads("GET /wallet"),
+    };
     fake.push(story.postponed(0, nowS()));
     await run(3000);
-    expect(navigation.replace.mock.calls).toEqual([[`/drop/?id=${TV}`]]);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/result/?code=${CODE}`]]);
     expect(document.querySelector("[data-waiting]")).toBeNull();
+    expect(reads("GET /drops/{dropId}")).toBeGreaterThan(before.drop);
+    expect(reads("GET /drops/{dropId}/me")).toBeGreaterThan(before.me);
+    expect(reads("GET /wallet")).toBeGreaterThan(before.wallet);
+  });
+});
+
+describe("postponed (F29b AC4)", () => {
+  const MOVED =
+    /^This drop moved to .+\. Your entry carries over and isn't refunded, even if you can't make the new time\.$/;
+
+  it("a postpone with a new start (B25): the countdown counts to it under the moved line, and a stale drop read doesn't pull it back", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    const app = await open();
+    expect(digits()).toBe("5:14:30");
+    expect(document.querySelector("[data-moved]")).toBeNull();
+    fake.push(story.postponed(0, nowS(), 2 * 3600)); // two hours later
+    await run(10);
+    expect(digits()).toBe("7:14:30");
+    expect(screen.getByRole("button", { name: "Starts in 7:14:30" })).toBeInTheDocument();
+    // The approved line word for word: no promise of a refund anywhere (it says the entry isn't refunded).
+    expect(text(document.querySelector("[data-moved]"))).toMatch(MOVED);
+    expect(document.body.textContent).not.toMatch(/back in your balance|will be refunded/);
+    // REST still has the first start: reading the drop again must not pull the countdown back.
+    await act(() => app.client.invalidateQueries());
+    await run(50);
+    expect(digits()).toBe("7:14:30");
+    expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it("a drop read with postponedFromStartAt (moved before this visit, B25): the same banner", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    const mock = joinedMock();
+    mock.db.drops[TV]!.postponedFromStartAt = new Date(Date.now() - 3_600_000).toISOString();
+    await open({ mock });
+    expect(text(document.querySelector("[data-moved]"))).toMatch(MOVED);
+    expect(digits()).toBe("5:14:30");
   });
 });
 
@@ -578,7 +651,7 @@ describe("registration (plan D4, D5)", () => {
     serve(fake, TV, [story.scheduled(nowS(), { isRegistered: false })]);
     await open({ mock: joinedMock({ registered: false }) });
     await run(100);
-    expect(navigation.replace.mock.calls).toEqual([[`/drop/?id=${TV}`]]);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/?code=${CODE}`]]);
   });
 
   it("a cached not-registered answer from before the join doesn't send a joined user away", async () => {
@@ -641,9 +714,7 @@ describe("registration (plan D4, D5)", () => {
     await run(500);
     expect(fake.subs(TV)).toBe(2);
     // ETB 50 (the fresh you, not REST's ETB 75): 6 bids, ETB 108 more.
-    expect(cardLine()).toBe(
-      "Your balance covers 6 of 10 bids. You need ETB 108 more to be ready for all 10.",
-    );
+    expect(cardLine()).toBe("Your ETB 50 covers 6 of your 10 bids");
     await run(10_000);
     expect(fake.subs(TV)).toBe(2);
     expect(navigation.replace).not.toHaveBeenCalled();
@@ -685,7 +756,7 @@ describe("0.13's socket rules in the waiting room (F23a)", () => {
     await open({ mock: joinedMock({ registered: false }) });
     await run(12_000);
     expect(fake.connections).toHaveLength(1);
-    expect(navigation.replace.mock.calls).toEqual([[`/drop/?id=${TV}`]]);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/?code=${CODE}`]]);
   });
 
   // Outside telebirr nobody is registered (plan D4): the drop's page comes first, and no ticket goes (no session).
@@ -696,7 +767,7 @@ describe("0.13's socket rules in the waiting room (F23a)", () => {
       bridge: () => Object.assign(createMockTelebirr(), { isInTelebirr: () => false }),
     });
     await run(500);
-    expect(navigation.replace.mock.calls).toEqual([[`/drop/?id=${TV}`]]);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/?code=${CODE}`]]);
     expect(fake.connections).toHaveLength(0);
   });
 });
@@ -714,14 +785,14 @@ describe("round 1 fixes", () => {
     expect(navigation.replace).not.toHaveBeenCalled();
     release();
     await run(100);
-    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?id=${TV}`]]);
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?code=${CODE}`]]);
   });
 
   it("the live room's page is prefetched while the user waits (perf P1)", async () => {
     world();
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
     await open();
-    expect(navigation.prefetch).toHaveBeenCalledWith(`/drop/live/?id=${TV}`);
+    expect(navigation.prefetch).toHaveBeenCalledWith(`/drop/live/?code=${CODE}`);
   });
 
   it("the wallet is read alongside the drop, not after it (perf P3)", async () => {
@@ -755,30 +826,17 @@ describe("round 1 fixes", () => {
     expect(cardLine()).toBe("Checking your balance…");
     release();
     await run(50);
-    expect(cardLine()).toContain("covers 7 of 10 bids");
+    expect(cardLine()).toBe("Your ETB 75 covers 7 of your 10 bids");
   });
 });
 
-describe("the SMS reminder switch", () => {
-  it("shows /me's value and asks the server, with a new key per tap", async () => {
+describe("no SMS switch here (F29b D8: the board has none; the setting is in Settings)", () => {
+  it("the waiting room has no switch, and asks nothing of /me/preferences", async () => {
     world();
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
     const app = await open();
-    const sms = screen.getByRole("switch", { name: "Also remind me by SMS" });
-    expect(sms).toHaveAttribute("aria-checked", "false");
-    fireEvent.click(sms);
-    await run(600); // the answer, and the tap latch
-    expect(sms).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(sms);
-    await run(600);
-    expect(sms).toHaveAttribute("aria-checked", "false");
-    const keys = app.sent
-      .filter((request) => request.path === "/me/preferences")
-      .map((request) => request.idempotencyKey);
-    expect(keys).toHaveLength(2);
-    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
-    expect(keys[1]).toMatch(/^[0-9a-f-]{36}$/);
-    expect(keys[0]).not.toBe(keys[1]);
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(app.sent.some((request) => request.path === "/me/preferences")).toBe(false);
   });
 });
 

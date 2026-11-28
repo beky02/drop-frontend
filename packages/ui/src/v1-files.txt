@@ -9,7 +9,6 @@ apps/admin/app/login/page.tsx
 apps/admin/app/page.tsx
 apps/miniapp/app/claim/page.tsx
 apps/miniapp/app/drop/page.tsx
-apps/miniapp/app/drop/wait/page.tsx
 apps/miniapp/app/globals.css
 apps/miniapp/app/layout.tsx
 apps/miniapp/app/not-found.tsx
@@ -89,12 +88,6 @@ apps/miniapp/src/features/topup/topup-sheet.tsx
 apps/miniapp/src/features/topup/use-topup-flow.ts
 apps/miniapp/src/features/topup/use-topup.test.ts
 apps/miniapp/src/features/topup/use-topup.ts
-apps/miniapp/src/features/wait/leave-for.test.ts
-apps/miniapp/src/features/wait/leave-for.ts
-apps/miniapp/src/features/wait/readiness.test.ts
-apps/miniapp/src/features/wait/readiness.ts
-apps/miniapp/src/features/wait/wait-room.test.tsx
-apps/miniapp/src/features/wait/wait-screen.tsx
 apps/miniapp/src/features/welcome/consent-version.test.tsx
 apps/miniapp/src/features/welcome/consent-version.ts
 apps/miniapp/src/features/welcome/use-accept-consent.ts

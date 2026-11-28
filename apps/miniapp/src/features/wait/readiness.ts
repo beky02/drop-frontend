@@ -1,5 +1,6 @@
-// B1's readiness card (plan D6): what the rest of the drop can still cost against the balance, from core-ts only.
-import { cumulativeSpend, maxSpend } from "@drop/core-ts";
+// B1's readiness card (F07a D6), C5's "covers N of M" (F29b D4): what the rest of the drop can still cost against the
+// balance, from core-ts only.
+import { cumulativeSpend } from "@drop/core-ts";
 
 export interface ReadinessInput {
   /** The drop's ladder and entry fee (the snapshot's, else `GET /drops/{id}`). */
@@ -10,14 +11,16 @@ export interface ReadinessInput {
   bidsUsed: number;
   /** The DROP balance (`you`, else `GET /wallet`). */
   balanceSantim: number;
+  /** The most bids a player may place (`maxBids`, 0.13.14: snapshot, `you`, MyDropState); the ladder's length without it. */
+  maxBids?: number;
 }
 
 export interface Readiness {
-  /** Bids still to place: the ladder's length minus those used. */
+  /** Bids still to place: `maxBids` (else the ladder's length) minus those used. */
   readonly total: number;
   /** How many of them, in order, the balance pays for. */
   readonly covered: number;
-  /** `maxSpend − spent`: the most the rest of the drop can cost. */
+  /** What those bids cost: the most the rest of the drop can cost. */
   readonly remainingSantim: number;
   /** What the balance lacks for all of them; 0 when it covers them. */
   readonly neededSantim: number;
@@ -41,6 +44,7 @@ export function readiness({
   spentSantim,
   bidsUsed,
   balanceSantim,
+  maxBids = ladderSantim.length,
 }: ReadinessInput): Readiness | null {
   assertSantim("spentSantim", spentSantim);
   assertSantim("balanceSantim", balanceSantim);
@@ -48,8 +52,13 @@ export function readiness({
   // spend must be that total (the entry, before any bid), or its count and its amounts would disagree (money M2).
   const sofar = cumulativeSpend({ bidsUsed, entryFeeSantim, ladderSantim });
   if (spentSantim !== sofar) return null;
-  const remainingSantim = maxSpend(entryFeeSantim, ladderSantim) - spentSantim;
-  const total = ladderSantim.length - bidsUsed;
+  // The server's count: more bids than the ladder has fees, or fewer than already placed, adds up to nothing.
+  if (!Number.isSafeInteger(maxBids) || maxBids > ladderSantim.length || maxBids < bidsUsed) {
+    return null;
+  }
+  const remainingSantim =
+    cumulativeSpend({ bidsUsed: maxBids, entryFeeSantim, ladderSantim }) - spentSantim;
+  const total = maxBids - bidsUsed;
   let covered = 0;
   while (
     covered < total &&

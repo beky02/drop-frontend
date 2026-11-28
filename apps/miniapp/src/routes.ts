@@ -56,7 +56,7 @@ export const ROUTES = [
     path: "/drop/wait",
     titleKey: "waiting",
     // The visible h1 in every state, the exported HTML's included (F07a).
-    headingKey: "wait.title",
+    headingKey: "waitingRoom.title",
     frames: ["B1"],
     task: "F07a",
     needsDrop: true,
