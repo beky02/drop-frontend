@@ -1,9 +1,9 @@
 ---
 id: F29
 title: "Waiting room and result"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # split into F29a (the result) and F29b (the waiting room) at the plan gate, 28 Nov 2026
 depends_on: [F24, F25, F27] # F27: its use-share.ts; same lane, runs after it
-lane: B
+lane: A # the PM moved it from lane B (28 Nov 2026)
 backend: [B19, B21, B25]
 owns:
   - apps/miniapp/app/drop/wait/page.tsx
@@ -27,6 +27,9 @@ touches_api: true # true → contract-keeper (DropResult 0.13.0 fields, bid log 
 touches_security: false # true → security-reviewer (the winner's mask comes from the kit's MaskedPhone, F24)
 ---
 # F29 — Waiting room and result
+
+**Split (28 Nov 2026, at the plan gate; the lead's L, ~5–6 h):** F29a Result (G4) first, then F29b Waiting room (C5).
+The owner's answers that day are in both specs. This spec stays the source.
 
 **Design frames:** V2Waiting (C5), V2Result (G4 lost), D1Won, D3Cancelled, D4NoWinner (G4's other variants)  
 **Depends on:** F24 (kit, PrizeCard, SupportRow, ChecklistCard, `dateLine` with the Ethiopian date), F25 (`/config`,
