@@ -52,7 +52,7 @@ Owner's notes:
   rolling lane sessions (the PM messages a lane's session its next task), no 2-hour splits for screen tasks (split past
   ~4 h), `checkScreen()` and size-limit replace the `a11y-i18n` and `perf-budget` reviewers, light board closes, F20f
   dropped (its checks go to F24, F26, F27, F30, F36), a real-backend smoke e2e from F25 on.
-- **PM, 28 Nov 2026 (lanes):** lane A: F28b, then F31 (Winners, share); lane B: F30b, then F29. Contract 0.13.14 on main
+- **PM, 28 Nov 2026 (lanes):** lane A: F29 (waiting room, result), then F31 (Winners, share); lane B: F30b. Contract 0.13.14 on main
   since F37 (aa17b22); the real-backend smoke passes 8/8 (`make seed-drop` first).
 - **Owner's notes (28 Nov 2026, F30b):** no counts on My drops' tabs until the contract has totals; no "Reminder on" badge
   (no field); the empty state's "Join live" names the open live drop with its own fee, no button when none is open.
@@ -163,9 +163,9 @@ Owner's notes:
 | [F27a](F27a/spec.md) | The join's money logic: the tick, the 409 order, Retry-After, monotonic deadlines, V2's bar | — | F24, F25 | done |
 | [F27b](F27b/spec.md) | Detail, bid prices, join sheet, You're in (the screens) | — | F27a | done |
 | [F27c](F27c/spec.md) | You're in (C4) and the real-backend join flow | — | F27b | done |
-| [F28](F28/spec.md) | Live room V2 (F28a done; F28b open) | V2LiveJoined, V2Live, V2LiveLeading, V2LiveLoading, … | F27 | in_progress |
+| [F28](F28/spec.md) | Live room V2 (F28a, F28b done) | V2LiveJoined, V2Live, V2LiveLeading, V2LiveLoading, … | F27 | done |
 | [F28a](F28a/spec.md) | Live room V2: the room and the send | — | F27 | done |
-| [F28b](F28b/spec.md) | Live room V2: feedback and the demo panel | — | F28a | todo |
+| [F28b](F28b/spec.md) | Live room V2: feedback and the demo panel | — | F28a | done |
 | [F29](F29/spec.md) | Waiting room and result | V2Waiting, V2Result, D1Won, D3Cancelled, D4NoWinner | F24, F25, F27 | todo |
 | [F30](F30/spec.md) | Me, My drops, language (F30a done; F30b open) | V2Me, V2MeStates, V2MeLanguage, V2MyDrops, … | F26 | in_progress |
 | [F30a](F30a/spec.md) | Me (H0) and the language sheet; /settings goes | — | F26 | done |
