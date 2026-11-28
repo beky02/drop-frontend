@@ -476,8 +476,13 @@ test("the demo journey: Home → join → waiting room → live → result → H
   }
 
   // Back to Home, in-app: no longer live or starting soon, first under Recent winners; the balance is ETB 85 less
-  // what the user paid.
-  await page.getByRole("link", { name: "Back" }).click();
+  // what the user paid. The V2 result's Back goes to My drops (F29a: the board's V2MyDropsFinished, F30b's screen), so
+  // the phone's back takes the user home through this journey's own history (Home → Detail → You're in → the result),
+  // with no reload: the mock keeps the drop's state.
+  await expect(page.getByRole("link", { name: "Back" })).toHaveAttribute("href", /\/me\/drops\/?$/);
+  for (let step = 0; step < 6 && new URL(page.url()).pathname !== "/"; step += 1) {
+    await page.goBack();
+  }
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeAttached();
   // The AppHeader's WalletChip (F24b: V1 Home's own balance chip is gone).
   await expect(

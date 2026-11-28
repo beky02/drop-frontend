@@ -6,7 +6,8 @@
 
 **Files outside F29's first owns** (now in F29a's spec): `packages/api/src/mocks/areas/drops/**` (the result states'
 fixtures: F25b's area, not in flight), `e2e/live-backend.smoke.ts` (the result step), `lib/page-messages.ts` (the row), `packages/api/src/queries.test.ts`
-(its exhaustive key table gains `latestBids`, one line).
+(its exhaustive key table gains `latestBids`, one line), `e2e/live-demo.spec.ts` (F28b's demo journey: after the V2
+result its Back goes to My drops, the board's target, so the journey walks the phone's back to Home; no other edit).
 
 ## Understanding
 After a drop, every player opens one honest result at `/drop/result?code=`: who won and how (the winner's handle, the

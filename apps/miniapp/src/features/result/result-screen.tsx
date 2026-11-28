@@ -265,11 +265,12 @@ function Hero({
 }) {
   const t = useT("result");
   const dateLine = useDateLine();
-  const now = useNow(60_000) ?? Date.now();
+  // The shared minute ticker: "today" / "yesterday" move on with the day; none before it has ticked (hydration).
+  const now = useNow(60_000);
   const endedAt = result.endedAt ?? result.closedAt;
   const photo = drop.product.imageMedium ?? drop.product.image;
   let ended: string | null = null;
-  if (endedAt) {
+  if (endedAt && now !== null) {
     const plain = dateLine(endedAt, now);
     const full = dateLine(endedAt, now, { ethiopian: true });
     const ethiopian = full.startsWith(plain)

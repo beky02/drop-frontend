@@ -17,6 +17,7 @@ owns:
   - e2e/result.ts # V1 helpers: deleted or rewritten for the V2 states
   - e2e/result.spec.ts
   - e2e/live-backend.smoke.ts # the result step on drop-backend
+  - e2e/live-demo.spec.ts # the demo journey's way home: the V2 result's Back goes to My drops (F28b's spec; no other edit)
   - packages/ui/src/v1-files.txt # the deleted V1 files' lines only
   - e2e/v1-exempt.ts # the V1 result's rows only
   - docs/tasks/F29a/**
