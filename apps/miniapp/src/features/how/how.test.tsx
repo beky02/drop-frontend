@@ -92,7 +92,8 @@ describe("I1 How it works (F34 AC 4)", () => {
           { fromS: 0, resetS: 120, kind: "WARMUP" },
           { fromS: 600, resetS: 45, kind: "FINAL" },
         ],
-        maxSpendSantim: 2_750,
+        // Not the entry plus the ladder (ETB 27.50): the page shows /config's figure, whatever it is.
+        maxSpendSantim: 2_800,
       };
     });
     const [one, two, three] = steps();
@@ -111,7 +112,7 @@ describe("I1 How it works (F34 AC 4)", () => {
     expect(cost("Entry fee")).toBe("Entry feeETB 20");
     expect(cost("All 3 bids")).toBe("All 3 bidsETB 7.50");
     // The most a drop can cost is /config's own figure, never worked out here.
-    expect(cost("Most a drop can cost you")).toBe("Most a drop can cost youETB 27.50");
+    expect(cost("Most a drop can cost you")).toBe("Most a drop can cost youETB 28");
   });
 
   it("no /config answer: no numbers, the offline state with Try again", async () => {

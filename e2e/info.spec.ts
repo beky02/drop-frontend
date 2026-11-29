@@ -59,7 +59,10 @@ async function reachFairness(page: Page, locale: Locale, state: FairnessState) {
     await expect(page.getByText(copy.fairness.dayPending)).toBeVisible();
     return;
   }
-  await expect(page.getByRole("alert")).toHaveText(copy.fairness.dayFailed, { timeout: 15_000 });
+  // Its own alert (Next's route announcer is another, empty one).
+  await expect(page.getByRole("alert").filter({ hasText: copy.fairness.dayFailed })).toBeVisible({
+    timeout: 15_000,
+  });
 }
 
 for (const locale of LOCALES) {
