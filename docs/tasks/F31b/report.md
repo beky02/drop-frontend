@@ -13,15 +13,44 @@
 - **0.13.21's reminder**: "we'll remind you" / "We'll text you 15 minutes before" only while the start is > 15 min away.
 - **Where the risk is:** the share link and hrefs (built only by `share-link.ts`, encoded, https from a bare host); the
   sharer's handle never in a link or message; amounts from the API; the 503 copy; the 15-minute clock check.
-- **Owner's (pending):** Q1 where Share shows (built: SCHEDULED and paid only), Q2 the message's `{when}` (built: an
-  absolute start, the existing `startsAt` format). **Not done:** the waiting room's reminder line (lane-free follow-up).
+- **Owner's answers (29 Nov):** Q1 Share only on a scheduled drop (Detail, You're in), hidden live/paused/ended and on
+  the result (Copy link stays); Q2 an absolute day in the message (`shareDay`: "Fri, Nov 28, 7:30 PM"). A free drop has no
+  Share either (both approved lines name the entry). **Not done:** the waiting room's reminder line (follow-up).
 
 ## Automated gate (lean, before review)
 | check | result |
 |---|---|
-| `pnpm check` | PASS (30/30) |
-| mock build + `playwright --project=static` share, notifications, detail, live-socket | PASS 77/77 |
-| `pnpm smoke` (drop-backend :8000, `make seed-drop`, `DROP_PORT_BASE=4173`) | 12/13: the new inbox step FAILED — see Gaps |
+| `pnpm check` | PASS (30/30), main merged |
+| `pnpm build` (in the smoke) + `pnpm size` | PASS: `/drop` **281.18 kB** (+2.4 on F31a's), `/drop/joined` **271.22 kB** (+4.0), `/drop/result` 274.87 (+0.8), `/me/notifications` 266.64 (+0.7), `/drop/live` 282.46 (+0.6) |
+| mock build + `playwright --project=static` share, notifications, detail, live-socket | PASS 77/77; share + notifications again after the weekday 24/24 |
+| `pnpm smoke` (drop-backend :8000, `make seed-drop`, `DROP_PORT_BASE=4173`) | PASS **15/15**: the new inbox step (H3's live read; the seed's winner outbids the new account; the OUTBID notice in `GET /me/notifications` within ~1 s and on H3) after drop-backend restarted its worker (it ran pre-B22a code) |
+
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| F31 4 | PASS | `share-link.test.ts` (5), `share.test.tsx` (5): encoded links, no link/button without a code or a bare host or off-status, signed out without the sharer line, no share read, Copy link's status, the handle in neither |
+| F31 5 | PASS | `e2e/share.spec.ts`: 4 states × en, am; Share opens `?sheet=share`, Escape closes it with the focus on Share. The result's sheet dropped (Q1) |
+| F31 9 | PASS (lean) | the gate above; the final `pnpm verify` after the review fixes |
+| 1 | PASS | `drop-detail.test.tsx` › the tick gates Pay (body reaches the server; "Asked only on your first join"), acknowledged → no tick, ENTRY_FEE_ACK_REQUIRED → the tick; `use-join.test.tsx` (the body always sent when ticked) |
+| D8 | PASS | `join.test.ts` › the replay with or without the body; 422 before 404 |
+| D9 | PASS | `notification-row.test.tsx` › the refund line, 0 → no amount; the smoke's inbox step |
+| D10 | PASS | `sms-reminder.test.ts`, `joined-screen.test.tsx`, `drop-detail.test.tsx` › the T−15 promise |
+
+## Screens
+`e2e/screenshots/share-<detail|signed-out|copied|joined>-<en|am>.png`; the notifications states (existing spec) re-run
+with the refund line.
+
+## Self-review
+- Server is right: nothing optimistic; the share sheet reads the drop, `/config` and `/me` only.
+- Money: santim; `formatEtb` at render; the worth, the entry and the refund from the API; no new money line (the share
+  lines approved, `common.prizeWorth` and `notifications.refund` existing/approved).
+- Clock: the reminder rule on the server's now (core-ts `serverNowMs`); the preview's date line and the message's day in
+  Addis time.
+- Idempotency: the join's key unchanged; the tick's body travels with its key (review M2 tests green).
+- Privacy and security: hrefs only from `share-link.ts`, `encodeURIComponent`'d, https from a bare host; `target=_blank`
+  with `noopener noreferrer`; the sharer's handle never in a link or the message.
+- Static export: `?sheet=share` through `useSearchParams` in `<Suspense>`; no new route.
+- Copy: the `share` namespace from the handoff by script (am TODO(am-review)); the app names as names.
 
 ## Tests proven
 | Test | Broken to see it fail |
@@ -42,10 +71,15 @@
 | share › Copy link copies the link alone | the message copied too → 1 failed |
 | share › the worth from the API | the entry in its place → 1 failed |
 
+## Amharic lines derived (for the native review, TODO(am-review))
+By script from the handoff (`docs/handoff/i18n/am.json` `share.*`, samples → placeholders): `share.title`, `sub`, `seeL`,
+`when` "{when} · መግቢያ {entry}", `from` "ከ{handle} የተላከ", `opens`, `msgL`, `msg` "{when} በ{product} ጨረታ አብረን እንጫረት።
+መግቢያው {entry} ነው።", `copy`. From money-copy by script: `notifications.refund` "የ{product} ጨረታ ተሰርዟል · {refund} ወደ ቀሪ ሂሳብዎ
+ተመልሷል" (the amount formatted at render).
+
 ## Gaps
-- **The inbox on drop-backend (the PM's smoke step):** the seed's winner outbid the new account in the seeded live drop
-  (join 201, bid 201), but no OUTBID notice reached `GET /me/notifications` within 15 s; the winner's own inbox is empty
-  too. drop-backend's worker (`arq … --watch app`) has run since 28 Nov 22:08, before B22a's merge (29 Nov 00:05):
-  being checked (see the final report).
+- **The inbox on drop-backend:** the first smoke run found no notices at all: drop-backend's worker (`arq … --watch
+  app`) had run since before B22a's merge, and arq's watch mode never re-imports the code (told drop-backend's PM; its
+  stack was restarted at 01:51). After the restart: 15/15.
 - Whether telebirr's WebView hands `https://t.me`, `https://wa.me` and `sms:` links to the phone's apps is telebirr
   behaviour: not verified here.

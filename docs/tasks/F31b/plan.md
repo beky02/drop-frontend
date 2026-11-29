@@ -3,9 +3,10 @@
 **Auto-approved** (chain mode, lane A, 29 Nov 2026). Split from F31 at its plan gate. Board notes:
 `docs/tasks/F31b/boards.md` (§8: 19 ambiguities). The owner's answers so far (via the PM): `share.when` "{when} · entry
 {entry}" and `share.msg` "Join me in the {product} drop {when}. Entry is {entry}." approved (Amharic from the handoff,
-TODO(am-review)); SEC1 confirmed (a phone search never sent). **Asked (29 Nov), waiting:** Q1 where Share shows (the
-approved lines fit an upcoming drop only: proposal SCHEDULED only), Q2 the message's `{when}` (proposal: an absolute day,
-"Fri 28 Nov, 7:30 PM").
+TODO(am-review)); SEC1 confirmed (a phone search never sent). **Answered (the owner, 29 Nov, README):** Q1 Share only on
+a scheduled drop (Detail, You're in), hidden live, paused, ended and on the result (Copy link stays); Q2 the shared
+message gives an absolute day ("Fri 28 Nov, 7:30 PM"). Decided here on the same ground: a **free** scheduled drop has no
+Share either (both approved lines name the entry: "ETB 0" is never shown).
 
 **Done first, each its own commit:**
 - `5c97dae` the contract sync to drop-backend main's **0.13.21** (the PM: "whatever main has"; 0.13.19 the inbox,
@@ -33,22 +34,24 @@ row gets its approved refund amount (request 023, 0.13.19), and the 0.13.21 remi
   `result/components/share-card.tsx`; the bare-host check, https only, the code encoded) and `copyDropLink`. The result
   imports it from there; `share-card.tsx` keeps the card.
 - **D2 The sheet** `features/share/share-sheet.tsx` (kit `Sheet`, a modal dialog) at `?sheet=share`: Detail (`/drop`),
-  You're in (`/drop/joined`, "Invite a friend"), and the result if Q1 keeps it. Back/× closes it (the query param goes),
-  focus returns to Share (the dialog's own return). **Q1 pending**: the approved lines fit an upcoming drop only.
+  You're in (`/drop/joined`, "Invite a friend"); not the result (Q1: its Copy link stays). Back/× closes it (the query
+  param goes), focus returns to Share (the dialog's own return).
 - **D3 The preview** `features/share/components/share-preview.tsx` (boards §3–§5): prize art (`imageMedium ?? image`
   through `safePhoto`), "Prize worth ETB X" = existing `common.prizeWorth` + `referencePriceSantim` (no line when null),
-  `share.when` with the date line and the drop's own `entryFeeSantim` ("Free" → `home.free`-style existing word if 0 —
-  see D8), "`Me.handle` shared this with you" (signed in only; never in the link or the message, O25), "Opens in telebirr
+  `share.when` with the date line and the drop's own `entryFeeSantim` (always paid: D6), "`Me.handle` shared this with
+  you" (signed in only; never in the link or the message, O25), "Opens in telebirr
   · DROP".
-- **D4 The message**: a textarea prefilled from `share.msg` with `product.name`, `{when}` (**Q2 pending**: proposal an
-  absolute day) and the drop's entry; edits stay while the sheet is open; an emptied message sends the link alone.
+- **D4 The message**: a textarea prefilled from `share.msg` with `product.name`, `{when}` = an absolute day with its
+  weekday (Q2; a new `shareDay` format in `@drop/i18n`: "Fri, Nov 28, 7:30 PM" in en's own order) and the drop's entry;
+  edits stay while the sheet is open, a reopened sheet starts again from the prefill; an emptied message sends the link
+  alone.
 - **D5 Targets** (boards §6): Telegram `https://t.me/share/url?url=<link>&text=<msg>`, WhatsApp
   `https://wa.me/?text=<msg> <link>`, SMS `sms:?body=<msg> <link>`, each `encodeURIComponent`'d; Copy link copies the
   link alone (G4's rule) and says "Link copied" (`detail.copied`) as a status line inside the sheet (a toast would sit
   under the modal, boards §8.4); a failed write `detail.shareFailed`. Whether telebirr's WebView hands `t.me`, `wa.me`,
   `sms:` to apps is telebirr behaviour: not assumed, a Gap.
-- **D6 Share visibility**: only with a code and a `shareHost` that is a bare host (else no button, no link); signed out
-  too. 0.13.21 no longer marks `DropSummary.code`, so live mode shows it (F31's "until B19" is past). `use-share.ts`
+- **D6 Share visibility**: a SCHEDULED drop with a paid entry (Q1), with a code and a `shareHost` that is a bare host
+  (else no button, no link); signed out too. 0.13.21 no longer marks `DropSummary.code`, so live mode shows it (F31's "until B19" is past). `use-share.ts`
   (V1, unrouted `detail-screen.tsx`) moves onto `share-link.ts`: nothing calls `GET /drops/{id}/share`.
 - **D7 The join tick** (the sync review C6): `sendsAckIn` and `remembersTick` go (0.13.18's Retires): a ticked join
   always sends `{acknowledgeNonRefundable: true}`, "asked only on your first join" always shows; the stale "absent counts
@@ -69,7 +72,9 @@ row gets its approved refund amount (request 023, 0.13.19), and the 0.13.21 remi
 ## Design
 - `features/share/{share-link.ts, share-sheet.tsx, components/share-preview.tsx, use-share-sheet.ts}` + tests.
 - Mounts: `drop/drop-detail.tsx` (`Sheet` gains "share"; the Share button for everyone with a link),
-  `join/joined-screen.tsx` ("Invite a friend" opens it), `result/result-screen.tsx` (per Q1).
+  `join/joined-screen.tsx` ("Invite a friend" opens it); the result keeps its Copy link (its link from `share-link.ts`).
+- The targets' app names (Telegram, WhatsApp, SMS) are names, not i18n keys: the same in both languages (the handoff's
+  am keeps them in Latin script), and the i18n check wants Ethiopic in every am line.
 - Reads: `useConfig().links.shareHost`, the drop (already loaded), `meQuery` for the handle (signed in).
 - Copy: `packages/i18n/src/messages/share/{en,am}.json` from the handoff by script (the board's 13 keys; `share.when`,
   `share.msg` approved).
@@ -94,7 +99,7 @@ outside F31b's first owns (the PM's additions): `features/notifications/**`, `i1
 (the PM's 503 check), `e2e/{fake-live-code.ts, fake-live-server.ts, fake-live-server.test.ts}` and `playwright.config.ts`
 (main's regression), the sync's test fallout (`packages/api/src/{client,implemented}.test.ts`,
 `scripts/sync-contracts.test.mjs`), `docs/contract-requests/023-*.md`, `e2e/live-backend.smoke.ts` (the inbox),
-`drop/detail-bar.tsx` (D10).
+`drop/detail-bar.tsx` (D10), `packages/i18n/src/format.ts` (D4's `shareDay` format).
 
 ## Acceptance criteria → tests
 | AC | test | how |

@@ -1,7 +1,7 @@
 ---
 id: F31b
 title: "Share sheet (G6) and the join tick by entryFeeAcknowledged"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F31a]
 lane: A # split from F31 at its plan gate (28 Nov 2026)
 backend: [B19, B23]
@@ -29,6 +29,7 @@ owns:
   - e2e/{fake-live-code.ts,fake-live-server.ts,fake-live-server.test.ts}
   - playwright.config.ts
   - e2e/live-backend.smoke.ts
+  - packages/i18n/src/format.ts # the shared message's absolute day (`shareDay`; the owner's Q2)
 frames: ["V2Share"]
 touches_money: true # "Prize worth ETB X", the entry line in the preview and the message
 touches_live: false
