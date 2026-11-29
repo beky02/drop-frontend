@@ -642,9 +642,19 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     expect(tables.operations).toMatchObject({ "PUT /awards/{dropId}/photo-consent": "B23c" });
     expect(tables.operations).not.toHaveProperty("GET /me/notifications");
     expect(tables.properties).not.toHaveProperty("Me.unreadNotifications");
-    // 0.13.21 wrote DROP_STARTING (B22c): its value mark is gone; B22b's two (B22d since 0.13.24's split) and B25's stay.
+    // 0.13.21 wrote DROP_STARTING (B22c): its value mark is gone; B22b's two (B22f since 0.13.26's split) and B25's stay.
     expect(tables.values).not.toHaveProperty("Notification.type.DROP_STARTING");
-    expect(tables.values).toMatchObject({ "Notification.type.CLAIM_UPDATE": "B22d" });
+    expect(tables.values).toMatchObject({
+      "Notification.type.CLAIM_UPDATE": "B22f",
+      "Notification.type.DEMO_CREDIT": "B22f",
+    });
+    // 0.13.26 served Me's four fields (B22d part 1): their marks are gone; stats and onboarding read B22e.
+    for (const field of ["phoneMaskedOwn", "verification", "pendingClaim", "handleChangeableAt"])
+      expect(tables.properties).not.toHaveProperty(`Me.${field}`);
+    expect(tables.properties).toMatchObject({ "Me.stats": "B22e", "Me.onboarding": "B22e" });
+    // Its two pendings went (the opt-outs without consent); `Preferences`' smsReminders default reads B22e (review C3).
+    expect(pending.filter((entry) => entry.task === "B22d")).toEqual([]);
+    expect(pending).toContainEqual(expect.objectContaining({ at: "Preferences", task: "B22e" }));
     expect(tables.operations).not.toHaveProperty("PATCH /me/handle");
     expect(tables.operations).not.toHaveProperty("GET /winners");
     // 0.13.15 served the lobby (B21a): no WS message is marked. 0.13.17 served the pause's fields (B21b) and 0.13.18
@@ -659,7 +669,7 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     const generated = evaluate(committed);
     expect(generated.NOT_IMPLEMENTED).toEqual(tables);
     expect(generated.PENDING).toEqual(pending);
-    // F22c C1: a `$ref`'d body's component, so its marked fields gate the operation (PreferencesPatch, B22d).
+    // F22c C1: a `$ref`'d body's component, so its marked fields gate the operation (PreferencesPatch, B22e).
     expect(generated.REQUEST_BODY_SCHEMAS).toMatchObject({
       "PATCH /me/preferences": "PreferencesPatch",
     });

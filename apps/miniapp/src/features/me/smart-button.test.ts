@@ -2,7 +2,7 @@
 // money-copy §7); a leading or zero-bid live row never shows; nothing after 1 and 2 while top-ups are on (phase 2's
 // lines aren't approved); it waits for what it doesn't know yet.
 import { describe, expect, it } from "vitest";
-import { isDemoLow, smartButton, type SmartButtonInputs } from "./smart-button";
+import { isDemoLow, smartButton, waitsOnWinner, type SmartButtonInputs } from "./smart-button";
 
 type Row = NonNullable<SmartButtonInputs["activeRows"]>[number];
 let n = 0;
@@ -68,7 +68,12 @@ describe("smartButton (F30a AC1)", () => {
   it("1. a prize to claim comes first, even with an outbid live drop and a low balance", () => {
     expect(
       smartButton({ ...base, pendingClaim: claim, activeRows: [row()], balanceSantim: 0 }),
-    ).toEqual({ kind: "claim", dropId: claim.dropId, productName: "Air fryer, 3.5 L" });
+    ).toEqual({
+      kind: "claim",
+      dropId: claim.dropId,
+      productName: "Air fryer, 3.5 L",
+      status: "UNCLAIMED",
+    });
   });
 
   it("2. then a live drop the user bid in and was outbid in, over a low balance", () => {
@@ -132,10 +137,22 @@ describe("smartButton (F30a AC1)", () => {
     );
   });
 
-  it("pendingClaim not served yet (B22, undefined): no claim button", () => {
-    expect(smartButton({ ...base, pendingClaim: undefined })).toEqual({
-      kind: "find",
-      balanceSantim: 8500,
-    });
+  it("a claim waiting on DROP is still the claim's button, with its status, over an outbid live drop (0.13.26; review Q7)", () => {
+    expect(
+      smartButton({ ...base, pendingClaim: { ...claim, status: "CALLING" }, activeRows: [row()] }),
+    ).toMatchObject({ kind: "claim", status: "CALLING" });
+  });
+
+  it("waitsOnWinner: confirm the details or ask for a call back; the rest waits on DROP", () => {
+    expect(waitsOnWinner("UNCLAIMED")).toBe(true);
+    expect(waitsOnWinner("UNREACHABLE")).toBe(true);
+    for (const status of [
+      "DETAILS_CONFIRMED",
+      "CALLING",
+      "CALLBACK_REQUESTED",
+      "DELIVERY_AGREED",
+      "OUT_FOR_DELIVERY",
+    ] as const)
+      expect(waitsOnWinner(status), status).toBe(false);
   });
 });

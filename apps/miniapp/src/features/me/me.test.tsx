@@ -37,6 +37,7 @@ vi.mock("next/link", () => ({
 const NBSP = String.fromCharCode(160);
 const GALAXY = FIXTURE_IDS.galaxy;
 const LG_TV = FIXTURE_IDS.lgTv;
+const WON = FIXTURE_IDS.won;
 let lastMock: Mock | null = null;
 /** The operations the last opened page's mock served. */
 const mockOps = () => (lastMock?.log ?? []).map((entry) => entry.op);
@@ -96,13 +97,16 @@ describe("Me (F30a)", () => {
     expect(pageText()).not.toMatch(/\+?251\s?9\d{8}|\b09\d{8}\b/);
   });
 
-  it("without B22's own mask: the public mask, still never the number (AC3)", async () => {
-    const { mock } = await openMe({
-      prepare: (m) => {
-        delete m.db.me.phoneMaskedOwn;
-      },
-    });
-    expect(pageText()).toContain(mock.db.me.phoneMasked);
+  it("never the 2-digit mask others may see: the own number's, from GET /me (0.13.26, rule 9; F30e)", async () => {
+    const { mock } = await openMe();
+    expect(mock.db.me.phoneMasked).not.toBe(mock.db.me.phoneMaskedOwn);
+    // The profile card (the handle's section): the user's own mask. The 2-digit one is only named where the "Show my
+    // phone to others" switch says what others would see.
+    const card = (
+      screen.getByText(mock.db.me.handle).closest("section")?.textContent ?? ""
+    ).replaceAll(NBSP, " ");
+    expect(card).toContain(mock.db.me.phoneMaskedOwn);
+    expect(card).not.toContain(mock.db.me.phoneMasked);
   });
 
   it("Show my phone to others is off for a new account (the mock default, AC3)", async () => {
@@ -155,16 +159,58 @@ describe("Me (F30a)", () => {
 
   it("the smart button: a prize to claim comes first and leads to its claim (AC1 on screen)", async () => {
     const { mock } = await openMe();
-    const claim = mock.db.me.pendingClaim!;
+    const claim = { dropId: WON, productName: mock.db.drops[WON]!.product.name };
     const button = await screen.findByRole("link", { name: /Claim your prize/ });
     expect(button).toHaveAttribute("href", `/claim/?id=${claim.dropId}`);
     expect(button).toHaveTextContent(claim.productName);
   });
 
+  // The owner's lines per status (29 Nov 2026; money-copy.md): the claim pages' approved line, the product as the sub,
+  // the "1 prize to claim" badge only while the claim waits on the winner; the link is the claim's (F30e, 0.13.26).
+  const GROUPS = [
+    ["waiting on the winner: confirm", ["UNCLAIMED"], /^Claim your prize/, true],
+    ["waiting on the winner: a call back", ["UNREACHABLE"], /^We couldn't reach you/, true],
+    [
+      "waiting on DROP: the call",
+      ["DETAILS_CONFIRMED", "CALLING", "CALLBACK_REQUESTED"],
+      /^Our team will call you/,
+      false,
+    ],
+    [
+      "waiting on DROP: the delivery",
+      ["DELIVERY_AGREED", "OUT_FOR_DELIVERY"],
+      /^Delivery arranged/,
+      false,
+    ],
+  ] as const;
+  it.each(GROUPS)(
+    "the claim %s: its line, the product, the badge as the owner set it",
+    async (_group, statuses, line, badge) => {
+      for (const status of statuses) {
+        const { mock, view } = await openMe({
+          prepare: (m) => void (m.db.claims[WON]!.status = status),
+        });
+        const button = await screen.findByRole("link", { name: line });
+        expect(button, status).toHaveAttribute("href", `/claim/?id=${WON}`);
+        expect(button, status).toHaveTextContent(mock.db.drops[WON]!.product.name);
+        expect(screen.queryAllByText("1 prize to claim"), status).toHaveLength(badge ? 1 : 0);
+        view.unmount();
+      }
+    },
+  );
+
+  it("a claim status this app wasn't synced to: the claim's own line, never a broken Me (review Q6)", async () => {
+    await openMe({
+      prepare: (m) => void (m.db.claims[WON]!.status = "ON_HOLD" as unknown as "CALLING"),
+    });
+    const button = await screen.findByRole("link", { name: /^Claim your prize/ });
+    expect(button).toHaveAttribute("href", `/claim/?id=${WON}`);
+  });
+
   it("phase 1, no claim, nothing live: the balance covers the cheapest open drop → Find a drop", async () => {
     await openMe({
       prepare: (m) => {
-        m.db.me.pendingClaim = null;
+        for (const id of Object.keys(m.db.claims)) delete m.db.claims[id]; // no prize: Me.pendingClaim is derived from the claims (0.13.26)
         for (const id of Object.keys(m.db.myDrops)) delete m.db.myDrops[id];
       },
     });
@@ -178,7 +224,7 @@ describe("Me (F30a)", () => {
   it("phase 1, the balance under the cheapest open entry → Demo balance used up, to Help", async () => {
     await openMe({
       prepare: (m) => {
-        m.db.me.pendingClaim = null;
+        for (const id of Object.keys(m.db.claims)) delete m.db.claims[id]; // no prize: Me.pendingClaim is derived from the claims (0.13.26)
         for (const id of Object.keys(m.db.myDrops)) delete m.db.myDrops[id];
         m.db.wallet.balanceSantim = 0;
       },
@@ -193,7 +239,7 @@ const rowText = (name: RegExp) =>
   (screen.getByRole("link", { name }).textContent ?? "").replaceAll(NBSP, " ");
 /** No prize, nothing live to go back to: the phase-1 buttons decide. */
 const quiet = (m: Mock) => {
-  m.db.me.pendingClaim = null;
+  for (const id of Object.keys(m.db.claims)) delete m.db.claims[id]; // no prize: Me.pendingClaim is derived from the claims (0.13.26)
   m.db.leaders[GALAXY] = m.db.me.handle; // the user leads the live drop: not outbid
 };
 

@@ -17,15 +17,22 @@ type Row = Pick<
   "dropId" | "code" | "status" | "deadlineAt" | "product" | "mine"
 >;
 
+/** A claim's status as `Me.pendingClaim` carries it: never DELIVERED or FORFEITED (0.13.26). */
+export type ClaimStatus = NonNullable<Schemas["Me"]["pendingClaim"]>["status"];
+
+/** The statuses that wait on the winner (confirm the details, ask for a call back): Me's yellow badge (F30e). */
+export const waitsOnWinner = (status: ClaimStatus) =>
+  status === "UNCLAIMED" || status === "UNREACHABLE";
+
 export type SmartButton =
-  | { kind: "claim"; dropId: string; productName: string }
+  | { kind: "claim"; dropId: string; productName: string; status: ClaimStatus }
   | { kind: "outbid"; dropId: string; productName: string }
   | { kind: "demoLow" }
   | { kind: "find"; balanceSantim: number };
 
 export interface SmartButtonInputs {
-  /** `Me.pendingClaim`: the oldest prize waiting, `null` for none, `undefined` while the field isn't served (B22). */
-  pendingClaim: Schemas["Me"]["pendingClaim"] | undefined;
+  /** `Me.pendingClaim` (0.13.26): the one claim not ended (the one waiting on the winner first), `null` for none. */
+  pendingClaim: Schemas["Me"]["pendingClaim"];
   /** `GET /me/drops?tab=active`'s rows; `undefined` until they load (a failed read passes `[]`). */
   activeRows: readonly Row[] | undefined;
   /** `GET /wallet`'s balance; `undefined` until it loads. */
@@ -66,7 +73,12 @@ export function smartButton({
   demo,
 }: SmartButtonInputs): SmartButton | null {
   if (pendingClaim) {
-    return { kind: "claim", dropId: pendingClaim.dropId, productName: pendingClaim.productName };
+    return {
+      kind: "claim",
+      dropId: pendingClaim.dropId,
+      productName: pendingClaim.productName,
+      status: pendingClaim.status,
+    };
   }
   if (activeRows === undefined) return null;
   const outbid = activeRows.find(isOutbidLive);

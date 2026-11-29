@@ -71,8 +71,11 @@ export const PAGE_MESSAGES = {
   winners: { winners, fairness, result },
   /** `/claim`, `/claim/called`, `/claim/status` (F32b): H4–H6, and G7's V1 state (`claim.editPhone`). */
   claim: { claimConfirm, claimCallBack, claimStatus, claim },
-  /** `/me`: Me (F30a): its own lines, the smart button's, the nickname field's (`auth`, F30c's rename sheet). */
-  me: { me, meSmartButton, auth },
+  /**
+   * `/me`: Me (F30a): its own lines, the smart button's, the nickname field's (`auth`, F30c's rename sheet), and H6's
+   * steps the smart button names a claim by while it waits on DROP (`claimStatus`, F30e).
+   */
+  me: { me, meSmartButton, auth, claimStatus },
   /** `/me/drops`: My drops (F30b; its reused money lines are copied into `myDrops` from money-copy.md). */
   myDrops: { myDrops },
   /** `/me/wallet`: H1 (F34a), its Recent rows through H2's (`transactions`). */

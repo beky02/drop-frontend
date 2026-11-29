@@ -202,7 +202,7 @@ describe("awardQuery (F09)", () => {
     expect(claim).toMatchObject({
       dropId: id,
       status: "UNCLAIMED",
-      recipientName: "Selam Tesfaye",
+      recipientName: null, // a phone account types it (F30e)
     });
     expect(mock.log.map((entry) => [entry.op, entry.path, entry.authenticated])).toEqual([
       ["GET /awards/{dropId}", `/awards/${id}`, true],

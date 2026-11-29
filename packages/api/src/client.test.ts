@@ -15,7 +15,7 @@ const DROP_ID = "6f1c2a7e-3b4d-4c5e-8f90-1a2b3c4d5e6f";
 const me = {
   userId: "0d9b6c1e-5f3a-4b2c-9e8d-7a6f5e4d3c2b",
   handle: "Selam_42",
-  displayName: "Selam Tesfaye",
+  displayName: null, // a phone account (phase 1): no telebirr KYC name
   phoneMasked: "+251 9•• ••• •42",
   kycLevel: 1,
   consentVersion: "2026-11-19",
@@ -42,6 +42,11 @@ const me = {
   excludedUntil: null,
   freeTokens: 0,
   unreadNotifications: 0, // required since 0.13.19 (B22a)
+  // Required since 0.13.26 (B22d).
+  phoneMaskedOwn: "+251 9•• ••• 142",
+  verification: "SMS",
+  pendingClaim: null,
+  handleChangeableAt: "2026-11-20T09:00:00.000Z",
 } satisfies Schemas["Me"];
 const wallet = {
   balanceSantim: 8500,

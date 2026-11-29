@@ -2,6 +2,7 @@
 // money.
 import type { components } from "../../../schema";
 import { DAY, ETB, FIXTURE_IDS, HOUR, LADDER, MIN, type Sample } from "../sample";
+import type { StoredMe } from "../me/fixtures";
 
 type S = components["schemas"];
 
@@ -146,12 +147,11 @@ export function createDemoAccount({ at }: Pick<Sample, "at">) {
       labelOf: { kind: "demo" },
     },
   ];
-  const me = (sample: S["Me"]): S["Me"] => ({
+  const me = (sample: StoredMe): StoredMe => ({
     ...sample,
     limits: { ...sample.limits, todaySpentSantim: 0, monthSpentSantim: 0 },
     stats: { dropsJoined: 0, wins: 0, monthWins: 0 },
     onboarding: { dropJoined: false, checklistHidden: false },
-    pendingClaim: null,
     entryFeeAcknowledged: false,
   });
   return {
