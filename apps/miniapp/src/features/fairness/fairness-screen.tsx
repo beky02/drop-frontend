@@ -134,7 +134,7 @@ function Latest({ api }: { api: ApiClient }) {
   return (
     <div className="mb-s-4 flex flex-col gap-s-2 rounded-v2-card bg-paper p-s-5">
       <p className="text-caption font-bold text-text">{t("dayTitle", { date: dated(day) })}</p>
-      <code className="text-caption break-all text-text tabular-nums">
+      <code className="text-caption break-words text-text tabular-nums">
         {root.data.rootHash.match(/.{1,8}/g)!.join(" ")}
       </code>
       <p className="text-caption text-text-2">{t("codeNote")}</p>
