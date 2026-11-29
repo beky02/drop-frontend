@@ -47,7 +47,9 @@
 |---|---|
 | F12a Q6 | F25b's review decided no fees answer without its numbers, pinned by `help.test.tsx` "the opened drop's read failed: no entry-fee answer at all"; showing the question with an error would reverse that — a UX call for the owner if wanted |
 | free-entry M3 | unreachable: a not-joined read leaves the waiting room through its gate before Get ready renders |
-| F12a Q3 | F04g deletes the unrouted V1 Detail and `useV1DropId` |
+| F12a Q3 | `useV1DropId` serves only the unrouted V1 Detail, kept until the V1 Detail goes (the README's F36 row: "V1 Detail stays unrouted until F04g"; F04g's spec doesn't list it yet: a backlog row for the PM) |
+| F12a S3 | RoomStuck (the room's generic error with Try again; F12a L1 and now L2 lead to it) has no `checkScreen()` state: it is the G-state component, screenshot-checked elsewhere in both languages, and staging it needs a fake-server script answering the lobby to a joined user: a backlog row |
+| F12c note: snapshot ordering | the room relies on the gateway's order after a gap (drop-backend's hub buffers from the attach and reads the snapshot after it); no client guard needed while that holds |
 | F12a Q5 | correct today (the re-render comes from `useRoomUser`'s subscription) |
 | F12a M3 | both sums match golden rows; a mock can't import core-ts by the boundaries |
 | F12a L4 | the server decides on the tap; kept as a backlog row (F27b L6) |
@@ -61,3 +63,29 @@
 | free-entry M2 | `/config`'s default drop is set by operations; a free one would need the owner's lines |
 | free-entry design | the four free variants without a screenshot have en and am unit tests |
 | notes | Help's "today" and the inbox's first-frame "now" are day words only; stale screenshots and wait-replaced's copy are the PM's; the G-states' size is F39's |
+
+## Automated gate (lean, HEAD 2e860e8)
+| check | result |
+|---|---|
+| `pnpm check` | PASS |
+| `pnpm build`, `pnpm size` | PASS: largest route 284.12 kB (limit 290) |
+| area e2e (`build:mock`; live-room, detail, wait-room, result, notifications, home, my-drops, bid-log, claim, winners) | PASS, 316, no flaky |
+
+The join sheet's padding fix seen in `join-pay-am`: the last row clears the card's edge, and "ቢበዛ ETB 168" keeps together.
+
+## Review findings (one pass: spec, quality, live-clock, contract; fixes proven, not re-reviewed)
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| L1 | live-clock | MINOR (a regression of this task's own fix) | once a live socket's clock reached 0:00, going silent brought back a priced "Bid back" in My drops | fixed (439bb59): the verdict kept, keyed by the deadline; test red before, red again without the fix |
+| Q1, Q2 | quality | MINOR | the RoomBar boundary hid Back too; only the prize card's wrap was tested | fixed (439bb59): the boundary on the wallet chip alone; test red before (no Back), red again without the chip's boundary |
+| L2 | live-clock | MINOR | the stuck room's Try again showed no busy while the drop was read again | fixed (439bb59): `busy={drop.isFetching}` |
+| Q4, L3 | quality, live-clock | MINOR | the failed-read test passed with any number of reads; its comment said a refused read is retried | fixed (439bb59): one more read, then Try again again |
+| Q3 | quality | MINOR | Detail and You're in showed G3 for any lookup failure (the reverse of F12a Q2) | fixed (89f4c57): DropLookupError there too; test red before |
+| Q6 | quality | MINOR | `fairness-view.ts` was left as a one-line re-export | fixed (89f4c57): deleted, its test moved to `lib/addis-date.test.ts` |
+| Q5 | quality | MINOR | the date line's no-break is in the inbox row only; the shared `useDateLine` feeds winners and the waiting room | closed: changing the shared formatter changes every date line's text across many tests; the inbox is where the split was seen; a backlog row |
+| S1–S6 | spec | MINOR | two missing closed rows (F12a S3, the snapshot-ordering note); Q3's reason unsourced; the i18n files outside `owns`; plan drift; the status | fixed in the docs (this commit) |
+| C1 | contract | MINOR | the new contract check runs only with `money.demo` on | closed: the wallet answer is built from the same fields either way; asserted by value in `auth/handlers.test.ts` |
+| C2 | contract | MINOR | the NOT_AVAILABLE_YET branch can't fire under 0.13.25 (by-code is built) | closed: kept for a contract that marks it again; its test pins it |
+
+Notes: after lane B's 0.13.26 sync, the C7 check validates the new account's `Me`, which 0.13.26 changes (re-run then).
+

@@ -32,7 +32,7 @@ end clean.
 | F12a Q4, Q7, M2, L3; weak guards (F26a D5, D2; F27b D4); F12c money M1, C7 | test gaps | **fix**: the tests, each proven by a break |
 | F12c Q3, Q4 | dead fairness helpers; a misleading lint message | **fix** (cleanup) |
 | F12a Q3 | `useV1DropId` serves only the unrouted V1 Detail | close: F04g deletes the V1 Detail and its helper |
-| F12a Q5 | `useAnsweredHere` reads `dataUpdateCount` without its own subscription | close: correct today (its re-render comes from `useRoomUser`'s subscription), noted in the code |
+| F12a Q5 | `useAnsweredHere` reads `dataUpdateCount` without its own subscription | close: correct today (its re-render comes from `useRoomUser`'s subscription) |
 | F12a M3 | ladder sums by hand in the winners mock and the waiting room | close: both match golden rows (F12a's worked checks); a mock can't import core-ts by the boundaries |
 | F12a L4 | Detail's offset is 0 before the first pong | close for now: the server decides on the tap; kept as a backlog row (F27b L6) |
 | F12a C2 | the mock answers 401 to an expired token on `security: []` operations | close: mock-only (the server ignores Authorization there); the app refreshes and goes on |
@@ -51,12 +51,13 @@ No new state. The fixes that change a screen (Amharic splits, the sheet's paddin
 are seen in their existing e2e states' screenshots.
 
 ## Files
-The files each fixed row names: `features/live/{room-screen.tsx,room-state.ts}`, `features/help/help-screen.tsx`,
-`lib/use-drop-id.ts` and the pages that read it, `features/my-drops/use-overdue.ts`,
-`features/notifications/components/notification-row.tsx`, `features/wait/wait-screen.tsx`,
-`features/drop/drop-detail.tsx`, `features/join/join-sheet.tsx`, `features/fairness/fairness-view.ts`,
-`packages/api/src/mocks/areas/{winners,auth}/**`, `scripts/api-mode.mjs`, `packages/config/eslint.mjs`, their tests,
-and `e2e/{home,detail}*` for the weak guards.
+As built: `features/live/{room-screen.tsx,room-state.ts,components/room-bar.tsx}`, `lib/use-drop-id.ts`, the new
+`components/drop-lookup-error.tsx` and the seven pages that read a lookup (room, wait, result, bid-log, claim, Detail,
+You're in), `features/my-drops/use-overdue.ts`, `features/notifications/components/notification-row.tsx`,
+`features/join/join-sheet.tsx`, `features/fairness/{fairness-screen.tsx}` (the `fairness-view.ts` shim deleted, its test
+moved to `lib/addis-date.test.ts`), `packages/i18n/src/messages/{dropDetail,join,waitingRoom}` (a no-break space each),
+`packages/api/src/mocks/areas/{winners,auth}/**`, `packages/api/src/mocks/contract.test.ts`, `scripts/api-mode.mjs`,
+`packages/config/eslint.mjs`, their tests, and `e2e/home.spec.ts` (a weak guard and its hold).
 
 ## Acceptance criteria → tests
 | AC | evidence |

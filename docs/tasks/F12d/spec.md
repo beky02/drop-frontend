@@ -1,7 +1,7 @@
 ---
 id: F12d
 title: "F12a's and F12c's MINOR follow-ups: the real bugs and test gaps fixed, the rest closed"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 lane: A
 depends_on: [F12c, F40]
 frames: []
@@ -16,6 +16,7 @@ owns:
   - packages/api/src/mocks/contract.test.ts # C7
   - scripts/api-mode.{mjs,test.mjs} # SEC2
   - packages/config/eslint.mjs # Q4's message only
+  - packages/i18n/src/messages/{dropDetail,join,waitingRoom}/{en,am}.json # a no-break space only, no new copy (D2, the design note)
   - e2e/{home,drops,detail}* # weak guards
   - docs/tasks/F12d/**
 ---
