@@ -225,6 +225,13 @@ touch. Proposed for F12. Not decided yet.
 
 - [ ] **drop-backend B23 (F36's acceptance §5, §9):** the share card's link-preview image and the `/d/<code>` web page
   (og: meta on the share page) are drop-backend's, not the app's.
+- [ ] **→ lane A after F30d: sync 0.13.25 + the sign-in retry check** (drop-backend main cda591f, B21h part A; wording
+  only). `POST /auth/otp/verify` and `POST /auth/signup` answer a same-key repeat while the first runs with 503
+  `INTERNAL` + `Retry-After`; a same-key retry after a first that **succeeded** mints a fresh session or sign-up token
+  and voids the held one, so never retry once the first answer arrived; a double send with both 200/201 and 503 keeps
+  the 200/201. A sign-up that failed 409/422 leaves the token usable; a token another key used answers 400. A 503'd
+  verify counts as a check (429), never a wrong try. Check F33's A3/A4 retry logic and the auth mocks' 503 against it.
+  Request 020 stays `accepted` until B21j (the leave, the top-up).
 - [ ] **→ F30d: sync 0.13.24** (drop-backend main 6f05447, B22b part 1): `GET /me/drops` served (session, not consent);
   `MyDropRow.product.image` required (request 021 answered); 422 on another tab's, malformed or >200-char cursor;
   B22b's other rows now read B22d; a new B25 pending row `MyDropRow.postponedFromStartAt`. A 0.13.23 API answers 404,
@@ -577,6 +584,11 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
 - [ ] **Every V2 screen task (the PM) —** V1 folders sit beside handoff folders for one screen (`detail`/`dropDetail`,
   `how`/`howItWorks`, `wait`/`waitingRoom`, `live`/`liveRoom`, `claim`/`claimConfirm`/`claimStatus`, `settings`/`me`):
   each plan says which it fills and when the V1 one goes (`F21b` a11y-i18n note).
+- [ ] **F04g — delete the unrouted V1 Detail** (`features/drop/{detail-screen,detail-content}.tsx`, `features/join/join-sheets.tsx`,
+  `use-share.ts`, `drop-badge.tsx`, `use-sms-reminders.ts`) once its 158 money tests (join 47, kept-order 53,
+  money-actions 29, detail 22, refresh-handover 7: the top-up-then-join with the original key, rule 5) move to V2's
+  top-up path; with it go the 8 V1 ui components only it keeps (ActionBar, FeeTable, PhaseBadge, ProductPhoto,
+  Toast/ToastSlot, Switch, buttonClass). The PM, 29 Nov 2026 (F36 part 2, option a; F27b D4's two readings).
 - [ ] **F36's acceptance §8 → `checkScreen()`'s next edit:** no cut-off text and labels ≤ 2 lines; `checkScreen()`
   checks width only today.
 - [x] **06-acceptance §3's 1-minute reminder:** out (the owner, 29 Nov 2026); the contract has one in-app DROP_STARTING
