@@ -89,9 +89,10 @@ export interface SimulatedDrop {
   start(speed: SimSpeed): Promise<void>;
   /**
    * Before the start only (B25, ADR-F12; F25b): the start moves on by the lead and the drop stays SCHEDULED, its first
-   * start kept as `postponedFromStartAt`, entries carried over; WS `postponed` with the new `startAt`.
+   * start kept as `postponedFromStartAt`, entries carried over; WS `postponed` with the new `startAt`. False when there
+   * was nothing to postpone (no drop, or it already started: review L4).
    */
-  postpone(): void;
+  postpone(): boolean;
   /** Every timer cleared; resolves once the sends already queued are done (review Q1). */
   stop(): Promise<void>;
 }
@@ -745,7 +746,7 @@ export function createSimulatedDrop({
 
     postpone() {
       const r = run;
-      if (!r || r.closed || r.stage !== "scheduled") return;
+      if (!r || r.closed || r.stage !== "scheduled") return false;
       const nowMs = now();
       r.firstStartAtMs ??= r.startAtMs;
       r.startAtMs = Math.max(r.startAtMs, nowMs) + SIM_LEAD_S[r.speed] * 1000;
@@ -765,6 +766,7 @@ export function createSimulatedDrop({
       send(r, [message], nowMs);
       cancel(startTimer);
       startTimer = after(r.startAtMs - now(), () => beginLive(r));
+      return true;
     },
 
     get highestSeq() {

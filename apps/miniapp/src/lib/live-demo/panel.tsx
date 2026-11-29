@@ -392,7 +392,13 @@ export function LiveDemoPanel({ room = false }: { room?: boolean }) {
             </Choice>
             <Choice
               disabled={busy || sim?.stage !== "scheduled" || !sim.running}
-              onClick={() => void runSim("Simulated drop postponed", (drop) => drop.postpone())}
+              onClick={() =>
+                void runSim("Simulated drop postponed", (drop) => {
+                  // It may have started since the panel last looked (review L4): say so, not "postponed".
+                  if (!drop.postpone())
+                    throw new Error("The drop has already started: nothing to postpone.");
+                })
+              }
             >
               Postpone
             </Choice>

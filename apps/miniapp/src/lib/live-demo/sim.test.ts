@@ -397,10 +397,13 @@ describe("the simulated drop (F06g, F06h)", () => {
     await schedule();
     expect(await userJoins()).toBe(201);
     await run(10_000);
-    sim.postpone();
+    // The room holds the snapshot at this seq: a `postponed` at another seq would be a gap to the client (review L3).
+    const held = lastReply().find((message) => message.type === "snapshot")!.seq;
+    expect(sim.postpone()).toBe(true);
     await run(0);
     const moved = T0 + LEAD_MS; // the first start (T0), moved on by the lead
     const [postponed] = ofType("postponed");
+    expect(postponed!.seq).toBe(held);
     expect(postponed).toMatchObject({
       type: "postponed",
       startAt: new Date(moved).toISOString(),
@@ -436,7 +439,7 @@ describe("the simulated drop (F06g, F06h)", () => {
   it("Postpone does nothing once the drop is live", async () => {
     await start();
     await run(LEAD_MS + 1_000);
-    sim.postpone();
+    expect(sim.postpone()).toBe(false);
     await run(0);
     expect(ofType("postponed")).toHaveLength(0);
     expect(sim.state.stage).toBe("live");
