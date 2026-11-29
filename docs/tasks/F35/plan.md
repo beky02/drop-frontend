@@ -76,7 +76,11 @@ app's `@drop/practice` workspace dependency, 3 lockfile lines); `features/home/{
 `home-screen.test.tsx`, `get-started.test.tsx` (step 2 and the row's filter); `features/auth/welcome-screen.tsx` +
 test (the practice link); `how.test.tsx`, `me.test.tsx`, `my-drops.test.tsx` (their "hidden now" assertions turned
 into links); `packages/i18n/src/messages/{home,auth}/*` (`gs2`/`gs2s`, approved in money-copy; `auth.practice` from
-the handoff); `lib/page-messages.ts` (`practiceLive`, `story`). None is in `features/help/**` or support (F34c).
+the handoff); `lib/page-messages.ts` (`practiceLive`, `story`). The consent view (the owner's ask): `features/auth/consent-view.tsx` + test,
+`features/welcome/use-accept-consent.ts` (sends `config.consent.currentVersion`), `features/welcome/consent-version.ts`
++ its fingerprint test deleted; `e2e/{welcome.ts,welcome.spec.ts,session.spec.ts}` (the consent view's h1 and tick are
+A1's and A4's now; the version from the mock's fixtures), `e2e/routes.ts` (a comment). None is in `features/help/**` or
+support (F34c).
 
 `packages/practice/**`; `apps/miniapp/app/practice/{page,quiz/page,done/page,live/page}.tsx`, `app/story/page.tsx`;
 `features/practice/**` (tour-screen, practice-room, use-practice-round, practice-terms), `features/story/**`
@@ -93,7 +97,9 @@ points), `features/welcome/**`; `packages/i18n/src/messages/{practice,story,welc
 | 2 | boundaries lint; `practice-room.test.tsx` | no socket, no request on `/practice/live` |
 | 3 | `e2e/practice.spec.ts` | each state, en + am, offline, reduced motion in am |
 | 4 | `practice-room.test.tsx` | no balance, fee, wallet chip, top-up; the banner always |
-| 5 | `story.test.tsx` | Next, Skip, halves, close; unknown id → how; prices absent |
+| 5 | `story.test.tsx`; `home-screen.test.tsx` | Next, Skip, halves, close; unknown id → how; prices and claim absent from the row |
+| 3, 4 | `tour-screen.test.tsx` | the quiz's wrong-tap line and shake; Done's real-drop rows from `/config`, none without it |
+| owner | `consent-view.test.tsx` | V2's lines only; the version `/config` names is sent |
 | 6 | entry-point tests | each link to `/practice`, signed out |
 | 7 | gate | plan §4; F08b closes |
 
