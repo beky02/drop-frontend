@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.25) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.26) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -34,17 +34,13 @@ export const NOT_IMPLEMENTED = {
     "AdminDropRow.postponedFromStartAt": "B25",
     "Claim.showDeliveryPhoto": "B23c",
     "DropSummary.postponedFromStartAt": "B25",
-    "Me.handleChangeableAt": "B22d",
-    "Me.onboarding": "B22d",
-    "Me.pendingClaim": "B22d",
-    "Me.phoneMaskedOwn": "B22d",
-    "Me.stats": "B22d",
-    "Me.verification": "B22d",
+    "Me.onboarding": "B22e",
+    "Me.stats": "B22e",
     "MyDropState.bids": "B23b",
     "PATCH /admin/claims/{dropId} body.publicPhotoUrl": "B23c",
     "Phase.kind": "B26b",
-    "Preferences.homeChecklistHidden": "B22d",
-    "PreferencesPatch.homeChecklistHidden": "B22d",
+    "Preferences.homeChecklistHidden": "B22e",
+    "PreferencesPatch.homeChecklistHidden": "B22e",
   },
   /**
    * An enum value (`x-unimplemented-values`): `ErrorCode.ENTRY_FEE_ACK_REQUIRED`, `Problem.reason.TOO_SHORT`,
@@ -52,8 +48,8 @@ export const NOT_IMPLEMENTED = {
    */
   values: {
     "AdminApproval.action.postpone": "B25",
-    "Notification.type.CLAIM_UPDATE": "B22d",
-    "Notification.type.DEMO_CREDIT": "B22d",
+    "Notification.type.CLAIM_UPDATE": "B22f",
+    "Notification.type.DEMO_CREDIT": "B22f",
     "Notification.type.DROP_POSTPONED": "B25",
   },
   /** A WS message, by its `type`: `ws:lobby`, `ws:lobby.tick`. */
@@ -120,11 +116,6 @@ export const PENDING = [
     change: "set for a drop an admin postponed",
   },
   {
-    at: "PATCH /me/preferences",
-    task: "B22d",
-    change: "a patch that only turns these off works without the current consent",
-  },
-  {
     at: "POST /admin/drops/{dropId}/{action}",
     task: "B25",
     change:
@@ -132,7 +123,7 @@ export const PENDING = [
   },
   {
     at: "Preferences",
-    task: "B22d",
+    task: "B22e",
     change:
       "smsReminders on by default for accounts not made by sign-up (sign-up sets it from its switch)",
   },
@@ -146,12 +137,6 @@ export const PENDING = [
     task: "B21h",
     change:
       "a repeat while its key's first request runs answers 503 at once on the leave and the top-up too",
-  },
-  {
-    at: "openapi.yaml",
-    task: "B22d",
-    change:
-      "a preferences patch that only turns notices and the mask off works without the current consent",
   },
   {
     at: "ws:postponed",
