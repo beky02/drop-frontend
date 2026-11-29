@@ -31,8 +31,10 @@
 |---|---|
 | `pnpm check` | PASS |
 | e2e (static mock build): me, wallet, home, acceptance | PASS 119 before the review fixes |
-| **final `pnpm verify`** (main 9b7d5f1 merged, F12c in, under the lock) | **PASS** at 66bd2a7: check, build, size, live 31, static 911 + 1 flaky (F40's back.spec signed-out deep link: the code typed before A3 drew, `Received: "/login/code/"`; it passed on retry; the test now waits for A3: 72/72 on three repeats), dev 2 |
-| real-backend smoke (`make seed-drop`, `DROP_PORT_BASE=4173 pnpm smoke --grep-invert F32b`, drop-backend 0.13.26) | **PASS 19** (a fresh number; F32b left out): "Me shows +251 9•• ••• 745 and \"Verified by SMS\" from drop-backend"; F30c's rename in the sheet passed on the server's clock (Q1's fix against the real answer); F34a's wallet step with the required fields |
+| final `pnpm verify` before the sample-user change (main 9b7d5f1 merged, under the lock) | PASS at 66bd2a7: check, build, size, live 31, static 911 + 1 flaky (F40's back.spec signed-out deep link: the code typed before A3 drew, `Received: "/login/code/"`; it passed on retry; the test now waits for A3: 72/72 on three repeats), dev 2 |
+| e2e (static mock build) after the sample-user change: claim, me, acceptance, wallet | PASS 130 |
+| **final `pnpm verify`** (main 320d419 merged, the sample a phone account, under the lock) | **PASS** at 3e16b5b: check, build, size (every route under 290 KB, the largest 283.97 kB), live 31, static 912, dev 2; no flake |
+| **real-backend smoke** (`make seed-drop`, `DROP_PORT_BASE=4173 pnpm smoke --grep-invert F32b`, drop-backend 0.13.26) | **PASS 19** at 3e16b5b (a fresh number; F32b left out): "Me shows +251 9•• ••• 115 and \"Verified by SMS\" from drop-backend"; F30c's rename in the sheet on the server's clock; F34a's wallet step with the required fields |
 
 ## Acceptance criteria
 | AC | status | evidence |
@@ -40,7 +42,7 @@
 | 1 | MET | the sync commit f66f06e: 0.13.25 → 0.13.26 only (contract-keeper: byte-identical to drop-backend's); `pnpm check` |
 | 2 | MET | mock "Me on 0.13.26" (8), me.test (the 4 status groups, the own mask, an unknown status), wallet.test, handle-sheet.test, smart-button.test, each proven red; `e2e/me.spec.ts` `me-claim-calling` en + am through `checkScreen()` with the other Me states |
 | 3 | MET | "F30e: Me on drop-backend": the fresh phone account's own mask and "Verified by SMS" on Me, GET /me's four fields, no full number on the page |
-| 4 | MET | the final `pnpm verify` |
+| 4 | MET | the final `pnpm verify` at 3e16b5b (live 31, static 912, dev 2) |
 
 ## Screens
 `e2e/screenshots/me-claim-calling-{en,am}.png` (360×800): the claim waiting on DROP reads "Our team will call you"
