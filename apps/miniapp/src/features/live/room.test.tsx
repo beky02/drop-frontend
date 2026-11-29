@@ -527,6 +527,10 @@ describe("the live room from the server's state (F06a)", () => {
     await open();
     await run(500 + 1_000 + 2_000 + 4_000 + 500);
     expect(fake.subs(DROP)).toBe(5); // the first sub, the one at once, then 1, 2 and 4 s
+    // The last ask's answer gets its wait too: no error in the render that sent it.
+    expect(screen.queryByRole("button", { name: /try again/i })).toBeNull();
+    await run(4_000);
+    expect(fake.subs(DROP)).toBe(5);
     const retry = screen.getByRole("button", { name: /try again/i });
     expect(document.querySelector("button[data-state]")).toBeNull();
     expect(navigation.replace).not.toHaveBeenCalledWith(expect.stringContaining("sheet=join"));
