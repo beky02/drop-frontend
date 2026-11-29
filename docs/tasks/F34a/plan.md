@@ -95,7 +95,9 @@ Top-ups stay hidden in phase 1. `/wallet` goes.
   - `packages/ui/src/v1-files.txt`: the deleted `/wallet` page;
   - `e2e/smoke.spec.ts` and `e2e/welcome.spec.ts`: their `/wallet/` visits move to `/me/wallet/`;
   - `e2e/session.spec.ts`: its log counts the session's own requests (the real wallet page reads more than the old
-    placeholder did).
+    placeholder did);
+  - `e2e/live-backend.smoke.ts`: F34a's real-backend test (H1 and H2 for the smoke's new account), after F32b's
+    pattern.
 
 ## Acceptance criteria → tests
 | AC | test | how |

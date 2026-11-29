@@ -37,15 +37,23 @@
 | size | PASS: `/me/wallet` 264.56 kB, `/me/transactions` 265.72 kB; the largest route 282.26 kB | `pnpm size` |
 | e2e | PASS 208 (wallet and transactions × en, am; session, smoke, welcome, routes, messages) | `pnpm build:mock && playwright test --project=static --grep …` |
 
+## Final gate (after review, main merged: F31a, contract 0.13.18; under the verify lock)
+| check | result | command |
+|---|---|---|
+| unit, golden, i18n, contract types, Prettier, lint | PASS: miniapp 1,491, api 1,638, ui 785, live 237, core-ts 179, config 59, i18n 36, telebirr 15, root 181 | `pnpm check` (in `pnpm verify`) |
+| static build, size | PASS: `/me/wallet` 265.17 kB (+0.61), `/me/transactions` 266.46 kB (+0.74); the largest route 282.56 kB | `pnpm verify` |
+| e2e | PASS: live 35, static 813 (`live-socket.spec.ts` 3/3 passed here), dev 2 | `pnpm verify` (exit 0) |
+| real-backend smoke | 14 passed, 1 failed. F34a's new test passes: H1 "ETB 988" with Demo money from `GET /wallet`, H2 today first with the sign-up's `rowDemo` row, a search by the bid's reference (`DRP-GNZPK-B01`) finding that row, and the Bids chip sending `group=BID`. The failure is F32b's claim test: drop-backend answers 429 RATE_LIMITED ("too many codes for this number") to the seed winner's OTP request, a number every lane's smoke uses. It isn't F34a code | `make seed-drop`, then `DROP_PORT_BASE=4173 pnpm run build && npx playwright test -c playwright.smoke.config.ts` |
+
 ## Acceptance criteria
 | AC | status | evidence |
 |---|---|---|
 | 1 F34 AC 1 | met | `wallet.test.tsx` 10/10: the balance formatted once; Hide balance masks it and survives a remount; no preset, top-up or PIN with `flags.topup` off; `waitingTopupSantim` never added; Verified by SMS only with `Me.verification` SMS; signed out, no balance |
 | 2 F34 AC 2 | met | `ledger-groups.test.ts` 7/7: the bid fold and its sum; another drop breaks it; the refund fold (entry + N bids) only with its entry refund; Addis days |
 | 3 F34 AC 3 + label + 422 | met | `transactions.test.tsx` 18/18: a chip sets `?group=` and the request; the search sets `?q=` after 400 ms, trimmed; a `?q=` fills the field; text the contract can't take is never sent; a 422 on the search reads no results; a 422 on Show more keeps the rows; Show more sends the cursor; OTHER reads the server's label; the refund fold's strings; exact day headings, am's Ethiopian date |
-| 4 F34 AC 7 (H1, H2) | met | `e2e/wallet.spec.ts`: 14 states × en, am, each ending in `checkScreen()` (final verify below) |
+| 4 F34 AC 7 (H1, H2) | met | `e2e/wallet.spec.ts`: 14 states × en, am, each ending in `checkScreen()` (the final verify); the real-backend smoke's F34a test |
 | 5 `/wallet` not found | met | `e2e/wallet.spec.ts` "/wallet/ is the not-found page (F34a AC 5)"; the page and its route row deleted |
-| 6 gate | met | the gate tables (lean, before review; final verify below). F10c is already `superseded` |
+| 6 gate | met | the gate tables (lean before review, final after). F10c is already `superseded` |
 
 ## Self-review
 - **Server is right:** nothing optimistic. The balance and every row are the API's, and the toggle only masks the
