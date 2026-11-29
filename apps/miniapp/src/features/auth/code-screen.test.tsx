@@ -263,6 +263,18 @@ describe("A3 (F33 AC 4)", () => {
     ).toBeInTheDocument();
   });
 
+  it("Call me with the code asks for a voice code for the same number (06-acceptance §1; F36)", async () => {
+    mock.db.config.otp.voice = true;
+    const { sent } = await open();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    fireEvent.click(await screen.findByRole("button", { name: /Call me with the code/ }));
+    await waitFor(() =>
+      expect(
+        sent.filter((r) => r.path === "/auth/otp/request").map((r) => JSON.parse(r.body)),
+      ).toContainEqual(expect.objectContaining({ phone: OWN_PHONE, channel: "voice" })),
+    );
+  });
+
   it("no number in the tab (a reload elsewhere): back to A2", async () => {
     await openScreen((deps) => <CodeScreen {...deps} />, {
       insideTelebirr: false,

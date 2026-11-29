@@ -95,6 +95,37 @@ describe("V2 Home (F26a)", () => {
     ).toBeInTheDocument();
   });
 
+  it("live drops come before upcoming ones, and upcoming ones by their start, soonest first (06-acceptance §2; F36)", async () => {
+    await openHome((mock) => {
+      const lgTv = mock.db.drops[FIXTURE_IDS.lgTv]!;
+      const at = (minutes: number) =>
+        new Date(Date.parse(lgTv.startAt) + minutes * 60_000).toISOString();
+      // Two more upcoming drops, added out of order: one after the LG TV, one before it.
+      const clone = (id: string, name: string, startAt: string) => {
+        mock.db.drops[id] = {
+          ...structuredClone(lgTv),
+          id,
+          code: `DR-${id.slice(-5).toUpperCase()}`,
+          startAt,
+          product: { ...structuredClone(lgTv.product), name },
+        };
+      };
+      clone("00000000-0000-4000-8000-0000000b0001", "Later Watch", at(120));
+      clone("00000000-0000-4000-8000-0000000b0002", "Sooner Phone", at(-10));
+    });
+    const live = screen.getByRole("region", { name: /Live now/ });
+    const soon = screen.getByRole("region", { name: /Starting soon/ });
+    expect(live.compareDocumentPosition(soon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const names = within(soon)
+      .getAllByRole("article")
+      .map((card) => card.textContent ?? "");
+    // The soonest HOME_UPCOMING (2): the one added last but starting first leads; the later one waits for Drops.
+    expect(names).toHaveLength(HOME_UPCOMING);
+    expect(names[0]).toContain("Sooner Phone");
+    expect(names[1]).toContain("LG");
+    expect(names.join(" ")).not.toContain("Later Watch");
+  });
+
   it("a first visit shows Get started above Your drops and the stories", async () => {
     await openHome((mock) => {
       mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };

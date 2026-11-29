@@ -1,4 +1,5 @@
 // F33 AC 2: A2 on the app's wiring against the shared mock — what is sent, where the number goes, and each 429's wait.
+import { OWN_PHONE } from "@drop/api/mocks";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -53,6 +54,28 @@ describe("A2 (F33 AC 2)", () => {
     expect(loginState.read()?.phone).toBe("+251911234142");
     expect(window.location.href).not.toMatch(/911|234|142/);
     expect(navigation.push.mock.calls.flat().join(" ")).not.toMatch(/911|234|142/);
+  });
+
+  it("a number with an account and one without: the same request, the same answer, the same screen, both on to A3 — nothing tells them apart before the code (06-acceptance §1; F36)", async () => {
+    const seen: { status: number | "NETWORK"; stored: string[]; text: string }[] = [];
+    for (const typed of [OWN_PHONE.slice(-9), "911234567"]) {
+      const view = await open();
+      fireEvent.change(field(), { target: { value: typed } });
+      fireEvent.click(send());
+      await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/login/code"));
+      const { phone: _phone, ...times } = loginState.read() ?? {};
+      seen.push({
+        status: requests().at(-1)!.status,
+        stored: Object.keys(times).sort(),
+        // A2's words once sent, with the number itself taken out.
+        text: (document.body.textContent ?? "").replace(/[\d\s]+/g, " "),
+      });
+      view.view.unmount();
+      navigation.push.mockReset();
+      window.sessionStorage.clear();
+    }
+    expect(seen[0]).toEqual(seen[1]);
+    expect(seen[0]!.status).toBe(202);
   });
 
   it("a short number shows the red line once the field is left (the board's 91234), and not while typing", async () => {
