@@ -300,7 +300,8 @@ describe("GET /me/drops by 0.13.24's rules (F30d)", () => {
       bidsUsed: 2,
       spentSantim: tv.entryFeeSantim + LADDER[0]! + LADDER[1]!,
     };
-    if (closedAt) mock.db.results[id] = { ...structuredClone(mock.db.results[lost]!), dropId: id, closedAt };
+    if (closedAt)
+      mock.db.results[id] = { ...structuredClone(mock.db.results[lost]!), dropId: id, closedAt };
     return id;
   };
 
@@ -308,7 +309,8 @@ describe("GET /me/drops by 0.13.24's rules (F30d)", () => {
     for (const tab of ["active", "finished"]) {
       const { items } = await unwrap(page({ tab }));
       expect(items.length).toBeGreaterThan(0);
-      for (const row of items) expect(row.product.image).toBe(mock.db.drops[row.dropId]!.product.image);
+      for (const row of items)
+        expect(row.product.image).toBe(mock.db.drops[row.dropId]!.product.image);
     }
   });
 
