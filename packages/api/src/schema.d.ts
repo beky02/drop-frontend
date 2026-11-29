@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.22) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.23) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -962,7 +962,7 @@ export interface paths {
         get?: never;
         /**
          * Change daily/monthly limits (lower = immediate, raise = after 24 h)
-         * @description A value at or below the current limit applies at once and cancels a pending raise of that limit. A higher value becomes `pending*` and applies at `pendingEffectiveAt` (24 h later). Both limits share one `pendingEffectiveAt`, so a new raise restarts the wait for any pending raise. A raise to a value at or below the one already pending keeps the existing time. The maximums are the defaults (ETB 300/day, ETB 2,000/month). **Safer play off (phase 1):** while the server's safer-play setting is off (`flags.saferPlay: false`), this answers 409 `FLAG_OFF` and joins and bids check no limits (spend is still counted). Until B20c it is always on.
+         * @description A value at or below the current limit applies at once and cancels a pending raise of that limit. A higher value becomes `pending*` and applies at `pendingEffectiveAt` (24 h later). Both limits share one `pendingEffectiveAt`, so a new raise restarts the wait for any pending raise. A raise to a value at or below the one already pending keeps the existing time. The maximums are the defaults (ETB 300/day, ETB 2,000/month). **Safer play off (phase 1, B20c):** while the server's safer-play setting is off (`flags.saferPlay: false`), this answers 409 `FLAG_OFF` and changes nothing, and joins and bids check no limits (spend is still counted).
          */
         put: {
             parameters: {
@@ -993,7 +993,7 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthenticated"];
                 403: components["responses"]["ConsentRequired"];
-                /** @description FLAG_OFF (safer play is switched off, `GET /config` `flags.saferPlay`; phase 1) */
+                /** @description FLAG_OFF (safer play is switched off, `GET /config` `flags.saferPlay`; phase 1): nothing changed or stored. A response stored with this key while it was on is returned instead (a replay answers first). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1033,7 +1033,7 @@ export interface paths {
         put?: never;
         /**
          * Take a break or self-exclude (F5)
-         * @description 24h, 7d and 30d are breaks; 6m is the 6-month self-exclusion (6 calendar months, Addis time). A break never shortens an existing one (`breakUntil` is the later of the two) and can't be ended early. While it lasts, join, bid and a new top-up return 409 `ON_BREAK` with `breakUntil`, and a replayed top-up hands out no payment sheet. **Safer play off (phase 1):** while the server's safer-play setting is off, this answers 409 `FLAG_OFF` and no break or self-exclusion can start (an exclusion set by DROP operations, `excludedUntil`, still applies). Until B20c it is always on.
+         * @description 24h, 7d and 30d are breaks; 6m is the 6-month self-exclusion (6 calendar months, Addis time). A break never shortens an existing one (`breakUntil` is the later of the two) and can't be ended early. While it lasts, join, bid and a new top-up return 409 `ON_BREAK` with `breakUntil`, and a replayed top-up hands out no payment sheet. **Safer play off (phase 1, B20c):** while the server's safer-play setting is off, this answers 409 `FLAG_OFF` and no break or self-exclusion can start (an exclusion set by DROP operations, `excludedUntil`, still applies). A break or self-exclusion taken while it was on then no longer stops a join or a bid (no `ON_BREAK`, ADR-021 §6); a new top-up still answers `ON_BREAK` until it ends.
          */
         post: {
             parameters: {
@@ -1067,7 +1067,7 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthenticated"];
                 403: components["responses"]["ConsentRequired"];
-                /** @description FLAG_OFF (safer play is switched off, `GET /config` `flags.saferPlay`; phase 1) */
+                /** @description FLAG_OFF (safer play is switched off, `GET /config` `flags.saferPlay`; phase 1): nothing changed or stored. A response stored with this key while it was on is returned instead (a replay answers first). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1821,7 +1821,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description Rejected; never charged. Checked in this order, and the first that applies is the code: NOT_LIVE (not LIVE: not started, paused or over) | TOO_LATE (with lateByMs: how long after the deadline the server decided) | ALREADY_LEADING | NOT_REGISTERED (not registered in the drop, or the registration was refunded) | NO_BIDS_LEFT (all `maxBids` bids used: the ladder's length) | FEE_CHANGED (expectedBidNumber isn't the next bid number: the UI showed a stale fee; refresh `GET /drops/{dropId}/me`) | EXCLUDED | ON_BREAK (with breakUntil) | INSUFFICIENT_FUNDS (with shortfallSantim) | LIMIT_REACHED_DAILY | LIMIT_REACHED_MONTHLY. FLAG_OFF (paid bidding is switched off, whatever `useFreeToken` says) is checked before all of these and again when the fee is paid; while a flag is off it may answer even for a drop that doesn't exist. A retry with the same Idempotency-Key returns this stored response again. */
+                /** @description Rejected; never charged. Checked in this order, and the first that applies is the code: NOT_LIVE (not LIVE: not started, paused or over) | TOO_LATE (with lateByMs: how long after the deadline the server decided) | ALREADY_LEADING | NOT_REGISTERED (not registered in the drop, or the registration was refunded) | NO_BIDS_LEFT (all `maxBids` bids used: the ladder's length) | FEE_CHANGED (expectedBidNumber isn't the next bid number: the UI showed a stale fee; refresh `GET /drops/{dropId}/me`) | EXCLUDED | ON_BREAK (with breakUntil) | INSUFFICIENT_FUNDS (with shortfallSantim) | LIMIT_REACHED_DAILY | LIMIT_REACHED_MONTHLY. While safer play is off, ON_BREAK and LIMIT_REACHED_* are never decided (EXCLUDED is; a decision stored before still replays). FLAG_OFF (paid bidding is switched off, whatever `useFreeToken` says) is checked before all of these and again when the fee is paid; while a flag is off it may answer even for a drop that doesn't exist. A retry with the same Idempotency-Key returns this stored response again. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -3838,7 +3838,8 @@ export interface paths {
          *     - `responsible_play`: `daily_limit_refused_users` and `monthly_limit_refused_users` (distinct users with a bid
          *       refused by that limit), and `daily_limit_refused_users_bp` and `monthly_limit_refused_users_bp`, their
          *       share of the users who tried to bid (accepted or refused); `breaks_started.24h`, `.7d`, `.30d` and
-         *       `self_exclusions_started` (6 months); `top1pct.users` and `top1pct.share_bp`, `top5pct.users` and
+         *       `self_exclusions_started` (6 months) (all 0 while safer play is off: nothing is refused or started);
+         *       `top1pct.users` and `top1pct.share_bp`, `top5pct.users` and
          *       `top5pct.share_bp`: the top ceil(n × p) spenders by net fees and their share of `spenders_net_santim`
          *       (PRD §7.2). That total leaves out users whose net is 0 or below (a refund this month of an earlier
          *       month's fee), so it can exceed `fees.net_santim`.
@@ -4293,7 +4294,9 @@ export interface components {
         Limits: {
             dailyLimitSantim: number;
             monthlyLimitSantim: number;
+            /** @description May be above dailyLimitSantim while safer play is off (counted, not limited, B20c) */
             todaySpentSantim: number;
+            /** @description May be above monthlyLimitSantim while safer play is off (counted, not limited, B20c) */
             monthSpentSantim: number;
             pendingDailyLimitSantim: number | null;
             pendingMonthlyLimitSantim: number | null;
@@ -4330,7 +4333,7 @@ export interface components {
             limits: components["schemas"]["Limits"];
             /**
              * Format: date-time
-             * @description End of a break or of the 6-month self-exclusion (both from POST /me/break), while in the future. Join, bid and a new top-up answer 409 ON_BREAK until then, and a replayed top-up has no payment sheet.
+             * @description End of a break or of the 6-month self-exclusion (both from POST /me/break), while in the future. Join, bid and a new top-up answer 409 ON_BREAK until then, and a replayed top-up has no payment sheet; while safer play is off (`GET /config` `flags.saferPlay`), join and bid don't (B20c).
              */
             breakUntil: string | null;
             /**
@@ -4649,6 +4652,7 @@ export interface components {
              * @description Deprecated (0.13.0, paid bids only): always 0 (0.13.2)
              */
             freeTokens: number;
+            /** @description May be above dailyLimitSantim while safer play is off (counted, not limited, B20c) */
             todaySpentSantim: number;
             dailyLimitSantim: number;
             /** @description Paid top-ups waiting for room under the cap (`TopupOrder.notCreditedReason`). Not in balanceSantim and can't be spent yet: show it as "paid, waiting". Each is added whole, automatically, normally within about 10 seconds of the balance having room for it, longer under load: don't promise a time. One that telebirr reported refunded from its side is never added: it takes up no room, but still shows here until finance settles it (no tool does that yet: show "contact support"). */
@@ -4944,7 +4948,7 @@ export interface components {
                 topup: boolean;
                 /** @description PAID_BIDDING_ENABLED */
                 paidBidding: boolean;
-                /** @description false in phase 1: no limits, breaks, self-exclusion or reality check (their screens are hidden) */
+                /** @description false in phase 1: no limits, breaks, self-exclusion or reality check (their screens are hidden). While false, `PUT /me/limits` and `POST /me/break` answer 409 FLAG_OFF, and joins and bids never answer ON_BREAK or LIMIT_REACHED_* (a new top-up still answers ON_BREAK for a break taken before) */
                 saferPlay: boolean;
             };
             money: {
