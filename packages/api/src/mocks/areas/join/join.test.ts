@@ -134,6 +134,37 @@ describe("the join's body (F27a, review C2)", () => {
     expect((await result.json()).code).toBe("VALIDATION");
     expect((await me()).entryFeeAcknowledged).toBe(false);
   });
+
+  it("a bad body on a drop that doesn't exist is 422, not 404 (0.13.18: a 422 before a 404; the sync review C5)", async () => {
+    const result = await fetch(
+      `${MOCK_BASE_URL}/drops/d0000000-0000-4000-8000-00000000dead/registrations`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer mock-access-token",
+          "Content-Type": "application/json",
+          "Idempotency-Key": newIdempotencyKey(),
+        },
+        body: JSON.stringify({ acknowledgeNonRefundable: false }),
+      },
+    );
+    expect(result.status).toBe(422);
+  });
+
+  it("a retry with the same key gets the stored answer with the body or without it (the contract's join exception; C4)", async () => {
+    mock.db.me.entryFeeAcknowledged = false;
+    const key = newIdempotencyKey();
+    const send = (acknowledge: boolean) =>
+      api.POST("/drops/{dropId}/registrations", {
+        params: { path: { dropId: lgTv }, header: idempotencyHeader(key) },
+        ...(acknowledge ? { body: { acknowledgeNonRefundable: true as const } } : {}),
+      });
+    const first = await send(true);
+    expect(first.response.status).toBe(201);
+    const again = await send(false); // the same key, the body left out: the stored 201, not 422
+    expect(again.response.status).toBe(201);
+    expect(again.data).toEqual(first.data);
+  });
 });
 
 describe("the one-time tick (F27a)", () => {

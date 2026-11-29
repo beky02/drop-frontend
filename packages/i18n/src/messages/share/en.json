@@ -1,1 +1,11 @@
-{}
+{
+  "title": "Share this drop",
+  "sub": "No rewards. Just bring a friend who'd love this prize.",
+  "seeL": "Your friend will see",
+  "when": "{when} · entry {entry}",
+  "from": "{handle} shared this with you",
+  "opens": "Opens in telebirr · DROP",
+  "msgL": "Message",
+  "msg": "Join me in the {product} drop {when}. Entry is {entry}.",
+  "copy": "Copy link"
+}

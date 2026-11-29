@@ -65,7 +65,7 @@ async function open(
     mocked: true,
     locale,
     copy: PAGE_MESSAGES.drop,
-    route: (deps) => <DropDetailRoute api={deps.api} session={deps.session} sendsAck />,
+    route: (deps) => <DropDetailRoute api={deps.api} session={deps.session} />,
     ...(delay ? { delay } : {}),
   });
   await run(300);
@@ -82,6 +82,8 @@ describe("Detail's join sheet (F27b)", () => {
     });
     const pay = within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" });
     expect(pay).toHaveAttribute("aria-disabled", "true");
+    // The server records the tick (0.13.18): asked only on the first join, said always (the gate went, review C6).
+    expect(within(sheet()).getByText("(Asked only on your first join.)")).toBeInTheDocument();
     fireEvent.click(within(sheet()).getByRole("checkbox", { name: /Entry fees aren't refunded/ }));
     expect(pay).not.toHaveAttribute("aria-disabled", "true");
     fireEvent.click(pay);
@@ -417,6 +419,27 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
     await run(1000);
     expect(reads()).toBeGreaterThan(before);
     expect(screen.getByText("LIVE")).toBeInTheDocument();
+  });
+
+  it("joined with alerts on: 'we'll remind you' only while the start is more than 15 minutes away (0.13.21)", async () => {
+    const joined = (minutes: number) => (mock: ReturnType<typeof createMockApi>) => {
+      mock.db.myDrops[lgTv] = {
+        registeredAt: new Date().toISOString(),
+        entryPaidSantim: 1000,
+        bidsUsed: 0,
+        spentSantim: 1000,
+      };
+      mock.db.me.preferences.smsReminders = true;
+      mock.db.drops[lgTv]!.startAt = new Date(Date.now() + minutes * 60_000).toISOString();
+    };
+    const first = await open(`id=${lgTv}`, joined(120));
+    await run(300);
+    expect(screen.getByText(/^Entry paid · starts .+ · we'll remind you$/)).toBeInTheDocument();
+    first.view.unmount();
+    await open(`id=${lgTv}`, joined(10));
+    await run(300);
+    expect(screen.getByText(/^Entry paid · starts /)).toBeInTheDocument();
+    expect(screen.queryByText(/we'll remind you/)).toBeNull();
   });
 
   it("a paused drop shows no LIVE pill (review D2)", async () => {

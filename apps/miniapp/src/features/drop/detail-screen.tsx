@@ -271,7 +271,7 @@ function DropDetail({
       mounted.current = false;
     };
   }, []);
-  const share = useShareDrop(drop.id, { api, enabled: signedIn });
+  const share = useShareDrop(drop, { api });
   const [view, setView] = useState<JoinView>({ view: "none" });
   const [joinClosed, setJoinClosed] = useState(false);
   /** This screen's check or top-up, before the top-up itself runs. */

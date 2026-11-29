@@ -8,6 +8,7 @@ import type { Schemas } from "@drop/api";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
 import { Button, StickyActionBar } from "@drop/ui/kit";
 import Link from "next/link";
+import { remindsBeforeStart } from "../join/sms-reminder";
 import type { DetailBar as Bar } from "./cta";
 
 export function DetailBar({
@@ -16,6 +17,7 @@ export function DetailBar({
   balanceSantim,
   smsReminders,
   nowMs,
+  reminderNowMs,
   busy,
   closedNote,
   onJoin,
@@ -27,6 +29,8 @@ export function DetailBar({
   /** `Preferences.smsReminders`: "drop alerts are on" (the owner, 27 Nov 2026). */
   smsReminders: boolean;
   nowMs: number;
+  /** The server's now for the reminder's promise, null until the pong's offset is known (review L2). */
+  reminderNowMs: number | null;
   /** The join is busy or held for its Retry-After: Join waits (F27a). */
   busy: boolean;
   /** `states.closedBody`, when the last join was refused after the end and nothing may have charged. */
@@ -92,7 +96,8 @@ export function DetailBar({
           note={
             drop.postponedFromStartAt
               ? t("noteMoved", { when })
-              : smsReminders
+              : // "we'll remind you" only while the start is more than 15 minutes away (0.13.21).
+                remindsBeforeStart(smsReminders, drop.startAt, reminderNowMs)
                 ? t("noteIn", { when })
                 : t("noteInQuiet", { when })
           }

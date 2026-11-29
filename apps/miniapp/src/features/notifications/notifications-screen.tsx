@@ -4,8 +4,8 @@
 // the player's notices newest first, 50 a page, each written by the app from its type (notification-row.tsx). A tap
 // marks the row read and opens its screen; Mark all read marks everything up to the newest row loaded. The alerts line
 // reads `preferences.newDropAlerts` (Manage → Me). Nothing is optimistic: the dots, the counts and the bell come from
-// the server after each read call (rule 2). drop-backend doesn't serve the inbox before B22: in live mode the client's
-// gate answers NOT_AVAILABLE_YET, and the page says "Coming soon".
+// the server after each read call (rule 2). drop-backend serves the inbox since 0.13.19 (B22a; "Coming soon" went with
+// F31b).
 import {
   meQuery,
   notificationsPagesQuery,
@@ -130,9 +130,7 @@ function NotificationsScreen({
     const code = toProblem(pages.error).code;
     const retry = () => void pages.refetch();
     body =
-      code === "NOT_AVAILABLE_YET" ? (
-        <EmptyState title={t("title")} body={t("soon")} />
-      ) : code === "NETWORK" ? (
+      code === "NETWORK" ? (
         <States state="offline" onRetry={retry} retryBusy={pages.isFetching} />
       ) : (
         <GenericError onRetry={retry} busy={pages.isFetching} />

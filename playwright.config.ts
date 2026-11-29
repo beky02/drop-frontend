@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { fakeLiveCode } from "./e2e/fake-live-code";
 import { portsFor } from "./scripts/ports.mjs";
 
 // This checkout's ports (scripts/ports.mjs, F20a): the main checkout keeps 4173 / 4175 / 3000, a worktree gets its own
@@ -57,10 +58,14 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     // The fake live server the mock build's tickets point at (F05b); `pnpm dev` runs one too, which is reused. Both
-    // listen on this checkout's port.
+    // listen on this checkout's port. Reused only if it runs this checkout's code (`/health/<code>`: a `pnpm dev` started
+    // before a contract sync answers 409, or 404 if older than the check, and isn't reused; F31b, main's live-socket
+    // regression).
     {
       command: "pnpm fake-live",
-      url: `http://127.0.0.1:${PORTS.fakeLive}/health`,
+      url: `http://127.0.0.1:${PORTS.fakeLive}/health/${fakeLiveCode()}`,
+      // A stale holder ends Playwright's own at once: the run fails fast, saying "restart pnpm dev".
+      env: { FAKE_LIVE_STRICT: "1" },
       reuseExistingServer: !process.env.CI,
     },
     ...devServer,

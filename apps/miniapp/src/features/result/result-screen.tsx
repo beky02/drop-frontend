@@ -37,8 +37,9 @@ import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { useToasts } from "../../state/toasts";
+import { copyDropLink, dropShareUrl } from "../share/share-link";
 import { HowItWasWon } from "./components/how-it-was-won";
-import { ShareCard, copyDropLink, dropShareUrl } from "./components/share-card";
+import { ShareCard } from "./components/share-card";
 import { bidSpendSantim, resultView, type ResultView } from "./result-view";
 
 export interface ResultDeps {

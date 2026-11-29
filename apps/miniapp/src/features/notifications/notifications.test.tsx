@@ -1,8 +1,8 @@
 // F32a AC 2: H3 on the app's wiring and the mock. Mark all read sends `{all: true, upTo}` with the newest row loaded and
 // a new key per tap (a resend keeps it); the list, its counts and the bell come from the server after the 204, never
 // patched (rule 2). A row's tap sends its own read mark and the link goes on without waiting. Every state: Unread,
-// Show more, empty, Unread empty, error, offline, and Coming soon in live mode before B22.
-import { ApiError, queryKeys, type ApiClient, type Schemas } from "@drop/api";
+// Show more, empty, Unread empty, error and offline.
+import { queryKeys, type ApiClient, type Schemas } from "@drop/api";
 import { createMockApi, otherTypeNotices } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
 import type { QueryClient } from "@tanstack/react-query";
@@ -304,62 +304,5 @@ describe("H3 states (F32a AC 2, 4)", () => {
     });
     await run(3000);
     expect(screen.getByText(/You're offline/)).toBeInTheDocument();
-  });
-
-  it("live mode before B22 (the gate's NOT_AVAILABLE_YET): Coming soon, never the empty state", async () => {
-    await open("", () => {}, {
-      api: (real) => ({
-        ...real,
-        GET: ((path: string, init: unknown) =>
-          path === "/me/notifications"
-            ? Promise.reject(
-                new ApiError({
-                  code: "NOT_AVAILABLE_YET",
-                  key: "GET /me/notifications",
-                  task: "B22",
-                }),
-              )
-            : (real.GET as (p: string, i: unknown) => unknown)(path, init)) as ApiClient["GET"],
-      }),
-    });
-    expect(screen.getByText("Coming soon")).toBeInTheDocument();
-    expect(screen.queryByText("No notifications yet")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-  });
-
-  it("Coming soon in Amharic too (a mock build can't reach it for the screen check: spec review S1)", async () => {
-    search = new URLSearchParams("");
-    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
-    await renderLiveRoom(fake, {
-      mock,
-      mocked: true,
-      locale: "am",
-      copy: PAGE_MESSAGES.notifications,
-      route: (deps) => (
-        <NotificationsRoute
-          api={{
-            ...deps.api,
-            GET: ((path: string, init: unknown) =>
-              path === "/me/notifications"
-                ? Promise.reject(
-                    new ApiError({
-                      code: "NOT_AVAILABLE_YET",
-                      key: "GET /me/notifications",
-                      task: "B22",
-                    }),
-                  )
-                : (deps.api.GET as (p: string, i: unknown) => unknown)(
-                    path,
-                    init,
-                  )) as ApiClient["GET"],
-          }}
-          session={deps.session}
-        />
-      ),
-    });
-    await run(300);
-    expect(screen.getByRole("heading", { name: "ማሳወቂያዎች", level: 2 })).toBeInTheDocument();
-    expect(screen.getByText("በቅርቡ")).toBeInTheDocument();
-    expect(screen.queryByText("እስካሁን ማሳወቂያ የለም")).toBeNull();
   });
 });

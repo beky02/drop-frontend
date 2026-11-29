@@ -4,7 +4,6 @@ import {
   ApiError,
   RATE_LIMIT_MAX_WAIT_S,
   idempotencyHeader,
-  isImplemented,
   isOutcomeUnknown,
   newIdempotencyKey,
   queryKeys,
@@ -20,7 +19,7 @@ import {
 import { useMutation, useQueryClient, type MutateOptions } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useActingAs, type Acting } from "../../lib/acting-as";
-import { API_MODE, api as appApi, session as appSession } from "../../lib/api";
+import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { deadlineIn, msLeft, passed, type Deadline } from "../../lib/answer-by";
 import { knownOwner, ownerOf } from "../../lib/owner";
@@ -28,14 +27,6 @@ import { joinKeys as appJoinKeys, type JoinKeys } from "./join-key";
 
 /** How long a join waits for `/me` (whose key to send). The join's own request has no limit (rule 2, F04d Q6). */
 const OWNER_MAX_WAIT_MS = 60_000;
-
-/**
- * Whether the server takes the one-time tick's body (B20): mock mode always (it asks for it); live mode once the
- * contract marks the body built — before that the live-mode gate would refuse the request, and the server never asks.
- */
-export const sendsAckIn = (mode: typeof API_MODE): boolean =>
-  mode === "mock" || isImplemented("requestBodies", "POST /drops/{dropId}/registrations body");
-const SENDS_ACK = sendsAckIn(API_MODE);
 
 /**
  * The contract's busy answer (503 `INTERNAL` with `Retry-After`: nothing charged or stored, "retry it with its key"),
@@ -89,8 +80,8 @@ export interface JoinVariables {
     settled: boolean;
     /**
      * The one-time tick's body goes with this key (F27a): ticked on the tap, or the kept key was first sent with it
-     * (review M2: a key always travels with the body it was first sent with). Every send of the action carries it, where
-     * the server takes it (`sendsAck`).
+     * (review M2: a key always travels with the body it was first sent with). Every send of the action carries it (the
+     * server records it since 0.13.18, B20b).
      */
     acknowledge: boolean;
   };
@@ -121,8 +112,6 @@ export interface JoinDeps {
   session?: Session;
   /** Tests shorten the wait for `/me`; the app uses a minute. */
   maxWaitMs?: number;
-  /** Whether the server takes the tick's body (default: mock mode, or the contract marks it built). */
-  sendsAck?: boolean;
 }
 
 /**
@@ -175,7 +164,6 @@ export function useJoin(
     keys: allKeys = appJoinKeys,
     session = appSession,
     maxWaitMs = OWNER_MAX_WAIT_MS,
-    sendsAck = SENDS_ACK,
   }: JoinDeps = {},
 ) {
   const acting = useActingAs(session);
@@ -214,9 +202,7 @@ export function useJoin(
         const joined = await unwrap(
           api.POST("/drops/{dropId}/registrations", {
             params: { path: { dropId }, header: idempotencyHeader(key) },
-            ...(acknowledge && sendsAck
-              ? { body: { acknowledgeNonRefundable: true as const } }
-              : {}),
+            ...(acknowledge ? { body: { acknowledgeNonRefundable: true as const } } : {}),
             middleware: [
               ...as.middleware,
               {
