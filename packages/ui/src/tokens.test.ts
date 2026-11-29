@@ -364,7 +364,7 @@ const ROOTS = [
   "apps/admin/src",
   "packages/ui/src",
 ];
-const SKIP = new Set(["packages/ui/src/tokens.test.ts", "packages/ui/src/contrast.test.ts"]);
+const SKIP = new Set(["packages/ui/src/tokens.test.ts"]);
 // String paths: under jsdom, `URL` is jsdom's, which `existsSync` quietly refuses (it would see no files at all).
 const REPO = join(fileURLToPath(import.meta.url), "../../../..");
 const repo = (path: string) => join(REPO, path);

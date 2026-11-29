@@ -15,7 +15,7 @@ const ROOT = { placeholder };
 
 function Title() {
   const t = useTranslations("placeholder");
-  return <h1>{t("meWallet")}</h1>;
+  return <h1>{t("dropJoining")}</h1>;
 }
 
 const browserStorage = () => window.localStorage;
@@ -32,7 +32,7 @@ describe("I18nProvider", () => {
         <Title />
       </I18nProvider>,
     );
-    expect(screen.getByRole("heading")).toHaveTextContent("Wallet");
+    expect(screen.getByRole("heading")).toHaveTextContent("Almost there…");
     expect(document.documentElement.lang).toBe("en");
   });
 
@@ -43,7 +43,7 @@ describe("I18nProvider", () => {
         <Title />
       </I18nProvider>,
     );
-    expect(screen.getByRole("heading")).toHaveTextContent("ዋሌት");
+    expect(screen.getByRole("heading")).toHaveTextContent("ሊጠናቀቅ ነው…");
     expect(document.documentElement.lang).toBe("am");
   });
 
@@ -54,7 +54,7 @@ describe("I18nProvider", () => {
         <Title />
       </I18nProvider>,
     );
-    expect(screen.getByRole("heading")).toHaveTextContent("Wallet");
+    expect(screen.getByRole("heading")).toHaveTextContent("Almost there…");
   });
 
   it("follows setLocale: the screen, <html lang> and the cache change together", () => {
@@ -64,10 +64,10 @@ describe("I18nProvider", () => {
         <Title />
       </I18nProvider>,
     );
-    expect(screen.getByRole("heading")).toHaveTextContent("Wallet");
+    expect(screen.getByRole("heading")).toHaveTextContent("Almost there…");
 
     act(() => store.setLocale("am"));
-    expect(screen.getByRole("heading")).toHaveTextContent("ዋሌት");
+    expect(screen.getByRole("heading")).toHaveTextContent("ሊጠናቀቅ ነው…");
     expect(document.documentElement.lang).toBe("am");
     expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("am");
   });

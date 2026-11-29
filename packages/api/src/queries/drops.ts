@@ -1,5 +1,6 @@
 // The `drops` area's reads (`/drops…` but a drop's registrations, the user's own state in it and its bids, F22a's path
-// rule): Home's lists, a drop's detail, its share text and its result.
+// rule): Home's lists, a drop's detail and its result. (V1's share text query went in F36: the share sheet builds
+// its link from the drop's code, F31b.)
 import { queryOptions } from "@tanstack/react-query";
 import { asSpectator, type ApiClient } from "../client";
 import { toProblem, unwrap } from "../problem";
@@ -34,8 +35,6 @@ const keys = {
    * so one answer serves everyone. `code` is normalised (`normalizeDropCode`).
    */
   byCode: (code: string) => ["drop-code", code, false] as const,
-  /** `GET /drops/{dropId}/share`: its text is in the user's language, so the locale is part of the key. */
-  share: (id: string, locale: string) => ["share", id, locale] as const,
 };
 
 /**
@@ -120,19 +119,6 @@ export function dropQuery(api: ApiClient, id: string, signedIn: boolean) {
           signal,
         }),
       ),
-  });
-}
-
-/**
- * A3's share link and text (`GET /drops/{dropId}/share`, a session only). The answer only changes with the drop's
- * start or fee, which never change once published, so it is fetched once per drop and locale.
- */
-export function shareQuery(api: ApiClient, id: string, locale: string) {
-  return queryOptions({
-    queryKey: keys.share(id, locale),
-    staleTime: Infinity,
-    queryFn: ({ signal }) =>
-      unwrap(api.GET("/drops/{dropId}/share", { params: { path: { dropId: id } }, signal })),
   });
 }
 

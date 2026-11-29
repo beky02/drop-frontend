@@ -2,7 +2,6 @@
   "joined": "{count, number} joined",
   "join": "Join · {fee}",
   "joinFree": "Join · Free",
-  "title": "Drops",
   "startsAt": "Starts {time}",
   "live": "Live",
   "paused": "Paused",

@@ -1,12 +1,6 @@
 import { existsSync } from "node:fs";
 import { test as plain, type Page, type TestInfo } from "@playwright/test";
-import {
-  BEST_PRACTICE,
-  DEMO_TAB,
-  RULES,
-  checkScreen,
-  type CheckScreenOptions,
-} from "./check-screen";
+import { BEST_PRACTICE, RULES, checkScreen, type CheckScreenOptions } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
 import { portsFor } from "../scripts/ports.mjs";
 import type { Locale } from "./routes";
@@ -548,13 +542,6 @@ test.describe("am (reduced motion)", () => {
     }
   });
 });
-
-plain(
-  "the one control the target rule skips is the mock build's demo tab (dev tooling, never live)",
-  () => {
-    expect(DEMO_TAB).toBe('[data-drop-demo] > button[aria-label="Live room demo (mock mode)"]');
-  },
-);
 
 plain("a page not from e2e/fixtures.ts is refused", async ({ page }, testInfo) => {
   await page.setContent(html(`<p>Hello</p>`));

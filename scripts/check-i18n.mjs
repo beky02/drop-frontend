@@ -264,13 +264,15 @@ function importsOf(path, sources) {
 
 /**
  * The keys no code reads (F36: V1's leftovers went, and none may pile up again), as `ns.key`. A key is read when:
- * - its full name is written anywhere (`"live.bid"`, as `routes.ts`' headings and multi-namespace `t()` calls write it),
- *   or the full name of its top-level key (`"practice.steps"`, read whole);
- * - or, in a file that reads its namespace (`useT("live")`, `messages/live`, `"live"`) or one such a file imports, its
- *   key or its top-level key is written as a string (`t("bid")`, `t.raw("steps")`), or a template starts it
- *   (`` t(`q.${i}`) `` reads every `q.*`).
- * A namespace no file reads has every key unread. Empty namespaces (a handoff folder not filled yet) and other apps'
- * pass.
+ * - its full name is written anywhere (`"live.bid"`, as `routes.ts`' headings and root `useT()` calls write it), or
+ *   the full name of its top-level key (`"practice.steps"`, read whole), or a template starts its full name
+ *   (`` t(`states.${kind}`) ``);
+ * - or, in a file that reads its namespace (`useT("live")`, `useTranslations("live")`) or one such a file imports
+ *   (a child that gets `t`), its key or its top-level key is written as a string (`t("bid")`, `t.raw("steps")`), or a
+ *   template starts it (`` t(`q.${i}`) `` reads every `q.*`).
+ * Loading a namespace (`messages/live`, a page's list) isn't reading it. A key read some other way (a parent's
+ * `labelKey="…"`, a list two imports away) is named in a comment where it is read: `// reads "live.bid"`.
+ * Empty namespaces (a handoff folder not filled yet) and other apps' pass.
  */
 export function unusedKeys(dir, sources) {
   const paths = Object.keys(sources).filter((path) => !NOT_SOURCE.test(path));
@@ -281,12 +283,18 @@ export function unusedKeys(dir, sources) {
       flatten(JSON.parse(readFileSync(join(dir, ns, "en.json"), "utf8"))).leaves,
     );
     if (keys.length === 0) continue;
-    const reads = new RegExp(`["'\`]${escape(ns)}["'\`.]|messages/${escape(ns)}["'/]`);
+    const reads = new RegExp(`\\b(?:useT|useTranslations)\\(\\s*["'\`]${escape(ns)}["'\`]`);
     const readers = paths.filter((path) => reads.test(sources[path]));
     const near = [...new Set([...readers, ...readers.flatMap((path) => importsOf(path, sources))])];
-    const prefixes = near.flatMap((path) =>
-      [...sources[path].matchAll(/`([\w.]+)\$\{/g)].map((m) => m[1]),
-    );
+    const templates = (files) =>
+      files.flatMap((path) => [...sources[path].matchAll(/`([\w.]+)\$\{/g)].map((m) => m[1]));
+    // A template in a reader starts a key (`` t(`q.${i}`) ``); anywhere, one starts a full name (`` t(`states.${k}`) ``).
+    const prefixes = [
+      ...templates(near),
+      ...templates(paths)
+        .filter((prefix) => prefix.startsWith(`${ns}.`))
+        .map((prefix) => prefix.slice(ns.length + 1)),
+    ];
     for (const key of keys) {
       const top = key.split(".")[0];
       const named = [quoted(`${ns}.${key}`), quoted(`${ns}.${top}`)];
@@ -306,7 +314,9 @@ function main([dir = DEFAULT_DIR]) {
   // The real messages only: every key read by the code (a fixture folder has no code).
   if (dir === DEFAULT_DIR && errors.length === 0) {
     for (const key of unusedKeys(dir, readSources(ROOT)))
-      errors.push(`${key}: no code reads it (remove it from en.json and am.json)`);
+      errors.push(
+        `${key}: no code reads it (remove it from en.json and am.json, or name it where it is read: // reads "${key}")`,
+      );
   }
   if (todos.length > 0) {
     console.log(`i18n: ${todos.length} ${TODO} strings wait for a native copywriter:`);

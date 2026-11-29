@@ -41,7 +41,6 @@
   "finalTopupPaused": "በመጨረሻው ምዕራፍ መሙላት ለጊዜው ቆሟል",
   "spectator": "መቀላቀል ተዘግቷል — በቀጥታ እየተመለከቱ ነው",
   "feeChanged": "ዋጋው ተቀይሯል — እንደገና ይንኩ",
-  "clockLabel": "የቀረው ጊዜ",
   "phaseBadge": "{phase} · {reset}",
   "seq": "#{seq}",
   "agoMin": "ከ{n} ደቂቃ በፊት",

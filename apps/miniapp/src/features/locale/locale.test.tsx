@@ -49,7 +49,7 @@ function Screen({ app, store }: { app: App; store: LocaleStore }) {
   const [failed, setFailed] = useState(0);
   return (
     <>
-      <h1>{t("placeholder.meWallet")}</h1>
+      <h1>{t("placeholder.dropJoining")}</h1>
       {(["en", "am"] as Locale[]).map((locale) => (
         <button
           key={locale}
@@ -95,8 +95,8 @@ describe("the locale from /me", () => {
   it("the server's locale wins over the cache once /me answers", async () => {
     cache.setItem(LOCALE_STORAGE_KEY, "en");
     await open();
-    expect(heading()).toBe("Wallet"); // the first paint uses the cache
-    await waitFor(() => expect(heading()).toBe("ዋሌት"));
+    expect(heading()).toBe("Almost there…"); // the first paint uses the cache
+    await waitFor(() => expect(heading()).toBe("ሊጠናቀቅ ነው…"));
     expect(cache.getItem(LOCALE_STORAGE_KEY)).toBe("am");
   });
 
@@ -104,7 +104,7 @@ describe("the locale from /me", () => {
     cache.setItem(LOCALE_STORAGE_KEY, "en");
     mock.db.me.preferences.locale = "om";
     await open();
-    await waitFor(() => expect(heading()).toBe("ዋሌት"));
+    await waitFor(() => expect(heading()).toBe("ሊጠናቀቅ ነው…"));
   });
 });
 
@@ -116,20 +116,20 @@ describe("changing the locale (AC 5)", () => {
       delay: (path) => (path === "/me/preferences" ? held : undefined),
     });
     await meAnswered();
-    expect(heading()).toBe("ዋሌት");
+    expect(heading()).toBe("ሊጠናቀቅ ነው…");
 
     fireEvent.click(screen.getByRole("button", { name: "en" }));
     // Sent, and held on its way to the server: no answer yet, and the screen already reads English.
     await waitFor(() => expect(app.sent.map((r) => r.path)).toContain("/me/preferences"));
     expect(patches()).toHaveLength(0);
     expect(screen.getByRole("button", { name: "en" })).toHaveAttribute("aria-busy", "true");
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
 
     release();
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "en" })).toHaveAttribute("aria-busy", "false"),
     );
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
     const [patch] = patches();
     expect(patch?.body).toEqual({ locale: "en" });
     expect(isIdempotencyKey(patch?.idempotencyKey)).toBe(true);
@@ -141,9 +141,9 @@ describe("changing the locale (AC 5)", () => {
     await open();
     await meAnswered();
     fireEvent.click(screen.getByRole("button", { name: "en" }));
-    await waitFor(() => expect(heading()).toBe("Wallet"));
+    await waitFor(() => expect(heading()).toBe("Almost there…"));
     fireEvent.click(screen.getByRole("button", { name: "am" }));
-    await waitFor(() => expect(heading()).toBe("ዋሌት"));
+    await waitFor(() => expect(heading()).toBe("ሊጠናቀቅ ነው…"));
     const keys = patches().map((entry) => entry.idempotencyKey);
     expect(keys).toHaveLength(2);
     expect(new Set(keys).size).toBe(2);
@@ -158,7 +158,7 @@ describe("changing the locale (AC 5)", () => {
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("failed 1"));
     // /me is read again after the failure and still says Amharic: the screen keeps the user's choice.
     await meAnswered(2);
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
     expect(cache.getItem(LOCALE_STORAGE_KEY)).toBe("en");
   });
 
@@ -173,17 +173,17 @@ describe("changing the locale (AC 5)", () => {
     await meAnswered();
     fireEvent.click(screen.getByRole("button", { name: "en" }));
     fireEvent.click(screen.getByRole("button", { name: "am" }));
-    expect(heading()).toBe("ዋሌት");
+    expect(heading()).toBe("ሊጠናቀቅ ነው…");
     act(() => gates[0]!()); // the first change (en) is saved and answered while the second waits
     await waitFor(() => expect(patches()).toHaveLength(1));
     await waitFor(() =>
       expect(sentPaths(app).filter((path) => path === "/me/preferences")).toHaveLength(2),
     );
-    expect(heading()).toBe("ዋሌት"); // the earlier answer didn't put English back
+    expect(heading()).toBe("ሊጠናቀቅ ነው…"); // the earlier answer didn't put English back
     act(() => gates[1]!());
     await waitFor(() => expect(patches()).toHaveLength(2));
     await meAnswered(2);
-    expect(heading()).toBe("ዋሌት");
+    expect(heading()).toBe("ሊጠናቀቅ ነው…");
     expect(patches().map((entry) => (entry.body as { locale: string }).locale)).toEqual([
       "en",
       "am",
@@ -208,13 +208,13 @@ describe("changing the locale (AC 5)", () => {
     const first = await open({ storage });
     await meAnswered();
     fireEvent.click(screen.getByRole("button", { name: "en" }));
-    await waitFor(() => expect(heading()).toBe("Wallet"));
+    await waitFor(() => expect(heading()).toBe("Almost there…"));
     first.view.unmount();
 
     await open({ storage });
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
     await meAnswered(3);
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
     expect(mock.log.filter((e) => e.op === "POST /auth/telebirr")).toHaveLength(1);
   });
 });
@@ -233,7 +233,7 @@ describe("before consent (plan C3)", () => {
     await meAnswered();
 
     fireEvent.click(screen.getByRole("button", { name: "en" }));
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
     await settle(app);
     expect(sentPaths(app)).not.toContain("/me/preferences");
 
@@ -243,7 +243,7 @@ describe("before consent (plan C3)", () => {
     await waitFor(() => expect(mock.db.me.preferences.locale).toBe("en"));
     await meAnswered(2);
     await settle(app);
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
     expect(sentPaths(app).filter((path) => path === "/me/preferences")).toHaveLength(1);
   });
 
@@ -265,7 +265,7 @@ describe("before consent (plan C3)", () => {
 
     act(() => app.session.markConsented());
     await waitFor(() => expect(patches()).toHaveLength(1));
-    await waitFor(() => expect(heading()).toBe("ዋሌት"));
+    await waitFor(() => expect(heading()).toBe("ሊጠናቀቅ ነው…"));
     expect(cache.getItem(LOCALE_STORAGE_KEY)).toBe("am");
   });
 
@@ -285,7 +285,7 @@ describe("before consent (plan C3)", () => {
     expect(mock.log.filter((e) => e.op === "POST /auth/telebirr")).toHaveLength(2);
     expect(app.session.getSnapshot().consentRequired).toBe(true);
     expect(sentPaths(app)).not.toContain("/me/preferences");
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
   });
 
   it("after a re-sign-in with consent still pending, the choice is sent once that sign-in consents (F02e)", async () => {
@@ -314,7 +314,7 @@ describe("before consent (plan C3)", () => {
     const { app } = await open();
     await meAnswered();
     fireEvent.click(screen.getByRole("button", { name: "en" })); // on A1, consent pending
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
 
     // Whoever signs in next has consented already (in Amharic): a refused refresh, a new sign-in.
     mock.db.me.consentVersion = consented;
@@ -330,7 +330,7 @@ describe("before consent (plan C3)", () => {
     await meAnswered(2); // the next identity's own /me: the decision waits for it
     await settle(app);
     expect(sentPaths(app)).not.toContain("/me/preferences");
-    await waitFor(() => expect(heading()).toBe("ዋሌት"));
+    await waitFor(() => expect(heading()).toBe("ሊጠናቀቅ ነው…"));
   });
 });
 
@@ -341,9 +341,9 @@ describe("English is the default (ADR-F08)", () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     await open({ delay: (path) => (path === "/me" ? held : undefined) });
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
     release();
-    await waitFor(() => expect(heading()).toBe("ዋሌት"));
+    await waitFor(() => expect(heading()).toBe("ሊጠናቀቅ ነው…"));
   });
 
   it("a first-time user reads English though the server's own default is Amharic, and consent saves English", async () => {
@@ -351,14 +351,14 @@ describe("English is the default (ADR-F08)", () => {
     const { app } = await open();
     await meAnswered();
     await settle(app);
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
     expect(patches()).toHaveLength(0);
 
     act(() => app.session.markConsented());
     await waitFor(() => expect(mock.db.me.preferences.locale).toBe("en"));
     await meAnswered(2);
     await settle(app);
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
     expect(patches()).toHaveLength(1);
   });
 
@@ -368,18 +368,18 @@ describe("English is the default (ADR-F08)", () => {
     mock.db.me.consentVersion = null;
     const { app } = await open();
     await meAnswered();
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
 
     act(() => app.session.markConsented());
     await settle(app);
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
     expect(sentPaths(app)).not.toContain("/me/preferences");
   });
 
   it("new rules don't turn a returning user's saved Amharic into English", async () => {
     mock.db.me.consentVersion = "2026-01-01";
     const { app } = await open();
-    await waitFor(() => expect(heading()).toBe("ዋሌት"));
+    await waitFor(() => expect(heading()).toBe("ሊጠናቀቅ ነው…"));
 
     act(() => app.session.markConsented());
     await settle(app);
@@ -396,7 +396,7 @@ describe("English is the default (ADR-F08)", () => {
     release();
     await meAnswered();
     await settle(app);
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
 
     act(() => app.session.markConsented());
     await waitFor(() => expect(mock.db.me.preferences.locale).toBe("en"));
@@ -408,7 +408,7 @@ describe("outside telebirr (plan C4)", () => {
   it("a change is local only: there is no session to save it with", async () => {
     const { app } = await open({ bridge: createTelebirrBridge(undefined) });
     fireEvent.click(screen.getByRole("button", { name: "en" }));
-    expect(heading()).toBe("Wallet");
+    expect(heading()).toBe("Almost there…");
     await settle(app);
     expect(sentPaths(app)).not.toContain("/me/preferences");
   });
@@ -433,10 +433,10 @@ describe("the server's answer, not the request (AC 5)", () => {
     fireEvent.click(screen.getByRole("button", { name: "en" }));
     await waitFor(() => expect(patched).toBe(true));
     await waitFor(() => expect(sentPaths(app).filter((p) => p === "/me")).toHaveLength(2));
-    expect(heading()).toBe("ዋሌት");
+    expect(heading()).toBe("ሊጠናቀቅ ነው…");
     releaseMe();
     await meAnswered(2); // the held /me finishes inside this test
-    expect(heading()).toBe("ዋሌት");
+    expect(heading()).toBe("ሊጠናቀቅ ነው…");
   });
 });
 

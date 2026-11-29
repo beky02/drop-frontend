@@ -41,7 +41,6 @@
   "finalTopupPaused": "Top-ups are paused in the final phase",
   "spectator": "Joining closed — watching live",
   "feeChanged": "Price updated — tap again",
-  "clockLabel": "Time left",
   "phaseBadge": "{phase} · {reset}",
   "seq": "#{seq}",
   "agoMin": "{n} min ago",

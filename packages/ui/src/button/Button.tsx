@@ -55,7 +55,8 @@ function base(size: ButtonProps["size"]) {
 /** One fill and one text colour per state (two utilities of a kind would be decided by CSS order). */
 function look(variant: keyof typeof VARIANTS, busy: boolean, disabled: boolean) {
   if (disabled) return variant === "text" ? "bg-transparent text-text-3" : "bg-line text-text-3";
-  if (busy && variant === "primary") return "bg-mint-pressed text-indigo";
+  // Busy keeps the resting colour, as the kit's Button does (05-design-system: "spinner + label, locked").
+  if (busy && variant === "primary") return "bg-mint text-indigo";
   return VARIANTS[variant];
 }
 

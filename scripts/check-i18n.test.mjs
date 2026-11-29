@@ -286,10 +286,25 @@ describe("every key is read by the code (F36)", () => {
       'import { reportError } from "./report";\nuseT("help")',
     "apps/miniapp/src/features/help/report.ts":
       'export const reportError = () => ({ key: "eBusy" });',
+    // Naming a namespace isn't reading it: a drop status "live", a page's list of what to load.
+    "apps/miniapp/src/features/drops/status.ts": 'if (drop.status === "live") label("stale");',
+    "apps/miniapp/src/lib/page-messages.ts":
+      'import { messages as how } from "@drop/i18n/messages/how";',
   };
 
-  it("lists the keys nothing reads, and every key of a namespace nothing loads", () => {
+  it("lists the keys nothing reads, and every key of a namespace nothing reads", () => {
     expect(unusedKeys(dir, sources)).toEqual(["help.eGone", "how.title", "live.stale"]);
+  });
+
+  it("a root `t` reads by full name, a template's included; a comment can name a key read another way", () => {
+    expect(
+      unusedKeys(dir, {
+        ...sources,
+        "apps/miniapp/src/components/notice.tsx": "const t = useT(); t(`help.${code}`);",
+        "apps/miniapp/src/features/live/parent.tsx":
+          '<Row labelKey="stale" /> // reads "live.stale"',
+      }),
+    ).toEqual(["how.title"]);
   });
 
   it("a key only a test, a test harness or the mocks read is unread", () => {
@@ -307,7 +322,7 @@ describe("every key is read by the code (F36)", () => {
     ).toEqual([]);
   });
 
-  it("the real messages have none: the CLI fails on one", () => {
+  it("the real messages have none (the CLI turns one into an error: report.md's proof)", () => {
     const real = join(import.meta.dirname, "../packages/i18n/src/messages");
     expect(unusedKeys(real, readSources(join(import.meta.dirname, "..")))).toEqual([]);
   });

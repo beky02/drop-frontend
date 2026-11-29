@@ -83,7 +83,7 @@ never(
   "yellow-strong",
 ); // 4.01–4.48
 
-/** Colours that aren't text or a text surface: icons, lines, the avatar pairs (own test), and V1's (pinned there). */
+/** Colours that aren't text or a text surface: icons, lines, the avatar pairs (own test). */
 const NOT_TEXT = [
   "muted",
   "muted-strong", // icons and placeholders that carry meaning: its own test
@@ -93,22 +93,11 @@ const NOT_TEXT = [
   "handle",
   ...[1, 2, 3, 4].flatMap((n) => [`avatar-${n}`, `avatar-${n}-fg`]),
 ];
-const V1 = [
-  "mint-busy",
-  "phase-1",
-  "phase-2",
-  "phase-3",
-  "phase-4",
-  "final-bg",
-  "toast",
-  "v1-secondary",
-  "v1-body",
-];
 
 describe("contrast (WCAG AA)", () => {
   it("every colour token is checked here, or named as not text", () => {
-    // A colour a later handoff copy adds must land in TEXT, a surface list, NOT_TEXT or V1, so it's never unchecked.
-    const known = new Set([...TEXT, ...SURFACES, ...NOT_TEXT, ...V1]);
+    // A colour a later handoff copy adds must land in TEXT, a surface list or NOT_TEXT, so it's never unchecked.
+    const known = new Set([...TEXT, ...SURFACES, ...NOT_TEXT]);
     expect([...hex.keys()].filter((name) => !known.has(name))).toEqual([]);
   });
 
