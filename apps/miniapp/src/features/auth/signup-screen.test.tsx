@@ -58,6 +58,11 @@ async function open(options: Parameters<typeof openScreen>[1] = {}) {
 const nickname = () => screen.getByRole("textbox", { name: "Nickname" });
 const create = () => screen.getByRole("button", { name: /Create account/ });
 const tick = () => fireEvent.click(screen.getByRole("checkbox", { name: /I'm 18 or older/ }));
+/** Each `POST /auth/signup` sent: its Idempotency-Key and body. */
+const signups = (sent: { path: string; headers: string; body: string }[]) =>
+  sent
+    .filter((r) => r.path === "/auth/signup")
+    .map((r) => ({ key: /^idempotency-key: (.+)$/im.exec(r.headers)?.[1], body: r.body }));
 const typeName = async (name: string) => {
   fireEvent.change(nickname(), { target: { value: name } });
   await act(() => vi.advanceTimersByTimeAsync(450)); // the check's 400 ms
@@ -174,6 +179,77 @@ describe("A4 (F33 AC 5)", () => {
       expect(signupTokenHolder.get()).toMatch(/^mock-signup-/);
     },
   );
+
+  // Contract 0.13.25: sign-up's busy 503 (INTERNAL + Retry-After) changed nothing, so the same key and body go again
+  // after the wait; it is matched on the status and code, never the `detail`.
+  it("a busy 503 (INTERNAL + Retry-After, whatever its detail): the same key and body go again after the wait, and sign up", async () => {
+    let busy = 1;
+    const { sent, session } = await open({
+      answer: (path) =>
+        path === "/auth/signup" && busy-- > 0
+          ? Response.json(
+              {
+                type: "about:blank",
+                title: "Internal",
+                status: 503,
+                code: "INTERNAL",
+                detail: "Anything at all.",
+              },
+              {
+                status: 503,
+                headers: { "Content-Type": "application/problem+json", "Retry-After": "2" },
+              },
+            )
+          : undefined,
+    });
+    await typeName("Abebe_7");
+    await screen.findAllByText("This nickname is free");
+    tick();
+    fireEvent.click(create());
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(signups(sent)).toHaveLength(1); // not before its Retry-After
+    await act(() => vi.advanceTimersByTimeAsync(1_500));
+    await waitFor(() => expect(session.getSnapshot().status).toBe("signed-in"));
+    const [first, again] = signups(sent);
+    expect(again!.key).toBe(first!.key);
+    expect(again!.body).toBe(first!.body);
+  });
+
+  // 0.13.25: a repeat while the first runs is 503, and its retry would mint a fresh session and revoke the one held.
+  it("a double tap on Create: one send, and the session held stays good", async () => {
+    const { sent, session } = await open();
+    await typeName("Abebe_7");
+    await screen.findAllByText("This nickname is free");
+    tick();
+    fireEvent.click(create());
+    fireEvent.click(create());
+    await waitFor(() => expect(session.getSnapshot().status).toBe("signed-in"));
+    await act(() => vi.advanceTimersByTimeAsync(3_000)); // past a busy answer's Retry-After
+    expect(signups(sent)).toHaveLength(1);
+    expect(mock.db.auth.revokedSessions).toEqual([]);
+  });
+
+  it("refused 409 HANDLE_TAKEN, then a free name: the same token and key sign up (a refused sign-up stores nothing)", async () => {
+    let refuse = 1;
+    const { sent, session } = await open({
+      answer: (path) =>
+        path === "/auth/signup" && refuse-- > 0 ? problemAnswer(409, "HANDLE_TAKEN") : undefined,
+    });
+    await typeName("Abebe_7");
+    await screen.findAllByText("This nickname is free");
+    tick();
+    fireEvent.click(create());
+    expect(await screen.findByText("This nickname is taken. Try another.")).toBeInTheDocument();
+    await typeName("Abebe_8");
+    await screen.findAllByText("This nickname is free");
+    await act(() => vi.advanceTimersByTimeAsync(600)); // past the button's tap latch
+    fireEvent.click(create());
+    await waitFor(() => expect(session.getSnapshot().status).toBe("signed-in"));
+    const [first, again] = signups(sent);
+    expect(again!.key).toBe(first!.key);
+    expect(JSON.parse(again!.body).signupToken).toBe(JSON.parse(first!.body).signupToken);
+    expect(JSON.parse(again!.body).handle).toBe("Abebe_8");
+  });
 
   it("a 422 VALIDATION while the consent version is still current: the generic error, the tick kept", async () => {
     await open({

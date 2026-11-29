@@ -136,6 +136,64 @@ describe("A3 (F33 AC 4)", () => {
     expect(again).toBe(first);
   });
 
+  // Contract 0.13.25: verify's busy 503 (INTERNAL + Retry-After) changed nothing, so the same key goes again after the
+  // wait; it is matched on the status and code, never the `detail`.
+  it("a busy 503 (INTERNAL + Retry-After, whatever its detail): the same key goes again after the wait, and signs in", async () => {
+    let busy = 1;
+    const { sent, session } = await open(OWN_PHONE, {
+      answer: (path) =>
+        path === "/auth/otp/verify" && busy-- > 0
+          ? Response.json(
+              {
+                type: "about:blank",
+                title: "Internal",
+                status: 503,
+                code: "INTERNAL",
+                detail: "Anything at all.",
+              },
+              {
+                status: 503,
+                headers: { "Content-Type": "application/problem+json", "Retry-After": "2" },
+              },
+            )
+          : undefined,
+    });
+    type(MOCK_OTP_CODE);
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(keysSent(sent)).toHaveLength(1); // not before its Retry-After
+    await act(() => vi.advanceTimersByTimeAsync(1_500));
+    await waitFor(() => expect(session.getSnapshot().status).toBe("signed-in"));
+    const [first, again] = keysSent(sent);
+    expect(again).toBe(first);
+  });
+
+  it("a 503 that isn't the busy answer (a gateway's, its text saying busy): no resend on its own", async () => {
+    const { sent } = await open(OWN_PHONE, {
+      answer: (path) =>
+        path === "/auth/otp/verify"
+          ? new Response("Service busy: retry later", {
+              status: 503,
+              headers: { "Content-Type": "text/plain", "Retry-After": "2" },
+            })
+          : undefined,
+    });
+    type(MOCK_OTP_CODE);
+    expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(keysSent(sent)).toHaveLength(1);
+  });
+
+  // 0.13.25: a repeat while the first runs is 503, and its retry would mint a fresh session and revoke the one held.
+  it("the last digit and a tap on Verify at once: one send, and the session held stays good", async () => {
+    const { sent, session } = await open();
+    type(MOCK_OTP_CODE);
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    await waitFor(() => expect(session.getSnapshot().status).toBe("signed-in"));
+    await act(() => vi.advanceTimersByTimeAsync(3_000)); // past a busy answer's Retry-After
+    expect(keysSent(sent)).toHaveLength(1);
+    expect(mock.db.auth.revokedSessions).toEqual([]);
+  });
+
   it("locked: counts down to lockedUntil on the server's clock (the phone's an hour off), then back to A2", async () => {
     const serverNow = Date.now() + 60 * 60_000;
     await open(OWN_PHONE, {

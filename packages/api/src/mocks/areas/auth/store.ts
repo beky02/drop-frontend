@@ -28,8 +28,20 @@ export const createStore = () => ({
     lockedUntilMs: {} as Record<string, number>,
     /** Sign-up tokens handed out by PROFILE_REQUIRED and not used yet (`mock-signup-<n>`). */
     signupTokens: [] as string[],
+    /**
+     * Sessions revoked by a verify's or sign-up's replay (0.13.25: a fresh one is minted, the held one revoked): their
+     * access token answers 401, their refresh token 401 (no reuse alarm). The mock keeps no families: only that one.
+     */
+    revokedSessions: [] as number[],
+    /** Each number's verify checks (ms), whatever they answered: 6 in 10 minutes, then 429 (0.13.25). */
+    checks: {} as Record<string, number[]>,
   },
 });
+
+/** The verify checks one number may have in a window (the contract's 429: 6 per number and network in 10 minutes). */
+export const OTP_CHECKS = { max: 6, windowMs: 10 * 60_000 } as const;
+/** How long a repeat with the first's key and body may mint again (the contract): verify 2 minutes, sign-up 15. */
+export const REPLAY_WINDOW_MS = { verify: 2 * 60_000, signup: 15 * 60_000 } as const;
 
 /** The sessions handed out so far (`mock-access-<n>`, `mock-refresh-<n>`), and the sign-up tokens. */
 export const createCounters = () => ({ session: 0, signup: 0 });
