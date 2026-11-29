@@ -56,6 +56,13 @@ luck, jackpot, win big.
 - **29 Nov 2026, the owner (F34a):** `transactions.rowBids` "Bids {range} · {product}" and `transactions.refundSub`
   ("cancelled · entry + {n} bids", plural) from the V2Wallet board, in F34's copy table (`docs/tasks/F34/copy.md`), checked by
   machine; Amharic to the native review.
+- **29 Nov 2026, the owner (F33, A2–A4):** the handoff's `auth.resendIn` ({time}), `auth.expiry` ({ttl}, {tries},
+  {lock} from `/config`'s otp), `auth.cdHelpBad` ({triesLeft}) with the digit swapped by script in en and am (checked
+  by machine), and `auth.nickHelp` cut to its first sentence (rule 9). New, en approved, am to the native review: the
+  one-try form "You have 1 try left."; RATE_LIMITED "Too many codes for now. Try again in {time}."; OTP_LOCKED "Too
+  many wrong codes. Try again in {time}."; SIGNUP_TOKEN_INVALID "That took too long. Enter your number again for a new
+  code."; A4's old consent "The terms were updated. Tick the box again to accept them."; A4's switch "SMS reminders"
+  with "A text before a drop you joined starts" (not the board's "Drop alerts by SMS"). No money line.
 - **29 Nov 2026, the owner (F33a):** A1's phone button in phase 1 reads the handoff's `auth.phTitle` "Log in or sign up"
   (not `auth.otherNum`); A1 shows `auth.facts.1` and `auth.facts.2` only while `auth.facts.0` is pending (the facts' am
   checked by machine against the handoff); Me's Log out row is `me.logout` without the lost-phone note until Help

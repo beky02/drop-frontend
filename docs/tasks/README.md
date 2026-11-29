@@ -66,6 +66,9 @@ Owner's notes:
   Its final verify passed on attempt 2 (live 36, static 801; attempt 1 hit `live-joined-toast-am`). **Main's full verify
   with F31b and F34a together: 822 passed, `live-room › live-joined-toast-{am,en}` failed, 6/6 alone (a real regression:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
+- **Owner's notes (29 Nov 2026, F33 A2–A4):** the handoff's number lines take the server's values; five new
+  refusal and one-try lines approved in en; A4's switch reads "SMS reminders". Main's live room is green again after
+  the fix (116/116, twice).
 - **Owner's notes (29 Nov 2026, F33's size):** 9–11 h is too long for login; F33 is one task again (F33a's branch
   builds A2–A4 too) with one review panel and one final verify. The PM's estimate: ~4–5 h in all (code ~3 h). Splits
   repeat the plan, panel, verify and smoke, so split only when a task can't be one PR.
