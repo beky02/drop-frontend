@@ -57,7 +57,7 @@ async function openOutbid(replies: ReturnType<typeof room>[] = [room()]) {
   });
   const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
   // No prize waiting: the galaxy row (bid 4 times, Meron_19 leads) is the most urgent thing.
-  mock.db.me.pendingClaim = null;
+  for (const id of Object.keys(mock.db.claims)) delete mock.db.claims[id]; // no prize: Me.pendingClaim is derived from the claims (0.13.26)
   await renderLiveRoom(fake, {
     mock,
     mocked: true,

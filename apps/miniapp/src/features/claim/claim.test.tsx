@@ -95,15 +95,23 @@ async function open(
   return { ...room, mock, code, claim: () => mock.db.claims[won]! };
 }
 
-/** A phone account: no KYC name, so the winner types the recipient's (0.13.16). */
-const phoneAccount = (mock: Mock) => {
-  mock.db.me.displayName = null;
-  mock.db.claims[won]!.recipientName = null;
+// The sample's user is a phone account (phase 1, since F30e): no KYC name, so the winner types the recipient's
+// (0.13.16). Only phase 2's telebirr login brings a KYC name, read-only.
+const telebirrAccount = (mock: Mock) => {
+  mock.db.me.displayName = "Selam Tesfaye";
+  mock.db.me.verification = "TELEBIRR_KYC";
+  mock.db.claims[won]!.recipientName = "Selam Tesfaye";
 };
 const setClaim = (change: Partial<Claim>) => (mock: Mock) =>
   Object.assign(mock.db.claims[won]!, change);
+/** A claim past H4: confirmed under the name she typed. */
 const confirmed = (status: Claim["status"], extra: Partial<Claim> = {}) =>
-  setClaim({ status, confirmedAt: "2026-11-27T17:15:00.000Z", ...extra });
+  setClaim({
+    status,
+    confirmedAt: "2026-11-27T17:15:00.000Z",
+    recipientName: "Selam Tesfaye",
+    ...extra,
+  });
 
 const nameField = () => screen.getByRole("textbox", { name: "Full name" });
 const confirm = () => screen.getByRole("button", { name: /^Confirm & request a call/ });
@@ -112,7 +120,7 @@ const claimWrites = (sent: { path: string; idempotencyKey: string | null }[]) =>
 
 describe("H4: a phone account types the recipient's name (F32b AC 1)", () => {
   it("opens empty, says what's missing without sending, then sends the name trimmed and goes to H5", async () => {
-    const page = await open("/claim", phoneAccount);
+    const page = await open("/claim");
     expect(nameField()).toHaveValue("");
     expect(nameField()).not.toHaveAttribute("readonly");
     expect(nameField()).toHaveAccessibleDescription(
@@ -136,7 +144,7 @@ describe("H4: a phone account types the recipient's name (F32b AC 1)", () => {
   });
 
   it("the name follows config.claimName: a digit first, too short, too long or another sign is refused before sending", async () => {
-    const page = await open("/claim", phoneAccount);
+    const page = await open("/claim");
     for (const typed of ["1Selam", "Se", "S".repeat(61), "Selam_42"]) {
       fireEvent.change(nameField(), { target: { value: typed } });
       await run(600);
@@ -157,7 +165,6 @@ describe("H4: a phone account types the recipient's name (F32b AC 1)", () => {
 
   it("NAME_REQUIRED from the server shows under the name", async () => {
     await open("/claim", (mock) => {
-      phoneAccount(mock);
       mock.handlers.unshift(mock.scenario("claim:NAME_REQUIRED", { once: true }));
     });
     fireEvent.change(nameField(), { target: { value: "Selam Bekele" } });
@@ -170,7 +177,6 @@ describe("H4: a phone account types the recipient's name (F32b AC 1)", () => {
 
   it("NAME_LOCKED shows under the name", async () => {
     await open("/claim", (mock) => {
-      phoneAccount(mock);
       mock.handlers.unshift(mock.scenario("claim:NAME_LOCKED", { once: true }));
     });
     fireEvent.change(nameField(), { target: { value: "Selam Bekele" } });
@@ -185,7 +191,7 @@ describe("H4: a phone account types the recipient's name (F32b AC 1)", () => {
 
 describe("H4: a KYC name and the number (F32b AC 1, rule 9)", () => {
   it("a telebirr KYC name is read-only and never sent; the number is the user's own, in full", async () => {
-    const page = await open("/claim");
+    const page = await open("/claim", telebirrAccount);
     expect(nameField()).toHaveValue("Selam Tesfaye");
     expect(nameField()).toHaveAttribute("readonly");
     expect(screen.getByRole("textbox", { name: "Phone number" })).toHaveValue(OWN_PHONE.slice(4));
@@ -220,7 +226,6 @@ describe("H4: a KYC name and the number (F32b AC 1, rule 9)", () => {
 describe("H4: one key per tap (rule 5; F32b AC 1)", () => {
   it("no answer: the resend keeps the key, and so does the next tap of the same details; another name is a new key", async () => {
     const page = await open("/claim", (mock) => {
-      phoneAccount(mock);
       mock.handlers.unshift(mock.scenario("claim:NETWORK"));
     });
     fireEvent.change(nameField(), { target: { value: "Selam Bekele" } });
@@ -263,7 +268,6 @@ describe("H4: one key per tap (rule 5; F32b AC 1)", () => {
 
   it("an answer ends the action: after NAME_LOCKED the next tap is a new key", async () => {
     const page = await open("/claim", (mock) => {
-      phoneAccount(mock);
       mock.handlers.unshift(mock.scenario("claim:NAME_LOCKED", { once: true }));
     });
     fireEvent.change(nameField(), { target: { value: "Selam Bekele" } });
@@ -281,6 +285,8 @@ describe("H4: one key per tap (rule 5; F32b AC 1)", () => {
     const page = await open("/claim", (mock) => {
       mock.handlers.unshift(mock.scenario("claim:INVALID_STATE", { once: true }));
     });
+    fireEvent.change(nameField(), { target: { value: "Selam Bekele" } });
+    await run(600);
     fireEvent.click(confirm());
     await run(600);
     expect(replace).toHaveBeenCalledWith(`/claim/status/?code=${page.code}&refused=1`);
@@ -420,6 +426,8 @@ describe("review fixes (F32b)", () => {
     const page = await open("/claim", () => {}, {
       delay: (path) => (path === `/awards/${won}/claim` ? held : undefined),
     });
+    fireEvent.change(nameField(), { target: { value: "Selam Bekele" } });
+    await run(600);
     fireEvent.click(confirm());
     await run(300);
     page.view.unmount();

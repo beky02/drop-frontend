@@ -209,6 +209,9 @@ test("signed out, a link to the room, sign in: one Back goes to the room's fallb
   await page.getByRole("link", { name: copy.auth.phone }).click();
   await page.getByRole("textbox", { name: copy.auth.phLabel }).fill(OWN_PHONE.slice(4));
   await page.getByRole("button", { name: copy.auth.send }).click();
+  // A3 drawn before the code is typed (a flake under load otherwise, as F12a found in the auth e2e).
+  await at(page, "/login/code/");
+  await expect(page.getByRole("textbox")).toBeVisible();
   await page.getByRole("textbox").fill("123456"); // the sample user's number: signed in
   await at(page, "/drop/live/");
   await back(page);

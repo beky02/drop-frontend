@@ -2,7 +2,8 @@
 
 // Me's profile card (V2Me §1.2; boards.md): the avatar's initial, the handle, the user's own masked number, how the
 // account was proved, the ✎ that opens the rename sheet (F30c), then the stats tiles (balance, drops joined, wins) and the smart button. The number is only
-// ever the server's mask: `phoneMaskedOwn` (the last 3, O15), else `phoneMasked` while B22 doesn't serve it (rule 9).
+// ever the server's own-number mask, `phoneMaskedOwn` (its first digit and last 3, O15; served since 0.13.26): never
+// the 2-digit mask others may see (rule 9).
 import type { Schemas } from "@drop/api";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { noBreak } from "@drop/ui";
@@ -63,7 +64,7 @@ export function ProfileCard({
 }) {
   const t = useT("me");
   const etb = useFormatEtb();
-  const mask = me.phoneMaskedOwn ?? me.phoneMasked;
+  const mask = me.phoneMaskedOwn;
   return (
     <section className="mt-s-6 rounded-lg bg-white p-s-7">
       <div className="flex items-center gap-s-5">

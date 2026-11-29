@@ -60,6 +60,9 @@ function newAccount(state: ReturnType<HandlerKit["db"]>, body: SignupBody, at: H
       : {}),
     consentVersion: body.consentVersion,
     consentRequired: false,
+    // 0.13.26: made by phone (sign-up), never renamed (a rename allowed now); no prize (the claims are cleared above).
+    verification: "SMS",
+    handleChangeableAt: at(0),
     preferences: {
       ...sample.preferences,
       locale: body.locale,

@@ -7,9 +7,10 @@ import { MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
 // H4–H6, G7 and the claim's other states (F32b), in a mock build: how e2e/claim.spec.ts reaches each row of the plan's
-// Screens and states for `checkScreen()`. The sample claim is the browser mock's (FIXTURE_IDS.won, UNCLAIMED, a KYC
-// name). A state's changes are set on the mock's db while every request is held, so the page loads with them. A
-// phone account has no KYC name (`me.displayName: null`): its claim's name is typed.
+// Screens and states for `checkScreen()`. The sample claim is the browser mock's (FIXTURE_IDS.won, UNCLAIMED), and its
+// user a phone account (phase 1, since F30e): no KYC name, so the claim's name is typed. A state's changes are set on
+// the mock's db while every request is held, so the page loads with them. A telebirr account (phase 2's login) brings
+// telebirr's KYC name, read-only.
 
 export const CLAIM_STATES = [
   "confirm-empty",
@@ -40,8 +41,8 @@ interface Setup {
   path: Path;
   /** Set on the sample claim before it is answered. */
   claim?: Partial<Schemas["Claim"]>;
-  /** A phone account (no KYC name): the claim's name is typed. */
-  phone?: boolean;
+  /** A telebirr account (phase 2): the claim's name is telebirr's KYC name, read-only. */
+  kyc?: boolean;
   /** Mock scenarios set before the page loads. */
   scenarios?: string[];
   /** Another drop: not the player's claim. */
@@ -55,32 +56,32 @@ interface Setup {
 
 const CONFIRMED = "2026-11-27T17:15:00.000Z";
 const SLOT = { at: "2026-11-29T08:00:00.000Z", place: "Bole, Addis Ababa" };
+/** A claim past H4: confirmed under the name she typed. */
 const at = (status: Schemas["Claim"]["status"], extra: Partial<Schemas["Claim"]> = {}) => ({
   status,
   confirmedAt: CONFIRMED,
+  recipientName: "Selam Tesfaye",
   attempts: status === "DETAILS_CONFIRMED" ? 0 : 1,
   ...extra,
 });
 
 const SETUPS: Record<ClaimState, Setup> = {
-  "confirm-empty": { path: "/claim", phone: true, heading: (c) => c.claimConfirm.heading },
+  "confirm-empty": { path: "/claim", heading: (c) => c.claimConfirm.heading },
   "confirm-filled": {
     path: "/claim",
-    phone: true,
     heading: (c) => c.claimConfirm.heading,
     act: (page, c) =>
       page.getByRole("textbox", { name: c.claimConfirm.nameLabel }).fill("Selam Bekele"),
   },
   "confirm-name-error": {
     path: "/claim",
-    phone: true,
     heading: (c) => c.claimConfirm.heading,
     act: async (page, c) => {
       await page.getByRole("button", { name: c.claimConfirm.cta }).click();
       await expect(page.getByText(c.claimConfirm.nameRequired)).toBeVisible();
     },
   },
-  "confirm-kyc": { path: "/claim", heading: (c) => c.claimConfirm.heading },
+  "confirm-kyc": { path: "/claim", kyc: true, heading: (c) => c.claimConfirm.heading },
   called: {
     path: "/claim/called",
     claim: at("DETAILS_CONFIRMED"),
@@ -176,15 +177,16 @@ export async function reachClaimState(page: Page, locale: Locale, state: ClaimSt
   }
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
   await page.evaluate(
-    ({ id, change, phone }) => {
+    ({ id, change, kyc }) => {
       const db = window.__dropMocks!.db;
-      if (phone) {
-        db.me.displayName = null;
-        db.claims[id]!.recipientName = null;
+      if (kyc) {
+        db.me.displayName = "Selam Tesfaye";
+        db.me.verification = "TELEBIRR_KYC";
+        db.claims[id]!.recipientName = "Selam Tesfaye";
       }
       if (change) Object.assign(db.claims[id]!, change);
     },
-    { id: FIXTURE_IDS.won, change: setup.claim ?? null, phone: setup.phone ?? false },
+    { id: FIXTURE_IDS.won, change: setup.claim ?? null, kyc: setup.kyc ?? false },
   );
   await held.release();
   await expect(
