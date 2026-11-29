@@ -31,6 +31,6 @@
   "cancelledLine": "Entry and {bids} bids came back: {refund}",
   "noWinnerChip": "No winner",
   "forfeitLine": "You made {bids} bids · spent {spent}",
-  "soon": "Coming soon",
-  "more": "Show more"
+  "more": "Show more",
+  "resultComing": "Drop ended · result coming"
 }

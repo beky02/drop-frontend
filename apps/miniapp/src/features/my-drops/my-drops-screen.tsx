@@ -7,8 +7,9 @@
 // - Finished: one card per outcome with its next step.
 // - Empty: Find a drop, and the open live drop with its own entry fee (the owner, 28 Nov 2026).
 // Nothing is optimistic (rule 2), every amount is the API's (rule 3), and the money lines still pending in
-// money-copy.md (a no-bids cancel's line, a no-winner row's line) stay out (plan D3; the owner, 28 Nov 2026). drop-backend doesn't serve `GET /me/drops`
-// before B22: in live mode the client's gate answers NOT_AVAILABLE_YET, and the page says "Coming soon" (plan D5).
+// money-copy.md (a no-bids cancel's line, a no-winner row's line) stay out (plan D3; the owner, 28 Nov 2026).
+// 0.13.24 (B22b, F30d): served in live mode too, the photo `imageSmall ?? image`, a LIVE row past its deadline "result
+// coming".
 import {
   dropsQuery,
   myDropsPagesQuery,
@@ -34,7 +35,7 @@ import { ShellLink } from "../../shell/shell-link";
 import { cardHref } from "../drops/drop-card-action";
 import { LiveClockText, useFollowedDrop } from "../drops/live-clock";
 import { LiveSlotsProvider, useServerOffset } from "../drops/live-slots";
-import { rowState } from "../home/your-drops";
+import { rowState, useOverdue } from "../home/your-drops";
 import { MyDropsTabs } from "./components/my-drops-tabs";
 
 type Row = Schemas["MyDropRow"];
@@ -121,9 +122,7 @@ function MyDropsScreen({
     const code = toProblem(pages.error).code;
     const retry = () => void pages.refetch();
     body =
-      code === "NOT_AVAILABLE_YET" ? (
-        <ComingSoon />
-      ) : code === "NETWORK" ? (
+      code === "NETWORK" ? (
         <States state="offline" onRetry={retry} retryBusy={pages.isFetching} />
       ) : (
         <GenericError onRetry={retry} busy={pages.isFetching} />
@@ -169,12 +168,6 @@ function Loading() {
       <Skeleton variant="card" />
     </div>
   );
-}
-
-/** Live mode before drop-backend's B22: the list isn't served yet (plan D5). */
-function ComingSoon() {
-  const t = useT("myDrops");
-  return <EmptyState title={t("title")} body={t("soon")} />;
 }
 
 function ActiveList({ rows }: { rows: Row[] }) {
@@ -237,7 +230,9 @@ function LiveCard({ row }: { row: Row }) {
   const etb = useFormatEtb();
   const { ref, live, followed } = useFollowedDrop(row.dropId);
   const you = followed ? live.you : null;
-  const state = rowState(row, you);
+  // Its clock ran out, the result not in yet (0.13.24): "result coming", never Bid back.
+  const overdue = useOverdue(row, live, followed);
+  const state = rowState(row, you, overdue);
   // The drop closed, was cancelled or moved while the page is open (review L1): no outbid line, no Bid back, the
   // result instead; and the list is read again, so the row moves to Finished (the server decides).
   const ended = live.end !== null;
@@ -262,7 +257,7 @@ function LiveCard({ row }: { row: Row }) {
       aria-label={row.product.name}
     >
       <div className="flex gap-s-5">
-        <Thumb url={row.product.imageSmall} size="lg" />
+        <Thumb url={row.product.imageSmall ?? row.product.image} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-s-2">
             <span className="inline-flex h-7 items-center gap-s-1 rounded-pill bg-red px-s-3 text-caption font-bold text-white">
@@ -274,7 +269,9 @@ function LiveCard({ row }: { row: Row }) {
             </span>
           </div>
           <p className="mt-s-1 truncate text-v2-body font-bold text-text">{row.product.name}</p>
-          {!ended && (state.key === "mOut" || state.key === "mOutbid") && leader ? (
+          {!ended && state.key === "mEnded" ? (
+            <p className="mt-0.5 text-caption font-bold text-text-2">{t("resultComing")}</p>
+          ) : !ended && (state.key === "mOut" || state.key === "mOutbid") && leader ? (
             <p className="mt-0.5 text-caption font-bold text-amber-text">
               {t("outbid", { handle: leader })}
             </p>
@@ -321,7 +318,7 @@ function UpcomingRow({ row }: { row: Row }) {
       href={href}
       className="flex min-h-21 items-center gap-s-5 rounded-lg bg-white py-s-4 pr-s-5 pl-s-4 text-text shadow-card focus-ring"
     >
-      <Thumb url={row.product.imageSmall} size="md" />
+      <Thumb url={row.product.imageSmall ?? row.product.image} size="md" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-v2-body font-bold">{row.product.name}</span>
         {row.postponedFromStartAt ? (
@@ -409,7 +406,7 @@ function FinishedCard({ row }: { row: Row }) {
       aria-label={row.product.name}
     >
       <div className="flex gap-s-5">
-        <Thumb url={row.product.imageSmall} size="lg" />
+        <Thumb url={row.product.imageSmall ?? row.product.image} size="lg" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-s-2">
             <span

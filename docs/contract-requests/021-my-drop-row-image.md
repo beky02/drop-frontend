@@ -1,5 +1,5 @@
 ---
-status: in-contract # in 0.13.24 (drop-backend 6f05447, 29 Nov 2026; F30d syncs it) · proposed → accepted → in-contract → synced · raised to drop-backend 28 Nov 2026 (the owner's OK), for B22 · accepted 28 Nov 2026, option (a): MyDropRow.product.image, lands with drop-backend's B22b
+status: synced # synced at 0.13.24 by F30d (e3e6627, 29 Nov 2026); in 0.13.24 (drop-backend 6f05447) · proposed → accepted → in-contract → synced · raised to drop-backend 28 Nov 2026 (the owner's OK), for B22 · accepted 28 Nov 2026, option (a): MyDropRow.product.image, lands with drop-backend's B22b
 requested_by: F26a
 contract_version: 0.13.5
 ---

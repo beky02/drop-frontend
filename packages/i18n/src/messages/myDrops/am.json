@@ -31,6 +31,6 @@
   "cancelledLine": "መግቢያና {bids} ቢዶች ተመልሰዋል፦ {refund}",
   "noWinnerChip": "አሸናፊ የለም",
   "forfeitLine": "{bids} ቢድ አድርገዋል · ወጪ {spent}",
-  "soon": "በቅርቡ",
-  "more": "ተጨማሪ አሳይ"
+  "more": "ተጨማሪ አሳይ",
+  "resultComing": "ጨረታው አልቋል · ውጤቱ በመምጣት ላይ ነው"
 }

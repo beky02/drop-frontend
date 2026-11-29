@@ -1,10 +1,12 @@
 // F30b AC 3: My drops (G2) on the app's wiring and the mock. Every amount is the row's or the live drop's own (rules
 // 3 and 7): Bid back's fee, the spend of the max, the empty state's join price. No tab counts and no "Reminder on"
-// (the owner, 28 Nov 2026). Paging keeps the tab. In live mode before B22 the page says "Coming soon". A finished row
-// reads the server's status before "won" (a FORFEITED win has no Claim, plan D4).
-import { ApiError, type ApiClient } from "@drop/api";
+// (the owner, 28 Nov 2026). Paging keeps the tab. A finished row reads the server's status before "won" (a FORFEITED
+// win has no Claim, plan D4). F30d (0.13.24): live mode lists the route's rows; the photo is `imageSmall ?? image`; a
+// LIVE row whose clock ran out says "result coming", never Bid back; the list reloads from the first page on focus.
+import type { ApiClient } from "@drop/api";
 import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
+import { focusManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -49,13 +51,14 @@ async function open(
   query: string,
   prepare: (mock: Mock) => void = () => {},
   api?: (real: ApiClient) => ApiClient,
+  mocked = true,
 ) {
   search = new URLSearchParams(query);
   const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
   prepare(mock);
   const room = await renderLiveRoom(fake, {
     mock,
-    mocked: true,
+    mocked,
     copy: PAGE_MESSAGES.myDrops,
     route: (deps) => <MyDropsRoute api={api ? api(deps.api) : deps.api} session={deps.session} />,
   });
@@ -356,23 +359,86 @@ describe("My drops, pages and live mode (F30b AC 3)", () => {
     expect(page.sent.filter((s) => s.path === "/me/drops")).toHaveLength(2);
   });
 
-  it("live mode before B22 (the gate's NOT_AVAILABLE_YET): Coming soon, never No drops yet", async () => {
+  it("live mode (0.13.24 serves GET /me/drops): the route's rows, never Coming soon", async () => {
+    const page = await open("tab=active", () => {}, undefined, false);
+    expect(card("Galaxy A17")).toBeInTheDocument();
+    expect(screen.queryByText(/Coming soon/)).toBeNull();
+    expect(page.mock.log.filter((entry) => entry.op === "GET /me/drops")).toHaveLength(1);
+  });
+
+  it("back on the page (focus): the tab is read again from its first page", async () => {
+    const queries: unknown[] = [];
     await open(
       "tab=active",
       () => {},
       (real) => ({
         ...real,
-        GET: ((path: string, init: unknown) =>
-          path === "/me/drops"
-            ? Promise.reject(
-                new ApiError({ code: "NOT_AVAILABLE_YET", key: "GET /me/drops", task: "B22" }),
-              )
-            : (real.GET as (p: string, i: unknown) => unknown)(path, init)) as ApiClient["GET"],
+        GET: ((path: string, init: { params?: { query?: unknown } }) => {
+          if (path === "/me/drops") queries.push(init.params?.query);
+          return (real.GET as (p: string, i: unknown) => unknown)(path, init);
+        }) as ApiClient["GET"],
       }),
     );
-    expect(screen.getByText("Coming soon")).toBeInTheDocument();
-    expect(screen.queryByText("No drops yet")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    const before = queries.length;
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await run(300);
+    expect(queries.slice(before)[0]).toEqual({ tab: "active" }); // the first page: no cursor
+    act(() => focusManager.setFocused(undefined));
+  });
+});
+
+describe("My drops on 0.13.24 (F30d)", () => {
+  /** The card's photo (decorative: `alt=""`, so no img role). */
+  const photo = (name: string) => card(name).querySelector("img")?.getAttribute("src");
+
+  it("the photo is imageSmall when there is one, else the main image (request 021)", async () => {
+    const withSmall = await open("tab=active");
+    expect(photo("Galaxy A17")).toBe(withSmall.mock.db.drops[galaxy]!.product.imageSmall);
+    withSmall.view.unmount();
+    const without = await open("tab=active", (mock) => {
+      delete mock.db.drops[galaxy]!.product.imageSmall;
+    });
+    expect(photo("Galaxy A17")).toBe(without.mock.db.drops[galaxy]!.product.image);
+  });
+
+  it("a LIVE row past its deadlineAt on the server's clock (no socket): result coming, Enter live drop, no Bid back", async () => {
+    await open("tab=active", (mock) => {
+      mock.db.drops[galaxy]!.deadlineAt = new Date(Date.now() - 5_000).toISOString();
+    });
+    await run(1000);
+    const live = card("Galaxy A17");
+    expect(within(live).getByText("Drop ended · result coming")).toBeInTheDocument();
+    expect(within(live).queryByText(/Outbid by/)).toBeNull();
+    expect(within(live).queryByRole("link", { name: /Bid back/ })).toBeNull();
+    expect(within(live).getByRole("link", { name: "Enter live drop" })).toBeInTheDocument();
+  });
+
+  it("followed: the socket's clock decides — at 0:00 result coming though the row's deadlineAt is ahead", async () => {
+    const story = liveStory({ dropId: galaxy, startedAtMs: fake.serverNow() - 2_200_000 });
+    serve(fake, galaxy, [
+      story.snapshot(3411, 2200, { deadlineAt: story.at(2199) }),
+      story.you(3411, 2200, { isLeader: false }),
+    ]);
+    await open("tab=active");
+    await run(1000);
+    const live = card("Galaxy A17");
+    expect(within(live).getByText("Drop ended · result coming")).toBeInTheDocument();
+    expect(within(live).queryByRole("link", { name: /Bid back/ })).toBeNull();
+  });
+
+  it("followed: a reset moved the deadline past the row's old one — still Bid back, no result coming", async () => {
+    const story = liveStory({ dropId: galaxy, startedAtMs: fake.serverNow() - 2_200_000 });
+    serve(fake, galaxy, [story.snapshot(3411, 2200), story.you(3411, 2200, { isLeader: false })]);
+    await open("tab=active", (mock) => {
+      mock.db.drops[galaxy]!.deadlineAt = new Date(Date.now() - 5_000).toISOString();
+    });
+    await run(1000);
+    const live = card("Galaxy A17");
+    expect(within(live).queryByText("Drop ended · result coming")).toBeNull();
+    expect(within(live).getByRole("link", { name: /^Bid back · ETB/ })).toBeInTheDocument();
   });
 });
 

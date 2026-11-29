@@ -50,6 +50,8 @@ export function meQuery(api: ApiClient) {
 export function myDropsQuery(api: ApiClient, tab: MyDropsTab) {
   return queryOptions({
     queryKey: keys.myDrops(tab),
+    // 0.13.24: a drop that starts or ends between reads may be missed or doubled; read again on focus.
+    refetchOnWindowFocus: "always",
     queryFn: ({ signal }) => unwrap(api.GET("/me/drops", { params: { query: { tab } }, signal })),
   });
 }
@@ -61,6 +63,8 @@ export function myDropsQuery(api: ApiClient, tab: MyDropsTab) {
 export function myDropsPagesQuery(api: ApiClient, tab: MyDropsTab) {
   return infiniteQueryOptions({
     queryKey: keys.myDropsPages(tab),
+    // 0.13.24: reload from the first page on focus (an infinite query's refetch starts there).
+    refetchOnWindowFocus: "always",
     initialPageParam: null as string | null,
     queryFn: ({ pageParam, signal }) =>
       unwrap(
