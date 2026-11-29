@@ -89,12 +89,14 @@ describe("the seeded design copy (F02b AC 1)", () => {
   it("no message writes an amount in ETB itself: every amount comes from formatEtb (plan C2)", () => {
     // An amount next to the currency ("ETB 10", "ETB {fee}", "10 ETB"); the bare unit is copy, as I1's approved "Max
     // {maxBids} bids (ETB):" over chips that are formatEtb's amounts (F34b).
-    const amount = /ETB\s*[\d{]|[\d}]\s*ETB/;
+    const amount = /ETB[\s:–-]*[\d{]|[\d}][\s:–-]*ETB/;
     expect([...leaves(en), ...leaves(am)].filter((text) => amount.test(text))).toEqual([]);
     expect(amount.test("Max {maxBids} bids (ETB):")).toBe(false);
     expect(
-      ["Pay ETB 10", "ETB {fee}", "10 ETB", "{amount} ETB"].map((t) => amount.test(t)),
-    ).toEqual([true, true, true, true]);
+      ["Pay ETB 10", "ETB {fee}", "10 ETB", "{amount} ETB", "Fee ETB: {fee}", "ETB – 10"].map((t) =>
+        amount.test(t),
+      ),
+    ).toEqual([true, true, true, true, true, true]);
   });
 
   it("names every language with messages in its own script (F02c, the language switch)", () => {

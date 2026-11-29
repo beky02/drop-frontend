@@ -8,7 +8,7 @@ import { holdRequests } from "./welcome";
 // I1 How it works and I2 Fairness (F34b; F34 AC 7): every state in en and am at 360×800, each ending in checkScreen(),
 // in a mock build; and the `/settings/*` pages they replace are gone (F34b AC 3). I5 Help joins with F34c.
 
-const HOW = ["default", "loading", "error"] as const;
+const HOW = ["default", "loading", "offline"] as const;
 const FAIRNESS = ["found", "pending", "failed"] as const;
 type HowState = (typeof HOW)[number];
 type FairnessState = (typeof FAIRNESS)[number];
@@ -24,7 +24,7 @@ async function prepare(page: Page, locale: Locale, scenario: string | null) {
 
 async function reachHow(page: Page, locale: Locale, state: HowState) {
   const copy = MESSAGES[locale];
-  await prepare(page, locale, state === "error" ? "config:NETWORK" : null);
+  await prepare(page, locale, state === "offline" ? "config:NETWORK" : null);
   const held = await holdRequests(page, "");
   await page.goto("/how-it-works/");
   await held.held();
@@ -34,7 +34,7 @@ async function reachHow(page: Page, locale: Locale, state: HowState) {
   }
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
   await held.release();
-  if (state === "error") {
+  if (state === "offline") {
     await expect(page.getByRole("heading", { name: copy.states.offTitle })).toBeVisible();
     return;
   }

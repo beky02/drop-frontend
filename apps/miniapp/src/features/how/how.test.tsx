@@ -3,7 +3,8 @@
 // gives no numbers. "Try a practice drop" waits for `/practice` (F35).
 import { createMockApi } from "@drop/api/mocks";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
-import { act, screen, within } from "@testing-library/react";
+import type { Locale } from "@drop/i18n";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
@@ -39,10 +40,15 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-async function open(prepare: (mock: Mock) => void = () => {}, practiceReady?: boolean) {
+async function open(
+  prepare: (mock: Mock) => void = () => {},
+  practiceReady?: boolean,
+  locale: Locale = "en",
+) {
   const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
   prepare(mock);
   const room = await renderLiveRoom(fake, {
+    locale,
     mock,
     mocked: true,
     copy: PAGE_MESSAGES.howItWorks,
@@ -75,6 +81,18 @@ describe("I1 How it works (F34 AC 4)", () => {
         .getAllByRole("listitem")
         .map((bar) => bar.textContent),
     ).toEqual(["5:00", "3:00", "1:00", "0:30", "0:10"]);
+    // Red by kind, never by place (design-spec §2.5): FINAL and LAST.
+    expect(
+      within(three!)
+        .getAllByRole("listitem")
+        .map((bar) => [bar.dataset.kind, bar.firstElementChild!.classList.contains("bg-red")]),
+    ).toEqual([
+      ["WARMUP", false],
+      ["HEATING", false],
+      ["HOT", false],
+      ["FINAL", true],
+      ["LAST", true],
+    ]);
     expect(cost("Entry fee")).toBe("Entry feeETB 10");
     expect(cost("All 10 bids")).toBe("All 10 bidsETB 158");
     expect(cost("Most a drop can cost you")).toBe("Most a drop can cost youETB 168");
@@ -115,13 +133,29 @@ describe("I1 How it works (F34 AC 4)", () => {
     expect(cost("Most a drop can cost you")).toBe("Most a drop can cost youETB 28");
   });
 
-  it("no /config answer: no numbers, the offline state with Try again", async () => {
-    await open((mock) => {
+  it("no /config answer: no numbers, the offline state; Try again brings them", async () => {
+    const page = await open((mock) => {
       mock.handlers.unshift(mock.scenario("config:NETWORK"));
     });
     await run(10_000);
     expect(screen.getByText(/You're offline/)).toBeInTheDocument();
     expect(screen.queryByText(/ETB/)).toBeNull();
+    page.mock.handlers.shift();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await run(500);
+    expect(cost("Most a drop can cost you")).toBe("Most a drop can cost youETB 168");
+  });
+
+  it("in am the chips and the cost box read the same amounts (the formatter's, without its currency)", async () => {
+    await open(() => {}, undefined, "am");
+    const [, two] = steps();
+    expect(
+      within(two!)
+        .getAllByRole("listitem")
+        .map((chip) => chip.textContent),
+    ).toEqual(["2", "3", "5", "8", "10", "15", "20", "25", "30", "40"]);
+    expect(document.body.textContent).toContain("ETB 158");
+    expect(document.body.textContent).toContain("ETB 168");
   });
 
   it("Try a practice drop waits for /practice (F35): hidden now, a link once it is built", async () => {

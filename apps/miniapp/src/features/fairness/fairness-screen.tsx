@@ -24,37 +24,54 @@ const DAY_MS = 86_400_000;
 export function FairnessScreen({ api = appApi }: FairnessDeps) {
   const t = useT("fairness");
   return (
-    <div className="flex min-h-dvh flex-col bg-white">
+    // The board: a paper page with three white cards (the pledge, the steps, the log with "For experts").
+    <div className="flex min-h-dvh flex-col bg-paper">
       <BackBar title={t("title")} backTo="/me/" Link={ShellLink} />
-      <main className="flex flex-col gap-s-7 px-page-x pt-s-2 pb-s-8">
-        <section className="flex gap-s-5 rounded-v2-card bg-green-tint p-s-6">
-          <ShieldIcon />
+      <main className="flex flex-col gap-s-4 px-page-x pt-s-1 pb-s-7">
+        <section className="flex items-start gap-s-5 rounded-v2-card bg-white px-s-7 py-s-6">
+          <span
+            aria-hidden="true"
+            className="flex size-11 shrink-0 items-center justify-center rounded-box bg-green-tint"
+          >
+            <ShieldIcon />
+          </span>
           <div className="min-w-0">
             <p className="text-v2-body font-bold text-text">{t("pledge")}</p>
             <p className="text-body-s text-text-2">{t("pledgeBody")}</p>
           </div>
         </section>
-        <section aria-labelledby="fairness-how">
-          <h2 id="fairness-how" className="mb-s-3 text-v2-body font-bold text-text">
+        <section
+          aria-labelledby="fairness-how"
+          className="flex flex-col gap-s-4 rounded-v2-card bg-white px-s-7 py-s-5"
+        >
+          <h2 id="fairness-how" className="text-body-s font-bold text-text">
             {t("howTitle")}
           </h2>
-          <ol className="flex flex-col gap-s-3">
+          <ol className="flex flex-col gap-s-4">
             {(["0", "1", "2"] as const).map((n, i) => (
-              <li key={n} className="flex gap-s-4 text-body-s text-text-2">
-                <b className="w-4 shrink-0 text-text tabular-nums">{i + 1}</b>
+              <li key={n} className="flex gap-s-4 text-body-s text-text">
+                <b
+                  aria-hidden="true"
+                  className="flex size-5.5 shrink-0 items-center justify-center rounded-pill bg-line-soft text-caption tabular-nums"
+                >
+                  {i + 1}
+                </b>
                 <span>{t(`how.${n}`)}</span>
               </li>
             ))}
           </ol>
         </section>
-        <section aria-labelledby="fairness-log">
-          <h2 id="fairness-log" className="mb-s-2 text-v2-body font-bold text-text">
+        <section
+          aria-labelledby="fairness-log"
+          className="flex flex-col gap-s-2 rounded-v2-card bg-white px-s-7 py-s-5 inset-shadow-ring-1"
+        >
+          <h2 id="fairness-log" className="text-body-s font-bold text-text">
             {t("logTitle")}
           </h2>
           <p className="text-body-s text-text-2">{t("logBody")}</p>
           <ShellLink
             href="/winners/"
-            className="mt-s-2 flex min-h-12 items-center text-body-s font-bold text-link focus-ring"
+            className="flex min-h-12 items-center text-caption font-bold text-link focus-ring"
           >
             {t("seeRecent")} ›
           </ShellLink>
@@ -71,13 +88,13 @@ function DailyCode({ api }: { api: ApiClient }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <div className="mt-s-2 border-t border-line-soft">
+    <div>
       <button
         type="button"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((value) => !value)}
-        className="flex min-h-12 w-full items-center justify-between gap-s-4 text-left text-body-s font-bold text-text focus-ring"
+        className="flex min-h-12 w-full items-center justify-between gap-s-4 text-left text-caption font-bold text-text-3 focus-ring"
       >
         <span>{t("experts")}</span>
         <svg
@@ -106,21 +123,26 @@ function Latest({ api }: { api: ApiClient }) {
   const t = useT("fairness");
   const common = useT("common");
   const now = useNow(60_000);
-  // The latest Addis day that can be published: yesterday (the server's own clock offset is not needed for a day).
+  // The latest Addis day that can be published: yesterday (a day's date needs no server offset).
   const day = now === null ? null : addisDay(new Date(now - DAY_MS).toISOString());
   const root = useQuery({ ...dailyRootQuery(api, day ?? ""), enabled: day !== null });
   const dated = useAddisDate();
   if (day === null || root.isPending) {
     return (
-      <div aria-busy="true" className="pb-s-4">
+      <div aria-busy="true" className="pb-s-2">
         <Skeleton variant="row" />
       </div>
     );
   }
+  // Every state names the day it speaks of, so "that day's" points somewhere (design-match D3).
+  const title = (
+    <p className="text-caption font-bold text-text">{t("dayTitle", { date: dated(day) })}</p>
+  );
   if (root.isError) {
     return (
-      <div className="flex flex-col items-start gap-s-3 pb-s-4">
-        <p role="alert" className="text-body-s text-red-text">
+      <div className="flex flex-col items-start gap-s-2 pb-s-2">
+        {title}
+        <p role="alert" className="text-caption text-red-text">
           {t("dayFailed")}
         </p>
         <Button variant="quiet" onClick={() => void root.refetch()} loading={root.isFetching}>
@@ -129,20 +151,26 @@ function Latest({ api }: { api: ApiClient }) {
       </div>
     );
   }
-  if (root.data === null)
-    return <p className="pb-s-4 text-body-s text-text-2">{t("dayPending")}</p>;
+  if (root.data === null) {
+    return (
+      <div className="flex flex-col gap-s-2 pb-s-2">
+        {title}
+        <p className="text-caption text-text-3">{t("dayPending")}</p>
+      </div>
+    );
+  }
   return (
-    <div className="mb-s-4 flex flex-col gap-s-2 rounded-v2-card bg-paper p-s-5">
-      <p className="text-caption font-bold text-text">{t("dayTitle", { date: dated(day) })}</p>
-      <code className="text-caption break-words text-text tabular-nums">
+    <div className="flex flex-col gap-s-2 pb-s-2">
+      {title}
+      <code className="rounded-md bg-paper px-s-4 py-s-3 text-caption break-words text-text tabular-nums">
         {root.data.rootHash.match(/.{1,8}/g)!.join(" ")}
       </code>
-      <p className="text-caption text-text-2">{t("codeNote")}</p>
+      <p className="text-caption text-text-3">{t("codeNote")}</p>
     </div>
   );
 }
 
-/** An Addis `YYYY-MM-DD` as "28 Nov" in en, the Ethiopian month and day in am (as H2's days, F34a). */
+/** An Addis `YYYY-MM-DD` as "Nov 28" in en, the Ethiopian month and day in am (as H2's days, F34a). */
 function useAddisDate() {
   const common = useT("common");
   const locale = useLocale();

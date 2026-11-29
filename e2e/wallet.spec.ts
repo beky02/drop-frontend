@@ -61,10 +61,14 @@ async function reachWallet(page: Page, locale: Locale, state: WalletState) {
     return;
   }
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
-  // Demo balance used up (F34b): less than the cheapest open drop's entry.
+  // Demo balance used up (F34b): less than the cheapest open drop's entry; phase 1's history shows a demo credit, not a
+  // telebirr top-up (design-match D10).
   if (state === "demolow")
     await page.evaluate(() => {
-      window.__dropMocks!.db.wallet.balanceSantim = 500;
+      const db = window.__dropMocks!.db;
+      db.wallet.balanceSantim = 500;
+      const topup = db.ledger.find((row) => row.type === "TOPUP_CREDIT");
+      if (topup) Object.assign(topup, { type: "TEST_CREDIT", labelOf: { kind: "demo" } });
     });
   await held.release();
   if (state === "offline") {
@@ -106,8 +110,11 @@ async function reachHistory(page: Page, locale: Locale, state: HistoryState) {
   await page.evaluate(
     ({ rows, empty }) => {
       const db = window.__dropMocks!.db;
-      if (empty) db.ledger.length = 0;
-      else {
+      // An empty history sits over an empty balance (design-match D11).
+      if (empty) {
+        db.ledger.length = 0;
+        db.wallet.balanceSantim = 0;
+      } else {
         // The API pages the ledger newest first: the added rows take their place by time.
         db.ledger.push(...(rows as never[]));
         db.ledger.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));

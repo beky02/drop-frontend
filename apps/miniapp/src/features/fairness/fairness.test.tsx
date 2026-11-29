@@ -100,9 +100,12 @@ describe("I2 Fairness", () => {
 
   it("in am the day is the Ethiopian month and day (27 Nov is Hidar 18)", async () => {
     await open(() => {}, "am");
-    fireEvent.click(screen.getAllByRole("button", { expanded: false }).at(-1)!);
-    await vi.waitFor(() => expect(document.body.textContent).toMatch(/ 18 ሃሽ/));
-    expect(document.body.textContent).not.toMatch(/Nov|27/);
+    const am = PAGE_MESSAGES.fairness.fairness.am;
+    fireEvent.click(screen.getByRole("button", { name: am.experts }));
+    // The day's line alone (the root's hex could hold any digits): the month, then 18.
+    const line = await vi.waitFor(() => screen.getByText(/ሃሽ$/));
+    expect(line.textContent).toMatch(/^የ\S+ 18 ሃሽ$/);
+    expect(line.textContent).not.toMatch(/Nov|27/);
   });
 
   it("not out yet (404): that day's hash comes after midnight; failed: its line and Try again", async () => {
@@ -114,6 +117,8 @@ describe("I2 Fairness", () => {
     expect(
       screen.getByText("That day's hash is published after midnight, Addis time."),
     ).toBeInTheDocument();
+    // Every state names its day (design-match D3).
+    expect(screen.getByText("The hash of Nov 27")).toBeInTheDocument();
     pending.view.unmount();
     const failed = await open((mock) => {
       mock.handlers.unshift(mock.scenario("dailyHash:NETWORK"));
@@ -122,7 +127,11 @@ describe("I2 Fairness", () => {
     await run(10_000);
     expect(screen.getByRole("alert")).toHaveTextContent("We couldn't load that day's hash.");
     failed.mock.handlers.shift();
+    expect(screen.getByText("The hash of Nov 27")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await vi.waitFor(() => expect(screen.getByText("The hash of Nov 27")).toBeInTheDocument());
+    await vi.waitFor(() =>
+      expect(screen.getByText(/^([0-9a-f]{8} ){7}[0-9a-f]{8}$/)).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
