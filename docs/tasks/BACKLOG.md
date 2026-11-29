@@ -57,6 +57,7 @@ touch. Proposed for F12. Not decided yet.
 | F32a | `2f8487d` | contract BLOCKERs C1–C3 (sample notices contradicting the sample), MAJORs | `298e81a` and the commits after, proven red then green; **three BLOCKER fixes not re-reviewed** (the owner's rule); they were mock-sample only, no app code |
 | F34a | the six-reviewer panel | money BLOCKER (a signed-out visitor saw "ETB 0"), MAJORs (the refund fold's entry claim, "Verified by SMS" without `Me.verification`, the fold's exact-text test, the three draft lines) | `bd7e35c`, each proven red then green; **a BLOCKER fix not re-reviewed** (the owner's rule). Re-review: money on `features/wallet/**`, `features/transactions/**` |
 | F31b | the seven-reviewer panel | MAJOR D1 (the inbox refund split across lines), L1 (a busy 503 still said "You weren't charged." when its resend never went or got 429) | `9cc10f6` (MAJORs), `3da1650` (MINORs), each proven by a break; not re-reviewed. Re-review: live-clock on `features/live/use-bid.ts`, design on `features/notifications/**` |
+| main fix (live join) | none (found by main's verify after F31b + F34a) | a live join stayed on Detail: the room sent the lobby back to the join sheet while REST, mid-refetch, already said joined | `8335a9b` (merged 7921d52): the lobby leaves only once a fresh REST read agrees the user isn't in; while REST says joined the room asks the socket again once and loads. **Never reviewed.** Re-review: live-clock on `features/live/room-screen.tsx` (does a socket still on the lobby after the one resync load for good?) |
 
 ## 2. Waiting on someone outside this repo
 
@@ -217,6 +218,14 @@ touch. Proposed for F12. Not decided yet.
 
 ## 3. Contracts
 
+- [ ] **→ F34b: sync 0.13.22** (drop-backend main d6a4d4b, B21e part 1, request 020 item 1; the owner's standing
+  approval for whatever drop-backend's main has). Additive (no field or `ErrorCode` change; a shared `KeyBusy` 503). A
+  same-key repeat while the first still runs now answers **503 `INTERNAL` + `Retry-After: 1` at once** on consent,
+  preferences, handle, notifications read, limits, break, support, claim and callback (and six admin routes): keep
+  the key and resend after `Retry-After`; match 503 + `INTERNAL`, never the `detail` text. Who handles each: F34b the
+  sync and limits/break; F34c support; F33 consent; **claim, callback and notifications read (F32a/F32b, done) → a
+  follow-up** (unowned now; F36 at the latest); admin's → F11. Preferences and handle already honour `Retry-After`
+  (check they keep the key). The rest of 020 is B21h (OTP verify, sign-up, the top-up create, the leave).
 - [ ] **→ F23:** `contracts: sync 0.12.2` is no longer its own PR: drop-backend's main is at 0.13.2 (`8012444`, B18a
   merged 26 Nov 2026; F23 syncs whatever main has when it starts, the owner's note), so
   F23's 0.13.x sync carries 0.12.2 (the owner pre-approved the 0.13.0 sync, 25 Nov 2026). For it: drop-backend's changelog says to trust a first 201 when a double-tapped join's retry answers `JOIN_CLOSED`
