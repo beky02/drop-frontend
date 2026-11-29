@@ -166,6 +166,17 @@ describe("ConfigGate", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  // F12a Q1: "a WebView can refuse a write or drop it silently" (lib/tab-store.ts); one that drops it reads null on
+  // every load and would reload forever.
+  it("a tab whose write is dropped silently never reloads (no loop)", async () => {
+    mock.db.config.minAppBuild = APP_BUILD + 1;
+    const forgetful = memoryStorage();
+    forgetful.setItem = () => {};
+    const reload = vi.fn();
+    await gate(forgetful, reload).served();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it("a tab with no storage at all (blocked or switched off) never reloads (no loop)", async () => {
     mock.db.config.minAppBuild = APP_BUILD + 1;
     const reload = vi.fn();
