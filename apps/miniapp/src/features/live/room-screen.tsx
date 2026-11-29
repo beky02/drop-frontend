@@ -408,10 +408,12 @@ const Room = memo(function Room({
       <p className="sr-only" aria-live="polite" data-leading-announcement>
         {leadingSaid ? t("leading") : ""}
       </p>
-      {/* Rows aren't focusable: the scroll area itself takes focus so a keyboard can scroll it (axe). */}
+      {/* Rows aren't focusable: the scroll area itself takes focus so a keyboard can scroll it (axe). It holds the
+          prize, the leader and the bid feed, whose own section is "Latest bids": named as the room, so the two
+          landmarks differ (axe's landmark-unique, on every page since F36). */}
       <div
         role="region"
-        aria-label={t("feedTitle")}
+        aria-label={t("roomTitle")}
         tabIndex={0}
         className={`flex min-h-0 flex-1 flex-col gap-s-4 overflow-y-auto px-page-x pt-s-4 pb-s-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo ${off ? "grayscale" : ""}`}
       >
