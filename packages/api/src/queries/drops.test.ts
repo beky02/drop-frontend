@@ -11,7 +11,6 @@ import { describeQueries } from "./test-kit";
 describeQueries("drops", drops, {
   dropsQuery: (api) => drops.dropsQuery(api, "live", true),
   dropQuery: (api) => drops.dropQuery(api, FIXTURE_IDS.lgTv, true),
-  shareQuery: (api) => drops.shareQuery(api, FIXTURE_IDS.lgTv, "en"),
   resultQuery: (api) => drops.resultQuery(api, FIXTURE_IDS.lost, true),
   dropByCodeQuery: (api) => drops.dropByCodeQuery(api, dropCode(FIXTURE_IDS.galaxy)),
 });

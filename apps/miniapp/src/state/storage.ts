@@ -10,7 +10,7 @@ export type KeyValueStorage = Pick<Storage, "getItem" | "setItem">;
  * Every key a store persists, listed here: a new one shows in this file's diff, the only file the lint lets touch
  * `localStorage` (F24b security review SEC1).
  */
-export type StoreKey = "drop.devicePrefs.v1";
+export type StoreKey = "drop.devicePrefs.v1" | "drop.practiceDone.v1";
 
 /** The browser's storage, or nothing (the exported HTML; a WebView where touching it throws). Not exported: the
  * stores reach it only through `readJson`/`writeJson`. */

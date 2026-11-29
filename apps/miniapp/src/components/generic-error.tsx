@@ -35,7 +35,7 @@ export function GenericError({
     <section aria-labelledby={titleId} className="flex flex-col items-center py-8 text-center">
       <span
         aria-hidden="true"
-        className="flex size-16 items-center justify-center rounded-full bg-outbid-bg text-outbid"
+        className="flex size-16 items-center justify-center rounded-full bg-amber-tint text-amber-text"
       >
         <AlertIcon className="size-8" />
       </span>
@@ -43,13 +43,11 @@ export function GenericError({
         id={titleId}
         ref={heading}
         tabIndex={focusTitle ? -1 : undefined}
-        className="mt-4 text-title text-indigo outline-none"
+        className="mt-4 text-v2-title text-indigo outline-none"
       >
         {t("common.errorTitle")}
       </h2>
-      <p className="mt-2 text-body text-balance text-v1-secondary">
-        {body ?? t("common.errorBody")}
-      </p>
+      <p className="mt-2 text-v2-para text-balance text-text-3">{body ?? t("common.errorBody")}</p>
       <Button className="mt-6" onClick={onRetry} busy={busy} busyLabel={t("common.busy")}>
         {retryAmountSantim === undefined || retryAmountSantim === 0
           ? t("common.tryAgain")

@@ -18,7 +18,6 @@ import { messages as drops } from "./messages/drops";
 import { messages as fairness } from "./messages/fairness";
 import { messages as help } from "./messages/help";
 import { messages as home } from "./messages/home";
-import { messages as how } from "./messages/how";
 import { messages as howItWorks } from "./messages/howItWorks";
 import { messages as join } from "./messages/join";
 import { messages as limits } from "./messages/limits";
@@ -69,7 +68,6 @@ export const ALL_NAMESPACES = {
   fairness,
   help,
   home,
-  how,
   howItWorks,
   join,
   limits,

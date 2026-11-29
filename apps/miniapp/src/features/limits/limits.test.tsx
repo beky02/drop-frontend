@@ -62,7 +62,7 @@ const addis = (iso: string) =>
 type CardTitle = "Daily limit" | "Monthly limit";
 const card = (title: CardTitle) => screen.getByRole("heading", { name: title }).closest("section")!;
 /** The card's limit in force, as its big number shows it. */
-const limitOf = (title: CardTitle) => text(card(title).querySelector(".text-display"));
+const limitOf = (title: CardTitle) => text(card(title).querySelector(".text-h1"));
 const puts = () => mock.log.filter((entry) => entry.op === "PUT /me/limits");
 const breaks = () => mock.log.filter((entry) => entry.op === "POST /me/break");
 const sheet = () => screen.getByRole("dialog");

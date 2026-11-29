@@ -46,12 +46,6 @@ describe("dayOf: which day's root holds a drop", () => {
     expect(dayOf(result({ status: "POSTPONED", closedAt: null, endedAt: null }))).toBeNull();
     expect(dayOf(result({ status: "CANCELLED", closedAt: null, endedAt: null }))).toBeNull();
   });
-
-  it("a server older than 0.13.9 (no endedAt, deploy order): the close's day still", () => {
-    const older = { ...result() } as Partial<Schemas["DropResult"]>;
-    delete older.endedAt;
-    expect(dayOf(older as Schemas["DropResult"])).toBe("2026-11-18");
-  });
 });
 
 describe("rootState: is this drop in that day's published list", () => {

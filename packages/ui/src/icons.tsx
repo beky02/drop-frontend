@@ -66,16 +66,6 @@ export const DropsIcon = /*#__PURE__*/ icon(
   </>,
 );
 
-/** Settings (bottom nav): two sliders. */
-export const SettingsIcon = /*#__PURE__*/ icon(
-  "SettingsIcon",
-  <>
-    <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
-    <circle cx="16" cy="7" r="2" />
-    <circle cx="10" cy="17" r="2" />
-  </>,
-);
-
 /** A drop card's start-time badge. */
 export const ClockIcon = /*#__PURE__*/ icon(
   "ClockIcon",
@@ -134,17 +124,6 @@ export const AlertIcon = /*#__PURE__*/ icon(
 
 /** Outbid (status line): an arrow up — someone bid above you. */
 export const ArrowUpIcon = /*#__PURE__*/ icon("ArrowUpIcon", <path d="M12 19V5M6 11l6-6 6 6" />);
-
-/** Reconnecting (the bid button while the socket is stale). */
-export const RefreshIcon = /*#__PURE__*/ icon(
-  "RefreshIcon",
-  <>
-    <path d="M20 11a8 8 0 0 0-14.5-4.5L4 8" />
-    <path d="M4 4v4h4" />
-    <path d="M4 13a8 8 0 0 0 14.5 4.5L20 16" />
-    <path d="M20 20v-4h-4" />
-  </>,
-);
 
 /** Top up (the bid button when the balance is short). */
 export const PlusIcon = /*#__PURE__*/ icon("PlusIcon", <path d="M12 5v14M5 12h14" />);

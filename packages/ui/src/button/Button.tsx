@@ -39,14 +39,14 @@ export type ButtonProps = {
 const VARIANTS = {
   primary: "bg-mint text-indigo",
   dark: "bg-indigo text-white",
-  secondary: "bg-surface text-indigo",
+  secondary: "bg-stage text-indigo",
   text: "bg-transparent text-link",
 } as const;
 
 /** Shape, size, type and focus ring: shared by `<Button>` and `buttonClass()`, so a link-styled action never drifts. */
 function base(size: ButtonProps["size"]) {
   return cx(
-    "inline-flex w-full items-center justify-center gap-2 rounded-btn px-5 text-body font-bold",
+    "inline-flex w-full items-center justify-center gap-2 rounded-v2-btn px-5 text-v2-para font-bold",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo",
     size === "md" ? "min-h-13" : "min-h-14",
   );
@@ -54,9 +54,9 @@ function base(size: ButtonProps["size"]) {
 
 /** One fill and one text colour per state (two utilities of a kind would be decided by CSS order). */
 function look(variant: keyof typeof VARIANTS, busy: boolean, disabled: boolean) {
-  if (disabled)
-    return variant === "text" ? "bg-transparent text-v1-secondary" : "bg-line text-v1-secondary";
-  if (busy && variant === "primary") return "bg-mint-busy text-indigo";
+  if (disabled) return variant === "text" ? "bg-transparent text-text-3" : "bg-line text-text-3";
+  // Busy keeps the resting colour, as the kit's Button does (05-design-system: "spinner + label, locked").
+  if (busy && variant === "primary") return "bg-mint text-indigo";
   return VARIANTS[variant];
 }
 

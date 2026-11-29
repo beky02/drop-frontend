@@ -584,8 +584,8 @@ function PaymentFailed({
 
 /** G2 once drop alerts are on (F04a): no alerts button, a body that doesn't ask for them, the status line in its place. */
 function G2AlertsOn() {
-  const t = useT("home");
-  return <States state="empty" note={t("alertsOn")} onPractice={noop} />;
+  const t = useT("drops");
+  return <States state="empty" note={t("endSub")} onPractice={noop} />;
 }
 
 /** A state with exactly this many buttons, none of them busy. */

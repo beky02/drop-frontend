@@ -46,13 +46,13 @@ describe("Switch", () => {
 
 /** In a screen the value comes back from the server; here a tap is answered at once. */
 function Reminders({ initial, busy = false }: { initial: boolean; busy?: boolean }) {
-  const t = useT("settings");
+  const t = useT("me");
   const [checked, setChecked] = useState(initial);
   return (
-    <div className="rounded-card bg-white px-4">
+    <div className="rounded-lg bg-white px-4">
       <Switch
         label={t("alerts")}
-        description={t("alertsSub")}
+        description={t("notifSub")}
         checked={checked}
         onChange={setChecked}
         busy={busy}

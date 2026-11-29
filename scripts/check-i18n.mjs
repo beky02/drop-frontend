@@ -5,10 +5,11 @@
 // nested ones too), every message parses as ICU, every leaf is a non-blank string, and every Amharic message with
 // words has Amharic in it (a message of only a sign and placeholders, like `+{amount}`, has nothing to translate).
 // `TODO(am)` strings are allowed while a native copywriter reviews them; they are listed. An empty namespace (`{}`
-// in both, a handoff folder its screen task hasn't filled) passes.
+// in both, a handoff folder its screen task hasn't filled) passes. On the real messages, every key must be read by the
+// code (F36, `unusedKeys`): a key no source file reads, or a namespace none loads, fails.
 //
 //   node scripts/check-i18n.mjs [messagesDir]   default packages/i18n/src/messages
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TYPE, parse } from "@formatjs/icu-messageformat-parser";
@@ -224,8 +225,99 @@ export function checkFolders(dir) {
   return { errors: [...errors, ...checked.errors], todos: checked.todos, namespaces };
 }
 
+/** Where the code that reads the messages lives (the mini-app and the packages it builds on), from the repo root. */
+export const SOURCE_ROOTS = ["apps/miniapp/app", "apps/miniapp/src", "packages"];
+/** Not code that reads copy: tests, test harnesses, the mocks, the messages themselves, build output. */
+const NOT_SOURCE =
+  /(^|\/)(node_modules|\.next|out|messages|mocks|test|testing)(\/|$)|\.(test|spec)\.[cm]?[jt]sx?$/;
+/** The admin app's namespace: its own app, out of the mini-app's code (F11). */
+const OTHER_APPS = new Set(["admin"]);
+
+/** `{ path: text }` for every `.ts`/`.tsx` source file under `roots` (relative to `base`). */
+export function readSources(base, roots = SOURCE_ROOTS) {
+  const out = {};
+  const walk = (path) => {
+    if (!existsSync(join(base, path)) || NOT_SOURCE.test(path)) return;
+    if (statSync(join(base, path)).isDirectory()) {
+      for (const entry of readdirSync(join(base, path))) walk(path ? `${path}/${entry}` : entry);
+    } else if (/\.tsx?$/.test(path)) out[path] = readFileSync(join(base, path), "utf8");
+  };
+  for (const root of roots) walk(root);
+  return out;
+}
+
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const quoted = (text) => new RegExp(`["'\`]${escape(text)}["'\`]`);
+
+/** The files a source imports by a relative path or the mini-app's `@/` alias (one hop: a child that gets `t`). */
+function importsOf(path, sources) {
+  return [...sources[path].matchAll(/from\s+["']((?:\.{1,2}|@)\/[^"']+)["']/g)].flatMap(
+    ([, spec]) => {
+      const base = spec.startsWith("@/")
+        ? `apps/miniapp/src/${spec.slice(2)}`
+        : join(dirname(path), spec).split("\\").join("/");
+      const hit = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`].find((c) => c in sources);
+      return hit ? [hit] : [];
+    },
+  );
+}
+
+/**
+ * The keys no code reads (F36: V1's leftovers went, and none may pile up again), as `ns.key`. A key is read when:
+ * - its full name is written anywhere (`"live.bid"`, as `routes.ts`' headings and root `useT()` calls write it), or
+ *   the full name of its top-level key (`"practice.steps"`, read whole), or a template starts its full name
+ *   (`` t(`states.${kind}`) ``);
+ * - or, in a file that reads its namespace (`useT("live")`, `useTranslations("live")`) or one such a file imports
+ *   (a child that gets `t`), its key or its top-level key is written as a string (`t("bid")`, `t.raw("steps")`), or a
+ *   template starts it (`` t(`q.${i}`) `` reads every `q.*`).
+ * Loading a namespace (`messages/live`, a page's list) isn't reading it. A key read some other way (a parent's
+ * `labelKey="…"`, a list two imports away) is named in a comment where it is read: `// reads "live.bid"`.
+ * Empty namespaces (a handoff folder not filled yet) and other apps' pass.
+ */
+export function unusedKeys(dir, sources) {
+  const paths = Object.keys(sources).filter((path) => !NOT_SOURCE.test(path));
+  const unused = [];
+  for (const ns of readdirSync(dir).sort()) {
+    if (OTHER_APPS.has(ns) || !statSync(join(dir, ns)).isDirectory()) continue;
+    const keys = Object.keys(
+      flatten(JSON.parse(readFileSync(join(dir, ns, "en.json"), "utf8"))).leaves,
+    );
+    if (keys.length === 0) continue;
+    const reads = new RegExp(`\\b(?:useT|useTranslations)\\(\\s*["'\`]${escape(ns)}["'\`]`);
+    const readers = paths.filter((path) => reads.test(sources[path]));
+    const near = [...new Set([...readers, ...readers.flatMap((path) => importsOf(path, sources))])];
+    const templates = (files) =>
+      files.flatMap((path) => [...sources[path].matchAll(/`([\w.]+)\$\{/g)].map((m) => m[1]));
+    // A template in a reader starts a key (`` t(`q.${i}`) ``); anywhere, one starts a full name (`` t(`states.${k}`) ``).
+    const prefixes = [
+      ...templates(near),
+      ...templates(paths)
+        .filter((prefix) => prefix.startsWith(`${ns}.`))
+        .map((prefix) => prefix.slice(ns.length + 1)),
+    ];
+    for (const key of keys) {
+      const top = key.split(".")[0];
+      const named = [quoted(`${ns}.${key}`), quoted(`${ns}.${top}`)];
+      const own = [quoted(key), quoted(top)];
+      const read =
+        paths.some((path) => named.some((re) => re.test(sources[path]))) ||
+        near.some((path) => own.some((re) => re.test(sources[path]))) ||
+        prefixes.some((prefix) => key.startsWith(prefix));
+      if (!read) unused.push(`${ns}.${key}`);
+    }
+  }
+  return unused;
+}
+
 function main([dir = DEFAULT_DIR]) {
   const { errors, todos, namespaces } = checkFolders(dir);
+  // The real messages only: every key read by the code (a fixture folder has no code).
+  if (dir === DEFAULT_DIR && errors.length === 0) {
+    for (const key of unusedKeys(dir, readSources(ROOT)))
+      errors.push(
+        `${key}: no code reads it (remove it from en.json and am.json, or name it where it is read: // reads "${key}")`,
+      );
+  }
   if (todos.length > 0) {
     console.log(`i18n: ${todos.length} ${TODO} strings wait for a native copywriter:`);
     for (const key of todos) console.log(`  ${key}`);

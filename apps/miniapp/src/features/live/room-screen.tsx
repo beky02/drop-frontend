@@ -41,6 +41,7 @@ import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { useDevicePrefs } from "../../state/device-prefs";
 import { useToasts } from "../../state/toasts";
+import { useOutbidWhileAway } from "./use-outbid-away";
 import type { TopupFlowDeps } from "../topup/use-topup-flow";
 import { lateSeconds } from "./bid-answer";
 import { BidBar } from "./components/bid-bar";
@@ -320,6 +321,13 @@ const Room = memo(function Room({
     saferPlay: flags.saferPlay,
   });
   useBidToasts(bidding.toast);
+  useOutbidWhileAway(state.kind === "player" ? state.tone : null, live, resync);
+  // "You're leading" is read on becoming the leader: a spell with no answer (tone null: stale, syncing) keeps the line,
+  // so it isn't read again on recovery while still leading (review L2). Adjusted during render, React's way.
+  const toneKind = state.kind === "player" ? (state.tone?.kind ?? null) : null;
+  const [leadingSaid, setLeadingSaid] = useState(toneKind === "leading");
+  if (toneKind !== null && (toneKind === "leading") !== leadingSaid)
+    setLeadingSaid(toneKind === "leading");
 
   /** The clock on a fresh `Date.now()`, not the last tick (F03b note, Q7): at 0:00 nothing is sent (B9). */
   const { remainingMs: leftAt } = live;
@@ -396,10 +404,16 @@ const Room = memo(function Room({
           ? t("outbid", { handle: snapshot.leaderHandle ?? "" })
           : ""}
       </p>
-      {/* Rows aren't focusable: the scroll area itself takes focus so a keyboard can scroll it (axe). */}
+      {/* Becoming the leader, read politely once (06-acceptance §8; F36): only when both server answers agree. */}
+      <p className="sr-only" aria-live="polite" data-leading-announcement>
+        {leadingSaid ? t("leading") : ""}
+      </p>
+      {/* Rows aren't focusable: the scroll area itself takes focus so a keyboard can scroll it (axe). It holds the
+          prize, the leader and the bid feed, whose own section is "Latest bids": named as the room, so the two
+          landmarks differ (axe's landmark-unique, on every page since F36). */}
       <div
         role="region"
-        aria-label={t("feedTitle")}
+        aria-label={t("roomTitle")}
         tabIndex={0}
         className={`flex min-h-0 flex-1 flex-col gap-s-4 overflow-y-auto px-page-x pt-s-4 pb-s-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo ${off ? "grayscale" : ""}`}
       >

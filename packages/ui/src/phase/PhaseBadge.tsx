@@ -18,7 +18,7 @@ export function PhaseBadge({ phaseIndex, resetS }: PhaseBadgeProps) {
   const t = useT("live");
   const names = useT("detail");
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-small font-bold text-indigo">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-stage px-3 py-1 text-caption font-bold text-indigo">
       <span
         aria-hidden="true"
         className={cx("size-2 shrink-0 rounded-full", PHASE_BG[phaseIndex])}

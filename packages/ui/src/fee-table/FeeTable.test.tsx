@@ -36,7 +36,7 @@ describe("FeeTable", () => {
     expect(screen.getByRole("rowheader", { name: "Bid 4" })).toBeInTheDocument();
     const last = document.querySelector("[data-last-total]");
     expect(last).toHaveTextContent("ETB 168");
-    expect(last).toHaveClass("text-phase-4");
+    expect(last).toHaveClass("text-red");
     expect(document.querySelectorAll("[data-last-total]")).toHaveLength(1);
   });
 

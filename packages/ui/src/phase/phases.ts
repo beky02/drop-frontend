@@ -8,18 +8,18 @@ export const PHASE_NAMES = ["phases.0", "phases.1", "phases.2", "phases.3", "pha
 
 /** Each phase's colour as a fill, a ring and a dot (whole class names, so Tailwind finds them). */
 export const PHASE_BG = [
-  "bg-phase-1",
-  "bg-phase-2",
-  "bg-phase-3",
-  "bg-phase-4",
-  "bg-phase-4",
+  "bg-green-text",
+  "bg-yellow-strong",
+  "bg-amber-text",
+  "bg-red",
+  "bg-red",
 ] as const;
 export const PHASE_RING = [
-  "ring-phase-1",
-  "ring-phase-2",
-  "ring-phase-3",
-  "ring-phase-4",
-  "ring-phase-4",
+  "ring-green-text",
+  "ring-yellow-strong",
+  "ring-amber-text",
+  "ring-red",
+  "ring-red",
 ] as const;
 
 /** Throws `RangeError` unless `index` is a phase the design names (0–4) and, given a count, one of `count` (1–5). */

@@ -5,8 +5,10 @@ import { act, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { openScreen } from "../../test/screen";
+import { writeJson } from "../../state/storage";
+import { PRACTICE_DONE_KEY, markPracticeDone } from "../practice/practice-done";
 import { GetStarted, useShowsGetStarted } from "./get-started";
-import type { HomeDeps } from "./home-data";
+import { useMe, type HomeDeps } from "./home-data";
 import { useHomeUi } from "./home-ui";
 
 vi.mock("next/navigation", () => ({
@@ -31,11 +33,15 @@ beforeAll(() => mock.listen());
 afterEach(() => {
   mock.reset();
   useHomeUi.setState(useHomeUi.getInitialState(), true);
+  writeJson(PRACTICE_DONE_KEY, false); // a failed test never leaks a finished round into the next
 });
 afterAll(() => mock.close());
 
 function Slot(deps: HomeDeps) {
-  return useShowsGetStarted(deps) ? <GetStarted {...deps} /> : <p>no card</p>;
+  const shows = useShowsGetStarted(deps);
+  // "no card" only once `/me` has answered, so a test waiting for it waits for the data it checks.
+  if (!useMe(deps).data) return null;
+  return shows ? <GetStarted {...deps} /> : <p>no card</p>;
 }
 const open = () => openScreen((deps) => <Slot {...deps} />, { mocked: true });
 const card = () => screen.queryByRole("heading", { name: "Get started" });
@@ -54,6 +60,22 @@ describe("Get started (F26a)", () => {
     expect(screen.getByText("Signed in with your phone number")).toBeInTheDocument();
     expect(screen.getByText("Your number is verified by SMS")).toBeInTheDocument();
     expect(screen.queryByText(/telebirr/i)).toBeNull();
+  });
+
+  it("a practice round finished on this phone: 2 of 2, so no card and Home as a return (the owner, 29 Nov 2026; F36)", async () => {
+    mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
+    writeJson(PRACTICE_DONE_KEY, true);
+    await open();
+    await screen.findByText("no card");
+    expect(card()).toBeNull();
+  });
+
+  it("the card follows a round finished while Home is open (the flag's change)", async () => {
+    mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
+    await open();
+    expect(await screen.findByRole("heading", { name: "Get started" })).toBeInTheDocument();
+    act(() => markPracticeDone());
+    await waitFor(() => expect(card()).toBeNull());
   });
 
   it("folding hides the steps for this visit (not saved anywhere)", async () => {

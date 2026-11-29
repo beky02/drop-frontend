@@ -16,11 +16,9 @@
   "openRoom": "መጠባበቂያ ክፍሉን ክፈት",
   "seePrices": "የሁሉንም ቢድ ዋጋ ይመልከቱ",
   "aboutTitle": "ስለ ሽልማቱ",
-  "problem": "በዚህ ጨረታ ላይ ችግር አለ?",
   "problemSub": "የጨረታውን ኮድ ቀድተን ድጋፍ እንከፍትልዎታለን።",
   "prizeWorth": "የሽልማቱ ዋጋ",
   "startsIn": "ለመጀመር",
-  "liveClock": "የቀጥታ ሰዓት",
   "live": "ቀጥታ",
   "upcoming": "የሚመጣ",
   "enterLive": "ወደ ቀጥታ ጨረታው ይግቡ",
@@ -30,5 +28,6 @@
   "paused": "ጨረታው ለጊዜው ቆሟል። ሰዓቱ አይቆጥርም።",
   "opensAt": "መቀላቀል {time} ይከፈታል",
   "closed": "መቀላቀል ተዘግቷል",
-  "seeResult": "ውጤቱን ይመልከቱ"
+  "seeResult": "ውጤቱን ይመልከቱ",
+  "signIn": "ይግቡ ወይም ይመዝገቡ"
 }

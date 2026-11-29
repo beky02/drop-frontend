@@ -42,13 +42,18 @@ describe("Checkbox", () => {
   });
 });
 
-/** A1's 18+ confirmation; in the screen the value is the form's, here a tap is answered at once. */
+/** The join sheet's tick (V2Join); in the screen the value is the sheet's, here a tap is answered at once. */
 function Adult({ initial, disabled = false }: { initial: boolean; disabled?: boolean }) {
-  const t = useT("welcome");
+  const t = useT("join");
   const [checked, setChecked] = useState(initial);
   return (
-    <div className="rounded-card bg-white px-4">
-      <Checkbox label={t("adult")} checked={checked} onChange={setChecked} disabled={disabled} />
+    <div className="rounded-lg bg-white px-4">
+      <Checkbox
+        label={t("sheet.consent")}
+        checked={checked}
+        onChange={setChecked}
+        disabled={disabled}
+      />
     </div>
   );
 }

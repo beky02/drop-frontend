@@ -14,7 +14,7 @@ export const ACTION_BAR_SPACE = "pb-[calc(10rem+env(safe-area-inset-bottom))]";
 export function ActionBar({ children }: { children: ReactNode }) {
   return (
     <div data-action-bar className="fixed inset-x-0 bottom-0 z-10">
-      <div className="mx-auto flex max-w-md flex-col gap-2 rounded-t-sheet bg-white px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-v1-sheet">
+      <div className="mx-auto flex max-w-md flex-col gap-2 rounded-t-sheet bg-white px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-sheet">
         {children}
       </div>
     </div>

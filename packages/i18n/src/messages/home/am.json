@@ -1,16 +1,7 @@
 {
-  "tabs": {
-    "live": "አሁን ቀጥታ",
-    "upcoming": "የሚመጡ",
-    "results": "ውጤቶች"
-  },
   "joined": "{count, number} ተቀላቅለዋል",
   "join": "ይቀላቀሉ · {fee}",
   "joinFree": "ይቀላቀሉ · ነፃ",
-  "enter": "ወደ ቀጥታ ይግቡ",
-  "joinedBtn": "ተቀላቅለዋል",
-  "balanceChip": "ቀሪ ሂሳብ {amount}",
-  "title": "ጨረታዎች",
   "startsAt": "{time} ይጀምራል",
   "live": "ቀጥታ",
   "paused": "ቆሟል",
@@ -18,11 +9,7 @@
   "cancelled": "ተሰርዟል",
   "noWinner": "አሸናፊ የለም",
   "result": "ውጤቱን ይመልከቱ",
-  "winnersTitle": "የቅርብ ጊዜ አሸናፊዎች",
-  "alertsOn": "የጨረታ ማሳወቂያ በርቷል። አዲስ ጨረታ ሲከፈት እናሳውቅዎታለን።",
-  "alertsError": "ማሳወቂያውን ማብራት አልቻልንም። እባክዎ እንደገና ይሞክሩ።",
   "postponed": "ተራዝሟል",
-  "details": "ዝርዝሩን ይመልከቱ",
   "gsTitle": "እንጀምር",
   "gsDone": "ከ{total} ደረጃዎች {done} ተጠናቋል",
   "gsFold": "ደረጃዎቹን አጣጥፍ",

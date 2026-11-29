@@ -156,14 +156,14 @@ export function Sheet({
       }}
       className={cx(
         "fixed inset-x-0 top-auto bottom-0 m-0 max-h-[92dvh] w-full max-w-none overflow-y-auto",
-        "border-0 bg-transparent p-0 text-indigo backdrop:bg-scrim",
+        "border-0 bg-transparent p-0 text-indigo backdrop:bg-overlay",
       )}
     >
       {/* Only while open: a closed sheet's content would keep rendering and running in the background. */}
       {open ? (
-        <div className="rounded-t-sheet bg-white px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-v1-sheet motion-safe:animate-sheet-in">
+        <div className="rounded-t-sheet bg-white px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-sheet motion-safe:animate-sheet-in">
           <div aria-hidden="true" className="mx-auto mb-4 h-1 w-10 rounded-full bg-line" />
-          <h2 id={titleId} ref={heading} tabIndex={-1} className="text-title outline-none">
+          <h2 id={titleId} ref={heading} tabIndex={-1} className="text-v2-title outline-none">
             {title}
           </h2>
           {children ? <div className="mt-4">{children}</div> : null}
@@ -203,7 +203,7 @@ type SheetRow = {
 /** The sheet's summary card: label / value rows (A4 "Entry fee ETB 10 · From your balance ETB 85 → 75"). */
 export function SheetRows({ rows }: { rows: SheetRow[] }) {
   return (
-    <dl className="rounded-card bg-paper px-4 py-1">
+    <dl className="rounded-lg bg-paper px-4 py-1">
       {rows.map((row, i) => (
         <div
           key={i}
@@ -211,16 +211,16 @@ export function SheetRows({ rows }: { rows: SheetRow[] }) {
         >
           <dt
             className={cx(
-              "text-body",
-              row.tone === "strong" ? "font-bold text-indigo" : "text-v1-secondary",
+              "text-v2-para",
+              row.tone === "strong" ? "font-bold text-indigo" : "text-text-3",
             )}
           >
             {row.label}
           </dt>
           <dd
             className={cx(
-              "text-right text-body font-bold",
-              row.tone === "strong" ? "text-indigo" : "text-v1-body",
+              "text-right text-v2-para font-bold",
+              row.tone === "strong" ? "text-indigo" : "text-text-2",
             )}
           >
             {row.value}

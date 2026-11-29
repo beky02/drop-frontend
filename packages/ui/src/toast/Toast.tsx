@@ -17,11 +17,11 @@ type ToastProps = {
 export function Toast({ tone, title, body }: ToastProps) {
   const Icon = tone === "info" ? InfoIcon : CheckIcon;
   return (
-    <div className="flex items-start gap-3 rounded-btn bg-toast px-4 py-3 text-white shadow-toast">
-      <Icon className={cx("mt-0.5", tone === "info" ? "text-phase-2" : "text-phase-1")} />
+    <div className="flex items-start gap-3 rounded-v2-btn bg-indigo px-4 py-3 text-white shadow-sheet">
+      <Icon className={cx("mt-0.5", tone === "info" ? "text-yellow-strong" : "text-green-text")} />
       <div className="min-w-0">
-        <p className="text-body font-bold">{title}</p>
-        {body ? <p className="text-small">{body}</p> : null}
+        <p className="text-v2-para font-bold">{title}</p>
+        {body ? <p className="text-caption">{body}</p> : null}
       </div>
     </div>
   );

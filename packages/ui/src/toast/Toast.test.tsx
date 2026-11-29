@@ -29,8 +29,8 @@ describe("Toast", () => {
       </>,
     );
     const [info, success] = [...container.querySelectorAll("svg")];
-    expect(info).toHaveClass("text-phase-2");
-    expect(success).toHaveClass("text-phase-1");
+    expect(info).toHaveClass("text-yellow-strong");
+    expect(success).toHaveClass("text-green-text");
   });
 });
 
@@ -51,7 +51,7 @@ function SuccessToast() {
       <Toast
         tone="success"
         title={t("placedTitle", { n: 5 })}
-        body={t("placedBody", { fee: etb(1000) })}
+        body={t("next", { fee: etb(1000), then: etb(1200) })}
       />
     </ToastSlot>
   );

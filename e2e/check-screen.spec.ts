@@ -1,16 +1,9 @@
 import { existsSync } from "node:fs";
 import { test as plain, type Page, type TestInfo } from "@playwright/test";
-import {
-  BEST_PRACTICE,
-  RULES,
-  checkScreen,
-  isV2Route,
-  type CheckScreenOptions,
-} from "./check-screen";
+import { BEST_PRACTICE, RULES, checkScreen, type CheckScreenOptions } from "./check-screen";
 import { expect, screenUse, test } from "./fixtures";
 import { portsFor } from "../scripts/ports.mjs";
 import type { Locale } from "./routes";
-import { V1_EXEMPT } from "./v1-exempt";
 
 // F20c: each of checkScreen()'s rules, proved on a page of its own (page.setContent), in a real browser. Each failing
 // page breaks exactly one rule, and the test asserts that rule's line is the only one; a clean page passes.
@@ -501,43 +494,27 @@ test.describe("am (reduced motion)", () => {
     expect(await failures(page, testInfo, { locale: "am" })).toEqual([]);
   });
 
-  test("V1: a heading in a listed V1 utility passes; the same pair without it fails; V2's pair inside it is checked", async ({
+  test("Amharic line-height: no class lets a pair under 1.5 off (V1's exemptions left with V1, F36)", async ({
     page,
   }, testInfo) => {
-    // The apps' Tailwind isn't loaded here: the fixture gives each element the pair its utility would.
-    await page.setContent(
-      html(
-        `<h2 class="text-title" style="font-size:18px;line-height:24px">ርዕስ</h2>` +
-          `<h2 class="text-display" style="font-size:26px;line-height:34px">ማሳያ</h2>`,
-        "am",
-      ),
-    );
-    expect(await failures(page, testInfo, { locale: "am" })).toEqual([]);
-
-    await page.setContent(html(`<h2 style="font-size:18px;line-height:24px">ርዕስ</h2>`, "am"));
-    expect(await failures(page, testInfo, { locale: "am" })).toEqual(
-      only("amharicLineHeight", '"ርዕስ" is 18px/24px'),
-    );
-
-    // Inside a V1 Title, only Title's own pair is let off: another size, or another line-height, is checked.
-    for (const [size, line] of [
-      [26, 34], // V1 Display's pair, but not in .text-display
-      [20, 24], // Title's line-height at another size
-      [18, 26], // Title's size at another line-height
-    ]) {
+    // The apps' Tailwind isn't loaded here: the fixture gives each element the pair V1's utility gave.
+    for (const [cls, size, line, text] of [
+      ["text-title", 18, 24, "ርዕስ"],
+      ["text-display", 26, 34, "ማሳያ"],
+    ] as const) {
       await page.setContent(
         html(
-          `<div class="text-title" style="font-size:18px;line-height:24px"><span style="font-size:${size}px;line-height:${line}px">ማሳያ</span></div>`,
+          `<h2 class="${cls}" style="font-size:${size}px;line-height:${line}px">${text}</h2>`,
           "am",
         ),
       );
       expect(await failures(page, testInfo, { locale: "am" })).toEqual(
-        only("amharicLineHeight", `"ማሳያ" is ${size}px/${line}px`),
+        only("amharicLineHeight", `"${text}" is ${size}px/${line}px`),
       );
     }
   });
 
-  test("V1: the mock demo tab passes the target rule; another label, or the label outside the panel, fails (F20e)", async ({
+  test("the mock demo tab passes the target rule; another label, or the label outside the panel, fails (F20e)", async ({
     page,
   }, testInfo) => {
     const tab = (label: string) =>
@@ -566,38 +543,6 @@ test.describe("am (reduced motion)", () => {
   });
 });
 
-plain(
-  "V1_EXEMPT is pinned: each entry added on purpose, with its reason (F36 deletes the list)",
-  () => {
-    expect(
-      V1_EXEMPT.map(({ rule, selector, fontSize, lineHeight }) => ({
-        rule,
-        selector,
-        fontSize,
-        lineHeight,
-      })),
-    ).toEqual([
-      { rule: "amharic-line-height", selector: ".text-display", fontSize: 26, lineHeight: 34 },
-      { rule: "amharic-line-height", selector: ".text-title", fontSize: 18, lineHeight: 24 },
-      {
-        rule: "target",
-        selector: '[data-drop-demo] > button[aria-label="Live room demo (mock mode)"]',
-        fontSize: undefined,
-        lineHeight: undefined,
-      },
-    ]);
-    for (const entry of V1_EXEMPT) {
-      expect(entry.why).toMatch(/V1.*F(23|28|36)/);
-      // A V1-only utility, which packages/ui/src/tokens.test.ts keeps out of every V2 file: the class is V1 code. Or
-      // a target on the mock build's demo panel's own control (`[data-drop-demo] > …`, lib/live-demo), which no live
-      // build renders (F20e).
-      const demoTarget =
-        entry.rule === "target" && entry.selector.startsWith("[data-drop-demo] > ");
-      if (!demoTarget) expect(entry.selector).toMatch(/\.text-(title|display|body)\b/);
-    }
-  },
-);
-
 plain("a page not from e2e/fixtures.ts is refused", async ({ page }, testInfo) => {
   await page.setContent(html(`<p>Hello</p>`));
   await plain
@@ -607,40 +552,30 @@ plain("a page not from e2e/fixtures.ts is refused", async ({ page }, testInfo) =
     .rejects.toThrow("import { test, expect } from './fixtures'");
 });
 
-test.describe("the owner's best-practice axe rules (F24b): V2 routes and the shell only", () => {
-  test("the four rules, and which routes are V2", () => {
+test.describe("the owner's best-practice axe rules (F24b): on every page since V1 left (F36)", () => {
+  test("the four rules", () => {
     expect([...BEST_PRACTICE]).toEqual([
       "aria-dialog-name",
       "empty-heading",
       "heading-order",
       "landmark-unique",
     ]);
-    expect(isV2Route("http://drop.test/drops/")).toBe(true);
-    expect(isV2Route("http://drop.test/me/wallet/")).toBe(true);
-    expect(isV2Route("http://drop.test/")).toBe(true); // V2 Home (F26a)
-    expect(isV2Route("http://drop.test/settings/")).toBe(false);
-    expect(isV2Route("about:blank")).toBe(false);
   });
 
-  test("an empty heading in the shell's chrome fails, on a V1 page too", async ({
+  test("an empty heading fails in the shell's chrome and in a screen's own content", async ({
     page,
   }, testInfo) => {
     await page.setContent(html(`<div data-shell="header"><h2></h2></div>`));
     expect(await failures(page, testInfo)).toEqual(only("bestPractice", "empty-heading"));
-  });
-
-  test("the same in a V1 screen's own content passes (V1 exempt until F36)", async ({
-    page,
-  }, testInfo) => {
     await page.setContent(html(`<h2></h2><div data-shell="nav"><p>Nav</p></div>`));
-    expect(await failures(page, testInfo)).toEqual([]);
+    expect(await failures(page, testInfo)).toEqual(only("bestPractice", "empty-heading"));
   });
 
-  test("on a V2 route the whole page is checked", async ({ page }, testInfo) => {
-    await page.route("http://drop.test/drops/", (route) =>
+  test("on any URL, not only a routes.ts row", async ({ page }, testInfo) => {
+    await page.route("http://drop.test/settings/", (route) =>
       route.fulfill({ contentType: "text/html", body: html(`<h2></h2>`) }),
     );
-    await page.goto("http://drop.test/drops/");
+    await page.goto("http://drop.test/settings/");
     expect(await failures(page, testInfo)).toEqual(only("bestPractice", "empty-heading"));
   });
 });

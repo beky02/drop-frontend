@@ -1,16 +1,7 @@
 {
-  "tabs": {
-    "live": "Live now",
-    "upcoming": "Upcoming",
-    "results": "Results"
-  },
   "joined": "{count, number} joined",
   "join": "Join · {fee}",
   "joinFree": "Join · Free",
-  "enter": "Enter live",
-  "joinedBtn": "Joined",
-  "balanceChip": "Balance {amount}",
-  "title": "Drops",
   "startsAt": "Starts {time}",
   "live": "Live",
   "paused": "Paused",
@@ -18,11 +9,7 @@
   "cancelled": "Cancelled",
   "noWinner": "No winner",
   "result": "See result",
-  "winnersTitle": "Recent winners",
-  "alertsOn": "Drop alerts are on. We'll tell you when a new drop opens.",
-  "alertsError": "We couldn't turn on alerts. Please try again.",
   "postponed": "Postponed",
-  "details": "See details",
   "gsTitle": "Get started",
   "gsDone": "{done} of {total} done",
   "gsFold": "Fold the steps",
