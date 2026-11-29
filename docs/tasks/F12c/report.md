@@ -143,3 +143,37 @@ AC 4: **met.** The owner approved lines 1–9 with one change (the sheet's butto
 | Waiting room: a free entry (en, am) | red before: "Entry paid · ETB 0" |
 | Result: lost (en), lost (am), won (en, am) | red before db8af82: "ETB 0 entry + …", "Entry fee ETB 0" |
 | isFreeEntry is free only at exactly 0 | `!santim` (null counted as free) |
+
+## Automated gate
+| check | result |
+|---|---|
+| lean gate (`pnpm check`, `pnpm build`, `pnpm size`, area e2e: detail, wait-room, result, acceptance, my-drops, home) | PASS: 30 tasks; largest route 283.28 kB; e2e 175, no flaky |
+| final `pnpm verify` (under the lock, 29 Nov 21:44, HEAD f178ef3 with main 3cb9e54 merged: F40's Back fix) | **PASS** (exit 0): miniapp 1,806 tests, `packages/api` 1,677, core-ts 179 (golden); e2e live 31, static 910, dev 2, no flaky; largest route 284 kB (limit 290) |
+
+The merge of main had two conflicts, adjacent imports only (`result-screen.tsx`, `drop-detail.tsx`: F40's
+`lib/back` imports beside `isFreeEntry`); both kept. The commits after f178ef3 change only this report and the spec.
+
+## What changed
+- The 28 remaining §1 rows re-reviewed by six reviewers: every original BLOCKER and MAJOR still fixed, moot or its code
+  gone; no new BLOCKER or MAJOR; 25 MINORs for F12d.
+- A free entry says "Free" / "ነፃ" wherever its fee shows, never "ETB 0": Detail's bar and cost line, the join sheet
+  (no balance row, no foot), the live join's toast, You're in, the waiting room, and the result screen's summary,
+  winner's row and card foot. Free only by the server's exact 0 (`isFreeEntry`).
+- The twelve lines drafted by script from approved strings, approved by the owner (line 6 changed to the cards'
+  "Join · Free"), recorded in `money-copy.md` by the PM.
+
+## Deviations from the design
+None. No frame has a free state; the free lines sit where the paid ones did (design-match).
+
+## Contract requests
+None.
+
+## Follow-ups (F12d)
+- The 25 MINORs above (money M1; security SEC1, SEC2; live-clock L1–L3; quality Q1–Q4; contract C1–C7; design D1, D2).
+- The free-entry passes' MINORs: money M2 (How it works if the default drop were free), M3 (the waiting room's REST
+  fallback not gated on `isRegistered`); design: the sheet's last cost row padding, "max" / "ቢበዛ" kept with its amount,
+  screenshots for the four free variants without one (the live bar and sheet, the toast, C4).
+- F12a's MINORs, weak guards and notes (already in F12d's spec).
+- Not ours: the ~30 stale screenshots in `e2e/screenshots/`; wait-replaced (4409) saying why (a copy call); the G-states'
+  size vs `States.dc.html` (F36 part 2's D2).
+
