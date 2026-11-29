@@ -2,8 +2,9 @@
 
 // Get started (the boards' V2HomeFirst, F26a; O42): shown on a first visit — `Me.onboarding.dropJoined` false — until
 // the user hides it for good. Step 1 is done (signed in; the phase-1 lines, money-copy §11); step 2 is practice, once
-// `/practice` is built (F35 gives its row a heading): a to-do link, never ticked (practice is local: `/me` doesn't know). Folding is this visit's (home-ui.ts); "Don't
-// show on Home" is the server's (`PATCH /me/preferences`), and the card goes only on its answer.
+// `/practice` is built (F35 gives its row a heading): a to-do link, never ticked (practice is local, so `/me` doesn't
+// know). Folding is this visit's (home-ui.ts); "Don't show on Home" is the server's (`PATCH /me/preferences`), and the
+// card goes only on its answer.
 import { useT } from "@drop/i18n";
 import { Button, ChecklistCard, type ChecklistRow } from "@drop/ui/kit";
 import { ROUTES } from "../../routes";

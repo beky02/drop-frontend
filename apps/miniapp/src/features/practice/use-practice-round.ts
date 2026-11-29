@@ -28,19 +28,18 @@ export interface PracticeView {
   now: number | null;
   maxBids: number;
   botCount: number;
+  /** A new round on a new seed, started at once. */
   start: () => void;
   bid: () => void;
-  /** A new round (a new seed), started at once. */
+  /** The same as `start`, from the result. */
   again: () => void;
 }
 
 export function usePracticeRound(seed: () => number = randomSeed): PracticeView {
   const client = useQueryClient();
-  const [made] = useState(() => {
-    const first = seed();
-    return { seed: first, round: newRound(client, first) };
-  });
-  const [current, setCurrent] = useState(made);
+  // The intro shows a round not yet started (its clock and phase only); its seed is drawn at Start, so each round,
+  // the first included, gets its own.
+  const [current, setCurrent] = useState(() => ({ seed: 0, round: newRound(client, 0) }));
   const [, changed] = useReducer((n: number) => n + 1, 0);
   const now = useNow(250);
   const { round } = current;
@@ -48,20 +47,17 @@ export function usePracticeRound(seed: () => number = randomSeed): PracticeView 
   // away does no harm.
   if (now !== null) round.advance(now);
 
+  /** A new round on a new seed, started at once (Start practice, and Practice again). */
   const start = useCallback(() => {
-    round.start(Date.now());
-    changed();
-  }, [round]);
-  const bid = useCallback(() => {
-    round.bid(Date.now());
-    changed();
-  }, [round]);
-  const again = useCallback(() => {
     const next = seed();
     const fresh = newRound(client, next);
     fresh.start(Date.now());
     setCurrent({ seed: next, round: fresh });
   }, [client, seed]);
+  const bid = useCallback(() => {
+    round.bid(Date.now());
+    changed();
+  }, [round]);
 
   return {
     state: round.state,
@@ -70,6 +66,6 @@ export function usePracticeRound(seed: () => number = randomSeed): PracticeView 
     botCount: 3 + (current.seed % 4),
     start,
     bid,
-    again,
+    again: start,
   };
 }

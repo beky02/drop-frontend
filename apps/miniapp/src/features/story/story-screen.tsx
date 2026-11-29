@@ -123,17 +123,17 @@ export function StoryScreen({ id }: { id: StoryId }) {
           <h1 ref={heading} tabIndex={-1} className="text-h1 text-text focus:outline-none">
             {t("main")}
           </h1>
-          <p lang={other} className="mt-s-2 text-body-l text-text-3">
+          <p lang={other} className="mt-s-2 text-v2-body text-text-3">
             {storyCopy[other].main}
           </p>
-          <p className="mt-s-5 text-body-l text-text-2">{t("body")}</p>
+          <p className="mt-s-5 text-v2-body text-text-2">{t("body")}</p>
         </div>
       </div>
       <div className="flex flex-col gap-s-2 px-s-6 pt-s-5 pb-[calc(var(--spacing-s-7)+env(safe-area-inset-bottom))]">
         <Button variant="strong" onClick={() => go(1)}>
           {t("next")}
         </Button>
-        <Button variant="quiet" onClick={close}>
+        <Button variant="link" onClick={close} className="self-center">
           {t("skip")}
         </Button>
       </div>

@@ -261,7 +261,7 @@ export function PracticeTour({ step }: { step: TourStep }) {
         {step !== "done" ? (
           <Link
             href={PATH.done}
-            className="flex min-h-tap-min flex-none items-center pl-s-3 text-body-s font-bold text-text focus-ring"
+            className="flex min-h-tap-min min-w-tap-min flex-none items-center justify-end pl-s-3 text-body-s font-bold text-text focus-ring"
           >
             {t("skip")}
           </Link>

@@ -94,9 +94,10 @@ function PracticeLive({ view }: { view: PracticeView }) {
       <p className="sr-only" aria-live="assertive">
         {tone?.kind === "outbid" && state.leader ? live("outbid", { handle: state.leader.by }) : ""}
       </p>
+      {/* Named for the page: the feed inside is its own "Latest bids" region (axe's landmark-unique). */}
       <div
         role="region"
-        aria-label={live("feedTitle")}
+        aria-label={t("introTitle")}
         tabIndex={0}
         className="flex min-h-0 flex-1 flex-col gap-s-4 overflow-y-auto px-page-x pt-s-4 pb-s-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo"
       >
@@ -130,7 +131,7 @@ function PracticeLive({ view }: { view: PracticeView }) {
           </div>
         }
       >
-        <p className="text-body-l text-text">{t("introBody")}</p>
+        <p className="text-v2-para text-text">{t("introBody")}</p>
         <ul className="mt-s-5 flex flex-col gap-s-3">
           {(["introFact1", "introFact2", "introFact3"] as const).map((key) => (
             <li key={key} className="flex items-center gap-s-3 text-body-s font-semibold text-text">
@@ -163,7 +164,7 @@ function PracticeResult({ won, onAgain }: { won: boolean; onAgain: () => void })
             <h1 ref={heading} tabIndex={-1} className="text-h1 text-text focus:outline-none">
               {t("wonTitle")}
             </h1>
-            <p className="text-body-l text-text-2">{t("wonBody")}</p>
+            <p className="text-v2-body text-text-2">{t("wonBody")}</p>
           </div>
         </>
       ) : (

@@ -21,6 +21,19 @@ V1's rules for V2's approved lines (the owner).
 - **Engine:** the round starts at the Final phase's `fromS` (0:30 resets) so it lasts about a minute; bots bid only
   when not leading, before the deadline, within the ladder's length each (the real rules), at seeded random times;
   the app drives it from the shared ticker (`advance(now)`), so the package has no timer.
+- **Asked (the PM, 29 Nov, second message):** (6) the not-won practice result has no copy (the handoff has the win
+  only): until answered it shows the tag, See real drops and Practice again; (7) the user's name in practice (signed
+  out there is no handle and practice calls no API): building with en "You", am "እርስዎ" (the file's `live.you`
+  without brackets); (8) the spend line's literal 10 → `{maxBids}`: until answered, no spend line. Held: the result's
+  `pRealEntry`/`pRealBids`/`pRealMax` (amounts) and `hintPractice`.
+- **Terms without a request:** `useConfig()` strips `defaultDrop` and the shell already reads `/config`, so the round
+  reads `defaultDrop` from the query cache when the app holds it, else the contract's defaults bundled in
+  `practice-terms.ts` (five phases, a ladder of 10) — offline works, and practice itself sends nothing (AC 2: the
+  shell's own `/config` read isn't practice's). Read once per round, at Start.
+- **The intro sheet:** A5Intro is the kit's Sheet over the room (the board draws a dialog). Rule 7's "no sheet in the
+  live room" is about the real room's money; practice has none. × and Escape leave like "Not now" (to `/`).
+- **Seeds:** drawn at Start (and Practice again), so e2e can fix one with a one-shot `Math.random`; no test hook in
+  the app.
 - **The room:** `Room` (room-screen.tsx) stays as it is; `features/practice/practice-room.tsx` composes LeaderBlock,
   BidFeed, PhaseLine, BidBar and RoomBar with new optional props in `features/live/**` only where needed (a label and
   hint override, `backHref`, a bot label instead of "Verified · number hidden"); no `packages/live` runtime import.
@@ -47,8 +60,17 @@ V1's rules for V2's approved lines (the owner).
 | V2Story | `/story?id=how` | each slide | story-how-1..3 |
 
 ## Files
+Outside the spec's `owns` (for the PM to check against lane B): `apps/miniapp/package.json` + `pnpm-lock.yaml` (the
+app's `@drop/practice` workspace dependency, 3 lockfile lines); `features/home/{get-started,stories-row}.tsx` +
+`home-screen.test.tsx`, `get-started.test.tsx` (step 2 and the row's filter); `features/auth/welcome-screen.tsx` +
+test (the practice link); `how.test.tsx`, `me.test.tsx`, `my-drops.test.tsx` (their "hidden now" assertions turned
+into links); `packages/i18n/src/messages/{home,auth}/*` (`gs2`/`gs2s`, approved in money-copy; `auth.practice` from
+the handoff); `lib/page-messages.ts` (`practiceLive`, `story`). None is in `features/help/**` or support (F34c).
+
 `packages/practice/**`; `apps/miniapp/app/practice/{page,quiz/page,done/page,live/page}.tsx`, `app/story/page.tsx`;
-`features/practice/**`, `features/story/**`; `features/live/**` (props only); `features/auth/{consent-view,
+`features/practice/**` (tour-screen, practice-room, use-practice-round, practice-terms), `features/story/**`
+(story-screen, stories); `features/live/components/{bid-bar,bid-button,bid-feed,leader-block,room-bar}.tsx` (optional
+props only); `features/auth/{consent-view,
 welcome-screen}.tsx` + tests (the lead: the owns paths), `features/home/{get-started,stories-row}.tsx` (entry
 points), `features/welcome/**`; `packages/i18n/src/messages/{practice,story,welcome}/*`; `routes.ts` (rows);
 `lib/page-messages.ts`; `e2e/practice.spec.ts`.
