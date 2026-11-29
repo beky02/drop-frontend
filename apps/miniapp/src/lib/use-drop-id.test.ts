@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { Suspense, createElement, type ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { MOCK_BASE_URL, createApiClient, type ApiClient } from "@drop/api";
+import { ApiError, MOCK_BASE_URL, createApiClient, type ApiClient } from "@drop/api";
 import { bootApp } from "../test/app";
 import { dropFromParams, useDropId, useV1DropId } from "./use-drop-id";
 
@@ -129,6 +129,29 @@ describe("useDropId (F21c; F25 resolves ?code= in it)", () => {
     const { result } = renderHook(() => useDropId(app.api), { wrapper });
     await waitFor(() => expect(result.current.kind).toBe("error"));
     expect(result.current).toMatchObject({ kind: "error", offline: false });
+  });
+
+  it("a ?code= the live gate refuses (NOT_AVAILABLE_YET) is not available, not an error, and nothing is sent", async () => {
+    // F12a Q4. 0.13.7 built by-code, so the contract's own marks no longer refuse it: this answer throws what the live
+    // gate (`notImplementedGate`) throws for a marked operation, before the request leaves.
+    const { app, wrapper, byCode } = setup();
+    app.api.use({
+      onRequest({ request }) {
+        if (new URL(request.url).pathname.includes("/drops/by-code/")) {
+          throw new ApiError({
+            code: "NOT_AVAILABLE_YET",
+            key: "GET /drops/by-code/{code}",
+            task: "B19",
+          });
+        }
+        return request;
+      },
+    });
+    at(`code=${galaxyCode()}`);
+    const { result } = renderHook(() => useDropId(app.api), { wrapper });
+    expect(result.current).toEqual({ kind: "resolving" });
+    await waitFor(() => expect(result.current).toEqual({ kind: "unavailable" }));
+    expect(byCode()).toHaveLength(0);
   });
 
   // 0.13.7 (B19a) built by-code, so a live build sends it now. Paths are logged: only text that reads as a code leaves,

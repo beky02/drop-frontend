@@ -703,6 +703,9 @@ describe("postponed (F29b AC4)", () => {
     world();
     serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
     const app = await open();
+    const dropReads = () =>
+      app.mock.log.filter((entry) => entry.op === "GET /drops/{dropId}").length;
+    const readsBefore = dropReads();
     expect(digits()).toBe("5:14:30");
     expect(document.querySelector("[data-moved]")).toBeNull();
     fake.push(story.postponed(0, nowS(), 2 * 3600)); // two hours later
@@ -712,7 +715,9 @@ describe("postponed (F29b AC4)", () => {
     // The approved line word for word: no promise of a refund anywhere (it says the entry isn't refunded).
     expect(text(document.querySelector("[data-moved]"))).toMatch(MOVED);
     expect(document.body.textContent).not.toMatch(/back in your balance|will be refunded/);
-    // The cached drop still has the first start: marked stale, so Detail reads it fresh after Back (review C2).
+    // The cached drop still has the first start: not read here (F29b Q2's move half, F12a Q7: no GET /drops/{dropId}
+    // goes out for the move), but marked stale, so Detail reads it fresh after Back (review C2).
+    expect(dropReads()).toBe(readsBefore);
     expect(app.client.getQueryState(queryKeys.drop(TV, true))?.isInvalidated).toBe(true);
     // REST still has the first start: reading the drop again must not pull the countdown back.
     await act(() => app.client.invalidateQueries());
