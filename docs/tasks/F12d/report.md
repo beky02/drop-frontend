@@ -33,6 +33,14 @@
 | F12c C7 | `contract.test.ts` "after a sign-up (the mock's own new account): GET /me and GET /me/drops validate" | a gap: red on a break (an invented field on the new account's Me) |
 | F12c SEC2 | `api-mode.test.mjs` "a loopback ws: URL by name or IPv6 fails a live build too" | no problems for `ws://localhost`, `ws://[::1]` |
 | F12c Q3, Q4 | the fairness tests, lint | cleanups (no behaviour) |
+| F12a Q4 | `use-drop-id.test.ts` "a ?code= the live gate refuses (NOT_AVAILABLE_YET) is not available…" | a gap: red with the compared code changed (`error`, not `unavailable`) |
+| F12a Q7 | `wait-room.test.tsx` "a postpone with a new start (B25)…" (no extra drop read; `isInvalidated`) | red with `refetchType: "none"` removed (2 reads), and with `changed = live.end` only |
+| F12a M2 | `drop-detail.test.tsx` "the limit meter says 'plenty left', with the max spend…" | red with `>=` flipped, and with the entry fee in the max's place |
+| F12a L3 | `drop-detail.test.tsx` "the start countdown turns on the 250 ms ticker, not a 1 s one…" | red with `useNow(1000)` (still "59 sec" at 2.75 s); the old test stayed green with it, as L3 said |
+| F12c money M1 | `wallet.test.tsx` "Log out from a loaded wallet: the balance card and the own number go…" | red with the session gate's redirect guard removed ("ETB 85" shown) |
+| F26a D5 (weak guard) | `your-drops.test.tsx` "outbid in a live drop…" now requires the no-break | red with the no-break removed |
+| F27b D4 (weak guard) | `drop-detail.test.tsx` "a drop that isn't there has a way back" checks `/drops/` | red with the href changed |
+| F26a D2 (weak guard) | e2e `home-first-*`, `home-first-folded-*` (en, am): no "Your drops" | red with an empty Your drops drawn; **it found a setup bug**: `reach()` held only `/me`, so `/me/drops` answered from the sample before the joined drops were removed, and the first-visit screenshots showed a joined drop. The hold now covers every request (as `claim.ts`, `info.spec.ts`); test code only |
 
 ## Closed
 | id | reason |
