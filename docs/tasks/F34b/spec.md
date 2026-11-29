@@ -1,9 +1,9 @@
 ---
 id: F34b
 title: "How it works, Fairness, Help and limits (split from F34)"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F34a, F31a] # F31a rewrites features/fairness/** and mocks/areas/public/**
-lane: A # split from F34 at its plan gate (29 Nov 2026, the lead: F34 ~7–9 h)
+lane: B # split from F34 at its plan gate (29 Nov 2026, the lead: F34 ~7–9 h); lane B takes it, the F34 context being there (the PM, 29 Nov 2026)
 backend: [B24]
 owns:
   - apps/miniapp/app/me/limits/page.tsx
