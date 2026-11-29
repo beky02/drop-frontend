@@ -54,16 +54,18 @@ export function createHandlers({ ctx, http, db, now }: HandlerKit) {
     "POST /drops/{dropId}/registrations": http.post("/drops/{dropId}/registrations", (info) =>
       serve(ctx, "POST /drops/{dropId}/registrations", info, async () => {
         const { dropId } = info.params;
-        const drop = db().drops[dropId];
-        if (!drop) return unknownDrop();
         // The body is exactly `{ acknowledgeNonRefundable: true }` or absent (contract: `additionalProperties: false`,
-        // `const: true`); anything else is 422 VALIDATION, before every other answer (review C2).
+        // `const: true`); anything else is 422 VALIDATION, before every other answer, the 404 too (drop-backend's
+        // CHANGELOG 0.13.18: "a 422 comes before a 404" — the operation's own text doesn't say it; review C2, the sync
+        // review C5).
         const body = await bodyOf(info.request);
         if (body === "invalid") {
           return problemResponse(422, "VALIDATION", {
             detail: "the body is {acknowledgeNonRefundable: true} or nothing",
           });
         }
+        const drop = db().drops[dropId];
+        if (!drop) return unknownDrop();
         const acknowledging = body !== null;
         const reject = (code: Refusal, extras: Parameters<typeof problemBody>[2] = {}) =>
           info.response(409).json(problemBody(409, code, extras), PROBLEM_INIT);

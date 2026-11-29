@@ -171,6 +171,18 @@ describe("You're in (C4, F27c AC 2)", () => {
     expect(screen.queryByText(/^The drop starts/)).toBeNull();
   });
 
+  it("alerts on but 15 minutes or less to the start (0.13.21: no SMS for a join after T−15): the start, no promise", async () => {
+    await open(lgTv, {
+      prepare: (mock) => {
+        joinedIn(mock, lgTv);
+        mock.db.me.preferences.smsReminders = true;
+        mock.db.drops[lgTv]!.startAt = new Date(Date.now() + 10 * 60_000).toISOString();
+      },
+    });
+    expect(screen.getByText(/^The drop starts .+\.$/)).toBeInTheDocument();
+    expect(screen.queryByText("We'll text you 15 minutes before it starts.")).toBeNull();
+  });
+
   it("with drop alerts off: no SMS promise, the start instead", async () => {
     await open(lgTv, {
       prepare: (mock) => {
@@ -180,6 +192,25 @@ describe("You're in (C4, F27c AC 2)", () => {
     });
     expect(screen.getByText(/^The drop starts .+\.$/)).toBeInTheDocument();
     expect(screen.queryByText("We'll text you 15 minutes before it starts.")).toBeNull();
+  });
+
+  it("Invite a friend opens G6 at ?sheet=share (F31b), the sheet with the drop's link", async () => {
+    const first = await open(lgTv, { prepare: (mock) => joinedIn(mock, lgTv) });
+    fireEvent.click(screen.getByRole("button", { name: "Invite a friend" }));
+    expect(replace).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^\/drop\/joined\/\?(code|id)=[^&]+&sheet=share$/),
+      { scroll: false },
+    );
+    // The URL now says so: the sheet opens over You're in.
+    search = new URLSearchParams({ id: lgTv, sheet: "share" });
+    first.remount();
+    await run(300);
+    const { mock } = first;
+    const sheet = screen.getByRole("dialog", { name: "Share this drop" });
+    const telegram = sheet.querySelector('[data-target="telegram"]')!.getAttribute("href")!;
+    expect(decodeURIComponent(telegram)).toContain(
+      `https://drop.test/d/${mock.db.drops[lgTv]!.code}`,
+    );
   });
 
   it("not joined → back to Detail, and You're in never shows", async () => {

@@ -2,8 +2,8 @@
 
 // G4's share card (boards.md §2.6): the DROP mark and the code, the crown and the winner's initial, the winner, their
 // mask only if they opted in (`winnerPhoneMask`, else "Verified · number hidden"), the prize's worth, what the win cost
-// (`winnerSpentSantim`) and how (`winnerBidsUsed` + the entry · `totalBids` from `bidderCount`), and Copy link. The
-// Share button comes with F31's sheet (the owner, 28 Nov 2026).
+// (`winnerSpentSantim`) and how (`winnerBidsUsed` + the entry · `totalBids` from `bidderCount`), and Copy link (its link
+// from `features/share/share-link.ts`, F31b's one builder).
 import { useFormatEtb, useT } from "@drop/i18n";
 import { noBreak } from "@drop/ui";
 import { CopyIcon, MaskedPhone, avatarInitial } from "@drop/ui/kit";
@@ -18,31 +18,6 @@ export interface ShareCardData {
   entryFeeSantim: number;
   totalBids: number;
   bidderCount: number | null;
-}
-
-/** A host name (and port), nothing else: `/config`'s `links.shareHost` never builds anything but an https page. */
-const HOST = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/i;
-
-/**
- * The drop's share page, `https://<links.shareHost>/d/<code>` (contract 0.13.14: the app builds it, so signed-out
- * viewers can share too; `GET /drops/{id}/share` is deprecated and needs a session). Null without a code or with a host
- * that isn't one (review SEC1's rule: only an https link ever reaches the clipboard).
- */
-export function dropShareUrl(shareHost: string, code: string | null): string | null {
-  if (!code || !HOST.test(shareHost)) return null;
-  return `https://${shareHost}/d/${encodeURIComponent(code)}`;
-}
-
-export type CopyOutcome = "copied" | "failed";
-
-/** Copy link: the share page to the clipboard, never the share sheet (the Share button is F31's). */
-export async function copyDropLink(url: string): Promise<CopyOutcome> {
-  try {
-    await navigator.clipboard.writeText(url);
-    return "copied";
-  } catch {
-    return "failed";
-  }
 }
 
 /** The board's paths (boards.md §2.6), decorative. */

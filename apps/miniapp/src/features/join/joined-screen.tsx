@@ -24,16 +24,18 @@ import { CheckIcon, ShareIcon, States, useNow } from "@drop/ui";
 import { Button, CloseIcon, CountdownBoxes, EmptyState, Skeleton, safePhoto } from "@drop/ui/kit";
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
+import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
 import { dropHref } from "../../lib/links";
 import type { Session } from "../../lib/session";
 import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
-import { useToasts } from "../../state/toasts";
-import { useShareDrop } from "../drop/use-share";
+import { shareLinkFor } from "../share/share-link";
+import { ShareSheet } from "../share/share-sheet";
+import { remindsBeforeStart } from "./sms-reminder";
 
 export interface JoinedDeps {
   api?: ApiClient;
@@ -189,6 +191,7 @@ function JoinedScreen({ id, api, session }: { id: string; api: ApiClient; sessio
       balanceFailed={balanceFailed}
       onRetryBalance={() => void wallet.refetch()}
       smsReminders={me.data ? me.data.preferences.smsReminders : me.isError ? false : null}
+      sharer={me.data?.handle ?? null}
       live={live}
       api={api}
     />
@@ -202,6 +205,7 @@ function Joined({
   balanceFailed,
   onRetryBalance,
   smsReminders,
+  sharer,
   live,
   api,
 }: {
@@ -214,22 +218,27 @@ function Joined({
   onRetryBalance: () => void;
   /** `Preferences.smsReminders`; null until `/me` answers (no sub yet). */
   smsReminders: boolean | null;
+  /** `Me.handle` for G6's preview (in-app only). */
+  sharer: string | null;
   live: LiveDrop;
   api: ApiClient;
 }) {
   const t = useT("join");
   const common = useT("common");
-  const detail = useT("detail");
   const etb = useFormatEtb();
-  const share = useShareDrop(drop.id, { api, enabled: true });
-  const push = useToasts((state) => state.push);
-  const onShare = () => {
-    void share().then((outcome) => {
-      if (outcome === "copied") push({ title: detail("copied") });
-      else if (outcome === "failed") push({ title: detail("shareFailed"), tone: "error" });
-    });
-  };
+  const router = useRouter();
+  const params = useSearchParams();
   const offset = live.serverOffsetMs ?? 0;
+  const config = useConfig(api);
+  // "Invite a friend" opens G6 at `?sheet=share` (F31b): only with a link (a code and a bare `shareHost`).
+  // Only the server's host (review C1, Q1).
+  const shareLink = shareLinkFor(drop, config.fromServer ? config.links.shareHost : "");
+  const setSharing = (open: boolean) => {
+    const query = new URLSearchParams(params.toString());
+    if (open) query.set("sheet", "share");
+    else query.delete("sheet");
+    router.replace(`/drop/joined/?${query.toString()}`, { scroll: false });
+  };
   const wait = dropHref("/drop/wait", { id: drop.id }) ?? "/"; // the V1 waiting room reads `?id=` until F29
 
   return (
@@ -251,7 +260,12 @@ function Joined({
           <CheckIcon className="size-9" />
         </span>
         <h1 className="mt-s-6 text-h1 text-text">{t("joined.title")}</h1>
-        <Sub smsReminders={smsReminders} startAt={drop.startAt} offset={offset} />
+        <Sub
+          smsReminders={smsReminders}
+          startAt={drop.startAt}
+          offset={offset}
+          offsetKnown={live.serverOffsetMs !== null}
+        />
         <section className="mt-s-7 flex flex-col gap-s-5 self-stretch rounded-lg bg-white p-s-6 text-left">
           <div className="flex items-center gap-s-5">
             <Thumb url={drop.product.imageSmall ?? drop.product.image} />
@@ -292,11 +306,27 @@ function Joined({
           <Button href="/drops/" Link={Link} variant="quiet">
             {t("joined.other")}
           </Button>
-          <Button onClick={onShare} variant="quiet" icon={<ShareIcon className="size-4" />}>
-            {t("joined.invite")}
-          </Button>
+          {shareLink ? (
+            <Button
+              onClick={() => setSharing(true)}
+              variant="quiet"
+              icon={<ShareIcon className="size-4" />}
+            >
+              {t("joined.invite")}
+            </Button>
+          ) : null}
         </div>
       </div>
+      {shareLink ? (
+        <ShareSheet
+          open={params.get("sheet") === "share"}
+          onClose={() => setSharing(false)}
+          drop={drop}
+          link={shareLink}
+          sharer={sharer}
+          serverOffsetMs={live.serverOffsetMs}
+        />
+      ) : null}
     </div>
   );
 }
@@ -306,20 +336,25 @@ function Sub({
   smsReminders,
   startAt,
   offset,
+  offsetKnown,
 }: {
   smsReminders: boolean | null;
   startAt: string;
   offset: number;
+  /** The pong's offset has come: until then the reminder promises nothing (review L2). */
+  offsetKnown: boolean;
 }) {
   const t = useT("join");
   const dateLine = useDateLine();
   const now = useNow(1000);
-  const when = dateLine(startAt, serverNow(now, offset) ?? Date.parse(startAt));
+  const server = serverNow(now, offset);
+  const when = dateLine(startAt, server ?? Date.parse(startAt));
   return (
     <p className="mt-s-1 min-h-[1lh] text-body-s text-text-3">
       {smsReminders === null
         ? null
-        : smsReminders
+        : // The SMS only for a join more than 15 minutes before the start (0.13.21).
+          remindsBeforeStart(smsReminders, startAt, offsetKnown ? server : null)
           ? t("joined.doneSub")
           : t("joined.sub", { when })}
     </p>

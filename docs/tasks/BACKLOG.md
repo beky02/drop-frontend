@@ -56,12 +56,14 @@ touch. Proposed for F12. Not decided yet.
 | F29b | the six-reviewer panel | BLOCKERs S1=M2 (max spend missing), L1 (a stale moved start beat the snapshot), 1 more; MAJORs Q1, Q2 and 3 more | `01690dd`, each proven red then green; **three BLOCKER fixes not re-reviewed** (the owner's rule). Re-review: money, live-clock, quality on `features/wait/**` |
 | F32a | `2f8487d` | contract BLOCKERs C1–C3 (sample notices contradicting the sample), MAJORs | `298e81a` and the commits after, proven red then green; **three BLOCKER fixes not re-reviewed** (the owner's rule); they were mock-sample only, no app code |
 | F34a | the six-reviewer panel | money BLOCKER (a signed-out visitor saw "ETB 0"), MAJORs (the refund fold's entry claim, "Verified by SMS" without `Me.verification`, the fold's exact-text test, the three draft lines) | `bd7e35c`, each proven red then green; **a BLOCKER fix not re-reviewed** (the owner's rule). Re-review: money on `features/wallet/**`, `features/transactions/**` |
+| F31b | the seven-reviewer panel | MAJOR D1 (the inbox refund split across lines), L1 (a busy 503 still said "You weren't charged." when its resend never went or got 429) | `9cc10f6` (MAJORs), `3da1650` (MINORs), each proven by a break; not re-reviewed. Re-review: live-clock on `features/live/use-bid.ts`, design on `features/notifications/**` |
 
 ## 2. Waiting on someone outside this repo
 
 - [ ] **drop-backend, the smoke's seed winner:** F32b's claim test gets 429 RATE_LIMITED ("too many codes for this
   number") on the seed winner's SMS code request, since every lane's smoke uses that one number (F34a's smoke, 29 Nov
   2026). Needs a dev-only exemption or a per-run seed number from drop-backend; until then that one smoke test can fail.
+  F31b's report: it is a per-number **daily** code cap on +251900000005; it clears within 24 h of the last request.
 - [x] **The owner, design: three contrast calls before [F24](F24/spec.md) builds the kit** (`F21a` follow-ups). Decided 26 Nov 2026, built by F24: avatar-2 and avatar-4 darkened to reach 4.5:1 with white initials as drawn; a darker token for icons and placeholders that carry meaning (decorative icons keep `muted`); focus as an outer offset outline visible on any surface, field borders at 3:1.
   avatar initials (white on `avatar-2` 4.18:1, `avatar-4` 4.23:1: AA only as large text, the boards draw 12–14 px): a
   larger initial or darker colours; `muted` under 3:1 as an icon colour (`stage` 2.91, `line-soft` 2.89) and 3.29:1 as
@@ -550,6 +552,12 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
 - [ ] **Every V2 screen task (the PM) —** V1 folders sit beside handoff folders for one screen (`detail`/`dropDetail`,
   `how`/`howItWorks`, `wait`/`waitingRoom`, `live`/`liveRoom`, `claim`/`claimConfirm`/`claimStatus`, `settings`/`me`):
   each plan says which it fills and when the V1 one goes (`F21b` a11y-i18n note).
+- [ ] **F31b's follow-ups (29 Nov 2026, `docs/tasks/F31b/report.md`):** `useAddressedSheet` in `lib/` (Q4); a kit
+  `DropMarkIcon` (Q9); the en footer's wrap (D5); a reminder-flip test (L3); the message field's length cap; the waiting
+  room's reminder line (C4, `features/wait`); the inbox's 60 s refetch (C8); the mock cursor's tab (C9); the shell's
+  `?? 0` unread count (C6); the mock's `refundedSantim` for a non-player on a cancelled drop (C2). F36 removes
+  `shareQuery`. drop-backend (optional): write the join's 422-before-404 order into the operation's own text. The
+  Amharic share lines and `notifications.refund` go to the native review.
 - [ ] **F34b — the owner's F34a answers (29 Nov 2026):** every `TEST_CREDIT` row reads `money.demo` "Demo money";
   phase 1's empty history reads `transactions.emptyBodyDemo`; H1 shows `money.demoLow` on Me's `meSmartButton.demoLow`
   condition (`docs/v2/money-copy.md`, `docs/tasks/F34/copy.md`). Wallet and transactions files join F34b's `owns`.

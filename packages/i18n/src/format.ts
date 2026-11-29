@@ -41,6 +41,17 @@ const DATE_FORMATS = {
   weekday: { weekday: "short" },
   /** "Nov": a month alone (F34a's day headings). */
   month: { month: "short" },
+  /**
+   * "Fri, Nov 28, 7:30 PM": an absolute day with its weekday, for a message read later (G6's shared message; the owner,
+   * 29 Nov 2026: "Fri 28 Nov, 7:30 PM"), in each locale's own order.
+   */
+  shareDay: {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 /** `formatDate(drop.startAt, "startsAt")` → `Nov 21, 8:00 PM` in the current locale, in Addis time. */

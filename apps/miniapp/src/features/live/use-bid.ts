@@ -288,9 +288,12 @@ export function useBid(dropId: string, deps: BidDeps) {
         return { accepted, answeredAt: Date.now() };
       } catch (error) {
         const problem = toProblem(error);
+        // No answer, or a server's 5xx: the busy 503 too (0.13.20: not decided within the ceiling) — a timeout, after
+        // which no later refusal but a 409 may say "not charged" (O26; review L1: a resend never sent, or a 429).
         const mayHaveBid =
           problem.code === "NETWORK" ||
-          (problem.code === "UNKNOWN" && problem.retryAfterS === undefined);
+          (problem.code === "UNKNOWN" &&
+            (problem.retryAfterS === undefined || problem.status !== undefined));
         if (left && mayHaveBid) attempts.unanswered = true;
         // Out of time before it left (waiting for a token): not sent, so not a glitch to resend.
         const notSent =

@@ -1,7 +1,7 @@
 ---
 id: F31b
 title: "Share sheet (G6) and the join tick by entryFeeAcknowledged"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F31a]
 lane: A # split from F31 at its plan gate (28 Nov 2026)
 backend: [B19, B23]
@@ -15,6 +15,21 @@ owns:
   - e2e/share.spec.ts
   - e2e/share.ts
   - docs/tasks/F31b/**
+  # Added by the PM (29 Nov 2026): the sync to 0.13.21 and its fallout, request 023's refund line, main's live-socket
+  # regression, the bid's busy 503 (plan "Done first" and Files)
+  - contracts/** # the sync only (pnpm contract:sync)
+  - packages/api/src/{schema.d.ts,implemented.gen.ts,client.test.ts,implemented.test.ts}
+  - packages/live/src/ws-types.ts
+  - scripts/sync-contracts.test.mjs
+  - docs/contract-requests/023-cancelled-notice-refund.md
+  - apps/miniapp/src/features/notifications/**
+  - packages/i18n/src/messages/notifications/*
+  - packages/api/src/mocks/areas/notifications/**
+  - apps/miniapp/src/features/live/{bid-answer.ts,bid-answer.test.ts,room-bid.test.tsx}
+  - e2e/{fake-live-code.ts,fake-live-server.ts,fake-live-server.test.ts}
+  - playwright.config.ts
+  - e2e/live-backend.smoke.ts
+  - packages/i18n/src/format.ts # the shared message's absolute day (`shareDay`; the owner's Q2)
 frames: ["V2Share"]
 touches_money: true # "Prize worth ETB X", the entry line in the preview and the message
 touches_live: false
@@ -46,3 +61,10 @@ touches_security: true # the share url (bare host, https only); the sharer line 
 F31's 4, 5 and 9, plus:
 1. `join.test.tsx` (or `use-join.test.tsx`): live mode — the body sent; an acknowledged account sees no tick; a 409
    ENTRY_FEE_ACK_REQUIRED shows it.
+
+## Notes
+- **The owner's answers (29 Nov 2026, via the PM):** Share only on a SCHEDULED drop (Detail, You're in's "Invite a
+  friend"); hidden while LIVE or PAUSED, once ended or cancelled, and on the result, which keeps its Copy link. So
+  **F31 AC 5's `/drop/result?sheet=share` drops out**: the share e2e runs over Detail (signed in and out) and You're in.
+  The shared message's `{when}` is an absolute day, en and am from the same date formatter (`shareDay`); the preview
+  card keeps the app's date line. A free scheduled drop has no Share either (both approved lines name the entry).

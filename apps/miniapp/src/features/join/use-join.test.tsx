@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session, SessionSnapshot } from "../../lib/session";
 import { memoryStorage } from "../../test/app";
 import { createJoinKeys } from "./join-key";
-import { sendsAckIn, useJoin, type JoinDeps } from "./use-join";
+import { useJoin, type JoinDeps } from "./use-join";
 
 const USER = "a0000000-0000-4000-8000-000000000042";
 const DROP = "d0000000-0000-4000-8000-000000055000";
@@ -395,7 +395,7 @@ describe("one tap, the tick's body, a busy server, Try again after Retry-After (
 
   it("ticked, the body goes, on every resend of that tap too; unticked, no body", async () => {
     const app = page();
-    const view = app.open({ sendsAck: true });
+    const view = app.open();
     act(() => view.result.current.join(undefined, { acknowledge: true }));
     await waitFor(() => expect(app.sent).toHaveLength(1));
     expect(JSON.parse(await app.bodyOf(0))).toEqual({ acknowledgeNonRefundable: true });
@@ -409,14 +409,6 @@ describe("one tap, the tick's body, a busy server, Try again after Retry-After (
     await waitFor(() => expect(app.sent).toHaveLength(3));
     expect(app.sent[2]!.key).not.toBe(app.sent[0]!.key);
     expect(await app.bodyOf(2)).toBe("");
-  });
-
-  it("where the server doesn't take the body yet (live mode before B20), a ticked join sends none", async () => {
-    const app = page();
-    const view = app.open({ sendsAck: false });
-    act(() => view.result.current.join(undefined, { acknowledge: true }));
-    await waitFor(() => expect(app.sent).toHaveLength(1));
-    expect(await app.bodyOf(0)).toBe("");
   });
 
   it("a tap on Join during the hold sends nothing either: it is the same join (review Q1)", async () => {
@@ -438,7 +430,7 @@ describe("one tap, the tick's body, a busy server, Try again after Retry-After (
 
   it("a kept key carries its tick: after a lost answer, a later tap resends the same request (review M2)", async () => {
     const app = page();
-    const view = app.open({ sendsAck: true });
+    const view = app.open();
     act(() => view.result.current.join(undefined, { acknowledge: true }));
     await waitFor(() => expect(app.sent).toHaveLength(1));
     await app.answer(0, "offline");
@@ -453,7 +445,7 @@ describe("one tap, the tick's body, a busy server, Try again after Retry-After (
 
   it("with no storage at all, the kept key still carries its tick (in memory, review M2)", async () => {
     const app = page(null);
-    const view = app.open({ sendsAck: true });
+    const view = app.open();
     act(() => view.result.current.join(undefined, { acknowledge: true }));
     await waitFor(() => expect(app.sent).toHaveLength(1));
     await app.answer(0, "offline");
@@ -468,13 +460,13 @@ describe("one tap, the tick's body, a busy server, Try again after Retry-After (
 
   it("the re-join after INSUFFICIENT_FUNDS, on another screen (a reload), sends the original key with its tick (rule 5, review M2)", async () => {
     const app = page();
-    const first = app.open({ sendsAck: true });
+    const first = app.open();
     act(() => first.result.current.join(undefined, { acknowledge: true }));
     await waitFor(() => expect(app.sent).toHaveLength(1));
     await app.answer(0, refused(409, "INSUFFICIENT_FUNDS"));
     await waitFor(() => expect(first.result.current.isPending).toBe(false));
     first.unmount(); // off to top up, and back: a new screen, the same tab
-    const second = app.open({ sendsAck: true });
+    const second = app.open();
     act(() => second.result.current.join());
     await waitFor(() => expect(app.sent).toHaveLength(2));
     expect(app.sent[1]!.key).toBe(app.sent[0]!.key);
@@ -507,7 +499,7 @@ describe("one tap, the tick's body, a busy server, Try again after Retry-After (
 
   it("/me is refetched after a ticked join (Me.entryFeeAcknowledged) and after ENTRY_FEE_ACK_REQUIRED (review C3)", async () => {
     const app = page();
-    const view = app.open({ sendsAck: true });
+    const view = app.open();
     const meKey = ["me"] as const;
     const stale = () =>
       app.client.getQueryCache().findAll({ queryKey: meKey })[0]!.state.isInvalidated;
@@ -515,10 +507,5 @@ describe("one tap, the tick's body, a busy server, Try again after Retry-After (
     await waitFor(() => expect(app.sent).toHaveLength(1));
     await app.answer(0, refused(409, "ENTRY_FEE_ACK_REQUIRED"));
     await waitFor(() => expect(stale()).toBe(true));
-  });
-
-  it("the app's default: the body goes in mock mode, and in live mode only once B20 is marked built (review S1)", () => {
-    expect(sendsAckIn("mock")).toBe(true);
-    expect(sendsAckIn("live")).toBe(true); // 0.13.18 (B20b) built the body: no mark left
   });
 });

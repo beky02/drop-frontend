@@ -242,8 +242,9 @@ describe("the pinned bar by state", () => {
     expect(within(bar()).getByText("Open DROP in telebirr to join.")).toBeInTheDocument();
     expect(within(bar()).queryByRole("button")).toBeNull();
     expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
-    expect(ops()).toEqual(["GET /drops/{dropId}"]);
-    expect(mock.log[0]!.authenticated).toBe(false);
+    // The drop, and the public `/config` the share link's host comes from (F31b: no share read).
+    expect(ops().filter((op) => op !== "GET /config")).toEqual(["GET /drops/{dropId}"]);
+    expect(mock.log.every((entry) => !entry.authenticated)).toBe(true);
   });
 });
 
@@ -336,31 +337,37 @@ describe("reading the drop", () => {
 });
 
 describe("Share", () => {
-  it("uses the Web Share API with the server's text and url", async () => {
+  /** The share page's host is `/config`'s: tap once it has answered (before, the app's fallback host builds it). */
+  const configRead = () =>
+    waitFor(() =>
+      expect(mock.log.some((entry) => entry.op === "GET /config" && entry.status === 200)).toBe(
+        true,
+      ),
+    );
+  it("uses the Web Share API with the share page, built on the client: no GET /drops/{id}/share (F31b)", async () => {
     const share = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
     await openLgTv();
-    await waitFor(() => expect(ops()).toContain("GET /drops/{dropId}/share"));
+    await configRead();
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     await waitFor(() =>
       expect(share).toHaveBeenCalledWith({
-        text: 'LG 55" TV · DROP',
         url: `https://drop.test/d/${mock.db.drops[lgTv]!.code}`, // 0.13.14: the share page
       }),
     );
+    expect(ops()).not.toContain("GET /drops/{dropId}/share");
     await act(async () => {}); // let the share's outcome land before saying no toast came (review Q7)
     expect(screen.queryByText("Link copied")).toBeNull();
   });
 
-  it("without it (Android's WebView), copies the text and link and says Link copied", async () => {
+  it("without it (Android's WebView), copies the link and says Link copied", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     await openLgTv();
+    await configRead();
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     expect(await screen.findByText("Link copied")).toBeInTheDocument();
-    expect(writeText).toHaveBeenCalledWith(
-      `LG 55" TV · DROP https://drop.test/d/${mock.db.drops[lgTv]!.code}`,
-    );
+    expect(writeText).toHaveBeenCalledWith(`https://drop.test/d/${mock.db.drops[lgTv]!.code}`);
     // In the toast region that is always there, so it is read out.
     expect(screen.getByText("Link copied").closest('[role="status"]')).not.toBeNull();
   });
@@ -369,6 +376,7 @@ describe("Share", () => {
     const share = vi.fn().mockRejectedValue(new DOMException("cancelled", "AbortError"));
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
     await openLgTv();
+    await configRead();
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     await waitFor(() => expect(share).toHaveBeenCalled());
     await act(async () => {}); // the cancel's outcome lands first (review Q7)
@@ -383,17 +391,14 @@ describe("Share", () => {
     ).toBeInTheDocument();
   });
 
-  it("a link that isn't https is never shared or copied: the share failed (review SEC1)", async () => {
+  it("a share host that isn't a bare host gives no link: never shared or copied, the share failed (review SEC1)", async () => {
     const share = vi.fn().mockResolvedValue(undefined);
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    await openLgTv({
-      answer: (path) =>
-        path.endsWith("/share")
-          ? Response.json({ url: "javascript:alert(document.cookie)", text: 'LG 55" TV · DROP' })
-          : undefined,
-    });
+    mock.db.config.links.shareHost = "javascript:alert(1)//";
+    await openLgTv();
+    await configRead();
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     expect(
       await screen.findByText("We couldn't share this drop. Please try again."),

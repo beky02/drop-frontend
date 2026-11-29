@@ -70,16 +70,17 @@ describe("bidAnswerOf (F06b plan B4, B12)", () => {
   it("no answer, or one without a contract code: the bid may have gone (B4)", () => {
     expect(refused(new ApiError({ code: "NETWORK" }), true).kind).toBe("unknown");
     expect(refused(new ApiError({ code: "UNKNOWN", status: 504 }), true).kind).toBe("unknown");
+    // The busy 503 (0.13.20: not decided within the ceiling) is a timeout: never "not charged" (O26; F31b).
+    expect(refused(new ApiError({ code: "UNKNOWN", status: 503, retryAfterS: 30 })).kind).toBe(
+      "unknown",
+    );
     expect(refused(new TypeError("boom")).kind).toBe("unknown");
   });
 
   it("a refusal before anything left, or a definitive one: not placed, never charged", () => {
     // Refused inside the client (late resend guard, the identity's check) with nothing sent before.
     expect(refused(new ApiError({ code: "UNKNOWN" })).kind).toBe("failed");
-    // The contract's busy 503 and a 429: nothing was changed or stored.
-    expect(refused(new ApiError({ code: "UNKNOWN", status: 503, retryAfterS: 30 })).kind).toBe(
-      "failed",
-    );
+    // A 429: refused, nothing changed or stored.
     expect(refused(coded("RATE_LIMITED", 429, { retryAfterS: 60 })).kind).toBe("failed");
     for (const [code, status] of [
       ["FORBIDDEN", 403],

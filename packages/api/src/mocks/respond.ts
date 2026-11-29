@@ -133,6 +133,14 @@ function redact(body: unknown): unknown {
   return copy;
 }
 
+/**
+ * What a key's replay compares: the request body, except the join's (the contract's "Exception: the join", B20b: its
+ * optional tick isn't part of the request, so a retry with the same key gets the stored answer with or without it;
+ * the sync review C4).
+ */
+const requestPrint = (op: UserOperation, body: unknown) =>
+  fingerprint(op === "POST /drops/{dropId}/registrations" ? null : body);
+
 /** A short fingerprint of a request body: a reused key with another body is refused, without storing the body. */
 function fingerprint(body: unknown): string {
   let hash = 0x811c9dc5;
@@ -228,7 +236,7 @@ async function answer(
   const stored = ctx.db().idempotency[scope];
   if (stored) {
     // One key is one action: the same key with another body is a client bug (contract request 004: 422).
-    if (stored.request !== fingerprint(body)) {
+    if (stored.request !== requestPrint(op, body)) {
       return problemResponse(422, "VALIDATION", {
         detail: "This Idempotency-Key was already used for a different request.",
       });
@@ -247,7 +255,7 @@ async function answer(
         status: response.status,
         body: await response.clone().text(),
         contentType: response.headers.get("Content-Type"),
-        request: fingerprint(body),
+        request: requestPrint(op, body),
       };
       ctx.db().idempotency[scope] = result;
     }

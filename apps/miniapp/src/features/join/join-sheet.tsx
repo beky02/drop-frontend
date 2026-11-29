@@ -6,8 +6,9 @@
 // - pay: entry fee · from your balance before → after · bids during the drop min–max · max;
 // - live: entry fee · from your balance · your first bid · the most this drop can cost (the only place a live joiner
 //   sees the worst case: rule 7, O38), and the red-tinted live warning;
-// - the one-time tick while `Me.entryFeeAcknowledged` isn't true (absent counts as not; a free entry too): Pay stays
-//   disabled until it is ticked;
+// - the one-time tick while `Me.entryFeeAcknowledged` is false (a free entry too), or when the server asks for it
+//   (ENTRY_FEE_ACK_REQUIRED): Pay stays disabled until it is ticked; the server records it (0.13.18), so it is asked only
+//   on the first join;
 // - the limit meter only while `flags.saferPlay` is on (never in phase 1);
 // - the refusal views from `joinRefusal` (F27a), with no "not charged" line (the owner, 27 Nov 2026).
 // Every amount is the API's: the entry, the ladder, the max spend, the wallet's balance.
@@ -25,10 +26,8 @@ export type JoinSheetProps = {
   mode: "pay" | "live";
   /** The wallet's balance, or null while it isn't known. */
   balanceSantim: number | null;
-  /** `Me.entryFeeAcknowledged === true`. */
+  /** `Me.entryFeeAcknowledged`. */
   acknowledged: boolean;
-  /** The server records the tick (`sendsAckIn`, B20): only then is "asked only on your first join" true. */
-  remembersTick: boolean;
   /** `/config`'s `flags.saferPlay`, and the user's limits (the meter shows only with both). */
   saferPlay: boolean;
   limits: Schemas["Limits"] | null;
@@ -51,7 +50,6 @@ export function JoinSheet({
   mode,
   balanceSantim,
   acknowledged,
-  remembersTick,
   saferPlay,
   limits,
   refusal,
@@ -187,13 +185,7 @@ export function JoinSheet({
             onChange={setTicked}
             label={
               <span className="text-v2-body">
-                {t("sheet.consent")}
-                {remembersTick ? (
-                  <>
-                    {" "}
-                    <span className="text-text-3">{t("sheet.consentOnce")}</span>
-                  </>
-                ) : null}
+                {t("sheet.consent")} <span className="text-text-3">{t("sheet.consentOnce")}</span>
               </span>
             }
           />

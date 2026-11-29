@@ -74,7 +74,9 @@ export function otherTypeNotices(at: (offsetMs: number) => string): S["Notificat
       createdAt: at(-1 * DAY + 10 * MIN),
       readAt: at(-1 * DAY + 20 * MIN),
       ...drop(FIXTURE_IDS.cancelled, "Galaxy A17"),
-      params: {},
+      // What the server sends (request 023, 0.13.19): that player's `DropResult.refundedSantim` — here as if Selam_42 had
+      // played D3 (she didn't: this block contradicts the sample on purpose), the entry and two bids back.
+      params: { amountSantim: 1000 + LADDER[0]! + LADDER[1]! },
     },
     {
       id: id(6),

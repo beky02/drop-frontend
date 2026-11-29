@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.18) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.21) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -908,7 +908,7 @@ export interface paths {
         head?: never;
         /**
          * Update settings (F2)
-         * @description From B22, a patch that only turns off `showMaskedPhone`, `smsReminders`, `remindersEnabled` or `newDropAlerts` works without the current consent (withdrawing is never gated); until then every patch needs it.
+         * @description From B22b, a patch that only turns off `showMaskedPhone`, `smsReminders`, `remindersEnabled` or `newDropAlerts` works without the current consent (withdrawing is never gated); until then every patch needs it.
          */
         patch: {
             parameters: {
@@ -1156,7 +1156,7 @@ export interface paths {
         };
         /**
          * The notifications inbox, newest first
-         * @description In-app notices, kept 90 days. OUTBID is one row per drop, updated in place (it becomes unread again and moves to the top). WINNER_ANNOUNCED goes to the drop's players only. `unread=true` keeps the unread ones. `unreadCount` is for the bell (also `Me.unreadNotifications`); refetch on focus and every 60 s (no live updates in phase 1). Pages of 50; pass `nextCursor` back as `cursor`.
+         * @description The caller's in-app notices, newest `createdAt` first, kept 90 days (a notice's 90 days count from its `createdAt`: an OUTBID's last update). The server writes them a few seconds after what they tell (never in the request that caused it). OUTBID is one row per drop, updated in place (it becomes unread again and moves to the top). PRIZE_WAITING goes to the winner and WINNER_ANNOUNCED to the drop's other players, never to anyone else. `unread=true` keeps the unread ones. `unreadCount` counts every unread notice of the caller whatever the filter or page, for the bell (also `Me.unreadNotifications`); refetch on focus and every 60 s (no live updates in phase 1). Pages of 50; pass `nextCursor` back as `cursor` with the same `unread`. An OUTBID updated between two pages moves to the top, so a later page may miss it or show it again.
          */
         get: {
             parameters: {
@@ -1185,7 +1185,7 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthenticated"];
                 403: components["responses"]["Forbidden"];
-                /** @description VALIDATION (a malformed cursor) */
+                /** @description VALIDATION (a malformed cursor, one over 200 characters or from the other `unread` filter, or an `unread` that isn't a boolean) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -1215,7 +1215,7 @@ export interface paths {
         put?: never;
         /**
          * Mark notifications read
-         * @description `{ids}` marks those (unknown or someone else's ids are ignored), or `{all: true, upTo}` marks every one whose `createdAt` is at or before that of `upTo`, the newest item the client has seen (inbox order; an OUTBID updated since has a later `createdAt`), so a notice that arrived or changed after the user last looked stays unread. A retry with the same Idempotency-Key changes nothing more.
+         * @description `{ids}` marks those (unknown or someone else's ids are ignored), or `{all: true, upTo}` marks every one whose `createdAt` is at or before that of `upTo`, the newest item the client has seen (inbox order; an OUTBID updated since has a later `createdAt`), so a notice that arrived or changed after the user last looked stays unread. If `upTo` is itself an OUTBID updated since the client saw it, its new `createdAt` counts (send the newest item of a fresh fetch). An `upTo` that is unknown, someone else's or past 90 days marks nothing. Either way the answer is 204. A retry with the same Idempotency-Key changes nothing more (an OUTBID that became unread again since stays unread).
          */
         post: {
             parameters: {
@@ -1777,7 +1777,7 @@ export interface paths {
         put?: never;
         /**
          * Place a bid (one tap; client locks the button until this answers)
-         * @description The server looks up the fee (`ladderSantim[expectedBidNumber - 1]`); the client never sends an amount. Every check runs on the database clock under the drop's lock, so a bid and the close can never both win: a bid accepted before the deadline resets the clock, and anything after it is TOO_LATE. **Idempotency (bids differ from the global rule):** the first decision for a key is final. A retry with the same key returns the stored answer, 201 or 409, with the same status and body, even if things have changed since (e.g. a 409 INSUFFICIENT_FUNDS stays 409 after a top-up). Use a new key per tap, and reuse it only to retry a request whose answer you didn't get or that answered 500. 401, 403, 404, 422, 429 and 503 are never stored: a retry is evaluated again. Bid keys are their own namespace: a key used on another route isn't compared with a bid's. **Decided within 3 s** (B21c): a bid is decided within `GET /config` `bid.decisionCeilingMs` (3000) of arriving, or answered 503 with nothing stored; a same-key repeat while the first is running gets the first one's decision. Show "Still checking your bid…" meanwhile, never a second tap's own result. **Paid bids only** (request 018, 0.13.2): free tokens are never granted or spent, so every bid is paid from the balance at its ladder fee and needs paid bidding on. `useFreeToken` is deprecated and ignored: send `false` or leave it out (true, false and absent with one Idempotency-Key are the same request; a key first used before 0.13.2 matches the body it was sent with). A player has at most `maxBids` bids (the ladder's length): the next one is NO_BIDS_LEFT. **Safer play off (phase 1, B20c):** while the server's safer-play setting is off, ON_BREAK and LIMIT_REACHED_* are never answered (spend is still counted); EXCLUDED is.
+         * @description The server looks up the fee (`ladderSantim[expectedBidNumber - 1]`); the client never sends an amount. Every check runs on the database clock under the drop's lock, so a bid and the close can never both win: a bid accepted before the deadline resets the clock, and anything after it is TOO_LATE. **Idempotency (bids differ from the global rule):** the first decision for a key is final. A retry with the same key returns the stored answer, 201 or 409, with the same status and body, even if things have changed since (e.g. a 409 INSUFFICIENT_FUNDS stays 409 after a top-up). Use a new key per tap, and reuse it only to retry a request whose answer you didn't get or that answered 500. 401, 403, 404, 422, 429 and 503 are never stored: a retry is evaluated again. Bid keys are their own namespace: a key used on another route isn't compared with a bid's. **Decided within `bid.decisionCeilingMs` (3 s)** (0.13.20): a bid is decided within `GET /config` `bid.decisionCeilingMs` (3000) of the server taking it up (before its session is checked), or answered 503 with nothing stored. No decision is begun after the ceiling, but when the server is overloaded the answer (201, 409 or 503) can reach you after it, usually within about 2 s (waiting for a database connection, a slow statement, or another request with the same key). A same-key repeat while the first is running gets the first one's decision. Show "Still checking your bid…" until the answer, never a second tap's own result. **Paid bids only** (request 018, 0.13.2): free tokens are never granted or spent, so every bid is paid from the balance at its ladder fee and needs paid bidding on. `useFreeToken` is deprecated and ignored: send `false` or leave it out (true, false and absent with one Idempotency-Key are the same request; a key first used before 0.13.2 matches the body it was sent with). A player has at most `maxBids` bids (the ladder's length): the next one is NO_BIDS_LEFT. **Safer play off (phase 1, B20c):** while the server's safer-play setting is off, ON_BREAK and LIMIT_REACHED_* are never answered (spend is still counted); EXCLUDED is.
          */
         post: {
             parameters: {
@@ -1835,7 +1835,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
-                /** @description INTERNAL: briefly busy: a lock didn't come free in time, or the database couldn't be reached for a moment. Nothing was changed or stored: retry after `Retry-After` with the same Idempotency-Key. The causes include a busy drop (other bids, the engine, an admin command) and the bidder's own wallet held by something else: one of their top-ups being settled or credited, their bid or join in another drop, the refunds of a cancelled or postponed drop (which hold each refunded participant's wallet until all of them commit), or telebirr's report of a refund being recorded. A bid never waits for that wallet while it holds the drop: it lets the drop go and tries twice more within about 70 ms, so the drop's other bids never wait for it. Each try is decided when it runs, so one that runs after the deadline is 409 TOO_LATE. Each try counts against the per-user cap across drops (see Rate limits): once that is used up, the bid answers this 503 without trying again. */
+                /** @description INTERNAL: briefly busy: a lock didn't come free in time, the bid wasn't decided within `bid.decisionCeilingMs` of being taken up (0.13.20), or the database couldn't be reached for a moment. Nothing was changed or stored: retry after `Retry-After` with the same Idempotency-Key. The causes include a busy drop (other bids, the engine, an admin command) and the bidder's own wallet held by something else: one of their top-ups being settled or credited, their bid or join in another drop, the refunds of a cancelled or postponed drop (which hold each refunded participant's wallet until all of them commit), or telebirr's report of a refund being recorded. A bid never waits for that wallet while it holds the drop: it lets the drop go and tries twice more within about 70 ms, so the drop's other bids never wait for it. Each try is decided when it runs, so one that runs after the deadline is 409 TOO_LATE. Each try counts against the per-user cap across drops (see Rate limits): once that is used up, the bid answers this 503 without trying again. */
                 503: {
                     headers: {
                         "Retry-After": components["headers"]["RetryAfter"];
@@ -2181,7 +2181,7 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                /** @description INTERNAL (briefly busy, or the database couldn't be reached for a moment, or a request with this Idempotency-Key is still in progress: B21c). This answer moved no money and holds no payload. An order may already be recorded for the key, and then holds its room as Cap says. Retry after `Retry-After` with the same Idempotency-Key: that order is continued. */
+                /** @description INTERNAL (briefly busy, or the database couldn't be reached for a moment, or a request with this Idempotency-Key is still in progress: B21e, D1). This answer moved no money and holds no payload. An order may already be recorded for the key, and then holds its room as Cap says. Retry after `Retry-After` with the same Idempotency-Key: that order is continued. */
                 503: {
                     headers: {
                         "Retry-After": components["headers"]["RetryAfter"];
@@ -4268,7 +4268,7 @@ export interface components {
             /** @description Opt-in; default false. On: others see the last 2 digits; off: "Verified · number hidden". */
             showMaskedPhone: boolean;
             remindersEnabled: boolean;
-            /** @description Drop-start SMS reminders (one, 15 minutes before a drop you joined): set by sign-up's switch, on by default for other new accounts (B22) */
+            /** @description Drop-start SMS reminders (one, 15 minutes before a drop you joined): set by sign-up's switch, on by default for other new accounts (B22b) */
             smsReminders: boolean;
             newDropAlerts: boolean;
             /** @description The user closed Home's "Get started" checklist */
@@ -4369,7 +4369,8 @@ export interface components {
              * @description When `PATCH /me/handle` is next allowed (in the past = now)
              */
             handleChangeableAt?: string;
-            unreadNotifications?: number;
+            /** @description Your unread notices, as `GET /me/notifications`'s `unreadCount` */
+            unreadNotifications: number;
         };
         Phase: {
             /** @description Seconds since start (pauses excluded) */
@@ -4985,7 +4986,7 @@ export interface components {
             claimName: components["schemas"]["TextRule"];
             bid: {
                 /**
-                 * @description A bid is decided within this, or 503 (B21c; until then, the bid's own rules)
+                 * @description A bid is decided within this many ms of the server taking it up, or answered 503 with nothing stored (0.13.20)
                  * @example 3000
                  */
                 decisionCeilingMs: number;
@@ -5115,7 +5116,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description OUTBID: one per drop, updated in place (unread again). DROP_STARTING: the drop starts in 15 minutes. WINNER_ANNOUNCED: to the drop's players only. DROP_POSTPONED: `params.startAt` is the new start and `params.previousStartAt` the old one; the entry carries over and isn't refunded. DEMO_CREDIT: demo money was added (TOPUP_RECEIVED comes with phase 2). The app writes the text from `type` and `params`.
+             * @description OUTBID: someone bid after you led a running drop; one per drop, updated in place (unread again), not written for a drop the worker finds no longer running, nor while you are on a break or excluded. PRIZE_WAITING: you won (to the winner, when the drop is awarded). DROP_STARTING: the drop starts soon, at `params.startAt` (write the time from it): once, to each player registered when the drop's reminder goes out, between 15 and 10 minutes before the start and never later, whatever `smsReminders` and `remindersEnabled` say; none to a player who joins after that, nor to one on a break or excluded. WINNER_ANNOUNCED: the drop was won by someone else (to the drop's other players only); none for a drop that ended without a winner. DROP_CANCELLED: to each player of a cancelled drop, with what came back to the balance. DROP_POSTPONED: `params.startAt` is the new start and `params.previousStartAt` the old one; the entry carries over and isn't refunded. DEMO_CREDIT: demo money was added (TOPUP_RECEIVED comes with phase 2). The app writes the text from `type` and `params`.
              * @enum {string}
              */
             type: "OUTBID" | "PRIZE_WAITING" | "DROP_STARTING" | "WINNER_ANNOUNCED" | "DROP_CANCELLED" | "DROP_POSTPONED" | "CLAIM_UPDATE" | "DEMO_CREDIT";
@@ -5132,15 +5133,18 @@ export interface components {
             productName: string | null;
             /** @description The type's values (only those it uses) */
             params: {
-                /** @description OUTBID: who bid; WINNER_ANNOUNCED: the winner */
+                /** @description OUTBID: who bid (the handle hashed with that bid, as the bid log shows it); WINNER_ANNOUNCED: the winner (`DropResult.winnerHandle`). A later rename doesn't change it */
                 handle?: string;
-                /** @description DEMO_CREDIT: how much */
+                /** @description DROP_CANCELLED: what came back to your balance, your `DropResult.refundedSantim` (0 when nothing was paid: a free entry with no bids); DEMO_CREDIT: how much */
                 amountSantim?: number;
-                /** Format: date-time */
+                /**
+                 * Format: date-time
+                 * @description DROP_STARTING: the drop's start; DROP_POSTPONED: the new start
+                 */
                 startAt?: string;
                 /** Format: date-time */
                 previousStartAt?: string;
-                /** @description OUTBID: your next bid's fee */
+                /** @description OUTBID: your next bid's fee when it was written; null with no bids left */
                 nextFeeSantim?: number | null;
                 /** @description CLAIM_UPDATE: the claim's `Claim.status` */
                 status?: string;
