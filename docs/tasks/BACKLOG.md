@@ -117,6 +117,8 @@ touch. Proposed for F12. Not decided yet.
   the sync is marks, schema and mocks; the next task to start takes it (the owner: whatever drop-backend's main has).
   Coming: B21b (bid log and `log.csv` refused to non-players while LIVE; `paused` with `pausedAt` + `remainingMs`,
   request 005), B21c (the 3 s bid decision ceiling).
+- [ ] **The owner, when convenient: a share line for a free drop.** F31b gives a free drop (entry 0) no Share, since the
+  approved lines say "entry {entry}"; a free wording (en; Amharic for review) would let free drops be shared.
 - [ ] **F34 (Transactions search, H2):** `GET /wallet/ledger?q=` matches a reference prefix ignoring case, or a typed
   drop code read as by-code reads it (`DR-7K2Q9`, `7K2Q9`, `DR7K2Q9`) for that drop's entry fee, bids and refunds; nothing
   else (the PM's answer to drop-backend's B24, 28 Nov 2026). Send the trimmed text as typed; the mock follows the contract.
