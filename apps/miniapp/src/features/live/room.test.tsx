@@ -11,7 +11,7 @@ import {
   type LiveStory,
 } from "@drop/live/testing";
 import { LIVE_TIMING } from "@drop/live";
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDevicePrefs } from "../../state/device-prefs";
@@ -487,6 +487,56 @@ describe("the live room from the server's state (F06a)", () => {
     expect(navigation.replace).not.toHaveBeenCalledWith(expect.stringContaining("sheet=join"));
     expect(fake.subs(DROP)).toBe(2);
     expect(document.querySelector("button[data-state]")).not.toBeNull();
+  });
+
+  // F12a L1: the socket can answer the room's second sub with the lobby again (a lagging replica, a hand-over); one ask
+  // left the room on loading for good.
+  it("the socket keeps answering with the lobby while REST says joined: the room asks again (1, 2, 4 s) and opens (F12a L1)", async () => {
+    world();
+    fake.play({
+      name: "room",
+      dropId: DROP,
+      subReplies: [
+        { messages: [story.lobby(3412, AT)] },
+        { messages: [story.lobby(3412, AT)] },
+        { messages: [story.lobby(3412, AT)] },
+        { messages: [story.snapshot(3412, AT), story.you(3412, AT)] },
+      ],
+      steps: [],
+    });
+    await open();
+    await run(500);
+    expect(fake.subs(DROP)).toBe(2);
+    expect(document.querySelector("button[data-state]")).toBeNull();
+    await run(1_000);
+    expect(fake.subs(DROP)).toBe(3);
+    await run(2_000);
+    expect(fake.subs(DROP)).toBe(4);
+    expect(navigation.replace).not.toHaveBeenCalledWith(expect.stringContaining("sheet=join"));
+    expect(document.querySelector("button[data-state]")).not.toBeNull();
+  });
+
+  it("the lobby every time while REST says joined: no endless spinner — after the tries, Try again, which asks again (F12a L1)", async () => {
+    world();
+    fake.play({
+      name: "room",
+      dropId: DROP,
+      subReplies: [{ messages: [story.lobby(3412, AT)] }],
+      steps: [],
+    });
+    await open();
+    await run(500 + 1_000 + 2_000 + 4_000 + 500);
+    expect(fake.subs(DROP)).toBe(5); // the first sub, the one at once, then 1, 2 and 4 s
+    // The last ask's answer gets its wait too: no error in the render that sent it.
+    expect(screen.queryByRole("button", { name: /try again/i })).toBeNull();
+    await run(4_000);
+    expect(fake.subs(DROP)).toBe(5);
+    const retry = screen.getByRole("button", { name: /try again/i });
+    expect(document.querySelector("button[data-state]")).toBeNull();
+    expect(navigation.replace).not.toHaveBeenCalledWith(expect.stringContaining("sheet=join"));
+    fireEvent.click(retry);
+    await run(500);
+    expect(fake.subs(DROP)).toBe(6);
   });
 
   it("no session (outside telebirr): no ticket, never a room — the room is a protected route, the gate sends the user to A1 (F23 Q2, F33a)", async () => {

@@ -226,6 +226,13 @@ touch. Proposed for F12. Not decided yet.
 
 ## 3. Contracts
 
+- [ ] **→ F30e: sync 0.13.26** (drop-backend main 1cfb168, B22d part 1): `Me` gains `phoneMaskedOwn`, `verification`,
+  `pendingClaim`, `handleChangeableAt` (required); `PATCH /me/preferences` opt-outs without consent, order 422 → 403 →
+  429. B22e (stats, onboarding, homeChecklistHidden) and B22f (CLAIM_UPDATE, DEMO_CREDIT) still to come.
+- [ ] **Ops / telebirr, for F39's CSP (29 Nov 2026):** the production and staging values of `DROP_IMAGE_ORIGINS` (the
+  product images' host), `DROP_WS_ORIGIN` (assumed `wss://api.drop.et`, the API's host) and `DROP_FRAME_ANCESTORS`
+  (does telebirr's WebView load the page top level, `'none'`, or frame it, and from which origin: drop-backend's
+  `docs/telebirr.md` Q7, unanswered). F39 templates them; the deploy must set each.
 - [ ] **drop-backend B23 (F36's acceptance §5, §9):** the share card's link-preview image and the `/d/<code>` web page
   (og: meta on the share page) are drop-backend's, not the app's.
 - [x] **→ lane A after F30d: sync 0.13.25 + the sign-in retry check** (done: `fix/auth-retry-0.13.25` merged dda8f10; A3/A4 already followed it, six pin tests; the auth mocks changed) (drop-backend main cda591f, B21h part A; wording
