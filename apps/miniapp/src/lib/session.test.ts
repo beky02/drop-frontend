@@ -1307,39 +1307,52 @@ describe("phase 1: no telebirr sign-in (F33a)", () => {
     }
   });
 
-  it("a signed-out session or a spent refresh token sends no logout", async () => {
+  it("signed out already: nothing sent, no new identity", async () => {
     const anonymous = boot({ insideTelebirr: false });
     await anonymous.session.start();
     await anonymous.session.signOut();
     expect(anonymous.session.getSnapshot()).toMatchObject({ status: "anonymous", identity: 0 });
+    expect(logouts()).toEqual([]);
+  });
 
+  it("a refresh token a lost refresh may have used is still logged out: a rotated token ends its whole family (contract)", async () => {
     const lost = boot();
     await lost.session.start();
     expireSessions();
+    mock.db.auth.usedRefreshTokens.push("mock-refresh-1");
     mock.use("refresh:NETWORK", { once: true });
-    await lost.api.GET("/me").catch(() => undefined); // the refresh token may have been used
+    await lost.api.GET("/me").catch(() => undefined); // the server rotated it; the answer never came
     await lost.session.signOut();
     expect(lost.session.getSnapshot()).toMatchObject({ status: "anonymous", identity: 1 });
-    expect(logouts()).toEqual([]);
+    expect(
+      lost.sent.filter((r) => r.path === "/auth/logout").map((r) => JSON.parse(r.body)),
+    ).toEqual([{ refreshToken: "mock-refresh-1" }]);
+    expect(count("POST /auth/refresh")).toBe(1); // never sent to /auth/refresh again
   });
 
   it("a logout while a refresh runs: its answer never signs back in, and its new token is revoked", async () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
-    const { api, session, storage } = boot({
+    const { api, session, storage, sent } = boot({
       delay: (path) => (path === "/auth/refresh" ? held : undefined),
     });
     await session.start();
     expireSessions();
     const me = api.GET("/me");
     await vi.waitFor(() => expect(count("GET /me")).toBe(1));
-    await session.signOut(); // the refresh token was sent: no logout for it
+    await session.signOut(); // with the token the refresh carries (its family ends)
     release();
     expect((await me).response.status).toBe(401);
     expect(session.getSnapshot()).toMatchObject({ status: "anonymous", identity: 1 });
     expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
     expect(await session.getToken()).toBeNull();
-    await vi.waitFor(() => expect(logouts().map((entry) => entry.status)).toEqual([204]));
+    // Then the refresh's own new token as well, whatever the server did with the first logout.
+    await vi.waitFor(() =>
+      expect(sent.filter((r) => r.path === "/auth/logout").map((r) => JSON.parse(r.body))).toEqual([
+        { refreshToken: "mock-refresh-1" },
+        { refreshToken: "mock-refresh-2" },
+      ]),
+    );
   });
 
   it("a phone sign-in while a refresh runs keeps the new session", async () => {

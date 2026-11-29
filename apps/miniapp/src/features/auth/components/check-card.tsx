@@ -19,7 +19,7 @@ export function CheckCard({
   children: ReactNode;
 }) {
   return (
-    <label className="flex min-h-tap-min cursor-pointer items-start gap-s-4 rounded-[14px] bg-white p-s-5 shadow-[inset_0_0_0_1.5px_var(--c-indigo)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-indigo">
+    <label className="flex min-h-tap-min cursor-pointer items-start gap-s-4 rounded-box bg-white p-s-5 shadow-[inset_0_0_0_1.5px_var(--c-indigo)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-indigo">
       <input
         type="checkbox"
         className="peer sr-only"

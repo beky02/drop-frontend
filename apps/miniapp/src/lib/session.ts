@@ -538,11 +538,11 @@ export function createSession(options: SessionOptions): Session {
     async signOut() {
       const current = tokens;
       if (!current) return; // no session here: nothing to forget, no new identity
-      const spent = refreshSpent;
       sessionOver();
-      // A token that may have been used is never sent again (the contract's Sessions rule): nothing to revoke here. A
-      // refresh in flight revokes what it gets back (refresh()).
-      if (!spent) await revoke(current.refreshToken);
+      // Also a token a refresh may have used (its answer lost, or one in flight): `POST /auth/logout` with a rotated
+      // token ends its whole family, so the session that refresh started ends too (the contract's /auth/logout). Never
+      // sent to /auth/refresh again (Sessions); a refresh in flight also revokes what it gets back (refresh()).
+      await revoke(current.refreshToken);
     },
 
     signInWithTelebirr() {

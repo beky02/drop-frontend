@@ -131,7 +131,7 @@ function LogOut({ session }: { session: Session }) {
     <button
       type="button"
       onClick={() => void session.signOut()}
-      className="mt-[14px] flex min-h-[52px] w-full items-center justify-center gap-s-3 rounded-[16px] bg-white text-body font-bold text-red-text inset-shadow-ring-1 focus-ring active:bg-red-tint"
+      className="mt-[14px] flex min-h-[52px] w-full items-center justify-center gap-s-3 rounded-v2-card bg-white text-v2-body font-bold text-red-text inset-shadow-ring-1 focus-ring active:bg-red-tint"
     >
       <LogOutIcon />
       {t("logout")}

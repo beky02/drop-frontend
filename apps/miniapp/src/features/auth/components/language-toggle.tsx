@@ -20,7 +20,7 @@ export function LanguageToggle({
 }) {
   const current = useLocale() as Locale;
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-chip bg-line-soft px-[3px]">
+    <div role="radiogroup" aria-label={label} className="flex rounded-md bg-line-soft px-[3px]">
       {LOCALES.map((locale) => {
         const on = locale === current;
         return (
@@ -34,7 +34,7 @@ export function LanguageToggle({
             onClick={() => {
               if (!disabled && !on) onChange(locale);
             }}
-            className="flex min-h-tap-min min-w-tap-min items-center justify-center rounded-chip focus-ring"
+            className="flex min-h-tap-min min-w-tap-min items-center justify-center rounded-md focus-ring"
           >
             <span
               className={`flex h-8 items-center rounded-[10px] px-s-5 text-caption ${

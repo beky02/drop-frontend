@@ -39,7 +39,7 @@ export function ConsentView(deps: LocaleDeps) {
           {t("title")}
         </h1>
         <p className="mt-s-2 text-v2-body text-text-3">{t("subtitle")}</p>
-        <section aria-labelledby="consent-rules" className="mt-s-8 rounded-card bg-paper p-s-7">
+        <section aria-labelledby="consent-rules" className="mt-s-8 rounded-v2-card bg-paper p-s-7">
           <h2 id="consent-rules" className="text-v2-title">
             {t("rulesTitle")}
           </h2>

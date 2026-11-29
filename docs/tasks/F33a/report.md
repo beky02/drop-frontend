@@ -1,5 +1,40 @@
 # F33a — report
 
+## Review brief
+- **Session** (`lib/session.ts`, `answer-by.ts`, `query-client.ts`, `api.ts`): `start()` restores else anonymous;
+  `signIn(session)`, `signOut()` (clears at once, then bounded `POST /auth/logout`); a refused refresh or a spent
+  token's 401 signs out (D2). A refresh answered after a logout or phone sign-in is dropped and its new token revoked.
+  SEC1 `abortOverdue()`, SEC2 resend keeps the signal, SEC3 identity after clearing, `retry()` joins a refresh.
+- **The mock world** (D3, changed while building): `insideTelebirr` (mock build + test harnesses only) keeps V1's
+  telebirr sign-in at start and in a hand-over, so 52 hand-over tests keep their single-identity meaning; a live build
+  has it off. Phase 1's rules have their own tests (a stored session reloaded with it off).
+- **Gate** (`lib/session-gate.tsx`): the protected list, `/welcome?next=`, `safeNext` (routes.ts paths only, same
+  origin, no sign-in page), consent → `/welcome?next=`, signed in on a sign-in page → next or `/`.
+- **UI**: A1 (`features/auth/welcome-screen.tsx`, V2Auth), the consent view on the kit (`consent-view.tsx`; text and
+  version unchanged; busy 503 + Retry-After resent with the same key), Me's Log out row. V1 welcome screen deleted.
+- **Risk**: tokens/storage on logout and on a late refresh; `next` as an open redirect; the gate now hides `/me*`,
+  `/claim*` and the room pages from anyone signed out (any e2e that opened them signed out).
+- **Not done**: A2/A3/A4 (F33b/F33c; `/login` stays a placeholder), the "from ETB" fact (pending money copy),
+  the practice link (F35), "Lost your phone?" note (D1). Owner copy answers pending (D1 defaults shipped).
+
+## Self-review
+- Server is right: consent marks the session only on the 204; logout clears locally first by design (the server's
+  answer can't keep a session alive here); a late refresh never re-adopts a session after logout.
+- Money: none touched (the "from ETB" fact isn't shipped).
+- Clock: SEC1 reads the monotonic and wall deadlines through `answer-by.ts` only; no new timers outside it but the
+  logout's bound (`within`, the session's existing helper).
+- Idempotency: consent keeps one key per acceptance, the same on the busy resend (tested); logout sends none (the
+  contract declares no header for it).
+- New values: `next` is only read through `safeNext`; `insideTelebirr` is set only in `lib/api.ts`'s mock branch and
+  test harnesses (grep).
+- Async tests: the new tests wait on the request log or the session snapshot, not on text already on screen.
+- Static export: no `useSearchParams` in the gate (it reads `window.location.search` in its redirect effect only); no
+  new route segments; `pnpm build` in the gate below.
+- Privacy: no phone number on A1, the consent view or Me's row; tokens only in `drop.session`, removed at logout.
+- Copy: A1's and Me's lines copied from `docs/handoff/i18n/{en,am}.json` by script and checked back; the "telebirr"
+  badge and "DROP" wordmark are brand marks (as the header's), not copy.
+- Docs: plan D3 and the screens table updated to what was built.
+
 ## Tests proven
 Each test went red with the break named, then green with it undone.
 
@@ -10,7 +45,7 @@ Each test went red with the break named, then green with it undone.
 | session › phase 1 › signOut() forgets the session at once … | `signOut` doesn't clear before the logout request |
 | session › phase 1 › a logout refused / offline still signs out | the logout's error not caught (offline); no clear before the request (refused) |
 | session › phase 1 › a logout that never answers ends at its bound | the logout request unbounded |
-| session › phase 1 › a signed-out session or a spent refresh token sends no logout | the spent token sent to `/auth/logout` |
+| session › phase 1 › a refresh token a lost refresh may have used is still logged out (contract: its family ends) | the logout skipped for a spent token (the first build's rule, changed after reading `/auth/logout`) |
 | session › phase 1 › a logout while a refresh runs … its new token is revoked | the refresh's "session changed meanwhile" guard removed |
 | session › phase 1 › a phone sign-in while a refresh runs keeps the new session | the same guard removed |
 | session › phase 1 › a join whose refresh is refused after the phone sign-in … | the same guard removed (the late 401 signed the phone user out) |
