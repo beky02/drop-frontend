@@ -42,7 +42,7 @@ the chip exactly. F25a's remainder is all on main: it is marked superseded with 
 
 ## Design
 - `packages/api/src/queries/drops.ts`: `dropsQuery`'s `queryFn` loops pages (D2). Test in `drops.test.ts`.
-- `packages/api/src/mocks/areas/drops/handlers.ts`: `GET /drops` pages by 20 (`cursor` = `<status>:<offset>`, base64url),
+- `packages/api/src/mocks/areas/drops/handlers.ts`: `GET /drops` pages by 20 (`cursor` = `<status>:<offset>`, plain and opaque to the app),
   422 for a foreign or malformed cursor. Tests in `areas/drops` (> 20 drops: every item once across pages; 422).
 - `apps/miniapp/src/lib/live-demo/sim.ts`: `SIM_PHASES.fast` five phases; `FAST_MAX_DURATION_S` → null; `postpone()`
   on `SimulatedDrop` (state `startAt` updated; the start timer rescheduled; `postponed` sent through the fake live

@@ -12,12 +12,12 @@ export { dropCode };
 
 type S = components["schemas"];
 
-/** Which statuses each Home tab shows (`GET /drops`; 0.5.0: POSTPONED is final, so it is listed with the results). */
 /** The list's page size (contract: pages of 20). */
 const PAGE_SIZE = 20;
 /** The mock's cursor: the status it pages and the next offset (opaque to the app; the contract's maxLength 200). */
 const cursorOf = (tab: string, offset: number) => `${tab}:${offset}`;
 
+/** Which statuses each Home tab shows (`GET /drops`; 0.5.0: POSTPONED is final, so it is listed with the results). */
 const TABS: Record<"live" | "upcoming" | "results", readonly S["DropStatus"][]> = {
   live: ["LIVE", "PAUSED"],
   upcoming: ["SCHEDULED"],

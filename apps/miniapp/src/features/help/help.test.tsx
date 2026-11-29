@@ -372,6 +372,35 @@ describe("Report a problem (F34c AC 1; F10d)", () => {
     expect(answer()).not.toContain("ETB 168");
   });
 
+  it("the opened drop's read failed: no entry-fee answer at all, never the default drop's figures in its place (review Q1/M1)", async () => {
+    Object.assign(galaxy(), { entryFeeSantim: 2000, maxSpendSantim: 30000 });
+    mock.use("dropByCode:NETWORK");
+    await open(galaxy().code!, {
+      prepare: (client) => client.setDefaultOptions({ queries: { retry: false } }),
+    });
+    await screen.findByRole("link", { name: "Call us" }); // /config (the default drop) has answered
+    await waitFor(() => expect(text(reportRow())).toContain("Something went wrong"));
+    expect(screen.queryByRole("button", { name: "Why is there an entry fee?" })).toBeNull();
+    expect(document.body.textContent).not.toContain("ETB 168");
+  });
+
+  it("a failed /me read keeps the opened drop's own figures (they come from its own answer, review Q1/M1)", async () => {
+    Object.assign(galaxy(), { entryFeeSantim: 2000, maxSpendSantim: 30000 });
+    mock.use("myDrop:NETWORK");
+    await open(galaxy().code!, {
+      prepare: (client) => client.setDefaultOptions({ queries: { retry: false } }),
+    });
+    const first = await screen.findByRole("button", { name: "Why is there an entry fee?" });
+    await waitFor(() =>
+      expect(text(document.getElementById(first.getAttribute("aria-controls")!))).toContain(
+        "The ETB 20 entry fee",
+      ),
+    );
+    expect(text(document.getElementById(first.getAttribute("aria-controls")!))).toContain(
+      "ETB 300",
+    );
+  });
+
   it("an unknown code quotes the default drop's figures; a free drop has no entry-fee question", async () => {
     const unknown = await open("DR-ZZZZZ");
     const first = screen.getByRole("button", { name: "Why is there an entry fee?" });

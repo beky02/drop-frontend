@@ -421,6 +421,18 @@ describe("the simulated drop (F06g, F06h)", () => {
     expect(ofType("started")[0]).toMatchObject({ startedAt: new Date(moved).toISOString() });
   });
 
+  it("a postpone during Run a drop's wait for the fake server still wins: the drop starts at the new start (review Q2)", async () => {
+    sim = createSimulatedDrop({ mocks: mock, control: record, dropId: DROP, random: () => 0.5 });
+    const starting = sim.start("fast");
+    sim.postpone(); // the run exists and is scheduled while its reply is on its way
+    await starting;
+    const moved = T0 + LEAD_MS;
+    await run(T0 - Date.now() + 1_000);
+    expect(ofType("started")).toHaveLength(0);
+    await run(moved - Date.now() + 100);
+    expect(ofType("started")[0]).toMatchObject({ startedAt: new Date(moved).toISOString() });
+  });
+
   it("Postpone does nothing once the drop is live", async () => {
     await start();
     await run(LEAD_MS + 1_000);

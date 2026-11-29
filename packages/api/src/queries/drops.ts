@@ -60,7 +60,8 @@ type DropsPage = paths["/drops"]["get"]["responses"]["200"]["content"]["applicat
  * Every drop of one Home tab, page by page (pages of 20: `nextCursor` passed back as `cursor` with the same `status`,
  * F25b), so a caller can count and filter over the whole list; a drop that moved between pages while they were read is
  * kept once, and the reading stops at a cursor already followed or after {@link MAX_DROP_PAGES} pages. The answer keeps
- * the page's shape (`nextCursor` null). `signedIn` must say whether `api` sends a bearer token now: pass the session's
+ * the page's shape: `nextCursor` null once the list is whole, else the cursor it stopped at. Home and Drops read `live`
+ * and `upcoming`; `results` grows with every drop ever held, so it would always read the cap's pages (keep it off). `signedIn` must say whether `api` sends a bearer token now: pass the session's
  * state, and enable the query only once the session has settled. With `signedIn: false` the request never carries a
  * token (`asSpectator`), so the spectator's key never holds one user's answer (F02e). Fresh for {@link DROPS_STALE_MS};
  * after that a focus or a remount refetches it (a "Live" badge is corrected then). A join invalidates it at once.
@@ -74,6 +75,7 @@ export function dropsQuery(api: ApiClient, tab: DropsTab, signedIn: boolean) {
       const seenIds = new Set<string>();
       const followed = new Set<string>();
       let cursor: string | null = null;
+      let unread: string | null = null;
       for (let page = 0; page < MAX_DROP_PAGES; page += 1) {
         const answer: DropsPage = await unwrap(
           api.GET("/drops", {
@@ -87,12 +89,14 @@ export function dropsQuery(api: ApiClient, tab: DropsTab, signedIn: boolean) {
           seenIds.add(item.id);
           items.push(item);
         }
-        const next: string | null = answer.nextCursor;
-        if (next === null || followed.has(next)) break;
-        followed.add(next);
-        cursor = next;
+        unread = answer.nextCursor;
+        if (unread === null || followed.has(unread)) break;
+        followed.add(unread);
+        cursor = unread;
       }
-      const all: DropsPage = { items, nextCursor: null };
+      // Null only when the server said there was no more; a list cut at the cap or at a repeated cursor keeps the
+      // cursor it didn't follow, so a caller that counts can tell (contract review C1).
+      const all: DropsPage = { items, nextCursor: unread };
       return all;
     },
   });

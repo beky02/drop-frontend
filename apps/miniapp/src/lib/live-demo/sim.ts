@@ -738,7 +738,8 @@ export function createSimulatedDrop({
       }
       onChange();
       if (run !== r) return; // stopped or restarted meanwhile
-      startTimer = after(startAtMs - now(), () => beginLive(r));
+      // The run's start, not this call's: a postpone during the wait above has moved it (review Q2).
+      startTimer = after(r.startAtMs - now(), () => beginLive(r));
       watch(r);
     },
 
