@@ -5,10 +5,16 @@
 // receipts), Chat with us (an `https:` chat link from `/config` only) and Call us (`tel:` from `/config`, once it
 // answers), and the questions themselves. The first answer's amounts are `/config`'s `defaultDrop` (rule 3, never a
 // literal). The report's send is `use-report.ts` (one key per report, the busy 503 resent with it).
-import type { ApiClient, SupportCaseBody } from "@drop/api";
+import {
+  dropByCodeQuery,
+  normalizeDropCode,
+  type ApiClient,
+  type SupportCaseBody,
+} from "@drop/api";
 import { useFormatEtb, useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
 import { BackBar, Button, SearchField, Skeleton } from "@drop/ui/kit";
+import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useId, useState, type ReactNode } from "react";
 import { useConfig } from "../../config/use-config";
@@ -125,6 +131,7 @@ export function HelpScreen({
           // The server's answer only (the fallback is phase 1's): the question never shows and then goes (review Q7).
           demoMoney={config.fromServer && config.money.demo}
           onLostPhone={signedIn ? () => openReport("ACCOUNT") : null}
+          code={code}
         />
       </main>
       {signedIn ? (
@@ -266,32 +273,44 @@ function Questions({
   query,
   demoMoney,
   onLostPhone,
+  code,
 }: {
   api: ApiClient;
   query: string;
   /** Phase 1's demo money (`/config`'s `money.demo`): its own question shows. */
   demoMoney: boolean;
   onLostPhone: (() => void) | null;
+  /** The drop Help was opened from (`?code=`): its own figures win over the default drop's (the owner, F25b). */
+  code: string | null;
 }) {
   const t = useT("help");
   const etb = useFormatEtb();
-  const terms = useDefaultDrop(api);
+  const defaults = useDefaultDrop(api);
+  // The opened drop's own answer (`GET /drops/by-code`, the report row's same query and cache): only its figures, never
+  // the user's `/me` state or the session's, so a failed `/me` or a settling session can't change them (review Q1).
+  const normal = code ? normalizeDropCode(code) : null;
+  const opened = useQuery({ ...dropByCodeQuery(api, normal ?? ""), enabled: normal !== null });
+  // A code that names no drop (404 → null), or none: the default drop's figures. One that couldn't be read: none (no
+  // answer without its numbers), never another drop's in its place. While it is read the answer waits (no swap).
+  const noDrop = normal === null || (opened.isSuccess && opened.data === null);
+  const waiting = noDrop ? defaults.isPending : opened.isPending;
+  const figures = noDrop ? (defaults.data ?? null) : (opened.data ?? null);
   const [open, setOpen] = useState<FaqIndex | null>(0);
   const idBase = useId();
   const answerOf = (index: FaqIndex): string | null => {
     if (index !== FEES_ANSWER) return t(`a.${index}`);
-    return terms.data
+    return !waiting && figures
       ? t("a.0", {
-          entry: etb(terms.data.entryFeeSantim),
-          max: etb(terms.data.maxSpendSantim),
+          entry: etb(figures.entryFeeSantim),
+          max: etb(figures.maxSpendSantim),
         })
       : null;
   };
-  // The fees' answer needs `/config`'s amounts: left out when they can't be read (no answer without its numbers).
+  // The fees' answer needs its amounts: left out when they can't be read (no answer without its numbers).
   const shown = FAQ.filter((index) => {
-    if (index === FEES_ANSWER && !terms.data && !terms.isPending) return false;
-    // A free default entry has no entry fee to explain (money review M1; design-spec §8.5).
-    if (index === FEES_ANSWER && terms.data?.entryFeeSantim === 0) return false;
+    if (index === FEES_ANSWER && !figures && !waiting) return false;
+    // A free entry has no entry fee to explain (money review M1; design-spec §8.5).
+    if (index === FEES_ANSWER && !waiting && figures?.entryFeeSantim === 0) return false;
     if (index === DEMO_MONEY && !demoMoney) return false;
     return matchesQuery(query, t(`q.${index}`), answerOf(index) ?? "");
   });

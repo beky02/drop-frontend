@@ -370,7 +370,7 @@ export function LiveDemoPanel({ room = false }: { room?: boolean }) {
 
           <Section
             title="Run a drop"
-            hint="The Galaxy A17, scheduled to start in 45 s (fast) or 2 min (real time): find it under Upcoming on Home, join it, wait in the waiting room, and play it to the result. Bots bid, the phases come, it closes at 0:00; your taps are answered by the mock, which keeps the balance. Stop freezes the drop where it is (no start or close comes): run a new one. A demo room or event stops it; a reload ends it (the mock and the fake live server both back to the fixture). Keep the tab in front: a hidden tab slows its timers."
+            hint="The Galaxy A17, scheduled to start in 45 s (fast) or 2 min (real time): find it under Upcoming on Home, join it, wait in the waiting room, and play it to the result. Bots bid, the phases come, it closes at 0:00; your taps are answered by the mock, which keeps the balance. Postpone (before the start) moves the start on by the same lead: the drop stays upcoming, entries carry over, and the waiting room counts to the new start. Stop freezes the drop where it is (no start or close comes): run a new one. A demo room or event stops it; a reload ends it (the mock and the fake live server both back to the fixture). Keep the tab in front: a hidden tab slows its timers."
           >
             <Choice
               disabled={busy}
@@ -389,6 +389,18 @@ export function LiveDemoPanel({ room = false }: { room?: boolean }) {
               }}
             >
               Real-time drop
+            </Choice>
+            <Choice
+              disabled={busy || sim?.stage !== "scheduled" || !sim.running}
+              onClick={() =>
+                void runSim("Simulated drop postponed", (drop) => {
+                  // It may have started since the panel last looked (review L4): say so, not "postponed".
+                  if (!drop.postpone())
+                    throw new Error("The drop has already started: nothing to postpone.");
+                })
+              }
+            >
+              Postpone
             </Choice>
             <Choice
               disabled={busy || !sim?.running}

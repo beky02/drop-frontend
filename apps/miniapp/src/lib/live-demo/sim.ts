@@ -32,23 +32,23 @@ export type SimStage = "scheduled" | "live" | "closed";
 /** The drop "Run a drop" plays (F06h plan G2): the Galaxy A17 fixture the panel, the e2e and the fake server use. */
 export const SIM_DROP = FIXTURE_IDS.galaxy;
 
-/** Fast: a drop of about 1½–2 minutes (plan G2). Real: the stories' phases (5:00 / 3:00 / 1:00 / 0:30). */
+/**
+ * Fast: a drop of about 1½–2 minutes (plan G2) in the contract's five phases (B26; F25b): resets never increasing and
+ * at least 10 s, the last a LAST at 0:10 (`withKinds` names them WARMUP, HEATING, HOT, FINAL, LAST). Real: the stories'
+ * phases.
+ */
 export const SIM_PHASES: Record<SimSpeed, readonly Phase[]> = {
   fast: [
     { fromS: 0, resetS: 20 },
     { fromS: 30, resetS: 15 },
-    { fromS: 60, resetS: 10 },
-    { fromS: 80, resetS: 6 },
+    { fromS: 60, resetS: 12 },
+    { fromS: 80, resetS: 10 },
+    { fromS: 95, resetS: 10 },
   ],
   real: SAMPLE_PHASES,
 };
 /** From "Run a drop" to the start (F06h plan D2): time to find it on Home, join it and wait in the waiting room. */
 export const SIM_LEAD_S: Record<SimSpeed, number> = { fast: 45, real: 120 };
-/**
- * The drop's `maxDurationS` as served until B26 (far past where the bots give up; real keeps the mock drop's own).
- * The sim plays the V2 rule already: no bid is clamped by it (F23, so F37 touches no caller).
- */
-const FAST_MAX_DURATION_S = 600;
 /**
  * How long before a phase starts its `phase.soon` goes out. The contract says 60 s; the fast drop's phases are 20–30 s
  * apart, so it announces 10 s ahead (a dev-only difference, review C3: nothing may rely on it).
@@ -87,6 +87,12 @@ export interface SimulatedDrop {
   readonly highestSeq: number;
   /** A new drop, scheduled to start after the lead (stops the one running). */
   start(speed: SimSpeed): Promise<void>;
+  /**
+   * Before the start only (B25, ADR-F12; F25b): the start moves on by the lead and the drop stays SCHEDULED, its first
+   * start kept as `postponedFromStartAt`, entries carried over; WS `postponed` with the new `startAt`. False when there
+   * was nothing to postpone (no drop, or it already started: review L4).
+   */
+  postpone(): boolean;
   /** Every timer cleared; resolves once the sends already queued are done (review Q1). */
   stop(): Promise<void>;
 }
@@ -304,8 +310,10 @@ interface Run {
   readonly speed: SimSpeed;
   readonly phases: readonly Phase[];
   readonly maxDurationS: number | null;
-  /** When the drop starts (scheduled) or started. */
-  readonly startAtMs: number;
+  /** When the drop starts (scheduled) or started; a postpone moves it on. */
+  startAtMs: number;
+  /** The first start, once postponed (B25's `postponedFromStartAt`). */
+  firstStartAtMs: number | null;
   /** The seq the drop started at (above every seq sent before): its bid count is `seq − base`. */
   readonly base: number;
   stage: SimStage;
@@ -353,6 +361,8 @@ export function createSimulatedDrop({
   const timers = new Set<ReturnType<typeof setTimeout>>();
   let botTimer: ReturnType<typeof setTimeout> | null = null;
   let deadlineTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The start, re-armed by a postpone. */
+  let startTimer: ReturnType<typeof setTimeout> | null = null;
   /** Control calls in order: a push never overtakes the reply before it. */
   let queue: Promise<void> = Promise.resolve();
 
@@ -378,6 +388,7 @@ export function createSimulatedDrop({
     timers.clear();
     botTimer = null;
     deadlineTimer = null;
+    startTimer = null;
   };
 
   const elapsed = (r: Run, nowMs: number) => nowMs - r.startAtMs;
@@ -666,13 +677,15 @@ export function createSimulatedDrop({
       const drop = state.drops[dropId];
       if (!drop) throw new Error(`The mock has no drop ${dropId}.`);
       const phases = SIM_PHASES[speed];
-      const maxDurationS = speed === "fast" ? FAST_MAX_DURATION_S : drop.maxDurationS;
+      // No hard stop (the V2 rule, contract 0.13.0, B26): every drop ends on its bids; real keeps the mock drop's own.
+      const maxDurationS = speed === "fast" ? null : drop.maxDurationS;
       const startAtMs = nowMs + SIM_LEAD_S[speed] * 1000;
       const r: Run = {
         speed,
         phases,
         maxDurationS,
         startAtMs,
+        firstStartAtMs: null,
         base: floor,
         stage: "scheduled",
         seq: floor,
@@ -726,8 +739,34 @@ export function createSimulatedDrop({
       }
       onChange();
       if (run !== r) return; // stopped or restarted meanwhile
-      after(startAtMs - now(), () => beginLive(r));
+      // The run's start, not this call's: a postpone during the wait above has moved it (review Q2).
+      startTimer = after(r.startAtMs - now(), () => beginLive(r));
       watch(r);
+    },
+
+    postpone() {
+      const r = run;
+      if (!r || r.closed || r.stage !== "scheduled") return false;
+      const nowMs = now();
+      r.firstStartAtMs ??= r.startAtMs;
+      r.startAtMs = Math.max(r.startAtMs, nowMs) + SIM_LEAD_S[r.speed] * 1000;
+      r.deadlineMs = r.startAtMs + r.phases[0]!.resetS * 1000;
+      // The mock as the server keeps it (B25): still SCHEDULED, the new start, the first one kept.
+      Object.assign(db().drops[dropId]!, {
+        startAt: iso(r.startAtMs),
+        registrationClosesAt: iso(r.startAtMs),
+        postponedFromStartAt: iso(r.firstStartAtMs),
+      });
+      const message: Extract<DropMessage, { type: "postponed" }> = {
+        ...base(r, nowMs),
+        type: "postponed",
+        startAt: iso(r.startAtMs),
+        postponedFromStartAt: iso(r.firstStartAtMs),
+      };
+      send(r, [message], nowMs);
+      cancel(startTimer);
+      startTimer = after(r.startAtMs - now(), () => beginLive(r));
+      return true;
     },
 
     get highestSeq() {

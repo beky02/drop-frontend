@@ -4,6 +4,7 @@ import { createApiClient } from "../client";
 import { toProblem } from "../problem";
 import { dropCode } from "../mocks/areas/drops/fixtures";
 import { FIXTURE_IDS } from "../mocks/fixtures";
+import { createMockApi } from "../mocks/index";
 import * as drops from "./drops";
 import { describeQueries } from "./test-kit";
 
@@ -101,5 +102,75 @@ describe("dropByCodeQuery (F25)", () => {
     );
     // The busy answer itself, not some other failure (a 5xx reads as UNKNOWN: problem.ts).
     expect(toProblem(refused)).toMatchObject({ status: 503, code: "UNKNOWN" });
+  });
+});
+
+describe("dropsQuery reads every page (F25b; contract: pages of 20, the cursor with the same status)", () => {
+  /** A typed summary (the mock's Galaxy, a `DropDetail` and so a `DropSummary`) with its id replaced (review C3). */
+  const SAMPLE = createMockApi().db.drops[FIXTURE_IDS.galaxy]!;
+  /** A fake server: one answer per cursor (`""` the first page), and every request it got with its Authorization. */
+  const pages = (answers: Record<string, { ids: string[]; next: string | null }>) => {
+    const seen: string[] = [];
+    const authorization: (string | null)[] = [];
+    const fetch = vi.fn(async (request: Request) => {
+      const url = new URL(request.url);
+      seen.push(url.search);
+      authorization.push(request.headers.get("Authorization"));
+      const page = answers[url.searchParams.get("cursor") ?? ""]!;
+      return Response.json({
+        items: page.ids.map((id) => ({ ...SAMPLE, id })),
+        nextCursor: page.next,
+      });
+    });
+    const api = createApiClient({
+      baseUrl: "https://api.drop.test/v1",
+      getToken: () => "t",
+      fetch,
+    });
+    return { api, seen, authorization };
+  };
+  const run = (options: ReturnType<typeof drops.dropsQuery>) =>
+    options.queryFn!({ signal: new AbortController().signal } as never);
+
+  it("follows nextCursor with the same status to the last page; a drop seen twice is kept once", async () => {
+    const { api, seen } = pages({
+      "": { ids: ["a", "b"], next: "c1" },
+      c1: { ids: ["b", "c"], next: "c2" },
+      c2: { ids: ["d"], next: null },
+    });
+    const answer = await run(drops.dropsQuery(api, "upcoming", true));
+    expect(answer.items.map((item) => item.id)).toEqual(["a", "b", "c", "d"]);
+    expect(answer.nextCursor).toBeNull();
+    expect(seen).toEqual([
+      "?status=upcoming",
+      "?status=upcoming&cursor=c1",
+      "?status=upcoming&cursor=c2",
+    ]);
+  });
+
+  it("stops at a cursor it has already followed, and after 10 pages: a server can't loop it, and a cut list says so", async () => {
+    const looping = pages({ "": { ids: ["a"], next: "x" }, x: { ids: ["b"], next: "x" } });
+    const looped = await run(drops.dropsQuery(looping.api, "live", true));
+    expect(looped.items).toHaveLength(2);
+    expect(looped.nextCursor).toBe("x"); // cut, not whole: the cursor it didn't follow again (review C1)
+    expect(looping.seen).toHaveLength(2);
+    const endless: Record<string, { ids: string[]; next: string | null }> = {};
+    for (let i = 0; i < 30; i += 1)
+      endless[i === 0 ? "" : `p${i}`] = { ids: [`d${i}`], next: `p${i + 1}` };
+    const long = pages(endless);
+    const capped = await run(drops.dropsQuery(long.api, "results", true));
+    expect(capped.items).toHaveLength(10);
+    expect(capped.nextCursor).toBe("p10"); // the page it didn't read
+    expect(long.seen).toHaveLength(10);
+  });
+
+  it("signed out, no page carries the token: the spectator's key never holds a user's answer (F02e; review SEC1)", async () => {
+    const { api, seen, authorization } = pages({
+      "": { ids: ["a"], next: "c1" },
+      c1: { ids: ["b"], next: null },
+    });
+    await run(drops.dropsQuery(api, "upcoming", false));
+    expect(seen).toHaveLength(2);
+    expect(authorization).toEqual([null, null]);
   });
 });

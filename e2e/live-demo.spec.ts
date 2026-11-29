@@ -382,7 +382,7 @@ test("the demo journey: Home → join → waiting room → live → result → H
 }, testInfo) => {
   test.setTimeout(300_000);
   // The bots' randomness fixed (review Q1): bots answer after 27 % of the reset and give up at their first answer in
-  // the final phase, so the user who bids there wins — D1 and its Claim, every run.
+  // the last phase (LAST since F25b), so the user who bids there wins — D1 and its Claim, every run.
   await page.addInitScript(() => window.sessionStorage.setItem("drop.mocks.sim.random", "0.1"));
   const live = await openHome(page, request, testInfo);
   await demo(page, "Fast drop (~2 min)");
@@ -417,8 +417,9 @@ test("the demo journey: Home → join → waiting room → live → result → H
   await bid.click();
   await expect(toast(page, "Bid #2 placed.")).toBeVisible();
 
-  // The final phase (80 s in): the user bids back until no bot answers (a bot timer armed before it may answer once).
-  await expect(page.locator('[data-phase="FINAL"]')).toBeVisible({ timeout: 120_000 });
+  // The last phase, "Last call" (LAST, 95 s in; F25b's five phases): the user bids back until no bot answers (a bot
+  // timer armed before it may answer once).
+  await expect(page.locator('[data-phase="LAST"]')).toBeVisible({ timeout: 120_000 });
   let bids = 2;
   while (bids < 5) {
     await expect(bid).toHaveText(/^Bid back · ETB\s\d+$/);

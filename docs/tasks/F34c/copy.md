@@ -33,7 +33,7 @@ A1 with no line. The board's Amharic is pasted by script; new Amharic is drafted
 | `help.q.5` | Lost your phone? | ስልክዎ ጠፍቷል? | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
 | `help.a.5` | Report a problem and choose “My account”. Our team will log you out of every device. | ችግር ሪፖርት ያድርጉና “መለያዬ”ን ይምረጡ። ቡድናችን ከሁሉም መሣሪያዎች ያስወጣዎታል። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
 | `help.q.6` | How do I get more demo money? | ተጨማሪ የሙከራ ገንዘብ እንዴት አገኛለሁ? | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review); phase 1 only (demo money) |
-| `help.a.6` | Report a problem and choose “My balance”, or call us. The DROP team can add more. | ችግር ሪፖርት ያድርጉና “ቀሪ ሂሳቤ”ን ይምረጡ፣ ወይም ይደውሉልን። የDROP ቡድን ተጨማሪ ሊጨምርልዎ ይችላል። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review); phase 1 only |
+| `help.a.6` | Report a problem and choose “My balance or a payment”, or call us. The DROP team can add more. | ችግር ሪፖርት ያድርጉና “ቀሪ ሂሳቤ ወይም ክፍያ”ን ይምረጡ፣ ወይም ይደውሉልን። የDROP ቡድን ተጨማሪ ሊጨምርልዎ ይችላል። | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review); phase 1 only; the chip's own words since F25b (the owner, 29 Nov 2026) |
 | `help.lostLink` | Report a problem | ችግር ሪፖርት ያድርጉ | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
 | `help.formTitle` | Report a problem | ችግር ሪፖርት ያድርጉ | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |
 | `help.formDrop` | {product} · {code} | {product} · {code} | en approved (the owner, 29 Nov 2026; money-copy.md); am drafted, TODO(am-review) |

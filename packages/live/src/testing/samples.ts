@@ -21,11 +21,16 @@ import type {
   You,
 } from "../ws-types";
 
+/**
+ * The fake live drop's phases: the contract's five defaults (B26), as the REST fixture's Galaxy (`PHASES_V2`), so the
+ * socket's deadlines and the 201's agree past 60 min (F25b, live-clock L4): "Last call" LAST at 0:10 from 3600 s.
+ */
 export const SAMPLE_PHASES = [
   { fromS: 0, resetS: 300 },
   { fromS: 1200, resetS: 180 },
   { fromS: 2100, resetS: 60 },
   { fromS: 2700, resetS: 30 },
+  { fromS: 3600, resetS: 10 },
 ] as const;
 
 export const SAMPLE_LADDER_SANTIM = [200, 300, 500, 800, 1000, 1500, 2000, 2500, 3000, 4000];
@@ -101,7 +106,7 @@ export function liveStory({
       pausedAt: null,
       phase: {
         index,
-        kind: (["WARMUP", "HEATING", "HOT", "FINAL"] as const)[index] ?? "FINAL",
+        kind: (["WARMUP", "HEATING", "HOT", "FINAL", "LAST"] as const)[index] ?? "LAST",
         resetS,
       },
       nextPhaseAt: next ? at(next.fromS) : null,

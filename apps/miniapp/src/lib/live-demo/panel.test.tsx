@@ -109,10 +109,10 @@ describe("F06e — the live room's demo panel", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(pill());
     const dialog = screen.getByRole("dialog", { name: "Live room demo" });
-    // 3 simulated-drop controls (F06g) + 13 rooms and Last call (F28b) + 7 events + (placed + 12 codes + 4) answers +
-    // Close.
+    // 4 simulated-drop controls (F06g; Postpone, F25b) + 13 rooms and Last call (F28b) + 7 events + (placed + 12 codes +
+    // 4) answers + Close.
     expect(within(dialog).getAllByRole("button")).toHaveLength(
-      3 + 14 + 7 + 1 + BID_CODES.length + 4 + 1,
+      4 + 14 + 7 + 1 + BID_CODES.length + 4 + 1,
     );
     expect(within(dialog).getByRole("button", { name: "last-call" })).toBeInTheDocument();
     expect(
@@ -135,7 +135,7 @@ describe("F06e — the live room's demo panel", () => {
     expect(sent.map((s) => s.do)).toEqual(["reset", "reply"]);
     expect(sent.every((s) => s.scope === "t1")).toBe(true);
     // The room's messages, its snapshot's phases with the contract's kinds (B26: the V2 room names phases by kind).
-    const KINDS = ["WARMUP", "HEATING", "HOT", "FINAL"];
+    const KINDS = ["WARMUP", "HEATING", "HOT", "FINAL", "LAST"]; // the fake drop's five phases (F25b)
     const messages = room.messages.map((message) =>
       message.type === "snapshot"
         ? { ...message, phases: message.phases.map((p, i) => ({ ...p, kind: KINDS[i] })) }
@@ -436,8 +436,8 @@ describe("F06h — the panel on Home and the simulated drop across screens", () 
     renderPanel(false);
     fireEvent.click(pill());
     const dialog = screen.getByRole("dialog", { name: "Live room demo" });
-    // Fast, Real-time, Stop + Close: no room, event or answer outside the room.
-    expect(within(dialog).getAllByRole("button")).toHaveLength(4);
+    // Fast, Real-time, Postpone (F25b), Stop + Close: no room, event or answer outside the room.
+    expect(within(dialog).getAllByRole("button")).toHaveLength(5);
     await choose("Fast drop (~2 min)");
     expect(mocks.db.drops[DROP]).toMatchObject({ status: "SCHEDULED" });
     expect(mocks.db.myDrops[DROP]).toBeUndefined();
@@ -445,6 +445,15 @@ describe("F06h — the panel on Home and the simulated drop across screens", () 
     expect(window.sessionStorage.getItem("drop.mocks.sim")).toBe("on");
     fireEvent.click(pill());
     expect(status()).toHaveTextContent("Simulated drop scheduled (fast)");
+    // Postpone (F25b): still scheduled, a new start, the first kept; the room is told.
+    const first = mocks.db.drops[DROP]!.startAt;
+    await choose("Postpone");
+    expect(mocks.db.drops[DROP]).toMatchObject({
+      status: "SCHEDULED",
+      postponedFromStartAt: first,
+    });
+    expect(mocks.db.drops[DROP]!.startAt).not.toBe(first);
+    expect(sent.at(-1)).toMatchObject({ do: "push", messages: [{ type: "postponed" }] });
     await choose("Stop");
     expect(status()).toBeNull();
   });

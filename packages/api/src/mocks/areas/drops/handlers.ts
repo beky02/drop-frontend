@@ -12,6 +12,11 @@ export { dropCode };
 
 type S = components["schemas"];
 
+/** The list's page size (contract: pages of 20). */
+const PAGE_SIZE = 20;
+/** The mock's cursor: the status it pages and the next offset (opaque to the app; the contract's maxLength 200). */
+const cursorOf = (tab: string, offset: number) => `${tab}:${offset}`;
+
 /** Which statuses each Home tab shows (`GET /drops`; 0.5.0: POSTPONED is final, so it is listed with the results). */
 const TABS: Record<"live" | "upcoming" | "results", readonly S["DropStatus"][]> = {
   live: ["LIVE", "PAUSED"],
@@ -70,6 +75,18 @@ export function createHandlers({ ctx, http, db }: HandlerKit) {
             detail: "status must be live, upcoming or results.",
           });
         }
+        // A cursor is ours and for this status, or the contract's 422 (malformed, or from another status).
+        const cursor = info.query.get("cursor");
+        let offset = 0;
+        if (cursor !== null) {
+          const match = /^(live|upcoming|results):(\d{1,6})$/.exec(cursor);
+          if (!match || match[1] !== tab) {
+            return problemResponse(422, "VALIDATION", {
+              detail: "cursor is malformed or from another status.",
+            });
+          }
+          offset = Number(match[2]);
+        }
         const statuses: readonly string[] = TABS[tab];
         const drops = Object.values(db().drops).filter((drop) => statuses.includes(drop.status));
         drops.sort((a, b) =>
@@ -78,9 +95,10 @@ export function createHandlers({ ctx, http, db }: HandlerKit) {
             : Date.parse(a.startAt) - Date.parse(b.startAt),
         );
         const signedIn = isSignedIn(info.request);
+        const end = offset + PAGE_SIZE;
         return info.response(200).json({
-          items: drops.map((drop) => summary(db(), drop, signedIn)),
-          nextCursor: null,
+          items: drops.slice(offset, end).map((drop) => summary(db(), drop, signedIn)),
+          nextCursor: end < drops.length ? cursorOf(tab, end) : null,
         });
       }),
     ),

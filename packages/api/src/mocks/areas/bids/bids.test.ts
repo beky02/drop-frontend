@@ -1,8 +1,9 @@
 // F23b (contract 0.13.9, B19b): the bid log mock reads oldest first with `afterSeq` (as before) or newest first with
 // `order=desc` and `beforeSeq` (exclusive), and refuses the mixes the contract names with 422 VALIDATION and
-// `errors[].loc` naming the parameter.
+// `errors[].loc` naming the parameter. The deadline an accepted bid moves comes from core-ts (F25b).
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { MOCK_BASE_URL, FIXTURE_IDS } from "../../index";
+import { MOCK_BASE_URL, FIXTURE_IDS, createMockApi } from "../../index";
+import { deadlineAfterBid } from "./store";
 import { setupMockServer } from "../../node";
 
 const mock = setupMockServer();
@@ -53,5 +54,35 @@ describe("the bid log mock's order (0.13.9)", () => {
     expect(status).toBe(422);
     expect(body.code).toBe("VALIDATION");
     expect(body.errors).toEqual([expect.objectContaining({ loc: ["query", parameter] })]);
+  });
+});
+
+describe("deadlineAfterBid through core-ts newDeadline (F25b, live-clock L4)", () => {
+  const NOW = Date.parse("2026-11-29T10:00:00.000Z");
+  const galaxy = () => structuredClone(createMockApi().db.drops[FIXTURE_IDS.galaxy]!);
+  const at = (drop: ReturnType<typeof galaxy>, elapsedS: number, leftS: number) => ({
+    ...drop,
+    startAt: new Date(NOW - elapsedS * 1000).toISOString(),
+    deadlineAt: new Date(NOW + leftS * 1000).toISOString(),
+  });
+
+  it("past 3,600 s a bid resets to LAST's 0:10; in FINAL to 0:30; never earlier than the deadline", () => {
+    const drop = galaxy();
+    expect(drop.phases.at(-1)).toMatchObject({ fromS: 3600, resetS: 10, kind: "LAST" });
+    expect(deadlineAfterBid(at(drop, 3605, 5), new Date(NOW))).toBe(
+      new Date(NOW + 10_000).toISOString(),
+    );
+    expect(deadlineAfterBid(at(drop, 2800, 5), new Date(NOW))).toBe(
+      new Date(NOW + 30_000).toISOString(),
+    );
+    expect(deadlineAfterBid(at(drop, 3605, 40), new Date(NOW))).toBe(
+      new Date(NOW + 40_000).toISOString(),
+    );
+  });
+
+  it("a deadline already passed counts as now (the mock doesn't refuse a late bid itself): the reset from now", () => {
+    expect(deadlineAfterBid(at(galaxy(), 3605, -3), new Date(NOW))).toBe(
+      new Date(NOW + 10_000).toISOString(),
+    );
   });
 });

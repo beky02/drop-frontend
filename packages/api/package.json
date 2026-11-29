@@ -26,6 +26,7 @@
     "yaml": "^2.9.1"
   },
   "dependencies": {
+    "@drop/core-ts": "workspace:*",
     "msw": "^3.0.7",
     "openapi-fetch": "^0.17.0",
     "openapi-msw": "^2.1.1"
