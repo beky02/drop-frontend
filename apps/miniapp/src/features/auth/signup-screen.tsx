@@ -119,6 +119,9 @@ export function SignupScreen(deps: LocaleDeps) {
           body: { ...body, isAdult: true },
         }),
       ),
+    // A busy 503 (INTERNAL + Retry-After, never `detail`) changed nothing: the same key and body after the wait. Never
+    // two sends at once (Create's tap latch and `loading`): a same-key repeat after the 201 mints a fresh session and
+    // revokes the one held (0.13.25).
     retry: (failures, error) => failures < 3 && resendDelayMs(error) !== null,
     retryDelay: (_failures, error) => resendDelayMs(error) ?? 0,
     onSuccess: ({ data }) => {

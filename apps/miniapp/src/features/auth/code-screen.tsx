@@ -130,6 +130,9 @@ export function CodeScreen(deps: LocaleDeps) {
           body: { phone, code },
         }),
       ),
+    // A busy 503 (INTERNAL + Retry-After, matched on those, never `detail`) changed nothing: the same key after the
+    // wait. Never two sends at once (`submit`'s guard, Verify's `loading`): a same-key repeat after the first's answer
+    // mints a fresh session or sign-up token and revokes the one held (0.13.25).
     retry: (failures, error) => failures < 3 && busyDelayMs(error) !== null,
     retryDelay: (_failures, error) => busyDelayMs(error) ?? 0,
     onSuccess: ({ data }) => {
