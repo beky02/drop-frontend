@@ -26,6 +26,8 @@ import { messages as me } from "@drop/i18n/messages/me";
 import { messages as meSmartButton } from "@drop/i18n/messages/meSmartButton";
 import { messages as myDrops } from "@drop/i18n/messages/myDrops";
 import { messages as notifications } from "@drop/i18n/messages/notifications";
+import { messages as transactions } from "@drop/i18n/messages/transactions";
+import { messages as wallet } from "@drop/i18n/messages/wallet";
 import { messages as limits } from "@drop/i18n/messages/limits";
 import { messages as live } from "@drop/i18n/messages/live";
 import { messages as liveRoom } from "@drop/i18n/messages/liveRoom";
@@ -68,6 +70,10 @@ export const PAGE_MESSAGES = {
   me: { me, meSmartButton, auth },
   /** `/me/drops`: My drops (F30b; its reused money lines are copied into `myDrops` from money-copy.md). */
   myDrops: { myDrops },
+  /** `/me/wallet`: H1 (F34a), its Recent rows through H2's (`transactions`). */
+  wallet: { wallet, transactions },
+  /** `/me/transactions`: H2 (F34a; its approved money lines are copied into `transactions`). */
+  transactions: { transactions },
   /** `/me/notifications`: the inbox (F32a; its reused lines are copied into `notifications`). */
   notifications: { notifications },
   /** `/settings/limits`: the screen, its sheets (`settings`), `LimitBar`. Its G6 has no limits link. */

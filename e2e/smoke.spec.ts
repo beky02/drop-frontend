@@ -63,7 +63,7 @@ test.describe("static export", () => {
 
   test("a user whose locale is Amharic gets Amharic and <html lang>", async ({ page }) => {
     await presetLocale(page, "am");
-    await page.goto("/wallet/");
+    await page.goto("/me/wallet/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("ዋሌት");
     await expect(page.locator("html")).toHaveAttribute("lang", "am");
   });

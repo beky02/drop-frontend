@@ -69,7 +69,7 @@ test.describe("A1 welcome and consent", () => {
     page,
   }) => {
     await presetLocale(page, "am", FIRST_TIME_USER);
-    await page.goto("/wallet/");
+    await page.goto("/me/wallet/");
     await expect(page).toHaveURL(WELCOME_URL);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, "am"));
 

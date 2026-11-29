@@ -729,6 +729,84 @@ test("F30c: a rename while in a live drop is HANDLE_LOCKED_LIVE, ahead of too so
 /** `make seed`'s award goes to its last bidder, Seed User 05 (drop-backend `tools/seed.py`: a KYC name, a test number). */
 const WINNER = { phone: "+251900000005", handle: "Seed_05" };
 
+test("F34a: H1 and H2 on drop-backend — the new account's balance from GET /wallet with Demo money, its history newest first; a search by its bid's reference and the Bids chip reach the request", async ({
+  page,
+  request,
+}) => {
+  const copy = MESSAGES.en;
+  test.skip(
+    !run.liveDropId,
+    "the live join and bid didn't run: nothing in the history to search for",
+  );
+  const wallet = (await (await request.get(`${API}/wallet`, { headers: auth() })).json()) as {
+    balanceSantim: number;
+  };
+  const me = (await (await request.get(`${API}/me`, { headers: auth() })).json()) as {
+    phoneMasked?: string | null;
+    phoneMaskedOwn?: string | null;
+    verification?: string | null;
+  };
+  const ledger = (await (
+    await request.get(`${API}/wallet/ledger`, { headers: auth() })
+  ).json()) as { items: { type: string; reference: string; amountSantim: number }[] };
+  const bid = ledger.items.find((item) => item.type === "BID_DEBIT");
+  expect(bid, JSON.stringify(ledger.items)).toBeDefined();
+  await page.addInitScript(
+    (value) => {
+      if (!window.sessionStorage.getItem("drop.session")) {
+        window.sessionStorage.setItem("drop.session", value);
+      }
+    },
+    JSON.stringify({
+      accessToken: run.accessToken,
+      refreshToken: run.refreshToken,
+      consentRequired: false,
+    }),
+  );
+
+  // H1: the server's balance, labelled demo money; the own mask, the SMS line only if /me says SMS (B22).
+  await page.goto("/me/wallet/");
+  await expect(page.getByText(etbText(wallet.balanceSantim)).first()).toBeVisible();
+  await expect(page.getByText(copy.wallet.demo, { exact: true })).toBeVisible();
+  const mask = me.phoneMaskedOwn ?? me.phoneMasked;
+  if (mask) await expect(page.getByText(mask)).toBeVisible();
+  await expect(page.getByText(copy.wallet.verification)).toHaveCount(
+    me.verification === "SMS" ? 1 : 0,
+  );
+  await expect(page.getByRole("heading", { name: copy.wallet.recent })).toBeVisible();
+  expect(await page.locator("body").innerText()).not.toContain(PHONE.slice(4));
+
+  // H2: today's rows first; the sign-up's demo money reads its approved line.
+  await page.getByRole("link", { name: copy.wallet.history }).click();
+  await expect(page).toHaveURL(/\/me\/transactions\/$/);
+  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(copy.common.dateToday);
+  const demo = page.getByRole("listitem").filter({ hasText: copy.transactions.rowDemo });
+  await expect(demo).toContainText(/\+ETB\s1,000/);
+
+  // The search: the bid's own reference, sent as typed (trimmed) after the debounce; the server finds that row.
+  const searched = page.waitForResponse(
+    (r) => r.url().startsWith(`${API}/wallet/ledger?`) && r.url().includes(`q=${bid!.reference}`),
+  );
+  await page.getByRole("searchbox", { name: copy.transactions.search }).fill(` ${bid!.reference} `);
+  const found = await searched;
+  expect(found.status(), await found.text()).toBe(200);
+  const items = ((await found.json()) as { items: { reference: string }[] }).items;
+  expect(items.map((item) => item.reference)).toEqual([bid!.reference]);
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("listitem")).toContainText(bid!.reference);
+
+  // The Bids chip: the group reaches the request, with the search.
+  const grouped = page.waitForResponse(
+    (r) => r.url().startsWith(`${API}/wallet/ledger?`) && r.url().includes("group=BID"),
+  );
+  await page.getByRole("button", { name: copy.transactions.chipBid }).click();
+  expect((await grouped).status()).toBe(200);
+  await expect(page).toHaveURL(/group=BID/);
+  console.log(
+    `H1 ${formatEtb(wallet.balanceSantim, "en")} (demo); H2 found ${bid!.reference} by search and by the Bids chip`,
+  );
+});
+
 test("F32b: the seed's winner claims the prize in the app — H4 with the KYC name read-only, the claim's 200, H5 with the own number, H6 with the mask; a sent name is NAME_LOCKED", async ({
   page,
   request,

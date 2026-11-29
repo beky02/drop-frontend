@@ -30,12 +30,19 @@ const LABELS = {
     topup: () => "Top-up · telebirr",
     entry: (product: string) => `Entry fee · ${product}`,
     bid: (n: number, product: string) => `Bid #${n} · ${product}`,
+    // drop-backend app/core/ledger_labels.py: an entry refund, a bid's refund (with its number), an adjustment.
+    refund: (product: string, n?: number) =>
+      n === undefined ? `Entry fee back · ${product}` : `Refund for bid #${n} · ${product}`,
+    adjustment: () => "Balance correction",
     demo: () => "Demo money", // drop-backend app/core/ledger_labels.py (0.13.5)
   },
   am: {
     topup: () => "ሙሌት · telebirr",
     entry: (product: string) => `የመግቢያ ክፍያ · ${product}`,
     bid: (n: number, product: string) => `ቢድ #${n} · ${product}`,
+    refund: (product: string, n?: number) =>
+      n === undefined ? `የተመለሰ የመግቢያ ክፍያ · ${product}` : `የተመለሰ የጨረታ ክፍያ #${n} · ${product}`,
+    adjustment: () => "የሂሳብ ማስተካከያ",
     demo: () => "የሙከራ ገንዘብ",
   },
 };
@@ -52,12 +59,32 @@ const GROUP: Record<S["LedgerEntry"]["type"], NonNullable<S["LedgerEntry"]["grou
   ADMIN_ADJUSTMENT: "OTHER",
 };
 
-/** A drop row's 0.13.0 fields (B24): `DRP-<code>-E` for an entry, `DRP-<code>-B04` for bid 4. */
+/**
+ * A drop row's 0.13.0 fields (B24): `DRP-<code>-E` for an entry, `DRP-<code>-B04` for bid 4; a refund the reference of
+ * what it gives back (the contract: one DROP_CANCEL_REFUND per bid, with that bid's reference).
+ */
 function dropFields(row: LedgerRow): Partial<S["LedgerEntry"]> {
   const { labelOf, dropId } = row;
-  if (!dropId || (labelOf.kind !== "entry" && labelOf.kind !== "bid")) return {};
+  if (
+    !dropId ||
+    labelOf.kind === "topup" ||
+    labelOf.kind === "demo" ||
+    labelOf.kind === "adjustment"
+  )
+    return {};
   const code = dropCode(dropId);
   const short = code.slice(3);
+  if (labelOf.kind === "refund") {
+    return {
+      dropCode: code,
+      productName: labelOf.product,
+      bidNumber: labelOf.n ?? null,
+      reference:
+        labelOf.n === undefined
+          ? `DRP-${short}-E`
+          : `DRP-${short}-B${String(labelOf.n).padStart(2, "0")}`,
+    };
+  }
   return labelOf.kind === "entry"
     ? { dropCode: code, productName: labelOf.product, bidNumber: null, reference: `DRP-${short}-E` }
     : {
@@ -78,7 +105,11 @@ export function ledgerEntry(row: LedgerRow, locale: S["Preferences"]["locale"]):
         ? labels.demo()
         : labelOf.kind === "entry"
           ? labels.entry(labelOf.product)
-          : labels.bid(labelOf.n, labelOf.product);
+          : labelOf.kind === "refund"
+            ? labels.refund(labelOf.product, labelOf.n)
+            : labelOf.kind === "adjustment"
+              ? labels.adjustment()
+              : labels.bid(labelOf.n, labelOf.product);
   // 0.13.12 (B24): every field is sent. A row with no drop has none of its fields, and its reference is a
   // `TB-`/`DEMO-`/`ADJ-` and the last 6 hex characters of what it refers to (here, the row's own id).
   const tail = row.id.replace(/-/g, "").slice(-6).toUpperCase();

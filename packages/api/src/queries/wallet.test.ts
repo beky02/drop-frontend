@@ -4,4 +4,5 @@ import { describeQueries } from "./test-kit";
 
 describeQueries("wallet", wallet, {
   walletQuery: (api) => wallet.walletQuery(api),
+  ledgerPagesQuery: (api) => wallet.ledgerPagesQuery(api, { group: "BID", q: "DRP" }),
 });

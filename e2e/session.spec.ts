@@ -11,11 +11,12 @@ import { LOCALES, MESSAGES, ROUTES, presetLocale, titleFor } from "./routes";
 // survives a reload, a first-time user lands on /welcome, and the locale follows /me across reloads.
 
 const welcome = ROUTES.find((route) => route.path === "/welcome")!;
-const wallet = ROUTES.find((route) => route.path === "/wallet")!;
+const wallet = ROUTES.find((route) => route.path === "/me/wallet")!;
 
 /**
- * The mock API's session requests once the page's session has read /me (LocaleSync asks for it after sign-in).
- * ConfigGate's public `GET /config` (F25) runs beside them in any order: `configReads` counts it.
+ * The mock API's session requests once the page's session has read /me (LocaleSync asks for it after sign-in): the
+ * sign-in and `/me`, not what the page itself reads (the wallet and its history, F34a). ConfigGate's public
+ * `GET /config` (F25) runs beside them in any order: `configReads` counts it.
  */
 async function logAfterMe(page: Page) {
   await page.waitForFunction(() =>
@@ -24,7 +25,21 @@ async function logAfterMe(page: Page) {
   const log = await page.evaluate(() =>
     window.__dropMocks!.log.map(({ op, status, authenticated }) => ({ op, status, authenticated })),
   );
-  return log.filter((entry) => entry.op !== "GET /config");
+  return log.filter((entry) => entry.op.startsWith("POST /auth/") || entry.op === "GET /me");
+}
+
+/**
+ * Everything else the page read (the wallet, its history, the shell's): the user's own, so every one carries the token
+ * and none is refused. `logAfterMe` leaves them out, so this keeps a read sent before sign-in from passing (review SEC1).
+ */
+async function userReads(page: Page) {
+  return page.evaluate(() =>
+    window
+      .__dropMocks!.log.filter(
+        (entry) => entry.op !== "GET /config" && !entry.op.startsWith("POST /auth/"),
+      )
+      .map(({ op, status, authenticated }) => ({ op, status, authenticated })),
+  );
 }
 
 /** ConfigGate's `GET /config` reads so far: public, so never with a token (F25). */
@@ -40,13 +55,20 @@ test.describe("session", () => {
   test("signs in with the mock bridge and sends the token; a reload reuses the session without a new code", async ({
     page,
   }) => {
-    await page.goto("/wallet/");
+    await page.goto("/me/wallet/");
     expect(await logAfterMe(page)).toEqual([
       { op: "POST /auth/telebirr", status: 200, authenticated: false },
       { op: "GET /me", status: 200, authenticated: true },
     ]);
     expect(await page.evaluate(() => window.__dropTelebirr?.calls.getAuthCode)).toBe(1);
     await expect.poll(() => configReads(page)).toEqual([{ status: 200, authenticated: false }]);
+    await expect
+      .poll(async () => (await userReads(page)).map((read) => read.op))
+      .toEqual(expect.arrayContaining(["GET /wallet", "GET /wallet/ledger"]));
+    for (const read of await userReads(page)) {
+      expect(read, read.op).toMatchObject({ authenticated: true });
+      expect(read.status, read.op).not.toBe(401);
+    }
 
     await page.reload();
     expect(await logAfterMe(page)).toEqual([{ op: "GET /me", status: 200, authenticated: true }]);
@@ -56,7 +78,7 @@ test.describe("session", () => {
   test("tokens live in one sessionStorage key only: never localStorage, a cookie or the URL", async ({
     page,
   }) => {
-    await page.goto("/wallet/");
+    await page.goto("/me/wallet/");
     await logAfterMe(page);
     const where = await page.evaluate(() => ({
       session: JSON.parse(window.sessionStorage.getItem("drop.session") ?? "null"),
@@ -83,12 +105,12 @@ test.describe("session", () => {
     await first.addInitScript(() =>
       window.sessionStorage.setItem("drop.mocks.user.v2", JSON.stringify({ consentVersion: null })),
     );
-    await first.goto("/wallet/");
+    await first.goto("/me/wallet/");
     await expect(first).toHaveURL(/\/welcome\/$/);
     await expect(first.getByRole("heading", { level: 1 })).toHaveText(titleFor(welcome, "en"));
 
     const consented = await browser.newPage();
-    await consented.goto("/wallet/");
+    await consented.goto("/me/wallet/");
     await logAfterMe(consented);
     await expect(consented).toHaveURL(/\/wallet\/$/);
     await expect(consented.getByRole("heading", { level: 1 })).toHaveText(titleFor(wallet, "en"));
@@ -107,7 +129,7 @@ test.describe("session", () => {
         JSON.stringify({ preferences: { locale: "en" } }),
       );
     });
-    await page.goto("/wallet/");
+    await page.goto("/me/wallet/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(wallet, "en"));
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
@@ -167,7 +189,7 @@ test.describe("session", () => {
         JSON.stringify([["auth:UNAUTHENTICATED", { once: true }]]),
       ),
     );
-    await page.goto("/wallet/");
+    await page.goto("/me/wallet/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
       MESSAGES.en.session.errorTitle,
     );

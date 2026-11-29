@@ -1,7 +1,7 @@
 ---
 id: F34
 title: "Wallet, transactions, How it works, Fairness, Help"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # split into F34a (wallet, transactions) and F34b (how it works, fairness, help, limits; after F31a) at its plan gate (29 Nov 2026, the lead: ~7–9 h); todo → in_progress → planned → verifying → done | blocked
 depends_on: [F30]
 lane: A
 backend: [B24, B16a]
@@ -101,6 +101,9 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 9. Gate output (plan §4). F10c and F10d close with this task.
 
 ## Notes
+- **Split (29 Nov 2026, the lead's scope):** F34a builds H1, H2 and deletes `/wallet` (ACs 1–3, 7 wallet.spec, 8 `/wallet`);
+  F34b builds I1, I2, I5, I3 and deletes `/settings/*` (ACs 4–6, 7 info.spec, 8 `/settings/*`), after F31a merges (it
+  rewrites `features/fairness/**` and `mocks/areas/public/**`). This spec is done when both are.
 - The handoff's Wallet copy ("Paid from your telebirr", "Top up ETB 200 with telebirr") belongs to phase 2 and stays
   out of the phase-1 screens.
 - Gate: docs/v2/plan.md §4. Copy: English and Amharic in the task's own namespace; money lines only from
