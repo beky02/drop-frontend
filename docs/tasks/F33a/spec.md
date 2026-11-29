@@ -1,7 +1,7 @@
 ---
 id: F33a
 title: "Login part 1: the phase-1 session, the gate, A1 welcome, the consent view, logout"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: superseded # folded back into F33 (the owner, 29 Nov 2026); its plan is F33 part 1
 depends_on: [F30, F31]
 lane: A # split from F33 at its plan gate (29 Nov 2026, the lead's scope); lane A takes F33 (the PM)
 backend: [B16, B16a, B18]

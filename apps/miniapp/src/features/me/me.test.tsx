@@ -220,11 +220,15 @@ describe("Log out (F33a AC 5)", () => {
     expect(screen.getByRole("button", { name: "ውጣ" })).toBeInTheDocument();
   });
 
-  it("the lost-phone note under it, as the board has it (the owner, 29 Nov 2026)", async () => {
+  it("the lost-phone note under it links to Help (the owner, 29 Nov 2026)", async () => {
     await openMe();
     const button = screen.getByRole("button", { name: "Log out" });
-    const note = screen.getByText("Lost your phone? Help can log you out of every device.");
+    const note = screen.getByRole("link", {
+      name: "Lost your phone? Help can log you out of every device.",
+    });
     expect(button.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // To Help, where F34c answers "Lost your phone?" (the owner, 29 Nov 2026).
+    expect(note).toHaveAttribute("href", "/help/");
   });
 });
 

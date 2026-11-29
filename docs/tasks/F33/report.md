@@ -30,6 +30,34 @@ logout): `docs/tasks/F33a/report.md`. This file covers parts 2–3 (A2, A3, A4) 
 | e2e, auth area | PASS 38/38 (A1, A2, A3, A4 in en + am, the flows) | `playwright test e2e/auth.spec.ts --project=static` |
 | e2e, the loops and welcome | PASS (smoke 72, routes/messages/welcome 246 before parts 2–3; smoke, routes, messages 213 + 72 after) | `playwright test e2e/{smoke,routes,messages,welcome}.spec.ts` |
 
+## Acceptance criteria
+| AC | status | evidence |
+|---|---|---|
+| 1 | MET | `phone.test.ts` (the five inputs → `911 234 142` / `+251911234142`; `812345678` invalid at once, `91234` once the field is left: `login-screen.test.tsx` "a short number …") |
+| 2 | MET | `login-screen.test.tsx`: the number never in the URL or the router; RATE_LIMITED and OTP_LOCKED waits (the lock on the server's clock, the device an hour off) |
+| 3 | MET | `otp-input.test.tsx` (paste, one hand-over, WebOTP fills and is aborted on leave); `code-screen.test.tsx` (a wrong code clears, focus kept) |
+| 4 | MET | `code-screen.test.tsx`: one v4 key per code (two codes, two keys), the same after a lost answer; triesLeft 2 and 1 in en and am; the lock from `lockedUntil` with a skewed clock; resend after `resendAvailableAt`; no Call me while voice is off; expiry and 429 waits |
+| 5 | MET | `signup-screen.test.tsx`: Signup-Token on check and Suggest; each reason's line (and Create's own 409/422 under the field); Create waits for the tick; the body (`smsReminders`, the consent version, no `newDropAlerts`); SIGNUP_TOKEN_INVALID and the token's 401 → `/login` |
+| 6 | MET | `session.test.ts` phase 1 and `query-client.test.ts` (F33a report: SEC1–SEC3, retry, logout failures; each red first) |
+| 7 | MET | `session-gate.test.tsx` (the protected list, `next` checks, consent with `next`, from a sign-in page too) |
+| 8 | MET | `consent-view.test.tsx` and the auth unit tests on fake timers; 3.28 s → 1.39 s (F33a report) |
+| 9 | MET | `e2e/auth.spec.ts` (A1–A4 in en + am, the flows) and `e2e/welcome.spec.ts` (the consent view and offline), `checkScreen()` each |
+| 10 | see § Final verify | the lean gate passed; the final `pnpm verify` and the real-backend smoke below. F33 closes F04f's SEC1–SEC3 rows (for the PM's board) |
+
+## Screens (360 × 800, en and am; `e2e/screenshots/`)
+auth-welcome, auth-welcome-telebirr, auth-welcome-error (A1); consent-unchecked, -checked, -sending, -error, -offline;
+login-empty, -valid, -sending, -error, -limited (A2); code-typing, -filled, -wrong, -expired, -locked (A3);
+signup-default, -taken, -invalid, -ticked (A4). Each matches its board (design-match's findings fixed; D6 and D11 are
+follow-ups); Amharic body ≥ 13 px and 1.5 by `checkScreen()`.
+
+## Gaps
+- The mock's verify and sign-up replays are its generic ones (C9): the app's keys are right, the real backend's replay
+  rules are the smoke's to meet.
+- The A2–A4 Amharic drafts wait for a native review (TODO(am-review), § Copy).
+
+## Contract requests
+None.
+
 ## Copy (the owner, 29 Nov 2026; money-copy.md on main d5e1934)
 The handoff's lines are copied by key, by script; the four number swaps (`resendIn`, `expiry`, `cdHelpBad`,
 `nickHelp`) were made by script on the handoff's text in both languages. The new lines' Amharic was drafted by the lane
@@ -135,5 +163,6 @@ PM. Me's Log out row has no screenshot of its own (below the fold on `me-*`); it
   `e2e/routes.ts` (main's `redirectFor` and F33's `landsOn`), `e2e/{routes,messages,smoke}.spec.ts` (main's
   `/me/limits` redirect checked first, then F33's `/signup` → `/login` landing).
 - **The owner's F34c answers** (main e5cfeab): Me's "Lost your phone? Help can log you out of every device." returns
-  under Log out — `me.logoutSub` from the handoff by script, en and am. Proven: me › the lost-phone note under it (the
-  note removed → red).
+  under Log out — `me.logoutSub` from the handoff by script, en and am — as a link to `/help/`, where lane B's F34c
+  answers "Lost your phone?" (the PM, 29 Nov). Proven: me › the lost-phone note under it links to Help (red as plain
+  text, and with the note removed).

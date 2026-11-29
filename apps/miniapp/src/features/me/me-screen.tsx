@@ -137,8 +137,13 @@ function LogOut({ session }: { session: Session }) {
         <LogOutIcon />
         {t("logout")}
       </button>
-      {/* The board's note under it (the owner, 29 Nov 2026: back with F34c's Help "Lost your phone?"). */}
-      <p className="mt-s-2 text-center text-micro text-text-3">{t("logoutSub")}</p>
+      {/* The board's note under it, to Help, where F34c answers "Lost your phone?" (the owner, 29 Nov 2026). */}
+      <ShellLink
+        href="/help/"
+        className="mt-s-1 flex min-h-tap-min items-center justify-center text-center text-micro text-text-3 underline underline-offset-2 focus-ring"
+      >
+        {t("logoutSub")}
+      </ShellLink>
     </>
   );
 }
