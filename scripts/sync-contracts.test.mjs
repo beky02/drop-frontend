@@ -652,6 +652,9 @@ describe("the contract's marks: implemented.gen.ts (F22c AC 1)", () => {
     for (const field of ["phoneMaskedOwn", "verification", "pendingClaim", "handleChangeableAt"])
       expect(tables.properties).not.toHaveProperty(`Me.${field}`);
     expect(tables.properties).toMatchObject({ "Me.stats": "B22e", "Me.onboarding": "B22e" });
+    // Its two pendings went (the opt-outs without consent); `Preferences`' smsReminders default reads B22e (review C3).
+    expect(pending.filter((entry) => entry.task === "B22d")).toEqual([]);
+    expect(pending).toContainEqual(expect.objectContaining({ at: "Preferences", task: "B22e" }));
     expect(tables.operations).not.toHaveProperty("PATCH /me/handle");
     expect(tables.operations).not.toHaveProperty("GET /winners");
     // 0.13.15 served the lobby (B21a): no WS message is marked. 0.13.17 served the pause's fields (B21b) and 0.13.18

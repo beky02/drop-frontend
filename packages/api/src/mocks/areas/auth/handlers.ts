@@ -61,7 +61,6 @@ function newAccount(state: ReturnType<HandlerKit["db"]>, body: SignupBody, at: H
     // 0.13.26: made by phone (sign-up), never renamed (a rename allowed now); no prize (the claims are cleared above).
     verification: "SMS",
     handleChangeableAt: at(0),
-    pendingClaim: null,
     preferences: {
       ...sample.preferences,
       locale: body.locale,

@@ -92,8 +92,9 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
       serve(ctx, "PATCH /me/preferences", info, async () => {
         const body = await info.request.json();
         // 0.13.26 (B22d): the body first (422, with or without the consent), then the consent: an opt-out-only patch
-        // is taken without it, anything else is 403 and changes nothing. The rate limit (429) comes after, as the
-        // `preferences:RATE_LIMITED` scenario answers it.
+        // is taken without it, anything else is 403 and changes nothing. The server's rate limit (429) comes after
+        // both; the mock has none of its own, and its `preferences:RATE_LIMITED` scenario forces a 429 ahead of every
+        // check (review C2).
         const invalid = invalidPreferences(body);
         if (invalid) return invalid;
         if (consentRequiredOf(db().me) && !optOutOnly(body)) {

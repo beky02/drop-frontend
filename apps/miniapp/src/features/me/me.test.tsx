@@ -159,7 +159,7 @@ describe("Me (F30a)", () => {
 
   it("the smart button: a prize to claim comes first and leads to its claim (AC1 on screen)", async () => {
     const { mock } = await openMe();
-    const claim = mock.db.me.pendingClaim!;
+    const claim = { dropId: WON, productName: mock.db.drops[WON]!.product.name };
     const button = await screen.findByRole("link", { name: /Claim your prize/ });
     expect(button).toHaveAttribute("href", `/claim/?id=${claim.dropId}`);
     expect(button).toHaveTextContent(claim.productName);
@@ -192,12 +192,20 @@ describe("Me (F30a)", () => {
         });
         const button = await screen.findByRole("link", { name: line });
         expect(button, status).toHaveAttribute("href", `/claim/?id=${WON}`);
-        expect(button, status).toHaveTextContent(mock.db.me.pendingClaim!.productName);
+        expect(button, status).toHaveTextContent(mock.db.drops[WON]!.product.name);
         expect(screen.queryAllByText("1 prize to claim"), status).toHaveLength(badge ? 1 : 0);
         view.unmount();
       }
     },
   );
+
+  it("a claim status this app wasn't synced to: the claim's own line, never a broken Me (review Q6)", async () => {
+    await openMe({
+      prepare: (m) => void (m.db.claims[WON]!.status = "ON_HOLD" as unknown as "CALLING"),
+    });
+    const button = await screen.findByRole("link", { name: /^Claim your prize/ });
+    expect(button).toHaveAttribute("href", `/claim/?id=${WON}`);
+  });
 
   it("phase 1, no claim, nothing live: the balance covers the cheapest open drop → Find a drop", async () => {
     await openMe({

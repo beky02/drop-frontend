@@ -137,11 +137,10 @@ describe("smartButton (F30a AC1)", () => {
     );
   });
 
-  it("a claim waiting on DROP is still the claim's button, with its status (0.13.26; F30e)", () => {
-    expect(smartButton({ ...base, pendingClaim: { ...claim, status: "CALLING" } })).toMatchObject({
-      kind: "claim",
-      status: "CALLING",
-    });
+  it("a claim waiting on DROP is still the claim's button, with its status, over an outbid live drop (0.13.26; review Q7)", () => {
+    expect(
+      smartButton({ ...base, pendingClaim: { ...claim, status: "CALLING" }, activeRows: [row()] }),
+    ).toMatchObject({ kind: "claim", status: "CALLING" });
   });
 
   it("waitsOnWinner: confirm the details or ask for a call back; the rest waits on DROP", () => {

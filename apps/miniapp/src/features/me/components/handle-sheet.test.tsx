@@ -57,13 +57,19 @@ async function openSheet({
   delay,
   locale,
   locked = false,
+  serverAheadMs = 0,
 }: {
   prepare?: (mock: Mock) => void;
   delay?: (path: string) => Promise<void> | undefined;
   locale?: "en" | "am";
   locked?: boolean;
+  /** How far the server's clock runs ahead of this phone's (its `X-Server-Time`, its "now"). */
+  serverAheadMs?: number;
 } = {}) {
-  const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+  const mock = createMockApi({
+    liveUrl: FAKE_LIVE_URL,
+    now: () => new Date(Date.now() + serverAheadMs),
+  });
   if (!locked) delete mock.db.myDrops[FIXTURE_IDS.galaxy];
   prepare(mock);
   await renderLiveRoom(fake, {
@@ -286,21 +292,24 @@ describe("the rename sheet (F30c)", () => {
     expect(isOff(sheet.button("Save"))).toBe(true);
   });
 
-  it("allowed now is the time of the answer (0.13.26): a few minutes ahead of this phone's clock is no block; hours ahead is (F30e)", async () => {
-    // A phone clock 5 minutes behind the server's reads the server's "allowed now" as 5 minutes ahead.
-    const ahead = (ms: number) => new Date(Date.now() + ms).toISOString();
-    const soon = await openSheet({
-      prepare: (mock) => void (mock.db.me.handleChangeableAt = ahead(5 * 60_000)),
-    });
-    expect(within(soon.dialog).queryByRole("alert")).toBeNull();
-    soon.type("Lidya_7");
-    await waitFor(() => expect(lineOf(soon.field)).toBe("This nickname is free"));
-    expect(isOff(soon.button("Save"))).toBe(false);
+  it("allowed now is the time of the answer, judged on the server's clock: a phone 3 hours behind sees no block; a real one still shows (0.13.26; review Q1)", async () => {
+    const HOURS_3 = 3 * 3600_000;
+    const allowed = await openSheet({ serverAheadMs: HOURS_3 });
+    // The server's "allowed now" is 3 hours ahead of this phone's clock: no block, Save on.
+    allowed.type("Lidya_7");
+    await waitFor(() => expect(lineOf(allowed.field)).toBe("This nickname is free"));
+    expect(within(allowed.dialog).queryByRole("alert")).toBeNull();
+    expect(isOff(allowed.button("Save"))).toBe(false);
     cleanup();
-    const later = await openSheet({
-      prepare: (mock) => void (mock.db.me.handleChangeableAt = ahead(2 * 3600_000)),
+    // A block 2 hours ahead on the server's clock (5 hours on this phone's): shown.
+    const blocked = await openSheet({
+      serverAheadMs: HOURS_3,
+      prepare: (mock) =>
+        void (mock.db.me.handleChangeableAt = new Date(
+          Date.now() + HOURS_3 + 2 * 3600_000,
+        ).toISOString()),
     });
-    expect(await within(later.dialog).findByRole("alert")).toHaveTextContent(
+    expect(await within(blocked.dialog).findByRole("alert")).toHaveTextContent(
       "You can change your nickname again from",
     );
   });
@@ -332,7 +341,8 @@ describe("the rename sheet (F30c)", () => {
     await waitFor(() => expect(toastTitles()).toEqual(["Nickname changed"]));
     expect(replace).toHaveBeenCalledWith("/me/");
     await waitFor(() => expect(card()).toEqual(["Lidya_9"]));
-    expect(meReads(sheet.mock)).toBe(readsBefore + 1);
+    // `/me` read again: Me's own read, and the open sheet's rename window under the same key (F30e, review Q1).
+    expect(meReads(sheet.mock)).toBe(readsBefore + 2);
   });
 
   it("the rename landed but both answers were lost: /me's re-read says so, and the sheet finishes as saved, no failure line", async () => {
@@ -351,9 +361,9 @@ describe("the rename sheet (F30c)", () => {
     expect(sheet.mock.db.formerHandles).toEqual(["Selam_42"]);
     // The URL keeps the sheet open in this test (replace is a mock): it says no failure. The re-read `/me` says the
     // next rename is 30 days away (0.13.26), so the sheet's line is that, never a failure.
-    const line = within(sheet.dialog).queryByRole("alert");
-    expect(line?.textContent ?? "").not.toMatch(/couldn't|try again/i);
-    if (line) expect(line).toHaveTextContent("You can change your nickname again from");
+    expect(await within(sheet.dialog).findByRole("alert")).toHaveTextContent(
+      "You can change your nickname again from",
+    );
   });
 
   it("can't be closed while the rename is on its way: the answer is never hidden (review Q5)", async () => {

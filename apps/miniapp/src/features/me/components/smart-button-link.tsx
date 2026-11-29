@@ -122,6 +122,9 @@ function useClaimLine(button: Extract<SmartButton, { kind: "claim" }>) {
     case "DELIVERY_AGREED":
     case "OUT_FOR_DELIVERY":
       return { title: all("claimStatus.c3"), sub: button.productName };
+    default:
+      // A status this app wasn't synced to (the API ships first): the claim's own line; `/claim` routes it (review Q6).
+      return { title: t("claim"), sub: button.productName };
   }
 }
 

@@ -25,6 +25,7 @@ import { DEMO_CREDIT_SANTIM, createDemoAccount } from "./areas/wallet/fixtures";
 import { WRITES } from "./respond";
 import { SCENARIOS, SCENARIO_NAMES, type ScenarioName } from "./scenarios";
 import { ledgerEntry, myDropState } from "./store";
+import { pendingClaimOf } from "./areas/me/store";
 
 // ---------------------------------------------------------------- the contract, as ajv schemas
 
@@ -342,7 +343,8 @@ describe("coverage", () => {
 describe("fixtures", () => {
   const { db } = createMockApi(); // its own state: the shared mock's db is replaced by every reset()
   const rows: [string, string, unknown][] = [
-    ["Me", "Me", db.me],
+    // As GET /me serves it: the stored user and the claim it derives (0.13.26).
+    ["Me", "Me", { ...db.me, pendingClaim: pendingClaimOf(db) }],
     ["Me.preferences", "Preferences", db.me.preferences],
     ["Me.limits", "Limits", db.me.limits],
     ...Object.values(db.drops).map(

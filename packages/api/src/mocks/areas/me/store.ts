@@ -216,6 +216,8 @@ export function renameLocked(db: MockDb, nowMs: number): boolean {
   });
 }
 
+/** A claim's window: the drop's close + 14 days (TDD, award; drops/store.ts `closeDrop`). */
+const CLAIM_WINDOW_MS = 14 * 24 * 3600 * 1000;
 /** A claim waiting on the winner (confirm the details, ask for a call back): ranked first (0.13.26). */
 const WAITING_ON_YOU: readonly S["Claim"]["status"][] = ["UNCLAIMED", "UNREACHABLE"];
 const ENDED: readonly S["Claim"]["status"][] = ["DELIVERED", "FORFEITED"];
@@ -226,8 +228,10 @@ const ENDED: readonly S["Claim"]["status"][] = ["DELIVERED", "FORFEITED"];
  * none. Read from the claims, so it moves with them (a confirm, the call desk, a forfeit).
  */
 export function pendingClaimOf(db: MockDb): S["Me"]["pendingClaim"] {
+  // When it was won: the result's close, else the claim window's start (the deadline is the close + 14 days, review Q3).
   const wonAt = (dropId: string) =>
-    Date.parse(db.results[dropId]?.closedAt ?? db.claims[dropId]!.claimDeadline);
+    Date.parse(db.results[dropId]?.closedAt ?? "") ||
+    Date.parse(db.claims[dropId]!.claimDeadline) - CLAIM_WINDOW_MS;
   const open = Object.values(db.claims)
     .filter((claim) => !ENDED.includes(claim.status))
     .sort((a, b) => wonAt(a.dropId) - wonAt(b.dropId) || a.dropId.localeCompare(b.dropId));

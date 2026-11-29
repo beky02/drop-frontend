@@ -5,16 +5,23 @@
 // one is free (features/handle). Save renames it (`PATCH /me/handle`, one key per tap: handle-sheet-save.ts); every
 // refusal has its own line, and nothing says the nickname changed until the server has said so and `/me` is read
 // again: then the sheet closes with a toast and the card shows the server's nickname (rule 2).
-import { isOutcomeUnknown, toProblem, type ApiClient, type Schemas } from "@drop/api";
+import {
+  isOutcomeUnknown,
+  queryKeys,
+  toProblem,
+  unwrap,
+  type ApiClient,
+  type Schemas,
+} from "@drop/api";
 import { serverNowMs } from "@drop/core-ts";
 import { useFormatDate, useT } from "@drop/i18n";
 import { useNow } from "@drop/ui";
 import { Button, Sheet } from "@drop/ui/kit";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useConfig } from "../../../config/use-config";
 import type { Session } from "../../../lib/session";
 import { useToasts } from "../../../state/toasts";
-import { useServerOffset } from "../../drops/live-slots";
 import { reasonLine } from "../../handle/handle-lines";
 import { NicknameField } from "../../handle/nickname-field";
 import { useHandleCheck } from "../../handle/use-handle-check";
@@ -24,21 +31,49 @@ import { PencilIcon } from "./me-icons";
 type Me = Schemas["Me"];
 
 /**
- * How far ahead of this phone's estimate of the server's clock a time still counts as now. Since 0.13.26 the server
- * says "allowed" with the time of its answer, which a phone clock behind the server's, or the shared ticker's last
- * minute, would read as a few seconds or minutes ahead: the sheet never shows a block the server lifted. Near a real
- * block's end the server's own TOO_SOON on Save answers, as it always does (F30e).
+ * `GET /me` read with the server's clock at its answer (`X-Server-Time`, every REST answer since 0.13.1): since
+ * 0.13.26 the server says "rename allowed" with the time of that answer, so the rename is judged on the server's clock,
+ * whatever this phone's says (a clock hours wrong is common: review Q1). Under `/me`'s key, so a rename's re-read of
+ * `/me` reads it again too.
  */
-const NOW_WITHIN_MS = 10 * 60_000;
+function renameWindowQuery(api: ApiClient) {
+  return queryOptions({
+    queryKey: [...queryKeys.me, "rename-window"] as const,
+    queryFn: async ({ signal }) => {
+      const answer = api.GET("/me", { signal });
+      const me = await unwrap(answer);
+      const header = (await answer).response.headers.get("X-Server-Time")?.trim() ?? "";
+      return {
+        changeableAt: me.handleChangeableAt,
+        answeredAtMs: /^\d{1,16}$/.test(header) ? Number(header) : null,
+      };
+    },
+  });
+}
 
-/** When the next rename is allowed, if it is still ahead on the server's clock (`Me.handleChangeableAt`, 0.13.26). */
-function useChangeableAt(me: Me): string | null {
+/**
+ * The answer's two readings of the server's clock (`handleChangeableAt` when allowed, and `X-Server-Time`) may be
+ * apart by a moment either way; a block is days long.
+ */
+const SAME_ANSWER_MS = 1_000;
+
+/**
+ * When the next rename is allowed, if it is still ahead on the server's clock (`Me.handleChangeableAt`, 0.13.26): the
+ * server's now is its answer's `X-Server-Time` plus the time since it came (core-ts' offset clock). Until that read
+ * lands no block is shown: the server's TOO_SOON on Save answers, as it always does.
+ */
+function useChangeableAt(api: ApiClient): string | null {
   const now = useNow(60_000);
-  const offset = useServerOffset();
-  const at = me.handleChangeableAt;
+  const read = useQuery(renameWindowQuery(api));
   if (now === null) return null;
-  const serverNow = serverNowMs({ clientNowMs: now, serverOffsetMs: offset ?? 0 });
-  return Date.parse(at) > serverNow + NOW_WITHIN_MS ? at : null;
+  const answer = read.data;
+  if (!answer || answer.answeredAtMs === null) return null;
+  const serverNow = serverNowMs({
+    clientNowMs: now,
+    serverOffsetMs: answer.answeredAtMs - read.dataUpdatedAt,
+  });
+  const at = answer.changeableAt;
+  return Date.parse(at) > Math.max(serverNow, answer.answeredAtMs + SAME_ANSWER_MS) ? at : null;
 }
 
 type SheetProps = {
@@ -81,7 +116,7 @@ function OpenedSheet({ open, onClose, me, api, session }: SheetProps) {
   });
   // Shut, it checks nothing (review Q4): your own nickname is never sent.
   const check = useHandleCheck(api, open ? value : me.handle, { own: me.handle, rule });
-  const changeableAt = useChangeableAt(me);
+  const changeableAt = useChangeableAt(api);
 
   // The last answer: a refusal of this nickname shows under the field; the others under it all.
   // An answer lost after the rename landed is no failure: `/me` has the nickname sent (review Q1).

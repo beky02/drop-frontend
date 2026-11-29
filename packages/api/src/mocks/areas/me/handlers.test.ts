@@ -432,13 +432,30 @@ describe("Me on 0.13.26 (B22d; F30e)", () => {
 
   it("the one waiting on the winner comes first, then the oldest won", async () => {
     // A second prize, won later than D1, waiting on DROP; D1 waiting on the winner wins the place.
+    // `lost` is inserted after `won` but won earlier: the order is the sort's, not the insertion's (review Q2).
     mock.db.claims[lost] = { ...mock.db.claims[won]!, dropId: lost, status: "CALLING" };
-    mock.db.results[lost] = { ...mock.db.results[lost]!, closedAt: "2026-11-19T10:00:00.000Z" };
+    mock.db.results[lost] = { ...mock.db.results[lost]!, closedAt: "2026-11-17T10:00:00.000Z" };
     mock.db.results[won] = { ...mock.db.results[won]!, closedAt: "2026-11-18T10:00:00.000Z" };
     mock.db.claims[won]!.status = "DETAILS_CONFIRMED";
-    expect((await me()).pendingClaim?.dropId).toBe(won); // both wait on DROP: the oldest won
-    mock.db.claims[lost]!.status = "UNREACHABLE";
+    expect((await me()).pendingClaim?.dropId).toBe(lost); // both wait on DROP: the oldest won
+    mock.db.claims[won]!.status = "UNREACHABLE";
+    expect((await me()).pendingClaim).toMatchObject({ dropId: won, status: "UNREACHABLE" });
+    // Without a result, the claim window's start ranks it (its deadline − 14 days), not the deadline itself.
+    delete mock.db.results[lost];
+    mock.db.claims[won]!.status = "DETAILS_CONFIRMED";
+    mock.db.claims[lost]!.claimDeadline = new Date(
+      Date.parse("2026-11-17T10:00:00.000Z") + 14 * 24 * 3600 * 1000,
+    ).toISOString();
+    expect((await me()).pendingClaim?.dropId).toBe(lost);
+  });
+
+  it("of two waiting on the winner, the oldest won comes first (review note)", async () => {
+    mock.db.claims[lost] = { ...mock.db.claims[won]!, dropId: lost, status: "UNREACHABLE" };
+    mock.db.results[lost] = { ...mock.db.results[lost]!, closedAt: "2026-11-17T10:00:00.000Z" };
+    mock.db.results[won] = { ...mock.db.results[won]!, closedAt: "2026-11-18T10:00:00.000Z" };
     expect((await me()).pendingClaim).toMatchObject({ dropId: lost, status: "UNREACHABLE" });
+    mock.db.results[lost] = { ...mock.db.results[lost]!, closedAt: "2026-11-19T10:00:00.000Z" };
+    expect((await me()).pendingClaim).toMatchObject({ dropId: won, status: "UNCLAIMED" });
   });
 
   describe("PATCH /me/preferences without the current consent: 422, then 403, an opt-out passes", () => {

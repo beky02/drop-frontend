@@ -17,11 +17,16 @@ export const CONSENT_VERSION = "2026-11-19";
 export const consentRequiredOf = (me: Pick<S["Me"], "consentVersion" | "currentConsentVersion">) =>
   me.consentVersion !== me.currentConsentVersion;
 
+/** The user as the mock stores them: `Me` without what GET /me derives as it answers. */
+export type StoredMe = Omit<S["Me"], "pendingClaim">;
+
 export function createFixtures(sample: Sample) {
   // Today's and this month's spend are what the user spent in the drops they joined (join's sample registrations).
   const { myDrops } = createJoinFixtures(sample);
   const claim = createAwardsFixtures(sample).claims[FIXTURE_IDS.won]!;
-  const me: S["Me"] = {
+  // `pendingClaim` isn't stored: GET /me derives it from the claims (handlers.ts `pendingClaimOf`, 0.13.26), so a test
+  // clears a prize through the claims, never by writing it here (review Q4).
+  const me: StoredMe = {
     userId: FIXTURE_IDS.user,
     handle: "Selam_42",
     displayName: "Selam Tesfaye",
@@ -55,15 +60,6 @@ export function createFixtures(sample: Sample) {
     verification: "SMS",
     stats: { dropsJoined: Object.keys(myDrops).length, wins: 1, monthWins: 1 },
     onboarding: { dropJoined: true, checklistHidden: false },
-    // D1's prize, not yet claimed (awards' sample claim). As served, GET /me derives it from the claims (handlers.ts
-    // `pendingClaimOf`, 0.13.26); this is its starting value.
-    pendingClaim: {
-      dropId: claim.dropId,
-      code: dropCode(claim.dropId),
-      productName: "Galaxy A17",
-      status: "UNCLAIMED",
-      claimDeadline: claim.claimDeadline,
-    },
     entryFeeAcknowledged: true,
     unreadNotifications: 0,
     // 0.13.26 (B22d): never renamed, so the 30 days don't run: allowed now (GET /me serves the later of this and now).

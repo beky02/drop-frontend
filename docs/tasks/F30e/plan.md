@@ -14,9 +14,10 @@ Me without them, and the mock behaves as the server now does.
   DELIVERY_AGREED, OUT_FOR_DELIVERY `claimStatus.c3`; the sub is the product's name. Me's "1 prize to claim" and its
   badge stay only while the claim waits on the winner (UNCLAIMED, UNREACHABLE). The link stays `/claim`, which routes
   each status. Home shows no prize card (nothing to change there).
-- **D2 The rename's "allowed now":** the server sends the time of its answer when a rename is allowed, which a phone
-  clock behind the server's (or the shared ticker's last minute) would read as ahead: the sheet counts a time within 10
-  minutes of its estimate of the server's clock as now; near a real block's end the server's TOO_SOON on Save answers.
+- **D2 The rename's "allowed now" (review Q1):** the server says "allowed" with the time of its answer, so the sheet
+  judges on the server's clock: it reads `GET /me` with its `X-Server-Time` (under `/me`'s key, so it is read again
+  with `/me`) and counts the server's now as that plus the time since (core-ts' offset clock); a phone clock hours wrong
+  changes nothing. Until that read lands no block is shown (the server's TOO_SOON on Save answers).
 - **D3 The opt-outs:** the client needs no gate change. A user without the current consent still lands on the consent
   view before Me (the session gate, as today); an opt-out that the server takes without consent is simply not refused.
   The mock: the body first (422 with or without consent), then the consent (an opt-out only passes, anything else 403
@@ -31,7 +32,8 @@ Me without them, and the mock behaves as the server now does.
 - App: `features/me/{smart-button.ts,me-screen.tsx,components/{smart-button-link,profile-card,handle-sheet}.tsx}` and
   their tests; `features/wallet/wallet-screen.tsx` and its test.
 - e2e: `e2e/me.spec.ts` (the `claim-calling` state), `e2e/live-backend.smoke.ts` (the F30e step).
-- **Outside the spec's `owns`:** `apps/miniapp/src/lib/page-messages.ts` (Me's page loads `claimStatus` for D1);
+- **Outside the spec's `owns`:** `packages/api/src/mocks/areas/auth/handlers.ts` (F33's; a new account is SMS, renameable
+  now, with no prize: review S5); `packages/live/src/ws-types.ts` (the sync's generated header); `apps/miniapp/src/lib/page-messages.ts` (Me's page loads `claimStatus` for D1);
   `apps/miniapp/src/features/locale/locale.test.tsx` (its tests give the server the consent: a locale patch needs it);
   `packages/api/src/{client,implemented}.test.ts`, `mocks/{contract,store}.test.ts`, `scripts/sync-contracts.test.mjs`
   (0.13.26's required fields, marks and exact bodies).

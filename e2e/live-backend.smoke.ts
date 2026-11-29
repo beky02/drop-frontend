@@ -430,6 +430,10 @@ test("F30e: Me on drop-backend (0.13.26) — the new phone account's own mask an
   const card = page.locator("section").filter({ hasText: HANDLE }).first();
   await expect(card).toContainText(profile.phoneMaskedOwn.replaceAll(" ", "\u00a0"));
   await expect(card).toContainText(copy.me.verification);
+  // No full number anywhere on Me, spaced or in local form (rule 9; review SEC1).
+  expect(await page.locator("body").innerText()).not.toMatch(
+    /\+?251\s?[79](?:\s?\d){8}|\b0[79](?:\s?\d){8}\b/,
+  );
   console.log(`Me shows ${profile.phoneMaskedOwn} and "${copy.me.verification}" from drop-backend`);
 });
 
@@ -979,8 +983,8 @@ test("F34a: H1 and H2 on drop-backend — the new account's balance from GET /wa
   };
   const me = (await (await request.get(`${API}/me`, { headers: auth() })).json()) as {
     phoneMasked?: string | null;
-    phoneMaskedOwn?: string | null;
-    verification?: string | null;
+    phoneMaskedOwn: string; // required since 0.13.26 (B22d)
+    verification: "SMS" | "TELEBIRR_KYC";
   };
   const ledger = (await (
     await request.get(`${API}/wallet/ledger`, { headers: auth() })
@@ -1007,11 +1011,10 @@ test("F34a: H1 and H2 on drop-backend — the new account's balance from GET /wa
   await expect(
     page.locator("p").filter({ hasText: copy.wallet.balance }).getByText(copy.wallet.demo),
   ).toBeVisible();
-  const mask = me.phoneMaskedOwn ?? me.phoneMasked;
-  if (mask) await expect(page.getByText(mask)).toBeVisible();
-  await expect(page.getByText(copy.wallet.verification)).toHaveCount(
-    me.verification === "SMS" ? 1 : 0,
-  );
+  // The own number's mask (0.13.26), as the wallet shows it; the sign-up account is SMS-proved (review S2).
+  await expect(page.getByText(me.phoneMaskedOwn)).toBeVisible();
+  expect(me.verification).toBe("SMS");
+  await expect(page.getByText(copy.wallet.verification)).toHaveCount(1);
   await expect(page.getByRole("heading", { name: copy.wallet.recent })).toBeVisible();
   expect(await page.locator("body").innerText()).not.toContain(PHONE.slice(4));
 
