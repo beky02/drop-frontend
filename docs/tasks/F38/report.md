@@ -31,7 +31,15 @@
 |---|---|---|
 | 1 | MET | the two outputs above (empty) |
 | 2 | MET | the coverage table below; one break per component (Tests proven) |
-| 3 | MET (lean gate; the final verify below) | `node_modules` 772M → 735M |
+| 3 | `node_modules` MET (772M → 735M); `pnpm verify`: the final verify below | `du`, and the final verify |
+
+## Self-review
+- Server, money, clock, idempotency, static export, privacy: not touched (no app code; tests only render components).
+- New values: `itRendersEachState` is the one new helper; every states block calls it; names match the old stories.
+- Async tests: the moved cases are synchronous renders; the time-dependent ones read the clock at mount, as before.
+- Boundaries: tests import only their own component and `../test/*`; no new dependency (five removed).
+- Copy: none added; no `TODO(am)` in text or in `aria-label`/`alt`/`title` (the helper checks both).
+- Docs: plan's Files and the AC table match the diff; the two files outside the first `owns` are in the spec's.
 
 ## Coverage (AC 2): every old check → the test that proves it now
 Each row's tests are `"<State> renders in am"` and `"… in en"` in the named file's states block; "STATE" = the old
@@ -113,6 +121,33 @@ outside `*.test.tsx`: empty). With the stories still there, `packages/ui`'s whol
   BottomNav's meta (its page wrapper, hrefs and link) is reproduced in a local `NavPage`. The G6 stories fix "now" at
   mount, as before; the time-dependent ones run on the real clock, as the old test did.
 - The F20b-renamed stories get their first render since the rename here (BACKLOG, F20b Gaps).
+
+## Review findings (panel of three, 29 Nov: spec PASS, quality PASS, a11y-i18n PASS; fixes proven, not re-reviewed)
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| A1 / Q2 | a11y-i18n, quality | MINOR | `src/test/setup.ts` still said Chromium checks run in the long-gone `e2e/stories.spec.ts` | fixed: points at `e2e/detail.spec.ts`, `share.spec.ts` and `checkScreen()` |
+| A2 | a11y-i18n | MINOR | the `TODO(am)` guard read text only, not `aria-label`/`alt`/`title` | fixed: the helper checks those too; proven by a `TODO(am)` aria-label on PhaseBar (its 10 renders red) |
+| Q1 | quality | MINOR | `noText: true` without a `check` type-checked (the old meta-rule lost) | fixed: `StateCase` is a union; a `noText` case without `check` fails `tsc` (proven); `StateCase`/`STATE_LOCALES` unexported |
+| Q5 | quality | MINOR | PhaseBadge › All's check keys on the test wrapper's `rounded-card` | commented at the check (it stays verbatim) |
+| S2 | spec | MINOR | `packages/config/README.md` still named the stories' default-export exception | fixed (one line; outside the first `owns`, a doc of the exception this task removed) |
+| S1 / S4 / S5 | spec | MINOR | AC 3 marked met before the verify; no self-review; Tokens › Board not under Deviations | fixed in this report |
+| S3 | spec | MINOR | KICKOFF's versions line still names `@tailwindcss/vite` | rejected: a dated record ("checked 19 Nov 2026") of what F01 installed |
+| A3 | a11y-i18n | MINOR | nothing catches a deleted states case now (the old file's three meta-tests went) | follow-up (a per-component list guard, after F36 shrinks the set) |
+| Q3 | quality | MINOR | the time-dependent states read the wall clock (loose regexes) | follow-up: fake timers in those blocks, exact digits (the brief was "verbatim") |
+| Q4 | quality | MINOR | some moved checks repeat stronger behaviour tests in the same file | follow-up with F36's pass |
+| Q6 | quality | MINOR | the blocks' titles name their origin ("were stories, F38") | follow-up with F36's pass |
+| S6 | spec | MINOR | README's F38 row reads `in_progress` | the PM's board |
+
+Notes: `packages/ui/src/v1-files.txt` still lists the deleted stories files and lacks the new `ProductRow.test.tsx`
+(F36 deletes the list); axe, 48 px and Amharic in Chromium for the 19 V1 components no app imports stopped with F20a
+(not F38's); the lockfile marks `esbuild` optional (pnpm's own, via vite@8.3.8; `allowBuilds` still approves it).
+
+## Deviations
+- `DesignSystem/Tokens › Board` has no moved render test (the spec asks one per `COVERAGE` render): it's a visual board
+  of the tokens, no component; `tokens.test.ts` and `contrast.test.ts` check every value and contrast (the plan).
+
+## Contract requests
+None.
 
 ## Follow-ups
 - F36 removes the 19 V1 components no app imports with their tests (the moved states included), and the V1 practice

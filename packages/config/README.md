@@ -12,7 +12,7 @@ Shared tooling config for every app and package.
     nothing. A task that needs another edge adds it in `ALLOWED` with its reason.
   - No `localStorage` in any app or package (tokens never go there) except the locale cache in
     `packages/i18n/src/provider.tsx`; no network I/O or data libraries in `ui` and `practice`.
-  - Named exports only, except Next pages/layouts, config files and stories.
+  - Named exports only, except Next pages/layouts and config files.
 - `tsconfig/base.json`, `tsconfig/library.json`, `tsconfig/nextjs.json` — strict TypeScript bases.
 - `vitest.ts` — `dropVitestConfig()`: jsdom, React, Testing Library matchers (`vitest-setup.ts`).
 

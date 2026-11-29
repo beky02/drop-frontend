@@ -164,6 +164,7 @@ describe("PhaseBadge's states (were stories, F38)", () => {
           ))}
         </div>
       ),
+      // `.rounded-card` is the wrapper div above (not the badge's own class): its spans are the four badges.
       check: (page) =>
         expect(
           [...page.querySelectorAll(".rounded-card > span")].map(

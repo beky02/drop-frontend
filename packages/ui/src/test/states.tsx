@@ -6,17 +6,26 @@ import type { ReactElement } from "react";
 import { expect, it } from "vitest";
 import { renderIntl } from "./render";
 
-export interface StateCase {
+interface Named {
   /** The state's name (the old story's: "Busy", "G4PaymentFailed"…). */
   name: string;
   render: () => ReactElement;
-  /** What this state looks like in the DOM (the old `STATE` check), given the whole page. */
-  check?: (page: HTMLElement) => void;
-  /** Shows no text by design (decoration, a loading shape, an image named by its label); `check` proves what it shows. */
-  noText?: boolean;
 }
 
-export const STATE_LOCALES = ["am", "en"] as const satisfies readonly Locale[];
+/**
+ * A state with text, its DOM check optional; or one that shows no text by design (decoration, a loading shape, an image
+ * named by its label), which must say what it does show (the old rule: every no-text story had a `STATE` check).
+ */
+type StateCase = Named &
+  (
+    | { noText?: false; check?: (page: HTMLElement) => void }
+    | { noText: true; check: (page: HTMLElement) => void }
+  );
+
+const STATE_LOCALES = ["am", "en"] as const satisfies readonly Locale[];
+
+/** What a reader gets besides the text: the names a screen reader announces. */
+const NAMED = ["aria-label", "alt", "title"] as const;
 
 /** One test per state and language: "<name> renders in am", "<name> renders in en". */
 export function itRendersEachState(cases: readonly StateCase[]) {
@@ -26,6 +35,9 @@ export function itRendersEachState(cases: readonly StateCase[]) {
         const { container } = renderIntl(render(), locale);
         if (!noText) expect(container.textContent?.trim()).not.toBe("");
         expect(document.body.textContent).not.toContain("TODO(am)");
+        for (const attribute of NAMED)
+          for (const element of document.body.querySelectorAll(`[${attribute}]`))
+            expect(element.getAttribute(attribute)).not.toContain("TODO(am)");
         check?.(document.body);
       });
     }
