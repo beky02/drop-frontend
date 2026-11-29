@@ -23,7 +23,7 @@
 |---|---|
 | `pnpm check` | PASS (after Prettier on the bid bar, 2cb494f; tests, lint, golden and i18n green in the same run) |
 | `pnpm build` | PASS |
-| `pnpm size` | PASS:   miniapp /	  Size:       282.26 kB;   miniapp /drop/live	  Size:       284.07 kB;   miniapp /practice	  Size:       265.55 kB;   miniapp /practice/done	  Size:       265.38 kB;   miniapp /practice/live	  Size:       275.09 kB;   miniapp /practice/quiz	  Size:       265.59 kB;   miniapp /story	  Size:       263.72 kB;   miniapp /welcome	  Size:       266.95 kB |
+| `pnpm size` | PASS (gzipped first load): `/` 282.26 kB, `/drop/live` 284.07, `/practice` 265.55, `/practice/quiz` 265.59, `/practice/done` 265.38, `/practice/live` 275.09, `/story` 263.72, `/welcome` 266.95 |
 | area e2e (`build:mock`, practice, routes, home, welcome, auth, session, me, my-drops, info, live-room, messages) | PASS, 387 |
 
 ## Self-review
