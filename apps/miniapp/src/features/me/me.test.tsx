@@ -165,24 +165,39 @@ describe("Me (F30a)", () => {
     expect(button).toHaveTextContent(claim.productName);
   });
 
-  it("a claim waiting on DROP reads as H6's step, without the badge; one waiting on the winner keeps it (0.13.26; F30e)", async () => {
-    const { mock, view } = await openMe({
-      prepare: (m) => void (m.db.claims[WON]!.status = "CALLING"),
-    });
-    const calling = await screen.findByRole("link", { name: /Our team will call you/ });
-    expect(calling).toHaveAttribute("href", `/claim/?id=${WON}`);
-    expect(calling).toHaveTextContent(mock.db.me.pendingClaim!.productName);
-    expect(screen.queryByText("1 prize to claim")).toBeNull();
-    view.unmount();
-    await openMe({ prepare: (m) => void (m.db.claims[WON]!.status = "UNREACHABLE") });
-    expect(await screen.findByRole("link", { name: /We couldn't reach you/ })).toBeInTheDocument();
-    expect(screen.getByText("1 prize to claim")).toBeInTheDocument();
-  });
-
-  it("a delivery under way reads as H6's Delivery arranged (0.13.26; F30e)", async () => {
-    await openMe({ prepare: (m) => void (m.db.claims[WON]!.status = "DELIVERY_AGREED") });
-    expect(await screen.findByRole("link", { name: /Delivery arranged/ })).toBeInTheDocument();
-  });
+  // The owner's lines per status (29 Nov 2026; money-copy.md): the claim pages' approved line, the product as the sub,
+  // the "1 prize to claim" badge only while the claim waits on the winner; the link is the claim's (F30e, 0.13.26).
+  const GROUPS = [
+    ["waiting on the winner: confirm", ["UNCLAIMED"], /^Claim your prize/, true],
+    ["waiting on the winner: a call back", ["UNREACHABLE"], /^We couldn't reach you/, true],
+    [
+      "waiting on DROP: the call",
+      ["DETAILS_CONFIRMED", "CALLING", "CALLBACK_REQUESTED"],
+      /^Our team will call you/,
+      false,
+    ],
+    [
+      "waiting on DROP: the delivery",
+      ["DELIVERY_AGREED", "OUT_FOR_DELIVERY"],
+      /^Delivery arranged/,
+      false,
+    ],
+  ] as const;
+  it.each(GROUPS)(
+    "the claim %s: its line, the product, the badge as the owner set it",
+    async (_group, statuses, line, badge) => {
+      for (const status of statuses) {
+        const { mock, view } = await openMe({
+          prepare: (m) => void (m.db.claims[WON]!.status = status),
+        });
+        const button = await screen.findByRole("link", { name: line });
+        expect(button, status).toHaveAttribute("href", `/claim/?id=${WON}`);
+        expect(button, status).toHaveTextContent(mock.db.me.pendingClaim!.productName);
+        expect(screen.queryAllByText("1 prize to claim"), status).toHaveLength(badge ? 1 : 0);
+        view.unmount();
+      }
+    },
+  );
 
   it("phase 1, no claim, nothing live: the balance covers the cheapest open drop → Find a drop", async () => {
     await openMe({

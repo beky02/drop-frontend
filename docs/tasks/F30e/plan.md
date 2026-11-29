@@ -8,7 +8,7 @@ current consent. The app synced to it reads them from `GET /me` instead of mock-
 Me without them, and the mock behaves as the server now does.
 
 ## Doc conflicts and decisions
-- **D1 The claim by status (copy: the PM, asked 29 Nov):** `pendingClaim` is now also a claim waiting on DROP. The
+- **D1 The claim by status (approved as written: the owner via the PM, 29 Nov 2026; money-copy.md):** `pendingClaim` is now also a claim waiting on DROP. The
   smart button names it with the claim pages' approved lines: UNCLAIMED "Claim your prize" with its sub (as before);
   UNREACHABLE G7's `states.urTitle`; DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED H6's `claimStatus.c2`;
   DELIVERY_AGREED, OUT_FOR_DELIVERY `claimStatus.c3`; the sub is the product's name. Me's "1 prize to claim" and its
