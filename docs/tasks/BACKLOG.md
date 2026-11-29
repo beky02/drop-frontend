@@ -77,6 +77,7 @@ F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Still not re-re
 | F12a | the re-review itself | new MAJORs L1 (the room's resync after a second lobby answer spun forever), Q1 (the config gate's reload loop when the WebView drops the write) | `task/F12-rereview` (merged 6118a19), each proven red then green; not re-reviewed. Re-review: live-clock on `features/live/room-screen.tsx`, quality on `src/config/**` |
 | F12c | the free-entry pass (design, money) | money MAJOR (the result screen still showed "ETB 0") | the free-entry lines across detail, join, wait, result (merged 2099150), each proven red then green; not re-reviewed. Re-review: money on the free-entry branches |
 | F12d | spec, quality, live-clock, contract | MINORs only | `task/F12d-minors` (merged 7e66987), each proven red then green; not re-reviewed. Re-review: live-clock on the silent-socket "ended" latch, quality on the per-part room boundaries |
+| F30e | security, contract, spec, quality | quality MAJOR (the rename sheet judged "allowed now" by the phone's clock) | the commits after the panel on `task/F30e-me-live` (to d0e5c32), each proven red then green; not re-reviewed. Re-review: quality on `features/me/components/handle-sheet*`, contract on the mock "me" area |
 
 ## 2. Waiting on someone outside this repo
 
@@ -237,7 +238,7 @@ F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Still not re-re
 
 ## 3. Contracts
 
-- [ ] **→ F30e: sync 0.13.26** (drop-backend main 1cfb168, B22d part 1): `Me` gains `phoneMaskedOwn`, `verification`,
+- [x] **→ F30e: sync 0.13.26** (done, merged 6774cc2) (drop-backend main 1cfb168, B22d part 1): `Me` gains `phoneMaskedOwn`, `verification`,
   `pendingClaim`, `handleChangeableAt` (required); `PATCH /me/preferences` opt-outs without consent, order 422 → 403 →
   429. B22e (stats, onboarding, homeChecklistHidden) and B22f (CLAIM_UPDATE, DEMO_CREDIT) still to come.
 - [ ] **Ops / telebirr, for F39's CSP (29 Nov 2026):** the production and staging values of `DROP_IMAGE_ORIGINS` (the
@@ -614,6 +615,9 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   checks width only today.
 - [x] **06-acceptance §3's 1-minute reminder:** out (the owner, 29 Nov 2026); the contract has one in-app DROP_STARTING
   at 15–10 min and one SMS at T−15.
+- [ ] **F30e's follow-ups (30 Nov 2026, `docs/tasks/F30e/report.md`):** the mock's reused-key check comes before the body
+  and the consent (`respond.ts` `serve()`), where the server checks the key last (C1); `e2e/acceptance.spec.ts` still sets
+  `me.displayName = null` (now the default, harmless).
 - [ ] **F12d's follow-ups (29 Nov 2026, `docs/tasks/F12d/report.md`):** `useV1DropId` goes with the unrouted V1 Detail
   (F04g); a screenshot state for the room's Try again; the no-break space in the shared date formatter; Detail's clock
   from the drop read before the first pong; re-run the new sign-up contract check after the 0.13.26 sync (F30e).

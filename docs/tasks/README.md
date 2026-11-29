@@ -68,6 +68,8 @@ Owner's notes:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
 - **PM, 29 Nov 2026 (contract 0.13.25):** `fix/auth-retry-0.13.25` merged into local main dda8f10 (not pushed), `pnpm check`
   green; A3/A4 already followed 0.13.25's retry rule (six pin tests), the auth mocks now do. Lane A starts F12.
+- **PM, 30 Nov 2026 (F30e):** merged into local main 6774cc2 (not pushed), contract **0.13.26**, `pnpm check` green; its final
+  verify passed, the real-backend smoke 19/19. Lane B resumes F39; lane A merges main for F41's `features/me` callers.
 - **PM, 29 Nov 2026 (F12d):** merged into local main 7e66987 (not pushed), `pnpm check` green; its final verify passed (static
   910, live 31). The re-review's MINORs: real bugs and test gaps fixed, the rest closed with reasons. Lane A goes on to F41
   (links by code, one busy-retry helper); F12b waits for the owner's phone and telebirr.
@@ -311,7 +313,7 @@ Owner's notes:
 | [F30b](F30b/spec.md) | My drops (G2) and the handle change | — | F30a, F23b | done |
 | [F30c](F30c/spec.md) | The handle change (split from F30b) | — | F30b | done |
 | [F30d](F30d/spec.md) | My drops and Home's Your drops on the real backend (contract 0.13.24, request 021 synced) | V2MyDrops, V2MyDropsFinished, V2MyDropsEmpty | F30b, F25b | done |
-| [F30e](F30e/spec.md) | Me on the real backend (sync contract 0.13.26: own mask, verification, pending claim, rename date) (lane B) | V2Me, V2MeStates, V2MeStatesEN | F30d, F40 | in_progress |
+| [F30e](F30e/spec.md) | Me on the real backend (contract 0.13.26: own mask, verification, pending claim by status, rename date) | V2Me, V2MeStates, V2MeStatesEN | F30d, F40 | done |
 | [F31](F31/spec.md) | Bid log, share sheet, Winners (F31a, F31b done) | A8BidLog, V2Share, V2Winners | F27, F29 | done |
 | [F31a](F31a/spec.md) | Bid log (G5) and Winners (G3) | — | F27, F29 | done |
 | [F31b](F31b/spec.md) | Share sheet (G6) and the join tick by entryFeeAcknowledged (contract 0.13.21) | — | F31a | done |
@@ -330,7 +332,7 @@ Owner's notes:
 | [F36](F36/spec.md) | V2 acceptance pass and V1 removal (V1 Detail stays unrouted until F04g) | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31, F32, F33, F34, F35, F37, F38 | done |
 | [F37](F37/spec.md) | Clock without a hard stop (with B26's golden patch) | — | F23 | done |
 | [F38](F38/spec.md) | Storybook out, its 119 story states as component tests (am, en) | — | F35 | done |
-| [F39](F39/spec.md) | Release gaps: no cut-off text (§8), the web server's security headers, the states against the States board (lane B) | States | F36 | todo |
+| [F39](F39/spec.md) | Release gaps: no cut-off text (§8), the web server's security headers, the states against the States board (lane B) | States | F36 | in_progress |
 | [F40](F40/spec.md) | Back goes where you came from (the owner's bug; checked in the browser after the merge) | — | F36 | done |
 | [F41](F41/spec.md) | Links by code only (old `?id=` links still land) and one busy-retry helper (lane A) | — | F12d, F40 | in_progress |
 
