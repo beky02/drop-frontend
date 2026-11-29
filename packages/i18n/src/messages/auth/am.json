@@ -45,10 +45,10 @@
   "cdHelpBad": "ኮዱ ትክክል አይደለም። {triesLeft, plural, other {#}} ሙከራ ቀርቶዎታል።",
   "nickHelp": "ቁጥርዎ ሙሉ በሙሉ አይታይም።",
   "expiry": "ኮድ ለ{ttlMinutes} ደቂቃ ይሰራል። ከ{maxTries} የተሳሳቱ ሙከራዎች በኋላ {lockoutMinutes} ደቂቃ ይጠብቁ።",
-  "phRateLimited": "TODO(am): Too many codes for now. Try again in {time}.",
-  "otpLocked": "TODO(am): Too many wrong codes. Try again in {time}.",
-  "signupExpired": "TODO(am): That took too long. Enter your number again for a new code.",
-  "consentChanged": "TODO(am): The terms were updated. Tick the box again to accept them.",
-  "smsLabel": "TODO(am): SMS reminders",
-  "smsSub": "TODO(am): A text before a drop you joined starts"
+  "phRateLimited": "ለአሁን ብዙ ኮዶች ተጠይቀዋል። በ{time} ውስጥ እንደገና ይሞክሩ።",
+  "otpLocked": "ብዙ የተሳሳቱ ኮዶች ገብተዋል። በ{time} ውስጥ እንደገና ይሞክሩ።",
+  "signupExpired": "ጊዜው አልፏል። አዲስ ኮድ ለማግኘት ቁጥርዎን እንደገና ያስገቡ።",
+  "consentChanged": "ደንቦቹ ተሻሽለዋል። ለመቀበል ሳጥኑን እንደገና ምልክት ያድርጉ።",
+  "smsLabel": "የSMS ማስታወሻዎች",
+  "smsSub": "የተቀላቀሉት ጨረታ ከመጀመሩ በፊት የሚላክ SMS"
 }

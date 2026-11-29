@@ -56,10 +56,10 @@ sample user's number signs in (SIGNED_IN); any other number gets a sign-up token
 token (SIGNUP_TOKEN_INVALID), the handle (HANDLE_INVALID / HANDLE_TAKEN) and the consent version (VALIDATION).
 
 ## Copy
-From `docs/handoff/i18n/{en,am}.json` by key, by script. Asked of the PM (29 Nov): the placeholders in `resendIn`,
-`expiry`, `cdHelpBad` (and a one-try form), `nickHelp`'s first sentence only, and new lines for RATE_LIMITED,
-OTP_LOCKED, SIGNUP_TOKEN_INVALID on `/login`, the stale consent version, and A4's SMS switch. Built on placeholders
-until the answers come.
+From `docs/handoff/i18n/{en,am}.json` by key, by script. The owner approved (29 Nov, money-copy.md on main d5e1934) the
+placeholders in `resendIn`, `expiry`, `cdHelpBad` (with the one-try form), `nickHelp`'s first sentence only, and the
+new lines for RATE_LIMITED, OTP_LOCKED, SIGNUP_TOKEN_INVALID on `/login`, the stale consent version and A4's SMS
+switch; their Amharic is the lane's draft, marked TODO(am-review) (report.md § Copy).
 
 ## Screens and states (parts 2–3)
 | frame | route | state | how | screenshot |
