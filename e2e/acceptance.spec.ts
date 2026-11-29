@@ -1,0 +1,121 @@
+// F36 AC 2: the V2 journey by the handoff's own steps (06-acceptance), in en and am at 360×800, a `checkScreen()` at each
+// step (axe, targets, the screenshot). Two halves, because "Run a drop" (the sim) resets the mock to its sample data and
+// user (F06h D1): a new account can't carry into it. The first half signs a new number up and ends on Home's first
+// visit; the second plays a drop on the fake live server as the sample user, from Home to the claim.
+import { expect, type Page } from "@playwright/test";
+import { checkScreen } from "./check-screen";
+import { bridgeIs, NEW_NUMBER } from "./auth";
+import { screenUse, test } from "./fixtures";
+import { fakeLive, scopeFor, useLiveScope } from "./live";
+import { LIVE_DROP, demo, demoOn } from "./live-room";
+import { LOCALES, MESSAGES, presetLocale } from "./routes";
+
+/** The mock's right code (packages/api/src/mocks/areas/auth: MOCK_OTP_CODE). */
+const RIGHT_CODE = "123456";
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const h1 = (page: Page) => page.getByRole("heading", { level: 1 });
+
+for (const locale of LOCALES) {
+  test.describe(`the V2 journey in ${locale} (F36)`, () => {
+    test.use(screenUse(locale));
+
+    test(`acceptance-signup-${locale}: Welcome → phone → code → new account → Home's first visit`, async ({
+      page,
+    }, testInfo) => {
+      const copy = MESSAGES[locale];
+      await presetLocale(page, locale);
+      await bridgeIs(page, "outside"); // signed out, as a phase-1 build starts outside telebirr
+      await page.goto("/welcome/");
+      await expect(h1(page)).toHaveText(copy.auth.title);
+      await checkScreen(page, testInfo, { name: "acceptance-welcome", locale });
+
+      await page.getByRole("link", { name: copy.auth.phone }).click();
+      await expect(h1(page)).toHaveText(copy.auth.phone);
+      await page.getByRole("textbox", { name: copy.auth.phLabel }).fill(NEW_NUMBER);
+      await checkScreen(page, testInfo, { name: "acceptance-phone", locale });
+
+      await page.getByRole("button", { name: copy.auth.send }).click();
+      await expect(h1(page)).toHaveText(copy.auth.cdTitle);
+      await checkScreen(page, testInfo, { name: "acceptance-code", locale });
+
+      await page.getByRole("textbox").fill(RIGHT_CODE); // submits on the 6th digit
+      await expect(h1(page)).toHaveText(copy.auth.pfTitle);
+      await page.getByRole("textbox", { name: copy.auth.nickL }).fill("Abebe_7");
+      await expect(page.getByText(copy.auth.nickFree).first()).toBeVisible();
+      await page.getByText(copy.auth.ageText).click();
+      await checkScreen(page, testInfo, { name: "acceptance-profile", locale });
+
+      await page.getByRole("button", { name: copy.auth.create }).click();
+      await expect(page).toHaveURL(/:\d+\/$/);
+      // Home's first visit: Get started (the checklist), the new account's own.
+      await expect(page.getByRole("heading", { name: copy.home.gsTitle })).toBeVisible();
+      await checkScreen(page, testInfo, { name: "acceptance-home-first", locale });
+    });
+
+    test(`acceptance-drop-${locale}: Home → Detail → Join → Waiting → Live → Result → Claim`, async ({
+      page,
+      request,
+    }, testInfo) => {
+      test.setTimeout(300_000);
+      const copy = MESSAGES[locale];
+      // The bots' randomness fixed (as the demo journey): they give up at their first answer in the last phase.
+      await page.addInitScript(() => window.sessionStorage.setItem("drop.mocks.sim.random", "0.1"));
+      await presetLocale(page, locale);
+      await demoOn(page);
+      const scope = scopeFor(testInfo);
+      await useLiveScope(page, scope);
+      await fakeLive(request, scope).reset();
+      await page.goto("/");
+      await expect(h1(page)).toHaveText(copy.common.navHome);
+      await demo(page, "Fast drop (~2 min)"); // the dev panel is English only
+
+      // Home: the drop under Starting soon.
+      const card = page
+        .getByRole("region", { name: new RegExp(`^${escape(copy.home.soon)}`) })
+        .getByRole("article", { name: /Galaxy A17/ });
+      await expect(card).toBeVisible();
+      await checkScreen(page, testInfo, { name: "acceptance-home", locale });
+
+      // Detail with the join sheet (its price on the button).
+      await card.getByRole("link").filter({ hasText: "ETB 10" }).click();
+      const sheet = page.getByRole("dialog");
+      await expect(sheet).toBeVisible();
+      await checkScreen(page, testInfo, { name: "acceptance-join", locale });
+
+      // Pay → You're in.
+      await sheet.getByRole("button").filter({ hasText: "ETB 10" }).click();
+      await expect(h1(page)).toHaveText(copy.join.joined.title);
+      await checkScreen(page, testInfo, { name: "acceptance-joined", locale });
+
+      // The waiting room counts down, then moves into the room by itself.
+      await page.getByRole("link", { name: copy.join.joined.toWaiting }).click();
+      await expect(h1(page)).toHaveText(copy.waitingRoom.title);
+      await checkScreen(page, testInfo, { name: "acceptance-waiting", locale });
+      await page.waitForURL(/\/drop\/live\/\?code=DR-[0-9A-Z]{5}$/, { timeout: 60_000 });
+
+      // The live room: the first bid on its tap (no sheet in the room, O38), then bid back in the last phase until no
+      // bot answers.
+      const bid = page.locator("button[data-state]");
+      await expect(page.locator('[data-tone="joined"]')).toBeVisible();
+      await checkScreen(page, testInfo, { name: "acceptance-live", locale });
+      await bid.click();
+      await expect(page.locator('[data-tone="leading"]')).toBeVisible();
+      await expect(page.locator('[data-phase="LAST"]')).toBeVisible({ timeout: 150_000 });
+      for (let i = 0; i < 6; i += 1) {
+        if (page.url().includes("/drop/result/")) break;
+        if (await page.locator('[data-tone="outbid"]').isVisible()) await bid.click();
+        await page.waitForTimeout(3_000); // longer than a bot's answer in LAST (27 % of 10 s)
+      }
+
+      // At 0:00 the room goes to the result: the user won; the claim opens H4.
+      await page.waitForURL(/\/drop\/result\//, { timeout: 30_000 });
+      const won = copy.resultStates.wonTitle.replace("{product}", "Galaxy A17");
+      await expect(page.getByRole("heading", { name: won })).toBeVisible();
+      await checkScreen(page, testInfo, { name: "acceptance-result", locale });
+      await page.getByRole("link", { name: copy.resultStates.claim }).click();
+      await expect(page).toHaveURL(new RegExp(`/claim/\\?id=${LIVE_DROP}`));
+      await expect(page.getByRole("heading", { name: copy.claimConfirm.heading })).toBeVisible();
+      await checkScreen(page, testInfo, { name: "acceptance-claim", locale });
+    });
+  });
+}

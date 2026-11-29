@@ -10,6 +10,26 @@ import type { OPERATIONS } from "./operations";
 
 type S = components["schemas"];
 
+/**
+ * The mock has one user: a sign-up makes it the new account (F36, the acceptance journey), as the server's new account
+ * reads — the chosen nickname, its own number's mask, nothing joined or won, no prize to claim, Home's first visit
+ * (`onboarding`), the entry-fee tick not yet given. The one wallet keeps its balance (phase 1's demo money).
+ */
+function newAccount(state: ReturnType<HandlerKit["db"]>, handle: string) {
+  const phone = state.auth.otp?.phone;
+  for (const id of Object.keys(state.myDrops)) delete state.myDrops[id];
+  Object.assign(state.me, {
+    handle,
+    ...(phone ? { phoneMaskedOwn: `+251 9•• ••• ${phone.slice(-3)}` } : {}),
+    stats: { dropsJoined: 0, wins: 0, monthWins: 0 },
+    onboarding: { dropJoined: false, checklistHidden: false },
+    pendingClaim: null,
+    entryFeeAcknowledged: false,
+    unreadNotifications: 0,
+  });
+  Object.assign(state.me.limits, { todaySpentSantim: 0, monthSpentSantim: 0 });
+}
+
 export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
   /** 422 VALIDATION with `reason` PHONE_INVALID: a `phone` that isn't an Ethiopian mobile (the contract). */
   const phoneInvalid = () =>
@@ -174,6 +194,7 @@ export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
           return problemResponse(422, "VALIDATION");
         }
         state.auth.signupTokens = state.auth.signupTokens.filter((t) => t !== body.signupToken);
+        newAccount(state, body.handle);
         // The consent is recorded with the account (the contract): this session needs none.
         return info.response(201).json({ ...session(), consentRequired: false });
       }),
