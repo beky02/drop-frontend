@@ -4,7 +4,6 @@ import { meQuery, toProblem, type ApiClient, type Schemas } from "@drop/api";
 import { useFormatDate, useFormatEtb, useT } from "@drop/i18n";
 import { Button, ChevronLeftIcon, LimitBar, States, noBreak } from "@drop/ui";
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { GenericError } from "../../components/generic-error";
 import { api as appApi, session as appSession } from "../../lib/api";
@@ -14,6 +13,7 @@ import { BreakSheet } from "./break-sheet";
 import { FIELDS, type LimitKind } from "./limit-input";
 import { LimitSheet } from "./limit-sheet";
 import { useSetLimit, useTakeBreak, type BreakDuration } from "./use-limits";
+import { BackLink } from "../../lib/back";
 
 export interface LimitsDeps {
   api?: ApiClient;
@@ -61,14 +61,13 @@ export function LimitsScreen({ api = appApi, session = appSession }: LimitsDeps)
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-paper px-4 pb-6">
       <header className="grid min-h-14 grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-2">
-        <Link
+        <BackLink
           href="/me/"
-          prefetch={false}
           aria-label={t("common.back")}
           className="-ml-3 flex size-12 items-center justify-center rounded-full text-indigo focus-visible:outline-2 focus-visible:outline-indigo"
         >
           <ChevronLeftIcon className="size-6" />
-        </Link>
+        </BackLink>
         <h1 className="text-center text-v2-title text-indigo">{t("limits.title")}</h1>
         <span aria-hidden="true" />
       </header>

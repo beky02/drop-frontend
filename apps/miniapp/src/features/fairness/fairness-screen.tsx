@@ -14,6 +14,7 @@ import { useAddisDate } from "../../lib/addis-date";
 import { api as appApi } from "../../lib/api";
 import { ShellLink } from "../../shell/shell-link";
 import { addisDay } from "./fairness-view";
+import { BackLink } from "../../lib/back";
 
 export interface FairnessDeps {
   api?: ApiClient;
@@ -26,7 +27,7 @@ export function FairnessScreen({ api = appApi }: FairnessDeps) {
   return (
     // The board: a paper page with three white cards (the pledge, the steps, the log with "For experts").
     <div className="flex min-h-dvh flex-col bg-paper">
-      <BackBar title={t("title")} backTo="/me/" Link={ShellLink} />
+      <BackBar title={t("title")} backTo="/me/" Link={BackLink} />
       <main className="flex flex-col gap-s-4 px-page-x pt-s-1 pb-s-7">
         <section className="flex items-start gap-s-5 rounded-v2-card bg-white px-s-7 py-s-6">
           <span

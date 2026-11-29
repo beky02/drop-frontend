@@ -38,6 +38,7 @@ import { LiveSlotsProvider, useServerOffset } from "../drops/live-slots";
 import { rowState } from "../home/your-drops";
 import { useOverdue, type ReadAt } from "./use-overdue";
 import { MyDropsTabs } from "./components/my-drops-tabs";
+import { BackLink } from "../../lib/back";
 
 type Row = Schemas["MyDropRow"];
 
@@ -87,7 +88,7 @@ function Frame({ tab, body }: { tab: MyDropsTab; body: ReactNode }) {
   const router = useRouter();
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
-      <BackBar title={t("title")} backTo="/me/" Link={ShellLink} />
+      <BackBar title={t("title")} backTo="/me/" Link={BackLink} />
       <main className="flex flex-col px-page-x pb-s-10">
         <MyDropsTabs
           tab={tab}

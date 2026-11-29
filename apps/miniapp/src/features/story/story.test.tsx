@@ -1,10 +1,11 @@
 // F35 AC 5: B2's moves (Next, Skip, the halves, close), an unknown id, and the prices story left out.
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { openScreen } from "../../test/screen";
 import { configQuery, type AppConfig } from "@drop/api";
 import { api as apiForKey } from "../../lib/api";
+import { backHistory } from "../../lib/back";
 import { StoryRoute } from "./story-screen";
 import { STORIES, storyOf } from "./stories";
 
@@ -19,6 +20,21 @@ vi.mock("next/navigation", () => ({
   useRouter: () => navigation,
   useSearchParams: () => new URLSearchParams(navigation.id === null ? "" : `id=${navigation.id}`),
 }));
+
+// The app's in-app history (F40), as the root layout installs it before any page.
+const record = backHistory()!;
+
+/** Back through the history until the visit's first page, as after a deep link (jsdom fires popstate after a task). */
+async function toFirstPage() {
+  while (record.canGoBack())
+    await act(
+      () =>
+        new Promise<void>((resolve) => {
+          window.addEventListener("popstate", () => resolve(), { once: true });
+          window.history.back();
+        }),
+    );
+}
 
 beforeEach(() => {
   navigation.back.mockReset();
@@ -103,13 +119,12 @@ describe("B2 story (F35 AC 5)", () => {
     expect(navigation.push).not.toHaveBeenCalled();
   });
 
-  it("opened straight from a link (nothing to go back to): close goes Home", async () => {
-    vi.spyOn(window.history, "length", "get").mockReturnValue(1);
+  it("opened straight from a link (no page of this visit behind it): close goes Home, in its place (F40)", async () => {
+    await toFirstPage();
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(navigation.push).toHaveBeenCalledWith("/");
+    expect(navigation.replace).toHaveBeenCalledWith("/");
     expect(navigation.back).not.toHaveBeenCalled();
-    vi.restoreAllMocks();
   });
 
   it("the right half moves on (here: closes, the last story); the left half on the first story stays", async () => {

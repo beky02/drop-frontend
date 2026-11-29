@@ -26,11 +26,11 @@ import { useConfig } from "../../config/use-config";
 import { api as appApi, session as appSession } from "../../lib/api";
 import type { Session } from "../../lib/session";
 import { useSettledSession } from "../../lib/use-settled-session";
-import { ShellLink } from "../../shell/shell-link";
 import { useBalanceText } from "../wallet/balance-text";
 import { LedgerRowView } from "./components/ledger-row";
 import { ReceiptIcon } from "./components/receipt-icon";
 import { addisDayKey, groupLedger, type LedgerDay } from "./ledger-groups";
+import { BackLink } from "../../lib/back";
 
 export interface TransactionsDeps {
   api?: ApiClient;
@@ -76,7 +76,7 @@ function Frame({ children }: { children: ReactNode }) {
   const t = useT("transactions");
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
-      <BackBar title={t("title")} backTo="/me/wallet/" Link={ShellLink} />
+      <BackBar title={t("title")} backTo="/me/wallet/" Link={BackLink} />
       <main className="flex flex-col gap-s-5 px-page-x pt-s-2 pb-s-10">{children}</main>
     </div>
   );

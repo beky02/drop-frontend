@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { api as appApi } from "../../lib/api";
 import { useDefaultDrop } from "../../config/use-default-drop";
+import { BackLink } from "../../lib/back";
 
 export type TourStep = "watch" | "quiz" | "done";
 const STEPS: readonly TourStep[] = ["watch", "quiz", "done"];
@@ -359,13 +360,13 @@ export function PracticeTour({ step, api = appApi }: { step: TourStep; api?: Api
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper pb-s-8">
       <div className="flex h-13 items-center gap-s-3 pr-s-7 pl-s-1">
-        <Link
+        <BackLink
           href={back}
           aria-label={common("back")}
           className="flex min-h-tap-min min-w-tap-min flex-none items-center justify-center rounded-pill text-text focus-ring"
         >
           <ChevronLeftIcon />
-        </Link>
+        </BackLink>
         <div aria-hidden="true" className="grid flex-1 grid-cols-3 gap-s-2">
           {STEPS.map((s, i) => (
             <span key={s} className={`h-1.5 rounded-pill ${i < n ? "bg-indigo" : "bg-line"}`} />

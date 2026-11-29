@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import type { ReactNode } from "react";
+import { BackHistoryRecord } from "@/lib/back";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -23,6 +24,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     // `DEFAULT_LOCALE`, the exported HTML's language: a literal, as @drop/i18n's provider is client-only.
     <html lang="en" className={inter.variable}>
       <body className="font-sans antialiased">
+        {/* The in-app history Back reads (F40): installed while the page hydrates. */}
+        <BackHistoryRecord />
         <Providers>{children}</Providers>
       </body>
     </html>

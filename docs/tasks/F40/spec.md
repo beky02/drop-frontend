@@ -1,7 +1,7 @@
 ---
 id: F40
 title: "Back goes where you came from"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F36]
 lane: B # before F39 (the owner's bug report, 29 Nov 2026)
 backend: []
