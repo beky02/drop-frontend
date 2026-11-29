@@ -58,6 +58,7 @@ touch. Proposed for F12. Not decided yet.
 | F34a | the six-reviewer panel | money BLOCKER (a signed-out visitor saw "ETB 0"), MAJORs (the refund fold's entry claim, "Verified by SMS" without `Me.verification`, the fold's exact-text test, the three draft lines) | `bd7e35c`, each proven red then green; **a BLOCKER fix not re-reviewed** (the owner's rule). Re-review: money on `features/wallet/**`, `features/transactions/**` |
 | F31b | the seven-reviewer panel | MAJOR D1 (the inbox refund split across lines), L1 (a busy 503 still said "You weren't charged." when its resend never went or got 429) | `9cc10f6` (MAJORs), `3da1650` (MINORs), each proven by a break; not re-reviewed. Re-review: live-clock on `features/live/use-bid.ts`, design on `features/notifications/**` |
 | main fix (live join) | none (found by main's verify after F31b + F34a) | a live join stayed on Detail: the room sent the lobby back to the join sheet while REST, mid-refetch, already said joined | `8335a9b` (merged 7921d52): the lobby leaves only once a fresh REST read agrees the user isn't in; while REST says joined the room asks the socket again once and loads. **Never reviewed.** Re-review: live-clock on `features/live/room-screen.tsx` (does a socket still on the lobby after the one resync load for good?) |
+| F34b | the five-reviewer panel | design MAJORs (I1's phase bars, I2's layout); 17 MINORs fixed, Q7 rejected | `85b508e` (review fixes), `1faa2e1` (the busy-key resend on limits and break), `9bb465c` (the 0.13.22 sync), `680ddf0` (e2e: `/me/limits` redirects in phase 1); not re-reviewed. Re-review: design on `features/{how,fairness}/**`, contract on `features/limits/**` |
 
 ## 2. Waiting on someone outside this repo
 
@@ -218,7 +219,7 @@ touch. Proposed for F12. Not decided yet.
 
 ## 3. Contracts
 
-- [ ] **→ F34b: sync 0.13.22** (drop-backend main d6a4d4b, B21e part 1, request 020 item 1; the owner's standing
+- [x] **→ F34b: sync 0.13.22** (done, merged 770139d) (drop-backend main d6a4d4b, B21e part 1, request 020 item 1; the owner's standing
   approval for whatever drop-backend's main has). Additive (no field or `ErrorCode` change; a shared `KeyBusy` 503). A
   same-key repeat while the first still runs now answers **503 `INTERNAL` + `Retry-After: 1` at once** on consent,
   preferences, handle, notifications read, limits, break, support, claim and callback (and six admin routes): keep
@@ -561,6 +562,9 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
 - [ ] **Every V2 screen task (the PM) —** V1 folders sit beside handoff folders for one screen (`detail`/`dropDetail`,
   `how`/`howItWorks`, `wait`/`waitingRoom`, `live`/`liveRoom`, `claim`/`claimConfirm`/`claimStatus`, `settings`/`me`):
   each plan says which it fills and when the V1 one goes (`F21b` a11y-i18n note).
+- [ ] **F34b's follow-ups (29 Nov 2026, `docs/tasks/F34b/report.md`):** an amount formatter without the currency for
+  I1's chips; one shared "cheapest open fee" hook for Me and H1; a free default drop's step-1 line (needs the owner's
+  copy); the filter chips' end padding in Amharic at 360 px.
 - [ ] **F31b's follow-ups (29 Nov 2026, `docs/tasks/F31b/report.md`):** `useAddressedSheet` in `lib/` (Q4); a kit
   `DropMarkIcon` (Q9); the en footer's wrap (D5); a reminder-flip test (L3); the message field's length cap; the waiting
   room's reminder line (C4, `features/wait`); the inbox's 60 s refetch (C8); the mock cursor's tab (C9); the shell's
