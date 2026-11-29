@@ -235,13 +235,7 @@ Owner's notes:
 | [F10b](F10b/spec.md) | Split from F10: How it works, Fairness and Help (F6 moved to F10d) | F3, F4 | F10a | done |
 | [F10c](F10c/spec.md) | Split from F10: the wallet (F1) (superseded by F34, V2 wallet) | F1 | F07b, F10a | superseded |
 | [F10d](F10d/spec.md) | Split from F10b: Help and Report a problem (superseded by F34, V2 help) | F6 | F10b | superseded |
-| [F11](F11/spec.md) | Admin app (split: F11a–F11f, one PR each; **on hold until the mini-app is finished**, the owner) | — | F01, F03a | blocked |
-| [F11a](F11a/spec.md) | Admin sign-in (token in memory), the shell by role, the admin API and mocks, CSP, the KeyBusy helper; Drops list + Publish | — | F11 | blocked |
-| [F11b](F11b/spec.md) | The drop scheduler (`POST /admin/drops`, live `validateLadder`; core-ts to the contract's reason order) | — | F11a | blocked |
-| [F11c](F11c/spec.md) | The live monitor: pause, resume, cancel by two admins, BALANCE_CAP (postpone hidden until B25) | — | F11b | blocked |
-| [F11d](F11d/spec.md) | The claims call desk | — | F11a | blocked |
-| [F11e](F11e/spec.md) | Reports and the two CSVs | — | F11a | blocked |
-| [F11f](F11f/spec.md) | Support cases, user search, test credit, revoke a user's sessions | — | F11a | blocked |
+| [F11](F11/spec.md) | Admin app (**on hold until the mini-app is finished**, the owner; its split F11a–F11f and drafts in `F11/parked/`) | — | F01, F03a | blocked |
 | [F12](F12/spec.md) | Hardening (the combined re-review of BACKLOG §1 first, lane A; devices and telebirr UAT after F11) | all | all | in_progress |
 | [F13](F13/spec.md) | Paid bids only: remove free bids from the mini-app | A2, C1, C3, C5 | F06d, F06g | done |
 | [F14](F14/spec.md) | Join a drop while it is live (superseded by F27, join while live, and F28, into the room; request 019 accepted into 0.13.0) | A2, A3, A4, A4b, G5 | F13, F04b, F06a, F07a | superseded |
