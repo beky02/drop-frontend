@@ -13,7 +13,6 @@ docs/
 **/.next/
 **/out/
 **/.turbo/
-storybook-static/
 test-results/
 playwright-report/
 e2e/screenshots/

@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderIntl } from "../test/render";
+import { itRendersEachState } from "../test/states";
 import { FeeTable } from "./FeeTable";
 
 const LADDER = [2, 3, 5, 8, 10, 15, 20, 25, 30, 40].map((birr) => birr * 100);
@@ -89,4 +90,27 @@ describe("FeeTable", () => {
     expect(screen.getByRole("table", { name: "ቢበዛ የሚያስወጣው (ETB 168)" })).toBeInTheDocument();
     expect(rowsOf()[1]).toEqual(["ቢድ 1", "ETB 2", "ETB 12"]);
   });
+});
+
+describe("FeeTable's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      // A3 with an ETB 10 entry: entry + 10 bids, the last total (ETB 168) in red.
+      name: "Priced",
+      render: () => <FeeTable entryFeeSantim={1000} ladderSantim={LADDER} maxSpendSantim={16800} />,
+      check: (page) => {
+        expect(page.querySelector("tbody tr th")?.textContent).toMatch(/·/);
+        expect(page.querySelector("[data-last-total]")?.textContent).toBe("ETB 168");
+      },
+    },
+    {
+      // A free drop (design-spec §8.5): no entry row; the max is the ladder's total.
+      name: "Free",
+      render: () => <FeeTable entryFeeSantim={0} ladderSantim={LADDER} maxSpendSantim={15800} />,
+      check: (page) => {
+        expect(page.querySelectorAll("tbody tr")).toHaveLength(10);
+        expect(page.querySelector("[data-last-total]")?.textContent).toBe("ETB 158");
+      },
+    },
+  ]);
 });

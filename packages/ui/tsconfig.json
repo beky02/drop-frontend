@@ -1,4 +1,4 @@
 {
   "extends": "@drop/config/tsconfig/library.json",
-  "include": ["src", "*.ts", ".storybook"]
+  "include": ["src", "*.ts"]
 }

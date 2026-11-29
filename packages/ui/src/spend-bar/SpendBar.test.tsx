@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../test/render";
+import { itRendersEachState } from "../test/states";
 import { SpendBar } from "./SpendBar";
 
 const text = (selector: string) => document.querySelector(selector)?.textContent;
@@ -89,4 +91,84 @@ describe("SpendBar", () => {
       renderIntl(<SpendBar bidsLeft={-1} spentSantim={2800} maxSpendSantim={16800} />),
     ).toThrow(RangeError);
   });
+});
+
+/** The pinned bottom bar's white (design-spec §5), where the bar sits. */
+function Bar({ children }: { children: ReactNode }) {
+  return <div className="rounded-sheet bg-white p-4 shadow-v1-sheet">{children}</div>;
+}
+
+// Sample santim: ETB 10 entry + PRD §4.2's ladder (ETB 158) = ETB 168 max; a daily limit of ETB 300.
+const MAX = 16800;
+const LIMIT = 30000;
+
+/** The spend bar's fill colour and its today line (none, near or at the limit). */
+function spendBar(page: HTMLElement, fill: string, today: string | null) {
+  expect(page.querySelector("[data-fill]")).toHaveClass(fill);
+  expect(page.querySelector("[data-today]")?.getAttribute("data-today") ?? null).toBe(today);
+}
+
+describe("SpendBar's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      // Joined, no bid yet: the entry fee is spent.
+      name: "Start",
+      render: () => (
+        <Bar>
+          <SpendBar bidsLeft={10} spentSantim={1000} maxSpendSantim={MAX} />
+        </Bar>
+      ),
+      check: (page) => spendBar(page, "bg-indigo", null),
+    },
+    {
+      // Four bids in: ETB 10 + 2 + 3 + 5 + 8.
+      name: "Midway",
+      render: () => (
+        <Bar>
+          <SpendBar bidsLeft={6} spentSantim={2800} maxSpendSantim={MAX} />
+        </Bar>
+      ),
+      check: (page) => spendBar(page, "bg-indigo", null),
+    },
+    {
+      // C9b: the max is reached — the bar turns amber.
+      name: "Maxed",
+      render: () => (
+        <Bar>
+          <SpendBar bidsLeft={0} spentSantim={MAX} maxSpendSantim={MAX} />
+        </Bar>
+      ),
+      check: (page) => spendBar(page, "bg-outbid", null),
+    },
+    {
+      // C11: today ETB 246 of ETB 300 (82 %) — the amber today line.
+      name: "NearLimit",
+      render: () => (
+        <Bar>
+          <SpendBar
+            bidsLeft={6}
+            spentSantim={2800}
+            maxSpendSantim={MAX}
+            today={{ spentSantim: 24600, limitSantim: LIMIT }}
+          />
+        </Bar>
+      ),
+      check: (page) => spendBar(page, "bg-indigo", "near"),
+    },
+    {
+      // C9c: today at the limit — red.
+      name: "AtLimit",
+      render: () => (
+        <Bar>
+          <SpendBar
+            bidsLeft={5}
+            spentSantim={3800}
+            maxSpendSantim={MAX}
+            today={{ spentSantim: LIMIT, limitSantim: LIMIT }}
+          />
+        </Bar>
+      ),
+      check: (page) => spendBar(page, "bg-indigo", "at"),
+    },
+  ]);
 });

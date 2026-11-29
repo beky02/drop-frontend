@@ -1,7 +1,10 @@
+import { formatCountdown } from "@drop/core-ts";
+import { useT } from "@drop/i18n";
 import { fireEvent, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../test/render";
+import { itRendersEachState } from "../test/states";
 import { DropCard, type CardLinkProps } from "./DropCard";
 
 type Props = ComponentProps<typeof DropCard>;
@@ -208,4 +211,102 @@ describe("DropCard", () => {
     expect(badge().querySelector("svg")).toBeNull();
     expect(document.querySelector("[data-live-dot]")).toBeNull();
   });
+});
+
+/** A stand-in product photo, inline so the checks need no network. */
+const PHOTO = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160"><rect width="320" height="160" fill="#E6E9F1"/><rect x="128" y="20" width="64" height="120" rx="10" fill="#2C2B57"/><rect x="134" y="30" width="52" height="96" rx="4" fill="#7FE9CF"/></svg>',
+)}`;
+
+/** Galaxy A17 on Home: entry ETB 10 (1000 santim), 2,140 joined; upcoming unless `live`. */
+function HomeCard(props: Partial<Props>) {
+  const t = useT("detail");
+  const upcoming = (
+    <>
+      {t("toStart")} <span>{formatCountdown(18_870_000)}</span>
+    </>
+  );
+  // A button card unless the state passes `{ onAction: undefined, href }` (the props are a union).
+  const merged = {
+    name: "Galaxy A17",
+    imageUrl: PHOTO,
+    badge: props.live ? formatCountdown(47_000) : upcoming,
+    joinedCount: 2140,
+    entryFeeSantim: 1000,
+    action: "join",
+    onAction: () => {},
+    ...props,
+  } as Props;
+  return <DropCard {...merged} />;
+}
+
+/** An ended drop on Home's Results tab: "Ended Nov 18", no clock icon (it counts toward nothing). */
+function ResultCard() {
+  const t = useT("home");
+  return <HomeCard action="result" badge={t("endedOn", { date: "Nov 18" })} badgeIcon="none" />;
+}
+
+/** A postponed drop (F04b, plan gate G2): "Postponed", no clock icon, and a quiet "See details" instead of a price. */
+function DetailsCard() {
+  const t = useT("home");
+  return <HomeCard action="details" badge={t("postponed")} badgeIcon="none" />;
+}
+
+describe("DropCard's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      name: "Join",
+      render: () => <HomeCard />,
+      check: (page) =>
+        expect(page.querySelector("article button:not([aria-busy])")?.textContent).toMatch(
+          /^\S.* · ETB 10$/,
+        ),
+    },
+    {
+      name: "JoinFree",
+      render: () => <HomeCard entryFeeSantim={0} />,
+      check: (page) => expect(page.querySelector("article")?.textContent).not.toContain("ETB"),
+    },
+    {
+      name: "Enter",
+      render: () => <HomeCard live action="enter" joinedCount={1284} />,
+      check: (page) => expect(page.querySelector("article [data-live-dot]")).not.toBeNull(),
+    },
+    {
+      name: "Joined",
+      render: () => <HomeCard action="joined" />,
+      check: (page) => expect(page.querySelector("article button.bg-surface")).not.toBeNull(),
+    },
+    {
+      name: "Busy",
+      render: () => <HomeCard busy />,
+      check: (page) =>
+        expect(page.querySelector('article button[aria-busy="true"]')).not.toBeNull(),
+    },
+    {
+      name: "Result",
+      render: () => <ResultCard />,
+      check: (page) =>
+        expect(page.querySelector("article button.bg-surface")?.textContent).not.toContain("ETB"),
+    },
+    {
+      name: "Details",
+      render: () => <DetailsCard />,
+      check: (page) =>
+        expect(page.querySelector("article button.bg-surface")?.textContent).not.toContain("ETB"),
+    },
+    {
+      // The action navigates (Home): a link styled as the button (a11y A6).
+      name: "AsLink",
+      render: () => (
+        <HomeCard onAction={undefined} href="/drop/?id=d0000000-0000-4000-8000-000000055000" />
+      ),
+      check: (page) => {
+        expect(page.querySelector("article button")).toBeNull();
+        expect(page.querySelector('article a[href^="/drop/?id="]')?.textContent).toMatch(
+          / · ETB 10$/,
+        );
+      },
+    },
+  ]);
 });

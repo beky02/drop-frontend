@@ -1,5 +1,6 @@
-// jsdom gaps the components rely on. The real behaviour (the dialog's focus trap and Escape, media queries) is
-// checked in Chromium by e2e/stories.spec.ts; these stubs only let the component tests run.
+// jsdom gaps the components rely on; these stubs only let the component tests run. The real behaviour is checked in
+// Chromium on the routes that use it: the sheet's focus trap, Escape and focus return in e2e/detail.spec.ts and
+// e2e/share.spec.ts, and every screen's axe, 48 px and Amharic checks by `checkScreen()`.
 import { afterEach, vi } from "vitest";
 
 // <dialog>: jsdom has the element but not showModal()/close().

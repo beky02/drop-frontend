@@ -7,8 +7,8 @@ import { screenLogOf } from "./fixtures";
 import { MESSAGES, ROUTES, WCAG, type Locale } from "./routes";
 import { V1_EXEMPT, type V1Exemption } from "./v1-exempt";
 
-// `checkScreen()` (F20c): the one check at the end of every route-state e2e test, in en and am. It proves what
-// Storybook's e2e proved per story, on today's real routes, and what no story could: console health, copy and privacy.
+// `checkScreen()` (F20c): the one check at the end of every route-state e2e test, in en and am. It proves what the
+// old per-story e2e proved, on today's real routes, and what no story could: console health, copy and privacy.
 // Then it writes the state's screenshot. docs/v2/plan.md §5.
 
 /** The screen the mini-app is built for (CLAUDE.md rule 10). */

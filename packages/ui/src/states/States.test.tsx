@@ -1,10 +1,12 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { I18nProvider } from "@drop/i18n";
+import { I18nProvider, useT } from "@drop/i18n";
 import { ALL_NAMESPACES } from "@drop/i18n/testing";
+import { useState } from "react";
 import { renderToString } from "react-dom/server";
 import { NO_TIME } from "../hooks/use-now";
 import { renderIntl } from "../test/render";
+import { itRendersEachState } from "../test/states";
 import { States } from "./States";
 
 const MINUTE = 60_000;
@@ -531,4 +533,171 @@ describe("States", () => {
       expect(onChangePhone).toHaveBeenCalledTimes(1);
     });
   });
+});
+
+const noop = () => {};
+const HOUR = 3_600_000;
+
+/** A break ending `ms` from when the state opens (fixed for its life, so the countdown runs). */
+function OnBreak({
+  ms,
+  clock = true,
+  excluded = false,
+}: {
+  ms: number | null;
+  clock?: boolean;
+  excluded?: boolean;
+}) {
+  const [until] = useState(() => (ms === null ? null : new Date(Date.now() + ms).toISOString()));
+  return (
+    <States
+      state="onBreak"
+      breakUntil={until}
+      serverOffsetMs={clock ? 0 : null}
+      excluded={excluded}
+      onLimits={noop}
+    />
+  );
+}
+
+/** G4 is a sheet over the page: ETB 100 (10000 santim) that telebirr didn't confirm. */
+function PaymentFailed({
+  retryBusy = false,
+  noRetry = false,
+}: {
+  retryBusy?: boolean;
+  noRetry?: boolean;
+}) {
+  const [open, setOpen] = useState(true);
+  return (
+    <States
+      state="paymentFailed"
+      open={open}
+      onClose={() => setOpen(false)}
+      amountSantim={10000}
+      onRetry={noRetry ? undefined : noop}
+      retryBusy={retryBusy}
+      onChangeAmount={noop}
+    />
+  );
+}
+
+/** G2 once drop alerts are on (F04a): no alerts button, a body that doesn't ask for them, the status line in its place. */
+function G2AlertsOn() {
+  const t = useT("home");
+  return <States state="empty" note={t("alertsOn")} onPractice={noop} />;
+}
+
+/** A state with exactly this many buttons, none of them busy. */
+function buttons(page: HTMLElement, count: number) {
+  expect(page.querySelectorAll("section button")).toHaveLength(count);
+  expect(page.querySelector("section button[aria-busy]")).toBeNull();
+}
+
+describe("States' states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      name: "G1Loading",
+      render: () => <States state="loading" />,
+      check: (page) => {
+        expect(page.querySelector('[aria-busy="true"] [data-skeleton]')).not.toBeNull();
+        expect(page.querySelector('[role="status"]')?.textContent).toBe("");
+      },
+      noText: true,
+    },
+    {
+      name: "G1Slow",
+      render: () => <States state="loading" count={1} slow />,
+      check: (page) => expect(page.querySelector('[role="status"]')?.textContent).not.toBe(""),
+    },
+    {
+      name: "G2Empty",
+      render: () => <States state="empty" onAlerts={noop} onPractice={noop} />,
+      check: (page) => buttons(page, 2),
+    },
+    {
+      name: "G2AlertsOn",
+      render: () => <G2AlertsOn />,
+      check: (page) => {
+        buttons(page, 1);
+        expect(page.querySelector('[role="status"]')?.textContent).not.toBe("");
+      },
+    },
+    {
+      name: "G3Offline",
+      render: () => <States state="offline" onRetry={noop} />,
+      check: (page) => buttons(page, 1),
+    },
+    {
+      name: "G4PaymentFailed",
+      render: () => <PaymentFailed />,
+      check: (page) => {
+        // The retry button itself carries the amount (not just the row above it).
+        expect(page.querySelector("dialog[open] button")?.textContent).toMatch(/^\S.* · ETB 100$/);
+        expect(page.querySelector("dialog [aria-busy]")).toBeNull();
+      },
+    },
+    {
+      name: "G4Retrying",
+      render: () => <PaymentFailed retryBusy />,
+      check: (page) =>
+        expect(page.querySelector('dialog[open] button[aria-busy="true"]')).not.toBeNull(),
+    },
+    {
+      // The live room's final phase (F06c review M1): only "Change amount", no priced retry, in either language.
+      name: "G4NoRetry",
+      render: () => <PaymentFailed noRetry />,
+      check: (page) => {
+        expect(page.querySelectorAll("dialog[open] button")).toHaveLength(1);
+        expect(page.querySelector("dialog[open] button")?.textContent).not.toMatch(/ETB/);
+      },
+    },
+    {
+      name: "G5JoinClosed",
+      render: () => <States state="joinClosed" onWatch={noop} onUpcoming={noop} />,
+      check: (page) => buttons(page, 2),
+    },
+    {
+      // The last day of a 24 h break. Under a day: the clock only.
+      name: "G6OnBreak",
+      render: () => <OnBreak ms={5 * HOUR + 14 * 60_000} />,
+      check: (page) =>
+        expect(page.querySelector('[role="timer"]')?.textContent).toMatch(/^\d+:\d\d:\d\d$/),
+    },
+    {
+      // A 7-day break, just started. Days: "6 days · 23:59:59".
+      name: "G6OnBreakDays",
+      render: () => <OnBreak ms={7 * DAY - 1_000} />,
+      check: (page) =>
+        expect(page.querySelector('[role="timer"]')?.textContent).toMatch(/^6 \S+ · 23:59:5\d$/),
+    },
+    {
+      // Without a server clock (every screen but the live room, F10a D2): the end as a date and time in Addis.
+      name: "G6OnBreakDate",
+      render: () => <OnBreak ms={7 * DAY} clock={false} />,
+    },
+    {
+      // `EXCLUDED`: a pause set by DROP's operations, with its end (`/me.excludedUntil`).
+      name: "G6Excluded",
+      render: () => <OnBreak ms={30 * DAY} clock={false} excluded />,
+    },
+    {
+      // `EXCLUDED` without an end time: no end line.
+      name: "G6ExcludedNoEnd",
+      render: () => <OnBreak ms={null} excluded />,
+    },
+    {
+      // The user's own masked number (rule 9: never a full one here).
+      name: "G7Unreachable",
+      render: () => (
+        <States
+          state="unreachable"
+          phoneMasked="+251 9•• ••• •42"
+          onCallAgain={noop}
+          onChangePhone={noop}
+        />
+      ),
+      check: (page) => expect(page.textContent?.replace(/\D/g, "")).toBe("251942"),
+    },
+  ]);
 });

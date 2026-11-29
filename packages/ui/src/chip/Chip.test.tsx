@@ -1,6 +1,9 @@
+import { useT } from "@drop/i18n";
 import { fireEvent, screen } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../test/render";
+import { itRendersEachState } from "../test/states";
 import { AmountChips, BalanceChip, TagChip } from "./Chip";
 
 describe("chips", () => {
@@ -98,4 +101,36 @@ describe("chips", () => {
       "false",
     ]);
   });
+});
+
+/** Sample santim amounts (the screens pass the API's values and their own presets). */
+const BALANCE = 8500;
+const TOP_UPS = [5000, 10000, 20000, 50000];
+
+function Amounts() {
+  const t = useT("join");
+  const [value, setValue] = useState<number | null>(10000);
+  return (
+    <AmountChips label={t("lowPick")} amountsSantim={TOP_UPS} value={value} onChange={setValue} />
+  );
+}
+
+describe("Chip's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      name: "Balance",
+      render: () => (
+        <div className="flex flex-wrap items-center gap-3">
+          <BalanceChip balanceSantim={BALANCE} />
+          <BalanceChip balanceSantim={BALANCE} onClick={() => {}} />
+        </div>
+      ),
+    },
+    { name: "Tag", render: () => <TagChip /> },
+    {
+      name: "Amounts",
+      render: () => <Amounts />,
+      check: (page) => expect(page.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1),
+    },
+  ]);
 });

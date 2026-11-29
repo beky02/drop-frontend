@@ -1,6 +1,9 @@
+import { useFormatEtb, useT } from "@drop/i18n";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { CheckIcon } from "../icons";
+import { itRendersEachState } from "../test/states";
 import { Button, TAP_LATCH_MS } from "./Button";
 
 describe("Button", () => {
@@ -143,4 +146,64 @@ describe("Button", () => {
     rerender(<Button busy>Placing bid…</Button>);
     expect(container.querySelector("svg")).not.toBeNull();
   });
+});
+
+/** A chargeable action: the price is on the button (CLAUDE.md rule 7). */
+function PayButton({ busy = false }: { busy?: boolean }) {
+  const t = useT("join");
+  const etb = useFormatEtb();
+  return <Button busy={busy}>{t("payBtn", { fee: etb(1000) })}</Button>;
+}
+
+function DarkButton() {
+  const t = useT("join");
+  return <Button variant="dark">{t("toWaiting")}</Button>;
+}
+
+function SecondaryButton() {
+  const t = useT("home");
+  return (
+    <Button variant="secondary" size="md" icon={<CheckIcon />}>
+      {t("joinedBtn")}
+    </Button>
+  );
+}
+
+function TextButton() {
+  const t = useT("common");
+  return (
+    <Button variant="text" size="md">
+      {t("notNow")}
+    </Button>
+  );
+}
+
+function DisabledButton() {
+  const t = useT("live");
+  return <Button disabled>{t("dailyBtn")}</Button>;
+}
+
+describe("Button's states (were stories, F38)", () => {
+  itRendersEachState([
+    { name: "Primary", render: () => <PayButton /> },
+    {
+      name: "Busy",
+      render: () => <PayButton busy />,
+      check: (page) => expect(page.querySelector('button[aria-busy="true"]')).not.toBeNull(),
+    },
+    { name: "Dark", render: () => <DarkButton /> },
+    {
+      name: "Secondary",
+      render: () => <SecondaryButton />,
+      check: (page) =>
+        expect(page.querySelector("button.bg-surface:not([aria-disabled])")).not.toBeNull(),
+    },
+    { name: "Text", render: () => <TextButton /> },
+    {
+      name: "Disabled",
+      render: () => <DisabledButton />,
+      check: (page) =>
+        expect(page.querySelector('button[aria-disabled="true"]:not([aria-busy])')).not.toBeNull(),
+    },
+  ]);
 });

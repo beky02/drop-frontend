@@ -1,6 +1,8 @@
 import { screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../test/render";
+import { itRendersEachState } from "../test/states";
 import { PhaseBadge } from "./PhaseBadge";
 import { PhaseBar } from "./PhaseBar";
 
@@ -74,4 +76,101 @@ describe("PhaseBadge", () => {
     expect(container.textContent).toBe("Final · 0:10");
     expect(container.querySelector('[aria-hidden="true"]')).toHaveClass("bg-phase-4");
   });
+});
+
+/** The pinned bottom bar's white (design-spec §5), under the clock. */
+function Bar({ children }: { children: ReactNode }) {
+  return <div className="rounded-sheet bg-white p-4 shadow-v1-sheet">{children}</div>;
+}
+
+/** The phase bar's segments in order. */
+function phaseBar(page: HTMLElement, segments: string[]) {
+  expect(
+    [...page.querySelectorAll<HTMLElement>("[data-segment]")].map((s) => s.dataset.segment),
+  ).toEqual(segments);
+}
+
+// An image named by its phase (aria-label), no text of its own: `noText`, its segments checked instead.
+describe("PhaseBar's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      name: "WarmUp",
+      render: () => (
+        <Bar>
+          <PhaseBar count={4} current={0} />
+        </Bar>
+      ),
+      check: (page) => phaseBar(page, ["current", "next", "next", "next"]),
+      noText: true,
+    },
+    {
+      name: "Heating",
+      render: () => (
+        <Bar>
+          <PhaseBar count={4} current={1} />
+        </Bar>
+      ),
+      check: (page) => phaseBar(page, ["past", "current", "next", "next"]),
+      noText: true,
+    },
+    {
+      name: "Hot",
+      render: () => (
+        <Bar>
+          <PhaseBar count={4} current={2} />
+        </Bar>
+      ),
+      check: (page) => phaseBar(page, ["past", "past", "current", "next"]),
+      noText: true,
+    },
+    {
+      name: "Final",
+      render: () => (
+        <Bar>
+          <PhaseBar count={4} current={3} />
+        </Bar>
+      ),
+      check: (page) => phaseBar(page, ["past", "past", "past", "current"]),
+      noText: true,
+    },
+    {
+      // C10: every segment grey while the socket is stale.
+      name: "Offline",
+      render: () => (
+        <Bar>
+          <PhaseBar count={4} current={2} offline />
+        </Bar>
+      ),
+      check: (page) =>
+        expect(
+          [...page.querySelectorAll("[data-segment]")].every((s) =>
+            s.classList.contains("bg-offline"),
+          ),
+        ).toBe(true),
+      noText: true,
+    },
+  ]);
+});
+
+describe("PhaseBadge's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      // The app bar's badge in each phase, with PRD §4.3's resets: 5:00, 3:00, 1:00, 0:30.
+      name: "All",
+      render: () => (
+        <div className="flex flex-col items-start gap-3 rounded-card bg-white p-4">
+          {[300, 180, 60, 30].map((resetS, phaseIndex) => (
+            <PhaseBadge key={phaseIndex} phaseIndex={phaseIndex} resetS={resetS} />
+          ))}
+        </div>
+      ),
+      // `.rounded-card` is the wrapper div above (not the badge's own class): its spans are the four badges.
+      check: (page) =>
+        expect(
+          [...page.querySelectorAll(".rounded-card > span")].map(
+            (b) => b.textContent?.split(" · ")[1],
+          ),
+        ).toEqual(["5:00", "3:00", "1:00", "0:30"]),
+    },
+  ]);
 });
