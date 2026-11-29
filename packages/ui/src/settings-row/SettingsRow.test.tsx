@@ -1,6 +1,8 @@
+import { useT } from "@drop/i18n";
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderIntl } from "../test/render";
+import { itRendersEachState } from "../test/states";
 import { SettingsRow } from "./SettingsRow";
 
 describe("SettingsRow", () => {
@@ -20,4 +22,24 @@ describe("SettingsRow", () => {
     expect(screen.getByRole("link", { name: "Help & support" })).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
+});
+
+/** F2's Play group: How it works, Fairness, My limits (with the limits as its subtitle). */
+function PlayList() {
+  const t = useT("settings");
+  return (
+    <ul className="rounded-card bg-white px-4">
+      <SettingsRow href="/settings/how/" label={t("how")} description={t("howSub")} />
+      <SettingsRow href="/settings/fairness/" label={t("fair")} description={t("fairSub")} />
+      <SettingsRow
+        href="/settings/limits/"
+        label={t("limits")}
+        description={t("limitsSub", { daily: "ETB 300", monthly: "ETB 2,000" })}
+      />
+    </ul>
+  );
+}
+
+describe("SettingsRow's states (were stories, F38)", () => {
+  itRendersEachState([{ name: "List", render: () => <PlayList /> }]);
 });

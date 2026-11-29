@@ -3,7 +3,6 @@ node_modules/
 .next/
 out/
 .turbo/
-storybook-static/
 *.tsbuildinfo
 next-env.d.ts
 

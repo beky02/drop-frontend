@@ -1,8 +1,10 @@
+import { useT } from "@drop/i18n";
 import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../test/render";
+import { itRendersEachState } from "../test/states";
 import { Tabs } from "./Tabs";
 
 const ITEMS = [
@@ -107,4 +109,48 @@ describe("Tabs", () => {
     for (const each of screen.getAllByRole("tab"))
       expect(each).not.toHaveAttribute("aria-controls");
   });
+});
+
+/** Home's tabs (A2), starting on one tab; the arrows and taps move the selection. */
+function HomeTabs({ start }: { start: Tab }) {
+  const t = useT();
+  const [tab, setTab] = useState<Tab>(start);
+  return (
+    <Tabs
+      label={t("common.nav.drops")}
+      items={[
+        { id: "live", label: t("home.tabs.live") },
+        { id: "upcoming", label: t("home.tabs.upcoming") },
+        { id: "results", label: t("home.tabs.results") },
+      ]}
+      value={tab}
+      onChange={setTab}
+    >
+      <p className="text-body text-v1-secondary">{t(`home.tabs.${tab}`)}</p>
+    </Tabs>
+  );
+}
+
+/** The n-th tab is the one selected, and its panel is there. */
+function selectedTab(page: HTMLElement, n: number) {
+  const tabs = [...page.querySelectorAll('[role="tab"]')];
+  expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(
+    tabs.map((_, i) => String(i === n)),
+  );
+  expect(page.querySelector('[role="tabpanel"]')).not.toBeNull();
+}
+
+describe("Tabs' states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      name: "Live",
+      render: () => <HomeTabs start="live" />,
+      check: (page) => selectedTab(page, 0),
+    },
+    {
+      name: "Results",
+      render: () => <HomeTabs start="results" />,
+      check: (page) => selectedTab(page, 2),
+    },
+  ]);
 });

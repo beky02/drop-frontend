@@ -1,6 +1,8 @@
+import { useT } from "@drop/i18n";
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { renderIntl } from "../test/render";
+import { itRendersEachState } from "../test/states";
 import { LedgerRow } from "./LedgerRow";
 
 const MINUS = "−";
@@ -44,4 +46,42 @@ describe("LedgerRow", () => {
     expect(screen.getByText("8:41 PM")).toBeInTheDocument();
     expect(screen.getByText("+ETB 100")).toBeInTheDocument();
   });
+});
+
+/** Wallet history (F1): the API's labels, signed santim — a bid −800, the entry −1000, a top-up +10000. */
+function History() {
+  const t = useT("wallet");
+  return (
+    <section className="rounded-card bg-white px-4 py-2">
+      <h2 className="pt-2 text-small font-bold text-v1-secondary">{t("todayH")}</h2>
+      <ul>
+        <LedgerRow
+          label={t("bidRow", { n: 4, product: "Galaxy A17" })}
+          amountSantim={-800}
+          meta="20:41"
+        />
+        <LedgerRow
+          label={t("entryRow", { product: "Galaxy A17" })}
+          amountSantim={-1000}
+          meta="20:30"
+        />
+        <LedgerRow label={t("topupRow")} amountSantim={10000} meta="20:12" />
+      </ul>
+    </section>
+  );
+}
+
+describe("LedgerRow's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      name: "History",
+      render: () => <History />,
+      check: (page) => {
+        const amounts = [...page.querySelectorAll("li")].map(
+          (li) => li.lastElementChild?.textContent,
+        );
+        expect(amounts).toEqual(["\u2212ETB 8", "\u2212ETB 10", "+ETB 100"]);
+      },
+    },
+  ]);
 });

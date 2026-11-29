@@ -66,6 +66,18 @@ Owner's notes:
   Its final verify passed on attempt 2 (live 36, static 801; attempt 1 hit `live-joined-toast-am`). **Main's full verify
   with F31b and F34a together: 822 passed, `live-room › live-joined-toast-{am,en}` failed, 6/6 alone (a real regression:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
+- **PM, 29 Nov 2026 (F38):** merged into local main 254e302 (not pushed), `pnpm check` green once the main checkout's
+  untracked `packages/ui/storybook-static/` (a 25 Nov Storybook build, no longer ignored) was moved aside; a checkout
+  with that folder must delete it. Its final verify passed first try. Lane B starts F36 part 2 (V1's removal); lane A
+  goes on to F30d.
+- **Owner's notes (29 Nov 2026, F36's acceptance pass):** a signed-out visitor on Detail gets a "Log in or sign up"
+  button (`auth.phTitle`) → Welcome, then back to the drop; Get started's practice step ticks once a practice round is
+  finished on this phone, and the card hides at 2 of 2; the live room shows "You were outbid while away" on return
+  from the background (the handoff's en, am to the native review); the 1-minute reminder stays out (the contract has
+  the 15-minute one). Lane B builds the first three in F36.
+- **PM, 29 Nov 2026 (contract 0.13.24):** drop-backend's B22b part 1 (6f05447) serves `GET /me/drops` and answers
+  request 021 (`MyDropRow.product.image`). New task F30d syncs it and moves My drops and Home's strip onto the real
+  route; lane A takes it after F38 (lane B's F36 doesn't sync).
 - **PM, 29 Nov 2026 (F25b):** merged into local main 5100ac4 (not pushed; `packages/api` now depends on `@drop/core-ts`),
   `pnpm check` green; its final verify passed with F35 in (static 874 with no retries, live 31); smoke 17/18 (F32b's
   known 429). F25a superseded. Lane B starts F36: the acceptance pass first, V1's removal in `packages/ui` after F38.
@@ -247,6 +259,7 @@ Owner's notes:
 | [F30a](F30a/spec.md) | Me (H0) and the language sheet; /settings goes | — | F26 | done |
 | [F30b](F30b/spec.md) | My drops (G2) and the handle change | — | F30a, F23b | done |
 | [F30c](F30c/spec.md) | The handle change (split from F30b) | — | F30b | done |
+| [F30d](F30d/spec.md) | My drops on the real backend (sync contract 0.13.24, request 021) | V2MyDrops, V2MyDropsFinished, V2MyDropsEmpty | F30b, F25b | todo |
 | [F31](F31/spec.md) | Bid log, share sheet, Winners (F31a, F31b done) | A8BidLog, V2Share, V2Winners | F27, F29 | done |
 | [F31a](F31a/spec.md) | Bid log (G5) and Winners (G3) | — | F27, F29 | done |
 | [F31b](F31b/spec.md) | Share sheet (G6) and the join tick by entryFeeAcknowledged (contract 0.13.21) | — | F31a | done |
@@ -264,7 +277,7 @@ Owner's notes:
 | [F35](F35/spec.md) | Practice and stories (the "how" story; prices and claim wait for copy) | V2Practice, V2PracticeQuiz, V2PracticeDone, A5Intro, … | F28, F33 | done |
 | [F36](F36/spec.md) | V2 acceptance pass and V1 removal (lane B) | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31, F32, F33, F34, F35, F37, F38 | in_progress |
 | [F37](F37/spec.md) | Clock without a hard stop (with B26's golden patch) | — | F23 | done |
-| [F38](F38/spec.md) | Storybook out, its checks as component tests (lane A) | — | F35 | in_progress |
+| [F38](F38/spec.md) | Storybook out, its 119 story states as component tests (am, en) | — | F35 | done |
 
 ## Backlog
 

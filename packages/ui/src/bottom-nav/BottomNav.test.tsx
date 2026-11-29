@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../test/render";
+import { itRendersEachState } from "../test/states";
 import { BOTTOM_NAV_SPACE, BottomNav, type NavLinkProps } from "./BottomNav";
 
 const HREFS = { drops: "/", wallet: "/wallet/", settings: "/settings/" } as const;
@@ -61,4 +62,54 @@ describe("BottomNav", () => {
     for (const link of screen.getAllByRole("link"))
       expect(link).not.toHaveAttribute("aria-current");
   });
+});
+
+/** Stands in for next/link: a real link that doesn't navigate away. */
+function StateLink({ children, ...props }: NavLinkProps) {
+  return (
+    <a {...props} onClick={(event) => event.preventDefault()}>
+      {children}
+    </a>
+  );
+}
+
+/** The nav as a page shows it: the page under it reserves its space, as every screen with the nav must. */
+function NavPage({ current }: { current: "drops" | "wallet" | "settings" }) {
+  return (
+    <div className={BOTTOM_NAV_SPACE}>
+      <BottomNav
+        current={current}
+        hrefs={{ drops: "/", wallet: "/wallet", settings: "/settings" }}
+        Link={StateLink}
+      />
+    </div>
+  );
+}
+
+/** The n-th nav link is the current page, and only it. */
+function currentLink(page: HTMLElement, n: number) {
+  const links = [...page.querySelectorAll("nav a")];
+  expect(links.map((link) => link.getAttribute("aria-current"))).toEqual(
+    links.map((_, i) => (i === n ? "page" : null)),
+  );
+}
+
+describe("BottomNav's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      name: "Drops",
+      render: () => <NavPage current="drops" />,
+      check: (page) => currentLink(page, 0),
+    },
+    {
+      name: "Wallet",
+      render: () => <NavPage current="wallet" />,
+      check: (page) => currentLink(page, 1),
+    },
+    {
+      name: "Settings",
+      render: () => <NavPage current="settings" />,
+      check: (page) => currentLink(page, 2),
+    },
+  ]);
 });

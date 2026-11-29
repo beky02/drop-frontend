@@ -1,11 +1,10 @@
-/* Tailwind entry for both apps and Storybook. Apps import this from their globals.css. */
+/* Tailwind entry for both apps. Apps import this from their globals.css. */
 @import "tailwindcss";
 @import "./tokens.css";
 
-/* Class names used inside the shared packages (each app's own files are detected automatically).
-   Stories are Storybook-only, so their classes stay out of the apps' CSS. */
+/* Class names used inside the shared packages (each app's own files are detected automatically); the tests' classes
+   stay out of the apps' CSS. */
 @source "./src";
-@source not "./src/**/*.stories.tsx";
 @source not "./src/**/*.test.{ts,tsx}";
 @source not "./src/test";
 

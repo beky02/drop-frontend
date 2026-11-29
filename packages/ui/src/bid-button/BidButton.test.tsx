@@ -1,8 +1,9 @@
 import { act, fireEvent, screen } from "@testing-library/react";
-import { Activity } from "react";
+import { Activity, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TAP_LATCH_MS } from "../button/use-tap-latch";
 import { renderIntl } from "../test/render";
+import { itRendersEachState } from "../test/states";
 import { BidButton, type BidButtonProps } from "./BidButton";
 
 const button = () => screen.getByRole("button");
@@ -167,4 +168,165 @@ describe("BidButton", () => {
       RangeError,
     );
   });
+});
+
+/** The pinned bottom bar's white (design-spec §5), where the button sits. */
+function Bar({ children }: { children: ReactNode }) {
+  return <div className="rounded-sheet bg-white p-4 shadow-v1-sheet">{children}</div>;
+}
+
+/** The bid button: tappable, busy (sending) or locked; and its label, when given. */
+function bidButton(page: HTMLElement, kind: "tap" | "busy" | "locked", label?: RegExp) {
+  const button = page.querySelector("button")!;
+  expect(button.getAttribute("aria-busy")).toBe(kind === "busy" ? "true" : null);
+  expect(button.getAttribute("aria-disabled")).toBe(kind === "tap" ? null : "true");
+  if (label) expect(button.textContent).toMatch(label);
+}
+
+describe("BidButton's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      // C1: the first bid, ETB 2 (200 santim).
+      name: "Ready",
+      render: () => (
+        <Bar>
+          <BidButton state="ready" feeSantim={200} onBid={noop} />
+        </Bar>
+      ),
+      check: (page) => bidButton(page, "tap", / · ETB 2$/),
+    },
+    {
+      // C5: outbid, the next bid ETB 10.
+      name: "Back",
+      render: () => (
+        <Bar>
+          <BidButton state="back" feeSantim={1000} onBid={noop} />
+        </Bar>
+      ),
+      check: (page) => bidButton(page, "tap", / · ETB 10$/),
+    },
+    {
+      // C2: locked until the server answers.
+      name: "Sending",
+      render: () => (
+        <Bar>
+          <BidButton state="sending" />
+        </Bar>
+      ),
+      check: (page) => bidButton(page, "busy"),
+    },
+    {
+      // C3/C4: the server says you lead.
+      name: "Leading",
+      render: () => (
+        <Bar>
+          <BidButton state="leading" />
+        </Bar>
+      ),
+      check: (page) => bidButton(page, "locked"),
+    },
+    {
+      // C9a: the balance is short; ETB 100 picked.
+      name: "Topup",
+      render: () => (
+        <Bar>
+          <BidButton state="topup" amountSantim={10000} onTopup={noop} />
+        </Bar>
+      ),
+      check: (page) => bidButton(page, "tap", /ETB 100/),
+    },
+    {
+      // C9a in the final phase: no top-ups (design-spec §8.6).
+      name: "TopupPaused",
+      render: () => (
+        <Bar>
+          <BidButton state="topup" paused />
+        </Bar>
+      ),
+      check: (page) => bidButton(page, "locked"),
+    },
+    {
+      // C9b: the drop's ladder of 10 is used.
+      name: "AllUsed",
+      render: () => (
+        <Bar>
+          <BidButton state="allused" maxBids={10} />
+        </Bar>
+      ),
+      check: (page) => bidButton(page, "locked", /10/),
+    },
+    {
+      // C9c: the daily limit is reached.
+      name: "Daily",
+      render: () => (
+        <Bar>
+          <BidButton state="daily" />
+        </Bar>
+      ),
+      check: (page) => bidButton(page, "locked"),
+    },
+    {
+      // C9c for the monthly limit (F06a Q1).
+      name: "Monthly",
+      render: () => (
+        <Bar>
+          <BidButton state="monthly" />
+        </Bar>
+      ),
+      check: (page) => bidButton(page, "locked"),
+    },
+    {
+      // C10: reconnecting.
+      name: "Off",
+      render: () => (
+        <Bar>
+          <BidButton state="off" />
+        </Bar>
+      ),
+      check: (page) => bidButton(page, "locked"),
+    },
+    {
+      // F06a Q2: a snapshot, but the user's own state hasn't come yet.
+      name: "Syncing",
+      render: () => (
+        <Bar>
+          <BidButton state="syncing" />
+        </Bar>
+      ),
+      check: (page) => bidButton(page, "busy", /^Checking|በማረጋገጥ/),
+    },
+    {
+      // F06a Q2: DROP paused the drop.
+      name: "Paused",
+      render: () => (
+        <Bar>
+          <BidButton state="paused" />
+        </Bar>
+      ),
+      check: (page) => bidButton(page, "locked"),
+    },
+    {
+      // C8: the clock hit zero.
+      name: "Ended",
+      render: () => (
+        <Bar>
+          <BidButton state="ended" />
+        </Bar>
+      ),
+      check: (page) => bidButton(page, "locked"),
+    },
+    {
+      // A5b: the practice drop — nothing is charged.
+      name: "Practice",
+      render: () => (
+        <Bar>
+          <BidButton state="practice" onBid={noop} />
+        </Bar>
+      ),
+      check: (page) => {
+        bidButton(page, "tap");
+        expect(page.querySelector("button")?.textContent).not.toContain("ETB");
+      },
+    },
+  ]);
 });

@@ -1,5 +1,8 @@
+import { LOCALES, LOCALE_NAMES, useLocale, useT, type Locale } from "@drop/i18n";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { itRendersEachState } from "../test/states";
 import { ToggleGroup } from "./ToggleGroup";
 
 const OPTIONS = [
@@ -53,4 +56,39 @@ describe("ToggleGroup", () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(en).toHaveFocus();
   });
+});
+
+/** The language switch (A1, F2), starting on the test's language. In the app the choice goes through useChangeLocale. */
+function Language({ disabled = false }: { disabled?: boolean }) {
+  const t = useT("welcome");
+  const [locale, setLocale] = useState<Locale>(useLocale());
+  return (
+    <ToggleGroup
+      label={t("language")}
+      value={locale}
+      onChange={setLocale}
+      disabled={disabled}
+      options={LOCALES.map((value) => ({ value, label: LOCALE_NAMES[value], lang: value }))}
+    />
+  );
+}
+
+describe("ToggleGroup's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      name: "LanguageSwitch",
+      render: () => <Language />,
+      check: (page) => {
+        expect(page.querySelectorAll('[role="group"] [aria-pressed="true"]')).toHaveLength(1);
+        expect(page.querySelector('[role="group"] [aria-disabled]')).toBeNull();
+      },
+    },
+    {
+      // Locked while the form it sits in is sending (A1's consent).
+      name: "Disabled",
+      render: () => <Language disabled />,
+      check: (page) =>
+        expect(page.querySelectorAll('[role="group"] [aria-disabled="true"]')).toHaveLength(2),
+    },
+  ]);
 });

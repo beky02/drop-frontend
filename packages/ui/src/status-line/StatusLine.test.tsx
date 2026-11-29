@@ -1,6 +1,8 @@
 import { act } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../test/render";
+import { itRendersEachState } from "../test/states";
 import { ANNOUNCE_MS, StatusLine, type StatusLineProps } from "./StatusLine";
 
 const line = () => document.querySelector<HTMLElement>("[data-status] > p")!;
@@ -127,4 +129,130 @@ describe("StatusLine", () => {
     renderIntl(<StatusLine status="outbid" by="Meron_19" />);
     expect(region().textContent).toBe("");
   });
+});
+
+/** The pinned bottom bar's white (design-spec §5), where the line sits. */
+function Bar({ children }: { children: ReactNode }) {
+  return <div className="rounded-sheet bg-white p-4 shadow-v1-sheet">{children}</div>;
+}
+
+describe("StatusLine's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      // C1.
+      name: "NotYet",
+      render: () => (
+        <Bar>
+          <StatusLine status="notYet" />
+        </Bar>
+      ),
+    },
+    {
+      // A5b.
+      name: "Practice",
+      render: () => (
+        <Bar>
+          <StatusLine status="practice" />
+        </Bar>
+      ),
+    },
+    {
+      // C3/C4.
+      name: "Leading",
+      render: () => (
+        <Bar>
+          <StatusLine status="leading" />
+        </Bar>
+      ),
+      check: (page) =>
+        expect(page.querySelector('[data-status="leading"] > p')).toHaveClass("text-leading"),
+    },
+    {
+      // C5.
+      name: "Outbid",
+      render: () => (
+        <Bar>
+          <StatusLine status="outbid" by="Meron_19" />
+        </Bar>
+      ),
+      check: (page) => {
+        const line = page.querySelector('[data-status="outbid"] > p');
+        expect(line).toHaveClass("text-outbid");
+        expect(line?.textContent).toContain("Meron_19");
+        // Mounted already outbid: nothing to announce (only becoming outbid is, above).
+        expect(page.querySelector('[aria-live="assertive"]')?.textContent).toBe("");
+      },
+    },
+    {
+      // C9a: balance ETB 4, next bid ETB 10.
+      name: "Topup",
+      render: () => (
+        <Bar>
+          <StatusLine status="topup" balanceSantim={400} nextFeeSantim={1000} />
+        </Bar>
+      ),
+      check: (page) =>
+        expect(page.querySelector("[data-status] > p")?.textContent).toMatch(/ETB\s4 · .*ETB\s10$/),
+    },
+    {
+      // C9b: the drop's ladder of 10.
+      name: "AllUsed",
+      render: () => (
+        <Bar>
+          <StatusLine status="allUsed" maxBids={10} />
+        </Bar>
+      ),
+    },
+    {
+      // C9c: the daily limit, ETB 300.
+      name: "Daily",
+      render: () => (
+        <Bar>
+          <StatusLine status="daily" limitSantim={30000} />
+        </Bar>
+      ),
+      check: (page) =>
+        expect(page.querySelector("[data-status] > p")?.textContent).toMatch(/ETB\s300/),
+    },
+    {
+      // C9c for the monthly limit (F06a Q1).
+      name: "Monthly",
+      render: () => (
+        <Bar>
+          <StatusLine status="monthly" limitSantim={200000} />
+        </Bar>
+      ),
+      check: (page) =>
+        expect(page.querySelector("[data-status] > p")?.textContent).toMatch(/ETB\s2,000/),
+    },
+    {
+      // F06a Q2: DROP paused the drop.
+      name: "Paused",
+      render: () => (
+        <Bar>
+          <StatusLine status="paused" />
+        </Bar>
+      ),
+    },
+    {
+      // C8.
+      name: "Ended",
+      render: () => (
+        <Bar>
+          <StatusLine status="ended" />
+        </Bar>
+      ),
+    },
+    {
+      // C10.
+      name: "Offline",
+      render: () => (
+        <Bar>
+          <StatusLine status="offline" />
+        </Bar>
+      ),
+      check: (page) =>
+        expect(page.querySelector('[data-status="offline"] svg')).toHaveClass("text-offline"),
+    },
+  ]);
 });

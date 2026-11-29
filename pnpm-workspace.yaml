@@ -8,4 +8,4 @@ minimumReleaseAge: 1440
 
 # Dependency install scripts are blocked unless approved here. Approve only what the build needs.
 allowBuilds:
-  esbuild: true # Vite, Vitest and Storybook bundle with it; the script checks its platform binary
+  esbuild: true # Vite and Vitest bundle with it; the script checks its platform binary
