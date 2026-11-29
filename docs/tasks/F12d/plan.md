@@ -19,13 +19,13 @@ end clean.
 | id (source) | what | decision |
 |---|---|---|
 | F12a L2 | a REST drop read that fails for good leaves the room loading | **fix**: the room's offline/error state with Try again |
-| F12a Q6 | a visitor's failed by-code read on Help shows no error | **fix**: the existing error line with Try again |
+| F12a Q6 | a visitor's failed by-code read on Help shows no error | close (decided while building): F25b's review chose no fees answer without its numbers, and a test pins it |
 | F12a Q2 | an offline code lookup (`?code=`) shows the generic error, not G3 | **fix**: `useDropId` keeps the code; pages show offline |
 | F12c L1 | a silent socket's held deadline: the room says "result coming", My drops drops Bid back | **fix**: off before ended in the room; `useOverdue` trusts the socket's clock only while live |
 | F12c Q1 | RoomBar and PrizeCard outside any RoomBoundary | **fix**: wrapped, a test that a throwing part leaves the clock and Bid |
 | F12c D1, D2; free-entry design | Amharic splits: a time from its day part, a count from its noun; "max" from its amount | **fix**: no-break spaces |
 | free-entry design | the join sheet's last cost row has ~4 px bottom padding | **fix**: the rows' own padding |
-| free-entry money M3 | the waiting room's REST fallback isn't gated on `isRegistered` | **fix** |
+| free-entry money M3 | the waiting room's REST fallback isn't gated on `isRegistered` | close (decided while building): unreachable, the gate leaves the waiting room first |
 | F12c C1 | `/winners?q=` doesn't normalise the code (mock) | **fix**: `normalizeDropCode` |
 | F12c C5 | the mock's sign-up credits demo money with `money.demo` off | **fix** |
 | F12c SEC2 | the live-build check misses `ws://localhost`, `ws://[::1]` | **fix** |
