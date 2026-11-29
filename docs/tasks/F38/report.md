@@ -31,7 +31,7 @@
 |---|---|---|
 | 1 | MET | the two outputs above (empty) |
 | 2 | MET | the coverage table below; one break per component (Tests proven) |
-| 3 | `node_modules` MET (772M → 735M); `pnpm verify`: the final verify below | `du`, and the final verify |
+| 3 | MET | `node_modules` 772M → 735M; the final `pnpm verify` below |
 
 ## Self-review
 - Server, money, clock, idempotency, static export, privacy: not touched (no app code; tests only render components).
@@ -153,3 +153,7 @@ None.
 - F36 removes the 19 V1 components no app imports with their tests (the moved states included), and the V1 practice
   variants with `live.practiceBanner`/`practiceStatus`.
 - F21d's `owns` row in BACKLOG names `stories.test.tsx` and `.storybook/preview.tsx`, both gone (the PM's board).
+
+## Final verify (under the lock, 29 Nov, HEAD 510acab; main d6624de, unchanged since the branch)
+`pnpm verify`: PASS (exit 0), first run — e2e 31 passed (5.6s); 874 passed (4.4m); 2 passed (8.1s). Size
+unchanged (dev-only deps removed).
