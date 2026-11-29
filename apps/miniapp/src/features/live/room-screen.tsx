@@ -75,7 +75,7 @@ type Deps = Required<Omit<LiveRoomDeps, "topup">> & Pick<LiveRoomDeps, "topup">;
 const RUNNING = new Set<Snapshot["status"]>(["LIVE", "PAUSED"]);
 
 /**
- * `/drop/live?code=` or `?id=` (static export: read with `useSearchParams` inside `<Suspense>`). The exported HTML shows
+ * `/drop/live?code=`, an old `?id=` sent on to it (F41; static export: read with `useSearchParams` inside `<Suspense>`). The exported HTML shows
  * the loading state with the room's heading until the script runs.
  */
 export function LiveRoute(deps: LiveRoomDeps) {
@@ -98,7 +98,16 @@ function LiveFromUrl({ api = appApi, session = appSession, topup }: LiveRoomDeps
   }
   if (drop.kind !== "id") return <RoomNotFound />;
   // Another drop is another room: nothing of this one's state carries over.
-  return <RoomGate key={drop.id} dropId={drop.id} api={api} session={session} topup={topup} />;
+  return (
+    <RoomGate
+      key={drop.id}
+      dropId={drop.id}
+      code={drop.code}
+      api={api}
+      session={session}
+      topup={topup}
+    />
+  );
 }
 
 /**
@@ -123,7 +132,7 @@ const notJoinedOf = (live: LiveDrop) =>
  * Reads only what decides which screen shows (loading, offline, a way out, the room). The way out waits while a bid
  * of this user is in flight or its toast shows (F06b B8): "Too late." is seen before the result.
  */
-function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
+function RoomGate({ dropId, code, ...deps }: { dropId: string; code: string | null } & Deps) {
   const { settled, signedIn } = useSettledSession(deps.session);
   const drop = useQuery({ ...dropQuery(deps.api, dropId, signedIn), enabled: settled });
   // REST's word: SCHEDULED and not registered → the socket sends lifecycle messages only (0.13.0), no snapshot.
@@ -169,7 +178,8 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
         end: live.end?.type ?? null,
         notJoined,
         joinOpen: drop.data ? (drop.data.joinOpen ?? status === "LIVE") : null,
-        drop: { id: dropId, code: drop.data?.code ?? null },
+        // The page's own code until (or unless) the drop's read answers: every exit is by code (F41 L1).
+        drop: { id: dropId, code: drop.data?.code ?? code },
       });
   useEffect(() => {
     if (exit) router.replace(exit);

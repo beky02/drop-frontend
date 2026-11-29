@@ -23,3 +23,50 @@
 | `links.test.ts` "makes no link without a code, never one by id" | red before (an id link) |
 | `use-drop-id.test.ts` "an old ?id= link: …the same page by its ?code=", "…to no drop: not found", "…while offline: the lookup's offline error" | red before (the id kind, no replace) |
 | `links.test.ts` "no in-app link or e2e URL builds ?id=" | red with one e2e `?id=` URL put back |
+| `me.test.tsx` "a busy 503 on a switch goes again once after its Retry-After, with the same key, and lands (F41)" | red before (one request); red with the helper's busy check removed |
+| `handle-sheet.test.tsx` the rename's busy 503 test (F30e's) | red with the helper's busy check removed (it now guards the shared rule) |
+| `smart-button.test.ts`, `me.test.tsx`, `outbid-button.test.tsx` the claim and outbid links | red before (the links were by `?id=`) |
+| `room.test.tsx` "the drop's read failed: closed → still the result, by the page's code (F41 L1)" | red before the fix (no exit); red with the room's `?? code` undone |
+| `joined-screen.test.tsx` "the drop's read fails and the server doesn't list the user: Detail by the page's code, never Home (F41 Q1)" | red with You're in's `?? code` undone (Home) |
+| `wait-room.test.tsx` "the socket says LIVE before the drop's read answers: the room by the page's code once…" (L3 → F41 L2) | red with the waiting room's `?? code` undone (no room until the read) |
+| `use-drop-id.test.ts` "an old ?id= link on a path that would leave the app (//host)…" | red before the guard (resolving, a read sent) |
+| `use-drop-id.test.ts` the old link's "a render more replaces nothing again" | red before the once-per-target ref (replaced twice: a new router object) |
+| `claim.test.tsx` "G7's Call me again answered busy (503 + Retry-After): sent again once after it, with the same key (F41)" | green on the shared rule; the claim's busy test shows it red without it |
+| `links.test.ts` "no in-app link or e2e URL builds ?id=" (widened) | red with a `new URLSearchParams({ id: … })` line put in `lib/links.ts` |
+
+## Automated gate (lean, before the panel; HEAD 0676818)
+| check | result |
+|---|---|
+| `pnpm check` | PASS |
+| `pnpm build` | PASS |
+| `pnpm size` | PASS: 282.52 / 271.62 / 268.58 / 270.86 / 284.15 kB gzipped (limit 290) |
+| `pnpm build:mock` + `npx playwright test --project=static` | 912 passed, 2 failed: `wallet.spec.ts` transactions-open (am, en), the midnight flake below; `back.spec.ts` Me → Claim → Back and `old-links.spec.ts` pass |
+After the fixes: `pnpm check` PASS (miniapp 1,836 tests).
+
+## Review findings
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| L1 | live-clock (quality Q1 the same cause) | MAJOR | Every exit took the code from the drop's read only: a read pending or failed left the room with no exit on `closed`, and You're in sent a failed read Home | fixed: `useDropId()`'s `id` carries the page's own code; the room, waiting room, You're in, bid log and claim link by `drop.data?.code ?? code` |
+| Q1 | quality | MAJOR | You're in: a failed drop read → Home, never its read states | fixed with L1 (Detail by the page's code) |
+| L2 | live-clock | MINOR | A LIVE start waited a REST round trip | fixed with L1; the L3 test is back to "the room once, at once" |
+| L3 | live-clock | MINOR | Exit regexes accepted `(code\|id)=`; no failed-read exit test | fixed: `code=` only; the L1 test |
+| SEC1 | security | MINOR | The old-link redirect trusted `usePathname()` (`//host`) | fixed: a path of the app's own or not available, nothing read |
+| SEC2 | security | MINOR | `cardHref` built its own `?code=` | fixed: `dropHref` only |
+| Q7 | quality | MINOR | The old-link test didn't pin one replace | fixed: it caught a real double replace (a new router object); once per target now |
+| M1–M3, Q8 | money, quality | MINOR | Stale resend docstrings; the join's arrow unexplained | fixed |
+| M4, C2 | money, contract | MINOR | No Call me again busy test | fixed (the test above) |
+| C3, Q2 | contract, quality | MINOR | The grep test's dead exception, missed `app/`, narrow regex | fixed |
+| C4 | contract | MINOR | Two AC 2 callers without a proven row | fixed (rows above) |
+| Q3 | quality, contract | MINOR | Comments still said `?id=` | fixed |
+| Q5 | quality | MINOR | Unused `NO_SUCH_CODE`; older `codeOf` copies in `e2e/share.ts`, `e2e/bid-log.ts` | the constant removed; the older copies predate F41: follow-up |
+| Q6 | quality | MINOR | Me's busy test never showed "not before its Retry-After" | fixed (the suite's real timers kept: one count before the wait) |
+| Q4 | quality | MINOR | `dropHref` still takes `id`; `dropFromParams` returns `id` for `?id=` | follow-up: V1's `useV1DropId` still reads `?id=` until the unrouted V1 Detail goes |
+| Q9 | quality | MINOR | Home's "Don't show", the language change and SMS reminders (`PATCH /me/preferences`) resend a 429 only | follow-up: not among the five busy-503 copies the spec names |
+| C1 | contract | MINOR | The join declares `Busy`, not `KeyBusy` | no change: the same 503 `INTERNAL` + `Retry-After`; a note for drop-backend |
+Money and contract: PASS. Security: PASS. Notes: `live/use-bid.ts` keeps its own `busyDelayMs` (the bid is out of F41).
+
+## Gaps and follow-ups
+- `wallet.spec.ts` transactions-open fails in the first ~30 min after local midnight: the mock's bid rows are timed from
+  the real clock and split across two days. Not F41 (no wallet file changed); a fixed clock or rows timed from noon.
+- Q4, Q5's older copies, Q9 and C1 above.
+- AC 3's real-backend smoke: not run yet.

@@ -665,7 +665,7 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
     expect(app.client.getQueryState(queryKeys.drop(TV, true))?.isInvalidated).toBe(true);
   });
 
-  it("the socket says LIVE before the drop's read answers: no room by id; the room by its code once the read answers (review L3, F41)", async () => {
+  it("the socket says LIVE before the drop's read answers: the room by the page's code once, and not again once it does (review L3, F41 L2)", async () => {
     world();
     serve(fake, TV, [liveRoom(0, 1), youBefore()]);
     vi.setSystemTime(story.startedAtMs + 1_000);
@@ -673,7 +673,7 @@ describe("AC 2 — started routes to the live room once, with no waiting room af
     const held = new Promise<void>((resolve) => (release = resolve));
     await open({ delay: (path) => (path === `/drops/${TV}` ? held : undefined) });
     await run(50);
-    expect(navigation.replace.mock.calls).toEqual([]); // no code yet: never a link by id
+    expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?code=${dropCode(TV)}`]]); // the page's code, never the id
     release();
     await run(100);
     expect(navigation.replace.mock.calls).toEqual([[`/drop/live/?code=${dropCode(TV)}`]]);

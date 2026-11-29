@@ -78,13 +78,12 @@ describe("helpHref (I5, F34c)", () => {
 // the unrouted V1 Detail (it goes with its own backlog row), and the e2e test of an old shared link itself.
 describe("no in-app link or e2e URL builds ?id= (F41 AC 1)", () => {
   const APP = join(__dirname, "..");
+  const PAGES = join(__dirname, "../../app");
   const E2E = join(__dirname, "../../../../e2e");
-  const ALLOWED = [
-    "features/drop/detail-screen.tsx",
-    "features/join/join-sheets.tsx",
-    "old-links.spec.ts",
-  ];
-  const BUILDS_ID = /[?&]id=(\$\{|[0-9a-f]{8}-|demo-drop)/;
+  const ALLOWED = ["features/drop/detail-screen.tsx", "old-links.spec.ts"];
+  // A template or a literal id, a string joined to one, or the params built or set with one (review Q2).
+  const BUILDS_ID =
+    /[?&]id=(\$\{|[0-9a-f]{8}-|demo-drop)|[?&]id="\s*\+|URLSearchParams\(\{\s*id\b|\.(set|append)\("id"/;
   const files = (dir: string): string[] =>
     readdirSync(dir).flatMap((name) => {
       const path = join(dir, name);
@@ -93,7 +92,7 @@ describe("no in-app link or e2e URL builds ?id= (F41 AC 1)", () => {
     });
 
   it("finds none outside the named exceptions", () => {
-    const found = [...files(APP), ...files(E2E)].flatMap((path) =>
+    const found = [...files(APP), ...files(PAGES), ...files(E2E)].flatMap((path) =>
       ALLOWED.some((allowed) => path.endsWith(allowed))
         ? []
         : readFileSync(path, "utf8")

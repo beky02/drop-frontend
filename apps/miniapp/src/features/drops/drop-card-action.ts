@@ -21,11 +21,7 @@ export function cardHref(
   drop: Pick<Drop, "id" | "code">,
   query: Record<string, string> = {},
 ) {
-  if (drop.code) {
-    const params = new URLSearchParams({ code: drop.code, ...query });
-    return `${path}/?${params.toString()}`;
-  }
-  return dropHref(path, drop, query);
+  return dropHref(path, drop, query); // the one link builder: the code normalised, never overridden by the query
 }
 
 const isRunning = (drop: Drop) => drop.status === "LIVE" || drop.status === "PAUSED";

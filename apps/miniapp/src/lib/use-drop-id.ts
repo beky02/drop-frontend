@@ -12,15 +12,18 @@ import {
 } from "@drop/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { api as appApi } from "./api";
 import { readDropRef } from "./links";
 
 export type DropFromUrl =
   /** No `?id=` and no `?code=`: the page's own "no drop" view (V1 Fairness: its general page). */
   | { kind: "none" }
-  /** A drop id: from `?id=`, or a `?code=` resolved. */
-  | { kind: "id"; id: string }
+  /**
+   * A drop id: a `?code=` resolved, with that code (normalised), so a page links by it before its own read answers or
+   * when that read fails (F41 review L1); or, for V1 only, an `?id=` read as it is (`code: null`).
+   */
+  | { kind: "id"; id: string; code: string | null }
   /** A `?code=` being looked up: the page shows its loading state. */
   | { kind: "resolving" }
   /**
@@ -37,13 +40,13 @@ export type DropFromUrl =
 /** What the URL says, before a code is looked up. A valid `?id=` wins over a `?code=`. */
 type UrlRef =
   | { kind: "none" }
-  | { kind: "id"; id: string }
+  | { kind: "id"; id: string; code: null }
   | { kind: "code"; code: string }
   | { kind: "unavailable" };
 
 function urlRef(params: Pick<URLSearchParams, "get">): UrlRef {
   const ref = readDropRef(params);
-  if (ref) return { kind: "id", id: ref.id };
+  if (ref) return { kind: "id", id: ref.id, code: null };
   const id = params.get("id");
   const rawCode = params.get("code");
   if (id === null && rawCode === null) return { kind: "none" };
@@ -73,7 +76,7 @@ function useResolved(api: ApiClient) {
   });
   let drop: DropFromUrl;
   if (ref.kind !== "code") drop = ref;
-  else if (lookup.data) drop = { kind: "id", id: lookup.data.id };
+  else if (lookup.data) drop = { kind: "id", id: lookup.data.id, code: ref.code };
   else if (lookup.data === null) drop = { kind: "unavailable" };
   else if (lookup.isError) {
     const problem = toProblem(lookup.error).code;
@@ -94,23 +97,30 @@ function useOldLink(api: ApiClient, oldId: string | null): DropFromUrl {
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
+  // The new URL is a path of the app's own: one that would read as another host (`//host`, `/\host`) is not available,
+  // and nothing is read for it (F41 security SEC1).
+  const inApp = pathname.startsWith("/") && !/^\/[/\\]/.test(pathname);
   const read = useQuery({
     ...dropQuery(api, oldId ?? "", false),
-    enabled: oldId !== null,
+    enabled: oldId !== null && inApp,
     retryOnMount: false,
   });
   const code = read.data?.code ? normalizeDropCode(read.data.code) : null;
   let target: string | null = null;
-  if (code) {
+  if (code && inApp) {
     const next = new URLSearchParams({ code });
     for (const [name, value] of params)
       if (name !== "id" && name !== "code") next.append(name, value);
     target = `${pathname}?${next}`;
   }
+  // Once per target: a re-render (or a new router object) never replaces the page again (review Q7).
+  const replaced = useRef<string | null>(null);
   useEffect(() => {
-    if (target) router.replace(target);
+    if (!target || replaced.current === target) return;
+    replaced.current = target;
+    router.replace(target);
   }, [target, router]);
-  if (read.data && !code) return { kind: "unavailable" };
+  if (!inApp || (read.data && !code)) return { kind: "unavailable" };
   if (read.isError) {
     const problem = toProblem(read.error).code;
     if (problem === "NOT_FOUND") return { kind: "unavailable" };

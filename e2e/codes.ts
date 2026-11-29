@@ -10,6 +10,3 @@ export function codeOf(dropId: string): string {
   if (!code) throw new Error(`No fixture drop ${dropId} with a code`);
   return code;
 }
-
-/** A code no drop has: a link to it is the "not available" page. */
-export const NO_SUCH_CODE = "DR-ZZZZZ";

@@ -1,4 +1,4 @@
-// Test helpers for Detail and the join flow (F04b), never imported by app code: `/drop?id=` as the app mounts it —
+// Test helpers for Detail and the join flow (F04b), never imported by app code: `/drop?code=` as the app mounts it —
 // the app's QueryClient, I18nProvider, its hand-over rule, LocaleSync and SessionGate — against the shared mock API.
 // The copy as the app loads it (F21d, ./copy.tsx): `/drop`'s set, strict.
 import { FIXTURE_IDS } from "@drop/api/mocks";
@@ -41,7 +41,7 @@ export interface DetailOptions {
   strict?: boolean;
 }
 
-/** One page load of Detail (the caller sets `?id=` in its next/navigation mock first). */
+/** One page load of Detail (the caller sets `?code=` in its next/navigation mock first). */
 export async function renderDetail(
   boot: Parameters<typeof bootApp>[0] = {},
   {

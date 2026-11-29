@@ -1,4 +1,4 @@
-// Test helpers for the live room (F06a), never imported by app code: `/drop/live?id=` as the app mounts it — the
+// Test helpers for the live room (F06a), never imported by app code: `/drop/live?code=` as the app mounts it — the
 // app's API client and session, its QueryClient, its live store (the refetch after snapshots) on F05a's in-memory
 // fake live server, I18nProvider and SessionGate — against the shared mock API, called directly (no interception, so
 // fake timers drive everything). The copy as the app loads it (F21d, ./copy.tsx): `/drop/live`'s set unless the test
@@ -56,7 +56,7 @@ export interface LiveRoomOptions {
   mocked?: boolean;
 }
 
-/** One page load of the room (the caller sets `?id=` in its next/navigation mock first). */
+/** One page load of the room (the caller sets `?code=` in its next/navigation mock first). */
 export async function renderLiveRoom(
   fake: FakeLive,
   {

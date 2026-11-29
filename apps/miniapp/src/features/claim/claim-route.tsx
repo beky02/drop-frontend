@@ -1,7 +1,7 @@
 "use client";
 
-// The claim's three pages (F32b; routes.md H4–H6): `/claim`, `/claim/called`, `/claim/status`, each with `?code=` (or
-// `?id=` from today's links), read with `useDropId()` inside `<Suspense>` (static export). Each reads the winner's claim
+// The claim's three pages (F32b; routes.md H4–H6): `/claim`, `/claim/called`, `/claim/status`, each with `?code=` (an
+// old `?id=` link is sent on to it, F41), read with `useDropId()` inside `<Suspense>` (static export). Each reads the winner's claim
 // (`GET /awards/{dropId}`, every 30 s while it can still change) and the drop (its product), then shows its screen, or
 // replaces the URL with the page the claim belongs on (plan D1). Only the winner gets an answer: signed out, a 403 or a
 // link that isn't a drop all read "Only the winner can see this prize".
@@ -121,6 +121,7 @@ function FromUrl({
         key={drop.id}
         path={path}
         dropId={drop.id}
+        code={drop.code}
         screen={screen}
         api={api}
         session={session}
@@ -143,12 +144,14 @@ function FromUrl({
 function ClaimGate({
   path,
   dropId,
+  code,
   screen,
   api,
   session,
 }: {
   path: ClaimPath;
   dropId: string;
+  code: string | null;
   screen: (props: ClaimScreenProps) => ReactNode;
   api: ApiClient;
   session: Session;
@@ -171,7 +174,7 @@ function ClaimGate({
 
   const claim = award.data;
   const linkTo = (to: ClaimPath, query: Record<string, string> = {}) =>
-    dropHref(to, { id: dropId, code: drop.data?.code }, query) ?? BACK;
+    dropHref(to, { id: dropId, code: drop.data?.code ?? code }, query) ?? BACK; // the page's code until the read (F41 L1)
   // The page this claim belongs on, when it isn't this one (plan D1): replaced, so Back never returns to a stale form.
   const elsewhere = claim && !belongsOn(path, claim) ? pathFor(claim) : null;
   const target = elsewhere && drop.data ? linkTo(elsewhere, refused ? { refused: "1" } : {}) : null;

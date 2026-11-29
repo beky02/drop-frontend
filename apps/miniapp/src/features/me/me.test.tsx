@@ -142,8 +142,12 @@ describe("Me (F30a)", () => {
         m.handlers.unshift(m.scenario("preferences:INTERNAL", { once: true, retryAfterS: 1 })),
     });
     act(() => toggle("Drop alerts").click());
+    // Real timers (this suite's): the busy answer lands at once, and nothing goes again before its 1 s Retry-After.
+    await waitFor(() => expect(patches(mock)).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(patches(mock)).toHaveLength(1);
     await waitFor(() => expect(toggle("Drop alerts")).toHaveAttribute("aria-checked", "true"), {
-      timeout: 3000,
+      timeout: 4000,
     });
     const keys = patches(mock).map((entry) => entry.idempotencyKey);
     expect(keys).toHaveLength(2);

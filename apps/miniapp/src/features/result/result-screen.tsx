@@ -62,7 +62,7 @@ const PENDING_FAST_FOR_MS = 30_000;
 const inApp = (href: string | null): `/${string}` =>
   href !== null && href.startsWith("/") ? (href as `/${string}`) : "/drops/";
 
-/** `/drop/result?code=` or `?id=` (static export: read with `useSearchParams` inside `<Suspense>`). */
+/** `/drop/result?code=`, an old `?id=` sent on to it (F41; static export: read with `useSearchParams` inside `<Suspense>`). */
 export function ResultRoute(deps: ResultDeps) {
   return (
     <Suspense fallback={<ResultShell>{<ResultLoading />}</ResultShell>}>

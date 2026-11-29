@@ -496,6 +496,25 @@ describe("review fixes (F32b)", () => {
     expect(page.claim().status).toBe("CALLBACK_REQUESTED");
   });
 
+  // F41 review M4/C2: Call me again is a keyed write of the same rule: the busy answer goes again once with its key.
+  it("G7's Call me again answered busy (503 + Retry-After): sent again once after it, with the same key (F41)", async () => {
+    const page = await open("/claim/status", (mock) => {
+      confirmed("UNREACHABLE")(mock);
+      mock.handlers.unshift(mock.scenario("callback:INTERNAL", { once: true, retryAfterS: 2 }));
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Call me again" }));
+    const callbacks = () =>
+      page.sent
+        .filter((request) => request.path === `/awards/${won}/callback`)
+        .map((request) => request.idempotencyKey);
+    await run(1_000);
+    expect(callbacks()).toHaveLength(1); // not before its Retry-After
+    await run(1_500);
+    expect(callbacks()).toHaveLength(2);
+    expect(new Set(callbacks()).size).toBe(1);
+    expect(page.claim().status).toBe("CALLBACK_REQUESTED"); // the resend landed
+  });
+
   it("C1/Q1: G7's Call me again refused for the claim's state shows the notice", async () => {
     await open("/claim/status", (mock) => {
       confirmed("UNREACHABLE")(mock);

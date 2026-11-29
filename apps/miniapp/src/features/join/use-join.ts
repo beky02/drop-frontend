@@ -134,8 +134,8 @@ export function keepsJoinKey(error: unknown): boolean {
  * - `join()` is a tap on "Pay ETB 10 & join" or the re-join after a top-up: the kept key when this join is still open
  *   (in `sessionStorage` by drop id, so a reload on the way back from telebirr keeps it), else a new one, stored before
  *   it is sent. A tap while one is in flight does nothing.
- * - Resends with the same variables: once after a lost answer (NETWORK, `shouldRetryMutation`; the server replays its
- *   stored 201) and once after a 429 of at most 10 s (`Retry-After`). `retry()` is G3's and the generic error's "Try
+ * - Resends with the same variables, once (`resendKeyedWrite`): after no answer (the server replays its stored 201), a
+ *   429 or the busy 503 of at most 10 s (`Retry-After`). `retry()` is G3's and the generic error's "Try
  *   again": the same variables again, never a new key.
  * - The key is dropped on 200/201 and on a definitive refusal with no send open or on its way; kept otherwise
  *   ({@link keepsJoinKey}). A key a 200/201 ended is never written back by a later send, which only replays it.
@@ -241,6 +241,7 @@ export function useJoin(
     },
     // One resend after a lost answer, a short 429 or a short busy 503, with the same variables (the same key).
     retry: (failures, error) => !(error instanceof NotSent) && resendKeyedWrite(failures, error),
+    // An arrow, not the helper itself: its `error: unknown` would make TanStack infer this mutation's error as unknown.
     retryDelay: (failures, error) => keyedWriteResendDelayMs(failures, error),
     onError: (error, { action, as, attempts }) => {
       const seconds = error instanceof NotSent ? undefined : holdFor(error);

@@ -267,7 +267,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
     expect(navigation.replace).not.toHaveBeenCalled(); // C8's toast is read first (B8)
     await run(3_100);
     expect(navigation.replace).toHaveBeenCalledWith(
-      expect.stringMatching(/^\/drop\/result\/\?(code|id)=/),
+      expect.stringMatching(/^\/drop\/result\/\?code=/),
     );
   });
 
@@ -463,7 +463,7 @@ describe("the bid: one tap, one key, the server's answer (F06b)", () => {
       expect(navigation.replace).not.toHaveBeenCalled(); // the money toast is read first (8 s, A3)
       await run(1_100);
       expect(navigation.replace).toHaveBeenCalledWith(
-        expect.stringMatching(/^\/drop\/result\/\?(code|id)=/),
+        expect.stringMatching(/^\/drop\/result\/\?code=/),
       );
     });
 

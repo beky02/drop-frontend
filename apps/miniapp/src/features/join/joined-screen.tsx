@@ -1,6 +1,6 @@
 "use client";
 
-// C4 You're in (`/drop/joined?code=`, else `?id=`; the board V2Joined; F27c): where a pay join lands. It says only what
+// C4 You're in (`/drop/joined?code=`; the board V2Joined; F27c): where a pay join lands. It says only what
 // the server has said: "You're in!" and the entry paid wait for `GET /drops/{id}/me` answered after this page opened,
 // and the balance for `GET /wallet` answered after it opened (plan D2). The join's refetches go out fire and forget,
 // so the cache may still hold the reads from before the 201. The sub promises an SMS only when the player's drop
@@ -47,7 +47,7 @@ export interface JoinedDeps {
 const RUNNING = new Set<Schemas["DropStatus"]>(["LIVE", "PAUSED"]);
 const SOON = new Set<Schemas["DropStatus"]>(["SCHEDULED", "DRAFT"]);
 
-/** The route: the drop from the URL (`?code=` or `?id=`), read inside `<Suspense>` (static export). */
+/** The route: the drop from the URL (`?code=`; an old `?id=` link is sent on to it, F41), read inside `<Suspense>` (static export). */
 export function JoinedRoute(deps: JoinedDeps) {
   return (
     <Suspense fallback={<JoinedLoading />}>
@@ -60,7 +60,9 @@ function JoinedFromUrl({ api = appApi, session = appSession }: JoinedDeps) {
   const drop = useDropId(api);
   switch (drop.kind) {
     case "id":
-      return <JoinedScreen key={drop.id} id={drop.id} api={api} session={session} />;
+      return (
+        <JoinedScreen key={drop.id} id={drop.id} code={drop.code} api={api} session={session} />
+      );
     case "resolving":
       return <JoinedLoading />;
     case "error":
@@ -102,7 +104,17 @@ function useAnsweredHere<T>(
   return (query?.state.dataUpdateCount ?? 0) > since ? (data ?? null) : null;
 }
 
-function JoinedScreen({ id, api, session }: { id: string; api: ApiClient; session: Session }) {
+function JoinedScreen({
+  id,
+  code,
+  api,
+  session,
+}: {
+  id: string;
+  code: string | null;
+  api: ApiClient;
+  session: Session;
+}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { settled, signedIn } = useSettledSession(session);
@@ -121,12 +133,10 @@ function JoinedScreen({ id, api, session }: { id: string; api: ApiClient; sessio
   // The socket's word first (the server's own, as the waiting room reads it): a start the drop's re-read hasn't caught
   // up with still goes to the room (review L2).
   const status = live.status ?? drop.data?.status ?? null;
-  // Detail by the drop's own link once its read answered, so the page is replaced once (review Q4).
-  const detail = drop.data
-    ? (dropHref("/drop", drop.data) ?? "/")
-    : drop.isError
-      ? "/" // no drop read, no code to link it by (F41: never by id)
-      : null;
+  // Every way on by the drop's code: its read's, else the page's own, the same link either way, so the page is
+  // replaced once (review Q4); a failed read still goes to Detail, never Home (F41 Q1). No code (V1's `?id=` only): none.
+  const links = { code: drop.data?.code ?? code };
+  const detail = dropHref("/drop", links);
   const target = !settled
     ? null
     : !signedIn || (joined !== null && !joined.isRegistered)
@@ -134,10 +144,7 @@ function JoinedScreen({ id, api, session }: { id: string; api: ApiClient; sessio
       : joined === null || status === null
         ? null
         : RUNNING.has(status)
-          ? // The room by the drop's code, once its read answered (F41: never by id).
-            drop.data
-            ? (dropHref("/drop/live", drop.data) ?? "/")
-            : null
+          ? dropHref("/drop/live", links)
           : SOON.has(status)
             ? null
             : detail; // ended or cancelled: Detail's bar has the result

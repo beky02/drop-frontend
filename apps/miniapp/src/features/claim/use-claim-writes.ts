@@ -24,10 +24,9 @@ export type WriteOutcome = "done" | "invalidState" | "failed";
 type Status = Schemas["Claim"]["status"];
 
 /**
- * Both resends the contract allows: the first, once, when no answer came (a same-key retry replays the stored answer,
- * 0.11.0), and once after a short 429. The same variables, so the same key.
+ * F41's one rule: one resend with the same variables (the same key), after no answer (a same-key retry replays the
+ * stored answer, 0.11.0), a short 429 or the busy 503 (0.13.22's KeyBusy).
  */
-// F41's one rule: once, with the same key, after no answer, a short 429 or the busy 503 (0.13.22's KeyBusy).
 const retry = resendKeyedWrite;
 const retryDelay = keyedWriteResendDelayMs;
 

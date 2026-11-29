@@ -219,7 +219,7 @@ describe("You're in (C4, F27c AC 2)", () => {
     const first = await open(lgTv, { prepare: (mock) => joinedIn(mock, lgTv) });
     fireEvent.click(screen.getByRole("button", { name: "Invite a friend" }));
     expect(replace).toHaveBeenLastCalledWith(
-      expect.stringMatching(/^\/drop\/joined\/\?(code|id)=[^&]+&sheet=share$/),
+      expect.stringMatching(/^\/drop\/joined\/\?code=[^&]+&sheet=share$/),
       { scroll: false },
     );
     // The URL now says so: the sheet opens over You're in.
@@ -311,6 +311,12 @@ describe("You're in (C4, F27c AC 2)", () => {
       expect.stringMatching(/^\/welcome\?next=%2Fdrop%2Fjoined%2F/),
     );
     expect(title()).toBeNull();
+  });
+
+  it("the drop's read fails and the server doesn't list the user: Detail by the page's code, never Home (F41 Q1)", async () => {
+    await open(lgTv, { prepare: (mock) => void failing(mock, "drop:FORBIDDEN") });
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenLastCalledWith(`/drop/?code=${dropCode(lgTv)}`);
   });
 
   it("a drop that has ended → Detail, whose bar has the result (review Q3)", async () => {

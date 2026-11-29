@@ -13,8 +13,9 @@ preferences, which don't resend a busy answer today, get it too. Verify and sign
 ## Doc conflicts and decisions
 - **The helper's rule** (contract 0.4.0 RateLimited, 0.13.22 KeyBusy, CLAUDE.md rule 5): one resend, with the same
   variables (the same key), after no answer, a short 429, or the busy 503 (`INTERNAL` + `Retry-After` ≤ 10 s, matched on
-  status and code, never `detail`); a definitive answer ends the action. Limits/break gain the no-answer resend the
-  others have (a keyed write's replay is safe); the claim and preferences gain the busy resend.
+  status and code, never `detail`); a definitive answer ends the action. Limits/break and preferences keep their
+  rule of no resend after no answer (`resendAfterWait`: the lost answer is the user's to resend); the claim and
+  preferences gain the busy resend.
 - **Not in the helper:** the bid (its own window and TOO_LATE rules, not in F41's list), the welcome consent (its own
   bound), verify and sign-up (0.13.25: never retry once the first answer arrived).
 - **Lane B:** F30e owns `features/me/**` and is in its final verify. Preferences (`features/me/use-save-preference.ts`),
