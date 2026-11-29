@@ -14,25 +14,31 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { findMockCode } from "../../scripts/api-mode.mjs";
 
 export const TEMPLATE = join(dirname(fileURLToPath(import.meta.url)), "miniapp.conf.template");
 export const MARKER = "# @script-hashes@";
 
-const HOST = String.raw`(\*\.)?[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*(:\d{1,5})?`;
+const LABELS = String.raw`[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*(:\d{1,5})?`;
+/** A wildcard covers subdomains of a name with at least two labels (`*.cdn.drop.et`, never `*.et`). */
+const WILDCARD = String.raw`\*\.[A-Za-z0-9-]+\.[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*(:\d{1,5})?`;
 const LOCAL = /^(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
 /** Plain http and ws only to this machine (a test run); a deployment is https and wss. */
-const origin = (schemes, insecure) => (value) => {
-  const match = new RegExp(String.raw`^(${schemes}|${insecure})://(${HOST})$`).exec(value);
-  return Boolean(match) && (match[1] === schemes || LOCAL.test(match[2]));
-};
+const origin =
+  (schemes, insecure, { wildcard = false } = {}) =>
+  (value) => {
+    const host = wildcard ? `${WILDCARD}|${LABELS}` : LABELS;
+    const match = new RegExp(String.raw`^(${schemes}|${insecure})://(${host})$`).exec(value);
+    return Boolean(match) && (match[1] === schemes || LOCAL.test(match[2]));
+  };
 const list = (one) => (value) => value.split(" ").every(one);
 
-/** The four origins (README.md): what each may hold. */
+/** The four origins (README.md): what each may hold. Only the image hosts may use a wildcard (a CDN's names). */
 export const VARIABLES = {
   DROP_API_ORIGIN: origin("https", "http"),
   DROP_WS_ORIGIN: origin("wss", "ws"),
-  DROP_IMAGE_ORIGINS: list(origin("https", "http")),
-  // The telebirr WebView's framing: 'none' when it loads the page top level, else the origins that frame it.
+  DROP_IMAGE_ORIGINS: list(origin("https", "http", { wildcard: true })),
+  // The telebirr WebView's framing: 'none' when it loads the page top level, else the exact origins that frame it.
   DROP_FRAME_ANCESTORS: (value) =>
     value === "'none'" || list((one) => one === "'self'" || origin("https", "http")(one))(value),
 };
@@ -87,7 +93,7 @@ export function scriptHashes(outDir) {
 /** The map's lines for `scriptHashes`' result. */
 export function mapLines(pages, indent = "    ") {
   return Object.entries(pages).map(([uri, hashes]) => {
-    if (/["\\\s;{}]/.test(uri)) throw new Error(`render.mjs: a page name nginx can't key: ${uri}`);
+    if (/["\\\s;{}$]/.test(uri)) throw new Error(`render.mjs: a page name nginx can't key: ${uri}`);
     return `${indent}"${uri}" "${hashes.join(" ")}";`;
   });
 }
@@ -97,11 +103,19 @@ export function substitute(template, values) {
   const names = Object.keys(VARIABLES)
     .map((name) => `\${${name}}`)
     .join(" ");
-  return execFileSync("envsubst", [names], {
-    input: template,
-    encoding: "utf8",
-    env: { PATH: process.env.PATH ?? "", ...values },
-  });
+  try {
+    return execFileSync("envsubst", [names], {
+      input: template,
+      encoding: "utf8",
+      env: { PATH: process.env.PATH ?? "", ...values },
+    });
+  } catch (error) {
+    if (error?.code === "ENOENT")
+      throw new Error(
+        "render.mjs: envsubst isn't installed (GNU gettext: gettext-base, or brew install gettext)",
+      );
+    throw error;
+  }
 }
 
 /** The rendered conf: the template with the four origins and the pages' script hashes. */
@@ -109,11 +123,19 @@ export function render({ template = readFileSync(TEMPLATE, "utf8"), env, outDir 
   const values = checkEnv(env);
   const marker = template.split("\n").find((line) => line.trim() === MARKER);
   if (!marker) throw new Error(`render.mjs: the template has no "${MARKER}" line`);
+  // Never the mock build: its worker, fixtures and test bridge must not reach a deployment (security review SEC4).
+  const mock = findMockCode(outDir);
+  if (mock.workers.length > 0 || mock.markers.length > 0)
+    throw new Error(
+      `render.mjs: ${outDir} is a mock build (${[...mock.workers, ...mock.markers].slice(0, 3).join(", ")}): build it live`,
+    );
   const pages = scriptHashes(outDir);
   if (!pages["/index.html"])
     throw new Error(`render.mjs: ${outDir} has no index.html with inline scripts`);
   const indent = marker.slice(0, marker.indexOf("#"));
-  const conf = substitute(template, values).replace(marker, mapLines(pages, indent).join("\n"));
+  // A function: a replacement string would read `$&` and friends.
+  const lines = mapLines(pages, indent).join("\n");
+  const conf = substitute(template, values).replace(marker, () => lines);
   const left = /\$\{[^}]*\}/.exec(conf);
   if (left) throw new Error(`render.mjs: ${left[0]} is left in the conf`);
   return conf;

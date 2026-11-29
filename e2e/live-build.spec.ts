@@ -83,8 +83,9 @@ test.describe("live build", () => {
 
 // F39 AC 2 (F36 SEC1): the deploy's CSP on the build it ships. The conf is rendered for this very `out/` (its per-page
 // script hashes; deploy/nginx/render.mjs) with this build's API as the origin, and every route's page is served with the
-// header nginx would send for the file it serves. The browser then reports any script, style, font, image or request
-// the CSP would block: none may be (a CSP too tight is a blank app in production).
+// header nginx would send for the file it serves. The browser then reports anything the CSP blocks on a signed-out
+// first load: the page's inline and chunk scripts, its styles and font, and the public API reads (a CSP too tight is a
+// blank app in production). Product images, the live socket and the sheets aren't loaded here (no backend).
 const OUT = resolve("apps/miniapp/out");
 const API = new URL(process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/v1").origin;
 
@@ -134,8 +135,48 @@ async function underDeployCsp(page: Page, cspFor: (uri: string) => string) {
   });
 }
 
+/** The page's CSP violations, as the init script above collected them. */
+const violations = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __cspViolations: string[] }).__cspViolations);
+
 test.describe("live build under the deploy's CSP (F39)", () => {
-  const cspFor = deployCsp();
+  // Rendered once the tests run, not while Playwright collects the file (a throw would take down the other tests).
+  let cspFor: (uri: string) => string = () => {
+    throw new Error("not rendered");
+  };
+  test.beforeAll(() => {
+    cspFor = deployCsp();
+  });
+
+  test("the check catches a violation: Home with its hashes taken away reports its blocked inline scripts", async ({
+    page,
+  }) => {
+    await underDeployCsp(page, (uri) => cspFor(uri).replace(/ 'sha256-[^']+'/g, ""));
+    await page.goto("/");
+    await page.waitForLoadState("load");
+    expect((await violations(page)).some((line) => line.startsWith("script-src-elem inline"))).toBe(
+      true,
+    );
+  });
+
+  test("the not-found page (nginx's error_page for every unknown path) boots with no CSP violation", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("console", (message) => {
+      if (message.type() === "error" && !/404 \(Not Found\)/.test(message.text()))
+        errors.push(message.text());
+    });
+    await underDeployCsp(page, cspFor);
+    await page.route(/\/v1\/config$/, (api) =>
+      api.fulfill({ json: defaultConfig(), headers: { "Access-Control-Allow-Origin": "*" } }),
+    );
+    await page.goto("/no-such-page/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await violations(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
 
   test("a page's scripts are its own file and its hashes: never 'unsafe-inline' or 'unsafe-eval'", () => {
     const scriptSrc = (csp: string) => /script-src ([^;]*);/.exec(csp)![1]!.trim().split(/\s+/);
@@ -174,14 +215,11 @@ test.describe("live build under the deploy's CSP (F39)", () => {
         : route.path === "/login/code" || route.path === "/signup"
           ? login
           : route;
-      // Drawn and hydrated: the heading is React's, after the inline scripts ran.
+      // Hydrated: a protected route's redirect to A1 is the app's own script, after the inline ones ran.
+      if (protectedRoute) await expect(page).toHaveURL(/\/welcome\/\?next=/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(lands, "en"));
       await page.waitForLoadState("networkidle");
-      expect(
-        await page.evaluate(
-          () => (window as unknown as { __cspViolations: string[] }).__cspViolations,
-        ),
-      ).toEqual([]);
+      expect(await violations(page)).toEqual([]);
       expect(errors).toEqual([]);
     });
   }

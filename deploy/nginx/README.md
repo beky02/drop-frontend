@@ -17,8 +17,10 @@ It needs Node and `envsubst` (GNU gettext; `gettext-base` on Debian and Ubuntu).
 ## The four origins
 
 None has a default: the render fails, and writes nothing, if one is unset or empty, or isn't a space-separated list of
-origins (a `;`, a quote, a path or a `*` is refused). `https` and `wss` only; `http` and `ws` only for `localhost` or
-`127.0.0.1` (a test run).
+origins (a `;`, a quote, a path or a bare `*` is refused). `https` and `wss` only; `http` and `ws` only for `localhost`
+or `127.0.0.1` (a test run). Only the image hosts may use a wildcard, and only under a name of two labels
+(`https://*.cdn.drop.et`, never `https://*.et`). The render also refuses a mock build (its worker, or the mock's code in
+a chunk): build with `pnpm build`.
 
 | variable | goes into | example | why it is allowed |
 |---|---|---|---|
@@ -39,7 +41,9 @@ On every location (nginx drops inherited `add_header` where a location sets its 
   `'unsafe-eval'`; `style-src-elem 'self'` and `style-src-attr 'unsafe-inline'` (two pages carry one inline `style`
   attribute; `style-src 'self' 'unsafe-inline'` is the fallback for a WebView without CSP 3); `img-src 'self'` and the
   image origins; `font-src 'self'` (Inter is self-hosted); `connect-src 'self'` (the route payloads) with the API and
-  the socket; `object-src 'none'`; `base-uri 'none'`; `form-action 'self'`; `frame-ancestors` as above.
+  the socket; `object-src`, `worker-src` and `frame-src 'none'` (no plugin, worker or frame); `base-uri 'none'`;
+  `form-action 'none'` (every form is React's: a native post would put its fields in a URL); `frame-ancestors` as
+  above.
 - `X-Content-Type-Options: nosniff`.
 - `Referrer-Policy: strict-origin-when-cross-origin`.
 - `Permissions-Policy`: the accelerometer, camera, geolocation, gyroscope, magnetometer, microphone, payment and USB

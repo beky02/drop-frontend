@@ -8,6 +8,7 @@ import {
   checkEnv,
   hashSource,
   inlineScripts,
+  mapLines,
   render,
   scriptHashes,
 } from "../deploy/nginx/render.mjs";
@@ -108,6 +109,11 @@ describe("the four origins (no defaults: the deploy fails if one is unset)", () 
     ["DROP_FRAME_ANCESTORS", "'none' https://h5.telebirr.example"], // 'none' stands alone
     ["DROP_FRAME_ANCESTORS", "*"],
     ["DROP_FRAME_ANCESTORS", "$uri"],
+    // A wildcard only for the image hosts, and only under a name of two labels (security review SEC1).
+    ["DROP_FRAME_ANCESTORS", "https://*.ethiotelecom.et"],
+    ["DROP_API_ORIGIN", "https://*.drop.et"],
+    ["DROP_WS_ORIGIN", "wss://*.drop.et"],
+    ["DROP_IMAGE_ORIGINS", "https://*.et"],
   ])("%s = %s is refused", (name, value) => {
     expect(() => checkEnv({ ...EXAMPLE, [name]: value })).toThrow(name);
   });
@@ -179,11 +185,34 @@ describe("the rendered conf", () => {
       "font-src": ["'self'"],
       "connect-src": ["'self'", "https://api.drop.et", "wss://api.drop.et"],
       "object-src": ["'none'"],
+      "worker-src": ["'none'"], // the live build registers none
+      "frame-src": ["'none'"],
       "base-uri": ["'none'"],
-      "form-action": ["'self'"],
+      "form-action": ["'none'"], // every form is React's: a native post would put its fields in a URL
       "frame-ancestors": ["'none'"],
     });
     expect(csp).not.toMatch(/unsafe-eval|strict-dynamic|\s\*(\s|;|$)/);
+  });
+
+  it("a mock build is refused: its worker, or a chunk with the mock's code (security review SEC4)", () => {
+    for (const [file, text] of [
+      ["mockServiceWorker.js", "self.addEventListener('fetch', () => {})"],
+      [join("_next", "static", "mock.js"), "window.__dropMocks = {}"],
+    ]) {
+      writeFileSync(join(out, file), text);
+      try {
+        expect(() => conf(), file).toThrow("is a mock build");
+      } finally {
+        rmSync(join(out, file));
+      }
+    }
+    expect(() => conf()).not.toThrow();
+  });
+
+  it("a page name nginx can't key (a quote, a space or a `$`) is refused, never written into the map", () => {
+    for (const uri of ['/a"b/index.html', "/a b/index.html", "/$uri/index.html"]) {
+      expect(() => mapLines({ [uri]: ["'sha256-x'"] }), uri).toThrow("can't key");
+    }
   });
 
   it("an export without Home's inline scripts, or a template without the map's line, is refused", () => {
@@ -222,6 +251,13 @@ describe("the deploy's command", () => {
       const done = run(EXAMPLE, dest);
       expect(done.status, done.stderr).toBe(0);
       expect(readFileSync(dest, "utf8")).toBe(conf());
+      // Without envsubst on the PATH it says what to install (review Q10).
+      const missing = spawnSync(process.execPath, ["deploy/nginx/render.mjs", out, dest], {
+        encoding: "utf8",
+        env: { PATH: "", ...EXAMPLE },
+      });
+      expect(missing.status).toBe(1);
+      expect(missing.stderr).toContain("envsubst isn't installed");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

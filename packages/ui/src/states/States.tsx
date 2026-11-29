@@ -5,16 +5,9 @@ import { useFormatDate, useFormatEtb, useT } from "@drop/i18n";
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { Button } from "../button/Button";
 import { cx } from "../cx";
+import { CloseIcon } from "../kit/icons";
 import { NO_TIME, useNow } from "../hooks/use-now";
-import {
-  AlertIcon,
-  BellIcon,
-  DropsIcon,
-  LockIcon,
-  PauseIcon,
-  PhoneMissedIcon,
-  WifiOffIcon,
-} from "../icons";
+import { BellIcon, DropsIcon, LockIcon, PauseIcon, PhoneMissedIcon, WifiOffIcon } from "../icons";
 import { Sheet, SheetRows } from "../sheet/Sheet";
 
 /**
@@ -55,6 +48,8 @@ export type StatesProps =
       open: boolean;
       onClose: () => void;
       amountSantim: number;
+      /** The server's balance (`GET /wallet`), unchanged by the failed top-up: its row is left out until it is known. */
+      balanceSantim?: number | null;
       /** "Try again · ETB 100"; left out where no top-up may be ordered now (the live room's final phase). */
       onRetry?: () => void;
       retryBusy?: boolean;
@@ -126,7 +121,6 @@ type Props<S extends StatesProps["state"]> = Omit<Extract<StatesProps, { state: 
 const TONES = {
   neutral: "bg-line-soft text-text-3",
   offline: "bg-line-soft text-text-3",
-  danger: "bg-red-tint text-red",
   pause: "bg-indigo-tint text-indigo-2",
   warning: "bg-amber-tint text-amber-text",
 } as const;
@@ -298,6 +292,7 @@ function PaymentFailed({
   open,
   onClose,
   amountSantim,
+  balanceSantim = null,
   onRetry,
   retryBusy = false,
   onChangeAmount,
@@ -306,16 +301,22 @@ function PaymentFailed({
   const t = useT();
   const etb = useFormatEtb();
   const amount = etb(amountSantim);
+  const rows = [{ label: t("states.amount"), value: amount }];
+  if (balanceSantim !== null) rows.push({ label: t("common.balance"), value: etb(balanceSantim) });
   return (
     <Sheet
       open={open}
       onClose={onClose}
       returnFocus={returnFocus}
       title={
-        <span className="flex flex-col items-center gap-3 text-center">
-          <StateIcon tone="danger">
-            <AlertIcon className={BIG_ICON} />
-          </StateIcon>
+        // The States board's G4 (F39): a 56 px red-tint circle with a cross, the title and body from the start.
+        <span className="flex flex-col items-start gap-3.5">
+          <span
+            aria-hidden="true"
+            className="flex size-14 items-center justify-center rounded-full bg-red-tint text-red"
+          >
+            <CloseIcon className="size-6.5" />
+          </span>
           {t("states.pfTitle")}
         </span>
       }
@@ -331,9 +332,9 @@ function PaymentFailed({
       }
       secondary={{ label: t("states.change"), onClick: onChangeAmount }}
     >
-      <p className="text-center text-v2-para text-balance text-text-3">{t("states.pfBody")}</p>
-      <div className="mt-4">
-        <SheetRows rows={[{ label: t("states.amount"), value: amount }]} />
+      <p className="text-v2-para text-text-2">{t("states.pfBody")}</p>
+      <div className="mt-3.5">
+        <SheetRows rows={rows} />
       </div>
     </Sheet>
   );
@@ -390,7 +391,7 @@ function OnBreak({
       {!hasEnd ? null : serverOffsetMs === null ? (
         <p
           data-break-end
-          className="mt-6 w-full rounded-lg bg-white px-4 py-3 text-v2-title text-balance text-indigo"
+          className="mt-3 w-full rounded-lg bg-white px-4 py-3 text-v2-title text-balance text-indigo ring-1 ring-line"
         >
           {t(excluded ? "states.excludedEndsAt" : "states.breakEndsAt", {
             time: formatDate(breakUntil, "startsAt"),
@@ -442,7 +443,7 @@ function BreakCountdown({
   }, [left]);
 
   return (
-    <div data-countdown className="mt-6 w-full rounded-lg bg-white px-4 py-3">
+    <div data-countdown className="mt-3 w-full rounded-lg bg-white px-4 py-3 ring-1 ring-line">
       <p id={labelId} className="text-caption text-text-3">
         {label}
       </p>

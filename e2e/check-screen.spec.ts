@@ -207,6 +207,14 @@ test.describe("en (motion on)", () => {
         "the kit's centred button",
       ],
       [
+        `<button style="display:flex;flex-direction:column;align-items:center;width:80px;min-height:48px"><span aria-hidden="true">★</span>${LONG}</button>`,
+        "an icon over its label",
+      ],
+      [
+        `<label style="display:inline-flex;justify-content:center;width:80px;min-height:48px"><input type="radio" name="c" style="width:1px;height:1px;opacity:0">${LONG}</label>`,
+        "a radio chip",
+      ],
+      [
         `<a href="/x" style="display:flex;justify-content:center;width:80px;min-height:48px">${LONG}</a>`,
         "a link drawn as a button",
       ],
@@ -222,16 +230,38 @@ test.describe("en (motion on)", () => {
       await page.setContent(html(body));
       expect(await failures(page, testInfo), why).toEqual(only("labelLines", "lines"));
     }
+    // A link in a centred sentence isn't a label, however it wraps (only the touch-target rule speaks of it).
+    await page.setContent(
+      html(`<p style="text-align:center;width:120px">Read <a href="/x">${LONG}</a> first.</p>`),
+    );
+    expect(
+      (await failures(page, testInfo)).filter((line) => line.startsWith(RULES.labelLines)),
+      "a link in a sentence",
+    ).toEqual([]);
+    // Exactly three lines fail, and say so.
+    await page.setContent(html(`<button style="width:200px">Join<br>this<br>drop</button>`));
+    expect(await failures(page, testInfo), "three lines").toEqual(
+      only("labelLines", "takes 3 lines"),
+    );
     for (const [body, why] of [
-      [`<button style="width:200px">Join this drop now</button>`, "one or two lines"],
+      [`<button style="width:200px">Join this drop now</button>`, "one line"],
+      // Exactly two lines pass: rows from several text nodes on one line count once (the limit is 2, not 1).
+      [
+        `<button style="width:200px"><span>Join</span> <span>· ETB 10</span><br>now</button>`,
+        "two lines",
+      ],
       [
         `<a href="/x" style="display:block;width:150px"><h2>Title</h2><p>${LONG}, and it wraps over several lines inside a card.</p></a>`,
         "a card link",
       ],
       // A row that is a button (H2's folded rows, Help's chat card): content from the start, not a centred label.
       [
-        `<button style="display:flex;width:200px;min-height:48px;align-items:center;text-align:start"><span><b>Bids #1–4 · Galaxy A17</b><br>Yesterday, 12:08 AM · four bids</span></button>`,
-        "a row button",
+        `<button style="display:flex;width:200px;min-height:48px;align-items:center"><span><b>Bids #1–4 · Galaxy A17</b><br>Yesterday, 12:08 AM<br>four bids</span></button>`,
+        "a row button (flex)",
+      ],
+      [
+        `<button style="display:block;width:200px;min-height:48px;text-align:start"><b>Bids #1–4 · Galaxy A17</b><br>Yesterday, 12:08 AM<br>four bids</button>`,
+        "a row button (block)",
       ],
     ]) {
       await page.setContent(html(body));

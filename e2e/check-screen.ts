@@ -304,12 +304,18 @@ function inspect({ locale, width, namespaces, demoTab, phone, allowedNumbers }: 
   // visible text takes. A row or a card that is a button or a link (content from the start: a title over its lines,
   // H2's folded rows, Help's chat card) isn't a label.
   const ALWAYS_LABELS = "[role=tab], nav a[href]";
-  const CONTROLS = "button, [role=button], [role=radio], [role=menuitem], [role=option], a[href]";
+  const CONTROLS =
+    "button, [role=button], [role=radio], [role=menuitem], [role=option], a[href], label:has(> input[type=radio])";
+  const centre = (value: string) => /(^|\s)center$/.test(value);
+  /** Content centred on the line's axis: a row flex's justify, a column flex's align, a grid's, else text-align. */
   const centred = (el: Element) => {
     const style = getComputedStyle(el);
-    return /flex/.test(style.display)
-      ? /(^|\s)center$/.test(style.justifyContent)
-      : style.textAlign === "center";
+    if (style.display === "inline") return false; // a link in a sentence
+    if (/flex/.test(style.display))
+      return centre(/column/.test(style.flexDirection) ? style.alignItems : style.justifyContent);
+    if (/grid/.test(style.display))
+      return centre(style.justifyItems) || centre(style.justifyContent);
+    return style.textAlign === "center";
   };
   const labelLike = (el: Element) =>
     el.matches(ALWAYS_LABELS) || (el.matches(CONTROLS) && centred(el));

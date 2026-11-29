@@ -15,12 +15,23 @@ describe("Skeleton (kit)", () => {
   });
 
   it.each([
-    ["card", 3],
     ["row", 3],
     ["line", 1],
   ] as const)("%s: its blocks", (variant, count) => {
     const { container } = renderIntl(<Skeleton variant={variant} />);
     expect(blocks(container)).toHaveLength(count);
+  });
+
+  it("card: the States board's G1 card, a 112 px photo well over a 60 % and an 80 % bar (F39)", () => {
+    const { container } = renderIntl(<Skeleton variant="card" />);
+    const card = root(container).firstElementChild as HTMLElement;
+    expect(card).toHaveClass("overflow-hidden", "rounded-v2-btn", "bg-white");
+    const [well, bars] = [...card.children] as HTMLElement[];
+    expect(well).toHaveClass("h-28", "bg-line");
+    expect([...bars!.children].map((bar) => bar.className)).toEqual([
+      expect.stringContaining("w-3/5"),
+      expect.stringContaining("w-4/5"),
+    ]);
   });
 
   it("count stacks that many", () => {

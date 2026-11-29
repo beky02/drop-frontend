@@ -1,7 +1,7 @@
 import { cx } from "../../cx";
 
 type SkeletonProps = {
-  /** A drop card (stage + two lines), a list row (icon tile + two lines) or one text line. */
+  /** A drop card (photo + two lines), a list row (icon tile + two lines) or one text line. */
   variant?: "card" | "row" | "line";
   /** How many to stack (a list of rows). */
   count?: number;
@@ -12,12 +12,15 @@ type SkeletonProps = {
 const BLOCK = "bg-line-soft";
 
 function Shape({ variant, className }: { variant: "card" | "row" | "line"; className?: string }) {
+  // The States board's G1 card (F39; the only skeleton a board draws): a 112 px photo well, then two round bars.
   if (variant === "card")
     return (
-      <div className={cx("rounded-v2-card bg-white p-s-5 shadow-card", className)}>
-        <div className={cx(BLOCK, "h-40 rounded-md")} />
-        <div className={cx(BLOCK, "mt-s-5 h-5 w-2/3 rounded-xs")} />
-        <div className={cx(BLOCK, "mt-s-3 h-4 w-1/2 rounded-xs")} />
+      <div className={cx("overflow-hidden rounded-v2-btn bg-white", className)}>
+        <div className="h-28 bg-line" />
+        <div className="flex flex-col gap-2 p-3">
+          <div className="h-3.5 w-3/5 rounded-full bg-line" />
+          <div className={cx(BLOCK, "h-3 w-4/5 rounded-full")} />
+        </div>
       </div>
     );
   if (variant === "row")

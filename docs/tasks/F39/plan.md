@@ -38,10 +38,14 @@ offline and loading states match the States board.
 - **D7 HSTS** stays at the load balancer (TDD §8.2; the conf's own comment).
 - **D8 What "the States board" covers (F36 D2):** the shared G-states (`States.tsx`) and the generic error take the
   board's look: the 88 px icon circle on line-soft (the tones as drawn), the 22/30 title, the body in `text-2`, 12 px
-  between them and 20 px to the buttons, Offline's dark retry, G1's card (a 112 px photo well, two bars). Two blocks
-  keep their own boards: the kit's `EmptyState` is DesignSystem2's list empty (72 px, H3), and Home's loading is the
-  kit's `Skeleton` (DesignSystem2); G1's whole-screen skeleton draws V1's header tiles, which V2 Home doesn't have.
-  No screen shows the shared G2 now (Home has V2's own empty block).
+  between them and 20 px to the buttons, Offline's dark retry, G1's card (a 112 px photo well, two bars), G4's own
+  56 px start-aligned block. The kit's `EmptyState` keeps DesignSystem2's list empty (72 px, H3). Home's loading keeps
+  its own composition (two kit `Skeleton` cards): G1's whole-screen skeleton draws V1's header tiles, which V2 Home
+  doesn't have.
+  No screen shows the shared G2 now (Home has V2's own empty block), nor G5 (V2 Detail's bar says a closed drop; the
+  shared G5 is drawn only by V1's unrouted Detail). After design-match (F39 review D3) the kit's `Skeleton` card is G1's
+  card too: G1 is the only skeleton a board draws (DesignSystem2 draws none); Home keeps its slow line above the cards,
+  where it is seen (Home's review D3), not under them as G1 draws it.
 - **D9 The label rule (found running it):** a full-width row or card that is a button (H2's folded rows, Help's chat
   card) holds content, not a label; the rule counts tabs, nav links, and controls whose content is centred (the kit's
   `Button`, chips). An inline box can't clip (`overflow` doesn't apply), so the cut-off rule skips it (the bid log's
@@ -64,16 +68,17 @@ offline and loading states match the States board.
     payment=(), usb=()` (the app uses none of them; Web Share and Web Audio aren't gated).
 - **States (`packages/ui/src/states/States.tsx`, `apps/miniapp/src/components/generic-error.tsx`):** the board's
   88 px icon circle (line-soft, text-3; the tones as drawn), 22/30 title, body in `text-2`, the board's spacing,
-  Offline's dark retry, the loading card; the kit's `EmptyState` checked against the board's G2.
+  Offline's dark retry, G4's own 56 px block with the Balance row, the loading card (also the kit's `Skeleton` card);
+  the kit's `EmptyState` keeps DesignSystem2's look (D8).
 
 ## Screens and states
 The states are reached by their areas' specs, each through `checkScreen()` in en and am at 360 × 800 (no new spec).
 | frame | route or sheet | state | how a test reaches it | screenshot |
 |---|---|---|---|---|
-| States G1 (its card) | Detail, the room, My limits | loading | held reads | `detail-loading-*`, `limits-loading-*` |
+| States G1 (its card) | Home, Detail, the room | loading, slow | held reads | `home-loading-*`, `home-slow-*`, `detail-loading-*`, `live-loading-*` |
 | States G3 | Home, every list | offline | `*:NETWORK` | `home-offline-{en,am}`, `wallet-offline-*` |
 | States G4 | top-up sheet | payment failed | `topup.ts` `failed` | `topup-failed-{en,am}` |
-| States G5 | join sheet | joining closed | `detail.ts` `closed` | `join-closed-{en,am}` |
+| States G5 | (none) | joining closed | not routed in V2: only V1 Detail (`detail-screen.tsx`, unrouted, F04g) draws it; V2 Detail says it in its bar (`join-closed-{en,am}`) | — |
 | States G6 | My limits | on a break, excluded | `settings.ts` | `limits-on-break-{en,am}`, `limits-excluded-{en,am}` |
 | States G7 | H6 | unreachable | `claim.ts` | `claim-unreachable-{en,am}` |
 | (generic error, the G-states' layout) | any read refused | error | `*:FORBIDDEN` | `home-error-{en,am}` and the areas' `*-error-*` |
@@ -85,6 +90,8 @@ Every other `checkScreen()` state runs the two new rules.
 - `scripts/nginx-conf.test.mjs`: the template, the variables, the map (root vitest runs `scripts/**`).
 - `packages/ui/src/states/States.tsx`, `apps/miniapp/src/components/generic-error.tsx`; the kit's empty state if the
   board needs it.
+- `packages/ui/src/kit/skeleton/Skeleton.tsx` (the kit's loading piece: G1's card, review D3);
+  `apps/miniapp/src/features/topup/topup-sheet.tsx` (G4's state call: the server's balance for its Balance row, D1).
 - The screens the new rules flag, their layout only: `apps/miniapp/src/features/my-drops/my-drops-screen.tsx` (a
   finished card's date was cut off beside a long chip: it now goes under the chip, whole).
 - **Outside the spec's `owns`:** `e2e/live-build.spec.ts` (D5: the live project only runs that file); the PM's extra
