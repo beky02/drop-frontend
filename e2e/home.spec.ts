@@ -88,7 +88,9 @@ async function reach(
     );
   }
   const first = state === "first" || state === "first-folded";
-  const held = first ? await holdRequests(page, "/me") : await holdRequests(page, "/drops");
+  // A first visit holds every request: `/me` for its onboarding and `/me/drops` for its empty list (a `/me` hold alone
+  // let `/me/drops` answer the fixture's joined drop before the db change below: F12d).
+  const held = first ? await holdRequests(page, "") : await holdRequests(page, "/drops");
   await page.goto("/");
   await held.held();
   if (state === "loading" || state === "slow") {
@@ -172,6 +174,10 @@ async function reach(
     await expect(page.getByRole("region", { name: copy.home.yours })).toHaveCount(0);
   }
   await settled(page, locale);
+  if (first) {
+    // A first visit has joined nothing (F26a D2): no Your drops once Home has loaded, not only in the fixture.
+    await expect(page.getByRole("region", { name: copy.home.yours })).toHaveCount(0);
+  }
 }
 
 for (const locale of LOCALES) {

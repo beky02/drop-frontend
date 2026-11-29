@@ -171,6 +171,21 @@ describe("H1 Wallet (F34a AC 1)", () => {
     expect(page.mock.log.some((entry) => entry.op === "GET /wallet")).toBe(false);
   });
 
+  it("Log out from a loaded wallet: the balance card and the own number go with the user, no ETB figure left (F12c money M1)", async () => {
+    // The wallet is a signed-in route: signed out, SessionGate sends the user to A1 and draws nothing of it meanwhile.
+    const page = await open();
+    expect(screen.getByText("ETB 85")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide balance" })).toBeInTheDocument();
+    await act(() => page.session.signOut());
+    await run(1000);
+    expect(page.session.getSnapshot()).toMatchObject({ status: "anonymous" });
+    expect(document.body.textContent).not.toMatch(/ETB/);
+    expect(screen.queryByText("Balance")).toBeNull();
+    expect(screen.queryByText("Demo money")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hide balance" })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/\+251/);
+  });
+
   it("Recent: the newest 3 rows, folded as on H2, and See all opens the history", async () => {
     await open();
     const recent = screen.getByRole("heading", { name: "Recent" }).closest("section")!;

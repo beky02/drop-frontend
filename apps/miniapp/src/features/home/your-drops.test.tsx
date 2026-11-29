@@ -178,8 +178,9 @@ describe("Your drops (F26a)", () => {
     );
     const section = await screen.findByRole("region", { name: "Your drops" });
     const card = within(section).getByRole("link", { name: /LG 55/ });
-    // Exactly the line (not "ETB 50"): the state line is the card's last text.
-    expect(card.textContent?.replaceAll("\u00a0", " ")).toMatch(/Outbid · bid back ETB 5$/);
+    // Exactly the line (not "ETB 50"): the state line is the card's last text. "ETB" and its amount are held together
+    // by a no-break space (U+00A0), so they never split over two lines (F26a D5).
+    expect(card.textContent).toMatch(/Outbid · bid back ETB\u00a05$/);
     expect(card.getAttribute("href")).toMatch(/^\/drop\/live\//);
   });
 
