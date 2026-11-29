@@ -209,8 +209,8 @@ function Detail({
   const links = useMemo(
     () => ({
       // The V1 waiting room and live room read `?id=` until F29 and F28 (the PM's call, 27 Nov 2026).
-      wait: dropHref("/drop/wait", { id: drop.id }) ?? "/",
-      live: dropHref("/drop/live", { id: drop.id }) ?? "/",
+      wait: dropHref("/drop/wait", drop) ?? "/",
+      live: dropHref("/drop/live", drop) ?? "/",
       joined: dropHref("/drop/joined", drop) ?? "/",
       result: dropHref("/drop/result", drop) ?? "/",
       // A1, then back to this drop once signed in (F33's `next`; F36).

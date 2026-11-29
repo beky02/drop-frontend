@@ -1,7 +1,7 @@
 // The live room (F06a) on the app's real wiring: the session, the QueryClient, the live store and its refetch after
 // snapshots, F05a's in-memory fake live server and the shared mock API. Fake timers drive the socket, the ticker and
 // the 3 s rules.
-import { FIXTURE_IDS, createMockApi } from "@drop/api/mocks";
+import { FIXTURE_IDS, createMockApi, dropCode } from "@drop/api/mocks";
 import { formatCountdown, remainingMs } from "@drop/core-ts";
 import {
   FAKE_LIVE_URL,
@@ -60,7 +60,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(Date.UTC(2026, 10, 23, 17, 36, 40));
   navigation.replace.mockReset();
-  navigation.setUrl(`/drop/live/?id=${DROP}`);
+  navigation.setUrl(`/drop/live/?code=${dropCode(DROP)}`);
   vibrate.mockReset();
   Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true });
 });

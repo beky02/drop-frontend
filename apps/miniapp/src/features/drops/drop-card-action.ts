@@ -15,7 +15,7 @@ export type CardAction =
   | { kind: "inSoon"; href: string }
   | { kind: "join"; href: string; feeSantim: number };
 
-/** `path?code=…` (or `?id=…` before the API sends codes), with extra query params after it. */
+/** `path?code=…`, with extra query params after it; `null` without a code (F41: never by id). */
 export function cardHref(
   path: DropPath,
   drop: Pick<Drop, "id" | "code">,

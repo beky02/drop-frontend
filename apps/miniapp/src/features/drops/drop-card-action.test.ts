@@ -1,5 +1,6 @@
 // F26a AC3: a card's action per state, from the server's isRegistered / joinOpen / status, priced from the drop's
 // own entryFeeSantim; links by code when the API sends one, else by id.
+import { dropCode } from "@drop/api/mocks";
 import { describe, expect, it } from "vitest";
 import { cardAction, cardHref, detailHref } from "./drop-card-action";
 
@@ -69,16 +70,12 @@ describe("cardAction (F26a AC3)", () => {
     },
   );
 
-  it("no code from a server older than 0.13.7 (deploy order): the id link", () => {
-    // From 0.13.7 the type says `code` is always sent; an older server's drop has none, and the fallback stays (F36).
+  it("no code (a server older than 0.13.7): no link and no action, never by id (F41)", () => {
+    // From 0.13.23 `code` is required; a drop without one is never linked by its id.
     const older = { id: ID, entryFeeSantim: 1000, status: "SCHEDULED" } as Parameters<
       typeof cardAction
     >[0];
-    expect(cardHref("/drop/live", older)).toBe(`/drop/live/?id=${ID}`);
-    expect(cardAction(older)).toEqual({
-      kind: "join",
-      href: `/drop/?id=${ID}&sheet=join`,
-      feeSantim: 1000,
-    });
+    expect(cardHref("/drop/live", older)).toBeNull();
+    expect(cardAction(older)).toBeNull();
   });
 });

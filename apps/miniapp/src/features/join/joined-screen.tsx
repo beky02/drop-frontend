@@ -125,7 +125,7 @@ function JoinedScreen({ id, api, session }: { id: string; api: ApiClient; sessio
   const detail = drop.data
     ? (dropHref("/drop", drop.data) ?? "/")
     : drop.isError
-      ? (dropHref("/drop", { id }) ?? "/")
+      ? "/" // no drop read, no code to link it by (F41: never by id)
       : null;
   const target = !settled
     ? null
@@ -134,8 +134,10 @@ function JoinedScreen({ id, api, session }: { id: string; api: ApiClient; sessio
       : joined === null || status === null
         ? null
         : RUNNING.has(status)
-          ? // The V1 room reads `?id=` until F28 (as Detail's links).
-            (dropHref("/drop/live", { id }) ?? "/")
+          ? // The room by the drop's code, once its read answered (F41: never by id).
+            drop.data
+            ? (dropHref("/drop/live", drop.data) ?? "/")
+            : null
           : SOON.has(status)
             ? null
             : detail; // ended or cancelled: Detail's bar has the result
@@ -241,7 +243,7 @@ function Joined({
     else query.delete("sheet");
     router.replace(`/drop/joined/?${query.toString()}`, { scroll: false });
   };
-  const wait = dropHref("/drop/wait", { id: drop.id }) ?? "/"; // the V1 waiting room reads `?id=` until F29
+  const wait = dropHref("/drop/wait", drop) ?? "/";
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper">

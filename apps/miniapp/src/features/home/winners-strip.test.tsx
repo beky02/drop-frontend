@@ -91,8 +91,9 @@ describe("Recent winners (F26a AC6)", () => {
     await open();
     const section = await screen.findByRole("region", { name: "Recent winners" });
     const links = within(section).getAllByRole("link", { name: /Abel_77|Selam_42/ });
-    expect(links[0]).toHaveAttribute("href", expect.stringContaining(FIXTURE_IDS.lost));
-    expect(links[0]!.getAttribute("href")).toMatch(/^\/drop\/result\//);
+    // By its code (F41), never its id.
+    expect(links[0]!.getAttribute("href")).toMatch(/^\/drop\/result\/\?code=DR-[0-9A-Z]{5}$/);
+    expect(links[0]!.getAttribute("href")).not.toContain(FIXTURE_IDS.lost);
     expect(links[1]).toHaveAccessibleName(/Won for ETB\s15/);
     expect(within(section).getByRole("link", { name: "See all" })).toHaveAttribute(
       "href",

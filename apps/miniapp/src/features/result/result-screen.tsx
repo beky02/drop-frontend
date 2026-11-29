@@ -492,9 +492,7 @@ function WonBody({
   const mine = result.mine!;
   const bidSpend = bidSpendSantim(mine.spentSantim, drop.entryFeeSantim);
   const claimHref = inApp(
-    view.next === "claim"
-      ? dropHref("/claim", { id: drop.id, code: null })
-      : dropHref("/claim/status", { id: drop.id, code: null }),
+    view.next === "claim" ? dropHref("/claim", drop) : dropHref("/claim/status", drop),
   );
   const rows: [string, string, string?][] = [
     [

@@ -34,7 +34,7 @@ export function WinnerCard({ winner }: { winner: Schemas["Winner"] }) {
   const common = useT("common");
   const etb = useFormatEtb();
   const photo = safePhoto(winner.imageMedium ?? winner.image);
-  const href = dropHref("/drop/result", { id: winner.dropId }) ?? "/winners/";
+  const href = dropHref("/drop/result", { id: winner.dropId, code: winner.code }) ?? "/winners/";
   return (
     <ShellLink
       href={href}

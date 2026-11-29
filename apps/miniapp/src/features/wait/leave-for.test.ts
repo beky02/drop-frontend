@@ -1,5 +1,6 @@
 // Where the waiting room sends the user once the drop isn't waiting any more (F07a D3; F29b D2: a postpone without a new
 // start goes to the result's refund; every link by the drop's code when it has one).
+import { dropCode } from "@drop/api/mocks";
 import type { DropEnd } from "@drop/live";
 import { describe, expect, it } from "vitest";
 import { waitLeaveFor } from "./leave-for";
@@ -50,7 +51,7 @@ describe("waitLeaveFor", () => {
     );
   });
 
-  it("a drop without a code goes by its id", () => {
-    expect(waitLeaveFor({ status: "LIVE", end: null }, BY_ID)).toBe(`/drop/live/?id=${ID}`);
+  it("a drop without a code goes nowhere yet, never by its id (F41)", () => {
+    expect(waitLeaveFor({ status: "LIVE", end: null }, BY_ID)).toBeNull();
   });
 });

@@ -1,10 +1,18 @@
 "use client";
 
 // The drop a page is for, from its URL (F21c). Every drop page gets its drop here. A `?code=` link (F25) is resolved
-// through `GET /drops/by-code/{code}` to the drop's id; the page then reads the drop by id, as from an `?id=` link.
-import { dropByCodeQuery, normalizeDropCode, toProblem, type ApiClient } from "@drop/api";
+// through `GET /drops/by-code/{code}` to the drop's id; the page then reads the drop by id. An old shared `?id=` link is
+// sent on to the same page by its `?code=` (F41).
+import {
+  dropByCodeQuery,
+  dropQuery,
+  normalizeDropCode,
+  toProblem,
+  type ApiClient,
+} from "@drop/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import { api as appApi } from "./api";
 import { readDropRef } from "./links";
 
@@ -74,7 +82,41 @@ function useResolved(api: ApiClient) {
         ? { kind: "unavailable" }
         : { kind: "error", offline: problem === "NETWORK", retry: () => void lookup.refetch() };
   } else drop = { kind: "resolving" };
-  return { drop, code };
+  return { drop, code, oldId: ref.kind === "id" ? ref.id : null };
+}
+
+/**
+ * An old shared link (`?id=`, F41): links are by code only now, so the drop is read by its id and the same page replaces
+ * the URL with its `?code=` (other params kept, the id dropped); meanwhile it is resolving, never the page by its id. No
+ * such drop: not available. The new URL is the path and the API's code (normalised), never anything from the query.
+ */
+function useOldLink(api: ApiClient, oldId: string | null): DropFromUrl {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const read = useQuery({
+    ...dropQuery(api, oldId ?? "", false),
+    enabled: oldId !== null,
+    retryOnMount: false,
+  });
+  const code = read.data?.code ? normalizeDropCode(read.data.code) : null;
+  let target: string | null = null;
+  if (code) {
+    const next = new URLSearchParams({ code });
+    for (const [name, value] of params)
+      if (name !== "id" && name !== "code") next.append(name, value);
+    target = `${pathname}?${next}`;
+  }
+  useEffect(() => {
+    if (target) router.replace(target);
+  }, [target, router]);
+  if (read.data && !code) return { kind: "unavailable" };
+  if (read.isError) {
+    const problem = toProblem(read.error).code;
+    if (problem === "NOT_FOUND") return { kind: "unavailable" };
+    return { kind: "error", offline: problem === "NETWORK", retry: () => void read.refetch() };
+  }
+  return { kind: "resolving" };
 }
 
 /**
@@ -82,7 +124,9 @@ function useResolved(api: ApiClient) {
  * each render: depend on `drop.kind` and `drop.id`, not on the object.
  */
 export function useDropId(api: ApiClient = appApi): DropFromUrl {
-  return useResolved(api).drop;
+  const { drop, oldId } = useResolved(api);
+  const old = useOldLink(api, oldId);
+  return oldId !== null ? old : drop;
 }
 
 /**

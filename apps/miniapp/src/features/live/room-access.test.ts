@@ -44,9 +44,7 @@ describe("roomExit (F28a AC2)", () => {
     expect(roomExit({ ...base, status: null })).toBeNull();
   });
 
-  it("a drop without a code: linked by id", () => {
-    expect(roomExit({ ...base, status: "SCHEDULED", drop: { id: drop.id } })).toBe(
-      `/drop/wait/?id=${drop.id}`,
-    );
+  it("a drop without a code: no way out yet, never a link by id (F41)", () => {
+    expect(roomExit({ ...base, status: "SCHEDULED", drop: { id: drop.id } })).toBeNull();
   });
 });

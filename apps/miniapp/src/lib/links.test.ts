@@ -13,31 +13,40 @@ const NOT_IDS = [
   ID.slice(1),
 ];
 
-describe("dropHref (F21c, ?id= until F23/F25 add ?code=)", () => {
-  it("writes ?id= on the page's path, with the trailing slash the export writes pages with", () => {
-    expect(dropHref("/drop", { id: ID })).toBe(`/drop/?id=${ID}`);
-    expect(dropHref("/drop/joined", { id: ID })).toBe(`/drop/joined/?id=${ID}`);
-    expect(dropHref("/claim/status", { id: ID })).toBe(`/claim/status/?id=${ID}`);
-  });
-
-  it("adds the extra query after the id, encoded", () => {
-    expect(dropHref("/drop", { id: ID }, { sheet: "join" })).toBe(`/drop/?id=${ID}&sheet=join`);
-    expect(dropHref("/drop", { id: ID }, { sheet: "a b&id=x" })).toBe(
-      `/drop/?id=${ID}&sheet=a+b%26id%3Dx`,
+describe("dropHref: by code only (F41; code required since contract 0.13.23)", () => {
+  const CODE = "DR-7K2Q9";
+  it("writes ?code= on the page's path, with the trailing slash the export writes pages with", () => {
+    expect(dropHref("/drop", { id: ID, code: CODE })).toBe(`/drop/?code=${CODE}`);
+    expect(dropHref("/drop/joined", { id: ID, code: CODE })).toBe(`/drop/joined/?code=${CODE}`);
+    expect(dropHref("/claim/status", { id: ID, code: "dr7k2q9" })).toBe(
+      `/claim/status/?code=${CODE}`,
     );
   });
 
-  it("the extra query can't replace the drop", () => {
-    const href = dropHref("/drop", { id: ID }, { id: "other" });
-    expect(new URL(href!, "https://app.test").searchParams.getAll("id")).toEqual([ID]);
+  it("adds the extra query after the code, encoded", () => {
+    expect(dropHref("/drop", { id: ID, code: CODE }, { sheet: "join" })).toBe(
+      `/drop/?code=${CODE}&sheet=join`,
+    );
+    expect(dropHref("/drop", { id: ID, code: CODE }, { sheet: "a b&id=x" })).toBe(
+      `/drop/?code=${CODE}&sheet=a+b%26id%3Dx`,
+    );
   });
 
-  it("makes no link for an id that isn't a drop id", () => {
-    for (const id of NOT_IDS) expect(dropHref("/drop", { id })).toBeNull();
+  it("the extra query can't add an id or another code", () => {
+    const href = dropHref("/drop", { id: ID, code: CODE }, { id: ID, code: "DR-AAAAA" });
+    const params = new URL(href!, "https://app.test").searchParams;
+    expect(params.getAll("code")).toEqual([CODE]);
+    expect(params.get("id")).toBeNull();
+  });
+
+  it("makes no link without a code, never one by id", () => {
+    expect(dropHref("/drop", { id: ID })).toBeNull();
+    expect(dropHref("/drop", { id: ID, code: null })).toBeNull();
+    expect(dropHref("/drop", { id: ID, code: "not-a-code" })).toBeNull();
   });
 });
 
-describe("readDropRef", () => {
+describe("readDropRef (old shared links only, F41)", () => {
   it("reads ?id=", () => {
     expect(readDropRef(new URLSearchParams(`id=${ID}`))).toEqual({ id: ID });
     expect(readDropRef(new URLSearchParams(`sheet=join&id=${ID}`))).toEqual({ id: ID });
@@ -49,9 +58,8 @@ describe("readDropRef", () => {
     expect(readDropRef(new URLSearchParams("code=DR-7KQ2M"))).toBeNull();
   });
 
-  it("reads back what dropHref wrote", () => {
-    const href = dropHref("/drop/bids", { id: ID }, { sheet: "share" })!;
-    expect(readDropRef(new URL(href, "https://app.test").searchParams)).toEqual({ id: ID });
+  it("an old shared link's ?id= is still read (to send it on to the drop's ?code=, F41)", () => {
+    expect(readDropRef(new URLSearchParams(`id=${ID}&sheet=share`))).toEqual({ id: ID });
   });
 });
 
