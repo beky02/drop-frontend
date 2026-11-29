@@ -7,10 +7,10 @@
 import type { ApiClient } from "@drop/api";
 import { cumulativeSpend } from "@drop/core-ts";
 import { useFormatEtb, useT } from "@drop/i18n";
-import { AlertIcon, CheckIcon, ChevronLeftIcon, ClockIcon, useReducedMotion } from "@drop/ui";
-import { Avatar, Button, type KitLinkProps } from "@drop/ui/kit";
+import { AlertIcon, CheckIcon, ChevronLeftIcon, useReducedMotion } from "@drop/ui";
+import { Avatar, Button, CloseIcon, UserIcon, type KitLinkProps } from "@drop/ui/kit";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { api as appApi } from "../../lib/api";
 import { useDefaultDrop } from "../how/use-default-drop";
 
@@ -40,7 +40,12 @@ function Beat({
 }) {
   return (
     <li className="flex min-h-12 items-center gap-s-4 border-t border-line-soft">
-      <span className="flex h-[30px] w-13 flex-none items-center justify-center rounded-pill bg-paper text-body-s font-extrabold tabular-nums inset-shadow-ring-1">
+      {/* The clock running out is the board's red capsule. */}
+      <span
+        className={`flex h-[30px] w-13 flex-none items-center justify-center rounded-pill text-body-s font-extrabold tabular-nums ${
+          time === "0:00" ? "bg-red text-white" : "bg-paper inset-shadow-ring-1"
+        }`}
+      >
         {time}
       </span>
       {who ? (
@@ -56,23 +61,88 @@ function Beat({
   );
 }
 
-function RoundCard({ head, children }: { head: string; children: ReactNode }) {
+function RoundCard({
+  head,
+  children,
+  footer,
+}: {
+  head: string;
+  children: ReactNode;
+  /** What the round showed, under a divider inside the card (the watch step's three lines). */
+  footer?: ReactNode;
+}) {
   return (
     <div className="mt-s-6 rounded-lg bg-white px-s-6 pt-s-1 pb-s-6 inset-shadow-ring-1">
       <p className="flex h-9 items-center gap-s-2 text-micro font-semibold text-text-3">
-        <ClockIcon />
+        <UserIcon className="size-4" />
         {head}
       </p>
       <ol role="list">{children}</ol>
+      {footer ? <div className="mt-s-3 border-t border-line-soft pt-s-4">{footer}</div> : null}
     </div>
   );
 }
+
+/** The board's crown for the winner's line (no kit icon): 2 px line, round caps, 24 grid. */
+function CrownIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      className="size-3.5"
+    >
+      <path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z" />
+    </svg>
+  );
+}
+
+/** The watch step's lines, each in the room's own tone: outbid red, the last bid green, the win amber and bold. */
+const EXPLAINED = [
+  {
+    line: "e1",
+    tone: "bg-red-tint text-red-text",
+    Icon: () => <CloseIcon className="size-3.5" />,
+    bold: false,
+  },
+  {
+    line: "e2",
+    tone: "bg-green-tint text-green-text",
+    Icon: () => <CheckIcon className="size-3.5" />,
+    bold: false,
+  },
+  { line: "e3", tone: "bg-yellow-tint text-yellow-text", Icon: CrownIcon, bold: true },
+] as const;
 
 function Watch() {
   const t = useT("practice");
   return (
     <>
-      <RoundCard head={t("wHead")}>
+      <RoundCard
+        head={t("wHead")}
+        footer={
+          <ul role="list" className="flex flex-col gap-s-3">
+            {EXPLAINED.map(({ line, tone, Icon, bold }) => (
+              <li
+                key={line}
+                className={`flex items-start gap-s-3 text-body-s text-text ${bold ? "font-bold" : ""}`}
+              >
+                <span
+                  className={`flex size-6.5 flex-none items-center justify-center rounded-pill ${tone}`}
+                >
+                  <Icon />
+                </span>
+                {t(line)}
+              </li>
+            ))}
+          </ul>
+        }
+      >
         <Beat time="0:18" who="Abebe" to="0:30">
           {t("w1")}
         </Beat>
@@ -86,16 +156,6 @@ function Watch() {
           {t("w4")}
         </Beat>
       </RoundCard>
-      <ul role="list" className="mt-s-5 flex flex-col gap-s-3">
-        {(["e1", "e2", "e3"] as const).map((line) => (
-          <li key={line} className="flex items-start gap-s-3 text-body-s text-text-2">
-            <span className="mt-px flex size-5 flex-none items-center justify-center rounded-pill bg-green-tint text-green-text">
-              <CheckIcon />
-            </span>
-            {t(line)}
-          </li>
-        ))}
-      </ul>
       <Button href={PATH.quiz} Link={AppLink} className="mt-s-8">
         {t("wNext")}
       </Button>
@@ -149,6 +209,7 @@ function Quiz() {
       >
         {PEOPLE.map((name) => {
           const on = picked === name && right;
+          const wrong = picked === name && !right;
           return (
             <button
               key={name}
@@ -161,7 +222,9 @@ function Quiz() {
               className={`flex h-[92px] flex-col items-center justify-center gap-s-2 rounded-v2-card focus-ring ${
                 on
                   ? "bg-green-tint shadow-[inset_0_0_0_2px_var(--c-green-text)]"
-                  : "bg-white inset-shadow-ring-1"
+                  : wrong
+                    ? "bg-amber-tint shadow-[inset_0_0_0_2px_var(--c-amber-text)]"
+                    : "bg-white inset-shadow-ring-1"
               }`}
             >
               <Avatar nickname={name} size="lg" />
@@ -173,21 +236,19 @@ function Quiz() {
       {/* Always mounted: the answer is read out as it appears. */}
       <p
         role="status"
-        className="mt-s-5 flex items-start gap-s-3 text-body-s font-semibold empty:hidden"
+        className={`mt-s-5 flex items-start gap-s-3 rounded-v2-card px-s-5 py-s-4 text-body-s font-bold empty:hidden ${
+          right ? "bg-green-tint text-green-text" : "bg-amber-tint text-amber-text"
+        }`}
       >
         {right ? (
           <>
-            <span className="mt-px flex size-5 flex-none items-center justify-center rounded-pill bg-green-tint text-green-text">
-              <CheckIcon />
-            </span>
-            <span className="text-green-text">{t("qRight")}</span>
+            <CheckIcon aria-hidden="true" className="mt-px size-4.5 flex-none" />
+            <span>{t("qRight")}</span>
           </>
         ) : picked ? (
           <>
-            <span className="mt-px flex size-5 flex-none items-center justify-center rounded-pill bg-amber-tint text-amber-text">
-              <AlertIcon />
-            </span>
-            <span className="text-amber-text">{t("quizWrong")}</span>
+            <AlertIcon aria-hidden="true" className="mt-px size-4.5 flex-none" />
+            <span>{t("quizWrong")}</span>
           </>
         ) : null}
       </p>
@@ -198,22 +259,22 @@ function Quiz() {
   );
 }
 
-function Done({ api }: { api: ApiClient }) {
+function Done({ api, heading }: { api: ApiClient; heading: RefObject<HTMLHeadingElement | null> }) {
   const t = useT("practice");
   return (
     <>
-      <div className="flex flex-col items-center gap-s-4 pt-s-6 text-center">
-        <span className="flex size-14 items-center justify-center rounded-pill bg-green-tint text-green-text">
-          <CheckIcon />
+      <div className="flex items-center gap-s-5 pt-s-6">
+        <span className="flex size-12 flex-none items-center justify-center rounded-pill bg-text text-mint">
+          <CheckIcon className="size-6" />
         </span>
-        <h1 tabIndex={-1} data-tour-heading className="text-h1 focus:outline-none">
+        <h1 ref={heading} tabIndex={-1} className="text-h1 focus:outline-none">
           {t("dTitle")}
         </h1>
       </div>
-      <div className="mt-s-8 rounded-lg bg-white p-s-7 inset-shadow-ring-1">
+      <div className="mt-s-8 rounded-lg border-[1.5px] border-text bg-white p-s-7">
         <div className="flex items-start gap-s-5">
           <div className="min-w-0 flex-1">
-            <span className="inline-flex h-6 items-center rounded-pill bg-indigo px-s-3 text-micro font-bold text-white">
+            <span className="inline-flex h-6 items-center rounded-pill bg-indigo-tint px-s-3 text-micro font-bold text-indigo-2">
               {t("dTag")}
             </span>
             <p className="mt-s-3 text-v2-title">{t("dCard")}</p>
@@ -227,12 +288,12 @@ function Done({ api }: { api: ApiClient }) {
           </span>
         </div>
         <div className="mt-s-5 flex gap-s-3">
-          <span className="inline-flex h-7 items-center gap-s-1 rounded-pill bg-green-tint px-s-4 text-micro font-bold text-green-text">
+          <span className="inline-flex h-7 items-center gap-s-1 rounded-pill bg-paper px-s-4 text-micro font-bold text-text-2">
             <CheckIcon />
             {t("dChip1")}
           </span>
           <span className="inline-flex h-7 items-center gap-s-1 rounded-pill bg-paper px-s-4 text-micro font-bold text-text-2">
-            <ClockIcon />
+            <CheckIcon />
             {t("dChip2")}
           </span>
         </div>
@@ -292,7 +353,7 @@ export function PracticeTour({ step, api = appApi }: { step: TourStep; api?: Api
   // Each step replaces the last: focus its heading so a screen reader reads it.
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    (heading.current ?? document.querySelector<HTMLElement>("[data-tour-heading]"))?.focus();
+    heading.current?.focus();
   }, [step]);
 
   return (
@@ -333,7 +394,13 @@ export function PracticeTour({ step, api = appApi }: { step: TourStep; api?: Api
             </p>
           </>
         ) : null}
-        {step === "watch" ? <Watch /> : step === "quiz" ? <Quiz /> : <Done api={api} />}
+        {step === "watch" ? (
+          <Watch />
+        ) : step === "quiz" ? (
+          <Quiz />
+        ) : (
+          <Done api={api} heading={heading} />
+        )}
       </div>
     </main>
   );

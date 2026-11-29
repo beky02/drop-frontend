@@ -7,15 +7,11 @@
 import { formatCountdown } from "@drop/core-ts";
 import { useLocale, useT, type Locale } from "@drop/i18n";
 import { messages as storyCopy } from "@drop/i18n/messages/story";
-import { ChevronRightIcon, ClockIcon } from "@drop/ui";
 import { Avatar, Button, CloseIcon } from "@drop/ui/kit";
-import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, type MouseEvent } from "react";
-import { practiceTerms } from "../practice/practice-terms";
+import { FALLBACK_TERMS, useHeldDefaultDrop } from "../practice/practice-terms";
 import { STORIES, storyOf, type StoryId } from "./stories";
-
-export { STORIES, storyOf, type StoryId };
 
 const HOME = "/";
 
@@ -40,12 +36,14 @@ export function StoryScreen({ id }: { id: StoryId }) {
   const locale = useLocale() as Locale;
   const other: Locale = locale === "am" ? "en" : "am";
   const router = useRouter();
-  const client = useQueryClient();
   const index = STORIES.indexOf(id);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), [id]);
 
-  const hot = practiceTerms(client).phases.find((phase) => phase.kind === "HOT");
+  // The real Hot reset: `/config`'s default drop as the app holds it (kept current, never asked for), else the
+  // contract's.
+  const phases = useHeldDefaultDrop()?.phases ?? FALLBACK_TERMS.phases;
+  const hot = phases.find((phase) => phase.kind === "HOT");
   const time = hot ? formatCountdown(hot.resetS * 1000) : null;
 
   /** Back to the page the story was opened from, else Home (opened straight from a link). */
@@ -78,8 +76,21 @@ export function StoryScreen({ id }: { id: StoryId }) {
           ))}
         </div>
         <div className="mt-s-5 flex h-10 items-center gap-s-4">
-          <span className="flex size-8 flex-none items-center justify-center rounded-box bg-text text-white">
-            <ClockIcon aria-hidden="true" className="size-4" />
+          <span className="flex size-8 flex-none items-center justify-center rounded-box bg-text text-mint">
+            {/* The board's drop mark (the kit's DropIcon path; the kit doesn't export it). */}
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              focusable="false"
+              className="size-4"
+            >
+              <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />
+            </svg>
           </span>
           <p className="min-w-0 flex-1 text-body-s font-bold text-text">
             {t("title")}{" "}
@@ -110,7 +121,18 @@ export function StoryScreen({ id }: { id: StoryId }) {
                 <span className="flex h-14 items-center rounded-pill bg-disabled-bg px-s-6 text-[30px] font-extrabold text-disabled-text tabular-nums line-through">
                   {formatCountdown(4000)}
                 </span>
-                <ChevronRightIcon className="size-7 text-text" />
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  focusable="false"
+                  className="size-7 text-text"
+                >
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
                 <span className="flex h-20 items-center rounded-pill bg-white px-s-8 text-[48px] font-extrabold text-text tabular-nums shadow-card inset-shadow-ring-1">
                   {time}
                 </span>
@@ -133,9 +155,14 @@ export function StoryScreen({ id }: { id: StoryId }) {
         <Button variant="strong" onClick={() => go(1)}>
           {t("next")}
         </Button>
-        <Button variant="link" onClick={close} className="self-center">
+        {/* The board's quiet text action (navy, not the link green), 48 px tall. */}
+        <button
+          type="button"
+          onClick={close}
+          className="flex min-h-12 items-center self-center rounded-sm px-s-5 text-body-s font-bold text-text focus-ring"
+        >
           {t("skip")}
-        </Button>
+        </button>
       </div>
     </main>
   );

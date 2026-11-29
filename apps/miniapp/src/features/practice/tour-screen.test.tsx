@@ -46,6 +46,20 @@ const open = (step: TourStep, options: Parameters<typeof openScreen>[1] = {}) =>
 
 const WRONG = "Not quite. Meron bid after them, so Meron's bid was the last one before 0:00.";
 
+describe("B3 the watched round", () => {
+  it("each line in the room's own tone, inside the round's card: outbid red, the last bid green, the win amber and bold", async () => {
+    await open("watch");
+    const tone = (text: string) => screen.getByText(text).closest("li")!;
+    expect(tone("Abebe and Sara were outbid.").querySelector("span")).toHaveClass("bg-red-tint");
+    expect(tone("Dawit's bid was the last one.").querySelector("span")).toHaveClass(
+      "bg-green-tint",
+    );
+    const won = tone("The clock hit 0:00, so Dawit wins!");
+    expect(won.querySelector("span")).toHaveClass("bg-yellow-tint");
+    expect(won).toHaveClass("font-bold");
+  });
+});
+
 describe("B3 the quiz", () => {
   it("a wrong tap explains why and shakes the answers (motion on); the right tap shows the ✓ line instead", async () => {
     const animate = vi.fn();
@@ -64,17 +78,15 @@ describe("B3 the quiz", () => {
 });
 
 describe("B3 Done: In a real drop", () => {
-  it("How it works' cost rows with /config's default drop", async () => {
+  it("How it works' cost rows with /config's default drop, to the birr (the mock's: entry 10, a ladder of 10)", async () => {
     await open("done");
-    const drop = mock.db.config.defaultDrop;
     expect(await screen.findByRole("heading", { name: "In a real drop" })).toBeInTheDocument();
-    const amount = (label: string | RegExp) =>
+    const amount = (label: string) =>
       screen.getByText(label).nextElementSibling?.textContent?.replace(/\s/g, " ");
-    expect(amount("Entry fee")).toBe(`ETB ${drop.entryFeeSantim / 100}`);
-    expect(amount(`All ${drop.ladderSantim.length} bids`)).toMatch(/^ETB \d/);
-    expect(amount("Most a drop can cost you")).toBe(
-      `ETB ${(drop.maxSpendSantim / 100).toLocaleString("en")}`,
-    );
+    // 1000 entry; ladder 200…4000 sums to 15800 (fee_ladder_cases.csv: 16800 with the entry); max 16800.
+    expect(amount("Entry fee")).toBe("ETB 10");
+    expect(amount("All 10 bids")).toBe("ETB 158");
+    expect(amount("Most a drop can cost you")).toBe("ETB 168");
   });
 
   it("no answer from /config: no rows, no amount (never a bundled one)", async () => {

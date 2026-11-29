@@ -3,7 +3,10 @@ import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { openScreen } from "../../test/screen";
-import { STORIES, StoryRoute, storyOf } from "./story-screen";
+import { configQuery, type AppConfig } from "@drop/api";
+import { api as apiForKey } from "../../lib/api";
+import { StoryRoute } from "./story-screen";
+import { STORIES, storyOf } from "./stories";
 
 const navigation = vi.hoisted(() => ({
   back: vi.fn(),
@@ -46,6 +49,26 @@ describe("B2 story (F35 AC 5)", () => {
     expect(screen.getByText("Hot phase · back to 1:00")).toBeInTheDocument();
     expect(screen.getByText("Sara bids")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/ETB/);
+  });
+
+  it("a /config the app holds sets the Hot reset (here 0:45), never a bundled one", async () => {
+    await openScreen(() => <StoryRoute />, {
+      insideTelebirr: false,
+      copy: PAGE_MESSAGES.story,
+      prepare: (client) =>
+        client.setQueryData(configQuery(apiForKey).queryKey, {
+          defaultDrop: {
+            entryFeeSantim: 1000,
+            ladderSantim: [200],
+            maxSpendSantim: 1200,
+            phases: [
+              { fromS: 0, resetS: 300, kind: "WARMUP" },
+              { fromS: 1800, resetS: 45, kind: "HOT" },
+            ],
+          },
+        } as unknown as AppConfig),
+    });
+    expect(screen.getByText("Hot phase · back to 0:45")).toBeInTheDocument();
   });
 
   it("in Amharic the English line is the subtitle", async () => {

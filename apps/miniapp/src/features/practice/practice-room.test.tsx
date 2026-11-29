@@ -1,5 +1,5 @@
-// F35 AC 2 and AC 4: the practice room on the live room's pieces, played on a fake clock with fixed seeds (seed 3:
-// nobody answers your first bid, you win; seed 5: a bot outbids you after about 5 s and wins).
+// F35 AC 2 and AC 4: the practice room on the live room's pieces, played on a fake clock with fixed seeds (seed 2:
+// nobody answers your first bid, you win; seed 3: a bot outbids you after about 5 s and wins).
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
@@ -25,7 +25,12 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   navigation.push.mockReset();
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  // A failing test never leaks its stubs (the fetch spy, the WebSocket stub) into the next.
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const open = (seed: number, locale: "en" | "am" = "en") =>
   openScreen(() => <PracticeRoom seed={() => seed} />, {
@@ -50,7 +55,7 @@ function expectNoMoney() {
 
 describe("the practice room (F35 B3b)", () => {
   it("A5Intro: the sheet's three facts and Start practice over the room; no money anywhere (AC 4)", async () => {
-    await open(3);
+    await open(2);
     const sheet = screen.getByRole("dialog", { name: "Practice drop" });
     expect(within(sheet).getByText(/^Bots bid here and nothing is charged\./)).toBeInTheDocument();
     for (const fact of ["No entry fee", "No real prize", "Same rules as a real drop"])
@@ -60,8 +65,8 @@ describe("the practice room (F35 B3b)", () => {
     expectNoMoney();
   });
 
-  it("your bid leads at once (no server to wait for), then the clock runs out and you win (seed 3)", async () => {
-    await open(3);
+  it("your bid leads at once (no server to wait for), then the clock runs out and you win (seed 2)", async () => {
+    await open(2);
     await start();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Try a bid. Nothing is charged.")).toBeInTheDocument();
@@ -92,8 +97,8 @@ describe("the practice room (F35 B3b)", () => {
     expect(screen.queryByRole("dialog")).toBeNull(); // the new round starts at once
   });
 
-  it("outbid by a bot (seed 5): the amber line, Bid · practice again, the bot labelled; it wins if you stop", async () => {
-    await open(5);
+  it("outbid by a bot (seed 3): the amber line, Bid · practice again, the bot labelled; it wins if you stop", async () => {
+    await open(3);
     await start();
     fireEvent.click(bidButton());
     await wait(6_000);
@@ -116,7 +121,7 @@ describe("the practice room (F35 B3b)", () => {
   });
 
   it("with /config held (never asked for): its ladder's length in the round, its terms in the result's rows; the room shows no amount", async () => {
-    const view = await open(3);
+    const view = await open(2);
     const defaultDrop = {
       entryFeeSantim: 1000,
       ladderSantim: [200, 300, 4000],
@@ -139,10 +144,21 @@ describe("the practice room (F35 B3b)", () => {
     expect(amount("Most a drop can cost")).toBe("ETB 55");
   });
 
+  it("a tap between two ticks: the clock reads the phase's 0:30 and Final at once, after Start and after a bid", async () => {
+    await open(2);
+    await wait(130); // off the 250 ms tick: the tap is ahead of the ticker's last time
+    fireEvent.click(screen.getByRole("button", { name: "Start practice" }));
+    expect(screen.getByRole("timer")).toHaveTextContent("0:30");
+    expect(screen.getByText("Final · each bid puts the clock back to 0:30")).toBeInTheDocument();
+    await wait(1_130);
+    fireEvent.click(bidButton());
+    expect(screen.getByRole("timer")).toHaveTextContent("0:30");
+  });
+
   it("opens no socket and sends no request, start to end (AC 2)", async () => {
     const sockets = vi.fn();
     vi.stubGlobal("WebSocket", sockets);
-    const { sent } = await open(5);
+    const { sent } = await open(3);
     const before = sent.length;
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     await start();
@@ -159,7 +175,7 @@ describe("the practice room (F35 B3b)", () => {
   });
 
   it("in Amharic: the handoff's lines, the bot labelled", async () => {
-    await open(5, "am");
+    await open(3, "am");
     expect(screen.getByText("የልምምድ ጨረታ · ገንዘብም ሽልማትም የለም")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "ልምምዱን ጀምር" }));
     await wait(1000);

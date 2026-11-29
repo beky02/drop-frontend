@@ -7,7 +7,7 @@ import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
 // F35 AC 3 and 5: B3 (watch, the quiz right and wrong, done), B3b (the intro, leading, outbid by a bot, the result won
 // and not won) and B2's "how" story, each in en and am at 360×800 ending in checkScreen() (am with reduced motion),
 // signed out, with the network off once the page is in. The practice round runs on Playwright's clock with a fixed
-// seed drawn at Start (seed 3: nobody answers your first bid, you win; seed 5: a bot outbids you after about 5 s and
+// seed drawn at Start (seed 2: nobody answers your first bid, you win; seed 3: a bot outbids you after about 5 s and
 // wins when you stop).
 
 const TOUR = ["watch", "quiz-right", "quiz-wrong", "done"] as const;
@@ -74,7 +74,7 @@ async function reachRoom(page: Page, locale: Locale, state: RoomState) {
   await goOffline(page);
   if (state === "live-intro") return;
   const bid = page.getByRole("button", { name: copy.practice.bid });
-  await startOn(page, locale, state === "live-leading" || state === "result-won" ? 3 : 5);
+  await startOn(page, locale, state === "live-leading" || state === "result-won" ? 2 : 3);
   await expect(intro).toBeHidden();
   await bid.click();
   if (state === "live-leading") {

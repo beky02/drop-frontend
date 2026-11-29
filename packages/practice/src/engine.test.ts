@@ -147,6 +147,33 @@ describe("the practice round (F35 AC 1)", () => {
     expect(play(11)).not.toEqual(play(12));
   });
 
+  it("time never goes back: a later tick at an earlier time (the shared ticker lags a tap) changes nothing", () => {
+    const round = createPracticeRound(options());
+    round.start(T0 + 120); // the tap, between two ticks
+    const started = { ...round.state };
+    round.advance(T0); // the render's tick, 120 ms older
+    expect(round.state.phaseKind).toBe("FINAL");
+    expect(round.state.resetS).toBe(30);
+    expect(round.state.deadlineMs).toBe(started.deadlineMs);
+    expect(round.state.atMs).toBe(T0 + 120);
+    round.bid(T0 + 1_000);
+    round.advance(T0 + 900);
+    expect(round.state.atMs).toBe(T0 + 1_000);
+    expect(round.state.resetS).toBe(30);
+  });
+
+  it.each(Array.from({ length: 60 }, (_, i) => i))(
+    "seed %i: a round you never bid in always has a bot's bid, and a bot leads at 0:00",
+    (seed) => {
+      const round = createPracticeRound(options({ seed }));
+      round.start(T0);
+      runToEnd(round);
+      expect(round.state.bids.length).toBeGreaterThan(0);
+      expect(round.state.leader?.bot).toBe(true);
+      expect(round.state.won).toBe(false);
+    },
+  );
+
   it("bots are named Bot_1… and flagged as bots; you are never one", () => {
     const round = createPracticeRound(options({ botCount: 6, seed: 3 }));
     round.start(T0);

@@ -41,6 +41,11 @@ export interface PracticeState {
   myBidsLeft: number;
   /** Once ended: your bid was the last. */
   won: boolean | null;
+  /**
+   * The latest time the round has seen (a tap's or a tick's), null before the start. Time never goes back: an earlier
+   * time passed in (the shared ticker lagging a tap) counts as this one, and a clock reads from it.
+   */
+  atMs: number | null;
 }
 
 export type BidAnswer = "accepted" | "late" | "leading" | "used-up" | "not-running";
@@ -57,7 +62,10 @@ export interface PracticeRound {
 /** A bot waits at least this long after the last bid, and stops this long before 0:00 at the latest. */
 const BOT_MIN_WAIT_MS = 2_000;
 const BOT_MARGIN_MS = 1_500;
-/** After each bid, the chance that no bot answers it (so a round always ends, in about a minute). */
+/**
+ * After each bid, the chance that no bot answers it (so a round always ends, in about a minute). Never at the start:
+ * a bot always opens, so "bots are bidding" holds and a round nobody else bid in can't end with no winner.
+ */
 const BOTS_STOP = 0.3;
 
 export function createPracticeRound(options: PracticeOptions): PracticeRound {
@@ -76,6 +84,13 @@ export function createPracticeRound(options: PracticeOptions): PracticeRound {
     leader: null,
     myBidsLeft: maxBids,
     won: null,
+    atMs: null,
+  };
+  /** `nowMs`, never earlier than a time already seen (the round's own clock only moves on). */
+  const seen = (nowMs: number) => {
+    const at = state.atMs === null ? nowMs : Math.max(state.atMs, nowMs);
+    state = { ...state, atMs: at };
+    return at;
   };
 
   const clock = (nowMs: number) => ({ startedAtMs, pausedTotalMs: 0, nowMs });
@@ -86,9 +101,9 @@ export function createPracticeRound(options: PracticeOptions): PracticeRound {
   };
 
   /** The next bot's bid after one at `afterMs`: a bot that isn't leading and has bids left, before 0:00, or none. */
-  const schedule = (afterMs: number) => {
+  const schedule = (afterMs: number, opening = false) => {
     nextBot = null;
-    if (random() < BOTS_STOP) return;
+    if (!opening && random() < BOTS_STOP) return;
     const leader = state.leader?.by ?? null;
     const free = bots.filter((bot) => bot !== leader && (used.get(bot) ?? 0) < maxBids);
     if (free.length === 0 || state.deadlineMs === null) return;
@@ -118,7 +133,9 @@ export function createPracticeRound(options: PracticeOptions): PracticeRound {
     schedule(atMs);
   };
 
-  const advance = (nowMs: number) => {
+  const advance = (time: number) => {
+    if (state.status !== "running") return;
+    const nowMs = seen(time);
     while (state.status === "running") {
       const deadline = state.deadlineMs!;
       if (nextBot && nextBot.atMs <= nowMs && nextBot.atMs < deadline) {
@@ -139,15 +156,18 @@ export function createPracticeRound(options: PracticeOptions): PracticeRound {
     get state() {
       return state;
     },
-    start(nowMs) {
+    start(time) {
       if (state.status !== "intro") return;
+      const nowMs = seen(time);
       startedAtMs = nowMs - startAtS * 1000;
       const { resetS, phaseKind } = phaseAt(nowMs);
       state = { ...state, status: "running", deadlineMs: nowMs + resetS * 1000, resetS, phaseKind };
-      schedule(nowMs);
+      schedule(nowMs, true);
     },
-    bid(nowMs) {
-      advance(nowMs);
+    bid(time) {
+      if (state.status === "intro") return "not-running";
+      advance(time);
+      const nowMs = state.atMs ?? time;
       if (state.status !== "running") return state.status === "ended" ? "late" : "not-running";
       if (state.leader?.by === YOU) return "leading";
       if ((used.get(YOU) ?? 0) >= maxBids) return "used-up";

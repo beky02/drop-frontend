@@ -118,3 +118,30 @@ they exist. TODO(am-review):
 | practice room › outbid by a bot … it wins if you stop | the bot-won result showing the win's title |
 | tour › a wrong tap explains why and shakes the answers | the wrong-tap line removed; the shake skipped always |
 | tour › How it works' cost rows with /config's default drop | the rows removed |
+
+## Review findings (panel of six, 29 Nov; fixes proven, not re-reviewed)
+| id | reviewer | severity | summary | decision |
+|---|---|---|---|---|
+| L1 | live-clock (+ quality Q1) | MAJOR | a tap's time ahead of the ticker's: the next render moved the round back (Hot · 1:00, 0:31 for up to a tick) | fixed: the engine's time only moves on (`state.atMs`), the room's clock reads `max(tick, atMs)`; engine "time never goes back", room "a tap between two ticks" |
+| L2 | live-clock | MAJOR | ~30% of rounds had no bot bid; the result then named a bot | fixed: the opening bot always bids (no stop chance at the start); engine "seed %i: a round you never bid in…" (60 seeds) |
+| D1 | design-match | MAJOR | the watch step's "were outbid" line had the success check | fixed: red ×, green ✓, amber crown and bold, inside the card; tour "each line in the room's own tone" |
+| M1 | money | MAJOR | Done's money rows not asserted to the birr | fixed: exact "ETB 10", "ETB 158", "ETB 168" |
+| M2 | money (+ live-clock L3, quality Q2) | MINOR | `maxBids` read from the cache each render, not the round's | fixed: kept with the round (`current.maxBids`, `botCount`) |
+| M3 | money | MINOR | `feeSantim: 0` hidden only by the label | fixed: a comment tying it to the label and the tests' no-"ETB" checks |
+| Q4 | quality | MINOR | the story's Hot reset read the cache once, unsubscribed | fixed: a held, never-fetching observer; story "a /config the app holds sets the Hot reset" |
+| Q5 | quality | MINOR | the version pinned to the key wasn't tested | fixed: consent "a resend after a lost answer repeats its key and its version…", "reads the version from /config, not /me" |
+| Q6 | quality | MINOR | stubs restored only when a test passes | fixed: `afterEach` restores mocks and globals (`shouldAdvanceTime` stays: the session's start needs it) |
+| Q10 | quality | MINOR | Done's focus by a page-wide query; a needless re-export | fixed: a ref; the tests import `./stories` |
+| D2–D4 | design-match | MINOR | the wrong pick unmarked; bare answer lines; 0:00 capsule grey; clock header icon | fixed: amber ring, tinted cards, red 0:00, the person icon; per-name avatar colours rejected (the kit's Avatar colours by nickname, as everywhere) |
+| D5 | design-match | MINOR | Done's title row, card outline, tag, chips, illustration | fixed but the mini-phone art (follow-up: not in the kit) |
+| D6 | design-match | MINOR | the room under the intro sheet empty; facts unboxed | facts boxed; the room stays the real round's start (no invented leader or bids) |
+| D7–D9 | design-match | MINOR | inset banner; link-green text actions; story icon and chevron | fixed: full-width banner, navy 48 px text actions, the drop mark, an arrow |
+| D10 | design-match | MINOR | the am title's wrap on the consent view | follow-up: A1's own h1 style (F33), shared with Welcome |
+| L4 | live-clock | MINOR | a late tap goes straight to the result, no "too late" | follow-up: no approved practice line (the real one speaks of charges) |
+| L6 | live-clock | MINOR | `startOf` by `kind` | documented: the contract requires `kind` on every phase |
+| Q3 | quality | MINOR | the room re-renders at 4 Hz | follow-up: stable state objects, the tick inside the bar only |
+| Q7 | quality | MINOR | `PRACTICE_READY` is always true now (five copies) | follow-up: drop the flag across the five screens |
+| Q8 | quality | MINOR | two hooks for `defaultDrop` | follow-up: one hook in `features/how` with a no-fetch option |
+| Q9 | quality (+ security note) | MINOR | the story's close by `history.length` can leave the app | follow-up: `?from=` from in-app links |
+
+Notes: security PASS (the consent version's tie to the text is the owner's call, request 009); money: Done's "All 10 bids" and the result's "Each bid ETB 2–40" are both approved lines; spec-verifier: waiting on the user's tool approval when the fixes went in.

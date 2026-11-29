@@ -2,7 +2,7 @@
 // wiring — the session, the gate, the locale sync and the app's QueryClient — as a signed-in user the server wants
 // consent from, opening /welcome. Fake timers that keep pace with real time: the tap latch and the busy answer's wait
 // are run by the test, never waited out (F02c Q2).
-import { isIdempotencyKey } from "@drop/api";
+import { configQuery, isIdempotencyKey } from "@drop/api";
 import { setupMockServer } from "@drop/api/mocks/node";
 import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
 import { messages as authCopy } from "@drop/i18n/messages/auth";
@@ -46,8 +46,9 @@ async function openWelcome(options: Parameters<typeof bootApp>[0] = {}, locale: 
   const cache = memoryStorage();
   const store = createLocaleStore(() => cache);
   store.setLocale(locale);
+  const client = createAppQueryClient(app.session);
   render(
-    <QueryClientProvider client={createAppQueryClient(app.session)}>
+    <QueryClientProvider client={client}>
       <I18nProvider messages={ALL_NAMESPACES} store={store}>
         <LocaleSync api={app.api} session={app.session} store={store} />
         <SessionGate session={app.session}>
@@ -57,7 +58,7 @@ async function openWelcome(options: Parameters<typeof bootApp>[0] = {}, locale: 
     </QueryClientProvider>,
   );
   await act(() => app.session.start());
-  return { app, store };
+  return { app, store, client };
 }
 
 const consents = () => mock.log.filter((entry) => entry.op === "POST /me/consent");
@@ -184,6 +185,32 @@ describe("the consent view — accepting", () => {
     expect(consents().map((entry) => [entry.status, entry.body])).toEqual([
       [204, { version: "2026-12-01", isAdult: true }],
     ]);
+  });
+
+  it("reads the version from /config, not /me: they differ, and /config's is sent", async () => {
+    mock.db.config.consent.currentVersion = "2026-12-01"; // /me keeps the old one: the mock refuses it, as it should
+    await openWelcome();
+    fireEvent.click(adultBox());
+    fireEvent.click(startButton());
+    await waitFor(() => expect(consents()).toHaveLength(1));
+    expect(consents()[0]!.body).toEqual({ version: "2026-12-01", isAdult: true });
+  });
+
+  it("a resend after a lost answer repeats its key and its version, though /config names a newer one meanwhile", async () => {
+    mock.use("consent:NETWORK", { once: true });
+    const { client, app } = await openWelcome();
+    fireEvent.click(adultBox());
+    fireEvent.click(startButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent(/offline/);
+    mock.db.config.consent.currentVersion = "2026-12-01";
+    await act(() => client.refetchQueries({ queryKey: configQuery(app.api).queryKey }));
+    await pastTapLatch();
+    fireEvent.click(startButton());
+    await waitFor(() => expect(app.session.getSnapshot().consentRequired).toBe(false));
+    const [first, again] = consents();
+    expect(again!.idempotencyKey).toBe(first!.idempotencyKey);
+    expect(again!.body).toEqual(first!.body);
+    expect(again!.body).toEqual({ version: "2026-11-19", isAdult: true });
   });
 
   it("a double tap is one request", async () => {

@@ -30,7 +30,10 @@ export function practiceTerms(client: QueryClient): PracticeTerms {
   return { phases: drop.phases, maxBids: drop.ladderSantim.length };
 }
 
-/** Where the round starts in the drop's schedule: the Final phase (0:30 resets), so it lasts about a minute. */
+/**
+ * Where the round starts in the drop's schedule: the Final phase (0:30 resets), so it lasts about a minute. By `kind`,
+ * which the contract requires on every `defaultDrop` phase; the last phase if none is Final.
+ */
 export function startOf(phases: readonly Phase[]): number {
   return (phases.find((phase) => phase.kind === "FINAL") ?? phases.at(-1))?.fromS ?? 0;
 }

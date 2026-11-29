@@ -36,6 +36,8 @@ function playerOf(
   state: PracticeState,
   maxBids: number,
 ): { button: RoomButton; tone: RoomTone | null } {
+  // `feeSantim: 0` never shows: BidBar's `practice.bid` label replaces the fee's ("Bid · practice"), and the room's
+  // tests fail on any "ETB" in a round.
   if (state.status === "intro")
     return { button: { state: "ready", feeSantim: 0, bidNumber: 1 }, tone: null };
   const leading = state.leader?.by === YOU;
@@ -88,7 +90,8 @@ function PracticeLive({ view }: { view: PracticeView }) {
         sub={t("roomSub")}
         heading={t("introTitle")}
       />
-      <div className="shrink-0 px-page-x pt-s-4">
+      {/* Full width under the app bar, as the board draws it. */}
+      <div className="shrink-0">
         <Banner tone="info" text={t("banner")} />
       </div>
       {/* Being outbid by a bot, read at once (the room's A3): an always-mounted region. */}
@@ -138,9 +141,12 @@ function PracticeLive({ view }: { view: PracticeView }) {
         }
       >
         <p className="text-v2-para text-text">{t("introBody")}</p>
-        <ul className="mt-s-5 flex flex-col gap-s-3">
+        <ul className="mt-s-5 flex flex-col rounded-box bg-paper px-s-5">
           {(["introFact1", "introFact2", "introFact3"] as const).map((key) => (
-            <li key={key} className="flex items-center gap-s-3 text-body-s font-semibold text-text">
+            <li
+              key={key}
+              className="flex min-h-11 items-center gap-s-3 border-b border-line text-body-s font-semibold text-text last:border-b-0"
+            >
               <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-green-text" />
               {t(key)}
             </li>
@@ -211,9 +217,14 @@ function PracticeResult({ won, onAgain }: { won: boolean; onAgain: () => void })
       <Button href="/drops/" Link={ShellLink}>
         {t("seeDrops")}
       </Button>
-      <Button variant="link" onClick={onAgain} className="self-center">
+      {/* The board's quiet text action (navy, not the link green), 48 px tall. */}
+      <button
+        type="button"
+        onClick={onAgain}
+        className="flex min-h-12 items-center self-center rounded-sm px-s-5 text-body-s font-bold text-text focus-ring"
+      >
         {t("again")}
-      </Button>
+      </button>
     </main>
   );
 }
