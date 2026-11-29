@@ -26,7 +26,10 @@ describe("telHref: Call us as tel: with the line's + and digits", () => {
     ["+251 11 000 0000;ext=1<script>", "tel:+251110000000"],
     ["+251 11 000 0000 ext 1", "tel:+251110000000"],
     ["(011) 000-0000", "tel:0110000000"],
+    ["+251 11 000 0000 x12", "tel:+251110000000"],
   ])("%s → %s", (phone, href) => expect(telHref(phone)).toBe(href));
 
-  it.each(["", "  ", "+", "12"])("%j → no button", (phone) => expect(telHref(phone)).toBeNull());
+  it.each(["", "  ", "+", "12", "+2519XXXXXXXX", "call 011 000 0000"])("%j → no button", (phone) =>
+    expect(telHref(phone)).toBeNull(),
+  );
 });

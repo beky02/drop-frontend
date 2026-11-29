@@ -14,12 +14,13 @@ export function chatHref(url: string | null): string | null {
 }
 
 /**
- * Call us: `tel:` with the support line's digits and a leading `+` only; `null` (hidden) without a number. Only the
- * leading number counts (digits, spaces, `-`, `.`, brackets): an extension or anything after it is never joined onto
- * the line (security review SEC1).
+ * Call us: `tel:` with the support line's digits and a leading `+` only; `null` (hidden) without a number. The number
+ * runs up to an extension (`;`, `,`, `ext`, `x` before a digit), which is never joined onto the line (security review
+ * SEC1); a number with anything else in it (a placeholder such as `+2519XXXXXXXX`) is no number at all.
  */
 export function telHref(phone: string): string | null {
-  const number = /^\s*(\+?[\d\s().-]*)/.exec(phone)?.[1] ?? "";
+  const number = phone.split(/[;,]|\s*(?:ext\.?|x)\s*(?=\d)/i)[0]!.trim();
+  if (!/^\+?[\d\s().-]+$/.test(number)) return null;
   const digits = number.replace(/\D/g, "");
   if (digits.length < 3) return null;
   return `tel:${number.startsWith("+") ? "+" : ""}${digits}`;
