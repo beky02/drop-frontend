@@ -581,6 +581,21 @@ describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", ()
     },
   );
 
+  // F12c's design note: "max" / "ቢበዛ" ended a line apart from its amount; a no-break space keeps them together.
+  it.each(["en", "am"] as const)(
+    "the worst case never splits from its word (%s): Detail's cost line and the sheet's",
+    async (locale) => {
+      const word = dropDetailCopy[locale].costLine
+        .split(/[\s\u00a0]\{maxSpend\}/)[0]!
+        .split(" ")
+        .pop()!;
+      await open(`id=${lgTv}&sheet=join`, () => {}, locale);
+      const raw = document.body.textContent!;
+      expect(raw.split(`${word}\u00a0ETB`).length - 1).toBe(2); // the cost card and the sheet's row
+      expect(raw).not.toContain(`${word} ETB`);
+    },
+  );
+
   it("a paid entry keeps its lines (ETB 10 on Join, the sheet's Pay and its foot)", async () => {
     await open(`id=${lgTv}&sheet=join`);
     expect(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" })).toBeInTheDocument();

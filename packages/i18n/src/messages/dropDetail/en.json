@@ -7,7 +7,7 @@
   "noteInQuiet": "Entry paid · starts {when}",
   "liveWarn": "It's already running and can end before you bid. The entry fee isn't refunded.",
   "costTitle": "What it can cost you",
-  "costLine": "Entry {entry} · bids {minBid}–{maxBid} · max {maxSpend}",
+  "costLine": "Entry {entry} · bids {minBid}–{maxBid} · max {maxSpend}",
   "demoLow": "Your demo balance is used up. Ask the DROP team for more.",
   "movedOpen": "Moved to {when}",
   "noteMoved": "Moved to {when} · your entry carries over and isn't refunded",

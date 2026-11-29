@@ -1,7 +1,7 @@
 {
   "title": "መጠባበቂያ ክፍል",
   "startsIn": "ለመጀመር",
-  "when": "{date} · {people, plural, other {#}} ተሳታፊ",
+  "when": "{date} · {people, plural, other {#}} ተሳታፊ",
   "ready": "ይዘጋጁ",
   "topup": "ይሙሉ",
   "btnNote": "ጨረታው ሲጀምር የቢድ ቁልፉ እዚህ ይታያል።",

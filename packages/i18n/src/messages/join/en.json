@@ -48,7 +48,7 @@
     "footPay": "Paid from your DROP balance",
     "moved": "Moved from {from}. If it moves again, your entry carries over and isn't refunded.",
     "fromValue": "{balance} → {after}",
-    "duringValue": "{minBid}–{maxBid} · max {maxSpend}",
+    "duringValue": "{minBid}–{maxBid} · max {maxSpend}",
     "maxL": "Most this drop can cost",
     "demoLow": "Your demo balance is used up. Ask the DROP team for more.",
     "flagOff": "Bidding is switched off right now.",

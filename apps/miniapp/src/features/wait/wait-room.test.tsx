@@ -194,6 +194,16 @@ async function open({
 }
 
 describe("C5 — the waiting room from the server's state", () => {
+  // F12c D2: "2,140 / ተሳታፊ" split a count from its noun; a no-break space keeps them together.
+  it("the people line keeps the count with its noun (am; a no-break space, F12c D2)", async () => {
+    world();
+    serve(fake, TV, [story.scheduled(nowS()), youBefore()]);
+    await open({ locale: "am" });
+    const noun = waitCopy.am.when.split("{#}} ")[1] ?? waitCopy.am.when.split("{#}}\u00a0")[1]!;
+    const raw = document.querySelector("[data-when]")!.textContent!;
+    expect(raw).toMatch(new RegExp(`\\d\u00a0${noun}$`));
+  });
+
   // The owner (29 Nov 2026; F12c AC 3): a free entry says Free, never "ETB 0" (the line read from the messages).
   it.each(["en", "am"] as const)(
     "a free entry (%s): Get ready's entry row is Entry · Free, never ETB 0",

@@ -82,6 +82,16 @@ describe("NotificationRow (F32a AC 1)", () => {
     }
   });
 
+  it.each(["en", "am"] as const)(
+    "the time never splits from its day part (%s; a no-break space, F12c D1)",
+    (locale) => {
+      show(of("OUTBID"), locale);
+      const raw = document.querySelector("li")!.textContent!;
+      expect(raw).toMatch(/\d{1,2}:\d{2}\u00a0\S/);
+      expect(raw).not.toMatch(/\d{1,2}:\d{2} \S/);
+    },
+  );
+
   it("the refund's amount never splits from its ETB (a no-break space, design D1)", () => {
     show(of("DROP_CANCELLED"));
     expect(document.querySelector("li")!.textContent).toContain("ETB\u00a015");
