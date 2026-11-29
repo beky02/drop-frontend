@@ -36,6 +36,7 @@ export function bootApp({
   delay,
   answer,
   mocked = false,
+  insideTelebirr = true,
 }: {
   bridge?: TelebirrBridge;
   storage?: Storage;
@@ -52,6 +53,11 @@ export function bootApp({
    * `/winners`, `homeChecklistHidden`…) is sent to the mock instead of refused as NOT_AVAILABLE_YET (live mode).
    */
   mocked?: boolean;
+  /**
+   * The mock world (F33a D3): inside the mock telebirr, which signs the user in at start and again in a hand-over.
+   * False: phase 1 as a live build runs it (the stored session, else anonymous; a refused refresh signs out).
+   */
+  insideTelebirr?: boolean;
 } = {}) {
   const sent: Sent[] = [];
   const send = async (request: Request) => {
@@ -70,6 +76,7 @@ export function bootApp({
     loadBridge: async () => bridge,
     storage: () => storage,
     send,
+    insideTelebirr,
     ...(mocked ? { startMocks: () => Promise.resolve() } : {}),
   });
   return { ...app, bridge, storage, sent };
@@ -93,7 +100,7 @@ export const expireSessions = (mock: MockServer) => {
   mock.db.auth.accessTokensValidFrom = mock.db.counters.session + 1;
 };
 
-/** The next request's refresh is refused: the session signs in again through telebirr (a hand-over, F02d). */
+/** The next request's refresh is refused: a hand-over (F02d), signed in again inside the mock telebirr. */
 export const refuseNextRefresh = (mock: MockServer) => {
   expireSessions(mock);
   mock.use("refresh:UNAUTHENTICATED", { once: true });

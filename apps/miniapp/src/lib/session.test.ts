@@ -20,8 +20,9 @@ import {
   problem,
   refuseNextRefresh as refuse,
 } from "../test/app";
+import { answerBy, deadlineIn } from "./answer-by";
 import { createAppApi } from "./api";
-import { SESSION_STORAGE_KEY, type Session } from "./session";
+import { SESSION_STORAGE_KEY, SESSION_TIMING, type Session } from "./session";
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
@@ -1056,6 +1057,7 @@ describe("a spent token stays out of storage (F05e review)", () => {
       storage: () => {
         throw new DOMException("blocked", "SecurityError");
       },
+      insideTelebirr: true,
     });
     await session.start();
     expect(session.getSnapshot().status).toBe("signed-in");
@@ -1123,5 +1125,336 @@ describe("onWork (F05f)", () => {
     expireSessions();
     await api.GET("/me");
     expect(began).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("phase 1: no telebirr sign-in (F33a)", () => {
+  /** A session the phone login hands over (verify's SIGNED_IN, signup's 201): the mock takes any other bearer. */
+  const phoneSession = {
+    accessToken: "phone-access",
+    refreshToken: "phone-refresh",
+    consentRequired: false,
+  };
+  const logouts = () => mock.log.filter((entry) => entry.op === "POST /auth/logout");
+  /** Phase 1 as a live build runs it, signed in: a session the mock issued, stored, then the app reloaded. */
+  async function phase1(options: Parameters<typeof boot>[0] = {}) {
+    const storage = options.storage ?? memoryStorage();
+    await boot({ storage }).session.start();
+    const app = boot({ ...options, storage, insideTelebirr: false });
+    await app.session.start();
+    return app;
+  }
+
+  it("start() restores the stored session, else is anonymous: no telebirr, no request", async () => {
+    const bridge = createMockTelebirr();
+    const fresh = boot({ bridge, insideTelebirr: false });
+    await fresh.session.start();
+    expect(fresh.session.getSnapshot()).toEqual({
+      status: "anonymous",
+      consentRequired: false,
+      identity: 0,
+    });
+    expect(bridge.calls.getAuthCode).toBe(0);
+    expect(fresh.sent).toEqual([]);
+
+    fresh.session.signIn(phoneSession);
+    const reloaded = boot({ bridge, storage: fresh.storage, insideTelebirr: false });
+    await reloaded.session.start();
+    expect(reloaded.session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
+    expect(await reloaded.session.getToken()).toBe("phone-access");
+    expect(bridge.calls.getAuthCode).toBe(0);
+  });
+
+  it("a refused refresh signs out as a new identity: the request's 401 comes back, nothing asks telebirr (D2)", async () => {
+    const bridge = createMockTelebirr();
+    const { api, session, storage, sent } = await phase1({ bridge });
+    const seen: string[] = [];
+    session.subscribe(() =>
+      seen.push(`${session.getSnapshot().status} ${session.getSnapshot().identity}`),
+    );
+    expireSessions();
+    mock.use("refresh:UNAUTHENTICATED", { once: true });
+    expect((await api.GET("/me")).response.status).toBe(401);
+    expect(seen).toEqual(["anonymous 1"]); // once, straight to signed out
+    expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(sent.map((r) => r.path)).toEqual(["/me", "/auth/refresh"]);
+    // Signed out: the next request goes without a token (the mock doesn't enforce auth), and nothing signs in.
+    await api.GET("/me");
+    expect(sent.at(-1)).toMatchObject({ path: "/me", authorization: null });
+    expect(bridge.calls.getAuthCode).toBe(0);
+  });
+
+  it("a refresh whose answer was lost: a blip keeps the screen, and the next 401 signs out (D2)", async () => {
+    const bridge = createMockTelebirr();
+    const { api, session, storage } = await phase1({ bridge });
+    expireSessions();
+    mock.db.auth.usedRefreshTokens.push("mock-refresh-1");
+    mock.use("refresh:NETWORK", { once: true });
+    await expect(unwrap(api.GET("/me"))).rejects.toMatchObject({ problem: { code: "NETWORK" } });
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
+    expect((await api.GET("/me")).response.status).toBe(401);
+    expect(count("POST /auth/refresh")).toBe(1); // never sent again
+    expect(session.getSnapshot()).toEqual({
+      status: "anonymous",
+      consentRequired: false,
+      identity: 1,
+    });
+    expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(bridge.calls.getAuthCode).toBe(0);
+  });
+
+  it("a join whose refresh is refused after the phone sign-in: its 401 comes back, and the new user stays signed in", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { api, session, sent } = await phase1({
+      delay: (path) => (path === "/auth/refresh" ? held : undefined),
+    });
+    const dropId = FIXTURE_IDS.lgTv;
+    expireSessions();
+    mock.use("refresh:UNAUTHENTICATED", { once: true });
+    const join = api.POST("/drops/{dropId}/registrations", {
+      params: { path: { dropId }, header: idempotencyHeader(newIdempotencyKey()) },
+    });
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/auth/refresh"));
+    session.signIn(phoneSession); // someone signs in with their phone meanwhile
+    release();
+    expect((await join).response.status).toBe(401);
+    expect(
+      mock.log.filter((e) => e.op === "POST /drops/{dropId}/registrations").map((e) => e.status),
+    ).toEqual([401]);
+    expect(mock.db.myDrops[dropId]).toBeUndefined();
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
+    expect(await session.getToken()).toBe("phone-access");
+  });
+
+  it("signIn() stores the session as a new identity; something that isn't a session changes nothing", async () => {
+    const { api, session, storage, sent } = boot({ insideTelebirr: false });
+    await session.start();
+    expect(() => session.signIn({ ...phoneSession, refreshToken: "" })).toThrow();
+    expect(session.getSnapshot()).toMatchObject({ status: "anonymous", identity: 0 });
+    expect(stored(storage)).toBeNull();
+
+    session.signIn({ ...phoneSession, expiresIn: 900 });
+    expect(session.getSnapshot()).toEqual({
+      status: "signed-in",
+      consentRequired: false,
+      identity: 1,
+    });
+    expect(stored(storage)).toEqual(phoneSession); // nothing else of the answer
+    await api.GET("/me");
+    expect(sent.at(-1)).toMatchObject({ path: "/me", authorization: "Bearer phone-access" });
+  });
+
+  it("signOut() forgets the session at once, as a new identity, then revokes its refresh token", async () => {
+    const { api, session, storage, sent } = boot();
+    await session.start();
+    const out = session.signOut();
+    // Before the logout answers: nothing of the session is left in this tab.
+    expect(session.getSnapshot()).toEqual({
+      status: "anonymous",
+      consentRequired: false,
+      identity: 1,
+    });
+    expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(await session.getToken()).toBeNull();
+    await out;
+    expect(logouts().map((entry) => entry.status)).toEqual([204]);
+    const logout = sent.find((r) => r.path === "/auth/logout")!;
+    expect(logout.authorization).toBeNull();
+    expect(JSON.parse(logout.body)).toEqual({ refreshToken: "mock-refresh-1" });
+    await api.GET("/me");
+    expect(sent.at(-1)).toMatchObject({ path: "/me", authorization: null });
+  });
+
+  it.each([
+    [
+      "refused",
+      {
+        answer: (path: string) => (path === "/auth/logout" ? problem(500, "INTERNAL") : undefined),
+      },
+    ],
+    [
+      "offline",
+      {
+        delay: (path: string) =>
+          path === "/auth/logout" ? Promise.reject(new TypeError("Failed to fetch")) : undefined,
+      },
+    ],
+  ])("a logout %s still signs out", async (_, options) => {
+    const { session, storage } = boot(options);
+    await session.start();
+    await expect(session.signOut()).resolves.toBeUndefined();
+    expect(session.getSnapshot()).toMatchObject({ status: "anonymous", identity: 1 });
+    expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+  });
+
+  it("a logout that never answers ends at its bound, signed out", async () => {
+    const { session } = boot({
+      delay: (path) => (path === "/auth/logout" ? new Promise(() => {}) : undefined),
+    });
+    await session.start();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let ended = false;
+      const out = session.signOut().then(() => (ended = true));
+      await vi.advanceTimersByTimeAsync(SESSION_TIMING.authRequestMs - 1);
+      expect(ended).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await out;
+      expect(session.getSnapshot()).toMatchObject({ status: "anonymous", identity: 1 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("signed out already: nothing sent, no new identity", async () => {
+    const anonymous = boot({ insideTelebirr: false });
+    await anonymous.session.start();
+    await anonymous.session.signOut();
+    expect(anonymous.session.getSnapshot()).toMatchObject({ status: "anonymous", identity: 0 });
+    expect(logouts()).toEqual([]);
+  });
+
+  it("a refresh token a lost refresh may have used is still logged out: a rotated token ends its whole family (contract)", async () => {
+    const lost = boot();
+    await lost.session.start();
+    expireSessions();
+    mock.db.auth.usedRefreshTokens.push("mock-refresh-1");
+    mock.use("refresh:NETWORK", { once: true });
+    await lost.api.GET("/me").catch(() => undefined); // the server rotated it; the answer never came
+    await lost.session.signOut();
+    expect(lost.session.getSnapshot()).toMatchObject({ status: "anonymous", identity: 1 });
+    expect(
+      lost.sent.filter((r) => r.path === "/auth/logout").map((r) => JSON.parse(r.body)),
+    ).toEqual([{ refreshToken: "mock-refresh-1" }]);
+    expect(count("POST /auth/refresh")).toBe(1); // never sent to /auth/refresh again
+  });
+
+  it("a logout while a refresh runs: its answer never signs back in, and its new token is revoked", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { api, session, storage, sent } = boot({
+      delay: (path) => (path === "/auth/refresh" ? held : undefined),
+    });
+    await session.start();
+    expireSessions();
+    const me = api.GET("/me");
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/auth/refresh"));
+    await session.signOut(); // with the token the refresh carries (its family ends)
+    release();
+    expect((await me).response.status).toBe(401);
+    expect(session.getSnapshot()).toMatchObject({ status: "anonymous", identity: 1 });
+    expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(await session.getToken()).toBeNull();
+    // Then the refresh's own new token as well, whatever the server did with the first logout.
+    await vi.waitFor(() =>
+      expect(sent.filter((r) => r.path === "/auth/logout").map((r) => JSON.parse(r.body))).toEqual([
+        { refreshToken: "mock-refresh-1" },
+        { refreshToken: "mock-refresh-2" },
+      ]),
+    );
+  });
+
+  it("a phone sign-in while a refresh runs keeps the new session", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { api, session, storage, sent } = boot({
+      delay: (path) => (path === "/auth/refresh" ? held : undefined),
+    });
+    await session.start();
+    expireSessions();
+    const me = api.GET("/me");
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/auth/refresh"));
+    session.signIn(phoneSession);
+    release();
+    expect((await me).response.status).toBe(401); // the previous identity's request
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 1 });
+    expect(stored(storage)).toEqual(phoneSession);
+    expect(await session.getToken()).toBe("phone-access");
+  });
+
+  it("A1's telebirr button after a logout, while that session's refresh still runs: a sign-in of its own", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const bridge = createMockTelebirr();
+    const { api, session, sent } = boot({
+      bridge,
+      delay: (path) => (path === "/auth/refresh" ? held : undefined),
+    });
+    await session.start();
+    expireSessions();
+    const me = api.GET("/me");
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/auth/refresh"));
+    await session.signOut();
+    await session.signInWithTelebirr(); // not the logged-out session's refresh
+    expect(bridge.calls.getAuthCode).toBe(2);
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in" });
+    release();
+    await me;
+  });
+
+  it("retry() while a refresh runs is that refresh: no telebirr code, no new identity", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const bridge = createMockTelebirr();
+    const { api, session, sent } = boot({
+      bridge,
+      delay: (path) => (path === "/auth/refresh" ? held : undefined),
+    });
+    await session.start();
+    expireSessions();
+    const me = api.GET("/me");
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/auth/refresh"));
+    const retried = session.retry();
+    release();
+    await retried;
+    await me;
+    expect(bridge.calls.getAuthCode).toBe(1);
+    expect(session.getSnapshot()).toMatchObject({ status: "signed-in", identity: 0 });
+  });
+
+  it("a request whose deadline passed during the refresh is never sent again, though its timer hasn't fired (F04f SEC1)", async () => {
+    const clock = monotonicClock();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { api, session, sent } = boot({
+      delay: (path) => (path === "/auth/refresh" ? held : undefined),
+    });
+    await session.start();
+    expireSessions();
+    // A hidden page: the deadline's 60 s timer is throttled, the monotonic clock isn't.
+    const me = answerBy(deadlineIn(60_000), (signal) => api.GET("/me", { signal }));
+    await vi.waitFor(() => expect(sent.map((r) => r.path)).toContain("/auth/refresh"));
+    clock.advance(60_001);
+    release();
+    await expect(me).rejects.toMatchObject({ problem: { code: "NETWORK" } });
+    await vi.waitFor(() => expect(count("POST /auth/refresh")).toBe(1));
+    expect(mock.log.filter((entry) => entry.op === "GET /me").map((entry) => entry.status)).toEqual(
+      [401],
+    );
+  });
+
+  it("the resend carries the request's own signal, even when clone() drops it (F04f SEC2)", async () => {
+    let resent: Request | undefined;
+    let mes = 0;
+    const { session } = boot({
+      answer: (path, request) => {
+        if (path !== "/me" || ++mes < 2) return undefined;
+        resent = request;
+        return Response.json({});
+      },
+    });
+    await session.start();
+    expireSessions();
+    const controller = new AbortController();
+    const request = new Request(`${MOCK_BASE_URL}/me`, {
+      headers: { Authorization: `Bearer ${await session.getToken()}` },
+      signal: controller.signal,
+    });
+    request.clone = () => new Request(request.url, { headers: request.headers }); // a clone without the signal
+    await session.fetch(request);
+    expect(resent).toBeDefined();
+    controller.abort();
+    expect(resent!.signal.aborted).toBe(true);
   });
 });

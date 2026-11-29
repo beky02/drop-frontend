@@ -78,6 +78,7 @@ export async function renderLiveRoom(
   const app = createAppApi({
     baseUrl: MOCK_BASE_URL,
     loadBridge: async () => bridge(),
+    insideTelebirr: true, // the mock world's start (F33a D3): inside the mock telebirr, already signed in
     ...(mocked ? { startMocks: () => Promise.resolve() } : {}),
     storage: () => storage,
     send: async (request) => {

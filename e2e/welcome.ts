@@ -2,12 +2,16 @@ import { expect, type Page } from "@playwright/test";
 import type {} from "../packages/api/src/mocks/browser";
 import { FIRST_TIME_USER, MESSAGES, presetLocale, type Locale } from "./routes";
 
-// A1 (F02c) in a mock build: how e2e/welcome.spec.ts's state and flow tests reach each state.
+// The consent view at /welcome (F33a; F02c's A1 before it) in a mock build: how e2e/welcome.spec.ts's state and flow
+// tests reach each state. `holdRequests` is every area's.
 
 declare global {
   interface Window {
     /** e2e only: requests held on their way out of the page (holdRequests). */
-    __e2eHold?: { held: number; release(answer?: { status: number; code: string }): void };
+    __e2eHold?: {
+      held: number;
+      release(answer?: { status: number; code: string; headers?: Record<string, string> }): void;
+    };
   }
 }
 
@@ -21,11 +25,19 @@ declare global {
 export async function holdRequests(page: Page, path: string) {
   await page.addInitScript((path) => {
     const send = window.fetch.bind(window);
-    let open!: (answer?: { status: number; code: string }) => void;
-    const gate = new Promise<{ status: number; code: string } | undefined>(
-      (resolve) => (open = resolve),
-    );
-    const hold = { held: 0, release: (answer?: { status: number; code: string }) => open(answer) };
+    let open!: (answer?: {
+      status: number;
+      code: string;
+      headers?: Record<string, string>;
+    }) => void;
+    const gate = new Promise<
+      { status: number; code: string; headers?: Record<string, string> } | undefined
+    >((resolve) => (open = resolve));
+    const hold = {
+      held: 0,
+      release: (answer?: { status: number; code: string; headers?: Record<string, string> }) =>
+        open(answer),
+    };
     window.__e2eHold = hold;
     window.fetch = async (input, init) => {
       const request = new Request(input, init);
@@ -41,19 +53,19 @@ export async function holdRequests(page: Page, path: string) {
       };
       return new Response(JSON.stringify(body), {
         status: answer.status,
-        headers: { "Content-Type": "application/problem+json" },
+        headers: { "Content-Type": "application/problem+json", ...answer.headers },
       });
     };
   }, path);
   return {
     held: () => page.waitForFunction(() => (window.__e2eHold?.held ?? 0) > 0),
-    release: (answer?: { status: number; code: string }) =>
+    release: (answer?: { status: number; code: string; headers?: Record<string, string> }) =>
       page.evaluate((answer) => window.__e2eHold!.release(answer), answer),
   };
 }
 
 /** Signed in as a first-time user: the session is up and `/me` has answered (LocaleSync asks after sign-in). */
-export async function openWelcome(page: Page, locale: Locale, scenarios: string[] = []) {
+export async function openConsent(page: Page, locale: Locale, scenarios: string[] = []) {
   await presetLocale(page, locale, FIRST_TIME_USER);
   if (scenarios.length > 0) {
     await page.addInitScript(
@@ -68,8 +80,15 @@ export async function openWelcome(page: Page, locale: Locale, scenarios: string[
   );
 }
 
-export const A1_STATES = ["unchecked", "checked", "sending", "error", "offline"] as const;
-export type A1State = (typeof A1_STATES)[number];
+export const CONSENT_STATES = ["unchecked", "checked", "sending", "error", "offline"] as const;
+export type ConsentState = (typeof CONSENT_STATES)[number];
+
+/** Ticks the 18+ card (its checkbox is visually hidden inside the card, which is the hit area). */
+export async function tickAdult(page: Page, locale: Locale) {
+  const copy = MESSAGES[locale].welcome;
+  await page.getByText(copy.adult).click();
+  await expect(page.getByRole("checkbox", { name: copy.adult })).toBeChecked();
+}
 
 /**
  * The action is on screen without scrolling: the 18+ box, what the tap means and "Get started" lie inside the 360 × 800
@@ -91,23 +110,23 @@ async function expectActionInView(page: Page, locale: Locale) {
   }
 }
 
-/** Opens A1 as a first-time user and brings it to `state`, with the action on screen; returns once it is shown. */
-export async function reachA1State(page: Page, locale: Locale, state: A1State) {
+/** Opens the consent view as a first-time user and brings it to `state`, with the action on screen. */
+export async function reachConsentState(page: Page, locale: Locale, state: ConsentState) {
   await reachState(page, locale, state);
   await expectActionInView(page, locale);
 }
 
-async function reachState(page: Page, locale: Locale, state: A1State) {
+async function reachState(page: Page, locale: Locale, state: ConsentState) {
   const copy = MESSAGES[locale].welcome;
   const hold =
     state === "sending" || state === "error" ? await holdRequests(page, "/me/consent") : null;
-  await openWelcome(page, locale, state === "offline" ? ["consent:NETWORK"] : []);
+  await openConsent(page, locale, state === "offline" ? ["consent:NETWORK"] : []);
   const start = page.getByRole("button", { name: copy.cta });
   if (state === "unchecked") {
     await expect(start).toHaveAttribute("aria-disabled", "true");
     return;
   }
-  await page.getByRole("checkbox", { name: copy.adult }).check();
+  await tickAdult(page, locale);
   await expect(start).not.toHaveAttribute("aria-disabled");
   if (state === "checked") return;
 

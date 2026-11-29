@@ -27,7 +27,15 @@ export interface MockContext {
 export type ProblemExtras = Partial<
   Pick<
     Problem,
-    "detail" | "shortfallSantim" | "lateByMs" | "breakUntil" | "nextChangeAt" | "reason" | "errors"
+    | "detail"
+    | "shortfallSantim"
+    | "lateByMs"
+    | "breakUntil"
+    | "nextChangeAt"
+    | "reason"
+    | "errors"
+    | "triesLeft"
+    | "lockedUntil"
   >
 >;
 
@@ -287,12 +295,25 @@ export async function serve<T>(
   if (!AUTH_OPERATIONS.has(op) && hasExpiredToken(ctx, info.request)) {
     entry.status = 401;
     return info.response.untyped(
-      problemResponse(401, "UNAUTHENTICATED", { detail: "The access token has expired." }),
+      stamped(
+        ctx,
+        problemResponse(401, "UNAUTHENTICATED", { detail: "The access token has expired." }),
+      ),
     );
   }
   const lostScenario = ctx.lost.get(op)?.shift();
   if (lostScenario) entry.scenario = lostScenario;
   const response = await answer(ctx, op, entry, body, run);
   entry.status = response.status;
-  return info.response.untyped(lostScenario ? HttpResponse.error() : response);
+  return info.response.untyped(lostScenario ? HttpResponse.error() : stamped(ctx, response));
+}
+
+/** Every REST answer carries `X-Server-Time`, the server's clock in epoch ms (the contract's 0.13.1 rule; F33). */
+function stamped(ctx: MockContext, response: Response): Response {
+  try {
+    response.headers.set("X-Server-Time", String(ctx.now().getTime()));
+  } catch {
+    // An answer whose headers can't change (a stored replay's original): sent as it is.
+  }
+  return response;
 }

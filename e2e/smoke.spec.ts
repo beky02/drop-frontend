@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { MESSAGES, ROUTES, presetLocale, redirectFor, titleFor, urlFor, userFor } from "./routes";
+import {
+  landsOn,
+  MESSAGES,
+  presetLocale,
+  redirectFor,
+  ROUTES,
+  titleFor,
+  urlFor,
+  userFor,
+} from "./routes";
 
 /** A drop id's shape (a placeholder fetches nothing, so no drop needs to exist). */
 const A_DROP_ID = "0b7a1c2e-4d5f-4a6b-8c9d-0e1f2a3b4c5d";
@@ -16,16 +25,16 @@ const asHtml = (text: string) =>
 test.describe("static export", () => {
   for (const route of ROUTES) {
     test(`${route.path} is a static HTML page that renders in English`, async ({ page }) => {
-      await page.addInitScript(
-        (user) => window.sessionStorage.setItem("drop.mocks.user.v2", JSON.stringify(user)),
-        userFor(route),
-      );
+      await presetLocale(page, "en", userFor(route));
       const response = await page.goto(urlFor(route));
       expect(response?.status()).toBe(200);
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
-      // Phase 1's `/config` (saferPlay off) sends `/me/limits` to Me (F34b): Me's heading, at Me's URL.
+      // Phase 1's `/config` (saferPlay off) sends `/me/limits` to Me (F34b): Me's heading, at Me's URL. `/signup`
+      // without its in-memory token lands on `/login` (F33).
       const redirect = redirectFor(route);
-      const lands = redirect ? ROUTES.find((other) => `${other.path}/` === redirect)! : route;
+      const lands = redirect
+        ? ROUTES.find((other) => `${other.path}/` === redirect)!
+        : landsOn(route);
       if (redirect) await expect(page).toHaveURL(new RegExp(`${redirect}$`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(titleFor(lands, "en"));
       // "demo-drop" isn't a drop id: a built screen shows "not available" itself, and a drop placeholder shows no id

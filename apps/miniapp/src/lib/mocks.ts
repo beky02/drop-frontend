@@ -38,9 +38,28 @@ export async function startMocks(): Promise<void> {
 
 let telebirr: MockTelebirr | undefined;
 
+/**
+ * Where the mock bridge is, for this tab (sessionStorage `drop.mocks.telebirr`, set by e2e before the page loads):
+ * `outside` — outside telebirr, so the session starts signed out as a live phase-1 build does (F33a); `refusing` —
+ * inside one that refuses to sign in. Anything else: inside telebirr, signing in the sample user.
+ */
+export const MOCK_TELEBIRR_KEY = "drop.mocks.telebirr";
+
+function placed(bridge: MockTelebirr): MockTelebirr {
+  let where: string | null = null;
+  try {
+    where = window.sessionStorage.getItem(MOCK_TELEBIRR_KEY);
+  } catch {
+    // Blocked storage: inside telebirr.
+  }
+  if (where === "outside") bridge.isInTelebirr = () => false;
+  if (where === "refusing") bridge.authOutcome = "failed";
+  return bridge;
+}
+
 /** The mock bridge "inside telebirr" (one per page): signs in the sample user, simulates the payment sheet. */
 export function mockTelebirr(): MockTelebirr {
-  telebirr ??= createMockTelebirr();
+  telebirr ??= placed(createMockTelebirr());
   window.__dropTelebirr = telebirr;
   return telebirr;
 }

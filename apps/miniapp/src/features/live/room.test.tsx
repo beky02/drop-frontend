@@ -313,19 +313,17 @@ describe("the live room from the server's state (F06a)", () => {
     expect(document.querySelector("button[data-state]")).not.toBeNull();
   });
 
-  it("no session (outside telebirr): no ticket, and the sign-in error with Try again instead of a room (F23 Q2)", async () => {
+  it("no session (outside telebirr): no ticket, never a room — the room is a protected route, the gate sends the user to A1 (F23 Q2, F33a)", async () => {
     world();
     serve(fake, DROP, [story.lobby(3412, AT)]);
     await open({
       bridge: () => Object.assign(createMockTelebirr(), { isInTelebirr: () => false }),
     });
     await run(500);
-    expect(
-      screen.getByText(
-        "Something went wrong while signing you in with telebirr. Please try again.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(navigation.replace).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/welcome\?next=%2Fdrop%2Flive%2F/),
+    );
+    expect(screen.queryByRole("button", { name: /bid/i })).toBeNull();
     expect(fake.connections).toHaveLength(0);
   });
 

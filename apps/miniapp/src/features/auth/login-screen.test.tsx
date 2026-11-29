@@ -1,0 +1,183 @@
+// F33 AC 2: A2 on the app's wiring against the shared mock — what is sent, where the number goes, and each 429's wait.
+import { setupMockServer } from "@drop/api/mocks/node";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { PAGE_MESSAGES } from "../../lib/page-messages";
+import { openScreen } from "../../test/screen";
+import { LoginScreen } from "./login-screen";
+import { instantOf, loginState, signupTokenHolder } from "./login-state";
+
+const navigation = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/login/",
+  useRouter: () => ({ push: navigation.push, replace: navigation.replace }),
+}));
+
+const mock = setupMockServer();
+beforeAll(() => mock.listen());
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  navigation.push.mockReset();
+  navigation.replace.mockReset();
+  window.sessionStorage.clear();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  mock.reset();
+});
+afterAll(() => mock.close());
+
+const open = (options: Parameters<typeof openScreen>[1] = {}) =>
+  openScreen((deps) => <LoginScreen {...deps} />, {
+    insideTelebirr: false,
+    copy: PAGE_MESSAGES.auth,
+    ...options,
+  });
+const field = () => screen.getByRole("textbox", { name: "Phone number" });
+const send = () => screen.getByRole("button", { name: /Send code/ });
+const requests = () => mock.log.filter((entry) => entry.op === "POST /auth/otp/request");
+/** The number's line (its example's no-break spaces read as spaces by Testing Library's normaliser). */
+const BAD = "Enter 9 digits starting with 9 or 7, for example 911 234 142.";
+
+describe("A2 (F33 AC 2)", () => {
+  it("sends the number in the body only — never the URL — keeps the code's times in the tab, and goes to A3", async () => {
+    const { sent } = await open();
+    fireEvent.change(field(), { target: { value: "0911 234 142" } });
+    expect(field()).toHaveValue("911 234 142");
+    fireEvent.click(send());
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/login/code"));
+    expect(requests().map((entry) => entry.status)).toEqual([202]);
+    expect(
+      sent.filter((r) => r.path === "/auth/otp/request").map((r) => JSON.parse(r.body)),
+    ).toEqual([{ phone: "+251911234142", channel: "sms", locale: "en" }]);
+    expect(loginState.read()?.phone).toBe("+251911234142");
+    expect(window.location.href).not.toMatch(/911|234|142/);
+    expect(navigation.push.mock.calls.flat().join(" ")).not.toMatch(/911|234|142/);
+  });
+
+  it("a short number shows the red line once the field is left (the board's 91234), and not while typing", async () => {
+    await open();
+    fireEvent.change(field(), { target: { value: "91234" } });
+    expect(screen.queryByText(BAD)).toBeNull();
+    fireEvent.focusOut(field());
+    expect(screen.getByText(BAD)).toBeInTheDocument();
+    expect(send()).toHaveAttribute("aria-disabled", "true");
+    // The board's example number never breaks across lines (no-break spaces in it).
+    expect(screen.getByText(BAD).textContent).toContain("911\u00a0234\u00a0142");
+    fireEvent.change(field(), { target: { value: "912345" } });
+    expect(screen.queryByText(BAD)).toBeNull(); // typing again: no error mid-number
+  });
+
+  it("422 VALIDATION without PHONE_INVALID (a body that isn't exact) is the generic error, not the number's line", async () => {
+    await open({
+      answer: (path) =>
+        path === "/auth/otp/request"
+          ? Response.json(
+              { type: "about:blank", title: "VALIDATION", status: 422, code: "VALIDATION" },
+              { status: 422, headers: { "Content-Type": "application/problem+json" } },
+            )
+          : undefined,
+    });
+    fireEvent.change(field(), { target: { value: "911234142" } });
+    fireEvent.click(send());
+    expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
+    expect(screen.queryByText(BAD)).toBeNull();
+  });
+
+  it("back from A3 (Change): the number is kept; a new code drops an older sign-up's token", async () => {
+    loginState.write({
+      phone: "+251911234142",
+      expires: instantOf(new Date().toISOString(), 0),
+      resend: instantOf(new Date().toISOString(), 0),
+    });
+    signupTokenHolder.set("mock-signup-old");
+    await open();
+    expect(field()).toHaveValue("911 234 142");
+    fireEvent.click(send());
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/login/code"));
+    expect(signupTokenHolder.get()).toBeNull();
+  });
+
+  it("a number that can't be one: the red line, Send code locked; 422 PHONE_INVALID says the same", async () => {
+    const { sent } = await open({
+      answer: (path) =>
+        path === "/auth/otp/request"
+          ? Response.json(
+              {
+                type: "about:blank",
+                title: "VALIDATION",
+                status: 422,
+                code: "VALIDATION",
+                reason: "PHONE_INVALID",
+              },
+              { status: 422, headers: { "Content-Type": "application/problem+json" } },
+            )
+          : undefined,
+    });
+    fireEvent.change(field(), { target: { value: "812345678" } });
+    expect(
+      screen.getByText("Enter 9 digits starting with 9 or 7, for example 911 234 142."),
+    ).toBeInTheDocument();
+    expect(send()).toHaveAttribute("aria-disabled", "true");
+    fireEvent.change(field(), { target: { value: "911234142" } });
+    fireEvent.click(send());
+    await waitFor(() => expect(sent.some((r) => r.path === "/auth/otp/request")).toBe(true));
+    expect(
+      await screen.findByText("Enter 9 digits starting with 9 or 7, for example 911 234 142."),
+    ).toBeInTheDocument();
+  });
+
+  it("429 RATE_LIMITED: its Retry-After counts down, Send code locked until then", async () => {
+    await open({
+      answer: (path) =>
+        path === "/auth/otp/request"
+          ? Response.json(
+              { type: "about:blank", title: "RATE_LIMITED", status: 429, code: "RATE_LIMITED" },
+              {
+                status: 429,
+                headers: { "Content-Type": "application/problem+json", "Retry-After": "30" },
+              },
+            )
+          : undefined,
+    });
+    fireEvent.change(field(), { target: { value: "911234142" } });
+    fireEvent.click(send());
+    expect(
+      await screen.findByText(/^Too many codes for now\. Try again in (0:30|0:29)\.$/),
+    ).toBeInTheDocument();
+    expect(send()).toHaveAttribute("aria-disabled", "true");
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
+  });
+
+  it("429 OTP_LOCKED: the time to lockedUntil on the server's clock, though the phone's is an hour off", async () => {
+    const serverNow = Date.now() + 60 * 60_000; // the device runs an hour behind
+    await open({
+      answer: (path) =>
+        path === "/auth/otp/request"
+          ? Response.json(
+              {
+                type: "about:blank",
+                title: "OTP_LOCKED",
+                status: 429,
+                code: "OTP_LOCKED",
+                lockedUntil: new Date(serverNow + 10 * 60_000).toISOString(),
+              },
+              {
+                status: 429,
+                headers: {
+                  "Content-Type": "application/problem+json",
+                  "Retry-After": "300", // disagrees on purpose: lockedUntil on the server's clock decides,
+                  "X-Server-Time": String(serverNow), // epoch ms (the contract)
+                },
+              },
+            )
+          : undefined,
+    });
+    fireEvent.change(field(), { target: { value: "911234142" } });
+    fireEvent.click(send());
+    expect(
+      await screen.findByText(/^Too many wrong codes\. Try again in (10:00|9:59)\.$/),
+    ).toBeInTheDocument();
+  });
+});
