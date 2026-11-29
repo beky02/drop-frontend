@@ -1,7 +1,9 @@
 import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { REDUCED_MOTION } from "../hooks/use-reduced-motion";
+import { ProductPhoto } from "../product-photo/ProductPhoto";
 import { setMedia } from "../test/setup";
+import { itRendersEachState } from "../test/states";
 import { CONFETTI_PIECES, Confetti } from "./Confetti";
 
 afterEach(() => setMedia(REDUCED_MOTION, false));
@@ -51,4 +53,30 @@ describe("Confetti (D1's restrained celebration)", () => {
     act(() => setMedia(REDUCED_MOTION));
     expect(container.querySelector("[data-confetti]")).toBeNull();
   });
+});
+
+/** A stand-in photo, inline so the test needs no network (as ProductPhoto's states). */
+const PHOTO = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#E6E9F1"/><rect x="80" y="70" width="240" height="140" rx="8" fill="#1B1A3A"/></svg>',
+)}`;
+
+describe("Confetti's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      // D1: the pieces fall once over the won product's photo (none under reduced motion).
+      name: "Celebrate",
+      render: () => (
+        <div className="relative">
+          <ProductPhoto imageUrl={PHOTO} />
+          <Confetti />
+        </div>
+      ),
+      // Decoration over a photo: no text, nothing to read. The falling pieces, hidden from assistive tech.
+      noText: true,
+      check: (page) => {
+        expect(page.querySelector('[data-confetti][aria-hidden="true"]')).not.toBeNull();
+        expect(page.querySelectorAll("[data-confetti] > span").length).toBeGreaterThan(0);
+      },
+    },
+  ]);
 });

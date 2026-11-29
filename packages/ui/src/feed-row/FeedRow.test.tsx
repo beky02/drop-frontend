@@ -1,7 +1,8 @@
 import { act, screen } from "@testing-library/react";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../test/render";
+import { itRendersEachState } from "../test/states";
 import { FeedRow } from "./FeedRow";
 import { LeaderRow } from "./LeaderRow";
 
@@ -149,4 +150,95 @@ describe("LeaderRow", () => {
     renderIntl(<LeaderRow handle="Meron" bidCount={1} you={false} />);
     expect(screen.getByText("bid")).toBeInTheDocument();
   });
+});
+
+type Bid = { handle: string; phoneMask: string | null; seq: number; agoMs: number; you?: boolean };
+
+/** "Latest bids": the rows, newest first, their times fixed when the state opens (so they age as it runs). */
+function FeedList({ bids, bot = false }: { bids: Bid[]; bot?: boolean }) {
+  const [opened] = useState(() => Date.now());
+  return (
+    <ul className="flex flex-col gap-1">
+      {bids.map((bid) =>
+        bot && !bid.you ? (
+          <FeedRow
+            key={bid.seq}
+            kind="bot"
+            handle={bid.handle}
+            seq={bid.seq}
+            at={new Date(opened - bid.agoMs).toISOString()}
+            serverOffsetMs={0}
+          />
+        ) : (
+          <FeedRow
+            key={bid.seq}
+            kind="bidder"
+            handle={bid.handle}
+            phoneMask={bid.phoneMask}
+            seq={bid.seq}
+            at={new Date(opened - bid.agoMs).toISOString()}
+            serverOffsetMs={0}
+            you={bid.you}
+          />
+        ),
+      )}
+    </ul>
+  );
+}
+
+describe("FeedRow's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      // A masked number (opted in), number hidden (not opted in), your own bid, and times from now to minutes ago.
+      name: "Feed",
+      render: () => (
+        <FeedList
+          bids={[
+            { handle: "Meron_19", phoneMask: "+251 9•• ••• •42", seq: 213, agoMs: 0 },
+            { handle: "Selam_42", phoneMask: null, seq: 212, agoMs: 6_000, you: true },
+            { handle: "Abel_77", phoneMask: null, seq: 211, agoMs: 21_000 },
+            { handle: "Hana_08", phoneMask: "+251 9•• ••• •17", seq: 210, agoMs: 75_000 },
+            { handle: "Dawit_3", phoneMask: null, seq: 209, agoMs: 245_000 },
+          ]}
+        />
+      ),
+      check: (page) => {
+        const rows = page.querySelectorAll("ul > li");
+        expect(rows).toHaveLength(5);
+        expect(page.querySelectorAll("li[data-you]")).toHaveLength(1);
+      },
+    },
+    {
+      // A5b: practice bots say "Practice bot", never a number.
+      name: "Bots",
+      render: () => (
+        <FeedList
+          bot
+          bids={[
+            { handle: "Bot_2", phoneMask: null, seq: 9, agoMs: 2_000 },
+            { handle: "Selam_42", phoneMask: null, seq: 8, agoMs: 9_000, you: true },
+            { handle: "Bot_1", phoneMask: null, seq: 7, agoMs: 14_000 },
+          ]}
+        />
+      ),
+      check: (page) => expect(page.textContent).not.toMatch(/\u2022/), // bots never show a number
+    },
+  ]);
+});
+
+describe("LeaderRow's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      // Someone else leads.
+      name: "Other",
+      render: () => <LeaderRow handle="Meron_19" bidCount={213} you={false} />,
+      check: (page) => expect(page.querySelector("[data-you]")).toBeNull(),
+    },
+    {
+      // The server says you lead: green.
+      name: "You",
+      render: () => <LeaderRow handle="Selam_42" bidCount={214} you />,
+      check: (page) => expect(page.querySelector("[data-you]")).toHaveClass("bg-leading-bg"),
+    },
+  ]);
 });

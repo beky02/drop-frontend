@@ -1,5 +1,7 @@
+import { useFormatEtb, useT } from "@drop/i18n";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { itRendersEachState } from "../test/states";
 import { Toast, ToastSlot } from "./Toast";
 
 describe("Toast", () => {
@@ -30,4 +32,42 @@ describe("Toast", () => {
     expect(info).toHaveClass("text-phase-2");
     expect(success).toHaveClass("text-phase-1");
   });
+});
+
+function InfoToast() {
+  const t = useT("live");
+  return (
+    <ToastSlot>
+      <Toast tone="info" title={t("toastTitle")} body={t("toastBody", { seconds: "0.4" })} />
+    </ToastSlot>
+  );
+}
+
+function SuccessToast() {
+  const t = useT("live");
+  const etb = useFormatEtb();
+  return (
+    <ToastSlot>
+      <Toast
+        tone="success"
+        title={t("placedTitle", { n: 5 })}
+        body={t("placedBody", { fee: etb(1000) })}
+      />
+    </ToastSlot>
+  );
+}
+
+describe("Toast's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      name: "Info",
+      render: () => <InfoToast />,
+      check: (page) => expect(page.querySelector('[role="status"] svg')).not.toBeNull(),
+    },
+    {
+      name: "Success",
+      render: () => <SuccessToast />,
+      check: (page) => expect(page.querySelector('[role="status"] svg')).not.toBeNull(),
+    },
+  ]);
 });

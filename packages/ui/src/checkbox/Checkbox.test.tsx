@@ -1,5 +1,8 @@
+import { useT } from "@drop/i18n";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { itRendersEachState } from "../test/states";
 import { Checkbox } from "./Checkbox";
 
 describe("Checkbox", () => {
@@ -37,4 +40,41 @@ describe("Checkbox", () => {
     expect(box).toBeChecked();
     expect(box).toHaveFocus();
   });
+});
+
+/** A1's 18+ confirmation; in the screen the value is the form's, here a tap is answered at once. */
+function Adult({ initial, disabled = false }: { initial: boolean; disabled?: boolean }) {
+  const t = useT("welcome");
+  const [checked, setChecked] = useState(initial);
+  return (
+    <div className="rounded-card bg-white px-4">
+      <Checkbox label={t("adult")} checked={checked} onChange={setChecked} disabled={disabled} />
+    </div>
+  );
+}
+
+describe("Checkbox's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      name: "Unchecked",
+      render: () => <Adult initial={false} />,
+      check: (page) =>
+        expect(page.querySelector('input[type="checkbox"]:not(:checked)')).not.toBeNull(),
+    },
+    {
+      name: "Checked",
+      render: () => <Adult initial />,
+      check: (page) =>
+        expect(
+          page.querySelector('input[type="checkbox"]:checked:not([aria-disabled])'),
+        ).not.toBeNull(),
+    },
+    {
+      // Locked while the consent it belongs to is sending.
+      name: "Disabled",
+      render: () => <Adult initial disabled />,
+      check: (page) =>
+        expect(page.querySelector('input[type="checkbox"][aria-disabled="true"]')).not.toBeNull(),
+    },
+  ]);
 });

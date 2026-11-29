@@ -1,11 +1,13 @@
 import { I18nProvider } from "@drop/i18n";
 import { ALL_NAMESPACES } from "@drop/i18n/testing";
 import { act, screen } from "@testing-library/react";
+import { useState, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NO_TIME } from "../hooks/use-now";
+import { NO_TIME, useNow } from "../hooks/use-now";
 import { renderIntl } from "../test/render";
-import { ClockCapsule } from "./ClockCapsule";
+import { itRendersEachState } from "../test/states";
+import { ClockCapsule, FINAL_MS } from "./ClockCapsule";
 
 const NOW = Date.UTC(2026, 10, 21, 18, 0, 0); // the fake phone clock
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -220,4 +222,148 @@ describe("ClockCapsule", () => {
       ),
     ).toThrow(RangeError);
   });
+});
+
+/** The pinned bottom bar's white (design-spec §5), where the capsule sits. */
+function Bar({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-4 rounded-sheet bg-white p-6 shadow-v1-sheet">
+      {children}
+    </div>
+  );
+}
+
+/**
+ * A server deadline `ms` after the state opens that re-arms itself every `cycleMs` (by default before the final 10 s),
+ * so a ticking state holds while it is looked at and checked (test-only; the room gets its deadline from the server).
+ */
+function useDeadline(ms: number, cycleMs = ms - FINAL_MS - 1_000): string {
+  const now = useNow(250);
+  const [opened] = useState(() => Date.now());
+  const elapsed = Math.max(0, (now ?? opened) - opened);
+  return new Date(opened + Math.floor(elapsed / cycleMs) * cycleMs + ms).toISOString();
+}
+
+function Live1({ ms, phaseIndex }: { ms: number; phaseIndex: number }) {
+  const deadlineAt = useDeadline(ms);
+  return (
+    <ClockCapsule mode="live" deadlineAt={deadlineAt} serverOffsetMs={0} phaseIndex={phaseIndex} />
+  );
+}
+
+function FinalClock() {
+  const deadlineAt = useDeadline(7_000, 6_000);
+  return <ClockCapsule mode="live" deadlineAt={deadlineAt} serverOffsetMs={0} phaseIndex={3} />;
+}
+
+function OfflineClock() {
+  const deadlineAt = useDeadline(33_000);
+  return <ClockCapsule mode="offline" deadlineAt={deadlineAt} serverOffsetMs={0} />;
+}
+
+function PausedClock() {
+  const [at] = useState(() => Date.now());
+  return (
+    <ClockCapsule
+      mode="paused"
+      deadlineAt={new Date(at + 60_000).toISOString()}
+      pausedAt={new Date(at + 15_000).toISOString()}
+    />
+  );
+}
+
+/** A clock in this look, showing these digits. */
+function clock(page: HTMLElement, look: string, digits: RegExp) {
+  expect(page.querySelector("[data-look]")?.getAttribute("data-look")).toBe(look);
+  expect(page.querySelector("[data-digits]")?.textContent).toMatch(digits);
+}
+
+// On the real clock, as the stories ran: each state's deadline is set from the moment it opens.
+describe("ClockCapsule's states (were stories, F38)", () => {
+  itRendersEachState([
+    {
+      // C1: 0:52 in the Hot phase (orange ring).
+      name: "Live",
+      render: () => (
+        <Bar>
+          <Live1 ms={52_000} phaseIndex={2} />
+        </Bar>
+      ),
+      check: (page) => clock(page, "live", /^0:5\d$/),
+    },
+    {
+      // The ring in each phase's colour, at a time each phase's reset allows: 4:12, 2:40, 0:52, 0:24.
+      name: "Phases",
+      render: () => (
+        <Bar>
+          <Live1 ms={252_000} phaseIndex={0} />
+          <Live1 ms={160_000} phaseIndex={1} />
+          <Live1 ms={52_000} phaseIndex={2} />
+          <Live1 ms={24_000} phaseIndex={3} />
+        </Bar>
+      ),
+      check: (page) =>
+        expect(
+          [...page.querySelectorAll('[data-look="live"]')].map((c) =>
+            [...c.classList].find((k) => k.startsWith("ring-phase-")),
+          ),
+        ).toEqual(["ring-phase-1", "ring-phase-2", "ring-phase-3", "ring-phase-4"]),
+    },
+    {
+      // C7: the last 10 s — red, pink ring, the digits pulse (not under reduced motion).
+      name: "Final",
+      render: () => (
+        <Bar>
+          <FinalClock />
+        </Bar>
+      ),
+      check: (page) => {
+        clock(page, "final", /^0:0\d$/);
+        expect(page.querySelector("[data-digits]")).toHaveClass("motion-safe:animate-clock-pulse");
+      },
+    },
+    {
+      // C10: the socket is stale — grey, still counting (the clock runs on the server).
+      name: "Offline",
+      render: () => (
+        <Bar>
+          <OfflineClock />
+        </Bar>
+      ),
+      check: (page) => clock(page, "grey", /^0:3\d$/),
+    },
+    {
+      // The drop is PAUSED: the clock stands still at the pause (0:45), grey.
+      name: "Paused",
+      render: () => (
+        <Bar>
+          <PausedClock />
+        </Bar>
+      ),
+      check: (page) => clock(page, "grey", /^0:45$/),
+    },
+    {
+      // PAUSED, joined from a snapshot: the pause time is unknown (contract request 005), so no digits.
+      name: "PausedNoTime",
+      render: () => (
+        <Bar>
+          <ClockCapsule mode="paused" deadlineAt={new Date(0).toISOString()} pausedAt={null} />
+        </Bar>
+      ),
+      check: (page) => {
+        expect(page.querySelector('[data-look="grey"] [data-digits]')).toBeNull();
+        expect(page.querySelector('[role="timer"]')?.textContent).not.toMatch(/\d/);
+      },
+    },
+    {
+      // C8: the drop has ended — 0:00, grey.
+      name: "Ended",
+      render: () => (
+        <Bar>
+          <ClockCapsule mode="ended" />
+        </Bar>
+      ),
+      check: (page) => clock(page, "grey", /^0:00$/),
+    },
+  ]);
 });
