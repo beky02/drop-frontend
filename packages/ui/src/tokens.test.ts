@@ -292,7 +292,7 @@ describe("the theme", () => {
 
   it("every utility that reads a token is in `@theme inline`, so it follows the element's language", () => {
     // In a plain `@theme` Tailwind resolves the var() once at :root: an Amharic option in an English page
-    // (ToggleGroup's `lang`) or English inside an Amharic page (the drop log) would get the page's line-height.
+    // (the language switch's `lang`) or English inside an Amharic page (the drop log) would get the page's line-height.
     const inline = rule(stylesCss, /^@theme inline$/);
     const plain = rule(stylesCss, /^@theme$/);
     for (const [name, value] of plain)

@@ -6,7 +6,7 @@ import { useEffect, useRef, type MouseEvent } from "react";
 export const TAP_LATCH_MS = 500;
 
 /**
- * The click handler of a button that must not act twice for one tap (`Button`, `BidButton`). While `blocked` (busy,
+ * The click handler of a button that must not act twice for one tap (`Button`). While `blocked` (busy,
  * disabled) a tap does nothing; otherwise it calls `action` and latches for {@link TAP_LATCH_MS}, so a double tap
  * acts once even when the caller's `busy` arrives late or the server answers inside it — a second tap would
  * otherwise be a second action with its own idempotency key. A blocked tap also cancels the click's default action,

@@ -21,7 +21,16 @@
 - **Budget and deploy:** `.size-limit.js` at 290 KB per route (every exported route); `deploy/nginx/miniapp.conf`.
 - **Left, with the owner's decisions:** the two-line check (BACKLOG), the share preview and `/d/<code>` (drop-backend
   B23), the 1-minute reminder (out); My drops against the real backend (F30d, contract 0.13.24).
-- **Part 2, V1's removal:** waits for lane A's F38 (Storybook out) to merge (the PM).
+- **Part 2, V1's removal (after F38, main 254e302; plan D10):** 18 unused `@drop/ui` components and their tests, the
+  barrel's V1 exports and icons, F35's V1 practice variants (with `Banner`, `StatusLine`, `BidButton`); every V1
+  token and theme entry, the last uses renamed (`packages/ui/{tokens,styles}.css`, the V1 code that stays);
+  `tokens.test.ts`' V1 pins and `v1-files.txt` → one "no V1 name" scan; `e2e/v1-exempt.ts` gone (`checkScreen()`'s
+  best practice on every page, the demo tab a named skip); `scripts/check-i18n.mjs`' `unusedKeys` and 137 keys and
+  the `how` namespace removed; `/drops` and `/me` headings. **Kept:** V1 Detail, unrouted, as the host of its 158
+  money tests until F04g (the PM, 7dd5927), so the components only it uses; safer play's and the top-up sheet's behind
+  their flags; `RoutePlaceholder` for `/drop/joining` (phase 2) and `IdRoute` (B19). Risk: best practice now runs on
+  the room and result pages too (the e2e gate); the renamed V1 code is only flag-hidden or unrouted, but for
+  `States`, `generic-error`, `session-gate` and `not-found`, whose names kept their values (aliases, same-value names).
 - **The panel's fixes:** the mock's new account from `createDemoAccount` (its own money, inbox, claim, results); the
   journey's claim as a phone user's typed name; "while away" on the server's `you` (any not-leading tone, paused
   included); the polite leading line held through a stale spell; the journey's bid loop waits for each answer; nginx
@@ -220,6 +229,25 @@ Every exported route, with its change since the start of F36 (F35's main): the l
 | `/welcome` | 267.22 | +0.03 |
 | `/winners` | 270.70 | +0.03 |
 
+## Part 2: V1's removal (AC 3)
+What went, what stays and why (plan D10):
+
+| area | removed | stays, and why |
+|---|---|---|
+| `@drop/ui` components | `Banner`, `BidButton`, `BottomNav`, `ClockCapsule`, `Confetti`, `DropCard`, `FeedRow`/`LeaderRow`/`Avatar`, `LedgerRow`, `PhaseBar`, `ProductRow`, `SettingsRow`, `SpendBar`, `StartCountdown`, `StatusLine`, `Stepper`, `Tabs`, `ToggleGroup`, `WinnerRow`, `BalanceChip`, `TagChip`'s export; icons `RefreshIcon`, `SettingsIcon` (and five off the barrel); F35's practice variants went with their components | `ActionBar`, `FeeTable`, `PhaseBadge`, `ProductPhoto`, `Toast`, `Switch`, `buttonClass` (only V1 Detail, the money tests' host until F04g); `Button`, `Sheet`, `LimitBar`, `Checkbox`, `AmountChips` (safer play, the top-up sheet, the join sheet's tick); `States`, the hooks, icons, `haptic`, `noBreak` (V2 screens) |
+| tokens and theme | 19 V1 colours, `--e-toast`, `--e-v1-sheet`, `--lh-small`; `text-display/-title/-body/-small/-clock`, `rounded-chip/-btn/-card`, `shadow-toast/-v1-sheet`, `animate-confetti` | the four `v2-` names (D10) |
+| guards | `v1-files.txt` and the V1/V2 file guard, the V1 value pins; `e2e/v1-exempt.ts` | one scan (`tokens.test.ts` "V1's names are gone"); `DEMO_TAB` (mock-only dev tooling) |
+| copy | 137 keys in en and am (V1's claim, settings, waiting room and room lines, F35's `live.practiceBanner`/`practiceStatus`, V1 Home's, the old placeholders), the `how` namespace | the empty handoff namespaces (V2's, unfilled) |
+| app files | `components/back-header.tsx`, `features/home/card-action.ts` (V1, unused) | V1 Detail and its helpers; `lib/public-links.ts` and `fairness-view.ts`' helpers (kept for per-drop verification, not V1: a follow-up) |
+| routes | — | `RoutePlaceholder`, `IdPlaceholder`: `/drop/joining` (V2Joining, phase 2) is still a placeholder; `IdRoute`: `code` isn't required yet (B19); `/me/limits`' `titleKey` (it sends to Me in phase 1). `/drops` and `/me` now name their headings |
+
+The greps (`git grep -lw <name> -- apps packages e2e scripts`) for every deleted component, `V1_EXEMPT`, `v1-files`,
+`practiceBanner` and `practiceStatus`: no use left. What still matches is V2's own code with the same name (the room's
+`BidButton` in `features/live/components`, Drops' local `StartCountdown`, the bid feed's `FeedRow` type, the ledger's
+`LedgerRow` type, Winners' local `WinnerRow`) or a kit comment naming what it replaced ("V2 of V1's ClockCapsule").
+The V1 names: `tokens.test.ts` scans every source file (proven below). The unused keys: `node scripts/check-i18n.mjs`
+prints none (in `pnpm check`).
+
 ## F12's non-device parts
 | check | result |
 |---|---|
@@ -260,6 +288,9 @@ Each behaviour broken once, its test red, then restored (`proofs-f36-{auth,home,
 | mocks auth "the new account's money is the demo credit alone; no notice, prize or result of the sample user's" | the sample's wallet kept; its inbox kept; its claim kept (three breaks, each red) |
 | mocks auth "a 7… number's masks start with 7 …" | the mask's first digit fixed at 9 |
 | mocks auth "makes the new account: …" | (new mock behaviour; its absence was the journey's failure: Home after sign-up showed the sample user's drops) |
+| check-i18n "lists the keys nothing reads, and every key of a namespace nothing loads" (part 2) | four breaks, each red: no one-hop import, no template prefix, no full name, no top-level read |
+| `node scripts/check-i18n.mjs` on the real messages (part 2) | `live.practiceBanner` put back in en and am: exit 1, named |
+| tokens "V1's names are gone (F36): no token, theme entry or source file uses one" (part 2) | `text-small` put back in `generic-error.tsx`: red, the file and name listed |
 
 ## Review findings
 | id | reviewer | severity | summary | decision |

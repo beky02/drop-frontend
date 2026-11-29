@@ -50,6 +50,34 @@ where every route has its heading.
   `scripts/check-i18n.mjs`, `apps/miniapp/src/**` (class renames, the fixes above), `packages/api/src/{queries,mocks}`,
   `e2e/{v1-exempt,check-screen}.ts`; `/drop/joining` (phase 2) and `IdRoute` (B19) decide the placeholders' fate.
 
+- **D10 Part 2's decisions (29 Nov 2026, after F38's merge, main 254e302):**
+  - **V1 Detail stays unrouted** (`features/drop/{detail-screen,detail-content}.tsx`, `features/join/join-sheets.tsx`,
+    `use-share.ts`, `drop-badge.tsx`, `use-sms-reminders.ts`) as the host of its 158 money tests (join, kept-order,
+    money-actions, detail, refresh-handover: rule 5's top-up-then-join, a money action held to its identity, one order
+    per hand-over), which have no V2 host while top-ups are off (phase 2): the PM's option (a), main 7dd5927, until
+    F04g. So the `@drop/ui` components only it uses stay (`ActionBar`, `FeeTable`, `PhaseBadge`, `ProductPhoto`,
+    `Toast`, `Switch`, `buttonClass`), beside those safer play (`LimitBar`, the V1 `Button`, `Sheet`) and the top-up
+    sheet (`AmountChips`, `Sheet`, `SheetRows`) use behind their flags, the shared `States`, hooks, icons and helpers.
+    The two entries stay (`@drop/ui` beside `@drop/ui/kit`) until those move to the kit.
+  - **Tokens:** every V1 token, theme entry and utility goes. A use left takes the handoff's name with the same value
+    where there is one (`v1-secondary` → `text-3`, `v1-body` → `text-2`, `text-small` → `text-caption`, `phase-4` →
+    `red`, `rounded-card` → `rounded-lg`, `rounded-chip` → `rounded-md`, and every alias: `surface` → `stage`,
+    `outbid(-bg)` → `amber-text`/`amber-tint`, …), else the nearest (`text-display` → `text-h1`, `text-title` →
+    `text-v2-title`, `text-body` → `text-v2-para`, `rounded-btn` → `rounded-v2-btn`, `shadow-v1-sheet`/`-toast` →
+    `shadow-sheet`, `scrim` → `overlay`, `toast` → `indigo`, `mint-busy` → `mint-pressed`, `phase-1…3` → `green-text`,
+    `yellow-strong`, `amber-text`). Only the V1 code that stays reads them; Amharic gains its 1.5 line-height there.
+    The four `v2-` names (`rounded-v2-card`, `rounded-v2-btn`, `text-v2-body`, `text-v2-title`) keep their prefix:
+    renaming every V2 file would collide with lane A for no change on screen.
+  - **Guards:** `tokens.test.ts`' V1 pins and `v1-files.txt` give way to one scan: no source file uses a V1 name.
+    `checkScreen()` loses `v1-exempt.ts`: best practice on every page; the mock build's demo tab, the one exemption that
+    wasn't V1 type, is a named dev-tooling skip (`DEMO_TAB`).
+  - **Keys:** `scripts/check-i18n.mjs`' `unusedKeys` in `pnpm check` (its rules in the script). 137 keys and the `how`
+    namespace go; tests that borrowed V1 copy take live keys. The empty handoff namespaces (`starter`, `realityCheck`,
+    `telebirrHandover`, `liveRoomEdgeCases`) stay: V2's, not filled yet.
+  - **Placeholders:** `/drops` and `/me` get their headings (the AppHeader's). `RoutePlaceholder`, `IdPlaceholder` and
+    `IdRoute` stay: `/drop/joining` (V2Joining) is still a placeholder (phase 2), and the `?id=` fallback waits for
+    `code` to be required (B19). `/me/limits` keeps its `titleKey` (it sends to Me in phase 1).
+
 ## Design
 - `e2e/acceptance.spec.ts`: the two halves, `checkScreen()` at each step (names `acceptance-*`), selectors from
   `MESSAGES[locale]`, the amounts and the bid bar's data attributes.
@@ -83,6 +111,11 @@ D5; `.size-limit.js`; `deploy/nginx/miniapp.conf`; `docs/tasks/F36/**`. Part 2's
   Not `your-drops.tsx` or `home-data.ts` (F30d's).
 - `features/drop/{detail-bar.tsx,drop-detail.tsx,drop-detail.test.tsx}`: the signed-out bar (D6a 3).
 - `packages/i18n/src/messages/{dropDetail,live}/{en,am}.json`: `dropDetail.signIn`, `live.outbidAway` (`copy.md`).
+- Part 2 (D10): `apps/admin/app/login/SignInPlaceholder.tsx` (one class rename: the admin reads the same theme);
+  `packages/i18n/src/{all-messages,app-config}.ts` (the `how` namespace's two lines) and
+  `packages/i18n/src/{provider,with-messages}.test.tsx` (a removed placeholder key); every messages folder's
+  `{en,am}.json` (removed keys, home's included: it merges cleanly with `task/F30d-my-drops-live`, checked with
+  `git merge-tree`). Not `features/my-drops/**`, `your-drops.tsx` or `home-data.ts`.
 
 ## Acceptance criteria → tests
 | AC | proof |

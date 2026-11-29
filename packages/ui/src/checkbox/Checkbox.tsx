@@ -28,7 +28,7 @@ export function Checkbox({ label, checked, onChange, disabled = false }: Checkbo
     <label
       className={cx(
         "flex min-h-12 items-center py-0.5",
-        // Locked: the whole row dims, as a locked ToggleGroup does.
+        // Locked: the whole row dims.
         disabled ? "cursor-default opacity-60" : "cursor-pointer",
       )}
     >

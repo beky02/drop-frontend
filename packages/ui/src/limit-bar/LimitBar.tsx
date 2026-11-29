@@ -22,7 +22,7 @@ type LimitBarProps = {
 
 /**
  * One spend limit (F5): the limit, "ETB 80 of ETB 300 today" and a 6 px bar — amber from 80 % of the limit, red at it,
- * as `SpendBar`'s today line (C11) — and a pending raise under it. Every amount is santim from the props.
+ * as the room's today line (C11) — and a pending raise under it. Every amount is santim from the props.
  */
 export function LimitBar({
   title,

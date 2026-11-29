@@ -21,7 +21,7 @@ describe("LimitBar", () => {
     expect(bar(container)).toHaveClass("bg-indigo");
   });
 
-  it("amber from 80 % of the limit, red at it (as SpendBar's today line); a 0 limit is reached", () => {
+  it("amber from 80 % of the limit, red at it (as the room's today line); a 0 limit is reached", () => {
     const { container, rerender } = renderIntl(
       <LimitBar title="Daily limit" period="day" spentSantim={24000} limitSantim={30000} />,
     );
