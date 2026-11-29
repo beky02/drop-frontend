@@ -195,3 +195,48 @@ and `checkScreen()`'s self-test number (A2's approved line now carries the copy'
 - The owner's copy question: the consent view's V1 lines ("right inside telebirr", "Cancelled = every birr back").
 - A native review of the A2–A4 Amharic drafts (TODO(am-review), § Copy); F04f's SEC rows close with F33.
 - The smoke's F32b step after the seed winner's OTP cap resets.
+
+## 0.13.25 check (`fix/auth-retry-0.13.25`, 29 Nov 2026; the PM's brief, BACKLOG §3)
+- **Sync 0.13.25** (7545680): drop-backend cda591f (B21h part A), wording only on verify's and sign-up's 503; no mark
+  change.
+- **A3 and A4: no behaviour change needed** (790a09f, six pins and a comment by each retry):
+  - a busy 503 (status 503 + `INTERNAL` + `Retry-After`; `toProblem` never reads `detail`) goes again with the same key
+    and body after the wait, up to 3 times; a gateway's 503 is never resent on its own;
+  - never two sends at once, so never a 200/201 and a 503 for one key, and no same-key retry after an answer: A3's
+    `submit` checks `verify.isPending`, and the render after the last digit already shows Verify loading (`submit`
+    sets state as it sends); A4's Create has the tap latch and `loading`;
+  - a refused sign-up (409, 422) keeps the token and the key, and the corrected body is judged afresh;
+  - the app never counts a 503 as a wrong try (tries left come only from INVALID_CODE's `triesLeft`).
+- **The auth mocks** (d9a957a; F33's follow-up C9): a same-key repeat while the first runs is 503 `INTERNAL` +
+  `Retry-After` at once (before, it waited and replayed, or ran again: a wrong code sent twice counted twice and
+  locked the number); a repeat after a 2xx mints a fresh session (the held one revoked: its access and refresh answer
+  401, with no reuse alarm) or a new sign-up token (the first voided), within 2 minutes (verify) or 15 (sign-up),
+  otherwise 400 CODE_EXPIRED or SIGNUP_TOKEN_INVALID; every verify is one of the number's checks, a 503 too, never a
+  wrong try, and the 7th in 10 minutes is 429 RATE_LIMITED with `Retry-After`. The rules sit in the auth area
+  (`ctx.repeats`), so `serve()`'s other writes are unchanged.
+- **Not modelled by the mock:** another key's check of the same number, or another key's sign-up with the same token,
+  while one runs (the handlers never yield between reading a body and answering); "a new code voids the last one's
+  replay"; the same phone with another code within 2 minutes counted as a wrong try (the mock answers 422 only);
+  session families (it revokes only the session it handed out); a scenario's 503 isn't counted as a check.
+
+| test | what was broken |
+|---|---|
+| mock › verify: a same-key repeat while the first runs (503 at once) | red before the fix: [200, 200] |
+| mock › verify: the same key after SIGNED_IN (a fresh session, the held one revoked) | red before: the same session replayed |
+| mock › verify: the same key after PROFILE_REQUIRED (a new token, the first void) | red before: the same token replayed |
+| mock › verify: a replay that may no longer mint (400 CODE_EXPIRED) | red before: 200 replayed |
+| mock › verify: a 503'd verify is one of the 6 checks, never a wrong try | red before: the repeat ran again and locked the number (429 OTP_LOCKED) |
+| mock › sign-up: a same-key repeat while the first runs | red before: [201, 201] |
+| mock › sign-up: the same key after 201 (a fresh session; past 15 minutes 400) | red before: the same session replayed |
+| mock › sign-up: refused 409 or 422 keeps the token | a 409 that used the token up |
+| mock › sign-up: a token another key used (400) | the token kept after a sign-up |
+| A3 › a busy 503, whatever its detail: the same key after the wait | `retry: false` |
+| A3 › a gateway's 503: no resend on its own | retry on any error |
+| A3 › the last digit and a tap on Verify at once: one send | `submit`'s pending guard and Verify's `loading` both off (3 sends) |
+| A4 › a busy 503: the same key and body after the wait | `retry: false` |
+| A4 › a double tap on Create: one send | the tap latch off (3 sends) |
+| A4 › refused 409, then a free name: the same token and key | HANDLE_TAKEN sent back to A2 |
+
+Runs (29 Nov): `pnpm check` PASS (30 tasks, none cached; miniapp 1,750 tests, `packages/api` 1,678); `pnpm build:mock`
+then `playwright test --project=static e2e/auth.spec.ts` PASS, 38. Not run: the full `pnpm verify` and the
+real-backend smoke (a mock and tests-only fix; no app code changed).
