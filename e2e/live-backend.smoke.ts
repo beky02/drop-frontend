@@ -881,7 +881,10 @@ test("F34a: H1 and H2 on drop-backend — the new account's balance from GET /wa
   // H1: the server's balance, labelled demo money; the own mask, the SMS line only if /me says SMS (B22).
   await page.goto("/me/wallet/");
   await expect(page.getByText(etbText(wallet.balanceSantim)).first()).toBeVisible();
-  await expect(page.getByText(copy.wallet.demo, { exact: true })).toBeVisible();
+  // The balance's own label (a TEST_CREDIT row reads "Demo money" too since F34b).
+  await expect(
+    page.locator("p").filter({ hasText: copy.wallet.balance }).getByText(copy.wallet.demo),
+  ).toBeVisible();
   const mask = me.phoneMaskedOwn ?? me.phoneMasked;
   if (mask) await expect(page.getByText(mask)).toBeVisible();
   await expect(page.getByText(copy.wallet.verification)).toHaveCount(
@@ -890,11 +893,12 @@ test("F34a: H1 and H2 on drop-backend — the new account's balance from GET /wa
   await expect(page.getByRole("heading", { name: copy.wallet.recent })).toBeVisible();
   expect(await page.locator("body").innerText()).not.toContain(PHONE.slice(4));
 
-  // H2: today's rows first; the sign-up's demo money reads its approved line.
+  // H2: today's rows first; the sign-up's demo money reads "Demo money".
   await page.getByRole("link", { name: copy.wallet.history }).click();
   await expect(page).toHaveURL(/\/me\/transactions\/$/);
   await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(copy.common.dateToday);
-  const demo = page.getByRole("listitem").filter({ hasText: copy.transactions.rowDemo });
+  // Every demo credit reads "Demo money" (the owner, 29 Nov 2026; F34b).
+  const demo = page.getByRole("listitem").filter({ hasText: copy.transactions.demo });
   await expect(demo).toContainText(/\+ETB\s1,000/);
 
   // The search: the bid's own reference, sent as typed (trimmed) after the debounce; the server finds that row.
@@ -918,6 +922,47 @@ test("F34a: H1 and H2 on drop-backend — the new account's balance from GET /wa
   await expect(page).toHaveURL(/group=BID/);
   console.log(
     `H1 ${formatEtb(wallet.balanceSantim, "en")} (demo); H2 found ${bid!.reference} by search and by the Bids chip`,
+  );
+});
+
+test("F34b: I1 How it works and I2 Fairness on drop-backend — every figure from GET /config's defaultDrop; the daily code for yesterday (Addis), or not out yet", async ({
+  page,
+  request,
+}) => {
+  const copy = MESSAGES.en;
+  const config = (await (await request.get(`${API}/config`)).json()) as {
+    defaultDrop: { entryFeeSantim: number; ladderSantim: number[]; maxSpendSantim: number };
+  };
+  const terms = config.defaultDrop;
+  await page.goto("/how-it-works/");
+  const box = page.locator("dl");
+  await expect(box).toContainText(copy.howItWorks.costMax);
+  await expect(box).toContainText(formatEtb(terms.entryFeeSantim, "en"));
+  await expect(box).toContainText(
+    formatEtb(
+      terms.ladderSantim.reduce((sum, fee) => sum + fee, 0),
+      "en",
+    ),
+  );
+  await expect(box).toContainText(formatEtb(terms.maxSpendSantim, "en"));
+  await expect(page.getByText(`Max ${terms.ladderSantim.length} bids (ETB):`)).toBeVisible();
+
+  // I2: the latest day that can be published, yesterday in Addis.
+  const yesterday = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Addis_Ababa" }).format(
+    new Date(Date.now() - 86_400_000),
+  );
+  const served = await request.get(`${API}/public/hash/daily/${yesterday}`);
+  await page.goto("/fairness/");
+  await page.getByRole("button", { name: copy.fairness.experts }).click();
+  if (served.status() === 200) {
+    const { rootHash } = (await served.json()) as { rootHash: string };
+    await expect(page.getByText(rootHash.match(/.{1,8}/g)!.join(" "))).toBeVisible();
+  } else {
+    expect(served.status(), await served.text()).toBe(404);
+    await expect(page.getByText(copy.fairness.dayPending)).toBeVisible();
+  }
+  console.log(
+    `I1 from /config: entry ${terms.entryFeeSantim}, ${terms.ladderSantim.length} bids, max ${terms.maxSpendSantim} santim; I2 ${yesterday}: ${served.status()}`,
   );
 });
 
