@@ -361,6 +361,8 @@ function Detail({
           <SupportRow
             code={drop.code ?? drop.id}
             sub={t("problemSub")}
+            // Help names the drop the report is about (I5, F34c).
+            helpHref={`/help/?code=${encodeURIComponent(drop.code ?? drop.id)}`}
             navigate={(href) => router.push(href)}
           />
         </div>

@@ -339,7 +339,7 @@ describe("G4 the result V2 (F29a)", () => {
 });
 
 describe("result-support (F29a AC4)", () => {
-  it("Problem with this drop? copies the drop's code, then opens /help", async () => {
+  it("Problem with this drop? copies the drop's code, then opens /help with it (F34c)", async () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     const { mock } = await open(LOST);
@@ -347,6 +347,6 @@ describe("result-support (F29a AC4)", () => {
     fireEvent.click(screen.getByRole("link", { name: /Problem with this drop/ }));
     await run(100);
     expect(writeText).toHaveBeenCalledWith(code);
-    expect(navigation.push).toHaveBeenCalledWith("/help/");
+    expect(navigation.push).toHaveBeenCalledWith(`/help/?code=${code}`);
   });
 });

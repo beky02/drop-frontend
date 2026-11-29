@@ -243,6 +243,8 @@ function Outcome({
     <SupportRow
       code={code}
       sub={t("problemSub", { code })}
+      // Help names the drop the report is about (I5, F34c).
+      helpHref={`/help/?code=${encodeURIComponent(code)}`}
       navigate={(href) => router.push(href)}
     />
   ) : null;
