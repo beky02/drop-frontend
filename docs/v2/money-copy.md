@@ -56,6 +56,9 @@ luck, jackpot, win big.
 - **29 Nov 2026, the owner (F34a):** `transactions.rowBids` "Bids {range} · {product}" and `transactions.refundSub`
   ("cancelled · entry + {n} bids", plural) from the V2Wallet board, in F34's copy table (`docs/tasks/F34/copy.md`), checked by
   machine; Amharic to the native review.
+- **29 Nov 2026, the owner (F34b):** `howItWorks.s2b` with `{maxBids}` from the API (Amharic by script from the handoff,
+  checked by machine); I2 names the latest published day: `fairness.experts` "For experts: the daily verification code",
+  `fairness.dayTitle` "The hash of {date}", `fairness.codeNote` "…that day's bid logs…" (en approved, am to the native review).
 - **29 Nov 2026, the owner (F34a review):** every `TEST_CREDIT` row reads `money.demo` "Demo money" (not `rowDemo`);
   phase 1's empty history reads `transactions.emptyBodyDemo` "Entry fees, bids and refunds will show up here." (Amharic
   derived by script from the existing line, to the native review); H1 shows `money.demoLow` on the same condition as Me's
@@ -261,6 +264,8 @@ The postpone inbox row and SMS are in §8.
 | `drops.sub` | Pay ETB {entry} to join a drop, before it starts or while it is live. The last bid before 0:00 wins. | ጨረታው ከመጀመሩ በፊት ወይም በቀጥታ ላይ እያለ ETB {entry} ከፍለው ይቀላቀሉ። ከ0:00 በፊት የመጨረሻው ቢድ ያሸንፋል። | existing | |
 | `howItWorks.s1` · `howItWorks.s1b` | Pay ETB {entry} to join · Join before a drop starts or while it is live. Watching needs a paid entry too, and the fee is non-refundable. | ETB {entry} ከፍለው ይቀላቀሉ · ጨረታው ከመጀመሩ በፊት ወይም በቀጥታ ላይ እያለ ይቀላቀሉ። ለመመልከትም መግቢያ ያስፈልጋል፤ ክፍያው አይመለስም። | existing | |
 | `howItWorks.costEntry` · `costBids` · `costMax` | Entry fee · All {maxBids} bids · Most a drop can cost you | የመግቢያ ክፍያ · {maxBids}ሩም ቢዶች · አንድ ጨረታ ቢበዛ የሚያስወጣዎት | existing | cost box; values from the API |
+| `howItWorks.s2b` | Each bid costs a little more than your last. Max {maxBids} bids (ETB): | እያንዳንዱ ቢድ ከቀዳሚው ትንሽ ይጨምራል። ቢበዛ {maxBids} ቢድ (ETB)፦ | approved (the owner, 29 Nov 2026; the handoff's line with "10" → `{maxBids}` by script, checked by machine) | I1 ladder caption; `{maxBids}` = `ladderSantim.length` |
+| `fairness.experts` · `fairness.dayTitle` · `fairness.codeNote` | For experts: the daily verification code · The hash of {date} · A SHA-256 fingerprint of that day's bid logs. If a log is changed later, the code won't match. | (drafted for the native review) · የ{date} ሃሽ · (drafted for the native review) | approved en (the owner, 29 Nov 2026); `dayTitle` am existing; the rest TODO(am-review) | I2: the latest published day (Addis, yesterday from 00:05), named; never "today's" (the contract publishes a day once it is over) |
 | `howItWorks.refund` | Fees aren't refunded, but if a drop is cancelled you get every birr back. | ክፍያዎች አይመለሱም፤ ጨረታ ከተሰረዘ ግን ሙሉ ገንዘብዎ ይመለሳል። | existing | true under O6/O7: cancelled is the only refund, to the DROP balance |
 
 ## 13. Parked: safer play (O20, O1)

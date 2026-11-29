@@ -61,6 +61,9 @@ Owner's notes:
   Transactions), F34b (How it works, Fairness, Help).
 - **Owner's notes (29 Nov 2026, F34a's copy):** every demo credit reads "Demo money"; phase 1's empty history drops
   "Top-ups"; the Wallet shows the low-balance line. F34b builds them.
+- **Owner's notes (29 Nov 2026, F34b):** How it works' bid line takes its count from the API; Fairness shows the latest
+  published day's code with its date ("the daily verification code"). F34b splits at its plan gate (the lead: ~6 h):
+  Help and Report a problem go to F34c (lane B, after F34b); their copy has no source yet and comes with F34c's plan.
 - **PM, 29 Nov 2026 (F34a):** merged into local main 181eafb (not pushed), `pnpm check` green; its final verify passed
   (static 813, live 35), real-backend smoke 14/15 (F32b's claim test hit drop-backend's 429 on the seed winner's code
   request, not F34a code). Lane B rolls on to F34b; it leaves `detail-screen.tsx`'s limits link until F31b merges.
@@ -206,9 +209,10 @@ Owner's notes:
 | [F32a](F32a/spec.md) | Notifications inbox and the bell (split from F32) | — | F30 | done |
 | [F32b](F32b/spec.md) | The claim on the kit (split from F32) | — | F32a | done |
 | [F33](F33/spec.md) | Login: welcome, phone, code, new account, logout | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F30, F31 | todo |
-| [F34](F34/spec.md) | Wallet, transactions, How it works, Fairness, Help (F34a done; F34b open) | V2Wallet, V2Transactions, V2TransactionsEmpty, … | F30 | in_progress |
+| [F34](F34/spec.md) | Wallet, transactions, How it works, Fairness, Help (F34a done; F34b, F34c open) | V2Wallet, V2Transactions, V2TransactionsEmpty, … | F30 | in_progress |
 | [F34a](F34a/spec.md) | Wallet (H1) and Transactions (H2), `/wallet` deleted | — | F30 | done |
-| [F34b](F34b/spec.md) | How it works, Fairness, Help and limits, `/settings/*` deleted (lane B) | — | F34a, F31a | in_progress |
+| [F34b](F34b/spec.md) | How it works, Fairness and limits, `/settings/*` deleted, F34a's copy answers (lane B) | — | F34a, F31a | in_progress |
+| [F34c](F34c/spec.md) | Help (I5) and Report a problem (split from F34b; lane B, after F34b; F10d closes with it) | F6Help | F34b | todo |
 | [F35](F35/spec.md) | Practice and stories | V2Practice, V2PracticeQuiz, V2PracticeDone, A5Intro, … | F28, F33 | todo |
 | [F36](F36/spec.md) | V2 acceptance pass and V1 removal | V2Auth, V2AuthPhone, V2AuthPhoneError, V2AuthCode, … | F20, F21, F22, F23, F24, F25, F26, F27, F28, F29, F30, F31, F32, F33, F34, F35, F37, F38 | todo |
 | [F37](F37/spec.md) | Clock without a hard stop (with B26's golden patch) | — | F23 | done |
