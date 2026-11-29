@@ -66,6 +66,10 @@ Owner's notes:
   Its final verify passed on attempt 2 (live 36, static 801; attempt 1 hit `live-joined-toast-am`). **Main's full verify
   with F31b and F34a together: 822 passed, `live-room › live-joined-toast-{am,en}` failed, 6/6 alone (a real regression:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
+- **Owner's notes (29 Nov 2026, F35):** consent sends the server's current version (`config.consent.currentVersion`,
+  request 009), so nobody accepts again, and the view keeps only V2's lines; practice's money lines from the handoff
+  approved, amounts from `config.defaultDrop`; the quiz's wrong-tap line approved; only the "how" story ships, with
+  no sample amount. The claim and prices stories wait for copy.
 - **Owner's notes (29 Nov 2026, the consent view):** it drops V1's rules list (two lines now false: "Join before the
   drop starts", "Clock shrinks 5:00 → 0:30") for V2's approved lines: A1's title and two facts, then A4's `auth.ageText`
   tick. No new copy. F35 does it (it touches Welcome for the practice link).
