@@ -1,7 +1,7 @@
 ---
 id: F35
 title: "Practice and stories"
-status: planned # todo → in_progress → planned → verifying → done | blocked
+status: verifying # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F28, F33]
 lane: A # lane A takes it (the PM, 29 Nov 2026); one task, no split (the owner)
 backend: []
@@ -15,8 +15,13 @@ owns:
   - e2e/practice.spec.ts
   - apps/miniapp/src/routes.ts # the /practice* and /story rows only
   - apps/miniapp/src/features/welcome/** # the consent view's V2 lines (the owner, 29 Nov 2026) and Welcome's practice link
+  # The PM's spec fixes (29 Nov 2026): the consent view, Welcome's and Home's practice entry points, their copy.
+  - apps/miniapp/src/features/auth/{consent-view,welcome-screen}.tsx
+  - apps/miniapp/src/features/auth/{consent-view,welcome-screen}.test.tsx
+  - apps/miniapp/src/features/home/{get-started,stories-row}.tsx
+  - packages/i18n/src/messages/{welcome,auth,home}/*
 frames: ["V2Practice", "V2PracticeQuiz", "V2PracticeDone", "A5Intro", "A5Practice", "A5Result", "V2Story"]
-touches_money: false # true → money-reviewer (nothing is charged; no money state may show in practice)
+touches_money: true # the owner, 29 Nov 2026: practice's money lines and real-drop rows (money-reviewer); nothing is charged
 touches_live: true # true → live-clock-reviewer (the practice engine, its clock and phases, the room in practice mode)
 touches_ui: true # true → design-match + a11y-i18n
 touches_api: false # true → contract-keeper (practice calls no API; it takes config values as props)
@@ -85,7 +90,8 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 5. `story.test.tsx`: Next, Skip, the halves and close move as specified; `?id=nonsense` opens `how`; the prices story
    is absent while its lines are pending. `practice.spec.ts` screenshots each story in en and am.
 6. Every entry point above links to `/practice` once the row has its `headingKey`, and works signed out (test per entry).
-7. Gate output (plan §4). F08b and F08 close with this task.
+7. Gate output (plan §4). F08b closes with this task (the PM, 29 Nov 2026). The waiting room's "Practise once more"
+   was never built: a follow-up.
 
 ## Notes
 - The handoff's `story` namespace holds only the "how" story; the `prices` and `claim` stories need copy (claim:

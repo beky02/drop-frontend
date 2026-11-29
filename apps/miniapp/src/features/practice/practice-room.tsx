@@ -4,9 +4,9 @@
 // BidBar) fed by the practice engine instead of the live socket. No money state at all: no balance, wallet chip, fee,
 // spend line, top-up or limit; the banner says so on every screen of the round. Nothing is sent anywhere (rule 6).
 import { remainingMs } from "@drop/core-ts";
-import { useT } from "@drop/i18n";
+import { useFormatEtb, useT } from "@drop/i18n";
 import { YOU, type PracticeState } from "@drop/practice";
-import { CheckIcon } from "@drop/ui";
+import { CheckIcon, ClockIcon } from "@drop/ui";
 import { Banner, Button, Sheet } from "@drop/ui/kit";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -16,6 +16,7 @@ import { BidFeed, type FeedRow } from "../live/components/bid-feed";
 import { LeaderBlock, type Leader } from "../live/components/leader-block";
 import { RoomBar } from "../live/components/room-bar";
 import type { RoomButton, RoomTone } from "../live/room-state";
+import { useHeldDefaultDrop } from "./practice-terms";
 import { usePracticeRound, type PracticeView } from "./use-practice-round";
 
 /** Where "Not now" and the intro's × go (the board's A2Home). */
@@ -115,8 +116,13 @@ function PracticeLive({ view }: { view: PracticeView }) {
         hint={null}
         spend={null}
         onBid={view.bid}
-        bidLabel={t("bid")}
-        note={t("status")}
+        practice={{
+          // "Try a bid" only while a bid is on offer (not while leading, all used or over).
+          status: button.state === "ready" || button.state === "back" ? t("status") : null,
+          spend: t("spend", { left: state.myBidsLeft, maxBids }),
+          bid: t("bid"),
+          hint: t("hint"),
+        }}
       />
       <Sheet
         open={intro}
@@ -145,38 +151,62 @@ function PracticeLive({ view }: { view: PracticeView }) {
   );
 }
 
-/** A5Result: the practice's end, with the way to real drops and another round. */
+/** The amount alone, after an amount that says ETB ("ETB 2–40"). */
+const amountOnly = (formatted: string) => formatted.replace(/^ETB\s/, "");
+
+/** A5Result's real-drop rows, from `/config`'s default drop when the app holds it (never a request, never a guess). */
+function RealDrop() {
+  const t = useT("practice");
+  const formatEtb = useFormatEtb();
+  const drop = useHeldDefaultDrop();
+  if (!drop || drop.ladderSantim.length === 0) return null;
+  const low = Math.min(...drop.ladderSantim);
+  const high = Math.max(...drop.ladderSantim);
+  const each = low === high ? formatEtb(low) : `${formatEtb(low)}–${amountOnly(formatEtb(high))}`;
+  return (
+    <dl className="rounded-v2-card bg-paper px-s-6 py-s-1 text-body-s tabular-nums">
+      <div className="flex min-h-11 items-center justify-between gap-s-5 border-b border-line">
+        <dt className="text-text-3">{t("realEntry")}</dt>
+        <dd className="font-bold text-text">{formatEtb(drop.entryFeeSantim)}</dd>
+      </div>
+      <div className="flex min-h-11 items-center justify-between gap-s-5 border-b border-line">
+        <dt className="text-text-3">{t("realBids")}</dt>
+        <dd className="font-bold whitespace-nowrap text-text">{each}</dd>
+      </div>
+      <div className="flex min-h-11 items-center justify-between gap-s-5">
+        <dt className="font-bold text-text">{t("realMax")}</dt>
+        <dd className="font-bold text-text">{formatEtb(drop.maxSpendSantim)}</dd>
+      </div>
+    </dl>
+  );
+}
+
+/** A5Result: the practice's end (won, or a bot's), with real drops' terms and the way to them, and another round. */
 function PracticeResult({ won, onAgain }: { won: boolean; onAgain: () => void }) {
   const t = useT("practice");
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-s-6 bg-white px-page-x pt-s-6 pb-[calc(var(--spacing-s-7)+env(safe-area-inset-bottom))]">
-      {won ? (
-        <>
-          <span className="inline-flex h-7 items-center self-center rounded-pill bg-indigo-tint px-s-5 text-micro font-bold text-indigo-2">
-            {t("resultTag")}
-          </span>
-          <span className="flex size-20 items-center justify-center self-center rounded-pill bg-green-tint">
-            <CheckIcon aria-hidden="true" className="size-9.5 text-green-text" />
-          </span>
-          <div className="flex flex-col gap-s-3 text-center">
-            <h1 ref={heading} tabIndex={-1} className="text-h1 text-text focus:outline-none">
-              {t("wonTitle")}
-            </h1>
-            <p className="text-v2-body text-text-2">{t("wonBody")}</p>
-          </div>
-        </>
-      ) : (
-        // The round a bot won has no approved lines yet (asked of the PM, 29 Nov): the tag is its heading.
-        <h1
-          ref={heading}
-          tabIndex={-1}
-          className="inline-flex h-7 items-center self-center rounded-pill bg-indigo-tint px-s-5 text-micro font-bold text-indigo-2 focus:outline-none"
-        >
-          {t("resultTag")}
+      <span className="inline-flex h-7 items-center self-center rounded-pill bg-indigo-tint px-s-5 text-micro font-bold text-indigo-2">
+        {t("resultTag")}
+      </span>
+      <span
+        className={`flex size-20 items-center justify-center self-center rounded-pill ${won ? "bg-green-tint" : "bg-paper"}`}
+      >
+        {won ? (
+          <CheckIcon aria-hidden="true" className="size-9.5 text-green-text" />
+        ) : (
+          <ClockIcon aria-hidden="true" className="size-9.5 text-text-2" />
+        )}
+      </span>
+      <div className="flex flex-col gap-s-3 text-center">
+        <h1 ref={heading} tabIndex={-1} className="text-h1 text-text focus:outline-none">
+          {t(won ? "wonTitle" : "lostTitle")}
         </h1>
-      )}
+        <p className="text-v2-body text-text-2">{t(won ? "wonBody" : "lostBody")}</p>
+      </div>
+      <RealDrop />
       <div className="flex-1" />
       <Button href="/drops/" Link={ShellLink}>
         {t("seeDrops")}

@@ -1,13 +1,18 @@
 "use client";
 
 // B3 Practice in three steps (the boards V2Practice, V2PracticeQuiz, V2PracticeDone; F35): watch a scripted round, say
-// who wins, then go to the practice round on the live screen. No money, no network: everything here is the page's
-// own copy. The top bar: back, the three progress bars, Skip (→ the last step).
-import { useT } from "@drop/i18n";
-import { CheckIcon, ChevronLeftIcon, ClockIcon, useReducedMotion } from "@drop/ui";
+// who wins, then go to the practice round on the live screen. Nothing is charged; the only amounts are Done's "In a
+// real drop" rows, How it works' approved lines with `/config`'s default drop (none without an answer). The top bar:
+// back, the three progress bars, Skip (→ the last step).
+import type { ApiClient } from "@drop/api";
+import { cumulativeSpend } from "@drop/core-ts";
+import { useFormatEtb, useT } from "@drop/i18n";
+import { AlertIcon, CheckIcon, ChevronLeftIcon, ClockIcon, useReducedMotion } from "@drop/ui";
 import { Avatar, Button, type KitLinkProps } from "@drop/ui/kit";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { api as appApi } from "../../lib/api";
+import { useDefaultDrop } from "../how/use-default-drop";
 
 export type TourStep = "watch" | "quiz" | "done";
 const STEPS: readonly TourStep[] = ["watch", "quiz", "done"];
@@ -107,10 +112,10 @@ function Quiz() {
   const [picked, setPicked] = useState<string | null>(null);
   const options = useRef<HTMLDivElement>(null);
   const right = picked === WINNER;
-  /** A wrong tap shakes the answers, only without reduced motion (design-spec §3). */
+  /** A wrong tap shakes the answers, only without reduced motion (design-spec §3), where the WebView can animate. */
   const shake = () => {
     if (reduced) return;
-    options.current?.animate(
+    options.current?.animate?.(
       [
         { transform: "translateX(0)" },
         { transform: "translateX(-6px)" },
@@ -177,6 +182,13 @@ function Quiz() {
             </span>
             <span className="text-green-text">{t("qRight")}</span>
           </>
+        ) : picked ? (
+          <>
+            <span className="mt-px flex size-5 flex-none items-center justify-center rounded-pill bg-amber-tint text-amber-text">
+              <AlertIcon />
+            </span>
+            <span className="text-amber-text">{t("quizWrong")}</span>
+          </>
         ) : null}
       </p>
       <Button href={PATH.done} Link={AppLink} className="mt-s-8">
@@ -186,7 +198,7 @@ function Quiz() {
   );
 }
 
-function Done() {
+function Done({ api }: { api: ApiClient }) {
   const t = useT("practice");
   return (
     <>
@@ -228,11 +240,51 @@ function Done() {
           {t("dGo")}
         </Button>
       </div>
+      <InARealDrop api={api} />
     </>
   );
 }
 
-export function PracticeTour({ step }: { step: TourStep }) {
+/** Done's "In a real drop": How it works' cost rows with `/config`'s default drop; nothing without an answer. */
+function InARealDrop({ api }: { api: ApiClient }) {
+  const t = useT("practice");
+  const how = useT("howItWorks");
+  const etb = useFormatEtb();
+  const { data: drop } = useDefaultDrop(api);
+  if (!drop || drop.ladderSantim.length === 0) return null;
+  const { entryFeeSantim, ladderSantim, maxSpendSantim } = drop;
+  const bidsSantim =
+    cumulativeSpend({ bidsUsed: ladderSantim.length, entryFeeSantim, ladderSantim }) -
+    entryFeeSantim;
+  return (
+    <section
+      aria-labelledby="practice-real"
+      className="mt-s-6 rounded-v2-card bg-white px-s-6 py-s-5 inset-shadow-ring-1"
+    >
+      <h2 id="practice-real" className="text-micro font-bold tracking-wide text-text-3 uppercase">
+        {t("dReal")}
+      </h2>
+      <dl className="mt-s-3 flex flex-col gap-s-2 text-body-s tabular-nums">
+        <div className="flex items-baseline justify-between gap-s-5">
+          <dt className="text-text-3">{how("costEntry")}</dt>
+          <dd className="shrink-0 font-bold text-text">{etb(entryFeeSantim)}</dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-s-5">
+          <dt className="text-text-3">
+            {how("costBids", { maxBids: String(ladderSantim.length) })}
+          </dt>
+          <dd className="shrink-0 font-bold text-text">{etb(bidsSantim)}</dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-s-5">
+          <dt className="font-bold text-text">{how("costMax")}</dt>
+          <dd className="shrink-0 font-bold text-text">{etb(maxSpendSantim)}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+export function PracticeTour({ step, api = appApi }: { step: TourStep; api?: ApiClient }) {
   const t = useT("practice");
   const common = useT("common");
   const n = STEPS.indexOf(step) + 1;
@@ -281,7 +333,7 @@ export function PracticeTour({ step }: { step: TourStep }) {
             </p>
           </>
         ) : null}
-        {step === "watch" ? <Watch /> : step === "quiz" ? <Quiz /> : <Done />}
+        {step === "watch" ? <Watch /> : step === "quiz" ? <Quiz /> : <Done api={api} />}
       </div>
     </main>
   );

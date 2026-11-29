@@ -13,24 +13,27 @@
   2 added; Home's stories row filters to the stories that ship.
 - **Risk:** live/clock (the engine and the hook's advance-in-render), privacy (bots never "number hidden"), money (none
   may show: no balance, fee, spend, top-up), the live components' defaults (the real room must not change).
-- **The owner's/PM's calls:** one task, no split; consent view's V2 lines (waiting on the PM's version answer); copy
-  questions 1–8 to the PM (plan). Not done: the not-won lines, the spend line, the result's real-drop amounts,
-  `hintPractice`, prices/claim stories, the waiting room's "Practise once more" (never built).
+- **The owner's/PM's calls (29 Nov):** one task, no split; the consent view's V2 lines with `config.consent.currentVersion`
+  (request 009); the practice money lines as written (`{maxBids}` in the spend line), Done's and the result's real-drop
+  rows from `config.defaultDrop`; only the "how" story. Not done: the prices and claim stories (copy), the waiting
+  room's "Practise once more" (never built) — follow-ups.
 
 ## Self-review
 - Server is right: practice has no server; the real room's paths keep their defaults (every new prop is optional).
-- Money: no amount renders in practice (the button's fee is replaced by "Bid · practice"; RoomBar gets no balance;
-  no spend, hint or top-up); tests assert no "ETB" on every practice state.
+- Money: no amount renders in the practice round (the button's fee is replaced by "Bid · practice"; RoomBar gets no
+  balance; the spend line has no amount; no top-up); tests assert no "ETB" on every round state. Amounts appear only in
+  the real-drop rows (Done, the result), from `/config`'s default drop, never from the bundled terms; none without it.
 - Clock: `remainingMs` from core-ts, the shared `useNow(250)` ticker; no `setInterval`, no `Date.now()` in the
   package (times are passed in); the hook reads `Date.now()` only at a tap.
-- Idempotency: nothing is sent (AC 2 test: no request, no socket, no fetch).
+- Idempotency: practice sends nothing (AC 2 test: no request, no socket, no fetch). The consent resend repeats its key
+  and its version together (the version is pinned to the pending key).
 - New values: the room's `heading`, `sub`, `backHref`, `bidLabel`, `note`, `name`, `note` are read only where passed.
 - Async tests: the room test runs on fake timers and waits for each state's text before asserting the next.
 - Static export: `/story` reads `?id=` with `useSearchParams` inside `<Suspense>`; no dynamic segment.
 - Boundaries and privacy: `packages/practice` imports core-ts only; bots read "Practice bot"; the user's own practice
   row has no phone line.
 - Copy: every string from `packages/i18n`, copied by script from the handoff (`practice`, `story`, `auth.practice`,
-  `home.gs2/gs2s`); "You"/"እርስዎ" pending the PM (question 7).
+  `home.gs2/gs2s`, `auth.practice`); the owner's new en lines with drafted am (below, TODO(am-review)).
 - Screens: every state in en and am (below).
 
 ## Tests proven
@@ -63,11 +66,11 @@ Each test went red with the break named, then green with it undone.
 | frame | state | am | en | matches? |
 |---|---|---|---|---|
 | V2Practice | watch | practice-watch-am.png | practice-watch-en.png | yes |
-| V2PracticeQuiz | right, wrong | practice-quiz-right/-wrong-am.png | …-en.png | yes; the wrong-tap line waits on the PM (3) |
-| V2PracticeDone | done | practice-done-am.png | practice-done-en.png | yes, without the starter button (O2) and the "In a real drop" summary (money lines pending) |
+| V2PracticeQuiz | right, wrong | practice-quiz-right/-wrong-am.png | …-en.png | yes; wrong: the owner's new line |
+| V2PracticeDone | done | practice-done-am.png | practice-done-en.png | yes, without the starter button (O2); "In a real drop" as How it works' three cost rows (the owner) |
 | A5Intro | intro | practice-live-intro-am.png | …-en.png | yes (the kit's Sheet; its title is the board's tag) |
-| A5Practice | leading, outbid | practice-live-leading/-outbid-am.png | …-en.png | yes, without the spend line and hint (PM 8) |
-| A5Result | won, not won | practice-result-won/-lost-am.png | …-en.png | won: yes, without the real-drop amounts; not won: the tag only (PM 6) |
+| A5Practice | leading, outbid | practice-live-leading/-outbid-am.png | …-en.png | yes |
+| A5Result | won, not won | practice-result-won/-lost-am.png | …-en.png | yes; not won: the owner's new lines, a clock in place of the check |
 | V2Story | how | story-how-am.png | story-how-en.png | yes; Hot reads 1:00 (the contract), "Sara bids" without "· ETB 3", "1 of 1" |
 
 ## Gaps
@@ -79,11 +82,31 @@ Each test went red with the break named, then green with it undone.
 - packages/ui's V1 practice variants (`Banner variant="practice"`, `StatusLine status="practice"`,
   `BidButton state="practice"`) and `live.practiceBanner`/`practiceStatus` go with V1's removal (F36/F38).
 - The waiting room's "Practise once more · 1 min" (never built; `waitingRoom.practice`).
-- The prices story (money-copy.md), the claim story (copy), the not-won result, the spend line, the result's
-  real-drop rows, the quiz's wrong-tap line: each once its copy is approved.
+- The prices story (money-copy.md) and the claim story (copy), once approved.
 
 ## Tests proven (after the owner's answers)
 | test | what was broken |
 |---|---|
 | consent view › V2's lines only (F35): A1's title and two facts, A4's 18+ tick | a third line added to the facts |
 | consent view › sends the version /config names (request 009) | the old bundled "2026-11-19" sent in place of config's version |
+
+## Copy drafted here (am to the native review)
+The owner approved the English (29 Nov); the Amharic is this lane's draft, built from the files' own phrases where
+they exist. TODO(am-review):
+| key | en | am |
+|---|---|---|
+| `practice.quizWrong` | Not quite. Meron bid after them, so Meron's bid was the last one before 0:00. | ልክ አይደለም። Meron ከእነሱ በኋላ ተጫረተች፤ ስለዚህ ከ0:00 በፊት የመጨረሻው ቢድ የMeron ነበር። |
+| `practice.lostTitle` | A bot won this one | በዚህ ዙር ቦት አሸነፈ |
+| `practice.lostBody` | A bot's bid was the last one when the clock hit zero. Bid after the bots to win. | ሰዓቱ ዜሮ ሲደርስ የመጨረሻው ቢድ የቦት ነበር። ለማሸነፍ ከቦቶቹ በኋላ ይጫረቱ። |
+
+## Tests proven (the owner's money lines and results)
+| test | what was broken |
+|---|---|
+| practice room › your bid leads at once … (the spend line) | the spend line given `maxBids` as `left` (never counts down) |
+| practice room › your bid leads at once … (no status while leading) | the status shown in every state |
+| practice room › with /config held … the result's rows | the held `/config` ignored (rows never shown) |
+| practice room › with /config held … its ladder's length | the bundled terms always used |
+| practice room › your bid leads … · opens no socket and sends no request (AC 2) | the result's observer enabled (it asks `/config` itself) |
+| practice room › outbid by a bot … it wins if you stop | the bot-won result showing the win's title |
+| tour › a wrong tap explains why and shakes the answers | the wrong-tap line removed; the shake skipped always |
+| tour › How it works' cost rows with /config's default drop | the rows removed |

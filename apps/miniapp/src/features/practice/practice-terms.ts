@@ -2,7 +2,7 @@
 // never a request), else the contract's default drop bundled here (offline, or before `/config` answers).
 import { configQuery, type AppConfig } from "@drop/api";
 import type { Phase } from "@drop/core-ts";
-import type { QueryClient } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 
 export interface PracticeTerms {
@@ -33,4 +33,18 @@ export function practiceTerms(client: QueryClient): PracticeTerms {
 /** Where the round starts in the drop's schedule: the Final phase (0:30 resets), so it lasts about a minute. */
 export function startOf(phases: readonly Phase[]): number {
   return (phases.find((phase) => phase.kind === "FINAL") ?? phases.at(-1))?.fromS ?? 0;
+}
+
+/**
+ * `/config`'s default drop for the practice result's real-drop rows (the owner, 29 Nov 2026): only an answer the app
+ * already holds — the observer is disabled, so it never asks — else null and no rows. Amounts never come from the
+ * bundled terms above.
+ */
+export function useHeldDefaultDrop(): AppConfig["defaultDrop"] | null {
+  const { data } = useQuery({
+    ...configQuery(api),
+    select: (config): AppConfig["defaultDrop"] => config.defaultDrop,
+    enabled: false,
+  });
+  return data ?? null;
 }

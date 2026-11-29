@@ -33,6 +33,8 @@ async function reachTour(page: Page, locale: Locale, state: TourState) {
   await page.goto(path);
   const title = state === "watch" ? copy.wTitle : state === "done" ? copy.dTitle : copy.qTitle;
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  // Done's "In a real drop" rows come from `/config` (How it works' lines): in before the network goes.
+  if (state === "done") await expect(page.getByRole("heading", { name: copy.dReal })).toBeVisible();
   await goOffline(page);
   if (state === "quiz-right") {
     await page.getByRole("button", { name: "Meron" }).click();
@@ -41,6 +43,7 @@ async function reachTour(page: Page, locale: Locale, state: TourState) {
     const hana = page.getByRole("button", { name: "Hana" });
     await hana.click();
     await expect(hana).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("status").filter({ hasText: copy.quizWrong })).toBeVisible();
     await expect(page.getByText(copy.qRight)).toHaveCount(0);
   }
 }
@@ -86,11 +89,11 @@ async function reachRoom(page: Page, locale: Locale, state: RoomState) {
   }
   await page.clock.runFor(state === "result-won" ? 31_000 : 60_000);
   await expect(page.getByRole("link", { name: copy.practice.seeDrops })).toBeVisible();
-  if (state === "result-won")
-    await expect(
-      page.getByRole("heading", { level: 1, name: copy.practice.wonTitle }),
-    ).toBeVisible();
-  else await expect(page.getByText(copy.practice.wonTitle)).toHaveCount(0);
+  const won = state === "result-won";
+  const title = won ? copy.practice.wonTitle : copy.practice.lostTitle;
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  // The real-drop rows: `/config`'s default drop, held since the shell read it before the network went.
+  await expect(page.getByText(copy.practice.realMax)).toBeVisible();
 }
 
 for (const locale of LOCALES) {

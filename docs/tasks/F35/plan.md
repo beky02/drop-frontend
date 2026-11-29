@@ -26,6 +26,17 @@ V1's rules for V2's approved lines (the owner).
   out there is no handle and practice calls no API): building with en "You", am "እርስዎ" (the file's `live.you`
   without brackets); (8) the spend line's literal 10 → `{maxBids}`: until answered, no spend line. Held: the result's
   `pRealEntry`/`pRealBids`/`pRealMax` (amounts) and `hintPractice`.
+- **Answered (the owner via the PM, 29 Nov; money-copy.md at main b2c9d3c/adafc0f):** (1) consent: `/me/consent`
+  sends `config.consent.currentVersion` (request 009), the app-side fingerprint retires, the view keeps V2's lines
+  (A1's title and two facts, A4's 18+ tick); `welcome.title/subtitle/rulesTitle/rules/privacy/accept` go
+  (`welcome.adult` stays for a V1 Storybook story, F38). (2) The practice lines as written; `spendPractice`'s 10 →
+  `{maxBids}` by script; Done's "In a real drop" = How it works' `costEntry/costBids/costMax` with `config.defaultDrop`;
+  the result's `pRealEntry/pRealBids/pRealMax` from `config.defaultDrop`; `touches_money: true`. (3) The quiz's wrong
+  tap: en approved, am drafted (TODO(am-review)). (4) Only "how"; "Sara bids" (`practice.w2`). (5) Spec fixes as
+  asked. (6) The bot-won result: en approved, am drafted (TODO(am-review)). (7) "You" · "እርስዎ". (8) The spend line.
+- **Amounts only from `/config`:** the room's result reads a held `/config` answer (a disabled observer: never a
+  request) and shows no rows without one; Done reads it through How it works' `useDefaultDrop` (the shell's same
+  query). The bundled terms carry phases and a ladder length only, never an amount.
 - **Terms without a request:** `useConfig()` strips `defaultDrop` and the shell already reads `/config`, so the round
   reads `defaultDrop` from the query cache when the app holds it, else the contract's defaults bundled in
   `practice-terms.ts` (five phases, a ladder of 10) — offline works, and practice itself sends nothing (AC 2: the

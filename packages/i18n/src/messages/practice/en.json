@@ -46,5 +46,13 @@
   "wonBody": "Your bid was the last one when the clock hit zero. In a real drop, that takes the product home.",
   "seeDrops": "See real drops",
   "again": "Practice again",
-  "you": "You"
+  "you": "You",
+  "spend": "{left} of {maxBids} bids left · nothing is charged",
+  "hint": "Practice bids are free and don't count",
+  "realEntry": "Entry fee in real drops",
+  "realBids": "Each bid",
+  "realMax": "Most a drop can cost",
+  "quizWrong": "Not quite. Meron bid after them, so Meron's bid was the last one before 0:00.",
+  "lostTitle": "A bot won this one",
+  "lostBody": "A bot's bid was the last one when the clock hit zero. Bid after the bots to win."
 }

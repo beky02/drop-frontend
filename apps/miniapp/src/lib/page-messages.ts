@@ -89,8 +89,8 @@ export const PAGE_MESSAGES = {
   fairness: { fairness },
   /** Every placeholder page (`RoutePlaceholder`, `IdRoute`) until its screen is built: V1's three and F21c's 23. */
   placeholder: { placeholder },
-  /** `/practice`, `/practice/quiz`, `/practice/done`: B3 (F35). */
-  practice: { practice },
+  /** `/practice`, `/practice/quiz`, `/practice/done`: B3 (F35); Done's "In a real drop" reads How it works' cost rows. */
+  practice: { practice, howItWorks },
   /** `/practice/live`: B3b (F35), on the room's own pieces (`live`, `liveRoom`). */
   practiceLive: { practice, live, liveRoom },
   /** `/story`: B2 (F35); its illustration's "Sara bids" is the practice tour's (`practice.w2`). */
