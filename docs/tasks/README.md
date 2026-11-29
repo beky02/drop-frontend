@@ -59,6 +59,8 @@ Owner's notes:
 - **Owner's notes (29 Nov 2026, F34):** `transactions.rowBids`, `transactions.refundSub`, `transactions.noResults` approved
   (Amharic to the native review); a waiting top-up shows nothing while `flags.topup` is off. F34 splits: F34a (Wallet,
   Transactions), F34b (How it works, Fairness, Help).
+- **Owner's notes (29 Nov 2026, F34a's copy):** every demo credit reads "Demo money"; phase 1's empty history drops
+  "Top-ups"; the Wallet shows the low-balance line. F34b builds them.
 - **PM, 29 Nov 2026 (F34a):** merged into local main 181eafb (not pushed), `pnpm check` green; its final verify passed
   (static 813, live 35), real-backend smoke 14/15 (F32b's claim test hit drop-backend's 429 on the seed winner's code
   request, not F34a code). Lane B rolls on to F34b; it leaves `detail-screen.tsx`'s limits link until F31b merges.

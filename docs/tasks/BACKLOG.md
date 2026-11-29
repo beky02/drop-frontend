@@ -62,8 +62,6 @@ touch. Proposed for F12. Not decided yet.
 - [ ] **drop-backend, the smoke's seed winner:** F32b's claim test gets 429 RATE_LIMITED ("too many codes for this
   number") on the seed winner's SMS code request, since every lane's smoke uses that one number (F34a's smoke, 29 Nov
   2026). Needs a dev-only exemption or a per-run seed number from drop-backend; until then that one smoke test can fail.
-- [ ] **The owner, F34a copy (MINOR, shipped as is):** `docs/tasks/F34/copy.md` questions 3–5: `rowDemo` on every
-  demo credit or the server's label; phase 1's empty history without "Top-ups"; `money.demoLow` on H1.
 - [x] **The owner, design: three contrast calls before [F24](F24/spec.md) builds the kit** (`F21a` follow-ups). Decided 26 Nov 2026, built by F24: avatar-2 and avatar-4 darkened to reach 4.5:1 with white initials as drawn; a darker token for icons and placeholders that carry meaning (decorative icons keep `muted`); focus as an outer offset outline visible on any surface, field borders at 3:1.
   avatar initials (white on `avatar-2` 4.18:1, `avatar-4` 4.23:1: AA only as large text, the boards draw 12–14 px): a
   larger initial or darker colours; `muted` under 3:1 as an icon colour (`stage` 2.91, `line-soft` 2.89) and 3.29:1 as
@@ -552,6 +550,9 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
 - [ ] **Every V2 screen task (the PM) —** V1 folders sit beside handoff folders for one screen (`detail`/`dropDetail`,
   `how`/`howItWorks`, `wait`/`waitingRoom`, `live`/`liveRoom`, `claim`/`claimConfirm`/`claimStatus`, `settings`/`me`):
   each plan says which it fills and when the V1 one goes (`F21b` a11y-i18n note).
+- [ ] **F34b — the owner's F34a answers (29 Nov 2026):** every `TEST_CREDIT` row reads `money.demo` "Demo money";
+  phase 1's empty history reads `transactions.emptyBodyDemo`; H1 shows `money.demoLow` on Me's `meSmartButton.demoLow`
+  condition (`docs/v2/money-copy.md`, `docs/tasks/F34/copy.md`). Wallet and transactions files join F34b's `owns`.
 - [ ] **F34 —** `fairness.pledge` is an object in V1 and a string in the handoff: its call sites change with the copy.
 - [ ] **Each task's own gate (from F20c's split, 26 Nov 2026) —** specs still name F20c for work now in F20e or F20f:
   `F21/spec.md` lines 22, 90, 102–105 (→ F20e); `F26` 83 and 116, `F27` 93, `F28` 73, `F30` 107 (→ F20f); `F38` 54
