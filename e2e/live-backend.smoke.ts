@@ -399,6 +399,40 @@ test("F33: the same number logs in again in the app, then logs out from Me", asy
   await other.close();
 });
 
+test("F30e: Me on drop-backend (0.13.26) — the new phone account's own mask and Verified by SMS; GET /me's four fields", async ({
+  page,
+  request,
+}) => {
+  const copy = MESSAGES.en;
+  const me = await request.get(`${API}/me`, { headers: auth() });
+  expect(me.status()).toBe(200);
+  const profile = await me.json();
+  // The own mask: the number's first digit and its last 3 (O15), never the number (rule 9).
+  expect(profile.phoneMaskedOwn).toBe(`+251 ${PHONE[4]}•• ••• ${PHONE.slice(-3)}`);
+  expect(profile.verification).toBe("SMS"); // made by sign-up
+  expect(profile.pendingClaim).toBeNull(); // nothing won yet
+  // Never renamed: allowed now, the time of this answer (not in the future).
+  expect(Date.parse(profile.handleChangeableAt)).toBeLessThanOrEqual(Date.now() + 60_000);
+  expect(JSON.stringify(profile)).not.toContain(PHONE.slice(4));
+  await page.addInitScript(
+    (value) => {
+      if (!window.sessionStorage.getItem("drop.session")) {
+        window.sessionStorage.setItem("drop.session", value);
+      }
+    },
+    JSON.stringify({
+      accessToken: run.accessToken,
+      refreshToken: run.refreshToken,
+      consentRequired: false,
+    }),
+  );
+  await page.goto("/me/");
+  const card = page.locator("section").filter({ hasText: HANDLE }).first();
+  await expect(card).toContainText(profile.phoneMaskedOwn.replaceAll(" ", "\u00a0"));
+  await expect(card).toContainText(copy.me.verification);
+  console.log(`Me shows ${profile.phoneMaskedOwn} and "${copy.me.verification}" from drop-backend`);
+});
+
 test("F30c: the new account renames itself in the app's sheet — the check, Save, the server's nickname on the card; a replay is the stored 200, and the next rename is too soon", async ({
   page,
   request,

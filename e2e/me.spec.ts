@@ -15,6 +15,8 @@ import { holdRequests } from "./welcome";
 
 const STATES = [
   "claim",
+  // 0.13.26 (F30e): the claim waiting on DROP, named by H6's step, without the badge.
+  "claim-calling",
   "outbid",
   "demo-low",
   "find",
@@ -88,7 +90,8 @@ async function reach(
   await page.evaluate(
     ({ state, ids }) => {
       const db = window.__dropMocks!.db;
-      if (state !== "claim" && state !== "telebirr" && state !== "language") {
+      if (state === "claim-calling") db.claims[ids.won]!.status = "CALLING";
+      if (!state.startsWith("claim") && state !== "telebirr" && state !== "language") {
         for (const id of Object.keys(db.claims)) delete db.claims[id]; // no prize (Me.pendingClaim is derived, 0.13.26)
       }
       // No live drop to go back to: the phase-1 buttons.
@@ -118,6 +121,7 @@ async function reach(
   }
   const smart = {
     claim: copy.meSmartButton.claim,
+    "claim-calling": copy.claimStatus.c2,
     outbid: copy.meSmartButton.outbid,
     "demo-low": copy.meSmartButton.demoLow,
     find: copy.meSmartButton.find,

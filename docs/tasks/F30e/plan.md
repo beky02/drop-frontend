@@ -1,0 +1,48 @@
+# F30e plan: Me on the real backend (sync contract 0.13.26)
+
+auto-approved (chain and lane mode; lean: the PM's spec is the scope)
+
+## Understanding
+drop-backend 0.13.26 (B22d part 1) serves four of Me's fields and lets the preferences opt-outs through without the
+current consent. The app synced to it reads them from `GET /me` instead of mock-only values, retires its tolerance of a
+Me without them, and the mock behaves as the server now does.
+
+## Doc conflicts and decisions
+- **D1 The claim by status (copy: the PM, asked 29 Nov):** `pendingClaim` is now also a claim waiting on DROP. The
+  smart button names it with the claim pages' approved lines: UNCLAIMED "Claim your prize" with its sub (as before);
+  UNREACHABLE G7's `states.urTitle`; DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED H6's `claimStatus.c2`;
+  DELIVERY_AGREED, OUT_FOR_DELIVERY `claimStatus.c3`; the sub is the product's name. Me's "1 prize to claim" and its
+  badge stay only while the claim waits on the winner (UNCLAIMED, UNREACHABLE). The link stays `/claim`, which routes
+  each status. Home shows no prize card (nothing to change there).
+- **D2 The rename's "allowed now":** the server sends the time of its answer when a rename is allowed, which a phone
+  clock behind the server's (or the shared ticker's last minute) would read as ahead: the sheet counts a time within 10
+  minutes of its estimate of the server's clock as now; near a real block's end the server's TOO_SOON on Save answers.
+- **D3 The opt-outs:** the client needs no gate change. A user without the current consent still lands on the consent
+  view before Me (the session gate, as today); an opt-out that the server takes without consent is simply not refused.
+  The mock: the body first (422 with or without consent), then the consent (an opt-out only passes, anything else 403
+  and nothing changed); its 429 stays the `preferences:RATE_LIMITED` scenario's.
+- **D4 The mock's `pendingClaim`** is derived from the claims on every `GET /me` (the one waiting on the winner first,
+  then the oldest won), so it moves with a confirm or the call desk; tests that wanted no prize clear the claims.
+
+## Files
+- Sync: `contracts/**`, `packages/api/src/{schema.d.ts,implemented.gen.ts}`, `packages/live/src/ws-types.ts`.
+- Mock: `packages/api/src/mocks/areas/me/{fixtures,handlers,store}.ts` and `handlers.test.ts`;
+  `areas/auth/handlers.ts` (a new account: SMS, renameable now, no prize).
+- App: `features/me/{smart-button.ts,me-screen.tsx,components/{smart-button-link,profile-card,handle-sheet}.tsx}` and
+  their tests; `features/wallet/wallet-screen.tsx` and its test.
+- e2e: `e2e/me.spec.ts` (the `claim-calling` state), `e2e/live-backend.smoke.ts` (the F30e step).
+- **Outside the spec's `owns`:** `apps/miniapp/src/lib/page-messages.ts` (Me's page loads `claimStatus` for D1);
+  `apps/miniapp/src/features/locale/locale.test.tsx` (its tests give the server the consent: a locale patch needs it);
+  `packages/api/src/{client,implemented}.test.ts`, `mocks/{contract,store}.test.ts`, `scripts/sync-contracts.test.mjs`
+  (0.13.26's required fields, marks and exact bodies).
+
+## Acceptance criteria → tests
+| AC | proof |
+|---|---|
+| 1 | the sync commit f66f06e (0.13.25 → 0.13.26 only); `pnpm check` |
+| 2 | mock `handlers.test.ts` "Me on 0.13.26" (the fields, the ranking, the order); `me.test`, `wallet.test`, `handle-sheet.test`, `smart-button.test` (each proven red); `e2e/me.spec.ts` with `me-claim-calling` en + am through `checkScreen()` |
+| 3 | `e2e/live-backend.smoke.ts` "F30e: Me on drop-backend" |
+| 4 | the final `pnpm verify` |
+
+## Out of scope
+`Me.stats`, `Me.onboarding`, `homeChecklistHidden` (B22e); the inbox's CLAIM_UPDATE and DEMO_CREDIT (B22f).
