@@ -87,6 +87,14 @@ export const userFor = (route: MiniappRoute): object =>
       : {};
 
 /**
+ * The routes only a signed-in user may open (apps/miniapp/src/lib/session-gate.tsx's list, F33): signed out, the gate
+ * sends the visitor to A1 with `next`.
+ */
+export const isProtectedPath = (path: string): boolean =>
+  ["/drop/wait", "/drop/joining", "/drop/joined", "/drop/live"].includes(path) ||
+  ["/me", "/claim"].some((tree) => path === tree || path.startsWith(`${tree}/`));
+
+/**
  * Where a route's loop lands when it can't be opened cold: `/signup` without a sign-up token (memory only, F33) goes
  * back to `/login`. Every other route stays.
  */
