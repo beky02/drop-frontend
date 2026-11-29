@@ -151,7 +151,7 @@ test("the live app's Home lists drop-backend's drops", async ({ page }) => {
   await expect(page.getByText(listed[0]!.product.name).first()).toBeVisible();
 });
 
-test("F26a: V2 Home on drop-backend — each card priced from the server's fee; Your drops waits for B22; Recent winners from GET /winners (0.13.10)", async ({
+test("F26a: V2 Home on drop-backend — each card priced from the server's fee; no Your drops before a join; Recent winners from GET /winners (0.13.10)", async ({
   page,
   request,
 }) => {
@@ -178,7 +178,7 @@ test("F26a: V2 Home on drop-backend — each card priced from the server's fee; 
       expect([...fees].some((fee) => cta.replace(/\s/g, " ").endsWith(fee))).toBe(true);
     console.log(`Starting soon CTAs: ${ctas.join(" | ")}`);
   }
-  // Not built yet on the server (live mode never sends it): the section stays hidden, no error on screen.
+  // Nothing joined yet in this tab (0.13.24 serves GET /me/drops; F30d's step lists a join): no section, no error.
   await expect(page.getByRole("region", { name: "Your drops" })).toHaveCount(0);
   // 0.13.10 (B23a) serves GET /winners: Recent winners shows when the server has a won drop (the seed has one).
   const winnersAnswer = await request.get(`${API}/winners`);
@@ -593,6 +593,47 @@ test("a replay of the app's join with its own key is the stored answer, and noth
   expect(wallet.balanceSantim).toBe(100_000 - result.entryFeeSantim);
   const detail = await (await request.get(`${API}/drops/${dropId}`, { headers: auth() })).json();
   expect(detail.isRegistered).toBe(true);
+});
+
+// F30d (0.13.24, B22b): the drop the app joined, on My drops (Active) from GET /me/drops, and on Home's Your drops.
+test("F30d: My drops on drop-backend — the joined drop in Active from GET /me/drops (0.13.24), and on Home's Your drops", async ({
+  page,
+  request,
+}) => {
+  expect(run.join, "the app's join didn't run").toBeTruthy();
+  const answer = await request.get(`${API}/me/drops?tab=active`, { headers: auth() });
+  expect(
+    answer.status(),
+    "drop-backend must serve GET /me/drops (B22b, 0.13.24): restart its `make dev` after merges",
+  ).toBe(200);
+  const rows = (await answer.json()).items as {
+    dropId: string;
+    product: { name: string; image: string };
+  }[];
+  const row = rows.find((item) => item.dropId === run.join!.dropId);
+  expect(row, "the joined drop isn't in the Active tab").toBeTruthy();
+  expect(row!.product.image).toMatch(/^https?:\/\//); // request 021
+  await page.addInitScript(
+    (value) => {
+      if (!window.sessionStorage.getItem("drop.session")) {
+        window.sessionStorage.setItem("drop.session", value);
+      }
+    },
+    JSON.stringify({
+      accessToken: run.accessToken,
+      refreshToken: run.refreshToken,
+      consentRequired: false,
+    }),
+  );
+  const name = new RegExp(row!.product.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  await page.goto("/me/drops/?tab=active");
+  await expect(page.getByRole("link", { name })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/Coming soon/)).toHaveCount(0);
+  await page.goto("/");
+  const yours = page.getByRole("region", { name: "Your drops" });
+  await expect(yours).toBeVisible({ timeout: 15_000 });
+  await expect(yours.getByRole("link", { name })).toBeVisible();
+  console.log(`My drops (Active) and Your drops list ${row!.product.name} from GET /me/drops`);
 });
 
 // F29b: the drop the app joined, in its waiting room — the entry the server says was paid and "covers N of M" from the

@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.23) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.24) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -909,7 +909,7 @@ export interface paths {
         head?: never;
         /**
          * Update settings (F2)
-         * @description From B22b, a patch that only turns off `showMaskedPhone`, `smsReminders`, `remindersEnabled` or `newDropAlerts` works without the current consent (withdrawing is never gated); until then every patch needs it.
+         * @description From B22d, a patch that only turns off `showMaskedPhone`, `smsReminders`, `remindersEnabled` or `newDropAlerts` works without the current consent (withdrawing is never gated); until then every patch needs it.
          */
         patch: {
             parameters: {
@@ -1104,7 +1104,7 @@ export interface paths {
         };
         /**
          * My drops (Active and Finished tabs)
-         * @description The caller's registrations. `active`: SCHEDULED, LIVE and PAUSED drops, live first, then the soonest start (a postponed drop by its new start); `finished`: the rest, newest end first. Pages of 20; pass `nextCursor` back as `cursor` with the same `tab`.
+         * @description The caller's registrations (a drop you left isn't one; a refunded one is). `active`: SCHEDULED, LIVE and PAUSED drops, LIVE and PAUSED first, then the soonest start (a postponed drop by its new start), then `dropId`, all ascending; a LIVE drop past its `deadlineAt` stays here until its result. `finished`: the rest, newest end first, then `dropId`, both descending: a drop the clock ended by its close time, a cancelled one by the time it was cancelled, an old POSTPONED one by the funding check. Pages of 20; pass `nextCursor` back as `cursor` with the same `tab`. A drop that starts or ends between two pages may be missed or shown twice: reload the tab from the first page when you need it exact. Needs a session, not the current consent (a read).
          */
         get: {
             parameters: {
@@ -1132,7 +1132,7 @@ export interface paths {
                 };
                 401: components["responses"]["Unauthenticated"];
                 403: components["responses"]["Forbidden"];
-                /** @description VALIDATION (unknown tab, or a cursor that is malformed or from another tab) */
+                /** @description VALIDATION (a missing or unknown `tab`, or a `cursor` that is malformed, over 200 characters, out of range or from the other tab) */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -4276,7 +4276,7 @@ export interface components {
             /** @description Opt-in; default false. On: others see the last 2 digits; off: "Verified · number hidden". */
             showMaskedPhone: boolean;
             remindersEnabled: boolean;
-            /** @description Drop-start SMS reminders (one, 15 minutes before a drop you joined): set by sign-up's switch, on by default for other new accounts (B22b) */
+            /** @description Drop-start SMS reminders (one, 15 minutes before a drop you joined): set by sign-up's switch, on by default for other new accounts (B22d) */
             smsReminders: boolean;
             newDropAlerts: boolean;
             /** @description The user closed Home's "Get started" checklist */
@@ -5083,44 +5083,70 @@ export interface components {
             /** Format: date-time */
             acceptedAt: string;
         };
+        /** @description One of your drops (`GET /me/drops`). Its figures are your registration's as they stand, also after a cancel (or the old funding gate's postpone) refunded it (`outcome.refundedSantim` says what came back), where `GET /drops/{dropId}/me` answers as not registered. */
         MyDropRow: {
             /** Format: uuid */
             dropId: string;
+            /** @description As `DropSummary.code` */
             code: string;
             status: components["schemas"]["DropStatus"];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description The first start of a drop an admin postponed; null until B25 builds the postpone
+             */
             postponedFromStartAt: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description The start (after a postpone, the new one)
+             */
             startAt: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description As `DropSummary.deadlineAt`
+             */
             deadlineAt: string | null;
             product: {
                 name: string;
                 /**
                  * Format: uri
-                 * @description Null without one: use the product's image
+                 * @description The main photo, as `DropSummary.product.image` (request 021)
+                 */
+                image: string;
+                /**
+                 * Format: uri
+                 * @description As `Product.imageSmall` (160 px); null without one: use `image`
                  */
                 imageSmall: string | null;
                 category: components["schemas"]["ProductCategory"];
+                /** @description As `Product.referencePriceSantim` */
                 referencePriceSantim: number | null;
             };
             mine: {
                 bidsUsed: number;
+                /** @description The ladder's length, as `MyDropState.maxBids` */
                 maxBids: number;
+                /** @description Entry fee + bid fees paid from the balance, as `DropResult.mine.spentSantim`: gross, also after a refund */
                 spentSantim: number;
                 /** @description The drop's entry + sum(ladder), as DropDetail's ("Spent ETB 28 of 168") */
                 maxSpendSantim: number;
+                /** @description As `MyDropState.isLeader`: never on a CANCELLED drop */
                 isLeader: boolean;
+                /** @description The fee of your next bid while the drop is in the `active` tab; null once your bids are used up, on a finished drop, and on a refunded registration. Still set on a LIVE drop past its `deadlineAt`: no bid is taken then (show "result coming", not "bid back") */
                 nextFeeSantim: number | null;
             };
+            /** @description The last bidder's handle while LIVE or PAUSED, the winner's on AWARDED, FULFILLED and FORFEITED; null before the first bid, and on NO_WINNER, CANCELLED and POSTPONED. A handle only, as `DropSummary.winnerHandle` */
             leaderHandle: string | null;
-            /** @description Null while the drop runs */
+            /** @description Null while the drop is in the `active` tab */
             outcome: {
+                /** @description You won it (AWARDED, FULFILLED, FORFEITED) */
                 won: boolean;
-                /** @description What came back to the balance (a cancel) */
+                /** @description What came back to your balance when the drop was cancelled, or postponed by the funding gate (drops before B25): the entry fee and the bid fees paid from the balance, the same figure as `DropResult.refundedSantim` and the DROP_CANCELLED notice's `params.amountSantim`; 0 otherwise */
                 refundedSantim: number;
-                /** @description The prize claim's `Claim.status` when you won */
-                claimStatus: string | null;
+                /**
+                 * @description The prize claim's `Claim.status` when you won (UNCLAIMED until you confirm the details), else null
+                 * @enum {string|null}
+                 */
+                claimStatus: "UNCLAIMED" | "DETAILS_CONFIRMED" | "CALLING" | "UNREACHABLE" | "CALLBACK_REQUESTED" | "DELIVERY_AGREED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "FORFEITED" | null;
             } | null;
         };
         Notification: {

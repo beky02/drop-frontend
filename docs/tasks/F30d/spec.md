@@ -1,7 +1,7 @@
 ---
 id: F30d
 title: "My drops on the real backend (sync contract 0.13.24)"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F30b, F25b]
 lane: A # after F38 (the PM, 29 Nov 2026); lane B's F36 doesn't sync
 backend: [B22b] # part 1 merged in drop-backend's main 6f05447 (29 Nov 2026)
@@ -13,6 +13,10 @@ owns:
   - apps/miniapp/src/features/my-drops/**
   - apps/miniapp/src/features/home/{your-drops.tsx,home-data.ts} # Home's "Your drops" strip from the route
   - e2e/my-drops.spec.ts
+  # The lead's spec fixes (29 Nov 2026): the states helper, the "result coming" keys (copied from live.endedStatus), Home's strip test.
+  - e2e/my-drops.ts
+  - packages/i18n/src/messages/{myDrops,home}/*
+  - apps/miniapp/src/features/home/your-drops.test.tsx
   - e2e/live-backend.smoke.ts # one My drops step
   - docs/contract-requests/021-my-drop-row-image.md # status → synced
   - docs/tasks/F30d/**
@@ -43,7 +47,9 @@ A signed-in player sees their real drops on My drops and Home's "Your drops" str
   `deadlineAt` shows "result coming", never "Bid back"; `nextFeeSantim` null once finished; no `isLeader` on CANCELLED;
   a cancelled row shows `outcome.refundedSantim`; `leaderHandle` null before the first bid and on NO_WINNER, CANCELLED,
   POSTPONED; `outcome.claimStatus` from the claim.
-- Mocks: the route and `MyDropRow` with the required `image` (no rows built from other routes); the 422 cursor cases.
+- Mocks: the route and `MyDropRow` with the required `image`, built from the mock's own store by 0.13.24's rules
+  (`nextFeeSantim` null once finished, no `isLeader` on CANCELLED, `leaderHandle` null on NO_WINNER, CANCELLED and
+  POSTPONED, ties by `dropId`); the 422 cursor and tab cases.
 - Home's "Your drops" strip reads the same route.
 - Request 021's front matter → `synced`.
 
@@ -52,8 +58,10 @@ Out (do not build here):
 
 ## Acceptance criteria
 1. The sync's diff is only drop-backend's 0.13.24; `pnpm check` green.
-2. `my-drops.test.tsx` and the mocks' tests: paging with the tab kept, the image fallback, "result coming" past the
-   deadline, the cancelled refund, no leader on CANCELLED, the 422 cursors.
-3. The real-backend smoke: My drops lists the joined drop (Active) after a join.
+2. `my-drops.test.tsx`, `your-drops.test.tsx` and the mocks' tests: paging with the tab kept, the image fallback (both
+   cards), "result coming" past the deadline with no Bid back (both cards), the refetch on focus from the first page,
+   live mode listing the route's rows (no "Coming soon"), the cancelled refund, no leader on CANCELLED, the 422 cursors.
+3. The real-backend smoke: My drops lists the joined drop (Active) after a join, and Home's strip shows it; the F26a
+   step's "Your drops waits for B22" reads "no drops joined yet".
 4. The G2 states still pass `checkScreen()` en + am (F30b's spec).
 5. Gate output (plan §4).

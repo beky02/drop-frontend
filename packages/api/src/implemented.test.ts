@@ -44,9 +44,13 @@ const refusal = async (send: Promise<unknown>) => {
 
 /** One marked thing of each kind the gate reads, each as a real request (the query's mark is the synthetic one). */
 const MARKED = {
-  // A marked operation (B22b's My drops since 0.13.19's split; 0.13.10 built `GET /winners`, which this used to be).
+  // A marked operation (B23c's photo consent; 0.13.24 built `GET /me/drops`, and 0.13.10 `GET /winners`, which this
+  // used to be).
   operation: (api: ReturnType<typeof clientFor>["api"]) =>
-    api.GET("/me/drops", { params: { query: { tab: "active" } } }),
+    api.PUT("/awards/{dropId}/photo-consent", {
+      params: { path: { dropId: DROP }, header: { "Idempotency-Key": crypto.randomUUID() } },
+      body: { show: true },
+    }),
   // A marked field of an inline body (B23c's public delivery photo; 0.13.18 built B20b's entry-fee tick, which this used
   // to be).
   body: (api: ReturnType<typeof clientFor>["api"]) =>
@@ -54,7 +58,7 @@ const MARKED = {
       params: { path: { dropId: DROP }, header: { "Idempotency-Key": crypto.randomUUID() } },
       body: { status: "DELIVERED", publicPhotoUrl: "https://cdn.drop.example/p.webp" },
     }),
-  // A marked field of a `$ref`'d body schema (F22c C1: PreferencesPatch.homeChecklistHidden, B22b since 0.13.19).
+  // A marked field of a `$ref`'d body schema (F22c C1: PreferencesPatch.homeChecklistHidden, B22d since 0.13.24).
   refField: (api: ReturnType<typeof clientFor>["api"]) =>
     api.PATCH("/me/preferences", {
       params: { header: { "Idempotency-Key": crypto.randomUUID() } },
@@ -67,9 +71,9 @@ const MARKED = {
 
 describe("the live-mode gate (F23 AC 2)", () => {
   it.each([
-    ["operation", "GET /me/drops", "B22b"],
+    ["operation", "PUT /awards/{dropId}/photo-consent", "B23c"],
     ["body", "PATCH /admin/claims/{dropId} body.publicPhotoUrl", "B23c"],
-    ["refField", "PreferencesPatch.homeChecklistHidden", "B22b"],
+    ["refField", "PreferencesPatch.homeChecklistHidden", "B22d"],
     ["query", "GET /wallet/ledger?group", "SYNTHETIC"],
   ] as const)(
     "live: a marked %s is refused with NOT_AVAILABLE_YET and never reaches fetch",
@@ -105,7 +109,8 @@ describe("the live-mode gate (F23 AC 2)", () => {
   });
 
   it("isImplemented reads the kind as well as the key (a WS message and a property may share one)", () => {
-    expect(isImplemented("operations", "GET /me/drops")).toBe(false);
+    expect(isImplemented("operations", "PUT /awards/{dropId}/photo-consent")).toBe(false); // B23c
+    expect(isImplemented("operations", "GET /me/drops")).toBe(true); // 0.13.24 (B22b)
     expect(isImplemented("operations", "GET /winners")).toBe(true); // 0.13.10 (B23a)
     expect(isImplemented("operations", "GET /drops")).toBe(true);
     expect(isImplemented("wsMessages", "ws:lobby")).toBe(true); // 0.13.15 (B21a)

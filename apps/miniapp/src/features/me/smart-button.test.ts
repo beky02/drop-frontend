@@ -14,7 +14,13 @@ const row = (over: Omit<Partial<Row>, "mine"> & { mine?: Partial<Row["mine"]> } 
     code: `DR-${n}`,
     status: "LIVE",
     deadlineAt: "2026-11-27T10:00:47.000Z",
-    product: { name: `Drop ${n}`, imageSmall: null, category: "PHONE", referencePriceSantim: null },
+    product: {
+      name: `Drop ${n}`,
+      image: "https://cdn.drop.test/products/drop.png",
+      imageSmall: null,
+      category: "PHONE",
+      referencePriceSantim: null,
+    },
     mine: {
       bidsUsed: 4,
       maxBids: 10,

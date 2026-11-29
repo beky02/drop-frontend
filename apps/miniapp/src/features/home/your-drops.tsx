@@ -2,8 +2,9 @@
 
 // "Your drops" (the boards' V2Home, F26a): the user's active drops side by side (`GET /me/drops?tab=active`), each to
 // its room (live) or waiting room (upcoming). The state line is the server's (`mine`, `leaderHandle`): leading,
-// outbid, or in. A live row's clock follows the drop through the cards' slots (one channel per drop, shared with its
-// DropCard). Hidden while loading, when empty, or when the read failed (only this section).
+// outbid, or in; a live row whose clock ran out "Drop ended · result coming" (0.13.24: no bid is taken then). A live
+// row's clock follows the drop through the cards' slots (one channel per drop, shared with its DropCard). Hidden while
+// loading, when empty, or when the read failed (only this section).
 import type { Schemas } from "@drop/api";
 import type { LiveDrop, You } from "@drop/live";
 import { useDateLine, useFormatEtb, useT } from "@drop/i18n";
@@ -13,6 +14,7 @@ import { useId, type ReactNode } from "react";
 import { ShellLink } from "../../shell/shell-link";
 import { cardHref } from "../drops/drop-card-action";
 import { LiveClockText, useFollowedDrop } from "../drops/live-clock";
+import { useOverdue, type ReadAt } from "../my-drops/use-overdue";
 import { useMyDrops, type HomeDeps } from "./home-data";
 import { SectionHeader } from "./section-header";
 
@@ -25,6 +27,7 @@ type Fresh = Pick<You, "isLeader" | "bidsUsed" | "nextFeeSantim"> | null;
 
 type RowState =
   | { key: "mLead" | "mIn"; tone: "green" }
+  | { key: "mEnded"; tone: "neutral" }
   | { key: "mOut"; tone: "amber"; feeSantim: number }
   | { key: "mOutbid"; tone: "amber" };
 
@@ -32,7 +35,10 @@ type RowState =
  * The row's state line and tone, from the server's numbers only (never optimistic, CLAUDE.md rule 2): the room's
  * `you` when it has one (review Q2: a row followed live never keeps a stale "You're leading"), else the row's.
  */
-export function rowState(row: Row, fresh: Fresh = null): RowState {
+export function rowState(row: Row, fresh: Fresh = null, overdue = false): RowState {
+  // Past its deadline a LIVE drop takes no bid (0.13.24): the result is coming, never "bid back" (its next fee is
+  // still set).
+  if (overdue) return { key: "mEnded", tone: "neutral" };
   const mine = fresh ?? row.mine;
   if (isRunning(row) && mine.isLeader) return { key: "mLead", tone: "green" };
   if (isRunning(row) && mine.bidsUsed > 0 && (fresh !== null || row.leaderHandle !== null)) {
@@ -59,10 +65,20 @@ function LiveBadge({ row, live, followed }: { row: Row; live: LiveDrop; followed
 }
 
 /** A row's card: its state line, and its link to the room (live) or the waiting room. */
-function RowCard({ row, badge, fresh = null }: { row: Row; badge: ReactNode; fresh?: Fresh }) {
+function RowCard({
+  row,
+  badge,
+  fresh = null,
+  overdue = false,
+}: {
+  row: Row;
+  badge: ReactNode;
+  fresh?: Fresh;
+  overdue?: boolean;
+}) {
   const t = useT("home");
   const etb = useFormatEtb();
-  const state = rowState(row, fresh);
+  const state = rowState(row, fresh, overdue);
   const running = isRunning(row);
   const href =
     cardHref(running ? "/drop/live" : "/drop/wait", { id: row.dropId, code: row.code }) ??
@@ -70,7 +86,7 @@ function RowCard({ row, badge, fresh = null }: { row: Row; badge: ReactNode; fre
   return (
     <MiniDropCard
       name={row.product.name}
-      imageUrl={row.product.imageSmall}
+      imageUrl={row.product.imageSmall ?? row.product.image}
       badge={badge}
       stateLine={
         state.key === "mOut"
@@ -85,13 +101,15 @@ function RowCard({ row, badge, fresh = null }: { row: Row; badge: ReactNode; fre
 }
 
 /** A live row: follows its drop (sharing its DropCard's slot) for the clock and the user's fresh numbers (`you`). */
-function LiveRow({ row }: { row: Row }) {
+function LiveRow({ row, readAt }: { row: Row; readAt: ReadAt | null }) {
   const { ref, live, followed } = useFollowedDrop(row.dropId);
+  const overdue = useOverdue(row, live, followed, readAt);
   return (
     <div ref={ref} className="flex">
       <RowCard
         row={row}
         fresh={followed ? live.you : null}
+        overdue={overdue}
         badge={<LiveBadge row={row} live={live} followed={followed} />}
       />
     </div>
@@ -114,6 +132,9 @@ export function YourDrops(deps: HomeDeps) {
   const mine = useMyDrops(deps);
   const rows = mine.data?.items ?? [];
   if (rows.length === 0) return null;
+  const readAt: ReadAt | null = mine.data
+    ? { serverMs: mine.data.readAtServerMs, clientMs: mine.dataUpdatedAt }
+    : null;
   return (
     <section aria-labelledby={id} className="mt-s-7">
       <SectionHeader id={id} title={t("yours")} seeAllHref="/me/drops/" small />
@@ -121,7 +142,7 @@ export function YourDrops(deps: HomeDeps) {
         {rows.map((row) => (
           <li key={row.dropId} className="flex">
             {isRunning(row) ? (
-              <LiveRow row={row} />
+              <LiveRow row={row} readAt={readAt} />
             ) : (
               <RowCard row={row} badge={<StartBadge row={row} />} />
             )}

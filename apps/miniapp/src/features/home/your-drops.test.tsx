@@ -57,6 +57,7 @@ const row = (
     deadlineAt: null,
     product: {
       name: 'LG 55" Smart TV',
+      image: "https://cdn.drop.test/products/lg-tv.png",
       imageSmall: null,
       category: "TV",
       referencePriceSantim: null,
@@ -80,7 +81,13 @@ const row = (
 const answering =
   (items: Schemas["MyDropRow"][]) =>
   (path: string): Response | undefined =>
-    path === "/me/drops" ? Response.json({ items, nextCursor: null }) : undefined;
+    path === "/me/drops"
+      ? // As every REST answer (0.13.1): the server's clock, here the phone's.
+        Response.json(
+          { items, nextCursor: null },
+          { headers: { "X-Server-Time": String(Date.now()) } },
+        )
+      : undefined;
 
 describe("Your drops' state line (F26a): the server's numbers only", () => {
   it("live and leading → You're leading; live, bid and someone else leads → Outbid; else You're in", () => {
@@ -108,6 +115,16 @@ describe("Your drops' state line (F26a): the server's numbers only", () => {
       tone: "green",
     });
     expect(rowState(row({}))).toEqual({ key: "mIn", tone: "green" });
+  });
+
+  it("past its deadline (overdue): the result is coming, whatever the numbers say (0.13.24)", () => {
+    const live = { status: "LIVE" as const, deadlineAt: "2026-11-27T12:00:00.000Z" };
+    const outbid = row({ ...live, mine: { bidsUsed: 2 }, leaderHandle: "Meron_19" });
+    expect(rowState(outbid, null, true)).toEqual({ key: "mEnded", tone: "neutral" });
+    expect(rowState(outbid, { isLeader: true, bidsUsed: 2, nextFeeSantim: 500 }, true)).toEqual({
+      key: "mEnded",
+      tone: "neutral",
+    });
   });
 });
 
@@ -147,7 +164,7 @@ describe("Your drops (F26a)", () => {
   it("outbid in a live drop: Outbid · bid back with the next bid's fee from the server, to the room", async () => {
     const live = row({
       status: "LIVE",
-      deadlineAt: "2026-11-27T12:00:00.000Z",
+      deadlineAt: new Date(Date.now() + 60_000).toISOString(), // its clock still running
       mine: { bidsUsed: 2, nextFeeSantim: 500 }, // after 2 bids the ladder's next is ETB 5 (golden row 2)
       leaderHandle: "Meron_19",
     });
@@ -164,6 +181,51 @@ describe("Your drops (F26a)", () => {
     // Exactly the line (not "ETB 50"): the state line is the card's last text.
     expect(card.textContent?.replaceAll("\u00a0", " ")).toMatch(/Outbid · bid back ETB 5$/);
     expect(card.getAttribute("href")).toMatch(/^\/drop\/live\//);
+  });
+
+  it("a live row past its deadlineAt (0.13.24): Drop ended · result coming, never Outbid · bid back", async () => {
+    const overdue = row({
+      status: "LIVE",
+      deadlineAt: new Date(Date.now() - 5_000).toISOString(),
+      mine: { bidsUsed: 2, nextFeeSantim: 500 }, // still set past the deadline: no bid is taken then
+      leaderHandle: "Meron_19",
+    });
+    await openScreen(
+      (deps) => (
+        <LiveSlotsProvider>
+          <YourDrops {...deps} />
+        </LiveSlotsProvider>
+      ),
+      { mocked: true, answer: answering([overdue]) },
+    );
+    const section = await screen.findByRole("region", { name: "Your drops" });
+    const card = within(section).getByRole("link", { name: /LG 55/ });
+    expect(card.textContent).toMatch(/Drop ended · result coming$/);
+    expect(card.textContent).not.toMatch(/bid back/);
+  });
+
+  it("the photo is imageSmall when there is one, else the main image (request 021)", async () => {
+    const small = "https://cdn.drop.test/products/lg-tv-small.png";
+    const rows = [
+      row({}),
+      row({
+        dropId: FIXTURE_IDS.galaxy,
+        product: { ...row({}).product, name: "Galaxy A17", imageSmall: small },
+      }),
+    ];
+    await openScreen(
+      (deps) => (
+        <LiveSlotsProvider>
+          <YourDrops {...deps} />
+        </LiveSlotsProvider>
+      ),
+      { mocked: true, answer: answering(rows) },
+    );
+    const section = await screen.findByRole("region", { name: "Your drops" });
+    const src = (name: RegExp) =>
+      within(section).getByRole("link", { name }).querySelector("img")?.getAttribute("src");
+    expect(src(/LG 55/)).toBe("https://cdn.drop.test/products/lg-tv.png");
+    expect(src(/Galaxy A17/)).toBe(small);
   });
 
   it("no drops: no section", async () => {

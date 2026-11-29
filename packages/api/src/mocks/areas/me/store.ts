@@ -94,11 +94,15 @@ export function hideChecklist(db: MockDb, hidden: boolean) {
 
 const RUNNING: readonly S["DropStatus"][] = ["LIVE", "PAUSED"];
 const ACTIVE: readonly S["DropStatus"][] = ["SCHEDULED", ...RUNNING];
+/** No leader to name (0.13.24): nobody won, or the drop never ran to a winner. */
+const NO_LEADER: readonly S["DropStatus"][] = ["NO_WINNER", "CANCELLED", "POSTPONED"];
 
 /**
- * `GET /me/drops` (B22; F26a): the user's drops as rows, from what they joined (`myDrops`) and the drops themselves.
- * `active` = scheduled, live and paused, live first, then the soonest start; `finished` = the rest, the latest close
- * first, with the outcome. The user's numbers come from the same state the room reads (`myDropState`).
+ * `GET /me/drops` (B22b, 0.13.24; F26a, F30d): the user's drops as rows, from what they joined (`myDrops`) and the
+ * drops themselves. `active` = scheduled, live and paused, live first, then the soonest start, then `dropId`;
+ * `finished` = the rest, the latest close first, then `dropId` descending, with the outcome. The user's numbers come
+ * from the same state the room reads (`myDropState`: no next fee once the drop is over, never the leader on
+ * CANCELLED); no leader's handle on NO_WINNER, CANCELLED or POSTPONED (0.13.24); the photo is the drop's (request 021).
  */
 export function myDropRows(db: MockDb, tab: "active" | "finished"): S["MyDropRow"][] {
   const rows = Object.keys(db.myDrops).flatMap((dropId) => {
@@ -116,6 +120,7 @@ export function myDropRows(db: MockDb, tab: "active" | "finished"): S["MyDropRow
       deadlineAt: drop.deadlineAt ?? null,
       product: {
         name: drop.product.name,
+        image: drop.product.image,
         imageSmall: drop.product.imageSmall ?? null,
         category: drop.product.category ?? "OTHER",
         referencePriceSantim: drop.product.referencePriceSantim ?? null,
@@ -128,15 +133,17 @@ export function myDropRows(db: MockDb, tab: "active" | "finished"): S["MyDropRow
         isLeader: state.isLeader,
         nextFeeSantim: state.nextFeeSantim,
       },
-      leaderHandle: db.leaders[dropId] ?? null,
+      leaderHandle: NO_LEADER.includes(drop.status) ? null : (db.leaders[dropId] ?? null),
       outcome:
         tab === "active"
           ? null
           : {
               won: result?.mine?.won ?? false,
-              // A cancel gives back the entry and every bid (design-spec §2.13): the user's spend, unless the result says.
+              // A cancel, or the old funding gate's postpone (0.13.24), gives back the entry and every bid (design-spec
+              // §2.13): the user's spend, unless the result says.
               refundedSantim:
-                result?.refundedSantim ?? (drop.status === "CANCELLED" ? mine.spentSantim : 0),
+                result?.refundedSantim ??
+                (drop.status === "CANCELLED" || drop.status === "POSTPONED" ? mine.spentSantim : 0),
               // The prize claim's status when the user won (F26a C3, F30b), else null.
               claimStatus: result?.mine?.won ? (db.claims[dropId]?.status ?? null) : null,
             },
@@ -149,10 +156,15 @@ export function myDropRows(db: MockDb, tab: "active" | "finished"): S["MyDropRow
         .sort(
           (a, b) =>
             Number(RUNNING.includes(b.status)) - Number(RUNNING.includes(a.status)) ||
-            Date.parse(a.startAt) - Date.parse(b.startAt),
+            Date.parse(a.startAt) - Date.parse(b.startAt) ||
+            a.dropId.localeCompare(b.dropId),
         )
     : rows
-        .sort((a, b) => Date.parse(b.closedAt ?? "0") - Date.parse(a.closedAt ?? "0"))
+        .sort(
+          (a, b) =>
+            Date.parse(b.closedAt ?? "0") - Date.parse(a.closedAt ?? "0") ||
+            b.row.dropId.localeCompare(a.row.dropId),
+        )
         .map(({ row }) => row);
 }
 
@@ -175,6 +187,8 @@ export function myDropsPage(
     offset = Number(match[2]);
   }
   const rows = myDropRows(db, tab);
+  // A cursor past the end is out of range: VALIDATION, as a malformed one (the contract's 422).
+  if (cursor !== null && offset >= rows.length) return null;
   const items = rows.slice(offset, offset + MY_DROPS_PAGE);
   const next = offset + MY_DROPS_PAGE;
   return { items, nextCursor: next < rows.length ? `${tab}:${next}` : null };
