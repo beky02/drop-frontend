@@ -146,7 +146,12 @@ function TransactionsScreen({
       <NoResults />
     ) : (
       <div className="rounded-v2-card bg-white">
-        <EmptyState icon={<ReceiptIcon />} title={t("emptyTitle")} body={t("emptyBody")} />
+        <EmptyState
+          icon={<ReceiptIcon />}
+          title={t("emptyTitle")}
+          // Phase 1 has no top-ups, so its line leaves them out (the owner, 29 Nov 2026).
+          body={t(flags.topup ? "emptyBody" : "emptyBodyDemo")}
+        />
       </div>
     );
   } else {

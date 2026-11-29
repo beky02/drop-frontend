@@ -15,5 +15,6 @@
   "topupRow": "ሙሌት · telebirr",
   "demo": "የሙከራ ገንዘብ",
   "demoNote": "የሙከራ ገንዘብ DROPን ለመሞከር ብቻ ነው። እውነተኛ ገንዘብ አይደለም።",
+  "demoLow": "የሙከራ ቀሪ ሂሳብዎ አልቋል። ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ።",
   "verification": "በSMS የተረጋገጠ"
 }
