@@ -26,6 +26,8 @@ export const WAIT_STATES = [
   "not-found",
   "error",
   "replaced",
+  // A free entry says Free, never "ETB 0" (the owner, 29 Nov 2026; F12c), beside a four-digit balance (F29b D1's guard).
+  "free",
 ] as const;
 export type WaitState = (typeof WAIT_STATES)[number];
 
@@ -81,6 +83,7 @@ export async function openWait(
     stall,
     waitingTopupSantim = 0,
     topups = false,
+    free = false,
   }: {
     startInMs?: number;
     messages?: (story: LiveStory) => (DropMessage | ChannelError)[];
@@ -94,6 +97,8 @@ export async function openWait(
     waitingTopupSantim?: number;
     /** Phase 2's top-ups on (`flags.topup`, hidden in phase 1): Get ready's "Top up ›" opens the sheet (F07b's states). */
     topups?: boolean;
+    /** The TV free to enter (F12c): its fee 0, nothing paid. */
+    free?: boolean;
   } = {},
 ): Promise<WaitRoom> {
   await presetLocale(page, locale);
@@ -144,21 +149,26 @@ export async function openWait(
   await held.held();
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
   await page.evaluate(
-    ({ id, startAt, smsOn, waitingTopupSantim }) => {
+    ({ id, startAt, smsOn, waitingTopupSantim, free }) => {
       const db = window.__dropMocks!.db;
+      const entry = free ? 0 : 1000;
       db.wallet.waitingTopupSantim = waitingTopupSantim;
       db.myDrops[id] = {
         registeredAt: new Date().toISOString(),
-        entryPaidSantim: 1000,
+        entryPaidSantim: entry,
         bidsUsed: 0,
-        spentSantim: 1000,
+        spentSantim: entry,
       };
       db.wallet.balanceSantim = 7500;
       // The entry counts toward today's and the month's spend, as `youBefore` says.
-      db.me.limits.todaySpentSantim += 1000;
-      db.me.limits.monthSpentSantim += 1000;
+      db.me.limits.todaySpentSantim += entry;
+      db.me.limits.monthSpentSantim += entry;
       db.me.preferences.smsReminders = smsOn;
       const tv = db.drops[id]!;
+      if (free) {
+        tv.maxSpendSantim -= tv.entryFeeSantim;
+        tv.entryFeeSantim = 0;
+      }
       tv.startAt = startAt;
       tv.registrationClosesAt = startAt;
     },
@@ -167,6 +177,7 @@ export async function openWait(
       startAt: new Date(story.startedAtMs).toISOString(),
       smsOn,
       waitingTopupSantim,
+      free,
     },
   );
   await held.release();
@@ -219,6 +230,29 @@ export async function reachWaitState(
           return o;
         },
       );
+    case "free": {
+      const opened = await open({
+        free: true,
+        smsOn: true,
+        // The socket's snapshot is the free drop's too: no entry, the worst case without it.
+        messages: (story) => {
+          const atS = -Math.round(TO_START_MS / 1000);
+          const paid = story.scheduled(atS);
+          return [
+            story.scheduled(atS, {
+              entryFeeSantim: 0,
+              maxSpendSantim: paid.maxSpendSantim - paid.entryFeeSantim,
+            }),
+            youBefore(story, atS, { balanceSantim: 125000, entryPaidSantim: 0, spentSantim: 0 }),
+          ];
+        },
+      });
+      await ready();
+      await expect(page.locator('[data-get-ready] [data-row="entry"]')).toContainText(
+        copy.waitingRoom.entryFree,
+      );
+      return opened;
+    }
     case "short": {
       // ETB 75 covers 7 of 10: the amber line alone (phase 1: no Top up, and some bids covered: no demo line).
       const opened = await open({ smsOn: true });

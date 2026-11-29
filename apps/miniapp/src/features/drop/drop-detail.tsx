@@ -49,6 +49,7 @@ import {
 } from "./join-closed";
 import { DetailBar } from "./detail-bar";
 import { DetailStage } from "./detail-stage";
+import { isFreeEntry } from "../join/entry-label";
 
 export interface DropDetailDeps {
   api?: ApiClient;
@@ -230,7 +231,9 @@ function Detail({
     if (drop.status === "LIVE") {
       push({
         title: join_("sheet.toastTitle"),
-        body: join_("sheet.toastBody", { entry: etb(entryPaidSantim) }),
+        body: isFreeEntry(entryPaidSantim)
+          ? join_("sheet.toastFree")
+          : join_("sheet.toastBody", { entry: etb(entryPaidSantim) }),
         tone: "success",
       });
       router.push(links.live);
@@ -329,7 +332,9 @@ function Detail({
           </h2>
           <p className="mt-s-2 text-v2-body font-bold text-text tabular-nums">
             {t("costLine", {
-              entry: noBreak(etb(drop.entryFeeSantim)),
+              entry: isFreeEntry(drop.entryFeeSantim)
+                ? t("free")
+                : noBreak(etb(drop.entryFeeSantim)),
               minBid: noBreak(etb(Math.min(...ladder))),
               maxBid: etb(Math.max(...ladder)).replace(/^ETB\s/, ""),
               maxSpend: noBreak(etb(drop.maxSpendSantim)),

@@ -14,5 +14,6 @@
     "4": "Alerts on. We'll text you 15 minutes before it starts."
   },
   "moved": "This drop moved to {when}. Your entry carries over and isn't refunded, even if you can't make the new time.",
-  "demoLow": "Your demo balance is used up. Ask the DROP team for more."
+  "demoLow": "Your demo balance is used up. Ask the DROP team for more.",
+  "entryFree": "Entry · Free"
 }
