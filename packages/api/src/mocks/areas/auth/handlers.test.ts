@@ -1,0 +1,210 @@
+// The phone login's retries on the mock, by contract 0.13.25 (B16, B21h part A): `POST /auth/otp/verify` and
+// `POST /auth/signup` answer a same-key repeat while the first runs with 503 INTERNAL + Retry-After at once; a repeat
+// after a first that succeeded mints a fresh session or sign-up token and voids the one held; a 503'd verify is one of
+// the number's checks (the 429), never a wrong try.
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { createApiClient } from "../../../client";
+import { idempotencyHeader, newIdempotencyKey, type IdempotencyKey } from "../../../idempotency";
+import { MOCK_BASE_URL, OWN_PHONE } from "../../index";
+import { setupMockServer } from "../../node";
+import { MOCK_OTP_CODE } from "./store";
+
+const START_MS = Date.parse("2026-11-29T10:00:00.000Z");
+const clock = { ms: START_MS };
+const mock = setupMockServer({ now: () => new Date(clock.ms) });
+beforeAll(() => mock.listen());
+afterEach(() => {
+  mock.reset();
+  clock.ms = START_MS;
+});
+afterAll(() => mock.close());
+
+/** A number the sample has no account for: its right code gets a sign-up token. */
+const NEW_NUMBER = "+251911234567";
+const anon = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => null });
+const as = (accessToken: string) =>
+  createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => accessToken });
+
+const ask = (phone: string) =>
+  anon.POST("/auth/otp/request", { body: { phone, channel: "sms", locale: "en" } });
+const verify = (key: IdempotencyKey, phone: string, code = MOCK_OTP_CODE) =>
+  anon.POST("/auth/otp/verify", {
+    params: { header: idempotencyHeader(key) },
+    body: { phone, code },
+  });
+const signUp = (key: IdempotencyKey, signupToken: string, handle = "Abebe_7") =>
+  anon.POST("/auth/signup", {
+    params: { header: idempotencyHeader(key) },
+    body: {
+      signupToken,
+      handle,
+      locale: "en",
+      smsReminders: true,
+      isAdult: true,
+      consentVersion: mock.db.config.consent.currentVersion,
+    },
+  });
+/** A new number's sign-up token, from a code asked for and verified. */
+async function signupToken(): Promise<string> {
+  await ask(NEW_NUMBER);
+  const { data } = await verify(newIdempotencyKey(), NEW_NUMBER);
+  if (data?.result !== "PROFILE_REQUIRED") throw new Error("no sign-up token");
+  return data.signupToken;
+}
+const refresh = (refreshToken: string) => anon.POST("/auth/refresh", { body: { refreshToken } });
+const statuses = (answers: { response: Response }[]) =>
+  answers.map((a) => a.response.status).sort();
+const busyOf = (answers: { response: Response; error?: unknown }[]) =>
+  answers.find((a) => a.response.status === 503)!;
+
+describe("POST /auth/otp/verify's retries (mock, 0.13.25)", () => {
+  it("a same-key repeat while the first runs: 503 INTERNAL with Retry-After at once; the first signs in", async () => {
+    await ask(OWN_PHONE);
+    const key = newIdempotencyKey();
+    const both = await Promise.all([verify(key, OWN_PHONE), verify(key, OWN_PHONE)]);
+    expect(statuses(both)).toEqual([200, 503]);
+    const busy = busyOf(both);
+    expect(busy.error).toMatchObject({ status: 503, code: "INTERNAL" });
+    expect(Number(busy.response.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
+  });
+
+  it("the same key after SIGNED_IN: a fresh session, and the one held is revoked (its access and refresh refused)", async () => {
+    await ask(OWN_PHONE);
+    const key = newIdempotencyKey();
+    const first = await verify(key, OWN_PHONE);
+    const again = await verify(key, OWN_PHONE);
+    if (first.data?.result !== "SIGNED_IN" || again.data?.result !== "SIGNED_IN")
+      throw new Error("not signed in");
+    const [held, fresh] = [first.data.session, again.data.session];
+    expect(fresh.accessToken).not.toBe(held.accessToken);
+    expect(fresh.refreshToken).not.toBe(held.refreshToken);
+    expect((await as(held.accessToken).GET("/me")).response.status).toBe(401);
+    expect((await refresh(held.refreshToken)).response.status).toBe(401);
+    // Only the held one: the fresh session works, and its refresh too.
+    expect((await as(fresh.accessToken).GET("/me")).response.status).toBe(200);
+    expect((await refresh(fresh.refreshToken)).response.status).toBe(200);
+  });
+
+  it("the same key after PROFILE_REQUIRED: a new sign-up token, and the first is void", async () => {
+    await ask(NEW_NUMBER);
+    const key = newIdempotencyKey();
+    const first = await verify(key, NEW_NUMBER);
+    const again = await verify(key, NEW_NUMBER);
+    if (first.data?.result !== "PROFILE_REQUIRED" || again.data?.result !== "PROFILE_REQUIRED")
+      throw new Error("no sign-up token");
+    expect(again.data.signupToken).not.toBe(first.data.signupToken);
+    const voided = await signUp(newIdempotencyKey(), first.data.signupToken);
+    expect(voided.error).toMatchObject({ status: 400, code: "SIGNUP_TOKEN_INVALID" });
+    expect((await signUp(newIdempotencyKey(), again.data.signupToken)).response.status).toBe(201);
+  });
+
+  it("a replay that may no longer mint: 400 CODE_EXPIRED (past 2 minutes; its sign-up token already used)", async () => {
+    await ask(OWN_PHONE);
+    const late = newIdempotencyKey();
+    expect((await verify(late, OWN_PHONE)).response.status).toBe(200);
+    clock.ms += 2 * 60_000 + 1;
+    expect((await verify(late, OWN_PHONE)).error).toMatchObject({
+      status: 400,
+      code: "CODE_EXPIRED",
+    });
+
+    await ask(NEW_NUMBER);
+    const used = newIdempotencyKey();
+    const first = await verify(used, NEW_NUMBER);
+    if (first.data?.result !== "PROFILE_REQUIRED") throw new Error("no sign-up token");
+    expect((await signUp(newIdempotencyKey(), first.data.signupToken)).response.status).toBe(201);
+    expect((await verify(used, NEW_NUMBER)).error).toMatchObject({
+      status: 400,
+      code: "CODE_EXPIRED",
+    });
+  });
+
+  it("a 503'd verify is one of the number's 6 checks in 10 minutes, never a wrong try", async () => {
+    await ask(OWN_PHONE);
+    // Checks 1–3: a wrong code, then a wrong code sent twice at once (one answered, one busy).
+    expect((await verify(newIdempotencyKey(), OWN_PHONE, "000000")).error).toMatchObject({
+      code: "INVALID_CODE",
+      triesLeft: 2,
+    });
+    const twice = newIdempotencyKey();
+    const both = await Promise.all([
+      verify(twice, OWN_PHONE, "000001"),
+      verify(twice, OWN_PHONE, "000001"),
+    ]);
+    expect(statuses(both)).toEqual([400, 503]);
+    // The busy one was no wrong try: one left, not locked.
+    expect(both.find((a) => a.response.status === 400)!.error).toMatchObject({ triesLeft: 1 });
+    expect(mock.db.auth.otp?.triesLeft).toBe(1);
+    // Checks 4–6, whatever they answer (the right code, then the used one twice).
+    expect((await verify(newIdempotencyKey(), OWN_PHONE)).response.status).toBe(200);
+    for (let n = 0; n < 2; n += 1)
+      expect((await verify(newIdempotencyKey(), OWN_PHONE)).error).toMatchObject({
+        code: "CODE_EXPIRED",
+      });
+    // The 7th: refused until the first check is 10 minutes old.
+    clock.ms += 4 * 60_000;
+    const limited = await verify(newIdempotencyKey(), OWN_PHONE);
+    expect(limited.error).toMatchObject({ status: 429, code: "RATE_LIMITED" });
+    expect(limited.response.headers.get("Retry-After")).toBe(String(6 * 60));
+    // Another number isn't limited by this one's checks.
+    await ask(NEW_NUMBER);
+    expect((await verify(newIdempotencyKey(), NEW_NUMBER)).response.status).toBe(200);
+    clock.ms += 6 * 60_000;
+    expect((await verify(newIdempotencyKey(), OWN_PHONE)).error).toMatchObject({
+      code: "CODE_EXPIRED",
+    });
+  });
+});
+
+describe("POST /auth/signup's retries (mock, 0.13.25)", () => {
+  it("a same-key repeat while the first runs: 503 INTERNAL with Retry-After at once; the first signs up", async () => {
+    const token = await signupToken();
+    const key = newIdempotencyKey();
+    const both = await Promise.all([signUp(key, token), signUp(key, token)]);
+    expect(statuses(both)).toEqual([201, 503]);
+    const busy = busyOf(both);
+    expect(busy.error).toMatchObject({ status: 503, code: "INTERNAL" });
+    expect(Number(busy.response.headers.get("Retry-After"))).toBeGreaterThanOrEqual(1);
+  });
+
+  it("the same key after 201: a fresh session and the held one revoked; past 15 minutes 400 SIGNUP_TOKEN_INVALID", async () => {
+    const token = await signupToken();
+    const key = newIdempotencyKey();
+    const first = await signUp(key, token);
+    const again = await signUp(key, token);
+    expect(again.response.status).toBe(201);
+    const [held, fresh] = [first.data!, again.data!];
+    expect(fresh.accessToken).not.toBe(held.accessToken);
+    expect((await as(held.accessToken).GET("/me")).response.status).toBe(401);
+    expect((await refresh(held.refreshToken)).response.status).toBe(401);
+    expect((await as(fresh.accessToken).GET("/me")).response.status).toBe(200);
+    clock.ms += 15 * 60_000 + 1;
+    expect((await signUp(key, token)).error).toMatchObject({
+      status: 400,
+      code: "SIGNUP_TOKEN_INVALID",
+    });
+  });
+
+  it("refused 409 or 422: the token stays usable, and the same key with a new body is judged afresh", async () => {
+    const token = await signupToken();
+    const key = newIdempotencyKey();
+    expect((await signUp(key, token, mock.db.me.handle)).error).toMatchObject({
+      status: 409,
+      code: "HANDLE_TAKEN",
+    });
+    expect((await signUp(key, token, "ab")).error).toMatchObject({
+      status: 422,
+      code: "HANDLE_INVALID",
+    });
+    expect((await signUp(key, token)).response.status).toBe(201);
+  });
+
+  it("a token another key used: 400 SIGNUP_TOKEN_INVALID", async () => {
+    const token = await signupToken();
+    expect((await signUp(newIdempotencyKey(), token)).response.status).toBe(201);
+    expect((await signUp(newIdempotencyKey(), token)).error).toMatchObject({
+      status: 400,
+      code: "SIGNUP_TOKEN_INVALID",
+    });
+  });
+});

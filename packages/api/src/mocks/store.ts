@@ -53,6 +53,8 @@ export interface StoredAnswer {
   contentType: string | null;
   /** A fingerprint of the request body, to refuse the same key with a different body. */
   request: string;
+  /** When the first answer was given (the mock's clock, ms): verify's and sign-up's replay windows (0.13.25). */
+  atMs: number;
 }
 
 export function createMockDb(now: Date) {

@@ -17,6 +17,8 @@ export interface MockContext {
   readonly liveUrl: string;
   /** Answers still being computed, by idempotency scope: a duplicate in flight waits for the first one. */
   readonly inFlight: Map<string, Promise<StoredAnswer | null>>;
+  /** The writes whose repeat isn't the stored answer, set by their area's handlers (verify and sign-up, 0.13.25). */
+  readonly repeats: Map<UserOperation, MintingWrite>;
   /** `<alias>:LOST` scenarios waiting for their request: the server acts, then the answer is dropped. */
   readonly lost: Map<UserOperation, string[]>;
   /** Called after the user's consent or preferences changed (the browser keeps them across reloads, F02b). */
@@ -103,12 +105,15 @@ const AUTH_OPERATIONS: ReadonlySet<UserOperation> = new Set<UserOperation>([
 ]);
 
 /**
- * True for a mock access token (`mock-access-<n>`) issued before `db.auth.accessTokensValidFrom`. Other tokens pass,
+ * True for a mock access token (`mock-access-<n>`) issued before `db.auth.accessTokensValidFrom`, or revoked by a
+ * verify's or sign-up's replay (`db.auth.revokedSessions`, 0.13.25). Other tokens pass,
  * so tests with a fixed token and a token stored before a browser reload (a fresh mock) keep working (F02b).
  */
 function hasExpiredToken(ctx: MockContext, request: Request): boolean {
   const match = /^Bearer\s+mock-access-(\d+)$/.exec(request.headers.get("Authorization") ?? "");
-  return match !== null && Number(match[1]) < ctx.db().auth.accessTokensValidFrom;
+  if (match === null) return false;
+  const { accessTokensValidFrom, revokedSessions } = ctx.db().auth;
+  return Number(match[1]) < accessTokensValidFrom || revokedSessions.includes(Number(match[1]));
 }
 
 async function readJson(request: Request): Promise<unknown> {
@@ -227,6 +232,27 @@ async function attempt(entry: LoggedRequest, run: () => Response | Promise<Respo
   }
 }
 
+/**
+ * A write whose repeat isn't the stored answer: `POST /auth/otp/verify` and `POST /auth/signup` (B16; contract 0.13.25).
+ * A repeat while the first request with its key runs is answered 503 `INTERNAL` + `Retry-After` at once, never after
+ * waiting for it; a repeat after a 2xx is the route's own `replay` (a fresh session or sign-up token, voiding the one
+ * held), and its 2xx becomes the stored answer, keeping the first's time.
+ */
+export interface MintingWrite {
+  /** First, on every request with a valid key: a refusal (verify's 429 on the number's checks), or null to go on. */
+  check?(body: unknown): Response | null;
+  replay(stored: StoredAnswer): Response | Promise<Response>;
+}
+
+/** The busy answer (the contract's global 503): nothing was changed, the same request may go after `Retry-After`. */
+const busy = () =>
+  problemResponse(
+    503,
+    "INTERNAL",
+    { detail: "A request with this Idempotency-Key is still in progress." },
+    { "Retry-After": "1" },
+  );
+
 async function answer(
   ctx: MockContext,
   op: UserOperation,
@@ -235,11 +261,15 @@ async function answer(
   run: () => Response | Promise<Response>,
 ): Promise<Response> {
   if (!WRITES.has(op)) return attempt(entry, run);
+  const minting = ctx.repeats.get(op);
   const refused = keyProblem(op, entry);
   if (refused) return refused;
+  const limited = minting?.check?.(body);
+  if (limited) return limited;
 
   const scope = `${entry.method} ${entry.path} ${entry.idempotencyKey}`;
   const pending = ctx.inFlight.get(scope);
+  if (pending && minting) return busy();
   if (pending) await pending; // same key, first request still running: wait for its answer
   const stored = ctx.db().idempotency[scope];
   if (stored) {
@@ -250,7 +280,13 @@ async function answer(
       });
     }
     entry.replayed = true;
-    return replay(stored);
+    if (!minting) return replay(stored);
+    const again = await attempt(entry, () => minting.replay(stored));
+    if (isStored(op, again.status)) {
+      stored.body = await again.clone().text();
+      stored.contentType = again.headers.get("Content-Type");
+    }
+    return again;
   }
 
   let settle!: (value: StoredAnswer | null) => void;
@@ -264,6 +300,7 @@ async function answer(
         body: await response.clone().text(),
         contentType: response.headers.get("Content-Type"),
         request: requestPrint(op, body),
+        atMs: ctx.now().getTime(),
       };
       ctx.db().idempotency[scope] = result;
     }
@@ -281,7 +318,8 @@ async function answer(
  * Runs a handler: logs the request; for a write, refuses a missing or malformed key (422 VALIDATION), replays
  * the stored answer for a repeated key on the same method and path (a duplicate still in flight waits for the
  * first), and refuses the same key with another body (422). A pending `<alias>:LOST` scenario lets the server
- * act and store the answer, then drops it, as when the connection fails on the way back.
+ * act and store the answer, then drops it, as when the connection fails on the way back. Verify and sign-up repeat
+ * by their own rules (`ctx.repeats`).
  */
 export async function serve<T>(
   ctx: MockContext,

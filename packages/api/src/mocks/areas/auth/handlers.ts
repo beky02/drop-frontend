@@ -1,11 +1,26 @@
 import type { HttpHandler } from "msw";
 import type { components } from "../../../schema";
-import { PROBLEM_INIT, isSignedIn, problemBody, problemResponse, serve } from "../../respond";
+import {
+  PROBLEM_INIT,
+  isSignedIn,
+  problemBody,
+  problemResponse,
+  serve,
+  type MintingWrite,
+} from "../../respond";
+import type { StoredAnswer } from "../../store";
 import type { HandlerKit } from "../kit";
 import { OWN_PHONE } from "../sample";
 import { consentRequiredOf } from "../me/fixtures";
 import { otherHandles } from "../me/store";
-import { MOCK_OTP_CODE, handleReason, heldByAnother, mockPhone } from "./store";
+import {
+  MOCK_OTP_CODE,
+  OTP_CHECKS,
+  REPLAY_WINDOW_MS,
+  handleReason,
+  heldByAnother,
+  mockPhone,
+} from "./store";
 import type { OPERATIONS } from "./operations";
 
 type S = components["schemas"];
@@ -42,6 +57,80 @@ export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
       consentRequired: consentRequiredOf(db().me),
     };
   };
+  /** The number of a session this mock handed out (`mock-access-<n>`), while it still works; else null. */
+  const liveSession = (accessToken: string): number | null => {
+    const n = Number(/^mock-access-(\d+)$/.exec(accessToken)?.[1] ?? NaN);
+    const { accessTokensValidFrom, revokedSessions } = db().auth;
+    return Number.isInteger(n) && n >= accessTokensValidFrom && !revokedSessions.includes(n)
+      ? n
+      : null;
+  };
+  const passed = (stored: StoredAnswer, windowMs: number) =>
+    now().getTime() - stored.atMs > windowMs;
+
+  /**
+   * Verify (0.13.25): every request is one of the number's checks, whatever it answers (a 503 too, never a wrong try);
+   * the 7th in 10 minutes is 429 RATE_LIMITED until the oldest is 10 minutes old. A repeat with the first's key, phone
+   * and code within 2 minutes never re-sends a secret: SIGNED_IN mints a fresh session and revokes the held one (while
+   * it works), PROFILE_REQUIRED a new sign-up token voiding the first (while unused); otherwise 400 CODE_EXPIRED.
+   */
+  const verifyRepeats: MintingWrite = {
+    check: (body) => {
+      const phone = mockPhone(String((body as { phone?: unknown } | null)?.phone ?? ""));
+      if (!phone) return null;
+      const { auth } = db();
+      const nowMs = now().getTime();
+      const recent = (auth.checks[phone] ?? []).filter((at) => nowMs - at < OTP_CHECKS.windowMs);
+      auth.checks[phone] = recent;
+      if (recent.length >= OTP_CHECKS.max) {
+        const waitS = Math.ceil((recent[0]! + OTP_CHECKS.windowMs - nowMs) / 1000);
+        return problemResponse(429, "RATE_LIMITED", undefined, { "Retry-After": String(waitS) });
+      }
+      recent.push(nowMs);
+      return null;
+    },
+    replay: (stored) => {
+      const expired = () => problemResponse(400, "CODE_EXPIRED");
+      if (passed(stored, REPLAY_WINDOW_MS.verify)) return expired();
+      const { auth, counters } = db();
+      const first = JSON.parse(stored.body) as S["OtpVerifyResult"];
+      if (first.result === "SIGNED_IN") {
+        const held = liveSession(first.session.accessToken);
+        if (held === null) return expired();
+        auth.revokedSessions.push(held);
+        return Response.json({ result: "SIGNED_IN", session: session() });
+      }
+      if (!auth.signupTokens.includes(first.signupToken)) return expired();
+      const signupToken = `mock-signup-${++counters.signup}`;
+      auth.signupTokens = [
+        ...auth.signupTokens.filter((t) => t !== first.signupToken),
+        signupToken,
+      ];
+      return Response.json({
+        result: "PROFILE_REQUIRED",
+        signupToken,
+        signupExpiresAt: at(15 * 60 * 1000),
+      });
+    },
+  };
+
+  /**
+   * Sign-up (0.13.25): a repeat with the first's key, token and body within 15 minutes is 201 with a fresh session, the
+   * held one revoked (while it works); otherwise 400 SIGNUP_TOKEN_INVALID. A refused sign-up (409, 422) stored nothing.
+   */
+  const signupRepeats: MintingWrite = {
+    replay: (stored) => {
+      const invalid = () => problemResponse(400, "SIGNUP_TOKEN_INVALID");
+      if (passed(stored, REPLAY_WINDOW_MS.signup)) return invalid();
+      const held = liveSession((JSON.parse(stored.body) as S["Session"]).accessToken);
+      if (held === null) return invalid();
+      db().auth.revokedSessions.push(held);
+      return Response.json({ ...session(), consentRequired: false }, { status: 201 });
+    },
+  };
+
+  ctx.repeats.set("POST /auth/otp/verify", verifyRepeats);
+  ctx.repeats.set("POST /auth/signup", signupRepeats);
 
   return {
     "POST /auth/telebirr": http.post("/auth/telebirr", (info) =>
@@ -60,6 +149,15 @@ export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
             .response(401)
             .json(
               problemBody(401, "UNAUTHENTICATED", { detail: "Unknown refresh token." }),
+              PROBLEM_INIT,
+            );
+        }
+        // Revoked by a verify's or sign-up's replay (0.13.25): refused, and no reuse alarm (nothing was stolen).
+        if (auth.revokedSessions.includes(Number(issued[1]))) {
+          return info
+            .response(401)
+            .json(
+              problemBody(401, "UNAUTHENTICATED", { detail: "This session was revoked." }),
               PROBLEM_INIT,
             );
         }
@@ -118,7 +216,7 @@ export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
 
     // F33: MOCK_OTP_CODE is right; another code is a wrong try (the last locks the number for `otp.lockoutS`); no live
     // code, a used one or one past its time is CODE_EXPIRED. The sample user's number signs in; any other number gets a
-    // sign-up token.
+    // sign-up token. Its checks and repeats: `verifyRepeats` (0.13.25).
     "POST /auth/otp/verify": http.post("/auth/otp/verify", (info) =>
       serve(ctx, "POST /auth/otp/verify", info, async () => {
         const body = await info.request.json();
@@ -153,7 +251,8 @@ export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
       }),
     ),
 
-    // F33: an unused sign-up token of this mock, the handle rule and its holders, and the current consent version.
+    // F33: an unused sign-up token of this mock, the handle rule and its holders, and the current consent version. Its
+    // repeats: `signupRepeats` (0.13.25).
     "POST /auth/signup": http.post("/auth/signup", (info) =>
       serve(ctx, "POST /auth/signup", info, async () => {
         const body = await info.request.json();
