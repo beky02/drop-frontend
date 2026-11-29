@@ -67,8 +67,8 @@ Owner's notes:
   with F31b and F34a together: 822 passed, `live-room › live-joined-toast-{am,en}` failed, 6/6 alone (a real regression:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
 - **PM, 29 Nov 2026 (F36, V2 done):** merged into local main 5034b6d (not pushed), `pnpm check` green; its final verify
-  passed with main 2d286e7 (static 878, live 31), the smoke 17/17 with F32b left out. Every V2 task is merged. Main's
-  full verify with F36 and F30d together runs under the lock. Left for release: F12 (the combined review of the
+  passed with main 2d286e7 (static 878, live 31), the smoke 17/17 with F32b left out. Every V2 task is merged. **Main's
+  full verify with F36 and F30d together: green** (live 31, static 880, dev 2, no flaky; largest route 283.07 kB). Left for release: F12 (the combined review of the
   unreviewed fixes, devices, telebirr UAT), the native Amharic review, the pending copy rows, lane A's 0.13.25
   auth-retry fix, F04g (top-ups, phase 2), F11 (admin).
 - **PM, 29 Nov 2026 (F30d):** merged into local main cb62143 (not pushed), contract **0.13.24**, `pnpm check` green;
