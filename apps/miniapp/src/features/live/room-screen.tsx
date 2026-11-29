@@ -322,6 +322,12 @@ const Room = memo(function Room({
   });
   useBidToasts(bidding.toast);
   useOutbidWhileAway(state.kind === "player" ? state.tone : null, live, resync);
+  // "You're leading" is read on becoming the leader: a spell with no answer (tone null: stale, syncing) keeps the line,
+  // so it isn't read again on recovery while still leading (review L2). Adjusted during render, React's way.
+  const toneKind = state.kind === "player" ? (state.tone?.kind ?? null) : null;
+  const [leadingSaid, setLeadingSaid] = useState(toneKind === "leading");
+  if (toneKind !== null && (toneKind === "leading") !== leadingSaid)
+    setLeadingSaid(toneKind === "leading");
 
   /** The clock on a fresh `Date.now()`, not the last tick (F03b note, Q7): at 0:00 nothing is sent (B9). */
   const { remainingMs: leftAt } = live;
@@ -400,7 +406,7 @@ const Room = memo(function Room({
       </p>
       {/* Becoming the leader, read politely once (06-acceptance §8; F36): only when both server answers agree. */}
       <p className="sr-only" aria-live="polite" data-leading-announcement>
-        {player?.tone?.kind === "leading" ? t("leading") : ""}
+        {leadingSaid ? t("leading") : ""}
       </p>
       {/* Rows aren't focusable: the scroll area itself takes focus so a keyboard can scroll it (axe). */}
       <div

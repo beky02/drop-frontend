@@ -33,6 +33,7 @@ beforeAll(() => mock.listen());
 afterEach(() => {
   mock.reset();
   useHomeUi.setState(useHomeUi.getInitialState(), true);
+  writeJson(PRACTICE_DONE_KEY, false); // a failed test never leaks a finished round into the next
 });
 afterAll(() => mock.close());
 
@@ -64,23 +65,17 @@ describe("Get started (F26a)", () => {
   it("a practice round finished on this phone: 2 of 2, so no card and Home as a return (the owner, 29 Nov 2026; F36)", async () => {
     mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
     writeJson(PRACTICE_DONE_KEY, true);
-    try {
-      await open();
-      await screen.findByText("no card");
-      expect(card()).toBeNull();
-    } finally {
-      writeJson(PRACTICE_DONE_KEY, false);
-    }
+    await open();
+    await screen.findByText("no card");
+    expect(card()).toBeNull();
   });
 
   it("the card follows a round finished while Home is open (the flag's change)", async () => {
     mock.db.me.onboarding = { dropJoined: false, checklistHidden: false };
-    writeJson(PRACTICE_DONE_KEY, false);
     await open();
     expect(await screen.findByRole("heading", { name: "Get started" })).toBeInTheDocument();
     act(() => markPracticeDone());
     await waitFor(() => expect(card()).toBeNull());
-    writeJson(PRACTICE_DONE_KEY, false);
   });
 
   it("folding hides the steps for this visit (not saved anywhere)", async () => {
