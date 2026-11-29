@@ -101,6 +101,8 @@ Each criterion is proven by a named test, a command's output or a screenshot in 
 9. Gate output (plan §4). F10c and F10d close with this task.
 
 ## Notes
+- **Split again (29 Nov 2026, F34b's plan gate):** F34c takes I5 Help and the report (AC 5, AC 7's I5); F34b keeps I1,
+  I2, I3 and the `/settings/*` deletes.
 - **Split (29 Nov 2026, the lead's scope):** F34a builds H1, H2 and deletes `/wallet` (ACs 1–3, 7 wallet.spec, 8 `/wallet`);
   F34b builds I1, I2, I5, I3 and deletes `/settings/*` (ACs 4–6, 7 info.spec, 8 `/settings/*`), after F31a merges (it
   rewrites `features/fairness/**` and `mocks/areas/public/**`). This spec is done when both are.

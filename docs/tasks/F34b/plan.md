@@ -49,9 +49,17 @@ Me's rule.
 - **D12: the owner's F34a answers** (29 Nov 2026, money-copy.md):
   - every `TEST_CREDIT` row reads `transactions.demo`, copied from `money.demo` "Demo money"; `rowDemo` goes;
   - with `flags.topup` off, H2's empty state reads `transactions.emptyBodyDemo` (money-copy's row, TODO(am-review));
-  - H1 shows `wallet.demoLow` (copied from `money.demoLow`) exactly when Me's smart button would show
-    `meSmartButton.demoLow`: `smart-button.ts` exports that rule as `isDemoLow()` and both use it (no new rule). H1 reads
-    the live and upcoming lists as Me does, and the cheapest fee counts only when both have loaded.
+  - H1 shows `wallet.demoLow` (copied from `money.demoLow`) on the condition of Me's `meSmartButton.demoLow`:
+    `smart-button.ts` exports that rule as `isDemoLow()` and both use it (no new rule). H1 reads the live and upcoming
+    lists as Me does, and the cheapest fee counts only when both have loaded. Me's priorities 1–2 (a prize, an outbid
+    live drop) choose Me's one button; they don't gate H1's line, which states the balance (the owner: "on the same
+    condition", money-copy.md; review S2).
+- **D13: `/me/limits` keeps routes.md's task (`F34`) and no `headingKey`** (review S6): in phase 1 it redirects, so the
+  export has no heading to check, and `routes.test.ts` holds a row without one to routes.md's task.
+- **D14: contract 0.13.22** (the PM, 29 Nov 2026: F34b is the only lane syncing): `contracts: sync 0.13.22`; the mock
+  declares KeyBusy's 503 on the six operations that had none; `PUT /me/limits` and `POST /me/break` send the same key
+  again after `Retry-After` on a 503 `INTERNAL` (matched on status and code, never `detail`). Support (F34c), consent
+  (F33), claim, callback and notifications read are other tasks' (BACKLOG §3).
 
 ## Design
 - **API:** `configQuery` (I1, `select: defaultDrop`), `dailyRootQuery` (I2), and for H1's demo-low line `dropsQuery`
@@ -100,7 +108,14 @@ Me's rule.
   - `apps/miniapp/src/features/me/smart-button.ts` (+ its test): exports `isDemoLow()`, the rule H1 reuses (D12);
   - `packages/ui/src/v1-files.txt`: the deleted V1 pages and screens;
   - `apps/miniapp/src/features/live/room.test.tsx`: its `/settings/limits/` assertion moves with the link (D10);
-  - `apps/miniapp/src/features/join/join.test.tsx`: the same, after F31b (D10).
+  - `apps/miniapp/src/features/join/join.test.tsx`: the same, after F31b (D10);
+  - `apps/miniapp/src/features/drops/cheapest-fee.ts`: its header comment (I1 now reads `defaultDrop`);
+  - `packages/i18n/src/messages.test.tsx`: the ETB rule (an amount next to the currency; the approved "(ETB):");
+  - `e2e/{routes.ts,routes.spec.ts,messages.spec.ts}`: the phase-1 `/me/limits` redirect; `e2e/settings.ts`: the limits
+    states at `/me/limits/` with safer play on;
+  - the 0.13.22 sync: `contracts/**`, `packages/api/src/{schema.d.ts,implemented.gen.ts}`,
+    `packages/live/src/ws-types.ts`, the mock's `areas/{me,notifications,awards}/operations.ts` and `contract.test.ts`;
+    `features/limits/use-limits.ts` (the busy resend).
 
 ## Acceptance criteria → tests
 | AC | test | how |

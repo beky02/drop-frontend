@@ -51,4 +51,6 @@ receipts (B23b) and the `https:` links.
 3. Every `/settings/*` path returns the not-found page.
 4. The owner's F34a answers: a `TEST_CREDIT` row reads "Demo money" and phase 1's empty history `emptyBodyDemo`
    (`transactions.test.tsx`); H1 shows `money.demoLow` exactly when Me's smart button would (`wallet.test.tsx`).
-5. Gate output (plan §4). F10d closes with this task.
+5. Gate output (plan §4). (F10d closes with F34c, which takes I5.)
+6. Contract 0.13.22 synced (the PM, 29 Nov 2026); a busy key on `PUT /me/limits` and `POST /me/break` (503 `INTERNAL` +
+   `Retry-After`) goes again after the wait with the same key (`limits.test.tsx`).
