@@ -20,5 +20,6 @@
   "yours": "የእርስዎ ውጤት",
   "notThis": "በዚህ ጊዜ አልሆነም",
   "next": "ቀጣይ ጨረታዎችን ይመልከቱ",
-  "problemSub": "ኮዱን {code} ቀድተን ድጋፍ እንከፍትልዎታለን።"
+  "problemSub": "ኮዱን {code} ቀድተን ድጋፍ እንከፍትልዎታለን።",
+  "cardFootFree": "{bids, plural, other {#}} ቢድ · ከ{people, plural, other {#}} ሰዎች {totalBids, plural, other {#}} ቢዶች"
 }

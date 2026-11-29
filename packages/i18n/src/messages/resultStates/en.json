@@ -13,5 +13,7 @@
   "refund": "Refunded",
   "balance": "Balance now",
   "noTitle": "No bids were placed",
-  "noBody": "No bids were placed, so there's no winner. Entry fees aren't refunded."
+  "noBody": "No bids were placed, so there's no winner. Entry fees aren't refunded.",
+  "lostSummaryFree": "{bids, plural, one {# bid} other {# bids}} ({bidSpend}). {totalBids} bids in total. Every bid is in the public log.",
+  "free": "Free"
 }
