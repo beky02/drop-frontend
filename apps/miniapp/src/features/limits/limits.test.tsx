@@ -7,7 +7,17 @@ import { createTelebirrBridge } from "@drop/telebirr";
 import { TAP_LATCH_MS } from "@drop/ui";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { PAGE_MESSAGES } from "../../lib/page-messages";
 import { holdRequests, openScreen } from "../../test/screen";
 import { LimitsScreen } from "./limits-screen";
@@ -31,6 +41,9 @@ vi.mock("next/link", () => ({
 
 const mock = setupMockServer();
 beforeAll(() => mock.listen());
+// The screen is drawn only with safer play on (`/me/limits`, F34b), and the mock writes the limits and the break only
+// then (0.13.23, B20c: 409 FLAG_OFF while it is off).
+beforeEach(() => void (mock.db.config.flags.saferPlay = true));
 afterEach(() => mock.reset());
 afterAll(() => mock.close());
 

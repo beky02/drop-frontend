@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.22) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.23) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -14,10 +14,7 @@ export const NOT_IMPLEMENTED = {
     "PUT /awards/{dropId}/photo-consent": "B23c",
   },
   /** A response: `GET /drops/{dropId}/bids 401`, or a component one: `#/components/responses/Name`. */
-  responses: {
-    "POST /me/break 409": "B20c",
-    "PUT /me/limits 409": "B20c",
-  },
+  responses: {},
   /** A request body: `POST /drops/{dropId}/registrations body`. */
   requestBodies: {},
   /**
@@ -129,26 +126,6 @@ export const PENDING = [
     task: "B25",
     change:
       "publish no longer waits for a funding gate (start at least 30 minutes away stays B25's call)",
-  },
-  {
-    at: "POST /drops/{dropId}/bids",
-    task: "B20c",
-    change: "no ON_BREAK or LIMIT_REACHED_* while safer play is off",
-  },
-  {
-    at: "POST /drops/{dropId}/registrations",
-    task: "B20c",
-    change: "no limit checks while safer play is off",
-  },
-  {
-    at: "POST /me/break",
-    task: "B20c",
-    change: "409 FLAG_OFF while safer play is off",
-  },
-  {
-    at: "PUT /me/limits",
-    task: "B20c",
-    change: "409 FLAG_OFF while safer play is off",
   },
   {
     at: "Preferences",

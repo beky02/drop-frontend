@@ -1,24 +1,11 @@
 // Kept for F34 (per-drop verification: the day's hash), unused since F31a removed V1's per-drop log (review Q9).
 import type { DailyRoot, Schemas } from "@drop/api";
-import { TIME_ZONE } from "@drop/i18n";
+import { addisDay } from "../../lib/addis-date";
 
 type Result = Schemas["DropResult"];
 
-/** The day's parts in Addis time: a server time's calendar day where the daily root counts it (UTC+3, no DST). */
-const ADDIS_DAY = new Intl.DateTimeFormat("en-US", {
-  timeZone: TIME_ZONE, // the app's one zone, as the "hash of {date}" heading uses (review Q6)
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-/** `2026-11-17T21:00:00.000Z` → `2026-11-18`: the Africa/Addis_Ababa day of a server time, as `YYYY-MM-DD`. */
-export function addisDay(iso: string): string {
-  const parts = Object.fromEntries(
-    ADDIS_DAY.formatToParts(new Date(iso)).map((part) => [part.type, part.value]),
-  );
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
+// Moved to lib (F34c review Q6: I5 reads it too); still exported here for its callers.
+export { addisDay };
 
 /**
  * When the drop ended (0.13.9's `endedAt`: its close, or a cancel after its start, request 017); null for a drop with no

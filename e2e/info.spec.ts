@@ -1,17 +1,20 @@
 import { expect, type Page } from "@playwright/test";
 import type {} from "../packages/api/src/mocks/browser";
+import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import { checkScreen } from "./check-screen";
 import { screenUse, test } from "./fixtures";
 import { LOCALES, MESSAGES, presetLocale, type Locale } from "./routes";
 import { holdRequests } from "./welcome";
 
-// I1 How it works and I2 Fairness (F34b; F34 AC 7): every state in en and am at 360×800, each ending in checkScreen(),
-// in a mock build; and the `/settings/*` pages they replace are gone (F34b AC 3). I5 Help joins with F34c.
+// I1 How it works, I2 Fairness (F34b; F34 AC 7) and I5 Help (F34c AC 2): every state in en and am at 360×800, each
+// ending in checkScreen(), in a mock build; and the `/settings/*` pages they replace are gone (F34b AC 3).
 
 const HOW = ["default", "loading", "offline"] as const;
 const FAIRNESS = ["found", "pending", "failed"] as const;
 type HowState = (typeof HOW)[number];
 type FairnessState = (typeof FAIRNESS)[number];
+const HELP = ["default", "chat", "filled", "sent", "error"] as const;
+type HelpState = (typeof HELP)[number];
 
 async function prepare(page: Page, locale: Locale, scenario: string | null) {
   await presetLocale(page, locale);
@@ -62,6 +65,68 @@ async function reachFairness(page: Page, locale: Locale, state: FairnessState) {
   // Its own alert (Next's route announcer is another, empty one).
   await expect(page.getByRole("alert").filter({ hasText: copy.fairness.dayFailed })).toBeVisible({
     timeout: 15_000,
+  });
+}
+
+/** The sample drop's code, read from the mock's fixtures in Node (the browser's db has the same). */
+async function galaxyCode(): Promise<string> {
+  const { createMockApi } = await import("../packages/api/src/mocks/index");
+  return createMockApi().db.drops[FIXTURE_IDS.galaxy]!.code;
+}
+
+async function reachHelp(page: Page, locale: Locale, state: HelpState) {
+  const copy = MESSAGES[locale];
+  // Busy twice: the automatic resend after Retry-After is busy too, so the line shows (F34c, contract 0.13.22).
+  await prepare(page, locale, state === "error" ? "support:INTERNAL" : null);
+  // Chat with us next to Call us (the board's two-up row): an https: chat link in the mock's `/config` (review D4).
+  const held = state === "chat" ? await holdRequests(page, "/config") : null;
+  await page.goto(
+    state === "default" || state === "chat" ? "/help/" : `/help/?code=${await galaxyCode()}`,
+  );
+  if (held) {
+    await held.held();
+    await page.waitForFunction(() => window.__dropMocks?.ready === true);
+    await page.evaluate(() => {
+      window.__dropMocks!.db.config.support.chatUrl = "https://chat.drop.et/help";
+    });
+    await held.release();
+  }
+  await page.waitForFunction(() => window.__dropMocks?.ready === true);
+  await expect(page.getByRole("link", { name: copy.help.call })).toBeVisible();
+  if (state === "chat") {
+    await expect(page.getByRole("link", { name: copy.help.chat })).toBeVisible();
+    return;
+  }
+  if (state === "default") {
+    await expect(page.getByText(copy.help.reportNone)).toBeVisible();
+    return;
+  }
+  await expect(page.getByRole("button", { name: new RegExp(copy.help.report) })).toContainText(
+    "Galaxy A17",
+  );
+  await page.getByRole("button", { name: new RegExp(copy.help.report) }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByText(copy.help.cat.BID, { exact: true }).click();
+  // A question of the board's, as a player might type it.
+  await sheet.getByRole("textbox", { name: copy.help.message }).fill(copy.help.q["1"]);
+  if (state === "filled") return;
+  await sheet.getByRole("button", { name: copy.help.send }).click();
+  if (state === "sent") {
+    await expect(sheet.getByRole("heading", { name: copy.help.sentTitle })).toBeVisible();
+    return;
+  }
+  await expect(sheet.getByRole("alert")).toHaveText(copy.help.eBusy, { timeout: 10_000 });
+}
+
+for (const locale of LOCALES) {
+  test.describe(`Help & support in ${locale}`, () => {
+    test.use(screenUse(locale));
+    for (const state of HELP) {
+      test(`help-${state}-${locale}`, async ({ page }, testInfo) => {
+        await reachHelp(page, locale, state);
+        await checkScreen(page, testInfo, { name: `help-${state}`, locale });
+      });
+    }
   });
 }
 

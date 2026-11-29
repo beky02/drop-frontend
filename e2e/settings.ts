@@ -91,6 +91,9 @@ const saferPlayOn = (page: Page) =>
     const send = window.fetch.bind(window);
     window.fetch = async (input, init) => {
       const request = new Request(input, init);
+      // The mock's own flag too: with it off, `PUT /me/limits` and `POST /me/break` answer 409 FLAG_OFF (0.13.23).
+      const mocks = window.__dropMocks;
+      if (mocks?.db) mocks.db.config.flags.saferPlay = true;
       const response = await send(request);
       if (!new URL(request.url).pathname.endsWith("/config") || !response.ok) return response;
       const config = (await response.json()) as { flags: Record<string, boolean> };

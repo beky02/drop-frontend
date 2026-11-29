@@ -1013,6 +1013,82 @@ test("F34b: I1 How it works and I2 Fairness on drop-backend — every figure fro
   );
 });
 
+test("F34c: I5 Help on drop-backend — Report a problem from the live drop's code, the server's case on Sent, a replay with its key the stored case; 0.13.23's FLAG_OFF on the limits while safer play is off", async ({
+  page,
+  request,
+}) => {
+  const copy = MESSAGES.en;
+  test.skip(!run.liveDropId, "the live join and bid didn't run: no drop to report about");
+  const drop = (await (await request.get(`${API}/drops/${run.liveDropId}`)).json()) as {
+    code: string;
+    product: { name: string };
+  };
+  const config = (await (await request.get(`${API}/config`)).json()) as {
+    flags: { saferPlay: boolean };
+    support: { phone: string; chatUrl: string | null };
+  };
+  await page.addInitScript(
+    (value) => {
+      if (!window.sessionStorage.getItem("drop.session")) {
+        window.sessionStorage.setItem("drop.session", value);
+      }
+    },
+    JSON.stringify({
+      accessToken: run.accessToken,
+      refreshToken: run.refreshToken,
+      consentRequired: false,
+    }),
+  );
+  await page.goto(`/help/?code=${drop.code}`);
+  const row = page.getByRole("button", { name: new RegExp(copy.help.report) });
+  await expect(row).toContainText(drop.product.name);
+  // Call us only for a real number from /config (a placeholder hides it); Chat only for an https: link.
+  const call = page.getByRole("link", { name: copy.help.call });
+  if (/^\+?[\d\s().-]+$/.test(config.support.phone.trim())) await expect(call).toBeVisible();
+  else await expect(call).toHaveCount(0);
+  await expect(page.getByRole("link", { name: copy.help.chat })).toHaveCount(
+    config.support.chatUrl?.startsWith("https:") ? 1 : 0,
+  );
+
+  await row.click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByText(copy.help.cat.BID, { exact: true }).click();
+  await sheet.getByRole("textbox", { name: copy.help.message }).fill("Smoke test: please ignore.");
+  const sent = page.waitForResponse(
+    (r) => r.url() === `${API}/support/cases` && r.request().method() === "POST",
+  );
+  await sheet.getByRole("button", { name: copy.help.send }).click();
+  const answer = await sent;
+  expect(answer.status(), await answer.text()).toBe(201);
+  const { caseId } = (await answer.json()) as { caseId: string };
+  await expect(sheet.getByRole("heading", { name: copy.help.sentTitle })).toBeVisible();
+  await expect(sheet.getByText(caseId)).toBeVisible();
+
+  // The app's key with the body it should have sent (the drop's id; no receipts while B23b is unbuilt): the stored 201,
+  // not a second case. The same key with any other body is 422, so this also shows the drop went with the report (the
+  // app's body is a stream Playwright can't read).
+  const key = (await answer.request().allHeaders())["idempotency-key"]!;
+  const replay = await request.post(`${API}/support/cases`, {
+    headers: { ...auth(), "Idempotency-Key": key },
+    data: { category: "BID", message: "Smoke test: please ignore.", dropId: run.liveDropId },
+  });
+  expect(replay.status(), await replay.text()).toBe(201);
+  expect(((await replay.json()) as { caseId: string }).caseId).toBe(caseId);
+
+  // 0.13.23 (B20c): with safer play off the limits can't be changed, and nothing is stored.
+  if (!config.flags.saferPlay) {
+    const limits = await request.put(`${API}/me/limits`, {
+      headers: { ...auth(), "Idempotency-Key": randomUUID() },
+      data: { dailyLimitSantim: 20000 },
+    });
+    expect(limits.status(), await limits.text()).toBe(409);
+    expect(((await limits.json()) as { code: string }).code).toBe("FLAG_OFF");
+  }
+  console.log(
+    `I5 reported ${drop.code} as case ${caseId}, replayed with its key; limits with safer play ${config.flags.saferPlay ? "on" : "off"}`,
+  );
+});
+
 test("F32b: the seed's winner claims the prize in the app — H4 with the KYC name read-only, the claim's 200, H5 with the own number, H6 with the mask; a sent name is NAME_LOCKED", async ({
   page,
   request,

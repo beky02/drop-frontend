@@ -19,6 +19,12 @@ const PREFERENCE_FIELDS = [
   "homeChecklistHidden",
 ] as const;
 
+/** `PUT /me/limits` and `POST /me/break` while `/config`'s `flags.saferPlay` is false (0.13.23, B20c). */
+const safetyOff = () =>
+  problemResponse(409, "FLAG_OFF", {
+    detail: "Safer play is off: limits and breaks can't be changed.",
+  });
+
 export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
   return {
     "GET /me": http.get("/me", (info) =>
@@ -85,6 +91,8 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
           badAmount(body.dailyLimitSantim, 0, 30_000) ??
           badAmount(body.monthlyLimitSantim, 0, 200_000);
         if (invalid) return invalid;
+        // 0.13.23 (B20c): safer play off refuses the change and stores nothing (a stored answer replayed first).
+        if (!db().config.flags.saferPlay) return safetyOff();
         const limits = db().me.limits;
         const change = (
           value: number | undefined,
@@ -118,6 +126,8 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
     "POST /me/break": http.post("/me/break", (info) =>
       serve(ctx, "POST /me/break", info, async () => {
         const { duration } = await info.request.json();
+        // 0.13.23 (B20c): safer play off refuses the break and stores nothing (a stored answer replayed first).
+        if (!db().config.flags.saferPlay) return safetyOff();
         let until: string;
         if (duration === "6m") {
           const date = now();

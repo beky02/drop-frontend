@@ -364,6 +364,7 @@ describe("state", () => {
   });
 
   it("lowering a limit applies now; raising one waits 24 h (pending)", async () => {
+    mock.db.config.flags.saferPlay = true; // written only with safer play on (0.13.23, B20c)
     const put = (dailyLimitSantim: number) =>
       unwrap(
         api.PUT("/me/limits", {
@@ -383,6 +384,7 @@ describe("state", () => {
   });
 
   it("a raise at or below the pending one keeps its time; a new raise restarts the shared wait", async () => {
+    mock.db.config.flags.saferPlay = true; // written only with safer play on (0.13.23, B20c)
     const put = (body: { dailyLimitSantim?: number; monthlyLimitSantim?: number }) =>
       unwrap(api.PUT("/me/limits", { params: { header: idempotencyHeader(key()) }, body }));
     const inDay = new Date(NOW.getTime() + 24 * 3_600_000).toISOString();
@@ -404,6 +406,7 @@ describe("state", () => {
   });
 
   it("a break never shortens the one already running", async () => {
+    mock.db.config.flags.saferPlay = true; // written only with safer play on (0.13.23, B20c)
     const take = (duration: "24h" | "30d") =>
       unwrap(
         api.POST("/me/break", {
@@ -431,6 +434,7 @@ describe("state", () => {
   });
 
   it("a break starts now and lasts the chosen duration", async () => {
+    mock.db.config.flags.saferPlay = true; // written only with safer play on (0.13.23, B20c)
     const result = await unwrap(
       api.POST("/me/break", {
         params: { header: idempotencyHeader(key()) },
