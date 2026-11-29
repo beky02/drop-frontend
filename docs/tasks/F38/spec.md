@@ -1,7 +1,7 @@
 ---
 id: F38
 title: "Storybook out, its checks as component tests"
-status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
+status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F35] # the hardening phase: after every V2 screen (the owner's order, 25 Nov 2026)
 lane: A # lane A takes it after F35 (the PM, 29 Nov 2026)
 backend: [] # nothing: packages/ui, its tests and the docs that name Storybook
