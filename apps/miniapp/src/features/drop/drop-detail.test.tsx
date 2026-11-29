@@ -500,8 +500,11 @@ describe("dropHref by code (F27b)", () => {
 // lines drafted from approved strings (docs/tasks/F12c/free-entry-lines.md), read here from the messages, not retyped.
 /** "ETB 0" in either language (formatEtb prints ETB in both), with a plain or no-break space. */
 const ETB_ZERO = /ETB[\s\u00a0]0(?![\d.,])/;
+/** The drop free to enter, as the server would send it: no entry, and the worst case without it. */
 const freeOf = (mock: ReturnType<typeof createMockApi>, id: string) => {
-  mock.db.drops[id]!.entryFeeSantim = 0;
+  const drop = mock.db.drops[id]!;
+  drop.maxSpendSantim -= drop.entryFeeSantim;
+  drop.entryFeeSantim = 0;
 };
 
 describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", () => {
@@ -518,6 +521,7 @@ describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", ()
       expect(
         screen.getByText(new RegExp(`^${dd.costLine.split(" {entry}")[0]}\\s${dd.free} · `)),
       ).toBeInTheDocument();
+      expect(document.body.textContent).toMatch(/ETB[\s\u00a0]158/); // the server's worst case, without an entry
       expect(document.body.textContent).not.toMatch(ETB_ZERO);
     },
   );
@@ -566,9 +570,13 @@ describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", ()
         },
         locale,
       );
+      expect(sheet().textContent).not.toMatch(ETB_ZERO);
       fireEvent.click(within(sheet()).getByRole("button", { name: j.payLiveFree }));
       await run(300);
       expect(joins(mock)).toHaveLength(1);
+      expect(joins(mock)[0]!.idempotencyKey).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
       expect(useToasts.getState().toasts).toEqual([expect.objectContaining({ body: j.toastFree })]);
     },
   );

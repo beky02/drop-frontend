@@ -20,3 +20,13 @@ the join, `entryPaidSantim` after it); a paid entry's lines don't change.
 Hidden for a free entry (no line): the join sheet's before → after balance row (nothing changes), and its "Paid from
 your DROP balance" foot. Unchanged (the owner may say otherwise): the sheet's titles, the entry-fee consent tick and
 the live sheet's warning "…The entry fee isn't refunded." (the server still asks for the tick).
+
+## Addendum (29 Nov 2026): the result screen (the free-entry money review's M1)
+Drafted the same way: the entry part dropped from the two lines that sum up what was spent, and "Free" / "ነፃ" on the
+winner's entry row.
+
+| # | place | en | am |
+|---|---|---|---|
+| 10 | Result, a losing player's summary (was "ETB 0 entry + 3 bids (ETB 10). …") | {bids} bids ({bidSpend}). {totalBids} bids in total. Every bid is in the public log. | {bids} ቢድ ({bidSpend})። በአጠቃላይ {totalBids} ቢዶች ቀርበዋል። እያንዳንዱ ቢድ በግልፅ መዝገቡ ላይ አለ። |
+| 11 | Result, the winner's rows: Entry fee (was "ETB 0") | Entry fee  →  Free | የመግቢያ ክፍያ  →  ነፃ |
+| 12 | Result card's foot (was "3 bids + ETB 0 entry · 40 bids from 12 people") | {bids} bids · {totalBids} bids from {people} people | {bids} ቢድ · ከ{people} ሰዎች {totalBids} ቢዶች |

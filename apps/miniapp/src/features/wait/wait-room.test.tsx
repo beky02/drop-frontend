@@ -199,13 +199,23 @@ describe("C5 — the waiting room from the server's state", () => {
     "a free entry (%s): Get ready's entry row is Entry · Free, never ETB 0",
     async (locale) => {
       world();
-      serve(fake, TV, [story.scheduled(nowS()), youBefore({ entryPaidSantim: 0, spentSantim: 0 })]);
+      // The socket's snapshot is the free drop's too: no entry, the worst case without it.
+      const paid = story.scheduled(nowS());
+      serve(fake, TV, [
+        story.scheduled(nowS(), {
+          entryFeeSantim: 0,
+          maxSpendSantim: paid.maxSpendSantim - paid.entryFeeSantim,
+        }),
+        youBefore({ entryPaidSantim: 0, spentSantim: 0 }),
+      ]);
       const mock = joinedMock();
+      mock.db.drops[TV]!.maxSpendSantim -= mock.db.drops[TV]!.entryFeeSantim;
       mock.db.drops[TV]!.entryFeeSantim = 0;
       mock.db.myDrops[TV]!.entryPaidSantim = 0;
       mock.db.myDrops[TV]!.spentSantim = 0;
       await open({ mock, locale });
       expect(rowText("entry")).toBe(waitCopy[locale].entryFree);
+      expect(rowText("max")).toMatch(/ETB 158$/); // the server's worst case, without an entry
       expect(document.body.textContent).not.toMatch(/ETB[\s\u00a0]0(?![\d.,])/);
     },
   );

@@ -41,6 +41,7 @@ import { copyDropLink, dropShareUrl } from "../share/share-link";
 import { HowItWasWon } from "./components/how-it-was-won";
 import { ShareCard } from "./components/share-card";
 import { bidSpendSantim, resultView, type ResultView } from "./result-view";
+import { isFreeEntry } from "../join/entry-label";
 
 export interface ResultDeps {
   api?: ApiClient;
@@ -452,12 +453,18 @@ function YourResult({
         </span>
       </div>
       <p data-your-result className="text-caption text-text-3 tabular-nums">
-        {states("lostSummary", {
-          entry: etb(entryFeeSantim),
-          bids: mine.bidsUsed,
-          bidSpend: bidSpend === null ? "—" : etb(bidSpend),
-          totalBids,
-        })}
+        {isFreeEntry(entryFeeSantim)
+          ? states("lostSummaryFree", {
+              bids: mine.bidsUsed,
+              bidSpend: bidSpend === null ? "—" : etb(bidSpend),
+              totalBids,
+            })
+          : states("lostSummary", {
+              entry: etb(entryFeeSantim),
+              bids: mine.bidsUsed,
+              bidSpend: bidSpend === null ? "—" : etb(bidSpend),
+              totalBids,
+            })}
       </p>
       <Button href="/drops/" Link={ShellLink}>
         {t("next")}
@@ -488,7 +495,10 @@ function WonBody({
       : dropHref("/claim/status", { id: drop.id, code: null }),
   );
   const rows: [string, string, string?][] = [
-    [states("entryLabel"), etb(drop.entryFeeSantim)],
+    [
+      states("entryLabel"),
+      isFreeEntry(drop.entryFeeSantim) ? states("free") : etb(drop.entryFeeSantim),
+    ],
     [states("yourBids"), `${mine.bidsUsed} · ${bidSpend === null ? "—" : etb(bidSpend)}`],
     [states("youSpent"), etb(mine.spentSantim)],
     [states("payForItem"), etb(0), "text-green-text"],
