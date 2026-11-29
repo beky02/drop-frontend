@@ -69,4 +69,15 @@ Money and contract: PASS. Security: PASS. Notes: `live/use-bid.ts` keeps its own
 - `wallet.spec.ts` transactions-open fails in the first ~30 min after local midnight: the mock's bid rows are timed from
   the real clock and split across two days. Not F41 (no wallet file changed); a fixed clock or rows timed from noon.
 - Q4, Q5's older copies, Q9 and C1 above.
-- AC 3's real-backend smoke: not run yet.
+- The live-build run (`[live]`, first final verify): `/drop`, `/drop/result`, `/drop/bids` sent `GET /drops/by-code/DR-ZZZZZ`
+  with no backend to ask (a console error). Fixed in 1316b62: `e2e/routes.ts`'s `urlFor` opens drop routes with
+  `?code=no-such-drop`, which can't be a code (not available, no request), as `?id=demo-drop` did before F41.
+- The seed winner's claim step (F32b) skipped: no seeded award for that winner on drop-backend (and it signs in
+  +251900000005, which this lane doesn't use).
+
+## Final verify and smoke
+- `pnpm verify` at 1316b62 (main c3b371f merged): check, build, size (every route under 290 kB; largest 284.41 kB),
+  `[live]` 31/31, `[static]` 912 passed, 2 failed: the wallet midnight flake above (transactions-open am/en, run at
+  00:27–00:33 EAT). The final run after 01:30 EAT is below.
+- Real-backend smoke (`DROP_PORT_BASE=4173 pnpm smoke`, after `make seed-drop`, a fresh number): 19 passed, 1 skipped
+  (F32b, above). AC 3's smoke: PASS.
