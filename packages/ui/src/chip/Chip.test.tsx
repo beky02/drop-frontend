@@ -4,23 +4,9 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { renderIntl } from "../test/render";
 import { itRendersEachState } from "../test/states";
-import { AmountChips, BalanceChip, TagChip } from "./Chip";
+import { AmountChips, TagChip } from "./Chip";
 
 describe("chips", () => {
-  it("BalanceChip reads Balance ETB 85 from santim", () => {
-    const { container } = renderIntl(<BalanceChip balanceSantim={8500} />);
-    expect(container).toHaveTextContent("ETB 85");
-    expect(screen.getByText("Balance ETB 85")).toHaveClass("sr-only");
-    expect(screen.queryByRole("button")).toBeNull();
-  });
-
-  it("BalanceChip with an action is a button named with the balance", () => {
-    const onClick = vi.fn();
-    renderIntl(<BalanceChip balanceSantim={125050} onClick={onClick} />);
-    fireEvent.click(screen.getByRole("button", { name: "Balance ETB 1,250.50" }));
-    expect(onClick).toHaveBeenCalledTimes(1);
-  });
-
   it("TagChip shows its copy", () => {
     renderIntl(<TagChip />);
     expect(screen.getByText("Winner takes it home")).toBeInTheDocument();
@@ -104,7 +90,6 @@ describe("chips", () => {
 });
 
 /** Sample santim amounts (the screens pass the API's values and their own presets). */
-const BALANCE = 8500;
 const TOP_UPS = [5000, 10000, 20000, 50000];
 
 function Amounts() {
@@ -117,15 +102,6 @@ function Amounts() {
 
 describe("Chip's states (were stories, F38)", () => {
   itRendersEachState([
-    {
-      name: "Balance",
-      render: () => (
-        <div className="flex flex-wrap items-center gap-3">
-          <BalanceChip balanceSantim={BALANCE} />
-          <BalanceChip balanceSantim={BALANCE} onClick={() => {}} />
-        </div>
-      ),
-    },
     { name: "Tag", render: () => <TagChip /> },
     {
       name: "Amounts",

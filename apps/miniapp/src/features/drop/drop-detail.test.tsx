@@ -3,6 +3,7 @@
 // the toast and no sheet, the limit meter only with safer play on, each refusal's view with no "not charged" line, and
 // the links by `?code=`.
 import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
+import { createTelebirrBridge } from "@drop/telebirr";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -74,6 +75,29 @@ async function open(
 const sheet = () => screen.getByRole("dialog");
 const joins = (mock: ReturnType<typeof createMockApi>) =>
   mock.log.filter((entry) => entry.op === "POST /drops/{dropId}/registrations");
+
+describe("a signed-out visitor (the owner, 29 Nov 2026; F36)", () => {
+  it("the bar's one button is Log in or sign up, to A1 with the way back to this drop", async () => {
+    search = new URLSearchParams(`id=${lgTv}`);
+    const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+    await renderLiveRoom(fake, {
+      mock,
+      mocked: true,
+      copy: PAGE_MESSAGES.drop,
+      bridge: () => createTelebirrBridge(undefined) as never, // outside telebirr: no session
+      route: (deps) => <DropDetailRoute api={deps.api} session={deps.session} />,
+    });
+    await run(300);
+    await run(300);
+    const code = mock.db.drops[lgTv]!.code!;
+    const link = screen.getByRole("link", { name: "Log in or sign up" });
+    expect(link).toHaveAttribute(
+      "href",
+      `/welcome/?next=${encodeURIComponent(`/drop/?code=${code}`)}`,
+    );
+    expect(screen.queryByRole("button", { name: /Join/ })).toBeNull();
+  });
+});
 
 describe("Detail's join sheet (F27b)", () => {
   it("the tick gates Pay; ticked, the body reaches the server and a pay join lands on You're in (C4, F27c)", async () => {

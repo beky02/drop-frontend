@@ -3,7 +3,14 @@ import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { INDEX_TS, argumentsOf, checkMessages, flatten } from "./check-i18n.mjs";
+import {
+  INDEX_TS,
+  argumentsOf,
+  checkMessages,
+  flatten,
+  readSources,
+  unusedKeys,
+} from "./check-i18n.mjs";
 
 const SCRIPT = join(import.meta.dirname, "check-i18n.mjs");
 
@@ -246,5 +253,77 @@ describe("flatten and argumentsOf", () => {
       "handle:argument",
       "n:argument",
     ]);
+  });
+});
+
+describe("every key is read by the code (F36)", () => {
+  const en = {
+    live: {
+      bid: "Bid",
+      leading: "Leading",
+      stale: "Old",
+      q: ["One", "Two"],
+      steps: ["A", "B"],
+      named: "N",
+    },
+    help: { eBusy: "Busy", eGone: "Gone" },
+    how: { title: "How it works" },
+    starter: {},
+    admin: { signIn: "Sign in" },
+  };
+  const dir = messagesDir(en, en);
+  const sources = {
+    // A screen that reads `live`: its own keys, a template's, a key read whole, and a child it imports.
+    "apps/miniapp/src/features/live/room.tsx": [
+      'import { Child } from "./child";',
+      'const t = useT("live");',
+      't("bid"); t(`q.${i}`); t.raw("steps");',
+    ].join("\n"),
+    "apps/miniapp/src/features/live/child.tsx": 'export const Child = ({ t }) => t("leading");',
+    // A multi-namespace caller writes the full name; `help` is loaded by a page and read through a mapped key.
+    "apps/miniapp/src/routes.ts": 'headingKey: "live.named"',
+    "apps/miniapp/src/features/help/help-screen.tsx":
+      'import { reportError } from "./report";\nuseT("help")',
+    "apps/miniapp/src/features/help/report.ts":
+      'export const reportError = () => ({ key: "eBusy" });',
+    // Naming a namespace isn't reading it: a drop status "live", a page's list of what to load.
+    "apps/miniapp/src/features/drops/status.ts": 'if (drop.status === "live") label("stale");',
+    "apps/miniapp/src/lib/page-messages.ts":
+      'import { messages as how } from "@drop/i18n/messages/how";',
+  };
+
+  it("lists the keys nothing reads, and every key of a namespace nothing reads", () => {
+    expect(unusedKeys(dir, sources)).toEqual(["help.eGone", "how.title", "live.stale"]);
+  });
+
+  it("a root `t` reads by full name, a template's included; a comment can name a key read another way", () => {
+    expect(
+      unusedKeys(dir, {
+        ...sources,
+        "apps/miniapp/src/components/notice.tsx": "const t = useT(); t(`help.${code}`);",
+        "apps/miniapp/src/features/live/parent.tsx":
+          '<Row labelKey="stale" /> // reads "live.stale"',
+      }),
+    ).toEqual(["how.title"]);
+  });
+
+  it("a key only a test, a test harness or the mocks read is unread", () => {
+    expect(
+      unusedKeys(dir, {
+        ...sources,
+        "apps/miniapp/src/features/live/room.test.tsx": 'useT("live"); t("stale")',
+      }),
+    ).toContain("live.stale");
+    // readSources skips them on disk.
+    const read = readSources(join(import.meta.dirname, ".."));
+    expect(Object.keys(read).length).toBeGreaterThan(300);
+    expect(
+      Object.keys(read).filter((path) => /\.test\.|\/test\/|\/mocks\/|\/messages\//.test(path)),
+    ).toEqual([]);
+  });
+
+  it("the real messages have none (the CLI turns one into an error: report.md's proof)", () => {
+    const real = join(import.meta.dirname, "../packages/i18n/src/messages");
+    expect(unusedKeys(real, readSources(join(import.meta.dirname, "..")))).toEqual([]);
   });
 });

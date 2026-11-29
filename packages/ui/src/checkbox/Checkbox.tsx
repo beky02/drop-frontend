@@ -28,7 +28,7 @@ export function Checkbox({ label, checked, onChange, disabled = false }: Checkbo
     <label
       className={cx(
         "flex min-h-12 items-center py-0.5",
-        // Locked: the whole row dims, as a locked ToggleGroup does.
+        // Locked: the whole row dims.
         disabled ? "cursor-default opacity-60" : "cursor-pointer",
       )}
     >
@@ -46,14 +46,14 @@ export function Checkbox({ label, checked, onChange, disabled = false }: Checkbo
           aria-hidden="true"
           className={cx(
             "pointer-events-none flex size-6 items-center justify-center rounded-[6px] border-2 bg-white",
-            "border-v1-secondary text-transparent peer-checked:border-indigo peer-checked:bg-indigo peer-checked:text-white",
+            "border-text-3 text-transparent peer-checked:border-indigo peer-checked:bg-indigo peer-checked:text-white",
             "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-indigo",
           )}
         >
           <CheckIcon className="size-4" />
         </span>
       </span>
-      <span className="text-body text-indigo">{label}</span>
+      <span className="text-v2-para text-indigo">{label}</span>
     </label>
   );
 }

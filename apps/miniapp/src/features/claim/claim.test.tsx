@@ -335,6 +335,19 @@ describe("H6: the timeline and the number (rule 9; plan D8)", () => {
     expect(screen.getByText("Selam Tesfaye · +251 9•• ••• •42")).toBeInTheDocument();
   });
 
+  it("the timeline moves when the team changes the claim: H6 asks again every 30 s (06-acceptance §5; F36)", async () => {
+    const page = await open("/claim/status", confirmed("CALLING"));
+    const current = () =>
+      screen
+        .getAllByRole("listitem")
+        .findIndex((step) => step.getAttribute("aria-current") === "step");
+    expect(current()).toBe(1); // Our team will call you
+    page.claim().status = "DELIVERY_AGREED"; // the team, in admin
+    await run(30_000);
+    await run(300); // the re-read's answer
+    expect(current()).toBe(2); // Delivery arranged
+  });
+
   it("the 409's notice when sent here by H4", async () => {
     await open("/claim/status", confirmed("DELIVERY_AGREED"), { query: "&refused=1" });
     expect(screen.getByRole("status")).toHaveTextContent(

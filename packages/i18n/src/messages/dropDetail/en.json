@@ -16,11 +16,9 @@
   "openRoom": "Open waiting room",
   "seePrices": "See every bid price",
   "aboutTitle": "About the prize",
-  "problem": "Problem with this drop?",
   "problemSub": "We copy the drop code for you and open support.",
   "prizeWorth": "Prize worth",
   "startsIn": "Starts in",
-  "liveClock": "Live clock",
   "live": "LIVE",
   "upcoming": "UPCOMING",
   "enterLive": "Enter live drop",
@@ -30,5 +28,6 @@
   "paused": "The drop is paused. The clock stands still.",
   "opensAt": "Joining opens {time}",
   "closed": "Joining has closed",
-  "seeResult": "See the result"
+  "seeResult": "See the result",
+  "signIn": "Log in or sign up"
 }

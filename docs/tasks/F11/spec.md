@@ -1,7 +1,7 @@
 ---
 id: F11
 title: "Admin app"
-status: blocked # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # unblocked after F36 (the owner's order "F11, F12 after F36"), lane B, 29 Nov 2026 · todo → in_progress → planned → verifying → done | blocked
 depends_on: [F01, F03a]
 frames: [] # no design yet; packages/ui + plain tables
 touches_money: true # true → money-reviewer

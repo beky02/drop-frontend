@@ -27,51 +27,51 @@ function mount(children: React.ReactNode, locale: Locale = "en") {
   return { store, onError, view };
 }
 
-function Wallet() {
+function Joining() {
   const t = useTranslations("placeholder");
-  return <h1>{t("wallet")}</h1>;
+  return <h1>{t("dropJoining")}</h1>;
 }
 
 describe("WithMessages", () => {
   it("renders a namespace it was given, in en and am", () => {
     mount(
       <WithMessages add={{ placeholder }}>
-        <Wallet />
+        <Joining />
       </WithMessages>,
     );
-    expect(screen.getByRole("heading")).toHaveTextContent(placeholder.en.wallet);
-    expect(placeholder.en.wallet).toBe("Wallet");
+    expect(screen.getByRole("heading")).toHaveTextContent(placeholder.en.dropJoining);
+    expect(placeholder.en.dropJoining).toBe("Almost there…");
 
     mount(
       <WithMessages add={{ placeholder }}>
-        <Wallet />
+        <Joining />
       </WithMessages>,
       "am",
     );
-    expect(screen.getAllByRole("heading")[1]).toHaveTextContent("ዋሌት");
+    expect(screen.getAllByRole("heading")[1]).toHaveTextContent("ሊጠናቀቅ ነው…");
   });
 
   it("a namespace it wasn't given is a missing message", () => {
     const { onError } = mount(
       <WithMessages add={{ notFound }}>
-        <Wallet />
+        <Joining />
       </WithMessages>,
     );
     expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: "MISSING_MESSAGE" }));
-    expect(screen.getByRole("heading")).toHaveTextContent("placeholder.wallet");
+    expect(screen.getByRole("heading")).toHaveTextContent("placeholder.dropJoining");
   });
 
   it("switching the locale re-renders the added namespaces in the new language", () => {
     const { store } = mount(
       <WithMessages add={{ placeholder }}>
-        <Wallet />
+        <Joining />
       </WithMessages>,
     );
-    expect(screen.getByRole("heading")).toHaveTextContent("Wallet");
+    expect(screen.getByRole("heading")).toHaveTextContent("Almost there…");
     act(() => store.setLocale("am"));
-    expect(screen.getByRole("heading")).toHaveTextContent("ዋሌት");
+    expect(screen.getByRole("heading")).toHaveTextContent("ሊጠናቀቅ ነው…");
     act(() => store.setLocale("en"));
-    expect(screen.getByRole("heading")).toHaveTextContent("Wallet");
+    expect(screen.getByRole("heading")).toHaveTextContent("Almost there…");
   });
 
   it("keeps the parent's time zone and error handling", () => {
@@ -165,7 +165,9 @@ describe("WithMessages", () => {
   it("a parent that keeps one messages object across locales still gets the new language's added namespaces", () => {
     const cache = createMergeCache();
     const parent = inLocale({ common }, "en"); // e.g. a plain IntlProvider whose `messages` never changes
-    expect(cache.merge(parent, { placeholder }, "en").placeholder.wallet).toBe("Wallet");
-    expect(cache.merge(parent, { placeholder }, "am").placeholder.wallet).toBe("ዋሌት");
+    expect(cache.merge(parent, { placeholder }, "en").placeholder.dropJoining).toBe(
+      "Almost there…",
+    );
+    expect(cache.merge(parent, { placeholder }, "am").placeholder.dropJoining).toBe("ሊጠናቀቅ ነው…");
   });
 });

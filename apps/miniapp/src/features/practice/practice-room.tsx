@@ -16,6 +16,7 @@ import { BidFeed, type FeedRow } from "../live/components/bid-feed";
 import { LeaderBlock, type Leader } from "../live/components/leader-block";
 import { RoomBar } from "../live/components/room-bar";
 import type { RoomButton, RoomTone } from "../live/room-state";
+import { markPracticeDone } from "./practice-done";
 import { useHeldDefaultDrop } from "./practice-terms";
 import { usePracticeRound, type PracticeView } from "./use-practice-round";
 
@@ -192,6 +193,8 @@ function PracticeResult({ won, onAgain }: { won: boolean; onAgain: () => void })
   const t = useT("practice");
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
+  // A round finished on this phone: Home's Get started ticks its practice step (the owner, 29 Nov 2026; F36).
+  useEffect(() => markPracticeDone(), []);
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-s-6 bg-white px-page-x pt-s-6 pb-[calc(var(--spacing-s-7)+env(safe-area-inset-bottom))]">
       <span className="inline-flex h-7 items-center self-center rounded-pill bg-indigo-tint px-s-5 text-micro font-bold text-indigo-2">

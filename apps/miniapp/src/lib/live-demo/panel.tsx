@@ -93,8 +93,8 @@ function simLine(sim: SimState): string | null {
   return null;
 }
 
-const SMALL: CSSProperties = { fontSize: 13, lineHeight: "var(--lh-small, 1.5)" };
-const MUTED: CSSProperties = { ...SMALL, color: "var(--c-v1-secondary)" };
+const SMALL: CSSProperties = { fontSize: 13, lineHeight: "var(--lh-caption, 1.5)" };
+const MUTED: CSSProperties = { ...SMALL, color: "var(--c-text-3)" };
 const STYLES = {
   // Collapsed: a thin tab on the right edge, in the screens' 16 px side gutter, where Home and the room draw nothing
   // (F06h plan G3). Its height keeps a 64 px target; it is narrower than the 48 px rule (dev tooling, the user's call).
@@ -109,7 +109,7 @@ const STYLES = {
     border: 0,
     borderRadius: "8px 0 0 8px",
     background: "var(--c-indigo)",
-    color: "var(--c-surface)",
+    color: "var(--c-stage)",
     fontSize: 10,
     fontWeight: 700,
     letterSpacing: 1,
@@ -129,7 +129,7 @@ const STYLES = {
     padding: 16,
     border: "1px solid var(--c-line)",
     borderRadius: 20,
-    background: "var(--c-surface)",
+    background: "var(--c-stage)",
     color: "var(--c-indigo)",
     boxShadow: "0 12px 32px rgb(0 0 0 / 0.3)",
   },
@@ -155,7 +155,7 @@ const choiceStyle = (pressed: boolean, disabled: boolean): CSSProperties => ({
   padding: "0 12px",
   border: `1px solid ${pressed ? "var(--c-indigo)" : "var(--c-line)"}`,
   borderRadius: 16,
-  background: pressed ? "var(--c-tag)" : "transparent",
+  background: pressed ? "var(--c-yellow-strong)" : "transparent",
   color: "inherit",
   textAlign: "left",
   overflowWrap: "anywhere",

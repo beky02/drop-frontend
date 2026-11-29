@@ -210,6 +210,8 @@ function Detail({
       live: dropHref("/drop/live", { id: drop.id }) ?? "/",
       joined: dropHref("/drop/joined", drop) ?? "/",
       result: dropHref("/drop/result", drop) ?? "/",
+      // A1, then back to this drop once signed in (F33's `next`; F36).
+      signIn: `/welcome/?next=${encodeURIComponent(dropHref("/drop", drop) ?? "/")}`,
     }),
     [drop],
   );

@@ -2,16 +2,7 @@
   "title": "መጠባበቂያ ክፍል",
   "startsIn": "ለመጀመር",
   "days": "{days, plural, other {# ቀን}}",
-  "starting": "አሁን እየጀመረ ነው…",
-  "startsAt": "{time} ይጀምራል",
-  "readyTitle": "ለመጫረት ዝግጁ ነዎት?",
-  "readyAll": "ቀሪ ሂሳብዎ {total, plural, other {ሁሉንም # ቢዶች}} ይሸፍናል።",
-  "readySome": "ቀሪ ሂሳብዎ ከ{total} ቢዶች {covered}ቱን ይሸፍናል። ለሁሉም {total} ዝግጁ ለመሆን ተጨማሪ {amount} ያስፈልግዎታል።",
-  "readyNone": "ቀሪ ሂሳብዎ ገና አንድም ቢድ አይሸፍንም። {total, plural, other {ለሁሉም #}} ዝግጁ ለመሆን ተጨማሪ {amount} ያስፈልግዎታል።",
-  "balance": "ቀሪ ሂሳብዎ",
-  "allBids": "{total, plural, other {ሁሉም # ቢዶች}}",
   "readyChecking": "ቀሪ ሂሳብዎን በማረጋገጥ ላይ…",
   "readyError": "ቀሪ ሂሳብዎን ማረጋገጥ አልቻልንም።",
-  "note": "ጨረታው ሲጀምር ወደ ቀጥታ ጨረታው እንወስድዎታለን።",
   "topup": "በtelebirr ይሙሉ"
 }

@@ -114,7 +114,7 @@ export function LimitSheet({
       secondary={{ label: tAll("common.notNow"), onClick: onClose }}
     >
       <form noValidate onSubmit={submit} className="flex flex-col gap-1">
-        <label htmlFor={inputId} className="text-small font-bold text-indigo">
+        <label htmlFor={inputId} className="text-caption font-bold text-indigo">
           {t("inputLabel")}
         </label>
         <input
@@ -129,20 +129,20 @@ export function LimitSheet({
           }}
           aria-invalid={showInvalid || undefined}
           aria-describedby={`${hintId} ${noteId}`}
-          className="min-h-12 rounded-btn border-2 border-v1-secondary bg-white px-4 text-title text-indigo tabular-nums focus-visible:border-indigo focus-visible:outline-none aria-invalid:border-outbid"
+          className="min-h-12 rounded-v2-btn border-2 border-text-3 bg-white px-4 text-v2-title text-indigo tabular-nums focus-visible:border-indigo focus-visible:outline-none aria-invalid:border-amber-text"
         />
-        <p id={hintId} className="text-small text-v1-secondary">
+        <p id={hintId} className="text-caption text-text-3">
           {t("nowRange", { amount: noBreak(etb(current)), ...range })}
         </p>
         <div id={noteId} className="mt-2 flex flex-col gap-1">
           {notes.map((note) => (
-            <p key={note} className="text-small text-indigo">
+            <p key={note} className="text-caption text-indigo">
               {note}
             </p>
           ))}
         </div>
         {/* Always in the tree, so a refusal is read when its text arrives. */}
-        <p role="alert" className="text-small text-outbid">
+        <p role="alert" className="text-caption text-amber-text">
           {showInvalid
             ? t("invalid", range)
             : problem === "failed"

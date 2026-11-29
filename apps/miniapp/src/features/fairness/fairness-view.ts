@@ -8,12 +8,11 @@ type Result = Schemas["DropResult"];
 export { addisDay };
 
 /**
- * When the drop ended (0.13.9's `endedAt`: its close, or a cancel after its start, request 017); null for a drop with no
- * chain (POSTPONED, cancelled before its start). A server older than 0.13.9 sends no `endedAt` (deploy order: server
- * first), so its close then — the one place this fallback lives (F36 removes it).
+ * When the drop ended (0.13.9's `endedAt`, required since: its close, or a cancel after its start, request 017); null
+ * for a drop with no chain (POSTPONED, cancelled before its start). The pre-0.13.9 `closedAt` fallback went in F36.
  */
 export function endedAtOf(result: Result): string | null {
-  return result.endedAt ?? result.closedAt;
+  return result.endedAt;
 }
 
 /** The day whose root holds this drop: the Addis day it ended (`endedAtOf`), or null without one. */

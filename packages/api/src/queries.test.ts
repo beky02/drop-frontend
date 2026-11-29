@@ -17,7 +17,6 @@ import {
   meQuery,
   queryKeys,
   resultQuery,
-  shareQuery,
   walletQuery,
 } from "./queries";
 
@@ -114,20 +113,6 @@ describe("query options", () => {
     const me = await new QueryClient().fetchQuery(dropMeQuery(api, id));
     expect(me).toMatchObject({ isRegistered: true, bidsUsed: 4, isLeader: false });
     expect(mock.log.map((entry) => entry.op)).toEqual(["GET /drops/{dropId}/me"]);
-  });
-
-  it("shareQuery reads GET /drops/{dropId}/share, keyed by the id and the locale (the text is in the user's language)", async () => {
-    const api = createApiClient({ baseUrl: MOCK_BASE_URL, getToken: () => "t" });
-    const id = FIXTURE_IDS.lgTv;
-    expect(shareQuery(api, id, "am").queryKey).toEqual(["share", id, "am"]);
-    expect(queryKeys.share(id, "en")).toEqual(["share", id, "en"]);
-    const share = await new QueryClient().fetchQuery(shareQuery(api, id, "en"));
-    // 0.13.7: the link carries the drop's code.
-    expect(share).toEqual({
-      url: `https://drop.test/d/${dropCode(id)}`, // 0.13.14: the share page
-      text: 'LG 55" TV · DROP',
-    });
-    expect(mock.log.map((entry) => entry.op)).toEqual(["GET /drops/{dropId}/share"]);
   });
 });
 
@@ -337,8 +322,6 @@ describe("isUserScopedKey (F02d): what a hand-over to another identity removes f
       [queryKeys.result(id, true), true],
       [queryKeys.result(id, false), false],
     ],
-    // Not personal text, but answered for the token (a suspended account's error too).
-    share: [[queryKeys.share(id, "am"), true]],
     // The winner's claim: their name and contact phone.
     award: [[queryKeys.award(id), true]],
     // G5's log (F31a): the signed-in answer is the user's (a running drop's log is its players'), else nobody's.

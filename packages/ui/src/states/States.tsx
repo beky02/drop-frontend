@@ -124,12 +124,12 @@ type Props<S extends StatesProps["state"]> = Omit<Extract<StatesProps, { state: 
 
 /** The icon's circle: its fill and the icon's colour (an icon is never text, so `offline` may colour it). */
 const TONES = {
-  neutral: "bg-surface text-indigo",
+  neutral: "bg-stage text-indigo",
   // `offline` reads 3.3:1 on white (2.9:1 on surface), enough for a graphic.
-  offline: "bg-white text-offline",
-  danger: "bg-danger-bg text-phase-4",
-  pause: "bg-practice-bg text-indigo-2",
-  warning: "bg-outbid-bg text-outbid",
+  offline: "bg-white text-muted",
+  danger: "bg-red-tint text-red",
+  pause: "bg-indigo-tint text-indigo-2",
+  warning: "bg-amber-tint text-amber-text",
 } as const;
 
 function StateIcon({ tone, children }: { tone: keyof typeof TONES; children: ReactNode }) {
@@ -174,11 +174,11 @@ function StateLayout({
         id={titleId}
         ref={heading}
         tabIndex={focusTitle ? -1 : undefined}
-        className="mt-4 text-title text-indigo outline-none"
+        className="mt-4 text-v2-title text-indigo outline-none"
       >
         {title}
       </h2>
-      <p className="mt-2 text-body text-balance text-v1-secondary">{body}</p>
+      <p className="mt-2 text-v2-para text-balance text-text-3">{body}</p>
       {children}
       {actions ? (
         <div className={cx("flex w-full flex-col gap-1", children ? "mt-3" : "mt-6")}>
@@ -197,21 +197,21 @@ const BIG_ICON = "size-8";
  */
 function Loading({ count = 2, slow = false }: Props<"loading">) {
   const t = useT("states");
-  const block = "rounded-chip bg-surface motion-safe:animate-pulse";
+  const block = "rounded-md bg-stage motion-safe:animate-pulse";
   return (
     <div className="flex flex-col gap-3">
       <div aria-busy="true" className="flex flex-col gap-3">
         {Array.from({ length: count }, (_, i) => (
-          <div key={i} data-skeleton aria-hidden="true" className="rounded-card bg-white p-3">
-            <div className={cx(block, "h-40 rounded-btn")} />
+          <div key={i} data-skeleton aria-hidden="true" className="rounded-lg bg-white p-3">
+            <div className={cx(block, "h-40 rounded-v2-btn")} />
             <div className={cx(block, "mt-3 h-6 w-2/3")} />
             <div className={cx(block, "mt-2 h-4 w-1/3")} />
-            <div className={cx(block, "mt-3 h-13 rounded-btn")} />
+            <div className={cx(block, "mt-3 h-13 rounded-v2-btn")} />
           </div>
         ))}
       </div>
       {/* Mounted before the note, so screen readers announce it when it appears. */}
-      <p role="status" className="text-center text-small text-v1-secondary">
+      <p role="status" className="text-center text-caption text-text-3">
         {slow ? t("loadingSlow") : null}
       </p>
     </div>
@@ -240,7 +240,7 @@ function Empty({ onAlerts, alertsBusy = false, onPractice, note }: Props<"empty"
             ref={noteRef}
             role="status"
             tabIndex={-1}
-            className="text-small text-v1-secondary outline-none empty:min-h-0"
+            className="text-caption text-text-3 outline-none empty:min-h-0"
           >
             {note}
           </p>
@@ -321,7 +321,7 @@ function PaymentFailed({
       }
       secondary={{ label: t("states.change"), onClick: onChangeAmount }}
     >
-      <p className="text-center text-body text-balance text-v1-secondary">{t("states.pfBody")}</p>
+      <p className="text-center text-v2-para text-balance text-text-3">{t("states.pfBody")}</p>
       <div className="mt-4">
         <SheetRows rows={[{ label: t("states.amount"), value: amount }]} />
       </div>
@@ -380,7 +380,7 @@ function OnBreak({
       {!hasEnd ? null : serverOffsetMs === null ? (
         <p
           data-break-end
-          className="mt-6 w-full rounded-card bg-white px-4 py-3 text-title text-balance text-indigo"
+          className="mt-6 w-full rounded-lg bg-white px-4 py-3 text-v2-title text-balance text-indigo"
         >
           {t(excluded ? "states.excludedEndsAt" : "states.breakEndsAt", {
             time: formatDate(breakUntil, "startsAt"),
@@ -432,15 +432,15 @@ function BreakCountdown({
   }, [left]);
 
   return (
-    <div data-countdown className="mt-6 w-full rounded-card bg-white px-4 py-3">
-      <p id={labelId} className="text-small text-v1-secondary">
+    <div data-countdown className="mt-6 w-full rounded-lg bg-white px-4 py-3">
+      <p id={labelId} className="text-caption text-text-3">
         {label}
       </p>
       <p
         role="timer"
         aria-live="off"
         aria-labelledby={labelId}
-        className="text-display text-indigo tabular-nums"
+        className="text-h1 text-indigo tabular-nums"
       >
         {left === null ? (
           <span aria-hidden="true">{NO_TIME}</span>

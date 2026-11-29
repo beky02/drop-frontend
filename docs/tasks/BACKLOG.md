@@ -64,6 +64,7 @@ touch. Proposed for F12. Not decided yet.
 | F35 | the six-reviewer panel | 5 MAJORs (the clock flashing 0:31 / Hot after a tap; rounds with no bot bid; the Watch step's tones; the money test's exact amounts; one more) | the commits after the panel on `task/F35-practice` (to 430abbe), each proven red then green; not re-reviewed. Re-review: live-clock on `packages/practice/**` and the room's practice props, design on `features/practice/**` |
 | F25b | the six-reviewer panel | MAJOR (Help showed the default drop's figures when the drop's read failed; three reviewers) | `50d8509`, `c7355df`, each proven red then green; not re-reviewed. Re-review: quality on `features/help/**`, live-clock on `lib/live-demo/sim.ts` and `packages/live` samples |
 | F30d | the six-reviewer panel | MAJORs L1 (an old deadline called a running drop "ended"), M1 (a PAUSED row resumed on the socket kept Bid back at 0:00), Q1 (overdue tests ran with a zero clock offset), D1 (the am cancelled chip wrapped) | `06dd9f1` and after, each proven red then green; not re-reviewed. Re-review: live-clock and money on `features/my-drops/use-overdue.ts` |
+| F36 | spec, quality, design-match (+ part 1's panel) | part 1: 4 MAJORs; part 2: MINORs only | the commits after each panel on `task/F36-acceptance` (to b7fc2ca), each proven red then green; not re-reviewed. Re-review: quality on the V1 removal (`packages/ui`, the unused-key check), design on the renamed live-room landmark and the 22 px state paragraphs |
 
 ## 2. Waiting on someone outside this repo
 
@@ -594,6 +595,13 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   checks width only today.
 - [x] **06-acceptance §3's 1-minute reminder:** out (the owner, 29 Nov 2026); the contract has one in-app DROP_STARTING
   at 15–10 min and one SMS at T−15.
+- [ ] **F36's follow-ups (29 Nov 2026, `docs/tasks/F36/report.md` "For the PM"):** the `?id=` fallback's removal (`code`
+  required since 0.13.23; rooms' links, ~40 e2e and already-shared links still use `?id=`, over an hour); the nginx CSP
+  (SEC1); one sign-in-and-back link helper (Q7); the mock join setting `onboarding.dropJoined` (C5); the join sheet's
+  cost card padding (D2); `my-drops-tabs.tsx`'s comment on the deleted V1 `Tabs`; the G-states against
+  `States.dc.html`; the session gate's telebirr sign-in copy in phase 1 (an owner copy question); `generic-error`,
+  safer play and the top-up sheet onto the kit, then one `@drop/ui` entry; `lib/public-links.ts` and
+  `fairness-view.ts`' helpers (use or remove); `unusedKeys` through transitive imports and a CLI fixture run (Q2, Q4).
 - [ ] **F25b's follow-ups (29 Nov 2026, `docs/tasks/F25b/report.md`):** the bids mock answers TOO_LATE after the
   deadline, as the server does (L1, pre-existing); optionally, Me's and the wallet's cheapest fee say nothing when a
   drop list was cut at 10 pages.

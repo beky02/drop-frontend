@@ -140,7 +140,7 @@ function Shell({
         >
           <ChevronLeftIcon className="size-6" />
         </Link>
-        <p className="min-w-0 text-center text-small font-bold text-indigo">{badge}</p>
+        <p className="min-w-0 text-center text-caption font-bold text-indigo">{badge}</p>
         {onShare ? (
           <button
             type="button"
@@ -175,7 +175,7 @@ function NotFound() {
   const t = useT();
   return (
     <section className="flex flex-col items-center gap-6 py-8 text-center">
-      <h2 className="text-title text-indigo">{t("detail.notFound")}</h2>
+      <h2 className="text-v2-title text-indigo">{t("detail.notFound")}</h2>
       <Link href="/?tab=upcoming" prefetch={false} className={buttonClass({})}>
         {t("states.nextDrops")}
       </Link>
@@ -660,7 +660,7 @@ function DetailBar({
   const etb = useFormatEtb();
   const formatDate = useFormatDate();
   const id = encodeURIComponent(drop.id);
-  const line = "text-center text-small text-balance text-v1-secondary";
+  const line = "text-center text-caption text-balance text-text-3";
   switch (cta.kind) {
     case "join": {
       // A date and time never split across the line ("2:51" / "AM").
@@ -680,7 +680,7 @@ function DetailBar({
     }
     case "opensAt":
       return (
-        <p className="py-3 text-center text-body font-bold text-indigo">
+        <p className="py-3 text-center text-v2-para font-bold text-indigo">
           {t("detail.opensAt", { time: noBreak(formatDate(cta.at, "startsAt")) })}
         </p>
       );
@@ -693,7 +693,7 @@ function DetailBar({
     case "postponed":
       return (
         <>
-          <p className="text-center text-body font-bold text-indigo">{t("detail.postponed")}</p>
+          <p className="text-center text-v2-para font-bold text-indigo">{t("detail.postponed")}</p>
           <Link
             href="/?tab=upcoming"
             prefetch={false}
@@ -705,7 +705,7 @@ function DetailBar({
       );
     case "signIn":
       return (
-        <p className="py-3 text-center text-body text-v1-secondary">{t("detail.openInTelebirr")}</p>
+        <p className="py-3 text-center text-v2-para text-text-3">{t("detail.openInTelebirr")}</p>
       );
     case "closed":
     case "ended":

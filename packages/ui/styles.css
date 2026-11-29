@@ -15,11 +15,9 @@
  * (`font-normal` 400, `font-semibold` 600, `font-bold` 700, `font-extrabold` 800: the handoff's --fw-* values, tested).
  *
  * V2 utilities take the handoff's token names (`--c-stage` → `bg-stage`, `--r-pill` → `rounded-pill`, `--e-card` →
- * `shadow-card`, `--t-h1` → `text-h1`, `--s-3` → `p-s-3`, `--tap-min` → `min-h-tap-min`). Four names V1 already uses
- * with another value keep V1's until F36 deletes V1 (`features/wait` and `features/live` may not be edited before F23,
- * so V1's uses can't be moved as F20b moved the colours): V2 writes `rounded-v2-card` (16), `rounded-v2-btn` (18),
- * `text-v2-body` (15/20) and `text-v2-title` (18/24, Amharic 18/27) instead; F36 renames them back or keeps them.
- * src/tokens.test.ts keeps V1 and V2 names out of the same file.
+ * `shadow-card`, `--t-h1` → `text-h1`, `--s-3` → `p-s-3`, `--tap-min` → `min-h-tap-min`). Four keep the `v2-` prefix
+ * they took while V1 used the plain names (F20b): `rounded-v2-card` (16), `rounded-v2-btn` (18), `text-v2-body`
+ * (15/20) and `text-v2-title` (18/24, Amharic 18/27). V1's names are gone (F36); src/tokens.test.ts keeps them out.
  *
  * Fonts (ADR-F07): Inter comes from next/font in each app (`--font-inter`). Amharic has no web font: Inter has no
  * Ethiopic glyphs, so they fall through to the phone's Ethiopic font (Noto Sans Ethiopic on Android, named in
@@ -34,35 +32,15 @@
   --inset-shadow-*: initial;
   --drop-shadow-*: initial;
   --leading-*: initial;
-
-  /* V1 type (design-spec v1 §2, until F36): Display, Body, Title (18/24 in Amharic too) and the V1 clock. */
+  /* Type sizes and radii: the handoff's, in `@theme inline` below. */
   --text-*: initial;
-  --text-display: 26px;
-  --text-display--line-height: 34px;
-  --text-display--font-weight: 700;
-  --text-body: 15px;
-  --text-body--line-height: 24px;
-  --text-title: 18px;
-  --text-title--line-height: 24px;
-  --text-title--font-weight: 700;
-  --text-clock: 56px;
-  --text-clock--line-height: 1;
-  --text-clock--font-weight: 800;
-  --text-clock--letter-spacing: -1px;
-
-  /* V1 shape (until F36): buttons 16, cards 20, chips 12. `rounded-full` stays (not themed). */
   --radius-*: initial;
-  --radius-chip: 12px;
-  --radius-btn: 16px;
-  --radius-card: 20px;
 
   /* Motion: used only behind `motion-safe:`, so reduced motion gets none (design-spec §3). */
   --animate-sheet-in: sheet-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-banner-in: banner-in 220ms ease-out;
   /* The clock in the last 10 s (design-spec §3): 1 → 1.06 and back, each second. */
   --animate-clock-pulse: clock-pulse 1s ease-in-out infinite;
-  /* D1's confetti (F08a): each piece falls once and fades; `both` keeps it out of sight before and after. */
-  --animate-confetti: confetti-fall 1600ms ease-in both;
 
   @keyframes sheet-in {
     from {
@@ -78,19 +56,6 @@
   @keyframes clock-pulse {
     50% {
       transform: scale(1.06);
-    }
-  }
-  @keyframes confetti-fall {
-    from {
-      transform: translateY(-1rem) rotate(0deg);
-      opacity: 1;
-    }
-    80% {
-      opacity: 1;
-    }
-    to {
-      transform: translateY(16rem) rotate(540deg);
-      opacity: 0;
     }
   }
 }
@@ -138,26 +103,6 @@
   --color-avatar-3-fg: var(--c-avatar-3-fg);
   --color-avatar-4: var(--c-avatar-4);
   --color-avatar-4-fg: var(--c-avatar-4-fg);
-  /* V1 colours (tokens.css, until F36). */
-  --color-surface: var(--c-surface);
-  --color-tag: var(--c-tag);
-  --color-leading: var(--c-leading);
-  --color-leading-bg: var(--c-leading-bg);
-  --color-outbid: var(--c-outbid);
-  --color-outbid-bg: var(--c-outbid-bg);
-  --color-offline: var(--c-offline);
-  --color-danger-bg: var(--c-danger-bg);
-  --color-practice-bg: var(--c-practice-bg);
-  --color-mint-busy: var(--c-mint-busy);
-  --color-phase-1: var(--c-phase-1);
-  --color-phase-2: var(--c-phase-2);
-  --color-phase-3: var(--c-phase-3);
-  --color-phase-4: var(--c-phase-4);
-  --color-final-bg: var(--c-final-bg);
-  --color-toast: var(--c-toast);
-  --color-scrim: var(--c-scrim);
-  --color-v1-secondary: var(--c-v1-secondary);
-  --color-v1-body: var(--c-v1-body);
 
   /* Type: the handoff's scale. Amharic line-heights follow tokens.css's [lang] blocks. */
   --text-clock-live: var(--t-clock-live);
@@ -192,11 +137,8 @@
   --text-caption--line-height: var(--lh-caption);
   --text-micro: var(--t-micro);
   --text-micro--line-height: var(--lh-micro);
-  /* V1 Small (until F36): the same 13/18 as Caption, 13/20 in Amharic. */
-  --text-small: var(--t-caption);
-  --text-small--line-height: var(--lh-caption);
 
-  /* Shape. `rounded-sheet` (24) is V1's and V2's. */
+  /* Shape. */
   --radius-xs: var(--r-xs);
   --radius-sm: var(--r-sm);
   --radius-md: var(--r-md);
@@ -216,9 +158,6 @@
   --inset-shadow-ring-focus: var(--ring-focus);
   --inset-shadow-ring-error: var(--ring-error);
   --inset-shadow-ring-field: var(--ring-field);
-  /* V1 (until F36). */
-  --shadow-toast: var(--e-toast);
-  --shadow-v1-sheet: var(--e-v1-sheet);
 
   /* Spacing and sizes, beside Tailwind's numeric scale (`p-4` stays 16 px). */
   --spacing-s-1: var(--s-1);
@@ -254,8 +193,8 @@
 
 /*
  * The kit's focus (the owner, 26 Nov 2026, F24a): an outer outline 2 px off the element, with a white halo between,
- * so it shows on any surface (indigo, mint, the presets' selected mark). Kit components only: V1 keeps its own focus
- * until F36, so this is a utility, never a global :focus-visible rule.
+ * so it shows on any surface (indigo, mint, the presets' selected mark). A utility, never a global :focus-visible rule:
+ * the older components (`@drop/ui`'s barrel) keep their own focus.
  */
 @utility focus-ring {
   &:focus-visible {

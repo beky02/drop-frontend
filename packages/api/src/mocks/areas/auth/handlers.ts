@@ -1,5 +1,5 @@
 import type { HttpHandler } from "msw";
-import type { components } from "../../../schema";
+import type { components, paths } from "../../../schema";
 import {
   PROBLEM_INIT,
   isSignedIn,
@@ -13,6 +13,7 @@ import type { HandlerKit } from "../kit";
 import { OWN_PHONE } from "../sample";
 import { consentRequiredOf } from "../me/fixtures";
 import { otherHandles } from "../me/store";
+import { createDemoAccount } from "../wallet/fixtures";
 import {
   MOCK_OTP_CODE,
   OTP_CHECKS,
@@ -24,6 +25,48 @@ import {
 import type { OPERATIONS } from "./operations";
 
 type S = components["schemas"];
+type SignupBody = paths["/auth/signup"]["post"]["requestBody"]["content"]["application/json"];
+
+/**
+ * The mock has one user: a sign-up makes it the new account (F36, the acceptance journey), as the server's new phone
+ * account reads (contract `POST /auth/signup`): the chosen nickname, the language and SMS choice it sent, no KYC name,
+ * its own number's masks; the demo money (`money.demo`: one ETB 1,000 `TEST_CREDIT`, `createDemoAccount`) and nothing
+ * else — nothing joined, won or claimed, no notices, no result of anyone else's drop "for the caller". The user's id
+ * stays the sample's (the mock's one user; nothing reads it across accounts).
+ */
+function newAccount(state: ReturnType<HandlerKit["db"]>, body: SignupBody, at: HandlerKit["at"]) {
+  const phone = state.auth.otp?.phone;
+  const demo = createDemoAccount({ at });
+  for (const id of Object.keys(state.myDrops)) delete state.myDrops[id];
+  for (const id of Object.keys(state.claims)) delete state.claims[id];
+  for (const result of Object.values(state.results))
+    Object.assign(result, { mine: null, refundedSantim: null });
+  state.notifications.length = 0;
+  state.wallet = demo.wallet;
+  state.ledger = demo.ledger;
+  const sample = demo.me(state.me);
+  state.me = {
+    ...sample,
+    handle: body.handle,
+    displayName: null,
+    // The masks' shapes as the sample's (me/fixtures.ts), from this number: its first digit (9 or 7) and last digits.
+    ...(phone
+      ? {
+          phoneMaskedOwn: `+251 ${phone[4]}•• ••• ${phone.slice(-3)}`,
+          phoneMasked: `+251 ${phone[4]}•• ••• •${phone.slice(-2)}`,
+        }
+      : {}),
+    consentVersion: body.consentVersion,
+    consentRequired: false,
+    preferences: {
+      ...sample.preferences,
+      locale: body.locale,
+      smsReminders: body.smsReminders,
+      homeChecklistHidden: false,
+    },
+    unreadNotifications: 0,
+  };
+}
 
 export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
   /** 422 VALIDATION with `reason` PHONE_INVALID: a `phone` that isn't an Ethiopian mobile (the contract). */
@@ -273,6 +316,7 @@ export function createHandlers({ ctx, http, db, at, now }: HandlerKit) {
           return problemResponse(422, "VALIDATION");
         }
         state.auth.signupTokens = state.auth.signupTokens.filter((t) => t !== body.signupToken);
+        newAccount(state, body, at);
         // The consent is recorded with the account (the contract): this session needs none.
         return info.response(201).json({ ...session(), consentRequired: false });
       }),

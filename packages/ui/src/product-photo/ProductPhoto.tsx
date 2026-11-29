@@ -15,7 +15,7 @@ type ProductPhotoProps = {
 export function ProductPhoto({ imageUrl, tag = false }: ProductPhotoProps) {
   const photo = safePhoto(imageUrl);
   return (
-    <div className="relative aspect-[4/3] overflow-hidden rounded-card bg-surface">
+    <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-stage">
       {photo ? (
         <img
           src={photo}

@@ -4,8 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page, TestInfo } from "@playwright/test";
 import { defaultConfig } from "../packages/api/src/mocks/areas/config/fixtures";
 import { screenLogOf } from "./fixtures";
-import { MESSAGES, ROUTES, WCAG, type Locale } from "./routes";
-import { V1_EXEMPT, type V1Exemption } from "./v1-exempt";
+import { MESSAGES, WCAG, type Locale } from "./routes";
 
 // `checkScreen()` (F20c): the one check at the end of every route-state e2e test, in en and am. It proves what the
 // old per-story e2e proved, on today's real routes, and what no story could: console health, copy and privacy.
@@ -54,10 +53,7 @@ export const RULES = {
 } as const;
 type Rule = keyof typeof RULES;
 
-/**
- * The owner's axe best-practice rules (26 Nov 2026, F24b): for V2 routes and the shell only — V1 screens are exempt
- * until F36 deletes them.
- */
+/** The owner's axe best-practice rules (26 Nov 2026, F24b): on every page since V1 left (F36). */
 export const BEST_PRACTICE = [
   "aria-dialog-name",
   "empty-heading",
@@ -65,21 +61,12 @@ export const BEST_PRACTICE = [
   "landmark-unique",
 ] as const;
 
-/** A routes.ts row a V2 task builds (F21–F39); a V1 row keeps its V1 task until its V2 task replaces it. */
-const V2_TASK = /^F(2[1-9]|3\d)/;
-
-/** Whether a page's URL is a V2 route (its path, the export's trailing slash aside). */
-export function isV2Route(url: string): boolean {
-  let path: string;
-  try {
-    path = new URL(url).pathname;
-  } catch {
-    return false;
-  }
-  const route = path === "/" ? path : path.replace(/\/+$/, "");
-  return ROUTES.some((row) => row.path === route && V2_TASK.test(row.task));
-}
-
+/**
+ * The mock build's demo tab (lib/live-demo/panel.tsx, on Home and in the room): 16 × 64 in the side gutter, the
+ * owner's call for dev tooling (F06h plan G3) and never in a live build, so the target rule skips it. Only this control:
+ * another one in the panel, or the same label elsewhere, is checked.
+ */
+export const DEMO_TAB = '[data-drop-demo] > button[aria-label="Live room demo (mock mode)"]';
 /** What the checks found: one line per problem, by rule. */
 type Found = Partial<Record<Rule, string[]>>;
 
@@ -132,7 +119,7 @@ interface PageInput {
   /** The screen's width: not the page's `innerWidth`, which a phone grows (zooming out) to fit what overflows. */
   width: number;
   namespaces: string[];
-  exempt: readonly V1Exemption[];
+  demoTab: string;
   phone: { source: string; flags: string };
   /** National digits a number on screen may have: the user's own (E1/E2) and the copy's examples. */
   allowedNumbers: string[];
@@ -154,7 +141,7 @@ interface PageInput {
  *   when the check runs. An infinite one is always caught; a finite one only while it still runs (so a transition a
  *   tap just started may or may not be). rAF loops, SMIL and video aren't seen (F20c follow-up).
  */
-function inspect({ locale, width, namespaces, exempt, phone, allowedNumbers }: PageInput): Found {
+function inspect({ locale, width, namespaces, demoTab, phone, allowedNumbers }: PageInput): Found {
   const found: Found = {};
   const add = (rule: Rule, problem: string) => (found[rule] ??= []).push(problem);
   const tag = (el: Element) => el.outerHTML.replace(/\s+/g, " ").slice(0, 100);
@@ -178,14 +165,6 @@ function inspect({ locale, width, namespaces, exempt, phone, allowedNumbers }: P
     }
     return known;
   };
-  const exempted = (el: Element, rule: V1Exemption["rule"], size?: number, line?: number) =>
-    exempt.some(
-      (e) =>
-        e.rule === rule &&
-        el.closest(e.selector) !== null &&
-        (e.fontSize === undefined || Math.abs(e.fontSize - (size ?? NaN)) < 0.01) &&
-        (e.lineHeight === undefined || Math.abs(e.lineHeight - (line ?? NaN)) < 0.01),
-    );
   const all = [...document.body.querySelectorAll("*")].filter(shown);
   const seen = all.filter((el) => !visuallyHidden(el));
 
@@ -217,7 +196,7 @@ function inspect({ locale, width, namespaces, exempt, phone, allowedNumbers }: P
       t.getBoundingClientRect(),
     );
     if (boxes.length === 0) continue; // visually hidden with no label: not a target anyone sees
-    if (boxes.some((b) => b.width >= 47.5 && b.height >= 47.5) || exempted(el, "target")) continue;
+    if (boxes.some((b) => b.width >= 47.5 && b.height >= 47.5) || el.matches(demoTab)) continue;
     const sizes = boxes.map((b) => `${b.width}×${b.height}`).join(" / ");
     add("target", `${tag(el)} is ${sizes}`);
   }
@@ -244,7 +223,7 @@ function inspect({ locale, width, namespaces, exempt, phone, allowedNumbers }: P
   const scrollWidth = document.scrollingElement?.scrollWidth ?? 0;
   if (scrollWidth > width + 0.5) add("scroll", `the page is ${scrollWidth} px wide`);
 
-  // Amharic: at least 13 px, line-height at least 1.5 (CLAUDE.md rule 8), but for V1's pinned exemptions.
+  // Amharic: at least 13 px, line-height at least 1.5 (CLAUDE.md rule 8).
   const ethiopic = /[\u1200-\u139f\u2d80-\u2ddf\uab00-\uab2f]/;
   for (const el of seen) {
     const own = [...el.childNodes]
@@ -258,7 +237,7 @@ function inspect({ locale, width, namespaces, exempt, phone, allowedNumbers }: P
     const line = parseFloat(style.lineHeight); // "normal" is NaN: fails, as it is about 1.2
     const text = own.slice(0, 40);
     if (size < 13) add("amharicSize", `"${text}" is ${size}px`);
-    if (!(line >= size * 1.5 - 0.01) && !exempted(el, "amharic-line-height", size, line)) {
+    if (!(line >= size * 1.5 - 0.01)) {
       add("amharicLineHeight", `"${text}" is ${size}px/${style.lineHeight}`);
     }
   }
@@ -346,7 +325,7 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
     locale,
     width: SCREEN.width,
     namespaces: Object.keys(MESSAGES.en),
-    exempt: V1_EXEMPT,
+    demoTab: DEMO_TAB,
     phone: { source: PHONE.source, flags: PHONE.flags },
     allowedNumbers: [
       ...COPY_NUMBERS,
@@ -365,18 +344,14 @@ export async function checkScreen(page: Page, testInfo: TestInfo, options: Check
       (v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`,
     );
   }
-  // The best-practice pass: the whole page on a V2 route; elsewhere only the shell's own chrome (`[data-shell]`, the
-  // AppHeader and the BottomNav F24b puts on V1 Home), never V1 content.
-  const v2 = isV2Route(page.url());
-  if (v2 || (await page.locator("[data-shell]").count()) > 0) {
-    const pass = new AxeBuilder({ page }).withRules([...BEST_PRACTICE]);
-    if (!v2) pass.include("[data-shell]");
-    const { violations: bestPractice } = await pass.analyze();
-    if (bestPractice.length > 0) {
-      found.bestPractice = bestPractice.map(
-        (v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`,
-      );
-    }
+  // The best-practice pass: the whole page.
+  const { violations: bestPractice } = await new AxeBuilder({ page })
+    .withRules([...BEST_PRACTICE])
+    .analyze();
+  if (bestPractice.length > 0) {
+    found.bestPractice = bestPractice.map(
+      (v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`,
+    );
   }
   const png = await page.screenshot({ animations });
   // The log last, so what the page logged while the checks and the screenshot ran counts too.

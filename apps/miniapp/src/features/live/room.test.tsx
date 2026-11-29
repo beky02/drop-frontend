@@ -10,10 +10,12 @@ import {
   type FakeLive,
   type LiveStory,
 } from "@drop/live/testing";
+import { LIVE_TIMING } from "@drop/live";
 import { act, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDevicePrefs } from "../../state/device-prefs";
+import { useToasts } from "../../state/toasts";
 import { renderLiveRoom, serve } from "../../test/live-room";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 
@@ -226,6 +228,180 @@ describe("the live room from the server's state (F06a)", () => {
     expect(text(statusLine())).toBe("You were outbid. Bid back to lead.");
     const assertive = document.querySelector('[aria-live="assertive"]');
     expect(assertive?.textContent).toBe("You've been outbid by Meron_19");
+  });
+
+  it("becoming the leader is read politely, once both answers agree; outbid empties it (06-acceptance §8; F36)", async () => {
+    world();
+    serve(fake, DROP, [
+      story.snapshot(3411, AT),
+      story.you(3411, AT, { bidsUsed: 4, nextBidNumber: 5, nextFeeSantim: 1000 }),
+    ]);
+    await open();
+    const polite = () => document.querySelector("[data-leading-announcement]");
+    expect(polite()?.getAttribute("aria-live")).toBe("polite");
+    expect(polite()?.textContent).toBe("");
+    const leading = { isLeader: true, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 };
+    act(() => fake.push(story.you(3412, AT + 4, leading)));
+    await run(150);
+    expect(polite()?.textContent).toBe(""); // the public bid hasn't said so yet (both answers must agree)
+    act(() => fake.push(story.bid(3412, AT + 4))); // Selam_42's (an even seq)
+    await run(0);
+    expect(polite()?.textContent).toBe("You're leading");
+    const outbid = { bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 };
+    act(() => fake.push(story.you(3413, AT + 6, outbid)));
+    act(() => fake.push(story.bid(3413, AT + 6)));
+    await run(0);
+    expect(polite()?.textContent).toBe("");
+  });
+
+  it("a spell with no answer while leading keeps the line: not read again on recovery (review L2)", async () => {
+    world();
+    const leading = { isLeader: true, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 };
+    serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT, leading)]);
+    await open();
+    const polite = () => document.querySelector("[data-leading-announcement]");
+    expect(polite()?.textContent).toBe("You're leading");
+    act(() => fake.silence());
+    await run(3_100);
+    expect(text(bar())).toBe("Reconnecting…");
+    expect(polite()?.textContent).toBe("You're leading");
+  });
+
+  describe("back from the background (06-acceptance §9; the owner, 29 Nov 2026; F36)", () => {
+    const pageIs = (state: "hidden" | "visible") => {
+      Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+      act(() => document.dispatchEvent(new Event("visibilitychange")));
+    };
+    const away = () =>
+      useToasts.getState().toasts.filter((t) => t.title === "You were outbid while away");
+    afterEach(() => {
+      Reflect.deleteProperty(document, "visibilityState");
+      useToasts.setState(useToasts.getInitialState(), true);
+    });
+
+    it("leading when the page hid, outbid by the resync's state: said once", async () => {
+      world();
+      serve(fake, DROP, [
+        story.snapshot(3412, AT),
+        story.you(3412, AT, { isLeader: true, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 }),
+      ]);
+      await open();
+      expect(text(statusLine())).toBe("If nobody bids before 0:00, you win.");
+      pageIs("hidden");
+      // While away, Meron_19 bid: the server's state the page comes back to.
+      serve(fake, DROP, [
+        story.snapshot(3413, AT + 6),
+        story.you(3413, AT + 6, { bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 }),
+      ]);
+      pageIs("visible");
+      await run(200);
+      expect(text(statusLine())).toBe("You were outbid. Bid back to lead.");
+      expect(away()).toHaveLength(1);
+      pageIs("hidden");
+      pageIs("visible");
+      await run(200);
+      expect(away()).toHaveLength(1); // not leading when it hid this time: nothing more
+    });
+
+    it("still leading on return: nothing said", async () => {
+      world();
+      serve(fake, DROP, [
+        story.snapshot(3412, AT),
+        story.you(3412, AT, { isLeader: true, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 }),
+      ]);
+      await open();
+      pageIs("hidden");
+      pageIs("visible");
+      await run(200);
+      expect(text(statusLine())).toBe("If nobody bids before 0:00, you win.");
+      expect(away()).toEqual([]);
+    });
+
+    it("not leading when the page hid: an outbid on return isn't 'while away'", async () => {
+      world();
+      serve(fake, DROP, [
+        story.snapshot(3411, AT),
+        story.you(3411, AT, { bidsUsed: 4, nextBidNumber: 5, nextFeeSantim: 1000 }),
+      ]);
+      await open();
+      pageIs("hidden");
+      serve(fake, DROP, [
+        story.snapshot(3413, AT + 6),
+        story.you(3413, AT + 6, { bidsUsed: 4, nextBidNumber: 5, nextFeeSantim: 1000 }),
+      ]);
+      pageIs("visible");
+      await run(200);
+      expect(away()).toEqual([]);
+    });
+
+    const LEADING = { isLeader: true, bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 };
+    const OUTBID = { bidsUsed: 5, nextBidNumber: 6, nextFeeSantim: 1500 };
+    async function leadThenHide() {
+      world();
+      serve(fake, DROP, [story.snapshot(3412, AT), story.you(3412, AT, LEADING)]);
+      await open();
+      expect(text(statusLine())).toBe("If nobody bids before 0:00, you win.");
+      pageIs("hidden");
+    }
+
+    it("the decision is the resync's answer: a rival's bid folded in while it is awaited says nothing (review Q1)", async () => {
+      await leadThenHide();
+      fake.play({
+        name: "room",
+        dropId: DROP,
+        subReplies: [
+          {
+            delayMs: 2_000,
+            messages: [story.snapshot(3413, AT + 6), story.you(3413, AT + 6, OUTBID)],
+          },
+        ],
+        steps: [],
+      });
+      pageIs("visible");
+      await run(400);
+      act(() => fake.push(story.bid(3413, AT + 6))); // Meron_19's, before the answer
+      await run(0);
+      expect(away()).toEqual([]);
+      await run(2_000);
+      expect(away()).toHaveLength(1);
+    });
+
+    it("out of bids when outbid while away: still said, whatever the tone (review L1)", async () => {
+      world();
+      const last = { bidsUsed: 10, nextBidNumber: null, nextFeeSantim: null, spentSantim: 16_800 };
+      serve(fake, DROP, [
+        story.snapshot(3412, AT),
+        story.you(3412, AT, { ...last, isLeader: true }),
+      ]);
+      await open();
+      pageIs("hidden");
+      serve(fake, DROP, [story.snapshot(3413, AT + 6), story.you(3413, AT + 6, last)]);
+      pageIs("visible");
+      await run(200);
+      expect(text(statusLine())).toBe("You've used all 10 bids. Wait for the result.");
+      expect(away()).toHaveLength(1);
+    });
+
+    it("paused on return: an outbid before the pause is still said (review L3)", async () => {
+      await leadThenHide();
+      serve(fake, DROP, [
+        story.snapshot(3413, AT + 6, { status: "PAUSED", pausedAt: story.at(AT + 6) }),
+        story.you(3413, AT + 6, OUTBID),
+      ]);
+      pageIs("visible");
+      await run(200);
+      expect(away()).toHaveLength(1);
+    });
+
+    it("hidden past the socket's sleep: the new socket's own answer decides, once (review L4)", async () => {
+      await leadThenHide();
+      await run(LIVE_TIMING.hiddenCloseAfterMs + 1_000);
+      serve(fake, DROP, [story.snapshot(3413, AT + 40), story.you(3413, AT + 40, OUTBID)]);
+      pageIs("visible");
+      await run(3_000);
+      expect(text(statusLine())).toBe("You were outbid. Bid back to lead.");
+      expect(away()).toHaveLength(1);
+    });
   });
 
   it("the user's leading `you` before their own public bid: locked, no outbid line, then leading (review L1)", async () => {

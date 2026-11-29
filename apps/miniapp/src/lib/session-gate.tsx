@@ -161,10 +161,10 @@ function SignInError({
   }, [busy]);
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-3 px-4 py-6">
-      <h1 ref={heading} tabIndex={-1} className="text-display focus:outline-none">
+      <h1 ref={heading} tabIndex={-1} className="text-h1 focus:outline-none">
         {offline ? t("states.offTitle") : t("session.errorTitle")}
       </h1>
-      <p className="text-body text-v1-body">
+      <p className="text-v2-para text-text-2">
         {offline ? t("states.offBody") : t("session.errorBody")}
       </p>
       <button
@@ -172,7 +172,7 @@ function SignInError({
         onClick={onRetry}
         aria-disabled={busy}
         aria-busy={busy}
-        className="mt-2 min-h-12 rounded-btn bg-indigo px-4 text-body font-bold text-white aria-disabled:opacity-60"
+        className="mt-2 min-h-12 rounded-v2-btn bg-indigo px-4 text-v2-para font-bold text-white aria-disabled:opacity-60"
       >
         {t("common.tryAgain")}
       </button>

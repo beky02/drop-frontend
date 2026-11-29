@@ -56,7 +56,6 @@ it("a hand-over removes the previous identity's queries from the app's cache, an
   const user = [
     queryKeys.wallet,
     queryKeys.dropMe("d1"),
-    queryKeys.share("d1", "am"),
     queryKeys.drops("live", true),
     queryKeys.drop("d1", true),
   ];

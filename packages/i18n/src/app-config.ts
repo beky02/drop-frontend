@@ -17,7 +17,6 @@ import type drops from "./messages/drops/en.json";
 import type fairness from "./messages/fairness/en.json";
 import type help from "./messages/help/en.json";
 import type home from "./messages/home/en.json";
-import type how from "./messages/how/en.json";
 import type howItWorks from "./messages/howItWorks/en.json";
 import type join from "./messages/join/en.json";
 import type limits from "./messages/limits/en.json";
@@ -68,7 +67,6 @@ export type Messages = {
   fairness: typeof fairness;
   help: typeof help;
   home: typeof home;
-  how: typeof how;
   howItWorks: typeof howItWorks;
   join: typeof join;
   limits: typeof limits;
