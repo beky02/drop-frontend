@@ -56,6 +56,10 @@ luck, jackpot, win big.
 - **29 Nov 2026, the owner (F34a):** `transactions.rowBids` "Bids {range} · {product}" and `transactions.refundSub`
   ("cancelled · entry + {n} bids", plural) from the V2Wallet board, in F34's copy table (`docs/tasks/F34/copy.md`), checked by
   machine; Amharic to the native review.
+- **29 Nov 2026, the owner (F34a review):** every `TEST_CREDIT` row reads `money.demo` "Demo money" (not `rowDemo`);
+  phase 1's empty history reads `transactions.emptyBodyDemo` "Entry fees, bids and refunds will show up here." (Amharic
+  derived by script from the existing line, to the native review); H1 shows `money.demoLow` on the same condition as Me's
+  `meSmartButton.demoLow` (no new rule).
 
 ## 1. Join sheet (C2) and You're in (C4)
 
@@ -181,7 +185,8 @@ luck, jackpot, win big.
 | `transactions.rowBid` | Bid #{n} · {product} | ቢድ #{n} · {product} | approved (the owner, 29 Nov 2026) | handoff row text (H2) has no key or am; meta `{time} · DRP-{code}-B{nn}` |
 | `transactions.rowRefund` | Refund · {product} | ተመላሽ · {product} | approved (the owner, 29 Nov 2026) | cancelled drops only, to the DROP balance (O1) |
 | `transactions.filters` | All · Top-ups · Entry fees · Bids · Refunds | ሁሉም · መሙያዎች · መግቢያዎች · ቢዶች · ተመላሾች | approved (the owner, 29 Nov 2026; am keeps TODO(am-review)) | H2 chips; "Top-ups" hidden in phase 1. TODO(am-review) |
-| `transactions.emptyBody` | Top-ups, entry fees, bids and refunds will show up here. | መሙያዎች፣ መግቢያዎች፣ ቢዶች እና ተመላሾች እዚህ ይታያሉ። | existing | phase 1 could drop "Top-ups" |
+| `transactions.emptyBody` | Top-ups, entry fees, bids and refunds will show up here. | መሙያዎች፣ መግቢያዎች፣ ቢዶች እና ተመላሾች እዚህ ይታያሉ። | existing | phase 2 (`flags.topup` on) |
+| `transactions.emptyBodyDemo` | Entry fees, bids and refunds will show up here. | መግቢያዎች፣ ቢዶች እና ተመላሾች እዚህ ይታያሉ። | approved (the owner, 29 Nov 2026; am is the existing line without "መሙያዎች፣", TODO(am-review)) | phase 1 (`flags.topup` off): H2's empty history. TODO(am-review) |
 | `me.txSub` | Every top-up, entry fee, bid and refund | ሁሉም መሙያ፣ መግቢያ፣ ቢድ እና ተመላሽ | existing | Me row |
 | `topup.note` (today's app) | Top-ups stay in your DROP balance for entry fees and bids. They can't be returned to telebirr. | የሞሉት ገንዘብ ለመግቢያ ክፍያና ለቢዶች በDROP ቀሪ ሂሳብዎ ውስጥ ይቆያል። ወደ telebirr መመለስ አይቻልም። | hidden | matches O1; returns with top-ups in phase 2 |
 | `wallet.topupRow` (today's app) | Top-up · telebirr | ሙሌት · telebirr | hidden | phase 2. TODO(am-review): today's ሙሌት vs the handoff's መሙያ; pick one |
@@ -231,7 +236,7 @@ The postpone inbox row and SMS are in §8.
 | `money.demoNote` | Demo money is for trying DROP. It isn't real money. | የሙከራ ገንዘብ DROPን ለመሞከር ብቻ ነው። እውነተኛ ገንዘብ አይደለም። | approved (the owner, 27 Nov 2026; shown) | O30, optional line under the wallet balance; drop it if you prefer |
 | `money.demoLow` | Your demo balance is used up. Ask the DROP team for more. | የሙከራ ቀሪ ሂሳብዎ አልቋል። ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ። | approved (the owner, 27 Nov 2026) | O30: join low mode, live room, waiting room checklist, wallet. Shown when the balance can't cover the next charge, so "used up" may not be literal; alternative "is too low for this" |
 | `liveRoom.demoLowBtn` | Not enough demo balance | በቂ የሙከራ ቀሪ ሂሳብ የለም | approved (the owner, 27 Nov 2026) | O30: the disabled bid button where phase 2 offers "Top up ETB {amount} with telebirr" |
-| `transactions.rowDemo` | Demo money · added at sign-up | የሙከራ ገንዘብ · ሲመዘገቡ የተጨመረ | approved (the owner, 29 Nov 2026) | O30, B16a: the ETB 1,000 `TEST_CREDIT` row |
+| `transactions.rowDemo` | Demo money · added at sign-up | የሙከራ ገንዘብ · ሲመዘገቡ የተጨመረ | approved (the owner, 29 Nov 2026); not used | O30, B16a: replaced by `money.demo` "Demo money" on every `TEST_CREDIT` row, since the row can't tell sign-up from a later credit (the owner, 29 Nov 2026) |
 | `me.verification` | Verified by SMS | በSMS የተረጋገጠ | approved (the owner, 27 Nov 2026) | O30: Me profile card and wallet; replaces "Verified with telebirr" in phase 1 |
 | `me.verified` · `wallet.verified` (telebirr) | Verified with telebirr · Verified | በtelebirr የተረጋገጠ · የተረጋገጠ | hidden | phase 2 (`flags.telebirrLogin`) |
 

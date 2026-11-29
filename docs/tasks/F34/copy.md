@@ -20,6 +20,11 @@ owner's approval (each Amharic draft keeps TODO(am-review)). `{range}` is "#1–
 5. **The low-balance line** (`money.demoLow`) lists the wallet among its places, but neither F34's spec nor this plan
    draws it on H1. Add it to H1 (a follow-up), or keep it to the places that draw it now? (spec-verifier S8)
 
+**The owner's answers (29 Nov 2026, after the merge):** 3. every `TEST_CREDIT` row reads `money.demo` "Demo money";
+4. phase 1's empty history reads `transactions.emptyBodyDemo` "Entry fees, bids and refunds will show up here." (Amharic:
+the existing line without its first word, to the native review); 5. H1 shows `money.demoLow` on Me's
+`meSmartButton.demoLow` condition. Built in F34b (lane B).
+
 | key | en | am | source |
 |---|---|---|---|
 | `wallet.title` | Wallet | ዋሌት | handoff i18n (as written) (`wallet.title`) |
