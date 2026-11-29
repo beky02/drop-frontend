@@ -1,7 +1,7 @@
 ---
 id: F25b
 title: "Drops paging, the bid log's order, the sim's five phases and postpone"
-status: verifying # todo → in_progress → planned → verifying → done | blocked | superseded
+status: done # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F25]
 lane: B # split from F25 at its plan gate (27 Nov 2026): F25 → F25a → F25b
 backend: [B19, B25, B26]

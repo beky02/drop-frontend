@@ -27,6 +27,10 @@
 | live build | PASS 31 | `playwright test --project=live e2e/live-build.spec.ts` |
 | e2e (the whole static project: the fifth phase reaches every live spec) | 853 passed, 1 failed: the demo journey waited for FINAL, but the sim's bots give up only in the last phase, now LAST (95 s); it waits for LAST now, and `e2e/live-demo.spec.ts` passes (16) | `pnpm build:mock && playwright test --project=static` |
 
+| **final `pnpm verify`** (main d6624de merged: F35's practice) | PASS at 43dd18a: miniapp 1,729, api 1,662, practice 137, ui 785, live 237, core-ts 179, config 59, i18n 36, telebirr 15, root 183; live build 31; static e2e 874 (no retries); dev 2. An earlier final verify (de9a6a4, before F35) passed too: static 854 | `pnpm verify` under the lock |
+| final size | PASS: `/help` 269.41 kB, `/drops` 273.06, `/me` 279.42; the largest `/drop/live` 284.31 kB | `pnpm size` (in verify) |
+| real-backend smoke | 17 passed, 1 failed: Home's and V2 Home's lists from drop-backend through the page-reading query; the failure is F32b's claim, 429 RATE_LIMITED on the seed winner's SMS code (known) | `make seed-drop`, then `DROP_PORT_BASE=4173 pnpm smoke` |
+
 ## Self-review
 - **Server is right:** Help quotes figures only from `/drops/by-code` or `/config`; nothing optimistic anywhere.
 - **Money:** santim through `formatEtb`; no literal; Help waits for the drop's read (no default first, then a swap).
