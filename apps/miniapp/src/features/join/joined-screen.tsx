@@ -37,6 +37,7 @@ import { shareLinkFor } from "../share/share-link";
 import { ShareSheet } from "../share/share-sheet";
 import { remindsBeforeStart } from "./sms-reminder";
 import { isFreeEntry } from "./entry-label";
+import { DropLookupError } from "../../components/drop-lookup-error";
 
 export interface JoinedDeps {
   api?: ApiClient;
@@ -65,7 +66,7 @@ function JoinedFromUrl({ api = appApi, session = appSession }: JoinedDeps) {
     case "error":
       return (
         <Page>
-          <States state="offline" onRetry={drop.retry} retryBusy={false} />
+          <DropLookupError drop={drop} />
         </Page>
       );
     case "none":

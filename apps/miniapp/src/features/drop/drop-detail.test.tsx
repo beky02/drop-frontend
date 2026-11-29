@@ -629,6 +629,17 @@ describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", ()
     },
   );
 
+  // F12d's quality Q3: Detail is where shared `?code=` links land; a refused lookup isn't "offline".
+  it("opened by a code the server refuses: the generic error with Try again, not G3 offline", async () => {
+    const code = createMockApi({ liveUrl: FAKE_LIVE_URL }).db.drops[lgTv]!.code!;
+    await open(`code=${code}`, (mock) => {
+      mock.handlers.unshift(mock.scenario("dropByCode:FORBIDDEN"));
+    });
+    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
+    expect(screen.queryByText("You're offline")).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
   it("a paid entry keeps its lines (ETB 10 on Join, the sheet's Pay and its foot)", async () => {
     await open(`id=${lgTv}&sheet=join`);
     expect(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" })).toBeInTheDocument();
