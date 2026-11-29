@@ -12,7 +12,7 @@ import { Avatar, Button, CloseIcon, UserIcon, type KitLinkProps } from "@drop/ui
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { api as appApi } from "../../lib/api";
-import { useDefaultDrop } from "../how/use-default-drop";
+import { useDefaultDrop } from "../../config/use-default-drop";
 
 export type TourStep = "watch" | "quiz" | "done";
 const STEPS: readonly TourStep[] = ["watch", "quiz", "done"];
