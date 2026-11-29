@@ -42,7 +42,7 @@ logout): `docs/tasks/F33a/report.md`. This file covers parts 2–3 (A2, A3, A4) 
 | 7 | MET | `session-gate.test.tsx` (the protected list, `next` checks, consent with `next`, from a sign-in page too) |
 | 8 | MET | `consent-view.test.tsx` and the auth unit tests on fake timers; 3.28 s → 1.39 s (F33a report) |
 | 9 | MET | `e2e/auth.spec.ts` (A1–A4 in en + am, the flows) and `e2e/welcome.spec.ts` (the consent view and offline), `checkScreen()` each |
-| 10 | see § Final verify | the lean gate passed; the final `pnpm verify` and the real-backend smoke below. F33 closes F04f's SEC1–SEC3 rows (for the PM's board) |
+| 10 | MET | § Final verify (green) and § Real-backend smoke (F33's steps green). F33 closes F04f's SEC1–SEC3 rows (for the PM's board) |
 
 ## Screens (360 × 800, en and am; `e2e/screenshots/`)
 auth-welcome, auth-welcome-telebirr, auth-welcome-error (A1); consent-unchecked, -checked, -sending, -error, -offline;
@@ -166,3 +166,32 @@ PM. Me's Log out row has no screenshot of its own (below the fold on `me-*`); it
   under Log out — `me.logoutSub` from the handoff by script, en and am — as a link to `/help/`, where lane B's F34c
   answers "Lost your phone?" (the PM, 29 Nov). Proven: me › the lost-phone note under it links to Help (red as plain
   text, and with the note removed).
+
+## Final verify (under the lock, task/F33-login at 0579f34, after the merge of main)
+`pnpm verify`: check, build, size, `playwright --project=live` **31 passed**, build:mock, `--project=static` **844
+passed**, `--project=dev` **2 passed** (exit 0). Size: largest `/drop/live` 284.18 kB, `/drop` 282.87, `/` 281.50;
+`/signup` 267.14, `/login/code` 266.82, `/welcome` 266.69, `/login` 266.35 (limit 300, stop 290).
+Three runs before it stopped on what the merge of main and F33 met for the first time, each fixed and listed in the
+plan: F34b's `/me/limits` signed-out unit test (now protected), the live-build loop (a live build starts signed out),
+and `checkScreen()`'s self-test number (A2's approved line now carries the copy's example 911 234 142).
+
+## Real-backend smoke (`make seed-drop`, then `DROP_PORT_BASE=4173 pnpm smoke`; drop-backend main 36af30a, told first)
+16 passed, 1 failed:
+- **F33: a new phone account signs up in the app — A2, the SMS code on A3, A4's nickname and tick — with ETB 1,000 of
+  demo money**: passed (a fresh random number; "signed up Smoke82758 (+251 9•• ••• •83) in the app").
+- **F33: the same number logs in again in the app, then logs out from Me**: passed (drop-backend refuses the logged-out
+  session's refresh token: 401).
+- Every later step that uses that session (F30c rename, F27c join, F29b, 0.13.13 bid, F31b inbox, F34a, F34b): passed.
+- **F32b (the seed's winner claims the prize)**: failed before the app — `POST /auth/otp/request` for the seed winner
+  +251900000005 answered 429 "too many codes for this number" (drop-backend's per-number daily OTP cap, already used up
+  by today's runs). Not F33's step or code; it can't be run again until the rolling 24 h passes.
+
+## Follow-ups (for the PM's backlog)
+- D6: the kit's PhoneField/TextField draw a focus ring outside the error ring (packages/ui).
+- D11: A4 keeps nickHelp under a free nickname (NicknameField is shared with the rename sheet).
+- Q7: Suggest as a query of its own (`suggestHandlesQuery`).
+- C9: the mock's verify/sign-up replays per the contract (fresh session or token, 503 while the first runs).
+- C14 / request 009: `/me/consent` sends the app's `CONSENT_VERSION`, not `Me.currentConsentVersion`.
+- The owner's copy question: the consent view's V1 lines ("right inside telebirr", "Cancelled = every birr back").
+- A native review of the A2–A4 Amharic drafts (TODO(am-review), § Copy); F04f's SEC rows close with F33.
+- The smoke's F32b step after the seed winner's OTP cap resets.
