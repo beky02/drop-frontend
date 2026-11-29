@@ -3,6 +3,7 @@
 // user (F06h D1): a new account can't carry into it. The first half signs a new number up and ends on Home's first
 // visit; the second plays a drop on the fake live server as the sample user, from Home to the claim. A third: a
 // signed-out visitor on a drop link logs in from Detail's bar and lands back on that drop (the owner, 29 Nov 2026).
+import { codeOf } from "./codes";
 import { expect, type Page } from "@playwright/test";
 import { FIXTURE_IDS, OWN_PHONE } from "../packages/api/src/mocks/fixtures";
 import { checkScreen } from "./check-screen";
@@ -135,7 +136,7 @@ for (const locale of LOCALES) {
       await expect(page.getByRole("heading", { name: won })).toBeVisible();
       await checkScreen(page, testInfo, { name: "acceptance-result", locale });
       await page.getByRole("link", { name: copy.resultStates.claim }).click();
-      await expect(page).toHaveURL(new RegExp(`/claim/\\?id=${LIVE_DROP}`));
+      await expect(page).toHaveURL(new RegExp(`/claim/\\?code=${codeOf(LIVE_DROP)}`));
       await expect(page.getByRole("heading", { name: copy.claimConfirm.heading })).toBeVisible();
       await checkScreen(page, testInfo, { name: "acceptance-claim", locale });
     });
@@ -144,7 +145,7 @@ for (const locale of LOCALES) {
       page,
     }, testInfo) => {
       const copy = MESSAGES[locale];
-      const drop = `/drop/?id=${FIXTURE_IDS.lgTv}`;
+      const drop = `/drop/?code=${codeOf(FIXTURE_IDS.lgTv)}`;
       await presetLocale(page, locale);
       await bridgeIs(page, "outside");
       await page.goto(drop);

@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { dropHref, helpHref, readDropRef } from "./links";
 
@@ -69,5 +71,36 @@ describe("helpHref (I5, F34c)", () => {
     expect(helpHref("dr-7k2q9")).toBe("/help/?code=DR-7K2Q9");
     expect(helpHref("0b7a1c2e-4d5f-4a6b-8c9d-0e1f2a3b4c5d")).toBe("/help/");
     expect(helpHref(null)).toBe("/help/");
+  });
+});
+
+// F41 AC 1: no in-app link or e2e URL builds `?id=` for a drop. Allowed: stories (`/story/?id=`, a story, not a drop),
+// the unrouted V1 Detail (it goes with its own backlog row), and the e2e test of an old shared link itself.
+describe("no in-app link or e2e URL builds ?id= (F41 AC 1)", () => {
+  const APP = join(__dirname, "..");
+  const E2E = join(__dirname, "../../../../e2e");
+  const ALLOWED = [
+    "features/drop/detail-screen.tsx",
+    "features/join/join-sheets.tsx",
+    "old-links.spec.ts",
+  ];
+  const BUILDS_ID = /[?&]id=(\$\{|[0-9a-f]{8}-|demo-drop)/;
+  const files = (dir: string): string[] =>
+    readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) return files(path);
+      return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+    });
+
+  it("finds none outside the named exceptions", () => {
+    const found = [...files(APP), ...files(E2E)].flatMap((path) =>
+      ALLOWED.some((allowed) => path.endsWith(allowed))
+        ? []
+        : readFileSync(path, "utf8")
+            .split("\n")
+            .map((line, i) => ({ path, line: i + 1, text: line }))
+            .filter(({ text }) => BUILDS_ID.test(text) && !text.includes("/story/?id=")),
+    );
+    expect(found.map(({ path, line, text }) => `${path}:${line}: ${text.trim()}`)).toEqual([]);
   });
 });

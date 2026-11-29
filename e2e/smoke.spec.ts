@@ -1,3 +1,5 @@
+import { FIXTURE_IDS } from "@drop/api/mocks";
+import { codeOf } from "./codes";
 import { expect, test } from "@playwright/test";
 import {
   landsOn,
@@ -11,7 +13,6 @@ import {
 } from "./routes";
 
 /** A drop id's shape (a placeholder fetches nothing, so no drop needs to exist). */
-const A_DROP_ID = "0b7a1c2e-4d5f-4a6b-8c9d-0e1f2a3b4c5d";
 
 /** Text as React writes it into HTML: English copy has apostrophes and ampersands. */
 const asHtml = (text: string) =>
@@ -44,8 +45,8 @@ test.describe("static export", () => {
         await expect(page.getByTestId("route-id")).toHaveCount(0);
         // A drop id is read once the page's JS runs (the exported HTML's fallback shows none): proof the placeholder
         // hydrates and reads its URL through useDropId().
-        await page.goto(`${route.path}?id=${A_DROP_ID}`);
-        await expect(page.getByTestId("route-id")).toHaveText(A_DROP_ID);
+        await page.goto(`${route.path}?code=${codeOf(FIXTURE_IDS.lgTv)}`);
+        await expect(page.getByTestId("route-id")).toHaveText(FIXTURE_IDS.lgTv);
       }
     });
 

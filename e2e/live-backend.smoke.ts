@@ -196,10 +196,10 @@ test("F29a: G4 the result V2 on drop-backend, public — the winner, what the wi
   request,
 }) => {
   const winners = (await (await request.get(`${API}/winners`)).json()) as {
-    items: { dropId: string }[];
+    items: { dropId: string; code: string }[];
   };
   test.skip(winners.items.length === 0, "no won drop on drop-backend: `make seed` has one");
-  const dropId = winners.items[0]!.dropId;
+  const { dropId, code: wonCode } = winners.items[0]!;
   const answer = await request.get(`${API}/drops/${dropId}/result`);
   expect(answer.status(), await answer.text()).toBe(200);
   const result = (await answer.json()) as {
@@ -221,7 +221,7 @@ test("F29a: G4 the result V2 on drop-backend, public — the winner, what the wi
     }
   });
   // No session: the result is public, so the screen reads it as a spectator (no `mine`, no claim).
-  await page.goto(`/drop/result/?id=${dropId}`);
+  await page.goto(`/drop/result/?code=${wonCode}`); // by its code (F41)
   await expect(page.getByRole("heading", { level: 1, name: "Result" })).toBeAttached();
   await expect(page.locator("[data-winner]")).toHaveText(`${result.winnerHandle} won`);
   await expect(page.locator("[data-won-for]")).toHaveText(
@@ -480,6 +480,7 @@ test("F30c: the new account renames itself in the app's sheet — the check, Sav
 
 type Listed = {
   id: string;
+  code: string;
   status: string;
   registrationOpensAt: string;
   entryFeeSantim: number;
@@ -525,7 +526,7 @@ test("F27c: the new account joins a drop in the app — Detail, the join sheet, 
       consentRequired: false,
     }),
   );
-  await page.goto(`/drop/?id=${open!.id}`);
+  await page.goto(`/drop/?code=${open!.code}`); // by its code (F41)
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(open!.product.name);
   // The bar's Join and the sheet's Pay carry the server's fee (rule 7).
   const fee = formatEtb(open!.entryFeeSantim, "en");

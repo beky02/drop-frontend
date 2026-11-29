@@ -144,7 +144,7 @@ for (const locale of LOCALES) {
       page,
     }) => {
       await presetLocale(page, locale);
-      await page.goto("/drop/?id=demo-drop");
+      await page.goto("/drop/?code=DR-ZZZZZ");
       await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
       await expect(page.getByRole("banner")).toHaveCount(0);
       await expect(page.getByRole("navigation", { name: copy.navLabel })).toHaveCount(0);

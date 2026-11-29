@@ -1,3 +1,4 @@
+import { codeOf } from "./codes";
 import { expect, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 import { FIXTURE_IDS } from "../packages/api/src/mocks/fixtures";
 import type { DropMessage } from "../packages/live/src/drop-state";
@@ -68,7 +69,7 @@ const room =
       : [story.scheduled(atS), youBefore(story, atS, you)];
   };
 
-/** Opens `/drop/wait?id=` for the TV as Selam_42 (joined, ETB 75 left) in `locale`. */
+/** Opens `/drop/wait?code=` for the TV as Selam_42 (joined, ETB 75 left) in `locale`. */
 export async function openWait(
   page: Page,
   request: APIRequestContext,
@@ -144,7 +145,7 @@ export async function openWait(
     }, stall);
   }
   const held = await holdRequests(page, hold);
-  await page.goto(`/drop/wait/?id=${WAIT_DROP}`);
+  await page.goto(`/drop/wait/?code=${codeOf(WAIT_DROP)}`);
   if (hold !== "/me") return { story, live };
   await held.held();
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
@@ -335,7 +336,7 @@ export async function reachWaitState(
     }
     case "not-found":
       await presetLocale(page, locale);
-      await page.goto("/drop/wait/?id=demo-drop");
+      await page.goto("/drop/wait/?code=DR-ZZZZZ");
       await heading();
       await expect(page.getByRole("heading", { name: copy.detail.notFound })).toBeVisible();
       // The way out is a 48 px target (review D2).
