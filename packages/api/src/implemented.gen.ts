@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.23) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml and contracts/ws-events.schema.json (contract VERSION 0.13.24) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 /**
@@ -9,7 +9,6 @@
 export const NOT_IMPLEMENTED = {
   /** An operation: `GET /drops/{dropId}/bids`. */
   operations: {
-    "GET /me/drops": "B22b",
     "POST /admin/drops/{dropId}/postpone": "B25",
     "PUT /awards/{dropId}/photo-consent": "B23c",
   },
@@ -25,7 +24,6 @@ export const NOT_IMPLEMENTED = {
   /** A whole schema: `ProductCategory` (an OpenAPI `$defs` entry: `Schema/$defs/Name`). */
   schemas: {
     MyBidReceipt: "B23b",
-    MyDropRow: "B22b",
   },
   /**
    * A property, at any depth: `DropSummary.code`, `DropSummary.product.imageSmall`, `Schema.list[].field`,
@@ -36,17 +34,17 @@ export const NOT_IMPLEMENTED = {
     "AdminDropRow.postponedFromStartAt": "B25",
     "Claim.showDeliveryPhoto": "B23c",
     "DropSummary.postponedFromStartAt": "B25",
-    "Me.handleChangeableAt": "B22b",
-    "Me.onboarding": "B22b",
-    "Me.pendingClaim": "B22b",
-    "Me.phoneMaskedOwn": "B22b",
-    "Me.stats": "B22b",
-    "Me.verification": "B22b",
+    "Me.handleChangeableAt": "B22d",
+    "Me.onboarding": "B22d",
+    "Me.pendingClaim": "B22d",
+    "Me.phoneMaskedOwn": "B22d",
+    "Me.stats": "B22d",
+    "Me.verification": "B22d",
     "MyDropState.bids": "B23b",
     "PATCH /admin/claims/{dropId} body.publicPhotoUrl": "B23c",
     "Phase.kind": "B26b",
-    "Preferences.homeChecklistHidden": "B22b",
-    "PreferencesPatch.homeChecklistHidden": "B22b",
+    "Preferences.homeChecklistHidden": "B22d",
+    "PreferencesPatch.homeChecklistHidden": "B22d",
   },
   /**
    * An enum value (`x-unimplemented-values`): `ErrorCode.ENTRY_FEE_ACK_REQUIRED`, `Problem.reason.TOO_SHORT`,
@@ -54,8 +52,8 @@ export const NOT_IMPLEMENTED = {
    */
   values: {
     "AdminApproval.action.postpone": "B25",
-    "Notification.type.CLAIM_UPDATE": "B22b",
-    "Notification.type.DEMO_CREDIT": "B22b",
+    "Notification.type.CLAIM_UPDATE": "B22d",
+    "Notification.type.DEMO_CREDIT": "B22d",
     "Notification.type.DROP_POSTPONED": "B25",
   },
   /** A WS message, by its `type`: `ws:lobby`, `ws:lobby.tick`. */
@@ -117,8 +115,13 @@ export const PENDING = [
     change: "a postponed drop stays SCHEDULED (upcoming); POSTPONED is no longer produced",
   },
   {
+    at: "MyDropRow.postponedFromStartAt",
+    task: "B25",
+    change: "set for a drop an admin postponed",
+  },
+  {
     at: "PATCH /me/preferences",
-    task: "B22b",
+    task: "B22d",
     change: "a patch that only turns these off works without the current consent",
   },
   {
@@ -129,7 +132,7 @@ export const PENDING = [
   },
   {
     at: "Preferences",
-    task: "B22b",
+    task: "B22d",
     change:
       "smsReminders on by default for accounts not made by sign-up (sign-up sets it from its switch)",
   },
@@ -146,7 +149,7 @@ export const PENDING = [
   },
   {
     at: "openapi.yaml",
-    task: "B22b",
+    task: "B22d",
     change:
       "a preferences patch that only turns notices and the mask off works without the current consent",
   },
