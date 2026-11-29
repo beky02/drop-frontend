@@ -1,17 +1,18 @@
 ---
 id: F25b
 title: "Drops paging, the bid log's order, the sim's five phases and postpone"
-status: todo # todo → in_progress → planned → verifying → done | blocked | superseded
+status: planned # todo → in_progress → planned → verifying → done | blocked | superseded
 depends_on: [F25]
 lane: B # split from F25 at its plan gate (27 Nov 2026): F25 → F25a → F25b
 backend: [B19, B25, B26]
-owns: [packages/api/src/queries/drops.ts (the `GET /drops` list's paging), "packages/api/src/mocks/areas/{drops,bids}/**",
-  apps/miniapp/src/lib/live-demo/sim.ts, apps/miniapp/src/lib/live-demo/sim.test.ts, e2e/wait-room.spec.ts (the postponed countdown),
+owns: [packages/api/src/queries/drops.ts (the `GET /drops` list's paging), packages/api/src/queries/drops.test.ts,
+  "packages/api/src/mocks/areas/{drops,bids}/**", "packages/api/package.json (the core-ts workspace dependency), pnpm-lock.yaml",
+  "apps/miniapp/src/lib/live-demo/{sim.ts,sim.test.ts,panel.tsx,panel.test.tsx}",
   "the fake live drop's phases only: packages/live/src/testing/samples.ts, apps/miniapp/src/lib/live-demo/align.ts",
-  "the fifth phase's banner only: apps/miniapp/src/features/live/live-room-screen.tsx (PHASE_KEYS)",
-  "docs/tasks/F25b/**"]
+  "apps/miniapp/src/features/help/{help-screen.tsx,use-report-drop.ts,help.test.tsx}", "packages/i18n/src/messages/help/*",
+  "docs/tasks/F25b/**", "docs/tasks/F25a/spec.md (superseded)"] # PHASE_KEYS and the wait-room e2e are on main (plan D1)
 frames: []
-touches_money: false
+touches_money: true # Help quotes a drop's max spend (the owner, 29 Nov 2026)
 touches_live: true # the sim's five phases with LAST, the postponed drop
 touches_ui: false
 touches_api: true
@@ -31,11 +32,18 @@ from another status → 422), the bid log (`order=asc|desc`, `beforeSeq` with de
 new `startAt`).
 
 ## Acceptance criteria
-1. The parent's AC 5 minus by-code (paging with > 20 drops, no item twice, 422 on a foreign cursor; desc pages with
-   `beforeSeq`, 422 on `afterSeq` + desc).
-2. The parent's AC 7 (the fast drop through all five phases to LAST, ending on the clock; a postponed drop stays
-   SCHEDULED and today's waiting room counts down to the new start, e2e).
-3. `pnpm verify` passes.
+Rewritten at the plan (29 Nov 2026, the lead's scope): the bid log's order and the postponed waiting room's e2e are on
+main (plan D1).
+1. `GET /drops` paging: the list query reads every page (> 20 drops, no item twice); a cursor from another status is
+   422 (the mock).
+2. `sim.test.ts`: the fast drop runs through five phases to LAST (resets never increasing, ≥ 10 s, LAST 0:10) and ends
+   on the clock with no hard stop; Postpone keeps it SCHEDULED, moves its start, sets `postponedFromStartAt` and sends
+   WS `postponed` with the new `startAt`.
+3. The fake live drop has the fifth phase (LAST 0:10 from 3600 s); the bids mock's deadline comes from core-ts
+   `newDeadline`, with a test past 3600 s.
+4. `help.test.tsx`: from a drop the first answer quotes that drop's figures, else the default drop's; the demo-money
+   answer names the chip ("My balance or a payment") in en and am.
+5. `pnpm verify` passes. F25a is marked superseded with the evidence.
 
 ## From F25's review (27 Nov 2026)
 - **One five-phase Galaxy everywhere (live-clock L4):** F25 gave the REST fixture five phases (LAST 0:10 from 60 min)
