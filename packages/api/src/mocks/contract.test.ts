@@ -322,7 +322,9 @@ describe("coverage", () => {
     // 0.13.3–0.13.4, plus 7: 404 on auth, otpRequest, otpVerify, signup; logout 503; handleCheck and handleSuggest 403.
     // 0.13.5, plus 1: signup's 409 FLAG_OFF (a database that refuses demo money).
     // 0.13.8, plus 1: PATCH /me/handle's 503 (handle:INTERNAL). 0.13.10, plus 1: GET /winners' 503 (winners:INTERNAL).
-    expect(coded).toHaveLength(224);
+    // 0.13.22 (B21e), plus 6: KeyBusy's 503 INTERNAL on consent, preferences, limits, break, notificationsRead and
+    // photoConsent.
+    expect(coded).toHaveLength(230);
     expect(SCENARIOS["auth:INTERNAL"].statuses).toEqual([502, 503]);
     expect(SCENARIOS["topup:INTERNAL"].statuses).toEqual([502, 503]);
     const network = USER_OPERATIONS.map((op) => `${OPERATIONS[op].alias}:NETWORK`);
