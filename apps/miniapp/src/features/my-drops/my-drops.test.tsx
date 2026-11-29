@@ -458,6 +458,28 @@ describe("My drops on 0.13.24 (F30d)", () => {
     expect(within(live).queryByRole("link", { name: /Bid back/ })).toBeNull();
   });
 
+  // F12c L1: a silent socket's held deadline is no clock (a bid in the silence moved it); the row's read decides.
+  it("followed, then the socket goes silent and its held deadline passes: Bid back stays (the row's deadline is ahead)", async () => {
+    const story = liveStory({ dropId: galaxy, startedAtMs: fake.serverNow() - 2_200_000 });
+    serve(fake, galaxy, [
+      story.snapshot(3411, 2200, { deadlineAt: story.at(2207) }),
+      story.you(3411, 2200, { isLeader: false }),
+    ]);
+    await open("tab=active", (mock) => {
+      mock.db.drops[galaxy]!.deadlineAt = new Date(Date.now() + 60_000).toISOString();
+    });
+    await run(300);
+    // Silent, and no new socket gets through: no fresh snapshot to correct the held clock.
+    act(() => {
+      fake.silence();
+      fake.refuse(60_000);
+    });
+    await run(10_000); // stale after its silence, then its held deadline (7 s) passes while it is
+    const live = card("Galaxy A17");
+    expect(within(live).queryByText("Drop ended · result coming")).toBeNull();
+    expect(within(live).getByRole("link", { name: "Bid back · ETB 10" })).toBeInTheDocument();
+  });
+
   it("followed: a reset moved the deadline past the row's old one — still Bid back, no result coming", async () => {
     const story = liveStory({ dropId: galaxy, startedAtMs: fake.serverNow() - 2_200_000 });
     serve(fake, galaxy, [story.snapshot(3411, 2200), story.you(3411, 2200, { isLeader: false })]);

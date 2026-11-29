@@ -19,7 +19,7 @@ export interface ReadAt {
 }
 
 /**
- * - **Followed, with a live clock:** the drop's own clock decides (resets move the deadline, F37; a resumed drop runs
+ * - **Followed, with a live clock** (the socket speaking): the drop's own clock decides (resets move the deadline, F37; a resumed drop runs
  *   and a paused one stands still, whatever status the row was read with).
  * - **Otherwise** (not followed, or its socket still connecting or silent): the row as the server answered it — overdue
  *   only if it was LIVE and its deadline had passed by the server's clock at that read (a passed deadline can't move:
@@ -37,7 +37,9 @@ export function useOverdue(
   const now = useNow();
   const pongOffset = useServerOffset();
   const client = useQueryClient();
-  const left = followed && now !== null ? live.remainingMs(now) : null;
+  // The socket's clock only while it speaks: a silent one's held deadline isn't the drop's (F12c L1).
+  const left =
+    followed && now !== null && live.connection === "live" ? live.remainingMs(now) : null;
   const deadline =
     row.status === "LIVE" && row.deadlineAt !== null ? Date.parse(row.deadlineAt) : null;
   const atRead =
