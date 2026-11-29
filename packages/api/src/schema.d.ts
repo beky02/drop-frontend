@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.24) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.25) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -436,7 +436,16 @@ export interface paths {
                         "application/problem+json": components["schemas"]["Problem"];
                     };
                 };
-                503: components["responses"]["Busy"];
+                /** @description INTERNAL with `Retry-After`: another check of this number's code is still running, or a request with this Idempotency-Key is still in progress for this number (answered at once, without waiting for it) | the server is briefly busy. No wrong try was counted and nothing was changed by this request (it still counts as one of the number's checks under 429), and it doesn't mean the one in progress failed. If the one in progress was yours and its answer reached you, use it and don't retry: a retry with its key mints a fresh session or sign-up token and revokes or voids the one you hold. Otherwise retry after `Retry-After` with the same key, phone and code: if the one in progress was yours (this key, phone and code) and succeeded, you get what a replay gets (a fresh session or sign-up token, as above); otherwise it is answered afresh, as above (a wrong code is counted again; a code already used: 400 CODE_EXPIRED) (0.13.25) */
+                503: {
+                    headers: {
+                        "Retry-After": components["headers"]["RetryAfter"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -530,7 +539,7 @@ export interface paths {
                     };
                 };
                 429: components["responses"]["RateLimited"];
-                /** @description INTERNAL with `Retry-After`: another sign-up with this token is running (retry with the same key: if the running one was yours, with that key and body, and succeeded, you get a fresh session; otherwise 400) | the server is briefly busy (nothing was changed) */
+                /** @description INTERNAL with `Retry-After`: another sign-up with this token is running, or a request with this Idempotency-Key is still in progress (answered at once, without waiting for it) | the server is briefly busy. Nothing was changed by this request, and it doesn't mean the running one failed. If the running one was yours and its answer reached you, use it and don't retry: a retry with its key mints a fresh session and revokes the one you hold. Otherwise retry after `Retry-After` with the same key and body: if the running one was yours (this key and body) and succeeded, you get what a replay gets (a fresh session, as above); if it failed with 409 or 422, a fresh evaluation (the token stays usable); otherwise 400, as above (0.13.25) */
                 503: {
                     headers: {
                         "Retry-After": components["headers"]["RetryAfter"];
