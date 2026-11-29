@@ -1,7 +1,7 @@
 ---
 id: F35
 title: "Practice and stories"
-status: in_progress # todo → in_progress → planned → verifying → done | blocked
+status: planned # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F28, F33]
 lane: A # lane A takes it (the PM, 29 Nov 2026); one task, no split (the owner)
 backend: []
