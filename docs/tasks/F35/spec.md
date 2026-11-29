@@ -1,9 +1,9 @@
 ---
 id: F35
 title: "Practice and stories"
-status: todo # todo → in_progress → planned → verifying → done | blocked
+status: in_progress # todo → in_progress → planned → verifying → done | blocked
 depends_on: [F28, F33]
-lane: B
+lane: A # lane A takes it (the PM, 29 Nov 2026); one task, no split (the owner)
 backend: []
 owns:
   - packages/practice/**
@@ -14,6 +14,7 @@ owns:
   - packages/i18n/src/messages/{practice,story}/*
   - e2e/practice.spec.ts
   - apps/miniapp/src/routes.ts # the /practice* and /story rows only
+  - apps/miniapp/src/features/welcome/** # the consent view's V2 lines (the owner, 29 Nov 2026) and Welcome's practice link
 frames: ["V2Practice", "V2PracticeQuiz", "V2PracticeDone", "A5Intro", "A5Practice", "A5Result", "V2Story"]
 touches_money: false # true → money-reviewer (nothing is charged; no money state may show in practice)
 touches_live: true # true → live-clock-reviewer (the practice engine, its clock and phases, the room in practice mode)
