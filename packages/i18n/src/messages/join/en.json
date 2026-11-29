@@ -48,7 +48,7 @@
     "footPay": "Paid from your DROP balance",
     "moved": "Moved from {from}. If it moves again, your entry carries over and isn't refunded.",
     "fromValue": "{balance} → {after}",
-    "duringValue": "{minBid}–{maxBid} · max {maxSpend}",
+    "duringValue": "{minBid}–{maxBid} · max {maxSpend}",
     "maxL": "Most this drop can cost",
     "demoLow": "Your demo balance is used up. Ask the DROP team for more.",
     "flagOff": "Bidding is switched off right now.",
@@ -59,7 +59,11 @@
     "limitV": "{spent} of {limit} used",
     "limitOk": "Plenty left for this drop (max {maxSpend})",
     "toastTitle": "You're in.",
-    "toastBody": "Entry {entry} paid. Tap Bid when you are ready."
+    "toastBody": "Entry {entry} paid. Tap Bid when you are ready.",
+    "free": "Free",
+    "payFree": "Join · Free",
+    "payLiveFree": "Join live · Free",
+    "toastFree": "Joining is free. Tap Bid when you are ready."
   },
   "joined": {
     "title": "You're in!",
@@ -70,6 +74,7 @@
     "balNow": "Balance now",
     "toWaiting": "Go to waiting room",
     "other": "See other drops",
-    "invite": "Invite a friend"
+    "invite": "Invite a friend",
+    "entryFreeL": "Entry"
   }
 }

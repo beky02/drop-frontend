@@ -56,6 +56,8 @@ import { unlockSound } from "./room-sound";
 import { isFinalPhase, isLeading, roomState, type RoomButton } from "./room-state";
 import { useBid, useBidRoom, type LastBid } from "./use-bid";
 import { useRoomUser } from "./use-room-user";
+import { BackLink } from "../../lib/back";
+import { DropLookupError } from "../../components/drop-lookup-error";
 
 /** Phase 2's room top-up (`flags.topup`, F04g): never in the first load, never rendered in phase 1. */
 const TopupSheet = lazy(() =>
@@ -90,7 +92,7 @@ function LiveFromUrl({ api = appApi, session = appSession, topup }: LiveRoomDeps
   if (drop.kind === "error") {
     return (
       <RoomShell>
-        <GenericError onRetry={drop.retry} busy={false} />
+        <DropLookupError drop={drop} />
       </RoomShell>
     );
   }
@@ -106,6 +108,12 @@ function LiveFromUrl({ api = appApi, session = appSession, topup }: LiveRoomDeps
 function shownConnection(live: LiveDrop): Connection {
   return live.stopped === null ? live.connection : "stale";
 }
+
+/**
+ * After the first ask again at once, the waits before each next one while the socket still answers the lobby; the
+ * last is the last ask's own wait for its answer, before Try again.
+ */
+const RESYNC_WAITS_MS = [1_000, 2_000, 4_000, 4_000] as const;
 
 /** The server answered as to someone who hasn't paid: the lobby (B21), or before B21 a snapshot not registered. */
 const notJoinedOf = (live: LiveDrop) =>
@@ -128,18 +136,32 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
   // The socket answers as to someone who hasn't paid (the lobby). That decides only once REST, read fresh, agrees: a
   // live join that just landed leaves the socket on the lobby Detail followed and REST mid-refetch (main's
   // live-joined-toast, 29 Nov; F28a L3). While REST says joined, ask the socket again for the room (as the waiting
-  // room's D5), once; meanwhile the room loads, never shown (rule 11).
+  // room's D5): at once, then after each wait of RESYNC_WAITS_MS but the last, with REST read again (a lagging replica
+  // can answer the lobby again, F12a L1); after the last wait, the error with Try again, never an endless spinner.
+  // Meanwhile the room loads, never shown (rule 11).
   const lobby = notJoinedOf(live);
   const restSaysJoined = drop.data?.isRegistered === true;
   const notJoined = lobby && !restSaysJoined && drop.data !== undefined && !drop.isFetching;
   const askAgain = lobby && restSaysJoined;
   const resync = useLiveResync(dropId);
-  const resynced = useRef(false);
+  const refetchDrop = drop.refetch;
+  const [asked, setAsked] = useState(0);
+  const gaveUp = askAgain && asked > RESYNC_WAITS_MS.length;
   useEffect(() => {
-    if (!askAgain || resynced.current) return;
-    resynced.current = true;
-    resync();
-  }, [askAgain, resync]);
+    if (!askAgain || asked > RESYNC_WAITS_MS.length) return;
+    // The last step asks nothing: it gives the last ask's answer its wait (F12a's spec review note).
+    const last = asked === RESYNC_WAITS_MS.length;
+    const step = () => {
+      if (!last) {
+        if (asked > 0) void refetchDrop();
+        resync();
+      }
+      setAsked((n) => n + 1);
+    };
+    if (asked === 0) return step();
+    const timer = setTimeout(step, RESYNC_WAITS_MS[asked - 1]);
+    return () => clearTimeout(timer);
+  }, [askAgain, asked, resync, refetchDrop]);
   const exit = hold
     ? null
     : roomExit({
@@ -162,6 +184,10 @@ function RoomGate({ dropId, ...deps }: { dropId: string } & Deps) {
   if (stopped === "notFound") return <RoomNotFound focusTitle />;
   if (stopped === "replaced") return <RoomReplaced />;
   // The lobby, whatever REST says or until it has: never the room (rule 11).
+  if (!hold && gaveUp) return <RoomStuck onRetry={() => setAsked(0)} />;
+  // The lobby waits for REST's word: a drop read that failed for good offers Try again, never a spinner (F12a L2).
+  if (!hold && lobby && drop.isError && drop.data === undefined)
+    return <RoomStuck onRetry={() => void drop.refetch()} busy={drop.isFetching} />;
   if (!hold && lobby) return <RoomLoading />;
   if (!shown) {
     if (live.connection === "offline") return <RoomOffline />;
@@ -390,6 +416,8 @@ const Room = memo(function Room({
       onPointerUpCapture={sound ? unlockSound : undefined}
     >
       <EndWatch live={live} onChange={setEnded} />
+      {/* The bar's wallet chip and the prize go through the kit, which throws on input it refuses: that part alone, the
+          bar's Back kept (F12c Q1). */}
       <RoomBar
         registeredCount={snapshot.registeredCount}
         balanceSantim={balance}
@@ -419,14 +447,16 @@ const Room = memo(function Room({
       >
         {product ? (
           prize !== null ? (
-            <PrizeCard
-              name={product.product.name}
-              imageUrl={product.product.imageMedium ?? product.product.image}
-              prizeSantim={prize}
-              code={product.code ?? undefined}
-              detailsHref={detailsHref ?? undefined}
-              Link={ShellLink}
-            />
+            <RoomBoundary fallback={null}>
+              <PrizeCard
+                name={product.product.name}
+                imageUrl={product.product.imageMedium ?? product.product.image}
+                prizeSantim={prize}
+                code={product.code ?? undefined}
+                detailsHref={detailsHref ?? undefined}
+                Link={ShellLink}
+              />
+            </RoomBoundary>
           ) : (
             <p className="rounded-lg bg-white p-s-5 text-body-l font-bold text-text">
               {product.product.name}
@@ -644,6 +674,15 @@ function RoomLoading() {
   );
 }
 
+/** The lobby with no way to settle it (F12a): the socket kept answering it while REST says joined, or REST's read failed. */
+function RoomStuck({ onRetry, busy = false }: { onRetry: () => void; busy?: boolean }) {
+  return (
+    <RoomShell>
+      <GenericError busy={busy} focusTitle onRetry={onRetry} />
+    </RoomShell>
+  );
+}
+
 /** G3: no snapshot and no network. The socket retries by itself; "Try again" reloads only when online (Q3). */
 function RoomOffline() {
   return (
@@ -707,13 +746,13 @@ function RoomShell({ children }: { children: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper px-page-x pb-s-7">
       <header className="flex min-h-14 items-center">
-        <ShellLink
+        <BackLink
           href="/me/drops/"
           aria-label={t("common.back")}
           className="-ml-s-3 flex size-12 items-center justify-center rounded-pill text-text focus-ring"
         >
           <ChevronLeftIcon className="size-6" />
-        </ShellLink>
+        </BackLink>
       </header>
       <h1 className="sr-only">{t("live.roomTitle")}</h1>
       {children}

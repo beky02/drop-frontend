@@ -199,6 +199,9 @@ describe("protected routes and next= (F33a AC 2)", () => {
     ["a path outside routes.ts", "/admin"],
     ["a sign-in page (a loop)", "/login"],
     ["no leading slash", "me/wallet"],
+    // F12a SEC1: the URL parser resolves the dots to "//", which the router can't take.
+    ["only slashes once its dots resolve", "/.//"],
+    ["only slashes once an escaped dot resolves", "/%2e//?x=1"],
   ])("a next= that is %s is ignored: Home", async (_, next) => {
     navigation.pathname = "/welcome/";
     opened(`?next=${encodeURIComponent(next)}`);

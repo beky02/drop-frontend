@@ -5,7 +5,7 @@ import { DAY } from "../sample";
 import { consentRequiredOf } from "./fixtures";
 import { handleReason, heldByAnother } from "../auth/store";
 import { unreadCount } from "../notifications/store";
-import { hideChecklist, myDropsPage, otherHandles, renameLocked } from "./store";
+import { hideChecklist, myDropsPage, otherHandles, pendingClaimOf, renameLocked } from "./store";
 import type { OPERATIONS } from "./operations";
 
 const BREAKS = { "24h": DAY, "7d": 7 * DAY, "30d": 30 * DAY } as const;
@@ -18,6 +18,33 @@ const PREFERENCE_FIELDS = [
   "newDropAlerts",
   "homeChecklistHidden",
 ] as const;
+/** The switches a user may turn off without the current rules (0.13.26: withdrawing is never consent-gated). */
+const OPT_OUTS = ["showMaskedPhone", "smsReminders", "remindersEnabled", "newDropAlerts"] as const;
+const LOCALES = ["am", "en", "om"];
+
+/** `PreferencesPatch` as the contract has it: at least one field, only its fields, each of its type; else a 422. */
+function invalidPreferences(body: unknown): Response | null {
+  const fields = body !== null && typeof body === "object" ? Object.entries(body) : null;
+  const wrong =
+    fields === null ||
+    fields.length === 0 ||
+    fields.some(([field, value]) =>
+      field === "locale"
+        ? !LOCALES.includes(value as string)
+        : !(PREFERENCE_FIELDS as readonly string[]).includes(field) || typeof value !== "boolean",
+    );
+  return wrong
+    ? problemResponse(422, "VALIDATION", {
+        detail: "Send one or more preferences, each of its type, and nothing else.",
+      })
+    : null;
+}
+
+/** A patch that only turns opt-outs off (each `false`, nothing else): taken without the current consent. */
+const optOutOnly = (body: Record<string, unknown>) =>
+  Object.entries(body).every(
+    ([field, value]) => (OPT_OUTS as readonly string[]).includes(field) && value === false,
+  );
 
 /** `PUT /me/limits` and `POST /me/break` while `/config`'s `flags.saferPlay` is false (0.13.23, B20c). */
 const safetyOff = () =>
@@ -35,6 +62,12 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
           consentRequired: consentRequiredOf(db().me),
           // The bell's count, from the inbox (F32a): a read call changes it.
           unreadNotifications: unreadCount(db()),
+          // 0.13.26 (B22d): the claim not ended, from the claims; the next rename, never in the past (now = allowed).
+          pendingClaim: pendingClaimOf(db()),
+          handleChangeableAt:
+            Date.parse(db().me.handleChangeableAt) > now().getTime()
+              ? db().me.handleChangeableAt
+              : now().toISOString(),
         }),
       ),
     ),
@@ -58,7 +91,18 @@ export function createHandlers({ ctx, http, db, now, at }: HandlerKit) {
     "PATCH /me/preferences": http.patch("/me/preferences", (info) =>
       serve(ctx, "PATCH /me/preferences", info, async () => {
         const body = await info.request.json();
-        // Only the contract's fields: an extra key in the body is not a preference.
+        // 0.13.26 (B22d): the body first (422, with or without the consent), then the consent: an opt-out-only patch
+        // is taken without it, anything else is 403 and changes nothing. The server's rate limit (429) comes after
+        // both; the mock has none of its own, and its `preferences:RATE_LIMITED` scenario forces a 429 ahead of every
+        // check (review C2).
+        const invalid = invalidPreferences(body);
+        if (invalid) return invalid;
+        if (consentRequiredOf(db().me) && !optOutOnly(body)) {
+          return problemResponse(403, "CONSENT_REQUIRED", {
+            detail:
+              "Accept the current rules first: only turning notices or the mask off works before.",
+          });
+        }
         for (const field of PREFERENCE_FIELDS) {
           if (body[field] !== undefined)
             Object.assign(db().me.preferences, { [field]: body[field] });

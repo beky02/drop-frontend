@@ -3,6 +3,8 @@
 // the toast and no sheet, the limit meter only with safer play on, each refusal's view with no "not charged" line, and
 // the links by `?code=`.
 import { createMockApi, FIXTURE_IDS } from "@drop/api/mocks";
+import { messages as dropDetailCopy } from "@drop/i18n/messages/dropDetail";
+import { messages as joinCopy } from "@drop/i18n/messages/join";
 import { createTelebirrBridge } from "@drop/telebirr";
 import { FAKE_LIVE_URL, createFakeLive, liveStory, type FakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen, within } from "@testing-library/react";
@@ -379,6 +381,20 @@ describe("review fixes (F27b)", () => {
     expect(meter.textContent).not.toMatch(/Plenty left/);
   });
 
+  it("the limit meter says 'plenty left', with the max spend, when the day's limit covers it (F12a M2)", async () => {
+    const { mock } = await open(`id=${lgTv}&sheet=join`, (mock) => {
+      mock.db.config.flags.saferPlay = true;
+      mock.db.me.limits.dailyLimitSantim = 50_000;
+      mock.db.me.limits.todaySpentSantim = 0; // ETB 500 left, the drop can cost ETB 168
+    });
+    expect(mock.db.drops[lgTv]!.maxSpendSantim).toBe(16_800);
+    const meter = screen.getByTestId("limit-meter");
+    // The join sheet's line word for word, read from the messages: the whole element, not a part of it.
+    expect(
+      within(meter).getByText(joinCopy.en.sheet.limitOk.replace("{maxSpend}", "ETB 168")),
+    ).toBeInTheDocument();
+  });
+
   it("JOIN_CLOSED and the drop read again as ended: the bar says nothing was charged (review S2/M3)", async () => {
     const room = await open(`id=${lgTv}&sheet=join`);
     room.mock.db.drops[lgTv]!.status = "AWARDED"; // it ended before the tap reached the server
@@ -431,6 +447,21 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
     expect(screen.getByRole("timer")).toHaveAttribute("aria-label", "2 hrs 3 min 58 sec"); // the phone's: 2 hrs 5 min 28 sec
   });
 
+  it("the start countdown turns on the 250 ms ticker, not a 1 s one, between whole seconds too (F12a L3)", async () => {
+    // A start on a whole second turns the shown second (rounded up) on whole seconds, which a 1 s ticker also hits. Half
+    // a second off, it turns at …500 ms: the 250 ms ticker shows it then, a 1 s one only at the next whole second.
+    fake = createFakeLive({ serverOffsetMs: 90_000 });
+    const startMs = Date.now() + 7_530_500;
+    await open(`id=${lgTv}`, (mock) => {
+      mock.db.drops[lgTv]!.startAt = new Date(startMs).toISOString();
+    });
+    await run(1700); // 2 s in all since the page opened: 7,438.5 s left on the server's clock
+    expect(Date.now() - (startMs - 7_530_500)).toBe(2000);
+    expect(screen.getByRole("timer")).toHaveAttribute("aria-label", "2 hrs 3 min 59 sec");
+    await run(750); // 2.75 s: 7,437.75 s left; a 1 s ticker still holds 2 s's 7,438.5
+    expect(screen.getByRole("timer")).toHaveAttribute("aria-label", "2 hrs 3 min 58 sec");
+  });
+
   it("the drop starts while the page is open: the socket's start reads it again, the stage shows it live (review L2)", async () => {
     const story = liveStory({ dropId: lgTv, startedAtMs: Date.now() + 600_000 });
     serve(fake, lgTv, [story.scheduled(-600)]);
@@ -479,7 +510,11 @@ describe("Detail on the server's clock and the drop's socket (F27b review)", () 
     await run(1000);
     expect(screen.getByRole("heading", { name: "This drop isn't available" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: "See upcoming drops" })).toBeInTheDocument();
+    // To the drops list (F27b D4, F12a's weak guard): not only there, but where it goes.
+    expect(screen.getByRole("link", { name: "See upcoming drops" })).toHaveAttribute(
+      "href",
+      "/drops/",
+    );
   });
 });
 
@@ -491,5 +526,123 @@ describe("dropHref by code (F27b)", () => {
     expect(dropHref("/drop", { id: lgTv })).toBe(`/drop/?id=${lgTv}`);
     expect(dropHref("/drop", { id: lgTv, code: null })).toBe(`/drop/?id=${lgTv}`);
     expect(dropHref("/drop", { id: "nope", code: "nope" })).toBeNull();
+  });
+});
+
+// The owner (29 Nov 2026, through the PM; F12c): a free entry says Free wherever its fee shows, never "ETB 0" — the
+// lines drafted from approved strings (docs/tasks/F12c/free-entry-lines.md), read here from the messages, not retyped.
+/** "ETB 0" in either language (formatEtb prints ETB in both), with a plain or no-break space. */
+const ETB_ZERO = /ETB[\s\u00a0]0(?![\d.,])/;
+/** The drop free to enter, as the server would send it: no entry, and the worst case without it. */
+const freeOf = (mock: ReturnType<typeof createMockApi>, id: string) => {
+  const drop = mock.db.drops[id]!;
+  drop.maxSpendSantim -= drop.entryFeeSantim;
+  drop.entryFeeSantim = 0;
+};
+
+describe("free entry: Free, never ETB 0 (the owner, 29 Nov 2026; F12c AC 3)", () => {
+  it.each(["en", "am"] as const)(
+    "Detail before the drop (%s): Join · Free, Joining is free under it, the cost line's entry Free",
+    async (locale) => {
+      const dd = dropDetailCopy[locale];
+      await open(`id=${lgTv}`, (mock) => freeOf(mock, lgTv), locale);
+      expect(
+        screen.getByRole("button", { name: dd.join.replace("{entry}", dd.free) }),
+      ).toBeInTheDocument();
+      expect(screen.getByText(dd.noteFree)).toBeInTheDocument();
+      expect(screen.queryByText(dd.noteOk)).toBeNull();
+      expect(
+        screen.getByText(new RegExp(`^${dd.costLine.split(" {entry}")[0]}\\s${dd.free} · `)),
+      ).toBeInTheDocument();
+      expect(document.body.textContent).toMatch(/ETB[\s\u00a0]158/); // the server's worst case, without an entry
+      expect(document.body.textContent).not.toMatch(ETB_ZERO);
+    },
+  );
+
+  it.each(["en", "am"] as const)("Detail, live (%s): Join live · Free", async (locale) => {
+    const dd = dropDetailCopy[locale];
+    await open(
+      `id=${galaxy}`,
+      (mock) => {
+        delete mock.db.myDrops[galaxy];
+        freeOf(mock, galaxy);
+      },
+      locale,
+    );
+    expect(
+      screen.getByRole("button", { name: dd.joinLive.replace("{entry}", dd.free) }),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(ETB_ZERO);
+  });
+
+  it.each(["en", "am"] as const)(
+    "the join sheet (%s): the entry row Free, Join drop · Free, no before → after row, no Paid-from foot",
+    async (locale) => {
+      const j = joinCopy[locale].sheet;
+      await open(`id=${lgTv}&sheet=join`, (mock) => freeOf(mock, lgTv), locale);
+      const dialog = sheet();
+      expect(within(dialog).getByText(j.entry).parentElement).toHaveTextContent(
+        new RegExp(`^${j.entry}${j.free}$`),
+      );
+      expect(within(dialog).getByRole("button", { name: j.payFree })).toBeInTheDocument();
+      expect(within(dialog).queryByText(j.from)).toBeNull();
+      expect(within(dialog).queryByText(j.footPay)).toBeNull();
+      expect(dialog.textContent).not.toMatch(ETB_ZERO);
+    },
+  );
+
+  it.each(["en", "am"] as const)(
+    "a free live join (%s): Join live · Free, and the toast says joining is free",
+    async (locale) => {
+      const j = joinCopy[locale].sheet;
+      const { mock } = await open(
+        `id=${galaxy}&sheet=join`,
+        (mock) => {
+          delete mock.db.myDrops[galaxy];
+          freeOf(mock, galaxy);
+        },
+        locale,
+      );
+      expect(sheet().textContent).not.toMatch(ETB_ZERO);
+      fireEvent.click(within(sheet()).getByRole("button", { name: j.payLiveFree }));
+      await run(300);
+      expect(joins(mock)).toHaveLength(1);
+      expect(joins(mock)[0]!.idempotencyKey).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+      expect(useToasts.getState().toasts).toEqual([expect.objectContaining({ body: j.toastFree })]);
+    },
+  );
+
+  // F12c's design note: "max" / "ቢበዛ" ended a line apart from its amount; a no-break space keeps them together.
+  it.each(["en", "am"] as const)(
+    "the worst case never splits from its word (%s): Detail's cost line and the sheet's",
+    async (locale) => {
+      const word = dropDetailCopy[locale].costLine
+        .split(/[\s\u00a0]\{maxSpend\}/)[0]!
+        .split(" ")
+        .pop()!;
+      await open(`id=${lgTv}&sheet=join`, () => {}, locale);
+      const raw = document.body.textContent!;
+      expect(raw.split(`${word}\u00a0ETB`).length - 1).toBe(2); // the cost card and the sheet's row
+      expect(raw).not.toContain(`${word} ETB`);
+    },
+  );
+
+  // F12d's quality Q3: Detail is where shared `?code=` links land; a refused lookup isn't "offline".
+  it("opened by a code the server refuses: the generic error with Try again, not G3 offline", async () => {
+    const code = createMockApi({ liveUrl: FAKE_LIVE_URL }).db.drops[lgTv]!.code!;
+    await open(`code=${code}`, (mock) => {
+      mock.handlers.unshift(mock.scenario("dropByCode:FORBIDDEN"));
+    });
+    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
+    expect(screen.queryByText("You're offline")).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("a paid entry keeps its lines (ETB 10 on Join, the sheet's Pay and its foot)", async () => {
+    await open(`id=${lgTv}&sheet=join`);
+    expect(within(sheet()).getByRole("button", { name: "Pay ETB 10 & join" })).toBeInTheDocument();
+    expect(within(sheet()).getByText(joinCopy.en.sheet.footPay)).toBeInTheDocument();
   });
 });

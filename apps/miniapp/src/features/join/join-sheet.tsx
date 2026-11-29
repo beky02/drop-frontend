@@ -18,6 +18,7 @@ import { Checkbox, noBreak } from "@drop/ui";
 import { Button, Sheet } from "@drop/ui/kit";
 import { useId, useState } from "react";
 import type { JoinRefusal } from "./join-view";
+import { isFreeEntry } from "./entry-label";
 
 export type JoinSheetProps = {
   open: boolean;
@@ -64,6 +65,7 @@ export function JoinSheet({
   const [ticked, setTicked] = useState(false);
   const alertId = useId();
   const fee = drop.entryFeeSantim;
+  const free = isFreeEntry(fee);
   const ladder = drop.ladderSantim;
   const minBid = Math.min(...ladder);
   const maxBid = Math.max(...ladder);
@@ -76,9 +78,10 @@ export function JoinSheet({
   const retries = refusal?.view === "unknown" || refusal?.view === "offline";
   const photo = safeUrl(drop.product.imageSmall ?? drop.product.image);
   const rows: [label: string, value: string, big?: boolean][] = [
-    [t("sheet.entry"), etb(fee), true],
-    // Before → after only when the balance covers the fee: never a negative balance (the demo line says why instead).
-    ...(balanceSantim !== null && !low
+    [t("sheet.entry"), free ? t("sheet.free") : etb(fee), true],
+    // Before → after only when the balance covers the fee: never a negative balance (the demo line says why instead);
+    // never for a free entry, which changes nothing (F12c).
+    ...(balanceSantim !== null && !low && !free
       ? ([
           [
             t("sheet.from"),
@@ -126,9 +129,15 @@ export function JoinSheet({
               disabled={(asksTick && !ticked) || (low && !retries)}
               describedBy={refusal ? alertId : undefined}
             >
-              {live ? t("sheet.payLive", { entry: etb(fee) }) : t("sheet.pay", { entry: etb(fee) })}
+              {free
+                ? t(live ? "sheet.payLiveFree" : "sheet.payFree")
+                : live
+                  ? t("sheet.payLive", { entry: etb(fee) })
+                  : t("sheet.pay", { entry: etb(fee) })}
             </Button>
-            <p className="text-center text-caption text-text-3">{t("sheet.footPay")}</p>
+            {free ? null : (
+              <p className="text-center text-caption text-text-3">{t("sheet.footPay")}</p>
+            )}
           </div>
         )
       }
@@ -148,7 +157,8 @@ export function JoinSheet({
         {rows.map(([label, value, big], i) => (
           <div
             key={label}
-            className={`flex min-h-11 items-center justify-between gap-s-4 ${i ? "border-t border-line" : ""}`}
+            // Its own vertical padding: a row that wraps to two lines never touches the card's edge (F12c's design note).
+            className={`flex min-h-11 items-center justify-between gap-s-4 py-s-3 ${i ? "border-t border-line" : ""}`}
           >
             <dt className="text-text-3">{label}</dt>
             <dd className={big ? "text-v2-title font-bold" : "font-bold"}>{value}</dd>

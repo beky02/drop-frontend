@@ -1,4 +1,4 @@
-// Generated from contracts/openapi.yaml (contract VERSION 0.13.25) by `pnpm contract:sync`.
+// Generated from contracts/openapi.yaml (contract VERSION 0.13.26) by `pnpm contract:sync`.
 // Do not edit: change the contract in drop-backend, then sync (contracts/SYNC.md).
 
 export interface paths {
@@ -918,7 +918,7 @@ export interface paths {
         head?: never;
         /**
          * Update settings (F2)
-         * @description From B22d, a patch that only turns off `showMaskedPhone`, `smsReminders`, `remindersEnabled` or `newDropAlerts` works without the current consent (withdrawing is never gated); until then every patch needs it.
+         * @description A patch that only turns off `showMaskedPhone`, `smsReminders`, `remindersEnabled` or `newDropAlerts` (one or more of them, each `false`, nothing else in the body) works without the current consent: withdrawing is never gated. Turning off one that is already off passes too. Any other patch (`locale`, or any of them `true`) needs the current consent, else 403 `CONSENT_REQUIRED` and nothing is changed. The order: the session (401, or 403 `FORBIDDEN` for a suspended or closed account), then the body and the Idempotency-Key header (an invalid one is 422 `VALIDATION` with or without the consent), then the consent (403 `CONSENT_REQUIRED`), then the rate limit (429, the `/me/*` writes' bucket, opt-outs too); a reused Idempotency-Key (422) is checked last, inside the write.
          */
         patch: {
             parameters: {
@@ -945,7 +945,23 @@ export interface paths {
                     };
                 };
                 401: components["responses"]["Unauthenticated"];
-                403: components["responses"]["ConsentRequired"];
+                /** @description CONSENT_REQUIRED: the patch isn't an opt-out only (`locale`, or a switch turned on) and the user hasn't accepted the current rules; checked after the body (an invalid body is 422 first), nothing changed. Show the rules screen as the consent gate says, then send it again. | FORBIDDEN: the account is suspended or closed (checked first). */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "type": "https://drop.et/problems/consent-required",
+                         *       "title": "Consent required",
+                         *       "status": 403,
+                         *       "code": "CONSENT_REQUIRED"
+                         *     }
+                         */
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
                 /** @description VALIDATION (empty body, unknown field, or Idempotency-Key reused) */
                 422: {
                     headers: {
@@ -4285,7 +4301,7 @@ export interface components {
             /** @description Opt-in; default false. On: others see the last 2 digits; off: "Verified · number hidden". */
             showMaskedPhone: boolean;
             remindersEnabled: boolean;
-            /** @description Drop-start SMS reminders (one, 15 minutes before a drop you joined): set by sign-up's switch, on by default for other new accounts (B22d) */
+            /** @description Drop-start SMS reminders (one, 15 minutes before a drop you joined): set by sign-up's switch, on by default for other new accounts (B22e) */
             smsReminders: boolean;
             newDropAlerts: boolean;
             /** @description The user closed Home's "Get started" checklist */
@@ -4322,15 +4338,15 @@ export interface components {
             /** @example +251 9•• ••• •42 */
             phoneMasked: string;
             /**
-             * @description Your own number with its last 3 digits, for your own screens only (O15)
+             * @description Your own number: its first digit and its last 3 (O15), for your own screens only. Only `GET /me` sends it, to its owner; what others may see is the 2-digit `phoneMask`, and only if you turn `showMaskedPhone` on.
              * @example +251 9•• ••• 642
              */
-            phoneMaskedOwn?: string;
+            phoneMaskedOwn: string;
             /**
-             * @description How the account was proved (SMS = a phone login; TELEBIRR_KYC from phase 2)
+             * @description How the account was proved: `SMS` for an account made by phone (sign-up), the only kind in production in phase 1; `TELEBIRR_KYC` for one made by the telebirr login (`POST /auth/telebirr`, phase 2; in dev and test also the telebirr mock's and `make seed`'s accounts), which carries telebirr's KYC, however it signs in later (a code login keeps it `TELEBIRR_KYC`).
              * @enum {string}
              */
-            verification?: "SMS" | "TELEBIRR_KYC";
+            verification: "SMS" | "TELEBIRR_KYC";
             kycLevel: number;
             /** @description The rules version this user accepted */
             consentVersion: string | null;
@@ -4367,10 +4383,11 @@ export interface components {
                 /** @description = preferences.homeChecklistHidden */
                 checklistHidden: boolean;
             };
-            /** @description A prize waiting for the winner's action (the oldest), or null */
-            pendingClaim?: {
+            /** @description One prize whose claim hasn't ended, or null when every one is DELIVERED or FORFEITED (or you have none). The oldest (by when you won it) of those waiting on you (UNCLAIMED: confirm your details; UNREACHABLE: we couldn't reach you, ask for a call back; both are forfeited at `claimDeadline`) comes first; with none waiting on you, the oldest of those waiting on DROP (DETAILS_CONFIRMED, CALLING, CALLBACK_REQUESTED, the delivery). One claim only: with several prizes, My drops' `claimStatus` shows each. Show it by `status`, as `GET /awards/{dropId}` does. An UNCLAIMED or UNREACHABLE one past its `claimDeadline` stays here, with that status, until the server forfeits it (a job that runs every minute). The claim's status only: the claim's own fields (name, contact phone, slot) are on `GET /awards/{dropId}`. */
+            pendingClaim: {
                 /** Format: uuid */
                 dropId: string;
+                /** @description As `DropSummary.code` */
                 code: string;
                 productName: string;
                 /**
@@ -4385,9 +4402,9 @@ export interface components {
             entryFeeAcknowledged: boolean;
             /**
              * Format: date-time
-             * @description When `PATCH /me/handle` is next allowed (in the past = now)
+             * @description When the 30-day rule next allows `PATCH /me/handle`: the last rename + 30 days while they run, else the time of this answer (never renamed, or the 30 days are over). Not in the future = allowed now. Only the 30-day rule: a rename is also refused while you're in a LIVE or PAUSED drop (409 `HANDLE_LOCKED_LIVE`).
              */
-            handleChangeableAt?: string;
+            handleChangeableAt: string;
             /** @description Your unread notices, as `GET /me/notifications`'s `unreadCount` */
             unreadNotifications: number;
         };

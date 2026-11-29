@@ -49,6 +49,9 @@ import {
 } from "./join-closed";
 import { DetailBar } from "./detail-bar";
 import { DetailStage } from "./detail-stage";
+import { BackLink, dropSheetFromUrl } from "../../lib/back";
+import { isFreeEntry } from "../join/entry-label";
+import { DropLookupError } from "../../components/drop-lookup-error";
 
 export interface DropDetailDeps {
   api?: ApiClient;
@@ -77,7 +80,7 @@ function DetailFromUrl({ api = appApi, session = appSession }: DropDetailDeps) {
     case "error":
       return (
         <Page>
-          <States state="offline" onRetry={drop.retry} retryBusy={false} />
+          <DropLookupError drop={drop} />
         </Page>
       );
     case "none":
@@ -225,12 +228,18 @@ function Detail({
     router.replace(`/drop/?${query.toString()}`, { scroll: false });
   };
 
-  /** After the server said the user is in: a live drop's room with the join toast, else You're in (C4, F27c). */
+  /**
+   * After the server said the user is in: a live drop's room with the join toast, else You're in (C4, F27c). The join
+   * sheet leaves the URL first, so Back from there lands on Detail without it (F40).
+   */
   const goOn = (entryPaidSantim: number) => {
+    dropSheetFromUrl();
     if (drop.status === "LIVE") {
       push({
         title: join_("sheet.toastTitle"),
-        body: join_("sheet.toastBody", { entry: etb(entryPaidSantim) }),
+        body: isFreeEntry(entryPaidSantim)
+          ? join_("sheet.toastFree")
+          : join_("sheet.toastBody", { entry: etb(entryPaidSantim) }),
         tone: "success",
       });
       router.push(links.live);
@@ -306,7 +315,7 @@ function Detail({
   return (
     <div className={`flex min-h-dvh flex-col bg-white ${STICKY_ACTION_BAR_SPACE}`}>
       <div className="flex h-13 items-center justify-between px-s-2">
-        <BackLink />
+        <DetailBack />
         {shareLink ? (
           <button
             type="button"
@@ -329,7 +338,9 @@ function Detail({
           </h2>
           <p className="mt-s-2 text-v2-body font-bold text-text tabular-nums">
             {t("costLine", {
-              entry: noBreak(etb(drop.entryFeeSantim)),
+              entry: isFreeEntry(drop.entryFeeSantim)
+                ? t("free")
+                : noBreak(etb(drop.entryFeeSantim)),
               minBid: noBreak(etb(Math.min(...ladder))),
               maxBid: etb(Math.max(...ladder)).replace(/^ETB\s/, ""),
               maxSpend: noBreak(etb(drop.maxSpendSantim)),
@@ -415,16 +426,17 @@ function Detail({
   );
 }
 
-function BackLink() {
+/** Back where the user came from in this visit, else Home (a drop link opened first; F40). */
+function DetailBack() {
   const t = useT("dropDetail");
   return (
-    <Link
+    <BackLink
       href="/"
       aria-label={t("back")}
       className="flex size-12 items-center justify-center rounded-full text-text focus-ring"
     >
       <ChevronLeftIcon className="size-6" />
-    </Link>
+    </BackLink>
   );
 }
 
@@ -434,7 +446,7 @@ function Page({ children, back = true }: { children: React.ReactNode; back?: boo
   const detail = useT("detail");
   return (
     <div className="flex min-h-dvh flex-col bg-white">
-      <div className="flex h-13 items-center px-s-2">{back ? <BackLink /> : null}</div>
+      <div className="flex h-13 items-center px-s-2">{back ? <DetailBack /> : null}</div>
       <main className="flex flex-col px-s-6">
         <h1 className="sr-only">{detail("title")}</h1>
         {children}

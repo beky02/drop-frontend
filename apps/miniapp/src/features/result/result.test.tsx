@@ -2,6 +2,8 @@
 // API with its sample results (FIXTURE_IDS.won/lost/cancelled/noWinner). The user is Selam_42. Every amount on screen
 // is the server's: the test reads what the mock serves and checks the screen says it.
 import { FIXTURE_IDS, createMockApi, type MockApi } from "@drop/api/mocks";
+import { messages as resultCopy } from "@drop/i18n/messages/result";
+import { messages as resultStatesCopy } from "@drop/i18n/messages/resultStates";
 import { createMockTelebirr } from "@drop/telebirr/mock";
 import { FAKE_LIVE_URL, createFakeLive } from "@drop/live/testing";
 import { act, fireEvent, screen } from "@testing-library/react";
@@ -73,12 +75,13 @@ interface OpenOptions {
   /** Outside telebirr: no session, so every read is a spectator's. */
   signedOut?: boolean;
   delay?: (path: string) => Promise<void> | undefined;
+  locale?: "en" | "am";
 }
 
 async function open(
   id: string,
   prepare: (mock: MockApi) => void = () => {},
-  { search, signedOut = false, delay }: OpenOptions = {},
+  { search, signedOut = false, delay, locale }: OpenOptions = {},
 ) {
   navigation.setUrl(`/drop/result/${search ?? `?id=${id}`}`);
   const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
@@ -87,6 +90,7 @@ async function open(
     mock,
     delay,
     copy: PAGE_MESSAGES.result,
+    ...(locale ? { locale } : {}),
     route: (deps) => <ResultRoute api={deps.api} session={deps.session} />,
     ...(signedOut
       ? { bridge: () => Object.assign(createMockTelebirr(), { isInTelebirr: () => false }) }
@@ -95,6 +99,61 @@ async function open(
   await run(500);
   return { ...room, mock };
 }
+
+/**
+ * A message with its placeholders filled the simple way the free lines need: `{x}` and `{x, plural, …}` → the number
+ * (each plural here is `#` alone or "# bid"/"# bids"-like, so en's are checked as whole strings separately).
+ */
+const filled = (message: string, values: Record<string, string | number>) =>
+  message.replace(/\{(\w+)(?:, plural, (?:[^{}]|\{[^{}]*\})*)?\}/g, (_, name: string) =>
+    String(values[name]),
+  );
+/** "ETB 0" in either language, with a plain or no-break space. */
+const ETB_ZERO = /ETB[\s\u00a0]0(?![\d.,])/;
+
+// The owner (29 Nov 2026; F12c AC 3, the money review's M1): a free entry never reads "ETB 0" on the result either.
+describe("free entry on the result (F12c)", () => {
+  const freeLost = (mock: MockApi) => {
+    mock.db.drops[LOST]!.entryFeeSantim = 0;
+    mock.db.results[LOST]!.mine = { won: false, bidsUsed: 3, spentSantim: 1000 };
+  };
+
+  it("lost (en): the summary and the card's foot leave the entry out", async () => {
+    await open(LOST, freeLost);
+    expect(text(document.querySelector("[data-your-result]"))).toBe(
+      "3 bids (ETB 10). 412 bids in total. Every bid is in the public log.",
+    );
+    expect(text(document.querySelector("[data-card-foot]"))).toBe(
+      "6 bids · 412 bids from 133 people",
+    );
+    expect(document.body.textContent).not.toMatch(ETB_ZERO);
+  });
+
+  it("lost (am): the same lines in Amharic, never ETB 0", async () => {
+    await open(LOST, freeLost, { locale: "am" });
+    expect(text(document.querySelector("[data-your-result]"))).toBe(
+      filled(resultStatesCopy.am.lostSummaryFree, { bids: 3, bidSpend: "ETB 10", totalBids: 412 }),
+    );
+    expect(text(document.querySelector("[data-card-foot]"))).toBe(
+      filled(resultCopy.am.cardFootFree, { bids: 6, totalBids: 412, people: 133 }),
+    );
+    expect(document.body.textContent).not.toMatch(ETB_ZERO);
+  });
+
+  it.each(["en", "am"] as const)("won (%s): the entry row says Free", async (locale) => {
+    await open(
+      WON,
+      (mock) => {
+        mock.db.drops[WON]!.entryFeeSantim = 0;
+        mock.db.results[WON]!.mine = { won: true, bidsUsed: 2, spentSantim: 500 };
+      },
+      { locale },
+    );
+    const states = resultStatesCopy[locale];
+    const [entry] = Array.from(document.querySelectorAll("dl > div")).map((row) => text(row));
+    expect(entry).toBe(`${states.entryLabel}${states.free}`);
+  });
+});
 
 describe("G4 the result V2 (F29a)", () => {
   it("lost: the share card from the result (winner, won for, the foot), How it was won, Your result from mine", async () => {
@@ -140,6 +199,21 @@ describe("G4 the result V2 (F29a)", () => {
     await run(50);
     expect(writeText).toHaveBeenCalledWith(`https://drop.test/d/${code}`);
     expect(mock.log.some((entry) => entry.op === "GET /drops/{dropId}/share")).toBe(false);
+  });
+
+  it("opened by its code while offline: G3 with Try again, not the generic error (F12a Q2)", async () => {
+    const code = createMockApi({ liveUrl: FAKE_LIVE_URL }).db.drops[LOST]!.code!;
+    await open(
+      LOST,
+      (mock) => {
+        mock.handlers.unshift(mock.scenario("dropByCode:NETWORK"));
+      },
+      { search: `?code=${code}` },
+    );
+    await run(8000); // past the lookup's retries
+    expect(screen.getByText("You're offline")).toBeInTheDocument();
+    expect(screen.queryByText("Something went wrong")).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
   it("opened by its code (`?code=`, useDropId): the same result", async () => {

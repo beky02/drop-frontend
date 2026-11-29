@@ -25,6 +25,7 @@ import { DEMO_CREDIT_SANTIM, createDemoAccount } from "./areas/wallet/fixtures";
 import { WRITES } from "./respond";
 import { SCENARIOS, SCENARIO_NAMES, type ScenarioName } from "./scenarios";
 import { ledgerEntry, myDropState } from "./store";
+import { pendingClaimOf } from "./areas/me/store";
 
 // ---------------------------------------------------------------- the contract, as ajv schemas
 
@@ -342,7 +343,8 @@ describe("coverage", () => {
 describe("fixtures", () => {
   const { db } = createMockApi(); // its own state: the shared mock's db is replaced by every reset()
   const rows: [string, string, unknown][] = [
-    ["Me", "Me", db.me],
+    // As GET /me serves it: the stored user and the claim it derives (0.13.26).
+    ["Me", "Me", { ...db.me, pendingClaim: pendingClaimOf(db) }],
     ["Me.preferences", "Preferences", db.me.preferences],
     ["Me.limits", "Limits", db.me.limits],
     ...Object.values(db.drops).map(
@@ -862,7 +864,11 @@ describe("state-driven answers", () => {
         "POST /me/break": { duration: "24h" },
         "POST /drops/{dropId}/bids": { expectedBidNumber: 1, useFreeToken: false },
         "POST /wallet/topups": { amountSantim: 10000 },
-        "POST /awards/{dropId}/claim": { contactPhone: "+251912345142" },
+        // A phone account types the name it shows at delivery (no KYC name: the sample since F30e).
+        "POST /awards/{dropId}/claim": {
+          contactPhone: "+251912345142",
+          recipientName: "Selam Tesfaye",
+        },
         "POST /support/cases": { category: "OTHER", message: "Hello" },
       })[op as string];
     // The award routes answer an unknown id 403 FORBIDDEN, like any drop that isn't yours (0.11.0, below).
@@ -1254,6 +1260,8 @@ describe("the core loop's 0.13 fixtures (F25)", () => {
     mock.db.wallet = { ...mock.db.wallet, ...account.wallet };
     mock.db.ledger = account.ledger;
     mock.db.me = account.me(mock.db.me);
+    // A new account has won nothing: no claim behind `Me.pendingClaim` (derived from the claims since 0.13.26).
+    for (const dropId of Object.keys(mock.db.claims)) delete mock.db.claims[dropId];
     const ledgerResponse = await send("GET /wallet/ledger");
     await checkAnswer("GET /wallet/ledger", ledgerResponse.clone());
     const walletResponse = await send("GET /wallet");
@@ -1282,5 +1290,14 @@ describe("the core loop's 0.13 fixtures (F25)", () => {
       pendingClaim: null,
       entryFeeAcknowledged: false,
     });
+  });
+
+  it("after a sign-up (the mock's own new account): GET /me and GET /me/drops?tab=active validate (F12d C7)", async () => {
+    const signedUp = await send("POST /auth/signup", anonymous);
+    expect(signedUp.status).toBe(201);
+    const me = await checkAnswer("GET /me", await send("GET /me"));
+    expect(me).toMatchObject({ handle: "Abebe_7", consentRequired: false });
+    const active = await checkAnswer("GET /me/drops", await send("GET /me/drops"));
+    expect(active).toMatchObject({ items: [] });
   });
 });

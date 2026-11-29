@@ -147,19 +147,20 @@ describe("H1 Wallet (F34a AC 1)", () => {
     expect(document.body.textContent).not.toMatch(/912\s?345\s?142/);
   });
 
-  it("Verified by SMS only when Me.verification says SMS (as Me's card): telebirr KYC or none, no line", async () => {
-    // Review S1/C1: drop-backend doesn't send `verification` yet (B22), and a telebirr account isn't SMS-proved.
-    const page = await open((mock) => {
+  it("Verified by SMS only when Me.verification says SMS (as Me's card): a telebirr account has no line", async () => {
+    // A telebirr account (phase 2's login) isn't SMS-proved: its own line stays hidden while that login is off.
+    await open((mock) => {
       mock.db.me.verification = "TELEBIRR_KYC";
     });
     expect(document.body.textContent).toMatch(/\+251\s9••\s•••\s142/);
     expect(screen.queryByText("Verified by SMS")).toBeNull();
-    page.view.unmount();
-    await open((mock) => {
-      delete mock.db.me.verification;
-    });
-    expect(document.body.textContent).toMatch(/\+251\s9••\s•••\s142/);
-    expect(screen.queryByText("Verified by SMS")).toBeNull();
+  });
+
+  it("the own number's mask, never the 2-digit one others may see (0.13.26, rule 9; F30e)", async () => {
+    const page = await open();
+    const text = (document.body.textContent ?? "").replaceAll("\u00a0", " ");
+    expect(text).toContain(page.mock.db.me.phoneMaskedOwn);
+    expect(text).not.toContain(page.mock.db.me.phoneMasked);
   });
 
   it("signed out: no balance at all, never an ETB 0 the server didn't send", async () => {
@@ -169,6 +170,21 @@ describe("H1 Wallet (F34a AC 1)", () => {
     expect(screen.queryByText(/ETB/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Hide balance" })).toBeNull();
     expect(page.mock.log.some((entry) => entry.op === "GET /wallet")).toBe(false);
+  });
+
+  it("Log out from a loaded wallet: the balance card and the own number go with the user, no ETB figure left (F12c money M1)", async () => {
+    // The wallet is a signed-in route: signed out, SessionGate sends the user to A1 and draws nothing of it meanwhile.
+    const page = await open();
+    expect(screen.getByText("ETB 85")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide balance" })).toBeInTheDocument();
+    await act(() => page.session.signOut());
+    await run(1000);
+    expect(page.session.getSnapshot()).toMatchObject({ status: "anonymous" });
+    expect(document.body.textContent).not.toMatch(/ETB/);
+    expect(screen.queryByText("Balance")).toBeNull();
+    expect(screen.queryByText("Demo money")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hide balance" })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/\+251/);
   });
 
   it("Recent: the newest 3 rows, folded as on H2, and See all opens the history", async () => {

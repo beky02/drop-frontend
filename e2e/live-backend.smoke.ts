@@ -399,6 +399,44 @@ test("F33: the same number logs in again in the app, then logs out from Me", asy
   await other.close();
 });
 
+test("F30e: Me on drop-backend (0.13.26) — the new phone account's own mask and Verified by SMS; GET /me's four fields", async ({
+  page,
+  request,
+}) => {
+  const copy = MESSAGES.en;
+  const me = await request.get(`${API}/me`, { headers: auth() });
+  expect(me.status()).toBe(200);
+  const profile = await me.json();
+  // The own mask: the number's first digit and its last 3 (O15), never the number (rule 9).
+  expect(profile.phoneMaskedOwn).toBe(`+251 ${PHONE[4]}•• ••• ${PHONE.slice(-3)}`);
+  expect(profile.verification).toBe("SMS"); // made by sign-up
+  expect(profile.pendingClaim).toBeNull(); // nothing won yet
+  // Never renamed: allowed now, the time of this answer (not in the future).
+  expect(Date.parse(profile.handleChangeableAt)).toBeLessThanOrEqual(Date.now() + 60_000);
+  expect(JSON.stringify(profile)).not.toContain(PHONE.slice(4));
+  await page.addInitScript(
+    (value) => {
+      if (!window.sessionStorage.getItem("drop.session")) {
+        window.sessionStorage.setItem("drop.session", value);
+      }
+    },
+    JSON.stringify({
+      accessToken: run.accessToken,
+      refreshToken: run.refreshToken,
+      consentRequired: false,
+    }),
+  );
+  await page.goto("/me/");
+  const card = page.locator("section").filter({ hasText: HANDLE }).first();
+  await expect(card).toContainText(profile.phoneMaskedOwn.replaceAll(" ", "\u00a0"));
+  await expect(card).toContainText(copy.me.verification);
+  // No full number anywhere on Me, spaced or in local form (rule 9; review SEC1).
+  expect(await page.locator("body").innerText()).not.toMatch(
+    /\+?251\s?[79](?:\s?\d){8}|\b0[79](?:\s?\d){8}\b/,
+  );
+  console.log(`Me shows ${profile.phoneMaskedOwn} and "${copy.me.verification}" from drop-backend`);
+});
+
 test("F30c: the new account renames itself in the app's sheet — the check, Save, the server's nickname on the card; a replay is the stored 200, and the next rename is too soon", async ({
   page,
   request,
@@ -945,8 +983,8 @@ test("F34a: H1 and H2 on drop-backend — the new account's balance from GET /wa
   };
   const me = (await (await request.get(`${API}/me`, { headers: auth() })).json()) as {
     phoneMasked?: string | null;
-    phoneMaskedOwn?: string | null;
-    verification?: string | null;
+    phoneMaskedOwn: string; // required since 0.13.26 (B22d)
+    verification: "SMS" | "TELEBIRR_KYC";
   };
   const ledger = (await (
     await request.get(`${API}/wallet/ledger`, { headers: auth() })
@@ -973,11 +1011,10 @@ test("F34a: H1 and H2 on drop-backend — the new account's balance from GET /wa
   await expect(
     page.locator("p").filter({ hasText: copy.wallet.balance }).getByText(copy.wallet.demo),
   ).toBeVisible();
-  const mask = me.phoneMaskedOwn ?? me.phoneMasked;
-  if (mask) await expect(page.getByText(mask)).toBeVisible();
-  await expect(page.getByText(copy.wallet.verification)).toHaveCount(
-    me.verification === "SMS" ? 1 : 0,
-  );
+  // The own number's mask (0.13.26), as the wallet shows it; the sign-up account is SMS-proved (review S2).
+  await expect(page.getByText(me.phoneMaskedOwn)).toBeVisible();
+  expect(me.verification).toBe("SMS");
+  await expect(page.getByText(copy.wallet.verification)).toHaveCount(1);
   await expect(page.getByRole("heading", { name: copy.wallet.recent })).toBeVisible();
   expect(await page.locator("body").innerText()).not.toContain(PHONE.slice(4));
 

@@ -237,6 +237,10 @@ describe("before consent (plan C3)", () => {
     await settle(app);
     expect(sentPaths(app)).not.toContain("/me/preferences");
 
+    // The server has the consent too (POST /me/consent): since 0.13.26 a locale change needs it (F30e).
+
+    mock.db.me.consentVersion = mock.db.me.currentConsentVersion;
+
     act(() => app.session.markConsented());
     await waitFor(() => expect(patches()).toHaveLength(1));
     expect(patches()[0]?.body).toEqual({ locale: "en" });
@@ -251,6 +255,8 @@ describe("before consent (plan C3)", () => {
     mock.db.me.consentVersion = null;
     const { app } = await open();
     await meAnswered();
+    // The server has the consent too (POST /me/consent): since 0.13.26 a locale change needs it (F30e).
+    mock.db.me.consentVersion = mock.db.me.currentConsentVersion;
     act(() => app.session.markConsented());
     await settle(app);
     expect(sentPaths(app)).not.toContain("/me/preferences");
@@ -262,6 +268,10 @@ describe("before consent (plan C3)", () => {
     await meAnswered();
     fireEvent.click(screen.getByRole("button", { name: "en" }));
     mock.use("preferences:NETWORK", { once: true });
+
+    // The server has the consent too (POST /me/consent): since 0.13.26 a locale change needs it (F30e).
+
+    mock.db.me.consentVersion = mock.db.me.currentConsentVersion;
 
     act(() => app.session.markConsented());
     await waitFor(() => expect(patches()).toHaveLength(1));
@@ -303,6 +313,8 @@ describe("before consent (plan C3)", () => {
       }),
     );
     expect(sentPaths(app)).not.toContain("/me/preferences");
+    // The server has the consent too (POST /me/consent): since 0.13.26 a locale change needs it (F30e).
+    mock.db.me.consentVersion = mock.db.me.currentConsentVersion;
     act(() => app.session.markConsented());
     await waitFor(() => expect(patches()).toHaveLength(1));
     expect(patches()[0]?.body).toEqual({ locale: "en" });
@@ -354,6 +366,10 @@ describe("English is the default (ADR-F08)", () => {
     expect(heading()).toBe("Almost there…");
     expect(patches()).toHaveLength(0);
 
+    // The server has the consent too (POST /me/consent): since 0.13.26 a locale change needs it (F30e).
+
+    mock.db.me.consentVersion = mock.db.me.currentConsentVersion;
+
     act(() => app.session.markConsented());
     await waitFor(() => expect(mock.db.me.preferences.locale).toBe("en"));
     await meAnswered(2);
@@ -370,6 +386,10 @@ describe("English is the default (ADR-F08)", () => {
     await meAnswered();
     expect(heading()).toBe("Almost there…");
 
+    // The server has the consent too (POST /me/consent): since 0.13.26 a locale change needs it (F30e).
+
+    mock.db.me.consentVersion = mock.db.me.currentConsentVersion;
+
     act(() => app.session.markConsented());
     await settle(app);
     expect(heading()).toBe("Almost there…");
@@ -380,6 +400,10 @@ describe("English is the default (ADR-F08)", () => {
     mock.db.me.consentVersion = "2026-01-01";
     const { app } = await open();
     await waitFor(() => expect(heading()).toBe("ሊጠናቀቅ ነው…"));
+
+    // The server has the consent too (POST /me/consent): since 0.13.26 a locale change needs it (F30e).
+
+    mock.db.me.consentVersion = mock.db.me.currentConsentVersion;
 
     act(() => app.session.markConsented());
     await settle(app);
@@ -397,6 +421,10 @@ describe("English is the default (ADR-F08)", () => {
     await meAnswered();
     await settle(app);
     expect(heading()).toBe("Almost there…");
+
+    // The server has the consent too (POST /me/consent): since 0.13.26 a locale change needs it (F30e).
+
+    mock.db.me.consentVersion = mock.db.me.currentConsentVersion;
 
     act(() => app.session.markConsented());
     await waitFor(() => expect(mock.db.me.preferences.locale).toBe("en"));

@@ -48,7 +48,7 @@
     "footPay": "ከDROP ቀሪ ሂሳብዎ ይከፈላል",
     "moved": "ከ{from} ተላልፏል። እንደገና ቢተላለፍ መግቢያዎ ለአዲሱ ሰዓት ይቆያል፤ አይመለስም።",
     "fromValue": "{balance} → {after}",
-    "duringValue": "{minBid}–{maxBid} · ቢበዛ {maxSpend}",
+    "duringValue": "{minBid}–{maxBid} · ቢበዛ {maxSpend}",
     "maxL": "ይህ ጨረታ ቢበዛ የሚያስወጣዎት",
     "demoLow": "የሙከራ ቀሪ ሂሳብዎ አልቋል። ተጨማሪ ለማግኘት የDROP ቡድንን ይጠይቁ።",
     "flagOff": "መጫረት አሁን ጠፍቷል።",
@@ -59,7 +59,11 @@
     "limitV": "ከ{limit} {spent} ተጠቅመዋል",
     "limitOk": "ለዚህ ጨረታ በቂ ቀሪ አለ (ቢበዛ {maxSpend})",
     "toastTitle": "ገብተዋል።",
-    "toastBody": "የ{entry} መግቢያ ተከፍሏል። ሲዘጋጁ ይጫረቱን ይንኩ።"
+    "toastBody": "የ{entry} መግቢያ ተከፍሏል። ሲዘጋጁ ይጫረቱን ይንኩ።",
+    "free": "ነፃ",
+    "payFree": "ይቀላቀሉ · ነፃ",
+    "payLiveFree": "ቀጥታውን ይቀላቀሉ · ነፃ",
+    "toastFree": "መቀላቀል ነፃ ነው። ሲዘጋጁ ይጫረቱን ይንኩ።"
   },
   "joined": {
     "title": "ገብተዋል!",
@@ -70,6 +74,7 @@
     "balNow": "አሁን ያለዎት",
     "toWaiting": "ወደ መጠባበቂያ ክፍል",
     "other": "ሌሎች ጨረታዎች",
-    "invite": "ጓደኛ ይጋብዙ"
+    "invite": "ጓደኛ ይጋብዙ",
+    "entryFreeL": "መግቢያ"
   }
 }

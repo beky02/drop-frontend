@@ -35,6 +35,7 @@ import { LedgerRowView } from "../transactions/components/ledger-row";
 import { ReceiptIcon } from "../transactions/components/receipt-icon";
 import { groupLedger } from "../transactions/ledger-groups";
 import { useBalanceText } from "./balance-text";
+import { BackLink } from "../../lib/back";
 
 export interface WalletDeps {
   api?: ApiClient;
@@ -75,7 +76,8 @@ export function WalletScreen({ api = appApi, session = appSession }: WalletDeps)
         <GenericError onRetry={retry} busy={wallet.isFetching} />
       );
   } else {
-    const mask = me.data ? (me.data.phoneMaskedOwn ?? me.data.phoneMasked) : null;
+    // The own number's mask (0.13.26), never the one others may see (rule 9).
+    const mask = me.data?.phoneMaskedOwn ?? null;
     // Only what the server says proved the account (Me's card, F30 review S3): no line without it.
     const bySms = me.data?.verification === "SMS";
     const rows = groupLedger(ledger.data?.pages[0]?.items ?? [])
@@ -127,7 +129,7 @@ export function WalletScreen({ api = appApi, session = appSession }: WalletDeps)
   }
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
-      <BackBar title={t("title")} backTo="/me/" Link={ShellLink} />
+      <BackBar title={t("title")} backTo="/me/" Link={BackLink} />
       <main className="flex flex-col gap-s-5 px-page-x pt-s-2 pb-s-10">{body}</main>
     </div>
   );

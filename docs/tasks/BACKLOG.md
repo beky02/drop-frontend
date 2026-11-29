@@ -14,6 +14,13 @@ passes after it. Not reviewed again is not the same as passed review. Before rea
 **one combined review pass** over these areas: money, live-clock and security reviewers on the files these fixes
 touch. Proposed for F12. Not decided yet.
 
+**Re-reviewed (29 Nov 2026): F12a and F12c.** Every row above, through F40, was re-reviewed on main's code by the
+money, live-clock, quality, security, contract (and design) reviewers: each original BLOCKER and MAJOR still holds, no
+longer applies, or its code is gone; 10 rows closed on proof; none regressed. The verdicts, file:line and guarding test
+per row are in `docs/tasks/F12a/report.md` and `docs/tasks/F12c/report.md`; their MINORs are F12d. Drift corrected by
+F12a: F32a's 298e81a changed app files too (not mock-sample only); F29b's fix is 51f2c6d (01690dd is the report);
+F33's fixes are 01c9908..6f4f609; F34c's are ef859df..fe28d2e. **Still not re-reviewed: the rows after this note.**
+
 | Task | Review pass on | Verdicts then | Fixes not re-reviewed |
 | --- | --- | --- | --- |
 | F04d | `f5229fa` | money FAIL (2 blockers), security not cleared | everything after `f5229fa` |
@@ -66,6 +73,11 @@ touch. Proposed for F12. Not decided yet.
 | F30d | the six-reviewer panel | MAJORs L1 (an old deadline called a running drop "ended"), M1 (a PAUSED row resumed on the socket kept Bid back at 0:00), Q1 (overdue tests ran with a zero clock offset), D1 (the am cancelled chip wrapped) | `06dd9f1` and after, each proven red then green; not re-reviewed. Re-review: live-clock and money on `features/my-drops/use-overdue.ts` |
 | F36 | spec, quality, design-match (+ part 1's panel) | part 1: 4 MAJORs; part 2: MINORs only | the commits after each panel on `task/F36-acceptance` (to b7fc2ca), each proven red then green; not re-reviewed. Re-review: quality on the V1 removal (`packages/ui`, the unused-key check), design on the renamed live-room landmark and the 22 px state paragraphs |
 | fix auth-retry 0.13.25 | none (a contract follow-up) | the auth mocks' replay per 0.13.25 (a same-key retry after a success mints anew; a 503'd verify counts as a check) | `fix/auth-retry-0.13.25` (merged dda8f10, with F36's fresh sign-up account kept); never reviewed. Re-review: contract on `packages/api/src/mocks/areas/auth/**` |
+| F40 | spec, quality, security | security MINORs (a refused push counted as a page to go back to; the sheet removal's URL) and the panel's others | the commits after the panel on `task/F40-back` (to fa851b4), each proven red then green; not re-reviewed. Re-review: quality and security on `apps/miniapp/src/lib/back*` and the BackBar |
+| F12a | the re-review itself | new MAJORs L1 (the room's resync after a second lobby answer spun forever), Q1 (the config gate's reload loop when the WebView drops the write) | `task/F12-rereview` (merged 6118a19), each proven red then green; not re-reviewed. Re-review: live-clock on `features/live/room-screen.tsx`, quality on `src/config/**` |
+| F12c | the free-entry pass (design, money) | money MAJOR (the result screen still showed "ETB 0") | the free-entry lines across detail, join, wait, result (merged 2099150), each proven red then green; not re-reviewed. Re-review: money on the free-entry branches |
+| F12d | spec, quality, live-clock, contract | MINORs only | `task/F12d-minors` (merged 7e66987), each proven red then green; not re-reviewed. Re-review: live-clock on the silent-socket "ended" latch, quality on the per-part room boundaries |
+| F30e | security, contract, spec, quality | quality MAJOR (the rename sheet judged "allowed now" by the phone's clock) | the commits after the panel on `task/F30e-me-live` (to d0e5c32), each proven red then green; not re-reviewed. Re-review: quality on `features/me/components/handle-sheet*`, contract on the mock "me" area |
 
 ## 2. Waiting on someone outside this repo
 
@@ -226,6 +238,13 @@ touch. Proposed for F12. Not decided yet.
 
 ## 3. Contracts
 
+- [x] **→ F30e: sync 0.13.26** (done, merged 6774cc2) (drop-backend main 1cfb168, B22d part 1): `Me` gains `phoneMaskedOwn`, `verification`,
+  `pendingClaim`, `handleChangeableAt` (required); `PATCH /me/preferences` opt-outs without consent, order 422 → 403 →
+  429. B22e (stats, onboarding, homeChecklistHidden) and B22f (CLAIM_UPDATE, DEMO_CREDIT) still to come.
+- [ ] **Ops / telebirr, for F39's CSP (29 Nov 2026):** the production and staging values of `DROP_IMAGE_ORIGINS` (the
+  product images' host), `DROP_WS_ORIGIN` (assumed `wss://api.drop.et`, the API's host) and `DROP_FRAME_ANCESTORS`
+  (does telebirr's WebView load the page top level, `'none'`, or frame it, and from which origin: drop-backend's
+  `docs/telebirr.md` Q7, unanswered). F39 templates them; the deploy must set each.
 - [ ] **drop-backend B23 (F36's acceptance §5, §9):** the share card's link-preview image and the `/d/<code>` web page
   (og: meta on the share page) are drop-backend's, not the app's.
 - [x] **→ lane A after F30d: sync 0.13.25 + the sign-in retry check** (done: `fix/auth-retry-0.13.25` merged dda8f10; A3/A4 already followed it, six pin tests; the auth mocks changed) (drop-backend main cda591f, B21h part A; wording
@@ -587,7 +606,7 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
 - [ ] **Every V2 screen task (the PM) —** V1 folders sit beside handoff folders for one screen (`detail`/`dropDetail`,
   `how`/`howItWorks`, `wait`/`waitingRoom`, `live`/`liveRoom`, `claim`/`claimConfirm`/`claimStatus`, `settings`/`me`):
   each plan says which it fills and when the V1 one goes (`F21b` a11y-i18n note).
-- [ ] **F04g — delete the unrouted V1 Detail** (`features/drop/{detail-screen,detail-content}.tsx`, `features/join/join-sheets.tsx`,
+- [ ] **F04g — delete the unrouted V1 Detail** (and `useV1DropId` with it, F12d) (`features/drop/{detail-screen,detail-content}.tsx`, `features/join/join-sheets.tsx`,
   `use-share.ts`, `drop-badge.tsx`, `use-sms-reminders.ts`) once its 158 money tests (join 47, kept-order 53,
   money-actions 29, detail 22, refresh-handover 7: the top-up-then-join with the original key, rule 5) move to V2's
   top-up path; with it go the 8 V1 ui components only it keeps (ActionBar, FeeTable, PhaseBadge, ProductPhoto,
@@ -596,6 +615,12 @@ Fixes `175405a` are in §1; the owner accepted AC3's +2 kB (26 Nov 2026). F21d's
   checks width only today.
 - [x] **06-acceptance §3's 1-minute reminder:** out (the owner, 29 Nov 2026); the contract has one in-app DROP_STARTING
   at 15–10 min and one SMS at T−15.
+- [ ] **F30e's follow-ups (30 Nov 2026, `docs/tasks/F30e/report.md`):** the mock's reused-key check comes before the body
+  and the consent (`respond.ts` `serve()`), where the server checks the key last (C1); `e2e/acceptance.spec.ts` still sets
+  `me.displayName = null` (now the default, harmless).
+- [ ] **F12d's follow-ups (29 Nov 2026, `docs/tasks/F12d/report.md`):** `useV1DropId` goes with the unrouted V1 Detail
+  (F04g); a screenshot state for the room's Try again; the no-break space in the shared date formatter; Detail's clock
+  from the drop read before the first pong; re-run the new sign-up contract check after the 0.13.26 sync (F30e).
 - [ ] **F36's follow-ups (29 Nov 2026, `docs/tasks/F36/report.md` "For the PM"):** the `?id=` fallback's removal (`code`
   required since 0.13.23; rooms' links, ~40 e2e and already-shared links still use `?id=`, over an hour); the nginx CSP
   (SEC1); one sign-in-and-back link helper (Q7); the mock join setting `onboarding.dropJoined` (C5); the join sheet's

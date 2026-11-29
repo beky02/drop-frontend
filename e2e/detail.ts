@@ -34,8 +34,10 @@ export const DETAIL_STATES = [
   "offline",
   "prices",
   "prices-error",
+  // A free entry says Free, never "ETB 0" (the owner, 29 Nov 2026; F12c).
+  "free",
 ] as const;
-export const JOIN_STATES = ["tick", "pay", "live", "closed", "ack", "failed"] as const;
+export const JOIN_STATES = ["tick", "pay", "live", "closed", "ack", "failed", "free"] as const;
 /** C4 with drop alerts off and on (`Preferences.smsReminders`, F27c AC 1). */
 export const JOINED_STATES = ["sms-off", "sms-on"] as const;
 export type DetailState = (typeof DETAIL_STATES)[number];
@@ -54,7 +56,8 @@ type Setup =
   | "moved-joined"
   | "prices-error"
   | "unacknowledged"
-  | "sms";
+  | "sms"
+  | "free";
 
 type Socket = "lobby" | "room" | "final" | "paused" | "none";
 
@@ -131,6 +134,10 @@ async function openDetail(
       if (setup === "prices-error") tv.maxSpendSantim += 100;
       if (setup === "unacknowledged") db.me.entryFeeAcknowledged = false;
       if (setup === "sms") db.me.preferences.smsReminders = true;
+      if (setup === "free") {
+        tv.maxSpendSantim -= tv.entryFeeSantim; // the worst case without the entry
+        tv.entryFeeSantim = 0;
+      }
     },
     { setup, ids: FIXTURE_IDS },
   );
@@ -185,7 +192,10 @@ export async function reachDetailState(page: Page, locale: Locale, state: Detail
       ? state
       : state === "live-final"
         ? "live"
-        : state === "moved" || state === "moved-joined" || state === "prices-error"
+        : state === "moved" ||
+            state === "moved-joined" ||
+            state === "prices-error" ||
+            state === "free"
           ? state
           : "none";
   const query = state === "prices" || state === "prices-error" ? "&sheet=prices" : "";
@@ -226,7 +236,7 @@ export async function reachJoinState(page: Page, locale: Locale, state: JoinStat
   await openDetail(page, locale, ctx, {
     id: live ? galaxy : lgTv,
     query: "&sheet=join",
-    setup: live ? "live" : state === "tick" ? "unacknowledged" : "none",
+    setup: live ? "live" : state === "tick" ? "unacknowledged" : state === "free" ? "free" : "none",
     scenarios,
     socket: live ? "lobby" : "none",
   });

@@ -175,7 +175,8 @@ export function NotificationRow({
   const t = useT("notifications");
   const dateLine = useDateLine();
   const view = useNoticeView()(notice, nowMs);
-  const time = dateLine(notice.createdAt, nowMs);
+  // The time and its day part on one line ("8:57 ከሰዓት", F12c D1): a no-break space between them.
+  const time = dateLine(notice.createdAt, nowMs).replace(/(\d{1,2}:\d{2}) /g, "$1\u00a0");
   const unread = notice.readAt === null;
   const body = (
     <>

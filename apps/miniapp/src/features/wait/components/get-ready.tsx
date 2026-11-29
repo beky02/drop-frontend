@@ -10,6 +10,7 @@ import { CheckIcon, noBreak } from "@drop/ui";
 import { Button } from "@drop/ui/kit";
 import type { ReactNode } from "react";
 import type { Readiness } from "../readiness";
+import { isFreeEntry } from "../../join/entry-label";
 
 type Tone = "ok" | "warn" | "info";
 
@@ -161,7 +162,9 @@ export function GetReady({
         <ul className="flex flex-col">
           {entryPaidSantim !== null ? (
             <Row id="entry" tone="ok">
-              {t("c.0", { entry: etb(entryPaidSantim) })}
+              {isFreeEntry(entryPaidSantim)
+                ? t("entryFree")
+                : t("c.0", { entry: etb(entryPaidSantim) })}
             </Row>
           ) : null}
           {coverRow}

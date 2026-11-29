@@ -20,5 +20,6 @@
   "yours": "Your result",
   "notThis": "Not this time",
   "next": "See next drops",
-  "problemSub": "We copy the code {code} for you and open support."
+  "problemSub": "We copy the code {code} for you and open support.",
+  "cardFootFree": "{bids, plural, one {# bid} other {# bids}} · {totalBids, plural, one {# bid} other {# bids}} from {people, plural, one {# person} other {# people}}"
 }

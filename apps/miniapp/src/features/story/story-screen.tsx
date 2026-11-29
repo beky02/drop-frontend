@@ -12,6 +12,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, type MouseEvent } from "react";
 import { FALLBACK_TERMS, useHeldDefaultDrop } from "../practice/practice-terms";
 import { STORIES, storyOf, type StoryId } from "./stories";
+import { useBack } from "../../lib/back";
 
 const HOME = "/";
 
@@ -49,8 +50,8 @@ export function StoryScreen({ id }: { id: StoryId }) {
   const hot = phases.find((phase) => phase.kind === "HOT");
   const time = hot ? formatCountdown(hot.resetS * 1000) : null;
 
-  /** Back to the page the story was opened from, else Home (opened straight from a link). */
-  const close = () => (window.history.length > 1 ? router.back() : router.push(HOME));
+  /** Back to the page the story was opened from in this visit, else Home (opened straight from a link; F40). */
+  const close = useBack(HOME);
   const go = (step: 1 | -1) => {
     const next = STORIES[index + step];
     if (next) router.replace(`/story/?id=${next}`);

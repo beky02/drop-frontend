@@ -30,6 +30,7 @@ import { ReportSheet, type Category, type ReportForm } from "./report-sheet";
 import { chatHref, telHref } from "./support-links";
 import { useReport } from "./use-report";
 import { useReportDrop, type ReportDrop } from "./use-report-drop";
+import { BackLink } from "../../lib/back";
 
 export interface HelpDeps {
   api?: ApiClient;
@@ -92,7 +93,7 @@ export function HelpScreen({
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
-      <BackBar title={t("title")} backTo="/me/" Link={ShellLink} />
+      <BackBar title={t("title")} backTo="/me/" Link={BackLink} />
       <main className="flex flex-1 flex-col gap-s-4 px-page-x pt-s-2 pb-s-8">
         <SearchField
           value={query}

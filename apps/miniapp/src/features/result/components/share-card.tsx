@@ -7,6 +7,7 @@
 import { useFormatEtb, useT } from "@drop/i18n";
 import { noBreak } from "@drop/ui";
 import { CopyIcon, MaskedPhone, avatarInitial } from "@drop/ui/kit";
+import { isFreeEntry } from "../../join/entry-label";
 
 export interface ShareCardData {
   code: string | null;
@@ -109,12 +110,18 @@ export function ShareCard({ data, onCopy }: { data: ShareCardData; onCopy: (() =
       </dl>
       {data.winnerBidsUsed !== null && data.bidderCount !== null ? (
         <p data-card-foot className="mt-s-4 text-micro text-text-3">
-          {t("cardFoot", {
-            bids: data.winnerBidsUsed,
-            entry: etb(data.entryFeeSantim),
-            totalBids: data.totalBids,
-            people: data.bidderCount,
-          })}
+          {isFreeEntry(data.entryFeeSantim)
+            ? t("cardFootFree", {
+                bids: data.winnerBidsUsed,
+                totalBids: data.totalBids,
+                people: data.bidderCount,
+              })
+            : t("cardFoot", {
+                bids: data.winnerBidsUsed,
+                entry: etb(data.entryFeeSantim),
+                totalBids: data.totalBids,
+                people: data.bidderCount,
+              })}
         </p>
       ) : null}
       {onCopy ? (

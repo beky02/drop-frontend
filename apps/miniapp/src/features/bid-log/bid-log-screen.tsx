@@ -37,6 +37,8 @@ import { useDropId } from "../../lib/use-drop-id";
 import { useSettledSession } from "../../lib/use-settled-session";
 import { ShellLink } from "../../shell/shell-link";
 import { winningResetSeconds } from "./end-note";
+import { BackLink } from "../../lib/back";
+import { DropLookupError } from "../../components/drop-lookup-error";
 
 export interface BidLogDeps {
   api?: ApiClient;
@@ -71,7 +73,7 @@ function BidLogFromUrl({ api = appApi, session = appSession }: BidLogDeps) {
   if (drop.kind === "error") {
     return (
       <Shell back="/drops/">
-        <GenericError onRetry={drop.retry} busy={false} />
+        <DropLookupError drop={drop} />
       </Shell>
     );
   }
@@ -84,7 +86,7 @@ function Shell({ back, children }: { back: `/${string}`; children: ReactNode }) 
   const t = useT("bidLog");
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col bg-paper">
-      <BackBar title={t("title")} backTo={back} Link={ShellLink} />
+      <BackBar title={t("title")} backTo={back} Link={BackLink} />
       <div className="flex flex-col gap-s-4 px-page-x pt-s-2 pb-s-9">{children}</div>
     </main>
   );

@@ -82,6 +82,14 @@ describe("A3 (F33 AC 4)", () => {
     );
   });
 
+  it("signed in: an older sign-up's token is dropped (it is nobody's now; F33 SEC1, F12a SEC2)", async () => {
+    signupTokenHolder.set("mock-signup-older");
+    const { session } = await open();
+    type(MOCK_OTP_CODE);
+    await waitFor(() => expect(session.getSnapshot().status).toBe("signed-in"));
+    expect(signupTokenHolder.get()).toBeNull();
+  });
+
   it("a new number gets a sign-up token, kept in memory only, and goes to A4", async () => {
     await open(NEW_NUMBER);
     type(MOCK_OTP_CODE);

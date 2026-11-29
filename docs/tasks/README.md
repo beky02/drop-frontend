@@ -68,6 +68,30 @@ Owner's notes:
   a live join stays on Detail instead of opening the room).** Lane A fixes it on `fix/live-joined-toast` before F33. Lane A rolls on to F33 (the spec said lane B; lane B has F34b, F34c).
 - **PM, 29 Nov 2026 (contract 0.13.25):** `fix/auth-retry-0.13.25` merged into local main dda8f10 (not pushed), `pnpm check`
   green; A3/A4 already followed 0.13.25's retry rule (six pin tests), the auth mocks now do. Lane A starts F12.
+- **PM, 30 Nov 2026 (F30e):** merged into local main 6774cc2 (not pushed), contract **0.13.26**, `pnpm check` green; its final
+  verify passed, the real-backend smoke 19/19. Lane B resumes F39; lane A merges main for F41's `features/me` callers.
+- **PM, 29 Nov 2026 (F12d):** merged into local main 7e66987 (not pushed), `pnpm check` green; its final verify passed (static
+  910, live 31). The re-review's MINORs: real bugs and test gaps fixed, the rest closed with reasons. Lane A goes on to F41
+  (links by code, one busy-retry helper); F12b waits for the owner's phone and telebirr.
+- **Owner's notes (29 Nov 2026, F30e):** the terms screen stays before Me even though drop-backend now allows the
+  opt-outs without consent (no gate change). PM: the mock's sample user is a phone account (`SMS`, no KYC name).
+- **PM, 29 Nov 2026 (F12c):** merged into local main 2099150 (not pushed), `pnpm check` green; its final verify passed with
+  F40 in (static 910, live 31, no flaky; largest route 284 kB). §1 is re-reviewed through F40 (note at its top). A free
+  entry says "Free" everywhere (12 owner-approved lines). Lane A goes on to F12d (the MINORs), then F12b (the owner's
+  phone and telebirr).
+- **PM, 29 Nov 2026 (F40):** merged into local main 3cb9e54 (not pushed), `pnpm check` green; its final verify passed
+  first try. Walked in the browser pane on main: all 11 wrong trips now land on the screen they came from, the 4 right
+  ones still do, Detail opened first falls back to Home, and the phone's Back after a join shows Detail with no sheet.
+  Lane B goes on to F30e (Me, sync 0.13.26), then F39.
+- **Owner's notes (29 Nov 2026, F12a):** a free entry says "Free" (`ነፃ`) wherever its fee shows: Detail, the join sheet,
+  its toast and the waiting room too, like the cards; lane A drafts each line from the approved "Join · Free" for the
+  owner. F12b (devices, telebirr UAT) no longer waits for F11.
+- **PM, 29 Nov 2026 (F12a):** merged into local main 6118a19 (not pushed), `pnpm check` green; its final verify passed
+  (static 880, live 31). Every original BLOCKER and MAJOR fix still holds; new L1 (the room's resync, retries at 1, 2,
+  4 s) and Q1 (the config gate's reload) fixed, not re-reviewed. 10 §1 rows close on proof; 28 go to F12c.
+- **Owner's bug (29 Nov 2026):** "the route when clicking back sends you to different screens". The PM checked it in
+  the browser pane: every in-app Back is a fixed path (11 wrong trips, table in F40's spec). F40 fixes it first in
+  lane B; F39 waits behind it.
 - **Owner's notes (29 Nov 2026, lane B):** "Yes, start it": lane B takes F39, the release gaps F36 couldn't prove (no
   cut-off text, the CSP and security headers, the States board). The `?id=` removal and the shared busy-503 helper
   follow F12's re-review.
@@ -239,7 +263,11 @@ Owner's notes:
 | [F10c](F10c/spec.md) | Split from F10: the wallet (F1) (superseded by F34, V2 wallet) | F1 | F07b, F10a | superseded |
 | [F10d](F10d/spec.md) | Split from F10b: Help and Report a problem (superseded by F34, V2 help) | F6 | F10b | superseded |
 | [F11](F11/spec.md) | Admin app (**on hold until the mini-app is finished**, the owner; its split F11a–F11f and drafts in `F11/parked/`) | — | F01, F03a | blocked |
-| [F12](F12/spec.md) | Hardening (the combined re-review of BACKLOG §1 first, lane A; devices and telebirr UAT after F11) | all | all | in_progress |
+| [F12](F12/spec.md) | Hardening (split: F12a done, F12c, F12b) | all | all | in_progress |
+| [F12a](F12a/spec.md) | The combined re-review of BACKLOG §1's BLOCKER fixes (all still hold; two new MAJORs fixed) | — | F36 | done |
+| [F12c](F12c/spec.md) | The re-review's later pass (28 §1 rows hold) and "Free" for a free entry everywhere | — | F12a | done |
+| [F12d](F12d/spec.md) | The re-review's MINORs (F12a, F12c and the free-entry pass) | — | F12c | done |
+| [F12b](F12b/spec.md) | Devices, telebirr UAT and the real-backend journeys (the owner's phone and telebirr) | all | F12a, F12c | todo |
 | [F13](F13/spec.md) | Paid bids only: remove free bids from the mini-app | A2, C1, C3, C5 | F06d, F06g | done |
 | [F14](F14/spec.md) | Join a drop while it is live (superseded by F27, join while live, and F28, into the room; request 019 accepted into 0.13.0) | A2, A3, A4, A4b, G5 | F13, F04b, F06a, F07a | superseded |
 | [F20](F20/spec.md) | Storybook out, one screen-quality check, lanes made safe (F20a–F20e done; F20f dropped) | — | — | done |
@@ -285,6 +313,7 @@ Owner's notes:
 | [F30b](F30b/spec.md) | My drops (G2) and the handle change | — | F30a, F23b | done |
 | [F30c](F30c/spec.md) | The handle change (split from F30b) | — | F30b | done |
 | [F30d](F30d/spec.md) | My drops and Home's Your drops on the real backend (contract 0.13.24, request 021 synced) | V2MyDrops, V2MyDropsFinished, V2MyDropsEmpty | F30b, F25b | done |
+| [F30e](F30e/spec.md) | Me on the real backend (contract 0.13.26: own mask, verification, pending claim by status, rename date) | V2Me, V2MeStates, V2MeStatesEN | F30d, F40 | done |
 | [F31](F31/spec.md) | Bid log, share sheet, Winners (F31a, F31b done) | A8BidLog, V2Share, V2Winners | F27, F29 | done |
 | [F31a](F31a/spec.md) | Bid log (G5) and Winners (G3) | — | F27, F29 | done |
 | [F31b](F31b/spec.md) | Share sheet (G6) and the join tick by entryFeeAcknowledged (contract 0.13.21) | — | F31a | done |
@@ -304,6 +333,8 @@ Owner's notes:
 | [F37](F37/spec.md) | Clock without a hard stop (with B26's golden patch) | — | F23 | done |
 | [F38](F38/spec.md) | Storybook out, its 119 story states as component tests (am, en) | — | F35 | done |
 | [F39](F39/spec.md) | Release gaps: no cut-off text (§8), the web server's security headers, the states against the States board (lane B) | States | F36 | in_progress |
+| [F40](F40/spec.md) | Back goes where you came from (the owner's bug; checked in the browser after the merge) | — | F36 | done |
+| [F41](F41/spec.md) | Links by code only (old `?id=` links still land) and one busy-retry helper (lane A) | — | F12d, F40 | in_progress |
 
 ## Backlog
 

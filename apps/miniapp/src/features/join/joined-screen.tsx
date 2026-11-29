@@ -36,6 +36,8 @@ import { useSettledSession } from "../../lib/use-settled-session";
 import { shareLinkFor } from "../share/share-link";
 import { ShareSheet } from "../share/share-sheet";
 import { remindsBeforeStart } from "./sms-reminder";
+import { isFreeEntry } from "./entry-label";
+import { DropLookupError } from "../../components/drop-lookup-error";
 
 export interface JoinedDeps {
   api?: ApiClient;
@@ -64,7 +66,7 @@ function JoinedFromUrl({ api = appApi, session = appSession }: JoinedDeps) {
     case "error":
       return (
         <Page>
-          <States state="offline" onRetry={drop.retry} retryBusy={false} />
+          <DropLookupError drop={drop} />
         </Page>
       );
     case "none":
@@ -276,10 +278,10 @@ function Joined({
           </div>
           <StartsIn startAt={drop.startAt} offset={offset} />
           <div className="flex flex-col gap-s-5 border-t border-line-soft pt-s-4 text-caption tabular-nums">
-            <Row label={t("joined.paidL")}>
+            <Row label={isFreeEntry(entryPaidSantim) ? t("joined.entryFreeL") : t("joined.paidL")}>
               <span className="inline-flex items-center gap-s-1 font-bold text-green-text">
                 <CheckIcon className="size-3.5" aria-hidden="true" />
-                {etb(entryPaidSantim)}
+                {isFreeEntry(entryPaidSantim) ? t("sheet.free") : etb(entryPaidSantim)}
               </span>
             </Row>
             <Row label={t("joined.balNow")}>
