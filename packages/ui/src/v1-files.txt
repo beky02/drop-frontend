@@ -15,9 +15,6 @@ apps/miniapp/app/page.tsx
 apps/miniapp/app/practice/page.tsx
 apps/miniapp/app/providers.test.tsx
 apps/miniapp/app/providers.tsx
-apps/miniapp/app/settings/fairness/page.tsx
-apps/miniapp/app/settings/help/page.tsx
-apps/miniapp/app/settings/how/page.tsx
 apps/miniapp/app/settings/limits/page.tsx
 apps/miniapp/app/welcome/page.tsx
 apps/miniapp/src/components/IdPlaceholder.tsx
@@ -32,15 +29,11 @@ apps/miniapp/src/features/drop/detail-content.tsx
 apps/miniapp/src/features/drop/detail-screen.tsx
 apps/miniapp/src/features/drop/detail.test.tsx
 apps/miniapp/src/features/drop/use-share.ts
-apps/miniapp/src/features/fairness/fairness-screen.tsx
 apps/miniapp/src/features/fairness/fairness-view.test.ts
 apps/miniapp/src/features/fairness/fairness-view.ts
-apps/miniapp/src/features/fairness/fairness.test.tsx
 apps/miniapp/src/features/home/card-action.ts
 apps/miniapp/src/features/home/use-slow.test.ts
 apps/miniapp/src/features/home/use-slow.ts
-apps/miniapp/src/features/how/how-screen.tsx
-apps/miniapp/src/features/how/how.test.tsx
 apps/miniapp/src/features/join/join-key.test.ts
 apps/miniapp/src/features/join/join-key.ts
 apps/miniapp/src/features/join/join-sheets.tsx

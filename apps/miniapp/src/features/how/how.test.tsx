@@ -1,12 +1,20 @@
-// F3 How it works (F10b): static copy, no amounts (plan D4), in both languages.
-import { I18nProvider, createLocaleStore, type Locale } from "@drop/i18n";
-import { ALL_NAMESPACES } from "@drop/i18n/testing";
-import { render, screen, within } from "@testing-library/react";
+// I1 How it works (F34b; F34 AC 4): every number comes from `/config`'s `defaultDrop` (the entry, the ladder chips,
+// the phase resets, every bid together, the most a drop can cost), so another config gives other numbers; no answer
+// gives no numbers. "Try a practice drop" waits for `/practice` (F35).
+import { createMockApi } from "@drop/api/mocks";
+import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
+import { act, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
-import { memoryStorage } from "../../test/app";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PAGE_MESSAGES } from "../../lib/page-messages";
+import { renderLiveRoom } from "../../test/live-room";
 import { HowScreen } from "./how-screen";
 
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/how-it-works/",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => {
     const attributes: Record<string, unknown> = { ...rest };
@@ -19,63 +27,110 @@ vi.mock("next/link", () => ({
   },
 }));
 
-function open(locale: Locale = "en") {
-  const store = createLocaleStore(() => memoryStorage());
-  store.setLocale(locale);
-  return render(
-    <I18nProvider messages={ALL_NAMESPACES} store={store}>
-      <HowScreen />
-    </I18nProvider>,
-  );
+type Mock = ReturnType<typeof createMockApi>;
+let fake: FakeLive;
+const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  vi.useFakeTimers();
+  vi.setSystemTime(Date.UTC(2026, 10, 28, 9, 0, 0));
+  fake = createFakeLive();
+});
+afterEach(() => vi.useRealTimers());
+
+async function open(prepare: (mock: Mock) => void = () => {}, practiceReady?: boolean) {
+  const mock = createMockApi({ liveUrl: FAKE_LIVE_URL });
+  prepare(mock);
+  const room = await renderLiveRoom(fake, {
+    mock,
+    mocked: true,
+    copy: PAGE_MESSAGES.howItWorks,
+    route: (deps) => (
+      <HowScreen api={deps.api} {...(practiceReady === undefined ? {} : { practiceReady })} />
+    ),
+  });
+  await run(300);
+  return { ...room, mock };
 }
 
-describe("F3 How it works", () => {
-  it("shows every section, in order, under one h1", () => {
-    open();
+const steps = () =>
+  screen.getAllByRole("listitem").filter((li) => li.parentElement?.tagName === "OL");
+const cost = (label: string) => screen.getByText(label).closest("div")!.textContent;
+
+describe("I1 How it works (F34 AC 4)", () => {
+  it("the default drop's numbers: the entry, the ladder as chips, each phase's reset, every bid, the most", async () => {
+    await open();
     expect(screen.getByRole("heading", { level: 1, name: "How it works" })).toBeInTheDocument();
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Before the drop",
-      "Bidding",
-      "The clock",
-      "When the clock reaches zero",
-      "If a drop is cancelled",
-      "More",
-    ]);
-    const bidding = screen.getByRole("region", { name: "Bidding" });
-    expect(within(bidding).getAllByRole("listitem")).toHaveLength(5);
-    // Paid bids only (ADR-F09, F13): no rule about free bids, here or in the cancel section.
-    expect(document.body).not.toHaveTextContent(/free bid/i);
-    expect(within(bidding).getByText(/Bid fees aren't refunded/)).toBeInTheDocument();
+    const [one, two, three] = steps();
+    expect(one).toHaveTextContent("Pay ETB 10 to join");
+    expect(two).toHaveTextContent("Max 10 bids (ETB):");
     expect(
-      screen.getByText("Everything you paid in that drop comes back to your DROP balance."),
-    ).toBeInTheDocument();
+      within(two!)
+        .getAllByRole("listitem")
+        .map((chip) => chip.textContent),
+    ).toEqual(["2", "3", "5", "8", "10", "15", "20", "25", "30", "40"]);
     expect(
-      within(bidding).getByText(/The price is always on the bid button\./),
+      within(three!)
+        .getAllByRole("listitem")
+        .map((bar) => bar.textContent),
+    ).toEqual(["5:00", "3:00", "1:00", "0:30", "0:10"]);
+    expect(cost("Entry fee")).toBe("Entry feeETB 10");
+    expect(cost("All 10 bids")).toBe("All 10 bidsETB 158");
+    expect(cost("Most a drop can cost you")).toBe("Most a drop can cost youETB 168");
+    expect(
+      screen.getByText("Fees aren't refunded, but if a drop is cancelled you get every birr back."),
     ).toBeInTheDocument();
   });
 
-  it("names no amount: each drop's page shows its own fees (design-spec §8.5)", () => {
-    const { container } = open();
-    expect(container.textContent).not.toMatch(/ETB|birr\s*\d|\d+\s*birr/i);
-    expect(container.textContent).not.toMatch(/\d:\d\d/); // no phase times either: they are per drop
+  it("another default drop, other numbers: nothing is written into the page", async () => {
+    await open((mock) => {
+      mock.db.config.defaultDrop = {
+        entryFeeSantim: 2_000,
+        ladderSantim: [100, 250, 400],
+        phases: [
+          { fromS: 0, resetS: 120, kind: "WARMUP" },
+          { fromS: 600, resetS: 45, kind: "FINAL" },
+        ],
+        maxSpendSantim: 2_750,
+      };
+    });
+    const [one, two, three] = steps();
+    expect(one).toHaveTextContent("Pay ETB 20 to join");
+    expect(two).toHaveTextContent("Max 3 bids (ETB):");
+    expect(
+      within(two!)
+        .getAllByRole("listitem")
+        .map((chip) => chip.textContent),
+    ).toEqual(["1", "2.50", "4"]);
+    expect(
+      within(three!)
+        .getAllByRole("listitem")
+        .map((bar) => bar.textContent),
+    ).toEqual(["2:00", "0:45"]);
+    expect(cost("Entry fee")).toBe("Entry feeETB 20");
+    expect(cost("All 3 bids")).toBe("All 3 bidsETB 7.50");
+    // The most a drop can cost is /config's own figure, never worked out here.
+    expect(cost("Most a drop can cost you")).toBe("Most a drop can cost youETB 27.50");
   });
 
-  it("links Fairness and My limits, and Back goes to Settings", () => {
-    open();
-    expect(screen.getByRole("link", { name: /^Fairness/ })).toHaveAttribute(
-      "href",
-      "/settings/fairness/",
-    );
-    expect(screen.getByRole("link", { name: /^My limits/ })).toHaveAttribute(
-      "href",
-      "/settings/limits/",
-    );
-    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/me/");
+  it("no /config answer: no numbers, the offline state with Try again", async () => {
+    await open((mock) => {
+      mock.handlers.unshift(mock.scenario("config:NETWORK"));
+    });
+    await run(10_000);
+    expect(screen.getByText(/You're offline/)).toBeInTheDocument();
+    expect(screen.queryByText(/ETB/)).toBeNull();
   });
 
-  it("is in Amharic when the locale is am", () => {
-    open("am");
-    expect(screen.getByRole("heading", { level: 1, name: "እንዴት ይሰራል" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "መጫረት" })).toBeInTheDocument();
+  it("Try a practice drop waits for /practice (F35): hidden now, a link once it is built", async () => {
+    const hidden = await open();
+    expect(screen.queryByRole("link", { name: "Try a practice drop" })).toBeNull();
+    hidden.view.unmount();
+    await open(() => {}, true);
+    expect(screen.getByRole("link", { name: "Try a practice drop" })).toHaveAttribute(
+      "href",
+      "/practice/",
+    );
   });
 });

@@ -11,7 +11,7 @@ import { holdRequests } from "./welcome";
 // mock build. The mock is set while every request is held, then released. The sample's ledger (ETB 85) gets a cancelled
 // drop's story added (it nets to zero) where a refund is drawn: Selam_42 didn't play the sample's cancelled drop.
 
-const WALLET = ["demo", "hidden", "loading", "error", "offline"] as const;
+const WALLET = ["demo", "hidden", "demolow", "loading", "error", "offline"] as const;
 const HISTORY = [
   "all",
   "open",
@@ -61,6 +61,11 @@ async function reachWallet(page: Page, locale: Locale, state: WalletState) {
     return;
   }
   await page.waitForFunction(() => window.__dropMocks?.ready === true);
+  // Demo balance used up (F34b): less than the cheapest open drop's entry.
+  if (state === "demolow")
+    await page.evaluate(() => {
+      window.__dropMocks!.db.wallet.balanceSantim = 500;
+    });
   await held.release();
   if (state === "offline") {
     await expect(page.getByRole("heading", { name: copy.states.offTitle })).toBeVisible();
@@ -71,6 +76,7 @@ async function reachWallet(page: Page, locale: Locale, state: WalletState) {
     return;
   }
   await expect(page.getByRole("heading", { name: copy.wallet.recent })).toBeVisible();
+  if (state === "demolow") await expect(page.getByText(copy.wallet.demoLow)).toBeVisible();
   await expect(page.getByRole("button", { name: copy.wallet.hide })).toHaveAttribute(
     "aria-pressed",
     state === "hidden" ? "true" : "false",

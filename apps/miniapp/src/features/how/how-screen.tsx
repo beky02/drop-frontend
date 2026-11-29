@@ -1,86 +1,212 @@
 "use client";
 
-import { useT } from "@drop/i18n";
-import { SettingsRow, type RowLinkProps } from "@drop/ui";
-import Link from "next/link";
-import { useId, type ReactNode } from "react";
-import { BackHeader } from "../../components/back-header";
+// I1 How it works (`/how-it-works`; the F3HowItWorks board on the V2 kit; F34b): the 4 steps, the ladder's fees as chips,
+// the clock's reset in each phase, and the cost box (the entry, every bid together, the most a drop can cost), all from
+// `/config`'s `defaultDrop` in santim, never a literal (rule 3, design-spec §2.13). The refund line is money-copy §12's.
+// "Try a practice drop" shows once `/practice` is built (its route row gets a heading, F35).
+import { cumulativeSpend, formatCountdown } from "@drop/core-ts";
+import { toProblem, type ApiClient } from "@drop/api";
+import { useFormatEtb, useT } from "@drop/i18n";
+import { States } from "@drop/ui";
+import { BackBar, Skeleton } from "@drop/ui/kit";
+import type { ReactNode } from "react";
+import { GenericError } from "../../components/generic-error";
+import { api as appApi } from "../../lib/api";
+import { ROUTES } from "../../routes";
+import { ShellLink } from "../../shell/shell-link";
+import { useDefaultDrop, type DefaultDrop } from "./use-default-drop";
 
-/** The sections and their numbered lines (`how.<section>.0–n`), in reading order. */
-const SECTIONS = [
-  { title: "beforeTitle", lines: ["before.0", "before.1", "before.2"] },
-  {
-    title: "biddingTitle",
-    lines: ["bidding.0", "bidding.1", "bidding.2", "bidding.3", "bidding.4"],
-  },
-  { title: "clockTitle", lines: ["clock.0", "clock.1", "clock.2"] },
-  { title: "zeroTitle", lines: ["zero.0", "zero.1", "zero.2"] },
-  { title: "cancelTitle", lines: ["cancel.0"] },
-] as const;
+/** `/practice` is built once its row has the heading the static export renders (F35). */
+const PRACTICE_READY = ROUTES.some((route) => route.path === "/practice" && "headingKey" in route);
 
-/** No prefetch: on 3G a route's payload would compete with the page's own (CLAUDE.md rule 10). */
-function AppLink({ href, ...props }: RowLinkProps) {
-  return <Link href={href} prefetch={false} {...props} />;
+export interface HowDeps {
+  api?: ApiClient;
+  /** Whether "Try a practice drop" shows (default: `/practice` is built). */
+  practiceReady?: boolean;
 }
 
-/**
- * F3 How it works (design-spec §4, PRD §4.1; F10b plan D4): the rules in plain words, read without a session. No
- * amount, fee or phase time: they belong to each drop and come from the API on its own page (design-spec §8.5).
- */
-export function HowScreen() {
-  const t = useT("how");
-  const moreId = useId();
+export function HowScreen({ api = appApi, practiceReady = PRACTICE_READY }: HowDeps) {
+  const t = useT("howItWorks");
+  const terms = useDefaultDrop(api);
+  let body: ReactNode;
+  if (terms.isPending) body = <Loading />;
+  else if (terms.isError) {
+    const retry = () => void terms.refetch();
+    body =
+      toProblem(terms.error).code === "NETWORK" ? (
+        <States state="offline" onRetry={retry} retryBusy={terms.isFetching} />
+      ) : (
+        <GenericError onRetry={retry} busy={terms.isFetching} />
+      );
+  } else body = <Explained terms={terms.data} practiceReady={practiceReady} />;
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-paper px-4 pb-6">
-      <BackHeader back="/me/">{t("title")}</BackHeader>
-      <p className="text-body text-v1-body">{t("intro")}</p>
-      {SECTIONS.map((section) => (
-        <Section key={section.title} title={t(section.title)}>
-          {/* role="list": Safari drops a list's role when list-style is none. */}
-          <ul role="list" className="mt-2 flex flex-col gap-2">
-            {section.lines.map((line) => (
-              <li key={line} className="flex items-start gap-3 text-body text-v1-body">
-                <span
-                  aria-hidden="true"
-                  className="mt-2.5 size-1.5 shrink-0 rounded-full bg-indigo"
-                />
-                <span>{t(line)}</span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ))}
-      <section aria-labelledby={moreId}>
-        <h2 id={moreId} className="px-1 text-small font-bold text-v1-secondary">
-          {t("moreTitle")}
-        </h2>
-        <ul role="list" className="mt-2 rounded-card bg-white px-4">
-          <SettingsRow
-            href="/settings/fairness/"
-            label={t("fairLink")}
-            description={t("fairLinkSub")}
-            Link={AppLink}
-          />
-          <SettingsRow
-            href="/settings/limits/"
-            label={t("limitsLink")}
-            description={t("limitsLinkSub")}
-            Link={AppLink}
-          />
-        </ul>
-      </section>
-    </main>
+    <div className="flex min-h-dvh flex-col bg-white">
+      <BackBar title={t("title")} backTo="/me/" Link={ShellLink} />
+      <main className="flex flex-1 flex-col px-page-x pt-s-2 pb-s-7">{body}</main>
+    </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId();
+function Explained({ terms, practiceReady }: { terms: DefaultDrop; practiceReady: boolean }) {
+  const t = useT("howItWorks");
+  const etb = useFormatEtb();
+  const { entryFeeSantim, ladderSantim, phases, maxSpendSantim } = terms;
+  const maxBids = String(ladderSantim.length);
+  // Every bid together: the cost of all of them less the entry (core-ts, integer santim).
+  const bidsSantim =
+    cumulativeSpend({ bidsUsed: ladderSantim.length, entryFeeSantim, ladderSantim }) -
+    entryFeeSantim;
   return (
-    <section aria-labelledby={id} className="rounded-card bg-white p-4">
-      <h2 id={id} className="text-title text-indigo">
-        {title}
-      </h2>
-      {children}
-    </section>
+    <>
+      <ol className="flex flex-col gap-s-7">
+        <Step n={1} title={t("s1", { entry: etb(entryFeeSantim) })} body={t("s1b")} />
+        <Step n={2} title={t("s2")} body={t("s2b", { maxBids })}>
+          <ul
+            className="mt-s-3 grid gap-1 text-caption font-bold tabular-nums"
+            style={{ gridTemplateColumns: `repeat(${ladderSantim.length}, minmax(0, 1fr))` }}
+          >
+            {ladderSantim.map((fee, i) => (
+              // The line ends "(ETB):", so each chip is the formatter's amount without its currency.
+              <li key={i} className="rounded-md bg-line-soft py-1 text-center text-text">
+                {etb(fee).replace("ETB ", "")}
+              </li>
+            ))}
+          </ul>
+        </Step>
+        <Step n={3} title={t("s3")} body={t("s3b")}>
+          <ul
+            className="mt-s-3 grid gap-s-2 text-caption text-text-2 tabular-nums"
+            style={{ gridTemplateColumns: `repeat(${phases.length}, minmax(0, 1fr))` }}
+          >
+            {phases.map((phase, i) => (
+              <li key={phase.kind}>
+                <span
+                  aria-hidden="true"
+                  className={`mb-1 block h-1.5 rounded-pill ${i === phases.length - 1 ? "bg-red" : "bg-line"}`}
+                />
+                {formatCountdown(phase.resetS * 1000)}
+              </li>
+            ))}
+          </ul>
+        </Step>
+        <Step n={4} title={t("s4")} body={t("s4b")} />
+      </ol>
+      <dl className="mt-s-8 flex flex-col gap-s-2 rounded-v2-card bg-paper px-s-6 py-s-5 tabular-nums">
+        <Cost label={t("costEntry")} amount={etb(entryFeeSantim)} />
+        <Cost label={t("costBids", { maxBids })} amount={etb(bidsSantim)} />
+        <div aria-hidden="true" className="h-px bg-line-soft" />
+        <Cost label={t("costMax")} amount={etb(maxSpendSantim)} strong />
+      </dl>
+      <p className="mt-s-5 flex items-start gap-s-3 text-caption text-text-2">
+        <ShieldIcon />
+        {t("refund")}
+      </p>
+      {practiceReady ? (
+        <div className="mt-auto pt-s-8">
+          <ShellLink
+            href="/practice/"
+            className="inset-shadow-ring-2 flex min-h-13 items-center justify-center gap-s-3 rounded-v2-btn text-v2-body font-bold text-text focus-ring"
+          >
+            <PlayIcon />
+            {t("practice")}
+          </ShellLink>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function Step({
+  n,
+  title,
+  body,
+  children,
+}: {
+  n: number;
+  title: string;
+  body: string;
+  children?: ReactNode;
+}) {
+  return (
+    <li className="flex gap-s-5">
+      <span
+        aria-hidden="true"
+        className="flex size-8 shrink-0 items-center justify-center rounded-pill bg-text text-body-s font-bold text-white"
+      >
+        {n}
+      </span>
+      <span className="min-w-0 flex-1">
+        <b className="block text-v2-body font-bold text-text">{title}</b>
+        <span className="block text-body-s text-text-2">{body}</span>
+        {children}
+      </span>
+    </li>
+  );
+}
+
+function Cost({
+  label,
+  amount,
+  strong = false,
+}: {
+  label: string;
+  amount: string;
+  strong?: boolean;
+}) {
+  return (
+    <div
+      className={`flex items-baseline justify-between gap-s-5 ${strong ? "text-v2-body" : "text-body-s"}`}
+    >
+      <dt className={strong ? "font-bold text-text" : "text-text-2"}>{label}</dt>
+      <dd className="shrink-0 font-bold text-text">{amount}</dd>
+    </div>
+  );
+}
+
+function Loading() {
+  return (
+    <div aria-busy="true" className="flex flex-col gap-s-5">
+      <Skeleton variant="row" count={4} />
+      <Skeleton variant="card" />
+    </div>
+  );
+}
+
+function ShieldIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      width={16}
+      height={16}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="mt-0.5 shrink-0 text-green-text"
+    >
+      <path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" />
+      <path d="M8.5 12l2.5 2.5 4.5-5" />
+    </svg>
+  );
+}
+
+function PlayIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      width={18}
+      height={18}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M10 8.5l5 3.5-5 3.5z" />
+    </svg>
   );
 }

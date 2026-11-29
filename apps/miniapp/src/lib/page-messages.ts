@@ -20,7 +20,7 @@ import { messages as fairness } from "@drop/i18n/messages/fairness";
 import { messages as dropCard } from "@drop/i18n/messages/dropCard";
 import { messages as drops } from "@drop/i18n/messages/drops";
 import { messages as home } from "@drop/i18n/messages/home";
-import { messages as how } from "@drop/i18n/messages/how";
+import { messages as howItWorks } from "@drop/i18n/messages/howItWorks";
 import { messages as join } from "@drop/i18n/messages/join";
 import { messages as me } from "@drop/i18n/messages/me";
 import { messages as meSmartButton } from "@drop/i18n/messages/meSmartButton";
@@ -76,11 +76,11 @@ export const PAGE_MESSAGES = {
   transactions: { transactions },
   /** `/me/notifications`: the inbox (F32a; its reused lines are copied into `notifications`). */
   notifications: { notifications },
-  /** `/settings/limits`: the screen, its sheets (`settings`), `LimitBar`. Its G6 has no limits link. */
+  /** `/me/limits` (F34b, while `flags.saferPlay` is on) and `/settings/limits` until its links move: the screen, its sheets (`settings`), `LimitBar`. */
   limits: { limits, settings },
-  /** `/settings/how`. */
-  how: { how },
-  /** `/settings/fairness`: the general page (F31a moved the drop log to `/drop/bids`). */
+  /** `/how-it-works`: I1 (F34b), its numbers from `/config`'s `defaultDrop`. */
+  howItWorks: { howItWorks },
+  /** `/fairness`: I2 (F34b; F31a moved the drop log to `/drop/bids`). */
   fairness: { fairness },
   /** Every placeholder page (`RoutePlaceholder`, `IdRoute`) until its screen is built: V1's three and F21c's 23. */
   placeholder: { placeholder },

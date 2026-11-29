@@ -1,164 +1,178 @@
 "use client";
 
-import { dropsQuery, toProblem, type ApiClient, type Schemas } from "@drop/api";
-import { useT } from "@drop/i18n";
-import { SettingsRow, States, type RowLinkProps } from "@drop/ui";
+// I2 Fairness (`/fairness`; the F4Fairness board on the V2 kit; F34b): the pledge, how the winner is decided, every bid
+// on record (→ Winners, where each drop opens its bid log), and, for experts, the daily verification code. A day's
+// code is published once the day is over in Addis (from 00:05 the next day, contract), so the page reads the latest day
+// that can be out, yesterday, and names it (the owner, 29 Nov 2026): found, not out yet, or failed. Public reads only.
+import { dailyRootQuery, type ApiClient } from "@drop/api";
+import { toEthiopian } from "@drop/core-ts";
+import { useFormatDate, useLocale, useT } from "@drop/i18n";
+import { useNow } from "@drop/ui";
+import { BackBar, Button, Skeleton } from "@drop/ui/kit";
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
-import { Suspense, useId, type ReactNode } from "react";
-import { BackHeader } from "../../components/back-header";
-import { GenericError } from "../../components/generic-error";
+import { useId, useState } from "react";
 import { api as appApi } from "../../lib/api";
-import { dropHref } from "../../lib/links";
+import { ShellLink } from "../../shell/shell-link";
+import { addisDay } from "./fairness-view";
 
 export interface FairnessDeps {
   api?: ApiClient;
 }
-type Deps = Required<FairnessDeps>;
 
-/**
- * `/settings/fairness` (F4; F10b plan): the pledge, how the winner is decided, how the log is kept and the recent drops,
- * each opening its bid log (G5, `/drop/bids?code=`: F31a took the per-drop log from here; its CSV, terms and day-hash
- * links wait for F34's fairness page). Public reads only, without a token, so it needs no session.
- */
-export function FairnessRoute({ api = appApi }: FairnessDeps) {
-  const deps: Deps = { api };
-  return (
-    <Suspense
-      fallback={
-        <Shell back="/me/">
-          <States state="loading" count={1} />
-        </Shell>
-      }
-    >
-      <Shell back="/me/">
-        <General api={deps.api} />
-      </Shell>
-    </Suspense>
-  );
-}
+const DAY_MS = 86_400_000;
 
-function Shell({ back, children }: { back: `/${string}`; children: ReactNode }) {
+export function FairnessScreen({ api = appApi }: FairnessDeps) {
   const t = useT("fairness");
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-paper px-4 pb-6">
-      <BackHeader back={back}>{t("title")}</BackHeader>
-      {children}
-    </main>
-  );
-}
-
-/** The general page's three explained sections (`fairness.<section>.0–n`). */
-const SECTIONS = [
-  { title: "pledgeTitle", lines: ["pledge.0", "pledge.1", "pledge.2"] },
-  { title: "winnerTitle", lines: ["winner.0", "winner.1"] },
-  { title: "logTitle", lines: ["log.0", "log.1", "log.2"] },
-] as const;
-
-function General({ api }: { api: ApiClient }) {
-  const t = useT("fairness");
-  return (
-    <>
-      <p className="text-body text-v1-body">{t("intro")}</p>
-      {SECTIONS.map((section) => (
-        <TextSection key={section.title} title={t(section.title)}>
-          <ul role="list" className="mt-2 flex flex-col gap-2">
-            {section.lines.map((line) => (
-              <li key={line} className="flex items-start gap-3 text-body text-v1-body">
-                <span
-                  aria-hidden="true"
-                  className="mt-2.5 size-1.5 shrink-0 rounded-full bg-indigo"
-                />
-                <span>{t(line)}</span>
+    <div className="flex min-h-dvh flex-col bg-white">
+      <BackBar title={t("title")} backTo="/me/" Link={ShellLink} />
+      <main className="flex flex-col gap-s-7 px-page-x pt-s-2 pb-s-8">
+        <section className="flex gap-s-5 rounded-v2-card bg-green-tint p-s-6">
+          <ShieldIcon />
+          <div className="min-w-0">
+            <p className="text-v2-body font-bold text-text">{t("pledge")}</p>
+            <p className="text-body-s text-text-2">{t("pledgeBody")}</p>
+          </div>
+        </section>
+        <section aria-labelledby="fairness-how">
+          <h2 id="fairness-how" className="mb-s-3 text-v2-body font-bold text-text">
+            {t("howTitle")}
+          </h2>
+          <ol className="flex flex-col gap-s-3">
+            {(["0", "1", "2"] as const).map((n, i) => (
+              <li key={n} className="flex gap-s-4 text-body-s text-text-2">
+                <b className="w-4 shrink-0 text-text tabular-nums">{i + 1}</b>
+                <span>{t(`how.${n}`)}</span>
               </li>
             ))}
-          </ul>
-        </TextSection>
-      ))}
-      <RecentDrops api={api} />
-    </>
+          </ol>
+        </section>
+        <section aria-labelledby="fairness-log">
+          <h2 id="fairness-log" className="mb-s-2 text-v2-body font-bold text-text">
+            {t("logTitle")}
+          </h2>
+          <p className="text-body-s text-text-2">{t("logBody")}</p>
+          <ShellLink
+            href="/winners/"
+            className="mt-s-2 flex min-h-12 items-center text-body-s font-bold text-link focus-ring"
+          >
+            {t("seeRecent")} ›
+          </ShellLink>
+          <DailyCode api={api} />
+        </section>
+      </main>
+    </div>
   );
 }
 
-function TextSection({ title, children }: { title: string; children: ReactNode }) {
+/** "For experts": opens onto the latest day's root (read only once opened). */
+function DailyCode({ api }: { api: ApiClient }) {
+  const t = useT("fairness");
+  const [open, setOpen] = useState(false);
   const id = useId();
   return (
-    <section aria-labelledby={id} className="rounded-card bg-white p-4">
-      <h2 id={id} className="text-title text-indigo">
-        {title}
-      </h2>
-      {children}
-    </section>
+    <div className="mt-s-2 border-t border-line-soft">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((value) => !value)}
+        className="flex min-h-12 w-full items-center justify-between gap-s-4 text-left text-body-s font-bold text-text focus-ring"
+      >
+        <span>{t("experts")}</span>
+        <svg
+          aria-hidden="true"
+          width={16}
+          height={16}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={`shrink-0 ${open ? "rotate-180" : ""}`}
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+      <div id={id} hidden={!open}>
+        {open ? <Latest api={api} /> : null}
+      </div>
+    </div>
   );
 }
 
-/** No prefetch: on 3G a route's payload would compete with the page's own (CLAUDE.md rule 10). */
-function AppLink({ href, ...props }: RowLinkProps) {
-  return <Link href={href} prefetch={false} {...props} />;
-}
-
-/**
- * The bid logs and winners without a drop (plan D8): the first page of Home's Results tab, newest first, each opening
- * its log. A row's id must be a drop id to be linked.
- */
-function RecentDrops({ api }: { api: ApiClient }) {
+function Latest({ api }: { api: ApiClient }) {
   const t = useT("fairness");
-  const titleId = useId();
-  const results = useQuery(dropsQuery(api, "results", false));
-  const retry = () => void results.refetch();
-
-  let body: ReactNode;
-  if (results.isPending) {
-    body = <States state="loading" count={1} />;
-  } else if (results.data) {
-    const items = results.data.items.filter((drop) => dropHref("/drop/bids", drop) !== null);
-    body =
-      items.length === 0 ? (
-        <p className="rounded-card bg-white p-4 text-body text-v1-secondary">{t("recentEmpty")}</p>
-      ) : (
-        <ul role="list" className="mt-2 rounded-card bg-white px-4">
-          {items.map((drop) => (
-            <SettingsRow
-              key={drop.id}
-              href={dropHref("/drop/bids", drop) as `/${string}`}
-              label={drop.product.name}
-              description={<Outcome drop={drop} />}
-              Link={AppLink}
-            />
-          ))}
-        </ul>
-      );
-  } else {
-    body =
-      toProblem(results.error).code === "NETWORK" ? (
-        <States state="offline" onRetry={retry} retryBusy={results.isFetching} />
-      ) : (
-        <GenericError onRetry={retry} busy={results.isFetching} />
-      );
+  const common = useT("common");
+  const now = useNow(60_000);
+  // The latest Addis day that can be published: yesterday (the server's own clock offset is not needed for a day).
+  const day = now === null ? null : addisDay(new Date(now - DAY_MS).toISOString());
+  const root = useQuery({ ...dailyRootQuery(api, day ?? ""), enabled: day !== null });
+  const dated = useAddisDate();
+  if (day === null || root.isPending) {
+    return (
+      <div aria-busy="true" className="pb-s-4">
+        <Skeleton variant="row" />
+      </div>
+    );
   }
-
+  if (root.isError) {
+    return (
+      <div className="flex flex-col items-start gap-s-3 pb-s-4">
+        <p role="alert" className="text-body-s text-red-text">
+          {t("dayFailed")}
+        </p>
+        <Button variant="quiet" onClick={() => void root.refetch()} loading={root.isFetching}>
+          {common("tryAgain")}
+        </Button>
+      </div>
+    );
+  }
+  if (root.data === null)
+    return <p className="pb-s-4 text-body-s text-text-2">{t("dayPending")}</p>;
   return (
-    <section aria-labelledby={titleId}>
-      <h2 id={titleId} className="px-1 text-small font-bold text-v1-secondary">
-        {t("recentTitle")}
-      </h2>
-      {body}
-    </section>
+    <div className="mb-s-4 flex flex-col gap-s-2 rounded-v2-card bg-paper p-s-5">
+      <p className="text-caption font-bold text-text">{t("dayTitle", { date: dated(day) })}</p>
+      <code className="text-caption break-all text-text tabular-nums">
+        {root.data.rootHash.match(/.{1,8}/g)!.join(" ")}
+      </code>
+      <p className="text-caption text-text-2">{t("codeNote")}</p>
+    </div>
   );
 }
 
-/** A recent drop's line: its winner, or what became of it. */
-function Outcome({ drop }: { drop: Schemas["DropSummary"] }) {
-  const t = useT("fairness");
-  if (drop.winnerHandle) return t("recentWinner", { handle: drop.winnerHandle });
-  switch (drop.status) {
-    case "NO_WINNER":
-      return t("recentNoWinner");
-    case "CANCELLED":
-      return t("recentCancelled");
-    case "POSTPONED":
-      return t("recentPostponed");
-    default:
-      return t("recentEnded");
-  }
+/** An Addis `YYYY-MM-DD` as "28 Nov" in en, the Ethiopian month and day in am (as H2's days, F34a). */
+function useAddisDate() {
+  const common = useT("common");
+  const locale = useLocale();
+  const formatDate = useFormatDate();
+  return (key: string) => {
+    // Noon in Addis: the same calendar day whatever the formatter's zone.
+    const noon = `${key}T09:00:00.000Z`;
+    if (locale !== "am") return formatDate(noon, "day");
+    const [year, month, day] = key.split("-").map(Number) as [number, number, number];
+    const eth = toEthiopian({ year, month, day });
+    return `${common(`ethMonth.${eth.month}` as "ethMonth.1")} ${eth.day}`;
+  };
+}
+
+function ShieldIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      width={24}
+      height={24}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="shrink-0 text-green-text"
+    >
+      <path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" />
+      <path d="M8.5 12l2.5 2.5 4.5-5" />
+    </svg>
+  );
 }
