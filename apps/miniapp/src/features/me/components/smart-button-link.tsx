@@ -102,20 +102,48 @@ function OutbidButton({ dropId, productName }: { dropId: string; productName: st
   );
 }
 
+/**
+ * The claim's line by its status, as the claim pages say it (F30e, 0.13.26): Claim your prize while the details wait
+ * on the winner, G7's "We couldn't reach you" when the calls failed, then H6's own steps while it waits on DROP (the
+ * call, the delivery). The link is the claim's: `/claim` sends each status to its page.
+ */
+function useClaimLine(button: Extract<SmartButton, { kind: "claim" }>) {
+  const t = useT("meSmartButton");
+  const all = useT();
+  switch (button.status) {
+    case "UNCLAIMED":
+      return { title: t("claim"), sub: t("claimSub", { product: button.productName }) };
+    case "UNREACHABLE":
+      return { title: all("states.urTitle"), sub: button.productName };
+    case "DETAILS_CONFIRMED":
+    case "CALLING":
+    case "CALLBACK_REQUESTED":
+      return { title: all("claimStatus.c2"), sub: button.productName };
+    case "DELIVERY_AGREED":
+    case "OUT_FOR_DELIVERY":
+      return { title: all("claimStatus.c3"), sub: button.productName };
+  }
+}
+
+function ClaimButton({ button }: { button: Extract<SmartButton, { kind: "claim" }> }) {
+  const { title, sub } = useClaimLine(button);
+  return (
+    <Shape
+      href={dropHref("/claim", { id: button.dropId }) ?? "/me/drops/?tab=finished"}
+      tone="claim"
+      icon={<TrophyIcon size={20} />}
+      title={title}
+      sub={sub}
+    />
+  );
+}
+
 export function SmartButtonLink({ button }: { button: SmartButton }) {
   const t = useT("meSmartButton");
   const etb = useFormatEtb();
   switch (button.kind) {
     case "claim":
-      return (
-        <Shape
-          href={dropHref("/claim", { id: button.dropId }) ?? "/me/drops/?tab=finished"}
-          tone="claim"
-          icon={<TrophyIcon size={20} />}
-          title={t("claim")}
-          sub={t("claimSub", { product: button.productName })}
-        />
-      );
+      return <ClaimButton button={button} />;
     case "outbid":
       return <OutbidButton dropId={button.dropId} productName={button.productName} />;
     case "demoLow":

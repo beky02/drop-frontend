@@ -37,6 +37,7 @@ vi.mock("next/link", () => ({
 const NBSP = String.fromCharCode(160);
 const GALAXY = FIXTURE_IDS.galaxy;
 const LG_TV = FIXTURE_IDS.lgTv;
+const WON = FIXTURE_IDS.won;
 let lastMock: Mock | null = null;
 /** The operations the last opened page's mock served. */
 const mockOps = () => (lastMock?.log ?? []).map((entry) => entry.op);
@@ -96,13 +97,16 @@ describe("Me (F30a)", () => {
     expect(pageText()).not.toMatch(/\+?251\s?9\d{8}|\b09\d{8}\b/);
   });
 
-  it("without B22's own mask: the public mask, still never the number (AC3)", async () => {
-    const { mock } = await openMe({
-      prepare: (m) => {
-        delete m.db.me.phoneMaskedOwn;
-      },
-    });
-    expect(pageText()).toContain(mock.db.me.phoneMasked);
+  it("never the 2-digit mask others may see: the own number's, from GET /me (0.13.26, rule 9; F30e)", async () => {
+    const { mock } = await openMe();
+    expect(mock.db.me.phoneMasked).not.toBe(mock.db.me.phoneMaskedOwn);
+    // The profile card (the handle's section): the user's own mask. The 2-digit one is only named where the "Show my
+    // phone to others" switch says what others would see.
+    const card = (
+      screen.getByText(mock.db.me.handle).closest("section")?.textContent ?? ""
+    ).replaceAll(NBSP, " ");
+    expect(card).toContain(mock.db.me.phoneMaskedOwn);
+    expect(card).not.toContain(mock.db.me.phoneMasked);
   });
 
   it("Show my phone to others is off for a new account (the mock default, AC3)", async () => {
@@ -161,10 +165,29 @@ describe("Me (F30a)", () => {
     expect(button).toHaveTextContent(claim.productName);
   });
 
+  it("a claim waiting on DROP reads as H6's step, without the badge; one waiting on the winner keeps it (0.13.26; F30e)", async () => {
+    const { mock, view } = await openMe({
+      prepare: (m) => void (m.db.claims[WON]!.status = "CALLING"),
+    });
+    const calling = await screen.findByRole("link", { name: /Our team will call you/ });
+    expect(calling).toHaveAttribute("href", `/claim/?id=${WON}`);
+    expect(calling).toHaveTextContent(mock.db.me.pendingClaim!.productName);
+    expect(screen.queryByText("1 prize to claim")).toBeNull();
+    view.unmount();
+    await openMe({ prepare: (m) => void (m.db.claims[WON]!.status = "UNREACHABLE") });
+    expect(await screen.findByRole("link", { name: /We couldn't reach you/ })).toBeInTheDocument();
+    expect(screen.getByText("1 prize to claim")).toBeInTheDocument();
+  });
+
+  it("a delivery under way reads as H6's Delivery arranged (0.13.26; F30e)", async () => {
+    await openMe({ prepare: (m) => void (m.db.claims[WON]!.status = "DELIVERY_AGREED") });
+    expect(await screen.findByRole("link", { name: /Delivery arranged/ })).toBeInTheDocument();
+  });
+
   it("phase 1, no claim, nothing live: the balance covers the cheapest open drop → Find a drop", async () => {
     await openMe({
       prepare: (m) => {
-        m.db.me.pendingClaim = null;
+        for (const id of Object.keys(m.db.claims)) delete m.db.claims[id]; // no prize: Me.pendingClaim is derived from the claims (0.13.26)
         for (const id of Object.keys(m.db.myDrops)) delete m.db.myDrops[id];
       },
     });
@@ -178,7 +201,7 @@ describe("Me (F30a)", () => {
   it("phase 1, the balance under the cheapest open entry → Demo balance used up, to Help", async () => {
     await openMe({
       prepare: (m) => {
-        m.db.me.pendingClaim = null;
+        for (const id of Object.keys(m.db.claims)) delete m.db.claims[id]; // no prize: Me.pendingClaim is derived from the claims (0.13.26)
         for (const id of Object.keys(m.db.myDrops)) delete m.db.myDrops[id];
         m.db.wallet.balanceSantim = 0;
       },
@@ -193,7 +216,7 @@ const rowText = (name: RegExp) =>
   (screen.getByRole("link", { name }).textContent ?? "").replaceAll(NBSP, " ");
 /** No prize, nothing live to go back to: the phase-1 buttons decide. */
 const quiet = (m: Mock) => {
-  m.db.me.pendingClaim = null;
+  for (const id of Object.keys(m.db.claims)) delete m.db.claims[id]; // no prize: Me.pendingClaim is derived from the claims (0.13.26)
   m.db.leaders[GALAXY] = m.db.me.handle; // the user leads the live drop: not outbid
 };
 

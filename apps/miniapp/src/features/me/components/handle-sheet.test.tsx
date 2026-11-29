@@ -5,7 +5,7 @@ import { FIXTURE_IDS, createMockApi } from "@drop/api/mocks";
 import { isIdempotencyKey } from "@drop/api";
 import { TAP_LATCH_MS } from "@drop/ui";
 import { FAKE_LIVE_URL, createFakeLive, type FakeLive } from "@drop/live/testing";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PAGE_MESSAGES } from "../../../lib/page-messages";
@@ -286,6 +286,25 @@ describe("the rename sheet (F30c)", () => {
     expect(isOff(sheet.button("Save"))).toBe(true);
   });
 
+  it("allowed now is the time of the answer (0.13.26): a few minutes ahead of this phone's clock is no block; hours ahead is (F30e)", async () => {
+    // A phone clock 5 minutes behind the server's reads the server's "allowed now" as 5 minutes ahead.
+    const ahead = (ms: number) => new Date(Date.now() + ms).toISOString();
+    const soon = await openSheet({
+      prepare: (mock) => void (mock.db.me.handleChangeableAt = ahead(5 * 60_000)),
+    });
+    expect(within(soon.dialog).queryByRole("alert")).toBeNull();
+    soon.type("Lidya_7");
+    await waitFor(() => expect(lineOf(soon.field)).toBe("This nickname is free"));
+    expect(isOff(soon.button("Save"))).toBe(false);
+    cleanup();
+    const later = await openSheet({
+      prepare: (mock) => void (mock.db.me.handleChangeableAt = ahead(2 * 3600_000)),
+    });
+    expect(await within(later.dialog).findByRole("alert")).toHaveTextContent(
+      "You can change your nickname again from",
+    );
+  });
+
   it("nothing says changed before the 200 and /me's re-read; the card shows what /me says, never the 200's (not patched)", async () => {
     const gate = holdRequests("/me/handle");
     const sheet = await openSheet({ delay: gate.delay });
@@ -326,14 +345,15 @@ describe("the rename sheet (F30c)", () => {
     // The send and its resend with the key: both renamed (once) and lost. `/me`'s re-read is held.
     await waitFor(() => expect(renames(sheet.mock)).toHaveLength(2));
     expect(new Set(keysOf(sheet.mock)).size).toBe(1);
-    // As in live mode until B22: `/me` without `handleChangeableAt`, so no too-soon line covers anything.
-    delete sheet.mock.db.me.handleChangeableAt;
     act(() => gate.release());
     await waitFor(() => expect(toastTitles()).toEqual(["Nickname changed"]));
     expect(replace).toHaveBeenCalledWith("/me/");
     expect(sheet.mock.db.formerHandles).toEqual(["Selam_42"]);
-    // The URL keeps the sheet open in this test (replace is a mock): it says no failure.
-    expect(within(sheet.dialog).queryByRole("alert")).toBeNull();
+    // The URL keeps the sheet open in this test (replace is a mock): it says no failure. The re-read `/me` says the
+    // next rename is 30 days away (0.13.26), so the sheet's line is that, never a failure.
+    const line = within(sheet.dialog).queryByRole("alert");
+    expect(line?.textContent ?? "").not.toMatch(/couldn't|try again/i);
+    if (line) expect(line).toHaveTextContent("You can change your nickname again from");
   });
 
   it("can't be closed while the rename is on its way: the answer is never hidden (review Q5)", async () => {

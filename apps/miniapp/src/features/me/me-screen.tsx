@@ -55,7 +55,7 @@ import {
 import { ProfileCard } from "./components/profile-card";
 import { SmartButtonLink } from "./components/smart-button-link";
 import { SwitchRow } from "./components/switch-row";
-import { smartButton } from "./smart-button";
+import { smartButton, waitsOnWinner } from "./smart-button";
 import { useSavePreference } from "./use-save-preference";
 
 export interface MeDeps {
@@ -259,6 +259,7 @@ function Profile({
   const upcoming = useQuery(dropsQuery(api, "upcoming", signedIn));
   // Both lists in: a failed one leaves the cheapest open fee unknown, never priced from the other alone (review M3).
   const listsKnown = live.isSuccess && upcoming.isSuccess;
+  const waitingOnYou = me.pendingClaim !== null && waitsOnWinner(me.pendingClaim.status);
   const button = smartButton({
     pendingClaim: me.pendingClaim,
     // A failed read is "none": a button that never comes is worse than the next priority.
@@ -297,8 +298,9 @@ function Profile({
           <RowLink
             icon={<TrophyIcon />}
             title={t("myWins")}
-            sub={me.pendingClaim ? t("myWinsSub") : undefined}
-            badge={me.pendingClaim ? <Badge tone="yellow">1</Badge> : undefined}
+            // "1 prize to claim" and the badge only while the claim waits on the winner (F30e, 0.13.26).
+            sub={waitingOnYou ? t("myWinsSub") : undefined}
+            badge={waitingOnYou ? <Badge tone="yellow">1</Badge> : undefined}
             href="/me/drops/?tab=finished"
             Link={ShellLink}
           />

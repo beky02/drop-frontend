@@ -23,15 +23,22 @@ import { PencilIcon } from "./me-icons";
 
 type Me = Schemas["Me"];
 
-/** When the next rename is allowed, if it is still ahead on the server's clock (`Me.handleChangeableAt`, B22). */
+/**
+ * How far ahead of this phone's estimate of the server's clock a time still counts as now. Since 0.13.26 the server
+ * says "allowed" with the time of its answer, which a phone clock behind the server's, or the shared ticker's last
+ * minute, would read as a few seconds or minutes ahead: the sheet never shows a block the server lifted. Near a real
+ * block's end the server's own TOO_SOON on Save answers, as it always does (F30e).
+ */
+const NOW_WITHIN_MS = 10 * 60_000;
+
+/** When the next rename is allowed, if it is still ahead on the server's clock (`Me.handleChangeableAt`, 0.13.26). */
 function useChangeableAt(me: Me): string | null {
   const now = useNow(60_000);
   const offset = useServerOffset();
   const at = me.handleChangeableAt;
-  if (!at || now === null) return null;
-  return Date.parse(at) > serverNowMs({ clientNowMs: now, serverOffsetMs: offset ?? 0 })
-    ? at
-    : null;
+  if (now === null) return null;
+  const serverNow = serverNowMs({ clientNowMs: now, serverOffsetMs: offset ?? 0 });
+  return Date.parse(at) > serverNow + NOW_WITHIN_MS ? at : null;
 }
 
 type SheetProps = {

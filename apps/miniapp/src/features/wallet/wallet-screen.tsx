@@ -76,7 +76,8 @@ export function WalletScreen({ api = appApi, session = appSession }: WalletDeps)
         <GenericError onRetry={retry} busy={wallet.isFetching} />
       );
   } else {
-    const mask = me.data ? (me.data.phoneMaskedOwn ?? me.data.phoneMasked) : null;
+    // The own number's mask (0.13.26), never the one others may see (rule 9).
+    const mask = me.data?.phoneMaskedOwn ?? null;
     // Only what the server says proved the account (Me's card, F30 review S3): no line without it.
     const bySms = me.data?.verification === "SMS";
     const rows = groupLedger(ledger.data?.pages[0]?.items ?? [])

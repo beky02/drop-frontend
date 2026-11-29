@@ -89,7 +89,7 @@ async function reach(
     ({ state, ids }) => {
       const db = window.__dropMocks!.db;
       if (state !== "claim" && state !== "telebirr" && state !== "language") {
-        db.me.pendingClaim = null;
+        for (const id of Object.keys(db.claims)) delete db.claims[id]; // no prize (Me.pendingClaim is derived, 0.13.26)
       }
       // No live drop to go back to: the phase-1 buttons.
       if (state === "demo-low" || state === "find") delete db.myDrops[ids.galaxy];
